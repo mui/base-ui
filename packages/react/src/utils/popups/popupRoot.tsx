@@ -505,7 +505,8 @@ export function useImplicitActiveTrigger<State extends PopupStoreState<unknown>>
  *
  * @param open Whether the popup is open.
  * @param store The Store instance managing the popup state. It resets its open session through
- *   `resetOnUnmount` once the popup unmounts.
+ *   `resetOnUnmount` once the popup unmounts. The reset is skipped, along with
+ *   `onOpenChangeComplete(false)`, when an open request arrived before the unmount.
  * @param openProp The Root's `open` prop. Pass the prop itself, not the store's `openProp`: the
  *   store only receives it in a layout effect, which is a commit too late for the reset below.
  * @param animateInitialOpen Whether a popup that mounts already open should still play its enter
@@ -548,6 +549,16 @@ function useOpenStateTransitions<State extends PopupStoreState<unknown>>(
       store.set('preventUnmountingOnClose', preventUnmountOnClose),
     animateInitialOpen,
     onUnmount() {
+      // A trigger press during the exit writes `open: true` to the store, but a controlled `open`
+      // prop may not have committed yet (React 18 can run the exit completion in between).
+      // `state.open` is reset when the prop closes the popup (see above), so `true` here means a
+      // request made since then. It supersedes this close the same way a reopen that commits
+      // before the exit completes does: keep the state it wrote, and skip the store's reset and the
+      // close completion.
+      if (store.state.open) {
+        store.update({ mounted: false, preventUnmountingOnClose: false });
+        return;
+      }
       store.resetOnUnmount();
       store.context.onOpenChangeComplete?.(false);
     },
