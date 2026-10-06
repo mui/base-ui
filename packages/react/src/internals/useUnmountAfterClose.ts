@@ -111,7 +111,7 @@ export function useUnmountAfterClose(parameters: UseUnmountAfterCloseParameters)
     }
     if (pendingUnmountRef.current !== null && pendingUnmountRef.current <= unmountRequest) {
       pendingUnmountRef.current = null;
-      if (!open && mounted) {
+      if (!open && mountedRef.current) {
         unmount();
       }
     }
