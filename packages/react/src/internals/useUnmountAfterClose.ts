@@ -82,9 +82,10 @@ export function useUnmountAfterClose(parameters: UseUnmountAfterCloseParameters)
   }, [open, setPreventUnmountOnClose]);
 
   // Mirrors `mounted` synchronously so repeated `forceUnmount()` calls in one batch complete
-  // closing once. Resynced on every commit: `setMounted(false)` while open re-mounts on the next
-  // render without changing the committed `mounted`, so a `[mounted]` dependency would leave the
-  // mirror stale and block every later unmount.
+  // closing once. Resynced on every commit unless `unmount` already ran in it (see below):
+  // `setMounted(false)` while open re-mounts on the next render without changing the committed
+  // `mounted`, so a `[mounted]` dependency would leave the mirror stale and block every later
+  // unmount.
   const mountedRef = React.useRef(mounted);
   // A `forceUnmount()` call while open is decided in the commit that renders its request. Other
   // renders in the same batch can commit first, such as a store update React 18 flushes

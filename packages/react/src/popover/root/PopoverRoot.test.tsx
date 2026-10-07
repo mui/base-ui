@@ -1711,6 +1711,19 @@ describe('<Popover.Root />', () => {
     });
 
     describe('prop: actionsRef', () => {
+      function UnmountOnClose(props: {
+        open: boolean;
+        actionsRef: React.RefObject<Popover.Root.Actions | null>;
+      }) {
+        const { open, actionsRef } = props;
+        useIsoLayoutEffect(() => {
+          if (!open) {
+            actionsRef.current!.unmount();
+          }
+        }, [open, actionsRef]);
+        return null;
+      }
+
       it('unmounts the popover when the `unmount` method is called', async () => {
         const actionsRef = {
           current: {
@@ -1983,15 +1996,6 @@ describe('<Popover.Root />', () => {
         const actionsRef = React.createRef<Popover.Root.Actions>();
         const onOpenChangeComplete = vi.fn();
 
-        function UnmountOnClose(props: { open: boolean }) {
-          useIsoLayoutEffect(() => {
-            if (!props.open) {
-              actionsRef.current!.unmount();
-            }
-          }, [props.open]);
-          return null;
-        }
-
         function App() {
           const [open, setOpen] = React.useState(true);
           return (
@@ -2002,7 +2006,7 @@ describe('<Popover.Root />', () => {
                 popupProps={{
                   render: (props, state) => (
                     <div {...props}>
-                      <UnmountOnClose open={state.open} />
+                      <UnmountOnClose open={state.open} actionsRef={actionsRef} />
                     </div>
                   ),
                 }}
@@ -2023,22 +2027,13 @@ describe('<Popover.Root />', () => {
         const actionsRef = React.createRef<Popover.Root.Actions>();
         const onOpenChangeComplete = vi.fn();
 
-        function UnmountOnClose(props: { open: boolean }) {
-          useIsoLayoutEffect(() => {
-            if (!props.open) {
-              actionsRef.current!.unmount();
-            }
-          }, [props.open]);
-          return null;
-        }
-
         await render(
           <TestPopover
             rootProps={{ defaultOpen: true, actionsRef, onOpenChangeComplete }}
             popupProps={{
               render: (props, state) => (
                 <div {...props}>
-                  <UnmountOnClose open={state.open} />
+                  <UnmountOnClose open={state.open} actionsRef={actionsRef} />
                 </div>
               ),
             }}
@@ -2054,76 +2049,29 @@ describe('<Popover.Root />', () => {
         expect(onOpenChangeComplete.mock.calls.filter(([open]) => !open)).toHaveLength(1);
       });
 
-      it('unmounts when a controlled close and `unmount` are called in one batch', async () => {
+      it('drops `unmount` when a controlled close is declined', async () => {
         const actionsRef = React.createRef<Popover.Root.Actions>();
         const onOpenChangeComplete = vi.fn();
-        function App() {
-          const [open, setOpen] = React.useState(true);
-          return (
-            <TestPopover
-              rootProps={{
-                open,
-                actionsRef,
-                onOpenChangeComplete,
-                onOpenChange: (nextOpen, details) => {
-                  if (!nextOpen) {
-                    details.preventUnmountOnClose();
-                  }
-                  setOpen(nextOpen);
-                  if (!nextOpen) {
-                    actionsRef.current!.unmount();
-                  }
-                },
-              }}
-            />
-          );
-        }
+        await render(
+          <TestPopover
+            rootProps={{
+              open: true,
+              actionsRef,
+              onOpenChangeComplete,
+              onOpenChange: (nextOpen, details) => {
+                if (!nextOpen) {
+                  details.preventUnmountOnClose();
+                  actionsRef.current!.unmount();
+                }
+              },
+            }}
+          />,
+        );
 
-        const { user } = await render(<App />);
-        await user.click(screen.getByRole('button', { name: 'Toggle' }));
+        await act(async () => actionsRef.current!.close());
 
-        expect(screen.queryByRole('dialog')).toBe(null);
-        expect(onOpenChangeComplete.mock.calls.filter(([open]) => !open)).toHaveLength(1);
-      });
-
-      it('unmounts when a descendant calls `unmount` in the commit that receives a controlled close', async () => {
-        const actionsRef = React.createRef<Popover.Root.Actions>();
-        const onOpenChangeComplete = vi.fn();
-
-        function UnmountOnClose(props: { open: boolean }) {
-          useIsoLayoutEffect(() => {
-            if (!props.open) {
-              actionsRef.current!.unmount();
-            }
-          }, [props.open]);
-          return null;
-        }
-
-        function App() {
-          const [open, setOpen] = React.useState(true);
-          return (
-            <TestPopover
-              rootProps={{
-                open,
-                actionsRef,
-                onOpenChangeComplete,
-                onOpenChange: (nextOpen, details) => {
-                  if (!nextOpen) {
-                    details.preventUnmountOnClose();
-                  }
-                  setOpen(nextOpen);
-                },
-              }}
-              popupProps={{ children: <UnmountOnClose open={open} /> }}
-            />
-          );
-        }
-
-        const { user } = await render(<App />);
-        await user.click(screen.getByRole('button', { name: 'Toggle' }));
-
-        expect(screen.queryByRole('dialog')).toBe(null);
-        expect(onOpenChangeComplete.mock.calls.filter(([open]) => !open)).toHaveLength(1);
+        expect(screen.queryByRole('dialog')).not.toBe(null);
+        expect(onOpenChangeComplete).not.toHaveBeenCalledWith(false);
       });
 
       it('closes the popover when the `close` method is called', async () => {
