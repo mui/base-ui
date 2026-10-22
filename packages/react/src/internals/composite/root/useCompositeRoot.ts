@@ -5,7 +5,7 @@ import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useMergedRefs } from '@base-ui/utils/useMergedRefs';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { EMPTY_ARRAY } from '@base-ui/utils/empty';
-import { activeElement, getTarget } from '@base-ui/utils/shadowDom';
+import { activeElement, contains, getTarget } from '@base-ui/utils/shadowDom';
 import { ownerDocument } from '@base-ui/utils/owner';
 import type { TextDirection } from '../../direction-context/DirectionContext';
 import {
@@ -344,9 +344,18 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
     }
   });
 
+  // Portaled children such as popups still bubble React events up to the root, but they aren't
+  // part of the composite. Like other React handlers, this reads React's `event.target` (#4516).
+  function isFromOutsideRoot(event: React.SyntheticEvent) {
+    return !contains(rootRef.current, event.target as Element);
+  }
+
   const props: HTMLProps = {
     ref: mergedRef,
     onFocus(event) {
+      if (isFromOutsideRoot(event)) {
+        return;
+      }
       const element = rootRef.current;
       const target = getTarget(event.nativeEvent);
       // A focused item reports its own index, but until it re-renders with the index its list
@@ -362,7 +371,12 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
       }
       target.setSelectionRange(0, target.value.length);
     },
-    onKeyDown,
+    onKeyDown(event) {
+      if (isFromOutsideRoot(event)) {
+        return;
+      }
+      onKeyDown(event);
+    },
   };
 
   return {
