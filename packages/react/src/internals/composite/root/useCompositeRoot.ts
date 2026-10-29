@@ -356,7 +356,6 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
       if (isFromOutsideRoot(event)) {
         return;
       }
-      const element = rootRef.current;
       const target = getTarget(event.nativeEvent);
       // A focused item reports its own index, but until it re-renders with the index its list
       // delivered, that index is -1, for example when the item is focused in a mount effect. The
@@ -366,7 +365,7 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
         onHighlightedIndexChange(focusedIndex);
       }
 
-      if (!element || target == null || !isNativeInput(target)) {
+      if (target == null || !isNativeInput(target)) {
         return;
       }
       target.setSelectionRange(0, target.value.length);
