@@ -298,8 +298,8 @@ function usePopupRootStore<Store extends PopupRootStore>(
 ): Store {
   const popupTree = usePopupTree();
   const popupParentNodeId = usePopupParentNodeId();
-  // An id override skips the extra render React 17 needs to generate an id.
-  const popupNodeId = useId(ownsTreeNode ? undefined : '') || undefined;
+  const generatedNodeId = useId();
+  const popupNodeId = ownsTreeNode ? generatedNodeId : undefined;
 
   const store = useRefWithInit(() => {
     const createdStore = createStore(defaultPopupId);
