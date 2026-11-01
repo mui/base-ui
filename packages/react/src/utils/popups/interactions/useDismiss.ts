@@ -142,6 +142,7 @@ function createDismiss(
   // A click whose press began before the floating element opened is the tail of that
   // gesture (e.g. the drag-release that opened it), not a new outside press.
   let sawPressWhileOpen = false;
+  let sawComposingEscape = false;
   let isTouch = false;
   let touchState:
     | { startX: number; startY: number; dismissOnTouchEnd: boolean; dismissOnMouseDown: boolean }
@@ -194,6 +195,10 @@ function createDismiss(
 
     const { escapeKey = true, escapeKeyBubbles } = getLatest().props;
     const native = isReactEvent(event) ? event.nativeEvent : event;
+
+    if (native.isComposing) {
+      sawComposingEscape = true;
+    }
 
     if (
       !escapeKey ||
@@ -565,11 +570,11 @@ function createDismiss(
         // until the next tick before dismissing. Open this bounded window on compositionend
         // even when the composition began while the popup was closed.
         // 0ms or 1ms don't work in Safari. 5ms appears to consistently work.
-        // Only apply to WebKit for the test to remain 0ms.
         // https://bugs.webkit.org/show_bug.cgi?id=165004
-        if (escapeKey) {
-          compositionTimeout.start(platform.engine.webkit ? 5 : 0, NOOP);
+        if (escapeKey && (platform.engine.webkit || sawComposingEscape)) {
+          compositionTimeout.start(5, NOOP);
         }
+        sawComposingEscape = false;
       }),
     );
 
@@ -585,6 +590,7 @@ function createDismiss(
   // Not part of the cleanup of `attach`, which can run mid-gesture when a dependency changes.
   function reset() {
     sawPressWhileOpen = false;
+    sawComposingEscape = false;
     compositionTimeout.clear();
     isTouch = false;
     touchState = undefined;
