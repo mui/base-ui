@@ -73,6 +73,19 @@ export const MenuPositioner = React.forwardRef(function MenuPositioner(
 
   const contextMenu = parent.type === 'context-menu';
 
+  // The `modal` state is only true for a root or context menu, so the two cases don't overlap.
+  const isModal =
+    (parent.type === 'menubar' && parent.context.modal) ||
+    (modal && lastOpenChangeReason !== REASONS.triggerHover);
+
+  // cuts a hole in the backdrop to allow pointer interaction with the menubar or dropdown menu trigger element
+  let backdropCutout: HTMLElement | null = null;
+  if (parent.type === 'menubar') {
+    backdropCutout = parent.context.contentElement;
+  } else if (parent.type === undefined) {
+    backdropCutout = triggerElement as HTMLElement | null;
+  }
+
   const {
     element,
     positioning: positioner,
@@ -97,6 +110,7 @@ export const MenuPositioner = React.forwardRef(function MenuPositioner(
           }
         : undefined,
       lazyFlip: virtualFocus ? 'placement' : false,
+      cutout: isModal ? backdropCutout : null,
     },
     state: { nested: parent.type === 'menu' },
   });
@@ -206,11 +220,6 @@ export const MenuPositioner = React.forwardRef(function MenuPositioner(
     open,
   });
 
-  // The `modal` state is only true for a root or context menu, so the two cases don't overlap.
-  const isModal =
-    (parent.type === 'menubar' && parent.context.modal) ||
-    (modal && lastOpenChangeReason !== REASONS.triggerHover);
-
   useAnchoredPopupScrollLock(
     open && isModal,
     openMethod === 'touch',
@@ -218,21 +227,13 @@ export const MenuPositioner = React.forwardRef(function MenuPositioner(
     triggerElement,
   );
 
-  // cuts a hole in the backdrop to allow pointer interaction with the menubar or dropdown menu trigger element
-  let backdropCutout: HTMLElement | null = null;
-  if (parent.type === 'menubar') {
-    backdropCutout = parent.context.contentElement;
-  } else if (parent.type === undefined) {
-    backdropCutout = triggerElement as HTMLElement | null;
-  }
-
   return (
     <MenuPositionerContext.Provider value={positioner}>
       {mounted && isModal && (
         <InternalBackdrop
           ref={parent.type === 'context-menu' ? parent.context.internalBackdropRef : null}
           inert={inertValue(!open)}
-          cutout={backdropCutout}
+          cutout={backdropCutout ? positioner.cutoutRect : undefined}
         />
       )}
       <PopupTreeNode id={floatingNodeId}>
