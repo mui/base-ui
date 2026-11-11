@@ -287,6 +287,44 @@ their data.
 type ReturnValue = ListboxItemCollection<Item, ListboxPrimitiveValue>;
 ```
 
+### ItemSelectionToggle
+
+A control inside a listbox item, such as a checkbox, that selects or deselects the item without
+changing the rest of the selection when multiple items can be selected. Pressing it and dragging
+over the toggles of other items selects or deselects them too.
+Renders a `<span>` element.
+
+**ItemSelectionToggle Props:**
+
+| Prop      | Type                                                                                                             | Default | Description                                                                                                                                                                                   |
+| :-------- | :--------------------------------------------------------------------------------------------------------------- | :------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| children  | `React.ReactNode`                                                                                                | -       | -                                                                                                                                                                                             |
+| className | `string \| ((state: ListboxPreview.ItemSelectionToggle.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                      |
+| style     | `React.CSSProperties \| ((state: ListboxPreview.ItemSelectionToggle.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
+| render    | `ReactElement \| ((props: HTMLProps, state: ListboxPreview.ItemSelectionToggle.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
+
+**ItemSelectionToggle Data Attributes:**
+
+| Attribute     | Type | Description                                |
+| :------------ | :--- | :----------------------------------------- |
+| data-selected | -    | Present when the listbox item is selected. |
+| data-disabled | -    | Present when the listbox item is disabled. |
+
+### ItemSelectionToggle.Props
+
+Re-export of [ItemSelectionToggle](#itemselectiontoggle) props.
+
+### ItemSelectionToggle.State
+
+```typescript
+type ListboxPreviewItemSelectionToggleState = {
+  /** Whether the item is selected. */
+  selected: boolean;
+  /** Whether the item should ignore user interaction. */
+  disabled: boolean;
+};
+```
+
 ### ListboxGroupedItemCollection
 
 A collection whose items are grouped, created by the `groupBy()` method of a collection. Pass
@@ -435,6 +473,19 @@ declare namespace ListboxPreviewItemIndicatorDataAttributes {
 }
 ```
 
+### ListboxPreviewItemSelectionToggleDataAttributes
+
+Data attributes of [ItemSelectionToggle](#itemselectiontoggle).
+
+```typescript
+declare namespace ListboxPreviewItemSelectionToggleDataAttributes {
+  /** Present when the listbox item is selected. */
+  const selected: 'data-selected';
+  /** Present when the listbox item is disabled. */
+  const disabled: 'data-disabled';
+}
+```
+
 ### ListboxPreviewListDataAttributes
 
 Data attributes of [List](#list).
@@ -464,10 +515,11 @@ type ListboxPrimitiveValue = string | number | bigint | boolean;
 - `ListboxPreview.List`: `ListboxPreview.List`, `ListboxPreview.List.Props`, `ListboxPreview.List.State`
 - `ListboxPreview.Item`: `ListboxPreview.Item`, `ListboxPreview.Item.State`, `ListboxPreview.Item.Props`
 - `ListboxPreview.ItemIndicator`: `ListboxPreview.ItemIndicator`, `ListboxPreview.ItemIndicator.State`, `ListboxPreview.ItemIndicator.Props`
+- `ListboxPreview.ItemSelectionToggle`: `ListboxPreview.ItemSelectionToggle`, `ListboxPreview.ItemSelectionToggle.State`, `ListboxPreview.ItemSelectionToggle.Props`
 - `ListboxPreview.Group`: `ListboxPreview.Group`, `ListboxPreview.Group.State`, `ListboxPreview.Group.Props`
 - `ListboxPreview.GroupLabel`: `ListboxPreview.GroupLabel`, `ListboxPreview.GroupLabel.State`, `ListboxPreview.GroupLabel.Props`
 - `ListboxPreview.createItems`
-- `Default`: `ListboxPreviewRootProps`, `ListboxPreviewRootState`, `ListboxPreviewRootChangeEventReason`, `ListboxPreviewRootChangeEventDetails`, `ListboxPreviewRootHighlightEventReason`, `ListboxPreviewRootHighlightEventDetails`, `ListboxPreviewLabelProps`, `ListboxPreviewLabelState`, `ListboxPreviewListProps`, `ListboxPreviewListState`, `ListboxPreviewItemProps`, `ListboxPreviewItemState`, `ListboxPreviewItemIndicatorProps`, `ListboxPreviewItemIndicatorState`, `ListboxPreviewGroupProps`, `ListboxPreviewGroupState`, `ListboxPreviewGroupLabelProps`, `ListboxPreviewGroupLabelState`, `CreateListboxItemsOptions`, `ListboxGroupedItemCollection`, `ListboxItemCollection`, `ListboxItemGroup`, `ListboxPrimitiveValue`, `ListboxPreviewListDataAttributes`, `ListboxPreviewItemDataAttributes`, `ListboxPreviewItemIndicatorDataAttributes`
+- `Default`: `ListboxPreviewRootProps`, `ListboxPreviewRootState`, `ListboxPreviewRootChangeEventReason`, `ListboxPreviewRootChangeEventDetails`, `ListboxPreviewRootHighlightEventReason`, `ListboxPreviewRootHighlightEventDetails`, `ListboxPreviewLabelProps`, `ListboxPreviewLabelState`, `ListboxPreviewListProps`, `ListboxPreviewListState`, `ListboxPreviewItemProps`, `ListboxPreviewItemState`, `ListboxPreviewItemIndicatorProps`, `ListboxPreviewItemIndicatorState`, `ListboxPreviewItemSelectionToggleProps`, `ListboxPreviewItemSelectionToggleState`, `ListboxPreviewGroupProps`, `ListboxPreviewGroupState`, `ListboxPreviewGroupLabelProps`, `ListboxPreviewGroupLabelState`, `CreateListboxItemsOptions`, `ListboxGroupedItemCollection`, `ListboxItemCollection`, `ListboxItemGroup`, `ListboxPrimitiveValue`, `ListboxPreviewListDataAttributes`, `ListboxPreviewItemDataAttributes`, `ListboxPreviewItemIndicatorDataAttributes`, `ListboxPreviewItemSelectionToggleDataAttributes`
 
 ## Canonical Types
 
@@ -487,6 +539,8 @@ Maps `Canonical`: `Alias` — Use Canonical when its namespace is already import
 - `ListboxPreview.Item.Props`: `ListboxPreviewItemProps`
 - `ListboxPreview.ItemIndicator.State`: `ListboxPreviewItemIndicatorState`
 - `ListboxPreview.ItemIndicator.Props`: `ListboxPreviewItemIndicatorProps`
+- `ListboxPreview.ItemSelectionToggle.State`: `ListboxPreviewItemSelectionToggleState`
+- `ListboxPreview.ItemSelectionToggle.Props`: `ListboxPreviewItemSelectionToggleProps`
 - `ListboxPreview.Group.State`: `ListboxPreviewGroupState`
 - `ListboxPreview.Group.Props`: `ListboxPreviewGroupProps`
 - `ListboxPreview.GroupLabel.State`: `ListboxPreviewGroupLabelState`

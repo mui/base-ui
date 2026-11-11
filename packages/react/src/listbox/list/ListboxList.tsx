@@ -167,6 +167,9 @@ export const ListboxList = React.forwardRef(function ListboxList(
       );
     },
     onClick(event) {
+      // The click that follows a press on a selection toggle lands here when the pointer was
+      // released outside the pressed item.
+      store.painting.skipClick = false;
       // A click in the list ends the search, so the next key starts a new one and Space presses
       // the focused item.
       if (isEventFromCurrentTarget(event)) {
@@ -265,6 +268,8 @@ export const ListboxList = React.forwardRef(function ListboxList(
   useIsoLayoutEffect(() => {
     store.flushItemChanges();
   });
+
+  React.useEffect(() => () => store.painting.stop(), [store]);
 
   const element = useRenderElement('div', elementProps, {
     ref: [forwardedRef, setListElement],

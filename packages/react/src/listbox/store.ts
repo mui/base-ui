@@ -1,4 +1,5 @@
 import type * as React from 'react';
+import * as ReactDOM from 'react-dom';
 import { SelectorStore } from '@base-ui/utils/store';
 import { error } from '@base-ui/utils/error';
 import type { ListboxRoot } from './root/ListboxRoot';
@@ -8,6 +9,7 @@ import { ListFocus } from './utils/listFocus';
 import type { ListKeyCommand } from './utils/listKeyCommand';
 import { ListSelection, getSelectedValueSet } from './utils/listSelection';
 import { RenderedItems } from './utils/renderedItems';
+import { SelectionPainting } from './utils/selectionPainting';
 import type { ItemSource } from './utils/itemSource';
 import type { PressModifiers, SelectionReason } from './utils/listSelection';
 import type { RenderedItem } from './utils/renderedItems';
@@ -123,6 +125,41 @@ export class ListboxStore extends SelectorStore<Readonly<State>, Context, typeof
     const details = createChangeEventDetails(reason, event);
     this.context.setValue(nextValue, details);
     return details;
+  }
+
+  /** The drag over the items' selection toggles. Focus follows the item under the pointer. */
+  painting = new SelectionPainting({
+    getListElement: () => this.state.listElement,
+    paint: (index, selected, event) => {
+      if (!this.hasItemAt(index) || this.isItemDisabled(index)) {
+        return;
+      }
+      // One pointer event can cross several toggles, and each change builds on the one before it,
+      // so the selection has to be up to date before the next item is painted.
+      ReactDOM.flushSync(() => {
+        this.selection.setSelected(index, selected, event);
+      });
+      this.focus.moveTo(index, event);
+    },
+  });
+
+  /**
+   * A press on the selection toggle of an item that isn't disabled, with multiple selection. It
+   * selects on press rather than on click, so the drag that may follow knows which state to give
+   * the other items.
+   */
+  pressSelectionToggle(index: number, event: PointerEvent) {
+    this.painting.skipClick = true;
+    this.focus.moveTo(index, event);
+
+    if (event.shiftKey) {
+      this.selection.press(index, { shiftKey: true }, event);
+      return;
+    }
+
+    const selected = !selectors.isSelected(this.state, this.getValueAt(index));
+    this.selection.press(index, { ctrlKey: true }, event);
+    this.painting.start(index, selected, event);
   }
 
   /**
