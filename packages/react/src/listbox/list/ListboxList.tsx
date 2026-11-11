@@ -160,6 +160,11 @@ export const ListboxList = React.forwardRef(function ListboxList(
     onMouseLeave(event) {
       store.hoverItem(null, event.nativeEvent);
     },
+    onClick() {
+      // The click that follows a press on a selection toggle lands here when the pointer was
+      // released outside the pressed item.
+      store.painting.skipClick = false;
+    },
     onPointerDown() {
       pointerPressedRef.current = true;
     },
@@ -275,6 +280,8 @@ export const ListboxList = React.forwardRef(function ListboxList(
       typeof children === 'function' ? <ListboxCollection>{children}</ListboxCollection> : children,
     [children],
   );
+
+  React.useEffect(() => () => store.painting.stop(), [store]);
 
   const element = useRenderElement('div', componentProps, {
     ref: [forwardedRef, setListElement],

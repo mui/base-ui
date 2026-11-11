@@ -177,6 +177,8 @@ export const ListboxItem = React.memo(
     });
 
     function handleItemKeyDown(event: BaseUIEvent<React.KeyboardEvent>) {
+      // A click that this key press causes isn't the one that follows a press on the toggle.
+      store.painting.skipClick = false;
       store.highlightItem(index, event.nativeEvent);
 
       // The item's button doesn't press it on Option+Space, so it's handled here.
@@ -219,6 +221,8 @@ export const ListboxItem = React.memo(
         if (
           !store.state.highlightItemOnHover ||
           rootDisabled ||
+          // A drag over the selection toggles moves the highlight itself.
+          store.painting.isActive() ||
           // The list scrolled under a resting pointer, such as during keyboard navigation.
           isStationaryWebKitPointer(event)
         ) {
@@ -268,6 +272,9 @@ export const ListboxItem = React.memo(
       onKeyUp() {
         repeatedPressRef.current = false;
       },
+      onPointerDownCapture() {
+        store.painting.skipClick = false;
+      },
       onPointerDown(event) {
         lastPointerTypeRef.current = event.pointerType;
       },
@@ -296,6 +303,12 @@ export const ListboxItem = React.memo(
           return;
         }
 
+        // The press on the selection toggle already changed the selection.
+        if (store.painting.skipClick) {
+          store.painting.skipClick = false;
+          return;
+        }
+
         store.pressItem(
           index,
           {
@@ -314,7 +327,14 @@ export const ListboxItem = React.memo(
       props: [defaultProps, elementProps, getButtonProps],
     });
 
-    return <ListboxItemContext.Provider value={selected}>{element}</ListboxItemContext.Provider>;
+    const contextValue: ListboxItemContext = React.useMemo(
+      () => ({ selected, disabled, index }),
+      [selected, disabled, index],
+    );
+
+    return (
+      <ListboxItemContext.Provider value={contextValue}>{element}</ListboxItemContext.Provider>
+    );
   }),
 );
 

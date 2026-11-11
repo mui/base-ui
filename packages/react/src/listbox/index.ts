@@ -25,6 +25,10 @@ export type {
   ListboxItemIndicatorState as ListboxPreviewItemIndicatorState,
 } from './item-indicator/ListboxItemIndicator';
 export type {
+  ListboxItemSelectionToggleProps as ListboxPreviewItemSelectionToggleProps,
+  ListboxItemSelectionToggleState as ListboxPreviewItemSelectionToggleState,
+} from './item-selection-toggle/ListboxItemSelectionToggle';
+export type {
   ListboxGroupProps as ListboxPreviewGroupProps,
   ListboxGroupState as ListboxPreviewGroupState,
 } from './group/ListboxGroup';
@@ -46,3 +50,4 @@ export type {
 export * as ListboxPreviewListDataAttributes from './list/ListboxListDataAttributes';
 export * as ListboxPreviewItemDataAttributes from './item/ListboxItemDataAttributes';
 export * as ListboxPreviewItemIndicatorDataAttributes from './item-indicator/ListboxItemIndicatorDataAttributes';
+export * as ListboxPreviewItemSelectionToggleDataAttributes from './item-selection-toggle/ListboxItemSelectionToggleDataAttributes';
