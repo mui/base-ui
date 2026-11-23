@@ -9,7 +9,7 @@ import { useMenuSubmenuRootContext } from '../submenu-root/MenuSubmenuRootContex
 import { useDirection } from '../../internals/direction-context/DirectionContext';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
-import { stopEvent } from '../../utils/popups/event';
+import { getNavigationKey, stopEvent } from '../../utils/popups/event';
 import { getMaxListIndex, getMinListIndex } from '../../internals/composite/listIndex';
 import { dispatchClickWithModifiers } from '../../utils/dispatchClickWithModifiers';
 import { isMainOrientationKey } from '../../utils/popups/interactions/useListNavigation';
@@ -55,7 +55,7 @@ export function useMenuFilterKeyDown(hasValue: boolean) {
         }
         break;
       case 'navigate': {
-        if (isMainOrientationKey(event.key, orientation)) {
+        if (isMainOrientationKey(getNavigationKey(event), orientation)) {
           // Keep the same event from reaching the popup's list navigation and moving the virtual
           // cursor a second time.
           event.stopPropagation();
@@ -67,7 +67,7 @@ export function useMenuFilterKeyDown(hasValue: boolean) {
         event.stopPropagation();
         const listRef = store.context.itemDomElements;
         const index =
-          event.key === 'ArrowDown'
+          getNavigationKey(event) === 'ArrowDown'
             ? getMinListIndex(listRef, EMPTY_ARRAY)
             : getMaxListIndex(listRef, EMPTY_ARRAY);
         if (listRef.current[index]) {
