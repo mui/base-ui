@@ -131,26 +131,58 @@ function renderEntry(change: ChangelogChange) {
   return joinWords(renderText(change), `(${formatReference(change)})`, author && `by ${author}`);
 }
 
-const CODE_SPAN = /(`+)[\s\S]*?\1/g;
 const MDX_ESCAPES = new Map([
   ['<', '&lt;'],
   ['{', '\\{'],
   ['}', '\\}'],
 ]);
+const BACKSLASH_ESCAPE = /^\\[!-/:-@[-`{-~]/;
+const BACKTICKS = /^`+/;
 
-/** Text that MDX doesn't read as JSX or expressions, like `React <=18` in #3257. */
-function escapeMdx(text: string) {
-  const escape = (plain: string) =>
-    plain.replace(/[<{}]/g, (char) => MDX_ESCAPES.get(char) ?? char);
-  let escaped = '';
-  let end = 0;
+/** The index of the next run of exactly `length` backticks from `start`, or -1. */
+function findClosingRun(text: string, start: number, length: number) {
+  for (let index = start; index < text.length;) {
+    const run = text.slice(index).match(BACKTICKS)?.[0].length ?? 0;
 
-  for (const match of text.matchAll(CODE_SPAN)) {
-    escaped += escape(text.slice(end, match.index)) + match[0];
-    end = match.index + match[0].length;
+    if (run === length) {
+      return index;
+    }
+
+    index += Math.max(run, 1);
   }
 
-  return escaped + escape(text.slice(end));
+  return -1;
+}
+
+/**
+ * Text that MDX doesn't read as JSX or expressions, like `React <=18` in #3257. Code spans and
+ * backslash escapes are kept as they are, following CommonMark: a code span closes on a run of as
+ * many backticks as opened it, and an escaped backtick opens none.
+ */
+function escapeMdx(text: string) {
+  let escaped = '';
+  let index = 0;
+
+  while (index < text.length) {
+    const backslashEscape = text.slice(index).match(BACKSLASH_ESCAPE)?.[0];
+    const opening = text.slice(index).match(BACKTICKS)?.[0];
+
+    if (backslashEscape) {
+      escaped += backslashEscape;
+      index += backslashEscape.length;
+    } else if (opening) {
+      const closing = findClosingRun(text, index + opening.length, opening.length);
+      const end = closing === -1 ? index + opening.length : closing + opening.length;
+
+      escaped += text.slice(index, end);
+      index = end;
+    } else {
+      escaped += MDX_ESCAPES.get(text[index]) ?? text[index];
+      index += 1;
+    }
+  }
+
+  return escaped;
 }
 
 function renderDocsEntry(change: ChangelogChange) {

@@ -2,6 +2,7 @@
  * Fixture coverage for the changelog renderers. Run with `pnpm test:changelog` (the Vitest projects
  * don't collect `scripts/`). Needs no GitHub access: the data is what `fetchChangelogData` returns.
  */
+import { compile } from '@mdx-js/mdx';
 import { describe, expect, it } from 'vitest';
 import type { ChangelogChange, ChangelogData } from '@mui/internal-code-infra/changelog';
 import { renderChangelog, renderDocsPage } from './changelog.mts';
@@ -62,6 +63,15 @@ describe('renderChangelog', () => {
       '### Radio Group\n\n- Fix keyboard navigation (#100) by @alice\n- Fix focus (#101) by @alice',
     );
     expect(view).not.toContain('### General changes');
+  });
+
+  it('puts an unlabeled change in General changes when no change in the release is labeled with the component its prefix names', () => {
+    const view = renderChangelog(
+      createData([{ number: 100, title: '[radio] Fix keyboard navigation' }]),
+    );
+
+    expect(view).toContain('### General changes\n\n- Fix keyboard navigation (#100) by @alice');
+    expect(view).not.toContain('### Radio Group');
   });
 
   it('puts a change to all components in General changes when the release has no section for its prefix', () => {
@@ -146,19 +156,36 @@ describe('renderChangelog', () => {
 });
 
 describe('renderDocsPage', () => {
-  it('escapes title text that MDX reads as JSX or expressions, outside code spans', () => {
-    const view = renderDocsPage(
-      createData([
-        { number: 3257, title: 'Fix error about `props.ref` access in React <=18 {sometimes}' },
-        { number: 3318, title: 'Prevent popups from sticking when pressing `<a>` tags' },
-      ]),
-    );
+  it.each([
+    {
+      name: 'a less-than sign and braces',
+      title: 'Fix error about `props.ref` access in React <=18 {sometimes}',
+      text: 'Fix error about `props.ref` access in React &lt;=18 \\{sometimes\\}',
+    },
+    {
+      name: 'a tag in a code span',
+      title: 'Prevent popups from sticking when pressing `<a>` tags',
+      text: 'Prevent popups from sticking when pressing `<a>` tags',
+    },
+    {
+      name: 'a backtick that no run of the same length closes',
+      title: 'Fix a ` stray <broken tag and a ``placeholder``',
+      text: 'Fix a ` stray &lt;broken tag and a ``placeholder``',
+    },
+    {
+      name: 'a code span that contains a shorter backtick run',
+      title: 'Document ``a ` <b>`` and <c>',
+      text: 'Document ``a ` <b>`` and &lt;c>',
+    },
+    {
+      name: 'escaped braces and backticks',
+      title: 'Fix an escaped \\{literal value\\} and \\`<d>`',
+      text: 'Fix an escaped \\{literal value\\} and \\`&lt;d>`',
+    },
+  ])('writes a title with $name as text that MDX compiles', async ({ title, text }) => {
+    const view = renderDocsPage(createData([{ number: 100, title }]));
 
-    expect(view).toContain(
-      '- Fix error about `props.ref` access in React &lt;=18 \\{sometimes\\} ([#3257](https://github.com/mui/base-ui/pull/3257))',
-    );
-    expect(view).toContain(
-      '- Prevent popups from sticking when pressing `<a>` tags ([#3318](https://github.com/mui/base-ui/pull/3318))',
-    );
+    expect(view).toContain(`- ${text} ([#100](https://github.com/mui/base-ui/pull/100))`);
+    await expect(compile(view)).resolves.toHaveProperty('value');
   });
 });
