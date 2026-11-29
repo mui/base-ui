@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import {
   bulletList,
   creditAuthors,
@@ -43,6 +44,18 @@ const TEST = /\btests?\b/i;
 const COMPONENT_OF = new Map([['radio', 'radio group']]);
 const HEADINGS = new Map([['otp field', 'OTP Field']]);
 
+/** The parts that `@base-ui/react` exports, whether or not the release has a label for them. */
+const PUBLIC_PARTS = Array.from(
+  readFileSync(new URL('../packages/react/src/index.ts', import.meta.url), 'utf8').matchAll(
+    /^export \* from '\.\/([a-z-]+)';$/gm,
+  ),
+  ([, directory]) => directory.replaceAll('-', ' '),
+);
+
+if (PUBLIC_PARTS.length === 0) {
+  throw new Error('Found no `export * from` in packages/react/src/index.ts to route changes with.');
+}
+
 // Pinned, so that the order doesn't depend on the locale of the machine.
 const COLLATOR = new Intl.Collator('en');
 
@@ -65,16 +78,22 @@ function getPart(prefix: string) {
 }
 
 function createRouter(changes: ChangelogChange[]) {
-  const known = new Set(changes.flatMap(({ labels }) => getComponents(labels)));
+  const labeled = new Set(changes.flatMap(({ labels }) => getComponents(labels)));
+  const known = [...labeled, ...PUBLIC_PARTS];
 
   return ({ labels, title }: ChangelogChange) => {
-    // A change to all components still goes to the component its prefix names, if any.
-    const labeled = labels.includes(ALL_COMPONENTS_LABEL) ? [] : getComponents(labels);
+    const isForAllComponents = labels.includes(ALL_COMPONENTS_LABEL);
+    const ownLabels = isForAllComponents ? [] : getComponents(labels);
+    // A change to all components still goes to the component its prefix names, but only to a
+    // section the release already has for it.
+    const candidates = isForAllComponents ? labeled : known;
 
     const components =
-      labeled.length > 0
-        ? labeled
-        : parseTitle(title).prefixes.flatMap((prefix) => matchPrefix(getPart(prefix), known) ?? []);
+      ownLabels.length > 0
+        ? ownLabels
+        : parseTitle(title).prefixes.flatMap(
+            (prefix) => matchPrefix(getPart(prefix), candidates) ?? [],
+          );
 
     return components.length > 0 ? components.map(getHeading) : GENERAL_CHANGES;
   };
@@ -131,23 +150,48 @@ function renderEntry(change: ChangelogChange) {
   return joinWords(renderText(change), `(${formatReference(change)})`, author && `by ${author}`);
 }
 
+const CODE_SPAN = /(`+)[\s\S]*?\1/g;
+const MDX_ESCAPES = new Map([
+  ['<', '&lt;'],
+  ['{', '\\{'],
+  ['}', '\\}'],
+]);
+
+/** Text that MDX doesn't read as JSX or expressions, like `React <=18` in #3257. */
+function escapeMdx(text: string) {
+  const escape = (plain: string) =>
+    plain.replace(/[<{}]/g, (char) => MDX_ESCAPES.get(char) ?? char);
+  let escaped = '';
+  let end = 0;
+
+  for (const match of text.matchAll(CODE_SPAN)) {
+    escaped += escape(text.slice(end, match.index)) + match[0];
+    end = match.index + match[0].length;
+  }
+
+  return escaped + escape(text.slice(end));
+}
+
 function renderDocsEntry(change: ChangelogChange) {
-  return joinWords(renderText(change), `([${formatReference(change)}](${change.url}))`);
+  return joinWords(escapeMdx(renderText(change)), `([${formatReference(change)}](${change.url}))`);
 }
 
 function getCreditedChanges({ changes }: ChangelogData) {
   return changes.filter(({ labels }) => !labels.some((label) => EXCLUDED_LABELS.has(label)));
 }
 
-/** The changes a revert in the same release undoes, and the revert. */
+/**
+ * The changes a revert in the same release undoes, and the revert. Newest first, so that a revert
+ * that a later one undid doesn't hide the change it reverted: that change is in the release.
+ */
 function getReverted(changes: ChangelogChange[]) {
   const numbers = new Set(changes.map(({ pullRequest }) => pullRequest?.number));
   const reverted = new Set<number>();
 
-  for (const { pullRequest } of changes) {
+  for (const { pullRequest } of [...changes].reverse()) {
     const target = Number(pullRequest?.body?.match(REVERT)?.[1]);
 
-    if (!pullRequest || !numbers.has(target)) {
+    if (!pullRequest || reverted.has(pullRequest.number) || !numbers.has(target)) {
       continue;
     }
 
