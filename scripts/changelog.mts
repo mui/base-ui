@@ -44,16 +44,24 @@ const TEST = /\btests?\b/i;
 const COMPONENT_OF = new Map([['radio', 'radio group']]);
 const HEADINGS = new Map([['otp field', 'OTP Field']]);
 
-/** The parts that `@base-ui/react` exports, whether or not the release has a label for them. */
-const PUBLIC_PARTS = Array.from(
-  readFileSync(new URL('../packages/react/src/index.ts', import.meta.url), 'utf8').matchAll(
-    /^export \* from '\.\/([a-z-]+)';$/gm,
-  ),
-  ([, directory]) => directory.replaceAll('-', ' '),
-);
+/** Subpaths of `@base-ui/react` that aren't parts. */
+const NON_PART_EXPORTS = new Set(['types']);
+
+/**
+ * The parts that `@base-ui/react` exports as a subpath, like `./radio-group`, whether or not the
+ * release has a label for them.
+ */
+const PUBLIC_PARTS = Object.keys(
+  JSON.parse(readFileSync(new URL('../packages/react/package.json', import.meta.url), 'utf8'))
+    .exports,
+).flatMap((subpath) => {
+  const part = subpath.match(/^\.\/([^/]+)$/)?.[1];
+
+  return part && !NON_PART_EXPORTS.has(part) ? part.replaceAll('-', ' ') : [];
+});
 
 if (PUBLIC_PARTS.length === 0) {
-  throw new Error('Found no `export * from` in packages/react/src/index.ts to route changes with.');
+  throw new Error('Found no subpath exports in packages/react/package.json to route changes with.');
 }
 
 // Pinned, so that the order doesn't depend on the locale of the machine.
