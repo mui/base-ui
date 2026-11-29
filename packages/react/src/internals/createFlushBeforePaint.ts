@@ -1,5 +1,6 @@
 'use client';
 import * as ReactDOM from 'react-dom';
+import { isViewTransitionActive } from './isViewTransitionActive';
 
 /**
  * Creates a queue that runs callbacks in a synchronous flush before the browser paints, so that
@@ -10,21 +11,31 @@ import * as ReactDOM from 'react-dom';
  * that read DOM or state another caller can change need their own queue.
  */
 export function createFlushBeforePaint() {
-  let pendingCallbacks: Array<() => void> | null = null;
+  type PendingCallback = { callback: () => void; doc: Document | undefined };
+  let pendingCallbacks: PendingCallback[] | null = null;
 
-  return function flushBeforePaint(fn: () => void) {
+  return function flushBeforePaint(fn: () => void, doc?: Document) {
     if (!pendingCallbacks) {
-      const callbacks: Array<() => void> = [];
+      const callbacks: PendingCallback[] = [];
       pendingCallbacks = callbacks;
       queueMicrotask(() => {
         pendingCallbacks = null;
-        ReactDOM.flushSync(() => {
-          for (const callback of callbacks) {
+        const runCallbacks = () => {
+          for (const { callback } of callbacks) {
             callback();
           }
-        });
+        };
+        if (
+          callbacks.some(
+            ({ doc: callbackDoc }) => callbackDoc && isViewTransitionActive(callbackDoc),
+          )
+        ) {
+          runCallbacks();
+        } else {
+          ReactDOM.flushSync(runCallbacks);
+        }
       });
     }
-    pendingCallbacks.push(fn);
+    pendingCallbacks.push({ callback: fn, doc });
   };
 }

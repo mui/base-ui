@@ -7,6 +7,8 @@ import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { createRenderer, isJSDOM } from '#test-utils';
 import { useAnimationsFinished } from './useAnimationsFinished';
 
+vi.mock('react-dom', { spy: true });
+
 const mockedAnimations = new Map<Element, () => Animation[]>();
 
 afterEach(() => {
@@ -77,6 +79,40 @@ function Test({ getAnimations, onFinished, signal, batch }: TestProps) {
 
 describe('useAnimationsFinished', () => {
   const { render } = createRenderer();
+
+  it.each([
+    { batch: false, active: false },
+    { batch: false, active: true },
+    { batch: true, active: false },
+    { batch: true, active: true },
+  ])(
+    'flushes completion synchronously with batch=$batch only when a view transition is not active ($active)',
+    async ({ batch, active }) => {
+      const matches = document.documentElement.matches.bind(document.documentElement);
+      const spy = vi.spyOn(document.documentElement, 'matches').mockImplementation((selector) => {
+        return selector === ':active-view-transition' ? active : matches(selector);
+      });
+      onTestFinished(() => spy.mockRestore());
+      globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
+
+      const finite = createAnimation();
+      const getAnimations = vi.fn(() => [finite.animation]);
+      const completed = vi.fn();
+
+      await render(<Test batch={batch} getAnimations={getAnimations} onFinished={completed} />);
+      await waitFor(() => expect(getAnimations).toHaveBeenCalled());
+      expect(completed).not.toHaveBeenCalled();
+
+      vi.mocked(ReactDOM.flushSync).mockClear();
+      await act(async () => {
+        finite.finish();
+        await flushMicrotasks();
+      });
+
+      expect(completed).toHaveBeenCalledTimes(1);
+      expect(ReactDOM.flushSync).toHaveBeenCalledTimes(active ? 0 : 1);
+    },
+  );
 
   it.each(['finish', 'cancel'] as const)(
     'ignores infinite animations when a finite animation completes via %s',
