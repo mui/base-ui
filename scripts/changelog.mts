@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import {
   bulletList,
   creditAuthors,
@@ -44,26 +43,6 @@ const TEST = /\btests?\b/i;
 const COMPONENT_OF = new Map([['radio', 'radio group']]);
 const HEADINGS = new Map([['otp field', 'OTP Field']]);
 
-/** Subpaths of `@base-ui/react` that aren't parts. */
-const NON_PART_EXPORTS = new Set(['types']);
-
-/**
- * The parts that `@base-ui/react` exports as a subpath, like `./radio-group`, whether or not the
- * release has a label for them.
- */
-const PUBLIC_PARTS = Object.keys(
-  JSON.parse(readFileSync(new URL('../packages/react/package.json', import.meta.url), 'utf8'))
-    .exports,
-).flatMap((subpath) => {
-  const part = subpath.match(/^\.\/([^/]+)$/)?.[1];
-
-  return part && !NON_PART_EXPORTS.has(part) ? part.replaceAll('-', ' ') : [];
-});
-
-if (PUBLIC_PARTS.length === 0) {
-  throw new Error('Found no subpath exports in packages/react/package.json to route changes with.');
-}
-
 // Pinned, so that the order doesn't depend on the locale of the machine.
 const COLLATOR = new Intl.Collator('en');
 
@@ -86,22 +65,16 @@ function getPart(prefix: string) {
 }
 
 function createRouter(changes: ChangelogChange[]) {
-  const labeled = new Set(changes.flatMap(({ labels }) => getComponents(labels)));
-  const known = [...labeled, ...PUBLIC_PARTS];
+  const known = new Set(changes.flatMap(({ labels }) => getComponents(labels)));
 
   return ({ labels, title }: ChangelogChange) => {
-    const isForAllComponents = labels.includes(ALL_COMPONENTS_LABEL);
-    const ownLabels = isForAllComponents ? [] : getComponents(labels);
-    // A change to all components still goes to the component its prefix names, but only to a
-    // section the release already has for it.
-    const candidates = isForAllComponents ? labeled : known;
+    // A change to all components still goes to the component its prefix names, if any.
+    const labeled = labels.includes(ALL_COMPONENTS_LABEL) ? [] : getComponents(labels);
 
     const components =
-      ownLabels.length > 0
-        ? ownLabels
-        : parseTitle(title).prefixes.flatMap(
-            (prefix) => matchPrefix(getPart(prefix), candidates) ?? [],
-          );
+      labeled.length > 0
+        ? labeled
+        : parseTitle(title).prefixes.flatMap((prefix) => matchPrefix(getPart(prefix), known) ?? []);
 
     return components.length > 0 ? components.map(getHeading) : GENERAL_CHANGES;
   };

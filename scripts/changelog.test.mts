@@ -52,10 +52,15 @@ function createData(changes: ChangeFixture[]): ChangelogData {
 describe('renderChangelog', () => {
   it('puts an unlabeled change in the section of the component its prefix names', () => {
     const view = renderChangelog(
-      createData([{ number: 100, title: '[radio] Fix keyboard navigation' }]),
+      createData([
+        { number: 100, title: '[radio] Fix keyboard navigation' },
+        { number: 101, title: '[radio group] Fix focus', labels: ['component: radio group'] },
+      ]),
     );
 
-    expect(view).toContain('### Radio Group\n\n- Fix keyboard navigation (#100) by @alice');
+    expect(view).toContain(
+      '### Radio Group\n\n- Fix keyboard navigation (#100) by @alice\n- Fix focus (#101) by @alice',
+    );
     expect(view).not.toContain('### General changes');
   });
 
