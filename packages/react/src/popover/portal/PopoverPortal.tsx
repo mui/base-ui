@@ -19,9 +19,9 @@ export const PopoverPortal = React.forwardRef(function PopoverPortal(
   const { keepMounted = false, ...portalProps } = props;
 
   const store = usePopoverRootContext();
-  const mounted = store.useState('mounted');
+  const openOrMounted = store.useState('openOrMounted');
 
-  const shouldRender = mounted || keepMounted;
+  const shouldRender = openOrMounted || keepMounted;
   if (!shouldRender) {
     return null;
   }

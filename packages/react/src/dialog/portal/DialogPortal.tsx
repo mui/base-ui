@@ -21,11 +21,11 @@ export const DialogPortal = React.forwardRef(function DialogPortal(
   const { keepMounted = false, ...portalProps } = props;
 
   const store = useDialogRootContext();
-  const mounted = store.useState('mounted');
+  const openOrMounted = store.useState('openOrMounted');
   const modal = store.useState('modal');
   const open = store.useState('open');
 
-  const shouldRender = mounted || keepMounted;
+  const shouldRender = openOrMounted || keepMounted;
   if (!shouldRender) {
     return null;
   }
@@ -33,7 +33,7 @@ export const DialogPortal = React.forwardRef(function DialogPortal(
   return (
     <DialogPortalContext.Provider value={keepMounted}>
       <FloatingPortal ref={forwardedRef} {...portalProps}>
-        {mounted && modal === true && (
+        {openOrMounted && modal === true && (
           <InternalBackdrop ref={store.context.internalBackdropRef} inert={inertValue(!open)} />
         )}
         {props.children}

@@ -19,9 +19,7 @@ export const PreviewCardPortal = React.forwardRef(function PreviewCardPortal(
   const { keepMounted = false, ...portalProps } = props;
 
   const store = usePreviewCardRootContext();
-  const mounted = store.useState('mounted');
-
-  const shouldRender = mounted || keepMounted;
+  const shouldRender = store.useState('openOrMounted') || keepMounted;
   if (!shouldRender) {
     return null;
   }
