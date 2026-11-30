@@ -1,7 +1,7 @@
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
 import { describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils';
+import { act, fireEvent, screen, waitFor, within } from '@mui/internal-test-utils';
 import { createRenderer, isJSDOM, waitSingleFrame } from '#test-utils';
 import { CheckboxGroup } from '../checkbox-group';
 import { DirectionProvider } from '../direction-provider';
@@ -49,7 +49,7 @@ function TestTree(props: {
         {(item: Item) => (
           <TreeGrid.Row itemId={item.id} data-testid={`row-${item.id}`}>
             <TreeGrid.Cell>
-              <TreeGrid.RowExpansionTrigger />
+              <TreeGrid.RowExpansionTrigger data-testid={`trigger-${item.id}`} />
               <TreeGrid.RowCheckbox data-testid={`checkbox-${item.id}`}>
                 <TreeGrid.RowCheckboxIndicator />
               </TreeGrid.RowCheckbox>
@@ -129,18 +129,34 @@ function press(element: HTMLElement, key: string) {
 }
 
 describe('Tree', () => {
-  it('exposes the expansion trigger without adding it to the controls', async () => {
-    await render(<TestTree />);
+  it('keeps the expansion trigger out of the cell name while it toggles the row', async () => {
+    await render(
+      <TreeGrid.Root items={ITEMS}>
+        <TreeGrid.Table aria-label="Files">
+          {(item: Item) => (
+            <TreeGrid.Row itemId={item.id} data-testid={`row-${item.id}`}>
+              <TreeGrid.Cell>
+                <TreeGrid.RowExpansionTrigger data-testid={`trigger-${item.id}`} />
+                {item.label}
+              </TreeGrid.Cell>
+            </TreeGrid.Row>
+          )}
+        </TreeGrid.Table>
+      </TreeGrid.Root>,
+    );
 
-    const trigger = screen.getByRole('button', { name: 'Expand Documents' });
+    const trigger = screen.getByTestId('trigger-documents');
+    const row = screen.getByTestId('row-documents');
+    // Hidden rather than labelled: a label would name the cell "Expand Documents Documents".
+    expect(trigger).toHaveAttribute('aria-hidden', 'true');
     expect(trigger).toHaveAttribute('tabindex', '-1');
+    expect(within(row).getByRole('gridcell')).toHaveAccessibleName('Documents');
+    expect(row).toHaveAttribute('aria-expanded', 'false');
 
     fireEvent.click(trigger);
 
-    expect(trigger).toHaveAccessibleName('Collapse Documents');
-    // The row carries the state; the trigger's label already names the action.
-    expect(trigger).not.toHaveAttribute('aria-expanded');
-    expect(screen.getByTestId('row-documents')).toHaveAttribute('aria-expanded', 'true');
+    expect(row).toHaveAttribute('aria-expanded', 'true');
+    expect(within(row).getByRole('gridcell')).toHaveAccessibleName('Documents');
   });
 
   it('lets aria-label replace the built-in control names', async () => {
@@ -151,14 +167,6 @@ describe('Tree', () => {
             <TreeGrid.Row itemId={item.id}>
               <TreeGrid.Cell>
                 <TreeGrid.RowCheckbox aria-label={`Sélectionner ${item.label}`} />
-                <TreeGrid.RowExpansionTrigger
-                  render={(props, state) => (
-                    <button
-                      {...props}
-                      aria-label={`${state.expanded ? 'Réduire' : 'Développer'} ${item.label}`}
-                    />
-                  )}
-                />
                 {item.label}
               </TreeGrid.Cell>
             </TreeGrid.Row>
@@ -167,11 +175,7 @@ describe('Tree', () => {
       </TreeGrid.Root>,
     );
 
-    const trigger = screen.getByRole('button', { name: 'Développer Documents' });
     expect(screen.getByRole('checkbox', { name: 'Sélectionner Documents' })).toBeInTheDocument();
-
-    fireEvent.click(trigger);
-    expect(trigger).toHaveAccessibleName('Réduire Documents');
   });
 
   it('reports pointer focus on an item control with the pointer reason', async () => {
@@ -199,7 +203,7 @@ describe('Tree', () => {
     );
 
     const checkbox = screen.getByTestId('checkbox-documents');
-    const trigger = screen.getByRole('button', { name: 'Collapse Documents' });
+    const trigger = screen.getByTestId('trigger-documents');
     act(() => checkbox.focus());
     onItemHighlighted.mockClear();
 
@@ -1746,12 +1750,10 @@ describe('Tree', () => {
 
     const { rerender } = await render(<Example label="Documents" />);
     expect(screen.getByRole('row')).toHaveAccessibleName('Documents');
-    expect(screen.getByRole('button')).toHaveAccessibleName('Expand Documents');
     expect(screen.getByRole('checkbox')).toHaveAccessibleName('Select Documents');
 
     await rerender(<Example label="Docs" />);
     expect(screen.getByRole('row')).toHaveAccessibleName('Docs');
-    expect(screen.getByRole('button')).toHaveAccessibleName('Expand Docs');
     expect(screen.getByRole('checkbox')).toHaveAccessibleName('Select Docs');
   });
 

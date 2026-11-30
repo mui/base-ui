@@ -866,6 +866,8 @@ Alt-click (Option-click on macOS) toggles its descendants too.
 Renders a `<button>` element when the item can be expanded.
 In a link item, renders a `<span>` that only handles clicks, since a link
 can't contain a button. Keyboard users expand the item with the arrow keys.
+In a tree grid, it's hidden from assistive technology, since its label would
+become part of the cell's name. The row announces whether it's expanded.
 
 **ItemExpansionTrigger Props:**
 

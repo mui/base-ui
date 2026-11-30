@@ -16,6 +16,8 @@ import { expansionMapping } from '../utils/stateAttributesMapping';
  * Renders a `<button>` element when the item can be expanded.
  * In a link item, renders a `<span>` that only handles clicks, since a link
  * can't contain a button. Keyboard users expand the item with the arrow keys.
+ * In a tree grid, it's hidden from assistive technology, since its label would
+ * become part of the cell's name. The row announces whether it's expanded.
  *
  * Documentation: [Base UI Tree](https://base-ui.com/react/components/tree)
  */
@@ -80,7 +82,12 @@ export const TreeItemExpansionTrigger = fastComponentRef(function TreeItemExpans
 
   // The label names what a press does, and the row carries `aria-expanded`.
   // Setting it here too would announce the state twice: "Collapse Documents, expanded".
-  const ariaLabel = expanded ? `Collapse ${label}` : `Expand ${label}`;
+  // A grid cell takes its name from its content, so the label would make it "Expand Documents
+  // Documents". The grid hides the trigger instead, since it never takes focus.
+  const nameProps =
+    store.grid === undefined
+      ? { 'aria-label': expanded ? `Collapse ${label}` : `Expand ${label}` }
+      : { 'aria-hidden': true };
 
   // A link can't contain a button, so inside one the trigger is a plain `<span>`
   // with no role or name, as in the WAI-ARIA navigation tree example. Screen readers
@@ -91,9 +98,7 @@ export const TreeItemExpansionTrigger = fastComponentRef(function TreeItemExpans
     state,
     ref: inLink ? forwardedRef : [forwardedRef, buttonRef],
     props: [
-      inLink
-        ? pressProps
-        : getButtonProps({ 'aria-label': ariaLabel, tabIndex: -1, ...pressProps }),
+      inLink ? pressProps : getButtonProps({ ...nameProps, tabIndex: -1, ...pressProps }),
       elementProps,
     ],
     stateAttributesMapping: expansionMapping,
