@@ -1,4 +1,4 @@
-import { describe, expect, it, onTestFinished } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { flushMicrotasks } from '@mui/internal-test-utils';
 import { getPendingViewTransitionReady } from './getPendingViewTransitionReady';
 
@@ -29,6 +29,46 @@ function createElementInIframe() {
     iframeDocument,
     element: iframeDocument.body.appendChild(iframeDocument.createElement('div')),
   };
+}
+
+/**
+ * Mocks a browser that supports view transitions and the `:active-view-transition` selector, but
+ * not `document.activeViewTransition`.
+ */
+function mockSelectorOnlyViewTransition() {
+  const state = { active: true, animations: [] as Animation[] };
+  if (!('startViewTransition' in document)) {
+    Object.defineProperty(document, 'startViewTransition', {
+      configurable: true,
+      value: () => {},
+    });
+    onTestFinished(() => {
+      Reflect.deleteProperty(document, 'startViewTransition');
+    });
+  }
+  const root = document.documentElement;
+  const matches = root.matches.bind(root);
+  vi.spyOn(root, 'matches').mockImplementation((selector) =>
+    selector === ':active-view-transition' ? state.active : matches(selector),
+  );
+  Object.defineProperty(root, 'getAnimations', {
+    configurable: true,
+    value: () => state.animations,
+  });
+  onTestFinished(() => {
+    Reflect.deleteProperty(root, 'getAnimations');
+  });
+  return state;
+}
+
+function createViewTransitionAnimation() {
+  return { effect: { pseudoElement: '::view-transition-group(root)' } } as unknown as Animation;
+}
+
+function waitForFrame() {
+  return new Promise<void>((resolve) => {
+    requestAnimationFrame(() => resolve());
+  });
 }
 
 describe('getPendingViewTransitionReady', () => {
@@ -77,5 +117,50 @@ describe('getPendingViewTransitionReady', () => {
 
     expect(getPendingViewTransitionReady(element)).toBeInstanceOf(Promise);
     expect(getPendingViewTransitionReady(document.body)).toBe(null);
+  });
+
+  describe('without document.activeViewTransition', () => {
+    it('returns null without an active view transition', () => {
+      const state = mockSelectorOnlyViewTransition();
+      state.active = false;
+
+      expect(getPendingViewTransitionReady(document.body)).toBe(null);
+    });
+
+    it('returns a promise until the view transition animations start', async () => {
+      const state = mockSelectorOnlyViewTransition();
+      let settled = false;
+      const pendingReady = getPendingViewTransitionReady(document.body);
+      pendingReady?.then(() => {
+        settled = true;
+      });
+      expect(pendingReady).toBeInstanceOf(Promise);
+
+      await waitForFrame();
+      expect(settled).toBe(false);
+
+      state.animations = [createViewTransitionAnimation()];
+      await pendingReady;
+
+      expect(getPendingViewTransitionReady(document.body)).toBe(null);
+    });
+
+    it('settles when the view transition ends before it is ready', async () => {
+      const state = mockSelectorOnlyViewTransition();
+      let settled = false;
+      const pendingReady = getPendingViewTransitionReady(document.body);
+      pendingReady?.then(() => {
+        settled = true;
+      });
+      expect(pendingReady).toBeInstanceOf(Promise);
+
+      await waitForFrame();
+      expect(settled).toBe(false);
+
+      state.active = false;
+      await pendingReady;
+
+      expect(getPendingViewTransitionReady(document.body)).toBe(null);
+    });
   });
 });

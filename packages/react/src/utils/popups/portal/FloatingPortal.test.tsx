@@ -1,4 +1,4 @@
-import { describe, expect, test, vi } from 'vitest';
+import { describe, expect, onTestFinished, test, vi } from 'vitest';
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
 import {
@@ -229,6 +229,46 @@ describe.each([
       expect(container).toContainElement(screen.getByTestId('content'));
       // The portal must never mount in the fallback container, even temporarily.
       expect(parents).toEqual(new Set([container]));
+    },
+  );
+
+  test.each([
+    { name: 'an ancestor ref', ancestor: true },
+    { name: 'a later sibling ref', ancestor: false },
+  ])(
+    'mounts inside $name without waiting for a preparing view transition',
+    async ({ ancestor }) => {
+      // `ready` never settles, so a portal that waits for it never mounts.
+      Object.defineProperty(document, 'activeViewTransition', {
+        configurable: true,
+        value: { ready: new Promise(() => {}) },
+      });
+      onTestFinished(() => {
+        Reflect.deleteProperty(document, 'activeViewTransition');
+      });
+
+      function Test() {
+        const container = React.useRef<HTMLDivElement>(null);
+        const content = (
+          <Portal container={container}>
+            <div data-testid="content" />
+          </Portal>
+        );
+        return ancestor ? (
+          <div ref={container} data-testid="container">
+            {content}
+          </div>
+        ) : (
+          <React.Fragment>
+            {content}
+            <div ref={container} data-testid="container" />
+          </React.Fragment>
+        );
+      }
+
+      await renderPortal(<Test />, { strict: false });
+
+      expect(screen.getByTestId('container')).toContainElement(screen.queryByTestId('content'));
     },
   );
 

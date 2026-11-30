@@ -9,9 +9,10 @@ import { getPendingViewTransitionReady } from './getPendingViewTransitionReady';
  * commit: https://github.com/mui/base-ui/issues/5481
  * A callback runs before the React updates of earlier callbacks in its batch commit, so callers
  * that read DOM or state another caller can change need their own queue.
- * While a view transition prepares, the flush waits until it is ready, since React skips a view
- * transition that `flushSync` interrupts. Pass the element a callback updates so a transition in
- * its document is found too.
+ * While a view transition prepares, a flush with an element waits until it is ready, since React
+ * skips a view transition that `flushSync` interrupts. Pass the element a callback updates, such as
+ * an animated popup. Omit it for updates that must commit before the transition captures the new
+ * state, such as mounting a portal.
  */
 export function createFlushBeforePaint() {
   type PendingCallback = { callback: () => void; element: Element | undefined };
@@ -32,7 +33,9 @@ export function createFlushBeforePaint() {
         };
 
         const pendingReady = callbacks
-          .map(({ element: callbackElement }) => getPendingViewTransitionReady(callbackElement))
+          .map(({ element: callbackElement }) =>
+            callbackElement ? getPendingViewTransitionReady(callbackElement) : null,
+          )
           .filter((promise) => promise != null);
         if (pendingReady.length > 0) {
           Promise.all(pendingReady).then(flush);
