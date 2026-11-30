@@ -1,5 +1,5 @@
 'use client';
-import * as React from 'react';
+import type * as React from 'react';
 import { MenuRootInternal } from '../root/MenuRoot';
 import type { MenuRoot } from '../root/MenuRoot';
 import type { MenuFilterProviderOptions } from '../filter-provider/MenuFilterProviderOptions';
