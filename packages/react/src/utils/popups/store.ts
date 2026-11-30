@@ -4,7 +4,8 @@ import { ReactStore } from '@base-ui/utils/store';
 import { EMPTY_OBJECT } from '@base-ui/utils/empty';
 import { createEventEmitter } from './createEventEmitter';
 import { dispatchOpenChange } from './floating-root/dispatchOpenChange';
-import type { PopupEvents, PopupInteractionContext, ReferenceType } from './types';
+import type { PopupEventMap, PopupEvents, PopupInteractionContext, ReferenceType } from './types';
+import type { PopupTreeRegistry } from './tree/PopupTreeRegistry';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
 import { PopupTriggerMap } from './popupTriggerMap';
 import type { HTMLProps } from '../../internals/types';
@@ -42,6 +43,18 @@ export type PopupStoreState<Payload> = {
    * Number of trigger elements currently registered for this popup.
    */
   triggerCount: number;
+  /**
+   * The popup tree the popup belongs to or reads, if any.
+   */
+  popupTree: PopupTreeRegistry | null;
+  /**
+   * The id of the popup's own node in its popup tree. Only tree members have one.
+   */
+  popupNodeId: string | undefined;
+  /**
+   * The id of the node the popup is nested in, if any.
+   */
+  popupParentNodeId: string | null;
   /**
    * Whether to prevent unmounting the popup when closed.
    * Useful for interacting with JS animation libraries that control unmounting themselves.
@@ -124,6 +137,9 @@ export function createInitialPopupStoreState<Payload>(
     transitionStatus: undefined,
     defaultPopupId,
     triggerCount: 0,
+    popupTree: null,
+    popupNodeId: undefined,
+    popupParentNodeId: null,
     preventUnmountingOnClose: false,
     payload: undefined,
     activeTriggerId: null,
@@ -163,10 +179,6 @@ export type PopupStoreContext<ChangeEventDetails> = PopupInteractionContext & {
    * Internal events for the interaction hooks, such as `openchange`.
    */
   readonly events: PopupEvents;
-  /**
-   * Whether the popup has a parent in the floating tree.
-   */
-  nested: boolean;
 };
 
 /**
@@ -178,8 +190,7 @@ export function createPopupStoreContext() {
     triggerElements: new PopupTriggerMap(),
     onOpenChange: undefined,
     onOpenChangeComplete: undefined,
-    events: createEventEmitter(),
-    nested: false,
+    events: createEventEmitter<PopupEventMap>(),
   };
 }
 
@@ -225,6 +236,9 @@ export const popupStoreSelectors = {
   transitionStatus: (state: S) =>
     openSelector(state) && !state.mounted ? 'starting' : state.transitionStatus,
   triggerCount: (state: S) => state.triggerCount,
+  popupTree: (state: S) => state.popupTree,
+  popupNodeId: (state: S) => state.popupNodeId,
+  popupParentNodeId: (state: S) => state.popupParentNodeId,
   preventUnmountingOnClose: (state: S) => state.preventUnmountingOnClose,
   payload: (state: S) => state.payload,
 
@@ -402,6 +416,9 @@ export abstract class BasePopupStore<
   // Replaced on every open, so a close can tell whether the popup has opened again since.
   private openSession = {};
 
+  // The `open` prop the store last applied, starting with the one it was created with.
+  private appliedOpenProp = this.state.openProp;
+
   override setState(newState: Readonly<State>): void {
     // A request or an `open` prop that opens the popup starts a new open session. An open request
     // a controlled `open` prop hasn't applied doesn't, so a close waiting on the parent keeps its
@@ -440,7 +457,7 @@ export abstract class BasePopupStore<
     // is dropped only when both are closed. A hover open may still be pending, so the hover
     // interaction hears about the dropped close to cancel it.
     if (!nextOpen && !this.state.open && !this.state.openProp) {
-      this.context.events.emit('droppedclose');
+      this.context.events.emit('droppedClose', undefined);
       return;
     }
 
@@ -533,6 +550,33 @@ export abstract class BasePopupStore<
   }
 
   /**
+   * Applies the controlled `open` prop. A prop that matches the last request is the parent
+   * accepting it, so what the request committed stays. Any other change of the prop comes from the
+   * parent alone: it drops the request and what the store keeps about it, such as why its
+   * transition is instant. The prop a popup mounts with is not a change.
+   */
+  applyOpenProp(openProp: boolean | undefined): void {
+    const changed = openProp !== this.appliedOpenProp;
+    this.appliedOpenProp = openProp;
+
+    if (openProp === undefined || openProp === this.state.open) {
+      return;
+    }
+
+    this.update({
+      ...(changed ? this.prepareOpenPropChange() : undefined),
+      ...(openProp ? undefined : { open: false }),
+    } as Pick<State, keyof State>);
+  }
+
+  /**
+   * Returns the state to reset when the `open` prop changes the popup without a matching request.
+   */
+  protected prepareOpenPropChange(): PopupOpenChangeState<State> {
+    return {};
+  }
+
+  /**
    * Returns whether to commit an open change synchronously. Hover changes are, so
    * `node.getAnimations()` sees the new state.
    */
@@ -587,6 +631,36 @@ export function getHoverPopupInstantType(
     return { instantType: undefined };
   }
   return {};
+}
+
+/**
+ * Whether a press comes from the keyboard or assistive technology. Those produce `detail === 0`
+ * clicks, while mouse-gesture clicks (including the drag-release click a menu item synthesizes)
+ * carry `detail >= 1`.
+ */
+export function isKeyboardClick(reason: string | null, event: Event | undefined): boolean {
+  return (
+    (reason === REASONS.triggerPress || reason === REASONS.itemPress) &&
+    (event as MouseEvent | undefined)?.detail === 0
+  );
+}
+
+/**
+ * The `instantType` of a popup that opens on press, such as a menu or a select. A keyboard press on
+ * the trigger or an item and a close with Escape skip the transition.
+ */
+export function getPressPopupInstantType(
+  nextOpen: boolean,
+  reason: string | null,
+  event: Event | undefined,
+): 'click' | 'dismiss' | undefined {
+  if (isKeyboardClick(reason, event)) {
+    return 'click';
+  }
+  if (!nextOpen && (reason === REASONS.escapeKey || reason == null)) {
+    return 'dismiss';
+  }
+  return undefined;
 }
 
 /**
