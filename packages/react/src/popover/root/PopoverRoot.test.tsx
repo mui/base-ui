@@ -220,15 +220,21 @@ describe('<Popover.Root />', () => {
     });
 
     describe('with multiple triggers', () => {
-      function MultipleTriggersApp() {
+      function MultipleTriggersApp({
+        delay = 0,
+        onOpenChange,
+      }: {
+        delay?: number;
+        onOpenChange?: Popover.Root.Props<string>['onOpenChange'];
+      }) {
         return (
-          <Popover.Root<string>>
+          <Popover.Root<string> onOpenChange={onOpenChange}>
             {({ payload }) => (
               <React.Fragment>
-                <Popover.Trigger payload="A" openOnHover delay={0} closeDelay={0}>
+                <Popover.Trigger payload="A" openOnHover delay={delay} closeDelay={0}>
                   A
                 </Popover.Trigger>
-                <Popover.Trigger payload="B" openOnHover delay={0} closeDelay={0}>
+                <Popover.Trigger payload="B" openOnHover delay={delay} closeDelay={0}>
                   B
                 </Popover.Trigger>
                 <Popover.Portal>
@@ -278,6 +284,35 @@ describe('<Popover.Root />', () => {
         await flushMicrotasks();
 
         expect(screen.queryByRole('dialog')).toBe(null);
+      });
+
+      it('does not move back to a clicked trigger when its pending hover delay elapses after another trigger takes over', async () => {
+        const onOpenChange = vi.fn();
+        // Strict Mode cancels pending hover work when the popup mounts, which hides the stale timer.
+        await render(<MultipleTriggersApp delay={300} onOpenChange={onOpenChange} />, {
+          strict: false,
+        });
+        const triggerA = screen.getByRole('button', { name: 'A' });
+        const triggerB = screen.getByRole('button', { name: 'B' });
+
+        hoverOpen(triggerA);
+        clock.tick(100);
+        fireEvent.click(triggerA);
+        await flushMicrotasks();
+        expect(screen.queryByRole('dialog')).toHaveTextContent('Details for A');
+
+        leave(triggerA);
+        hoverOpen(triggerB);
+        await flushMicrotasks();
+        expect(screen.queryByRole('dialog')).toHaveTextContent('Details for B');
+        onOpenChange.mockClear();
+
+        // Past trigger A's original 300ms hover deadline, while the pointer is still over B.
+        clock.tick(300);
+        await flushMicrotasks();
+
+        expect(onOpenChange).not.toHaveBeenCalled();
+        expect(screen.queryByRole('dialog')).toHaveTextContent('Details for B');
       });
     });
   });
