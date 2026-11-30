@@ -129,15 +129,16 @@ function press(element: HTMLElement, key: string) {
 }
 
 describe('Tree', () => {
-  it('exposes the expansion trigger without adding it to the controls', async () => {
+  it('names the expansion trigger by its action and keeps it out of the controls', async () => {
     await render(<TestTree />);
 
-    const trigger = screen.getByRole('button', { name: 'Expand Documents' });
+    // Without the item's name, which the cell's own name already includes.
+    const trigger = screen.getByRole('button', { name: 'Expand' });
     expect(trigger).toHaveAttribute('tabindex', '-1');
 
     fireEvent.click(trigger);
 
-    expect(trigger).toHaveAccessibleName('Collapse Documents');
+    expect(trigger).toHaveAccessibleName('Collapse');
     // The row carries the state; the trigger's label already names the action.
     expect(trigger).not.toHaveAttribute('aria-expanded');
     expect(screen.getByTestId('row-documents')).toHaveAttribute('aria-expanded', 'true');
@@ -199,7 +200,7 @@ describe('Tree', () => {
     );
 
     const checkbox = screen.getByTestId('checkbox-documents');
-    const trigger = screen.getByRole('button', { name: 'Collapse Documents' });
+    const trigger = screen.getByRole('button', { name: 'Collapse' });
     act(() => checkbox.focus());
     onItemHighlighted.mockClear();
 
@@ -1746,12 +1747,10 @@ describe('Tree', () => {
 
     const { rerender } = await render(<Example label="Documents" />);
     expect(screen.getByRole('row')).toHaveAccessibleName('Documents');
-    expect(screen.getByRole('button')).toHaveAccessibleName('Expand Documents');
     expect(screen.getByRole('checkbox')).toHaveAccessibleName('Select Documents');
 
     await rerender(<Example label="Docs" />);
     expect(screen.getByRole('row')).toHaveAccessibleName('Docs');
-    expect(screen.getByRole('button')).toHaveAccessibleName('Expand Docs');
     expect(screen.getByRole('checkbox')).toHaveAccessibleName('Select Docs');
   });
 

@@ -80,7 +80,10 @@ export const TreeItemExpansionTrigger = fastComponentRef(function TreeItemExpans
 
   // The label names what a press does, and the row carries `aria-expanded`.
   // Setting it here too would announce the state twice: "Collapse Documents, expanded".
-  const ariaLabel = expanded ? `Collapse ${label}` : `Expand ${label}`;
+  const action = expanded ? 'Collapse' : 'Expand';
+  // A grid cell takes its name from its content, labels included, and the cell already shows
+  // the item's name. Repeating it here would make the cell "Expand Documents Documents".
+  const ariaLabel = store.grid === undefined ? `${action} ${label}` : action;
 
   // A link can't contain a button, so inside one the trigger is a plain `<span>`
   // with no role or name, as in the WAI-ARIA navigation tree example. Screen readers
