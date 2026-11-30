@@ -93,14 +93,22 @@ export function useUnmountAfterClose(parameters: UseUnmountAfterCloseParameters)
   const unmountRequestRef = React.useRef(0);
   const pendingUnmountRef = React.useRef<number | null>(null);
 
+  // Set when `unmount` runs during this render's commit before the effect below, for example from
+  // a descendant's layout effect. The committed `mounted` is stale then, and resyncing the mirror
+  // to it would let the close completion unmount a second time.
+  let unmountedInCommit = false;
+
   const unmount = () => {
+    unmountedInCommit = true;
     mountedRef.current = false;
     setMounted(false);
     onUnmount();
   };
 
   useIsoLayoutEffect(() => {
-    mountedRef.current = mounted;
+    if (!unmountedInCommit) {
+      mountedRef.current = mounted;
+    }
     if (pendingUnmountRef.current !== null && pendingUnmountRef.current <= unmountRequest) {
       pendingUnmountRef.current = null;
       if (!open && mounted) {
