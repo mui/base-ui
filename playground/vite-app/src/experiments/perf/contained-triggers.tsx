@@ -1,4 +1,4 @@
-import type * as React from 'react';
+import * as React from 'react';
 import { Menu } from '@base-ui/react/menu';
 import { Tooltip } from '@base-ui/react/tooltip';
 import { Popover } from '@base-ui/react/popover';

@@ -1,5 +1,5 @@
 'use client';
-import type * as React from 'react';
+import * as React from 'react';
 import { AriaCombobox } from './AriaCombobox';
 import type { AriaComboboxState } from './AriaCombobox';
 

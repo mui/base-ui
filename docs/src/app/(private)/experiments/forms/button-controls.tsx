@@ -92,7 +92,7 @@ function StickersRadioGroup() {
       <Field.Item className={styles.FieldItem}>
         <Field.Label
           className={styles.Label}
-          style={{ display: 'grid', rowGap: 0, gridTemplateColumns: 'min-content 1fr' }}
+          style={{ display: 'grid', gridRowGap: 0, gridTemplateColumns: 'min-content 1fr' }}
         >
           <Radio.Root value="interaction" className={styles.Radio}>
             <Radio.Indicator className={styles.Indicator} />
