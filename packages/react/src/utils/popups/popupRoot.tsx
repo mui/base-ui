@@ -6,7 +6,6 @@ import { useId } from '@base-ui/utils/useId';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
-import { SafeReact } from '@base-ui/utils/safeReact';
 import { usePopupParentNodeId, usePopupTree } from './tree/PopupTree';
 import { useUnmountAfterClose } from '../../internals/useUnmountAfterClose';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
@@ -500,11 +499,6 @@ export function useImplicitActiveTrigger<State extends PopupStoreState<unknown>>
   ]);
 }
 
-// TODO React 17: Use `React.startTransition` directly once React 17 support is removed. React 17
-// renders an update outside a batch synchronously, so a parent's response has always committed.
-const startTransition: (callback: () => void) => void =
-  SafeReact.startTransition ?? ((callback) => callback());
-
 /**
  * Manages the mounted state of the popup.
  * Sets up the transition status listeners and handles unmounting when needed.
@@ -573,12 +567,13 @@ function useOpenStateTransitions<State extends PopupStoreState<unknown>>(
       if (store.state.open) {
         store.update({ mounted: false, preventUnmountingOnClose: false });
         // The request may also have been ignored. A parent's response is already queued when
-        // `onOpenChange` returns, and a transition renders after it or, when the response is a
-        // transition too, with it (React 18), so finish the close in that render unless the
-        // reopen has committed by then.
+        // `onOpenChange` returns, and React renders it before or together with an update queued
+        // after it, so finish the close in that render unless the reopen has committed by then.
+        // The update is queued in a microtask, outside the `flushSync` the exit completion may run
+        // in, and outside a transition, which an unrelated pending transition could hold back.
         const check = {};
         pendingCloseCheckRef.current = check;
-        startTransition(() => setCloseCheck(check));
+        queueMicrotask(() => setCloseCheck(check));
         return;
       }
       completeClose();
@@ -599,6 +594,17 @@ function useOpenStateTransitions<State extends PopupStoreState<unknown>>(
       completeClose();
     }
   });
+
+  useIsoLayoutEffect(
+    () => () => {
+      // A Root that unmounts before the check renders still finishes the close.
+      if (pendingCloseCheckRef.current !== null) {
+        pendingCloseCheckRef.current = null;
+        completeClose();
+      }
+    },
+    [completeClose],
+  );
 
   // Seed the Root-owned store before parts subscribe, matching the hook's initial mounted state.
   // Otherwise, an initially open Root looks like a reopen until the layout effect syncs the store.

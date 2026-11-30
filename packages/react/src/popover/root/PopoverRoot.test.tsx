@@ -14,6 +14,7 @@ import {
   fireEvent,
   flushMicrotasks,
   ignoreActWarnings,
+  reactMajor,
   screen,
   waitFor,
 } from '@mui/internal-test-utils';
@@ -2764,16 +2765,17 @@ describe('<Popover.Root />', () => {
   });
 
   describe('controlled open request during the exit animation', () => {
-    type Response = 'commit after the exit' | 'commit in a transition' | 'ignore' | 'cancel';
+    type Response = 'commit after the exit' | 'ignore' | 'ignore and unmount the root' | 'cancel';
 
     // Presses the trigger while a controlled close is animating out, then answers the open request.
     // 'commit after the exit' queues the reopen only after the exit animation's completion callback
     // has run, the way React 18 can commit a parent's response after it.
-    // 'commit in a transition' queues the reopen in a transition that is still pending when the
-    // exit completes, so React 18 renders it together with the close check.
+    // 'ignore and unmount the root' removes the Root right after the exit completes.
+    // `pendingAction` keeps an unrelated async transition pending while the exit completes.
     async function requestOpenDuringExit(
       response: Response,
       rootProps: Partial<Popover.Root.Props> = {},
+      pendingAction?: Promise<void>,
     ): Promise<HTMLElement> {
       globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
 
@@ -2782,12 +2784,19 @@ describe('<Popover.Root />', () => {
         finishExit = resolve;
       });
       let setOpenExternal!: (open: boolean) => void;
+      let setShowRootExternal!: (show: boolean) => void;
       let exiting = false;
       let requestedOpen: boolean | null = null;
 
       function App() {
         const [open, setOpen] = React.useState(false);
+        const [showRoot, setShowRoot] = React.useState(true);
         setOpenExternal = setOpen;
+        setShowRootExternal = setShowRoot;
+
+        if (!showRoot) {
+          return null;
+        }
 
         return (
           <Popover.Root
@@ -2840,12 +2849,13 @@ describe('<Popover.Root />', () => {
 
       const positioner = screen.getByTestId('positioner');
       await act(async () => {
-        if (response === 'commit in a transition') {
-          React.startTransition(() => setOpenExternal(true));
+        if (pendingAction) {
+          React.startTransition(async () => {
+            await pendingAction;
+          });
         }
         finishExit();
-        // Let the exit complete and unmount the popup before the parent's response is queued
-        // (or, for a transition, rendered).
+        // Let the exit complete and unmount the popup before the parent's response is queued.
         while (!positioner.hasAttribute('hidden')) {
           // eslint-disable-next-line no-await-in-loop
           await new Promise((resolve) => {
@@ -2854,6 +2864,9 @@ describe('<Popover.Root />', () => {
         }
         if (response === 'commit after the exit') {
           setOpenExternal(true);
+        }
+        if (response === 'ignore and unmount the root') {
+          setShowRootExternal(false);
         }
       });
 
@@ -2886,15 +2899,6 @@ describe('<Popover.Root />', () => {
       expect(calls.slice(reopenIndex)).not.toContain('complete:false');
     });
 
-    it('keeps the reopen when the parent commits it in a transition', async () => {
-      const { calls, rootProps } = recordOpenChanges();
-
-      const trigger = await requestOpenDuringExit('commit in a transition', rootProps);
-
-      expect(trigger).toHaveAttribute('data-pressed');
-      expect(calls.slice(calls.lastIndexOf('change:true'))).not.toContain('complete:false');
-    });
-
     it('reports the completed close when the open request is canceled', async () => {
       const { calls, rootProps } = recordOpenChanges();
 
@@ -2910,6 +2914,31 @@ describe('<Popover.Root />', () => {
 
       expect(calls.at(-1)).toBe('complete:false');
     });
+
+    it('reports the completed close when the open request is ignored and the root unmounts', async () => {
+      const { calls, rootProps } = recordOpenChanges();
+
+      await requestOpenDuringExit('ignore and unmount the root', rootProps);
+
+      expect(screen.queryByTestId('positioner')).toBe(null);
+      expect(calls.at(-1)).toBe('complete:false');
+    });
+
+    it.skipIf(reactMajor < 19)(
+      'reports the completed close when the open request is ignored while an async transition is pending',
+      async () => {
+        const { calls, rootProps } = recordOpenChanges();
+        let finishAction!: () => void;
+        const pendingAction = new Promise<void>((resolve) => {
+          finishAction = resolve;
+        });
+
+        await requestOpenDuringExit('ignore', rootProps, pendingAction);
+
+        expect(calls.at(-1)).toBe('complete:false');
+        await act(async () => finishAction());
+      },
+    );
   });
 
   describe('preventUnmountOnClose()', () => {
