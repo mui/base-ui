@@ -573,8 +573,9 @@ function useOpenStateTransitions<State extends PopupStoreState<unknown>>(
       if (store.state.open) {
         store.update({ mounted: false, preventUnmountingOnClose: false });
         // The request may also have been ignored. A parent's response is already queued when
-        // `onOpenChange` returns, and a transition renders after it, so finish the close in that
-        // render unless the reopen has committed by then.
+        // `onOpenChange` returns, and a transition renders after it or, when the response is a
+        // transition too, with it (React 18), so finish the close in that render unless the
+        // reopen has committed by then.
         const check = {};
         pendingCloseCheckRef.current = check;
         startTransition(() => setCloseCheck(check));
