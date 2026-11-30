@@ -38,7 +38,7 @@ function createChange({
   };
 }
 
-function createData(changes: ChangeFixture[]): ChangelogData {
+function createData(changes: ChangeFixture[], reverted: ChangeFixture[] = []): ChangelogData {
   return {
     repository: { owner: 'mui', repo: 'base-ui' },
     previous: { ref: 'v1.0.0', sha: 'a'.repeat(40) },
@@ -46,6 +46,7 @@ function createData(changes: ChangeFixture[]): ChangelogData {
     version: '1.1.0',
     date: '2026-01-02T00:00:00.000Z',
     changes: changes.map(createChange),
+    reverted: reverted.map(createChange),
     packages: [],
   };
 }
@@ -99,47 +100,34 @@ describe('renderChangelog', () => {
     );
   });
 
-  it('leaves out a change and its revert', () => {
+  it('leaves out the changes a revert in the release undid and credits their authors', () => {
     const view = renderChangelog(
-      createData([
-        { number: 100, title: '[tabs] Add orientation', labels: ['component: tabs'] },
-        {
-          number: 101,
-          title: 'Revert "[tabs] Add orientation"',
-          labels: ['component: tabs'],
-          body: 'Reverts #100',
-        },
-        { number: 102, title: '[tabs] Fix indicator', labels: ['component: tabs'] },
-      ]),
+      createData(
+        [{ number: 102, title: '[tabs] Fix indicator', labels: ['component: tabs'] }],
+        [
+          {
+            number: 100,
+            title: '[tabs] Add orientation',
+            labels: ['component: tabs'],
+            login: 'bob',
+          },
+          {
+            number: 101,
+            title: 'Revert "[tabs] Add orientation"',
+            labels: ['component: tabs'],
+            body: 'Reverts #100',
+            login: 'carol',
+          },
+        ],
+      ),
     );
 
-    expect(view).toContain('- Fix indicator (#102)');
+    expect(view).toContain('### Tabs\n\n- Fix indicator (#102) by @alice');
     expect(view).not.toContain('#100');
     expect(view).not.toContain('#101');
-  });
-
-  it('lists a change whose revert was reverted', () => {
-    const view = renderChangelog(
-      createData([
-        { number: 100, title: '[tabs] Add orientation', labels: ['component: tabs'] },
-        {
-          number: 101,
-          title: 'Revert "[tabs] Add orientation"',
-          labels: ['component: tabs'],
-          body: 'Reverts #100',
-        },
-        {
-          number: 102,
-          title: 'Revert "Revert "[tabs] Add orientation""',
-          labels: ['component: tabs'],
-          body: 'Reverts #101',
-        },
-      ]),
+    expect(view).toContain(
+      'All contributors of this release in alphabetical order: @alice, @bob, @carol',
     );
-
-    expect(view).toContain('### Tabs\n\n- Add orientation (#100) by @alice');
-    expect(view).not.toContain('#101');
-    expect(view).not.toContain('#102');
   });
 
   it('credits the author of a change it leaves out', () => {
@@ -160,7 +148,7 @@ describe('renderDocsPage', () => {
     {
       name: 'a less-than sign and braces',
       title: 'Fix error about `props.ref` access in React <=18 {sometimes}',
-      text: 'Fix error about `props.ref` access in React &lt;=18 \\{sometimes\\}',
+      text: 'Fix error about `props.ref` access in React &lt;=18 &#123;sometimes}',
     },
     {
       name: 'a tag in a code span',
