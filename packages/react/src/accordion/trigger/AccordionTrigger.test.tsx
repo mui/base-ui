@@ -35,6 +35,21 @@ describe('<Accordion.Trigger />', () => {
     expect(trigger).not.toHaveAttribute('aria-disabled');
   });
 
+  it('adds data-disabled when only the trigger is disabled', async () => {
+    await render(
+      <Accordion.Root>
+        <Accordion.Item>
+          <Accordion.Header>
+            <Accordion.Trigger disabled>Trigger</Accordion.Trigger>
+          </Accordion.Header>
+          <Accordion.Panel>Panel</Accordion.Panel>
+        </Accordion.Item>
+      </Accordion.Root>,
+    );
+
+    expect(screen.getByRole('button', { name: 'Trigger' })).toHaveAttribute('data-disabled');
+  });
+
   it('removes a disabled non-native trigger from the tab order', async () => {
     const { user } = await render(
       <Accordion.Root>
@@ -134,5 +149,39 @@ describe('<Accordion.Trigger />', () => {
     const trigger = screen.getByRole('button', { name: 'header a' });
     expect(trigger).toHaveAttribute('data-panel-open');
     expect(trigger).not.toHaveAttribute('data-open');
+  });
+
+  describe('prop: render', () => {
+    it('labels the panel with the id of the render element', async () => {
+      await render(
+        <Accordion.Root defaultValue={['one']}>
+          <Accordion.Item value="one">
+            <Accordion.Header>
+              <Accordion.Trigger render={<button id="custom" />}>Trigger</Accordion.Trigger>
+            </Accordion.Header>
+            <Accordion.Panel>Panel</Accordion.Panel>
+          </Accordion.Item>
+        </Accordion.Root>,
+      );
+
+      expect(screen.getByRole('button', { name: 'Trigger' })).toHaveAttribute('id', 'custom');
+      expect(screen.getByText('Panel')).toHaveAttribute('aria-labelledby', 'custom');
+    });
+
+    it('does not reference a missing id when the render element removes it', async () => {
+      await render(
+        <Accordion.Root defaultValue={['one']}>
+          <Accordion.Item value="one">
+            <Accordion.Header>
+              <Accordion.Trigger render={<button id={undefined} />}>Trigger</Accordion.Trigger>
+            </Accordion.Header>
+            <Accordion.Panel>Panel</Accordion.Panel>
+          </Accordion.Item>
+        </Accordion.Root>,
+      );
+
+      expect(screen.getByRole('button', { name: 'Trigger' })).not.toHaveAttribute('id');
+      expect(screen.getByText('Panel')).not.toHaveAttribute('aria-labelledby');
+    });
   });
 });

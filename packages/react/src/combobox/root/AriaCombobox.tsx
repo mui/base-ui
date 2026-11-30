@@ -6,7 +6,7 @@ import { useOnFirstRender } from '@base-ui/utils/useOnFirstRender';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useMergedRefs } from '@base-ui/utils/useMergedRefs';
 import { useValueAsRef } from '@base-ui/utils/useValueAsRef';
-import { visuallyHidden, visuallyHiddenInput } from '@base-ui/utils/visuallyHidden';
+import { visuallyHiddenInput, visuallyHiddenInputPinned } from '@base-ui/utils/visuallyHidden';
 import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
 import { EMPTY_ARRAY, EMPTY_OBJECT } from '@base-ui/utils/empty';
 import { activeElement, closest, contains, getTarget } from '@base-ui/utils/shadowDom';
@@ -70,6 +70,7 @@ import {
 } from '../../internals/itemEquality';
 import { INITIAL_LAST_HIGHLIGHT, NO_ACTIVE_VALUE } from './utils/constants';
 import { useDirection } from '../../internals/direction-context/DirectionContext';
+import { handleHiddenInputInvalid } from '../../internals/handleHiddenInputInvalid';
 import { findCollectionItem } from '../items/itemCollection';
 import type { ComboboxItemCollection, ItemCollection } from '../items/itemCollection';
 
@@ -1315,6 +1316,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
   // An inline list is permanently expanded (see `ComboboxStore.interactions`).
   const expanded = open || inline;
   const ariaExpanded = expanded ? 'true' : 'false';
+  const ariaControls = expanded ? listElement?.id : undefined;
 
   const role: ElementProps = React.useMemo(() => {
     const isPlainInput = inputElement?.tagName === 'INPUT';
@@ -1338,7 +1340,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
       reference.role = 'combobox';
       reference['aria-expanded'] = ariaExpanded;
       reference['aria-haspopup'] = ariaHasPopup;
-      reference['aria-controls'] = expanded ? listElement?.id : undefined;
+      reference['aria-controls'] = ariaControls;
       // `readOnly` accepts no input, so no completion of any kind is offered.
       reference['aria-autocomplete'] = readOnly ? 'none' : autoComplete;
     }
@@ -1347,7 +1349,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
       reference,
       floating: { role: 'presentation' },
     };
-  }, [inputElement, expanded, ariaExpanded, ariaHasPopup, listElement?.id, autoComplete, readOnly]);
+  }, [inputElement, expanded, ariaExpanded, ariaHasPopup, ariaControls, autoComplete, readOnly]);
 
   // `readOnly` locks the value, not the interaction: the popup opens and can be browsed.
   // Value changes stay blocked in `ComboboxItem`, `ComboboxInput`'s keydown, `ComboboxTrigger`'s
@@ -1670,7 +1672,8 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
         readOnly={readOnly}
         value={serializedValue}
         ref={hiddenInputRef}
-        style={hiddenInputName ? visuallyHiddenInput : visuallyHidden}
+        style={hiddenInputName ? visuallyHiddenInput : visuallyHiddenInputPinned}
+        onInvalid={handleHiddenInputInvalid}
         tabIndex={-1}
         aria-hidden
         suppressHydrationWarning

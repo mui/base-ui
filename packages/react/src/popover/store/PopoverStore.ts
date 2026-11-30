@@ -15,6 +15,7 @@ import {
   BasePopupStore,
   createInitialPopupStoreState,
   createPopupStoreContext,
+  getPressPopupInstantType,
   popupStoreSelectors,
 } from '../../utils/popups/store';
 import { PATIENT_CLICK_THRESHOLD } from '../../internals/constants';
@@ -108,22 +109,10 @@ export class PopoverStore<Payload> extends BasePopupStore<
     );
   }
 
-  protected getCloseTrigger(eventDetails: PopoverRoot.ChangeEventDetails) {
-    // Only a close button reports the trigger the popover is closing from.
-    const activeTriggerId = this.select('activeTriggerId');
-    if (eventDetails.reason !== REASONS.closePress || activeTriggerId == null) {
-      return undefined;
-    }
+  protected prepareOpenChange(nextOpen: boolean, eventDetails: PopoverRoot.ChangeEventDetails) {
+    const reason = eventDetails.reason;
 
-    return (
-      this.context.triggerElements.getById(activeTriggerId) ??
-      this.select('activeTriggerElement') ??
-      undefined
-    );
-  }
-
-  protected prepareOpenChange(_nextOpen: boolean, eventDetails: PopoverRoot.ChangeEventDetails) {
-    if (eventDetails.reason === REASONS.triggerHover) {
+    if (reason === REASONS.triggerHover) {
       // Only allow "patient" clicks to close the popover if it's open.
       // If they clicked within 500ms of the popover opening, keep it open.
       this.context.stickIfOpen = true;
@@ -132,23 +121,16 @@ export class PopoverStore<Payload> extends BasePopupStore<
       });
     }
 
-    return {};
+    const instantType: State<Payload>['instantType'] =
+      reason === REASONS.focusOut
+        ? 'focus'
+        : getPressPopupInstantType(nextOpen, reason, eventDetails.event);
+
+    return { instantType };
   }
 
-  // `instantType` is committed in its own update, after the open change.
-  protected completeOpenChange(nextOpen: boolean, eventDetails: PopoverRoot.ChangeEventDetails) {
-    const reason = eventDetails.reason;
-
-    let instantType: State<Payload>['instantType'];
-    if (reason === REASONS.triggerPress && (eventDetails.event as MouseEvent).detail === 0) {
-      instantType = 'click';
-    } else if (!nextOpen && (reason === REASONS.escapeKey || reason == null)) {
-      instantType = 'dismiss';
-    } else if (reason === REASONS.focusOut) {
-      instantType = 'focus';
-    }
-
-    this.set('instantType', instantType);
+  protected prepareOpenPropChange() {
+    return { instantType: undefined };
   }
 
   protected prepareUnmount() {

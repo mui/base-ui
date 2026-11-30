@@ -1,8 +1,13 @@
 import type * as React from 'react';
 import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
 import type { Side } from '../../../internals/useAnchorPositioning';
-import { BasePopupStore, popupStoreSelectors } from '../store';
-import type { PopupOpenChangeEventDetails, PopupStoreContext, PopupStoreState } from '../store';
+import { BasePopupStore, getPressPopupInstantType, popupStoreSelectors } from '../store';
+import type {
+  PopupOpenChangeEventDetails,
+  PopupOpenChangeState,
+  PopupStoreContext,
+  PopupStoreState,
+} from '../store';
 
 /**
  * State common to popups that pick a value from a list of items: Select, Combobox and
@@ -23,6 +28,7 @@ export type ValuePopupState = PopupStoreState<unknown> & {
    */
   forceMounted: boolean;
   openMethod: InteractionType | null;
+  instantType: 'click' | 'dismiss' | undefined;
 
   activeIndex: number | null;
   selectedIndex: number | null;
@@ -64,6 +70,7 @@ export const valuePopupSelectors = {
 
   forceMounted: (state: S) => state.forceMounted,
   openMethod: (state: S) => state.openMethod,
+  instantType: (state: S) => state.instantType,
 
   activeIndex: (state: S) => state.activeIndex,
   selectedIndex: (state: S) => state.selectedIndex,
@@ -84,8 +91,7 @@ export const valuePopupSelectors = {
 
 /**
  * The store of a popup that picks a value from a list of items. It has a single anchor (see
- * `getAnchorElement`) and no trigger registry. Each close decides on its own whether the popup
- * stays mounted.
+ * `getAnchorElement`) and no trigger registry.
  */
 export abstract class ValuePopupStore<
   State extends ValuePopupState,
@@ -93,8 +99,6 @@ export abstract class ValuePopupStore<
   Selectors extends Record<string, (state: Readonly<State>, ...args: any[]) => any>,
   ChangeEventDetails extends PopupOpenChangeEventDetails,
 > extends BasePopupStore<State, Context, Selectors, ChangeEventDetails> {
-  private readonly unmountPrevented = new WeakMap<ChangeEventDetails, () => boolean>();
-
   /**
    * Returns the element the popup belongs to, which the interaction hooks see as its anchor.
    */
@@ -121,15 +125,17 @@ export abstract class ValuePopupStore<
     return false;
   }
 
-  protected attachPreventUnmountOnClose(eventDetails: ChangeEventDetails) {
-    const wasUnmountPrevented = super.attachPreventUnmountOnClose(eventDetails);
-    this.unmountPrevented.set(eventDetails, wasUnmountPrevented);
-    return wasUnmountPrevented;
+  protected prepareOpenChange(
+    nextOpen: boolean,
+    eventDetails: ChangeEventDetails,
+  ): PopupOpenChangeState<State> {
+    // `State` is generic, so TypeScript can't see that `instantType` is one of its keys.
+    return {
+      instantType: getPressPopupInstantType(nextOpen, eventDetails.reason, eventDetails.event),
+    } as PopupOpenChangeState<State>;
   }
 
-  protected completeOpenChange(nextOpen: boolean, eventDetails: ChangeEventDetails) {
-    if (!nextOpen) {
-      this.set('preventUnmountingOnClose', this.unmountPrevented.get(eventDetails)?.() ?? false);
-    }
+  protected prepareOpenPropChange(): PopupOpenChangeState<State> {
+    return { instantType: undefined } as PopupOpenChangeState<State>;
   }
 }
