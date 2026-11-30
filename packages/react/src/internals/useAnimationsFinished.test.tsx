@@ -95,6 +95,26 @@ function mockActiveViewTransition() {
   return { resolveReady };
 }
 
+/**
+ * Makes `document.activeViewTransition` absent, as in browsers that don't support it, or `null`, as
+ * in browsers that support it without an active view transition.
+ */
+function mockViewTransitionSupport(supported: boolean) {
+  const descriptor = Object.getOwnPropertyDescriptor(Document.prototype, 'activeViewTransition');
+  if (descriptor) {
+    Reflect.deleteProperty(Document.prototype, 'activeViewTransition');
+    onTestFinished(() => {
+      Object.defineProperty(Document.prototype, 'activeViewTransition', descriptor);
+    });
+  }
+  if (supported) {
+    Object.defineProperty(document, 'activeViewTransition', { configurable: true, value: null });
+    onTestFinished(() => {
+      Reflect.deleteProperty(document, 'activeViewTransition');
+    });
+  }
+}
+
 interface AbortingPairProps {
   getFirstAnimations: () => Animation[];
   getSecondAnimations: () => Animation[];
@@ -148,10 +168,17 @@ describe('useAnimationsFinished', () => {
   const { render } = createRenderer();
 
   describe('view transitions', () => {
-    it.each([{ batch: false }, { batch: true }])(
-      'flushes the completion synchronously without a view transition (batch: $batch)',
-      async ({ batch }) => {
+    it.each([
+      { name: 'unsupported', supported: false, batch: false },
+      { name: 'unsupported', supported: false, batch: true },
+      { name: 'inactive', supported: true, batch: false },
+      { name: 'inactive', supported: true, batch: true },
+    ])(
+      'flushes the completion synchronously when document.activeViewTransition is $name (batch: $batch)',
+      async ({ supported, batch }) => {
         globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
+        mockViewTransitionSupport(supported);
+        expect('activeViewTransition' in document).toBe(supported);
         const finite = createAnimation();
         const getAnimations = vi.fn(() => [finite.animation]);
         const completed = vi.fn();
