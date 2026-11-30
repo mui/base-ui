@@ -2,7 +2,6 @@ import * as React from 'react';
 import * as ReactDOM from 'react-dom';
 import { ReactStore } from '@base-ui/utils/store';
 import { EMPTY_OBJECT } from '@base-ui/utils/empty';
-import { ownerDocument } from '@base-ui/utils/owner';
 import { createEventEmitter } from './createEventEmitter';
 import { dispatchOpenChange } from './floating-root/dispatchOpenChange';
 import type { PopupEvents, PopupInteractionContext, ReferenceType } from './types';
@@ -11,7 +10,7 @@ import { PopupTriggerMap } from './popupTriggerMap';
 import type { HTMLProps } from '../../internals/types';
 import type { BaseUIChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
-import { isViewTransitionActive } from '../../internals/isViewTransitionActive';
+import { getPendingViewTransitionReady } from '../../internals/getPendingViewTransitionReady';
 
 /**
  * State common to all popup stores.
@@ -487,9 +486,11 @@ export abstract class BasePopupStore<
       closeSession = this.openSession;
     }
 
+    // React skips a view transition that `flushSync` interrupts while it prepares, so a hover
+    // change then commits like any other change.
     if (
       this.isCommittedSynchronously(details) &&
-      !isViewTransitionActive(ownerDocument(details.trigger ?? this.state.popupElement))
+      !getPendingViewTransitionReady(details.trigger ?? this.state.popupElement)
     ) {
       ReactDOM.flushSync(commit);
     } else {

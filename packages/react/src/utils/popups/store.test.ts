@@ -282,14 +282,21 @@ function createDetails(reason: string, trigger?: Element) {
 
 describe('BasePopupStore', () => {
   describe('setOpen', () => {
-    it.each([{ active: false }, { active: true }])(
-      'flushes a hover close synchronously only when a view transition is not active ($active)',
-      ({ active }) => {
-        const matches = document.documentElement.matches.bind(document.documentElement);
-        const spy = vi.spyOn(document.documentElement, 'matches').mockImplementation((selector) => {
-          return selector === ':active-view-transition' ? active : matches(selector);
-        });
-        onTestFinished(() => spy.mockRestore());
+    it.each([
+      { preparing: false, flushSyncCalls: 1 },
+      { preparing: true, flushSyncCalls: 0 },
+    ])(
+      'calls flushSync $flushSyncCalls time(s) for a hover close (view transition preparing: $preparing)',
+      ({ preparing, flushSyncCalls }) => {
+        if (preparing) {
+          Object.defineProperty(document, 'activeViewTransition', {
+            configurable: true,
+            value: { ready: new Promise(() => {}) },
+          });
+          onTestFinished(() => {
+            Reflect.deleteProperty(document, 'activeViewTransition');
+          });
+        }
 
         const store = new TestPopupStore(() => {});
         const trigger = createConnectedButton();
@@ -300,7 +307,7 @@ describe('BasePopupStore', () => {
         store.setOpen(false, createDetails(REASONS.triggerHover, trigger));
 
         expect(store.state.open).toBe(false);
-        expect(ReactDOM.flushSync).toHaveBeenCalledTimes(active ? 0 : 1);
+        expect(ReactDOM.flushSync).toHaveBeenCalledTimes(flushSyncCalls);
       },
     );
 

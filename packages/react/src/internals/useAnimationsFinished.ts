@@ -4,12 +4,11 @@ import * as ReactDOM from 'react-dom';
 import { useAnimationFrame } from '@base-ui/utils/useAnimationFrame';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { NOOP } from '@base-ui/utils/empty';
-import { ownerDocument } from '@base-ui/utils/owner';
 import { resolveRef } from '../utils/resolveRef';
 import { isFiniteAnimation } from '../utils/getFiniteAnimations';
 import * as TransitionStatusDataAttributes from './TransitionStatusDataAttributes';
 import { createFlushBeforePaint } from './createFlushBeforePaint';
-import { isViewTransitionActive } from './isViewTransitionActive';
+import { getPendingViewTransitionReady } from './getPendingViewTransitionReady';
 
 /**
  * Returns a function that queues items and flushes them together in a microtask.
@@ -117,14 +116,20 @@ export function useAnimationsFinished(
       const resolvedElement = element;
 
       const done = () => {
-        const doc = ownerDocument(resolvedElement);
         if (!batch) {
           // Synchronously flush the unmounting of the component so that the browser doesn't
           // paint: https://github.com/mui/base-ui/issues/979
           // Each callback gets its own commit so that later completions observe the React
           // updates caused by earlier ones.
-          if (isViewTransitionActive(doc)) {
-            fnToExecute();
+          // React skips a view transition that `flushSync` interrupts while it prepares, so wait
+          // until it is ready. An earlier completion's commit can abort this one in the meantime.
+          const pendingReady = getPendingViewTransitionReady(resolvedElement);
+          if (pendingReady) {
+            pendingReady.then(() => {
+              if (!signal?.aborted) {
+                ReactDOM.flushSync(fnToExecute);
+              }
+            });
           } else {
             ReactDOM.flushSync(fnToExecute);
           }
@@ -136,7 +141,7 @@ export function useAnimationsFinished(
           if (!signal?.aborted) {
             fnToExecute();
           }
-        }, doc);
+        }, resolvedElement);
       };
 
       if (
