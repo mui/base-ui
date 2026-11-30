@@ -1057,57 +1057,37 @@ describe('mutations against the live tree', () => {
 });
 
 describe('removal selection/expansion pruning', () => {
-  it.each<[string, (transaction: Tree.ItemTransaction<Item>) => void, string]>([
-    ['removing the selected item', (transaction) => transaction.remove('selected'), 'other'],
-    [
-      'replacing the selected item',
-      (transaction) => {
-        transaction.remove('selected');
-        transaction.remove('other');
-        transaction.remove('fallback');
-        transaction.add({ id: 'added', label: 'Added' });
-      },
-      'added',
-    ],
-    [
-      'disabling the first remaining item while removing the selected one',
-      (transaction) => {
-        transaction.remove('selected');
-        transaction.update('other', { disabled: true });
-      },
-      'fallback',
-    ],
-  ])('preserves a required selection when %s', async (_, edit, expected) => {
+  it('drops a removed selected item even when onSelectedItemsChange cancels the change', async () => {
     const actionsRef = React.createRef<Tree.Root.Actions<Item>>();
-    const onSelectedItemsChange = vi.fn();
+    const onSelectedItemsChange = vi.fn(
+      (_selectedItems: unknown, eventDetails: Tree.Root.SelectionChangeEventDetails) => {
+        eventDetails.cancel();
+      },
+    );
     await render(
       <Tree.Root
         defaultItems={[
           { id: 'selected', label: 'Selected' },
           { id: 'other', label: 'Other' },
-          { id: 'fallback', label: 'Fallback' },
         ]}
         actionsRef={actionsRef}
         defaultSelectedItems="selected"
-        disableEmptySelection
         onSelectedItemsChange={onSelectedItemsChange}
       >
-        <Tree.List>
-          {(item) => (
-            <Tree.Item itemId={item.id} data-testid={`item-${item.id}`}>
-              {item.label}
-            </Tree.Item>
-          )}
-        </Tree.List>
+        <TreeRows />
       </Tree.Root>,
     );
+    expect([...actionsRef.current!.getSelectedItemIds()]).toEqual(['selected']);
 
     act(() => {
-      actionsRef.current!.applyTransaction(edit);
+      actionsRef.current!.applyTransaction((transaction) => transaction.remove('selected'));
     });
 
-    expect(screen.getByTestId(`item-${expected}`)).toHaveAttribute('aria-selected', 'true');
-    expect(onSelectedItemsChange).toHaveBeenLastCalledWith(expected, expect.anything());
+    expect(onSelectedItemsChange).toHaveBeenLastCalledWith(
+      null,
+      expect.objectContaining({ reason: 'missing' }),
+    );
+    expect([...actionsRef.current!.getSelectedItemIds()]).toEqual([]);
   });
 
   it('does not prune interaction state when controlled items reject the proposal', async () => {
@@ -2054,34 +2034,6 @@ describe('metadata after a cross-parent move', () => {
 });
 
 describe('selection pruning', () => {
-  it('falls back to the first enabled item in multiple mode with disableEmptySelection', async () => {
-    const actionsRef = React.createRef<Tree.Root.Actions<Item>>();
-    const onSelectedItemsChange = vi.fn();
-    await render(
-      <Tree.Root
-        defaultItems={[
-          { id: 'x', label: 'X' },
-          { id: 'y', label: 'Y', disabled: true } as Item,
-          { id: 'z', label: 'Z' },
-        ]}
-        actionsRef={actionsRef}
-        multiple="opt-in"
-        defaultSelectedItems={['x']}
-        disableEmptySelection
-        onSelectedItemsChange={onSelectedItemsChange}
-      >
-        <TreeRows />
-      </Tree.Root>,
-    );
-
-    act(() => {
-      actionsRef.current!.applyTransaction((transaction) => transaction.remove('x'));
-    });
-
-    expect(onSelectedItemsChange).toHaveBeenLastCalledWith(['z'], expect.anything());
-    expect(screen.getByTestId('item-z')).toHaveAttribute('aria-selected', 'true');
-  });
-
   it('prunes a delayed controlled removal against the selection at acceptance', async () => {
     const actionsRef = React.createRef<Tree.Root.Actions<Item>>();
     const onSelectedItemsChange = vi.fn();

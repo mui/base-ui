@@ -159,6 +159,10 @@ import { DemoTreeGridOptInSelection } from './demos/opt-in-selection';
 
 <DemoTreeGridOptInSelection />
 
+### Requiring a selection
+
+To keep at least one row selected, cancel the change that would leave the selection empty, as in [Tree](/react/components/tree#requiring-a-selection).
+
 ### Columns
 
 Render a `<TreeGrid.Cell>` for each column in every row, and name the columns with `<TreeGrid.HeaderCell>` inside `<TreeGrid.HeaderRow>`. Every row needs a cell for each header cell, empty if needed. When icons name the columns, visually hide the header row instead of leaving it out.

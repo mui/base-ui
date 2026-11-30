@@ -67,7 +67,6 @@ export function TreeRoot<
     onSelectedItemsChange,
     onItemSelectionToggle,
     multiple = false as TreeMultiple,
-    disableEmptySelection = false,
     checkboxSelectionPropagation,
     // Focus
     itemFocusableWhenDisabled = true,
@@ -151,7 +150,6 @@ export function TreeRoot<
       onSelectedItemsChange,
       onItemSelectionToggle,
       multiple,
-      disableEmptySelection,
       checkboxSelectionPropagation: effectiveCheckboxSelectionPropagation,
       itemFocusableWhenDisabled,
       onItemHighlighted,
@@ -180,7 +178,6 @@ export function TreeRoot<
     expandOnClick,
     transactionThrottle,
     multiple,
-    disableEmptySelection,
     checkboxSelectionPropagation: effectiveCheckboxSelectionPropagation,
     itemFocusableWhenDisabled,
     direction,
@@ -272,12 +269,6 @@ interface TreeRootOwnProps<TItem> {
    * @default false
    */
   expandOnClick?: boolean | undefined;
-  /**
-   * Whether the user is prevented from deselecting the last selected item.
-   * An empty initial or controlled selection is still allowed.
-   * @default false
-   */
-  disableEmptySelection?: boolean | undefined;
   /**
    * Controls how checking an item, with its checkbox or with `setItemSelection()`, propagates
    * through the hierarchy.

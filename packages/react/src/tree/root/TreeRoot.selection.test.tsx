@@ -1748,128 +1748,64 @@ describeTree('TreeRoot - Selection', ({ render }) => {
     });
   });
 
-  describe('disableEmptySelection prop', () => {
-    describe('single selection', () => {
-      it('should not un-select selected item when clicking on its checkbox', async () => {
-        const onSelectedItemsChange = vi.fn();
+  describe('canceling a deselection', () => {
+    it.each([
+      {
+        name: 'single selection, press',
+        multiple: false,
+        selected: '1',
+        imperative: false,
+        empty: null,
+      },
+      {
+        name: 'multiple selection, press',
+        multiple: true,
+        selected: ['1'],
+        imperative: false,
+        empty: [],
+      },
+      {
+        name: 'single selection, setItemSelection',
+        multiple: false,
+        selected: '1',
+        imperative: true,
+        empty: null,
+      },
+      {
+        name: 'multiple selection, setItemSelection',
+        multiple: true,
+        selected: ['1'],
+        imperative: true,
+        empty: [],
+      },
+    ])(
+      'keeps the last item selected ($name)',
+      async ({ multiple, selected, imperative, empty }) => {
+        const onSelectedItemsChange = vi.fn((_selectedItems: any, eventDetails: any) => {
+          eventDetails.cancel();
+        });
         const view = await render({
           items: [{ id: '1' }, { id: '2' }],
-          defaultSelectedItems: '1',
-          disableEmptySelection: true,
+          multiple,
           checkboxSelection: true,
+          defaultSelectedItems: selected,
           onSelectedItemsChange,
         });
 
         expect(view.isItemSelected('1')).toBe(true);
-        fireEvent.click(view.getItemRoot('1'));
+        if (imperative) {
+          act(() => {
+            view.actionsRef.current!.setItemSelection('1', false);
+          });
+        } else {
+          fireEvent.click(view.getItemRoot('1'));
+        }
+
+        expect(onSelectedItemsChange).toHaveBeenCalledTimes(1);
+        expect(onSelectedItemsChange.mock.calls[0][0]).toEqual(empty);
         expect(view.isItemSelected('1')).toBe(true);
-        expect(onSelectedItemsChange).not.toHaveBeenCalled();
-      });
-
-      it('should allow selecting a different item', async () => {
-        const view = await render({
-          items: [{ id: '1' }, { id: '2' }],
-          defaultSelectedItems: '1',
-          disableEmptySelection: true,
-        });
-
-        expect(view.isItemSelected('1')).toBe(true);
-        fireEvent.click(view.getItemRoot('2'));
-        expect(view.isItemSelected('2')).toBe(true);
-        expect(view.isItemSelected('1')).toBe(false);
-      });
-
-      it('should not un-select via setItemSelection imperative API', async () => {
-        const view = await render({
-          items: [{ id: '1' }, { id: '2' }],
-          defaultSelectedItems: '1',
-          disableEmptySelection: true,
-        });
-
-        act(() => {
-          view.actionsRef.current!.setItemSelection('1', false);
-        });
-
-        expect(view.isItemSelected('1')).toBe(true);
-      });
-    });
-
-    describe('multi selection', () => {
-      it('should not un-select the last selected item when clicking on it with Ctrl', async () => {
-        const view = await render({
-          multiple: 'opt-in',
-          items: [{ id: '1' }, { id: '2' }],
-          defaultSelectedItems: ['1'],
-          disableEmptySelection: true,
-        });
-
-        expect(view.isItemSelected('1')).toBe(true);
-        fireEvent.click(view.getItemRoot('1'), { ctrlKey: true });
-        expect(view.isItemSelected('1')).toBe(true);
-      });
-
-      it('should allow un-selecting an item when another item is still selected', async () => {
-        const view = await render({
-          multiple: 'opt-in',
-          items: [{ id: '1' }, { id: '2' }],
-          defaultSelectedItems: ['1', '2'],
-          disableEmptySelection: true,
-        });
-
-        expect(view.getSelectedTreeItems()).toEqual(['1', '2']);
-        fireEvent.click(view.getItemRoot('1'), { ctrlKey: true });
-        expect(view.getSelectedTreeItems()).toEqual(['2']);
-      });
-
-      it('should not un-select the last selected item via checkbox click', async () => {
-        const onSelectedItemsChange = vi.fn();
-        const view = await render({
-          multiple: 'opt-in',
-          items: [{ id: '1' }, { id: '2' }],
-          defaultSelectedItems: ['1'],
-          disableEmptySelection: true,
-          checkboxSelection: true,
-          onSelectedItemsChange,
-        });
-
-        expect(view.isItemSelected('1')).toBe(true);
-        fireEvent.click(view.getItemRoot('1'));
-        expect(view.isItemSelected('1')).toBe(true);
-        expect(onSelectedItemsChange).not.toHaveBeenCalled();
-      });
-
-      it('should not un-select all items via setItemSelection imperative API', async () => {
-        const view = await render({
-          multiple: 'opt-in',
-          items: [{ id: '1' }, { id: '2' }],
-          defaultSelectedItems: ['1'],
-          disableEmptySelection: true,
-        });
-
-        act(() => {
-          view.actionsRef.current!.setItemSelection('1', false);
-        });
-
-        expect(view.isItemSelected('1')).toBe(true);
-      });
-
-      it('should not count selected ids missing from the items as a remaining selection', async () => {
-        const onSelectedItemsChange = vi.fn();
-        const view = await render({
-          multiple: 'opt-in',
-          items: [{ id: '1' }, { id: '2' }],
-          defaultSelectedItems: ['1', '2'],
-          disableEmptySelection: true,
-          onSelectedItemsChange,
-        });
-
-        await view.setItems([{ id: '2' }]);
-        fireEvent.click(view.getItemRoot('2'), { ctrlKey: true });
-
-        expect(view.isItemSelected('2')).toBe(true);
-        expect(onSelectedItemsChange).not.toHaveBeenCalled();
-      });
-    });
+      },
+    );
   });
 
   describe('isItemSelectionDisabled prop', () => {

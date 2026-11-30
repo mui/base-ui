@@ -164,8 +164,6 @@ export class TreeItemMutationPlugin<TItem> {
     removedIds: ReadonlySet<TreeItemId> | undefined,
     changedParentKeys: ReadonlySet<TreeItemLookupKey>,
   ): void {
-    // Pruned against the state being committed: a required selection falls back
-    // to an item the edit adds, and never to one it disables.
     const expansion = removedIds?.size
       ? this.store.expansion.pruneRemovedItems(removedIds, nextState)
       : null;

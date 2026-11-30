@@ -435,10 +435,6 @@ export interface TreeState<TItem = any> extends TreeItemsState<TItem> {
    */
   multiple: TreeMultiple;
   /**
-   * Whether the user is prevented from deselecting the last selected item
-   */
-  disableEmptySelection: boolean;
-  /**
    * How checking an item, with its checkbox or `setItemSelection()`, propagates through the
    * hierarchy.
    */
@@ -520,7 +516,6 @@ export type TreeStateDefaultedKeys =
   | 'disabled'
   | 'expandOnClick'
   | 'multiple'
-  | 'disableEmptySelection'
   | 'checkboxSelectionPropagation'
   | 'itemFocusableWhenDisabled';
 

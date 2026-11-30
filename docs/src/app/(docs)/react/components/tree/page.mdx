@@ -131,6 +131,27 @@ import { DemoTreeSelectionPropagation } from './demos/selection-propagation';
 
 With multiple selection, <kbd>Ctrl</kbd>+<kbd>A</kbd> or <kbd>Cmd</kbd>+<kbd>A</kbd> selects every item, including the ones under collapsed parents, and `onSelectedItemsChange` receives their IDs in tree order. Disabled items keep their state: a selected one stays selected, and the others stay unselected. While the tree is filtered, the shortcut adds the items the filter shows to the selection and keeps the rest of it.
 
+### Requiring a selection
+
+To keep at least one item selected, cancel the change that would leave the selection empty in `onSelectedItemsChange`. The selection it receives is an empty array with multiple selection, and `null` with single selection.
+
+```tsx title="Keeping at least one item selected"
+<Tree.Root
+  items={items}
+  multiple
+  defaultSelectedItems={['documents']}
+  onSelectedItemsChange={(selectedItems, eventDetails) => {
+    if (selectedItems.length === 0) {
+      eventDetails.cancel();
+    }
+  }}
+>
+  <Tree.List>{renderItem}</Tree.List>
+</Tree.Root>
+```
+
+Removing selected items with `applyTransaction()` can't be canceled. `onSelectedItemsChange` then receives what remains of the selection with the `'missing'` reason. To select another item in that case, control `selectedItems` and set it there.
+
 ### Rendering items
 
 To render the items, pass a function to `Tree.List`. It's called with each item in view:

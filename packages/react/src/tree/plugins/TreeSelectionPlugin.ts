@@ -1,5 +1,5 @@
 import { areArraysEqual } from '@base-ui/utils/areArraysEqual';
-import { EMPTY_ARRAY } from '@base-ui/utils/empty';
+import { EMPTY_ARRAY, NOOP } from '@base-ui/utils/empty';
 import {
   createChangeEventDetails,
   createGenericEventDetails,
@@ -452,59 +452,31 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
    * @internal Drops removed items from the selection of `state`. Returns the
    * update to apply along with the removal, and a `dispatch` that reports the
    * change once it is applied. The removal already happened, so the change
-   * can't be canceled: under `disableEmptySelection`, removing every selected
-   * item selects the first remaining selectable item instead.
+   * can't be canceled.
    */
   public pruneRemovedItems(
     removedIds: ReadonlySet<TreeItemId>,
     state: TreeState<TItem>,
   ): { updates: Partial<TreeState<TItem>>; dispatch: () => void } {
-    const filtered = filterSelectionModel(state.selectedItems, (id) => !removedIds.has(id));
-    let newSelected: SelectionModel | undefined =
-      filtered === state.selectedItems ? undefined : filtered;
-    if (
-      newSelected !== undefined &&
-      state.disableEmptySelection &&
-      (newSelected == null || (Array.isArray(newSelected) && newSelected.length === 0))
-    ) {
-      const remainingIds = [...selectors.itemOrderedChildrenIds(state, null)];
-      let fallback: TreeItemId | undefined;
-      for (let index = 0; index < remainingIds.length; index += 1) {
-        const candidate = remainingIds[index];
-        for (const childId of selectors.itemOrderedChildrenIds(state, candidate)) {
-          remainingIds.push(childId);
-        }
-        if (!removedIds.has(candidate) && selectors.canItemBeSelected(state, candidate)) {
-          fallback = candidate;
-          break;
-        }
-      }
-      if (fallback !== undefined) {
-        newSelected = state.multiple ? [fallback] : fallback;
-      }
+    const pruned = filterSelectionModel(state.selectedItems, (id) => !removedIds.has(id));
+    if (pruned === state.selectedItems) {
+      return { updates: {}, dispatch: NOOP };
     }
-    const pruned = newSelected;
     const { context } = this.store;
     return {
-      updates:
-        pruned !== undefined && state.selectedItemsProp === undefined
-          ? { selectedItems: pruned }
-          : {},
+      updates: state.selectedItemsProp === undefined ? { selectedItems: pruned } : {},
       dispatch: () => {
-        if (pruned !== undefined) {
-          context.onSelectedItemsChange?.(
-            copySelectionModel(pruned),
-            createChangeEventDetails(REASONS.missing),
-          );
-        }
+        context.onSelectedItemsChange?.(
+          copySelectionModel(pruned),
+          createChangeEventDetails(REASONS.missing),
+        );
       },
     };
   }
 
   /**
-   * @internal Applies a new selection model. Returns `true` when the selection
-   * actually changed and was committed, `false` on a no-op, a canceled
-   * `onSelectedItemsChange`, or a `disableEmptySelection` block.
+   * @internal Applies a new selection model, unless it's a no-op or
+   * `onSelectedItemsChange` cancels it.
    */
   public setSelectedItems(
     newModel: TreeItemId[] | TreeItemId | null,
@@ -519,7 +491,7 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
       /** Whether the tree makes the change on its own, so it isn't announced and can't be canceled. */
       automatic?: boolean | undefined;
     } = {},
-  ): boolean {
+  ): void {
     const { anchor, automatic = false } = options;
     const oldModel = this.store.state.selectedItems;
 
@@ -531,18 +503,7 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
       if (anchor !== undefined) {
         this.applyAnchor(anchor);
       }
-      return false;
-    }
-
-    // Ids the tree no longer knows are retained for when they return, but they
-    // are not a selection the user still has.
-    if (
-      this.store.state.disableEmptySelection &&
-      !normalizeSelectedItems(newModel).some((id) =>
-        selectors.isItemSelectionSupported(this.store.state, id),
-      )
-    ) {
-      return false;
+      return;
     }
 
     if (this.store.state.selectedItemsProp !== undefined && anchor !== undefined) {
@@ -562,7 +523,7 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
         this.pendingControlledAnchor = null;
       }
       status?.discardUserSelection(newModel);
-      return false;
+      return;
     }
     // Only persist internally when uncontrolled; when `selectedItems` is
     // controlled the prop drives the state (synced by the store observer).
@@ -587,11 +548,10 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
       }
     }
 
-    // A canceled or disallowed change leaves the anchor where it was.
+    // A canceled change leaves the anchor where it was.
     if (anchor !== undefined && this.store.state.selectedItemsProp === undefined) {
       this.applyAnchor(anchor);
     }
-    return true;
   }
 
   /**
