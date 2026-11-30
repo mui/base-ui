@@ -8,6 +8,7 @@ import type { FieldRoot } from '../../field/root/FieldRoot';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';
 import { fieldValidityMapping } from '../../internals/field-constants/constants';
 import { useLabel } from '../../internals/labelable-provider/useLabel';
+import { useStoreIdSetter } from '../../utils/useStoreIdSetter';
 import { getDefaultLabelId } from '../../utils/resolveAriaLabelledBy';
 import { useComboboxRootContext } from '../root/ComboboxRootContext';
 
@@ -52,15 +53,12 @@ export const ComboboxLabel = React.forwardRef(function ComboboxLabel(
     }, [inputElement, inputInsidePopup]);
   }
 
+  const setLabelId = useStoreIdSetter(store, 'labelId');
   const labelProps = useLabel({
     id: defaultLabelId,
     render,
     fallbackControlId: localControlId,
-    setLabelId(nextLabelId) {
-      const resolvedLabelId =
-        typeof nextLabelId === 'function' ? nextLabelId(store.state.labelId) : nextLabelId;
-      store.set('labelId', resolvedLabelId);
-    },
+    setLabelId,
   });
 
   return useRenderElement('div', componentProps, {

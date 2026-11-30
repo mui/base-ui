@@ -1,9 +1,9 @@
 'use client';
 import * as React from 'react';
-import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useDialogRootContext } from '../root/DialogRootContext';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useRegisteredLabelId } from '../../utils/useRegisteredLabelId';
+import { useStoreIdSetter } from '../../utils/useStoreIdSetter';
 import type { BaseUIComponentProps } from '../../internals/types';
 
 /**
@@ -20,12 +20,7 @@ export const DialogDescription = React.forwardRef(function DialogDescription(
 
   const store = useDialogRootContext();
 
-  const setDescriptionId = useStableCallback((action: React.SetStateAction<string | undefined>) => {
-    store.set(
-      'descriptionElementId',
-      typeof action === 'function' ? action(store.state.descriptionElementId) : action,
-    );
-  });
+  const setDescriptionId = useStoreIdSetter(store, 'descriptionElementId');
   const id = useRegisteredLabelId(componentProps, setDescriptionId);
 
   return useRenderElement('p', componentProps, {
