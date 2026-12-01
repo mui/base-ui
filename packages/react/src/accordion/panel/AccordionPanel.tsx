@@ -23,7 +23,11 @@ export const AccordionPanel = React.forwardRef(function AccordionPanel(
   const { state, triggerId } = useAccordionItemContext();
 
   return useCollapsiblePanel(
-    componentProps,
+    {
+      'aria-labelledby': triggerId,
+      role: 'region',
+      ...componentProps,
+    },
     forwardedRef,
     accordionStateAttributesMapping,
     '--accordion-panel',
@@ -31,10 +35,6 @@ export const AccordionPanel = React.forwardRef(function AccordionPanel(
       hiddenUntilFound,
       keepMounted,
       itemState: state,
-      extraProps: {
-        'aria-labelledby': triggerId,
-        role: 'region',
-      },
     },
   );
 });

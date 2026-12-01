@@ -37,15 +37,6 @@ export function useCollapsibleRoot(
     setOpen(nextOpen);
   });
 
-  const state: CollapsibleRootState = React.useMemo(
-    () => ({
-      open,
-      disabled,
-      transitionStatus,
-    }),
-    [open, disabled, transitionStatus],
-  );
-
   return React.useMemo(
     () => ({
       defaultPanelId,
@@ -56,18 +47,24 @@ export function useCollapsibleRoot(
       setMounted,
       setOpen,
       setPanelIdState,
-      state,
+      state: {
+        open,
+        disabled,
+        transitionStatus,
+      },
     }),
     [
       defaultPanelId,
+      disabled,
       handleTrigger,
       mounted,
       onOpenChange,
+      open,
       panelId,
       setMounted,
       setOpen,
       setPanelIdState,
-      state,
+      transitionStatus,
     ],
   );
 }

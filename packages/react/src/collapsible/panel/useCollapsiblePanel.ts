@@ -9,7 +9,7 @@ import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useValueAsRef } from '@base-ui/utils/useValueAsRef';
 import { warn } from '@base-ui/utils/warn';
 import { ownerWindow } from '@base-ui/utils/owner';
-import type { BaseUIComponentProps, HTMLProps } from '../../internals/types';
+import type { BaseUIComponentProps } from '../../internals/types';
 import type { StateAttributesMapping } from '../../internals/getStateAttributesProps';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
@@ -38,7 +38,6 @@ export interface UseCollapsiblePanelOptions<State extends Record<string, any>> {
   hiddenUntilFound?: boolean | undefined;
   keepMounted?: boolean | undefined;
   itemState?: Omit<State, 'transitionStatus'> | undefined;
-  extraProps?: HTMLProps | undefined;
 }
 
 export function useCollapsiblePanel<State extends { transitionStatus: TransitionStatus }>(
@@ -61,7 +60,7 @@ export function useCollapsiblePanel<State extends { transitionStatus: Transition
     ...elementProps
   } = componentProps;
 
-  const isAccordion = options !== undefined;
+  const isAccordion = cssVarPrefix === '--accordion-panel';
   const hiddenUntilFound = hiddenUntilFoundProp ?? options?.hiddenUntilFound ?? false;
   const keepMounted = keepMountedProp ?? options?.keepMounted ?? false;
 
@@ -92,7 +91,7 @@ export function useCollapsiblePanel<State extends { transitionStatus: Transition
   } = useCollapsibleRootContext();
   const { open, transitionStatus } = collapsibleState;
 
-  const idParam = useRegisterFallbackId(componentProps, defaultPanelId, setPanelIdState);
+  const id = useRegisterFallbackId(componentProps, defaultPanelId, setPanelIdState);
 
   const panelRef = React.useRef<HTMLDivElement | null>(null);
   const animationTypeRef = React.useRef<AnimationType | null>(null);
@@ -530,7 +529,7 @@ export function useCollapsiblePanel<State extends { transitionStatus: Transition
             ? { [CollapsiblePanelDataAttributes.startingStyle]: '' }
             : undefined),
           hidden,
-          id: idParam,
+          id,
           style: {
             [`${cssVarPrefix}-height`]:
               renderedDimensions.height === undefined ? 'auto' : `${renderedDimensions.height}px`,
@@ -538,7 +537,6 @@ export function useCollapsiblePanel<State extends { transitionStatus: Transition
               renderedDimensions.width === undefined ? 'auto' : `${renderedDimensions.width}px`,
           },
         },
-        options?.extraProps,
         elementProps,
         resolvedStyle ? { style: resolvedStyle } : undefined,
         // Resolve the public `style` prop so temporary `animationName: 'none'`

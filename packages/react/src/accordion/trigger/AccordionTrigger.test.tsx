@@ -152,11 +152,18 @@ describe('<Accordion.Trigger />', () => {
   });
 
   it('passes item and merged disabled state to className and style callbacks', async () => {
-    const classNameSpy = vi.fn(
+    const trigger0ClassNameSpy = vi.fn(
       (state: Accordion.Trigger.State) =>
         `trigger-${state.index}-${state.disabled ? 'disabled' : 'enabled'}`,
     );
-    const styleSpy = vi.fn((state: Accordion.Trigger.State) => ({
+    const trigger0StyleSpy = vi.fn((state: Accordion.Trigger.State) => ({
+      opacity: state.open ? 1 : 0.5,
+    }));
+    const trigger1ClassNameSpy = vi.fn(
+      (state: Accordion.Trigger.State) =>
+        `trigger-${state.index}-${state.disabled ? 'disabled' : 'enabled'}`,
+    );
+    const trigger1StyleSpy = vi.fn((state: Accordion.Trigger.State) => ({
       opacity: state.open ? 1 : 0.5,
     }));
 
@@ -164,7 +171,7 @@ describe('<Accordion.Trigger />', () => {
       <Accordion.Root value={['a']}>
         <Accordion.Item value="a" disabled>
           <Accordion.Header>
-            <Accordion.Trigger className={classNameSpy} style={styleSpy}>
+            <Accordion.Trigger className={trigger0ClassNameSpy} style={trigger0StyleSpy}>
               header a
             </Accordion.Trigger>
           </Accordion.Header>
@@ -172,7 +179,7 @@ describe('<Accordion.Trigger />', () => {
         </Accordion.Item>
         <Accordion.Item value="b">
           <Accordion.Header>
-            <Accordion.Trigger disabled className={classNameSpy} style={styleSpy}>
+            <Accordion.Trigger disabled className={trigger1ClassNameSpy} style={trigger1StyleSpy}>
               header b
             </Accordion.Trigger>
           </Accordion.Header>
@@ -187,20 +194,27 @@ describe('<Accordion.Trigger />', () => {
     expect(triggers[1]).toHaveClass('trigger-1-disabled');
     expect(triggers[1]).toHaveStyle({ opacity: '0.5' });
 
-    expect(classNameSpy).toHaveBeenCalledWith(
-      expect.objectContaining({
-        index: 0,
-        open: true,
-        disabled: true,
-      }),
-    );
-    expect(styleSpy).toHaveBeenCalledWith(
-      expect.objectContaining({
-        index: 1,
-        open: false,
-        disabled: true,
-      }),
-    );
+    const expectedTrigger0State: Accordion.Trigger.State = {
+      value: ['a'],
+      disabled: true,
+      orientation: 'vertical',
+      hidden: false,
+      index: 0,
+      open: true,
+    };
+    const expectedTrigger1State: Accordion.Trigger.State = {
+      value: ['a'],
+      disabled: true,
+      orientation: 'vertical',
+      hidden: true,
+      index: 1,
+      open: false,
+    };
+
+    expect(trigger0ClassNameSpy).toHaveBeenLastCalledWith(expectedTrigger0State);
+    expect(trigger0StyleSpy).toHaveBeenLastCalledWith(expectedTrigger0State);
+    expect(trigger1ClassNameSpy).toHaveBeenLastCalledWith(expectedTrigger1State);
+    expect(trigger1StyleSpy).toHaveBeenLastCalledWith(expectedTrigger1State);
   });
 
   describe('prop: render', () => {

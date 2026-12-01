@@ -88,12 +88,11 @@ export const AccordionItem = React.forwardRef(function AccordionItem(
   const accordionItemContext: AccordionItemContext = React.useMemo(
     () => ({
       defaultTriggerId,
-      open: isOpen,
       state,
       setTriggerId,
       triggerId,
     }),
-    [defaultTriggerId, isOpen, state, setTriggerId, triggerId],
+    [defaultTriggerId, state, setTriggerId, triggerId],
   );
 
   const element = useRenderElement('div', componentProps, {
