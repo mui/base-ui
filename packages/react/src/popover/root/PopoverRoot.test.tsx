@@ -1711,6 +1711,7 @@ describe('<Popover.Root />', () => {
     });
 
     describe('prop: actionsRef', () => {
+      // Its layout effect runs before the Root's in the commit that renders the popup as closed.
       function UnmountOnClose(props: {
         open: boolean;
         actionsRef: React.RefObject<Popover.Root.Actions | null>;
@@ -2143,16 +2144,6 @@ describe('<Popover.Root />', () => {
         let setOpenExternal!: (open: boolean) => void;
         const actionsRef = React.createRef<Popover.Root.Actions>();
 
-        // Its layout effect runs before the Root's in the commit that renders the popup as closed.
-        function UnmountOnClose({ open }: { open: boolean }) {
-          React.useLayoutEffect(() => {
-            if (!open) {
-              actionsRef.current?.unmount();
-            }
-          }, [open]);
-          return null;
-        }
-
         function App() {
           const [open, setOpen] = React.useState(false);
           setOpenExternal = setOpen;
@@ -2167,7 +2158,7 @@ describe('<Popover.Root />', () => {
                     data-testid="popup"
                     render={(props, state) => (
                       <div {...props}>
-                        <UnmountOnClose open={state.open} />
+                        <UnmountOnClose open={state.open} actionsRef={actionsRef} />
                       </div>
                     )}
                   />
