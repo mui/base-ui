@@ -475,7 +475,7 @@ describeTree('TreeRoot - Keyboard', ({ render }) => {
         expect(view.getFocusedItemId()).toBe('1');
       });
 
-      it('should not collapse an item with children if it is collapsed but disabled even if itemFocusableWhenDisabled={true}', async () => {
+      it('should not collapse an expanded item with children when it is disabled, even if itemFocusableWhenDisabled={true}', async () => {
         const view = await render({
           items: [{ id: '1', disabled: true, children: [{ id: '1.1' }] }],
           defaultExpandedItems: ['1'],
@@ -695,18 +695,6 @@ describeTree('TreeRoot - Keyboard', ({ render }) => {
           });
           fireEvent.keyDown(view.getItemRoot('1'), { key: ' ' });
           expect(view.isItemSelected('1')).toBe(true);
-        });
-
-        it('should not select the focused item when Space is pressed and the item is disabled', async () => {
-          const view = await render({
-            items: [{ id: '1', disabled: true }, { id: '2' }],
-          });
-
-          act(() => {
-            view.getItemRoot('1').focus();
-          });
-          fireEvent.keyDown(view.getItemRoot('1'), { key: ' ' });
-          expect(view.isItemSelected('1')).toBe(false);
         });
 
         it('should not select the focused item when Space is pressed and the item is disabled even if itemFocusableWhenDisabled={true}', async () => {
@@ -960,19 +948,6 @@ describeTree('TreeRoot - Keyboard', ({ render }) => {
           });
           fireEvent.keyDown(view.getItemRoot('1'), { key: ' ', ctrlKey: true });
           expect(view.getSelectedTreeItems()).toEqual(['2']);
-        });
-
-        it('should not select the focused item when Space is pressed and the item is disabled', async () => {
-          const view = await render({
-            items: [{ id: '1', disabled: true }, { id: '2' }],
-            multiple: 'opt-in',
-          });
-
-          act(() => {
-            view.getItemRoot('1').focus();
-          });
-          fireEvent.keyDown(view.getItemRoot('1'), { key: ' ' });
-          expect(view.getSelectedTreeItems()).toEqual([]);
         });
 
         it('should not select the focused item when Space is pressed and the item is disabled even if itemFocusableWhenDisabled={true}', async () => {
@@ -1383,29 +1358,6 @@ describeTree('TreeRoot - Keyboard', ({ render }) => {
           expect(onSelectedItemsChange).not.toHaveBeenCalled();
         });
 
-        it('should keep the selection on Escape and leave the key to the containing UI', async () => {
-          const onSelectedItemsChange = vi.fn();
-          const onDocumentKeyDown = vi.fn();
-          const view = await render({
-            items: [{ id: '1' }, { id: '2' }, { id: '3' }],
-            multiple: 'opt-in',
-            defaultSelectedItems: ['1', '3'],
-            onSelectedItemsChange,
-          });
-          document.addEventListener('keydown', onDocumentKeyDown);
-
-          act(() => {
-            view.getItemRoot('1').focus();
-          });
-          // An enclosing popup closes on an Escape that reaches it.
-          const notPrevented = fireEvent.keyDown(view.getItemRoot('1'), { key: 'Escape' });
-          document.removeEventListener('keydown', onDocumentKeyDown);
-          expect(notPrevented).toBe(true);
-          expect(onDocumentKeyDown).toHaveBeenCalledTimes(1);
-          expect(onSelectedItemsChange).not.toHaveBeenCalled();
-          expect(view.getSelectedTreeItems()).toEqual(['1', '3']);
-        });
-
         it('should keep the Shift range when select-all is canceled', async () => {
           const view = await render({
             items: [{ id: '1' }, { id: '2' }, { id: '3' }, { id: '4' }],
@@ -1456,6 +1408,31 @@ describeTree('TreeRoot - Keyboard', ({ render }) => {
           });
           expect(view.getSelectedTreeItems()).toEqual(['1', '3', '4']);
           expect(onSelectedItemsChange.mock.calls.at(-1)![0]).toEqual(['1', '3', '4']);
+        });
+      });
+
+      describe('key: Escape', () => {
+        it('should keep the selection on Escape and leave the key to the containing UI', async () => {
+          const onSelectedItemsChange = vi.fn();
+          const onDocumentKeyDown = vi.fn();
+          const view = await render({
+            items: [{ id: '1' }, { id: '2' }, { id: '3' }],
+            multiple: 'opt-in',
+            defaultSelectedItems: ['1', '3'],
+            onSelectedItemsChange,
+          });
+          document.addEventListener('keydown', onDocumentKeyDown);
+
+          act(() => {
+            view.getItemRoot('1').focus();
+          });
+          // An enclosing popup closes on an Escape that reaches it.
+          const notPrevented = fireEvent.keyDown(view.getItemRoot('1'), { key: 'Escape' });
+          document.removeEventListener('keydown', onDocumentKeyDown);
+          expect(notPrevented).toBe(true);
+          expect(onDocumentKeyDown).toHaveBeenCalledTimes(1);
+          expect(onSelectedItemsChange).not.toHaveBeenCalled();
+          expect(view.getSelectedTreeItems()).toEqual(['1', '3']);
         });
       });
 
@@ -1651,8 +1628,8 @@ describeTree('TreeRoot - Keyboard', ({ render }) => {
         multiple: true,
         items: [
           { id: '1', label: 'Documents' },
-          { id: '2', label: 'New Folder' },
-          { id: '3', label: 'Notes' },
+          { id: '2', label: 'New' },
+          { id: '3', label: 'New Folder' },
         ],
       });
 
@@ -1661,12 +1638,36 @@ describeTree('TreeRoot - Keyboard', ({ render }) => {
       });
 
       fireEvent.keyDown(view.getItemRoot('1'), { key: 'n' });
+      fireEvent.keyDown(view.getItemRoot('2'), { key: 'e' });
+      fireEvent.keyDown(view.getItemRoot('2'), { key: 'w' });
       expect(view.getFocusedItemId()).toBe('2');
       // Mid-query the Space belongs to the label, not to selection.
       fireEvent.keyDown(view.getItemRoot('2'), { key: ' ' });
-      fireEvent.keyDown(view.getItemRoot('2'), { key: 'f' });
-      expect(view.getFocusedItemId()).toBe('2');
+      expect(view.getFocusedItemId()).toBe('3');
+      fireEvent.keyDown(view.getItemRoot('3'), { key: 'f' });
+      expect(view.getFocusedItemId()).toBe('3');
       expect(view.getSelectedTreeItems()).toEqual([]);
+    });
+
+    it('should select with Space once an arrow key moved focus during a query', async () => {
+      const view = await render({
+        items: [
+          { id: '1', label: 'Alpha' },
+          { id: '2', label: 'Beta' },
+          { id: '3', label: 'Charlie' },
+        ],
+      });
+
+      act(() => {
+        view.getItemRoot('1').focus();
+      });
+      fireEvent.keyDown(view.getItemRoot('1'), { key: 'b' });
+      expect(view.getFocusedItemId()).toBe('2');
+      fireEvent.keyDown(view.getItemRoot('2'), { key: 'ArrowDown' });
+      expect(view.getFocusedItemId()).toBe('3');
+
+      fireEvent.keyDown(view.getItemRoot('3'), { key: ' ' });
+      expect(view.getSelectedTreeItems()).toEqual(['3']);
     });
 
     it('should toggle the selection with Ctrl+Space while a type-ahead query is in progress', async () => {

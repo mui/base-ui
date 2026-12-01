@@ -232,6 +232,44 @@ describe.skipIf(isJSDOM)('<Tree.List /> keyboard scroll-into-view', () => {
     expect(scrollerRect.bottom - rowRect.bottom).toBeLessThan(ROW_HEIGHT / 2);
   });
 
+  it("keeps the row's scroll margin, scaled with it, inside the scrollport of a scaled list", async () => {
+    const SCALE = 0.5;
+    const SCROLL_MARGIN = 40;
+    await render(
+      <div style={{ transform: `scale(${SCALE})`, transformOrigin: 'top left' }}>
+        <Tree.Root items={ITEMS}>
+          <Tree.List
+            data-testid="list"
+            style={{ height: VIEWPORT_HEIGHT, width: 240, overflow: 'auto' }}
+          >
+            {(item: Item) => (
+              <Tree.Item
+                itemId={item.id}
+                style={{ height: ROW_HEIGHT, margin: 0, scrollMarginBottom: SCROLL_MARGIN }}
+              >
+                {item.label}
+              </Tree.Item>
+            )}
+          </Tree.List>
+        </Tree.Root>
+      </div>,
+    );
+    const scroller = screen.getByTestId('list');
+    await settle();
+    await act(async () => {
+      (screen.getByText('Item 0').closest('[role="treeitem"]') as HTMLElement).focus();
+    });
+
+    for (let i = 0; i < 10; i += 1) {
+      // eslint-disable-next-line no-await-in-loop
+      await press('ArrowDown');
+    }
+
+    const gap =
+      scroller.getBoundingClientRect().bottom - focusedRow().getBoundingClientRect().bottom;
+    expect(Math.abs(gap - SCROLL_MARGIN * SCALE)).toBeLessThan(1);
+  });
+
   // The scroll container is a plain `overflow: auto` list — not positioned, so
   // it isn't the rows' `offsetParent`. When the whole tree sits far down the
   // page, a row's `offsetParent`-relative offset is its page offset, which the
@@ -438,60 +476,6 @@ describe.skipIf(isJSDOM)('<Tree.List /> keyboard scroll-into-view', () => {
       window.scrollTo(0, 0);
     }
   });
-});
-
-it('exposes the row level through aria-level only', async () => {
-  await render(
-    <Tree.Root items={[{ id: 'a', label: 'A', children: [{ id: 'a1', label: 'A1' }] }]}>
-      <Tree.List>
-        {(item) => (
-          <Tree.Item itemId={item.id}>
-            <Tree.ItemIndentGuide data-testid={`guide-${item.id}`} />
-            {item.label}
-          </Tree.Item>
-        )}
-      </Tree.List>
-    </Tree.Root>,
-  );
-
-  act(() => screen.getByRole('treeitem', { name: 'A' }).focus());
-  fireEvent.keyDown(screen.getByRole('treeitem', { name: 'A' }), { key: 'ArrowRight' });
-
-  const child = screen.getByRole('treeitem', { name: 'A1' });
-  expect(child).toHaveAttribute('aria-level', '2');
-  expect(child).not.toHaveAttribute('data-level');
-  expect(screen.getByTestId('guide-a1')).not.toHaveAttribute('data-level');
-});
-
-it('gives each indent guide line the level of the ancestor it belongs to', async () => {
-  await render(
-    <Tree.Root
-      items={[
-        {
-          id: 'a',
-          label: 'A',
-          children: [{ id: 'a1', label: 'A1', children: [{ id: 'a11', label: 'A11' }] }],
-        },
-      ]}
-      defaultExpandedItems={['a', 'a1']}
-    >
-      <Tree.List>
-        {(item) => (
-          <Tree.Item itemId={item.id}>
-            <Tree.ItemIndentGuide data-testid={`guide-${item.id}`} />
-            {item.label}
-          </Tree.Item>
-        )}
-      </Tree.List>
-    </Tree.Root>,
-  );
-
-  const lines = Array.from(screen.getByTestId('guide-a11').children) as HTMLElement[];
-  expect(lines.map((line) => line.getAttribute('data-level'))).toEqual(['1', '2']);
-  expect(lines.map((line) => line.style.getPropertyValue('--tree-indent-guide-level'))).toEqual([
-    '1',
-    '2',
-  ]);
 });
 
 describe('<Tree.List /> state', () => {

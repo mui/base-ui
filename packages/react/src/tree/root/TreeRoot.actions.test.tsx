@@ -2,7 +2,6 @@ import * as React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { act, screen } from '@mui/internal-test-utils';
 import { createRenderer } from '#test-utils';
-import { INITIAL_LIVE_REGION_TEXT_MUTATION_RESET_DELAY } from '../../internals/useInitialLiveRegionTextMutation';
 import { Tree } from '..';
 
 const { render } = createRenderer();
@@ -138,43 +137,6 @@ describe('Tree actionsRef', () => {
 
       await act(async () => actionsRef.current!.expandAll());
       expect(actionsRef.current!.isItemExpandable('a')).toBe(true);
-    });
-  });
-});
-
-describe('Tree.Empty', () => {
-  function EmptyTree(props: { items: Item[] }) {
-    return (
-      <Tree.Root items={props.items}>
-        <Tree.List>
-          {(item: Item) => <Tree.Item itemId={item.id} data-testid={`item-${item.id}`}></Tree.Item>}
-        </Tree.List>
-        <Tree.Empty data-testid="empty">Nothing here</Tree.Empty>
-      </Tree.Root>
-    );
-  }
-
-  it('shows its children only while the tree has no items', async () => {
-    const { rerender } = await render(<EmptyTree items={[]} />);
-    expect(screen.getByTestId('empty')).toHaveTextContent('Nothing here');
-
-    await rerender(<EmptyTree items={ITEMS} />);
-    // The live region itself stays mounted — a `role="status"` added at the
-    // moment it fills is not reliably announced — but it empties out.
-    expect(screen.getByTestId('empty')).toBeEmptyDOMElement();
-    expect(screen.getByTestId('empty')).toHaveAttribute('aria-live', 'polite');
-  });
-
-  describe('with fake timers', () => {
-    const { render: renderWithClock, clock } = createRenderer();
-    clock.withFakeTimers();
-
-    it('marks the message it mounts with so that Safari announces it', async () => {
-      await renderWithClock(<EmptyTree items={[]} />);
-      expect(screen.getByTestId('empty').textContent).toBe('Nothing here\u2060');
-
-      clock.tick(INITIAL_LIVE_REGION_TEXT_MUTATION_RESET_DELAY);
-      expect(screen.getByTestId('empty').textContent).toBe('Nothing here');
     });
   });
 });

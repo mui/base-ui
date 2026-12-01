@@ -66,6 +66,19 @@ describe('useTypeahead', () => {
     );
   });
 
+  describe('prop: onTyping', () => {
+    it.each([{ stopTypingKeys: true }, { stopTypingKeys: false }])(
+      'reports that typing started with stopTypingKeys: $stopTypingKeys',
+      async ({ stopTypingKeys }) => {
+        const { onTyping } = await renderList({ stopTypingKeys });
+
+        type('a');
+
+        expect(onTyping).toHaveBeenLastCalledWith(true);
+      },
+    );
+  });
+
   describe('prop: getLabel', () => {
     it('stops reading labels at the first match', async () => {
       const getLabel = vi.fn((index: number) => LABELS[index] ?? null);

@@ -41,7 +41,7 @@ function Example(props: {
 }
 
 describe('<Tree.LinkItem />', () => {
-  const { render } = createRenderer();
+  const { render, renderToString } = createRenderer();
 
   it('renders the item as a link', async () => {
     await render(<Example />);
@@ -60,6 +60,13 @@ describe('<Tree.LinkItem />', () => {
     expect(screen.getByTestId('about')).not.toHaveAttribute('aria-current');
     expect(screen.getByTestId('about')).not.toHaveAttribute('data-active');
     expect(screen.getByTestId('intro')).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('marks the active item as the current page in the server-rendered HTML', () => {
+    renderToString(<Example current="about" />);
+
+    expect(screen.getByTestId('about')).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByTestId('intro')).not.toHaveAttribute('aria-current');
   });
 
   it('gives the tab stop to the current page when no item is selected', async () => {
@@ -107,9 +114,9 @@ describe('<Tree.LinkItem />', () => {
     expect(screen.getByTestId('about')).toHaveAttribute('aria-selected', 'true');
   });
 
-  it.each(['ctrlKey', 'metaKey', 'shiftKey'])(
-    'leaves the selection alone on a click with %s, which opens the link elsewhere',
-    async (modifier) => {
+  it.each([{ modifier: 'ctrlKey' }, { modifier: 'metaKey' }, { modifier: 'shiftKey' }])(
+    'leaves the selection alone on a click with $modifier, which opens the link elsewhere',
+    async ({ modifier }) => {
       await render(<Example />);
 
       fireEvent.click(screen.getByTestId('about'), { [modifier]: true });

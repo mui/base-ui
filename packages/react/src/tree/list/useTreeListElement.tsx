@@ -70,7 +70,6 @@ function useUnrenderedItemsCheck(
     if (listElement == null || flatList.length === 0) {
       return;
     }
-    // Reads the DOM, as an item registers its element a commit after rendering it.
     const renderedKeys = new Set(
       Array.from(listElement.querySelectorAll(ITEM_SELECTOR), (element) =>
         element.getAttribute(ITEM_KEY_ATTRIBUTE),

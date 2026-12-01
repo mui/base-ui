@@ -1,12 +1,17 @@
 import { describe, expect, it, vi } from 'vitest';
-import { act, fireEvent } from '@mui/internal-test-utils';
+import * as React from 'react';
+import { act, fireEvent, screen } from '@mui/internal-test-utils';
+import { createRenderer } from '#test-utils';
 import { describeTree } from '../../../test/describeTree';
+import { Tree } from '..';
 
 vi.mock('@base-ui/utils/platform', async () => {
   const actual =
     await vi.importActual<typeof import('@base-ui/utils/platform')>('@base-ui/utils/platform');
   return { platform: { ...actual.platform, os: { ...actual.platform.os, mac: true } } };
 });
+
+const { render: renderElement } = createRenderer();
 
 describeTree('TreeRoot - Keyboard on macOS', ({ render }) => {
   describe('opt-in multiple selection', () => {
@@ -127,6 +132,34 @@ describeTree('TreeRoot - Keyboard on macOS', ({ render }) => {
         repeat: true,
       });
       expect(view.getSelectedTreeItems()).toEqual(['1', '2']);
+    });
+
+    it('presses the item through its click on Option+Space, so onClick can call preventBaseUIHandler()', async () => {
+      const handleClick = vi.fn();
+      await renderElement(
+        <Tree.Root items={[{ id: '1', label: 'One' }]} multiple="opt-in">
+          <Tree.List>
+            {(item: Tree.DefaultItem) => (
+              <Tree.Item
+                itemId={item.id}
+                onClick={(event) => {
+                  handleClick();
+                  event.preventBaseUIHandler();
+                }}
+              >
+                {item.label}
+              </Tree.Item>
+            )}
+          </Tree.List>
+        </Tree.Root>,
+      );
+      const item = screen.getByRole('treeitem', { name: 'One' });
+      act(() => item.focus());
+
+      fireEvent.keyDown(item, { key: ' ', code: 'Space', altKey: true });
+
+      expect(handleClick).toHaveBeenCalledTimes(1);
+      expect(item).toHaveAttribute('aria-selected', 'false');
     });
   });
 });

@@ -85,10 +85,13 @@ export function scrollIntoContainerView(
     scrollportStart + (vertical ? scrollportBox.clientHeight : scrollportBox.clientWidth) * scale;
   const elementRect = element.getBoundingClientRect();
   const elementStyles = ownerWindow(element).getComputedStyle(element);
+  // Scaled like the padding: the element sits inside the container.
   const marginStart =
-    parseFloat(vertical ? elementStyles.scrollMarginTop : elementStyles.scrollMarginLeft) || 0;
+    (parseFloat(vertical ? elementStyles.scrollMarginTop : elementStyles.scrollMarginLeft) || 0) *
+    scale;
   const marginEnd =
-    parseFloat(vertical ? elementStyles.scrollMarginBottom : elementStyles.scrollMarginRight) || 0;
+    (parseFloat(vertical ? elementStyles.scrollMarginBottom : elementStyles.scrollMarginRight) ||
+      0) * scale;
 
   const startGap =
     (vertical ? elementRect.top : elementRect.left) -

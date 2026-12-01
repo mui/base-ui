@@ -166,8 +166,10 @@ export function useTypeahead(props: UseTypeaheadProps): UseTypeaheadReturnValue 
       return;
     }
 
-    if (stopTypingKeys && event.key !== ' ') {
-      stopEvent(event);
+    if (event.key !== ' ') {
+      if (stopTypingKeys) {
+        stopEvent(event);
+      }
       onTyping?.(true);
     }
 

@@ -49,6 +49,9 @@ export const TreeLinkItem = fastComponentRef(function TreeLinkItem(
     ref: [forwardedRef, sharedItemResponse.ref],
     props: [
       sharedItemResponse.props,
+      // From the prop: the store only learns it in an effect, which the server HTML and the
+      // first render would miss.
+      { 'aria-current': active ? 'page' : undefined },
       // See `Tree.Item`: a disabled item that supports selection keeps `aria-selected`.
       selectionSupported ? { 'aria-selected': selected } : undefined,
       elementProps,

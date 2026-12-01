@@ -4,7 +4,6 @@ import { useStore } from '@base-ui/utils/store';
 import { fastObjectShallowCompare } from '@base-ui/utils/fastObjectShallowCompare';
 import { activeElement, contains } from '@base-ui/utils/shadowDom';
 import { ownerDocument } from '@base-ui/utils/owner';
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { error } from '@base-ui/utils/error';
 import type { TreeItemId, TreeItemKind, TreeState } from '../store/types';
 
@@ -84,24 +83,33 @@ export function useTreeItem(parameters: UseTreeItemParameters): UseTreeItemRetur
     selectionSupported,
     current,
   } = useStore(store, selectItemState);
-  const [element, setElement] = React.useState<HTMLElement | null>(null);
 
-  useIsoLayoutEffect(() => {
-    if (element == null) {
-      return undefined;
-    }
-    return store.items.registerItemDOMElement(itemId, element, kind);
-  }, [store, itemId, element, kind]);
+  const elementRef = React.useRef<HTMLElement | null>(null);
+  const unregisterRef = React.useRef<(() => void) | null>(null);
+  // Registers the element as it attaches. Keeping it in state instead would render
+  // every new row twice.
+  const ref = React.useCallback(
+    (element: HTMLElement | null) => {
+      unregisterRef.current?.();
+      unregisterRef.current = null;
+      elementRef.current = element;
+      if (element != null) {
+        unregisterRef.current = store.items.registerItemDOMElement(itemId, element, kind);
+        store.interaction.handleItemMount(itemId, element);
+      }
+    },
+    [store, itemId, kind],
+  );
 
   const isGrid = store.grid != null;
 
   if (process.env.NODE_ENV !== 'production') {
     // eslint-disable-next-line react-hooks/rules-of-hooks
     React.useEffect(() => {
-      if (element != null) {
+      if (elementRef.current != null) {
         store.grid?.warnAboutCells(itemId);
       }
-    }, [element, store, itemId]);
+    }, [store, itemId, hidden]);
     // Checked after the commit against the current items, which this render may not
     // have seen yet when the items and the children change together.
     // eslint-disable-next-line react-hooks/rules-of-hooks
@@ -119,11 +127,11 @@ export function useTreeItem(parameters: UseTreeItemParameters): UseTreeItemRetur
     }, [store, itemId, kind, hidden]);
   }
 
-  // Restore focus when the focused row remounts. The virtualizer recycling an
-  // off-screen row, and a `Tree.GroupTransition` re-parenting a row on
-  // expand/collapse, both recreate its DOM node without a blur that clears
-  // `focusedItemId`, so this effect re-runs on remount and puts focus back.
+  // Restore focus when the focused row remounts. A `Tree.GroupTransition`
+  // re-parenting a row on expand/collapse recreates its DOM node without a blur
+  // that clears `focusedItemId`, so this effect runs on remount and puts focus back.
   React.useEffect(() => {
+    const element = elementRef.current;
     if (!element || !focused) {
       return;
     }
@@ -141,7 +149,7 @@ export function useTreeItem(parameters: UseTreeItemParameters): UseTreeItemRetur
       // the list's focus observer owns scroll-into-view.
       element.focus({ preventScroll: true });
     }
-  }, [store, element, focused]);
+  }, [store, focused]);
 
   const state: TreeItemBaseState = {
     itemId,
@@ -173,7 +181,7 @@ export function useTreeItem(parameters: UseTreeItemParameters): UseTreeItemRetur
   };
 
   return {
-    ref: setElement,
+    ref,
     state,
     props,
     selected,
