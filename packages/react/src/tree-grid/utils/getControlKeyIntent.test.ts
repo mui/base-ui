@@ -44,8 +44,7 @@ function intentOf(input: Input) {
       metaKey,
       shiftKey,
       defaultPrevented,
-      keyCode,
-      nativeEvent: { isComposing },
+      nativeEvent: { isComposing, keyCode },
     },
     { ...BASE, ...facts },
   );

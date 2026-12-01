@@ -22,6 +22,7 @@ import { stopEvent } from '../../utils/popups/event';
 import { useComboboxPositionerContext } from '../positioner/ComboboxPositionerContext';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
+import { useImeComposition } from '../../internals/ime';
 import { getHighlightReason } from '../../utils/getHighlightReason';
 import type { Side } from '../../internals/useAnchorPositioning';
 import { useDirection } from '../../internals/direction-context/DirectionContext';
@@ -97,8 +98,12 @@ export const ComboboxInput = React.forwardRef(function ComboboxInput(
   const id = useBaseUiId(idProp ?? (!isInsidePopup ? rootId : undefined));
   const fieldStateForInput = hasPositionerParent ? DEFAULT_FIELD_STATE_ATTRIBUTES : fieldState;
 
-  const [composingValue, setComposingValue] = React.useState<string | null>(null);
-  const isComposingRef = React.useRef(false);
+  const composition = useImeComposition((next, event) => {
+    store.context.setInputValue(
+      next,
+      createChangeEventDetails(REASONS.inputChange, event.nativeEvent),
+    );
+  });
   const lastActiveIndexRef = React.useRef<number | null>(null);
 
   // Restore the saved highlight on refocus only within the same open cycle.
@@ -175,7 +180,7 @@ export const ComboboxInput = React.forwardRef(function ComboboxInput(
       inputProps,
       triggerProps,
       {
-        value: composingValue ?? inputValue,
+        value: composition.value ?? inputValue,
         'aria-readonly': readOnly || undefined,
         'aria-required': required || undefined,
         'aria-labelledby': fieldLabelId,
@@ -220,30 +225,17 @@ export const ComboboxInput = React.forwardRef(function ComboboxInput(
             validation.commit(valueToValidate);
           }
         },
-        onCompositionStart(event) {
-          if (platform.os.android) {
-            return;
-          }
-          isComposingRef.current = true;
-          setComposingValue(event.currentTarget.value);
-        },
-        onCompositionEnd(event) {
-          isComposingRef.current = false;
-          const next = event.currentTarget.value;
-          setComposingValue(null);
-          store.context.setInputValue(
-            next,
-            createChangeEventDetails(REASONS.inputChange, event.nativeEvent),
-          );
-        },
+        onCompositionStart: composition.onCompositionStart,
+        onCompositionEnd: composition.onCompositionEnd,
         onChange(event) {
           const nativeEvent = event.nativeEvent;
+          const composing = composition.bufferChange(event);
           // Autofill may not provide `inputType` (Chrome) or may report
           // `insertReplacementText` (Firefox).
           const inputType = (nativeEvent as InputEvent).inputType;
           const autofillLikeInput = !inputType || inputType === 'insertReplacementText';
           // During composition the input is always considered typed into.
-          const shouldOpenOnInput = isComposingRef.current || !autofillLikeInput;
+          const shouldOpenOnInput = composing || !autofillLikeInput;
 
           function maybeOpenOnInput(trimmed: string) {
             if (readOnly || disabled || !trimmed || !shouldOpenOnInput) {
@@ -259,13 +251,8 @@ export const ComboboxInput = React.forwardRef(function ComboboxInput(
 
           // During IME composition, avoid propagating controlled updates to prevent
           // filtering the options prematurely so `Empty` won't show incorrectly.
-          // We can't rely on this check for Android due to how it handles composition
-          // events with some keyboards (e.g. Samsung keyboard with predictive text on
-          // treats all text as always-composing).
-          // https://github.com/mui/base-ui/issues/2942
-          if (isComposingRef.current) {
+          if (composing) {
             const nextVal = event.currentTarget.value;
-            setComposingValue(nextVal);
 
             if (nextVal === '' && !store.state.openOnInputClick && !store.state.inputInsidePopup) {
               store.setOpen(false, createChangeEventDetails(REASONS.inputClear, nativeEvent));

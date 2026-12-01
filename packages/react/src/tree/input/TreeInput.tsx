@@ -1,6 +1,5 @@
 'use client';
 import * as React from 'react';
-import { platform } from '@base-ui/utils/platform';
 import { useStore } from '@base-ui/utils/store';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
@@ -8,6 +7,8 @@ import { useBaseUiId } from '../../internals/useBaseUiId';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import { NO_FORM_ID } from '../../internals/constants';
+import { useImeComposition } from '../../internals/ime';
+import { isImeKeyDown } from '../../internals/isImeKeyDown';
 import { useTreeFilterPart } from '../filter-provider/TreeFilterContext';
 
 /**
@@ -38,19 +39,17 @@ export const TreeInput = React.forwardRef(function TreeInput(
   const listId = useStore(store, (state) => state.listId);
   const disabled = treeDisabled || disabledProp;
 
-  // IME text isn't committed until the composition ends, so filtering waits for it.
-  const [composingValue, setComposingValue] = React.useState<string | null>(null);
-  const isComposingRef = React.useRef(false);
-
-  function commitValue(nextValue: string, nativeEvent: Event) {
+  function commitValue(nextValue: string, event: React.SyntheticEvent<HTMLInputElement>) {
     onValueChange(
       nextValue,
       createChangeEventDetails(
         nextValue === '' ? REASONS.inputClear : REASONS.inputChange,
-        nativeEvent,
+        event.nativeEvent,
       ),
     );
   }
+
+  const composition = useImeComposition(commitValue);
 
   // A ref callback rather than an effect, so an element swapped by `render`
   // registers too.
@@ -78,35 +77,14 @@ export const TreeInput = React.forwardRef(function TreeInput(
         autoCapitalize: 'none',
         disabled,
         'aria-controls': listId,
-        value: composingValue ?? value,
-        onCompositionStart(event: React.CompositionEvent<HTMLInputElement>) {
-          // Some Android keyboards treat all typing as one composition.
-          if (platform.os.android) {
-            return;
-          }
-          isComposingRef.current = true;
-          setComposingValue(event.currentTarget.value);
-        },
-        onCompositionEnd(event: React.CompositionEvent<HTMLInputElement>) {
-          if (!isComposingRef.current) {
-            return;
-          }
-          isComposingRef.current = false;
-          setComposingValue(null);
-          commitValue(event.currentTarget.value, event.nativeEvent);
-        },
-        onChange(event: React.ChangeEvent<HTMLInputElement>) {
-          if (isComposingRef.current) {
-            setComposingValue(event.currentTarget.value);
-            return;
-          }
-          commitValue(event.currentTarget.value, event.nativeEvent);
-        },
+        value: composition.value ?? value,
+        onCompositionStart: composition.onCompositionStart,
+        onCompositionEnd: composition.onCompositionEnd,
+        onChange: composition.onChange,
         onKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
           // Modified keys edit the text, and IME keys belong to the composition.
           if (
-            event.nativeEvent.isComposing ||
-            event.which === 229 ||
+            isImeKeyDown(event.nativeEvent) ||
             event.shiftKey ||
             event.ctrlKey ||
             event.metaKey ||
