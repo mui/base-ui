@@ -2,7 +2,7 @@ import * as React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { act, fireEvent, screen } from '@mui/internal-test-utils';
 import { createRenderer } from '#test-utils';
-import { TreeStoreTap } from '../../../test/describeTree';
+import { TreeStoreTap } from '#test-utils/TreeStoreTap';
 import { Tree } from '..';
 import type { TreeStore } from '../store/TreeStore';
 import type { TreeViewport } from '../utils/viewport';

@@ -120,6 +120,48 @@ describe('<Tree.CheckboxItem />', () => {
     expect(onSelectedItemsChange).not.toHaveBeenCalled();
   });
 
+  it('reports its selection with aria-checked instead of aria-selected', async () => {
+    await render(
+      <Tree.Root items={items} defaultSelectedItems="music">
+        <Tree.List>
+          {(item) => (
+            <Tree.CheckboxItem itemId={item.id} data-testid={item.id}>
+              {item.label}
+            </Tree.CheckboxItem>
+          )}
+        </Tree.List>
+      </Tree.Root>,
+    );
+
+    expect(screen.getByTestId('music')).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByTestId('documents')).toHaveAttribute('aria-checked', 'false');
+    expect(screen.getByTestId('music')).not.toHaveAttribute('aria-selected');
+    expect(screen.getByTestId('documents')).not.toHaveAttribute('aria-selected');
+  });
+
+  it('leaves aria-checked off when its item cannot be selected', async () => {
+    const collection = Tree.createItems(items, {
+      getId: (item) => item.id,
+      getLabel: (item) => item.label,
+      getChildren: (item) => item.children,
+      isSelectionDisabled: (item) => item.children != null,
+    });
+    await render(
+      <Tree.Root items={collection} defaultExpandedItems={['documents']}>
+        <Tree.List>
+          {(item: Tree.DefaultItem) => (
+            <Tree.CheckboxItem itemId={item.id} data-testid={item.id}>
+              {item.label}
+            </Tree.CheckboxItem>
+          )}
+        </Tree.List>
+      </Tree.Root>,
+    );
+
+    expect(screen.getByTestId('documents')).not.toHaveAttribute('aria-checked');
+    expect(screen.getByTestId('resume')).toHaveAttribute('aria-checked', 'false');
+  });
+
   it('throws in a TreeGrid.Root', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     await expect(

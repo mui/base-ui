@@ -1,10 +1,9 @@
 import { describe, it, expect, vi, onTestFinished } from 'vitest';
 import * as React from 'react';
 import { act, fireEvent } from '@mui/internal-test-utils';
-import { createRenderer } from '#test-utils';
+import { describeTree } from '#test-utils/describeTree';
 import { DirectionProvider } from '../../direction-provider';
 import { TYPEAHEAD_RESET_MS } from '../../internals/constants';
-import { describeTree } from '../../../test/describeTree';
 import { selectors } from '../store/selectors';
 import { Tree } from '..';
 
@@ -15,8 +14,6 @@ vi.mock('@base-ui/utils/platform', async () => {
   return { platform: { ...actual.platform, os: { ...actual.platform.os, mac: false } } };
 });
 
-const { render: renderElement } = createRenderer();
-
 // Keys typed after a pause start a new search. Call under fake timers, which the
 // shared test setup restores after each test.
 function waitForSearchReset() {
@@ -25,7 +22,7 @@ function waitForSearchReset() {
   });
 }
 
-describeTree('TreeRoot - Keyboard', ({ render }) => {
+describeTree('TreeRoot - Keyboard', ({ render, renderElement, parts }) => {
   it('should not highlight a row or move focus with the arrow keys when the root is disabled', async () => {
     const view = await render({
       items: [{ id: '1' }, { id: '2' }],
@@ -2105,190 +2102,182 @@ describeTree('TreeRoot - Keyboard', ({ render }) => {
       expect(view.getSelectedTreeItems()).toEqual(['1']);
     });
   });
-});
 
-// RTL tests require DirectionProvider, which is not available via describeTree
-describe('TreeRoot - Keyboard (RTL)', () => {
-  function RTLTree(props: { items: any[]; defaultExpandedItems?: string[] }) {
-    return (
-      <DirectionProvider direction="rtl">
-        <Tree.Root items={props.items} defaultExpandedItems={props.defaultExpandedItems}>
-          <Tree.List>
-            {(item: any) => (
-              <Tree.Item key={item.id} itemId={item.id} data-testid={`item-${item.id}`}>
-                <Tree.ItemExpansionTrigger />
-                {item.label}
-              </Tree.Item>
-            )}
-          </Tree.List>
-        </Tree.Root>
-      </DirectionProvider>
-    );
-  }
+  // These render their own tree inside a DirectionProvider.
+  describe('RTL', () => {
+    function RTLTree(props: { items: any[]; defaultExpandedItems?: string[] }) {
+      return (
+        <DirectionProvider direction="rtl">
+          <parts.Root items={props.items} defaultExpandedItems={props.defaultExpandedItems}>
+            <parts.List>
+              {(item: any) => (
+                <parts.Item key={item.id} itemId={item.id}>
+                  <Tree.ItemExpansionTrigger />
+                  {item.label}
+                </parts.Item>
+              )}
+            </parts.List>
+          </parts.Root>
+        </DirectionProvider>
+      );
+    }
 
-  function getItemRoot(id: string) {
-    return document.querySelector(`[data-item-id="${id}"]`) as HTMLElement;
-  }
-
-  function isItemExpanded(id: string) {
-    return getItemRoot(id).getAttribute('aria-expanded') === 'true';
-  }
-
-  // The direction only drives the arrow keys: the page owns the text direction.
-  it('should not set the dir attribute', async () => {
-    await renderElement(<RTLTree items={[{ id: '1', label: '1' }]} />);
-    expect(document.querySelector('[role="tree"]')).not.toHaveAttribute('dir');
-  });
-
-  it('should expand a collapsed item on ArrowLeft in RTL', async () => {
-    await renderElement(
-      <RTLTree items={[{ id: '1', label: '1', children: [{ id: '1.1', label: '1.1' }] }]} />,
-    );
-
-    act(() => {
-      getItemRoot('1').focus();
+    // The direction only drives the arrow keys: the page owns the text direction.
+    it('should not set the dir attribute', async () => {
+      const view = await renderElement(<RTLTree items={[{ id: '1', label: '1' }]} />);
+      expect(view.getRoot()).not.toHaveAttribute('dir');
     });
-    expect(isItemExpanded('1')).toBe(false);
-    fireEvent.keyDown(getItemRoot('1'), { key: 'ArrowLeft' });
-    expect(isItemExpanded('1')).toBe(true);
-  });
 
-  it('should focus first child on ArrowLeft when item is expanded in RTL', async () => {
-    await renderElement(
-      <RTLTree
-        items={[{ id: '1', label: '1', children: [{ id: '1.1', label: '1.1' }] }]}
-        defaultExpandedItems={['1']}
-      />,
-    );
+    it('should expand a collapsed item on ArrowLeft in RTL', async () => {
+      const view = await renderElement(
+        <RTLTree items={[{ id: '1', label: '1', children: [{ id: '1.1', label: '1.1' }] }]} />,
+      );
 
-    act(() => {
-      getItemRoot('1').focus();
+      act(() => {
+        view.getItemRoot('1').focus();
+      });
+      expect(view.isItemExpanded('1')).toBe(false);
+      fireEvent.keyDown(view.getItemRoot('1'), { key: 'ArrowLeft' });
+      expect(view.isItemExpanded('1')).toBe(true);
     });
-    fireEvent.keyDown(getItemRoot('1'), { key: 'ArrowLeft' });
-    expect(getItemRoot('1.1')).toHaveFocus();
-  });
 
-  it('should collapse an expanded item on ArrowRight in RTL', async () => {
-    await renderElement(
-      <RTLTree
-        items={[{ id: '1', label: '1', children: [{ id: '1.1', label: '1.1' }] }]}
-        defaultExpandedItems={['1']}
-      />,
-    );
+    it('should focus first child on ArrowLeft when item is expanded in RTL', async () => {
+      const view = await renderElement(
+        <RTLTree
+          items={[{ id: '1', label: '1', children: [{ id: '1.1', label: '1.1' }] }]}
+          defaultExpandedItems={['1']}
+        />,
+      );
 
-    act(() => {
-      getItemRoot('1').focus();
+      act(() => {
+        view.getItemRoot('1').focus();
+      });
+      fireEvent.keyDown(view.getItemRoot('1'), { key: 'ArrowLeft' });
+      expect(view.getItemRoot('1.1')).toHaveFocus();
     });
-    fireEvent.keyDown(getItemRoot('1'), { key: 'ArrowRight' });
-    expect(isItemExpanded('1')).toBe(false);
-  });
 
-  it('should focus parent on ArrowRight when item is collapsed in RTL', async () => {
-    await renderElement(
-      <RTLTree
-        items={[{ id: '1', label: '1', children: [{ id: '1.1', label: '1.1' }] }]}
-        defaultExpandedItems={['1']}
-      />,
-    );
+    it('should collapse an expanded item on ArrowRight in RTL', async () => {
+      const view = await renderElement(
+        <RTLTree
+          items={[{ id: '1', label: '1', children: [{ id: '1.1', label: '1.1' }] }]}
+          defaultExpandedItems={['1']}
+        />,
+      );
 
-    act(() => {
-      getItemRoot('1.1').focus();
+      act(() => {
+        view.getItemRoot('1').focus();
+      });
+      fireEvent.keyDown(view.getItemRoot('1'), { key: 'ArrowRight' });
+      expect(view.isItemExpanded('1')).toBe(false);
     });
-    fireEvent.keyDown(getItemRoot('1.1'), { key: 'ArrowRight' });
-    expect(getItemRoot('1')).toHaveFocus();
-  });
-});
 
-// TalkBack's Expand and Collapse actions reach the tree as Arrow Right and Arrow Left
-// on the item, without focusing it first, whatever the text direction.
-describe('TreeRoot - Expand and Collapse actions on an item without focus', () => {
-  const ITEMS = [
-    { id: '1', label: 'One', children: [{ id: '1.1', label: 'One one' }] },
-    { id: '2', label: 'Two' },
-  ];
+    it('should focus parent on ArrowRight when item is collapsed in RTL', async () => {
+      const view = await renderElement(
+        <RTLTree
+          items={[{ id: '1', label: '1', children: [{ id: '1.1', label: '1.1' }] }]}
+          defaultExpandedItems={['1']}
+        />,
+      );
 
-  function ActionTree(props: {
-    direction: 'ltr' | 'rtl';
-    defaultExpandedItems?: string[];
-    onExpandedItemsChange?: Tree.Root.Props['onExpandedItemsChange'];
-  }) {
-    return (
-      <DirectionProvider direction={props.direction}>
-        <input aria-label="Outside" data-testid="outside" />
-        <Tree.Root
-          items={ITEMS}
-          defaultExpandedItems={props.defaultExpandedItems}
-          onExpandedItemsChange={props.onExpandedItemsChange}
-        >
-          <Tree.List aria-label="Items">
-            {(item: any) => <Tree.Item itemId={item.id}>{item.label}</Tree.Item>}
-          </Tree.List>
-        </Tree.Root>
-      </DirectionProvider>
-    );
-  }
-
-  function getItemRoot(id: string) {
-    return document.querySelector(`[data-item-id="${id}"]`) as HTMLElement;
-  }
-
-  // Chrome dispatches the key on the item itself, which `fireEvent` refuses for an
-  // element without focus.
-  function sendAction(element: HTMLElement, key: 'ArrowRight' | 'ArrowLeft') {
-    act(() => {
-      element.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+      act(() => {
+        view.getItemRoot('1.1').focus();
+      });
+      fireEvent.keyDown(view.getItemRoot('1.1'), { key: 'ArrowRight' });
+      expect(view.getItemRoot('1')).toHaveFocus();
     });
-  }
-
-  it('reports the expansion as list navigation', async () => {
-    const onExpandedItemsChange = vi.fn();
-    await renderElement(
-      <ActionTree direction="ltr" onExpandedItemsChange={onExpandedItemsChange} />,
-    );
-    act(() => getItemRoot('2').focus());
-
-    sendAction(getItemRoot('1'), 'ArrowRight');
-
-    expect(onExpandedItemsChange).toHaveBeenCalledTimes(1);
-    expect(onExpandedItemsChange.mock.calls[0][1].reason).toBe('list-navigation');
   });
 
-  it.each([{ direction: 'ltr' as const }, { direction: 'rtl' as const }])(
-    'expands the item on Arrow Right and focuses it ($direction)',
-    async ({ direction }) => {
-      await renderElement(<ActionTree direction={direction} />);
-      act(() => getItemRoot('2').focus());
-      expect(getItemRoot('1')).toHaveAttribute('aria-expanded', 'false');
+  // TalkBack's Expand and Collapse actions reach the tree as Arrow Right and Arrow Left
+  // on the item, without focusing it first, whatever the text direction.
+  describe('Expand and Collapse actions on an item without focus', () => {
+    const ITEMS = [
+      { id: '1', label: 'One', children: [{ id: '1.1', label: 'One one' }] },
+      { id: '2', label: 'Two' },
+    ];
 
-      sendAction(getItemRoot('1'), 'ArrowRight');
+    function ActionTree(props: {
+      direction: 'ltr' | 'rtl';
+      defaultExpandedItems?: string[];
+      onExpandedItemsChange?: Tree.Root.Props['onExpandedItemsChange'];
+    }) {
+      return (
+        <DirectionProvider direction={props.direction}>
+          <input aria-label="Outside" data-testid="outside" />
+          <parts.Root
+            items={ITEMS}
+            defaultExpandedItems={props.defaultExpandedItems}
+            onExpandedItemsChange={props.onExpandedItemsChange}
+          >
+            <parts.List aria-label="Items">
+              {(item: any) => <parts.Item itemId={item.id}>{item.label}</parts.Item>}
+            </parts.List>
+          </parts.Root>
+        </DirectionProvider>
+      );
+    }
 
-      expect(getItemRoot('1')).toHaveAttribute('aria-expanded', 'true');
-      expect(getItemRoot('1')).toHaveFocus();
-    },
-  );
+    // Chrome dispatches the key on the item itself, which `fireEvent` refuses for an
+    // element without focus.
+    function sendAction(element: HTMLElement, key: 'ArrowRight' | 'ArrowLeft') {
+      act(() => {
+        element.dispatchEvent(
+          new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
+        );
+      });
+    }
 
-  it.each([{ direction: 'ltr' as const }, { direction: 'rtl' as const }])(
-    'collapses the item on Arrow Left and focuses it ($direction)',
-    async ({ direction }) => {
-      await renderElement(<ActionTree direction={direction} defaultExpandedItems={['1']} />);
-      act(() => getItemRoot('2').focus());
-      expect(getItemRoot('1')).toHaveAttribute('aria-expanded', 'true');
+    it('reports the expansion as list navigation', async () => {
+      const onExpandedItemsChange = vi.fn();
+      const view = await renderElement(
+        <ActionTree direction="ltr" onExpandedItemsChange={onExpandedItemsChange} />,
+      );
+      act(() => view.getItemRoot('2').focus());
 
-      sendAction(getItemRoot('1'), 'ArrowLeft');
+      sendAction(view.getItemRoot('1'), 'ArrowRight');
 
-      expect(getItemRoot('1')).toHaveAttribute('aria-expanded', 'false');
-      expect(getItemRoot('1')).toHaveFocus();
-    },
-  );
+      expect(onExpandedItemsChange).toHaveBeenCalledTimes(1);
+      expect(onExpandedItemsChange.mock.calls[0][1].reason).toBe('list-navigation');
+    });
 
-  it('expands the item but leaves focus outside the tree where it is', async () => {
-    await renderElement(<ActionTree direction="ltr" />);
-    const outside = document.querySelector<HTMLInputElement>('[data-testid="outside"]')!;
-    act(() => outside.focus());
+    it.each([{ direction: 'ltr' as const }, { direction: 'rtl' as const }])(
+      'expands the item on Arrow Right and focuses it ($direction)',
+      async ({ direction }) => {
+        const view = await renderElement(<ActionTree direction={direction} />);
+        act(() => view.getItemRoot('2').focus());
+        expect(view.getItemRoot('1')).toHaveAttribute('aria-expanded', 'false');
 
-    sendAction(getItemRoot('1'), 'ArrowRight');
+        sendAction(view.getItemRoot('1'), 'ArrowRight');
 
-    expect(getItemRoot('1')).toHaveAttribute('aria-expanded', 'true');
-    expect(outside).toHaveFocus();
+        expect(view.getItemRoot('1')).toHaveAttribute('aria-expanded', 'true');
+        expect(view.getItemRoot('1')).toHaveFocus();
+      },
+    );
+
+    it.each([{ direction: 'ltr' as const }, { direction: 'rtl' as const }])(
+      'collapses the item on Arrow Left and focuses it ($direction)',
+      async ({ direction }) => {
+        const view = await renderElement(
+          <ActionTree direction={direction} defaultExpandedItems={['1']} />,
+        );
+        act(() => view.getItemRoot('2').focus());
+        expect(view.getItemRoot('1')).toHaveAttribute('aria-expanded', 'true');
+
+        sendAction(view.getItemRoot('1'), 'ArrowLeft');
+
+        expect(view.getItemRoot('1')).toHaveAttribute('aria-expanded', 'false');
+        expect(view.getItemRoot('1')).toHaveFocus();
+      },
+    );
+
+    it('expands the item but leaves focus outside the tree where it is', async () => {
+      const view = await renderElement(<ActionTree direction="ltr" />);
+      const outside = document.querySelector<HTMLInputElement>('[data-testid="outside"]')!;
+      act(() => outside.focus());
+
+      sendAction(view.getItemRoot('1'), 'ArrowRight');
+
+      expect(view.getItemRoot('1')).toHaveAttribute('aria-expanded', 'true');
+      expect(outside).toHaveFocus();
+    });
   });
 });

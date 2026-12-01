@@ -235,14 +235,10 @@ describe('TreeGrid', () => {
   });
 
   describe('keyboard navigation', () => {
-    it('prevents native scrolling at vertical navigation boundaries', async () => {
+    it('prevents native scrolling at the last row from a control', async () => {
       await render(<TestTree />);
 
-      const firstRow = screen.getByTestId('row-documents');
       const lastAction = screen.getByTestId('action-music');
-      act(() => firstRow.focus());
-      expect(fireEvent.keyDown(firstRow, { key: 'ArrowUp' })).toBe(false);
-
       act(() => lastAction.focus());
       expect(fireEvent.keyDown(lastAction, { key: 'ArrowDown' })).toBe(false);
       expect(lastAction).toHaveFocus();
@@ -304,16 +300,6 @@ describe('TreeGrid', () => {
       expect(fireEvent.keyDown(checkbox, { key: 'ArrowRight', metaKey: true })).toBe(true);
       expect(fireEvent.keyDown(checkbox, { key: 'ArrowDown', shiftKey: true })).toBe(true);
       expect(checkbox).toHaveFocus();
-    });
-
-    it('moves to the parent with the backward arrow on a nested row', async () => {
-      await render(<TestTree defaultExpandedItems={['documents']} />);
-
-      const child = screen.getByTestId('row-resume');
-      act(() => child.focus());
-      press(child, 'ArrowLeft');
-
-      expect(screen.getByTestId('row-documents')).toHaveFocus();
     });
 
     it('moves to another row with vertical arrows from a control', async () => {

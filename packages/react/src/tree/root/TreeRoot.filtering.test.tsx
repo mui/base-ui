@@ -1,8 +1,8 @@
 import * as React from 'react';
 import { describe, it, expect, vi } from 'vitest';
-import { act, fireEvent, screen } from '@mui/internal-test-utils';
-import { createRenderer } from '#test-utils';
-import { describeTree } from '../../../test/describeTree';
+import { act, fireEvent } from '@mui/internal-test-utils';
+import { describeTree } from '#test-utils/describeTree';
+import type { DescribeTreeRendererUtils } from '#test-utils/describeTree';
 import { Tree } from '..';
 
 const items = [
@@ -26,7 +26,7 @@ const items = [
   { id: 'readme', label: 'README' },
 ];
 
-describeTree('TreeRoot - Filtering', ({ render }) => {
+describeTree('TreeRoot - Filtering', ({ render, renderElement, parts }) => {
   it('uses locale-aware contains matching, trims the query, and restores expansion when cleared', async () => {
     const view = await render({
       items,
@@ -246,19 +246,20 @@ describeTree('TreeRoot - Filtering', ({ render }) => {
   it.each([
     {
       name: 'a press',
-      replaceSelection: () => fireEvent.click(screen.getByRole('treeitem', { name: 'Apricot' })),
+      replaceSelection: (view: DescribeTreeRendererUtils) =>
+        fireEvent.click(view.getItemRoot('apricot')),
       expected: ['apricot', 'banana'],
     },
     {
       name: 'a Shift+click range',
-      replaceSelection: () =>
-        fireEvent.click(screen.getByRole('treeitem', { name: 'Apricot' }), { shiftKey: true }),
+      replaceSelection: (view: DescribeTreeRendererUtils) =>
+        fireEvent.click(view.getItemRoot('apricot'), { shiftKey: true }),
       expected: ['apple', 'apricot', 'banana'],
     },
     {
       name: 'a Shift+Arrow Down range',
-      replaceSelection: () =>
-        fireEvent.keyDown(screen.getByRole('treeitem', { name: 'Apple' }), {
+      replaceSelection: (view: DescribeTreeRendererUtils) =>
+        fireEvent.keyDown(view.getItemRoot('apple'), {
           key: 'ArrowDown',
           shiftKey: true,
         }),
@@ -266,8 +267,8 @@ describeTree('TreeRoot - Filtering', ({ render }) => {
     },
     {
       name: 'moving the selection with Arrow Down',
-      replaceSelection: () =>
-        fireEvent.keyDown(screen.getByRole('treeitem', { name: 'Apple' }), { key: 'ArrowDown' }),
+      replaceSelection: (view: DescribeTreeRendererUtils) =>
+        fireEvent.keyDown(view.getItemRoot('apple'), { key: 'ArrowDown' }),
       expected: ['apricot', 'banana'],
     },
   ])(
@@ -288,7 +289,7 @@ describeTree('TreeRoot - Filtering', ({ render }) => {
       expect(view.getAllTreeItemIds()).toEqual(['apple', 'apricot']);
 
       act(() => view.getItemRoot('apple').focus());
-      replaceSelection();
+      replaceSelection(view);
 
       expect(onSelectedItemsChange.mock.calls.at(-1)![0]).toEqual(expected);
     },
@@ -365,7 +366,7 @@ describeTree('TreeRoot - Filtering', ({ render }) => {
       });
     });
 
-    expect(screen.getByRole('tree')).toHaveFocus();
+    expect(view.getRoot()).toHaveFocus();
   });
 
   describe('expanding and collapsing while filtering', () => {
@@ -577,70 +578,47 @@ describeTree('TreeRoot - Filtering', ({ render }) => {
       expect(view.isItemExpanded('archive')).toBe(true);
     });
   });
-});
 
-const { render: renderElement } = createRenderer();
-
-it('re-renders only the new rows when a row of a filtered tree expands', async () => {
-  const actionsRef = React.createRef<Tree.Root.Actions | null>();
-  const renderedGuides = new Set<Tree.ItemId>();
-  await renderElement(
-    <Tree.FilterProvider value="projects">
-      <Tree.Root items={items} actionsRef={actionsRef}>
-        <Tree.List>
-          {(item) => (
-            <Tree.Item itemId={item.id}>
-              <Tree.ItemIndentGuide
-                render={(props) => {
-                  renderedGuides.add(item.id);
-                  return <span {...props} />;
-                }}
-              />
-              {item.label}
-            </Tree.Item>
-          )}
-        </Tree.List>
-      </Tree.Root>
-    </Tree.FilterProvider>,
-  );
-  renderedGuides.clear();
-
-  act(() => actionsRef.current!.setItemExpansion('archive', true));
-
-  expect(renderedGuides).toEqual(new Set(['old']));
-});
-
-it('keeps the expansion changes when a parent re-renders with an inline filteredItems array', async () => {
-  function App(props: { matchIds: string[]; theme: string }) {
-    return (
-      <div data-theme={props.theme}>
-        <Tree.FilterProvider filteredItems={props.matchIds.map((id) => ({ id }))}>
-          <Tree.Root items={items}>
-            <Tree.List>
-              {(item) => (
-                <Tree.Item itemId={item.id}>
-                  <Tree.ItemExpansionTrigger data-testid={`trigger-${item.id}`} />
-                  {item.label}
-                </Tree.Item>
-              )}
-            </Tree.List>
-          </Tree.Root>
-        </Tree.FilterProvider>
-      </div>
+  it('re-renders only the new rows when a row of a filtered tree expands', async () => {
+    const actionsRef = React.createRef<Tree.Root.Actions | null>();
+    const renderedGuides = new Set<Tree.ItemId>();
+    await renderElement(
+      <Tree.FilterProvider value="projects">
+        <parts.Root items={items} actionsRef={actionsRef}>
+          <parts.List>
+            {(item) => (
+              <parts.Item itemId={item.id}>
+                <Tree.ItemIndentGuide
+                  render={(props) => {
+                    renderedGuides.add(item.id);
+                    return <span {...props} />;
+                  }}
+                />
+                {item.label}
+              </parts.Item>
+            )}
+          </parts.List>
+        </parts.Root>
+      </Tree.FilterProvider>,
     );
-  }
-  const isArchiveExpanded = () =>
-    screen.getByRole('treeitem', { name: 'Archive' }).getAttribute('aria-expanded');
+    renderedGuides.clear();
 
-  const view = await renderElement(<App matchIds={['old']} theme="light" />);
-  expect(isArchiveExpanded()).toBe('true');
-  fireEvent.click(screen.getByTestId('trigger-archive'));
-  expect(isArchiveExpanded()).toBe('false');
+    act(() => actionsRef.current!.setItemExpansion('archive', true));
 
-  await view.setProps({ theme: 'dark' });
-  expect(isArchiveExpanded()).toBe('false');
+    expect(renderedGuides).toEqual(new Set(['old']));
+  });
 
-  // New matches start a new filter session.
-  await view.setProps({ matchIds: ['old', 'notes'] });
-  expect(isArchiveExpanded()).toBe('true');
+  it('keeps the expansion changes when a parent re-renders with an inline filteredItems array', async () => {
+    const view = await render({ items, filteredItems: [{ id: 'old' }] });
+    expect(view.isItemExpanded('archive')).toBe(true);
+    fireEvent.click(view.getItemExpansionTrigger('archive')!);
+    expect(view.isItemExpanded('archive')).toBe(false);
+
+    await view.setProps({ filteredItems: [{ id: 'old' }] });
+    expect(view.isItemExpanded('archive')).toBe(false);
+
+    // New matches start a new filter session.
+    await view.setProps({ filteredItems: [{ id: 'old' }, { id: 'notes' }] });
+    expect(view.isItemExpanded('archive')).toBe(true);
+  });
 });

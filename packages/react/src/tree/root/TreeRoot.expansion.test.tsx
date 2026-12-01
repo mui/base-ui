@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { act, fireEvent } from '@mui/internal-test-utils';
-import { describeTree } from '../../../test/describeTree';
+import { describeTree } from '#test-utils/describeTree';
 import type { TreeItemId, TreeRootActions } from '../store/types';
 
 /**

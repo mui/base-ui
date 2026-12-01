@@ -1,13 +1,10 @@
 import { describe, it, expect, vi } from 'vitest';
 import * as React from 'react';
 import { act, fireEvent, screen } from '@mui/internal-test-utils';
-import { createRenderer } from '#test-utils';
-import { describeTree } from '../../../test/describeTree';
+import { describeTree } from '#test-utils/describeTree';
 import { Tree } from '..';
 
-const { render: renderElement } = createRenderer();
-
-describeTree('TreeRoot - Items', ({ render }) => {
+describeTree('TreeRoot - Items', ({ render, renderElement, parts }) => {
   describe('items prop', () => {
     it('should support removing an item', async () => {
       const view = await render({
@@ -493,106 +490,95 @@ describeTree('TreeRoot - Items', ({ render }) => {
       expect(view.actionsRef.current!.isItemSelected(0)).toBe(false);
     });
   });
-});
 
-describe('nested Tree item lookup', () => {
-  it('returns the item owned by the current Tree when a nested Tree reuses its id', async () => {
-    const actionsRef = React.createRef<Tree.Root.Actions>();
-    await renderElement(
-      <Tree.Root
-        items={[
-          { id: 'a', label: 'A', children: [{ id: 'a-child', label: 'A child' }] },
-          { id: 'shared', label: 'Shared' },
-        ]}
-        defaultExpandedItems={['a']}
-        actionsRef={actionsRef}
-      >
-        <Tree.List>
-          {(item) => (
-            <Tree.Item itemId={item.id} data-testid={`outer-${item.id}`}>
-              {item.id === 'a' ? (
-                <Tree.Root items={[{ id: 'shared', label: 'Nested shared' }]}>
-                  <Tree.List>
-                    {(nestedItem) => (
-                      <Tree.Item
-                        itemId={nestedItem.id}
-                        data-testid={`inner-${nestedItem.id}`}
-                      ></Tree.Item>
-                    )}
-                  </Tree.List>
-                </Tree.Root>
-              ) : null}
-            </Tree.Item>
-          )}
-        </Tree.List>
-      </Tree.Root>,
-    );
-
-    expect(actionsRef.current!.getItemDOMElement('shared')).toBe(
-      screen.getByTestId('outer-shared'),
-    );
-  });
-});
-
-describe('TreeRoot uncontrolled items', () => {
-  interface Node {
-    key: string;
-    name: string;
-  }
-
-  const getId = vi.fn((item: Node) => item.key);
-  const getLabel = (item: Node) => item.name;
-
-  function App(props: { name: string; version: number }) {
-    return (
-      <Tree.Root
-        defaultItems={Tree.createItems([{ key: 'a', name: props.name }], { getId, getLabel })}
-        data-version={props.version}
-      >
-        <Tree.List>
-          {(item: Node) => (
-            <Tree.Item itemId={item.key} data-testid={item.key}>
-              {item.name}
-            </Tree.Item>
-          )}
-        </Tree.List>
-      </Tree.Root>
-    );
-  }
-
-  it('ignores a new defaultItems identity after mount', async () => {
-    const view = await renderElement(<App name="A" version={0} />);
-    const callsAfterMount = getId.mock.calls.length;
-
-    await view.rerender(<App name="B" version={1} />);
-
-    expect(getId.mock.calls.length).toBe(callsAfterMount);
-    expect(screen.getByTestId('a')).toHaveTextContent('A');
-  });
-});
-
-describe('TreeRoot checkboxSelectionPropagation warning', () => {
-  it('warns once across re-renders', async () => {
-    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    try {
-      const renderTree = (label: string) => (
-        <Tree.Root
-          items={[{ id: '1', label }]}
-          checkboxSelectionPropagation={{ descendants: true, parents: false }}
+  describe('nested Tree item lookup', () => {
+    it('returns the item owned by the current Tree when a nested Tree reuses its id', async () => {
+      const actionsRef = React.createRef<Tree.Root.Actions>();
+      await renderElement(
+        <parts.Root
+          items={[
+            { id: 'a', label: 'A', children: [{ id: 'a-child', label: 'A child' }] },
+            { id: 'shared', label: 'Shared' },
+          ]}
+          defaultExpandedItems={['a']}
+          actionsRef={actionsRef}
         >
-          <Tree.List>
-            {(item: { id: string }) => <Tree.Item itemId={item.id}></Tree.Item>}
-          </Tree.List>
-        </Tree.Root>
+          <parts.List>
+            {(item) => (
+              <parts.Item itemId={item.id} data-testid={`outer-${item.id}`}>
+                {item.id === 'a' ? (
+                  <parts.Root items={[{ id: 'shared', label: 'Nested shared' }]}>
+                    <parts.List>
+                      {(nestedItem) => (
+                        <parts.Item
+                          itemId={nestedItem.id}
+                          data-testid={`inner-${nestedItem.id}`}
+                        ></parts.Item>
+                      )}
+                    </parts.List>
+                  </parts.Root>
+                ) : null}
+              </parts.Item>
+            )}
+          </parts.List>
+        </parts.Root>,
       );
-      const view = await renderElement(renderTree('One'));
-      await view.rerender(renderTree('Uno'));
-      await view.rerender(renderTree('Eins'));
 
-      expect(warnSpy).toHaveBeenCalledTimes(1);
-      expect(warnSpy.mock.calls[0][0]).toContain('checkboxSelectionPropagation');
-    } finally {
-      warnSpy.mockRestore();
+      expect(actionsRef.current!.getItemDOMElement('shared')).toBe(
+        screen.getByTestId('outer-shared'),
+      );
+    });
+  });
+
+  describe('uncontrolled items', () => {
+    interface Node {
+      key: string;
+      name: string;
     }
+
+    const getId = vi.fn((item: Node) => item.key);
+    const getLabel = (item: Node) => item.name;
+
+    function App(props: { name: string; version: number }) {
+      return (
+        <parts.Root
+          defaultItems={Tree.createItems([{ key: 'a', name: props.name }], { getId, getLabel })}
+          data-version={props.version}
+        >
+          <parts.List>
+            {(item: Node) => <parts.Item itemId={item.key}>{item.name}</parts.Item>}
+          </parts.List>
+        </parts.Root>
+      );
+    }
+
+    it('ignores a new defaultItems identity after mount', async () => {
+      const view = await renderElement(<App name="A" version={0} />);
+      const callsAfterMount = getId.mock.calls.length;
+
+      await view.rerender(<App name="B" version={1} />);
+
+      expect(getId.mock.calls.length).toBe(callsAfterMount);
+      expect(view.getItemRoot('a')).toHaveTextContent('A');
+    });
+  });
+
+  describe('checkboxSelectionPropagation warning', () => {
+    it('warns once across re-renders', async () => {
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      try {
+        const view = await render({
+          items: [{ id: '1', label: 'One' }],
+          checkboxSelectionPropagation: { descendants: true, parents: false },
+        });
+        await view.setItems([{ id: '1', label: 'Uno' }]);
+        await view.setItems([{ id: '1', label: 'Eins' }]);
+
+        expect(warnSpy).toHaveBeenCalledTimes(1);
+        expect(warnSpy.mock.calls[0][0]).toContain('checkboxSelectionPropagation');
+      } finally {
+        warnSpy.mockRestore();
+      }
+    });
   });
 });

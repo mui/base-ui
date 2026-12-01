@@ -219,23 +219,6 @@ describe('<TreeGrid.RowCheckbox />', () => {
     );
   });
 
-  it('reflects propagated selection with native checkbox states', async () => {
-    await render(<TestTree defaultExpandedItems={['documents']} />);
-
-    const parent = screen.getByRole('checkbox', { name: 'Select Documents' });
-    const child = screen.getByRole('checkbox', { name: 'Select Resume' });
-
-    fireEvent.click(child);
-
-    expect(child).toHaveAttribute('aria-checked', 'true');
-    expect(parent).toHaveAttribute('aria-checked', 'mixed');
-
-    fireEvent.click(parent);
-
-    expect(parent).toHaveAttribute('aria-checked', 'true');
-    expect(child).toHaveAttribute('aria-checked', 'true');
-  });
-
   it('navigates away from a focused checkbox whose item becomes disabled', async () => {
     function Example({ disabled }: { disabled: boolean }) {
       return (
@@ -358,14 +341,9 @@ describe('<TreeGrid.RowCheckbox />', () => {
   });
 
   describe('click selection', () => {
-    it.each([
-      { target: 'row', multiple: true },
-      { target: 'checkbox', multiple: true },
-      { target: 'row', multiple: 'opt-in' },
-      { target: 'checkbox', multiple: 'opt-in' },
-    ] as const)(
-      'toggles the item with checkbox propagation on a click on its $target with multiple=$multiple',
-      async ({ target, multiple }) => {
+    it.each([{ multiple: true }, { multiple: 'opt-in' }] as const)(
+      'toggles the item with checkbox propagation on a click on its checkbox with multiple=$multiple',
+      async ({ multiple }) => {
         const onSelectedItemsChange = vi.fn();
         const { user } = await render(
           <TreeGrid.Root
@@ -386,42 +364,16 @@ describe('<TreeGrid.RowCheckbox />', () => {
             </TreeGrid.Table>
           </TreeGrid.Root>,
         );
-        const element =
-          target === 'row'
-            ? screen.getByRole('row', { name: 'Documents' })
-            : screen.getByRole('checkbox', { name: 'Select Documents' });
+        const checkbox = screen.getByRole('checkbox', { name: 'Select Documents' });
 
-        await user.click(element);
+        await user.click(checkbox);
         expect(new Set(onSelectedItemsChange.mock.lastCall?.[0])).toEqual(
           new Set(['documents', 'resume', 'cover-letter', 'music']),
         );
-        await user.click(element);
+        await user.click(checkbox);
         expect(onSelectedItemsChange.mock.lastCall?.[0]).toEqual(['music']);
       },
     );
-
-    it('replaces the selection on a click on a row without a checkbox with multiple="opt-in"', async () => {
-      const onSelectedItemsChange = vi.fn();
-      const { user } = await render(
-        <TreeGrid.Root
-          items={ITEMS}
-          multiple="opt-in"
-          defaultSelectedItems={['music']}
-          onSelectedItemsChange={onSelectedItemsChange}
-        >
-          <TreeGrid.Table>
-            {(item) => (
-              <TreeGrid.Row itemId={item.id}>
-                <TreeGrid.Cell>{item.label}</TreeGrid.Cell>
-              </TreeGrid.Row>
-            )}
-          </TreeGrid.Table>
-        </TreeGrid.Root>,
-      );
-
-      await user.click(screen.getByRole('row', { name: 'Documents' }));
-      expect(onSelectedItemsChange.mock.lastCall?.[0]).toEqual(['documents']);
-    });
 
     it('toggles a row with a checkbox on Space with multiple="opt-in"', async () => {
       const onSelectedItemsChange = vi.fn();

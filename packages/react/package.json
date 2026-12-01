@@ -111,6 +111,8 @@
   },
   "imports": {
     "#test-utils": "./test/index.ts",
+    "#test-utils/describeTree": "./test/describeTree/describeTree.tsx",
+    "#test-utils/TreeStoreTap": "./test/describeTree/TreeStoreTap.tsx",
     "#formatErrorMessage": "@base-ui/utils/formatErrorMessage",
     "#prehydration/tabs/indicator": {
       "browser": "./src/internals/prehydrationScript.stub.ts",

@@ -1,9 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import * as React from 'react';
-import { act, fireEvent, screen } from '@mui/internal-test-utils';
-import { createRenderer } from '#test-utils';
-import { describeTree } from '../../../test/describeTree';
-import { Tree } from '..';
+import { act, fireEvent } from '@mui/internal-test-utils';
+import { describeTree } from '#test-utils/describeTree';
+import type { Tree } from '..';
 
 vi.mock('@base-ui/utils/platform', async () => {
   const actual =
@@ -11,9 +10,7 @@ vi.mock('@base-ui/utils/platform', async () => {
   return { platform: { ...actual.platform, os: { ...actual.platform.os, mac: true } } };
 });
 
-const { render: renderElement } = createRenderer();
-
-describeTree('TreeRoot - Keyboard on macOS', ({ render }) => {
+describeTree('TreeRoot - Keyboard on macOS', ({ render, renderElement, parts }) => {
   describe('opt-in multiple selection', () => {
     it('moves focus without moving the selection on Option+arrow keys', async () => {
       const view = await render({
@@ -136,11 +133,11 @@ describeTree('TreeRoot - Keyboard on macOS', ({ render }) => {
 
     it('presses the item through its click on Option+Space, so onClick can call preventBaseUIHandler()', async () => {
       const handleClick = vi.fn();
-      await renderElement(
-        <Tree.Root items={[{ id: '1', label: 'One' }]} multiple="opt-in">
-          <Tree.List>
+      const view = await renderElement(
+        <parts.Root items={[{ id: '1', label: 'One' }]} multiple="opt-in">
+          <parts.List>
             {(item: Tree.DefaultItem) => (
-              <Tree.Item
+              <parts.Item
                 itemId={item.id}
                 onClick={(event) => {
                   handleClick();
@@ -148,12 +145,12 @@ describeTree('TreeRoot - Keyboard on macOS', ({ render }) => {
                 }}
               >
                 {item.label}
-              </Tree.Item>
+              </parts.Item>
             )}
-          </Tree.List>
-        </Tree.Root>,
+          </parts.List>
+        </parts.Root>,
       );
-      const item = screen.getByRole('treeitem', { name: 'One' });
+      const item = view.getItemRoot('1');
       act(() => item.focus());
 
       fireEvent.keyDown(item, { key: ' ', code: 'Space', altKey: true });

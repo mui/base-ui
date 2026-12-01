@@ -1,11 +1,84 @@
 import * as React from 'react';
-import { act } from '@mui/internal-test-utils';
+import { describe } from 'vitest';
+import { act, within } from '@mui/internal-test-utils';
 import { activeElement } from '@base-ui/utils/shadowDom';
 import { ownerDocument } from '@base-ui/utils/owner';
 import { createRenderer } from '../createRenderer';
 import type { BaseUIRenderResult } from '../createRenderer';
 import { Tree } from '../../src/tree';
+import { TreeGrid } from '../../src/tree-grid';
 import type { TreeDefaultItem, TreeItemId, TreeRootActions } from '../../src/tree/store/types';
+
+// Without the state callbacks, whose state differs between the item parts.
+type ItemPartProps = Omit<Tree.Item.Props, 'className' | 'style' | 'render'>;
+
+/** The parts of a kind, for tests that render their own tree. */
+interface DescribeTreeParts {
+  Root: typeof Tree.Root;
+  List: typeof Tree.List;
+  /** A `Tree.Item`, or a `TreeGrid.Row` with its content in a `TreeGrid.Cell`. */
+  Item: React.ComponentType<ItemPartProps>;
+}
+
+interface TreeKindAdapter {
+  name: 'Tree' | 'TreeGrid';
+  parts: DescribeTreeParts;
+  /** A `Tree.CheckboxItem`, or a `TreeGrid.Row` with a `TreeGrid.RowCheckbox` in its cell. */
+  CheckboxItem: React.ComponentType<ItemPartProps>;
+  roles: { root: string; item: string };
+  /** The element that reports the checkbox state of an item. */
+  getCheckbox: (item: HTMLElement) => HTMLElement | null;
+}
+
+function TreeCheckboxItem(props: ItemPartProps) {
+  const { children, ...other } = props;
+  return (
+    <Tree.CheckboxItem {...other}>
+      <Tree.CheckboxItemIndicator />
+      {children}
+    </Tree.CheckboxItem>
+  );
+}
+
+function TreeGridItem(props: ItemPartProps) {
+  const { children, ...other } = props;
+  return (
+    <TreeGrid.Row {...other}>
+      <TreeGrid.Cell>{children}</TreeGrid.Cell>
+    </TreeGrid.Row>
+  );
+}
+
+function TreeGridCheckboxItem(props: ItemPartProps) {
+  const { children, ...other } = props;
+  return (
+    <TreeGrid.Row {...other}>
+      <TreeGrid.Cell>
+        <TreeGrid.RowCheckbox>
+          <TreeGrid.RowCheckboxIndicator />
+        </TreeGrid.RowCheckbox>
+        {children}
+      </TreeGrid.Cell>
+    </TreeGrid.Row>
+  );
+}
+
+const KINDS: TreeKindAdapter[] = [
+  {
+    name: 'Tree',
+    parts: { Root: Tree.Root, List: Tree.List, Item: Tree.Item },
+    CheckboxItem: TreeCheckboxItem,
+    roles: { root: 'tree', item: 'treeitem' },
+    getCheckbox: (item) => item,
+  },
+  {
+    name: 'TreeGrid',
+    parts: { Root: TreeGrid.Root, List: TreeGrid.Table, Item: TreeGridItem },
+    CheckboxItem: TreeGridCheckboxItem,
+    roles: { root: 'treegrid', item: 'row' },
+    getCheckbox: (item) => item.querySelector<HTMLElement>('[role="checkbox"]'),
+  },
+];
 
 export interface DescribeTreeItem {
   id: TreeItemId;
@@ -19,6 +92,10 @@ export interface DescribeTreeRendererUtils {
   getAllTreeItemIds: () => string[];
   getFocusedItemId: () => string | null;
   getItemRoot: (id: TreeItemId) => HTMLElement;
+  /** The item whose accessible name is `label`. */
+  getItemByLabel: (label: string) => HTMLElement;
+  /** The element that reports the checkbox state: the checkbox item, or the row's checkbox. */
+  getItemCheckbox: (id: TreeItemId) => HTMLElement;
   getItemExpansionTrigger: (id: TreeItemId) => HTMLElement | null;
   getItemText: (id: TreeItemId) => HTMLElement | null;
   isItemExpanded: (id: TreeItemId) => boolean;
@@ -28,6 +105,7 @@ export interface DescribeTreeRendererUtils {
 
 export interface DescribeTreeRendererReturnValue extends DescribeTreeRendererUtils {
   actionsRef: React.RefObject<TreeRootActions | null>;
+  user: BaseUIRenderResult['user'];
   setProps: (props: object) => Promise<void>;
   setItems: (items: readonly DescribeTreeItem[]) => Promise<void>;
 }
@@ -37,25 +115,32 @@ export interface DescribeTreeRendererReturnValue extends DescribeTreeRendererUti
  * wrap it in a controlled `Tree.FilterProvider` (as `value`, `filter`,
  * `filteredItems`, and `mode`) when any of them is passed to the first render.
  */
-export type DescribeTreeRenderer = (params: {
+type DescribeTreeRenderer = (params: {
   items: readonly DescribeTreeItem[];
   checkboxSelection?: boolean;
   [key: string]: any;
 }) => Promise<DescribeTreeRendererReturnValue>;
 
+/** Renders a tree built from `parts`. */
+type DescribeTreeElementRenderer = (
+  element: Parameters<ReturnType<typeof createRenderer>['render']>[0],
+) => Promise<BaseUIRenderResult & DescribeTreeRendererUtils>;
+
 const FILTER_PROPS = ['filterValue', 'filter', 'filteredItems', 'filterMode'];
 
-function getUtils(result: BaseUIRenderResult): DescribeTreeRendererUtils {
+function getUtils(result: BaseUIRenderResult, kind: TreeKindAdapter): DescribeTreeRendererUtils {
+  const { roles } = kind;
+
   const getRoot = () => {
-    const root = result.container.querySelector('[role="tree"]');
+    const root = result.container.querySelector(`[role="${roles.root}"]`);
     if (!root) {
-      throw new Error('Could not find tree root');
+      throw new Error(`Could not find the ${roles.root} root`);
     }
     return root as HTMLElement;
   };
 
   const getAllTreeItemIds = () =>
-    Array.from(result.container.querySelectorAll('[role="treeitem"]')).map(
+    Array.from(result.container.querySelectorAll(`[role="${roles.item}"]`)).map(
       (item) => (item as HTMLElement).dataset.itemId!,
     );
 
@@ -68,7 +153,7 @@ function getUtils(result: BaseUIRenderResult): DescribeTreeRendererUtils {
    */
   const getFocusedItemId = () => {
     const active = activeElement(ownerDocument(result.container));
-    if (!active || active.getAttribute('role') !== 'treeitem') {
+    if (!active || active.getAttribute('role') !== roles.item) {
       return null;
     }
     return (active as HTMLElement).dataset.itemId ?? null;
@@ -80,6 +165,17 @@ function getUtils(result: BaseUIRenderResult): DescribeTreeRendererUtils {
       throw new Error(`Could not find item with id "${id}"`);
     }
     return item as HTMLElement;
+  };
+
+  const getItemByLabel = (label: string) =>
+    within(result.container).getByRole(roles.item, { name: label });
+
+  const getItemCheckbox = (id: TreeItemId) => {
+    const checkbox = kind.getCheckbox(getItemRoot(id));
+    if (!checkbox) {
+      throw new Error(`Could not find the checkbox of item "${id}"`);
+    }
+    return checkbox;
   };
 
   const getItemExpansionTrigger = (id: TreeItemId): HTMLElement | null => {
@@ -95,7 +191,7 @@ function getUtils(result: BaseUIRenderResult): DescribeTreeRendererUtils {
   const isItemExpanded = (id: TreeItemId) =>
     getItemRoot(id).getAttribute('aria-expanded') === 'true';
 
-  // A checkbox item reports its selection with `aria-checked`.
+  // A checkbox item reports its selection with `aria-checked`, a row with `aria-selected`.
   const isItemSelected = (id: TreeItemId) => {
     const item = getItemRoot(id);
     return (
@@ -106,7 +202,7 @@ function getUtils(result: BaseUIRenderResult): DescribeTreeRendererUtils {
   const getSelectedTreeItems = () =>
     Array.from(
       result.container.querySelectorAll(
-        '[role="treeitem"][aria-selected="true"], [role="treeitem"][aria-checked="true"]',
+        `[role="${roles.item}"][aria-selected="true"], [role="${roles.item}"][aria-checked="true"]`,
       ),
     ).map((item) => (item as HTMLElement).dataset.itemId!);
 
@@ -115,6 +211,8 @@ function getUtils(result: BaseUIRenderResult): DescribeTreeRendererUtils {
     getAllTreeItemIds,
     getFocusedItemId,
     getItemRoot,
+    getItemByLabel,
+    getItemCheckbox,
     getItemExpansionTrigger,
     getItemText,
     isItemExpanded,
@@ -123,78 +221,86 @@ function getUtils(result: BaseUIRenderResult): DescribeTreeRendererUtils {
   };
 }
 
+/** Registers the suite once for `Tree` and once for `TreeGrid`. */
 export function describeTree(
   message: string,
-  testRunner: (params: { render: DescribeTreeRenderer }) => void,
+  testRunner: (params: {
+    render: DescribeTreeRenderer;
+    renderElement: DescribeTreeElementRenderer;
+    parts: DescribeTreeParts;
+  }) => void,
 ) {
-  const { render: baseRender } = createRenderer();
+  describe.each(KINDS)(`${message} ($name)`, (kind) => {
+    const { render: baseRender } = createRenderer();
+    const { parts } = kind;
 
-  /**
-   * A `Tree.Root` wired up the way a real controlled consumer is: it renders the
-   * `items` it is given, and feeds every reported change straight back in.
-   *
-   * The harness has to do this because `items` is a controlled prop — a tree that
-   * is handed `items` and no `onItemsChange` deliberately refuses to change itself,
-   * which would make every mutation test here silently assert nothing. `setItems`
-   * (i.e. `setProps`) still drives the tree from the outside, and wins.
-   */
-  function FilterableTreeRoot(props: any) {
-    const { filterValue, filter, filteredItems, filterMode, ...other } = props;
-    // Decided once: adding the provider later would remount the tree.
-    const [filterable] = React.useState(() => FILTER_PROPS.some((key) => key in props));
-    const root = <ControlledTreeRoot {...other} />;
-    if (!filterable) {
-      return root;
-    }
-    return (
-      <Tree.FilterProvider
-        value={filterValue ?? ''}
-        filter={filter}
-        filteredItems={filteredItems}
-        mode={filterMode}
-      >
-        {root}
-      </Tree.FilterProvider>
-    );
-  }
-
-  function ControlledTreeRoot(props: any) {
-    const { items: itemsProp, onItemsChange, uncontrolled, collectionOptions, ...other } = props;
-    const [items, setItems] = React.useState(itemsProp);
-
-    React.useEffect(() => {
-      setItems(itemsProp);
-    }, [itemsProp]);
-
-    const handleItemsChange = React.useCallback(
-      (nextItems: any, details: any) => {
-        setItems(nextItems);
-        onItemsChange?.(nextItems, details);
-      },
-      [onItemsChange],
-    );
-
-    const treeItems = React.useMemo(
-      () => (collectionOptions ? Tree.createItems(items, collectionOptions) : items),
-      [items, collectionOptions],
-    );
-
-    // `uncontrolled: true` renders `defaultItems` instead, so a test can exercise
-    // the path where the tree owns the model and applies its own incremental
-    // lookup updates — the controlled round-trip rebuilds them wholesale and would
-    // hide anything wrong with those updates.
-    if (uncontrolled) {
-      const defaultTreeItems = collectionOptions
-        ? Tree.createItems(itemsProp, collectionOptions)
-        : itemsProp;
-      return <Tree.Root defaultItems={defaultTreeItems} onItemsChange={onItemsChange} {...other} />;
+    /**
+     * A root wired up the way a real controlled consumer is: it renders the
+     * `items` it is given, and feeds every reported change straight back in.
+     *
+     * The harness has to do this because `items` is a controlled prop — a tree that
+     * is handed `items` and no `onItemsChange` deliberately refuses to change itself,
+     * which would make every mutation test here silently assert nothing. `setItems`
+     * (i.e. `setProps`) still drives the tree from the outside, and wins.
+     */
+    function FilterableTreeRoot(props: any) {
+      const { filterValue, filter, filteredItems, filterMode, ...other } = props;
+      // Decided once: adding the provider later would remount the tree.
+      const [filterable] = React.useState(() => FILTER_PROPS.some((key) => key in props));
+      const root = <ControlledTreeRoot {...other} />;
+      if (!filterable) {
+        return root;
+      }
+      return (
+        <Tree.FilterProvider
+          value={filterValue ?? ''}
+          filter={filter}
+          filteredItems={filteredItems}
+          mode={filterMode}
+        >
+          {root}
+        </Tree.FilterProvider>
+      );
     }
 
-    return <Tree.Root items={treeItems} onItemsChange={handleItemsChange} {...other} />;
-  }
+    function ControlledTreeRoot(props: any) {
+      const { items: itemsProp, onItemsChange, uncontrolled, collectionOptions, ...other } = props;
+      const [items, setItems] = React.useState(itemsProp);
 
-  describe(message, () => {
-    const treeRender: DescribeTreeRenderer = async ({
+      React.useEffect(() => {
+        setItems(itemsProp);
+      }, [itemsProp]);
+
+      const handleItemsChange = React.useCallback(
+        (nextItems: any, details: any) => {
+          setItems(nextItems);
+          onItemsChange?.(nextItems, details);
+        },
+        [onItemsChange],
+      );
+
+      const treeItems = React.useMemo(
+        () => (collectionOptions ? Tree.createItems(items, collectionOptions) : items),
+        [items, collectionOptions],
+      );
+
+      // `uncontrolled: true` renders `defaultItems` instead, so a test can exercise
+      // the path where the tree owns the model and applies its own incremental
+      // lookup updates — the controlled round-trip rebuilds them wholesale and would
+      // hide anything wrong with those updates.
+      if (uncontrolled) {
+        const defaultTreeItems = collectionOptions
+          ? Tree.createItems(itemsProp, collectionOptions)
+          : itemsProp;
+        return (
+          <parts.Root defaultItems={defaultTreeItems} onItemsChange={onItemsChange} {...other} />
+        );
+      }
+
+      return <parts.Root items={treeItems} onItemsChange={handleItemsChange} {...other} />;
+    }
+
+    const render: DescribeTreeRenderer = async ({
       items: rawItems,
       checkboxSelection,
       itemToChildren: customItemToChildren,
@@ -244,30 +350,28 @@ export function describeTree(
           }
         : undefined;
 
-      const ItemPart = checkboxSelection ? Tree.CheckboxItem : Tree.Item;
+      const ItemPart = checkboxSelection ? kind.CheckboxItem : parts.Item;
       const renderItem = (item: TreeDefaultItem) => (
         <ItemPart key={item.id} itemId={item.id}>
-          {checkboxSelection && <Tree.CheckboxItemIndicator />}
           <Tree.ItemExpansionTrigger />
           <span data-testid="text">{item.label}</span>
         </ItemPart>
       );
 
-      const root = (
+      const result = await baseRender(
         <FilterableTreeRoot
           items={treeItems}
           actionsRef={actionsRef}
           collectionOptions={collectionOptions}
           {...other}
         >
-          <Tree.List>{renderItem}</Tree.List>
-        </FilterableTreeRoot>
+          <parts.List>{renderItem}</parts.List>
+        </FilterableTreeRoot>,
       );
-
-      const result = await baseRender(root);
 
       return {
         actionsRef,
+        user: result.user,
         setProps: result.setProps,
         setItems: async (newItems: readonly DescribeTreeItem[]) => {
           await result.setProps({
@@ -282,10 +386,15 @@ export function describeTree(
             });
           });
         },
-        ...getUtils(result),
+        ...getUtils(result, kind),
       };
     };
 
-    testRunner({ render: treeRender });
+    const renderElement: DescribeTreeElementRenderer = async (element) => {
+      const result = await baseRender(element);
+      return { ...result, ...getUtils(result, kind) };
+    };
+
+    testRunner({ render, renderElement, parts });
   });
 }

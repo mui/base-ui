@@ -3,18 +3,16 @@ import * as React from 'react';
 import { ownerDocument } from '@base-ui/utils/owner';
 import { AnimationFrame } from '@base-ui/utils/useAnimationFrame';
 import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils';
-import { createRenderer, waitSingleFrame } from '#test-utils';
-import { describeTree } from '../../../test/describeTree';
-import type { DescribeTreeRendererUtils } from '../../../test/describeTree';
-import { Tree } from '..';
-
-const { render: renderElement } = createRenderer();
+import { waitSingleFrame } from '#test-utils';
+import { describeTree } from '#test-utils/describeTree';
+import type { DescribeTreeRendererUtils } from '#test-utils/describeTree';
+import type { Tree } from '..';
 
 /**
  * All tests related to keyboard navigation (e.g.: type-ahead when using `props.itemFocusableWhenDisabled`)
  * are located in the `TreeRoot.keyboard.test.tsx` file.
  */
-describeTree('TreeRoot - Focus', ({ render }) => {
+describeTree('TreeRoot - Focus', ({ render, renderElement, parts }) => {
   describe('basic behavior', () => {
     it('should allow to focus an item', async () => {
       const view = await render({
@@ -420,19 +418,19 @@ describeTree('TreeRoot - Focus', ({ render }) => {
             >
               Add
             </button>
-            <Tree.Root items={items} onItemsChange={setItems} actionsRef={actionsRef}>
-              <Tree.List>
-                {(item: Tree.DefaultItem) => <Tree.Item itemId={item.id}>{item.label}</Tree.Item>}
-              </Tree.List>
-            </Tree.Root>
+            <parts.Root items={items} onItemsChange={setItems} actionsRef={actionsRef}>
+              <parts.List>
+                {(item: Tree.DefaultItem) => <parts.Item itemId={item.id}>{item.label}</parts.Item>}
+              </parts.List>
+            </parts.Root>
           </React.Fragment>
         );
       }
 
-      const { user } = await renderElement(<ControlledTree />);
-      await user.click(screen.getByRole('button', { name: 'Add' }));
+      const view = await renderElement(<ControlledTree />);
+      await view.user.click(screen.getByRole('button', { name: 'Add' }));
 
-      expect(screen.getByRole('treeitem', { name: 'Two' })).toHaveFocus();
+      expect(view.getItemRoot('2')).toHaveFocus();
     });
 
     describe('with an item that has not rendered yet', () => {
@@ -451,26 +449,28 @@ describeTree('TreeRoot - Focus', ({ render }) => {
         const { showLast, showButton = true, actionsRef, onItemHighlighted } = props;
         return (
           <React.Fragment>
-            <Tree.Root
+            <parts.Root
               defaultItems={ITEMS}
               actionsRef={actionsRef}
               onItemHighlighted={onItemHighlighted}
             >
-              <Tree.List>
+              <parts.List>
                 {(item: Tree.DefaultItem) =>
                   item.id === '2' && !showLast ? null : (
-                    <Tree.Item itemId={item.id}>{item.label}</Tree.Item>
+                    <parts.Item itemId={item.id}>{item.label}</parts.Item>
                   )
                 }
-              </Tree.List>
-            </Tree.Root>
+              </parts.List>
+            </parts.Root>
             {showButton && <button type="button">Outside</button>}
           </React.Fragment>
         );
       }
 
-      // Asks to focus item 2 while `from` has focus.
-      async function renderLateTree(from: 'One' | 'Outside' = 'One') {
+      const getOutside = () => screen.getByRole('button', { name: 'Outside' });
+
+      // Asks to focus item 2 while item 1 or the button outside has focus.
+      async function renderLateTree(from: 'row' | 'outside' = 'row') {
         const actionsRef = React.createRef<Tree.Root.Actions>();
         const onItemHighlighted = vi.fn();
         const view = await renderElement(
@@ -480,75 +480,75 @@ describeTree('TreeRoot - Focus', ({ render }) => {
             onItemHighlighted={onItemHighlighted}
           />,
         );
-        act(() => screen.getByText(from).focus());
+        act(() => (from === 'row' ? view.getItemRoot('1') : getOutside()).focus());
         act(() => actionsRef.current!.focusItem('2'));
-        expect(screen.queryByRole('treeitem', { name: 'Two' })).toBe(null);
+        expect(view.getAllTreeItemIds()).toEqual(['1']);
         return { ...view, actions: actionsRef.current!, onItemHighlighted };
       }
 
       it.each([
-        { name: 'focuses it once it renders', focusOutside: false, focused: 'Two' },
-        { name: 'leaves the focus that moved meanwhile', focusOutside: true, focused: 'Outside' },
-      ])('$name', async ({ focusOutside, focused }) => {
-        const { setProps } = await renderLateTree();
+        { name: 'focuses it once it renders', focusOutside: false },
+        { name: 'leaves the focus that moved meanwhile', focusOutside: true },
+      ])('$name', async ({ focusOutside }) => {
+        const view = await renderLateTree();
         if (focusOutside) {
-          act(() => screen.getByRole('button', { name: 'Outside' }).focus());
+          act(() => getOutside().focus());
         }
 
-        await setProps({ showLast: true });
+        await view.setProps({ showLast: true });
 
-        expect(screen.getByText(focused)).toHaveFocus();
+        expect(focusOutside ? getOutside() : view.getItemRoot('2')).toHaveFocus();
       });
 
       it('focuses it once it renders when the element that had focus was removed', async () => {
-        const { setProps } = await renderLateTree('Outside');
+        const view = await renderLateTree('outside');
 
-        await setProps({ showLast: true, showButton: false });
+        await view.setProps({ showLast: true, showButton: false });
 
-        expect(screen.getByRole('treeitem', { name: 'Two' })).toHaveFocus();
+        expect(view.getItemRoot('2')).toHaveFocus();
       });
 
       it.each([
-        { name: 'it left the tree', from: 'One' as const },
-        { name: 'it was outside the tree', from: 'Outside' as const },
+        { name: 'it left the tree', from: 'row' as const },
+        { name: 'it was outside the tree', from: 'outside' as const },
       ])('leaves focus lost once it renders when $name and was then lost', async ({ from }) => {
-        const { setProps } = await renderLateTree(from);
-        const button = screen.getByRole('button', { name: 'Outside' });
+        const view = await renderLateTree(from);
+        const button = getOutside();
         act(() => button.focus());
         act(() => button.blur());
         expect(document.body).toHaveFocus();
 
-        await setProps({ showLast: true });
+        await view.setProps({ showLast: true });
 
-        expect(screen.getByRole('treeitem', { name: 'Two' })).not.toHaveFocus();
+        expect(view.getItemRoot('2')).not.toHaveFocus();
       });
 
       it('reports the focus event as the cause, not a key pressed before it rendered', async () => {
-        const { setProps, onItemHighlighted } = await renderLateTree();
-        fireEvent.keyDown(screen.getByRole('treeitem', { name: 'One' }), { key: 'ArrowDown' });
-        expect(screen.getByRole('treeitem', { name: 'One' })).toHaveFocus();
+        const view = await renderLateTree();
+        fireEvent.keyDown(view.getItemRoot('1'), { key: 'ArrowDown' });
+        expect(view.getItemRoot('1')).toHaveFocus();
 
-        await setProps({ showLast: true });
+        await view.setProps({ showLast: true });
 
-        expect(screen.getByRole('treeitem', { name: 'Two' })).toHaveFocus();
-        expect(onItemHighlighted.mock.calls.at(-1)![1]).toHaveProperty('reason', 'none');
-        expect(onItemHighlighted.mock.calls.at(-1)![1].event).toBeInstanceOf(FocusEvent);
+        expect(view.getItemRoot('2')).toHaveFocus();
+        expect(view.onItemHighlighted.mock.calls.at(-1)![1]).toHaveProperty('reason', 'none');
+        expect(view.onItemHighlighted.mock.calls.at(-1)![1].event).toBeInstanceOf(FocusEvent);
       });
 
       it('does not focus it once it renders after it was removed and added back', async () => {
-        const { setProps, actions } = await renderLateTree();
+        const view = await renderLateTree();
 
         await act(async () => {
-          await actions.applyTransaction((transaction) => transaction.remove('2'));
+          await view.actions.applyTransaction((transaction) => transaction.remove('2'));
         });
         await act(async () => {
-          await actions.applyTransaction((transaction) =>
+          await view.actions.applyTransaction((transaction) =>
             transaction.add({ id: '2', label: 'Two' }),
           );
         });
-        await setProps({ showLast: true });
+        await view.setProps({ showLast: true });
 
-        expect(screen.getByRole('treeitem', { name: 'One' })).toHaveFocus();
+        expect(view.getItemRoot('1')).toHaveFocus();
       });
     });
   });
@@ -858,56 +858,41 @@ describeTree('TreeRoot - Focus', ({ render }) => {
   });
 
   describe('itemFocusableWhenDisabled prop', () => {
-    function DisabledItemTree(props: { itemFocusableWhenDisabled: boolean }) {
-      return (
-        <Tree.Root
-          items={[
-            { id: '1', label: 'Disabled', disabled: true },
-            { id: '2', label: 'Enabled' },
-          ]}
-          multiple
-          itemFocusableWhenDisabled={props.itemFocusableWhenDisabled}
-        >
-          <Tree.List>
-            {(item: Tree.DefaultItem) => <Tree.Item itemId={item.id}>{item.label}</Tree.Item>}
-          </Tree.List>
-        </Tree.Root>
-      );
-    }
-
     // A press never focuses a disabled row, with or without a modifier.
     it.each([
       {
         name: 'not focus a disabled row',
-        label: 'Disabled',
+        id: '1',
         itemFocusableWhenDisabled: false,
         focused: false,
       },
       {
         name: 'not focus a disabled row',
-        label: 'Disabled',
+        id: '1',
         itemFocusableWhenDisabled: true,
         focused: false,
       },
       {
         name: 'focus an enabled row',
-        label: 'Enabled',
+        id: '2',
         itemFocusableWhenDisabled: false,
         focused: true,
       },
       {
         name: 'focus an enabled row',
-        label: 'Enabled',
+        id: '2',
         itemFocusableWhenDisabled: true,
         focused: true,
       },
     ])(
       'should $name on a click and a Ctrl+click (itemFocusableWhenDisabled: $itemFocusableWhenDisabled)',
-      async ({ label, itemFocusableWhenDisabled, focused }) => {
-        const { user } = await renderElement(
-          <DisabledItemTree itemFocusableWhenDisabled={itemFocusableWhenDisabled} />,
-        );
-        const row = screen.getByRole('treeitem', { name: label });
+      async ({ id, itemFocusableWhenDisabled, focused }) => {
+        const { user, getItemRoot } = await render({
+          items: [{ id: '1', disabled: true }, { id: '2' }],
+          multiple: true,
+          itemFocusableWhenDisabled,
+        });
+        const row = getItemRoot(id);
         expect(row).not.toHaveFocus();
 
         await user.click(row);
