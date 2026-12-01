@@ -4,7 +4,6 @@ import { useSelectPositionerContext } from '../positioner/SelectPositionerContex
 import { useSelectRootContext } from '../root/SelectRootContext';
 import type { BaseUIComponentProps } from '../../internals/types';
 import type { Align, Side } from '../../internals/useAnchorPositioning';
-import { popupTransitionStateMapping } from '../../utils/popups/popupStateMapping';
 import { usePopupArrow } from '../../utils/popups/popupParts';
 
 /**
@@ -20,9 +19,7 @@ export const SelectArrow = React.forwardRef(function SelectArrow(
   const store = useSelectRootContext();
   const positioner = useSelectPositionerContext();
 
-  const element = usePopupArrow(componentProps, forwardedRef, store.useState('open'), positioner, {
-    stateAttributesMapping: popupTransitionStateMapping,
-  });
+  const element = usePopupArrow(componentProps, forwardedRef, store.useState('open'), positioner);
 
   if (positioner.alignItemWithTriggerActive) {
     return null;
