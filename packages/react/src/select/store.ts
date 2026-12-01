@@ -156,7 +156,10 @@ export class SelectStore extends ValuePopupStore<
   }
 
   protected prepareOpenChange(nextOpen: boolean, eventDetails: SelectRoot.OpenChangeEventDetails) {
-    return { keyboardOpen: nextOpen && isKeyboardOpen(eventDetails.reason, eventDetails.event) };
+    return {
+      ...super.prepareOpenChange(nextOpen, eventDetails),
+      keyboardOpen: nextOpen && isKeyboardOpen(eventDetails.reason, eventDetails.event),
+    };
   }
 
   protected prepareUnmount() {
