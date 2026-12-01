@@ -1215,6 +1215,35 @@ describe('<Autocomplete.Root />', () => {
         expect(input).toHaveValue('32');
       });
 
+      it('keeps the highlight on the same item when items change under an unchanged query', async () => {
+        const onValueChange = vi.fn();
+        const { user, setProps } = await render(
+          <AsyncAutocomplete items={['a', 'b', 'c', 'd']} onValueChange={onValueChange} />,
+        );
+        const input = screen.getByRole('combobox');
+        await user.click(input);
+        await user.keyboard('{ArrowDown}');
+        await user.keyboard('{ArrowDown}');
+        await user.keyboard('{ArrowDown}');
+        await user.keyboard('{ArrowDown}');
+
+        expect(screen.getByRole('option', { name: 'd' })).toHaveAttribute('data-highlighted');
+        expect(input).toHaveAttribute(
+          'aria-activedescendant',
+          screen.getByRole('option', { name: 'd' }).id,
+        );
+
+        await setProps({ items: ['c', 'd', 'e', 'f'] });
+
+        const followedOption = screen.getByRole('option', { name: 'd' });
+        expect(followedOption).toHaveAttribute('data-highlighted');
+        expect(screen.getByRole('option', { name: 'f' })).not.toHaveAttribute('data-highlighted');
+        expect(input).toHaveAttribute('aria-activedescendant', followedOption.id);
+
+        await user.keyboard('{Enter}');
+        expect(onValueChange.mock.lastCall?.[0]).toBe('d');
+      });
+
       it('highlights asynchronous results while an inline input stays focused', async () => {
         function Test({ items = [] }: { items?: string[] }) {
           return (
