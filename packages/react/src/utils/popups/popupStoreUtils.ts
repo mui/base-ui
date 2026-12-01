@@ -112,6 +112,8 @@ export function useTriggerDataForwarding<
   const isMountedByThisTrigger = store.useState('isMountedByTrigger', triggerId);
 
   const baseRegisterTrigger = useTriggerRegistration(triggerId, store);
+  // The id this trigger last registered under, so active ownership can follow an `id` change.
+  const previousTriggerIdRef = React.useRef<string | undefined>(undefined);
 
   // Applies trigger-owned state (active-trigger ownership and payload) when the trigger registers.
   // Stable so payload/`stateUpdates` changes do not change the ref identity (which would needlessly
@@ -119,12 +121,30 @@ export function useTriggerDataForwarding<
   const applyTriggerData = useStableCallback((element: Element) => {
     const open = store.select('open');
     const activeTriggerId = store.select('activeTriggerId');
+    const previousTriggerId = previousTriggerIdRef.current;
+    previousTriggerIdRef.current = triggerId;
 
     if (activeTriggerId === triggerId) {
       const changes = {
         activeTriggerElement: element,
         ...(open ? stateUpdates : null),
       } as Pick<Readonly<State>, Key | 'activeTriggerElement'>;
+      store.update(changes);
+      return;
+    }
+
+    if (
+      activeTriggerId != null &&
+      activeTriggerId === previousTriggerId &&
+      triggerId !== undefined &&
+      !store.context.triggerElements.getById(activeTriggerId)
+    ) {
+      // This trigger was active under its previous `id`, so the popup follows it to the new one.
+      const changes = {
+        activeTriggerId: triggerId,
+        activeTriggerElement: element,
+        ...(open ? stateUpdates : null),
+      } as Pick<Readonly<State>, Key | 'activeTriggerId' | 'activeTriggerElement'>;
       store.update(changes);
       return;
     }
