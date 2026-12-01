@@ -2,8 +2,6 @@
 import * as React from 'react';
 import { Button } from '@base-ui/react/button';
 import { Tree } from '@base-ui/react/tree';
-import { useStableCallback } from '@base-ui/utils/useStableCallback';
-import { useTimeout } from '@base-ui/utils/useTimeout';
 
 interface Service extends Tree.DefaultItem {
   requests?: number;
@@ -49,29 +47,25 @@ const CONTROL_CLASS =
 
 export default function ExampleTreeHighFrequencyUpdates() {
   const actionsRef = React.useRef<Tree.Root.Actions<Service>>(null);
-  const updateTimeout = useTimeout();
   const [liveUpdates, setLiveUpdates] = React.useState(false);
 
   // For demo purposes, change the traffic of random services on an interval.
-  const updateTraffic = useStableCallback(() => {
-    if (!liveUpdates) {
-      return;
-    }
-    // @highlight-start
-    void actionsRef.current?.applyTransaction((transaction) => {
-      for (let index = 0; index < UPDATES_PER_INTERVAL; index += 1) {
-        const id = SERVICE_IDS[Math.floor(Math.random() * SERVICE_IDS.length)];
-        transaction.update(id, { requests: Math.round(50 + Math.random() * 450) });
-      }
-    });
-    // @highlight-end
-    updateTimeout.start(UPDATE_INTERVAL, updateTraffic);
-  });
-
   React.useEffect(() => {
-    updateTimeout.start(UPDATE_INTERVAL, updateTraffic);
-    return updateTimeout.clear;
-  }, [liveUpdates, updateTraffic, updateTimeout]);
+    if (!liveUpdates) {
+      return undefined;
+    }
+    const interval = setInterval(() => {
+      // @highlight-start
+      void actionsRef.current?.applyTransaction((transaction) => {
+        for (let index = 0; index < UPDATES_PER_INTERVAL; index += 1) {
+          const id = SERVICE_IDS[Math.floor(Math.random() * SERVICE_IDS.length)];
+          transaction.update(id, { requests: Math.round(50 + Math.random() * 450) });
+        }
+      });
+      // @highlight-end
+    }, UPDATE_INTERVAL);
+    return () => clearInterval(interval);
+  }, [liveUpdates]);
 
   const toggleLiveUpdates = () => {
     if (liveUpdates) {

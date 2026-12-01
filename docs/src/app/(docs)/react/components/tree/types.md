@@ -27,7 +27,7 @@ Doesn't render its own HTML element.
 | onItemExpansionToggle        | `((value: Tree.Root.ItemExpansionToggleValue, eventDetails: Tree.Root.ItemExpansionToggleEventDetails) => void)`                                                                                                                                                       | -                                      | Event handler called when an item is expanded or collapsed.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | onItemHighlighted            | `((itemId: Tree.ItemId \| undefined, eventDetails: Tree.Root.HighlightEventDetails) => void)`                                                                                                                                                                          | -                                      | Event handler called when an item is highlighted (it receives focus, or one of its&#xA;controls does) or unhighlighted.&#xA;Receives the highlighted item's id, or `undefined` when no item is highlighted anymore,&#xA;such as when focus leaves the tree. The event `reason` is `'keyboard'` when a key press moved focus, `'pointer'` when a press&#xA;did, and `'none'` otherwise, such as when tabbing into or out of the tree, calling&#xA;`actionsRef.focusItem()`, or when focus moves away from a removed item.                                                                                                                                   |
 | onItemSelectionToggle        | `((value: Tree.Root.ItemSelectionToggleValue, eventDetails: Tree.Root.ItemSelectionToggleEventDetails) => void)`                                                                                                                                                       | -                                      | Event handler called when an item is selected or deselected.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| onItemsChange                | `((items: TItem[], eventDetails?: { reason: 'imperative-action'; event: Event; cancel: (() => void); allowPropagation: (() => void); isCanceled: boolean; isPropagationAllowed: boolean; trigger: Element \| undefined; changes: Tree.ItemChange<TItem>[] }) => void)` | -                                      | Event handler called when the items change.&#xA;Fires when items are added, removed, moved, or updated, so controlled&#xA;hierarchies can persist every edit.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| onItemsChange                | `((items: TItem[], eventDetails?: { reason: 'imperative-action'; event: Event; cancel: (() => void); allowPropagation: (() => void); isCanceled: boolean; isPropagationAllowed: boolean; trigger: Element \| undefined; changes: Tree.ItemChange<TItem>[] }) => void)` | -                                      | Event handler called when the items change.&#xA;Fires when items are added, removed, moved, or updated, so controlled&#xA;hierarchies can persist every edit. With a controlled `items`, pass the items back right away, not in a transition or after an&#xA;async step. A change made before they render applies to the items rendered at that time, so&#xA;the items it passes leave out the earlier change. Applying `eventDetails.changes` to your own&#xA;items keeps both.                                                                                                                                                                           |
 | onSelectedItemsChange        | `((selectedItems: Tree.ItemId[] \| Tree.ItemId \| null, eventDetails: Tree.Root.SelectionChangeEventDetails) => void)`                                                                                                                                                 | -                                      | Event handler called when the selected items change. The event `reason` is `'list-navigation'` when a key that moves focus, or Ctrl+A, changes&#xA;the selection, `'missing'` when selected items are removed by a transaction, and `'none'`&#xA;when the tree re-applies checkbox propagation after its items change, such as when a&#xA;checked folder loads its children. Automatic changes cannot be canceled; calling&#xA;`eventDetails.cancel()` for `'missing'` or `'none'` has no effect.                                                                                                                                                          |
 | selectedItems                | `Tree.ItemId[] \| Tree.ItemId \| null`                                                                                                                                                                                                                                 | -                                      | The selected items. With multiple selection, `null` is the same as `[]`. To render an uncontrolled component, use the `defaultSelectedItems` prop instead.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | transactionThrottle          | `number`                                                                                                                                                                                                                                                               | `0`                                    | The minimum time between two commits of `actionsRef.applyTransaction()`, in milliseconds.&#xA;The first transaction after a quiet period commits at once. The ones that follow within&#xA;the window are applied together, as a single items change, when the window ends.&#xA;Until then, the actions and the rendered items show the items as the last commit left them.&#xA;Call `actionsRef.flushTransactions()` to commit them right away.                                                                                                                                                                                                            |
@@ -87,7 +87,7 @@ type TreeRootActions<TItem = Tree.DefaultItem> = {
   getFocusedItemId: () => Tree.ItemId | null;
   /** Whether an item is currently expanded. */
   isItemExpanded: (itemId: Tree.ItemId) => boolean;
-  /** Whether an item can be expanded (has or may have children). */
+  /** Whether an item can be expanded: it has children. */
   isItemExpandable: (itemId: Tree.ItemId) => boolean;
   /** Whether an item is currently selected. */
   isItemSelected: (itemId: Tree.ItemId) => boolean;
@@ -127,9 +127,16 @@ type TreeRootActions<TItem = Tree.DefaultItem> = {
   /**
    * Selects or deselects an item, keeping the rest of a multiple selection.
    * The change propagates through the hierarchy like the item's checkbox, following `checkboxSelectionPropagation`.
+   * Does nothing for an item that doesn't support selection. An item that isn't in the tree
+   * yet, such as one just added with `applyTransaction()`, is selected for when it appears.
    */
   setItemSelection: (itemId: Tree.ItemId, selected: boolean) => void;
-  /** Moves focus to an item. */
+  /**
+   * Moves focus to an item. Does nothing while a collapsed ancestor or the filter hides it, or
+   * when it can't take focus.
+   * An item that hasn't rendered yet, such as one just added or whose parent was just expanded,
+   * takes focus once it renders.
+   */
   focusItem: (itemId: Tree.ItemId) => void;
 };
 ```
@@ -333,6 +340,7 @@ type TreeInputState = {
 
 A button that clears the input text.
 Requires the root to be wrapped in `FilterProvider`.
+Its English name is "Clear filter", unless its children are text.
 Renders a `<button>` element when the input has text.
 
 **Clear Props:**
@@ -373,12 +381,12 @@ Render a group transition after each item of a function child to animate expand/
 
 **List Props:**
 
-| Prop      | Type                                                                                    | Default | Description                                                                                                                                                                                                                                                                              |
-| :-------- | :-------------------------------------------------------------------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| children  | `React.ReactNode \| ((item: any) => React.ReactNode)`                                   | -       | The items of the tree. A function renders each of the root's `items` in view, and receives&#xA;an item. Annotate its parameter to type it.&#xA;Otherwise, render an item part for each of the root's `items` as children, in order. Each&#xA;one renders nothing while it's out of view. |
-| className | `string \| ((state: Tree.List.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                                                                                                                 |
-| style     | `React.CSSProperties \| ((state: Tree.List.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                                                                                                              |
-| render    | `ReactElement \| ((props: HTMLProps, state: Tree.List.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render.                                                                                            |
+| Prop      | Type                                                                                    | Default | Description                                                                                                                                                                                                                                                                                                                                  |
+| :-------- | :-------------------------------------------------------------------------------------- | :------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| children  | `React.ReactNode \| ((item: any) => React.ReactNode)`                                   | -       | The items of the tree. A function renders each of the root's `items` whose ancestors are&#xA;expanded, and receives an item. Annotate its parameter to type it.&#xA;Otherwise, render an item part for each of the root's `items` as children, in order. Each&#xA;one renders nothing while an ancestor is collapsed or the filter hides it. |
+| className | `string \| ((state: Tree.List.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                                                                                                                                                                     |
+| style     | `React.CSSProperties \| ((state: Tree.List.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                                                                                                                                                                  |
+| render    | `ReactElement \| ((props: HTMLProps, state: Tree.List.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render.                                                                                                                                                |
 
 **List Data Attributes:**
 
@@ -404,7 +412,7 @@ type TreeListState = {
 
 ### Item
 
-An item in a tree, and a row in a tree grid.
+The row of an item.
 Renders a `<div>` element.
 
 **Item Props:**
@@ -493,6 +501,10 @@ type TreeLabelState = {};
 Displays a status message whose content changes are announced politely to screen readers.
 By default, announces in English the number of items matching the filter, and the
 number of selected items after a press or a key changes a multiple selection.
+The number of matches is announced once typing pauses, when the query or `mode`
+changes, or, with `filteredItems`, when the matches do. It isn't announced when only
+`filter` or the items change, nor with `filter={null}`, and a rendered `Empty`
+announces that nothing matches instead.
 Screen readers announce the state of the item itself. Pass a function as
 `children` to build the message from `change` in another language.
 This component's root element must remain mounted in the DOM to announce
@@ -552,7 +564,6 @@ type TreeStatusSelectionChange = {
   /**
    * The item the change selected or deselected, or the only item left selected
    * when the change replaced the selection. `null` when several items changed.
-   * The default message doesn't name it, since screen readers announce its state.
    */
   item: { itemId: Tree.ItemId; label: string; selected: boolean } | null;
   /**
@@ -760,7 +771,7 @@ Doesn't render its own HTML element.
 | filteredItems | `any[]`                                                                           | -                    | The items matching the query, for filtering done outside the tree, such as&#xA;on a server. Replaces `filter` when set, and an empty array matches nothing.&#xA;Each item must also be in the tree's items.                                                                                                                                                                                                         |
 | locale        | `Intl.LocalesArgument`                                                            | -                    | Locale used when comparing an item against the query.&#xA;Defaults to the runtime's default locale.                                                                                                                                                                                                                                                                                                                 |
 | mode          | `Tree.FilterMode`                                                                 | `'hide-non-matches'` | How the tree presents the items that don't match. `'hide-non-matches'`: shows only the matches, their ancestors, and their descendants.`'collapse-non-matches'`: shows every item, collapsing the branches without matches.`'expand-matches'`: shows every item, expanding the branches with matches. The expansion the filter forces doesn't change `expandedItems`.                                               |
-| children      | `React.ReactNode`                                                                 | -                    | -                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| children      | `React.ReactNode`                                                                 | -                    | The `Root` to make filterable.                                                                                                                                                                                                                                                                                                                                                                                      |
 
 ### FilterProvider.Props
 
@@ -861,11 +872,10 @@ Pass it directly to the root component; it has no public members.
 
 ### ItemExpansionTrigger
 
-A button that toggles the expansion state of a tree item.
+A button that toggles the expansion state of an item.
 Alt-click (Option-click on macOS) toggles its descendants too.
-Renders a `<button>` element when the item can be expanded.
-In a link item, renders a `<span>` that only handles clicks, since a link
-can't contain a button. Keyboard users expand the item with the arrow keys.
+Renders a `<button>` element when the item can be expanded, or a `<span>` inside
+a `Tree.LinkItem`, since a link can't contain a button.
 
 **ItemExpansionTrigger Props:**
 
@@ -1247,7 +1257,8 @@ type TreeItemTransaction<TItem> = {
   update: (itemId: Tree.ItemId, patch: Partial<TItem>) => void;
   /**
    * Moves items with their descendants, keeping their tree order.
-   * IDs the tree doesn't have are skipped.
+   * IDs the tree doesn't have are skipped, and so is a move to a position inside one of the
+   * moved items.
    */
   move: (itemIds: Tree.ItemId | Tree.ItemId[], position: Tree.ItemPosition) => void;
   /** Removes an item with its descendants. Unknown IDs are ignored. */

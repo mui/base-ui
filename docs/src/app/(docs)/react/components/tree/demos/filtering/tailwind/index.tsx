@@ -134,8 +134,8 @@ export default function ExampleTreeFiltering() {
                   </Tree.Item>
                 )}
               </Tree.List>
-              {/* The live region stays mounted, so it only takes space while it shows the message. */}
               <Tree.Status className="sr-only" />
+              {/* The live region stays mounted, so it only takes space while it shows the message. */}
               {/* @highlight-start */}
               <Tree.Empty className="text-sm/[1.5] text-neutral-500 not-empty:p-3 dark:text-neutral-400">
                 No files found.

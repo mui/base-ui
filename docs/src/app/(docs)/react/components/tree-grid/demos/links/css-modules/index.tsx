@@ -10,7 +10,7 @@ interface Page {
   children?: Page[];
 }
 
-const items: Page[] = [
+const pages: Page[] = [
   {
     id: 'overview',
     label: 'Overview',
@@ -43,6 +43,16 @@ const items: Page[] = [
   },
   { id: 'about', label: 'About', href: 'https://base-ui.com/react/overview/about' },
 ];
+
+const items = TreeGrid.createItems(pages, {
+  getId: (page) => page.id,
+  getLabel: (page) => page.label,
+  getChildren: (page) => page.children,
+  // @highlight-start
+  // Pressing a row follows its link, so nothing can be selected.
+  isSelectionDisabled: () => true,
+  // @highlight-end
+});
 
 export default function ExampleTreeGridLinks() {
   return (

@@ -22,7 +22,7 @@
   display: flex;
   align-items: center;
   gap: 0.25rem;
-  padding: 0.25rem 0.5rem;
+  padding-block: 0.25rem;
   -webkit-user-select: none;
   user-select: none;
   outline: none;
@@ -31,14 +31,14 @@
   color: oklch(14.5% 0 0deg);
   text-decoration: none;
 
-  padding-left: calc(0.5rem + var(--indent) * (var(--tree-item-level) - 1));
+  padding-inline: calc(0.5rem + var(--indent) * (var(--tree-item-level) - 1)) 0.5rem;
 
   @media (prefers-color-scheme: dark) {
     color: white;
   }
 
   &:not([data-expandable]) {
-    padding-left: calc(
+    padding-inline-start: calc(
       0.5rem + var(--indent) * (var(--tree-item-level) - 1) + var(--trigger-width)
     );
   }
@@ -59,14 +59,6 @@
 
     @media (prefers-color-scheme: dark) {
       outline: 2px solid white;
-    }
-  }
-
-  &[data-selected] {
-    background: oklch(92.2% 0 0deg);
-
-    @media (prefers-color-scheme: dark) {
-      background: oklch(37.1% 0 0deg);
     }
   }
 

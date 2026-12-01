@@ -68,19 +68,21 @@ export default function ExampleTreeUpdatingItems() {
     if (actions == null || selected == null) {
       return;
     }
-    // The selected folder, or the folder of the selected file.
+    // The selected folder, or the folder of the selected file: `null` for the top level.
     const folderId =
       actions.getItemModel(selected)?.children != null ? selected : actions.getParentId(selected);
-    const folder = folderId == null ? undefined : actions.getItemModel(folderId);
-    if (folder?.children == null) {
-      return;
-    }
-    const children = [...folder.children].sort((a, b) => a.label.localeCompare(b.label));
+    const children = [...actions.getItemModels(actions.getChildIds(folderId))].sort((a, b) =>
+      a.label.localeCompare(b.label),
+    );
     void actions.applyTransaction((transaction) => {
-      // Replaces the folder, children included.
-      transaction.set({ ...folder, children });
+      // Each move puts an item last, so the items end up in sorted order.
+      for (const child of children) {
+        transaction.move(child.id, { parentId: folderId });
+      }
     });
-    setStatus(`Sorted ${folder.label}`);
+    setStatus(
+      `Sorted ${folderId == null ? 'the top level' : actions.getItemModel(folderId)?.label}`,
+    );
   };
 
   const archive = () => {

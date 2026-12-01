@@ -18,8 +18,8 @@ import { DemoTreeHero } from './demos/hero';
 - **Avoid when items contain controls**: A tree item is one focusable element that screen readers read as a whole, so it can't hold buttons, inputs, or links that keyboard users need to reach. Use [Tree Grid](/react/components/tree-grid) for those items instead.
 - **Avoid trees for site navigation**: Prefer links grouped under disclosure buttons, such as [Collapsible](/react/components/collapsible). The [WAI-ARIA Authoring Practices](https://www.w3.org/WAI/ARIA/apg/patterns/treeview/examples/treeview-navigation/) caution against trees for site navigation. If you use one, follow the [links](#links) example.
 - **Give the tree an accessible name**: Prefer `<Tree.Label>`, or provide an `aria-label` on `<Tree.List>` when no visible label is rendered.
-- **Name every control**: Give `<Tree.Input>` a visible `<label>`, since a placeholder disappears once the user types. An item is named by its `label`, so pass other visible content, such as a size, to `aria-describedby`. The expansion trigger and the clear button have English names, such as "Expand Documents" and "Clear filter": pass your own `aria-label` to translate them, based on `state.expanded` for the trigger.
-- **Support touch screen readers**: VoiceOver on iOS and TalkBack users can't press arrow keys. Render `<Tree.ItemExpansionTrigger>` so they can expand items by tapping. It's the only reliable way in a right-to-left tree, where TalkBack's Expand and Collapse actions are reversed on the item that has focus. With `multiple="opt-in"`, render `<Tree.CheckboxItem>` so that tapping an item toggles it without clearing the others.
+- **Name every control**: Give `<Tree.Input>` a visible `<label>`, since a placeholder disappears once the user types. An item is named by its `label`, so pass other visible content, such as a size, to `aria-describedby`. The expansion trigger and the clear button have English names, such as "Expand Documents" and "Clear filter": pass your own `aria-label` to translate them, based on `state.expanded` for the trigger. A clear button with text is named by that text instead.
+- **Support touch screen readers**: VoiceOver on iOS and TalkBack users can't press arrow keys. Render `<Tree.ItemExpansionTrigger>` so they can expand items by tapping. It's the only reliable way in a right-to-left tree, where TalkBack's Expand and Collapse actions are reversed on the item that has focus. A trigger inside a `<Tree.LinkItem>` can't be tapped, so use `<Tree.Item>` for items that have children. With `multiple="opt-in"`, render `<Tree.CheckboxItem>` so that tapping an item toggles it without clearing the others.
 
 ## Anatomy
 
@@ -54,7 +54,7 @@ import { Tree } from '@base-ui/react/tree';
 
 `<Tree.CheckboxItem>` and `<Tree.LinkItem>` replace `<Tree.Item>` for items that toggle like a checkbox or link to another page. They take the same children, and `<Tree.CheckboxItemIndicator>` goes inside `<Tree.CheckboxItem>`.
 
-`<Tree.FilterProvider>` wraps `<Tree.Root>` to add filtering, so trees without it don't bundle the filter. Adding or removing it remounts the tree, so keep it rendered and pass an empty `value` to turn filtering off.
+`<Tree.FilterProvider>` wraps `<Tree.Root>` to add filtering. Adding or removing it remounts the tree, so keep it rendered and pass an empty `value` to turn filtering off.
 
 ## Item models
 
@@ -154,7 +154,7 @@ Removing selected items with `applyTransaction()` can't be canceled. `onSelected
 
 ### Rendering items
 
-To render the items, pass a function to `Tree.List`. It's called with each item in view:
+To render the items, pass a function to `Tree.List`. It's called with each item whose ancestors are expanded:
 
 ```jsx title="Rendering items with a function"
 <Tree.Root items={items}>
@@ -196,13 +196,15 @@ An item part rendered as a child renders nothing while one of its ancestors is c
 - **Render every item, in order**: Render an item part for each item in `items`, collapsed ones included, with its children right after it. Keyboard navigation can't reach an item that isn't rendered.
 - **Make the item part the outer element**: Only the item part hides, so content around it stays visible. Use its `render` prop to change the element instead.
 - **Render the data you pass to `items`**: With `defaultItems`, the items that [`actionsRef`](#updating-items) adds aren't in your data, so they don't render. Pass `items` and update it in `onItemsChange` instead.
-- **Prefer a function for large or animated trees**: A function renders only the items in view, and only a function can animate branches with `<Tree.GroupTransition>`.
+- **Prefer a function for large or animated trees**: A function renders only the items whose ancestors are expanded, and only a function can animate branches with `<Tree.GroupTransition>`.
 
 Tree doesn't virtualize its rows yet. It renders a row for every item whose ancestors are expanded, including rows scrolled out of view, and keyboard navigation can't move focus to a row that isn't rendered.
 
 ### Links
 
-Render `<Tree.LinkItem>` in place of `<Tree.Item>` to link an item to another page, and set `active` on the current page's item.
+Render `<Tree.LinkItem>` in place of `<Tree.Item>` to link an item to another page, and set `active` on the current page's item. The current page is marked by `active` rather than by a selection, so return `true` from the `isSelectionDisabled` option of [`Tree.createItems()`](#createitems) to turn selection off.
+
+Use `<Tree.Item>` for items that have children. <kbd>Enter</kbd> follows the link of a `<Tree.LinkItem>` instead of expanding it, and touch screen readers can't reach its expansion trigger.
 
 import { DemoTreeLinkItems } from './demos/link-items';
 
@@ -215,6 +217,14 @@ Render `<Tree.GroupTransition>` after each item to animate expanding and collaps
 import { DemoTreeAnimated } from './demos/animated';
 
 <DemoTreeAnimated />
+
+### Indent guides
+
+Render `<Tree.ItemIndentGuide>` inside an item to draw a line for each of its ancestors. Each line is a `<span>` with the ancestor's level, from `1` for the root items, in the `--tree-indent-guide-level` CSS variable. Use it to place the line under the ancestor's expansion trigger.
+
+import { DemoTreeIndentGuides } from './demos/indent-guides';
+
+<DemoTreeIndentGuides />
 
 ### Filtering
 
@@ -235,11 +245,14 @@ By default, an item matches when its label contains the query, ignoring case, ac
 Use `filter` to replace the matching. It receives each item's label, the trimmed query, and the item, and keeps the item when it returns `true`.
 
 ```jsx title="Custom matching"
-<Tree.FilterProvider
-  filter={(text, query, item) => text.startsWith(query) || item.tags.includes(query)}
->
+// Outside the component, so the function stays the same across renders.
+function matchItem(text, query, item) {
+  return text.startsWith(query) || item.tags.includes(query);
+}
+
+<Tree.FilterProvider filter={matchItem}>
   <Tree.Root items={items}>{/* tree parts */}</Tree.Root>
-</Tree.FilterProvider>
+</Tree.FilterProvider>;
 ```
 
 `Tree.useFilter` provides the same locale-aware comparisons:
@@ -254,10 +267,14 @@ const { startsWith } = Tree.useFilter();
 
 #### External filtering
 
-To match items on a server, pass the matches to `filteredItems`. The tree keeps showing their ancestors and applies `mode`. Every match must also be in the tree's items.
+To match items on a server, pass the matches to `filteredItems`. The tree keeps showing their ancestors and applies `mode`. Every match must also be in the tree's items. Pass `undefined` while there's no query, since an empty array matches nothing.
 
 ```jsx title="Server-side matches"
-<Tree.FilterProvider value={query} onValueChange={setQuery} filteredItems={matches}>
+<Tree.FilterProvider
+  value={query}
+  onValueChange={setQuery}
+  filteredItems={query ? matches : undefined}
+>
   <Tree.Root items={items}>{/* tree parts */}</Tree.Root>
 </Tree.FilterProvider>
 ```
@@ -269,13 +286,23 @@ To render the results yourself, pass `filter={null}` and give the root the filte
 `<Tree.Status>` politely announces the number of filter matches and of selected items to screen readers.
 Keep it mounted and hide it visually, as the demos above do, since screen readers don't reliably announce a live region that appears with its message.
 
+It announces the number of matches once the user stops typing, when the query or `mode` changes, or, with `filteredItems`, when the matches do.
+It stays silent:
+
+- when nothing matches and `<Tree.Empty>` is rendered, since `<Tree.Empty>` announces it
+- with `filter={null}`, since the tree doesn't know the matches: pass your own message as `children`
+- when only `filter` or the items change
+
 The messages are in English.
 To translate them or write your own, pass the content as `children`, or a function that receives the latest `change` and its default `message`:
 
 ```jsx title="Custom status messages"
 <Tree.Status>
   {({ change, message }) =>
-    change?.type === 'filter' ? `${change.matchCount} files found.` : message
+    // Leaves a filter without matches to the default message.
+    change?.type === 'filter' && change.matchCount > 0
+      ? `${change.matchCount} files found.`
+      : message
   }
 </Tree.Status>
 ```
@@ -298,6 +325,8 @@ import { DemoTreeUpdatingItems } from './demos/updating-items';
 
 `onItemsChange` lists the changes in `eventDetails.changes`, in the order they applied, so applying them to another copy of the items, such as on a server, gives the same result. With a controlled `items`, inserted items render only once the parent passes them back, so wait for that before focusing them.
 
+Pass the items from `onItemsChange` back right away, not in a transition or after an async step, or apply `eventDetails.changes` to your own items instead: a change made before the new items render applies to the items rendered at that time.
+
 ### High-frequency updates
 
 Set `transactionThrottle` to commit the transactions of a short window together.
@@ -319,9 +348,9 @@ In every selection mode:
 - <kbd>Page Up</kbd> and <kbd>Page Down</kbd> move focus by as many rows as fit in the scroll
   container.
 - <kbd>\*</kbd> expands every sibling of the focused row.
-- Typing characters moves focus to the next row whose label starts with them, ignoring case. A space typed during the search is part of it, so "New folder" can match. The search ends after a pause, or when focus leaves the tree. With a `<Tree.Input>`, the characters go to the input instead.
+- Typing characters moves focus to the next row whose label starts with them, ignoring case. A space typed during the search is part of it, so "New folder" can match. The search ends after a pause, when a navigation key moves focus, or when focus leaves the tree. With a `<Tree.Input>`, the characters go to the input instead.
 - <kbd>Space</kbd> selects the focused row.
-- <kbd>Enter</kbd> expands or collapses a row that can expand, and selects any other row. It follows the link of a `<Tree.LinkItem>` and selects the row.
+- <kbd>Enter</kbd> expands or collapses a row that can expand, and selects any other row. On a `<Tree.LinkItem>`, it follows the link and selects the row, even when the row can expand.
 - <kbd>Tab</kbd> moves focus into the tree and out of it. Focus returns to the row that had it last,
   or else to the first selected row, the row that links to the current page, or the first row.
 

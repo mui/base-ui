@@ -36,6 +36,7 @@
   --trigger-width: 1.75rem;
   --leaf-offset: 0rem;
 
+  position: relative;
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -92,6 +93,23 @@
 
     &[data-selected] {
       border-inline-start-color: Highlight;
+    }
+  }
+}
+
+/* The lines are placed against the item, so the wrapper takes no room in the row. */
+.IndentGuide {
+  display: contents;
+
+  & > span {
+    position: absolute;
+    inset-block: 0;
+    /* Under the center of the ancestor's expansion trigger. */
+    inset-inline-start: calc(1.125rem + var(--indent) * (var(--tree-indent-guide-level) - 1));
+    border-inline-start: 1px solid oklch(87% 0 0deg);
+
+    @media (prefers-color-scheme: dark) {
+      border-inline-start-color: oklch(43.9% 0 0deg);
     }
   }
 }

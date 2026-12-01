@@ -67,16 +67,6 @@ const INDICATOR_CLASS =
   'data-checked:bg-neutral-950 data-indeterminate:bg-neutral-950 ' +
   'dark:border-white dark:bg-neutral-950 dark:text-neutral-950 dark:data-checked:bg-white dark:data-indeterminate:bg-white';
 
-// Native checkbox restyled to match the base-ui Checkbox: ink-bordered square,
-// ink fill with a background-colored tick when checked, sharp corners.
-const NATIVE_CHECKBOX_CLASS =
-  'm-0 inline-grid size-4 shrink-0 appearance-none place-content-center border border-neutral-950 bg-white ' +
-  'before:-mt-0.5 before:h-2 before:w-1 before:rotate-45 before:border-solid before:border-white before:opacity-0 before:content-[""] ' +
-  'before:[border-width:0_0.125rem_0.125rem_0] ' +
-  'checked:bg-neutral-950 checked:before:opacity-100 ' +
-  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-950 ' +
-  'dark:border-white dark:bg-neutral-950 dark:before:border-neutral-950 dark:checked:bg-white dark:focus-visible:outline-white';
-
 export default function ExampleTreeSelectionPropagation() {
   const [propagateParents, setPropagateParents] = React.useState(true);
   const [propagateDescendants, setPropagateDescendants] = React.useState(true);
@@ -88,7 +78,6 @@ export default function ExampleTreeSelectionPropagation() {
         <label className="flex items-center gap-1.5">
           <input
             type="checkbox"
-            className={NATIVE_CHECKBOX_CLASS}
             checked={propagateParents}
             onChange={(event) => setPropagateParents(event.target.checked)}
           />
@@ -97,7 +86,6 @@ export default function ExampleTreeSelectionPropagation() {
         <label className="flex items-center gap-1.5">
           <input
             type="checkbox"
-            className={NATIVE_CHECKBOX_CLASS}
             checked={propagateDescendants}
             onChange={(event) => setPropagateDescendants(event.target.checked)}
           />

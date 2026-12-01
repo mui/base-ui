@@ -35,10 +35,10 @@ export interface TreeListProps extends Omit<
   'children'
 > {
   /**
-   * The items of the tree. A function renders each of the root's `items` in view, and receives
-   * an item. Annotate its parameter to type it.
+   * The items of the tree. A function renders each of the root's `items` whose ancestors are
+   * expanded, and receives an item. Annotate its parameter to type it.
    * Otherwise, render an item part for each of the root's `items` as children, in order. Each
-   * one renders nothing while it's out of view.
+   * one renders nothing while an ancestor is collapsed or the filter hides it.
    */
   children?: React.ReactNode | ((item: any) => React.ReactNode);
 }

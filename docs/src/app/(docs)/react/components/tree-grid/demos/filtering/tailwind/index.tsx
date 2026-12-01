@@ -139,8 +139,8 @@ export default function ExampleTreeGridFiltering() {
                   </TreeGrid.Row>
                 )}
               </TreeGrid.Table>
-              {/* The live region stays mounted, so it only takes space while it shows the message. */}
               <TreeGrid.Status className="sr-only" />
+              {/* The live region stays mounted, so it only takes space while it shows the message. */}
               {/* @highlight-start */}
               <TreeGrid.Empty className="text-sm/[1.5] text-neutral-500 not-empty:p-3 dark:text-neutral-400">
                 No files found.

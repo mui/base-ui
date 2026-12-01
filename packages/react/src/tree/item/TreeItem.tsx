@@ -12,7 +12,7 @@ import type { TreeItemBaseState } from '../utils/useTreeItem';
 import { itemMapping } from '../utils/stateAttributesMapping';
 
 /**
- * An item in a tree, and a row in a tree grid.
+ * The row of an item.
  * Renders a `<div>` element.
  *
  * Documentation: [Base UI Tree](https://base-ui.com/react/components/tree)

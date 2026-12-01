@@ -68,10 +68,10 @@ const INPUT_CLASS =
 // The inset starts inside the 1px border, so 3px gives a 24px hit area.
 const SWITCH_CLASS =
   'relative after:absolute after:-inset-0.75 ' +
-  'flex h-5 w-9 shrink-0 border border-neutral-950 bg-white p-0.5 transition-colors ' +
+  'flex h-5 w-9 shrink-0 border border-neutral-950 bg-transparent p-0.5 transition-colors ' +
   'duration-150 ease-[ease] data-checked:bg-neutral-950 focus-visible:outline-2 ' +
   'focus-visible:outline-offset-2 focus-visible:outline-neutral-950 dark:border-white ' +
-  'dark:bg-neutral-950 dark:data-checked:bg-white dark:focus-visible:outline-white ' +
+  'dark:data-checked:bg-white dark:focus-visible:outline-white ' +
   'forced-colors:data-checked:bg-[color:Highlight]';
 
 const THUMB_CLASS =

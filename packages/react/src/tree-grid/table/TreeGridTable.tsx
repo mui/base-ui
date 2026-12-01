@@ -37,10 +37,10 @@ export interface TreeGridTableProps extends Omit<
   'children'
 > {
   /**
-   * The rows of the tree grid. A function renders the row of each of the root's `items` in view,
-   * and receives an item. Annotate its parameter to type it.
+   * The rows of the tree grid. A function renders the row of each of the root's `items` whose
+   * ancestors are expanded, and receives an item. Annotate its parameter to type it.
    * Otherwise, render a row for each of the root's `items` as children, in order. Each one
-   * renders nothing while it's out of view.
+   * renders nothing while an ancestor is collapsed or the filter hides it.
    */
   children?: React.ReactNode | ((item: any) => React.ReactNode);
 }

@@ -1,7 +1,6 @@
 'use client';
 import * as React from 'react';
 import { Tree } from '@base-ui/react/tree';
-import { useAnimationFrame } from '@base-ui/utils/useAnimationFrame';
 
 const ITEM_HEIGHT = 28;
 
@@ -79,11 +78,7 @@ export default function ExampleStickyAncestorsTree() {
           </div>
         )}
         {/* @highlight-end */}
-        <Tree.List
-          ref={listRef}
-          aria-label="Sticky ancestors demo"
-          className="h-full w-full overflow-y-auto p-0"
-        >
+        <Tree.List ref={listRef} aria-label="Folders" className="h-full w-full overflow-y-auto p-0">
           {renderItem}
         </Tree.List>
         {/* @focus-end */}
@@ -105,14 +100,15 @@ function useStickyAncestors(
     items: [],
     gutter: 0,
   });
-  const frame = useAnimationFrame();
 
   React.useEffect(() => {
     const scroller = scrollerRef.current;
     if (scroller == null) {
       return undefined;
     }
+    let frame: number | null = null;
     const update = () => {
+      frame = null;
       const actions = actionsRef.current;
       if (actions == null) {
         return;
@@ -129,8 +125,8 @@ function useStickyAncestors(
       );
     };
     const scheduleUpdate = () => {
-      if (frame.currentId == null) {
-        frame.request(update);
+      if (frame == null) {
+        frame = requestAnimationFrame(update);
       }
     };
     scheduleUpdate();
@@ -139,11 +135,13 @@ function useStickyAncestors(
     const observer = new MutationObserver(scheduleUpdate);
     observer.observe(scroller, { childList: true, subtree: true });
     return () => {
-      frame.cancel();
+      if (frame != null) {
+        cancelAnimationFrame(frame);
+      }
       scroller.removeEventListener('scroll', scheduleUpdate);
       observer.disconnect();
     };
-  }, [actionsRef, scrollerRef, rowHeight, frame]);
+  }, [actionsRef, scrollerRef, rowHeight]);
 
   // Scrolls a focused row out from under the ancestors pinned above it.
   const revealItem = (itemId: Tree.ItemId) => {

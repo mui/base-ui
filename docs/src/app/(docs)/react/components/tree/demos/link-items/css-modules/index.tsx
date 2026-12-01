@@ -10,7 +10,7 @@ interface LinkItemModel {
   children?: LinkItemModel[];
 }
 
-const items: LinkItemModel[] = [
+const pages: LinkItemModel[] = [
   {
     id: 'overview',
     label: 'Overview',
@@ -44,14 +44,19 @@ const items: LinkItemModel[] = [
   { id: 'about', label: 'About', href: 'https://base-ui.com/react/overview/about' },
 ];
 
+const items = Tree.createItems(pages, {
+  getId: (page) => page.id,
+  getLabel: (page) => page.label,
+  getChildren: (page) => page.children,
+  // @highlight-start
+  // Pressing an item follows its link, so nothing can be selected.
+  isSelectionDisabled: () => true,
+  // @highlight-end
+});
+
 export default function ExampleTreeLinkItems() {
   return (
-    <Tree.Root
-      items={items}
-      defaultExpandedItems={['overview']}
-      // @highlight-start
-      // @highlight-end
-    >
+    <Tree.Root items={items} defaultExpandedItems={['overview']}>
       <Tree.List aria-label="Documentation" className={styles.Tree}>
         {(item: LinkItemModel) => {
           if (item.href) {

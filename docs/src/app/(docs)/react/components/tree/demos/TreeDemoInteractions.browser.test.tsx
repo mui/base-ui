@@ -12,6 +12,10 @@ import StickyCSS from './sticky-ancestors/css-modules';
 import StickyTailwind from './sticky-ancestors/tailwind';
 import FilteringCSS from './filtering/css-modules';
 import FilteringTailwind from './filtering/tailwind';
+import IndentGuidesCSS from './indent-guides/css-modules';
+import IndentGuidesTailwind from './indent-guides/tailwind';
+import LinkItemsCSS from './link-items/css-modules';
+import LinkItemsTailwind from './link-items/tailwind';
 
 const isJSDOM = window.navigator.userAgent.includes('jsdom');
 
@@ -19,9 +23,9 @@ describe.skipIf(isJSDOM)('Tree demo interactions', () => {
   const { render } = createRenderer();
 
   it.each([
-    ['css-modules', FilteringCSS],
-    ['tailwind', FilteringTailwind],
-  ])('describes the items matching the filter in the %s filtering demo', async (_, Demo) => {
+    { name: 'css-modules', Demo: FilteringCSS },
+    { name: 'tailwind', Demo: FilteringTailwind },
+  ])('describes the items matching the filter in the $name filtering demo', async ({ Demo }) => {
     await render(<Demo />);
 
     expect(screen.getByRole('treeitem', { name: 'Invoice_Q1.pdf' })).toHaveAttribute(
@@ -35,11 +39,11 @@ describe.skipIf(isJSDOM)('Tree demo interactions', () => {
   });
 
   it.each([
-    ['css-modules', UpdatingItemsCSS],
-    ['tailwind', UpdatingItemsTailwind],
+    { name: 'css-modules', Demo: UpdatingItemsCSS },
+    { name: 'tailwind', Demo: UpdatingItemsTailwind },
   ])(
-    'keeps focus on Delete and announces the deletion in the %s updating demo',
-    async (_, Demo) => {
+    'keeps focus on Delete and announces the deletion in the $name updating demo',
+    async ({ Demo }) => {
       const { user } = await render(<Demo />);
       await user.click(screen.getByRole('treeitem', { name: 'Resume.pdf' }));
       const deleteButton = screen.getByRole('button', { name: 'Delete' });
@@ -56,69 +60,136 @@ describe.skipIf(isJSDOM)('Tree demo interactions', () => {
   );
 
   it.each([
-    ['css-modules', UpdatingItemsCSS],
-    ['tailwind', UpdatingItemsTailwind],
-  ])('applies each toolbar action as a transaction in the %s updating demo', async (_, Demo) => {
-    await render(<Demo />);
-    const rowNames = () => screen.getAllByRole('treeitem').map((row) => row.textContent);
+    { name: 'css-modules', Demo: UpdatingItemsCSS },
+    { name: 'tailwind', Demo: UpdatingItemsTailwind },
+  ])(
+    'applies each toolbar action as a transaction in the $name updating demo',
+    async ({ Demo }) => {
+      await render(<Demo />);
+      const rowNames = () => screen.getAllByRole('treeitem').map((row) => row.textContent);
 
-    fireEvent.click(screen.getByRole('treeitem', { name: 'Notes.txt' }));
-    fireEvent.click(screen.getByRole('button', { name: 'New file' }));
-    const names = rowNames();
-    expect(names[names.indexOf('Notes.txt') + 1]).toMatch(/^Untitled \d+\.txt$/);
+      fireEvent.click(screen.getByRole('treeitem', { name: 'Notes.txt' }));
+      fireEvent.click(screen.getByRole('button', { name: 'New file' }));
+      const names = rowNames();
+      expect(names[names.indexOf('Notes.txt') + 1]).toMatch(/^Untitled \d+\.txt$/);
 
-    fireEvent.click(screen.getByRole('treeitem', { name: 'Documents' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Sort' }));
-    expect(rowNames().slice(1, 4)).toEqual(['Budget.xlsx', 'Notes.txt', 'Resume.pdf']);
+      fireEvent.click(screen.getByRole('treeitem', { name: 'Documents' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Sort' }));
+      expect(rowNames().slice(1, 4)).toEqual(['Budget.xlsx', 'Notes.txt', 'Resume.pdf']);
 
-    fireEvent.click(screen.getByRole('treeitem', { name: 'Photos' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Archive' }));
-    await waitFor(() =>
-      expect(screen.getByRole('treeitem', { name: 'Photos' })).toHaveAttribute('aria-level', '2'),
-    );
-    expect(screen.getByRole('treeitem', { name: 'Archive' })).toHaveAttribute('aria-level', '1');
+      fireEvent.click(screen.getByRole('treeitem', { name: 'Photos' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Archive' }));
+      await waitFor(() =>
+        expect(screen.getByRole('treeitem', { name: 'Photos' })).toHaveAttribute('aria-level', '2'),
+      );
+      expect(screen.getByRole('treeitem', { name: 'Archive' })).toHaveAttribute('aria-level', '1');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Unarchive' }));
-    await waitFor(() => expect(screen.queryByRole('treeitem', { name: 'Archive' })).toBe(null));
-    const rootNames = screen
-      .getAllByRole('treeitem')
-      .filter((row) => row.getAttribute('aria-level') === '1')
-      .map((row) => row.textContent);
-    expect(rootNames).toEqual(['Documents', 'Photos', 'Todo.md']);
-    expect(screen.getByRole('button', { name: 'Archive' })).toBeVisible();
+      fireEvent.click(screen.getByRole('button', { name: 'Unarchive' }));
+      expect(screen.queryByRole('treeitem', { name: 'Archive' })).toBe(null);
+      const rootNames = screen
+        .getAllByRole('treeitem')
+        .filter((row) => row.getAttribute('aria-level') === '1')
+        .map((row) => row.textContent);
+      expect(rootNames).toEqual(['Documents', 'Photos', 'Todo.md']);
+      expect(screen.getByRole('button', { name: 'Archive' })).toBeVisible();
 
-    // An item whose folder was archived after it goes back to the root.
-    fireEvent.click(screen.getByRole('treeitem', { name: 'Notes.txt' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Archive' }));
-    fireEvent.click(screen.getByRole('treeitem', { name: 'Documents' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Archive' }));
-    fireEvent.click(screen.getByRole('treeitem', { name: 'Notes.txt' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Unarchive' }));
-    expect(screen.getByRole('treeitem', { name: 'Notes.txt' })).toHaveAttribute('aria-level', '1');
-    expect(screen.getByRole('button', { name: 'Archive' })).toBeVisible();
+      // An item whose folder was archived after it goes back to the root.
+      fireEvent.click(screen.getByRole('treeitem', { name: 'Notes.txt' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Archive' }));
+      fireEvent.click(screen.getByRole('treeitem', { name: 'Documents' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Archive' }));
+      fireEvent.click(screen.getByRole('treeitem', { name: 'Notes.txt' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Unarchive' }));
+      expect(screen.getByRole('treeitem', { name: 'Notes.txt' })).toHaveAttribute(
+        'aria-level',
+        '1',
+      );
+      expect(screen.getByRole('button', { name: 'Archive' })).toBeVisible();
 
-    // A folder whose files were all deleted still takes new files.
-    fireEvent.click(screen.getByRole('treeitem', { name: 'Photos' }).querySelector('button')!);
-    for (const name of ['Sunset.jpg', 'Beach.png']) {
-      fireEvent.click(screen.getByRole('treeitem', { name }));
+      // A folder whose files were all deleted still takes new files.
+      fireEvent.click(screen.getByRole('treeitem', { name: 'Photos' }).querySelector('button')!);
+      for (const name of ['Sunset.jpg', 'Beach.png']) {
+        fireEvent.click(screen.getByRole('treeitem', { name }));
+        fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+      }
+      fireEvent.click(screen.getByRole('treeitem', { name: 'Photos' }));
+      fireEvent.click(screen.getByRole('button', { name: 'New file' }));
+      const photosNames = rowNames();
+      const newFile = photosNames[photosNames.indexOf('Photos') + 1]!;
+      expect(newFile).toMatch(/^Untitled \d+\.txt$/);
+      expect(screen.getByRole('treeitem', { name: newFile })).toHaveAttribute('aria-level', '2');
+
+      fireEvent.click(screen.getByRole('treeitem', { name: 'Todo.md' }));
       fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
-    }
+      expect(screen.queryByRole('treeitem', { name: 'Todo.md' })).toBe(null);
+    },
+  );
+
+  it.each([
+    { name: 'css-modules', Demo: UpdatingItemsCSS },
+    { name: 'tailwind', Demo: UpdatingItemsTailwind },
+  ])('sorts the top level from a top-level file in the $name updating demo', async ({ Demo }) => {
+    await render(<Demo />);
+    const rootNames = () =>
+      screen
+        .getAllByRole('treeitem')
+        .filter((row) => row.getAttribute('aria-level') === '1')
+        .map((row) => row.textContent);
     fireEvent.click(screen.getByRole('treeitem', { name: 'Photos' }));
-    fireEvent.click(screen.getByRole('button', { name: 'New file' }));
-    const photosNames = rowNames();
-    const newFile = photosNames[photosNames.indexOf('Photos') + 1]!;
-    expect(newFile).toMatch(/^Untitled \d+\.txt$/);
-    expect(screen.getByRole('treeitem', { name: newFile })).toHaveAttribute('aria-level', '2');
+    fireEvent.click(screen.getByRole('button', { name: 'Archive' }));
+    await waitFor(() => expect(rootNames()).toEqual(['Documents', 'Todo.md', 'Archive']));
 
     fireEvent.click(screen.getByRole('treeitem', { name: 'Todo.md' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
-    expect(screen.queryByRole('treeitem', { name: 'Todo.md' })).toBe(null);
+    fireEvent.click(screen.getByRole('button', { name: 'Sort' }));
+
+    expect(rootNames()).toEqual(['Archive', 'Documents', 'Todo.md']);
   });
 
   it.each([
-    ['css-modules', HighFrequencyCSS],
-    ['tailwind', HighFrequencyTailwind],
-  ])('streams updates until they stop in the %s high-frequency demo', async (_, Demo) => {
+    { name: 'css-modules', Demo: IndentGuidesCSS },
+    { name: 'tailwind', Demo: IndentGuidesTailwind },
+  ])(
+    "draws each indent guide under its ancestor's expansion trigger in the $name indent guides demo",
+    async ({ Demo }) => {
+      await render(<Demo />);
+      const row = screen.getByRole('treeitem', { name: 'Invoice_Q1.pdf' });
+      const lines = Array.from(row.querySelectorAll('[data-level]'));
+      expect(lines).toHaveLength(2);
+
+      const centerOf = (element: Element) => {
+        const rect = element.getBoundingClientRect();
+        return rect.left + rect.width / 2;
+      };
+      for (const [index, ancestor] of ['Documents', 'Invoices'].entries()) {
+        const trigger = screen.getByRole('button', { name: `Collapse ${ancestor}` });
+        expect(Math.abs(centerOf(lines[index]) - centerOf(trigger))).toBeLessThan(1);
+        expect(lines[index].getBoundingClientRect().height).toBe(
+          row.getBoundingClientRect().height,
+        );
+      }
+    },
+  );
+
+  it.each([
+    { name: 'css-modules', Demo: LinkItemsCSS },
+    { name: 'tailwind', Demo: LinkItemsTailwind },
+  ])('does not select a link with Space in the $name links demo', async ({ Demo }) => {
+    const { user } = await render(<Demo />);
+    const link = screen.getByRole('treeitem', { name: 'Accessibility' });
+    act(() => link.focus());
+    expect(link).toHaveFocus();
+
+    await user.keyboard(' ');
+
+    expect(
+      screen.getAllByRole('treeitem').filter((row) => row.hasAttribute('aria-selected')),
+    ).toEqual([]);
+  });
+
+  it.each([
+    { name: 'css-modules', Demo: HighFrequencyCSS },
+    { name: 'tailwind', Demo: HighFrequencyTailwind },
+  ])('streams updates until they stop in the $name high-frequency demo', async ({ Demo }) => {
     await render(<Demo />);
     const traffic = () => screen.getAllByText(/req\/s$/).map((element) => element.textContent);
     const initial = traffic();
@@ -135,11 +206,11 @@ describe.skipIf(isJSDOM)('Tree demo interactions', () => {
   });
 
   it.each([
-    ['css-modules', StickyCSS],
-    ['tailwind', StickyTailwind],
+    { name: 'css-modules', Demo: StickyCSS },
+    { name: 'tailwind', Demo: StickyTailwind },
   ])(
-    'keeps the row of a pinned ancestor clear of the pinned rows in the %s sticky demo',
-    async (_, Demo) => {
+    'keeps the row of a pinned ancestor clear of the pinned rows in the $name sticky demo',
+    async ({ Demo }) => {
       await render(<Demo />);
       const list = screen.getByRole('tree');
       // The pinned copies are aria-hidden, so they have no role to query.
@@ -196,14 +267,14 @@ describe.skipIf(isJSDOM)('Tree demo interactions', () => {
       'true',
     );
     await user.keyboard('{Escape}');
-    await waitFor(() => expect(screen.queryByRole('menu')).toBe(null));
+    expect(screen.queryByRole('menu')).toBe(null);
     fireEvent.contextMenu(screen.getByRole('tree'), { clientX: 100, clientY: 400, button: 2 });
     expect(await screen.findByRole('menuitem', { name: /^Delete/ })).toHaveAttribute(
       'aria-disabled',
       'true',
     );
     await user.keyboard('{Escape}');
-    await waitFor(() => expect(screen.queryByRole('menu')).toBe(null));
+    expect(screen.queryByRole('menu')).toBe(null);
     expect(screen.getByRole('treeitem', { name: 'packages' })).toBeVisible();
   });
 });

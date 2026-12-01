@@ -18,7 +18,7 @@ import { DemoTreeGridHero } from './demos/hero';
 - **Avoid when rows hold no controls**: Use [Tree](/react/components/tree) instead when each item is a single element, including items that toggle like a checkbox or link to another page. Screen readers read a tree item as a whole, and users need fewer key presses.
 - **Avoid for tabular data**: Tree Grid has a single column, and doesn't sort, edit, or page through its rows. It doesn't virtualize them yet either, so it renders a row for every item whose ancestors are expanded, including rows scrolled out of view. When users compare values across rows, use a data grid instead.
 - **Give the tree grid an accessible name**: Prefer `<TreeGrid.Label>`, or provide an `aria-label` on `<TreeGrid.Table>` when no visible label is rendered.
-- **Name every control**: Give each control inside a row a name that includes the item's label, such as "Remove Wireframes". Show what an input or a switch is for with visible text, such as a unit or a "Done" label, and keep that text in its name. Give `<TreeGrid.Input>` a visible `<label>`. The checkbox, expansion trigger, and clear button have English names, such as "Select Documents", "Expand", and "Clear filter": pass your own `aria-label` to translate them, based on `state.expanded` for the trigger.
+- **Name every control**: Give each control inside a row a name that includes the item's label, such as "Remove Wireframes". Show what an input or a switch is for with visible text, such as a unit or a "Done" label, and keep that text in its name. Give `<TreeGrid.Input>` a visible `<label>`. The checkbox, expansion trigger, and clear button have English names, such as "Select Documents", "Expand", and "Clear filter": pass your own `aria-label` to translate them, based on `state.expanded` for the trigger. A clear button with text is named by that text instead.
 - **Support touch screen readers**: VoiceOver on iOS and TalkBack users can't press arrow keys. Render `<TreeGrid.RowExpansionTrigger>`, and `<TreeGrid.RowCheckbox>` with checkbox selection, so they can expand and select rows by tapping.
 
 ## Anatomy
@@ -121,7 +121,7 @@ To use a popup trigger as a control, pass it to the `render` prop of `<TreeGrid.
 </Menu.Root>
 ```
 
-Controls keep the keys they use, such as the caret keys of a text input or the up and down arrows of a popup trigger. Use the `controlKeys` prop to change which keys a control keeps. `<TreeGrid.CellControl>` keeps every key by default, so assign the key groups the tree should handle. For example, a custom rating widget that only uses the left and right arrows:
+Controls keep the keys they use, such as the caret keys of a text input or the up and down arrows of a menu or select trigger. Use the `controlKeys` prop to change which keys a control keeps. `<TreeGrid.CellControl>` keeps every key by default, so assign the key groups the tree should handle. For example, a custom rating widget that only uses the left and right arrows:
 
 ```tsx title="Custom control"
 <TreeGrid.CellControl
@@ -166,7 +166,7 @@ import { DemoTreeGridCheckboxSelection } from './demos/checkbox-selection';
 
 ### Links
 
-Render `<TreeGrid.CellLink>` inside `<TreeGrid.Cell>` to link a row to another page, and set `active` on the current page's link.
+Render `<TreeGrid.CellLink>` inside `<TreeGrid.Cell>` to link a row to another page, and set `active` on the current page's link. The current page is marked by `active` rather than by a selection, so return `true` from the `isSelectionDisabled` option of [`TreeGrid.createItems()`](#createitems) to turn selection off. <kbd>Enter</kbd> then follows the link of a row that can't expand.
 
 When a link is the only control of a row, use [`<Tree.LinkItem>`](/react/components/tree#links) instead.
 
@@ -177,6 +177,10 @@ import { DemoTreeGridLinks } from './demos/links';
 ### Animated expansion
 
 Render `<TreeGrid.GroupTransition>` after each row, as in the anatomy, to animate expanding and collapsing branches. Use the `--tree-group-transition-height` CSS variable with the `data-starting-style` and `data-ending-style` attributes to animate the group's height.
+
+### Indent guides
+
+Render `<TreeGrid.RowIndentGuide>` inside `<TreeGrid.Cell>` to draw a line for each ancestor of a row, as in [Tree](/react/components/tree#indent-guides).
 
 ### Filtering
 
@@ -198,11 +202,15 @@ const { startsWith } = TreeGrid.useFilter();
 </TreeGrid.FilterProvider>;
 ```
 
-To match rows on a server, pass the matches to `filteredItems`. Every match must also be in the items. To render the results yourself, pass `filter={null}` and give the root the filtered items.
+To match rows on a server, pass the matches to `filteredItems`, or `undefined` while there's no query. Every match must also be in the items. To render the results yourself, pass `filter={null}` and give the root the filtered items.
 
 ### Status messages
 
-`<TreeGrid.Status>` politely announces the number of filter matches and of selected rows to screen readers. Keep it mounted and hide it visually, as the filtering demo does. The messages are in English. To translate them or write your own, pass the content as `children`, or a function that receives the latest `change` and its default `message`.
+`<TreeGrid.Status>` politely announces the number of filter matches and of selected rows to screen readers. Keep it mounted and hide it visually, as the filtering demo does.
+
+It announces the number of matches once the user stops typing, when the query or `mode` changes, or, with `filteredItems`, when the matches do. It stays silent when nothing matches and `<TreeGrid.Empty>` is rendered, since `<TreeGrid.Empty>` announces it, with `filter={null}`, since the grid doesn't know the matches, and when only `filter` or the rows change.
+
+The messages are in English. To translate them or write your own, pass the content as `children`, or a function that receives the latest `change` and its default `message`.
 
 ### Updating items
 

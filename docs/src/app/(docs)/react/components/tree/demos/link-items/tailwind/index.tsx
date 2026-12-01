@@ -9,7 +9,7 @@ interface LinkItemModel {
   children?: LinkItemModel[];
 }
 
-const items: LinkItemModel[] = [
+const pages: LinkItemModel[] = [
   {
     id: 'overview',
     label: 'Overview',
@@ -43,15 +43,24 @@ const items: LinkItemModel[] = [
   { id: 'about', label: 'About', href: 'https://base-ui.com/react/overview/about' },
 ];
 
+const items = Tree.createItems(pages, {
+  getId: (page) => page.id,
+  getLabel: (page) => page.label,
+  getChildren: (page) => page.children,
+  // @highlight-start
+  // Pressing an item follows its link, so nothing can be selected.
+  isSelectionDisabled: () => true,
+  // @highlight-end
+});
+
 // A leaf has no expansion trigger, so it takes the trigger's width to line up
 // with its expandable siblings.
 const ROW_CLASS =
   'forced-colors:border-s-2 forced-colors:border-[color:Canvas] ' +
-  'flex items-center gap-1 py-1 pr-2 text-sm/[1.5] text-neutral-950 no-underline select-none dark:text-white ' +
-  'pl-[calc(0.5rem+1.5rem*(var(--tree-item-level)-1))] ' +
-  'not-data-expandable:pl-[calc(0.5rem+1.5rem*(var(--tree-item-level)-1)+1.5rem)] ' +
+  'flex items-center gap-1 py-1 pe-2 text-sm/[1.5] text-neutral-950 no-underline select-none dark:text-white ' +
+  'ps-[calc(0.5rem+1.5rem*(var(--tree-item-level)-1))] ' +
+  'not-data-expandable:ps-[calc(0.5rem+1.5rem*(var(--tree-item-level)-1)+1.5rem)] ' +
   'hover:bg-neutral-100 dark:hover:bg-neutral-800 ' +
-  'data-selected:bg-neutral-200 dark:data-selected:bg-neutral-700 ' +
   'data-disabled:cursor-default data-disabled:opacity-50 ' +
   'focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-neutral-950 dark:focus-visible:outline-white';
 
@@ -73,12 +82,7 @@ const LABEL_CLASS = 'min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-now
 
 export default function ExampleTreeLinkItems() {
   return (
-    <Tree.Root
-      items={items}
-      defaultExpandedItems={['overview']}
-      // @highlight-start
-      // @highlight-end
-    >
+    <Tree.Root items={items} defaultExpandedItems={['overview']}>
       <Tree.List
         aria-label="Documentation"
         className="box-content w-56 border border-neutral-200 bg-white p-1 text-neutral-950 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white"

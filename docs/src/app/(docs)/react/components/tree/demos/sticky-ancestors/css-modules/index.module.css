@@ -1,7 +1,4 @@
 .ScrollWrapper {
-  /* `--bg` is concrete so the pinned rows hide the rows they cover.
-     A single dark block flips the whole palette. */
-
   position: relative;
   width: 16rem;
   height: 24rem;
@@ -23,8 +20,9 @@
   top: 0;
   inset-inline-start: 0;
   z-index: 1;
+  /* An opaque background hides the rows the pinned ones cover, and a hairline
+     under the deepest one reads as a boundary. */
   background: white;
-  /* A hairline under the deepest pinned row reads as a boundary. */
   box-shadow: 0 1px 0 oklch(92.2% 0 0deg);
 
   @media (prefers-color-scheme: dark) {
