@@ -1,13 +1,14 @@
 'use client';
 import type * as React from 'react';
-import type { ReactStore } from '@base-ui/utils/store';
+import type { ReactStore, Store } from '@base-ui/utils/store';
 import type { Align, Side } from '../../internals/useAnchorPositioning';
 import type { StateAttributesMapping } from '../../internals/getStateAttributesProps';
 import type { BaseUIComponentProps, HTMLProps } from '../../internals/types';
-import { useBaseUiId } from '../../internals/useBaseUiId';
 import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
 import { useRenderElement } from '../../internals/useRenderElement';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
+import { useRegisteredLabelId } from '../useRegisteredLabelId';
+import { useStoreIdSetter } from '../useStoreIdSetter';
 import { popupStateMapping, popupTransitionStateMapping } from './popupStateMapping';
 import type { PopupStoreContext, PopupStoreState, popupStoreSelectors } from './store';
 
@@ -123,22 +124,24 @@ export function usePopupOpenChangeComplete(
 }
 
 export function usePopupLabelElement<
-  ElementType extends 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6' | 'p',
->(
-  tag: 'h2' | 'p',
-  componentProps: BaseUIComponentProps<ElementType, {}>,
-  forwardedRef: React.ForwardedRef<any>,
-  store: {
-    useSyncedValueWithCleanup(
-      key: 'titleElementId' | 'descriptionElementId',
-      value: string | undefined,
-    ): void;
+  Tag extends 'h2' | 'p',
+  StoreState extends {
+    titleElementId: string | undefined;
+    descriptionElementId: string | undefined;
   },
+>(
+  tag: Tag,
+  componentProps: BaseUIComponentProps<
+    Tag extends 'h2' ? 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6' : 'p',
+    {}
+  >,
+  forwardedRef: React.ForwardedRef<HTMLElementTagNameMap[Tag]>,
+  store: Store<StoreState>,
   key: 'titleElementId' | 'descriptionElementId',
 ) {
-  const elementProps = getElementProps(componentProps);
-  const id = useBaseUiId(elementProps.id);
-  store.useSyncedValueWithCleanup(key, id);
+  const { render, className, style, id: idProp, ...elementProps } = componentProps;
+  const setLabelId = useStoreIdSetter(store, key);
+  const id = useRegisteredLabelId(componentProps, setLabelId);
 
   return useRenderElement(tag, componentProps, {
     ref: forwardedRef,
