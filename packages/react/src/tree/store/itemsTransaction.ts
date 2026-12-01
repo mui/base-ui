@@ -14,10 +14,13 @@ import {
   createInsertableItemFilter,
   getInsertionEdit,
   withDraftLookups,
+  withoutDuplicateItems,
   getItemReplacementEdit,
   getItemsReplacementEdit,
   getMoveEdit,
   getRemovalEdit,
+  getReorderEdit,
+  insertAt,
 } from './itemIndex';
 import type { TreeItemsEdit } from './itemIndex';
 
@@ -95,7 +98,7 @@ export function getTransactionEdit<TItem>(
   state: TreeState<TItem>,
   operations: readonly TreeItemsOperation<TItem>[],
 ): TreeTransactionResult<TItem> {
-  return withDraftLookups(() => applyOperations(state, operations));
+  return withDraftLookups(() => applyOperations(withoutDuplicateItems(state), operations));
 }
 
 function applyOperations<TItem>(
@@ -107,7 +110,8 @@ function applyOperations<TItem>(
   const removedIds = new Set<TreeItemId>();
   for (let index = 0; index < operations.length;) {
     // Each edit copies the items and the children lists it changes, so consecutive
-    // insertions next to each other, removals, and replacements are applied as one.
+    // insertions next to each other, removals, replacements, and moves within a
+    // parent are applied as one.
     const run = getRunEdit(next, operations, index);
     const edit = run?.edit ?? getOperationEdit(next, operations[index]);
     index += run?.length ?? 1;
@@ -142,8 +146,8 @@ function applyOperations<TItem>(
 
 /**
  * The edit of the operations from `start` that apply as one: removals in a row,
- * model replacements in a row, or insertions in a row that each land right after
- * the previous one. Returns
+ * model replacements in a row, moves in a row within one parent, or insertions
+ * in a row that each land right after the previous one. Returns
  * `null` for a single operation, or a run that skips an item, which then applies
  * one operation at a time.
  */
@@ -181,6 +185,10 @@ function getRunEdit<TItem>(
     selectors.itemMeta(state, first.itemId) != null
   ) {
     return getReplacementRunEdit(state, operations, start);
+  }
+
+  if (first.type === 'move') {
+    return getMoveRunEdit(state, operations, start);
   }
 
   // A run stops before an item with a duplicate ID, which then applies on its own and warns.
@@ -285,6 +293,143 @@ function getReplacementRunEdit<TItem>(
   }
   const edit = getItemsReplacementEdit(state, replacements, changes);
   return edit == null ? null : { edit, length: end - start };
+}
+
+/**
+ * The edit of the `move` operations from `start` that reorder the children of
+ * one parent, applied to a copy of its list of children. The run stops before a
+ * move that places items elsewhere or takes one from another parent.
+ */
+function getMoveRunEdit<TItem>(
+  state: TreeState<TItem>,
+  operations: readonly TreeItemsOperation<TItem>[],
+  start: number,
+): { edit: TreeItemsEdit<TItem> | null; length: number } | null {
+  const first = operations[start] as Extract<TreeItemsOperation<TItem>, { type: 'move' }>;
+  const destination = resolvePosition(state, first.position);
+  if (destination == null) {
+    return null;
+  }
+  const { parentId } = destination;
+  // The parent of each item stays the same along the run, but not its index.
+  let childIds = selectors.itemOrderedChildrenIds(state, parentId).slice();
+  // Items the index skipped for repeating an ID stay among the models, and the
+  // run rebuilds the models from the IDs, so the moves apply one at a time.
+  const models =
+    parentId == null
+      ? state.items
+      : state.itemCollection.itemToChildren(selectors.itemModel(state, parentId)!);
+  if (models?.length !== childIds.length) {
+    return null;
+  }
+  const changes: TreeItemChange<TItem>[] = [];
+  let end = start;
+  for (; end < operations.length; end += 1) {
+    const operation = operations[end];
+    if (operation.type !== 'move') {
+      break;
+    }
+    const index = resolveIndexAmongChildren(state, operation.position, parentId, childIds);
+    const positions =
+      index == null ? null : getChildPositions(state, operation.itemIds, parentId, childIds);
+    if (index == null || positions == null) {
+      break;
+    }
+    // As in `getMoveEdit`: the removal of the moved items before the target shifts it down.
+    let adjustedIndex = index;
+    for (const position of positions) {
+      if (position < index) {
+        adjustedIndex -= 1;
+      }
+    }
+    if (positions.every((position, offset) => position === adjustedIndex + offset)) {
+      continue;
+    }
+    const movedIds: TreeItemId[] = [];
+    for (const position of positions) {
+      movedIds.push(childIds[position]);
+    }
+    if (movedIds.length === 1) {
+      childIds.splice(positions[0], 1);
+      childIds.splice(adjustedIndex, 0, movedIds[0]);
+    } else {
+      const movedIdSet = new Set(movedIds);
+      childIds = insertAt(
+        childIds.filter((id) => !movedIdSet.has(id)),
+        adjustedIndex,
+        movedIds,
+      );
+    }
+    changes.push({ type: 'move', itemIds: movedIds, parentId, index: adjustedIndex });
+  }
+  if (end - start < 2) {
+    return null;
+  }
+  return {
+    edit: changes.length === 0 ? null : getReorderEdit(state, parentId, childIds, changes),
+    length: end - start,
+  };
+}
+
+/**
+ * The index a position points to among `childIds`, the children of `parentId`,
+ * or `null` when it points to another parent or to an item the tree doesn't have.
+ */
+function resolveIndexAmongChildren(
+  state: TreeState,
+  position: TreeItemPosition | undefined,
+  parentId: TreeItemId | null,
+  childIds: readonly TreeItemId[],
+): number | null {
+  if (position == null) {
+    return parentId === null ? childIds.length : null;
+  }
+  if ('parentId' in position) {
+    if (position.parentId !== parentId) {
+      return null;
+    }
+    return clamp(Math.trunc(position.index ?? childIds.length) || 0, 0, childIds.length);
+  }
+  const before = 'before' in position;
+  const referenceId = before ? position.before : position.after;
+  const meta = selectors.itemMeta(state, referenceId);
+  if (meta == null || meta.parentId !== parentId) {
+    return null;
+  }
+  return childIds.indexOf(referenceId) + (before ? 0 : 1);
+}
+
+/**
+ * The positions among `childIds`, in order, of the items with the given IDs, or
+ * `null` when one of them isn't a child of `parentId`. Unknown IDs are skipped.
+ */
+function getChildPositions(
+  state: TreeState,
+  itemIds: readonly TreeItemId[],
+  parentId: TreeItemId | null,
+  childIds: readonly TreeItemId[],
+): number[] | null {
+  const movedIds = new Set<TreeItemId>();
+  for (const itemId of itemIds) {
+    const meta = selectors.itemMeta(state, itemId);
+    if (meta == null) {
+      continue;
+    }
+    if (meta.parentId !== parentId) {
+      return null;
+    }
+    movedIds.add(itemId);
+  }
+  if (movedIds.size <= 1) {
+    return Array.from(movedIds, (itemId) => childIds.indexOf(itemId));
+  }
+  const positions: number[] = [];
+  childIds.forEach((itemId, position) => {
+    if (movedIds.has(itemId)) {
+      positions.push(position);
+    }
+  });
+  return positions;
 }
 
 /** Whether a patch leaves every field of `current` as it is. Symbol keys count too, as the spread copies them. */

@@ -1,5 +1,6 @@
 import { EMPTY_ARRAY } from '@base-ui/utils/empty';
 import { error } from '@base-ui/utils/error';
+import { warn } from '@base-ui/utils/warn';
 import type {
   TreeDefaultItem,
   TreeItemId,
@@ -21,7 +22,6 @@ import { haveSameMembers } from '../utils/haveSameMembers';
 import {
   collectAncestorIds,
   getIndexAfterRemoval,
-  isInSubtreeOf,
   pruneDescendantIds,
 } from '../utils/pruneDescendantIds';
 import { sortIdsByTreeOrder } from '../utils/sortIdsByTreeOrder';
@@ -169,8 +169,8 @@ export function getInsertionEdit<TItem>(
 
 /**
  * Moves items, along with their descendants, keeping their tree order. Returns
- * `null` when no known item moves, or the destination is unknown or inside a
- * moved item.
+ * `null` when no known item moves, the destination is unknown or inside a moved
+ * item, or every item already sits at the position.
  */
 export function getMoveEdit<TItem>(
   state: TreeState<TItem>,
@@ -196,24 +196,43 @@ export function getMoveEdit<TItem>(
 
   const prunedIdSet = new Set(prunedIds);
 
+  // The destination must still exist. An async update can remove it between
+  // the move resolving it and this running, and `insertItemModels` silently
+  // finds nowhere to put the items — leaving the *pruned* tree as the result,
+  // so the moved items disappear from the render and from consumer data.
+  if (newParentId != null && selectors.itemMeta(state, newParentId) == null) {
+    return null;
+  }
+
+  // Reject moves that would create a cycle: the destination parent cannot be
+  // one of the moved items, nor sit inside any moved subtree.
+  for (let id = newParentId; id != null; id = selectors.itemParentId(state, id)) {
+    if (prunedIdSet.has(id)) {
+      if (process.env.NODE_ENV !== 'production') {
+        warn(
+          `applyTransaction() \`move\` received a position inside the item with ID ${JSON.stringify(id)}, which it moves.`,
+          'An item cannot be placed inside itself, so the operation was skipped.',
+          'Pass a position outside the moved items.',
+        );
+      }
+      return null;
+    }
+  }
+
+  // The removal of the moved siblings before the target shifts it down.
+  const adjustedIndex = getIndexAfterRemoval(state, prunedIds, newParentId, newIndex);
+
   if (
-    newParentId != null &&
-    // The destination must still exist. An async update can remove it between
-    // the move resolving it and this running, and `insertItemModels` silently
-    // finds nowhere to put the items — leaving the *pruned* tree as the result,
-    // so the moved items disappear from the render and from consumer data.
-    (selectors.itemMeta(state, newParentId) == null ||
-      // Reject moves that would create a cycle: the destination parent cannot be
-      // one of the moved items, nor sit inside any moved subtree.
-      isInSubtreeOf(state, newParentId, prunedIdSet))
+    prunedIds.every(
+      (id, offset) =>
+        selectors.itemParentId(state, id) === newParentId &&
+        selectors.itemIndex(state, id) === adjustedIndex + offset,
+    )
   ) {
     return null;
   }
 
   const itemsToMove = prunedIds.map((id) => selectors.itemModel(state, id)!);
-
-  // The removal of the moved siblings before the target shifts it down.
-  const adjustedIndex = getIndexAfterRemoval(state, prunedIds, newParentId, newIndex);
 
   // Before the lookups change: the walks read the ancestors from them.
   const changedModels: TItem[] = [];
@@ -233,6 +252,40 @@ export function getMoveEdit<TItem>(
     items: newItems,
     lookups: refreshExpandable(withChangedModels(lookups, state, changedModels), state, parentIds),
     changes: [{ type: 'move', itemIds: prunedIds, parentId: newParentId, index: adjustedIndex }],
+  };
+}
+
+/**
+ * Puts the children of `parentId` in the order of `childIds`, which holds the
+ * same items, such as after a run of `move` operations within the parent. The
+ * list of children is copied, and each ancestor rebuilt, once for all of them.
+ * @param changes The changes the reorder reports, in the order they were made.
+ */
+export function getReorderEdit<TItem>(
+  state: TreeState<TItem>,
+  parentId: TreeItemId | null,
+  childIds: TreeItemId[],
+  changes: TreeItemChange<TItem>[],
+): TreeItemsEdit<TItem> {
+  const { itemCollection } = state;
+  const children = childIds.map((id) => selectors.itemModel(state, id)!);
+  const changedModels: TItem[] = [];
+  const items =
+    parentId == null
+      ? children
+      : findAndTransformItem(
+          state,
+          state.items,
+          parentId,
+          (item) => writeItemChildren(itemCollection, item, children, 'a Tree structural mutation'),
+          changedModels,
+        );
+  const itemOrderedChildrenIdsLookup = copyLookup(state.itemOrderedChildrenIdsLookup);
+  itemOrderedChildrenIdsLookup[getParentKey(parentId)] = childIds;
+  return {
+    items,
+    lookups: withChangedModels({ itemOrderedChildrenIdsLookup }, state, changedModels),
+    changes,
   };
 }
 
@@ -297,8 +350,11 @@ export function getItemsReplacementEdit<TItem>(
 ): TreeItemsEdit<TItem> | null {
   const { itemCollection } = state;
   const targetIds = Array.from(replacements.values(), ({ itemId }) => itemId);
+  // A target can also be the ancestor of another one, and is rebuilt once.
+  const rebuiltIds = collectAncestorIds(state, targetIds);
+  targetIds.forEach((itemId) => rebuiltIds.add(itemId));
   // Deepest first, so a parent is rebuilt once every changed child is in place.
-  const itemIds = [...targetIds, ...collectAncestorIds(state, targetIds)].sort(
+  const itemIds = [...rebuiltIds].sort(
     (a, b) => selectors.itemLevel(state, b) - selectors.itemLevel(state, a),
   );
   const childrenCopies = new Map<TreeItemId | null, TItem[]>();
@@ -349,6 +405,7 @@ function cloneItemsState<TItem>(state: TreeItemsState<TItem>): TreeItemsState<TI
 
 /**
  * Populate lookup tables for a set of sibling items and their descendants.
+ * Returns the IDs of the siblings, and whether an item repeated an ID.
  */
 function populateLookups<TItem>(
   siblings: readonly TItem[],
@@ -357,7 +414,7 @@ function populateLookups<TItem>(
   parentResolvedDisabled: boolean,
   accessors: TreeItemReaders<TItem>,
   lookups: TreeItemsState<TItem>,
-): TreeItemId[] {
+): { childIds: TreeItemId[]; hasDuplicates: boolean } {
   interface Frame {
     siblings: readonly TItem[];
     parentId: TreeItemId | null;
@@ -376,6 +433,7 @@ function populateLookups<TItem>(
     orderedChildrenIds: [],
   };
   const pending: Frame[] = [rootFrame];
+  let hasDuplicates = false;
 
   while (pending.length > 0) {
     const frame = pending[pending.length - 1];
@@ -395,6 +453,7 @@ function populateLookups<TItem>(
     // navigation, so the duplicate (and its subtree) is ignored entirely.
     const itemKey = getItemIdKey(itemId);
     if (lookups.itemMetaLookup[itemKey] != null) {
+      hasDuplicates = true;
       if (process.env.NODE_ENV !== 'production') {
         error(
           `Two items have the same id: "${itemId}". ` +
@@ -439,8 +498,11 @@ function populateLookups<TItem>(
     }
   }
 
-  return rootFrame.orderedChildrenIds;
+  return { childIds: rootFrame.orderedChildrenIds, hasDuplicates };
 }
+
+/** The `items` arrays that repeat an ID. Their index skips each item after the first. */
+const itemsWithDuplicateIds = new WeakSet<readonly unknown[]>();
 
 /**
  * Builds the index of `items`.
@@ -455,9 +517,49 @@ export function buildItemsState<TItem = TreeDefaultItem>(
     itemOrderedChildrenIdsLookup: createLookup(),
   };
 
-  populateLookups(items, null, 1, false, accessors, lookups);
+  if (populateLookups(items, null, 1, false, accessors, lookups).hasDuplicates) {
+    itemsWithDuplicateIds.add(items);
+  }
 
   return lookups;
+}
+
+/**
+ * Drops the items the index skipped for repeating an ID, along with their
+ * descendants, so that the items of an edit index the same way when rebuilt.
+ * Otherwise, removing or moving the first item with an ID would let a rebuild
+ * find the next one.
+ */
+export function withoutDuplicateItems<TItem>(state: TreeState<TItem>): TreeState<TItem> {
+  // Dropping a nested item rebuilds its parent, which needs `setChildren`. Without
+  // it, the items stay as they are rather than every transaction throwing.
+  if (
+    !itemsWithDuplicateIds.has(state.items) ||
+    state.itemCollection.setItemChildren === undefined
+  ) {
+    return state;
+  }
+  // The walk visits the items in the order the index was built in.
+  const seenIds = new Set<TreeItemId>();
+  const changedModels: TItem[] = [];
+  const items = filterItemModels(
+    state,
+    (itemId) => {
+      if (seenIds.has(itemId)) {
+        return true;
+      }
+      seenIds.add(itemId);
+      return false;
+    },
+    () => true,
+    changedModels,
+  );
+  const parentIds = changedModels.map(state.itemCollection.itemToId);
+  return {
+    ...state,
+    items,
+    ...refreshExpandable(withChangedModels({}, state, changedModels), state, parentIds),
+  };
 }
 
 /**
@@ -663,7 +765,7 @@ function addItemsToLookups<TItem>(
     parentMeta?.resolvedDisabled ?? false,
     state.itemCollection,
     lookups,
-  );
+  ).childIds;
   if (siblingIds.length > 0) {
     lookups.itemOrderedChildrenIdsLookup[parentKey] = insertAt(
       siblingIds,
@@ -768,8 +870,27 @@ function removeItemModels<TItem>(
   idsToRemove: ReadonlySet<TreeItemId>,
   changedModels: TItem[],
 ): readonly TItem[] {
-  const { items, itemCollection } = state;
   const branchIds = collectAncestorIds(state, idsToRemove);
+  return filterItemModels(
+    state,
+    (itemId) => idsToRemove.has(itemId),
+    (itemId) => branchIds.has(itemId),
+    changedModels,
+  );
+}
+
+/**
+ * Removes the models `isRemoved` returns `true` for, with their descendants,
+ * in tree order, and rebuilds their ancestors.
+ * @param isBranch Whether the walk enters the children of an item.
+ */
+function filterItemModels<TItem>(
+  state: TreeState<TItem>,
+  isRemoved: (itemId: TreeItemId) => boolean,
+  isBranch: (itemId: TreeItemId) => boolean,
+  changedModels: TItem[],
+): readonly TItem[] {
+  const { items, itemCollection } = state;
   // `result` stays null while the siblings are unchanged, so untouched
   // branches are returned as they are rather than copied.
   type Frame = { items: readonly TItem[]; index: number; result: TItem[] | null };
@@ -801,12 +922,12 @@ function removeItemModels<TItem>(
     }
     const item = frame.items[frame.index];
     const itemId = itemCollection.itemToId(item);
-    if (idsToRemove.has(itemId)) {
+    if (isRemoved(itemId)) {
       frame.result ??= frame.items.slice(0, frame.index);
       frame.index += 1;
       continue;
     }
-    const children = branchIds.has(itemId) ? itemCollection.itemToChildren(item) : undefined;
+    const children = isBranch(itemId) ? itemCollection.itemToChildren(item) : undefined;
     if (children && children.length > 0) {
       pending.push({ items: children, index: 0, result: null });
     } else {
@@ -957,6 +1078,6 @@ function withChangedModels<TItem>(
  * A copy of `array` with `values` inserted at `index`. Unlike a spread into
  * `splice()`, it accepts more values than a call accepts arguments.
  */
-function insertAt<T>(array: readonly T[], index: number, values: readonly T[]): T[] {
+export function insertAt<T>(array: readonly T[], index: number, values: readonly T[]): T[] {
   return array.slice(0, index).concat(values, array.slice(index));
 }

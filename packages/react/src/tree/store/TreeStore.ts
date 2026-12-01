@@ -56,7 +56,10 @@ export class TreeStore<
 
   public timeoutManager = new TimeoutManager();
 
-  /** Whether the root is mounted. Asynchronous work checks it before changing the tree. */
+  /**
+   * Whether the root is mounted, from its layout effects on, so that `actionsRef` calls
+   * see it. Item changes made while it isn't do nothing.
+   */
   public mounted = false;
 
   constructor(parameters: TreeStoreParameters<Multiple, TItem>) {
@@ -187,10 +190,7 @@ export class TreeStore<
   }
 
   public mountEffect = () => {
-    this.mounted = true;
-
     return () => {
-      this.mounted = false;
       this.timeoutManager.clearAll();
       this.itemMutation.discardPendingTransactions();
     };
@@ -198,8 +198,10 @@ export class TreeStore<
 
   /** Starts focus recovery. Runs in a layout effect once `actionsRef` is set. */
   public layoutMountEffect = () => {
+    this.mounted = true;
     this.interaction.setupFocusRecovery();
     return () => {
+      this.mounted = false;
       this.interaction.cleanupFocusRecovery();
     };
   };

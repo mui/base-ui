@@ -50,11 +50,7 @@ function TestTree(props: {
 
 type TreeItemInput = ReturnType<typeof createNodeCollection>;
 
-async function expectMissingWriter(
-  run: () => unknown,
-  option: 'setChildren' | 'setLabel',
-  operation: string,
-) {
+async function expectMissingWriter(run: () => unknown, operation: string) {
   let error: Error | undefined;
   try {
     await run();
@@ -64,7 +60,7 @@ async function expectMissingWriter(
   expect(error?.message).toContain('Base UI:');
   expect(error?.message).toContain(operation);
   expect(error?.message).toContain('source model cannot be updated safely');
-  expect(error?.message).toContain(option);
+  expect(error?.message).toContain('setChildren');
   expect(error?.message).toContain('https://base-ui.com/react/components/tree#createitems');
 }
 
@@ -442,7 +438,6 @@ describe('Tree.createItems writers', () => {
         act(() =>
           actionsRef.current!.applyTransaction((transaction) => transaction.remove('child')),
         ),
-      'setChildren',
       'Tree structural mutation',
     );
     expect(screen.getByTestId('child')).toBeVisible();

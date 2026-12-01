@@ -175,10 +175,7 @@ describe('buildItemsState', () => {
 });
 
 describe('item index edits', () => {
-  interface Item extends TestItem {
-    /** Lazily loaded: expandable without inline children. */
-    children?: Item[];
-  }
+  type Item = TestItem;
 
   const collection = {
     ...accessors,
@@ -186,7 +183,6 @@ describe('item index edits', () => {
       ...item,
       children: [...children],
     }),
-    setItemLabel: (item: Item, label: string) => ({ ...item, label }),
   } as unknown as InternalTreeItemCollection<Item>;
 
   const ITEMS: Item[] = [
@@ -395,5 +391,178 @@ describe('item index edits', () => {
     expect(edit!.items).toEqual(sequential.items);
     expect(edit!.changes).toEqual(changes);
     expect(read({ ...state, items: edit!.items, ...edit!.lookups })).toEqual(read(sequential));
+  });
+
+  describe('items with a repeated ID', () => {
+    // The index keeps the first item with an ID, in tree order, and skips the
+    // later one along with its descendants.
+    const REPEATED: Item[] = [
+      { id: 'x', label: 'X' },
+      {
+        id: 'p',
+        label: 'P',
+        children: [{ id: 'x', label: 'Repeated', children: [{ id: 'x1', label: 'X1' }] }],
+      },
+      { id: 'q', label: 'Q', children: [{ id: 'q1', label: 'Q1' }] },
+    ];
+
+    it.each([
+      {
+        name: 'moving the first item with the ID',
+        record: (transaction: TreeItemTransaction<Item>) =>
+          transaction.move('x', { parentId: 'q' }),
+      },
+      {
+        name: 'removing the first item with the ID',
+        record: (transaction: TreeItemTransaction<Item>) => transaction.remove('x'),
+      },
+    ])('derives the same index as a rebuild after $name', ({ record }) => {
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const state = makeState(REPEATED);
+      expect(consoleError).toHaveBeenCalledWith(expect.stringContaining('have the same id'));
+      expect(selectors.itemOrderedChildrenIds(state, 'p')).toEqual([]);
+
+      const { edit } = getTransactionEdit(
+        state,
+        recordItemsTransaction(record, (item: Item) => item.id),
+      );
+
+      expect(edit).not.toBe(null);
+      const edited = { ...state, items: edit!.items, ...edit!.lookups };
+      expect(read(edited)).toEqual(read(makeState(edit!.items)));
+    });
+
+    function makeReadOnlyState(items: readonly Item[]): TreeState<Item> {
+      const readOnlyCollection = {
+        ...collection,
+        setItemChildren: undefined,
+      } as InternalTreeItemCollection<Item>;
+      return {
+        items,
+        itemCollection: readOnlyCollection,
+        ...buildItemsState(items, readOnlyCollection),
+      } as unknown as TreeState<Item>;
+    }
+
+    it('keeps the repeated item when the collection has no setChildren', () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const state = makeReadOnlyState(REPEATED);
+
+      // A root edit needs no `setChildren`, so it applies, and the items keep the repeated one.
+      const { edit } = getTransactionEdit(
+        state,
+        recordItemsTransaction(
+          (transaction: TreeItemTransaction<Item>) => transaction.remove('q'),
+          (item: Item) => item.id,
+        ),
+      );
+
+      expect(edit!.items).toEqual([REPEATED[0], REPEATED[1]]);
+    });
+
+    it('keeps a repeated root item through moves within the root when the collection has no setChildren', () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const state = makeReadOnlyState([
+        { id: 'a', label: 'A' },
+        { id: 'b', label: 'B' },
+        { id: 'a', label: 'Repeated' },
+        { id: 'c', label: 'C' },
+      ]);
+      const operations = recordItemsTransaction(
+        (transaction: TreeItemTransaction<Item>) => {
+          transaction.move('b', { parentId: null, index: 0 });
+          transaction.move('c', { after: 'b' });
+        },
+        (item: Item) => item.id,
+      );
+
+      const { edit } = getTransactionEdit(state, operations);
+      let sequential = state;
+      for (const operation of operations) {
+        const step = getTransactionEdit(sequential, [operation]).edit!;
+        sequential = { ...sequential, items: step.items, ...step.lookups };
+      }
+
+      expect(sequential.items.map((item) => item.label)).toEqual(['B', 'C', 'A', 'Repeated']);
+      expect(edit!.items).toEqual(sequential.items);
+    });
+  });
+
+  it('matches moves applied one by one and a rebuild for random runs of moves', () => {
+    // A move into its own subtree warns.
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    // Seeded, so a failure reproduces.
+    let seed = 1;
+    const random = (max: number) => {
+      seed = (seed * 16807) % 2147483647;
+      return seed % max;
+    };
+    const pick = <T>(values: readonly T[]): T => values[random(values.length)];
+
+    const folders = ['f0', 'f1', 'f2'];
+    const items: Item[] = [
+      ...folders.map((id) => ({
+        id,
+        label: id,
+        children: Array.from({ length: 6 }, (_, index) => ({
+          id: `${id}-${index}`,
+          label: `${id}-${index}`,
+          children: index === 0 ? [{ id: `${id}-${index}-x`, label: 'x' }] : undefined,
+        })),
+      })),
+      ...Array.from({ length: 5 }, (_, index) => ({ id: `r${index}`, label: `r${index}` })),
+    ];
+    const state = makeState(items);
+
+    for (let run = 0; run < 300; run += 1) {
+      const parentId = pick([null, ...folders]);
+      const siblings = selectors.itemOrderedChildrenIds(state, parentId);
+      const operations = recordItemsTransaction(
+        (transaction: TreeItemTransaction<Item>) => {
+          const count = 1 + random(8);
+          for (let index = 0; index < count; index += 1) {
+            const itemIds = Array.from({ length: 1 + random(3) }, () => pick(siblings));
+            switch (random(10)) {
+              case 0:
+                // A move to another parent, which ends the run, and can be into a moved item.
+                transaction.move(itemIds, { parentId: pick([null, ...folders]), index: random(8) });
+                break;
+              case 1:
+                transaction.move([...itemIds, 'unknown'], { parentId });
+                break;
+              case 2:
+                transaction.update(pick(siblings), { label: `run ${run}` });
+                break;
+              case 3:
+                transaction.move(itemIds, { before: pick(siblings) });
+                break;
+              case 4:
+                transaction.move(itemIds, { after: pick(siblings) });
+                break;
+              default:
+                transaction.move(itemIds, { parentId, index: random(siblings.length + 3) - 1 });
+            }
+          }
+        },
+        (item: Item) => item.id,
+      );
+
+      const { edit } = getTransactionEdit(state, operations);
+      let sequential = state;
+      const changes = [];
+      for (const operation of operations) {
+        const step = getTransactionEdit(sequential, [operation]).edit;
+        if (step != null) {
+          sequential = { ...sequential, items: step.items, ...step.lookups };
+          changes.push(...step.changes);
+        }
+      }
+
+      const edited = edit == null ? state : { ...state, items: edit.items, ...edit.lookups };
+      expect(edited.items).toEqual(sequential.items);
+      expect(edit?.changes ?? []).toEqual(changes);
+      expect(read(edited)).toEqual(read(sequential));
+      expect(read(edited)).toEqual(read(makeState(edited.items)));
+    }
   });
 });

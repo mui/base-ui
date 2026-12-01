@@ -70,6 +70,10 @@ export class TreeItemMutationPlugin<TItem> {
   private startTransaction(
     callback: (transaction: TreeItemTransaction<TItem>) => void,
   ): Promise<boolean> {
+    // An unmounted tree renders nothing, so a change would only reach `onItemsChange`.
+    if (!this.store.mounted) {
+      return Promise.resolve(false);
+    }
     // Recorded in full before anything is applied, so a callback that throws applies nothing.
     const operations = recordItemsTransaction(callback, this.store.state.itemCollection.itemToId);
     if (operations.length === 0) {
