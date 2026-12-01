@@ -228,9 +228,6 @@ importers:
       '@guidepup/setup':
         specifier: 0.29.2
         version: 0.29.2
-      '@mdx-js/mdx':
-        specifier: 3.1.1
-        version: 3.1.1(supports-color@10.2.2)
       '@microsoft/api-extractor':
         specifier: 7.60.2
         version: 7.60.2(@types/node@22.20.5)
