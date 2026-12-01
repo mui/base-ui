@@ -112,8 +112,11 @@ export function useTriggerDataForwarding<
   const isMountedByThisTrigger = store.useState('isMountedByTrigger', triggerId);
 
   const baseRegisterTrigger = useTriggerRegistration(triggerId, store);
-  // The id this trigger last registered under, so active ownership can follow an `id` change.
-  const previousTriggerIdRef = React.useRef<string | undefined>(undefined);
+  // The store and id this trigger last registered under, so the popup can follow an `id` change.
+  const previousRegistrationRef = React.useRef<{
+    store: PopupTriggerDataStore<State>;
+    id: string | undefined;
+  } | null>(null);
 
   // Applies trigger-owned state (active-trigger ownership and payload) when the trigger registers.
   // Stable so payload/`stateUpdates` changes do not change the ref identity (which would needlessly
@@ -121,8 +124,8 @@ export function useTriggerDataForwarding<
   const applyTriggerData = useStableCallback((element: Element) => {
     const open = store.select('open');
     const activeTriggerId = store.select('activeTriggerId');
-    const previousTriggerId = previousTriggerIdRef.current;
-    previousTriggerIdRef.current = triggerId;
+    const previousRegistration = previousRegistrationRef.current;
+    previousRegistrationRef.current = { store, id: triggerId };
 
     if (activeTriggerId === triggerId) {
       const changes = {
@@ -133,19 +136,31 @@ export function useTriggerDataForwarding<
       return;
     }
 
+    const previousTriggerId = previousRegistration?.id;
     if (
-      activeTriggerId != null &&
-      activeTriggerId === previousTriggerId &&
       triggerId !== undefined &&
-      !store.context.triggerElements.getById(activeTriggerId)
+      previousTriggerId != null &&
+      previousTriggerId === activeTriggerId &&
+      previousRegistration?.store === store &&
+      store.state.triggerIdProp == null &&
+      store.state.mounted
     ) {
-      // This trigger was active under its previous `id`, so the popup follows it to the new one.
-      const changes = {
-        activeTriggerId: triggerId,
-        activeTriggerElement: element,
-        ...(open ? stateUpdates : null),
-      } as Pick<Readonly<State>, Key | 'activeTriggerId' | 'activeTriggerElement'>;
-      store.update(changes);
+      // This trigger owned the popup under its previous `id`. Decide once every trigger in this
+      // commit has registered, so a trigger that takes over the previous `id` keeps the popup.
+      queueMicrotask(() => {
+        if (
+          store.select('activeTriggerId') === previousTriggerId &&
+          !store.context.triggerElements.getById(previousTriggerId) &&
+          store.context.triggerElements.getById(triggerId) === element
+        ) {
+          const changes = {
+            activeTriggerId: triggerId,
+            activeTriggerElement: element,
+            ...(store.select('open') ? stateUpdates : null),
+          } as Pick<Readonly<State>, Key | 'activeTriggerId' | 'activeTriggerElement'>;
+          store.update(changes);
+        }
+      });
       return;
     }
 
