@@ -7,11 +7,11 @@ import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { ownerDocument } from '@base-ui/utils/owner';
 import { activeElement, contains } from '@base-ui/utils/shadowDom';
 import {
-  FloatingNode,
-  FloatingTree,
-  useFloatingNodeId,
-  useFloatingParentNodeId,
-} from '../../utils/popups/tree/FloatingTree';
+  PopupTreeNode,
+  PopupTree,
+  usePopupNodeId,
+  usePopupParentNodeId,
+} from '../../utils/popups/tree/PopupTree';
 import type { FloatingRootStore } from '../../utils/popups/floating-root/FloatingRootStore';
 import { useRenderElement } from '../../internals/useRenderElement';
 import {
@@ -26,7 +26,6 @@ import { useUnmountAfterClose } from '../../internals/useUnmountAfterClose';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import type { BaseUIChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
-import { attachPreventUnmountOnClose } from '../../utils/popups/popupStoreUtils';
 import * as NavigationMenuPositionerCssVars from '../positioner/NavigationMenuPositionerCssVars';
 import { setSharedFixedSize } from '../utils/setSharedFixedSize';
 
@@ -77,7 +76,7 @@ export const NavigationMenuRoot = React.forwardRef(function NavigationMenuRoot<V
     onOpenChangeComplete,
   } = componentProps;
 
-  const nested = useFloatingParentNodeId() != null;
+  const nested = usePopupParentNodeId() != null;
   const parentRootContext = useNavigationMenuRootContext(true);
 
   const [value, setValueUnwrapped] = useControlled({
@@ -209,7 +208,11 @@ export const NavigationMenuRoot = React.forwardRef(function NavigationMenuRoot<V
       }
 
       const changeEventDetails = eventDetails as NavigationMenuRoot.ChangeEventDetails;
-      const shouldPreventUnmountOnClose = attachPreventUnmountOnClose(changeEventDetails);
+      // Navigation Menu only takes the request from `onValueChange` itself, not after an `await`.
+      let unmountPrevented = false;
+      changeEventDetails.preventUnmountOnClose = () => {
+        unmountPrevented = true;
+      };
 
       if (nextValue !== value) {
         onValueChange?.(nextValue, changeEventDetails);
@@ -223,7 +226,7 @@ export const NavigationMenuRoot = React.forwardRef(function NavigationMenuRoot<V
         // A redundant close (for example the trigger's blur after an imperative close) skips
         // `onValueChange`, so it can't opt out again and must not discard the recorded opt-out.
         if (value != null) {
-          setPreventUnmountOnClose(shouldPreventUnmountOnClose());
+          setPreventUnmountOnClose(unmountPrevented);
         }
         setActivationDirection(null);
         setFloatingRootStore(undefined);
@@ -316,8 +319,8 @@ export const NavigationMenuRoot = React.forwardRef(function NavigationMenuRoot<V
   );
 
   if (!nested) {
-    // FloatingTree provides context to nested menus
-    return <FloatingTree>{jsx}</FloatingTree>;
+    // PopupTree provides context to nested menus
+    return <PopupTree>{jsx}</PopupTree>;
   }
 
   return jsx;
@@ -345,7 +348,7 @@ function TreeContext<Value>(props: {
     ...elementProps
   } = props.componentProps;
 
-  const nodeId = useFloatingNodeId();
+  const nodeId = usePopupNodeId();
   const { rootRef, nested, open } = useNavigationMenuRootContext();
 
   const state: NavigationMenuRootState = {
@@ -361,7 +364,7 @@ function TreeContext<Value>(props: {
 
   return (
     <NavigationMenuTreeContext.Provider value={nodeId}>
-      <FloatingNode id={nodeId}>{element}</FloatingNode>
+      <PopupTreeNode id={nodeId}>{element}</PopupTreeNode>
     </NavigationMenuTreeContext.Provider>
   );
 }

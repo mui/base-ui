@@ -1163,6 +1163,26 @@ describe('<Menu.Root />', () => {
     });
 
     describe('nested menus', () => {
+      it('closes only a hover-opened submenu on Escape while focus stays on its trigger', async () => {
+        const { user } = await render(<TestMenu submenuTriggerProps={{ delay: 0 }} />);
+
+        await user.click(screen.getByRole('button', { name: 'Toggle' }));
+        const submenuTrigger = await screen.findByTestId('submenu-trigger');
+        await user.hover(submenuTrigger);
+        await screen.findByTestId('submenu');
+        await act(async () => {
+          submenuTrigger.focus();
+        });
+        expect(screen.getByTestId('menu')).toBeVisible();
+
+        await user.keyboard('{Escape}');
+
+        await waitFor(() => {
+          expect(screen.queryByTestId('submenu')).toBe(null);
+        });
+        expect(screen.getByTestId('menu')).toBeVisible();
+      });
+
       it.skipIf(isJSDOM).each([
         { orientation: 'vertical', direction: 'ltr', openKey: 'ArrowRight', closeKey: 'ArrowLeft' },
         { orientation: 'vertical', direction: 'rtl', openKey: 'ArrowLeft', closeKey: 'ArrowRight' },
@@ -2468,6 +2488,52 @@ describe('<Menu.Root />', () => {
     });
 
     describe('prop: openOnHover', () => {
+      it.skipIf(isJSDOM)(
+        'keeps a hover-opened menu open while the pointer moves into its open submenu',
+        async () => {
+          ignoreActWarnings();
+          const { userEvent: pointer } = await import('vitest/browser');
+          await render(
+            <Menu.Root>
+              <Menu.Trigger openOnHover delay={0} closeDelay={0}>
+                Open
+              </Menu.Trigger>
+              <Menu.Portal>
+                <Menu.Positioner>
+                  <Menu.Popup data-testid="menu">
+                    <Menu.Item>Item</Menu.Item>
+                    <Menu.SubmenuRoot>
+                      <Menu.SubmenuTrigger delay={0}>More</Menu.SubmenuTrigger>
+                      <Menu.Portal>
+                        <Menu.Positioner>
+                          <Menu.Popup data-testid="submenu">
+                            <Menu.Item>Deep</Menu.Item>
+                          </Menu.Popup>
+                        </Menu.Positioner>
+                      </Menu.Portal>
+                    </Menu.SubmenuRoot>
+                  </Menu.Popup>
+                </Menu.Positioner>
+              </Menu.Portal>
+            </Menu.Root>,
+          );
+
+          await pointer.hover(screen.getByRole('button', { name: 'Open' }));
+          await screen.findByTestId('menu');
+          await pointer.hover(screen.getByRole('menuitem', { name: 'Item' }));
+          await pointer.hover(screen.getByRole('menuitem', { name: 'More' }));
+          await screen.findByTestId('submenu');
+
+          await pointer.hover(screen.getByRole('menuitem', { name: 'Deep' }));
+          await act(async () => {
+            await wait(100);
+          });
+
+          expect(screen.queryByTestId('menu')).not.toBe(null);
+          expect(screen.queryByTestId('submenu')).not.toBe(null);
+        },
+      );
+
       it('opens when the trigger is hovered and closes when it is no longer hovered', async () => {
         await render(<TestMenu triggerProps={{ openOnHover: true, delay: 0 }} />);
 
@@ -2488,6 +2554,26 @@ describe('<Menu.Root />', () => {
         await waitFor(() => {
           expect(screen.queryByRole('menu')).toBe(null);
         });
+      });
+
+      it('cancels a pending hover open when the `close` action is called', async () => {
+        const handleOpenChange = vi.fn();
+        const actionsRef = React.createRef<Menu.Root.Actions>();
+        await render(
+          <TestMenu
+            rootProps={{ actionsRef, onOpenChange: handleOpenChange }}
+            triggerProps={{ openOnHover: true, delay: 100 }}
+          />,
+        );
+
+        enterWithMouse(screen.getByRole('button', { name: 'Toggle' }));
+        await act(async () => {
+          actionsRef.current!.close();
+          await wait(200);
+        });
+
+        expect(handleOpenChange).not.toHaveBeenCalled();
+        expect(screen.queryByRole('menu')).toBe(null);
       });
 
       it('opens the submenu on hover with zero delay', async () => {
@@ -4156,7 +4242,239 @@ describe('<Menu.Root />', () => {
     });
   });
 
+  describe('sibling submenus', () => {
+    it('keeps a pending hover open on a closed, kept-mounted submenu when a sibling opens', async () => {
+      const handleSecondOpenChange = vi.fn();
+      const openFirstRef: { current: (() => void) | null } = { current: null };
+
+      function App() {
+        const [firstOpen, setFirstOpen] = React.useState(false);
+        openFirstRef.current = () => setFirstOpen(true);
+        return (
+          <Menu.Root defaultOpen>
+            <Menu.Trigger>Toggle</Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup>
+                  <Menu.SubmenuRoot open={firstOpen} onOpenChange={setFirstOpen}>
+                    <Menu.SubmenuTrigger>First</Menu.SubmenuTrigger>
+                    <Menu.Portal>
+                      <Menu.Positioner>
+                        <Menu.Popup data-testid="first-popup">
+                          <Menu.Item>First item</Menu.Item>
+                        </Menu.Popup>
+                      </Menu.Positioner>
+                    </Menu.Portal>
+                  </Menu.SubmenuRoot>
+                  <Menu.SubmenuRoot onOpenChange={handleSecondOpenChange}>
+                    <Menu.SubmenuTrigger delay={100}>Second</Menu.SubmenuTrigger>
+                    <Menu.Portal keepMounted>
+                      <Menu.Positioner>
+                        <Menu.Popup data-testid="second-popup">
+                          <Menu.Item>Second item</Menu.Item>
+                        </Menu.Popup>
+                      </Menu.Positioner>
+                    </Menu.Portal>
+                  </Menu.SubmenuRoot>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+        );
+      }
+
+      await render(<App />);
+      expect(screen.getByTestId('second-popup')).not.toHaveAttribute('data-open');
+      expect(screen.queryByTestId('first-popup')).toBe(null);
+
+      // Fake timers keep the second submenu's open delay from ending before the first one opens.
+      vi.useFakeTimers();
+      try {
+        enterWithMouse(screen.getByRole('menuitem', { name: 'Second' }));
+        await act(async () => {
+          openFirstRef.current!();
+        });
+        expect(screen.getByTestId('first-popup')).not.toBe(null);
+        expect(handleSecondOpenChange).not.toHaveBeenCalled();
+
+        await act(async () => {
+          vi.advanceTimersByTime(200);
+        });
+      } finally {
+        vi.useRealTimers();
+      }
+
+      expect(handleSecondOpenChange).toHaveBeenCalledWith(true, expect.anything());
+      expect(screen.getByTestId('second-popup')).toHaveAttribute('data-open');
+    });
+  });
+
+  describe('data-instant with a controlled `open` prop', () => {
+    function ControlledMenu(props: { setOpenRef: React.Ref<(open: boolean) => void> }) {
+      const [open, setOpen] = React.useState(false);
+      React.useImperativeHandle(props.setOpenRef, () => setOpen, []);
+      return (
+        <Menu.Root open={open} onOpenChange={setOpen}>
+          <Menu.Trigger>Trigger</Menu.Trigger>
+          <Menu.Portal keepMounted>
+            <Menu.Positioner>
+              <Menu.Popup data-testid="popup">
+                <Menu.Item>Item</Menu.Item>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      );
+    }
+
+    async function renderControlled() {
+      const setOpenRef = React.createRef<(open: boolean) => void>();
+      const { user } = await render(<ControlledMenu setOpenRef={setOpenRef} />);
+      const setOpen = async (open: boolean) => {
+        await act(async () => {
+          setOpenRef.current?.(open);
+        });
+      };
+
+      await act(async () => {
+        screen.getByRole('button', { name: 'Trigger' }).focus();
+      });
+      await user.keyboard('[Enter]');
+      await waitFor(() => {
+        expect(screen.getByTestId('popup')).toHaveAttribute('data-open');
+      });
+      expect(screen.getByTestId('popup')).toHaveAttribute('data-instant', 'click');
+
+      return { user, setOpen };
+    }
+
+    it('keeps the instant type of a close request the parent accepts', async () => {
+      const { user } = await renderControlled();
+
+      await user.keyboard('[Escape]');
+
+      await waitFor(() => {
+        expect(screen.getByTestId('popup')).not.toHaveAttribute('data-open');
+      });
+      expect(screen.getByTestId('popup')).toHaveAttribute('data-instant', 'dismiss');
+    });
+
+    it('drops the instant type of the open request when the prop closes the popup', async () => {
+      const { setOpen } = await renderControlled();
+
+      await setOpen(false);
+
+      await waitFor(() => {
+        expect(screen.getByTestId('popup')).not.toHaveAttribute('data-open');
+      });
+      expect(screen.getByTestId('popup')).not.toHaveAttribute('data-instant');
+    });
+
+    it('drops the instant type of a dismissal when the prop reopens the popup', async () => {
+      const { user, setOpen } = await renderControlled();
+      await user.keyboard('[Escape]');
+      await waitFor(() => {
+        expect(screen.getByTestId('popup')).not.toHaveAttribute('data-open');
+      });
+
+      await setOpen(true);
+
+      await waitFor(() => {
+        expect(screen.getByTestId('popup')).toHaveAttribute('data-open');
+      });
+      expect(screen.getByTestId('popup')).not.toHaveAttribute('data-instant');
+    });
+  });
+
   describe('open change requests', () => {
+    it('reports a close after the parent declined a hover open without canceling it', async () => {
+      const handleOpenChange = vi.fn();
+      function App() {
+        const [open, setOpen] = React.useState(false);
+        return (
+          <Menu.Root
+            open={open}
+            onOpenChange={(nextOpen, eventDetails) => {
+              handleOpenChange(nextOpen, eventDetails.reason);
+              if (eventDetails.reason !== REASONS.triggerHover) {
+                setOpen(nextOpen);
+              }
+            }}
+          >
+            <Menu.Trigger openOnHover delay={0}>
+              Toggle
+            </Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup>
+                  <Menu.Item>Item</Menu.Item>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+        );
+      }
+      await render(<App />);
+      const trigger = screen.getByRole('button', { name: 'Toggle' });
+
+      enterWithMouse(trigger);
+      await waitFor(() => {
+        expect(handleOpenChange).toHaveBeenCalledWith(true, REASONS.triggerHover);
+      });
+      expect(screen.queryByRole('menu')).toBe(null);
+      moveMouse(trigger, document.body);
+
+      // The store can't tell a declined open from one the parent applies later, so the close is
+      // reported.
+      await waitFor(() => {
+        expect(handleOpenChange).toHaveBeenLastCalledWith(false, REASONS.triggerHover);
+      });
+    });
+
+    it('does not report a close after the parent canceled a hover open', async () => {
+      const handleOpenChange = vi.fn();
+      function App() {
+        const [open, setOpen] = React.useState(false);
+        return (
+          <Menu.Root
+            open={open}
+            onOpenChange={(nextOpen, eventDetails) => {
+              handleOpenChange(nextOpen, eventDetails.reason);
+              if (eventDetails.reason === REASONS.triggerHover) {
+                eventDetails.cancel();
+              } else {
+                setOpen(nextOpen);
+              }
+            }}
+          >
+            <Menu.Trigger openOnHover delay={0}>
+              Toggle
+            </Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup>
+                  <Menu.Item>Item</Menu.Item>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+        );
+      }
+      await render(<App />);
+      const trigger = screen.getByRole('button', { name: 'Toggle' });
+
+      enterWithMouse(trigger);
+      await waitFor(() => {
+        expect(handleOpenChange).toHaveBeenCalledWith(true, REASONS.triggerHover);
+      });
+      moveMouse(trigger, document.body);
+      await act(async () => {
+        await wait(100);
+      });
+
+      expect(handleOpenChange.mock.calls).toEqual([[true, REASONS.triggerHover]]);
+    });
+
     it('reports two identical requests made in one tick twice', async () => {
       const handle = Menu.createHandle();
       const onOpenChange = vi.fn();

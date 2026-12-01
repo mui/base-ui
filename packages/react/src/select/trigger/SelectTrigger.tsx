@@ -24,6 +24,7 @@ import { useLabelableId } from '../../internals/labelable-provider/useLabelableI
 import { resolveAriaLabelledBy } from '../../utils/resolveAriaLabelledBy';
 import type { Side } from '../../internals/useAnchorPositioning';
 import * as SelectTriggerDataAttributes from './SelectTriggerDataAttributes';
+import { useSelectFilterImpl, useUnfilteredTriggerProps } from '../filter-root/SelectFilterContext';
 
 const SELECTED_DELAY = 400;
 
@@ -99,7 +100,6 @@ export const SelectTrigger = React.forwardRef(function SelectTrigger(
   const setTriggerElement = store.useStateSetter('triggerElement');
 
   const timeoutFocus = useTimeout();
-  const timeoutMouseDown = useTimeout();
   const selectedDelayTimeout = useTimeout();
 
   React.useEffect(() => {
@@ -124,10 +124,11 @@ export const SelectTrigger = React.forwardRef(function SelectTrigger(
       dragY: 0,
     };
 
-    timeoutMouseDown.clear();
-
     return undefined;
-  }, [open, store, timeoutMouseDown, selectedDelayTimeout]);
+  }, [open, store, selectedDelayTimeout]);
+
+  const useFilterTriggerProps = useSelectFilterImpl()?.useTriggerProps ?? useUnfilteredTriggerProps;
+  const filterTriggerProps = useFilterTriggerProps();
 
   const mergedProps: HTMLProps = mergeProps<'button'>(
     triggerProps,
@@ -201,12 +202,10 @@ export const SelectTrigger = React.forwardRef(function SelectTrigger(
           store.setOpen(false, createChangeEventDetails(REASONS.cancelOpen, mouseEvent));
         }
 
-        // Firefox can fire this upon mousedown
-        timeoutMouseDown.start(0, () => {
-          doc.addEventListener('mouseup', handleMouseUp, { once: true });
-        });
+        doc.addEventListener('mouseup', handleMouseUp, { once: true });
       },
     },
+    filterTriggerProps,
     elementProps,
     getButtonProps,
   );
