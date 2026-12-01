@@ -4,16 +4,14 @@ import { ownerDocument } from '@base-ui/utils/owner';
 import { activeElement, contains, getTarget } from '@base-ui/utils/shadowDom';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { isHTMLElement } from '@floating-ui/utils/dom';
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { FilterDropdownList } from '../../filter-dropdown/list/FilterDropdownList';
+import { useFilterListItems } from '../../filter-dropdown/list/useFilterListItems';
 import { mergeProps } from '../../merge-props';
 import { useMenuFilterKeyDown } from './useMenuFilterKeyDown';
 import { isMainOrientationKey } from '../../utils/popups/interactions/useListNavigation';
 import { useMenuRootContext } from '../root/MenuRootContext';
 import type { MenuList } from '../list/MenuList';
-import { useCompositeListContext } from '../../internals/composite/list/CompositeListContext';
 import {
-  useFilterDropdownItemContext,
   useFilterDropdownRootContext,
   useFilterDropdownValueContext,
 } from '../../filter-dropdown/root/FilterDropdownRootContext';
@@ -33,8 +31,8 @@ export const MenuFilterList = React.forwardRef(function MenuFilterList(
   const { store, orientation, loopFocus, allowEscape } = useMenuRootContext();
   const direction = useDirection();
   const { onItemsChange, focusOwnerRef, triggerId } = useFilterDropdownRootContext();
-  const { listRef } = useFilterDropdownItemContext();
-  const { subscribeMapChange } = useCompositeListContext();
+  const listRef = store.context.itemDomElements;
+  useFilterListItems(listRef, onItemsChange);
 
   const value = useFilterDropdownValueContext();
   const handleInputKeyDown = useMenuFilterKeyDown(value !== '');
@@ -96,29 +94,6 @@ export const MenuFilterList = React.forwardRef(function MenuFilterList(
       );
     });
   }
-
-  // `null` distinguishes the initial registration from a list emptied by filtering.
-  const previousItemsRef = React.useRef<readonly (HTMLElement | null)[] | null>(null);
-
-  // CompositeList notifies subscribers before its `onMapChange`, so the positioner reports the
-  // highlight against the settled registry only after the items change has been resolved here.
-  const handleItemMapChange = useStableCallback(() => {
-    const items = [...listRef.current];
-    const previousItems = previousItemsRef.current;
-    const changed =
-      previousItems === null ||
-      previousItems.length !== items.length ||
-      items.some((item, index) => item !== previousItems[index]);
-
-    if (changed && previousItems !== null) {
-      onItemsChange(previousItems);
-    }
-    previousItemsRef.current = items;
-  });
-
-  useIsoLayoutEffect(() => {
-    return subscribeMapChange(handleItemMapChange);
-  }, [subscribeMapChange, handleItemMapChange]);
 
   const ariaLabelledBy = resolvePopupLabel(componentProps, null, triggerId ?? null);
 
