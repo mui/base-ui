@@ -123,24 +123,24 @@ Renders a `<div>` element.
 
 **Item Props:**
 
-| Prop         | Type                                                                                              | Default | Description                                                                                                                                                                                                                                                                   |
-| :----------- | :------------------------------------------------------------------------------------------------ | :------ | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| label        | `string`                                                                                          | -       | Specifies the text label to use when the item is matched during keyboard text navigation. Defaults to the item text content if not provided. Ignored when the root has `items`. Use the item's `label` field or the `getLabel` option of&#xA;`Listbox.createItems()` instead. |
-| value\*      | `any`                                                                                             | -       | A unique value that identifies this listbox item.                                                                                                                                                                                                                             |
-| nativeButton | `boolean`                                                                                         | `false` | Whether the component renders a native `<button>` element when replacing it&#xA;via the `render` prop.&#xA;Set to `true` if the rendered element is a native button.                                                                                                          |
-| disabled     | `boolean`                                                                                         | `false` | Whether the component should ignore user interaction. Ignored when the root has `items`. Use the item's `disabled` field or the `isDisabled`&#xA;option of `Listbox.createItems()` instead.                                                                                   |
-| children     | `React.ReactNode`                                                                                 | -       | -                                                                                                                                                                                                                                                                             |
-| className    | `string \| ((state: ListboxPreview.Item.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                                                                                                      |
-| style        | `React.CSSProperties \| ((state: ListboxPreview.Item.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                                                                                                   |
-| render       | `ReactElement \| ((props: HTMLProps, state: ListboxPreview.Item.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render.                                                                                 |
+| Prop         | Type                                                                                              | Default | Description                                                                                                                                                                                                                                       |
+| :----------- | :------------------------------------------------------------------------------------------------ | :------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| label        | `string`                                                                                          | -       | Specifies the text label to use when the item is matched during keyboard text navigation. Defaults to the item text content if not provided. Ignored when the root has `items`. Use the `getLabel` option of `Listbox.createItems()`&#xA;instead. |
+| value\*      | `any`                                                                                             | -       | A unique value that identifies this listbox item.                                                                                                                                                                                                 |
+| nativeButton | `boolean`                                                                                         | `false` | Whether the component renders a native `<button>` element when replacing it&#xA;via the `render` prop.&#xA;Set to `true` if the rendered element is a native button.                                                                              |
+| disabled     | `boolean`                                                                                         | `false` | Whether the component should ignore user interaction. Ignored when the root has `items`. Use the `isDisabled` option of `Listbox.createItems()`&#xA;instead.                                                                                      |
+| children     | `React.ReactNode`                                                                                 | -       | -                                                                                                                                                                                                                                                 |
+| className    | `string \| ((state: ListboxPreview.Item.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                                                                          |
+| style        | `React.CSSProperties \| ((state: ListboxPreview.Item.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                                                                       |
+| render       | `ReactElement \| ((props: HTMLProps, state: ListboxPreview.Item.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render.                                                     |
 
 **Item Data Attributes:**
 
-| Attribute        | Type | Description                                   |
-| :--------------- | :--- | :-------------------------------------------- |
-| data-selected    | -    | Present when the listbox item is selected.    |
-| data-highlighted | -    | Present when the listbox item is highlighted. |
-| data-disabled    | -    | Present when the listbox item is disabled.    |
+| Attribute        | Type | Description                                                                              |
+| :--------------- | :--- | :--------------------------------------------------------------------------------------- |
+| data-selected    | -    | Present when the listbox item is selected.                                               |
+| data-highlighted | -    | Present when the listbox item is highlighted, by focus or by the pointer moving over it. |
+| data-disabled    | -    | Present when the listbox item is disabled.                                               |
 
 ### Item.Props
 
@@ -380,7 +380,7 @@ Data attributes of [Item](#item).
 declare namespace ListboxPreviewItemDataAttributes {
   /** Present when the listbox item is selected. */
   const selected: 'data-selected';
-  /** Present when the listbox item is highlighted. */
+  /** Present when the listbox item is highlighted, by focus or by the pointer moving over it. */
   const highlighted: 'data-highlighted';
   /** Present when the listbox item is disabled. */
   const disabled: 'data-disabled';
