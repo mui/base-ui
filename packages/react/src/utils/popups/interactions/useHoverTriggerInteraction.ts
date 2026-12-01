@@ -2,6 +2,7 @@
 import * as React from 'react';
 import { addEventListener } from '@base-ui/utils/addEventListener';
 import { mergeCleanups } from '@base-ui/utils/mergeCleanups';
+import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useValueAsRef } from '@base-ui/utils/useValueAsRef';
 import { contains } from '@base-ui/utils/shadowDom';
@@ -75,6 +76,10 @@ export function useHoverTriggerInteraction(
 
   const intent = getHoverIntent(store);
   const isHoverCloseActiveRef = React.useRef(false);
+  // The element that holds the native listeners.
+  const listenerTargetRef = React.useRef<Element | null>(null);
+  // Set only when the trigger renders a new element after mount, so mount needs no extra render.
+  const [renderedTrigger, setRenderedTrigger] = React.useState<Element | null>(null);
 
   const handleCloseRef = useValueAsRef(handleClose);
   const delayRef = useValueAsRef(delay);
@@ -123,6 +128,16 @@ export function useHoverTriggerInteraction(
     };
   }, [enabled, events, intent]);
 
+  // A ref change does not re-render, so after each commit move the listeners to a new trigger
+  // element (for example, after a `render` change). The same element bails out, so it cannot loop.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useIsoLayoutEffect(() => {
+    const trigger = triggerElementRef.current;
+    if (listenerTargetRef.current && trigger && trigger !== listenerTargetRef.current) {
+      setRenderedTrigger(trigger);
+    }
+  });
+
   React.useEffect(() => {
     if (!enabled) {
       return undefined;
@@ -135,6 +150,8 @@ export function useHoverTriggerInteraction(
     if (!isElement(trigger)) {
       return undefined;
     }
+
+    listenerTargetRef.current = trigger;
 
     const options: HoverIntentTriggerOptions = {
       delay: delayRef,
@@ -173,6 +190,9 @@ export function useHoverTriggerInteraction(
       addEventListener(trigger, 'mouseenter', onMouseEnter),
       addEventListener(trigger, 'mouseleave', onMouseLeave),
       staleOpenGuard,
+      () => {
+        listenerTargetRef.current = null;
+      },
     );
   }, [
     delayRef,
@@ -185,6 +205,7 @@ export function useHoverTriggerInteraction(
     move,
     restMsRef,
     triggerElementRef,
+    renderedTrigger,
     enabledRef,
     getHandleCloseContext,
     checkShouldOpen,

@@ -330,6 +330,7 @@ describe('<Popover.Root />', () => {
     ),
     render,
     triggerMouseAction: 'click',
+    hoverTriggerProps: { openOnHover: true },
     expectedPopupRole: 'dialog',
   });
 
