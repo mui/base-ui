@@ -22,6 +22,8 @@ import {
 } from '../store/selectors';
 import { getFirstNavigableItem } from '../store/treeNavigation';
 import { forEachDescendant } from '../utils/forEachDescendant';
+import { getParentKey } from '../utils/itemIdKey';
+import { NestedChanges } from '../utils/NestedChanges';
 import { haveSameMembers } from '../utils/haveSameMembers';
 import { collectAncestorIds, isInSubtreeOf } from '../utils/pruneDescendantIds';
 
@@ -54,8 +56,22 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
     model: SelectionModel;
   } | null = null;
 
+  /** The children before the latest items change, which tell the children it added. */
+  declare private previousChildrenLookup: TreeState['itemOrderedChildrenIdsLookup'];
+
+  /** The actions called while a change is written, which run once it is. */
+  private nestedChanges = new NestedChanges();
+
   constructor(store: TreeStore<TreeMultiple | undefined, TItem>) {
     this.store = store;
+    this.previousChildrenLookup = store.state.itemOrderedChildrenIdsLookup;
+    // A store-lifetime subscription, like the ones the store makes on itself.
+    void store.observe(
+      (state: TreeState<TItem>) => state.itemOrderedChildrenIdsLookup,
+      (_lookup, previousLookup) => {
+        this.previousChildrenLookup = previousLookup;
+      },
+    );
   }
 
   /**
@@ -303,6 +319,19 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
   }
 
   /**
+   * Records the anchor a controlled change sets once the parent accepts its model. A change
+   * that sets none, such as Ctrl+A or a removal, keeps the current one, as while uncontrolled.
+   */
+  private keepAnchorUntilAccepted(model: SelectionModel, anchor: SelectionAnchor | undefined) {
+    if (this.store.state.selectedItemsProp !== undefined) {
+      this.pendingControlledAnchor = {
+        anchor: anchor ?? { itemId: this.anchor, focus: this.anchorFocus },
+        model,
+      };
+    }
+  }
+
+  /**
    * Replaces the selection with `itemIds`. Selected items that users can't deselect stay
    * selected: the ones that can't be selected anymore, such as disabled ones, and the ones
    * the filter hides. Ids the tree doesn't know are dropped.
@@ -362,8 +391,23 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
     // the selection alone. Single mode has nothing to keep — selecting one item
     // there does replace the selection.
     setItemSelection: (itemId: TreeItemId, selected: boolean) =>
-      this.setItemSelected(itemId, selected, true, REASONS.imperativeAction),
+      this.nestedChanges.run(() => {
+        // An unknown id may be an item added in the same handler, which renders later.
+        // Unlike a press, the action still changes a disabled item.
+        const meta = selectors.itemMeta(this.store.state, itemId);
+        if (meta == null || meta.selectable) {
+          this.setItemSelected(itemId, selected, true, REASONS.imperativeAction);
+        }
+      }),
   };
+
+  /**
+   * Whether the item is a checkbox, which an items change propagates around, unlike a
+   * plain item, whose press selects it only.
+   */
+  private isCheckbox(itemId: TreeItemId): boolean {
+    return this.store.items.isCheckboxItem(itemId);
+  }
 
   /** Whether a checkbox press spreads through the hierarchy. It never does with single selection. */
   public canPropagate(): boolean {
@@ -404,7 +448,7 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
       has: (itemId) => selectedSet.has(itemId) || added.has(itemId),
       add: (itemId) => added.add(itemId),
     };
-    // The changed parents now selected with their whole subtree.
+    // The new children now selected with their whole subtree.
     const walkedIds = new Set<TreeItemId>();
     if (descendants) {
       // Shallowest first, so a walk covers the changed parents below it.
@@ -420,21 +464,36 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
         while (ownerId != null && !selectors.canItemBeSelected(state, ownerId)) {
           ownerId = selectors.itemParentId(state, ownerId);
         }
-        if (ownerId != null && selection.has(ownerId)) {
-          walkedIds.add(parentId);
-          selectDescendants(state, selection, parentId);
+        if (ownerId == null || !selection.has(ownerId) || !this.isCheckbox(ownerId)) {
+          continue;
+        }
+        // Only the new children follow the parent: the user may have unchecked the others.
+        const previousChildIds = new Set(this.previousChildrenLookup[getParentKey(parentId)]);
+        for (const childId of selectors.itemOrderedChildrenIds(state, parentId)) {
+          if (previousChildIds.has(childId)) {
+            continue;
+          }
+          walkedIds.add(childId);
+          if (!selection.has(childId) && selectors.canItemBeSelected(state, childId)) {
+            selection.add(childId);
+          }
+          selectDescendants(state, selection, childId);
         }
       }
     }
 
     if (parents) {
       // A changed parent can become fully selected, and so can its ancestors.
-      selectFullySelectedParents(
-        state,
-        selection,
-        new Set([...changedParentIds, ...collectAncestorIds(state, changedParentIds)]),
-        walkedIds,
-      );
+      const parentIds = new Set([
+        ...changedParentIds,
+        ...collectAncestorIds(state, changedParentIds),
+      ]);
+      for (const parentId of parentIds) {
+        if (!this.isCheckbox(parentId)) {
+          parentIds.delete(parentId);
+        }
+      }
+      selectFullySelectedParents(state, selection, parentIds, walkedIds);
     }
 
     if (added.size === 0) {
@@ -466,6 +525,7 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
     return {
       updates: state.selectedItemsProp === undefined ? { selectedItems: pruned } : {},
       dispatch: () => {
+        this.keepAnchorUntilAccepted(pruned, undefined);
         context.onSelectedItemsChange?.(
           copySelectionModel(pruned),
           createChangeEventDetails(REASONS.missing),
@@ -506,33 +566,14 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
       return;
     }
 
-    if (this.store.state.selectedItemsProp !== undefined && anchor !== undefined) {
-      this.pendingControlledAnchor = { anchor, model: newModel };
-    }
-
-    const details = createChangeEventDetails(reason, event);
-    // Recorded before the callback, which a controlled parent can apply synchronously.
-    const { status } = this.store;
-    status?.handleSelectionProposal(
-      automatic || reason === REASONS.imperativeAction ? undefined : newModel,
+    // An action called from `onSelectedItemsChange` waits for the write, which would
+    // overwrite it.
+    const written = this.nestedChanges.write(() =>
+      this.writeSelectedItems(newModel, reason, event, anchor, automatic),
     );
-    // Reports the model the tree stores, so controlled and uncontrolled trees agree.
-    this.store.context.onSelectedItemsChange?.(copySelectionModel(newModel), details);
-    if (details.isCanceled && !automatic) {
-      if (this.pendingControlledAnchor?.model === newModel) {
-        this.pendingControlledAnchor = null;
-      }
-      status?.discardUserSelection(newModel);
-      return;
-    }
-    // Only persist internally when uncontrolled; when `selectedItems` is
-    // controlled the prop drives the state (synced by the store observer).
-    if (this.store.state.selectedItemsProp === undefined) {
-      this.store.set('selectedItems', newModel);
-    }
 
     // Fire onItemSelectionToggle for each item whose selection state changed
-    if (this.store.state.hasItemSelectionToggleHandler) {
+    if (written && this.store.state.hasItemSelectionToggleHandler) {
       const normalizedOld = new Set(normalizeSelectedItems(oldModel));
       const normalizedNew = new Set(normalizeSelectedItems(newModel));
       const selectionDetails = createGenericEventDetails(reason, event);
@@ -547,11 +588,43 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
         }
       }
     }
+  }
 
-    // A canceled change leaves the anchor where it was.
-    if (anchor !== undefined && this.store.state.selectedItemsProp === undefined) {
-      this.applyAnchor(anchor);
+  /** Reports a new selection model and writes it, unless it's canceled. Returns whether it was. */
+  private writeSelectedItems(
+    newModel: TreeItemId[] | TreeItemId | null,
+    reason: TreeRootSelectionChangeEventReason,
+    event: Event | undefined,
+    anchor: SelectionAnchor | undefined,
+    automatic: boolean,
+  ): boolean {
+    this.keepAnchorUntilAccepted(newModel, anchor);
+
+    const details = createChangeEventDetails(reason, event);
+    // Recorded before the callback, which a controlled parent can apply synchronously.
+    const { status } = this.store;
+    status?.handleSelectionProposal(
+      automatic || reason === REASONS.imperativeAction ? undefined : newModel,
+    );
+    // Reports the model the tree stores, so controlled and uncontrolled trees agree.
+    this.store.context.onSelectedItemsChange?.(copySelectionModel(newModel), details);
+    if (details.isCanceled && !automatic) {
+      if (this.pendingControlledAnchor?.model === newModel) {
+        this.pendingControlledAnchor = null;
+      }
+      status?.discardUserSelection(newModel);
+      return false;
     }
+    // Only persist internally when uncontrolled; when `selectedItems` is
+    // controlled the prop drives the state (synced by the store observer).
+    if (this.store.state.selectedItemsProp === undefined) {
+      this.store.set('selectedItems', newModel);
+      // A canceled change leaves the anchor where it was.
+      if (anchor !== undefined) {
+        this.applyAnchor(anchor);
+      }
+    }
+    return true;
   }
 
   /**

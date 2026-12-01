@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { act, fireEvent } from '@mui/internal-test-utils';
 import { describeTree } from '../../../test/describeTree';
-import type { TreeItemId } from '../store/types';
+import type { TreeItemId, TreeRootActions } from '../store/types';
 
 /**
  * All tests related to keyboard navigation (e.g.: expanding using "Enter" and "ArrowRight")
@@ -151,6 +151,49 @@ describeTree('TreeRoot - Expansion', ({ render }) => {
         'reason',
         'imperative-action',
       );
+    });
+
+    it('should apply an expansion that onExpandedItemsChange makes after the change it reports', async () => {
+      const actionsRef: { current: TreeRootActions | null } = { current: null };
+      const onExpandedItemsChange = vi.fn((expandedItems: TreeItemId[]) => {
+        if (expandedItems.includes('1') && !expandedItems.includes('1.1')) {
+          actionsRef.current!.setItemExpansion('1.1', true);
+        }
+      });
+      const view = await render({
+        items: [{ id: '1', children: [{ id: '1.1', children: [{ id: '1.1.1' }] }] }],
+        actionsRef,
+        onExpandedItemsChange,
+      });
+
+      fireEvent.click(view.getItemExpansionTrigger('1')!);
+
+      expect(onExpandedItemsChange.mock.calls.map(([expandedItems]) => expandedItems)).toEqual([
+        ['1'],
+        ['1', '1.1'],
+      ]);
+      expect(view.isItemExpanded('1')).toBe(true);
+      expect(view.isItemExpanded('1.1')).toBe(true);
+    });
+
+    it('should apply an expansion that onItemExpansionToggle makes right away', async () => {
+      const actionsRef: { current: TreeRootActions | null } = { current: null };
+      const expandedInToggle: boolean[] = [];
+      const view = await render({
+        items: [{ id: '1', children: [{ id: '1.1', children: [{ id: '1.1.1' }] }] }],
+        actionsRef,
+        onItemExpansionToggle: ({ itemId }: { itemId: TreeItemId }) => {
+          if (itemId === '1') {
+            actionsRef.current!.setItemExpansion('1.1', true);
+            expandedInToggle.push(actionsRef.current!.isItemExpanded('1.1'));
+          }
+        },
+      });
+
+      fireEvent.click(view.getItemExpansionTrigger('1')!);
+
+      expect(expandedInToggle).toEqual([true]);
+      expect(view.isItemExpanded('1.1')).toBe(true);
     });
   });
 
@@ -302,16 +345,19 @@ describeTree('TreeRoot - Expansion', ({ render }) => {
 
     it('should not call onItemExpansionToggle when the expansion is canceled', async () => {
       const onItemExpansionToggle = vi.fn();
+      const onExpandedItemsChange = vi.fn((_expandedItems: string[], eventDetails: any) => {
+        eventDetails.cancel();
+      });
 
       const view = await render({
         items: [{ id: '1', children: [{ id: '1.1' }] }],
+        expandOnClick: true,
         onItemExpansionToggle,
-        onExpandedItemsChange: (_expandedItems: string[], eventDetails: any) => {
-          eventDetails.cancel();
-        },
+        onExpandedItemsChange,
       });
 
       fireEvent.click(view.getItemRoot('1'));
+      expect(onExpandedItemsChange).toHaveBeenCalledTimes(1);
       expect(onItemExpansionToggle.mock.calls.length).toBe(0);
     });
 
@@ -564,6 +610,50 @@ describeTree('TreeRoot - Expansion', ({ render }) => {
     });
   });
 
+  describe('items changes', () => {
+    it('reports only the items still in the tree when a removal collapses an item', async () => {
+      const onExpandedItemsChange = vi.fn();
+      const view = await render({
+        items: [
+          { id: '1', children: [{ id: '1.1' }] },
+          { id: '2', children: [{ id: '2.1' }] },
+        ],
+        // `3` isn't in the tree yet, as after `setItemExpansion()` on an item to add.
+        defaultExpandedItems: ['1', '2', '3'],
+        onExpandedItemsChange,
+      });
+
+      await act(async () => {
+        await view.actionsRef.current!.applyTransaction((transaction) => transaction.remove('1'));
+      });
+
+      expect(onExpandedItemsChange).toHaveBeenCalledTimes(1);
+      expect(onExpandedItemsChange.mock.calls[0][0]).toEqual(['2']);
+      expect(onExpandedItemsChange.mock.calls[0][1]).toHaveProperty('reason', 'missing');
+    });
+  });
+
+  describe('while filtered', () => {
+    it('expands only the siblings the filter shows on *', async () => {
+      const view = await render({
+        items: [
+          { id: 'fruits', children: [{ id: 'apple' }] },
+          { id: 'vegetables', children: [{ id: 'carrot' }] },
+        ],
+        filterValue: 'fruit',
+      });
+      fireEvent.click(view.getItemExpansionTrigger('fruits')!);
+      expect(view.isItemExpanded('fruits')).toBe(false);
+
+      act(() => view.getItemRoot('fruits').focus());
+      fireEvent.keyDown(view.getItemRoot('fruits'), { key: '*' });
+      expect(view.isItemExpanded('fruits')).toBe(true);
+      await view.setProps({ filterValue: '' });
+
+      expect(view.isItemExpanded('vegetables')).toBe(false);
+    });
+  });
+
   it('should keep its expansion when onExpandedItemsChange mutates the array it receives', async () => {
     const view = await render({
       items: [{ id: '1', children: [{ id: '1.1' }] }],
@@ -657,6 +747,26 @@ describeTree('TreeRoot - Expansion', ({ render }) => {
       expect(view.isItemExpanded('1')).toBe(false);
       expect(onExpandedItemsChange.mock.calls.length).toBe(0);
     });
+
+    it('should handle rapid expand and collapse of the same item', async () => {
+      const view = await render({
+        items: [{ id: '1', children: [{ id: '1.1' }] }, { id: '2' }],
+      });
+
+      // Rapidly toggle expansion
+      act(() => {
+        view.actionsRef.current!.setItemExpansion('1', true);
+      });
+      act(() => {
+        view.actionsRef.current!.setItemExpansion('1', false);
+      });
+      act(() => {
+        view.actionsRef.current!.setItemExpansion('1', true);
+      });
+
+      expect(view.isItemExpanded('1')).toBe(true);
+      expect(view.getAllTreeItemIds()).toEqual(['1', '1.1', '2']);
+    });
   });
 
   describe('numeric ids', () => {
@@ -704,26 +814,6 @@ describeTree('TreeRoot - Expansion', ({ render }) => {
         view.actionsRef.current!.setItemExpansion(1, true);
       });
       expect(view.isItemExpanded(1)).toBe(true);
-    });
-
-    it('should handle rapid expand and collapse of the same item', async () => {
-      const view = await render({
-        items: [{ id: '1', children: [{ id: '1.1' }] }, { id: '2' }],
-      });
-
-      // Rapidly toggle expansion
-      act(() => {
-        view.actionsRef.current!.setItemExpansion('1', true);
-      });
-      act(() => {
-        view.actionsRef.current!.setItemExpansion('1', false);
-      });
-      act(() => {
-        view.actionsRef.current!.setItemExpansion('1', true);
-      });
-
-      expect(view.isItemExpanded('1')).toBe(true);
-      expect(view.getAllTreeItemIds()).toEqual(['1', '1.1', '2']);
     });
 
     it('should support expandAll with numeric ids', async () => {

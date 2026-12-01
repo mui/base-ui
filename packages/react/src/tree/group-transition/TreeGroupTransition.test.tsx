@@ -63,12 +63,10 @@ function AnimatedTree(props: {
 // transition and real focus tracking are only faithful in Chromium.
 describe.skipIf(isJSDOM)('<Tree.GroupTransition /> focus preservation', () => {
   let style: HTMLStyleElement;
-  let animationsDisabled: boolean;
 
   beforeEach(() => {
     // The test setup disables animations globally; these tests need the real
     // 500ms transition to observe the group mid-flight.
-    animationsDisabled = globalThis.BASE_UI_ANIMATIONS_DISABLED;
     globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
     style = document.createElement('style');
     style.textContent = `
@@ -86,7 +84,6 @@ describe.skipIf(isJSDOM)('<Tree.GroupTransition /> focus preservation', () => {
   });
 
   afterEach(() => {
-    globalThis.BASE_UI_ANIMATIONS_DISABLED = animationsDisabled;
     style.remove();
   });
 

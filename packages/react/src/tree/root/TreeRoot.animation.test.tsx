@@ -39,20 +39,6 @@ function AnimatedTree(props: { expandedItems?: readonly string[] | undefined } =
 }
 
 describe('Tree.List group transitions', () => {
-  let animationsDisabled: boolean;
-
-  beforeEach(() => {
-    // Force `useAnimationsFinished` to call its callback synchronously without
-    // waiting for real animations. This isolates the data-attribute lifecycle
-    // from whether jsdom or chromium implements `Element.getAnimations`.
-    animationsDisabled = globalThis.BASE_UI_ANIMATIONS_DISABLED;
-    globalThis.BASE_UI_ANIMATIONS_DISABLED = true;
-  });
-
-  afterEach(() => {
-    globalThis.BASE_UI_ANIMATIONS_DISABLED = animationsDisabled;
-  });
-
   it('creates transition wrappers for bulk expansion and collapse', async () => {
     const actionsRef = React.createRef<Tree.Root.Actions<(typeof ITEMS)[number]>>();
     await render(
@@ -233,10 +219,8 @@ describe('Tree.List group transitions', () => {
 // so it can only be exercised in Chromium.
 describe.skipIf(isJSDOM)('Tree.List group transition lifecycle', () => {
   let style: HTMLStyleElement;
-  let animationsDisabled: boolean;
 
   beforeEach(() => {
-    animationsDisabled = globalThis.BASE_UI_ANIMATIONS_DISABLED;
     globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
     style = document.createElement('style');
     style.textContent = `
@@ -254,7 +238,6 @@ describe.skipIf(isJSDOM)('Tree.List group transition lifecycle', () => {
   });
 
   afterEach(() => {
-    globalThis.BASE_UI_ANIMATIONS_DISABLED = animationsDisabled;
     style.remove();
     document.documentElement.style.removeProperty('--test-duration');
   });

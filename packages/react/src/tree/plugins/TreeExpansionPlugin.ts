@@ -24,6 +24,7 @@ import {
 import { cloneLookup } from '../utils/lookup';
 import { getItemIdKey } from '../utils/itemIdKey';
 import { forEachDescendant, getVisibleDescendants } from '../utils/forEachDescendant';
+import { NestedChanges } from '../utils/NestedChanges';
 
 export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
   declare private store: TreeStore<TreeMultiple | undefined, TItem>;
@@ -37,6 +38,9 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
 
   /** The latest event whose expansion change called `eventDetails.allowPropagation()`. */
   private propagationAllowedEvent: Event | undefined = undefined;
+
+  /** The actions called while a change is written, which run once it is. */
+  private nestedChanges = new NestedChanges();
 
   constructor(store: TreeStore<TreeMultiple | undefined, TItem>) {
     this.store = store;
@@ -217,7 +221,8 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
       return;
     }
 
-    const siblings = selectors.itemOrderedChildrenIds(this.store.state, meta.parentId);
+    // While filtering, the siblings the filter hides stay as they are.
+    const siblings = selectors.projectedItemOrderedChildrenIds(this.store.state, meta.parentId);
     const candidates = siblings.filter(
       (child) =>
         this.canToggleItemExpansion(child) && !selectors.isItemExpanded(this.store.state, child),
@@ -360,27 +365,35 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
     previousExpanded?: readonly TreeItemId[],
     applyView?: () => void,
   ) => {
-    const details = createChangeEventDetails(reason, event);
-    const reported = this.withoutDetachedIds(newExpanded);
-    // A change to items the tree doesn't have yet, such as expanding a folder
-    // added in the same handler, is kept below but leaves nothing to report.
-    if (!this.hasSameIds(reported, this.withoutDetachedIds(this.store.state.expandedItems))) {
-      // A copy, so the handler can't mutate the tree's own array.
-      this.store.context.onExpandedItemsChange?.([...reported], details);
-    }
-    if (details.isPropagationAllowed) {
-      this.propagationAllowedEvent = event;
-    }
-    if (details.isCanceled) {
+    // An action called from `onExpandedItemsChange` waits for the write, which would
+    // overwrite it.
+    const written = this.nestedChanges.write(() => {
+      const details = createChangeEventDetails(reason, event);
+      const reported = this.withoutDetachedIds(newExpanded);
+      // A change to items the tree doesn't have yet, such as expanding a folder
+      // added in the same handler, is kept below but leaves nothing to report.
+      if (!this.hasSameIds(reported, this.withoutDetachedIds(this.store.state.expandedItems))) {
+        // A copy, so the handler can't mutate the tree's own array.
+        this.store.context.onExpandedItemsChange?.([...reported], details);
+      }
+      if (details.isPropagationAllowed) {
+        this.propagationAllowedEvent = event;
+      }
+      if (details.isCanceled) {
+        return false;
+      }
+      applyView?.();
+      // Only persist internally when uncontrolled; when `expandedItems` is
+      // controlled the prop drives the state (synced by the store observer), and
+      // the transition is started from there. Animating here would play a
+      // collapse the parent may never accept, leaving the children to snap back.
+      if (this.store.state.expandedItemsProp === undefined) {
+        this.applyExpandedItems(previousExpanded ?? this.store.state.expandedItems, newExpanded);
+      }
+      return true;
+    });
+    if (!written) {
       return;
-    }
-    applyView?.();
-    // Only persist internally when uncontrolled; when `expandedItems` is
-    // controlled the prop drives the state (synced by the store observer), and
-    // the transition is started from there. Animating here would play a
-    // collapse the parent may never accept, leaving the children to snap back.
-    if (this.store.state.expandedItemsProp === undefined) {
-      this.applyExpandedItems(previousExpanded ?? this.store.state.expandedItems, newExpanded);
     }
     for (const toggledItemId of toggledItemIds) {
       if (selectors.itemMeta(this.store.state, toggledItemId) == null) {
@@ -412,7 +425,7 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
       updates: state.expandedItemsProp === undefined ? { expandedItems: newExpanded } : {},
       dispatch: () => {
         context.onExpandedItemsChange?.(
-          [...newExpanded],
+          [...this.withoutDetachedIds(newExpanded)],
           createChangeEventDetails(REASONS.missing),
         );
       },
@@ -420,10 +433,12 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
   }
 
   public actions = {
-    expandAll: () => this.expandAll(REASONS.imperativeAction),
-    collapseAll: () => this.collapseAll(REASONS.imperativeAction),
+    expandAll: () => this.nestedChanges.run(() => this.expandAll(REASONS.imperativeAction)),
+    collapseAll: () => this.nestedChanges.run(() => this.collapseAll(REASONS.imperativeAction)),
     setItemExpansion: (itemId: TreeItemId, expanded: boolean) =>
-      this.setItemExpansion(itemId, expanded, REASONS.imperativeAction),
+      this.nestedChanges.run(() =>
+        this.setItemExpansion(itemId, expanded, REASONS.imperativeAction),
+      ),
     isItemExpanded: (itemId: TreeItemId) => selectors.isItemExpanded(this.store.state, itemId),
     isItemExpandable: (itemId: TreeItemId) => selectors.isItemExpandable(this.store.state, itemId),
   };

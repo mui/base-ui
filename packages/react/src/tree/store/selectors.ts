@@ -544,6 +544,8 @@ export const selectors = {
   itemModel: (state: TreeState, itemId: TreeItemId) =>
     itemModelLookupSelector(state)[getItemIdKey(itemId)],
   itemOrderedChildrenIds: itemOrderedChildrenIdsSelector,
+  /** The children the view shows, without the ones the filter hides. */
+  projectedItemOrderedChildrenIds: projectedItemOrderedChildrenIdsSelector,
   itemIndex: (state: TreeState, itemId: TreeItemId): number =>
     getSiblingIndex(
       itemOrderedChildrenIdsLookupSelector(state),

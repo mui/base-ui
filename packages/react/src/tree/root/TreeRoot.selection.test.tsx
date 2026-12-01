@@ -1,7 +1,16 @@
 import { describe, it, expect, vi } from 'vitest';
 import { act, fireEvent } from '@mui/internal-test-utils';
 import { describeTree } from '../../../test/describeTree';
-import type { DescribeTreeRendererUtils } from '../../../test/describeTree';
+import type {
+  DescribeTreeRendererReturnValue,
+  DescribeTreeRendererUtils,
+} from '../../../test/describeTree';
+import type {
+  TreeDefaultItem,
+  TreeItemId,
+  TreeItemTransaction,
+  TreeRootActions,
+} from '../store/types';
 
 /**
  * All tests related to keyboard navigation (e.g.: selection using "Space")
@@ -191,6 +200,50 @@ describeTree('TreeRoot - Selection', ({ render }) => {
       expect(view.isItemSelected('1')).toBe(false);
     });
 
+    it('should apply a selection that onSelectedItemsChange makes after the change it reports', async () => {
+      const actionsRef: { current: TreeRootActions | null } = { current: null };
+      const onSelectedItemsChange = vi.fn((selectedItems: string[]) => {
+        if (selectedItems.includes('1') && !selectedItems.includes('2')) {
+          actionsRef.current!.setItemSelection('2', true);
+        }
+      });
+      const view = await render({
+        items: [{ id: '1' }, { id: '2' }, { id: '3' }],
+        multiple: true,
+        actionsRef,
+        onSelectedItemsChange,
+      });
+
+      fireEvent.click(view.getItemRoot('1'));
+
+      expect(onSelectedItemsChange.mock.calls.map(([selectedItems]) => selectedItems)).toEqual([
+        ['1'],
+        ['1', '2'],
+      ]);
+      expect(view.getSelectedTreeItems()).toEqual(['1', '2']);
+    });
+
+    it('should apply a selection that onItemSelectionToggle makes right away', async () => {
+      const actionsRef: { current: TreeRootActions | null } = { current: null };
+      const selectedInToggle: boolean[] = [];
+      const view = await render({
+        items: [{ id: '1' }, { id: '2' }, { id: '3' }],
+        multiple: true,
+        actionsRef,
+        onItemSelectionToggle: ({ itemId }: { itemId: TreeItemId }) => {
+          if (itemId === '1') {
+            actionsRef.current!.setItemSelection('2', true);
+            selectedInToggle.push(actionsRef.current!.isItemSelected('2'));
+          }
+        },
+      });
+
+      fireEvent.click(view.getItemRoot('1'));
+
+      expect(selectedInToggle).toEqual([true]);
+      expect(view.getSelectedTreeItems()).toEqual(['1', '2']);
+    });
+
     it('should pass reason "imperative-action" when using setItemSelection', async () => {
       const onSelectedItemsChange = vi.fn();
 
@@ -260,6 +313,146 @@ describeTree('TreeRoot - Selection', ({ render }) => {
 
       expect(onSelectedItemsChange.mock.calls.at(-1)![0]).toEqual(['2']);
       expect([...view.actionsRef.current!.getSelectedItemIds()]).toEqual(['2']);
+    });
+  });
+
+  describe('items changes', () => {
+    it.each([
+      {
+        name: 'a child of a pressed parent is removed',
+        pressed: ['p'],
+        change: (transaction: TreeItemTransaction<TreeDefaultItem>) => transaction.remove('c3'),
+      },
+      {
+        name: 'a child is added to a pressed parent',
+        pressed: ['p'],
+        change: (transaction: TreeItemTransaction<TreeDefaultItem>) =>
+          transaction.add({ id: 'c4', label: 'c4' }, { parentId: 'p', index: 3 }),
+      },
+      {
+        name: 'the only child left unpressed is removed',
+        pressed: ['c1', 'c2'],
+        change: (transaction: TreeItemTransaction<TreeDefaultItem>) => transaction.remove('c3'),
+      },
+    ])('keeps the pressed items the selection when $name', async ({ pressed, change }) => {
+      const view = await render({
+        items: [{ id: 'p', children: [{ id: 'c1' }, { id: 'c2' }, { id: 'c3' }] }],
+        multiple: true,
+        defaultExpandedItems: ['p'],
+      });
+      for (const itemId of pressed) {
+        fireEvent.click(view.getItemRoot(itemId));
+      }
+      expect([...view.actionsRef.current!.getSelectedItemIds()]).toEqual(pressed);
+
+      await act(async () => {
+        await view.actionsRef.current!.applyTransaction(change);
+      });
+
+      expect([...view.actionsRef.current!.getSelectedItemIds()]).toEqual(pressed);
+    });
+
+    it.each([
+      {
+        name: 'checks a child added to the parent',
+        change: (transaction: TreeItemTransaction<TreeDefaultItem>) =>
+          transaction.add({ id: 'c3', label: 'c3' }, { parentId: 'p', index: 2 }),
+        expected: ['p', 'c2', 'c3'],
+      },
+      {
+        name: 'checks no other child when one is removed',
+        change: (transaction: TreeItemTransaction<TreeDefaultItem>) => transaction.remove('c2'),
+        expected: ['p'],
+      },
+    ])(
+      'leaves an unchecked child of a checked parent unchecked, and $name',
+      async ({ change, expected }) => {
+        const view = await render({
+          items: [{ id: 'p', children: [{ id: 'c1' }, { id: 'c2' }] }],
+          multiple: true,
+          checkboxSelection: true,
+          checkboxSelectionPropagation: { descendants: true, parents: false },
+          defaultExpandedItems: ['p'],
+        });
+        fireEvent.click(view.getItemRoot('p'));
+        expect([...view.actionsRef.current!.getSelectedItemIds()]).toEqual(['p', 'c1', 'c2']);
+        fireEvent.click(view.getItemRoot('c1'));
+        expect([...view.actionsRef.current!.getSelectedItemIds()]).toEqual(['p', 'c2']);
+
+        await act(async () => {
+          await view.actionsRef.current!.applyTransaction(change);
+        });
+
+        expect([...view.actionsRef.current!.getSelectedItemIds()]).toEqual(expected);
+      },
+    );
+
+    it('checks a child added to a checked parent under a collapsed item', async () => {
+      const view = await render({
+        items: [{ id: 'a', children: [{ id: 'p', children: [{ id: 'c1' }] }] }],
+        multiple: true,
+        checkboxSelection: true,
+        checkboxSelectionPropagation: { descendants: true, parents: false },
+        defaultExpandedItems: ['a'],
+      });
+      fireEvent.click(view.getItemRoot('p'));
+      expect([...view.actionsRef.current!.getSelectedItemIds()]).toEqual(['p', 'c1']);
+      await act(async () => {
+        view.actionsRef.current!.setItemExpansion('a', false);
+      });
+      expect(() => view.getItemRoot('p')).toThrow();
+
+      await act(async () => {
+        await view.actionsRef.current!.applyTransaction((transaction) =>
+          transaction.add({ id: 'c2', label: 'c2' }, { parentId: 'p', index: 1 }),
+        );
+      });
+
+      expect([...view.actionsRef.current!.getSelectedItemIds()]).toContain('c2');
+    });
+
+    it('checks a child added to a checked parent while the filter matches nothing', async () => {
+      const view = await render({
+        items: [{ id: 'p', children: [{ id: 'c1' }] }],
+        multiple: true,
+        checkboxSelection: true,
+        checkboxSelectionPropagation: { descendants: true, parents: false },
+        defaultExpandedItems: ['p'],
+        filterValue: '',
+      });
+      fireEvent.click(view.getItemRoot('p'));
+      expect([...view.actionsRef.current!.getSelectedItemIds()]).toEqual(['p', 'c1']);
+      await view.setProps({ filterValue: 'nothing' });
+      expect(view.getAllTreeItemIds()).toEqual([]);
+
+      await act(async () => {
+        await view.actionsRef.current!.applyTransaction((transaction) =>
+          transaction.add({ id: 'c2', label: 'c2' }, { parentId: 'p', index: 1 }),
+        );
+      });
+      await view.setProps({ filterValue: '' });
+
+      expect([...view.actionsRef.current!.getSelectedItemIds()]).toEqual(['p', 'c1', 'c2']);
+      expect(view.getItemRoot('p')).toHaveAttribute('aria-checked', 'true');
+    });
+
+    it('selects an item added in the same handler', async () => {
+      const onSelectedItemsChange = vi.fn();
+      const view = await render({
+        items: [{ id: '1' }],
+        multiple: true,
+        onSelectedItemsChange,
+      });
+
+      await act(async () => {
+        void view.actionsRef.current!.applyTransaction((transaction) =>
+          transaction.add({ id: '2', label: '2' }),
+        );
+        view.actionsRef.current!.setItemSelection('2', true);
+      });
+
+      expect(onSelectedItemsChange.mock.calls.at(-1)![0]).toEqual(['2']);
+      expect(view.getSelectedTreeItems()).toEqual(['2']);
     });
   });
 
@@ -441,6 +634,51 @@ describeTree('TreeRoot - Selection', ({ render }) => {
         await acceptSorted();
 
         expect(view.getSelectedTreeItems()).toEqual(['3', '4']);
+      });
+
+      it.each([
+        {
+          name: 'Ctrl+A',
+          change: (view: DescribeTreeRendererReturnValue) => {
+            act(() => view.getItemRoot('3').focus());
+            fireEvent.keyDown(view.getItemRoot('3'), { key: 'a', ctrlKey: true });
+          },
+        },
+        {
+          name: 'the removal of a selected item',
+          change: (view: DescribeTreeRendererReturnValue) =>
+            act(async () => {
+              await view.actionsRef.current!.applyTransaction((transaction) =>
+                transaction.remove('5'),
+              );
+            }),
+        },
+      ])('keeps the range anchor when the parent accepts $name', async ({ change }) => {
+        const onSelectedItemsChange = vi.fn();
+        const view = await render({
+          multiple: 'opt-in',
+          items: [{ id: '1' }, { id: '2' }, { id: '3' }, { id: '4' }, { id: '5' }],
+          selectedItems: [],
+          onSelectedItemsChange,
+        });
+        const acceptLastChange = () =>
+          view.setProps({ selectedItems: onSelectedItemsChange.mock.calls.at(-1)![0] });
+
+        fireEvent.click(view.getItemRoot('1'));
+        await acceptLastChange();
+        fireEvent.click(view.getItemRoot('5'), { ctrlKey: true });
+        await acceptLastChange();
+        // The anchor isn't the first selected row, where a range starts without one.
+        fireEvent.click(view.getItemRoot('3'), { ctrlKey: true });
+        await acceptLastChange();
+        onSelectedItemsChange.mockClear();
+
+        await change(view);
+        expect(onSelectedItemsChange).toHaveBeenCalledTimes(1);
+        await acceptLastChange();
+        fireEvent.click(view.getItemRoot('4'), { shiftKey: true });
+
+        expect(onSelectedItemsChange.mock.calls.at(-1)![0]).toEqual(['3', '4']);
       });
 
       it('starts a controlled Shift+Arrow range at the focused item when the anchor is hidden', async () => {
@@ -1745,6 +1983,23 @@ describeTree('TreeRoot - Selection', ({ render }) => {
 
         expect(view.getSelectedTreeItems()).toEqual(['1', '1.1', '1.2']);
       });
+    });
+
+    it("does nothing for an item that doesn't support selection", async () => {
+      const onSelectedItemsChange = vi.fn();
+      const view = await render({
+        items: [{ id: '1' }, { id: '2' }],
+        multiple: true,
+        isItemSelectionDisabled: (item: any) => item.id === '2',
+        onSelectedItemsChange,
+      });
+
+      act(() => {
+        view.actionsRef.current!.setItemSelection('2', true);
+      });
+
+      expect(onSelectedItemsChange).not.toHaveBeenCalled();
+      expect([...view.actionsRef.current!.getSelectedItemIds()]).toEqual([]);
     });
   });
 

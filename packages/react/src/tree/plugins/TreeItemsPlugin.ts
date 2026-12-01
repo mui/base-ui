@@ -11,6 +11,12 @@ export class TreeItemsPlugin<TItem = TreeDefaultItem> {
 
   private elements = new Map<string, { element: HTMLElement; kind: TreeItemKind }>();
 
+  /**
+   * Whether a `Tree.CheckboxItem` has ever mounted. It stays set while none is mounted, such
+   * as while the filter matches nothing.
+   */
+  private rendersCheckboxItems = false;
+
   /** The mounted list. */
   private viewport: TreeViewport | null = null;
 
@@ -28,6 +34,17 @@ export class TreeItemsPlugin<TItem = TreeDefaultItem> {
     return kind === 'item' && this.store.grid?.hasRowCheckbox(itemId) ? 'checkbox' : kind;
   }
 
+  /**
+   * Whether the item selects like a checkbox. An unmounted item, such as one under a
+   * collapsed parent, does when the tree renders checkboxes.
+   */
+  public isCheckboxItem(itemId: TreeItemId): boolean {
+    if (this.elements.has(getItemIdKey(itemId))) {
+      return this.getItemKind(itemId) === 'checkbox';
+    }
+    return this.rendersCheckboxItems || (this.store.grid?.hasRowCheckboxes() ?? false);
+  }
+
   public registerItemDOMElement(
     itemId: TreeItemId,
     element: HTMLElement,
@@ -36,6 +53,9 @@ export class TreeItemsPlugin<TItem = TreeDefaultItem> {
     const key = getItemIdKey(itemId);
     const entry = { element, kind };
     this.elements.set(key, entry);
+    if (kind === 'checkbox') {
+      this.rendersCheckboxItems = true;
+    }
     return () => {
       if (this.elements.get(key) === entry) {
         this.elements.delete(key);
