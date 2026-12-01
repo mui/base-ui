@@ -1,14 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import {
-  getFirstNavigableItem,
-  getLastNavigableItem,
-  getNextNavigableItem,
-  getPreviousNavigableItem,
-} from '../../tree/store/treeNavigation';
-import { getStopKeyIntent } from './getStopKeyIntent';
-import type { StopKeyFacts } from './getStopKeyIntent';
+import { getControlKeyIntent } from './getControlKeyIntent';
+import type { ControlKeyFacts } from './getControlKeyIntent';
 
-interface Input extends Partial<StopKeyFacts> {
+interface Input extends Partial<ControlKeyFacts> {
   key?: string | undefined;
   altKey?: boolean | undefined;
   ctrlKey?: boolean | undefined;
@@ -18,19 +12,17 @@ interface Input extends Partial<StopKeyFacts> {
   isComposing?: boolean | undefined;
 }
 
-// The second of three stops, in a row of a single cell.
-const BASE: StopKeyFacts = {
+// The second of three controls.
+const BASE: ControlKeyFacts = {
   isRtl: false,
-  isCell: false,
   disabledFocusable: false,
   keys: {},
   keepsCaret: false,
   index: 1,
   count: 3,
-  inColumn: false,
 };
 
-/** The intent of an ArrowRight, unless `input` says otherwise, on the stop described by `BASE`. */
+/** The intent of an ArrowRight, unless `input` says otherwise, on the control described by `BASE`. */
 function intentOf(input: Input) {
   const {
     key = 'ArrowRight',
@@ -42,39 +34,43 @@ function intentOf(input: Input) {
     isComposing = false,
     ...facts
   } = input;
-  return getStopKeyIntent(
+  return getControlKeyIntent(
     { key, altKey, ctrlKey, metaKey, shiftKey, defaultPrevented, nativeEvent: { isComposing } },
     { ...BASE, ...facts },
   );
 }
 
-describe('getStopKeyIntent', () => {
+describe('getControlKeyIntent', () => {
   it.each([
-    { name: 'ArrowRight moves to the next stop', input: {}, intent: { type: 'stop', index: 2 } },
     {
-      name: 'ArrowLeft moves to the previous stop',
-      input: { key: 'ArrowLeft' },
-      intent: { type: 'stop', index: 0 },
+      name: 'ArrowRight moves to the next control',
+      input: {},
+      intent: { type: 'focus-control', index: 2 },
     },
     {
-      name: 'ArrowLeft on the first stop returns to the row',
+      name: 'ArrowLeft moves to the previous control',
+      input: { key: 'ArrowLeft' },
+      intent: { type: 'focus-control', index: 0 },
+    },
+    {
+      name: 'ArrowLeft on the first control returns to the row',
       input: { key: 'ArrowLeft', index: 0 },
       intent: { type: 'focus-row', stopPropagation: false },
     },
     {
-      name: 'ArrowRight on the last stop stays',
+      name: 'ArrowRight on the last control stays',
       input: { index: 2 },
       intent: { type: 'none' },
     },
     {
       name: 'ArrowLeft moves forward in a right-to-left row',
       input: { key: 'ArrowLeft', isRtl: true },
-      intent: { type: 'stop', index: 2 },
+      intent: { type: 'focus-control', index: 2 },
     },
     {
-      name: 'ArrowRight from an element that is no stop moves to the first stop',
+      name: 'ArrowRight from an element that is no focusable control moves to the first control',
       input: { index: -1 },
-      intent: { type: 'stop', index: 0 },
+      intent: { type: 'focus-control', index: 0 },
     },
     {
       name: 'a control that keeps the horizontal arrows keeps them',
@@ -92,23 +88,18 @@ describe('getStopKeyIntent', () => {
 
   it.each([
     {
-      name: 'ArrowDown in a row of a single cell goes to the row',
+      name: 'ArrowDown goes to the row',
       input: { key: 'ArrowDown' },
       intent: { type: 'row' },
     },
     {
-      name: 'ArrowDown in a row of several cells stays in the column',
-      input: { key: 'ArrowDown', inColumn: true },
-      intent: { type: 'column', row: getNextNavigableItem },
-    },
-    {
-      name: 'ArrowUp in a row of several cells stays in the column',
-      input: { key: 'ArrowUp', inColumn: true },
-      intent: { type: 'column', row: getPreviousNavigableItem },
+      name: 'ArrowUp goes to the row',
+      input: { key: 'ArrowUp' },
+      intent: { type: 'row' },
     },
     {
       name: 'a control that keeps the vertical arrows keeps them',
-      input: { key: 'ArrowDown', inColumn: true, keys: { vertical: 'control' } },
+      input: { key: 'ArrowDown', keys: { vertical: 'control' } },
       intent: { type: 'control' },
     },
   ] as const)('$name', ({ input, intent }) => {
@@ -117,43 +108,23 @@ describe('getStopKeyIntent', () => {
 
   it.each([
     {
-      name: 'Home moves to the first stop',
+      name: 'Home moves to the first control',
       input: { key: 'Home' },
-      intent: { type: 'stop', index: 0 },
+      intent: { type: 'focus-control', index: 0 },
     },
     {
-      name: 'End moves to the last stop',
+      name: 'End moves to the last control',
       input: { key: 'End' },
-      intent: { type: 'stop', index: 2 },
+      intent: { type: 'focus-control', index: 2 },
     },
     {
-      name: 'Home in a row without stops returns to the row',
+      name: 'Home in a row without focusable controls returns to the row',
       input: { key: 'Home', count: 0, index: -1 },
       intent: { type: 'focus-row', stopPropagation: false },
     },
     {
-      name: 'Ctrl+Home in a row of several cells moves to the first row of the column',
-      input: { key: 'Home', ctrlKey: true, inColumn: true },
-      intent: { type: 'column', row: getFirstNavigableItem },
-    },
-    {
-      name: 'Cmd+End in a row of several cells moves to the last row of the column',
-      input: { key: 'End', metaKey: true, inColumn: true },
-      intent: { type: 'column', row: getLastNavigableItem },
-    },
-    {
-      name: 'Ctrl+Home in a row of a single cell stays with the control',
-      input: { key: 'Home', ctrlKey: true },
-      intent: { type: 'control' },
-    },
-    {
-      name: 'Ctrl+Shift+Home stays with the control',
-      input: { key: 'Home', ctrlKey: true, shiftKey: true, inColumn: true },
-      intent: { type: 'control' },
-    },
-    {
-      name: 'a control that keeps Home and End keeps Ctrl+Home too',
-      input: { key: 'Home', ctrlKey: true, inColumn: true, keys: { homeEnd: 'control' } },
+      name: 'a control that keeps Home and End keeps them',
+      input: { key: 'Home', keys: { homeEnd: 'control' } },
       intent: { type: 'control' },
     },
   ] as const)('$name', ({ input, intent }) => {
@@ -171,17 +142,6 @@ describe('getStopKeyIntent', () => {
       input: { key: 'Escape', keys: { escape: 'control' } },
       intent: { type: 'control' },
     },
-    {
-      name: 'Space on a cell goes to the row',
-      input: { key: ' ', isCell: true },
-      intent: { type: 'row' },
-    },
-    {
-      name: 'Shift+Space on a cell stays with the browser',
-      input: { key: ' ', isCell: true, shiftKey: true },
-      intent: { type: 'control' },
-    },
-    { name: 'Space on a control stays with it', input: { key: ' ' }, intent: { type: 'control' } },
     {
       name: 'a printable key stays with the control',
       input: { key: 'a' },
@@ -205,7 +165,7 @@ describe('getStopKeyIntent', () => {
     {
       name: 'a disabled control that stays focusable still navigates',
       input: { defaultPrevented: true, disabledFocusable: true },
-      intent: { type: 'stop', index: 2 },
+      intent: { type: 'focus-control', index: 2 },
     },
   ] as const)('$name', ({ input, intent }) => {
     expect(intentOf(input)).toEqual(intent);

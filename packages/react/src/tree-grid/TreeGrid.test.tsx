@@ -2055,6 +2055,29 @@ describe('TreeGrid roles', () => {
   });
 
   it.each([
+    { name: 'no cell', cells: 0, message: 'A <TreeGrid.Row> renders no cell.' },
+    { name: 'several cells', cells: 2, message: 'A <TreeGrid.Row> renders 2 cells.' },
+  ])('warns when a row renders $name', async ({ cells, message }) => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await render(
+      <TreeGrid.Root items={items}>
+        <TreeGrid.Table aria-label="Files">
+          {(item) => (
+            <TreeGrid.Row itemId={item.id}>
+              {Array.from({ length: item.id === 'music' ? cells : 1 }, (_, index) => (
+                <TreeGrid.Cell key={index}>{item.label}</TreeGrid.Cell>
+              ))}
+            </TreeGrid.Row>
+          )}
+        </TreeGrid.Table>
+      </TreeGrid.Root>,
+    );
+
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining(message));
+  });
+
+  it.each([
     { name: 'Cell', part: <TreeGrid.Cell />, fix: /Replace <Tree\.Root> with/ },
     { name: 'CellButton', part: <TreeGrid.CellButton />, fix: /Replace <Tree\.Root> with/ },
     { name: 'CellInput', part: <TreeGrid.CellInput />, fix: /Replace <Tree\.Root> with/ },
@@ -2297,302 +2320,6 @@ describe('TreeGrid controls nested in item content', () => {
     fireEvent.keyDown(nestedRow('1'), { key: ' ' });
 
     expect(nestedRow('1')).toHaveAttribute('aria-selected', 'true');
-  });
-});
-
-const SIZES: Record<string, string> = {
-  documents: '2 items',
-  resume: '4 KB',
-  'cover-letter': '2 KB',
-  music: '9 MB',
-};
-
-describe('TreeGrid columns', () => {
-  function ColumnsTree(props: {
-    header?: boolean | undefined;
-    multiple?: boolean | 'opt-in' | undefined;
-    onItemHighlighted?: TreeGrid.Root.Props['onItemHighlighted'];
-    onSelectedItemsChange?: TreeGrid.Root.Props<Item, boolean | 'opt-in'>['onSelectedItemsChange'];
-    renderRow?: ((item: Item, cells: React.ReactNode[]) => React.ReactNode[]) | undefined;
-  }) {
-    const { header = true, renderRow = (_item, cells) => cells } = props;
-    return (
-      <TreeGrid.Root
-        items={ITEMS}
-        defaultExpandedItems={['documents']}
-        multiple={props.multiple}
-        onItemHighlighted={props.onItemHighlighted}
-        onSelectedItemsChange={props.onSelectedItemsChange}
-      >
-        <TreeGrid.Table aria-label="Files">
-          {header ? (
-            <TreeGrid.HeaderRow>
-              <TreeGrid.HeaderCell>Name</TreeGrid.HeaderCell>
-              <TreeGrid.HeaderCell>Size</TreeGrid.HeaderCell>
-              <TreeGrid.HeaderCell>Actions</TreeGrid.HeaderCell>
-            </TreeGrid.HeaderRow>
-          ) : null}
-          <TreeGrid.Collection>
-            {(item: Item) => (
-              <TreeGrid.Row itemId={item.id} data-testid={`row-${item.id}`}>
-                {renderRow(item, [
-                  <TreeGrid.Cell key="name" data-testid={`name-${item.id}`}>
-                    {item.label}
-                  </TreeGrid.Cell>,
-                  <TreeGrid.Cell key="size" data-testid={`size-${item.id}`}>
-                    {SIZES[item.id]}
-                  </TreeGrid.Cell>,
-                  <TreeGrid.Cell key="actions" data-testid={`actions-${item.id}`}>
-                    <TreeGrid.CellButton data-testid={`rename-${item.id}`}>
-                      Rename
-                    </TreeGrid.CellButton>
-                    {item.id === 'music' ? null : (
-                      <TreeGrid.CellButton data-testid={`delete-${item.id}`}>
-                        Delete
-                      </TreeGrid.CellButton>
-                    )}
-                  </TreeGrid.Cell>,
-                ])}
-              </TreeGrid.Row>
-            )}
-          </TreeGrid.Collection>
-        </TreeGrid.Table>
-      </TreeGrid.Root>
-    );
-  }
-
-  it('renders the header row before the rows, inside the treegrid', async () => {
-    await render(<ColumnsTree />);
-
-    const treegrid = screen.getByRole('treegrid', { name: 'Files' });
-    expect(
-      Array.from(treegrid.children, (child) => child.getAttribute('data-testid') ?? child.role),
-    ).toEqual(['row', 'row-documents', 'row-resume', 'row-cover-letter', 'row-music']);
-    expect(screen.getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual([
-      'Name',
-      'Size',
-      'Actions',
-    ]);
-  });
-
-  it('stops at the cells without a control, then at the controls', async () => {
-    await render(<ColumnsTree />);
-
-    const row = screen.getByTestId('row-resume');
-    act(() => row.focus());
-    let current = row;
-    for (const stop of ['name-resume', 'size-resume', 'rename-resume', 'delete-resume']) {
-      press(current, 'ArrowRight');
-      current = screen.getByTestId(stop);
-      expect(current).toHaveFocus();
-    }
-    press(screen.getByTestId('delete-resume'), 'ArrowRight');
-    expect(screen.getByTestId('delete-resume')).toHaveFocus();
-
-    press(screen.getByTestId('delete-resume'), 'Home');
-    expect(screen.getByTestId('name-resume')).toHaveFocus();
-    press(screen.getByTestId('name-resume'), 'ArrowLeft');
-    expect(row).toHaveFocus();
-  });
-
-  it('skips a hidden cell', async () => {
-    await render(
-      <ColumnsTree
-        renderRow={(_item, [name, size, actions]) => [
-          name,
-          <span key="size" style={{ display: 'none' }}>
-            {size}
-          </span>,
-          actions,
-        ]}
-      />,
-    );
-
-    const row = screen.getByTestId('row-resume');
-    act(() => row.focus());
-    press(row, 'ArrowRight');
-    const name = screen.getByTestId('name-resume');
-    expect(name).toHaveFocus();
-    press(name, 'ArrowRight');
-
-    expect(screen.getByTestId('rename-resume')).toHaveFocus();
-  });
-
-  it('does not stop at the cell of a row with a single cell', async () => {
-    await render(<SingleRowTree>{null}</SingleRowTree>);
-
-    const row = screen.getByTestId('row-documents');
-    act(() => row.focus());
-    press(row, 'ArrowRight');
-
-    expect(row).toHaveFocus();
-  });
-
-  it('only makes a cell focusable while the keyboard is on it', async () => {
-    const { user } = await render(<ColumnsTree />);
-
-    const size = screen.getByTestId('size-resume');
-    expect(size).not.toHaveAttribute('tabindex');
-    await user.click(size);
-    expect(screen.getByTestId('row-resume')).toHaveFocus();
-
-    press(screen.getByTestId('row-resume'), 'ArrowRight');
-    press(screen.getByTestId('name-resume'), 'ArrowRight');
-    expect(size).toHaveFocus();
-    expect(size).toHaveAttribute('tabindex', '-1');
-
-    press(size, 'ArrowRight');
-    expect(screen.getByTestId('rename-resume')).toHaveFocus();
-    expect(size).not.toHaveAttribute('tabindex');
-  });
-
-  it('stays in the column with ArrowUp and ArrowDown', async () => {
-    const onItemHighlighted = vi.fn();
-    await render(<ColumnsTree onItemHighlighted={onItemHighlighted} />);
-
-    const row = screen.getByTestId('row-documents');
-    act(() => row.focus());
-    press(row, 'ArrowRight');
-    press(screen.getByTestId('name-documents'), 'ArrowRight');
-    expect(screen.getByTestId('size-documents')).toHaveFocus();
-    onItemHighlighted.mockClear();
-
-    press(screen.getByTestId('size-documents'), 'ArrowDown');
-    expect(screen.getByTestId('size-resume')).toHaveFocus();
-    expect(screen.getByTestId('row-resume')).toHaveAttribute('data-highlighted');
-    expect(onItemHighlighted).toHaveBeenCalledWith(
-      'resume',
-      expect.objectContaining({ reason: 'keyboard' }),
-    );
-
-    press(screen.getByTestId('size-resume'), 'ArrowDown');
-    expect(screen.getByTestId('size-cover-letter')).toHaveFocus();
-    press(screen.getByTestId('size-cover-letter'), 'ArrowUp');
-    expect(screen.getByTestId('size-resume')).toHaveFocus();
-  });
-
-  it('moves the selection with ArrowUp and ArrowDown on a cell with multiple="opt-in", as list navigation', async () => {
-    const onSelectedItemsChange = vi.fn();
-    await render(<ColumnsTree multiple="opt-in" onSelectedItemsChange={onSelectedItemsChange} />);
-
-    const row = screen.getByTestId('row-resume');
-    act(() => row.focus());
-    press(row, ' ');
-    press(row, 'ArrowRight');
-    press(screen.getByTestId('name-resume'), 'ArrowRight');
-    expect(screen.getByTestId('size-resume')).toHaveFocus();
-    expect(row).toHaveAttribute('aria-selected', 'true');
-
-    press(screen.getByTestId('size-resume'), 'ArrowDown');
-    expect(screen.getByTestId('size-cover-letter')).toHaveFocus();
-    expect(row).toHaveAttribute('aria-selected', 'false');
-    expect(screen.getByTestId('row-cover-letter')).toHaveAttribute('aria-selected', 'true');
-    expect(onSelectedItemsChange.mock.calls.at(-1)![1].reason).toBe('list-navigation');
-
-    press(screen.getByTestId('size-cover-letter'), 'ArrowUp');
-    expect(screen.getByTestId('size-resume')).toHaveFocus();
-    expect(row).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByTestId('row-cover-letter')).toHaveAttribute('aria-selected', 'false');
-  });
-
-  it('moves to the control at the same position, or the last one before it', async () => {
-    await render(<ColumnsTree />);
-
-    const deleteResume = screen.getByTestId('delete-resume');
-    act(() => deleteResume.focus());
-    press(deleteResume, 'ArrowDown');
-    expect(screen.getByTestId('delete-cover-letter')).toHaveFocus();
-
-    // The row of Music has no Delete button.
-    press(screen.getByTestId('delete-cover-letter'), 'ArrowDown');
-    expect(screen.getByTestId('rename-music')).toHaveFocus();
-  });
-
-  it('moves to the row when its cell in the column is hidden', async () => {
-    await render(
-      <ColumnsTree
-        renderRow={(item, [name, size, actions]) => [
-          name,
-          item.id === 'music' ? (
-            <span key="size" style={{ display: 'none' }}>
-              {size}
-            </span>
-          ) : (
-            size
-          ),
-          actions,
-        ]}
-      />,
-    );
-
-    const row = screen.getByTestId('row-cover-letter');
-    act(() => row.focus());
-    press(row, 'ArrowRight');
-    press(screen.getByTestId('name-cover-letter'), 'ArrowRight');
-    const size = screen.getByTestId('size-cover-letter');
-    expect(size).toHaveFocus();
-    press(size, 'ArrowDown');
-
-    expect(screen.getByTestId('row-music')).toHaveFocus();
-  });
-
-  it('moves to the first and last row of the column with Ctrl+Home and Ctrl+End', async () => {
-    await render(<ColumnsTree />);
-
-    const renameResume = screen.getByTestId('rename-resume');
-    act(() => renameResume.focus());
-    expect(fireEvent.keyDown(renameResume, { key: 'End', ctrlKey: true })).toBe(false);
-    expect(screen.getByTestId('rename-music')).toHaveFocus();
-
-    fireEvent.keyDown(screen.getByTestId('rename-music'), { key: 'Home', ctrlKey: true });
-    expect(screen.getByTestId('rename-documents')).toHaveFocus();
-  });
-
-  it('selects the row with Space on a cell', async () => {
-    await render(<ColumnsTree />);
-
-    const row = screen.getByTestId('row-resume');
-    act(() => row.focus());
-    press(row, 'ArrowRight');
-    const name = screen.getByTestId('name-resume');
-    expect(name).toHaveFocus();
-    expect(row).toHaveAttribute('aria-selected', 'false');
-
-    expect(fireEvent.keyDown(name, { key: ' ' })).toBe(false);
-
-    expect(row).toHaveAttribute('aria-selected', 'true');
-    expect(name).toHaveFocus();
-  });
-
-  it('returns to the row with Escape on a cell', async () => {
-    await render(<ColumnsTree />);
-
-    const row = screen.getByTestId('row-resume');
-    act(() => row.focus());
-    press(row, 'ArrowRight');
-    press(screen.getByTestId('name-resume'), 'Escape');
-
-    expect(row).toHaveFocus();
-  });
-
-  it('warns when a row renders a different number of cells than the header row', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    await render(
-      <ColumnsTree
-        renderRow={(item, cells) => (item.id === 'music' ? cells.slice(0, 1) : cells)}
-      />,
-    );
-
-    expect(warn).toHaveBeenCalledWith(
-      expect.stringContaining('renders 1 cells, but the header row has 3'),
-    );
-  });
-
-  it('warns when rows of several cells have no column headers', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    await render(<ColumnsTree header={false} />);
-
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('has no column headers'));
   });
 });
 

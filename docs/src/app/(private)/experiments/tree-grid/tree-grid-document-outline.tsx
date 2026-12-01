@@ -228,15 +228,7 @@ export default function TreeGridDocumentOutline() {
             className={styles.Table}
             aria-description="Press Right Arrow to reach the block controls."
           >
-            {/* The icons name the columns visually, so only screen readers need the header. */}
-            <TreeGrid.HeaderRow style={visuallyHidden}>
-              <TreeGrid.HeaderCell>Block</TreeGrid.HeaderCell>
-              <TreeGrid.HeaderCell>Visibility</TreeGrid.HeaderCell>
-              <TreeGrid.HeaderCell>Lock</TreeGrid.HeaderCell>
-              <TreeGrid.HeaderCell>Move</TreeGrid.HeaderCell>
-              <TreeGrid.HeaderCell>Options</TreeGrid.HeaderCell>
-            </TreeGrid.HeaderRow>
-            <TreeGrid.Collection>{renderBlockRow}</TreeGrid.Collection>
+            {renderBlockRow}
           </TreeGrid.Table>
           <TreeGrid.Status style={visuallyHidden}>{announcement}</TreeGrid.Status>
         </div>
@@ -272,17 +264,17 @@ function BlockRow({ block }: { block: Block }) {
       aria-describedby={typeId}
       data-dimmed={hidden || position.hiddenByAncestor ? '' : undefined}
     >
-      <TreeGrid.Cell className={styles.BlockCell}>
-        <TreeGrid.RowExpansionTrigger className={styles.ExpansionTrigger}>
-          <ChevronIcon />
-        </TreeGrid.RowExpansionTrigger>
-        <BlockIcon type={block.type} />
-        <span className={styles.Label}>{label}</span>
-        <span id={typeId} className={styles.BlockType}>
-          {BLOCK_TYPE_NAMES[block.type]}
+      <TreeGrid.Cell className={styles.Cell}>
+        <span className={styles.Block}>
+          <TreeGrid.RowExpansionTrigger className={styles.ExpansionTrigger}>
+            <ChevronIcon />
+          </TreeGrid.RowExpansionTrigger>
+          <BlockIcon type={block.type} />
+          <span className={styles.Label}>{label}</span>
+          <span id={typeId} className={styles.BlockType}>
+            {BLOCK_TYPE_NAMES[block.type]}
+          </span>
         </span>
-      </TreeGrid.Cell>
-      <TreeGrid.Cell className={styles.ControlCell}>
         <TreeGrid.CellButton
           className={styles.IconButton}
           aria-label={`Hide ${label}`}
@@ -291,8 +283,6 @@ function BlockRow({ block }: { block: Block }) {
         >
           {hidden ? <EyeOffIcon /> : <EyeIcon />}
         </TreeGrid.CellButton>
-      </TreeGrid.Cell>
-      <TreeGrid.Cell className={styles.ControlCell}>
         <TreeGrid.CellButton
           className={styles.IconButton}
           aria-label={`Lock ${label}`}
@@ -301,8 +291,6 @@ function BlockRow({ block }: { block: Block }) {
         >
           {locked ? <LockIcon /> : <UnlockIcon />}
         </TreeGrid.CellButton>
-      </TreeGrid.Cell>
-      <TreeGrid.Cell className={styles.ControlCell}>
         <TreeGrid.CellButton
           className={styles.IconButton}
           aria-label={`Move ${label} up`}
@@ -319,8 +307,6 @@ function BlockRow({ block }: { block: Block }) {
         >
           <ArrowDownIcon />
         </TreeGrid.CellButton>
-      </TreeGrid.Cell>
-      <TreeGrid.Cell className={styles.ControlCell}>
         <Menu.Root>
           <TreeGrid.CellButton
             render={<Menu.Trigger />}

@@ -2135,13 +2135,13 @@ A hierarchical list of items that expand to reveal their children.
 
 ## Tree Grid
 
-A hierarchical list of rows that contain buttons, inputs, and links, in one or more columns.
+A hierarchical list of rows that contain buttons, inputs, and links.
 
 <details>
 
 <summary>Outline</summary>
 
-- Keywords: React Tree Grid, Tree Grid Component, Accessible Treegrid, Hierarchical Table, Tree Table, Expandable Table Rows, Nested Rows, Outline View
+- Keywords: React Tree Grid, Tree Grid Component, Accessible Treegrid, Nested Rows, Outline View
 - Sections:
   - Usage guidelines
   - Anatomy
@@ -2151,7 +2151,6 @@ A hierarchical list of rows that contain buttons, inputs, and links, in one or m
     - Multiple selection
     - Opt-in multiple selection
     - Requiring a selection
-    - Columns
     - Checkbox selection
     - Links
     - Animated expansion
@@ -2168,9 +2167,6 @@ A hierarchical list of rows that contain buttons, inputs, and links, in one or m
     - Status
     - Empty
     - Table
-    - HeaderRow
-    - HeaderCell
-    - Collection
     - Row
     - Cell
     - RowIndentGuide
@@ -2201,8 +2197,6 @@ A hierarchical list of rows that contain buttons, inputs, and links, in one or m
     - Props: children, className, render, style
   - Tree Grid - Empty
     - Props: className, render, style
-  - Tree Grid - Collection
-    - Props: children
   - Tree Grid - Row
     - Props: className, itemId, render, style
     - Data Attributes: data-collapsed, data-disabled, data-expandable, data-expanded, data-filter-match, data-highlighted, data-item-id, data-selected
@@ -2231,10 +2225,6 @@ A hierarchical list of rows that contain buttons, inputs, and links, in one or m
     - Props: className, render, style
     - Data Attributes: data-collapsing, data-ending-style, data-expanding, data-parent-id, data-starting-style
     - CSS Variables: --tree-group-transition-height
-  - Tree Grid - HeaderCell
-    - Props: className, render, style
-  - Tree Grid - HeaderRow
-    - Props: className, render, style
   - Tree Grid - ItemCollection
   - Tree Grid - RowCheckbox
     - Props: className, id, inputRef, nativeButton, render, style
@@ -2260,7 +2250,7 @@ A hierarchical list of rows that contain buttons, inputs, and links, in one or m
   - TreeGridFilterFunction
     - Parameters: text, query, item
   - TreeGridItemCollection
-- Types: TreeGrid.Cell.Props, TreeGrid.Cell.State, TreeGrid.CellButton.Props, TreeGrid.CellButton.State, TreeGrid.CellControl.Keys, TreeGrid.CellControl.Props, TreeGrid.CellControl.State, TreeGrid.CellInput.Props, TreeGrid.CellInput.State, TreeGrid.CellLink.Props, TreeGrid.CellLink.State, TreeGrid.Clear.Props, TreeGrid.Clear.State, TreeGrid.Collection.Props, TreeGrid.Collection.State, TreeGrid.Empty.Props, TreeGrid.Empty.State, TreeGrid.FilterProvider.ChangeEventDetails, TreeGrid.FilterProvider.ChangeEventReason, TreeGrid.FilterProvider.Props, TreeGrid.FilterProvider.State, TreeGrid.GroupTransition.Props, TreeGrid.GroupTransition.State, TreeGrid.HeaderCell.Props, TreeGrid.HeaderCell.State, TreeGrid.HeaderRow.Props, TreeGrid.HeaderRow.State, TreeGrid.Input.Props, TreeGrid.Input.State, TreeGrid.Label.Props, TreeGrid.Label.State, TreeGrid.Root.Actions, TreeGrid.Root.ExpansionChangeEventDetails, TreeGrid.Root.ExpansionChangeEventReason, TreeGrid.Root.HighlightEventDetails, TreeGrid.Root.HighlightEventReason, TreeGrid.Root.ItemExpansionToggleEventDetails, TreeGrid.Root.ItemExpansionToggleValue, TreeGrid.Root.ItemSelectionToggleEventDetails, TreeGrid.Root.ItemSelectionToggleValue, TreeGrid.Root.Items, TreeGrid.Root.ItemsChangeEventDetails, TreeGrid.Root.ItemsChangeEventReason, TreeGrid.Root.Props, TreeGrid.Root.SelectionChangeEventDetails, TreeGrid.Root.SelectionChangeEventReason, TreeGrid.Root.State, TreeGrid.Row.Props, TreeGrid.Row.State, TreeGrid.RowCheckbox.Props, TreeGrid.RowCheckbox.State, TreeGrid.RowCheckboxIndicator.Props, TreeGrid.RowCheckboxIndicator.State, TreeGrid.RowExpansionTrigger.Props, TreeGrid.RowExpansionTrigger.State, TreeGrid.RowGroupIndicator.Props, TreeGrid.RowGroupIndicator.State, TreeGrid.RowIndentGuide.Props, TreeGrid.RowIndentGuide.State, TreeGrid.Status.Change, TreeGrid.Status.FilterChange, TreeGrid.Status.Props, TreeGrid.Status.SelectionChange, TreeGrid.Status.State, TreeGrid.Table.Props, TreeGrid.Table.State
+- Types: TreeGrid.Cell.Props, TreeGrid.Cell.State, TreeGrid.CellButton.Props, TreeGrid.CellButton.State, TreeGrid.CellControl.Keys, TreeGrid.CellControl.Props, TreeGrid.CellControl.State, TreeGrid.CellInput.Props, TreeGrid.CellInput.State, TreeGrid.CellLink.Props, TreeGrid.CellLink.State, TreeGrid.Clear.Props, TreeGrid.Clear.State, TreeGrid.Empty.Props, TreeGrid.Empty.State, TreeGrid.FilterProvider.ChangeEventDetails, TreeGrid.FilterProvider.ChangeEventReason, TreeGrid.FilterProvider.Props, TreeGrid.FilterProvider.State, TreeGrid.GroupTransition.Props, TreeGrid.GroupTransition.State, TreeGrid.Input.Props, TreeGrid.Input.State, TreeGrid.Label.Props, TreeGrid.Label.State, TreeGrid.Root.Actions, TreeGrid.Root.ExpansionChangeEventDetails, TreeGrid.Root.ExpansionChangeEventReason, TreeGrid.Root.HighlightEventDetails, TreeGrid.Root.HighlightEventReason, TreeGrid.Root.ItemExpansionToggleEventDetails, TreeGrid.Root.ItemExpansionToggleValue, TreeGrid.Root.ItemSelectionToggleEventDetails, TreeGrid.Root.ItemSelectionToggleValue, TreeGrid.Root.Items, TreeGrid.Root.ItemsChangeEventDetails, TreeGrid.Root.ItemsChangeEventReason, TreeGrid.Root.Props, TreeGrid.Root.SelectionChangeEventDetails, TreeGrid.Root.SelectionChangeEventReason, TreeGrid.Root.State, TreeGrid.Row.Props, TreeGrid.Row.State, TreeGrid.RowCheckbox.Props, TreeGrid.RowCheckbox.State, TreeGrid.RowCheckboxIndicator.Props, TreeGrid.RowCheckboxIndicator.State, TreeGrid.RowExpansionTrigger.Props, TreeGrid.RowExpansionTrigger.State, TreeGrid.RowGroupIndicator.Props, TreeGrid.RowGroupIndicator.State, TreeGrid.RowIndentGuide.Props, TreeGrid.RowIndentGuide.State, TreeGrid.Status.Change, TreeGrid.Status.FilterChange, TreeGrid.Status.Props, TreeGrid.Status.SelectionChange, TreeGrid.Status.State, TreeGrid.Table.Props, TreeGrid.Table.State
 
 </details>
 

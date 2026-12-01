@@ -8,6 +8,7 @@ import type { UseRenderElementComponentProps } from '../../internals/useRenderEl
 import { useTreeRootContext } from '../root/TreeRootContext';
 import { selectors } from '../store/selectors';
 import type { TreeItemId } from '../store/types';
+import { getTreeNamespace, LIST_PARTS } from '../utils/assertTreeKind';
 import { getItemIdKey, ITEM_KEY_ATTRIBUTE, ITEM_SELECTOR } from '../utils/itemIdKey';
 import { useTreeRootProps } from '../utils/useTreeRootProps';
 import { TreeRows } from './TreeRows';
@@ -54,17 +55,15 @@ export function useTreeListElement(
 const selectNoItems = (): readonly TreeItemId[] => EMPTY_ARRAY;
 
 /**
- * Reports an item in view that the plain children of `Tree.List` don't render, as
- * keyboard navigation can't move focus to it. A tree grid's plain children are its
- * header row and collection, which may render no rows at all.
+ * Reports an item in view that the plain children of the list don't render, as
+ * keyboard navigation can't move focus to it.
  */
 function useUnrenderedItemsCheck(
   listRef: React.RefObject<HTMLElement | null>,
   plainChildren: boolean,
 ) {
   const store = useTreeRootContext();
-  const enabled = plainChildren && store.grid == null;
-  const flatList = useStore(store, enabled ? selectors.flatList : selectNoItems);
+  const flatList = useStore(store, plainChildren ? selectors.flatList : selectNoItems);
 
   React.useEffect(() => {
     const listElement = listRef.current;
@@ -79,11 +78,13 @@ function useUnrenderedItemsCheck(
     );
     const unrendered = flatList.find((itemId) => !renderedKeys.has(getItemIdKey(itemId)));
     if (unrendered !== undefined) {
+      const tree = getTreeNamespace(store);
+      const list = `<${tree}.${LIST_PARTS[tree]}>`;
       error(
-        `The item ${JSON.stringify(unrendered)} is in view, but the children of <Tree.List> ` +
+        `The item ${JSON.stringify(unrendered)} is in view, but the children of ${list} ` +
           "don't render it, so keyboard navigation can't reach it. Render an item part for " +
           'each item in `items`, including the children of each item, or pass a function ' +
-          'to <Tree.List> to render them.',
+          `to ${list} to render them.`,
       );
     }
   }, [store, listRef, flatList]);

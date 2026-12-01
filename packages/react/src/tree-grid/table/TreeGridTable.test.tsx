@@ -41,5 +41,26 @@ describe('<TreeGrid.Table />', () => {
         ),
       ).toEqual(['fruits', 'vegetables']);
     });
+
+    it('reports an item in view that the plain rows do not render', async () => {
+      const { user } = await render(
+        <TreeGrid.Root
+          items={[{ id: 'fruits', label: 'Fruits', children: [{ id: 'apple', label: 'Apple' }] }]}
+        >
+          <TreeGrid.Table>
+            <TreeGrid.Row itemId="fruits">
+              <TreeGrid.Cell>
+                <TreeGrid.RowExpansionTrigger />
+                Fruits
+              </TreeGrid.Cell>
+            </TreeGrid.Row>
+          </TreeGrid.Table>
+        </TreeGrid.Root>,
+      );
+
+      await expect(() => user.click(screen.getByRole('button', { name: 'Expand' }))).toErrorDev(
+        'The item "apple" is in view, but the children of <TreeGrid.Table> don\'t render it',
+      );
+    });
   });
 });

@@ -39,36 +39,6 @@ describe('TreeGrid conformance', () => {
     }));
   });
 
-  describe('<TreeGrid.HeaderRow />', () => {
-    describeConformance(<TreeGrid.HeaderRow />, () => ({
-      refInstanceof: window.HTMLDivElement,
-      testRenderPropWith: 'div',
-      render(node) {
-        return render(
-          <TreeGrid.Root items={ITEMS}>
-            <TreeGrid.Table>{node}</TreeGrid.Table>
-          </TreeGrid.Root>,
-        );
-      },
-    }));
-  });
-
-  describe('<TreeGrid.HeaderCell />', () => {
-    describeConformance(<TreeGrid.HeaderCell />, () => ({
-      refInstanceof: window.HTMLDivElement,
-      testRenderPropWith: 'div',
-      render(node) {
-        return render(
-          <TreeGrid.Root items={ITEMS}>
-            <TreeGrid.Table>
-              <TreeGrid.HeaderRow>{node}</TreeGrid.HeaderRow>
-            </TreeGrid.Table>
-          </TreeGrid.Root>,
-        );
-      },
-    }));
-  });
-
   describe('<TreeGrid.Cell />', () => {
     describeConformance(<TreeGrid.Cell />, () => ({
       refInstanceof: window.HTMLDivElement,

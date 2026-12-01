@@ -6,9 +6,7 @@ import { useTreeListElement } from '../../tree/list/useTreeListElement';
 import { assertTreeGrid } from '../../tree/utils/assertTreeKind';
 
 /**
- * The tree grid, which contains the header row and the rows.
- * Pass a function as `children` to render the row of each item. With a header row,
- * render `<TreeGrid.HeaderRow>` and `<TreeGrid.Collection>` inside instead.
+ * A container for the rows.
  * Renders a `<div>` element with `role="treegrid"`.
  *
  * Documentation: [Base UI Tree Grid](https://base-ui.com/react/components/tree-grid)
@@ -39,9 +37,10 @@ export interface TreeGridTableProps extends Omit<
   'children'
 > {
   /**
-   * The render function for the row of each item, or the header row and the
-   * collection of rows.
-   * Annotate the `item` parameter to type it.
+   * The rows of the tree grid. A function renders the row of each of the root's `items` in view,
+   * and receives an item. Annotate its parameter to type it.
+   * Otherwise, render a row for each of the root's `items` as children, in order. Each one
+   * renders nothing while it's out of view.
    */
   children?: React.ReactNode | ((item: any) => React.ReactNode);
 }

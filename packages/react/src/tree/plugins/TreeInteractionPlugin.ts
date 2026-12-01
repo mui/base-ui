@@ -424,8 +424,8 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
   };
 
   /**
-   * Focuses a row, or an element inside it such as a control or a cell, so the
-   * row's focus handler reports `event` as the cause.
+   * Focuses a row, or a control inside it, so the row's focus handler reports
+   * `event` as the cause.
    */
   public focusElement(element: HTMLElement, event?: Event) {
     // Calling .focus() synchronously triggers the onFocus handler, which updates
@@ -576,7 +576,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
           REASONS.listNavigation,
           event.nativeEvent,
         );
-      } else if (!this.store.grid?.focusFirstStop(itemId) && expanded) {
+      } else if (!this.store.grid?.focusFirstControl(itemId) && expanded) {
         const firstFocusableChild = getFirstNavigableChild(this.store.state, itemId);
         if (firstFocusableChild != null) {
           this.navigateTo(firstFocusableChild, event);
@@ -718,7 +718,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
    * Moves the selection to an item the keyboard moved focus to, with `multiple="opt-in"`,
    * unless a modifier asked to move focus only.
    */
-  public moveSelectionWithFocus(itemId: TreeItemId, event: React.KeyboardEvent) {
+  private moveSelectionWithFocus(itemId: TreeItemId, event: React.KeyboardEvent) {
     const ctrlPressed = event.ctrlKey || event.metaKey;
     if (
       this.store.state.multiple === 'opt-in' &&

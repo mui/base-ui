@@ -68,8 +68,6 @@
 }
 
 .Table {
-  --columns: minmax(0, 1fr) 1.75rem 1.75rem 3.25rem 1.75rem;
-
   flex: 1;
   min-height: 0;
   padding: 0.25rem;
@@ -87,9 +85,7 @@
   --trigger-width: 1.25rem;
   --leaf-offset: 0rem;
 
-  display: grid;
-  grid-template-columns: var(--columns);
-  align-items: stretch;
+  display: flex;
   min-height: 2rem;
   padding-inline: 0.25rem;
   border-radius: 0.25rem;
@@ -125,32 +121,26 @@
   }
 }
 
-.BlockCell,
-.ControlCell {
+.Cell {
   display: flex;
+  flex: 1;
   align-items: center;
+  gap: 0.25rem;
   min-width: 0;
-  border-radius: 0.25rem;
-  outline: none;
-
-  &:focus-visible {
-    outline: 2px solid var(--fg);
-    outline-offset: -2px;
-  }
 }
 
-.BlockCell {
+.Block {
+  display: flex;
+  flex: 1;
+  align-items: center;
   gap: 0.375rem;
+  min-width: 0;
   padding-inline-start: calc(var(--indent) * (var(--tree-item-level) - 1) + var(--leaf-offset));
   padding-inline-end: 0.25rem;
 }
 
-.ControlCell {
-  justify-content: center;
-}
-
 /* Only the block dims, so the controls that bring it back stay readable. */
-.Row[data-dimmed] .BlockCell > :not(.ExpansionTrigger) {
+.Row[data-dimmed] .Block > :not(.ExpansionTrigger) {
   opacity: 0.45;
 }
 

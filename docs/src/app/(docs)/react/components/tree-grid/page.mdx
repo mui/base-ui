@@ -1,12 +1,10 @@
 # Tree Grid
 
-<Subtitle>
-  A hierarchical list of rows that contain buttons, inputs, and links, in one or more columns.
-</Subtitle>
+<Subtitle>A hierarchical list of rows that contain buttons, inputs, and links.</Subtitle>
 
 <Meta
   name="description"
-  content="A high-quality, unstyled React tree grid component for hierarchical data whose rows contain columns, buttons, inputs, and links."
+  content="A high-quality, unstyled React tree grid component for hierarchical data whose rows contain buttons, inputs, and links."
 />
 
 > **Note:** Tree Grid is currently in preview. Its API may change before it becomes stable.
@@ -17,8 +15,8 @@ import { DemoTreeGridHero } from './demos/hero';
 
 ## Usage guidelines
 
-- **Avoid when rows hold no controls or columns**: Use [Tree](/react/components/tree) instead when each item is a single element, including items that toggle like a checkbox or link to another page. Screen readers read a tree item as a whole, and users need fewer key presses.
-- **Avoid for tabular data**: Tree Grid doesn't sort, resize, edit, or page through its rows. It doesn't virtualize them yet either, so it renders a row for every item whose ancestors are expanded, including rows scrolled out of view. When users compare values across rows, use a data grid instead.
+- **Avoid when rows hold no controls**: Use [Tree](/react/components/tree) instead when each item is a single element, including items that toggle like a checkbox or link to another page. Screen readers read a tree item as a whole, and users need fewer key presses.
+- **Avoid for tabular data**: Tree Grid has a single column, and doesn't sort, edit, or page through its rows. It doesn't virtualize them yet either, so it renders a row for every item whose ancestors are expanded, including rows scrolled out of view. When users compare values across rows, use a data grid instead.
 - **Give the tree grid an accessible name**: Prefer `<TreeGrid.Label>`, or provide an `aria-label` on `<TreeGrid.Table>` when no visible label is rendered.
 - **Name every control**: Give each control inside a row a name that includes the item's label, such as "Remove Wireframes". Show what an input or a switch is for with visible text, such as a unit or a "Done" label, and keep that text in its name. Give `<TreeGrid.Input>` a visible `<label>`. The checkbox, expansion trigger, and clear button have English names, such as "Select Documents", "Expand", and "Clear filter": pass your own `aria-label` to translate them, based on `state.expanded` for the trigger.
 - **Support touch screen readers**: VoiceOver on iOS and TalkBack users can't press arrow keys. Render `<TreeGrid.RowExpansionTrigger>`, and `<TreeGrid.RowCheckbox>` with checkbox selection, so they can expand and select rows by tapping.
@@ -39,36 +37,29 @@ import { TreeGrid } from '@base-ui/react/tree-grid';
     <TreeGrid.Empty />
 
     <TreeGrid.Table>
-      <TreeGrid.HeaderRow>
-        <TreeGrid.HeaderCell />
-      </TreeGrid.HeaderRow>
-      <TreeGrid.Collection>
-        {(item) => (
-          <>
-            <TreeGrid.Row itemId={item.id}>
-              <TreeGrid.Cell>
-                <TreeGrid.RowIndentGuide />
-                <TreeGrid.RowExpansionTrigger />
-                <TreeGrid.RowCheckbox>
-                  <TreeGrid.RowCheckboxIndicator />
-                </TreeGrid.RowCheckbox>
-                <TreeGrid.RowGroupIndicator />
-                <TreeGrid.CellLink />
-                <TreeGrid.CellInput />
-                <TreeGrid.CellButton />
-                <TreeGrid.CellControl />
-              </TreeGrid.Cell>
-            </TreeGrid.Row>
-            <TreeGrid.GroupTransition />
-          </>
-        )}
-      </TreeGrid.Collection>
+      {(item) => (
+        <>
+          <TreeGrid.Row itemId={item.id}>
+            <TreeGrid.Cell>
+              <TreeGrid.RowIndentGuide />
+              <TreeGrid.RowExpansionTrigger />
+              <TreeGrid.RowCheckbox>
+                <TreeGrid.RowCheckboxIndicator />
+              </TreeGrid.RowCheckbox>
+              <TreeGrid.RowGroupIndicator />
+              <TreeGrid.CellLink />
+              <TreeGrid.CellInput />
+              <TreeGrid.CellButton />
+              <TreeGrid.CellControl />
+            </TreeGrid.Cell>
+          </TreeGrid.Row>
+          <TreeGrid.GroupTransition />
+        </>
+      )}
     </TreeGrid.Table>
   </TreeGrid.Root>
 </TreeGrid.FilterProvider>;
 ```
-
-Without a header row, pass the render function to `<TreeGrid.Table>` directly instead of `<TreeGrid.Collection>`.
 
 ## Item models
 
@@ -87,11 +78,11 @@ const items = TreeGrid.createItems(nodes, {
 </TreeGrid.Root>;
 ```
 
-The root infers the item type from `items`. `<TreeGrid.Table>` and `<TreeGrid.Collection>` can't see it and type items as `any`. Annotate the parameter of the render function, as `(node: Node)` does.
+The root infers the item type from `items`. `<TreeGrid.Table>` can't see it and types items as `any`. Annotate the parameter of the render function, as `(node: Node)` does.
 
 ## Controls inside rows
 
-Each item is a row of one or more `<TreeGrid.Cell>`. Render the content of the item inside them, and its controls with `<TreeGrid.CellButton>`, `<TreeGrid.CellInput>`, `<TreeGrid.CellLink>`, `<TreeGrid.RowCheckbox>`, or `<TreeGrid.CellControl>`.
+Each item is a row with a single `<TreeGrid.Cell>`. Render the content of the item inside it, and its controls with `<TreeGrid.CellButton>`, `<TreeGrid.CellInput>`, `<TreeGrid.CellLink>`, `<TreeGrid.RowCheckbox>`, or `<TreeGrid.CellControl>`.
 
 ```tsx title="Controls inside a row"
 <TreeGrid.Root items={tasks}>
@@ -116,7 +107,7 @@ From a row, <kbd>Arrow Right</kbd> and <kbd>Tab</kbd> move to its controls, and 
 A focused row announces its label, not its controls or the rest of its content.
 
 - Describe how to reach the controls with `aria-description` on the rows that have them, or once on `<TreeGrid.Table>` when most rows do.
-- Pass secondary content, such as a count or a status, to `aria-describedby` on `<TreeGrid.Row>`, or render it in its own column.
+- Pass secondary content, such as a count or a status, to `aria-describedby` on `<TreeGrid.Row>`.
 
 Base UI does not ship these strings. Translate them together with the rest of your interface.
 
@@ -162,14 +153,6 @@ import { DemoTreeGridOptInSelection } from './demos/opt-in-selection';
 ### Requiring a selection
 
 To keep at least one row selected, cancel the change that would leave the selection empty, as in [Tree](/react/components/tree#requiring-a-selection).
-
-### Columns
-
-Render a `<TreeGrid.Cell>` for each column in every row, and name the columns with `<TreeGrid.HeaderCell>` inside `<TreeGrid.HeaderRow>`. Every row needs a cell for each header cell, empty if needed. When icons name the columns, visually hide the header row instead of leaving it out.
-
-import { DemoTreeGridColumns } from './demos/columns';
-
-<DemoTreeGridColumns />
 
 ### Checkbox selection
 
@@ -227,28 +210,25 @@ Use `actionsRef.current.applyTransaction()` to add, update, move, or remove item
 
 ## Keyboard interactions
 
-The stops of a row are its controls and, in a row of several cells, the cells without a control. On a row, the keys work as in [Tree](/react/components/tree#keyboard-interactions), except:
+On a row, the keys work as in [Tree](/react/components/tree#keyboard-interactions), except:
 
 - <kbd>Arrow Right</kbd> expands a collapsed row. On any other row, it moves focus to the first
-  stop, or to the first child of an expanded row without stops.
+  control, or to the first child of an expanded row without controls.
 - <kbd>Tab</kbd> moves focus from the row through its controls, then out of the tree grid.
   <kbd>Shift</kbd>+<kbd>Tab</kbd> from the first control moves back to the row.
 - On a row with a `<TreeGrid.RowCheckbox>`, <kbd>Space</kbd> checks or unchecks the row, as does <kbd>Enter</kbd> when it can't expand.
 - <kbd>Enter</kbd> follows the `<TreeGrid.CellLink>` of a row that can't expand or be selected.
 
-On a control or a cell, for the keys the control doesn't keep:
+On a control, for the keys it doesn't keep:
 
-- <kbd>Arrow Right</kbd> and <kbd>Arrow Left</kbd> move focus to the next and previous stops.
-  <kbd>Arrow Left</kbd> on the first stop moves back to the row. In a text input, they move the
+- <kbd>Arrow Right</kbd> and <kbd>Arrow Left</kbd> move focus to the next and previous controls.
+  <kbd>Arrow Left</kbd> on the first control moves back to the row. In a text input, they move the
   caret until it reaches the start or end of the text.
-- <kbd>Arrow Down</kbd> and <kbd>Arrow Up</kbd> move focus to the next and previous rows. In a row
-  of several cells, focus stays in the same column. With `multiple="opt-in"`, the selection follows.
-- <kbd>Home</kbd> and <kbd>End</kbd> move focus to the first and last stops of the row. With
-  <kbd>Ctrl</kbd> or <kbd>Cmd</kbd>, in a row of several cells, they move to the same column in the
-  first and last rows.
+- <kbd>Arrow Down</kbd> and <kbd>Arrow Up</kbd> move focus to the next and previous rows. With
+  `multiple="opt-in"`, the selection follows.
+- <kbd>Home</kbd> and <kbd>End</kbd> move focus to the first and last controls of the row.
 - <kbd>Esc</kbd> moves focus back to the row, and doesn't reach a popup or dialog around the tree
   grid.
-- <kbd>Space</kbd> on a cell selects the row, as on the row.
 
 <kbd>Space</kbd>, <kbd>Enter</kbd>, and typed characters always belong to the control. To choose
 which of the other keys it keeps, see [Controls inside rows](#controls-inside-rows). In
@@ -289,18 +269,6 @@ import { TypesTreeGrid, TypesTreeGridAdditional } from './types';
 ### Table
 
 <TypesTreeGrid.Table />
-
-### HeaderRow
-
-<TypesTreeGrid.HeaderRow />
-
-### HeaderCell
-
-<TypesTreeGrid.HeaderCell />
-
-### Collection
-
-<TypesTreeGrid.Collection />
 
 ### Row
 
@@ -374,9 +342,6 @@ export const metadata = {
     'React Tree Grid',
     'Tree Grid Component',
     'Accessible Treegrid',
-    'Hierarchical Table',
-    'Tree Table',
-    'Expandable Table Rows',
     'Nested Rows',
     'Outline View',
   ],

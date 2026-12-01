@@ -493,29 +493,6 @@ Re-export of [Empty](#empty) props.
 type TreeGridEmptyState = {};
 ```
 
-### Collection
-
-Renders the row of each item, after the header row.
-Doesn't render its own HTML element.
-
-Without a header row, pass the function to `TreeGrid.Table` instead, which renders it the same way.
-
-**Collection Props:**
-
-| Prop       | Type                               | Default | Description                                                                                 |
-| :--------- | :--------------------------------- | :------ | :------------------------------------------------------------------------------------------ |
-| children\* | `((item: any) => React.ReactNode)` | -       | The render function for the row of each item.&#xA;Annotate the `item` parameter to type it. |
-
-### Collection.Props
-
-Re-export of [Collection](#collection) props.
-
-### Collection.State
-
-```typescript
-type TreeGridCollectionState = {};
-```
-
 ### Row
 
 An item in a tree, and a row in a tree grid.
@@ -580,8 +557,8 @@ type TreeGridRowState = {
 
 ### Cell
 
-A cell of a row, which holds content and controls.
-In a row of several cells, the arrow keys also stop at each cell without a control.
+The cell of a row, which holds the content and the controls of its item.
+Render one in each row.
 Requires `TreeGrid.Root`.
 Renders a `<div>` element with `role="gridcell"`.
 
@@ -926,54 +903,6 @@ type TreeGridGroupTransitionState = {
 };
 ```
 
-### HeaderCell
-
-The header of a column, which screen readers announce when focus enters one of its cells.
-Render one per column, in the order of the cells.
-Renders a `<div>` element with `role="columnheader"`.
-
-**HeaderCell Props:**
-
-| Prop      | Type                                                                                              | Default | Description                                                                                                                                                                                   |
-| :-------- | :------------------------------------------------------------------------------------------------ | :------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| className | `string \| ((state: TreeGrid.HeaderCell.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                      |
-| style     | `React.CSSProperties \| ((state: TreeGrid.HeaderCell.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
-| render    | `ReactElement \| ((props: HTMLProps, state: TreeGrid.HeaderCell.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
-
-### HeaderCell.Props
-
-Re-export of [HeaderCell](#headercell) props.
-
-### HeaderCell.State
-
-```typescript
-type TreeGridHeaderCellState = {};
-```
-
-### HeaderRow
-
-The row of column headers, which names the columns for assistive technology.
-Place it in `TreeGrid.Table`, before `TreeGrid.Collection`.
-Renders a `<div>` element with `role="row"`.
-
-**HeaderRow Props:**
-
-| Prop      | Type                                                                                             | Default | Description                                                                                                                                                                                   |
-| :-------- | :----------------------------------------------------------------------------------------------- | :------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| className | `string \| ((state: TreeGrid.HeaderRow.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                      |
-| style     | `React.CSSProperties \| ((state: TreeGrid.HeaderRow.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
-| render    | `ReactElement \| ((props: HTMLProps, state: TreeGrid.HeaderRow.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
-
-### HeaderRow.Props
-
-Re-export of [HeaderRow](#headerrow) props.
-
-### HeaderRow.State
-
-```typescript
-type TreeGridHeaderRowState = {};
-```
-
 ### ItemCollection
 
 An opaque collection created by `createItems()`.
@@ -1184,19 +1113,17 @@ type TreeGridRowIndentGuideState = {
 
 ### Table
 
-The tree grid, which contains the header row and the rows.
-Pass a function as `children` to render the row of each item. With a header row,
-render `<TreeGrid.HeaderRow>` and `<TreeGrid.Collection>` inside instead.
+A container for the rows.
 Renders a `<div>` element with `role="treegrid"`.
 
 **Table Props:**
 
-| Prop      | Type                                                                                         | Default | Description                                                                                                                                                                                   |
-| :-------- | :------------------------------------------------------------------------------------------- | :------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| children  | `React.ReactNode \| ((item: any) => React.ReactNode)`                                        | -       | The render function for the row of each item, or the header row and the&#xA;collection of rows.&#xA;Annotate the `item` parameter to type it.                                                 |
-| className | `string \| ((state: TreeGrid.Table.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                      |
-| style     | `React.CSSProperties \| ((state: TreeGrid.Table.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
-| render    | `ReactElement \| ((props: HTMLProps, state: TreeGrid.Table.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
+| Prop      | Type                                                                                         | Default | Description                                                                                                                                                                                                                                                                                      |
+| :-------- | :------------------------------------------------------------------------------------------- | :------ | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| children  | `React.ReactNode \| ((item: any) => React.ReactNode)`                                        | -       | The rows of the tree grid. A function renders the row of each of the root's `items` in view,&#xA;and receives an item. Annotate its parameter to type it.&#xA;Otherwise, render a row for each of the root's `items` as children, in order. Each one&#xA;renders nothing while it's out of view. |
+| className | `string \| ((state: TreeGrid.Table.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                                                                                                                         |
+| style     | `React.CSSProperties \| ((state: TreeGrid.Table.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                                                                                                                      |
+| render    | `ReactElement \| ((props: HTMLProps, state: TreeGrid.Table.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render.                                                                                                    |
 
 **Table Data Attributes:**
 
@@ -1702,9 +1629,6 @@ declare namespace TreeGridTableDataAttributes {
 - `TreeGrid.Root`: `TreeGrid.Root`, `TreeGrid.Root.State`, `TreeGrid.Root.Props`, `TreeGrid.Root.Actions`, `TreeGrid.Root.ExpansionChangeEventReason`, `TreeGrid.Root.ExpansionChangeEventDetails`, `TreeGrid.Root.SelectionChangeEventReason`, `TreeGrid.Root.SelectionChangeEventDetails`, `TreeGrid.Root.ItemExpansionToggleEventDetails`, `TreeGrid.Root.ItemExpansionToggleValue`, `TreeGrid.Root.ItemSelectionToggleEventDetails`, `TreeGrid.Root.ItemSelectionToggleValue`, `TreeGrid.Root.HighlightEventReason`, `TreeGrid.Root.HighlightEventDetails`, `TreeGrid.Root.ItemsChangeEventReason`, `TreeGrid.Root.ItemsChangeEventDetails`, `TreeGrid.Root.Items`
 - `TreeGrid.Label`: `TreeGrid.Label`, `TreeGrid.Label.State`, `TreeGrid.Label.Props`
 - `TreeGrid.Table`: `TreeGrid.Table`, `TreeGrid.Table.Props`, `TreeGrid.Table.State`
-- `TreeGrid.HeaderRow`: `TreeGrid.HeaderRow`, `TreeGrid.HeaderRow.State`, `TreeGrid.HeaderRow.Props`
-- `TreeGrid.HeaderCell`: `TreeGrid.HeaderCell`, `TreeGrid.HeaderCell.State`, `TreeGrid.HeaderCell.Props`
-- `TreeGrid.Collection`: `TreeGrid.Collection`, `TreeGrid.Collection.State`, `TreeGrid.Collection.Props`
 - `TreeGrid.Row`: `TreeGrid.Row`, `TreeGrid.Row.State`, `TreeGrid.Row.Props`
 - `TreeGrid.Cell`: `TreeGrid.Cell`, `TreeGrid.Cell.State`, `TreeGrid.Cell.Props`
 - `TreeGrid.RowCheckbox`: `TreeGrid.RowCheckbox`, `TreeGrid.RowCheckbox.State`, `TreeGrid.RowCheckbox.Props`
@@ -1723,7 +1647,7 @@ declare namespace TreeGridTableDataAttributes {
 - `TreeGrid.Input`: `TreeGrid.Input`, `TreeGrid.Input.State`, `TreeGrid.Input.Props`
 - `TreeGrid.Clear`: `TreeGrid.Clear`, `TreeGrid.Clear.State`, `TreeGrid.Clear.Props`
 - `TreeGrid.useFilter`
-- `Default`: `TreeGrid.Filter`, `TreeGrid.FilterOptions`, `TreeGrid.DefaultItem`, `TreeGrid.ItemId`, `TreeGrid.CheckboxSelectionPropagation`, `TreeGrid.FilterMode`, `TreeGrid.ItemPosition`, `TreeGrid.ItemDestination`, `TreeGrid.ItemTransaction`, `TreeGrid.ItemChange`, `TreeGridRowDataAttributes`, `TreeGridRowExpansionTriggerDataAttributes`, `TreeGridRowGroupIndicatorDataAttributes`, `TreeGridGroupTransitionDataAttributes`, `TreeGridRowIndentGuideDataAttributes`, `TreeGridInputDataAttributes`, `TreeGridClearDataAttributes`, `TreeGridTableDataAttributes`, `TreeGridRowCssVariables`, `TreeGridGroupTransitionCssVariables`, `TreeGridRowIndentGuideCssVariables`, `TreeGridRowCheckboxDataAttributes`, `TreeGridRowCheckboxIndicatorDataAttributes`, `TreeGridCellButtonDataAttributes`, `TreeGridCellLinkDataAttributes`, `TreeGridCellInputDataAttributes`, `TreeGridCellControlDataAttributes`, `TreeGridLabelProps`, `TreeGridLabelState`, `TreeGridRowProps`, `TreeGridRowState`, `TreeGridRowExpansionTriggerProps`, `TreeGridRowExpansionTriggerState`, `TreeGridRowGroupIndicatorProps`, `TreeGridRowGroupIndicatorState`, `TreeGridRowIndentGuideProps`, `TreeGridRowIndentGuideState`, `TreeGridGroupTransitionProps`, `TreeGridGroupTransitionState`, `TreeGridEmptyProps`, `TreeGridEmptyState`, `TreeGridStatusProps`, `TreeGridStatusState`, `TreeGridFilterProviderProps`, `TreeGridFilterProviderState`, `TreeGridInputProps`, `TreeGridInputState`, `TreeGridClearProps`, `TreeGridClearState`, `TreeGridStatusChange`, `TreeGridStatusFilterChange`, `TreeGridStatusSelectionChange`, `TreeGridFilterProviderChangeEventReason`, `TreeGridFilterProviderChangeEventDetails`, `TreeGridFilter`, `TreeGridFilterOptions`, `CreateTreeGridItemsOptions`, `TreeGridItemCollection`, `TreeGridRootItems`, `TreeGridItemId`, `TreeGridFilterMode`, `TreeGridFilterFunction`, `TreeGridDefaultItem`, `TreeGridCheckboxSelectionPropagation`, `TreeGridRootActions`, `TreeGridRootExpansionChangeEventReason`, `TreeGridRootExpansionChangeEventDetails`, `TreeGridRootSelectionChangeEventReason`, `TreeGridRootSelectionChangeEventDetails`, `TreeGridRootHighlightEventReason`, `TreeGridRootHighlightEventDetails`, `TreeGridRootItemExpansionToggleEventDetails`, `TreeGridRootItemExpansionToggleValue`, `TreeGridRootItemSelectionToggleEventDetails`, `TreeGridRootItemSelectionToggleValue`, `TreeGridRootItemsChangeEventReason`, `TreeGridRootItemsChangeEventDetails`, `TreeGridItemChange`, `TreeGridItemDestination`, `TreeGridItemPosition`, `TreeGridItemTransaction`, `TreeGridRootState`, `TreeGridRootProps`, `TreeGridTableState`, `TreeGridTableProps`, `TreeGridHeaderRowState`, `TreeGridHeaderRowProps`, `TreeGridHeaderCellState`, `TreeGridHeaderCellProps`, `TreeGridCollectionState`, `TreeGridCollectionProps`, `TreeGridCellState`, `TreeGridCellProps`, `TreeGridRowCheckboxProps`, `TreeGridRowCheckboxState`, `TreeGridRowCheckboxIndicatorState`, `TreeGridRowCheckboxIndicatorProps`, `TreeGridCellButtonState`, `TreeGridCellButtonProps`, `TreeGridCellInputState`, `TreeGridCellInputProps`, `TreeGridCellLinkState`, `TreeGridCellLinkProps`, `TreeGridCellControlKeys`, `TreeGridCellControlState`, `TreeGridCellControlProps`
+- `Default`: `TreeGrid.Filter`, `TreeGrid.FilterOptions`, `TreeGrid.DefaultItem`, `TreeGrid.ItemId`, `TreeGrid.CheckboxSelectionPropagation`, `TreeGrid.FilterMode`, `TreeGrid.ItemPosition`, `TreeGrid.ItemDestination`, `TreeGrid.ItemTransaction`, `TreeGrid.ItemChange`, `TreeGridRowDataAttributes`, `TreeGridRowExpansionTriggerDataAttributes`, `TreeGridRowGroupIndicatorDataAttributes`, `TreeGridGroupTransitionDataAttributes`, `TreeGridRowIndentGuideDataAttributes`, `TreeGridInputDataAttributes`, `TreeGridClearDataAttributes`, `TreeGridTableDataAttributes`, `TreeGridRowCssVariables`, `TreeGridGroupTransitionCssVariables`, `TreeGridRowIndentGuideCssVariables`, `TreeGridRowCheckboxDataAttributes`, `TreeGridRowCheckboxIndicatorDataAttributes`, `TreeGridCellButtonDataAttributes`, `TreeGridCellLinkDataAttributes`, `TreeGridCellInputDataAttributes`, `TreeGridCellControlDataAttributes`, `TreeGridLabelProps`, `TreeGridLabelState`, `TreeGridRowProps`, `TreeGridRowState`, `TreeGridRowExpansionTriggerProps`, `TreeGridRowExpansionTriggerState`, `TreeGridRowGroupIndicatorProps`, `TreeGridRowGroupIndicatorState`, `TreeGridRowIndentGuideProps`, `TreeGridRowIndentGuideState`, `TreeGridGroupTransitionProps`, `TreeGridGroupTransitionState`, `TreeGridEmptyProps`, `TreeGridEmptyState`, `TreeGridStatusProps`, `TreeGridStatusState`, `TreeGridFilterProviderProps`, `TreeGridFilterProviderState`, `TreeGridInputProps`, `TreeGridInputState`, `TreeGridClearProps`, `TreeGridClearState`, `TreeGridStatusChange`, `TreeGridStatusFilterChange`, `TreeGridStatusSelectionChange`, `TreeGridFilterProviderChangeEventReason`, `TreeGridFilterProviderChangeEventDetails`, `TreeGridFilter`, `TreeGridFilterOptions`, `CreateTreeGridItemsOptions`, `TreeGridItemCollection`, `TreeGridRootItems`, `TreeGridItemId`, `TreeGridFilterMode`, `TreeGridFilterFunction`, `TreeGridDefaultItem`, `TreeGridCheckboxSelectionPropagation`, `TreeGridRootActions`, `TreeGridRootExpansionChangeEventReason`, `TreeGridRootExpansionChangeEventDetails`, `TreeGridRootSelectionChangeEventReason`, `TreeGridRootSelectionChangeEventDetails`, `TreeGridRootHighlightEventReason`, `TreeGridRootHighlightEventDetails`, `TreeGridRootItemExpansionToggleEventDetails`, `TreeGridRootItemExpansionToggleValue`, `TreeGridRootItemSelectionToggleEventDetails`, `TreeGridRootItemSelectionToggleValue`, `TreeGridRootItemsChangeEventReason`, `TreeGridRootItemsChangeEventDetails`, `TreeGridItemChange`, `TreeGridItemDestination`, `TreeGridItemPosition`, `TreeGridItemTransaction`, `TreeGridRootState`, `TreeGridRootProps`, `TreeGridTableState`, `TreeGridTableProps`, `TreeGridCellState`, `TreeGridCellProps`, `TreeGridRowCheckboxProps`, `TreeGridRowCheckboxState`, `TreeGridRowCheckboxIndicatorState`, `TreeGridRowCheckboxIndicatorProps`, `TreeGridCellButtonState`, `TreeGridCellButtonProps`, `TreeGridCellInputState`, `TreeGridCellInputProps`, `TreeGridCellLinkState`, `TreeGridCellLinkProps`, `TreeGridCellControlKeys`, `TreeGridCellControlState`, `TreeGridCellControlProps`
 - `TreeGrid.createItems`
 - `TreeGrid.ItemCollection`
 - `TreeGrid.FilterFunction`
@@ -1752,12 +1676,6 @@ Maps `Canonical`: `Alias` — Use Canonical when its namespace is already import
 - `TreeGrid.Label.Props`: `TreeGridLabelProps`
 - `TreeGrid.Table.Props`: `TreeGridTableProps`
 - `TreeGrid.Table.State`: `TreeGridTableState`
-- `TreeGrid.HeaderRow.State`: `TreeGridHeaderRowState`
-- `TreeGrid.HeaderRow.Props`: `TreeGridHeaderRowProps`
-- `TreeGrid.HeaderCell.State`: `TreeGridHeaderCellState`
-- `TreeGrid.HeaderCell.Props`: `TreeGridHeaderCellProps`
-- `TreeGrid.Collection.State`: `TreeGridCollectionState`
-- `TreeGrid.Collection.Props`: `TreeGridCollectionProps`
 - `TreeGrid.Row.State`: `TreeGridRowState`
 - `TreeGrid.Row.Props`: `TreeGridRowProps`
 - `TreeGrid.Cell.State`: `TreeGridCellState`

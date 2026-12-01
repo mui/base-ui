@@ -1,6 +1,7 @@
 'use client';
-import * as React from 'react';
+import type * as React from 'react';
 import { fastComponentRef } from '@base-ui/utils/fastHooks';
+import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useTreeRootContext } from '../../tree/root/TreeRootContext';
@@ -8,8 +9,8 @@ import { useTreeItemContext } from '../../tree/item/TreeItemContext';
 import { assertTreeGrid } from '../../tree/utils/assertTreeKind';
 
 /**
- * A cell of a row, which holds content and controls.
- * In a row of several cells, the arrow keys also stop at each cell without a control.
+ * The cell of a row, which holds the content and the controls of its item.
+ * Render one in each row.
  * Requires `TreeGrid.Root`.
  * Renders a `<div>` element with `role="gridcell"`.
  *
@@ -25,19 +26,18 @@ export const TreeGridCell = fastComponentRef(function TreeGridCell(
   assertTreeGrid(store, 'Cell');
   // Throws outside a `TreeGrid.Row`: a cell needs its row.
   const itemId = useTreeItemContext();
-  const grid = store.grid;
 
-  const registerRef = React.useCallback(
-    (element: HTMLDivElement | null) =>
-      element == null ? undefined : grid.registerCell(itemId, element),
-    [grid, itemId],
-  );
+  if (process.env.NODE_ENV !== 'production') {
+    // Counted for the development warnings about rows without exactly one cell.
+    // eslint-disable-next-line react-hooks/rules-of-hooks
+    useIsoLayoutEffect(() => store.grid.registerCell(itemId), [store, itemId]);
+  }
 
   // Unlike the row, the cell takes its name from its content. An `aria-label` would leave out
   // the visible text of its controls, which fails label in name (WCAG 2.5.3).
   return useRenderElement('div', componentProps, {
     state: {},
-    ref: [forwardedRef, registerRef],
+    ref: forwardedRef,
     props: [{ role: 'gridcell' }, elementProps],
   });
 });

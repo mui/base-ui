@@ -2,7 +2,6 @@ import * as React from 'react';
 import axe from 'axe-core';
 import { describe, expect, it } from 'vitest';
 import { screen } from '@mui/internal-test-utils';
-import { visuallyHidden } from '@base-ui/utils/visuallyHidden';
 import { createRenderer, isJSDOM } from '#test-utils';
 import { TreeGrid } from '.';
 
@@ -56,40 +55,6 @@ describe.skipIf(isJSDOM)('TreeGrid axe checks', () => {
     );
     expect(screen.getByRole('treegrid', { name: 'Files' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Delete Resume.pdf' })).toHaveTextContent('Delete');
-
-    await expectNoAxeViolations(container);
-  });
-
-  it('columns with a header row', async () => {
-    const { container } = await render(
-      <TreeGrid.Root items={items} defaultExpandedItems={['documents']}>
-        <TreeGrid.Table aria-label="Files">
-          <TreeGrid.HeaderRow>
-            <TreeGrid.HeaderCell>Name</TreeGrid.HeaderCell>
-            <TreeGrid.HeaderCell>Kind</TreeGrid.HeaderCell>
-            <TreeGrid.HeaderCell>
-              <span style={visuallyHidden}>Actions</span>
-            </TreeGrid.HeaderCell>
-          </TreeGrid.HeaderRow>
-          <TreeGrid.Collection>
-            {(item: TreeGrid.DefaultItem) => (
-              <TreeGrid.Row itemId={item.id}>
-                <TreeGrid.Cell>
-                  <TreeGrid.RowExpansionTrigger />
-                  {item.label}
-                </TreeGrid.Cell>
-                <TreeGrid.Cell>{item.children ? 'Folder' : 'File'}</TreeGrid.Cell>
-                <TreeGrid.Cell>
-                  <TreeGrid.CellButton aria-label={`Delete ${item.label}`}>×</TreeGrid.CellButton>
-                </TreeGrid.Cell>
-              </TreeGrid.Row>
-            )}
-          </TreeGrid.Collection>
-        </TreeGrid.Table>
-      </TreeGrid.Root>,
-    );
-    expect(screen.getAllByRole('columnheader')).toHaveLength(3);
-    expect(screen.getByRole('row', { name: 'Resume.pdf' })).toBeVisible();
 
     await expectNoAxeViolations(container);
   });

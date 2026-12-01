@@ -20,9 +20,6 @@ export * as TreeGridCellControlDataAttributes from './cell-control/TreeGridCellC
 
 export type * from './root/TreeGridRoot';
 export type * from './table/TreeGridTable';
-export type * from './header-row/TreeGridHeaderRow';
-export type * from './header-cell/TreeGridHeaderCell';
-export type * from './collection/TreeGridCollection';
 export type * from './cell/TreeGridCell';
 export type * from './row-checkbox/TreeGridRowCheckbox';
 export type * from './row-checkbox-indicator/TreeGridRowCheckboxIndicator';

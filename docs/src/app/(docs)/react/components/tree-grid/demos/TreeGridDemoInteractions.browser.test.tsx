@@ -1,12 +1,10 @@
 import * as React from 'react';
-import { act, createRenderer, fireEvent, screen, waitFor, within } from '@mui/internal-test-utils';
+import { act, createRenderer, fireEvent, screen, waitFor } from '@mui/internal-test-utils';
 import { describe, expect, it } from 'vitest';
 import HeroCSS from './hero/css-modules';
 import HeroTailwind from './hero/tailwind';
 import FilteringCSS from './filtering/css-modules';
 import FilteringTailwind from './filtering/tailwind';
-import ColumnsCSS from './columns/css-modules';
-import ColumnsTailwind from './columns/tailwind';
 
 const isJSDOM = window.navigator.userAgent.includes('jsdom');
 
@@ -70,43 +68,5 @@ describe.skipIf(isJSDOM)('Tree grid demo interactions', () => {
 
     fireEvent.click(remove);
     await waitFor(() => expect(screen.queryByRole('row', { name: 'Wireframes' })).toBeNull());
-  });
-
-  it.each([
-    ['css-modules', ColumnsCSS],
-    ['tailwind', ColumnsTailwind],
-  ])('names the columns and stays in a column in the %s columns demo', async (_, Demo) => {
-    await render(<Demo />);
-    expect(screen.getAllByRole('columnheader').map((header) => header.textContent)).toEqual([
-      'Name',
-      'Size',
-      'Modified',
-      'Actions',
-    ]);
-
-    const row = screen.getByRole('row', { name: 'Button.tsx' });
-    act(() => row.focus());
-    fireEvent.keyDown(row, { key: 'ArrowRight' });
-    const name = screen.getByRole('gridcell', { name: 'Button.tsx' });
-    expect(name).toHaveFocus();
-    fireEvent.keyDown(name, { key: 'ArrowRight' });
-    const size = screen.getByRole('gridcell', { name: '4 KB' });
-    expect(size).toHaveFocus();
-
-    fireEvent.keyDown(size, { key: 'ArrowDown' });
-    const nextSize = screen.getByRole('gridcell', { name: '12 KB' });
-    expect(nextSize).toHaveFocus();
-
-    // The remove button is the stop of the last column.
-    fireEvent.keyDown(nextSize, { key: 'ArrowRight' });
-    const modified = within(screen.getByRole('row', { name: 'Dialog.tsx' })).getByRole('gridcell', {
-      name: 'Mar 5',
-    });
-    expect(modified).toHaveFocus();
-    fireEvent.keyDown(modified, { key: 'ArrowRight' });
-    const remove = screen.getByRole('button', { name: 'Remove Dialog.tsx' });
-    expect(remove).toHaveFocus();
-    fireEvent.keyDown(remove, { key: 'ArrowUp' });
-    expect(screen.getByRole('button', { name: 'Remove Button.tsx' })).toHaveFocus();
   });
 });
