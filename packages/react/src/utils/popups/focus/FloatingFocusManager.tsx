@@ -344,7 +344,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
     () => getInsideElements?.().filter((element): element is Element => element != null) ?? [],
   );
 
-  // Prevent Tab from escaping the modal when there are no tabbable elements.
+  // Handle modal boundaries that native tab navigation cannot reliably reach.
   React.useEffect(() => {
     if (disabled || !modal) {
       return undefined;
@@ -352,6 +352,22 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
 
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === 'Tab') {
+        // Firefox can skip the before guard when Shift+Tab starts on a scrollable
+        // popup container. Wrap directly, leaving navigation within the content native.
+        if (
+          event.shiftKey &&
+          !event.defaultPrevented &&
+          getTarget(event) === floatingFocusElement &&
+          !isUntrappedTypeableCombobox
+        ) {
+          const lastTabbable = getTabbableContent().at(-1);
+          if (lastTabbable) {
+            event.preventDefault();
+            lastTabbable.focus();
+            return;
+          }
+        }
+
         // The focus guards have nothing to focus, so we need to stop the event.
         if (
           contains(floatingFocusElement, activeElement(ownerDocument(floatingFocusElement))) &&
