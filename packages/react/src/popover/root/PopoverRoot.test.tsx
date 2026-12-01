@@ -218,6 +218,103 @@ describe('<Popover.Root />', () => {
 
       expect(screen.queryByRole('dialog')).toBe(null);
     });
+
+    describe('with multiple triggers', () => {
+      function MultipleTriggersApp({
+        delay = 0,
+        onOpenChange,
+      }: {
+        delay?: number;
+        onOpenChange?: Popover.Root.Props<string>['onOpenChange'];
+      }) {
+        return (
+          <Popover.Root<string> onOpenChange={onOpenChange}>
+            {({ payload }) => (
+              <React.Fragment>
+                <Popover.Trigger payload="A" openOnHover delay={delay} closeDelay={0}>
+                  A
+                </Popover.Trigger>
+                <Popover.Trigger payload="B" openOnHover delay={delay} closeDelay={0}>
+                  B
+                </Popover.Trigger>
+                <Popover.Portal>
+                  <Popover.Positioner>
+                    <Popover.Popup>Details for {payload}</Popover.Popup>
+                  </Popover.Positioner>
+                </Popover.Portal>
+              </React.Fragment>
+            )}
+          </Popover.Root>
+        );
+      }
+
+      it('keeps a click-opened popup open when the pointer leaves its trigger', async () => {
+        await render(<MultipleTriggersApp />);
+        const triggerA = screen.getByRole('button', { name: 'A' });
+
+        fireEvent.pointerEnter(triggerA, { pointerType: 'mouse' });
+        fireEvent.click(triggerA);
+        await flushMicrotasks();
+        expect(screen.queryByRole('dialog')).toHaveTextContent('Details for A');
+
+        leave(triggerA);
+        clock.tick(100);
+        await flushMicrotasks();
+
+        expect(screen.queryByRole('dialog')).toHaveTextContent('Details for A');
+      });
+
+      it('closes on leave when hovering another trigger takes over a click-opened popup', async () => {
+        await render(<MultipleTriggersApp />);
+        const triggerA = screen.getByRole('button', { name: 'A' });
+        const triggerB = screen.getByRole('button', { name: 'B' });
+
+        fireEvent.pointerEnter(triggerA, { pointerType: 'mouse' });
+        fireEvent.click(triggerA);
+        await flushMicrotasks();
+        expect(screen.queryByRole('dialog')).toHaveTextContent('Details for A');
+
+        leave(triggerA);
+        hoverOpen(triggerB);
+        await flushMicrotasks();
+        expect(screen.queryByRole('dialog')).toHaveTextContent('Details for B');
+
+        leave(triggerB);
+        clock.tick(100);
+        await flushMicrotasks();
+
+        expect(screen.queryByRole('dialog')).toBe(null);
+      });
+
+      it('does not move back to a clicked trigger when its pending hover delay elapses after another trigger takes over', async () => {
+        const onOpenChange = vi.fn();
+        // Strict Mode cancels pending hover work when the popup mounts, which hides the stale timer.
+        await render(<MultipleTriggersApp delay={300} onOpenChange={onOpenChange} />, {
+          strict: false,
+        });
+        const triggerA = screen.getByRole('button', { name: 'A' });
+        const triggerB = screen.getByRole('button', { name: 'B' });
+
+        hoverOpen(triggerA);
+        clock.tick(100);
+        fireEvent.click(triggerA);
+        await flushMicrotasks();
+        expect(screen.queryByRole('dialog')).toHaveTextContent('Details for A');
+
+        leave(triggerA);
+        hoverOpen(triggerB);
+        await flushMicrotasks();
+        expect(screen.queryByRole('dialog')).toHaveTextContent('Details for B');
+        onOpenChange.mockClear();
+
+        // Past trigger A's original 300ms hover deadline, while the pointer is still over B.
+        clock.tick(300);
+        await flushMicrotasks();
+
+        expect(onOpenChange).not.toHaveBeenCalled();
+        expect(screen.queryByRole('dialog')).toHaveTextContent('Details for B');
+      });
+    });
   });
 
   popupConformanceTests({

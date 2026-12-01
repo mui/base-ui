@@ -252,6 +252,9 @@ export class HoverIntent {
     // Open immediately when moving between triggers while open, or during
     // a hover-driven close transition (including same-trigger re-entry).
     if (shouldOpenImmediately) {
+      // Rest detection still pending from the previous trigger must not move the popup back
+      // once this trigger takes over. A click-like open skips clearing it on mouse leave.
+      this.cancelPendingOpen();
       open();
       return;
     }
