@@ -33,8 +33,16 @@ export interface UseTreeGridCellControlParameters {
   defaultKeys:
     | Required<TreeGridCellControlKeys>
     | ((element: HTMLElement) => Required<TreeGridCellControlKeys>);
-  /** Whether the control is disabled and can't receive focus, so navigation skips it. */
+  /**
+   * Whether the control is disabled on its own. It is also disabled while its item or
+   * the tree is.
+   */
   disabled?: boolean | undefined;
+  /**
+   * Whether the control stays focusable while disabled. Otherwise navigation skips it.
+   * @default true
+   */
+  focusableWhenDisabled?: boolean | undefined;
 }
 
 export interface UseTreeGridCellControlReturnValue {
@@ -42,6 +50,8 @@ export interface UseTreeGridCellControlReturnValue {
   ref: React.RefCallback<HTMLElement>;
   /** `0` while the item holds the tab stop, so Tab walks its controls. */
   tabIndex: number;
+  /** Whether the control's item or the tree is disabled. */
+  itemDisabled: boolean;
 }
 
 /**
@@ -51,12 +61,21 @@ export interface UseTreeGridCellControlReturnValue {
 export function useTreeGridCellControl(
   parameters: UseTreeGridCellControlParameters,
 ): UseTreeGridCellControlReturnValue {
-  const { part, treePart, controlKeys, defaultKeys, disabled = false } = parameters;
+  const {
+    part,
+    treePart,
+    controlKeys,
+    defaultKeys,
+    disabled = false,
+    focusableWhenDisabled = true,
+  } = parameters;
   const store = useTreeRootContext();
   assertTreeGrid(store, part, treePart);
   const grid = store.grid;
   const itemId = useTreeItemContext();
   const tabbable = store.useState('isItemDefaultFocusable', itemId);
+  const itemDisabled = store.useState('isItemDisabled', itemId);
+  const unfocusable = (itemDisabled || disabled) && !focusableWhenDisabled;
 
   const getKeys = useStableCallback((element: HTMLElement): Required<TreeGridCellControlKeys> => {
     const defaults = typeof defaultKeys === 'function' ? defaultKeys(element) : defaultKeys;
@@ -67,7 +86,7 @@ export function useTreeGridCellControl(
       escape: controlKeys?.escape ?? defaults.escape,
     };
   });
-  const isDisabled = useStableCallback(() => disabled);
+  const isDisabled = useStableCallback(() => unfocusable);
 
   const ref = React.useCallback(
     (element: HTMLElement | null) =>
@@ -77,5 +96,5 @@ export function useTreeGridCellControl(
     [grid, itemId, getKeys, isDisabled],
   );
 
-  return { ref, tabIndex: tabbable ? 0 : -1 };
+  return { ref, tabIndex: tabbable ? 0 : -1, itemDisabled };
 }

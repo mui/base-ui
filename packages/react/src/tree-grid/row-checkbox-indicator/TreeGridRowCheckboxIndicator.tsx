@@ -2,6 +2,7 @@
 import * as React from 'react';
 import { Checkbox } from '../../checkbox';
 import type { CheckboxIndicatorState } from '../../checkbox';
+import { CheckboxRootContext } from '../../checkbox/root/CheckboxRootContext';
 import type { BaseUIComponentProps } from '../../internals/types';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
 import type { TreeGridRowCheckboxState } from '../row-checkbox/TreeGridRowCheckbox';
@@ -29,6 +30,14 @@ export const TreeGridRowCheckboxIndicator = React.forwardRef(function TreeGridRo
   forwardedRef: React.ForwardedRef<HTMLSpanElement>,
 ) {
   const { className, style, render, ...otherProps } = componentProps;
+  if (React.useContext(CheckboxRootContext) === undefined) {
+    throw new Error(
+      'Base UI: <TreeGrid.RowCheckboxIndicator> is rendered outside <TreeGrid.RowCheckbox>. ' +
+        'It reads the checked state of the row checkbox and cannot render on its own. ' +
+        'Place it within <TreeGrid.RowCheckbox>, or, in a tree, render ' +
+        '<Tree.CheckboxItemIndicator> inside <Tree.CheckboxItem>.',
+    );
+  }
   return (
     <Checkbox.Indicator
       {...otherProps}

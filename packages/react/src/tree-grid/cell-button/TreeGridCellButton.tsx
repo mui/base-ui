@@ -8,8 +8,6 @@ import { useRenderElement } from '../../internals/useRenderElement';
 import { useButton } from '../../internals/use-button';
 import { ACTION_CONTROL_KEYS, useTreeGridCellControl } from '../utils/useTreeGridCellControl';
 import type { TreeGridCellControlKeys } from '../cell-control/TreeGridCellControl';
-import { useTreeRootContext } from '../../tree/root/TreeRootContext';
-import { useTreeItemContext } from '../../tree/item/TreeItemContext';
 
 const POPUP_TRIGGER_CONTROL_KEYS: Required<TreeGridCellControlKeys> = {
   ...ACTION_CONTROL_KEYS,
@@ -17,10 +15,13 @@ const POPUP_TRIGGER_CONTROL_KEYS: Required<TreeGridCellControlKeys> = {
 };
 
 // Popup triggers such as `<Select.Trigger>` and `<Menu.Trigger>` open with the
-// vertical arrows.
+// vertical arrows. Dialog and popover triggers don't use them. A `<Combobox.Trigger>`
+// whose input is in its popup also says `dialog`, but stops the arrows itself.
 function getButtonControlKeys(element: HTMLElement): Required<TreeGridCellControlKeys> {
   const popup = element.getAttribute('aria-haspopup');
-  return popup != null && popup !== 'false' ? POPUP_TRIGGER_CONTROL_KEYS : ACTION_CONTROL_KEYS;
+  return popup != null && popup !== 'false' && popup !== 'dialog'
+    ? POPUP_TRIGGER_CONTROL_KEYS
+    : ACTION_CONTROL_KEYS;
 }
 
 /**
@@ -46,16 +47,14 @@ export const TreeGridCellButton = fastComponentRef(function TreeGridCellButton(
     ...elementProps
   } = componentProps;
 
-  const store = useTreeRootContext();
-  const itemId = useTreeItemContext();
-  const disabled = store.useState('isItemDisabled', itemId) || disabledProp;
-
   const control = useTreeGridCellControl({
     part: 'CellButton',
     controlKeys,
     defaultKeys: getButtonControlKeys,
-    disabled: disabled && !focusableWhenDisabled,
+    disabled: disabledProp,
+    focusableWhenDisabled,
   });
+  const disabled = control.itemDisabled || disabledProp;
   const elementRef = React.useRef<HTMLButtonElement | null>(null);
 
   const { getButtonProps, buttonRef } = useButton({
@@ -121,7 +120,8 @@ export interface TreeGridCellButtonProps
   /**
    * Which keys the button handles itself instead of the tree.
    * By default, the arrows, Home, End, and Escape navigate the tree.
-   * A popup trigger keeps the Up and Down arrows so it can open its popup.
+   * A popup trigger, such as a menu or select trigger, keeps the Up and Down arrows so it
+   * can open its popup. A dialog or popover trigger doesn't.
    */
   controlKeys?: TreeGridCellControlKeys | undefined;
 }

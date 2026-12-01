@@ -56,11 +56,16 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
   /** Controls registered by the cell parts, keyed by item. */
   private controls = new Map<string, Set<RegisteredControl>>();
 
-  /** The number of mounted `TreeGrid.Cell` parts, keyed by item, in development. */
-  private cellCounts = new Map<string, number>();
+  /**
+   * The number of mounted `TreeGrid.Cell` parts, keyed by item. Created and read only in
+   * development, so production builds leave it out.
+   */
+  declare private cellCounts: Map<string, number> | undefined;
 
   /** The number of mounted `TreeGrid.RowCheckbox` parts, keyed by item. */
   private rowCheckboxCounts = new Map<string, number>();
+
+  private rendersRowCheckboxes = false;
 
   constructor(store: TreeStore<TreeMultiple | undefined, TItem>) {
     this.store = store;
@@ -101,16 +106,32 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
     };
   };
 
-  /** Counts a cell of an item's row. Returns the cleanup that uncounts it. */
-  public registerCell = (itemId: TreeItemId): (() => void) => count(this.cellCounts, itemId);
+  /** Counts a cell of an item's row, in development. Returns the cleanup that uncounts it. */
+  public registerCell(itemId: TreeItemId): (() => void) | undefined {
+    if (process.env.NODE_ENV === 'production') {
+      return undefined;
+    }
+    this.cellCounts ??= new Map();
+    return count(this.cellCounts, itemId);
+  }
 
   /** Counts a row's checkbox. Returns the cleanup that uncounts it. */
-  public registerRowCheckbox = (itemId: TreeItemId): (() => void) =>
-    count(this.rowCheckboxCounts, itemId);
+  public registerRowCheckbox = (itemId: TreeItemId): (() => void) => {
+    this.rendersRowCheckboxes = true;
+    return count(this.rowCheckboxCounts, itemId);
+  };
 
   /** Whether an item's row renders a `TreeGrid.RowCheckbox`. */
   public hasRowCheckbox(itemId: TreeItemId): boolean {
     return this.rowCheckboxCounts.has(getItemIdKey(itemId));
+  }
+
+  /**
+   * Whether a row has ever rendered a `TreeGrid.RowCheckbox`. It stays set while none is
+   * mounted, such as while the filter matches nothing.
+   */
+  public hasRowCheckboxes(): boolean {
+    return this.rendersRowCheckboxes;
   }
 
   /** The registration of `element` among an item's controls. The last registration wins. */
@@ -129,7 +150,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
     if (process.env.NODE_ENV === 'production') {
       return;
     }
-    const cells = this.cellCounts.get(getItemIdKey(itemId)) ?? 0;
+    const cells = this.cellCounts?.get(getItemIdKey(itemId)) ?? 0;
     if (cells === 0) {
       warn(
         'A <TreeGrid.Row> renders no cell.',

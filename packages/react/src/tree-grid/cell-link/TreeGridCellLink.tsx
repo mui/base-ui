@@ -33,13 +33,13 @@ export const TreeGridCellLink = fastComponentRef(function TreeGridCellLink(
 
   const store = useTreeRootContext();
   const itemId = useTreeItemContext();
-  const disabled = store.useState('isItemDisabled', itemId);
   const control = useTreeGridCellControl({
     part: 'CellLink',
     treePart: 'LinkItem',
     controlKeys,
     defaultKeys: ACTION_CONTROL_KEYS,
   });
+  const disabled = control.itemDisabled;
 
   // The row takes focus instead of the link, so it reports the current page too.
   useActiveLink(store, itemId, active);

@@ -4,8 +4,6 @@ import { EMPTY_OBJECT } from '@base-ui/utils/empty';
 import { fastComponentRef } from '@base-ui/utils/fastHooks';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
-import { useTreeRootContext } from '../../tree/root/TreeRootContext';
-import { useTreeItemContext } from '../../tree/item/TreeItemContext';
 import { WIDGET_CONTROL_KEYS, useTreeGridCellControl } from '../utils/useTreeGridCellControl';
 
 /**
@@ -26,10 +24,7 @@ export const TreeGridCellControl = fastComponentRef(function TreeGridCellControl
     controlKeys,
     defaultKeys: WIDGET_CONTROL_KEYS,
   });
-
-  const store = useTreeRootContext();
-  const itemId = useTreeItemContext();
-  const disabled = store.useState('isItemDisabled', itemId);
+  const disabled = control.itemDisabled;
 
   const state: TreeGridCellControlState = { disabled };
   // Forward `disabled` to a rendered widget such as `<Switch.Root>` so it ignores

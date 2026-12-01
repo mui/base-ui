@@ -5,8 +5,6 @@ import type { BaseUIComponentProps, BaseUIEvent } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { ACTION_CONTROL_KEYS, useTreeGridCellControl } from '../utils/useTreeGridCellControl';
 import type { TreeGridCellControlKeys } from '../cell-control/TreeGridCellControl';
-import { useTreeRootContext } from '../../tree/root/TreeRootContext';
-import { useTreeItemContext } from '../../tree/item/TreeItemContext';
 
 // Single-line fields don't use the vertical arrows, so those still move between items.
 const SINGLE_LINE_TEXT_TYPES = new Set(['text', 'search', 'email', 'url', 'tel', 'password']);
@@ -63,18 +61,15 @@ export const TreeGridCellInput = fastComponentRef(function TreeGridCellInput(
     ...elementProps
   } = componentProps;
 
-  const store = useTreeRootContext();
-  const itemId = useTreeItemContext();
-  const disabled = store.useState('isItemDisabled', itemId) || disabledProp;
-
-  const disabledFocusable = disabled && focusableWhenDisabled;
-
   const control = useTreeGridCellControl({
     part: 'CellInput',
     controlKeys,
     defaultKeys: getInputControlKeys,
-    disabled: disabled && !focusableWhenDisabled,
+    disabled: disabledProp,
+    focusableWhenDisabled,
   });
+  const disabled = control.itemDisabled || disabledProp;
+  const disabledFocusable = disabled && focusableWhenDisabled;
 
   const state: TreeGridCellInputState = { disabled, focusable: focusableWhenDisabled };
 
@@ -143,11 +138,13 @@ export interface TreeGridCellInputProps extends BaseUIComponentProps<
 > {
   /**
    * Which keys the input handles itself instead of the tree.
-   * By default, the input keeps Home and End. A text input keeps the Left and Right
-   * arrows until the caret reaches the start or end of its text. Other inputs keep
-   * them, including email and number inputs, which don't expose their caret.
-   * The Up and Down arrows move between items unless the input uses them,
-   * like a number or date input.
+   * By default, a checkbox input leaves the arrows, Home, End, and Escape to the tree.
+   * Other inputs keep Home and End, and the Left and Right arrows. A text input keeps
+   * those arrows only until the caret reaches the start or end of its text. Email and
+   * number inputs don't expose their caret, so they always keep them.
+   * The Up and Down arrows move between items from a single-line text input without a
+   * `list` of suggestions. Other inputs keep them, like a number or date input.
+   * Escape moves focus back to the item, unless a search input has a value to clear.
    */
   controlKeys?: TreeGridCellControlKeys | undefined;
   /**

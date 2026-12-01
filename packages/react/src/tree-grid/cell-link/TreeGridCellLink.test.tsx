@@ -100,17 +100,101 @@ describe('<TreeGrid.CellLink />', () => {
     expect(onNavigate).toHaveBeenCalledWith('about');
   });
 
+  it.each([
+    { name: 'Ctrl', modifier: 'ctrlKey' },
+    { name: 'Cmd', modifier: 'metaKey' },
+    { name: 'Shift', modifier: 'shiftKey' },
+  ] as const)(
+    'follows the link with $name held on $name+Enter when the item cannot be selected',
+    async ({ modifier }) => {
+      const handleClick = vi.fn();
+      await render(
+        <TreeGrid.Root items={unselectableItems}>
+          <TreeGrid.Table aria-label="Pages">
+            {(item) => (
+              <TreeGrid.Row itemId={item.id} data-testid={item.id}>
+                <TreeGrid.Cell>
+                  <TreeGrid.CellLink
+                    href={`#${item.id}`}
+                    onClick={(event) => {
+                      event.preventDefault();
+                      handleClick(event[modifier]);
+                    }}
+                  >
+                    {item.label}
+                  </TreeGrid.CellLink>
+                </TreeGrid.Cell>
+              </TreeGrid.Row>
+            )}
+          </TreeGrid.Table>
+        </TreeGrid.Root>,
+      );
+      const row = screen.getByTestId('about');
+      act(() => row.focus());
+
+      fireEvent.keyDown(row, { key: 'Enter', [modifier]: true });
+
+      expect(handleClick).toHaveBeenCalledTimes(1);
+      expect(handleClick).toHaveBeenCalledWith(true);
+    },
+  );
+
   it('does not follow the link of a disabled item on Enter', async () => {
-    const onNavigate = vi.fn();
     await render(
-      <Example onNavigate={onNavigate} items={unselectableItems} root={{ disabled: true }} />,
+      <Example
+        items={[
+          { id: 'docs', label: 'Docs' },
+          { id: 'about', label: 'About', disabled: true },
+        ]}
+      />,
     );
     const row = screen.getByTestId('about');
+    // The disabled link ignores its own `onClick`, so listen for the click itself.
+    const onLinkClick = vi.fn();
+    screen.getByRole('link', { name: 'About' }).addEventListener('click', onLinkClick);
     act(() => row.focus());
     expect(row).toHaveFocus();
     fireEvent.keyDown(row, { key: 'Enter' });
-    expect(onNavigate).not.toHaveBeenCalled();
+    expect(onLinkClick).not.toHaveBeenCalled();
   });
+
+  it.each([{ modifier: 'ctrlKey' }, { modifier: 'metaKey' }, { modifier: 'shiftKey' }] as const)(
+    'leaves a press with $modifier on the link to the browser',
+    async ({ modifier }) => {
+      const onSelectedItemsChange = vi.fn();
+      await render(
+        <TreeGrid.Root items={items} multiple onSelectedItemsChange={onSelectedItemsChange}>
+          <TreeGrid.Table aria-label="Pages">
+            {(item) => (
+              <TreeGrid.Row itemId={item.id}>
+                <TreeGrid.Cell>
+                  <TreeGrid.CellLink href={`#${item.id}`}>{item.label}</TreeGrid.CellLink>
+                </TreeGrid.Cell>
+              </TreeGrid.Row>
+            )}
+          </TreeGrid.Table>
+        </TreeGrid.Root>,
+      );
+      const link = screen.getByRole('link', { name: 'About' });
+      // Records whether the tree prevented the click, then keeps the page from navigating.
+      const onClickReachedDocument = vi.fn();
+      const doc = link.ownerDocument;
+      function handleClick(event: MouseEvent) {
+        onClickReachedDocument(event.defaultPrevented);
+        event.preventDefault();
+      }
+      doc.addEventListener('click', handleClick);
+      try {
+        expect(fireEvent.mouseDown(link, { [modifier]: true })).toBe(true);
+        fireEvent.click(link, { [modifier]: true });
+      } finally {
+        doc.removeEventListener('click', handleClick);
+      }
+
+      expect(onClickReachedDocument).toHaveBeenCalledWith(false);
+      expect(onSelectedItemsChange).not.toHaveBeenCalled();
+    },
+  );
 
   it.each([
     ['tree', { root: { disabled: true } }],

@@ -21,6 +21,8 @@ export interface ControlKeyEvent {
   metaKey: boolean;
   shiftKey: boolean;
   defaultPrevented: boolean;
+  /** `229` while an IME handles the key. */
+  keyCode: number;
   nativeEvent: { isComposing: boolean };
 }
 
@@ -79,7 +81,10 @@ export function getControlKeyIntent(
     event.ctrlKey ||
     event.metaKey ||
     event.shiftKey ||
-    event.nativeEvent.isComposing
+    event.nativeEvent.isComposing ||
+    // Safari fires `compositionend` before the keydown that ends a composition, so
+    // only the key code tells it apart.
+    event.keyCode === 229
   ) {
     return CONTROL;
   }

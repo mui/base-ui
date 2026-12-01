@@ -29,10 +29,13 @@ function hasExcludedAncestor(element: HTMLElement, container: HTMLElement): bool
     }
 
     const styles = ownerWindow(current).getComputedStyle(current);
+    if (styles.display === 'none') {
+      return true;
+    }
+    // Visibility is inherited, and a child can override it, so the element's own value decides.
     if (
-      styles.display === 'none' ||
-      styles.visibility === 'hidden' ||
-      styles.visibility === 'collapse'
+      current === element &&
+      (styles.visibility === 'hidden' || styles.visibility === 'collapse')
     ) {
       return true;
     }

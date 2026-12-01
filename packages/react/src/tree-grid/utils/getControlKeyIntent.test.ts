@@ -10,6 +10,7 @@ interface Input extends Partial<ControlKeyFacts> {
   shiftKey?: boolean | undefined;
   defaultPrevented?: boolean | undefined;
   isComposing?: boolean | undefined;
+  keyCode?: number | undefined;
 }
 
 // The second of three controls.
@@ -32,10 +33,20 @@ function intentOf(input: Input) {
     shiftKey = false,
     defaultPrevented = false,
     isComposing = false,
+    keyCode = 0,
     ...facts
   } = input;
   return getControlKeyIntent(
-    { key, altKey, ctrlKey, metaKey, shiftKey, defaultPrevented, nativeEvent: { isComposing } },
+    {
+      key,
+      altKey,
+      ctrlKey,
+      metaKey,
+      shiftKey,
+      defaultPrevented,
+      keyCode,
+      nativeEvent: { isComposing },
+    },
     { ...BASE, ...facts },
   );
 }
@@ -155,6 +166,12 @@ describe('getControlKeyIntent', () => {
     {
       name: 'a key that composes text stays with the control',
       input: { isComposing: true },
+      intent: { type: 'control' },
+    },
+    {
+      // Safari reports the Escape that ends a composition without `isComposing`.
+      name: 'an Escape that an IME handles stays with the control',
+      input: { key: 'Escape', keyCode: 229 },
       intent: { type: 'control' },
     },
     {

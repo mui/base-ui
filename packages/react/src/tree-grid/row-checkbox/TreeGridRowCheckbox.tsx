@@ -48,6 +48,7 @@ export const TreeGridRowCheckbox = fastComponentRef(function TreeGridRowCheckbox
     treePart: 'CheckboxItem',
     defaultKeys: ACTION_CONTROL_KEYS,
     disabled: checkboxDisabled,
+    focusableWhenDisabled: false,
   });
   const checked = status === 'checked';
   const indeterminate = status === 'indeterminate';
