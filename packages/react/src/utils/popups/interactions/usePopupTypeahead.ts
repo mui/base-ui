@@ -30,7 +30,7 @@ export interface UsePopupTypeaheadProps extends Omit<
 /**
  * Typeahead for a popup and its trigger. While the popup is open, typing keys don't reach other
  * handlers. The typing session continues while focus moves between the trigger and the popup, and
- * resets when the popup opens or closes.
+ * resets when the popup opens. It also resets when the popup closes, unless an item is selected.
  * @see https://floating-ui.com/docs/useTypeahead
  */
 export function usePopupTypeahead(

@@ -66,17 +66,12 @@ describe('Tree tree shaking', () => {
     expect(includes(treeGrid, pattern)).toBe(true);
   });
 
-  it.each([
-    {
-      name: 'the status plugin',
-      fixture: 'tree-with-status.tsx',
-      pattern: /\/tree\/plugins\/TreeStatusPlugin\.ts$/,
-    },
-  ])('keeps $name out of an item list without its provider', async ({ fixture, pattern }) => {
+  it('keeps the status plugin out of a tree without Tree.Status', async () => {
+    const pattern = /\/tree\/plugins\/TreeStatusPlugin\.ts$/;
     const itemList = await buildFixture('tree-list.tsx');
-    const withProvider = await buildFixture(fixture);
+    const withStatus = await buildFixture('tree-with-status.tsx');
     expect(includes(itemList, pattern)).toBe(false);
-    expect(includes(withProvider, pattern)).toBe(true);
+    expect(includes(withStatus, pattern)).toBe(true);
   });
 
   it('keeps the public createItems factory out of a standard Tree.Root-only build', async () => {

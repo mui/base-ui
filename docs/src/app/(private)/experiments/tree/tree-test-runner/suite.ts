@@ -36,6 +36,8 @@ export interface Suite {
   /** The file each test belongs to, to run a file's tests on one worker. */
   fileIds: Map<string, string>;
   profiles: Map<string, TestProfile>;
+  /** Every node ID, in tree order. */
+  nodeIds: string[];
   /** In tree order. */
   testIds: string[];
   groupIds: string[];
@@ -88,6 +90,7 @@ export function createSuite(testCount: number): Suite {
     parentIds: new Map(),
     fileIds: new Map(),
     profiles: new Map(),
+    nodeIds: [],
     testIds: [],
     groupIds: [],
   };
@@ -175,6 +178,14 @@ export function createSuite(testCount: number): Suite {
       }
     }
   }
+
+  // The folders get their files in turns, so the insertion order isn't the tree order.
+  const visit = (node: TestItem) => {
+    suite.nodeIds.push(node.id);
+    node.children?.forEach(visit);
+  };
+  suite.items.forEach(visit);
+  suite.testIds = suite.nodeIds.filter((id) => suite.nodes.get(id)!.kind === 'test');
 
   return suite;
 }

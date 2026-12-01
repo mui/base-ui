@@ -60,6 +60,8 @@ const INITIAL_FILTER: FilterGroup = {
   ],
 };
 
+const INITIAL_EXPANDED_ITEMS = getGroupIds(INITIAL_FILTER);
+
 const JOIN_ITEMS: { value: FilterJoin; label: string }[] = [
   { value: 'AND', label: 'AND' },
   { value: 'OR', label: 'OR' },
@@ -114,6 +116,13 @@ function createFilterEditor(
   };
 
   const editor = {
+    /** Expands the groups of `node` that have no row yet, once they get one. */
+    expandNewGroups(node: FilterNode) {
+      const actions = actionsRef.current;
+      getGroupIds(node)
+        .filter((id) => !actions?.hasItem(id))
+        .forEach((id) => actions?.setItemExpansion(id, true));
+    },
     update(id: string, patch: Partial<FilterNode>) {
       transact((transaction) => transaction.update(id, patch));
     },
@@ -126,6 +135,7 @@ function createFilterEditor(
       const node = group ?? (type === 'copy' ? duplicateNode(row) : createCondition());
       pendingFocusId = group?.children[0].id ?? node.id;
       const inside = type !== 'copy' && row.kind === 'group';
+      editor.expandNewGroups(node);
       transact((transaction) =>
         transaction.add(node, inside ? { parentId: rowId } : { after: rowId }),
       );
@@ -165,7 +175,7 @@ function createFilterEditor(
         editor.add(node.id, event.shiftKey ? 'group' : 'condition');
         return true;
       }
-      if (event.target !== row) {
+      if (getTarget(event.nativeEvent) !== row) {
         return false;
       }
       if (event.key === 'Delete' || event.key === 'Backspace') {
@@ -210,9 +220,6 @@ export default function TreeFilterBuilder() {
     () => TreeGrid.createItems<FilterNode>([draft], ITEM_OPTIONS),
     [draft],
   );
-  // A new array would make the Tree re-apply the expansion on every keystroke.
-  const groupIds = getGroupIds(draft).join(' ');
-  const expandedItems = React.useMemo(() => groupIds.split(' '), [groupIds]);
   const expression = React.useMemo(() => formatFilter(applied) || 'No filter', [applied]);
   const canApply = draft !== applied && isFilterValid(draft);
 
@@ -283,7 +290,7 @@ export default function TreeFilterBuilder() {
               }
             }}
             actionsRef={actionsRef}
-            expandedItems={expandedItems}
+            defaultExpandedItems={INITIAL_EXPANDED_ITEMS}
           >
             <FilterList />
             <TreeGrid.Status className={styles.VisuallyHidden}>
@@ -293,7 +300,14 @@ export default function TreeFilterBuilder() {
           <AddMenu editor={editor} />
         </FilterEditorContext.Provider>
         <footer className={styles.Footer}>
-          <button type="button" className={styles.Button} onClick={() => setDraft(applied)}>
+          <button
+            type="button"
+            className={styles.Button}
+            onClick={() => {
+              setDraft(applied);
+              editor.expandNewGroups(applied);
+            }}
+          >
             Cancel
           </button>
           <button type="submit" className={styles.Button} data-primary="" disabled={!canApply}>

@@ -1,5 +1,4 @@
 export * from './accordion';
-export * from './tree-grid';
 export * from './alert-dialog';
 export * from './autocomplete';
 export * from './avatar';
@@ -41,6 +40,7 @@ export * from './toggle-group';
 export * from './toolbar';
 export * from './tooltip';
 export * from './tree';
+export * from './tree-grid';
 export * from './use-render';
 
 export type * from './types';

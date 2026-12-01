@@ -4,7 +4,7 @@ import { TreeGrid } from '@base-ui/react/tree-grid';
 import { addEventListener } from '@base-ui/utils/addEventListener';
 import { mergeCleanups } from '@base-ui/utils/mergeCleanups';
 import { ownerDocument, ownerWindow } from '@base-ui/utils/owner';
-import { contains, getTarget } from '@base-ui/utils/shadowDom';
+import { closest, contains, getTarget } from '@base-ui/utils/shadowDom';
 
 import styles from './tree-paint-selection.module.css';
 
@@ -184,8 +184,8 @@ function usePaintSelection(actionsRef: React.RefObject<Actions | null>) {
 
 /** The enabled checkbox of a row of `list` that contains `target`. */
 function findCheckbox(list: HTMLElement, target: Element | null) {
-  const checkbox = target?.closest<HTMLElement>('[role="checkbox"]');
-  const row = checkbox?.closest<HTMLElement>('[role="row"]');
+  const checkbox = closest<HTMLElement>(target, '[role="checkbox"]');
+  const row = closest<HTMLElement>(checkbox, '[role="row"]');
   const itemId = row?.dataset.itemId;
   if (
     checkbox == null ||

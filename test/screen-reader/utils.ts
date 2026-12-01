@@ -2,9 +2,6 @@ import type { Page } from '@playwright/test';
 import type { ScreenReaderPlaywright } from '@guidepup/playwright';
 
 const MAX_NAVIGATION_STEPS = 10;
-/** Every step is spoken, so waiting for a phrase is waiting for speech. */
-const PHRASE_TIMEOUT = 30_000;
-const PHRASE_POLL_INTERVAL = 250;
 /** The tab stops before a fixture's first row, such as a control rendered before the tree. */
 const MAX_TAB_STOPS = 4;
 
@@ -90,31 +87,23 @@ async function findPhrase(
 }
 
 /**
- * The first phrase matching the pattern once the reader has spoken it. Readers speak a focus
- * change as several phrases at times, and may follow it with a mode change, so the log is
- * searched rather than its last entry sampled.
+ * Returns the first entry of the speech log that matches the pattern, or throws. Reading the log
+ * waits for the actions in flight. Guidepup adds one entry when an action ends, holding all the
+ * speech of that action, so the log doesn't change between actions and isn't polled.
  */
 export async function waitForPhrase(
   screenReader: ScreenReaderPlaywright,
   pattern: RegExp,
-  deadline = Date.now() + PHRASE_TIMEOUT,
 ): Promise<string> {
   const phrase = await findPhrase(screenReader, pattern);
 
-  if (phrase !== undefined) {
-    return phrase;
-  }
-
-  if (Date.now() >= deadline) {
+  if (phrase === undefined) {
     throw new Error(
       `The screen reader said nothing matching ${pattern}. It said:\n${await describeSpeech(screenReader)}`,
     );
   }
 
-  await new Promise((resolve) => {
-    setTimeout(resolve, PHRASE_POLL_INTERVAL);
-  });
-  return waitForPhrase(screenReader, pattern, deadline);
+  return phrase;
 }
 
 /**

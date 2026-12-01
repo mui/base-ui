@@ -62,7 +62,7 @@ function getUtils(result: BaseUIRenderResult): DescribeTreeRendererUtils {
   /**
    * The item that really holds DOM focus.
    *
-   * Deliberately *not* read from `data-focused`: that is store state, and
+   * Deliberately *not* read from `data-highlighted`: that is store state, and
    * resolving it first let a bug that moves the store without moving focus pass
    * every suite built on this helper.
    */

@@ -115,21 +115,28 @@ function TestRunnerSession(props: { testCount: number; settings: Settings }) {
   const runItem = useStableCallback((itemId: string) => run(getTestIds(suite, itemId)));
   const isFailedTest = (nodeId: string) =>
     suite.nodes.get(nodeId)!.kind === 'test' && runner.getResult(nodeId).status === 'failed';
+  const filter = TreeGrid.useFilter();
+  // The default `hide-non-matches` mode shows the tests that match, or whose ancestor does.
+  const isHiddenByFilter = (nodeId: string) => {
+    const query = filterRef.current?.value.trim() ?? '';
+    return (
+      query !== '' &&
+      ![nodeId, ...getAncestorIds(suite, nodeId)].some((id) =>
+        filter.contains(suite.nodes.get(id)!.label, query),
+      )
+    );
+  };
 
   const focusFailure = (direction: 1 | -1) => {
     const tree = actionsRef.current!;
-    const nodeIds = Array.from(suite.nodes.keys());
+    const nodeIds = suite.nodeIds;
     const current = nodeIds.indexOf(String(tree.getFocusedItemId() ?? selectedItemId));
     const start = current === -1 && direction === -1 ? nodeIds.length : current;
     for (let step = 1; step <= nodeIds.length; step += 1) {
       const nodeId = nodeIds[(start + direction * step + nodeIds.length) % nodeIds.length];
-      if (!isFailedTest(nodeId)) {
-        continue;
-      }
-      getAncestorIds(suite, nodeId).forEach((id) => tree.setItemExpansion(id, true));
-      tree.focusItem(nodeId);
-      // A test the filter hides can't take focus.
-      if (tree.getFocusedItemId() === nodeId) {
+      if (isFailedTest(nodeId) && !isHiddenByFilter(nodeId)) {
+        getAncestorIds(suite, nodeId).forEach((id) => tree.setItemExpansion(id, true));
+        tree.focusItem(nodeId);
         tree.setItemSelection(nodeId, true);
         return;
       }

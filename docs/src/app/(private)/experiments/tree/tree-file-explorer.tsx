@@ -5,7 +5,7 @@ import { Popover } from '@base-ui/react/popover';
 import { Toolbar } from '@base-ui/react/toolbar';
 import { Tree } from '@base-ui/react/tree';
 import { ownerDocument, ownerWindow } from '@base-ui/utils/owner';
-import { activeElement, contains, getTarget } from '@base-ui/utils/shadowDom';
+import { activeElement, closest, contains, getTarget } from '@base-ui/utils/shadowDom';
 import { Store, useStore } from '@base-ui/utils/store';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { visuallyHidden } from '@base-ui/utils/visuallyHidden';
@@ -102,6 +102,9 @@ export default function TreeFileExplorer() {
           store.set('clipboard', null);
         } else {
           pastedId = insertCopies(actions, folderId, actions.getItemModels(ids)).id;
+        }
+        if (folderId != null) {
+          actions.setItemExpansion(folderId, true);
         }
         afterItemsChangeRef.current = () => actions.focusItem(pastedId);
         const folder = folderId == null ? 'the root folder' : describe([folderId]);
@@ -310,7 +313,10 @@ function ExplorerMenu(props: {
   const triggerRef = React.useRef<HTMLDivElement>(null);
 
   const updateTarget = (event: React.SyntheticEvent) => {
-    const row = (getTarget(event.nativeEvent) as Element).closest<HTMLElement>('[role=treeitem]');
+    const row = closest<HTMLElement>(
+      getTarget(event.nativeEvent) as Element | null,
+      '[role=treeitem]',
+    );
     const itemId = row?.dataset.itemId ?? null;
     setTargetId(itemId);
     if (itemId != null) {
@@ -479,8 +485,5 @@ function insertCopies(actions: Actions, parentId: Tree.ItemId | null, files: Fil
       transaction.add(copy, { parentId, index: getSortedIndex(actions, parentId, copy) });
     }
   });
-  if (parentId != null) {
-    actions.setItemExpansion(parentId, true);
-  }
   return copies[0];
 }
