@@ -2,6 +2,7 @@
 import * as React from 'react';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useBaseUiId } from '../../internals/useBaseUiId';
+import { resolveRenderedId } from '../../internals/resolveRenderedId';
 
 export function useFallbackId() {
   const defaultId = useBaseUiId();
@@ -12,16 +13,26 @@ export function useFallbackId() {
 }
 
 export function useRegisterFallbackId(
-  idProp: string | undefined,
+  props: { id?: string | undefined; render?: unknown },
   defaultId: string | undefined,
   setRegisteredId: React.Dispatch<React.SetStateAction<string | null | undefined>>,
 ) {
-  const registeredId = idProp || undefined;
+  const id =
+    resolveRenderedId({ id: props.id || undefined, render: props.render }, defaultId) || undefined;
+  // `null` tells consumers that the rendered element has no id.
+  const registeredId = id === defaultId ? undefined : (id ?? null);
+
   useIsoLayoutEffect(() => {
-    setRegisteredId((currentId) => registeredId ?? (currentId === null ? undefined : currentId));
+    setRegisteredId((currentId) => {
+      if (registeredId !== undefined) {
+        return registeredId;
+      }
+      return currentId === null ? undefined : currentId;
+    });
     return () => {
       setRegisteredId((currentId) => (currentId === registeredId ? null : currentId));
     };
   }, [registeredId, setRegisteredId]);
-  return registeredId ?? defaultId;
+
+  return id;
 }

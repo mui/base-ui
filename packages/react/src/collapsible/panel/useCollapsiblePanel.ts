@@ -92,7 +92,7 @@ export function useCollapsiblePanel<State extends { transitionStatus: Transition
   } = useCollapsibleRootContext();
   const { open, transitionStatus } = collapsibleState;
 
-  const idParam = useRegisterFallbackId(idProp, defaultPanelId, setPanelIdState);
+  const idParam = useRegisterFallbackId(componentProps, defaultPanelId, setPanelIdState);
 
   const panelRef = React.useRef<HTMLDivElement | null>(null);
   const animationTypeRef = React.useRef<AnimationType | null>(null);

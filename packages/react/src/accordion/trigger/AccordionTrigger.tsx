@@ -26,7 +26,7 @@ export const AccordionTrigger = React.forwardRef(function AccordionTrigger(
   forwardedRef: React.ForwardedRef<HTMLElement>,
 ) {
   const { defaultTriggerId, state, setTriggerId } = useAccordionItemContext();
-  const id = useRegisterFallbackId(componentProps.id, defaultTriggerId, setTriggerId);
+  const id = useRegisterFallbackId(componentProps, defaultTriggerId, setTriggerId);
 
   return useCollapsibleTrigger(
     { ...componentProps, id },
