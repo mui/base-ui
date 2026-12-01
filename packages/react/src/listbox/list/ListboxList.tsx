@@ -149,7 +149,6 @@ export const ListboxList = React.forwardRef(function ListboxList(
         // Focus left while the list held it for an item that isn't rendered.
         store.unhighlightItem(event.nativeEvent);
       }
-      store.setActiveIndex(store.getTabStopIndex(), event.nativeEvent);
     },
     onMouseLeave(event) {
       store.hoverItem(null, event.nativeEvent);

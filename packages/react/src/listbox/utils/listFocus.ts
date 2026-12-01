@@ -16,7 +16,7 @@ export interface ListFocusParameters<E> extends ItemReferenceSource {
   /** The position of the item that holds the tab stop. */
   getActiveIndex: () => number | null;
   setActiveIndex: (index: number) => void;
-  /** The item that receives focus when the list does. */
+  /** The item that holds the tab stop by default. */
   getTabStopIndex: () => number;
   /** How many items the list knows from its data, including those that aren't rendered. */
   getDataCount: () => number;
@@ -42,8 +42,9 @@ interface PendingFocus<E> {
  * A virtualized list renders only some of its items. When focus moves to one that isn't rendered,
  * or the focused item stops rendering, the list holds focus in its place and the item takes it
  * once it renders. When items are added, removed or reordered, focus and the tab stop follow the
- * item they were on. When that item is removed, focus stays at its position, and the tab stop
- * falls back to the item that receives focus by default.
+ * focused item. When that item is removed, focus stays at its position. While focus is outside the
+ * list, the tab stop stays on the item that had focus last until the items or the selection
+ * change, which puts it back on the item that holds it by default.
  */
 export class ListFocus<E = Event> {
   declare private readonly parameters: ListFocusParameters<E>;
@@ -191,7 +192,7 @@ export class ListFocus<E = Event> {
 
   /**
    * The rendered items, the data or the selection changed. Keeps the tab stop on an item that
-   * exists: the item that receives focus by default while no item has focus, and the focused item
+   * exists: the item that holds it by default while no item has focus, and the focused item
    * otherwise, wherever it moved to. `getIndex` returns the position of a rendered item's element.
    */
   itemsChanged(getIndex: (element: Element) => number | undefined) {

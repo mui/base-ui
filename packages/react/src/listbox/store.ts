@@ -161,8 +161,8 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
   });
 
   /**
-   * The item that receives focus when the list does: the first selected item, or the first item
-   * when nothing is selected, as the APG listbox pattern describes.
+   * The item that holds the tab stop by default: the first selected item, or the first item when
+   * nothing is selected, as the APG listbox pattern describes.
    */
   getTabStopIndex(): number {
     const { items, value } = this.state;

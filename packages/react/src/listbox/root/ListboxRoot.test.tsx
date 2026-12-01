@@ -661,38 +661,40 @@ describe('<Listbox.Root />', () => {
     });
 
     it.each([
-      { name: 'the selected item', rootProps: { defaultValue: 'a' }, expected: 'a' },
-      { name: 'the first item when nothing is selected', rootProps: {}, expected: 'a' },
+      { name: 'an item is selected', rootProps: { defaultValue: 'a' } },
+      { name: 'nothing is selected', rootProps: {} },
       {
-        name: 'the first selected item with multiple selection',
+        name: 'several items are selected',
         rootProps: { multiple: true, defaultValue: ['d', 'b'] },
-        expected: 'b',
       },
-    ])('returns focus to $name when tabbing back in', async ({ rootProps, expected }) => {
-      const { user } = await render(
-        <div>
-          <Listbox.Root {...(rootProps as Listbox.Root.Props<string, boolean>)}>
-            <Listbox.List>
-              <Listbox.Item value="a">a</Listbox.Item>
-              <Listbox.Item value="b">b</Listbox.Item>
-              <Listbox.Item value="c">c</Listbox.Item>
-              <Listbox.Item value="d">d</Listbox.Item>
-            </Listbox.List>
-          </Listbox.Root>
-          <button>Outside</button>
-        </div>,
-      );
-      const itemC = screen.getByRole('option', { name: 'c' });
+    ])(
+      'returns focus to the last focused item when tabbing back in while $name',
+      async ({ rootProps }) => {
+        const { user } = await render(
+          <div>
+            <Listbox.Root {...(rootProps as Listbox.Root.Props<string, boolean>)}>
+              <Listbox.List>
+                <Listbox.Item value="a">a</Listbox.Item>
+                <Listbox.Item value="b">b</Listbox.Item>
+                <Listbox.Item value="c">c</Listbox.Item>
+                <Listbox.Item value="d">d</Listbox.Item>
+              </Listbox.List>
+            </Listbox.Root>
+            <button>Outside</button>
+          </div>,
+        );
+        const itemC = screen.getByRole('option', { name: 'c' });
 
-      await act(async () => itemC.focus());
-      expect(itemC).toHaveAttribute('tabindex', '0');
+        await act(async () => itemC.focus());
+        expect(itemC).toHaveAttribute('tabindex', '0');
 
-      await user.keyboard('{Tab}');
-      expect(screen.getByRole('button', { name: 'Outside' })).toHaveFocus();
+        await user.keyboard('{Tab}');
+        expect(screen.getByRole('button', { name: 'Outside' })).toHaveFocus();
 
-      await user.keyboard('{Shift>}{Tab}{/Shift}');
-      expect(screen.getByRole('option', { name: expected })).toHaveFocus();
-    });
+        await user.keyboard('{Shift>}{Tab}{/Shift}');
+        expect(itemC).toHaveFocus();
+      },
+    );
   });
 
   describe('hover highlight', () => {
