@@ -1,5 +1,6 @@
 'use client';
 import * as React from 'react';
+import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { PasswordFieldPreview as PasswordField } from '@base-ui/react/password-field';
 import styles from './forms.module.css';
 
@@ -24,7 +25,7 @@ export default function PasswordFieldForms() {
   const id = React.useId();
   const formRef = React.useRef<HTMLFormElement>(null);
   const inputRef = React.useRef<HTMLInputElement>(null);
-  const nextId = React.useRef(0);
+  const nextIdRef = React.useRef(0);
 
   const [name, setName] = React.useState('nickname');
   const [autoComplete, setAutoComplete] = React.useState('current-password');
@@ -37,19 +38,20 @@ export default function PasswordFieldForms() {
   const [readOnInput, setReadOnInput] = React.useState(false);
   const [revealed, setRevealed] = React.useState(defaultRevealed);
   const [log, setLog] = React.useState<LogEntry[]>([]);
+
   // Remounts the field when a setting that only applies on mount changes.
   const fieldKey = `${defaultRevealed}-${controlled}`;
 
-  const addLog = React.useCallback((kind: LogEntry['kind'], text: string) => {
-    nextId.current += 1;
+  const addLog = useStableCallback((kind: LogEntry['kind'], text: string) => {
+    nextIdRef.current += 1;
     const entry = {
-      id: nextId.current,
+      id: nextIdRef.current,
       time: new Date().toLocaleTimeString(undefined, { hour12: false }),
       kind,
       text,
     };
     setLog((entries) => [entry, ...entries].slice(0, 100));
-  }, []);
+  });
 
   // What the browser sees when it builds the form data. `formdata` also fires for
   // `new FormData(form)`, which the "read form data while typing" setting exercises.
@@ -58,6 +60,7 @@ export default function PasswordFieldForms() {
     if (!form) {
       return undefined;
     }
+
     function handleFormData(event: FormDataEvent) {
       const input = inputRef.current;
       // Values are redacted: the log is visible and announced, and the password field's value
@@ -243,7 +246,12 @@ export default function PasswordFieldForms() {
                 <button
                   className={styles.Button}
                   type="button"
-                  onClick={() => formRef.current && new FormData(formRef.current)}
+                  onClick={() => {
+                    if (formRef.current) {
+                      // eslint-disable-next-line no-new
+                      new FormData(formRef.current);
+                    }
+                  }}
                 >
                   new FormData(form)
                 </button>

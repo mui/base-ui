@@ -55,8 +55,8 @@ export const PasswordFieldToggleIndicator = React.forwardRef(function PasswordFi
     enabled: mounted,
     ref: [forwardedRef, indicatorRef],
     state,
-    stateAttributesMapping: transitionStatusMapping,
     props: [{ 'aria-hidden': true }, elementProps],
+    stateAttributesMapping: transitionStatusMapping,
   });
 });
 
@@ -82,7 +82,7 @@ export interface PasswordFieldToggleIndicatorProps extends BaseUIComponentProps<
   /**
    * The password state the indicator renders in.
    * Use `'on'` for the icon shown while the password is revealed (the toggle is pressed), and
-   * `'off'` for the icon shown while it is masked.
+   * `'off'` for the icon shown while it is hidden.
    * When omitted, the indicator always renders.
    */
   match?: 'on' | 'off' | undefined;

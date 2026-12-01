@@ -195,7 +195,7 @@ const FieldRootInner = React.forwardRef(function FieldRootInner(
 
   return (
     <FieldRootContext.Provider value={contextValue}>
-      {/* A field's own controls aren't render elements of a control in an outer field. */}
+      {/* A nested field's controls register with it, not with a control that owns an outer one. */}
       <FieldControlOwnerContext.Provider value={undefined}>
         {element}
       </FieldControlOwnerContext.Provider>

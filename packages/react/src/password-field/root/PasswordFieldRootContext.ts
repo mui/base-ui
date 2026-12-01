@@ -9,30 +9,30 @@ export interface PasswordFieldRootContext {
    */
   state: PasswordFieldRoot.State;
   /**
-   * Toggles the visibility from the latest requested one, running `onRevealedChange` and
-   * respecting cancelation.
+   * Requests a visibility change for the reason: the toggle flips it, a form submit hides it and a
+   * form reset restores the initial visibility. Runs `onRevealedChange` and respects cancellation.
    */
-  toggleRevealed: (event: Event, trigger: Element) => void;
-  /**
-   * Hides the password because the input's form was submitted.
-   */
-  handleFormSubmit: (event: SubmitEvent) => void;
-  /**
-   * Restores the initial visibility because the input's form was reset.
-   */
-  handleFormReset: (event: Event) => void;
+  requestRevealed: (
+    reason: PasswordFieldRoot.ChangeEventReason,
+    event: Event,
+    trigger?: Element,
+  ) => void;
   /**
    * The id the input renders with, used by the toggle's `aria-controls`.
    */
   inputId: string | undefined;
   /**
-   * The id to pass to the input's `Field.Control`, which resolves it against a surrounding Field.
+   * The id the input falls back to: Root's `id`, or a generated one outside a Field. The input's
+   * Field control logic resolves it against a surrounding Field.
    */
-  inputIdProp: string | undefined;
+  fallbackInputId: string | undefined;
   /**
    * Publishes an id set on the input's render element, so `inputId` follows it.
    */
   setRenderedInputId: (id: string | undefined) => void;
+  /**
+   * The native input, which the toggle reads to keep focus on it.
+   */
   inputRef: React.RefObject<HTMLInputElement | null>;
 }
 

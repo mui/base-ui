@@ -12,6 +12,13 @@ function queryDisableScrollbarStyle() {
   );
 }
 
+function queryHideNativeRevealStyle() {
+  const styles = Array.from(document.querySelectorAll('style'));
+  return (
+    styles.find((element) => element.textContent?.includes('.base-ui-hide-native-reveal')) ?? null
+  );
+}
+
 describe('<CSPProvider />', () => {
   const { render } = createRenderer();
 
@@ -58,11 +65,7 @@ describe('<CSPProvider />', () => {
     );
 
     expect(document.querySelector('input')).toHaveClass('base-ui-hide-native-reveal');
-    expect(
-      Array.from(document.querySelectorAll('style')).some((element) =>
-        element.textContent?.includes('.base-ui-hide-native-reveal'),
-      ),
-    ).toBe(false);
+    expect(queryHideNativeRevealStyle()).toBeNull();
   });
 
   it('applies nonce to inline style tags', async () => {
@@ -88,10 +91,8 @@ describe('<CSPProvider />', () => {
       </CSPProvider>,
     );
 
-    const style = Array.from(document.querySelectorAll('style')).find((element) =>
-      element.textContent?.includes('.base-ui-hide-native-reveal'),
-    );
-    expect(style).not.toBe(undefined);
+    const style = queryHideNativeRevealStyle();
+    expect(style).not.toBeNull();
     expect(style).toHaveAttribute('nonce', 'test-nonce');
   });
 

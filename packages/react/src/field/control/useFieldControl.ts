@@ -18,11 +18,12 @@ import { FieldControlOwnerContext } from './FieldControlOwnerContext';
 
 /**
  * The behavior of `Field.Control`: its id, value, dirty, filled, focused and touched state, and
- * validation. Components whose value is a plain text input, such as Input, render their own
- * element with these props so they can add their own state.
+ * validation. Components whose value is a plain text input, such as `PasswordField.Input`, render
+ * their own element with these props so they can add their own state.
  *
  * Rendered as another control's render element, it passes the owner's props through and calls
- * its own `onValueChange`, so the Field sees one control.
+ * its own `onValueChange`, so the Field sees one control. The owner's `value` and
+ * `onValueChange` drive the Field, so set them on the owner.
  */
 export function useFieldControl(componentProps: FieldControl.Props): UseFieldControlReturnValue {
   const {
@@ -108,17 +109,21 @@ export function useFieldControl(componentProps: FieldControl.Props): UseFieldCon
   const setFocused = useSetFieldFocused(disabled, inputRef);
   const enterValidationTimeout = useTimeout();
 
+  const baseProps = {
+    id,
+    disabled,
+    name,
+    autoFocus,
+    ...(isControlled ? { value } : { defaultValue }),
+  };
+
   if (owned) {
     return {
       state: ownerState,
       ref: inputRef,
       props: [
         {
-          id,
-          disabled,
-          name,
-          autoFocus,
-          ...(isControlled ? { value } : { defaultValue }),
+          ...baseProps,
           onChange(event) {
             onValueChange?.(
               event.currentTarget.value,
@@ -133,13 +138,9 @@ export function useFieldControl(componentProps: FieldControl.Props): UseFieldCon
 
   const props: UseFieldControlReturnValue['props'] = [
     {
-      id,
-      disabled,
-      name,
+      ...baseProps,
       ref: validation.inputRef,
       'aria-labelledby': labelId,
-      autoFocus,
-      ...(isControlled ? { value } : { defaultValue }),
       onChange(event) {
         const inputValue = event.currentTarget.value;
         const details = createChangeEventDetails(REASONS.none, event.nativeEvent);

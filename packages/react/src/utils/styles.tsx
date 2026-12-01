@@ -14,8 +14,8 @@ export const styleDisableScrollbar = {
 const HIDE_NATIVE_REVEAL_CLASS_NAME = 'base-ui-hide-native-reveal';
 
 /**
- * Hides the reveal button that Edge and Chromium on Windows add to password inputs, for inputs
- * whose visibility a component controls.
+ * Hides the reveal button that Edge adds to password inputs, for inputs whose visibility a
+ * component controls.
  */
 export const styleHideNativeReveal = {
   className: HIDE_NATIVE_REVEAL_CLASS_NAME,

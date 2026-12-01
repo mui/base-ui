@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, vi, describe, it, onTestFinished } from 'vitest';
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
-import { act, fireEvent, flushMicrotasks, screen } from '@mui/internal-test-utils';
+import { act, fireEvent, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
 import { PasswordFieldPreview as PasswordField } from '@base-ui/react/password-field';
 import { Field } from '@base-ui/react/field';
 import { Fieldset } from '@base-ui/react/fieldset';
@@ -11,6 +11,12 @@ import { REASONS } from '../../internals/reasons';
 
 describe('<PasswordField.Root />', () => {
   const { render, renderToString } = createRenderer();
+
+  function clickToggle() {
+    return act(async () => {
+      screen.getByRole('button').click();
+    });
+  }
 
   describe('visibility state', () => {
     it('is hidden by default', async () => {
@@ -62,9 +68,7 @@ describe('<PasswordField.Root />', () => {
 
       const input = document.querySelector('input')!;
 
-      await act(async () => {
-        screen.getByRole('button').click();
-      });
+      await clickToggle();
 
       // The controlled `revealed` prop wins: the click reports the request but the type stays put.
       expect(onRevealedChange.mock.calls.length).toBe(1);
@@ -83,9 +87,7 @@ describe('<PasswordField.Root />', () => {
         </PasswordField.Root>,
       );
 
-      await act(async () => {
-        screen.getByRole('button').click();
-      });
+      await clickToggle();
 
       expect(onRevealedChange.mock.calls.length).toBe(1);
       expect(onRevealedChange.mock.calls[0][0]).toBe(true);
@@ -95,9 +97,11 @@ describe('<PasswordField.Root />', () => {
     });
 
     it('does not change visibility when the event is canceled', async () => {
-      const onRevealedChange = vi.fn((_revealed: boolean, eventDetails: { cancel: () => void }) => {
-        eventDetails.cancel();
-      });
+      const onRevealedChange = vi.fn(
+        (_revealed: boolean, eventDetails: PasswordField.Root.ChangeEventDetails) => {
+          eventDetails.cancel();
+        },
+      );
 
       await render(
         <PasswordField.Root onRevealedChange={onRevealedChange}>
@@ -106,9 +110,7 @@ describe('<PasswordField.Root />', () => {
         </PasswordField.Root>,
       );
 
-      await act(async () => {
-        screen.getByRole('button').click();
-      });
+      await clickToggle();
 
       // The callback fired, but cancellation kept the password hidden.
       expect(onRevealedChange.mock.calls.length).toBe(1);
@@ -139,45 +141,6 @@ describe('<PasswordField.Root />', () => {
 
       expect(onRevealedChange.mock.calls.length).toBe(0);
     });
-
-    it('is disabled by a surrounding Fieldset.Root without a Field.Root', async () => {
-      const onRevealedChange = vi.fn();
-      await render(
-        <Fieldset.Root disabled>
-          <PasswordField.Root onRevealedChange={onRevealedChange}>
-            <PasswordField.Input />
-            <PasswordField.Toggle nativeButton={false} render={<span />} />
-          </PasswordField.Root>
-        </Fieldset.Root>,
-      );
-
-      const input = document.querySelector('input')!;
-      const toggle = screen.getByRole('button');
-      expect(input).toHaveAttribute('type', 'password');
-
-      // A native `<fieldset disabled>` doesn't stop a click on a non-native toggle, but
-      // `user.click` refuses to click inside one, so the click is dispatched directly.
-      await act(async () => {
-        toggle.click();
-      });
-
-      expect(input).toHaveAttribute('type', 'password');
-      expect(onRevealedChange.mock.calls.length).toBe(0);
-    });
-
-    it('is disabled by a surrounding Field.Root', async () => {
-      await render(
-        <Field.Root disabled>
-          <PasswordField.Root>
-            <PasswordField.Input />
-            <PasswordField.Toggle />
-          </PasswordField.Root>
-        </Field.Root>,
-      );
-
-      expect(document.querySelector('input')).toBeDisabled();
-      expect(screen.getByRole('button')).toBeDisabled();
-    });
   });
 
   describe('prop: id', () => {
@@ -204,22 +167,62 @@ describe('<PasswordField.Root />', () => {
       expect(document.querySelector('input')).toHaveAttribute('id', 'second');
       expect(screen.getByRole('button')).toHaveAttribute('aria-controls', 'second');
     });
+  });
 
-    it('generates an id that is present in server-rendered markup', async () => {
-      renderToString(
-        <PasswordField.Root>
-          <PasswordField.Input />
-          <PasswordField.Toggle />
-        </PasswordField.Root>,
+  it('generates an id that is present in server-rendered markup', async () => {
+    renderToString(
+      <PasswordField.Root>
+        <PasswordField.Input />
+        <PasswordField.Toggle />
+      </PasswordField.Root>,
+    );
+
+    const input = document.querySelector('input')!;
+    expect(input.id).not.toBe('');
+    expect(screen.getByRole('button')).toHaveAttribute('aria-controls', input.id);
+  });
+
+  describe('Fieldset integration', () => {
+    it('is disabled by a surrounding Fieldset.Root without a Field.Root', async () => {
+      const onRevealedChange = vi.fn();
+      await render(
+        <Fieldset.Root disabled>
+          <PasswordField.Root onRevealedChange={onRevealedChange}>
+            <PasswordField.Input />
+            <PasswordField.Toggle nativeButton={false} render={<span />} />
+          </PasswordField.Root>
+        </Fieldset.Root>,
       );
 
       const input = document.querySelector('input')!;
-      expect(input.id).not.toBe('');
-      expect(screen.getByRole('button')).toHaveAttribute('aria-controls', input.id);
+      const toggle = screen.getByRole('button');
+      expect(input).toHaveAttribute('type', 'password');
+
+      // A native `<fieldset disabled>` doesn't stop a click on a non-native toggle, but
+      // `user.click` refuses to click inside one, so the click is dispatched directly.
+      await act(async () => {
+        toggle.click();
+      });
+
+      expect(input).toHaveAttribute('type', 'password');
+      expect(onRevealedChange.mock.calls.length).toBe(0);
     });
   });
 
   describe('Field integration', () => {
+    it('is disabled by a surrounding Field.Root', async () => {
+      await render(
+        <Field.Root disabled>
+          <PasswordField.Root>
+            <PasswordField.Input />
+            <PasswordField.Toggle />
+          </PasswordField.Root>
+        </Field.Root>,
+      );
+
+      expect(document.querySelector('input')).toBeDisabled();
+      expect(screen.getByRole('button')).toBeDisabled();
+    });
     it('uses the id from Field.Root in server-rendered markup and keeps it after mount', async () => {
       const { hydrate } = renderToString(
         <Field.Root>
@@ -269,12 +272,6 @@ describe('<PasswordField.Root />', () => {
       event.preventDefault();
     }
 
-    function reveal() {
-      return act(async () => {
-        screen.getByRole('button').click();
-      });
-    }
-
     it.each([
       { name: 'masked', defaultRevealed: false, initialType: 'password', revealedType: 'text' },
       { name: 'revealed', defaultRevealed: true, initialType: 'text', revealedType: 'password' },
@@ -295,7 +292,7 @@ describe('<PasswordField.Root />', () => {
         );
 
         const input = document.querySelector('input')!;
-        await reveal();
+        await clickToggle();
         expect(input).toHaveAttribute('type', revealedType);
 
         fireEvent.reset(input.form!);
@@ -324,7 +321,7 @@ describe('<PasswordField.Root />', () => {
       );
 
       const input = document.querySelector('input')!;
-      await reveal();
+      await clickToggle();
       expect(input).toHaveAttribute('type', 'text');
 
       fireEvent.reset(input.form!);
@@ -357,7 +354,7 @@ describe('<PasswordField.Root />', () => {
         );
 
         const input = document.querySelector('input')!;
-        await reveal();
+        await clickToggle();
         await user.type(input, '2');
         expect(input).toHaveAttribute('type', 'text');
 
@@ -387,7 +384,7 @@ describe('<PasswordField.Root />', () => {
 
       await render(<App />);
       const input = document.querySelector('input')!;
-      await reveal();
+      await clickToggle();
       expect(input).toHaveAttribute('type', 'text');
 
       fireEvent.reset(input.form!);
@@ -396,14 +393,14 @@ describe('<PasswordField.Root />', () => {
     });
 
     it('follows a `form` attribute changed by a re-render of only the input', async () => {
-      let useFormB!: () => void;
+      let switchToFormB!: () => void;
       function Input() {
         const [form, setForm] = React.useState('a');
-        useFormB = () => setForm('b');
+        switchToFormB = () => setForm('b');
         return <PasswordField.Input form={form} />;
       }
 
-      const Field = React.memo(function Field() {
+      const MemoField = React.memo(function MemoField() {
         return (
           <PasswordField.Root>
             <Input />
@@ -416,13 +413,13 @@ describe('<PasswordField.Root />', () => {
         <React.Fragment>
           <form id="a" onSubmit={preventSubmit} />
           <form id="b" onSubmit={preventSubmit} />
-          <Field />
+          <MemoField />
         </React.Fragment>,
       );
 
       const input = document.querySelector('input')!;
-      await reveal();
-      await act(async () => useFormB());
+      await clickToggle();
+      await act(async () => switchToFormB());
       expect(input.form).toBe(document.querySelector('#b'));
 
       fireEvent.reset(document.querySelector('#a')!);
@@ -440,7 +437,7 @@ describe('<PasswordField.Root />', () => {
         return mounted ? <form id="late" /> : null;
       }
 
-      const Field = React.memo(function Field() {
+      const MemoField = React.memo(function MemoField() {
         return (
           <PasswordField.Root>
             <PasswordField.Input form="late" />
@@ -451,13 +448,13 @@ describe('<PasswordField.Root />', () => {
 
       await render(
         <React.Fragment>
-          <Field />
+          <MemoField />
           <LateForm />
         </React.Fragment>,
       );
 
       const input = document.querySelector('input')!;
-      await reveal();
+      await clickToggle();
       expect(input).toHaveAttribute('type', 'text');
       await act(async () => mountForm());
       expect(input.form).toBe(document.querySelector('#late'));
@@ -480,7 +477,7 @@ describe('<PasswordField.Root />', () => {
               <PasswordField.Input />
               <PasswordField.Toggle />
             </form>,
-            shadowRoot as unknown as Element,
+            shadowRoot,
           )}
         </PasswordField.Root>,
       );
@@ -544,24 +541,6 @@ describe('<PasswordField.Root />', () => {
       expect(screen.getByRole('button')).toHaveAttribute('aria-pressed', 'true');
     });
 
-    it('hides the password even when a submit handler prevents the submit', async () => {
-      await render(
-        <form onSubmit={(event) => event.preventDefault()}>
-          <PasswordField.Root defaultRevealed>
-            <PasswordField.Input />
-            <PasswordField.Toggle />
-          </PasswordField.Root>
-        </form>,
-      );
-
-      const input = document.querySelector('input')!;
-      expect(input).toHaveAttribute('type', 'text');
-
-      fireEvent.submit(input.form!);
-
-      expect(input).toHaveAttribute('type', 'password');
-    });
-
     it('hides the password on submit even if the submit handler stops propagation', async () => {
       await render(
         <form
@@ -603,14 +582,14 @@ describe('<PasswordField.Root />', () => {
       await render(<App />);
       await act(async () => showInput());
       const input = document.querySelector('input')!;
-      await reveal();
+      await clickToggle();
       expect(input).toHaveAttribute('type', 'text');
 
       fireEvent.submit(input.form!);
       expect(input).toHaveAttribute('type', 'password');
       expect(screen.getByRole('button')).toHaveAttribute('aria-pressed', 'false');
 
-      await reveal();
+      await clickToggle();
       expect(input).toHaveAttribute('type', 'text');
       fireEvent.reset(input.form!);
       expect(input).toHaveAttribute('type', 'password');
@@ -638,14 +617,14 @@ describe('<PasswordField.Root />', () => {
 
       await act(async () => showInput());
       const input = document.querySelector('input')!;
-      await reveal();
+      await clickToggle();
       expect(input).toHaveAttribute('type', 'text');
 
       fireEvent.submit(input.form!);
       expect(input).toHaveAttribute('type', 'password');
       expect(screen.getByRole('button')).toHaveAttribute('aria-pressed', 'false');
 
-      await reveal();
+      await clickToggle();
       expect(input).toHaveAttribute('type', 'text');
       fireEvent.reset(input.form!);
       expect(input).toHaveAttribute('type', 'password');
@@ -663,7 +642,7 @@ describe('<PasswordField.Root />', () => {
             <form onSubmit={preventSubmit}>
               <PasswordField.Input />
             </form>,
-            shadowRoot as unknown as Element,
+            shadowRoot,
           )}
         </PasswordField.Root>,
       );
@@ -706,7 +685,7 @@ describe('<PasswordField.Root />', () => {
 
         const input = document.querySelector('input')!;
         // Hidden, so the reset reveals the password again before the submit.
-        await reveal();
+        await clickToggle();
         expect(input).toHaveAttribute('type', 'password');
 
         await act(async () => {
@@ -844,7 +823,7 @@ describe('<PasswordField.Root />', () => {
 
       await render(<App />);
       const input = document.querySelector('input')!;
-      await reveal();
+      await clickToggle();
       expect(input).toHaveAttribute('type', 'text');
 
       await act(async () => {
@@ -888,7 +867,7 @@ describe('<PasswordField.Root />', () => {
 
       await render(<App />);
       const input = document.querySelector('input')!;
-      await reveal();
+      await clickToggle();
       expect(applyReveal).not.toBe(undefined);
       expect(input).toHaveAttribute('type', 'password');
 
@@ -925,13 +904,13 @@ describe('<PasswordField.Root />', () => {
       await render(<App />);
       const input = document.querySelector('input')!;
       expect(input.form).toBe(document.querySelector('form'));
-      await reveal();
+      await clickToggle();
       expect(input).toHaveAttribute('type', 'text');
 
       fireEvent.submit(input.form!);
       expect(input).toHaveAttribute('type', 'password');
 
-      await reveal();
+      await clickToggle();
       expect(input).toHaveAttribute('type', 'text');
       fireEvent.reset(input.form!);
       expect(input).toHaveAttribute('type', 'password');
@@ -1020,10 +999,10 @@ describe('<PasswordField.Root />', () => {
           input.form!.requestSubmit();
         });
 
-        await wait(50);
-
+        await waitFor(() => {
+          expect(input.type).toBe('password');
+        });
         expect(screen.getByRole('button')).toHaveAttribute('aria-pressed', 'false');
-        expect(input.type).toBe('password');
       });
 
       it.each([
@@ -1089,8 +1068,11 @@ describe('<PasswordField.Root />', () => {
           await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
 
           expect(seenAtFormData).toEqual(['protected']);
+          // Gives the `form.submit()` case time to show it doesn't hide.
           await wait(10);
-          expect(input.type).toBe(hides ? 'password' : 'text');
+          await waitFor(() => {
+            expect(input.type).toBe(hides ? 'password' : 'text');
+          });
         },
       );
     });

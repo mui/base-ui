@@ -2,9 +2,9 @@
 import * as React from 'react';
 import { useRenderElement } from '../../internals/useRenderElement';
 import type { BaseUIComponentProps } from '../../internals/types';
+import { fieldValidityMapping } from '../../internals/field-constants/constants';
 import type { PasswordFieldRoot } from '../root/PasswordFieldRoot';
 import { usePasswordFieldRootContext } from '../root/PasswordFieldRootContext';
-import { fieldValidityMapping } from '../../internals/field-constants/constants';
 
 /**
  * Groups the password input and its visibility toggle.

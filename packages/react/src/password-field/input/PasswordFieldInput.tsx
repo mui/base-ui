@@ -9,6 +9,7 @@ import { useFieldControl } from '../../field/control/useFieldControl';
 import { FieldControlOwnerContext } from '../../field/control/FieldControlOwnerContext';
 import { fieldValidityMapping } from '../../internals/field-constants/constants';
 import { useRenderElement } from '../../internals/useRenderElement';
+import { REASONS } from '../../internals/reasons';
 import { useRenderedId } from '../../internals/resolveRenderedId';
 import { styleHideNativeReveal } from '../../utils/styles';
 import { useCSPContext } from '../../internals/csp-context/CSPContext';
@@ -33,20 +34,12 @@ export const PasswordFieldInput = React.forwardRef(function PasswordFieldInput(
   componentProps: PasswordFieldInput.Props,
   forwardedRef: React.ForwardedRef<HTMLInputElement>,
 ) {
-  const {
-    id: idProp,
-    disabled: disabledProp = false,
-    render,
-    className,
-    style,
-    ...elementProps
-  } = componentProps;
+  const { id: idProp, render, className, style, ...elementProps } = componentProps;
 
   const {
-    state: { revealed, disabled: rootDisabled },
-    handleFormSubmit,
-    handleFormReset,
-    inputIdProp,
+    state: { revealed, disabled },
+    requestRevealed,
+    fallbackInputId,
     setRenderedInputId,
     inputRef,
   } = usePasswordFieldRootContext();
@@ -57,17 +50,12 @@ export const PasswordFieldInput = React.forwardRef(function PasswordFieldInput(
   // `aria-controls` follows it once mounted.
   const [id, registerIdRef] = useRenderedId(
     { id: idProp, render },
-    inputIdProp,
+    fallbackInputId,
     setRenderedInputId,
   );
 
-  const control = useFieldControl({
-    ...elementProps,
-    // `id` resolves through the Root so the toggle's `aria-controls` and a Field's label follow
-    // the input's id.
-    id,
-    disabled: rootDisabled || disabledProp,
-  });
+  // The Root owns `disabled`, so the input and the toggle share it.
+  const control = useFieldControl({ ...elementProps, id, disabled });
 
   // A field that starts revealed mounts as `type="password"` and switches to text once mounted.
   // WebKit, Blink and Gecko all remember that a field has been a password field and keep
@@ -82,23 +70,16 @@ export const PasswordFieldInput = React.forwardRef(function PasswordFieldInput(
   const lastInputRef = React.useRef<HTMLInputElement | null>(null);
 
   // The input's form is read when the events fire, so a late or changed form owner is followed.
-  const handleSubmit = useStableCallback((event: Event) => {
+  const handleFormEvent = useStableCallback((event: Event) => {
     const input = inputRef.current;
     if (input && event.target === input.form) {
-      handleFormSubmit(event as SubmitEvent);
+      requestRevealed(event.type === 'submit' ? REASONS.formSubmit : REASONS.formReset, event);
     }
   });
 
-  const handleReset = useStableCallback((event: Event) => {
-    const input = inputRef.current;
-    if (input && event.target === input.form) {
-      handleFormReset(event);
-    }
-  });
-
-  // Subscribes whenever a native input is attached, so one rendered after the Root, or later by
-  // a render element, is covered too. The merged ref calls the cleanup when the input detaches.
-  const subscribeRef = React.useCallback(
+  // Runs whenever a native input is attached, so one rendered after the Root, or later by a
+  // render element, is covered too. The merged ref calls the cleanup when the input detaches.
+  const handleInputRef = React.useCallback(
     (input: HTMLInputElement | null) => {
       if (!input) {
         return undefined;
@@ -115,11 +96,9 @@ export const PasswordFieldInput = React.forwardRef(function PasswordFieldInput(
       lastInputRef.current = input;
       setMaskedForMount(false);
 
-      // The capture listeners run before any form handler can stop the event's propagation.
-      // `submit` and `reset` don't leave a shadow root, so a listener is added to the input's
-      // shadow root as well as to its document. The document's listener also covers an input
-      // that is moved into its form after it attaches, such as one in a portal container that
-      // a parent inserts later.
+      // Capture listeners run before a form handler can stop propagation. `submit` and `reset`
+      // don't leave a shadow root, so the input's shadow root is listened to as well as its
+      // document, which also covers an input moved into its form after it attaches.
       const doc = ownerDocument(input);
       const rootNode = input.getRootNode();
       const targets: Array<Document | ShadowRoot> = isShadowRoot(rootNode)
@@ -128,18 +107,18 @@ export const PasswordFieldInput = React.forwardRef(function PasswordFieldInput(
 
       return mergeCleanups(
         ...targets.flatMap((target) => [
-          addEventListener(target, 'reset', handleReset, true),
-          addEventListener(target, 'submit', handleSubmit, true),
+          addEventListener(target, 'reset', handleFormEvent, true),
+          addEventListener(target, 'submit', handleFormEvent, true),
         ]),
       );
     },
-    [handleReset, handleSubmit],
+    [handleFormEvent],
   );
 
   const state: PasswordFieldInput.State = { ...control.state, revealed };
 
   const element = useRenderElement('input', componentProps, {
-    ref: [forwardedRef, inputRef, registerIdRef, subscribeRef, control.ref],
+    ref: [forwardedRef, inputRef, registerIdRef, handleInputRef, control.ref],
     state,
     props: [
       // Password-friendly defaults; consumer props override them.
@@ -152,9 +131,9 @@ export const PasswordFieldInput = React.forwardRef(function PasswordFieldInput(
       ...control.props,
       // Hides the browser's own reveal button, through the style rendered below.
       { className: styleHideNativeReveal.className },
-      // The Root owns `type`, so a spread `type` can't break switching. A render element's `type`
-      // still wins, like any of its props. While revealed, `autocomplete` is off, which keeps the
-      // value out of autofill history whatever the submission path.
+      // The input owns `type`, so a spread `type` can't break switching. While revealed,
+      // `autocomplete` is off, which keeps the value out of autofill history whatever the
+      // submission path.
       showsText ? { type: 'text', autoComplete: 'off' } : { type: 'password' },
     ],
     stateAttributesMapping: fieldValidityMapping,
@@ -180,20 +159,15 @@ export interface PasswordFieldInputState extends InputState {
 
 export interface PasswordFieldInputProps
   extends
-    Omit<InputProps, 'type' | 'className' | 'style' | 'render'>,
+    Omit<InputProps, 'type' | 'disabled' | 'className' | 'style' | 'render'>,
     Pick<BaseUIComponentProps<'input', PasswordFieldInputState>, 'className' | 'style' | 'render'> {
   /**
    * The id of the input element.
-   * The toggle's `aria-controls` follows it once the input mounts. To include it in
-   * server-rendered markup, set `id` on `PasswordField.Root` instead.
+   * The toggle's `aria-controls` follows it once the input mounts. To point it at the input in
+   * server-rendered markup, set `id` on `PasswordField.Root` instead. Inside a Field, the Field's
+   * id is used until hydration.
    */
   id?: string | undefined;
-  /**
-   * Whether the input should ignore user interaction.
-   * Use the `disabled` prop on `PasswordField.Root` to disable the toggle as well.
-   * @default false
-   */
-  disabled?: boolean | undefined;
   /**
    * The browser autofill hint for the input.
    * Use `'new-password'` on sign-up or change-password forms so browsers and password managers

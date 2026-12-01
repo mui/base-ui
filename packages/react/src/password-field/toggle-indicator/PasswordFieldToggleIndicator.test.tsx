@@ -1,4 +1,4 @@
-import { expect, describe, it, afterEach, vi } from 'vitest';
+import { expect, describe, it, vi } from 'vitest';
 import * as React from 'react';
 import { fireEvent, reactMajor, screen, waitFor } from '@mui/internal-test-utils';
 import { PasswordFieldPreview as PasswordField } from '@base-ui/react/password-field';
@@ -60,22 +60,41 @@ describe('<PasswordField.ToggleIndicator />', () => {
     { name: 'its toggle is disabled', rootDisabled: false, toggleDisabled: true, disabled: true },
     { name: 'the root is disabled', rootDisabled: true, toggleDisabled: false, disabled: true },
     { name: 'neither is disabled', rootDisabled: false, toggleDisabled: false, disabled: false },
-  ])('has data-disabled when $name', async ({ rootDisabled, toggleDisabled, disabled }) => {
-    await render(
-      <PasswordField.Root disabled={rootDisabled}>
-        <PasswordField.Toggle disabled={toggleDisabled}>
-          <PasswordField.ToggleIndicator
-            data-testid="indicator"
-            className={(state) => (state.disabled ? 'disabled' : 'enabled')}
-          />
-        </PasswordField.Toggle>
-      </PasswordField.Root>,
-    );
+  ])(
+    'reflects the disabled state when $name',
+    async ({ rootDisabled, toggleDisabled, disabled }) => {
+      await render(
+        <PasswordField.Root disabled={rootDisabled}>
+          <PasswordField.Toggle disabled={toggleDisabled}>
+            <PasswordField.ToggleIndicator
+              data-testid="indicator"
+              className={(state) => (state.disabled ? 'disabled' : 'enabled')}
+            />
+          </PasswordField.Toggle>
+        </PasswordField.Root>,
+      );
 
-    const indicator = screen.getByTestId('indicator');
-    expect(indicator.hasAttribute('data-disabled')).toBe(disabled);
-    expect(indicator).toHaveClass(disabled ? 'disabled' : 'enabled');
-  });
+      const indicator = screen.getByTestId('indicator');
+      expect(indicator.hasAttribute('data-disabled')).toBe(disabled);
+      expect(indicator).toHaveClass(disabled ? 'disabled' : 'enabled');
+    },
+  );
+
+  it.each([
+    { name: 'disabled', rootDisabled: true },
+    { name: 'enabled', rootDisabled: false },
+  ])(
+    "follows the root's disabled state outside a toggle when the root is $name",
+    async ({ rootDisabled }) => {
+      await render(
+        <PasswordField.Root disabled={rootDisabled}>
+          <PasswordField.ToggleIndicator data-testid="indicator" />
+        </PasswordField.Root>,
+      );
+
+      expect(screen.getByTestId('indicator').hasAttribute('data-disabled')).toBe(rootDisabled);
+    },
+  );
 
   describe('prop: match', () => {
     it.each([
@@ -127,10 +146,6 @@ describe('<PasswordField.ToggleIndicator />', () => {
   });
 
   describe.skipIf(isJSDOM)('animations', () => {
-    afterEach(() => {
-      globalThis.BASE_UI_ANIMATIONS_DISABLED = true;
-    });
-
     it('applies data-starting-style when mounting', async () => {
       globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
 

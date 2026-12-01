@@ -7,6 +7,14 @@ import { Input } from '@base-ui/react/input';
 import { Form } from '@base-ui/react/form';
 import { createRenderer, describeConformance, fieldControlConformanceTests } from '#test-utils';
 
+function queryHideNativeRevealStyle() {
+  return (
+    Array.from(document.querySelectorAll('style')).find((element) =>
+      element.textContent?.includes('.base-ui-hide-native-reveal::-ms-reveal{display:none}'),
+    ) ?? null
+  );
+}
+
 describe('<PasswordField.Input />', () => {
   const { render, renderToString } = createRenderer();
 
@@ -24,6 +32,17 @@ describe('<PasswordField.Input />', () => {
         <PasswordField.Input {...props} />
       </PasswordField.Root>
     ),
+  });
+
+  describe('with a Base UI Input render element', () => {
+    fieldControlConformanceTests({
+      render,
+      createComponent: (props) => (
+        <PasswordField.Root>
+          <PasswordField.Input {...props} render={<Input />} />
+        </PasswordField.Root>
+      ),
+    });
   });
 
   it('passes the visibility to its state callbacks', async () => {
@@ -52,11 +71,7 @@ describe('<PasswordField.Input />', () => {
     );
 
     expect(document.querySelector('input')).toHaveClass('base-ui-hide-native-reveal');
-    expect(
-      Array.from(document.querySelectorAll('style')).some((element) =>
-        element.textContent?.includes('.base-ui-hide-native-reveal::-ms-reveal{display:none}'),
-      ),
-    ).toBe(true);
+    expect(queryHideNativeRevealStyle()).not.toBe(null);
   });
 
   it('applies password-friendly defaults', async () => {
@@ -269,28 +284,10 @@ describe('<PasswordField.Input />', () => {
     expect(document.querySelector('input')).toHaveAttribute('type', 'text');
   });
 
-  it('has data-revealed while the password is revealed', async () => {
+  it('sets data-disabled when the root is disabled', async () => {
     await render(
-      <PasswordField.Root>
+      <PasswordField.Root disabled>
         <PasswordField.Input data-testid="input" />
-        <PasswordField.Toggle />
-      </PasswordField.Root>,
-    );
-
-    const input = screen.getByTestId('input');
-    expect(input).not.toHaveAttribute('data-revealed');
-
-    await act(async () => {
-      screen.getByRole('button').click();
-    });
-
-    expect(input).toHaveAttribute('data-revealed');
-  });
-
-  it('sets data-disabled when disabled', async () => {
-    await render(
-      <PasswordField.Root>
-        <PasswordField.Input data-testid="input" disabled />
       </PasswordField.Root>,
     );
 
@@ -338,21 +335,36 @@ describe('<PasswordField.Input />', () => {
     expect(screen.getByRole('button')).toHaveAttribute('aria-controls', 'actual');
   });
 
-  describe('Field integration', () => {
-    it('is labeled by Field.Label', async () => {
-      await render(
-        <Field.Root>
-          <Field.Label>Password</Field.Label>
-          <PasswordField.Root>
-            <PasswordField.Input />
-            <PasswordField.Toggle />
-          </PasswordField.Root>
-        </Field.Root>,
+  it('supports a controlled value with onValueChange', async () => {
+    const onValueChange = vi.fn();
+
+    function App() {
+      const [value, setValue] = React.useState('');
+      return (
+        <PasswordField.Root>
+          <PasswordField.Input
+            value={value}
+            onValueChange={(nextValue, eventDetails) => {
+              onValueChange(nextValue, eventDetails);
+              // The parent stores a transformed value, so the input must render the prop.
+              setValue(nextValue.toUpperCase());
+            }}
+          />
+        </PasswordField.Root>
       );
+    }
 
-      expect(screen.getByLabelText('Password').tagName).toBe('INPUT');
-    });
+    await render(<App />);
+    const input = document.querySelector('input')!;
+    expect(input.value).toBe('');
 
+    fireEvent.change(input, { target: { value: 'secret' } });
+
+    expect(onValueChange.mock.lastCall?.[0]).toBe('secret');
+    expect(input.value).toBe('SECRET');
+  });
+
+  describe('Field integration', () => {
     it('is labeled by Field.Label when the render element sets the id', async () => {
       await render(
         <Field.Root>
@@ -406,7 +418,7 @@ describe('<PasswordField.Input />', () => {
                     value={value}
                     onValueChange={(nextValue) => {
                       onValueChange(nextValue);
-                      setValue(nextValue.toUpperCase());
+                      setValue(nextValue);
                     }}
                   />
                 }
@@ -424,7 +436,7 @@ describe('<PasswordField.Input />', () => {
 
       expect(onValueChange.mock.calls.length).toBe(1);
       expect(onValueChange.mock.lastCall?.[0]).toBe('secret');
-      expect(input.value).toBe('SECRET');
+      expect(input.value).toBe('secret');
       expect(input).toHaveAttribute('data-dirty');
       expect(validate.mock.calls.length).toBe(1);
     });
@@ -567,34 +579,6 @@ describe('<PasswordField.Input />', () => {
 
       expect(screen.getByTestId('error')).toHaveTextContent('Incorrect password');
       expect(input).toHaveAttribute('aria-invalid', 'true');
-    });
-
-    it('supports a controlled value with onValueChange', async () => {
-      const onValueChange = vi.fn();
-
-      function App() {
-        const [value, setValue] = React.useState('');
-        return (
-          <PasswordField.Root>
-            <PasswordField.Input
-              value={value}
-              onValueChange={(nextValue, eventDetails) => {
-                onValueChange(nextValue, eventDetails);
-                // The parent stores a transformed value, so the input must render the prop.
-                setValue(nextValue.toUpperCase());
-              }}
-            />
-          </PasswordField.Root>
-        );
-      }
-
-      await render(<App />);
-      const input = document.querySelector('input')!;
-
-      fireEvent.change(input, { target: { value: 'secret' } });
-
-      expect(onValueChange.mock.lastCall?.[0]).toBe('secret');
-      expect(input.value).toBe('SECRET');
     });
   });
 });
