@@ -1,0 +1,70 @@
+import { expect, vi, describe, it } from 'vitest';
+import { Menu } from '@base-ui/react/menu';
+import { screen, waitFor } from '@mui/internal-test-utils';
+import { createRenderer } from '#test-utils';
+
+vi.mock('@base-ui/utils/safeReact', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@base-ui/utils/safeReact')>();
+
+  return {
+    SafeReact: {
+      ...original.SafeReact,
+      useId: undefined,
+    },
+  };
+});
+
+// The id fallback assigns the id after the first commit, which must not remount the trigger.
+describe('<Menu.Trigger /> with the React 17 id fallback', () => {
+  const { render, renderToString } = createRenderer();
+
+  function TestMenu() {
+    return (
+      <Menu.Root>
+        <Menu.Trigger openOnHover delay={0}>
+          Actions
+        </Menu.Trigger>
+        <Menu.Portal>
+          <Menu.Positioner>
+            <Menu.Popup>
+              <Menu.Item>Rename</Menu.Item>
+            </Menu.Popup>
+          </Menu.Positioner>
+        </Menu.Portal>
+      </Menu.Root>
+    );
+  }
+
+  it('opens on hover', async () => {
+    const { user } = await render(<TestMenu />);
+
+    const trigger = screen.getByRole('button', { name: 'Actions' });
+    expect(trigger.id).toMatch(/^base-ui-\d+$/);
+    expect(screen.queryByRole('menu')).toBe(null);
+
+    await user.hover(trigger);
+
+    await waitFor(() => {
+      expect(screen.queryByRole('menu')).not.toBe(null);
+    });
+  });
+
+  it('opens on hover after hydration', async () => {
+    const { hydrate } = renderToString(<TestMenu />);
+
+    expect(screen.getByRole('button', { name: 'Actions' })).not.toHaveAttribute('id');
+
+    const { user } = hydrate();
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Actions' }).id).toMatch(/^base-ui-\d+$/);
+    });
+    expect(screen.queryByRole('menu')).toBe(null);
+
+    await user.hover(screen.getByRole('button', { name: 'Actions' }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('menu')).not.toBe(null);
+    });
+  });
+});
