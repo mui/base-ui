@@ -7,6 +7,7 @@ import { useTransitionStatus } from '../../internals/useTransitionStatus';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
 import { transitionStatusMapping } from '../../internals/stateAttributesMapping';
 import { usePasswordFieldRootContext } from '../root/PasswordFieldRootContext';
+import { PasswordFieldToggleContext } from '../toggle/PasswordFieldToggleContext';
 
 /**
  * Indicates whether the password is revealed or hidden.
@@ -21,8 +22,11 @@ export const PasswordFieldToggleIndicator = React.forwardRef(function PasswordFi
   const { match, render, className, style, ...elementProps } = componentProps;
 
   const {
-    state: { revealed, disabled },
+    state: { revealed, disabled: rootDisabled },
   } = usePasswordFieldRootContext();
+
+  // Inside a toggle, the indicator follows the toggle's own `disabled` prop too.
+  const disabled = React.useContext(PasswordFieldToggleContext) ?? rootDisabled;
 
   // Without `match`, the indicator always renders and reflects the state through `data-revealed`.
   const rendered = match === undefined || (match === 'on') === revealed;
@@ -62,7 +66,7 @@ export interface PasswordFieldToggleIndicatorState {
    */
   revealed: boolean;
   /**
-   * Whether the field should ignore user interaction.
+   * Whether the toggle should ignore user interaction.
    */
   disabled: boolean;
   /**

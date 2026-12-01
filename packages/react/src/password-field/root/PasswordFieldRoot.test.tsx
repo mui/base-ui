@@ -5,6 +5,7 @@ import { act, fireEvent, flushMicrotasks, screen } from '@mui/internal-test-util
 import { PasswordFieldPreview as PasswordField } from '@base-ui/react/password-field';
 import { Field } from '@base-ui/react/field';
 import { Fieldset } from '@base-ui/react/fieldset';
+import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { createRenderer, isJSDOM, wait } from '#test-utils';
 import { REASONS } from '../../internals/reasons';
 
@@ -97,6 +98,7 @@ describe('<PasswordField.Root />', () => {
       const onRevealedChange = vi.fn((_revealed: boolean, eventDetails: { cancel: () => void }) => {
         eventDetails.cancel();
       });
+
       await render(
         <PasswordField.Root onRevealedChange={onRevealedChange}>
           <PasswordField.Input />
@@ -260,6 +262,13 @@ describe('<PasswordField.Root />', () => {
   });
 
   describe('form integration', () => {
+    // An unprevented submit navigates the test runner's frame in Firefox, even when it's
+    // dispatched by `fireEvent.submit`. Tests that need the native submission use a named iframe
+    // as the form's target instead.
+    function preventSubmit(event: React.FormEvent) {
+      event.preventDefault();
+    }
+
     function reveal() {
       return act(async () => {
         screen.getByRole('button').click();
@@ -274,7 +283,7 @@ describe('<PasswordField.Root />', () => {
       async ({ defaultRevealed, initialType, revealedType }) => {
         const onRevealedChange = vi.fn();
         await render(
-          <form>
+          <form onSubmit={preventSubmit}>
             <PasswordField.Root
               defaultRevealed={defaultRevealed}
               onRevealedChange={onRevealedChange}
@@ -300,7 +309,7 @@ describe('<PasswordField.Root />', () => {
 
     it('does not restore the visibility when the form-reset change is canceled', async () => {
       await render(
-        <form>
+        <form onSubmit={preventSubmit}>
           <PasswordField.Root
             onRevealedChange={(_revealed, eventDetails) => {
               if (eventDetails.reason === REASONS.formReset) {
@@ -367,7 +376,7 @@ describe('<PasswordField.Root />', () => {
       function App() {
         const [revealed, setRevealed] = React.useState(false);
         return (
-          <form>
+          <form onSubmit={preventSubmit}>
             <PasswordField.Root revealed={revealed} onRevealedChange={setRevealed}>
               <PasswordField.Input />
               <PasswordField.Toggle />
@@ -393,6 +402,7 @@ describe('<PasswordField.Root />', () => {
         useFormB = () => setForm('b');
         return <PasswordField.Input form={form} />;
       }
+
       const Field = React.memo(function Field() {
         return (
           <PasswordField.Root>
@@ -404,11 +414,12 @@ describe('<PasswordField.Root />', () => {
 
       await render(
         <React.Fragment>
-          <form id="a" />
-          <form id="b" />
+          <form id="a" onSubmit={preventSubmit} />
+          <form id="b" onSubmit={preventSubmit} />
           <Field />
         </React.Fragment>,
       );
+
       const input = document.querySelector('input')!;
       await reveal();
       await act(async () => useFormB());
@@ -428,6 +439,7 @@ describe('<PasswordField.Root />', () => {
         mountForm = () => setMounted(true);
         return mounted ? <form id="late" /> : null;
       }
+
       const Field = React.memo(function Field() {
         return (
           <PasswordField.Root>
@@ -443,6 +455,7 @@ describe('<PasswordField.Root />', () => {
           <LateForm />
         </React.Fragment>,
       );
+
       const input = document.querySelector('input')!;
       await reveal();
       expect(input).toHaveAttribute('type', 'text');
@@ -463,7 +476,7 @@ describe('<PasswordField.Root />', () => {
       await render(
         <PasswordField.Root>
           {ReactDOM.createPortal(
-            <form>
+            <form onSubmit={preventSubmit}>
               <PasswordField.Input />
               <PasswordField.Toggle />
             </form>,
@@ -476,6 +489,7 @@ describe('<PasswordField.Root />', () => {
       await act(async () => {
         shadowRoot.querySelector('button')!.click();
       });
+
       expect(input).toHaveAttribute('type', 'text');
 
       fireEvent.reset(input.form!);
@@ -486,7 +500,7 @@ describe('<PasswordField.Root />', () => {
     it('hides a revealed password when the form submits', async () => {
       const onRevealedChange = vi.fn();
       await render(
-        <form>
+        <form onSubmit={preventSubmit}>
           <PasswordField.Root defaultRevealed onRevealedChange={onRevealedChange}>
             <PasswordField.Input />
             <PasswordField.Toggle />
@@ -508,7 +522,7 @@ describe('<PasswordField.Root />', () => {
 
     it('keeps the password revealed when the form-submit change is canceled', async () => {
       await render(
-        <form>
+        <form onSubmit={preventSubmit}>
           <PasswordField.Root
             defaultRevealed
             onRevealedChange={(_revealed, eventDetails) => {
@@ -550,7 +564,12 @@ describe('<PasswordField.Root />', () => {
 
     it('hides the password on submit even if the submit handler stops propagation', async () => {
       await render(
-        <form onSubmit={(event) => event.stopPropagation()}>
+        <form
+          onSubmit={(event) => {
+            preventSubmit(event);
+            event.stopPropagation();
+          }}
+        >
           <PasswordField.Root defaultRevealed>
             <PasswordField.Input />
             <PasswordField.Toggle />
@@ -572,7 +591,7 @@ describe('<PasswordField.Root />', () => {
         const [inputShown, setInputShown] = React.useState(false);
         showInput = () => setInputShown(true);
         return (
-          <form>
+          <form onSubmit={preventSubmit}>
             <PasswordField.Root>
               {inputShown && <PasswordField.Input />}
               <PasswordField.Toggle />
@@ -609,13 +628,14 @@ describe('<PasswordField.Root />', () => {
       });
 
       await render(
-        <form>
+        <form onSubmit={preventSubmit}>
           <PasswordField.Root>
             <PasswordField.Input render={<DeferredInput />} />
             <PasswordField.Toggle />
           </PasswordField.Root>
         </form>,
       );
+
       await act(async () => showInput());
       const input = document.querySelector('input')!;
       await reveal();
@@ -640,7 +660,7 @@ describe('<PasswordField.Root />', () => {
       await render(
         <PasswordField.Root defaultRevealed>
           {ReactDOM.createPortal(
-            <form>
+            <form onSubmit={preventSubmit}>
               <PasswordField.Input />
             </form>,
             shadowRoot as unknown as Element,
@@ -703,10 +723,38 @@ describe('<PasswordField.Root />', () => {
       },
     );
 
-    it('does not call onRevealedChange on reset when the visibility would not change', async () => {
+    it('reports a submit and a reset of a controlled field even when the visibility already matches', async () => {
       const onRevealedChange = vi.fn();
       await render(
-        <form>
+        <form onSubmit={preventSubmit}>
+          <PasswordField.Root revealed={false} onRevealedChange={onRevealedChange}>
+            <PasswordField.Input />
+            <PasswordField.Toggle />
+          </PasswordField.Root>
+        </form>,
+      );
+
+      const form = document.querySelector('form')!;
+      expect(onRevealedChange.mock.calls.length).toBe(0);
+
+      fireEvent.submit(form);
+      fireEvent.reset(form);
+
+      expect(
+        onRevealedChange.mock.calls.map(([revealed, eventDetails]) => [
+          revealed,
+          eventDetails.reason,
+        ]),
+      ).toEqual([
+        [false, REASONS.formSubmit],
+        [false, REASONS.formReset],
+      ]);
+    });
+
+    it('does not call onRevealedChange on reset of an uncontrolled field when the visibility would not change', async () => {
+      const onRevealedChange = vi.fn();
+      await render(
+        <form onSubmit={preventSubmit}>
           <PasswordField.Root onRevealedChange={onRevealedChange}>
             <PasswordField.Input />
             <PasswordField.Toggle />
@@ -723,8 +771,8 @@ describe('<PasswordField.Root />', () => {
       function App(props: { form: string }) {
         return (
           <React.Fragment>
-            <form id="a" />
-            <form id="b" />
+            <form id="a" onSubmit={preventSubmit} />
+            <form id="b" onSubmit={preventSubmit} />
             <PasswordField.Root defaultRevealed>
               <PasswordField.Input form={props.form} />
               <PasswordField.Toggle />
@@ -742,6 +790,150 @@ describe('<PasswordField.Root />', () => {
       expect(input).toHaveAttribute('type', 'text');
 
       fireEvent.submit(document.querySelector('#b')!);
+      expect(input).toHaveAttribute('type', 'password');
+    });
+
+    it('applies a submit after a toggle in the same click', async () => {
+      const changes: string[] = [];
+      const { user } = await render(
+        <form onSubmit={preventSubmit}>
+          <PasswordField.Root
+            onRevealedChange={(revealed, eventDetails) => {
+              changes.push(`${revealed} ${eventDetails.reason}`);
+            }}
+          >
+            <PasswordField.Input />
+            <div onClick={(event) => event.currentTarget.closest('form')!.requestSubmit()}>
+              <PasswordField.Toggle />
+            </div>
+          </PasswordField.Root>
+        </form>,
+      );
+
+      const input = document.querySelector('input')!;
+      expect(input).toHaveAttribute('type', 'password');
+
+      await user.click(screen.getByRole('button'));
+
+      expect(changes).toEqual([`true ${REASONS.none}`, `false ${REASONS.formSubmit}`]);
+      expect(input).toHaveAttribute('type', 'password');
+      expect(screen.getByRole('button')).toHaveAttribute('aria-pressed', 'false');
+    });
+
+    it('notifies a controlled parent of a submit after a reset it ignored in the same handler', async () => {
+      const changes: string[] = [];
+      function App() {
+        const [revealed, setRevealed] = React.useState(false);
+        return (
+          <form onSubmit={preventSubmit}>
+            <PasswordField.Root
+              revealed={revealed}
+              onRevealedChange={(nextRevealed, eventDetails) => {
+                changes.push(`${nextRevealed} ${eventDetails.reason}`);
+                if (eventDetails.reason !== REASONS.formReset) {
+                  setRevealed(nextRevealed);
+                }
+              }}
+            >
+              <PasswordField.Input />
+              <PasswordField.Toggle />
+            </PasswordField.Root>
+          </form>
+        );
+      }
+
+      await render(<App />);
+      const input = document.querySelector('input')!;
+      await reveal();
+      expect(input).toHaveAttribute('type', 'text');
+
+      await act(async () => {
+        input.form!.reset();
+        input.form!.requestSubmit();
+      });
+
+      expect(changes).toEqual([
+        `true ${REASONS.none}`,
+        `false ${REASONS.formReset}`,
+        `false ${REASONS.formSubmit}`,
+      ]);
+      expect(input).toHaveAttribute('type', 'password');
+    });
+
+    it('reports a submit while a controlled reveal is not applied yet', async () => {
+      const changes: string[] = [];
+      let applyReveal: (() => void) | undefined;
+      function App() {
+        const [revealed, setRevealed] = React.useState(false);
+        return (
+          <form onSubmit={preventSubmit}>
+            <PasswordField.Root
+              revealed={revealed}
+              onRevealedChange={(nextRevealed, eventDetails) => {
+                changes.push(`${nextRevealed} ${eventDetails.reason}`);
+                // Such as a reveal applied in a transition that suspends.
+                if (eventDetails.reason === REASONS.none) {
+                  applyReveal = () => setRevealed(nextRevealed);
+                } else {
+                  setRevealed(nextRevealed);
+                }
+              }}
+            >
+              <PasswordField.Input />
+              <PasswordField.Toggle />
+            </PasswordField.Root>
+          </form>
+        );
+      }
+
+      await render(<App />);
+      const input = document.querySelector('input')!;
+      await reveal();
+      expect(applyReveal).not.toBe(undefined);
+      expect(input).toHaveAttribute('type', 'password');
+
+      fireEvent.submit(input.form!);
+
+      expect(changes).toEqual([`true ${REASONS.none}`, `false ${REASONS.formSubmit}`]);
+    });
+
+    it('hides the password on submit and restores it on reset when its portal container is moved into the form after it mounts', async () => {
+      function App() {
+        const formRef = React.useRef<HTMLFormElement>(null);
+        const [container] = React.useState(() => document.createElement('div'));
+        // Runs after the input attaches, while its container is still detached.
+        useIsoLayoutEffect(() => {
+          formRef.current!.appendChild(container);
+          return () => container.remove();
+        }, [container]);
+
+        return (
+          <form ref={formRef} onSubmit={preventSubmit}>
+            <PasswordField.Root>
+              {ReactDOM.createPortal(
+                <React.Fragment>
+                  <PasswordField.Input />
+                  <PasswordField.Toggle />
+                </React.Fragment>,
+                container,
+              )}
+            </PasswordField.Root>
+          </form>
+        );
+      }
+
+      await render(<App />);
+      const input = document.querySelector('input')!;
+      expect(input.form).toBe(document.querySelector('form'));
+      await reveal();
+      expect(input).toHaveAttribute('type', 'text');
+
+      fireEvent.submit(input.form!);
+      expect(input).toHaveAttribute('type', 'password');
+
+      await reveal();
+      expect(input).toHaveAttribute('type', 'text');
+      fireEvent.reset(input.form!);
       expect(input).toHaveAttribute('type', 'password');
     });
 
@@ -827,6 +1019,7 @@ describe('<PasswordField.Root />', () => {
         React.startTransition(() => {
           input.form!.requestSubmit();
         });
+
         await wait(50);
 
         expect(screen.getByRole('button')).toHaveAttribute('aria-pressed', 'false');
@@ -875,6 +1068,7 @@ describe('<PasswordField.Root />', () => {
           await render(
             <App trigger={trigger} updateOnSubmit={updateOnSubmit} controlled={controlled} />,
           );
+
           const input = document.querySelector<HTMLInputElement>('input[name="password"]')!;
           // What the browser sees when it reads the form: a password field, or a text field with
           // autocomplete off.
@@ -886,6 +1080,7 @@ describe('<PasswordField.Root />', () => {
                 : `${input.type}, ${input.autocomplete}`,
             );
           });
+
           expect(input.type).toBe('text');
 
           // Real browser input dispatches the click with an empty stack, so microtasks run

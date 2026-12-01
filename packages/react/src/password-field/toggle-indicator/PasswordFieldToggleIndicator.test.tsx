@@ -56,6 +56,27 @@ describe('<PasswordField.ToggleIndicator />', () => {
     expect(indicator).not.toHaveAttribute('data-revealed');
   });
 
+  it.each([
+    { name: 'its toggle is disabled', rootDisabled: false, toggleDisabled: true, disabled: true },
+    { name: 'the root is disabled', rootDisabled: true, toggleDisabled: false, disabled: true },
+    { name: 'neither is disabled', rootDisabled: false, toggleDisabled: false, disabled: false },
+  ])('has data-disabled when $name', async ({ rootDisabled, toggleDisabled, disabled }) => {
+    await render(
+      <PasswordField.Root disabled={rootDisabled}>
+        <PasswordField.Toggle disabled={toggleDisabled}>
+          <PasswordField.ToggleIndicator
+            data-testid="indicator"
+            className={(state) => (state.disabled ? 'disabled' : 'enabled')}
+          />
+        </PasswordField.Toggle>
+      </PasswordField.Root>,
+    );
+
+    const indicator = screen.getByTestId('indicator');
+    expect(indicator.hasAttribute('data-disabled')).toBe(disabled);
+    expect(indicator).toHaveClass(disabled ? 'disabled' : 'enabled');
+  });
+
   describe('prop: match', () => {
     it.each([
       { name: 'revealed', match: 'on' as const, initiallyRendered: false },

@@ -9,14 +9,18 @@ export interface PasswordFieldRootContext {
    */
   state: PasswordFieldRoot.State;
   /**
-   * Updates the visibility, running `onRevealedChange` and respecting cancelation.
-   * Callers only call it for an actual change.
+   * Toggles the visibility from the latest requested one, running `onRevealedChange` and
+   * respecting cancelation.
    */
-  setRevealed: (revealed: boolean, eventDetails: PasswordFieldRoot.ChangeEventDetails) => void;
+  toggleRevealed: (event: Event, trigger: Element) => void;
   /**
-   * The visibility on mount, which a reset of the input's form restores.
+   * Hides the password because the input's form was submitted.
    */
-  initialRevealed: boolean;
+  handleFormSubmit: (event: SubmitEvent) => void;
+  /**
+   * Restores the initial visibility because the input's form was reset.
+   */
+  handleFormReset: (event: Event) => void;
   /**
    * The id the input renders with, used by the toggle's `aria-controls`.
    */

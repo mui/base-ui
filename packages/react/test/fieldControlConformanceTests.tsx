@@ -36,6 +36,7 @@ export function fieldControlConformanceTests(config: FieldControlConformanceTest
       await act(async () => {
         input.focus();
       });
+
       expect(input).toHaveAttribute('data-focused');
 
       fireEvent.change(input, { target: { value: 'a' } });
@@ -46,6 +47,7 @@ export function fieldControlConformanceTests(config: FieldControlConformanceTest
       await act(async () => {
         input.blur();
       });
+
       expect(input).not.toHaveAttribute('data-focused');
       expect(input).toHaveAttribute('data-touched');
     });

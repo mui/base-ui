@@ -79,6 +79,22 @@ describe('<CSPProvider />', () => {
     expect(style).toHaveAttribute('nonce', 'test-nonce');
   });
 
+  it('applies nonce to the PasswordField inline style tag', async () => {
+    await render(
+      <CSPProvider nonce="test-nonce">
+        <PasswordField.Root>
+          <PasswordField.Input />
+        </PasswordField.Root>
+      </CSPProvider>,
+    );
+
+    const style = Array.from(document.querySelectorAll('style')).find((element) =>
+      element.textContent?.includes('.base-ui-hide-native-reveal'),
+    );
+    expect(style).not.toBe(undefined);
+    expect(style).toHaveAttribute('nonce', 'test-nonce');
+  });
+
   it('renders inline style tags by default', async () => {
     await render(
       <ScrollArea.Root>

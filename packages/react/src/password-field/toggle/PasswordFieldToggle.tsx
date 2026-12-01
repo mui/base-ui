@@ -3,9 +3,8 @@ import * as React from 'react';
 import { useButton } from '../../internals/use-button/useButton';
 import { useRenderElement } from '../../internals/useRenderElement';
 import type { BaseUIComponentProps, NativeButtonProps } from '../../internals/types';
-import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
-import { REASONS } from '../../internals/reasons';
 import { usePasswordFieldRootContext } from '../root/PasswordFieldRootContext';
+import { PasswordFieldToggleContext } from './PasswordFieldToggleContext';
 
 /**
  * A button that toggles the password's visibility.
@@ -30,7 +29,7 @@ export const PasswordFieldToggle = React.forwardRef(function PasswordFieldToggle
 
   const {
     state: { revealed, disabled: rootDisabled },
-    setRevealed,
+    toggleRevealed,
     inputId,
     inputRef,
   } = usePasswordFieldRootContext();
@@ -62,10 +61,7 @@ export const PasswordFieldToggle = React.forwardRef(function PasswordFieldToggle
           }
         },
         onClick(event) {
-          setRevealed(
-            !revealed,
-            createChangeEventDetails(REASONS.none, event.nativeEvent, event.currentTarget),
-          );
+          toggleRevealed(event.nativeEvent, event.currentTarget);
         },
       },
       elementProps,
@@ -76,7 +72,11 @@ export const PasswordFieldToggle = React.forwardRef(function PasswordFieldToggle
     ],
   });
 
-  return element;
+  return (
+    <PasswordFieldToggleContext.Provider value={disabled}>
+      {element}
+    </PasswordFieldToggleContext.Provider>
+  );
 });
 
 export interface PasswordFieldToggleState {

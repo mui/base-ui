@@ -7,8 +7,9 @@ import { NOOP } from '../../internals/noop';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';
 import { useFieldsetRootContext } from '../../fieldset/root/FieldsetRootContext';
 import { useLabelableContext } from '../../internals/labelable-provider/LabelableContext';
+import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import type { BaseUIChangeEventDetails } from '../../internals/createBaseUIEventDetails';
-import type { REASONS } from '../../internals/reasons';
+import { REASONS } from '../../internals/reasons';
 import type { FieldRootState } from '../../field/root/FieldRoot';
 import { PasswordFieldRootContext } from './PasswordFieldRootContext';
 
@@ -39,6 +40,7 @@ export function PasswordFieldRoot(props: PasswordFieldRoot.Props) {
   const { controlId, registerControlId } = useLabelableContext();
   const defaultId = useBaseUiId();
   const inputIdProp = idProp ?? (registerControlId === NOOP ? defaultId : undefined);
+
   // An id on the input's render element wins, so the Input publishes it once mounted.
   const [renderedInputId, setRenderedInputId] = React.useState<string | undefined>(undefined);
   const inputId = (renderedInputId ?? controlId ?? inputIdProp) || undefined;
@@ -49,19 +51,64 @@ export function PasswordFieldRoot(props: PasswordFieldRoot.Props) {
     name: 'PasswordField',
     state: 'revealed',
   });
+
+  const isControlled = revealedProp !== undefined;
   const [initialRevealed] = React.useState(revealed);
 
-  const setRevealed = useStableCallback(
-    (nextRevealed: boolean, eventDetails: PasswordFieldRoot.ChangeEventDetails) => {
+  // Uncontrolled, the visibility that the latest accepted change leads to. A handler can toggle,
+  // reset and submit in one go, before any of them renders, so each change applies to the one
+  // before it.
+  const pendingRevealedRef = React.useRef<boolean | null>(null);
+
+  const requestRevealed = useStableCallback(
+    (reason: PasswordFieldRoot.ChangeEventReason, event: Event, trigger?: Element) => {
+      const currentRevealed = isControlled ? revealed : (pendingRevealedRef.current ?? revealed);
+
+      let nextRevealed = !currentRevealed;
+      if (reason === REASONS.formSubmit) {
+        nextRevealed = false;
+      } else if (reason === REASONS.formReset) {
+        nextRevealed = initialRevealed;
+      }
+
+      // A controlled parent may not have applied an earlier change yet, such as a reveal in a
+      // transition, so a submit or reset is always reported.
+      const alwaysReported = isControlled && reason !== REASONS.none;
+      if (nextRevealed === currentRevealed && !alwaysReported) {
+        return;
+      }
+
+      const eventDetails = createChangeEventDetails(reason, event, trigger);
       onRevealedChange?.(nextRevealed, eventDetails);
 
       if (eventDetails.isCanceled) {
         return;
       }
 
+      if (!isControlled) {
+        pendingRevealedRef.current = nextRevealed;
+      }
+
       setRevealedState(nextRevealed);
     },
   );
+
+  const toggleRevealed = useStableCallback((event: Event, trigger: Element) => {
+    requestRevealed(REASONS.none, event, trigger);
+  });
+
+  // Submitting the owning form hides the password, even when a handler prevents the submit, as
+  // most React forms do. Resetting it restores the initial visibility. Both are canceled through
+  // `onRevealedChange`, not by preventing the native event, which only cancels what the browser
+  // does. Neither has to happen before the browser reads the form, because `autocomplete` and
+  // mounting as a password protect the value whatever its type is then.
+  const handleFormSubmit = useStableCallback((event: SubmitEvent) => {
+    requestRevealed(REASONS.formSubmit, event);
+  });
+
+  const handleFormReset = useStableCallback((event: Event) => {
+    requestRevealed(REASONS.formReset, event);
+  });
 
   const inputRef = React.useRef<HTMLInputElement>(null);
 
@@ -73,14 +120,15 @@ export function PasswordFieldRoot(props: PasswordFieldRoot.Props) {
   const contextValue: PasswordFieldRootContext = React.useMemo(
     () => ({
       state,
-      setRevealed,
-      initialRevealed,
+      toggleRevealed,
+      handleFormSubmit,
+      handleFormReset,
       inputId,
       inputIdProp,
       setRenderedInputId,
       inputRef,
     }),
-    [state, setRevealed, initialRevealed, inputId, inputIdProp],
+    [state, toggleRevealed, handleFormSubmit, handleFormReset, inputId, inputIdProp],
   );
 
   return (
@@ -118,8 +166,9 @@ export interface PasswordFieldRootProps {
   /**
    * Callback fired when the password visibility changes.
    * Besides the toggle, submitting the owning form hides the password (`'form-submit'`), and
-   * resetting it restores the initial visibility (`'form-reset'`). To prevent either, call
-   * `eventDetails.cancel()`. Calling `preventDefault()` on the form's event only cancels what the
+   * resetting it restores the initial visibility (`'form-reset'`). To submit from code, call
+   * `form.requestSubmit()`: `form.submit()` fires no `submit` event, so the password stays
+   * revealed. To prevent either change, call `eventDetails.cancel()`. Calling `preventDefault()` on the form's event only cancels what the
    * browser does, such as resetting the values.
    */
   onRevealedChange?:

@@ -60,8 +60,10 @@ export default function PasswordFieldForms() {
     }
     function handleFormData(event: FormDataEvent) {
       const input = inputRef.current;
+      // Values are redacted: the log is visible and announced, and the password field's value
+      // would otherwise show while the input is masked.
       const entries = Array.from(event.formData.entries())
-        .map(([key, value]) => `${key}=${String(value)}`)
+        .map(([key, value]) => `${key}=${value === '' ? '(empty)' : '(filled)'}`)
         .join(', ');
       addLog(
         'formdata',
@@ -69,6 +71,7 @@ export default function PasswordFieldForms() {
           `sent: ${entries || 'nothing'}`,
       );
     }
+
     form.addEventListener('formdata', handleFormData);
     return () => form.removeEventListener('formdata', handleFormData);
   }, [addLog]);
@@ -83,10 +86,12 @@ export default function PasswordFieldForms() {
     if (cancel) {
       eventDetails.cancel();
     }
+
     addLog(
       'change',
       `onRevealedChange(${nextRevealed}, '${eventDetails.reason}')${cancel ? ' — canceled' : ''}`,
     );
+
     if (controlled && !cancel) {
       setRevealed(nextRevealed);
     }

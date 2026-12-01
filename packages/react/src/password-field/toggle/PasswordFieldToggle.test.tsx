@@ -31,11 +31,13 @@ describe('<PasswordField.Toggle />', () => {
     await act(async () => {
       button.click();
     });
+
     expect(input).toHaveAttribute('type', 'text');
 
     await act(async () => {
       button.click();
     });
+
     expect(input).toHaveAttribute('type', 'password');
   });
 
@@ -54,6 +56,7 @@ describe('<PasswordField.Toggle />', () => {
     await act(async () => {
       button.click();
     });
+
     expect(button).toHaveAttribute('aria-pressed', 'true');
     expect(button).toHaveAttribute('data-revealed');
   });
@@ -116,6 +119,7 @@ describe('<PasswordField.Toggle />', () => {
       await act(async () => {
         button.click();
       });
+
       expect(input).toHaveAttribute('type', 'text');
     });
 
@@ -136,6 +140,7 @@ describe('<PasswordField.Toggle />', () => {
       await act(async () => {
         button.click();
       });
+
       expect(input).toHaveAttribute('type', 'password');
     });
   });
@@ -194,6 +199,7 @@ describe('<PasswordField.Toggle />', () => {
       await act(async () => {
         input.focus();
       });
+
       expect(shadowRoot.activeElement).toBe(input);
 
       // A locator can't reach into a closed shadow root, so click the host where the toggle is.

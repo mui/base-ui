@@ -14,11 +14,15 @@ import { useValueChanged } from '../../internals/useValueChanged';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import type { FieldControl, FieldControlState } from './FieldControl';
+import { FieldControlOwnerContext } from './FieldControlOwnerContext';
 
 /**
  * The behavior of `Field.Control`: its id, value, dirty, filled, focused and touched state, and
  * validation. Components whose value is a plain text input, such as Input, render their own
  * element with these props so they can add their own state.
+ *
+ * Rendered as another control's render element, it passes the owner's props through and calls
+ * its own `onValueChange`, so the Field sees one control.
  */
 export function useFieldControl(componentProps: FieldControl.Props): UseFieldControlReturnValue {
   const {
@@ -48,6 +52,9 @@ export function useFieldControl(componentProps: FieldControl.Props): UseFieldCon
   } = useFieldRootContext();
   const { clearErrors, elementRef: formElementRef, submitCountRef } = useFormContext();
 
+  const ownerState = React.useContext(FieldControlOwnerContext);
+  const owned = ownerState !== undefined;
+
   const disabled = fieldDisabled || disabledProp;
   const name = fieldName ?? nameProp;
 
@@ -58,7 +65,7 @@ export function useFieldControl(componentProps: FieldControl.Props): UseFieldCon
 
   const { labelId } = useLabelableContext();
 
-  const id = useLabelableId({ id: idProp });
+  const id = useLabelableId({ id: idProp, enabled: !owned });
 
   const isControlled = value !== undefined;
   // The DOM value is always a string, so dirty comparisons must serialize the controlled value.
@@ -71,19 +78,23 @@ export function useFieldControl(componentProps: FieldControl.Props): UseFieldCon
     id,
     serializedValue,
     getValueFromInput,
-    !disabled,
+    !disabled && !owned,
     nameProp,
   );
 
   useIsoLayoutEffect(() => {
+    if (owned) {
+      return;
+    }
+
     const currentValue = serializedValue ?? validation.inputRef.current?.value;
     if (currentValue !== undefined) {
       setFilled(currentValue !== '');
     }
-  }, [serializedValue, defaultValue, validation.inputRef, setFilled]);
+  }, [owned, serializedValue, defaultValue, validation.inputRef, setFilled]);
 
   useValueChanged(serializedValue, () => {
-    if (serializedValue === undefined) {
+    if (owned || serializedValue === undefined) {
       return;
     }
 
@@ -96,6 +107,29 @@ export function useFieldControl(componentProps: FieldControl.Props): UseFieldCon
   const inputRef = React.useRef<HTMLElement>(null);
   const setFocused = useSetFieldFocused(disabled, inputRef);
   const enterValidationTimeout = useTimeout();
+
+  if (owned) {
+    return {
+      state: ownerState,
+      ref: inputRef,
+      props: [
+        {
+          id,
+          disabled,
+          name,
+          autoFocus,
+          ...(isControlled ? { value } : { defaultValue }),
+          onChange(event) {
+            onValueChange?.(
+              event.currentTarget.value,
+              createChangeEventDetails(REASONS.none, event.nativeEvent),
+            );
+          },
+        },
+        elementProps,
+      ],
+    };
+  }
 
   const props: UseFieldControlReturnValue['props'] = [
     {

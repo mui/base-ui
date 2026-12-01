@@ -1,10 +1,8 @@
 'use client';
 import * as React from 'react';
 import type { BaseUIComponentProps } from '../internals/types';
-import { fieldValidityMapping } from '../internals/field-constants/constants';
-import { useRenderElement } from '../internals/useRenderElement';
-import type { Field, FieldControlState } from '../field';
-import { useFieldControl } from '../field/control/useFieldControl';
+import { Field } from '../field';
+import type { FieldControlState } from '../field';
 
 /**
  * A native input element that automatically works with [Field](https://base-ui.com/react/components/field).
@@ -16,14 +14,7 @@ export const Input = React.forwardRef(function Input(
   props: Input.Props,
   forwardedRef: React.ForwardedRef<HTMLElement>,
 ) {
-  const { state, ref, props: controlProps } = useFieldControl(props);
-
-  return useRenderElement('input', props, {
-    ref: [forwardedRef, ref],
-    state,
-    props: controlProps,
-    stateAttributesMapping: fieldValidityMapping,
-  });
+  return <Field.Control ref={forwardedRef} {...props} />;
 });
 
 export interface InputProps extends BaseUIComponentProps<'input', InputState> {

@@ -11,14 +11,14 @@ Doesn't render its own HTML element.
 
 **Root Props:**
 
-| Prop             | Type                                                                                        | Default | Description                                                                                                                                                                                                                                                                                                                                                                                    |
-| :--------------- | :------------------------------------------------------------------------------------------ | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| defaultRevealed  | `boolean`                                                                                   | `false` | Whether the password is initially revealed as plain text. To render a controlled password field, use the `revealed` prop instead.                                                                                                                                                                                                                                                              |
-| revealed         | `boolean`                                                                                   | -       | Whether the password is currently revealed as plain text. To render an uncontrolled password field, use the `defaultRevealed` prop instead.                                                                                                                                                                                                                                                    |
-| onRevealedChange | `((revealed: boolean, eventDetails: PasswordFieldPreview.Root.ChangeEventDetails) => void)` | -       | Callback fired when the password visibility changes.&#xA;Besides the toggle, submitting the owning form hides the password (`'form-submit'`), and&#xA;resetting it restores the initial visibility (`'form-reset'`). To prevent either, call&#xA;`eventDetails.cancel()`. Calling `preventDefault()` on the form's event only cancels what the&#xA;browser does, such as resetting the values. |
-| disabled         | `boolean`                                                                                   | `false` | Whether the component should ignore user interaction.&#xA;Applies to both the input and the toggle.                                                                                                                                                                                                                                                                                            |
-| id               | `string`                                                                                    | -       | The id of the input element.                                                                                                                                                                                                                                                                                                                                                                   |
-| children         | `React.ReactNode`                                                                           | -       | The parts of the password field.                                                                                                                                                                                                                                                                                                                                                               |
+| Prop             | Type                                                                                        | Default | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| :--------------- | :------------------------------------------------------------------------------------------ | :------ | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| defaultRevealed  | `boolean`                                                                                   | `false` | Whether the password is initially revealed as plain text. To render a controlled password field, use the `revealed` prop instead.                                                                                                                                                                                                                                                                                                                                                                                                    |
+| revealed         | `boolean`                                                                                   | -       | Whether the password is currently revealed as plain text. To render an uncontrolled password field, use the `defaultRevealed` prop instead.                                                                                                                                                                                                                                                                                                                                                                                          |
+| onRevealedChange | `((revealed: boolean, eventDetails: PasswordFieldPreview.Root.ChangeEventDetails) => void)` | -       | Callback fired when the password visibility changes.&#xA;Besides the toggle, submitting the owning form hides the password (`'form-submit'`), and&#xA;resetting it restores the initial visibility (`'form-reset'`). To submit from code, call&#xA;`form.requestSubmit()`: `form.submit()` fires no `submit` event, so the password stays&#xA;revealed. To prevent either change, call `eventDetails.cancel()`. Calling `preventDefault()` on the form's event only cancels what the&#xA;browser does, such as resetting the values. |
+| disabled         | `boolean`                                                                                   | `false` | Whether the component should ignore user interaction.&#xA;Applies to both the input and the toggle.                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| id               | `string`                                                                                    | -       | The id of the input element.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| children         | `React.ReactNode`                                                                           | -       | The parts of the password field.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 
 ### Root.Props
 
@@ -55,10 +55,10 @@ type PasswordFieldPreviewRootChangeEventReason = 'none' | 'form-submit' | 'form-
 
 ```typescript
 type PasswordFieldPreviewRootChangeEventDetails = (
-  { reason: 'none' } | { reason: 'form-submit' } | { reason: 'form-reset' }
+  | { reason: 'none'; event: Event }
+  | { reason: 'form-submit'; event: SubmitEvent }
+  | { reason: 'form-reset'; event: Event }
 ) & {
-  /** The native event associated with the custom event. */
-  event: Event;
   /** Cancels Base UI from handling the event. */
   cancel: () => void;
   /** Allows the event to propagate in cases where Base UI will stop the propagation. */
@@ -86,16 +86,17 @@ history.
 
 **Input Props:**
 
-| Prop          | Type                                                                                            | Default              | Description                                                                                                                                                                                                                                            |
-| :------------ | :---------------------------------------------------------------------------------------------- | :------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| defaultValue  | `string \| number \| string[]`                                                                  | -                    | The default value of the input. Use when uncontrolled.                                                                                                                                                                                                 |
-| value         | `string \| string[] \| number`                                                                  | -                    | The value of the input. Use when controlled.                                                                                                                                                                                                           |
-| onValueChange | `((value: string, eventDetails: Input.ChangeEventDetails) => void)`                             | -                    | Callback fired when the `value` changes. Use when controlled.                                                                                                                                                                                          |
-| autoComplete  | `React.HTMLInputAutoCompleteAttribute`                                                          | `'current-password'` | The browser autofill hint for the input.&#xA;Use `'new-password'` on sign-up or change-password forms so browsers and password managers&#xA;offer to generate one.&#xA;While the password is revealed, the input renders `autocomplete="off"` instead. |
-| disabled      | `boolean`                                                                                       | `false`              | Whether the input should ignore user interaction.&#xA;Use the `disabled` prop on `PasswordField.Root` to disable the toggle as well.                                                                                                                   |
-| className     | `string \| ((state: PasswordFieldInputState) => string \| undefined)`                           | -                    | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                                                                               |
-| style         | `React.CSSProperties \| ((state: PasswordFieldInputState) => React.CSSProperties \| undefined)` | -                    | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                                                                            |
-| render        | `ReactElement \| ((props: HTMLProps, state: PasswordFieldInputState) => ReactElement)`          | -                    | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render.                                                          |
+| Prop          | Type                                                                                            | Default              | Description                                                                                                                                                                                                                                                                                                                            |
+| :------------ | :---------------------------------------------------------------------------------------------- | :------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| defaultValue  | `string \| number \| string[]`                                                                  | -                    | The default value of the input. Use when uncontrolled.                                                                                                                                                                                                                                                                                 |
+| value         | `string \| string[] \| number`                                                                  | -                    | The value of the input. Use when controlled.                                                                                                                                                                                                                                                                                           |
+| onValueChange | `((value: string, eventDetails: Input.ChangeEventDetails) => void)`                             | -                    | Callback fired when the `value` changes. Use when controlled.                                                                                                                                                                                                                                                                          |
+| autoComplete  | `React.HTMLInputAutoCompleteAttribute`                                                          | `'current-password'` | The browser autofill hint for the input.&#xA;Use `'new-password'` on sign-up or change-password forms so browsers and password managers&#xA;offer to generate one.&#xA;While the password is revealed, the input renders `autocomplete="off"` instead.&#xA;Set it here rather than on a `render` element, whose props take precedence. |
+| disabled      | `boolean`                                                                                       | `false`              | Whether the input should ignore user interaction.&#xA;Use the `disabled` prop on `PasswordField.Root` to disable the toggle as well.                                                                                                                                                                                                   |
+| id            | `string`                                                                                        | -                    | The id of the input element.&#xA;The toggle's `aria-controls` follows it once the input mounts. To include it in&#xA;server-rendered markup, set `id` on `PasswordField.Root` instead.                                                                                                                                                 |
+| className     | `string \| ((state: PasswordFieldInputState) => string \| undefined)`                           | -                    | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                                                                                                                                                               |
+| style         | `React.CSSProperties \| ((state: PasswordFieldInputState) => React.CSSProperties \| undefined)` | -                    | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                                                                                                                                                            |
+| render        | `ReactElement \| ((props: HTMLProps, state: PasswordFieldInputState) => ReactElement)`          | -                    | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render.                                                                                                                                          |
 
 **Input Data Attributes:**
 
@@ -225,7 +226,7 @@ Renders a `<span>` element that is hidden from assistive technology.
 | Attribute           | Type | Description                                          |
 | :------------------ | :--- | :--------------------------------------------------- |
 | data-revealed       | -    | Present when the password is revealed as plain text. |
-| data-disabled       | -    | Present when the field is disabled.                  |
+| data-disabled       | -    | Present when the toggle is disabled.                 |
 | data-starting-style | -    | Present when the indicator is animating in.          |
 | data-ending-style   | -    | Present when the indicator is animating out.         |
 
@@ -239,7 +240,7 @@ Re-export of [ToggleIndicator](#toggleindicator) props.
 type PasswordFieldPreviewToggleIndicatorState = {
   /** Whether the password is currently revealed as plain text. */
   revealed: boolean;
-  /** Whether the field should ignore user interaction. */
+  /** Whether the toggle should ignore user interaction. */
   disabled: boolean;
   /** The transition status of the component. */
   transitionStatus: TransitionStatus;
@@ -382,6 +383,12 @@ type PasswordFieldInputChangeEventReason = 'none';
 ```typescript
 type PasswordFieldInputProps = {
   /**
+   * The id of the input element.
+   * The toggle's `aria-controls` follows it once the input mounts. To include it in
+   * server-rendered markup, set `id` on `PasswordField.Root` instead.
+   */
+  id?: string;
+  /**
    * Whether the input should ignore user interaction.
    * Use the `disabled` prop on `PasswordField.Root` to disable the toggle as well.
    * @default false
@@ -392,6 +399,7 @@ type PasswordFieldInputProps = {
    * Use `'new-password'` on sign-up or change-password forms so browsers and password managers
    * offer to generate one.
    * While the password is revealed, the input renders `autocomplete="off"` instead.
+   * Set it here rather than on a `render` element, whose props take precedence.
    * @default 'current-password'
    */
   autoComplete?: React.HTMLInputAutoCompleteAttribute;
@@ -514,7 +522,7 @@ Data attributes of [ToggleIndicator](#toggleindicator).
 declare namespace PasswordFieldPreviewToggleIndicatorDataAttributes {
   /** Present when the password is revealed as plain text. */
   const revealed: 'data-revealed';
-  /** Present when the field is disabled. */
+  /** Present when the toggle is disabled. */
   const disabled: 'data-disabled';
   /** Present when the indicator is animating in. */
   const startingStyle: 'data-starting-style';
@@ -551,8 +559,9 @@ type PasswordFieldRootProps = {
   /**
    * Callback fired when the password visibility changes.
    * Besides the toggle, submitting the owning form hides the password (`'form-submit'`), and
-   * resetting it restores the initial visibility (`'form-reset'`). To prevent either, call
-   * `eventDetails.cancel()`. Calling `preventDefault()` on the form's event only cancels what the
+   * resetting it restores the initial visibility (`'form-reset'`). To submit from code, call
+   * `form.requestSubmit()`: `form.submit()` fires no `submit` event, so the password stays
+   * revealed. To prevent either change, call `eventDetails.cancel()`. Calling `preventDefault()` on the form's event only cancels what the
    * browser does, such as resetting the values.
    */
   onRevealedChange?: (
@@ -631,7 +640,7 @@ type PasswordFieldToggleIndicatorProps = {
 type PasswordFieldToggleIndicatorState = {
   /** Whether the password is currently revealed as plain text. */
   revealed: boolean;
-  /** Whether the field should ignore user interaction. */
+  /** Whether the toggle should ignore user interaction. */
   disabled: boolean;
   /** The transition status of the component. */
   transitionStatus: TransitionStatus;
@@ -708,3 +717,4 @@ Maps `Type`: `URL` — the docs of a built-in type the page references.
 
 - `Element`: <https://developer.mozilla.org/docs/Web/API/Element>
 - `Event`: <https://developer.mozilla.org/docs/Web/API/Event>
+- `SubmitEvent`: <https://developer.mozilla.org/docs/Web/API/SubmitEvent>

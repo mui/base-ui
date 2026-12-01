@@ -3,7 +3,7 @@
  */
 export const revealed = 'data-revealed';
 /**
- * Present when the field is disabled.
+ * Present when the toggle is disabled.
  */
 export const disabled = 'data-disabled';
 /**
