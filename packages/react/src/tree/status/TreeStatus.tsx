@@ -20,6 +20,10 @@ function selectStatusChange(state: TreeState) {
   return state.statusChange;
 }
 
+function selectHasEmpty(state: TreeState) {
+  return (state.emptyCount ?? 0) > 0;
+}
+
 function getSelectedCountMessage(count: number) {
   if (count === 0) {
     return 'No items selected.';
@@ -28,14 +32,14 @@ function getSelectedCountMessage(count: number) {
 }
 
 /**
- * The default message of a change. Empty for what `Tree.Empty` announces: a filter
- * without matches.
+ * The default message of a change. Empty for what a mounted `Tree.Empty` announces:
+ * a filter without matches.
  */
-function getStatusMessage(change: TreeStatusChange | null) {
+function getStatusMessage(change: TreeStatusChange | null, hasEmpty: boolean) {
   switch (change?.type) {
     case 'filter':
       if (change.matchCount === 0) {
-        return '';
+        return hasEmpty ? '' : 'No results.';
       }
       return change.matchCount === 1 ? '1 result.' : `${change.matchCount} results.`;
     case 'selection':
@@ -51,6 +55,10 @@ function getStatusMessage(change: TreeStatusChange | null) {
  * Displays a status message whose content changes are announced politely to screen readers.
  * By default, announces in English the number of items matching the filter, and the
  * number of selected items after a press or a key changes a multiple selection.
+ * The number of matches is announced once typing pauses, when the query or `mode`
+ * changes, or, with `filteredItems`, when the matches do. It isn't announced when only
+ * `filter` or the items change, nor with `filter={null}`, and a rendered `Empty`
+ * announces that nothing matches instead.
  * Screen readers announce the state of the item itself. Pass a function as
  * `children` to build the message from `change` in another language.
  * This component's root element must remain mounted in the DOM to announce
@@ -72,7 +80,8 @@ export const TreeStatus = React.forwardRef(function TreeStatus(
   useIsoLayoutEffect(() => status.enable(), [status]);
 
   const change = useStore(store, selectStatusChange);
-  const message = getStatusMessage(change);
+  const hasEmpty = useStore(store, selectHasEmpty);
+  const message = getStatusMessage(change, hasEmpty);
 
   const statusRef = useInitialLiveRegionTextMutation<HTMLDivElement>();
 
@@ -116,7 +125,6 @@ export interface TreeStatusSelectionChange {
   /**
    * The item the change selected or deselected, or the only item left selected
    * when the change replaced the selection. `null` when several items changed.
-   * The default message doesn't name it, since screen readers announce its state.
    */
   item: { itemId: TreeItemId; label: string; selected: boolean } | null;
   /**

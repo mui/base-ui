@@ -193,6 +193,8 @@ export interface TreeFilterExpansionOverrides {
   session: object;
   /** `false` collapses a row the filter expands; `true` expands a row the filter keeps collapsed. */
   values: ReadonlyMap<TreeItemId, boolean>;
+  /** The rows whose collapse also collapsed them in the model, which expanding them again restores. */
+  modelCollapsedIds: ReadonlySet<TreeItemId>;
 }
 
 /**
@@ -284,7 +286,8 @@ export interface TreeItemTransaction<TItem> {
   update: (itemId: TreeItemId, patch: Partial<TItem>) => void;
   /**
    * Moves items with their descendants, keeping their tree order.
-   * IDs the tree doesn't have are skipped.
+   * IDs the tree doesn't have are skipped, and so is a move to a position inside one of the
+   * moved items.
    */
   move: (itemIds: TreeItemId | readonly TreeItemId[], position: TreeItemPosition) => void;
   /**
@@ -473,6 +476,8 @@ export interface TreeState<TItem = any> extends TreeItemsState<TItem> {
   hasItemSelectionToggleHandler: boolean;
   /** The latest change `Tree.Status` announces. */
   statusChange: TreeStatusChange | null;
+  /** How many `Tree.Empty` parts are mounted, which announce that nothing matches instead of `Tree.Status`. */
+  emptyCount?: number | undefined;
 }
 
 /**
@@ -641,6 +646,11 @@ export interface TreeStoreParameters<
    * Event handler called when the items change.
    * Fires when items are added, removed, moved, or updated, so controlled
    * hierarchies can persist every edit.
+   *
+   * With a controlled `items`, pass the items back right away, not in a transition or after an
+   * async step. A change made before they render applies to the items rendered at that time, so
+   * the items it passes leave out the earlier change. Applying `eventDetails.changes` to your own
+   * items keeps both.
    */
   onItemsChange?:
     ((items: TItem[], eventDetails: TreeRootItemsChangeEventDetails<TItem>) => void) | undefined;
@@ -698,7 +708,7 @@ export interface TreeRootActions<TItem = TreeDefaultItem> {
    */
   isItemExpanded: (itemId: TreeItemId) => boolean;
   /**
-   * Whether an item can be expanded (has or may have children).
+   * Whether an item can be expanded: it has children.
    */
   isItemExpandable: (itemId: TreeItemId) => boolean;
   /**
@@ -749,10 +759,15 @@ export interface TreeRootActions<TItem = TreeDefaultItem> {
   /**
    * Selects or deselects an item, keeping the rest of a multiple selection.
    * The change propagates through the hierarchy like the item's checkbox, following `checkboxSelectionPropagation`.
+   * Does nothing for an item that doesn't support selection. An item that isn't in the tree
+   * yet, such as one just added with `applyTransaction()`, is selected for when it appears.
    */
   setItemSelection: (itemId: TreeItemId, selected: boolean) => void;
   /**
-   * Moves focus to an item.
+   * Moves focus to an item. Does nothing while a collapsed ancestor or the filter hides it, or
+   * when it can't take focus.
+   * An item that hasn't rendered yet, such as one just added or whose parent was just expanded,
+   * takes focus once it renders.
    */
   focusItem: (itemId: TreeItemId) => void;
 }

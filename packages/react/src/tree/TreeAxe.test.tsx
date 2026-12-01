@@ -5,12 +5,7 @@ import { screen } from '@mui/internal-test-utils';
 import { createRenderer, isJSDOM } from '#test-utils';
 import { Tree } from '.';
 
-interface Item extends Tree.DefaultItem {
-  childrenCount?: number | undefined;
-  children?: Item[] | undefined;
-}
-
-const items: Item[] = [
+const items: Tree.DefaultItem[] = [
   {
     id: 'documents',
     label: 'Documents',
@@ -30,7 +25,7 @@ const ROW_STYLE: React.CSSProperties = {
   alignItems: 'center',
 };
 
-function renderItem(item: Item) {
+function renderItem(item: Tree.DefaultItem) {
   return (
     <Tree.Item itemId={item.id} style={ROW_STYLE}>
       <Tree.ItemExpansionTrigger />
@@ -39,7 +34,7 @@ function renderItem(item: Item) {
   );
 }
 
-function renderCheckboxItem(item: Item) {
+function renderCheckboxItem(item: Tree.DefaultItem) {
   return (
     <Tree.CheckboxItem itemId={item.id}>
       <Tree.CheckboxItemIndicator />
@@ -143,7 +138,7 @@ describe.skipIf(isJSDOM)('Tree axe checks', () => {
     const { container } = await render(
       <Tree.Root items={items} defaultExpandedItems={['documents']}>
         <Tree.List aria-label="Files">
-          {(item: Item) => (
+          {(item: Tree.DefaultItem) => (
             <Tree.LinkItem itemId={item.id} href={`#${item.id}`} active={item.id === 'resume'}>
               <Tree.ItemExpansionTrigger />
               {item.label}

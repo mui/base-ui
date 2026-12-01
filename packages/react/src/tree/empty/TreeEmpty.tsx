@@ -1,8 +1,10 @@
 'use client';
 import * as React from 'react';
+import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useInitialLiveRegionTextMutation } from '../../internals/useInitialLiveRegionTextMutation';
+import { useTreeRootContext } from '../root/TreeRootContext';
 import { useIsTreeEmpty } from '../utils/useIsTreeEmpty';
 
 /**
@@ -23,7 +25,15 @@ export const TreeEmpty = React.forwardRef(function TreeEmpty(
 ) {
   const { render, className, style, children: childrenProp, ...elementProps } = componentProps;
 
-  // Not empty while the root loads, so screen readers don't hear a spurious "no items".
+  const store = useTreeRootContext();
+  // `Tree.Status` leaves the announcement that nothing matches to this part.
+  useIsoLayoutEffect(() => {
+    store.set('emptyCount', (store.state.emptyCount ?? 0) + 1);
+    return () => {
+      store.set('emptyCount', (store.state.emptyCount ?? 1) - 1);
+    };
+  }, [store]);
+
   const children = useIsTreeEmpty() ? childrenProp : null;
 
   const emptyRef = useInitialLiveRegionTextMutation<HTMLDivElement>();

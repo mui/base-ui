@@ -369,9 +369,9 @@ describeTree('TreeRoot - Filtering', ({ render }) => {
   });
 
   describe('expanding and collapsing while filtering', () => {
-    it.each(['hide-non-matches', 'expand-matches'] as const)(
-      'collapses and re-expands a row the filter expands (%s)',
-      async (filterMode) => {
+    it.each([{ filterMode: 'hide-non-matches' }, { filterMode: 'expand-matches' }] as const)(
+      'collapses and re-expands a row the filter expands ($filterMode)',
+      async ({ filterMode }) => {
         const onExpandedItemsChange = vi.fn();
         const view = await render({
           items,
@@ -411,6 +411,25 @@ describeTree('TreeRoot - Filtering', ({ render }) => {
 
       expect(view.isItemExpanded('archive')).toBe(false);
       expect(onExpandedItemsChange.mock.calls.at(-1)![0]).toEqual(['projects']);
+    });
+
+    it('keeps a row the model expands expanded once the filter clears when it is collapsed and expanded again', async () => {
+      const onExpandedItemsChange = vi.fn();
+      const view = await render({
+        items,
+        filterValue: 'old',
+        defaultExpandedItems: ['projects', 'archive'],
+        onExpandedItemsChange,
+      });
+
+      fireEvent.click(view.getItemExpansionTrigger('archive')!);
+      expect(view.isItemExpanded('archive')).toBe(false);
+      fireEvent.click(view.getItemExpansionTrigger('archive')!);
+      expect(view.isItemExpanded('archive')).toBe(true);
+      expect(onExpandedItemsChange.mock.calls.at(-1)![0]).toEqual(['projects', 'archive']);
+
+      await view.setProps({ filterValue: '' });
+      expect(view.isItemExpanded('archive')).toBe(true);
     });
 
     it('keeps a filter-expanded row expanded when a controlled parent rejects its collapse', async () => {
@@ -589,4 +608,39 @@ it('re-renders only the new rows when a row of a filtered tree expands', async (
   act(() => actionsRef.current!.setItemExpansion('archive', true));
 
   expect(renderedGuides).toEqual(new Set(['old']));
+});
+
+it('keeps the expansion changes when a parent re-renders with an inline filteredItems array', async () => {
+  function App(props: { matchIds: string[]; theme: string }) {
+    return (
+      <div data-theme={props.theme}>
+        <Tree.FilterProvider filteredItems={props.matchIds.map((id) => ({ id }))}>
+          <Tree.Root items={items}>
+            <Tree.List>
+              {(item) => (
+                <Tree.Item itemId={item.id}>
+                  <Tree.ItemExpansionTrigger data-testid={`trigger-${item.id}`} />
+                  {item.label}
+                </Tree.Item>
+              )}
+            </Tree.List>
+          </Tree.Root>
+        </Tree.FilterProvider>
+      </div>
+    );
+  }
+  const isArchiveExpanded = () =>
+    screen.getByRole('treeitem', { name: 'Archive' }).getAttribute('aria-expanded');
+
+  const view = await renderElement(<App matchIds={['old']} theme="light" />);
+  expect(isArchiveExpanded()).toBe('true');
+  fireEvent.click(screen.getByTestId('trigger-archive'));
+  expect(isArchiveExpanded()).toBe('false');
+
+  await view.setProps({ theme: 'dark' });
+  expect(isArchiveExpanded()).toBe('false');
+
+  // New matches start a new filter session.
+  await view.setProps({ matchIds: ['old', 'notes'] });
+  expect(isArchiveExpanded()).toBe('true');
 });

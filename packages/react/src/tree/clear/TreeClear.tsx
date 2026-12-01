@@ -11,6 +11,7 @@ import { useTreeFilterPart } from '../filter-provider/TreeFilterContext';
 /**
  * A button that clears the input text.
  * Requires the root to be wrapped in `FilterProvider`.
+ * Its English name is "Clear filter", unless its children are text.
  * Renders a `<button>` element when the input has text.
  *
  * Documentation: [Base UI Tree](https://base-ui.com/react/components/tree)
@@ -34,6 +35,12 @@ export const TreeClear = React.forwardRef(function TreeClear(
 
   const { buttonRef, getButtonProps } = useButton({ disabled, native: nativeButton });
 
+  // Visible text names the button, and a different `aria-label` would hide it from
+  // voice control users.
+  const hasTextChildren = React.Children.toArray(componentProps.children).some(
+    (child) => typeof child === 'number' || (typeof child === 'string' && child.trim() !== ''),
+  );
+
   const state: TreeClear.State = { disabled };
 
   return useRenderElement('button', componentProps, {
@@ -42,7 +49,7 @@ export const TreeClear = React.forwardRef(function TreeClear(
     ref: [forwardedRef, buttonRef],
     props: [
       {
-        'aria-label': 'Clear filter',
+        'aria-label': hasTextChildren ? undefined : 'Clear filter',
         // Escape and the input's own editing clear the query from the
         // keyboard, so the button stays out of the tab order. It stays exposed
         // to assistive technology for touch screen reader and voice control

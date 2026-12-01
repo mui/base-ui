@@ -4,9 +4,10 @@ import { describe, it, expect } from 'vitest';
 import { act, fireEvent, screen } from '@mui/internal-test-utils';
 import { createRenderer } from '#test-utils';
 import { INITIAL_LIVE_REGION_TEXT_MUTATION_RESET_DELAY } from '../../internals/useInitialLiveRegionTextMutation';
+import { FILTER_ANNOUNCEMENT_DELAY } from '../plugins/TreeStatusPlugin';
 import { Tree } from '..';
 
-const { render } = createRenderer();
+const { render, clock } = createRenderer();
 
 interface Item {
   id: string;
@@ -49,56 +50,147 @@ function NamedStatus() {
   );
 }
 
-function FilterableTree(props: { value: string; status?: React.ReactNode }) {
+function FilterableTree(props: {
+  value: string;
+  filteredItems?: readonly Item[];
+  multiple?: boolean;
+  status?: React.ReactNode;
+  showStatus?: boolean;
+  empty?: boolean;
+}) {
+  const { showStatus = true } = props;
   return (
-    <Tree.FilterProvider value={props.value}>
-      <Tree.Root items={ITEMS}>
+    <Tree.FilterProvider value={props.value} filteredItems={props.filteredItems}>
+      <Tree.Root items={ITEMS} multiple={props.multiple}>
         <Tree.List>{renderRow}</Tree.List>
-        {props.status ?? <Tree.Status data-testid="status" />}
+        {showStatus && (props.status ?? <Tree.Status data-testid="status" />)}
+        {props.empty && <Tree.Empty data-testid="empty">No files</Tree.Empty>}
       </Tree.Root>
     </Tree.FilterProvider>
   );
 }
 
 describe('<Tree.Status />', () => {
-  it('announces the number of matches when the query changes', async () => {
-    const view = await render(<FilterableTree value="" />);
-    expect(screen.getByTestId('status')).toHaveAttribute('role', 'status');
-    expect(screen.getByTestId('status')).toBeEmptyDOMElement();
+  describe('filter', () => {
+    clock.withFakeTimers();
 
-    await view.setProps({ value: 'invoice' });
-    expect(screen.getByTestId('status')).toHaveTextContent('2 results.');
+    it('announces the number of matches once the query settles', async () => {
+      const view = await render(<FilterableTree value="" />);
+      const status = screen.getByTestId('status');
+      expect(status).toHaveAttribute('role', 'status');
+      expect(status).toBeEmptyDOMElement();
 
-    await view.setProps({ value: 'notes' });
-    expect(screen.getByTestId('status')).toHaveTextContent('1 result.');
+      await view.setProps({ value: 'n' });
+      clock.tick(FILTER_ANNOUNCEMENT_DELAY - 1);
+      await view.setProps({ value: 'no' });
+      clock.tick(FILTER_ANNOUNCEMENT_DELAY - 1);
+      expect(status).toBeEmptyDOMElement();
 
-    // `Tree.Empty` announces that nothing matches.
-    await view.setProps({ value: 'missing' });
-    expect(screen.getByTestId('status')).toBeEmptyDOMElement();
+      clock.tick(1);
+      expect(status.textContent).toBe('1 result.');
 
-    await view.setProps({ value: 'notes' });
-    await view.setProps({ value: '' });
-    expect(screen.getByTestId('status')).toBeEmptyDOMElement();
-  });
+      await view.setProps({ value: 'invoice' });
+      clock.tick(FILTER_ANNOUNCEMENT_DELAY);
+      expect(status.textContent).toBe('2 results.');
 
-  it('renders custom content instead of the message', async () => {
-    const view = await render(
-      <FilterableTree
-        value=""
-        status={
-          <Tree.Status data-testid="status">
-            {(state) =>
-              state.change?.type === 'filter'
-                ? `${state.change.matchCount} files (${state.message})`
-                : null
-            }
-          </Tree.Status>
-        }
-      />,
-    );
+      await view.setProps({ value: '' });
+      expect(status).toBeEmptyDOMElement();
+    });
 
-    await view.setProps({ value: 'invoice' });
-    expect(screen.getByTestId('status')).toHaveTextContent('2 files (2 results.)');
+    it('does not announce the matches of the initial query', async () => {
+      await render(<FilterableTree value="invoice" />);
+      clock.tick(FILTER_ANNOUNCEMENT_DELAY);
+
+      expect(screen.getByTestId('status')).toBeEmptyDOMElement();
+    });
+
+    it('announces that nothing matches without an Empty part', async () => {
+      const view = await render(<FilterableTree value="" />);
+
+      await view.setProps({ value: 'missing' });
+      clock.tick(FILTER_ANNOUNCEMENT_DELAY);
+      expect(screen.getByTestId('status').textContent).toBe('No results.');
+    });
+
+    it('leaves the announcement that nothing matches to an Empty part', async () => {
+      const view = await render(<FilterableTree value="" empty />);
+
+      await view.setProps({ value: 'missing' });
+      clock.tick(FILTER_ANNOUNCEMENT_DELAY);
+      expect(screen.getByTestId('empty')).toHaveTextContent('No files');
+      expect(screen.getByTestId('status')).toBeEmptyDOMElement();
+    });
+
+    it('announces new external matches, not a query that has none yet', async () => {
+      const view = await render(<FilterableTree value="" filteredItems={[ITEMS[1]]} />);
+      const status = screen.getByTestId('status');
+
+      await view.setProps({ value: 'invoice' });
+      clock.tick(FILTER_ANNOUNCEMENT_DELAY);
+      expect(status).toBeEmptyDOMElement();
+
+      await view.setProps({ filteredItems: ITEMS[0].children });
+      clock.tick(FILTER_ANNOUNCEMENT_DELAY);
+      expect(status.textContent).toBe('2 results.');
+    });
+
+    it('does not announce the matches again when a parent re-renders with an equal filteredItems array', async () => {
+      const view = await render(
+        <FilterableTree value="" filteredItems={ITEMS[0].children!.slice()} multiple />,
+      );
+      const status = screen.getByTestId('status');
+      fireEvent.click(screen.getByTestId('invoice-q1'));
+      fireEvent.click(screen.getByTestId('invoice-q2'));
+      expect(status.textContent).toBe('2 items selected.');
+
+      await view.setProps({ filteredItems: ITEMS[0].children!.slice() });
+      clock.tick(FILTER_ANNOUNCEMENT_DELAY);
+      expect(status.textContent).toBe('2 items selected.');
+    });
+
+    it('lets a selection change replace the pending number of matches', async () => {
+      const view = await render(<FilterableTree value="" multiple />);
+      const status = screen.getByTestId('status');
+
+      await view.setProps({ value: 'invoice' });
+      fireEvent.click(screen.getByTestId('invoice-q1'));
+      fireEvent.click(screen.getByTestId('invoice-q2'));
+      clock.tick(FILTER_ANNOUNCEMENT_DELAY);
+      expect(status.textContent).toBe('2 items selected.');
+    });
+
+    it('does not replay the last message when it mounts again', async () => {
+      const view = await render(<FilterableTree value="" />);
+      await view.setProps({ value: 'invoice' });
+      clock.tick(FILTER_ANNOUNCEMENT_DELAY);
+      expect(screen.getByTestId('status').textContent).toBe('2 results.');
+
+      await view.setProps({ showStatus: false });
+      await view.setProps({ value: '' });
+      await view.setProps({ showStatus: true });
+      expect(screen.getByTestId('status')).toBeEmptyDOMElement();
+    });
+
+    it('renders custom content instead of the message', async () => {
+      const view = await render(
+        <FilterableTree
+          value=""
+          status={
+            <Tree.Status data-testid="status">
+              {(state) =>
+                state.change?.type === 'filter'
+                  ? `${state.change.matchCount} files (${state.message})`
+                  : null
+              }
+            </Tree.Status>
+          }
+        />,
+      );
+
+      await view.setProps({ value: 'invoice' });
+      clock.tick(FILTER_ANNOUNCEMENT_DELAY);
+      expect(screen.getByTestId('status')).toHaveTextContent('2 files (2 results.)');
+    });
   });
 
   describe('selection', () => {
@@ -301,11 +393,10 @@ describe('<Tree.Status />', () => {
   });
 
   describe('with fake timers', () => {
-    const { render: renderWithClock, clock } = createRenderer();
     clock.withFakeTimers();
 
     it('marks the content it mounts with so that Safari announces it', async () => {
-      await renderWithClock(
+      await render(
         <Tree.Root items={ITEMS}>
           <Tree.List>{renderRow}</Tree.List>
           <Tree.Status data-testid="status">Ready</Tree.Status>

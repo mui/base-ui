@@ -1,4 +1,4 @@
-import { createSelectorMemoized } from '@base-ui/utils/store';
+import { createSelectorMemoized, createSelectorMemoizedWithOptions } from '@base-ui/utils/store';
 import { EMPTY_ARRAY, EMPTY_OBJECT, NOOP } from '@base-ui/utils/empty';
 import { activeElement } from '@base-ui/utils/shadowDom';
 import { ownerDocument } from '@base-ui/utils/owner';
@@ -6,6 +6,7 @@ import { warn } from '@base-ui/utils/warn';
 import { TREE_VIEW_ROOT_PARENT_ID } from '../store/types';
 import type {
   TreeDefaultItem,
+  TreeFilterExpansionOverrides,
   TreeFilterMode,
   TreeItemId,
   TreeParentKeyed,
@@ -20,8 +21,12 @@ import { EMPTY_SET, selectors } from '../store/selectors';
 import { createLookup } from '../utils/lookup';
 import { getItemIdKey } from '../utils/itemIdKey';
 import { getTreeNamespace } from '../utils/assertTreeKind';
+import { haveSameMembers } from '../utils/haveSameMembers';
 
-const EMPTY_MAP: ReadonlyMap<TreeItemId, boolean> = new Map();
+const EMPTY_OVERRIDES: Omit<TreeFilterExpansionOverrides, 'session'> = {
+  values: new Map(),
+  modelCollapsedIds: EMPTY_SET,
+};
 
 interface TreeFilterResult {
   /** Whether the filter changes the view. */
@@ -48,35 +53,75 @@ const INACTIVE_RESULT: TreeFilterResult = {
   expandedItemIds: EMPTY_SET,
 };
 
+/**
+ * The ids of the `filteredItems` entries, without duplicates, or `undefined`
+ * without external filtering. The same ids keep the same array, so an inline
+ * `filteredItems` neither matches the items again nor starts a new filter session.
+ */
+const externalMatchIdsSelector = createSelectorMemoizedWithOptions({
+  memoizeOptions: {
+    resultEqualityCheck: (
+      a: readonly TreeItemId[] | undefined,
+      b: readonly TreeItemId[] | undefined,
+    ) => a === b || (a !== undefined && b !== undefined && haveSameMembers(a, b)),
+  },
+})(
+  (state: TreeState) => state.filterOptions?.filteredItems,
+  (state: TreeState) => state.itemCollection,
+  (filteredItems, itemCollection): readonly TreeItemId[] | undefined => {
+    if (filteredItems === undefined) {
+      return undefined;
+    }
+    const keys = new Set<string>();
+    const ids: TreeItemId[] = [];
+    for (const item of filteredItems) {
+      const id = itemCollection.itemToId(item);
+      const key = getItemIdKey(id);
+      if (!keys.has(key)) {
+        keys.add(key);
+        ids.push(id);
+      }
+    }
+    return ids;
+  },
+);
+
 // Matching runs against the canonical items, so an expansion change never
 // re-runs the filter function.
 const filterResultSelector = createSelectorMemoized(
-  (state: TreeState) => state.filterOptions,
-  (state: TreeState) => state.itemCollection,
+  (state: TreeState) => state.filterOptions?.query,
+  (state: TreeState) => state.filterOptions?.filter,
+  (state: TreeState) => state.filterOptions?.mode,
+  externalMatchIdsSelector,
   (state: TreeState) => state.itemModelLookup,
   (state: TreeState) => state.itemMetaLookup,
   (state: TreeState) => state.itemOrderedChildrenIdsLookup,
-  (options, itemCollection, modelLookup, metaLookup, childrenLookup): TreeFilterResult => {
-    if (options == null) {
+  (
+    query,
+    filter,
+    mode,
+    externalMatchIds,
+    modelLookup,
+    metaLookup,
+    childrenLookup,
+  ): TreeFilterResult => {
+    // `undefined` until the provider syncs its options.
+    if (query === undefined || mode === undefined) {
       return INACTIVE_RESULT;
     }
-    const { query, filter, filteredItems, mode } = options;
-    if (filteredItems === undefined && (filter === null || query === '')) {
+    if (externalMatchIds === undefined && (filter == null || query === '')) {
       return INACTIVE_RESULT;
     }
 
     const externalMatchKeys = new Set<string>();
     const unknownMatchIds: TreeItemId[] = [];
-    if (filteredItems !== undefined) {
-      for (const item of filteredItems) {
-        const id = itemCollection.itemToId(item);
+    if (externalMatchIds !== undefined) {
+      for (const id of externalMatchIds) {
         const key = getItemIdKey(id);
-        if (!externalMatchKeys.has(key)) {
-          externalMatchKeys.add(key);
-          // Only for the development warning.
-          if (process.env.NODE_ENV !== 'production' && metaLookup[key] == null) {
-            unknownMatchIds.push(id);
-          }
+        externalMatchKeys.add(key);
+        // Only for the development warning.
+        if (process.env.NODE_ENV !== 'production' && metaLookup[key] == null) {
+          unknownMatchIds.push(id);
         }
       }
     }
@@ -130,7 +175,7 @@ const filterResultSelector = createSelectorMemoized(
         const children = childrenLookup[key];
         const exactMatch =
           meta != null &&
-          (filteredItems !== undefined
+          (externalMatchIds !== undefined
             ? externalMatchKeys.has(key)
             : filter!(meta.label, query, modelLookup[key]));
         if (exactMatch) {
@@ -179,24 +224,27 @@ export interface TreeFilterExpansionPlan {
 }
 
 /**
- * Identifies the current filter session: a new object whenever the query, the
- * external matches, or the mode change, including when the same query is typed
- * again after being changed. The filter function is left out so an inline
- * function does not discard the user's expansion changes on every render.
+ * Identifies the current filter session: a new object whenever what decides the
+ * matches changes, including when the same query is typed again after being
+ * changed. That is the external matches when set, otherwise the query, and the
+ * mode. The filter function is left out so an inline function does not discard
+ * the user's expansion changes on every render.
  */
 const filterSessionSelector = createSelectorMemoized(
-  (state: TreeState) => state.filterOptions?.query,
-  (state: TreeState) => state.filterOptions?.filteredItems,
+  (state: TreeState) => externalMatchIdsSelector(state) ?? state.filterOptions?.query,
   (state: TreeState) => state.filterOptions?.mode,
-  (query, filteredItems, mode) => ({ query, filteredItems, mode }),
+  (matchSource, mode) => ({ matchSource, mode }),
 );
 
-const expansionOverridesSelector = (state: TreeState): ReadonlyMap<TreeItemId, boolean> => {
+function getSessionOverrides(state: TreeState): Omit<TreeFilterExpansionOverrides, 'session'> {
   const overrides = state.filterExpansionOverrides;
   return overrides != null && overrides.session === filterSessionSelector(state)
-    ? overrides.values
-    : EMPTY_MAP;
-};
+    ? overrides
+    : EMPTY_OVERRIDES;
+}
+
+const expansionOverridesSelector = (state: TreeState): ReadonlyMap<TreeItemId, boolean> =>
+  getSessionOverrides(state).values;
 
 function projectExpansion(
   view: TreeView,
@@ -346,7 +394,7 @@ export class TreeFilteringPlugin<TItem = TreeDefaultItem> {
 
   public isActive = (state: TreeState): boolean => filterResultSelector(state).active;
 
-  /** The current filter session, a new object whenever the query, the external matches, or the mode change. */
+  /** The current filter session, a new object whenever what decides the matches changes. */
   public getSession = filterSessionSelector;
 
   /** The number of items matching the filter, or `null` while it is inactive. */
@@ -384,9 +432,11 @@ export class TreeFilteringPlugin<TItem = TreeDefaultItem> {
       return { modelItemIds: itemIds.slice(), apply: NOOP };
     }
     const modelDriven = result.mode !== 'collapse-non-matches';
-    const current = expansionOverridesSelector(state);
+    const current = getSessionOverrides(state);
     // The override each row gets, or `null` to remove it.
     const updates: [TreeItemId, boolean | null][] = [];
+    // The rows to add to (`true`) or remove from (`false`) `modelCollapsedIds`.
+    const modelCollapses: [TreeItemId, boolean][] = [];
     const modelItemIds: TreeItemId[] = [];
     for (const itemId of itemIds) {
       const filterExpanded = result.expandedItemIds.has(itemId);
@@ -395,20 +445,31 @@ export class TreeFilteringPlugin<TItem = TreeDefaultItem> {
         continue;
       }
       const overridden = isExpanded !== filterExpanded;
-      if (overridden ? current.get(itemId) !== isExpanded : current.has(itemId)) {
+      if (overridden ? current.values.get(itemId) !== isExpanded : current.values.has(itemId)) {
         updates.push([itemId, overridden ? isExpanded : null]);
       }
+      if (!modelDriven) {
+        continue;
+      }
       // Collapsing a filter-expanded row must also collapse it in the model when
-      // the model expands it too; expanding it is already visible.
-      if (modelDriven && !isExpanded) {
+      // the model expands it too, and expanding it again must restore that.
+      // Otherwise, expanding it is already visible.
+      if (!isExpanded) {
         modelItemIds.push(itemId);
+        if (selectors.isItemModelExpanded(state, itemId)) {
+          modelCollapses.push([itemId, true]);
+        }
+      } else if (current.modelCollapsedIds.has(itemId)) {
+        modelItemIds.push(itemId);
+        modelCollapses.push([itemId, false]);
       }
     }
     const apply = () => {
-      if (updates.length === 0) {
+      if (updates.length === 0 && modelCollapses.length === 0) {
         return;
       }
-      const values = new Map(expansionOverridesSelector(this.store.state));
+      const previous = getSessionOverrides(this.store.state);
+      const values = new Map(previous.values);
       for (const [itemId, value] of updates) {
         if (value == null) {
           values.delete(itemId);
@@ -416,9 +477,18 @@ export class TreeFilteringPlugin<TItem = TreeDefaultItem> {
           values.set(itemId, value);
         }
       }
+      const modelCollapsedIds = new Set(previous.modelCollapsedIds);
+      for (const [itemId, collapsed] of modelCollapses) {
+        if (collapsed) {
+          modelCollapsedIds.add(itemId);
+        } else {
+          modelCollapsedIds.delete(itemId);
+        }
+      }
       this.store.set('filterExpansionOverrides', {
         session: filterSessionSelector(this.store.state),
         values,
+        modelCollapsedIds,
       });
     };
     return { modelItemIds, apply };
@@ -440,9 +510,10 @@ export class TreeFilteringPlugin<TItem = TreeDefaultItem> {
    */
   public focusTree(from: 'first' | 'last', event?: KeyboardEvent): boolean {
     const { state } = this.store;
-    const target = filterResultSelector(state).active
-      ? this.getFocusableMatch(state, from)
-      : selectors.tabbableItemId(state);
+    // Some modes still show rows when nothing matches.
+    const target =
+      (filterResultSelector(state).active ? this.getFocusableMatch(state, from) : null) ??
+      selectors.tabbableItemId(state);
     if (target == null) {
       return false;
     }

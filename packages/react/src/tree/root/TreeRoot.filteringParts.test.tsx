@@ -473,6 +473,15 @@ describe('Tree filtering parts', () => {
       expect(screen.getByRole('treeitem', { name: 'Match middle' })).toHaveFocus();
     });
 
+    it('moves focus to the tab stop when nothing matches but rows are shown', async () => {
+      await render(<FilterableTree defaultValue="missing" mode="collapse-non-matches" />);
+      expect(rowIds()).toEqual(['documents', 'notes']);
+      act(() => getInput().focus());
+
+      fireEvent.keyDown(getInput(), { key: 'ArrowDown' });
+      expect(screen.getByRole('treeitem', { name: 'Documents' })).toHaveFocus();
+    });
+
     it('moves focus to the tab stop without a query and leaves Enter to the input', async () => {
       await render(<FilterableTree root={{ defaultSelectedItems: 'notes' }} />);
       act(() => getInput().focus());
@@ -590,7 +599,7 @@ describe('Tree filtering parts', () => {
       expect(screen.queryByText('Clear')).toBeNull();
 
       await view.setProps({ value: 'notes' });
-      const clear = screen.getByRole('button', { name: 'Clear filter' });
+      const clear = screen.getByRole('button', { name: 'Clear' });
       expect(clear.tagName).toBe('BUTTON');
       expect(clear).toHaveAttribute('tabindex', '-1');
       expect(clear).not.toHaveAttribute('aria-hidden');
@@ -610,6 +619,27 @@ describe('Tree filtering parts', () => {
       expect(getInput()).toHaveFocus();
       expect(rowIds()).toEqual(['documents', 'notes']);
       expect(screen.queryByText('Clear')).toBeNull();
+    });
+
+    it('takes its accessible name from its text', async () => {
+      await render(<FilterableTree defaultValue="notes" />);
+
+      const clear = screen.getByRole('button', { name: 'Clear' });
+      expect(clear).not.toHaveAttribute('aria-label');
+    });
+
+    it('has a default accessible name without text', async () => {
+      await render(
+        <Tree.FilterProvider defaultValue="notes">
+          <Tree.Root items={items}>
+            <Tree.Clear>
+              <svg aria-hidden />
+            </Tree.Clear>
+          </Tree.Root>
+        </Tree.FilterProvider>,
+      );
+
+      expect(screen.getByRole('button')).toHaveAccessibleName('Clear filter');
     });
 
     it('lets an aria-label override its default accessible name', async () => {

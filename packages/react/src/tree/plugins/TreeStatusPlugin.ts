@@ -5,6 +5,11 @@ import { normalizeSelectedItems, selectors } from '../store/selectors';
 import { haveSameMembers } from '../utils/haveSameMembers';
 import type { SelectionModel } from './TreeSelectionPlugin';
 
+/** How long the number of matches waits for the query to settle before it's announced. */
+export const FILTER_ANNOUNCEMENT_DELAY = 500;
+
+const FILTER_ANNOUNCEMENT_TIMEOUT = 'status-filter-announcement';
+
 /** The selectable items of the tree a selection model selects. */
 function getSelectedItemIds(state: TreeState, model: SelectionModel): readonly TreeItemId[] {
   return normalizeSelectedItems(model).filter((id) =>
@@ -91,6 +96,8 @@ export class TreeStatusPlugin {
       if (this.mountedCount === 0) {
         this.unsubscribe?.();
         this.unsubscribe = null;
+        // A status that mounts again must not replay the last change.
+        this.setChange(null);
       }
     };
   };
@@ -141,15 +148,23 @@ export class TreeStatusPlugin {
     this.userSelection = undefined;
     const unsubscribers = [
       store.observe((state) => state.selectedItems, this.handleSelectionChange),
-      // Only a new query, mode, or set of external matches is announced: a count
-      // that changes because the items did would talk over their own change.
+      // Only a change to what decides the matches is announced: a count that
+      // changes because the items did would talk over their own change.
       store.observe(
         (state) => store.filtering?.getSession(state),
         (session, previousSession) => {
-          if (session !== previousSession) {
+          if (session === previousSession) {
+            return;
+          }
+          if (store.filtering!.getMatchCount(store.state) == null) {
+            this.setChange(null);
+            return;
+          }
+          // Waits for the user to stop typing, so that only the final count is announced.
+          store.timeoutManager.start(FILTER_ANNOUNCEMENT_TIMEOUT, FILTER_ANNOUNCEMENT_DELAY, () => {
             const matchCount = store.filtering!.getMatchCount(store.state);
             this.setChange(matchCount == null ? null : { type: 'filter', matchCount });
-          }
+          });
         },
       ),
     ];
@@ -161,6 +176,8 @@ export class TreeStatusPlugin {
   }
 
   private setChange(change: TreeStatusChange | null): void {
+    // The latest change replaces a pending number of matches.
+    this.store.timeoutManager.clear(FILTER_ANNOUNCEMENT_TIMEOUT);
     this.store.set('statusChange', change);
   }
 }

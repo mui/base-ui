@@ -74,6 +74,9 @@ export function TreeFilterProvider(props: TreeFilterProvider.Props): React.JSX.E
 }
 
 export interface TreeFilterProviderProps {
+  /**
+   * The `Root` to make filterable.
+   */
   children?: React.ReactNode;
   /**
    * The filter query.
