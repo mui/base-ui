@@ -14,13 +14,7 @@ export const PopoverDescription = React.forwardRef(function PopoverDescription(
   componentProps: PopoverDescription.Props,
   forwardedRef: React.ForwardedRef<HTMLParagraphElement>,
 ) {
-  return usePopupLabelElement(
-    'p',
-    componentProps,
-    forwardedRef,
-    usePopoverRootContext(),
-    'descriptionElementId',
-  );
+  return usePopupLabelElement('p', componentProps, forwardedRef, usePopoverRootContext());
 });
 
 export interface PopoverDescriptionState {}

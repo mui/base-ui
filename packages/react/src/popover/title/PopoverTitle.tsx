@@ -14,13 +14,7 @@ export const PopoverTitle = React.forwardRef(function PopoverTitle(
   componentProps: PopoverTitle.Props,
   forwardedRef: React.ForwardedRef<HTMLHeadingElement>,
 ) {
-  return usePopupLabelElement(
-    'h2',
-    componentProps,
-    forwardedRef,
-    usePopoverRootContext(),
-    'titleElementId',
-  );
+  return usePopupLabelElement('h2', componentProps, forwardedRef, usePopoverRootContext());
 });
 
 export interface PopoverTitleState {}

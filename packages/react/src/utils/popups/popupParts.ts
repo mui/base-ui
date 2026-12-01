@@ -142,24 +142,24 @@ export function usePopupLabelElement<StoreState extends PopupLabelStoreState>(
   componentProps: BaseUIComponentProps<'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6', {}>,
   forwardedRef: React.ForwardedRef<HTMLHeadingElement>,
   store: Store<StoreState>,
-  key: 'titleElementId' | 'descriptionElementId',
 ): React.ReactElement;
 export function usePopupLabelElement<StoreState extends PopupLabelStoreState>(
   tag: 'p',
   componentProps: BaseUIComponentProps<'p', {}>,
   forwardedRef: React.ForwardedRef<HTMLParagraphElement>,
   store: Store<StoreState>,
-  key: 'titleElementId' | 'descriptionElementId',
 ): React.ReactElement;
-export function usePopupLabelElement<StoreState extends PopupLabelStoreState>(
+export function usePopupLabelElement(
   tag: 'h2' | 'p',
   componentProps: BaseUIComponentProps<'h2' | 'p', {}>,
   forwardedRef: React.ForwardedRef<HTMLHeadingElement | HTMLParagraphElement>,
-  store: Store<StoreState>,
-  key: 'titleElementId' | 'descriptionElementId',
+  store: Store<PopupLabelStoreState>,
 ) {
   const { render, className, style, id: idProp, ...elementProps } = componentProps;
-  const setLabelId = useStoreIdSetter(store as Store<PopupLabelStoreState>, key);
+  const setLabelId = useStoreIdSetter(
+    store,
+    tag === 'p' ? 'descriptionElementId' : 'titleElementId',
+  );
   const id = useRegisteredLabelId(componentProps, setLabelId);
 
   return useRenderElement(tag, componentProps, {

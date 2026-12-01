@@ -14,13 +14,7 @@ export const DialogDescription = React.forwardRef(function DialogDescription(
   componentProps: DialogDescription.Props,
   forwardedRef: React.ForwardedRef<HTMLParagraphElement>,
 ) {
-  return usePopupLabelElement(
-    'p',
-    componentProps,
-    forwardedRef,
-    useDialogRootContext(),
-    'descriptionElementId',
-  );
+  return usePopupLabelElement('p', componentProps, forwardedRef, useDialogRootContext());
 });
 
 export interface DialogDescriptionProps extends BaseUIComponentProps<'p', DialogDescriptionState> {}

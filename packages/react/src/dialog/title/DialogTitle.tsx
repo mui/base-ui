@@ -14,13 +14,7 @@ export const DialogTitle = React.forwardRef(function DialogTitle(
   componentProps: DialogTitle.Props,
   forwardedRef: React.ForwardedRef<HTMLHeadingElement>,
 ) {
-  return usePopupLabelElement(
-    'h2',
-    componentProps,
-    forwardedRef,
-    useDialogRootContext(),
-    'titleElementId',
-  );
+  return usePopupLabelElement('h2', componentProps, forwardedRef, useDialogRootContext());
 });
 
 export interface DialogTitleProps extends BaseUIComponentProps<'h2', DialogTitleState> {}

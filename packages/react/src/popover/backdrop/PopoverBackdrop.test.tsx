@@ -59,7 +59,33 @@ describe('<Popover.Backdrop />', () => {
 
     await user.hover(screen.getByText('Open'));
 
-    expect(screen.getByTestId('backdrop').style.pointerEvents).toBe('none');
+    const backdrop = screen.getByTestId('backdrop');
+    expect(backdrop.style.pointerEvents).toBe('none');
+    expect(backdrop.style.userSelect).toBe('none');
+  });
+
+  it('wires hidden and open/closed state attributes', async () => {
+    const { setProps } = await render(
+      <Popover.Root open={false}>
+        <Popover.Trigger>Open</Popover.Trigger>
+        <Popover.Portal keepMounted>
+          <Popover.Backdrop data-testid="backdrop" />
+          <Popover.Positioner>
+            <Popover.Popup>Body</Popover.Popup>
+          </Popover.Positioner>
+        </Popover.Portal>
+      </Popover.Root>,
+    );
+
+    const backdrop = screen.getByTestId('backdrop');
+    expect(backdrop).toHaveAttribute('role', 'presentation');
+    expect(backdrop).toHaveAttribute('hidden');
+    expect(backdrop).toHaveAttribute('data-closed');
+
+    await setProps({ open: true });
+
+    expect(backdrop).not.toHaveAttribute('hidden');
+    expect(backdrop).toHaveAttribute('data-open');
   });
 
   it('does not set `pointer-events: none` style on backdrop if opened by click', async () => {
