@@ -19,7 +19,7 @@ export const ListboxGroupLabel = React.forwardRef(function ListboxGroupLabel(
 
   const { setLabelId } = useListboxGroupContext();
 
-  const id = useRegisteredLabelId(idProp, setLabelId);
+  const id = useRegisteredLabelId(componentProps, setLabelId);
 
   const element = useRenderElement('div', componentProps, {
     ref: forwardedRef,

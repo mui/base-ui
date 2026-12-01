@@ -20,6 +20,7 @@ import {
   resolveSelectedIndex,
 } from '../../internals/itemEquality';
 import { isVirtualClick } from '../../utils/popups/event';
+import { dispatchClickWithModifiers } from '../../utils/dispatchClickWithModifiers';
 import { useSelectFilterImpl } from '../filter-root/SelectFilterContext';
 
 interface SelectItemPlainProps extends SelectItemProps {
@@ -218,7 +219,7 @@ export const SelectItemPlain = React.forwardRef(function SelectItem(
       allowMouseSelectionRef.current = true;
       resetDragMovement();
     },
-    onMouseUp() {
+    onMouseUp(event) {
       resetDragMovement();
 
       if (disabled || pointerTypeRef.current === 'touch') {
@@ -245,7 +246,11 @@ export const SelectItemPlain = React.forwardRef(function SelectItem(
       if (!store.context.filterable) {
         itemRef.current?.focus({ preventScroll: true });
       }
-      itemRef.current?.click();
+      // `detail: 1` and `pointerType: 'mouse'` mark this as a mouse-gesture click, so the
+      // close isn't treated as a keyboard activation.
+      if (itemRef.current) {
+        dispatchClickWithModifiers(itemRef.current, event, { detail: 1, pointerType: 'mouse' });
+      }
       allowMouseSelectionRef.current = false;
     },
   };

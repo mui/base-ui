@@ -194,6 +194,7 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
           items,
           forceMounted: false,
           openMethod: null,
+          instantType: undefined,
           activeIndex: null,
           selectedIndex: null,
           itemRoot: { props: EMPTY_OBJECT, multiple, disabled, readOnly, isItemEqualToValue },
