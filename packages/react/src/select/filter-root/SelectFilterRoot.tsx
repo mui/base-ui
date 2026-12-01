@@ -1,5 +1,5 @@
 'use client';
-import * as React from 'react';
+import type * as React from 'react';
 import { SelectRootInternal } from '../root/SelectRoot';
 import type { SelectRoot } from '../root/SelectRoot';
 import type { SelectFilterProviderOptions } from '../filter-provider/SelectFilterProviderOptions';
