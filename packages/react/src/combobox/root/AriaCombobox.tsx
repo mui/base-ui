@@ -621,7 +621,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
         }
         lastHighlightRef.current = INITIAL_LAST_HIGHLIGHT;
       } else {
-        lastHighlightRef.current = { value, index };
+        lastHighlightRef.current = { value, index, query };
       }
 
       onItemHighlighted(value, createGenericEventDetails(type, event, { index }));
@@ -1204,6 +1204,29 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
         store.state.isItemEqualToValue,
       );
 
+    // When the list changes under an unchanged query, the highlight follows its
+    // item instead of staying on the bare index: after the highlighted item
+    // moves, the index points at a different item and Enter would accept it.
+    // A pending query highlight or a changed query keeps the current behavior,
+    // so typed highlighting and the clear-and-restore path are untouched.
+    if (
+      pendingHighlight == null &&
+      !isSameItem &&
+      previouslyHighlightedItemValue !== NO_ACTIVE_VALUE &&
+      lastHighlightRef.current.index === storeActiveIndex &&
+      lastHighlightRef.current.query === query
+    ) {
+      const nextIndex = findItemIndex(
+        candidateItems,
+        previouslyHighlightedItemValue,
+        store.state.isItemEqualToValue,
+      );
+      if (nextIndex !== -1 && nextIndex !== storeActiveIndex) {
+        store.set('activeIndex', nextIndex);
+        return;
+      }
+    }
+
     if (lastHighlightRef.current.index !== storeActiveIndex || !isSameItem) {
       emitHighlight(itemValue, storeActiveIndex, REASONS.none);
     }
@@ -1221,6 +1244,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     // Reruns the effect when the query changes without affecting the deps above, such as
     // clearing the input when no items are filtered out (individually rendered items).
     inputValue,
+    query,
   ]);
 
   useIsoLayoutEffect(() => {
