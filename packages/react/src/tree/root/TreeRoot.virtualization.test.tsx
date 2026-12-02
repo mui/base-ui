@@ -31,6 +31,15 @@ const NESTED_ITEMS: Tree.DefaultItem[] = [
   { id: 'bread', label: 'Bread' },
 ];
 
+/** The items, with a child under `itemId`, so it can expand. */
+function withChild(itemId: string): Tree.DefaultItem[] {
+  return ITEMS.map((item) =>
+    item.id === itemId
+      ? { ...item, children: [{ id: `${item.id}-seed`, label: `${item.label} seed` }] }
+      : item,
+  );
+}
+
 /** How many rows the window renders. */
 const WINDOW_SIZE = 3;
 
@@ -87,6 +96,7 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts }) => {
       onItemClick?: Tree.Item.Props['onClick'];
       /** Renders content after the label of each row, such as its controls. */
       renderControls?: (item: Tree.DefaultItem) => React.ReactNode;
+      onListKeyDown?: Tree.List.Props['onKeyDown'];
       windowRef?: React.Ref<WindowHandle>;
     },
   ) {
@@ -97,6 +107,7 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts }) => {
       onLinkClick,
       onItemClick,
       renderControls,
+      onListKeyDown,
       windowRef,
       onItemHighlighted,
       ...other
@@ -118,7 +129,7 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts }) => {
           }}
           {...other}
         >
-          <parts.List style={{ height: 3 * 20, overflow: 'auto' }}>
+          <parts.List style={{ height: 3 * 20, overflow: 'auto' }} onKeyDown={onListKeyDown}>
             <WindowedItems
               start={start}
               checkbox={checkbox}
@@ -165,6 +176,23 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts }) => {
     expect(view.getRoot()).toHaveFocus();
     expect(view.getAllTreeItemIds()).toEqual(['apple', 'banana', 'cherry']);
     view.onItemHighlighted.mockClear();
+    return view;
+  }
+
+  /** Focuses the row of `itemId`, then scrolls it away, so the list holds focus for it. */
+  async function renderScrolledAway(
+    itemId = 'banana',
+    props: React.ComponentProps<typeof WindowedTree> = {},
+  ) {
+    const view = await renderWindowedTree(props);
+    act(() => view.getItemRoot(itemId).focus());
+    expect(view.getItemRoot(itemId)).toHaveFocus();
+    view.onItemHighlighted.mockClear();
+
+    await view.scrollTo(5);
+
+    expect(view.getRoot()).toHaveFocus();
+    expect(view.getAllTreeItemIds()).not.toContain(itemId);
     return view;
   }
 
@@ -245,88 +273,45 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts }) => {
       ]);
     });
 
-    it('selects the held item with Space once its row renders', async () => {
-      const onSelectedItemsChange = vi.fn();
-      const view = await renderHoldingTree({ onSelectedItemsChange });
-
-      fireEvent.keyDown(view.getRoot(), { key: ' ' });
-
-      expect(onSelectedItemsChange).not.toHaveBeenCalled();
-      await view.scrollTo(1);
-      expect(view.getItemRoot('date')).toHaveFocus();
-      expect(onSelectedItemsChange).toHaveBeenCalledTimes(1);
-      expect(onSelectedItemsChange.mock.lastCall![0]).toBe('date');
-    });
-
-    it('selects the held item with Space when a key moves focus on before its row renders', async () => {
-      const onSelectedItemsChange = vi.fn();
-      const view = await renderHoldingTree({ onSelectedItemsChange });
-
-      fireEvent.keyDown(view.getRoot(), { key: ' ' });
-      fireEvent.keyDown(view.getRoot(), { key: 'ArrowDown' });
-
-      expect(onSelectedItemsChange).toHaveBeenCalledTimes(1);
-      expect(onSelectedItemsChange.mock.lastCall![0]).toBe('date');
-      await view.scrollTo(2);
-      expect(view.getItemRoot('elderberry')).toHaveFocus();
-      expect(onSelectedItemsChange).toHaveBeenCalledTimes(1);
-    });
-
-    it('selects the held item with Space when focus leaves the tree before its row renders', async () => {
-      const onSelectedItemsChange = vi.fn();
-      const view = await renderHoldingTree({ onSelectedItemsChange });
-
-      fireEvent.keyDown(view.getRoot(), { key: ' ' });
-      act(() => getButton('After').focus());
-
-      expect(onSelectedItemsChange).toHaveBeenCalledTimes(1);
-      expect(onSelectedItemsChange.mock.lastCall![0]).toBe('date');
-      await view.scrollTo(1);
-      expect(getButton('After')).toHaveFocus();
-      expect(onSelectedItemsChange).toHaveBeenCalledTimes(1);
-    });
-
-    it('selects the held item with Space when another row takes focus before its row renders', async () => {
-      const onSelectedItemsChange = vi.fn();
-      const view = await renderHoldingTree({ onSelectedItemsChange });
-
-      fireEvent.keyDown(view.getRoot(), { key: ' ' });
-      act(() => view.getItemRoot('banana').focus());
-
-      expect(onSelectedItemsChange).toHaveBeenCalledTimes(1);
-      expect(onSelectedItemsChange.mock.lastCall![0]).toBe('date');
-      await view.scrollTo(1);
-      expect(view.getItemRoot('banana')).toHaveFocus();
-      expect(onSelectedItemsChange).toHaveBeenCalledTimes(1);
-    });
-
-    it('selects the held item with Space before a later Ctrl+A', async () => {
-      const onSelectedItemsChange = vi.fn();
-      const view = await renderHoldingTree({ multiple: true, onSelectedItemsChange });
-
-      fireEvent.keyDown(view.getRoot(), { key: ' ' });
-      fireEvent.keyDown(view.getRoot(), { key: 'a', ctrlKey: true });
-      await view.scrollTo(1);
-
-      expect(view.getItemRoot('date')).toHaveFocus();
-      expect(onSelectedItemsChange).toHaveBeenCalledTimes(2);
-      expect(onSelectedItemsChange.mock.lastCall![0]).toEqual(ITEMS.map((item) => item.id));
-    });
-
     it.skipIf(parts.Root !== Tree.Root)(
-      'selects a held link item that never rendered with Space without following its link',
+      'selects a link item that never rendered with Enter, without following its link',
       async () => {
         const onLinkClick = vi.fn((event: React.MouseEvent) => event.preventDefault());
         const onSelectedItemsChange = vi.fn();
         const view = await renderHoldingTree({ onLinkClick, onSelectedItemsChange });
 
-        fireEvent.keyDown(view.getRoot(), { key: ' ' });
+        fireEvent.keyDown(view.getRoot(), { key: 'Enter' });
+
+        expect(onSelectedItemsChange).toHaveBeenCalledTimes(1);
+        expect(onSelectedItemsChange.mock.lastCall![0]).toBe('date');
+        await view.scrollTo(1);
+        expect(view.getItemRoot('date')).toHaveFocus();
+        expect(onLinkClick).not.toHaveBeenCalled();
+      },
+    );
+
+    it.skipIf(parts.Root !== TreeGrid.Root)(
+      'does not follow the cell link of a row that never rendered with Enter',
+      async () => {
+        const onLinkClick = vi.fn((event: React.MouseEvent) => event.preventDefault());
+        const view = await renderHoldingTree({
+          defaultItems: Tree.createItems(ITEMS, {
+            getId: (item) => item.id,
+            getLabel: (item) => item.label,
+            isSelectionDisabled: () => true,
+          }),
+          renderControls: (item) => (
+            <TreeGrid.CellLink href={`#${item.id}`} onClick={onLinkClick}>
+              Open {item.label}
+            </TreeGrid.CellLink>
+          ),
+        });
+
+        fireEvent.keyDown(view.getRoot(), { key: 'Enter' });
         await view.scrollTo(1);
 
         expect(view.getItemRoot('date')).toHaveFocus();
         expect(onLinkClick).not.toHaveBeenCalled();
-        expect(onSelectedItemsChange).toHaveBeenCalledTimes(1);
-        expect(onSelectedItemsChange.mock.lastCall![0]).toBe('date');
       },
     );
 
@@ -342,7 +327,6 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts }) => {
       expect(onSelectedItemsChange).not.toHaveBeenCalled();
 
       fireEvent.keyDown(view.getRoot(), { key: ' ' });
-      await view.scrollTo(1);
 
       expect(onSelectedItemsChange).toHaveBeenCalledTimes(1);
       expect(onSelectedItemsChange.mock.lastCall![0]).toEqual(['apple', 'date']);
@@ -362,21 +346,6 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts }) => {
   });
 
   describe('when the focused row scrolls out of view', () => {
-    async function renderScrolledAway(
-      itemId = 'banana',
-      props: React.ComponentProps<typeof WindowedTree> = {},
-    ) {
-      const view = await renderWindowedTree(props);
-      act(() => view.getItemRoot(itemId).focus());
-      expect(view.getItemRoot(itemId)).toHaveFocus();
-      view.onItemHighlighted.mockClear();
-
-      await view.scrollTo(5);
-
-      expect(view.getAllTreeItemIds()).toEqual(['fig', 'grape', 'honeydew']);
-      return view;
-    }
-
     it('keeps the highlight while the list holds focus', async () => {
       const view = await renderScrolledAway();
 
@@ -448,6 +417,42 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts }) => {
       },
     );
 
+    it.each([
+      {
+        name: 'Space toggles it with `multiple`',
+        multiple: true,
+        modifiers: {},
+        expected: ['apple', 'cherry'],
+      },
+      {
+        name: 'Ctrl+Space toggles it with `multiple="opt-in"`',
+        multiple: 'opt-in' as const,
+        modifiers: { ctrlKey: true },
+        expected: ['apple', 'cherry'],
+      },
+      {
+        name: 'Shift+Space selects the range up to it',
+        multiple: true,
+        modifiers: { shiftKey: true },
+        expected: ['apple', 'banana', 'cherry'],
+      },
+    ])(
+      'presses the item with the modifiers held: $name',
+      async ({ multiple, modifiers, expected }) => {
+        const onSelectedItemsChange = vi.fn();
+        const view = await renderScrolledAway('cherry', {
+          multiple,
+          defaultSelectedItems: ['apple'],
+          onSelectedItemsChange,
+        });
+
+        fireEvent.keyDown(view.getRoot(), { key: ' ', ...modifiers });
+
+        expect(onSelectedItemsChange).toHaveBeenCalledTimes(1);
+        expect(onSelectedItemsChange.mock.lastCall![0]).toEqual(expected);
+      },
+    );
+
     it.skipIf(parts.Root !== Tree.Root)(
       'follows the link of a link item with Enter once its row renders again',
       async () => {
@@ -465,38 +470,40 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts }) => {
       },
     );
 
-    it('runs the onClick of the item with Space once its row renders again', async () => {
-      const onItemClick = vi.fn();
-      const onSelectedItemsChange = vi.fn();
-      const view = await renderScrolledAway('banana', {
-        onItemClick: (event) => {
-          onItemClick();
-          event.preventBaseUIHandler();
-        },
-        onSelectedItemsChange,
-      });
-
-      fireEvent.keyDown(view.getRoot(), { key: ' ' });
-
-      expect(view.getItemRoot('banana')).toHaveFocus();
-      expect(onItemClick).toHaveBeenCalledTimes(1);
-      expect(onSelectedItemsChange).not.toHaveBeenCalled();
-    });
-
-    it.skipIf(parts.Root !== TreeGrid.Root)(
-      'moves focus to the first control of the row with Arrow Right once it renders again',
+    it.skipIf(parts.Root !== Tree.Root)(
+      'does not follow the link of a link item with Enter when focus leaves before its row renders',
       async () => {
+        const onLinkClick = vi.fn((event: React.MouseEvent) => event.preventDefault());
+        const view = await renderScrolledAway('banana', { onLinkClick, autoScroll: false });
+
+        fireEvent.keyDown(view.getRoot(), { key: 'Enter' });
+        expect(view.getRoot()).toHaveFocus();
+        act(() => getButton('After').focus());
+        await view.scrollTo(0);
+
+        expect(getButton('After')).toHaveFocus();
+        expect(onLinkClick).not.toHaveBeenCalled();
+      },
+    );
+
+    it.skipIf(parts.Root !== Tree.Root)(
+      'does not follow the link of a link item with Enter when another key is pressed before its row renders',
+      async () => {
+        const onLinkClick = vi.fn((event: React.MouseEvent) => event.preventDefault());
+        const onSelectedItemsChange = vi.fn();
         const view = await renderScrolledAway('banana', {
-          renderControls: (item) => <TreeGrid.CellButton>Edit {item.label}</TreeGrid.CellButton>,
+          onLinkClick,
+          onSelectedItemsChange,
+          autoScroll: false,
         });
 
-        fireEvent.keyDown(view.getRoot(), { key: 'ArrowRight' });
+        fireEvent.keyDown(view.getRoot(), { key: 'Enter' });
+        fireEvent.keyDown(view.getRoot(), { key: ' ' });
+        expect(onSelectedItemsChange).toHaveBeenCalledTimes(1);
+        await view.scrollTo(0);
 
-        expect(getButton('Edit Banana')).toHaveFocus();
-        expect(view.onItemHighlighted.mock.lastCall).toEqual([
-          'banana',
-          expect.objectContaining({ reason: 'keyboard', index: 1 }),
-        ]);
+        expect(view.getItemRoot('banana')).toHaveFocus();
+        expect(onLinkClick).not.toHaveBeenCalled();
       },
     );
 
@@ -538,6 +545,108 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts }) => {
 
       expect(view.getItemRoot('cherry')).toHaveFocus();
     });
+  });
+
+  describe.each([
+    {
+      name: 'that never rendered',
+      itemId: 'date',
+      // The window that renders the row.
+      start: 1,
+      render: (props: React.ComponentProps<typeof WindowedTree>) => renderHoldingTree(props),
+    },
+    {
+      name: 'scrolled out of view',
+      itemId: 'banana',
+      start: 0,
+      render: (props: React.ComponentProps<typeof WindowedTree>) =>
+        renderScrolledAway('banana', props),
+    },
+  ])('keys pressed while the list holds focus for an item $name', ({ itemId, start, render }) => {
+    it.each([
+      { name: 'Space', key: ' ' },
+      { name: 'Enter', key: 'Enter' },
+    ])('select it with $name right away, without the onClick of its row', async ({ key }) => {
+      const onItemClick = vi.fn();
+      const onSelectedItemsChange = vi.fn();
+      const view = await render({ onItemClick, onSelectedItemsChange });
+
+      fireEvent.keyDown(view.getRoot(), { key });
+
+      expect(view.getRoot()).toHaveFocus();
+      expect(onSelectedItemsChange).toHaveBeenCalledTimes(1);
+      expect(onSelectedItemsChange.mock.lastCall![0]).toBe(itemId);
+      await view.scrollTo(start);
+      expect(view.getItemRoot(itemId)).toHaveFocus();
+      expect(onItemClick).not.toHaveBeenCalled();
+      expect(onSelectedItemsChange).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      { name: 'expand', expanded: false },
+      { name: 'collapse', expanded: true },
+    ])('$name it with Enter right away', async ({ expanded }) => {
+      const onExpandedItemsChange = vi.fn();
+      const onSelectedItemsChange = vi.fn();
+      const view = await render({
+        defaultItems: withChild(itemId),
+        defaultExpandedItems: expanded ? [itemId] : [],
+        onExpandedItemsChange,
+        onSelectedItemsChange,
+      });
+
+      fireEvent.keyDown(view.getRoot(), { key: 'Enter' });
+
+      expect(onExpandedItemsChange).toHaveBeenCalledTimes(1);
+      expect(onExpandedItemsChange.mock.lastCall![0]).toEqual(expanded ? [] : [itemId]);
+      expect(onSelectedItemsChange).not.toHaveBeenCalled();
+    });
+
+    it('press it once while Space is held down', async () => {
+      const onSelectedItemsChange = vi.fn();
+      const view = await render({ multiple: true, onSelectedItemsChange });
+
+      fireEvent.keyDown(view.getRoot(), { key: ' ' });
+      fireEvent.keyDown(view.getRoot(), { key: ' ', repeat: true });
+
+      expect(onSelectedItemsChange).toHaveBeenCalledTimes(1);
+      expect(onSelectedItemsChange.mock.lastCall![0]).toEqual([itemId]);
+    });
+
+    it('do nothing when a keydown handler on the list calls preventBaseUIHandler()', async () => {
+      const onSelectedItemsChange = vi.fn();
+      const view = await render({
+        onSelectedItemsChange,
+        onListKeyDown: (event) => {
+          if (event.key === ' ') {
+            event.preventBaseUIHandler();
+          }
+        },
+      });
+
+      fireEvent.keyDown(view.getRoot(), { key: ' ' });
+
+      expect(onSelectedItemsChange).not.toHaveBeenCalled();
+    });
+
+    it.skipIf(parts.Root !== TreeGrid.Root)(
+      'move focus to the first control of its row with Arrow Right once the row renders',
+      async () => {
+        const view = await render({
+          renderControls: (item) => <TreeGrid.CellButton>Edit {item.label}</TreeGrid.CellButton>,
+        });
+
+        fireEvent.keyDown(view.getRoot(), { key: 'ArrowRight' });
+        expect(view.onItemHighlighted.mock.lastCall).toEqual([
+          itemId,
+          expect.objectContaining({ reason: 'keyboard' }),
+        ]);
+        await view.scrollTo(start);
+
+        const label = ITEMS.find((item) => item.id === itemId)!.label;
+        expect(getButton(`Edit ${label}`)).toHaveFocus();
+      },
+    );
   });
 
   describe('pressing the list outside the rows', () => {

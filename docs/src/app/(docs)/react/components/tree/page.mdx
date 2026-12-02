@@ -353,7 +353,7 @@ Render large trees with a virtualization library such as `@tanstack/react-virtua
 
 - **Render the items in view from `Tree.useVisibleItems()`**: It returns the items whose ancestors are expanded and that the filter shows, in order. Call it in a component inside `<Tree.Root>`, and render an item part for each virtual row as a child of `<Tree.List>`.
 - **Scroll the highlighted item into view**: In `onItemHighlighted`, scroll to `eventDetails.index` unless the reason is `'pointer'`, or the index is `-1`, which means that no item is highlighted. The item receives focus once it renders.
-- **Keep a focus indicator on the list**: `<Tree.List>` holds focus while the highlighted item isn't rendered, so don't remove its focus style without showing one elsewhere.
+- **Keep a focus indicator on the list**: `<Tree.List>` holds focus while the highlighted item isn't rendered, so don't remove its focus style without showing one elsewhere. <kbd>Space</kbd> and <kbd>Enter</kbd> pressed meanwhile select or expand the item without calling its `onClick`.
 
 import { DemoTreeVirtualized } from './demos/virtualized';
 

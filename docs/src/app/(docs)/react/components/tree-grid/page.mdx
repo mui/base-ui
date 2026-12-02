@@ -235,7 +235,7 @@ Render large tree grids with a virtualization library such as `@tanstack/react-v
 - **Render the items in view from `TreeGrid.useVisibleItems()`**: It returns the items whose ancestors are expanded and that the filter shows, in order. Call it in a component inside `<TreeGrid.Root>`, and render a `<TreeGrid.Row>` for each virtual row as a child of `<TreeGrid.Table>`.
 - **Scroll the highlighted row into view**: In `onItemHighlighted`, scroll to `eventDetails.index` unless the reason is `'pointer'`, or the index is `-1`, which means that no row is highlighted. The row receives focus once it renders.
 - **Give the rows their position**: Set `aria-rowcount` on `<TreeGrid.Table>` to the number of items in view, and `aria-rowindex` on each `<TreeGrid.Row>` to its index plus 1, so screen readers announce the position of a row among all of them.
-- **Keep a focus indicator on the table**: `<TreeGrid.Table>` holds focus while the highlighted row isn't rendered, so don't remove its focus style without showing one elsewhere.
+- **Keep a focus indicator on the table**: `<TreeGrid.Table>` holds focus while the highlighted row isn't rendered, so don't remove its focus style without showing one elsewhere. <kbd>Space</kbd> and <kbd>Enter</kbd> pressed meanwhile select or expand the row without calling its `onClick`.
 
 import { DemoTreeGridVirtualized } from './demos/virtualized';
 

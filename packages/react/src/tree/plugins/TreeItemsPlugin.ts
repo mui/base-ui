@@ -57,14 +57,19 @@ export class TreeItemsPlugin<TItem = TreeDefaultItem> {
       : entry.kind;
   }
 
+  /** Whether the row of the item is rendered, or was before it unmounted. */
+  public hasRendered(itemId: TreeItemId): boolean {
+    const key = getItemIdKey(itemId);
+    return this.elements.has(key) || this.unmountedKinds.has(key);
+  }
+
   /**
    * Whether the item selects like a checkbox. An unmounted item does as its row last did,
    * or, if it never rendered, such as one under a collapsed parent, when the tree renders
    * checkboxes.
    */
   public isCheckboxItem(itemId: TreeItemId): boolean {
-    const key = getItemIdKey(itemId);
-    if (this.elements.has(key) || this.unmountedKinds.has(key)) {
+    if (this.hasRendered(itemId)) {
       return this.getItemKind(itemId) === 'checkbox';
     }
     return this.rendersCheckboxItems || (this.store.grid?.hasRowCheckboxes() ?? false);
