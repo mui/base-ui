@@ -130,7 +130,11 @@ function getNamedRadioInput(element: FocusableElement) {
   return input.type === 'radio' && input.name !== '' ? input : null;
 }
 
-function isTabbableRadio(element: FocusableElement, candidates: FocusableElement[]) {
+/**
+ * Whether Tab reaches a radio among `candidates`: only the checked radio of a named group, or
+ * its first one while none is checked. Other elements always count.
+ */
+export function isTabbableRadio(element: FocusableElement, candidates: FocusableElement[]) {
   const input = getNamedRadioInput(element);
   if (!input) {
     return true;

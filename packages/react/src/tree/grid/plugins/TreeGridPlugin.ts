@@ -22,6 +22,7 @@ import {
   getFocusableCandidates,
   getTabbableNearElement,
   getTabIndex,
+  isTabbableRadio,
   tabbable,
 } from '../../../utils/popups/focus/tabbable';
 import type { TreeControlKeys } from '../../control/TreeControl';
@@ -252,7 +253,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
   private warnAboutControls(cell: HTMLElement) {
     const elements = getCellElements(cell);
     // Natively disabled controls count: they can't take focus, but they're still the control.
-    const controls = elements.filter((element) => getTabIndex(element) >= 0).length;
+    const controls = elements.filter((element) => isInTabOrder(element, elements)).length;
     // An empty cell keeps the columns of its row aligned with the other rows.
     const empty = cell.childElementCount === 0 && (cell.textContent ?? '').trim() === '';
     if (elements.length === 0 && !empty) {
@@ -276,21 +277,15 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
 
   /**
    * The control of a `Tree.Control` cell: the first element that can take focus and is in
-   * the tab order, which skips hidden inputs and the inner elements of widgets such as a
-   * combobox. Else the first element that can take focus. A wrapper between the cell and
-   * its row can hide it too.
+   * the tab order, which skips hidden inputs, the inner elements of widgets such as a
+   * combobox, and the unchecked radios of a group. Else the first element that can take
+   * focus. A wrapper between the cell and its row can hide it too.
    */
   private getControl(cell: HTMLElement, itemElement: HTMLElement): HTMLElement | null {
-    let fallback: HTMLElement | null = null;
-    for (const element of getCellElements(cell)) {
-      if (isControlFocusable(element, itemElement)) {
-        if (getTabIndex(element) >= 0) {
-          return element;
-        }
-        fallback ??= element;
-      }
-    }
-    return fallback;
+    const elements = getCellElements(cell).filter((element) =>
+      isControlFocusable(element, itemElement),
+    );
+    return elements.find((element) => isInTabOrder(element, elements)) ?? elements[0] ?? null;
   }
 
   /**
@@ -543,6 +538,10 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
     if (element === cell.element) {
       focus = 'cell';
     } else if (cell.kind === 'control') {
+      // The other elements of the cell, such as the inner buttons of a widget, keep their keys.
+      if (element !== this.getControl(cell.element, itemElement)) {
+        return false;
+      }
       focus = 'control';
     } else if (this.links.get(getItemIdKey(itemId))?.has(element)) {
       focus = 'link';
@@ -696,14 +695,15 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
     const before = event.currentTarget === this.beforeGuardRef.current;
     if (contains(root, event.relatedTarget as Element | null)) {
       this.focusPast(before, root);
-    } else if (!this.store.interaction.focusTabStop()) {
-      if (root.tabIndex >= 0) {
-        // The list is the tab stop while no row can take focus, such as in an empty tree.
-        root.focus({ preventScroll: true });
-      } else {
-        // A disabled tree is out of the tab order.
-        this.focusPast(!before, root);
-      }
+      return;
+    }
+    if (!this.store.interaction.focusTabStop() && root.tabIndex >= 0) {
+      // The list is the tab stop while no row can take focus, such as in an empty tree.
+      root.focus({ preventScroll: true });
+    }
+    // A disabled or hidden tree is out of the tab order.
+    if (!contains(root, activeElement(ownerDocument(root)))) {
+      this.focusPast(!before, root);
     }
   };
 
@@ -743,6 +743,11 @@ function getAdjacentTabbable(
     nextIndex = backward ? position - 1 : position;
   }
   return elements[nextIndex] ?? null;
+}
+
+/** Whether Tab reaches `element`, among the other `elements` of its cell. */
+function isInTabOrder(element: HTMLElement, elements: HTMLElement[]): boolean {
+  return getTabIndex(element) >= 0 && isTabbableRadio(element, elements);
 }
 
 /** The keys the control keeps: its `controlKeys`, over the defaults for what it is. */

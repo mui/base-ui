@@ -680,6 +680,51 @@ describe('<Tree.ControlProvider />', () => {
       expect(action).toHaveFocus();
     });
 
+    it('leaves the keys to the other elements of a cell', async () => {
+      await render(
+        <SingleRowTree>
+          <Tree.Control>
+            <input aria-label="Name" />
+            <button type="button" tabIndex={-1} data-testid="clear">
+              Clear
+            </button>
+          </Tree.Control>
+          <Tree.Control>
+            <button type="button">Action</button>
+          </Tree.Control>
+        </SingleRowTree>,
+      );
+
+      const clear = screen.getByTestId('clear');
+      act(() => clear.focus());
+      for (const key of ['ArrowRight', 'ArrowDown', 'End', 'Escape']) {
+        press(clear, key);
+        expect(clear).toHaveFocus();
+      }
+    });
+
+    it('enters a radio group at its checked radio', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      await render(
+        <SingleRowTree>
+          <Tree.Control>
+            <input type="radio" name="size" aria-label="Small" />
+            <input type="radio" name="size" aria-label="Large" defaultChecked />
+          </Tree.Control>
+        </SingleRowTree>,
+      );
+
+      const row = screen.getByTestId('row-documents');
+      act(() => row.focus());
+      press(row, 'ArrowRight');
+      press(screen.getByTestId('summary-documents'), 'ArrowRight');
+
+      expect(screen.getByRole('radio', { name: 'Large' })).toHaveFocus();
+      await waitSingleFrame();
+      // The group is a single control.
+      expect(warn).not.toHaveBeenCalled();
+    });
+
     it('focuses the cell of a control that cannot take focus, and skips hidden cells', async () => {
       // The control hidden from assistive technology isn't one.
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -1078,6 +1123,32 @@ describe('<Tree.ControlProvider />', () => {
         expect(guard).toHaveAttribute('data-base-ui-focus-guard');
         expect(guard).toHaveAttribute('aria-hidden', 'true');
       }
+    });
+
+    it.skipIf(isJSDOM)('skips the focus guards of a hidden list', async () => {
+      const { user } = await render(
+        <React.Fragment>
+          <button type="button">Before</button>
+          <Tree.ControlProvider>
+            <Tree.Root items={ITEMS}>
+              <Tree.List aria-label="Files" hidden>
+                {(item: Item) => (
+                  <Tree.Item itemId={item.id}>
+                    <Tree.Summary>{item.label}</Tree.Summary>
+                  </Tree.Item>
+                )}
+              </Tree.List>
+            </Tree.Root>
+          </Tree.ControlProvider>
+          <button type="button">After</button>
+        </React.Fragment>,
+      );
+      act(() => getButton('Before').focus());
+
+      await user.tab();
+      expect(getButton('After')).toHaveFocus();
+      await user.tab({ shift: true });
+      expect(getButton('Before')).toHaveFocus();
     });
 
     it('renders no focus guards around a tree without Tree.ControlProvider', async () => {
