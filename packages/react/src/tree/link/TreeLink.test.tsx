@@ -69,18 +69,18 @@ function Example(props: {
 describe('<Tree.Link />', () => {
   const { render, renderToString } = createRenderer();
 
-  it('marks the active link and its item as the current page', async () => {
+  it('marks the active link as the current page, and not its item', async () => {
     const { setProps } = await render(<Example current="about" />);
     const link = screen.getByRole('link', { name: 'About' });
     expect(link).toHaveAttribute('aria-current', 'page');
     expect(link).toHaveAttribute('data-active', '');
-    expect(screen.getByTestId('about')).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByTestId('intro')).not.toHaveAttribute('aria-current');
+    // Screen readers would announce it again on each control of the row.
+    expect(screen.getByTestId('about')).not.toHaveAttribute('aria-current');
 
     await setProps({ current: 'intro' });
-    expect(screen.getByTestId('about')).not.toHaveAttribute('aria-current');
-    expect(screen.getByRole('link', { name: 'About' })).not.toHaveAttribute('data-active');
-    expect(screen.getByTestId('intro')).toHaveAttribute('aria-current', 'page');
+    expect(link).not.toHaveAttribute('aria-current');
+    expect(link).not.toHaveAttribute('data-active');
+    expect(screen.getByRole('link', { name: 'Intro' })).toHaveAttribute('aria-current', 'page');
   });
 
   it('marks the active link as the current page in the server-rendered HTML', async () => {

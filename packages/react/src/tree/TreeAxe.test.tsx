@@ -238,7 +238,10 @@ describe.skipIf(isJSDOM)('Tree with ControlProvider axe checks', () => {
     const row = screen.getByRole('row', { name: 'Documents' });
     expect(row).toHaveAttribute('aria-selected', 'false');
     expect(screen.getByTestId('checkbox-documents')).toHaveAttribute('data-indeterminate');
-    expect(screen.getByRole('row', { name: 'Resume.pdf' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Resume.pdf' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
     expect(
       Array.from(row.children, (child) => child.getAttribute('role') ?? child.ariaHidden),
     ).toEqual(['true', 'rowheader', 'gridcell', 'gridcell']);

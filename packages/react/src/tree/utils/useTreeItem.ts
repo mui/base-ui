@@ -10,7 +10,6 @@ import type { TreeItemId, TreeState } from '../store/types';
 
 import type { TreeStore } from '../store/TreeStore';
 import { selectors } from '../store/selectors';
-import { getItemIdKey } from './itemIdKey';
 import * as TreeItemCssVars from '../item/TreeItemCssVars';
 import { TreeRowsContext } from '../list/TreeRowsContext';
 
@@ -43,7 +42,6 @@ export function useTreeItem(parameters: UseTreeItemParameters): UseTreeItemRetur
       filterMatch: store.filtering?.isItemMatch(state, itemId) ?? false,
       selected: selectors.isItemSelected(state, itemId),
       selectionSupported: selectors.isItemSelectionSupported(state, itemId),
-      current: state.activeLinkCounts[getItemIdKey(itemId)] !== undefined,
       rendersVisibleItems: selectors.rendersVisibleItems(state),
     });
     let previousState: TreeState | undefined;
@@ -79,7 +77,6 @@ export function useTreeItem(parameters: UseTreeItemParameters): UseTreeItemRetur
     filterMatch,
     selected,
     selectionSupported,
-    current,
     rendersVisibleItems,
   } = useStore(store, selectItemState);
 
@@ -185,7 +182,6 @@ export function useTreeItem(parameters: UseTreeItemParameters): UseTreeItemRetur
     'aria-setsize': siblingsCount,
     'aria-posinset': posInSet,
     'aria-disabled': disabled || undefined,
-    'aria-current': current ? 'page' : undefined,
     tabIndex: isDefaultFocusable ? 0 : -1,
     style: { [TreeItemCssVars.level]: level } as React.CSSProperties,
   };

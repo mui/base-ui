@@ -224,7 +224,7 @@ describe.skipIf(isJSDOM)('Tree demo interactions', () => {
     'follows a link with Space, and adds a page with its control in the $name links demo',
     async ({ Demo }) => {
       const { user } = await render(<Demo />);
-      expect(screen.getByRole('row', { name: 'Quick start' })).toHaveAttribute(
+      expect(screen.getByRole('link', { name: 'Quick start' })).toHaveAttribute(
         'aria-current',
         'page',
       );
@@ -236,7 +236,7 @@ describe.skipIf(isJSDOM)('Tree demo interactions', () => {
 
       await user.keyboard(' ');
 
-      expect(row).toHaveAttribute('aria-current', 'page');
+      expect(link).toHaveAttribute('aria-current', 'page');
       expect(
         screen.getAllByRole('row').filter((item) => item.hasAttribute('aria-selected')),
       ).toEqual([]);
