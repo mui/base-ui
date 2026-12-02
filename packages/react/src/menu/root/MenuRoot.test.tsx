@@ -2373,6 +2373,9 @@ describe('<Menu.Root />', () => {
               setTimeout(resolve);
             });
           }
+          // An app queues its answer in `onOpenChange`, before the exit completes. This queues it
+          // after the exit completion has queued its own check, and relies on `act` rendering both
+          // in one batch, so the check still renders together with the answer.
           setOpenExternal(true);
         });
 
