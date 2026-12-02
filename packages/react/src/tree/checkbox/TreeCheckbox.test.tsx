@@ -82,6 +82,45 @@ describeTree('<Tree.Checkbox />', ({ renderElement, parts }) => {
     expect(screen.getByTestId('resume')).not.toHaveAttribute('aria-checked');
   });
 
+  it('announces an item its descendants check as selected, and unchecks it on a press', async () => {
+    const onSelectedItemsChange = vi.fn();
+    const { user } = await renderElement(
+      <CheckboxTree
+        multiple
+        defaultSelectedItems={['resume', 'cover-letter']}
+        onSelectedItemsChange={onSelectedItemsChange}
+      />,
+    );
+    expect(screen.getByTestId('checkbox-documents')).toHaveAttribute('data-checked');
+    expect(screen.getByTestId('documents')).toHaveAttribute('aria-selected', 'true');
+
+    await user.click(screen.getByText('Documents'));
+
+    expect(onSelectedItemsChange.mock.lastCall?.[0]).toEqual([]);
+    expect(screen.getByTestId('documents')).toHaveAttribute('aria-selected', 'false');
+  });
+
+  it('throws in a link item', async ({ skip }) => {
+    if (parts.Root !== Tree.Root) {
+      skip();
+    }
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    await expect(
+      renderElement(
+        <Tree.Root items={items}>
+          <Tree.List>
+            {(item: Tree.DefaultItem) => (
+              <Tree.LinkItem itemId={item.id} href="#">
+                <Tree.Checkbox />
+                {item.label}
+              </Tree.LinkItem>
+            )}
+          </Tree.List>
+        </Tree.Root>,
+      ),
+    ).rejects.toThrow(/<Tree\.Checkbox> cannot be placed in a <Tree\.LinkItem>/);
+  });
+
   it('is hidden from assistive technology and never takes focus', async () => {
     const { user } = await renderElement(<CheckboxTree multiple />);
     const checkbox = screen.getByTestId('checkbox-music');

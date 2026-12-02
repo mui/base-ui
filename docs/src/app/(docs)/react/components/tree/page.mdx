@@ -56,7 +56,7 @@ import { Tree } from '@base-ui/react/tree';
 </Tree.FilterProvider>;
 ```
 
-`<Tree.LinkItem>` replaces `<Tree.Item>` for items that link to another page, and takes the same children.
+`<Tree.LinkItem>` replaces `<Tree.Item>` for items that link to another page, and takes the same children, except `<Tree.Checkbox>`.
 
 `<Tree.FilterProvider>` wraps `<Tree.Root>` to add filtering. Adding or removing it remounts the tree, so keep it rendered and pass an empty `value` to turn filtering off.
 
@@ -181,7 +181,7 @@ import { DemoTreeOptInSelection } from './demos/opt-in-selection';
 
 Render `<Tree.Checkbox>` inside `<Tree.Item>` to select items like checkboxes, and `<Tree.CheckboxIndicator>` inside it to show the check mark. Set `multiple` on `<Tree.Root>` to allow more than one item to be selected. In single selection, checking an item unchecks the others, so leave the checkbox out there.
 
-Checking an item selects it. A press on the item or on its checkbox toggles it, and screen readers announce the item as selected. The checkbox only shows that state: screen readers skip it, and it never takes focus. A parent with only some of its descendants checked isn't selected, and its checkbox and indicator get `data-indeterminate`.
+Checking an item selects it. A press on the item or on its checkbox toggles it, and screen readers announce a checked item as selected. The checkbox only shows that state: screen readers skip it, and it never takes focus. An unselected parent with only some of its selectable descendants checked gets `data-indeterminate` on its checkbox and indicator.
 
 import { DemoTreeCheckboxSelection } from './demos/checkbox-selection';
 
