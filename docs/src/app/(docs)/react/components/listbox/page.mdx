@@ -78,7 +78,10 @@ Give each `<Listbox.Item>` its value. The selection holds the same values.
 
 Pass the same array or collection on every render, by defining it outside the component or memoizing it. A new one makes the listbox read the items again and render every item again.
 
-To render the items, pass a function to `<Listbox.List>`. It's called with each item and its index:
+The `items` prop describes the list, and rendering the items is a separate step. There are two ways to do it, and keyboard navigation and selection work the same with either:
+
+- **Map over the data yourself** and render `<Listbox.Item>` parts as children of `<Listbox.List>`. This works in Server Components.
+- **Let the listbox iterate over `items`** by passing a function to `<Listbox.List>`. It's called with each item and its index. A function can't be passed from a Server Component, so a list rendered this way must be in a Client Component.
 
 ```jsx title="Rendering items with a function"
 const fonts = ['Sans-serif', 'Serif', 'Monospace'];
@@ -94,7 +97,23 @@ const fonts = ['Sans-serif', 'Serif', 'Monospace'];
 </Listbox.Root>;
 ```
 
-A function can't be passed from a Server Component, so a list rendered this way must be in a Client Component. You can also map over the data yourself and render `<Listbox.Item>` parts as children, which works in either. To render other content next to the items, place the function in `<Listbox.Collection>` instead of `<Listbox.List>`.
+`<Listbox.Collection>` is the part that iterates over `items`. It takes the same function and renders no element of its own. A function passed to `<Listbox.List>` is a shorthand for a list whose only child is a `<Listbox.Collection>`, so use the part directly when the function can't be the list's only child:
+
+- To render other content in the list next to the items.
+- Inside a [group](#grouped), to render that group's items.
+
+```jsx title="Rendering items next to other content"
+<Listbox.List>
+  <div role="presentation">Fonts</div>
+  <Listbox.Collection>
+    {(font) => (
+      <Listbox.Item key={font} value={font}>
+        {font}
+      </Listbox.Item>
+    )}
+  </Listbox.Collection>
+</Listbox.List>
+```
 
 When `items` is set, disabled items and the labels used for keyboard text navigation come from the data. The `disabled` and `label` props of `<Listbox.Item>` are ignored. An array of strings or numbers has no disabled items, so to disable some, create a collection with `Listbox.createItems()` and pass it `isDisabled`.
 
