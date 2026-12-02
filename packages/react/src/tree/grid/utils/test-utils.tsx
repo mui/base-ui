@@ -35,8 +35,8 @@ export const FLAT_ITEMS: Item[] = [
 ];
 
 /**
- * Renders `ITEMS` with an expansion trigger, a row checkbox, a hidden button and a
- * visible button in each row.
+ * Renders `ITEMS` with an expansion trigger, a checkbox, a hidden button and two
+ * visible buttons in each row.
  * @internal
  */
 export function TestTree(props: {
@@ -57,11 +57,12 @@ export function TestTree(props: {
             <Tree.Item itemId={item.id} data-testid={`row-${item.id}`}>
               <Tree.Cell>
                 <Tree.ItemExpansionTrigger />
-                <Tree.RowCheckbox data-testid={`checkbox-${item.id}`}>
-                  <Tree.RowCheckboxIndicator />
-                </Tree.RowCheckbox>
+                <Tree.Checkbox data-testid={`checkbox-${item.id}`}>
+                  <Tree.CheckboxIndicator />
+                </Tree.Checkbox>
                 {item.label}
                 <Tree.CellButton style={{ display: 'none' }}>Hidden action</Tree.CellButton>
+                <Tree.CellButton data-testid={`edit-${item.id}`}>Edit</Tree.CellButton>
                 <Tree.CellButton data-testid={`action-${item.id}`}>Info</Tree.CellButton>
               </Tree.Cell>
             </Tree.Item>

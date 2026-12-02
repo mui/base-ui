@@ -1,13 +1,13 @@
 /**
- * Present when the checkbox is checked.
+ * Present when the item is checked.
  */
 export const checked = 'data-checked';
 /**
- * Present when the checkbox is not checked.
+ * Present when the item is not checked and none of its selectable descendants are.
  */
 export const unchecked = 'data-unchecked';
 /**
- * Present when the item is not selected but some of its selectable descendants are.
+ * Present when the item is not checked but some of its selectable descendants are.
  */
 export const indeterminate = 'data-indeterminate';
 /**

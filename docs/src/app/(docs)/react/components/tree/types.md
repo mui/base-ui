@@ -615,117 +615,6 @@ Re-export of [Empty](#empty) props.
 type TreeEmptyState = {};
 ```
 
-### CheckboxItem
-
-An item that users check and uncheck like a checkbox.
-With a `ControlProvider`, render `RowCheckbox` in the item's `Cell` instead.
-Renders a `<div>` element.
-
-**CheckboxItem Props:**
-
-| Prop      | Type                                                                                            | Default | Description                                                                                                                                                                                   |
-| :-------- | :---------------------------------------------------------------------------------------------- | :------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| itemId\*  | `Tree.ItemId`                                                                                   | -       | The id of the item.                                                                                                                                                                           |
-| className | `string \| ((state: Tree.CheckboxItem.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                      |
-| style     | `React.CSSProperties \| ((state: Tree.CheckboxItem.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
-| render    | `ReactElement \| ((props: HTMLProps, state: Tree.CheckboxItem.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
-
-**CheckboxItem Data Attributes:**
-
-| Attribute          | Type     | Description                                                                      |
-| :----------------- | :------- | :------------------------------------------------------------------------------- |
-| data-checked       | -        | Present when the item is checked.                                                |
-| data-unchecked     | -        | Present when the item is not checked and none of its selectable descendants are. |
-| data-highlighted   | -        | Present when the item is highlighted: it has focus.                              |
-| data-disabled      | -        | Present when the item is disabled.                                               |
-| data-collapsed     | -        | Present when the item is collapsed.                                              |
-| data-expandable    | -        | Present when the item can be expanded.                                           |
-| data-expanded      | -        | Present when the item is expanded.                                               |
-| data-filter-match  | -        | Present when the item is an exact filter match.                                  |
-| data-indeterminate | -        | Present when the item is not checked but some of its selectable descendants are. |
-| data-item-id       | `string` | The id of the item.                                                              |
-
-**CheckboxItem CSS Variables:**
-
-| Variable            | Type     | Description                                                                |
-| :------------------ | :------- | :------------------------------------------------------------------------- |
-| `--tree-item-level` | `number` | The level of the item in the tree hierarchy (1-based, matches aria-level). |
-
-### CheckboxItem.Props
-
-Re-export of [CheckboxItem](#checkboxitem) props.
-
-### CheckboxItem.State
-
-```typescript
-type TreeCheckboxItemState = {
-  /** Whether the item is checked. */
-  checked: boolean;
-  /** Whether the item is not checked but some of its selectable descendants are. */
-  indeterminate: boolean;
-  /** The id of the item. */
-  itemId: Tree.ItemId;
-  /** Whether the item is currently expanded. */
-  expanded: boolean;
-  /** Whether the item can be expanded. */
-  expandable: boolean;
-  /** Whether the item is expandable and currently collapsed. */
-  collapsed: boolean;
-  /** Whether the item is highlighted: it has focus, or one of its controls does. */
-  highlighted: boolean;
-  /** Whether the component should ignore user interaction. */
-  disabled: boolean;
-  /** The level of the item in the tree hierarchy (1-based, matches aria-level). */
-  level: number;
-  /** Whether the item is an exact match for the active filter. */
-  filterMatch: boolean;
-};
-```
-
-### CheckboxItemIndicator
-
-Renders when the checkbox item is checked or mixed.
-Renders a `<span>` element.
-
-**CheckboxItemIndicator Props:**
-
-| Prop        | Type                                                                                                     | Default | Description                                                                                                                                                                                   |
-| :---------- | :------------------------------------------------------------------------------------------------------- | :------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| className   | `string \| ((state: Tree.CheckboxItemIndicator.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                      |
-| style       | `React.CSSProperties \| ((state: Tree.CheckboxItemIndicator.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
-| keepMounted | `boolean`                                                                                                | `false` | Whether to keep the element in the DOM when the item is not checked.                                                                                                                          |
-| render      | `ReactElement \| ((props: HTMLProps, state: Tree.CheckboxItemIndicator.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
-
-**CheckboxItemIndicator Data Attributes:**
-
-| Attribute           | Type | Description                                                                      |
-| :------------------ | :--- | :------------------------------------------------------------------------------- |
-| data-checked        | -    | Present when the item is checked.                                                |
-| data-unchecked      | -    | Present when the item is not checked and none of its selectable descendants are. |
-| data-disabled       | -    | Present when the item is disabled.                                               |
-| data-indeterminate  | -    | Present when the item is not checked but some of its selectable descendants are. |
-| data-starting-style | -    | Present when the indicator is animating in.                                      |
-| data-ending-style   | -    | Present when the indicator is animating out.                                     |
-
-### CheckboxItemIndicator.Props
-
-Re-export of [CheckboxItemIndicator](#checkboxitemindicator) props.
-
-### CheckboxItemIndicator.State
-
-```typescript
-type TreeCheckboxItemIndicatorState = {
-  /** Whether the item is checked. */
-  checked: boolean;
-  /** Whether the item is not checked but some of its selectable descendants are. */
-  indeterminate: boolean;
-  /** Whether the item is disabled. */
-  disabled: boolean;
-  /** The transition status of the component. */
-  transitionStatus: TransitionStatus;
-};
-```
-
 ### Cell
 
 The cell of a row, which holds the content and the controls of its item.
@@ -922,6 +811,92 @@ type TreeCellLinkState = {
   /** Whether the link is the currently active page. */
   active: boolean;
   /** Whether the link is disabled, because its item or the tree is. */
+  disabled: boolean;
+};
+```
+
+### Checkbox
+
+Shows whether its item is checked. Checking an item selects it, and an item that
+renders a checkbox toggles on every press, like a checkbox.
+Screen readers announce the item's selection instead, so the checkbox is hidden
+from them and never takes focus.
+Renders a `<span>` element.
+
+**Checkbox Props:**
+
+| Prop      | Type                                                                                        | Default | Description                                                                                                                                                                                   |
+| :-------- | :------------------------------------------------------------------------------------------ | :------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| className | `string \| ((state: Tree.Checkbox.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                      |
+| style     | `React.CSSProperties \| ((state: Tree.Checkbox.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
+| render    | `ReactElement \| ((props: HTMLProps, state: Tree.Checkbox.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
+
+**Checkbox Data Attributes:**
+
+| Attribute          | Type | Description                                                                      |
+| :----------------- | :--- | :------------------------------------------------------------------------------- |
+| data-checked       | -    | Present when the item is checked.                                                |
+| data-unchecked     | -    | Present when the item is not checked and none of its selectable descendants are. |
+| data-disabled      | -    | Present when the item is disabled or cannot be selected.                         |
+| data-indeterminate | -    | Present when the item is not checked but some of its selectable descendants are. |
+
+### Checkbox.Props
+
+Re-export of [Checkbox](#checkbox) props.
+
+### Checkbox.State
+
+```typescript
+type TreeCheckboxState = {
+  /** Whether the item is checked. */
+  checked: boolean;
+  /** Whether the item is not checked but some of its selectable descendants are. */
+  indeterminate: boolean;
+  /** Whether the checkbox is disabled, because its item is disabled or can't be selected. */
+  disabled: boolean;
+};
+```
+
+### CheckboxIndicator
+
+Shows inside `Tree.Checkbox` while its item is checked or indeterminate.
+Renders a `<span>` element.
+
+**CheckboxIndicator Props:**
+
+| Prop        | Type                                                                                                 | Default | Description                                                                                                                                                                                   |
+| :---------- | :--------------------------------------------------------------------------------------------------- | :------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| className   | `string \| ((state: Tree.CheckboxIndicator.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                      |
+| style       | `React.CSSProperties \| ((state: Tree.CheckboxIndicator.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
+| keepMounted | `boolean`                                                                                            | `false` | Whether to keep the element in the DOM while the item is unchecked.                                                                                                                           |
+| render      | `ReactElement \| ((props: HTMLProps, state: Tree.CheckboxIndicator.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
+
+**CheckboxIndicator Data Attributes:**
+
+| Attribute           | Type | Description                                                                      |
+| :------------------ | :--- | :------------------------------------------------------------------------------- |
+| data-checked        | -    | Present when the item is checked.                                                |
+| data-unchecked      | -    | Present when the item is not checked and none of its selectable descendants are. |
+| data-disabled       | -    | Present when the item is disabled or cannot be selected.                         |
+| data-indeterminate  | -    | Present when the item is not checked but some of its selectable descendants are. |
+| data-starting-style | -    | Present when the indicator is animating in.                                      |
+| data-ending-style   | -    | Present when the indicator is animating out.                                     |
+
+### CheckboxIndicator.Props
+
+Re-export of [CheckboxIndicator](#checkboxindicator) props.
+
+### CheckboxIndicator.State
+
+```typescript
+type TreeCheckboxIndicatorState = {
+  /** The transition status of the component. */
+  transitionStatus: TransitionStatus;
+  /** Whether the item is checked. */
+  checked: boolean;
+  /** Whether the item is not checked but some of its selectable descendants are. */
+  indeterminate: boolean;
+  /** Whether the checkbox is disabled, because its item is disabled or can't be selected. */
   disabled: boolean;
 };
 ```
@@ -1289,93 +1264,6 @@ type TreeLinkItemState = {
 };
 ```
 
-### RowCheckbox
-
-A checkbox that controls selection for its tree item.
-Requires the root to be wrapped in `ControlProvider`.
-Renders a `<span>` element and a hidden `<input>` beside it.
-
-**RowCheckbox Props:**
-
-| Prop         | Type                                                                                           | Default | Description                                                                                                                                                                                   |
-| :----------- | :--------------------------------------------------------------------------------------------- | :------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| nativeButton | `boolean`                                                                                      | `false` | Whether the component renders a native `<button>` element when replacing it&#xA;via the `render` prop.&#xA;Set to `true` if the rendered element is a native button.                          |
-| inputRef     | `React.Ref<HTMLInputElement>`                                                                  | -       | A ref to access the hidden `<input>` element.                                                                                                                                                 |
-| id           | `string`                                                                                       | -       | The id of the hidden input element.                                                                                                                                                           |
-| className    | `string \| ((state: Tree.RowCheckbox.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                      |
-| style        | `React.CSSProperties \| ((state: Tree.RowCheckbox.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
-| render       | `ReactElement \| ((props: HTMLProps, state: Tree.RowCheckbox.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
-
-**RowCheckbox Data Attributes:**
-
-| Attribute          | Type | Description                                                                       |
-| :----------------- | :--- | :-------------------------------------------------------------------------------- |
-| data-checked       | -    | Present when the checkbox is checked.                                             |
-| data-unchecked     | -    | Present when the checkbox is not checked.                                         |
-| data-disabled      | -    | Present when the item is disabled or cannot be selected.                          |
-| data-indeterminate | -    | Present when the item is not selected but some of its selectable descendants are. |
-
-### RowCheckbox.Props
-
-Re-export of [RowCheckbox](#rowcheckbox) props.
-
-### RowCheckbox.State
-
-```typescript
-type TreeRowCheckboxState = {
-  /** Whether the item is selected. */
-  checked: boolean;
-  /** Whether the item is not selected but some of its selectable descendants are. */
-  indeterminate: boolean;
-  /** Whether the checkbox is disabled, because its item is disabled or can't be selected. */
-  disabled: boolean;
-};
-```
-
-### RowCheckboxIndicator
-
-Renders when the tree item checkbox is checked or mixed.
-Renders a `<span>` element.
-
-**RowCheckboxIndicator Props:**
-
-| Prop        | Type                                                                                                    | Default | Description                                                                                                                                                                                   |
-| :---------- | :------------------------------------------------------------------------------------------------------ | :------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| className   | `string \| ((state: Tree.RowCheckboxIndicator.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                      |
-| style       | `React.CSSProperties \| ((state: Tree.RowCheckboxIndicator.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
-| keepMounted | `boolean`                                                                                               | `false` | Whether to keep the element in the DOM when the checkbox is not checked.                                                                                                                      |
-| render      | `ReactElement \| ((props: HTMLProps, state: Tree.RowCheckboxIndicator.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
-
-**RowCheckboxIndicator Data Attributes:**
-
-| Attribute           | Type | Description                                                                       |
-| :------------------ | :--- | :-------------------------------------------------------------------------------- |
-| data-checked        | -    | Present when the checkbox is checked.                                             |
-| data-unchecked      | -    | Present when the checkbox is not checked.                                         |
-| data-disabled       | -    | Present when the item is disabled or cannot be selected.                          |
-| data-indeterminate  | -    | Present when the item is not selected but some of its selectable descendants are. |
-| data-starting-style | -    | Present when the indicator is animating in.                                       |
-| data-ending-style   | -    | Present when the indicator is animating out.                                      |
-
-### RowCheckboxIndicator.Props
-
-Re-export of [RowCheckboxIndicator](#rowcheckboxindicator) props.
-
-### RowCheckboxIndicator.State
-
-```typescript
-type TreeRowCheckboxIndicatorState = {
-  /** The transition status of the component. */
-  transitionStatus: TransitionStatus;
-  /** Whether the item is selected. */
-  checked: boolean;
-  /** Whether the item is not selected but some of its selectable descendants are. */
-  indeterminate: boolean;
-  /** Whether the checkbox is disabled, because its item is disabled or can't be selected. */
-  disabled: boolean;
-};
-```
-
 ### TreeFilterFunction
 
 Determines whether an item matches the filter query.
@@ -1655,65 +1543,36 @@ declare namespace TreeCellLinkDataAttributes {
 }
 ```
 
-### TreeCheckboxItemCssVariables
+### TreeCheckboxDataAttributes
 
-CSS variables of [CheckboxItem](#checkboxitem).
-
-```typescript
-declare namespace TreeCheckboxItemCssVariables {
-  /**
-   * The level of the item in the tree hierarchy (1-based, matches aria-level).
-   * @type number
-   */
-  const level: '--tree-item-level';
-}
-```
-
-### TreeCheckboxItemDataAttributes
-
-Data attributes of [CheckboxItem](#checkboxitem).
+Data attributes of [Checkbox](#checkbox).
 
 ```typescript
-declare namespace TreeCheckboxItemDataAttributes {
-  /**
-   * The id of the item.
-   * @type string
-   */
-  const itemId: 'data-item-id';
+declare namespace TreeCheckboxDataAttributes {
   /** Present when the item is checked. */
   const checked: 'data-checked';
   /** Present when the item is not checked and none of its selectable descendants are. */
   const unchecked: 'data-unchecked';
   /** Present when the item is not checked but some of its selectable descendants are. */
   const indeterminate: 'data-indeterminate';
-  /** Present when the item is expanded. */
-  const expanded: 'data-expanded';
-  /** Present when the item is collapsed. */
-  const collapsed: 'data-collapsed';
-  /** Present when the item is highlighted: it has focus. */
-  const highlighted: 'data-highlighted';
-  /** Present when the item is disabled. */
+  /** Present when the item is disabled or cannot be selected. */
   const disabled: 'data-disabled';
-  /** Present when the item can be expanded. */
-  const expandable: 'data-expandable';
-  /** Present when the item is an exact filter match. */
-  const filterMatch: 'data-filter-match';
 }
 ```
 
-### TreeCheckboxItemIndicatorDataAttributes
+### TreeCheckboxIndicatorDataAttributes
 
-Data attributes of [CheckboxItemIndicator](#checkboxitemindicator).
+Data attributes of [CheckboxIndicator](#checkboxindicator).
 
 ```typescript
-declare namespace TreeCheckboxItemIndicatorDataAttributes {
+declare namespace TreeCheckboxIndicatorDataAttributes {
   /** Present when the item is checked. */
   const checked: 'data-checked';
   /** Present when the item is not checked and none of its selectable descendants are. */
   const unchecked: 'data-unchecked';
   /** Present when the item is not checked but some of its selectable descendants are. */
   const indeterminate: 'data-indeterminate';
-  /** Present when the item is disabled. */
+  /** Present when the item is disabled or cannot be selected. */
   const disabled: 'data-disabled';
   /** Present when the indicator is animating in. */
   const startingStyle: 'data-starting-style';
@@ -1951,52 +1810,14 @@ declare namespace TreeListDataAttributes {
 }
 ```
 
-### TreeRowCheckboxDataAttributes
-
-Data attributes of [RowCheckbox](#rowcheckbox).
-
-```typescript
-declare namespace TreeRowCheckboxDataAttributes {
-  /** Present when the checkbox is checked. */
-  const checked: 'data-checked';
-  /** Present when the checkbox is not checked. */
-  const unchecked: 'data-unchecked';
-  /** Present when the item is not selected but some of its selectable descendants are. */
-  const indeterminate: 'data-indeterminate';
-  /** Present when the item is disabled or cannot be selected. */
-  const disabled: 'data-disabled';
-}
-```
-
-### TreeRowCheckboxIndicatorDataAttributes
-
-Data attributes of [RowCheckboxIndicator](#rowcheckboxindicator).
-
-```typescript
-declare namespace TreeRowCheckboxIndicatorDataAttributes {
-  /** Present when the checkbox is checked. */
-  const checked: 'data-checked';
-  /** Present when the checkbox is not checked. */
-  const unchecked: 'data-unchecked';
-  /** Present when the item is not selected but some of its selectable descendants are. */
-  const indeterminate: 'data-indeterminate';
-  /** Present when the item is disabled or cannot be selected. */
-  const disabled: 'data-disabled';
-  /** Present when the indicator is animating in. */
-  const startingStyle: 'data-starting-style';
-  /** Present when the indicator is animating out. */
-  const endingStyle: 'data-ending-style';
-}
-```
-
 ## Export Groups
 
 - `Tree.Root`: `Tree.Root`, `Tree.Root.State`, `Tree.Root.Props`, `Tree.Root.Actions`, `Tree.Root.ExpansionChangeEventReason`, `Tree.Root.ExpansionChangeEventDetails`, `Tree.Root.SelectionChangeEventReason`, `Tree.Root.SelectionChangeEventDetails`, `Tree.Root.HighlightEventReason`, `Tree.Root.HighlightEventDetails`, `Tree.Root.ItemsChangeEventReason`, `Tree.Root.ItemsChangeEventDetails`, `Tree.Root.Items`
 - `Tree.Label`: `Tree.Label`, `Tree.Label.State`, `Tree.Label.Props`
 - `Tree.Item`: `Tree.Item`, `Tree.Item.State`, `Tree.Item.Props`
-- `Tree.CheckboxItem`: `Tree.CheckboxItem`, `Tree.CheckboxItem.State`, `Tree.CheckboxItem.Props`
-- `Tree.CheckboxItemIndicator`: `Tree.CheckboxItemIndicator`, `Tree.CheckboxItemIndicator.State`, `Tree.CheckboxItemIndicator.Props`
 - `Tree.LinkItem`: `Tree.LinkItem`, `Tree.LinkItem.State`, `Tree.LinkItem.Props`
+- `Tree.Checkbox`: `Tree.Checkbox`, `Tree.Checkbox.State`, `Tree.Checkbox.Props`
+- `Tree.CheckboxIndicator`: `Tree.CheckboxIndicator`, `Tree.CheckboxIndicator.State`, `Tree.CheckboxIndicator.Props`
 - `Tree.ItemExpansionTrigger`: `Tree.ItemExpansionTrigger`, `Tree.ItemExpansionTrigger.State`, `Tree.ItemExpansionTrigger.Props`
 - `Tree.ItemGroupIndicator`: `Tree.ItemGroupIndicator`, `Tree.ItemGroupIndicator.State`, `Tree.ItemGroupIndicator.Props`
 - `Tree.List`: `Tree.List`, `Tree.List.Props`, `Tree.List.State`
@@ -2012,13 +1833,11 @@ declare namespace TreeRowCheckboxIndicatorDataAttributes {
 - `Tree.CellInput`: `Tree.CellInput`, `Tree.CellInput.State`, `Tree.CellInput.Props`
 - `Tree.CellLink`: `Tree.CellLink`, `Tree.CellLink.State`, `Tree.CellLink.Props`
 - `Tree.CellControl`: `Tree.CellControl`, `Tree.CellControl.State`, `Tree.CellControl.Props`, `Tree.CellControl.Keys`
-- `Tree.RowCheckbox`: `Tree.RowCheckbox`, `Tree.RowCheckbox.State`, `Tree.RowCheckbox.Props`
-- `Tree.RowCheckboxIndicator`: `Tree.RowCheckboxIndicator`, `Tree.RowCheckboxIndicator.State`, `Tree.RowCheckboxIndicator.Props`
 - `Tree.FilterProvider`: `Tree.FilterProvider`, `Tree.FilterProvider.State`, `Tree.FilterProvider.Props`, `Tree.FilterProvider.ChangeEventReason`, `Tree.FilterProvider.ChangeEventDetails`
 - `Tree.Input`: `Tree.Input`, `Tree.Input.State`, `Tree.Input.Props`
 - `Tree.Clear`: `Tree.Clear`, `Tree.Clear.State`, `Tree.Clear.Props`
 - `Tree.useFilter`
-- `Default`: `Tree.Filter`, `Tree.FilterOptions`, `Tree.DefaultItem`, `Tree.ItemId`, `Tree.CheckboxSelectionPropagation`, `Tree.FilterMode`, `Tree.ItemPosition`, `Tree.ItemDestination`, `Tree.ItemTransaction`, `Tree.ItemChange`, `TreeItemDataAttributes`, `TreeCheckboxItemDataAttributes`, `TreeCheckboxItemIndicatorDataAttributes`, `TreeLinkItemDataAttributes`, `TreeItemExpansionTriggerDataAttributes`, `TreeItemGroupIndicatorDataAttributes`, `TreeGroupTransitionDataAttributes`, `TreeItemIndentGuideDataAttributes`, `TreeInputDataAttributes`, `TreeClearDataAttributes`, `TreeListDataAttributes`, `TreeItemCssVariables`, `TreeCheckboxItemCssVariables`, `TreeLinkItemCssVariables`, `TreeGroupTransitionCssVariables`, `TreeItemIndentGuideCssVariables`, `TreeCellButtonDataAttributes`, `TreeCellInputDataAttributes`, `TreeCellLinkDataAttributes`, `TreeCellControlDataAttributes`, `TreeRowCheckboxDataAttributes`, `TreeRowCheckboxIndicatorDataAttributes`, `TreeFilter`, `TreeFilterOptions`, `CreateTreeItemsOptions`, `TreeItemCollection`, `TreeItemGroup`, `TreeItemId`, `TreeFilterMode`, `TreeFilterFunction`, `TreeDefaultItem`, `TreeCheckboxSelectionPropagation`, `TreeRootActions`, `TreeRootExpansionChangeEventReason`, `TreeRootExpansionChangeEventDetails`, `TreeRootSelectionChangeEventReason`, `TreeRootSelectionChangeEventDetails`, `TreeRootHighlightEventReason`, `TreeRootHighlightEventDetails`, `TreeRootItemsChangeEventReason`, `TreeRootItemsChangeEventDetails`, `TreeItemChange`, `TreeItemDestination`, `TreeItemPosition`, `TreeItemTransaction`, `TreeRootState`, `TreeRootItems`, `TreeRootProps`, `TreeLabelState`, `TreeLabelProps`, `TreeItemState`, `TreeItemProps`, `TreeCheckboxItemState`, `TreeCheckboxItemProps`, `TreeCheckboxItemIndicatorState`, `TreeCheckboxItemIndicatorProps`, `TreeLinkItemState`, `TreeLinkItemProps`, `TreeItemExpansionTriggerState`, `TreeItemExpansionTriggerProps`, `TreeItemGroupIndicatorState`, `TreeItemGroupIndicatorProps`, `TreeListState`, `TreeListProps`, `TreeGroupState`, `TreeGroupProps`, `TreeGroupLabelState`, `TreeGroupLabelProps`, `TreeGroupTransitionState`, `TreeGroupTransitionProps`, `TreeEmptyState`, `TreeEmptyProps`, `TreeStatusFilterChange`, `TreeStatusSelectionChange`, `TreeStatusChange`, `TreeStatusState`, `TreeStatusProps`, `TreeItemIndentGuideState`, `TreeItemIndentGuideProps`, `TreeFilterProviderProps`, `TreeFilterProviderChangeEventReason`, `TreeFilterProviderChangeEventDetails`, `TreeFilterProviderState`, `TreeInputState`, `TreeInputProps`, `TreeClearState`, `TreeClearProps`, `TreeControlProviderProps`, `TreeControlProviderState`, `TreeCellState`, `TreeCellProps`, `TreeCellButtonState`, `TreeCellButtonProps`, `TreeCellInputState`, `TreeCellInputProps`, `TreeCellLinkState`, `TreeCellLinkProps`, `TreeCellControlKeys`, `TreeCellControlState`, `TreeCellControlProps`, `TreeRowCheckboxProps`, `TreeRowCheckboxState`, `TreeRowCheckboxIndicatorState`, `TreeRowCheckboxIndicatorProps`
+- `Default`: `Tree.Filter`, `Tree.FilterOptions`, `Tree.DefaultItem`, `Tree.ItemId`, `Tree.CheckboxSelectionPropagation`, `Tree.FilterMode`, `Tree.ItemPosition`, `Tree.ItemDestination`, `Tree.ItemTransaction`, `Tree.ItemChange`, `TreeItemDataAttributes`, `TreeLinkItemDataAttributes`, `TreeCheckboxDataAttributes`, `TreeCheckboxIndicatorDataAttributes`, `TreeItemExpansionTriggerDataAttributes`, `TreeItemGroupIndicatorDataAttributes`, `TreeGroupTransitionDataAttributes`, `TreeItemIndentGuideDataAttributes`, `TreeInputDataAttributes`, `TreeClearDataAttributes`, `TreeListDataAttributes`, `TreeItemCssVariables`, `TreeLinkItemCssVariables`, `TreeGroupTransitionCssVariables`, `TreeItemIndentGuideCssVariables`, `TreeCellButtonDataAttributes`, `TreeCellInputDataAttributes`, `TreeCellLinkDataAttributes`, `TreeCellControlDataAttributes`, `TreeFilter`, `TreeFilterOptions`, `CreateTreeItemsOptions`, `TreeItemCollection`, `TreeItemGroup`, `TreeItemId`, `TreeFilterMode`, `TreeFilterFunction`, `TreeDefaultItem`, `TreeCheckboxSelectionPropagation`, `TreeRootActions`, `TreeRootExpansionChangeEventReason`, `TreeRootExpansionChangeEventDetails`, `TreeRootSelectionChangeEventReason`, `TreeRootSelectionChangeEventDetails`, `TreeRootHighlightEventReason`, `TreeRootHighlightEventDetails`, `TreeRootItemsChangeEventReason`, `TreeRootItemsChangeEventDetails`, `TreeItemChange`, `TreeItemDestination`, `TreeItemPosition`, `TreeItemTransaction`, `TreeRootState`, `TreeRootItems`, `TreeRootProps`, `TreeLabelState`, `TreeLabelProps`, `TreeItemState`, `TreeItemProps`, `TreeLinkItemState`, `TreeLinkItemProps`, `TreeCheckboxState`, `TreeCheckboxProps`, `TreeCheckboxIndicatorState`, `TreeCheckboxIndicatorProps`, `TreeItemExpansionTriggerState`, `TreeItemExpansionTriggerProps`, `TreeItemGroupIndicatorState`, `TreeItemGroupIndicatorProps`, `TreeListState`, `TreeListProps`, `TreeGroupState`, `TreeGroupProps`, `TreeGroupLabelState`, `TreeGroupLabelProps`, `TreeGroupTransitionState`, `TreeGroupTransitionProps`, `TreeEmptyState`, `TreeEmptyProps`, `TreeStatusFilterChange`, `TreeStatusSelectionChange`, `TreeStatusChange`, `TreeStatusState`, `TreeStatusProps`, `TreeItemIndentGuideState`, `TreeItemIndentGuideProps`, `TreeFilterProviderProps`, `TreeFilterProviderChangeEventReason`, `TreeFilterProviderChangeEventDetails`, `TreeFilterProviderState`, `TreeInputState`, `TreeInputProps`, `TreeClearState`, `TreeClearProps`, `TreeControlProviderProps`, `TreeControlProviderState`, `TreeCellState`, `TreeCellProps`, `TreeCellButtonState`, `TreeCellButtonProps`, `TreeCellInputState`, `TreeCellInputProps`, `TreeCellLinkState`, `TreeCellLinkProps`, `TreeCellControlKeys`, `TreeCellControlState`, `TreeCellControlProps`
 - `Tree.useVisibleItems`
 - `Tree.createItems`
 - `Tree.ItemCollection`
@@ -2044,12 +1863,12 @@ Maps `Canonical`: `Alias` — Use Canonical when its namespace is already import
 - `Tree.Label.Props`: `TreeLabelProps`
 - `Tree.Item.State`: `TreeItemState`
 - `Tree.Item.Props`: `TreeItemProps`
-- `Tree.CheckboxItem.State`: `TreeCheckboxItemState`
-- `Tree.CheckboxItem.Props`: `TreeCheckboxItemProps`
-- `Tree.CheckboxItemIndicator.State`: `TreeCheckboxItemIndicatorState`
-- `Tree.CheckboxItemIndicator.Props`: `TreeCheckboxItemIndicatorProps`
 - `Tree.LinkItem.State`: `TreeLinkItemState`
 - `Tree.LinkItem.Props`: `TreeLinkItemProps`
+- `Tree.Checkbox.State`: `TreeCheckboxState`
+- `Tree.Checkbox.Props`: `TreeCheckboxProps`
+- `Tree.CheckboxIndicator.State`: `TreeCheckboxIndicatorState`
+- `Tree.CheckboxIndicator.Props`: `TreeCheckboxIndicatorProps`
 - `Tree.ItemExpansionTrigger.State`: `TreeItemExpansionTriggerState`
 - `Tree.ItemExpansionTrigger.Props`: `TreeItemExpansionTriggerProps`
 - `Tree.ItemGroupIndicator.State`: `TreeItemGroupIndicatorState`
@@ -2084,10 +1903,6 @@ Maps `Canonical`: `Alias` — Use Canonical when its namespace is already import
 - `Tree.CellControl.State`: `TreeCellControlState`
 - `Tree.CellControl.Props`: `TreeCellControlProps`
 - `Tree.CellControl.Keys`: `TreeCellControlKeys`
-- `Tree.RowCheckbox.State`: `TreeRowCheckboxState`
-- `Tree.RowCheckbox.Props`: `TreeRowCheckboxProps`
-- `Tree.RowCheckboxIndicator.State`: `TreeRowCheckboxIndicatorState`
-- `Tree.RowCheckboxIndicator.Props`: `TreeRowCheckboxIndicatorProps`
 - `Tree.FilterProvider.State`: `TreeFilterProviderState`
 - `Tree.FilterProvider.Props`: `TreeFilterProviderProps`
 - `Tree.FilterProvider.ChangeEventReason`: `TreeFilterProviderChangeEventReason`
@@ -2118,7 +1933,6 @@ Maps `Type`: `URL` — the docs of a built-in type the page references.
 - `FocusEvent`: <https://developer.mozilla.org/docs/Web/API/FocusEvent>
 - `HTMLAnchorElement`: <https://developer.mozilla.org/docs/Web/API/HTMLAnchorElement>
 - `HTMLElement`: <https://developer.mozilla.org/docs/Web/API/HTMLElement>
-- `HTMLInputElement`: <https://developer.mozilla.org/docs/Web/API/HTMLInputElement>
 - `InputEvent`: <https://developer.mozilla.org/docs/Web/API/InputEvent>
 - `Intl.LocalesArgument`: <https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Intl#locales_argument>
 - `KeyboardEvent`: <https://developer.mozilla.org/docs/Web/API/KeyboardEvent>

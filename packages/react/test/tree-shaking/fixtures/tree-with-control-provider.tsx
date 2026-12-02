@@ -9,7 +9,9 @@ export function App() {
           {(item) => (
             <Tree.Item itemId={item.id}>
               <Tree.Cell>
-                <Tree.RowCheckbox />
+                <Tree.Checkbox>
+                  <Tree.CheckboxIndicator />
+                </Tree.Checkbox>
                 {item.label}
                 <Tree.CellButton>Info</Tree.CellButton>
               </Tree.Cell>

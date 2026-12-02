@@ -225,32 +225,19 @@ describe('Tree conformance', () => {
     }));
   });
 
-  describe('<Tree.CheckboxItem />', () => {
-    describeConformance(<Tree.CheckboxItem itemId="a" />, () => ({
-      refInstanceof: window.HTMLDivElement,
-      render(node) {
-        return render(
-          <Tree.Root items={ITEMS} multiple="opt-in">
-            <Tree.List>{onlyRootRow(node)}</Tree.List>
-          </Tree.Root>,
-        );
-      },
+  describe('<Tree.Checkbox />', () => {
+    describeConformance(<Tree.Checkbox />, () => ({
+      refInstanceof: window.HTMLSpanElement,
+      testRenderPropWith: 'span',
+      render: (node) => renderInItem(node, { multiple: 'opt-in' }),
     }));
   });
 
-  describe('<Tree.CheckboxItemIndicator />', () => {
-    describeConformance(<Tree.CheckboxItemIndicator keepMounted />, () => ({
+  describe('<Tree.CheckboxIndicator />', () => {
+    describeConformance(<Tree.CheckboxIndicator keepMounted />, () => ({
       refInstanceof: window.HTMLSpanElement,
       testRenderPropWith: 'span',
-      render(node) {
-        return render(
-          <Tree.Root items={ITEMS} multiple="opt-in">
-            <Tree.List>
-              {onlyRootRow(<Tree.CheckboxItem itemId="a">{node}</Tree.CheckboxItem>)}
-            </Tree.List>
-          </Tree.Root>,
-        );
-      },
+      render: (node) => renderInItem(<Tree.Checkbox>{node}</Tree.Checkbox>, { multiple: 'opt-in' }),
     }));
   });
 
@@ -312,23 +299,6 @@ describe('Tree conformance', () => {
     describeConformance(<Tree.CellControl />, () => ({
       refInstanceof: window.HTMLDivElement,
       render: (node) => renderInCell(node),
-    }));
-  });
-
-  describe('<Tree.RowCheckbox />', () => {
-    describeConformance(<Tree.RowCheckbox />, () => ({
-      refInstanceof: window.HTMLSpanElement,
-      testRenderPropWith: 'span',
-      render: (node) => renderInCell(node, { multiple: 'opt-in' }),
-    }));
-  });
-
-  describe('<Tree.RowCheckboxIndicator />', () => {
-    describeConformance(<Tree.RowCheckboxIndicator keepMounted />, () => ({
-      refInstanceof: window.HTMLSpanElement,
-      testRenderPropWith: 'span',
-      render: (node) =>
-        renderInCell(<Tree.RowCheckbox>{node}</Tree.RowCheckbox>, { multiple: 'opt-in' }),
     }));
   });
 });

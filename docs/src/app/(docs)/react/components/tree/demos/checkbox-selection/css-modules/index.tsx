@@ -40,7 +40,7 @@ const items: Tree.DefaultItem[] = [
   { id: 'notes', label: 'Notes.txt' },
 ];
 
-export default function ExampleTreeCheckboxItems() {
+export default function ExampleTreeCheckboxSelection() {
   return (
     <Tree.Root
       items={items}
@@ -52,11 +52,13 @@ export default function ExampleTreeCheckboxItems() {
       <Tree.List aria-label="File system" className={styles.Tree}>
         {(item: Tree.DefaultItem) => (
           // @highlight-start @focus @padding 2
-          <Tree.CheckboxItem itemId={item.id} className={styles.Item}>
-            <Tree.CheckboxItemIndicator className={styles.CheckboxIndicator} keepMounted>
-              <CheckIcon className={styles.CheckIcon} />
-              <MinusIcon className={styles.MinusIcon} />
-            </Tree.CheckboxItemIndicator>
+          <Tree.Item itemId={item.id} className={styles.Item}>
+            <Tree.Checkbox className={styles.Checkbox}>
+              <Tree.CheckboxIndicator className={styles.CheckboxIndicator}>
+                <CheckIcon className={styles.CheckIcon} />
+                <MinusIcon className={styles.MinusIcon} />
+              </Tree.CheckboxIndicator>
+            </Tree.Checkbox>
             {/* @highlight-end */}
             <div className={styles.Hierarchy}>
               <Tree.ItemExpansionTrigger className={styles.ExpansionTrigger}>
@@ -64,7 +66,7 @@ export default function ExampleTreeCheckboxItems() {
               </Tree.ItemExpansionTrigger>
               <span className={styles.Label}>{item.label}</span>
             </div>
-          </Tree.CheckboxItem>
+          </Tree.Item>
         )}
       </Tree.List>
       {/* @highlight-start */}

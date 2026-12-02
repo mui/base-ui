@@ -56,28 +56,24 @@ test('announces the selection of a row', async ({ page, screenReader }) => {
   await waitForPhrase(screenReader, /(?<!not )selected/i);
 });
 
-test('announces the selection state of a row and its checkbox', async ({ page, screenReader }) => {
+test('announces the selection of an item with a checkbox, not the checkbox', async ({
+  page,
+  screenReader,
+}) => {
   await openFixture(page, screenReader, 'tree/CheckboxSelection');
   await tabToItem(screenReader, /documents/i);
   await screenReader.press('ArrowDown');
 
   await screenReader.clearSpokenPhraseLog();
   await screenReader.press('Space');
-  await expect(page.getByRole('row', { name: 'Resume' })).toHaveAttribute('aria-selected', 'true');
-  await waitForPhrase(screenReader, /(?<!not )selected/i);
-
-  await screenReader.clearSpokenPhraseLog();
-  await screenReader.press('Tab');
-  const checkbox = page.getByRole('checkbox', { name: 'Select Resume' });
-  await expect(checkbox).toBeFocused();
-  const checkboxPhrase = await waitForPhrase(screenReader, /select resume/i);
-  expect(checkboxPhrase).toMatch(/check ?box/i);
-  expect(checkboxPhrase).toMatch(/(?<!not )checked/i);
+  const resume = page.getByRole('treeitem', { name: 'Resume' });
+  await expect(resume).toHaveAttribute('aria-selected', 'true');
+  expect(await waitForPhrase(screenReader, /(?<!not )selected/i)).not.toMatch(/check ?box/i);
 
   await screenReader.clearSpokenPhraseLog();
   await screenReader.press('Space');
-  await expect(checkbox).toHaveAttribute('aria-checked', 'false');
-  await waitForPhrase(screenReader, /not checked/i);
+  await expect(resume).toHaveAttribute('aria-selected', 'false');
+  expect(await waitForPhrase(screenReader, /not selected/i)).not.toMatch(/check ?box/i);
 });
 
 test('names the tree from Tree.Label', async ({ page, screenReader }) => {
@@ -103,7 +99,10 @@ test('announces the selection count without repeating the state of the item', as
   // The reader announces the new state of the row, so the status adds nothing.
   await screenReader.clearSpokenPhraseLog();
   await screenReader.press('Space');
-  await expect(page.getByRole('row', { name: 'Resume' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('treeitem', { name: 'Resume' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
   expect(await waitForPhrase(screenReader, /(?<!not )selected/i)).not.toMatch(/resume/i);
 
   await screenReader.clearSpokenPhraseLog();
@@ -114,11 +113,6 @@ test('announces the selection count without repeating the state of the item', as
   await screenReader.clearSpokenPhraseLog();
   await screenReader.press('Space');
   await waitForPhrase(screenReader, /3 items selected/i);
-
-  await screenReader.clearSpokenPhraseLog();
-  await screenReader.press('Tab');
-  await expect(page.getByRole('checkbox', { name: 'Select Cover letter' })).toBeFocused();
-  await waitForPhrase(screenReader, /select cover letter/i);
 
   // Unchecking deselects the parent too. The status counts what is left without naming
   // Resume, which would sound as if it had just been selected.

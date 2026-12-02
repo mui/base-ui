@@ -4,13 +4,13 @@ import type { TreeItemId } from '../store/types';
 import type { TreeItemBaseState } from './useTreeItem';
 import { getItemIdKey, ITEM_KEY_ATTRIBUTE } from './itemIdKey';
 import * as TreeItemDataAttributes from '../item/TreeItemDataAttributes';
-import * as TreeCheckboxItemDataAttributes from '../checkbox-item/TreeCheckboxItemDataAttributes';
+import * as TreeCheckboxDataAttributes from '../checkbox/TreeCheckboxDataAttributes';
 
 const EXPANDED_HOOK = { [TreeItemDataAttributes.expanded]: '' };
 const COLLAPSED_HOOK = { [TreeItemDataAttributes.collapsed]: '' };
 const FILTER_MATCH_HOOK = { [TreeItemDataAttributes.filterMatch]: '' };
-const CHECKED_HOOK = { [TreeCheckboxItemDataAttributes.checked]: '' };
-const UNCHECKED_HOOK = { [TreeCheckboxItemDataAttributes.unchecked]: '' };
+const CHECKED_HOOK = { [TreeCheckboxDataAttributes.checked]: '' };
+const UNCHECKED_HOOK = { [TreeCheckboxDataAttributes.unchecked]: '' };
 
 export const itemMapping: StateAttributesMapping<TreeItemBaseState> = {
   itemId(v: TreeItemId) {

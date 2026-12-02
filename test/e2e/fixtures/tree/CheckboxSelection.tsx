@@ -15,45 +15,42 @@ const items: Tree.DefaultItem[] = [
 
 export default function CheckboxSelectionTree() {
   return (
-    <Tree.ControlProvider>
-      <Tree.Root items={items} defaultExpandedItems={['documents']} multiple>
-        <Tree.Label>Files to share</Tree.Label>
-        <Tree.List>
-          {(item: Tree.DefaultItem) => (
-            <Tree.Item itemId={item.id}>
-              <Tree.Cell
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.25rem',
-                  paddingInlineStart: 'calc((var(--tree-item-level) - 1) * 1.5rem)',
-                }}
-              >
-                <Tree.RowCheckbox
-                  style={{
-                    display: 'inline-flex',
-                    width: '0.875rem',
-                    height: '0.875rem',
-                    border: '1px solid',
-                  }}
-                >
-                  <Tree.RowCheckboxIndicator>
-                    <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
-                      <path
-                        d="M2.5 6.5 5 9l4.5-6"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.5"
-                      />
-                    </svg>
-                  </Tree.RowCheckboxIndicator>
-                </Tree.RowCheckbox>
-                {item.label}
-              </Tree.Cell>
-            </Tree.Item>
-          )}
-        </Tree.List>
-      </Tree.Root>
-    </Tree.ControlProvider>
+    <Tree.Root items={items} defaultExpandedItems={['documents']} multiple>
+      <Tree.Label>Files to share</Tree.Label>
+      <Tree.List>
+        {(item: Tree.DefaultItem) => (
+          <Tree.Item
+            itemId={item.id}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.25rem',
+              paddingInlineStart: 'calc((var(--tree-item-level) - 1) * 1.5rem)',
+            }}
+          >
+            <Tree.Checkbox
+              style={{
+                display: 'inline-flex',
+                width: '0.875rem',
+                height: '0.875rem',
+                border: '1px solid',
+              }}
+            >
+              <Tree.CheckboxIndicator>
+                <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
+                  <path
+                    d="M2.5 6.5 5 9l4.5-6"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                  />
+                </svg>
+              </Tree.CheckboxIndicator>
+            </Tree.Checkbox>
+            {item.label}
+          </Tree.Item>
+        )}
+      </Tree.List>
+    </Tree.Root>
   );
 }

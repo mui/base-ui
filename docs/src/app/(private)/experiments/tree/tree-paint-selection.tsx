@@ -26,18 +26,16 @@ export default function TreePaintSelection() {
 
   return (
     <div className={styles.Page}>
-      <Tree.ControlProvider>
-        <Tree.Root
-          items={ITEMS}
-          multiple
-          actionsRef={actionsRef}
-          onSelectedItemsChange={() => setChangeCount((count) => count + 1)}
-        >
-          <Tree.List aria-label="Files" className={styles.Tree} onPointerDown={handlePointerDown}>
-            {renderItem}
-          </Tree.List>
-        </Tree.Root>
-      </Tree.ControlProvider>
+      <Tree.Root
+        items={ITEMS}
+        multiple
+        actionsRef={actionsRef}
+        onSelectedItemsChange={() => setChangeCount((count) => count + 1)}
+      >
+        <Tree.List aria-label="Files" className={styles.Tree} onPointerDown={handlePointerDown}>
+          {renderItem}
+        </Tree.List>
+      </Tree.Root>
       <p className={styles.Log}>
         <code>onSelectedItemsChange</code> calls: {changeCount}
       </p>
@@ -78,7 +76,7 @@ function usePaintSelection(actionsRef: React.RefObject<Actions | null>) {
     const doc = ownerDocument(list);
     const { pointerId } = event;
     // Every painted checkbox takes the state the first one toggles to.
-    const checked = first.checkbox.getAttribute('aria-checked') !== 'true';
+    const checked = !first.checkbox.hasAttribute('data-checked');
     // Retraced checkboxes return to their state from before the gesture.
     const original = actions.getSelectedItemIds();
     // The painted items, in the order the pointer crossed them.
@@ -182,8 +180,8 @@ function usePaintSelection(actionsRef: React.RefObject<Actions | null>) {
 
 /** The enabled checkbox of a row of `list` that contains `target`. */
 function findCheckbox(list: HTMLElement, target: Element | null) {
-  const checkbox = closest<HTMLElement>(target, '[role="checkbox"]');
-  const row = closest<HTMLElement>(checkbox, '[role="row"]');
+  const checkbox = closest<HTMLElement>(target, '[data-paint-checkbox]');
+  const row = closest<HTMLElement>(checkbox, '[role="treeitem"]');
   const itemId = row?.dataset.itemId;
   if (
     checkbox == null ||
@@ -199,14 +197,12 @@ function findCheckbox(list: HTMLElement, target: Element | null) {
 function renderItem(item: Tree.DefaultItem) {
   return (
     <Tree.Item itemId={item.id} className={styles.Item}>
-      <Tree.Cell className={styles.ItemContent}>
-        <Tree.RowCheckbox className={styles.Checkbox}>
-          <Tree.RowCheckboxIndicator className={styles.CheckboxIndicator} keepMounted>
-            <CheckIcon className={styles.CheckIcon} />
-          </Tree.RowCheckboxIndicator>
-        </Tree.RowCheckbox>
-        <span className={styles.Label}>{item.label}</span>
-      </Tree.Cell>
+      <Tree.Checkbox className={styles.Checkbox} data-paint-checkbox="">
+        <Tree.CheckboxIndicator className={styles.CheckboxIndicator} keepMounted>
+          <CheckIcon className={styles.CheckIcon} />
+        </Tree.CheckboxIndicator>
+      </Tree.Checkbox>
+      <span className={styles.Label}>{item.label}</span>
     </Tree.Item>
   );
 }

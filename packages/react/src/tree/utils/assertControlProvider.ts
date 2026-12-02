@@ -1,5 +1,5 @@
 import type { TreeStore } from '../store/TreeStore';
-import type { TreeItemKind } from '../store/types';
+import type { TreeItemPartKind } from '../store/types';
 import type { TreeGridPlugin } from '../grid/plugins/TreeGridPlugin';
 
 /**
@@ -27,15 +27,15 @@ export function assertControlProvider(
 }
 
 // Each item kind's part.
-export const ITEM_PARTS = { item: 'Item', checkbox: 'CheckboxItem', link: 'LinkItem' } as const;
+export const ITEM_PARTS = { item: 'Item', link: 'LinkItem' } as const;
 
 // The part that replaces an item kind in an item with controls.
-const CONTROL_PARTS = { checkbox: 'RowCheckbox', link: 'CellLink' } as const;
+const CONTROL_PARTS = { link: 'CellLink' } as const;
 
 /** Throws when an item part that acts as a control renders in a root with `Tree.ControlProvider`. */
 export function assertNoControlProvider(
   store: TreeStore<any, any>,
-  kind: Exclude<TreeItemKind, 'item'>,
+  kind: Exclude<TreeItemPartKind, 'item'>,
 ): void {
   if (store.grid !== undefined) {
     throw new Error(

@@ -521,7 +521,6 @@ describe('<Tree.List /> prop: children', () => {
 
   const PARTS: { name: string; Part: ItemPart }[] = [
     { name: 'Tree.Item', Part: Tree.Item },
-    { name: 'Tree.CheckboxItem', Part: Tree.CheckboxItem },
     { name: 'Tree.LinkItem', Part: Tree.LinkItem },
   ];
 

@@ -58,7 +58,7 @@
     }
   }
 
-  &[data-checked] {
+  &[data-selected] {
     background: oklch(92.2% 0 0deg);
     border-inline-start-color: oklch(14.5% 0 0deg);
 
@@ -76,7 +76,7 @@
   @media (forced-colors: active) {
     border-inline-start-color: Canvas;
 
-    &[data-checked] {
+    &[data-selected] {
       border-inline-start-color: Highlight;
     }
   }
@@ -138,7 +138,7 @@
   }
 }
 
-.CheckboxIndicator {
+.Checkbox {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -155,12 +155,6 @@
     background: oklch(14.5% 0 0deg);
   }
 
-  & svg {
-    width: 0.75rem;
-    height: 0.75rem;
-    display: none;
-  }
-
   &[data-checked],
   &[data-indeterminate] {
     background: oklch(14.5% 0 0deg);
@@ -168,6 +162,18 @@
     @media (prefers-color-scheme: dark) {
       background: white;
     }
+  }
+}
+
+.CheckboxIndicator {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  & svg {
+    width: 0.75rem;
+    height: 0.75rem;
+    display: none;
   }
 }
 

@@ -562,10 +562,9 @@ describeTree('Tree filtering parts', ({ renderElement, parts }) => {
 describe('Tree filtering parts (Tree only)', () => {
   const { render } = createRenderer();
 
-  it('exposes filterMatch state and data-filter-match on rows containing different controls', async () => {
+  it('exposes filterMatch state and data-filter-match on each item part', async () => {
     const matchItems = [
       { id: 'item', label: 'Match item' },
-      { id: 'checkbox', label: 'Match checkbox' },
       { id: 'link', label: 'Match link' },
     ];
 
@@ -574,16 +573,6 @@ describe('Tree filtering parts (Tree only)', () => {
         <Tree.Root items={matchItems}>
           <Tree.List>
             {(item) => {
-              if (item.id === 'checkbox') {
-                return (
-                  <Tree.CheckboxItem
-                    itemId={item.id}
-                    className={(state) => (state.filterMatch ? 'exact-match' : undefined)}
-                  >
-                    {item.label}
-                  </Tree.CheckboxItem>
-                );
-              }
               if (item.id === 'link') {
                 return (
                   <Tree.LinkItem
@@ -609,7 +598,7 @@ describe('Tree filtering parts (Tree only)', () => {
       </Tree.FilterProvider>,
     );
 
-    for (const name of ['Match item', 'Match checkbox', 'Match link']) {
+    for (const name of ['Match item', 'Match link']) {
       const row = screen.getByRole('treeitem', { name });
       expect(row).toHaveAttribute('data-filter-match');
       expect(row).toHaveClass('exact-match');

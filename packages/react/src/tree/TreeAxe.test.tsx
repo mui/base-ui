@@ -36,11 +36,13 @@ function renderItem(item: Tree.DefaultItem) {
 
 function renderCheckboxItem(item: Tree.DefaultItem) {
   return (
-    <Tree.CheckboxItem itemId={item.id}>
-      <Tree.CheckboxItemIndicator />
+    <Tree.Item itemId={item.id}>
+      <Tree.Checkbox data-testid={`checkbox-${item.id}`}>
+        <Tree.CheckboxIndicator />
+      </Tree.Checkbox>
       <Tree.ItemExpansionTrigger />
       {item.label}
-    </Tree.CheckboxItem>
+    </Tree.Item>
   );
 }
 
@@ -110,9 +112,10 @@ describe.skipIf(isJSDOM)('Tree axe checks', () => {
       </Tree.Root>,
     );
     expect(screen.getByRole('treeitem', { name: 'Documents' })).toHaveAttribute(
-      'aria-checked',
-      'mixed',
+      'aria-selected',
+      'false',
     );
+    expect(screen.getByTestId('checkbox-documents')).toHaveAttribute('data-indeterminate');
 
     await expectNoAxeViolations(container);
   });
@@ -220,9 +223,9 @@ describe.skipIf(isJSDOM)('Tree with ControlProvider axe checks', () => {
             {(item) => (
               <Tree.Item itemId={item.id}>
                 <Tree.Cell>
-                  <Tree.RowCheckbox>
-                    <Tree.RowCheckboxIndicator />
-                  </Tree.RowCheckbox>
+                  <Tree.Checkbox>
+                    <Tree.CheckboxIndicator />
+                  </Tree.Checkbox>
                   <Tree.ItemExpansionTrigger />
                   {item.label}
                   <Tree.CellInput aria-label={`Rename ${item.label}`} defaultValue={item.label} />
@@ -236,6 +239,42 @@ describe.skipIf(isJSDOM)('Tree with ControlProvider axe checks', () => {
     );
     expect(screen.getByRole('treegrid', { name: 'Files' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Delete Resume.pdf' })).toHaveTextContent('Delete');
+
+    await expectNoAxeViolations(container);
+  });
+
+  // The checkbox is hidden from assistive technology, so the row still owns only its cell.
+  it('checkbox selection with the checkbox outside the cell', async () => {
+    const { container } = await render(
+      <Tree.ControlProvider>
+        <Tree.Root
+          items={controlItems}
+          multiple="opt-in"
+          defaultExpandedItems={['documents']}
+          defaultSelectedItems={['resume']}
+        >
+          <Tree.List aria-label="Files">
+            {(item) => (
+              <Tree.Item itemId={item.id}>
+                <Tree.Checkbox data-testid={`checkbox-${item.id}`}>
+                  <Tree.CheckboxIndicator />
+                </Tree.Checkbox>
+                <Tree.Cell>
+                  <Tree.ItemExpansionTrigger />
+                  {item.label}
+                  <Tree.CellButton aria-label={`Delete ${item.label}`}>Delete</Tree.CellButton>
+                </Tree.Cell>
+              </Tree.Item>
+            )}
+          </Tree.List>
+        </Tree.Root>
+      </Tree.ControlProvider>,
+    );
+    expect(screen.getByRole('row', { name: 'Documents' })).toHaveAttribute(
+      'aria-selected',
+      'false',
+    );
+    expect(screen.getByTestId('checkbox-documents')).toHaveAttribute('data-indeterminate');
 
     await expectNoAxeViolations(container);
   });

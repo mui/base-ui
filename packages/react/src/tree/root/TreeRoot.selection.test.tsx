@@ -407,7 +407,7 @@ describeTree('TreeRoot - Selection', ({ render }) => {
       await view.setProps({ filterValue: '' });
 
       expect([...view.actionsRef.current!.getSelectedItemIds()]).toEqual(['p', 'c1', 'c2']);
-      expect(view.getItemCheckbox('p')).toHaveAttribute('aria-checked', 'true');
+      expect(view.getItemCheckbox('p')).toHaveAttribute('data-checked');
     });
 
     it('selects an item added in the same handler', async () => {
@@ -1614,34 +1614,38 @@ describeTree('TreeRoot - Selection', ({ render }) => {
     });
   });
 
-  describe('aria-checked checkbox attribute', () => {
-    it('should have the attribute `aria-checked=false` if not selected', async () => {
+  describe('checkbox state', () => {
+    it('is unchecked while its item is not selected', async () => {
       const view = await render({
         items: [{ id: '1' }, { id: '2' }],
         checkboxSelection: true,
       });
 
-      expect(view.getItemCheckbox('1')).toHaveAttribute('aria-checked', 'false');
+      expect(view.getItemCheckbox('1')).toHaveAttribute('data-unchecked');
+      expect(view.getItemRoot('1')).toHaveAttribute('aria-selected', 'false');
     });
 
-    it('should have the attribute `aria-checked=true` if selected', async () => {
+    it('is checked while its item is selected', async () => {
       const view = await render({
         items: [{ id: '1' }, { id: '2' }],
         defaultSelectedItems: '1',
         checkboxSelection: true,
       });
 
-      expect(view.getItemCheckbox('1')).toHaveAttribute('aria-checked', 'true');
+      expect(view.getItemCheckbox('1')).toHaveAttribute('data-checked');
+      expect(view.getItemRoot('1')).toHaveAttribute('aria-selected', 'true');
     });
 
-    it('should have the attribute `aria-checked="mixed"` if partially selected', async () => {
+    it('is indeterminate while its item is partially selected, which the item does not report', async () => {
       const view = await render({
         items: [{ id: '1', children: [{ id: '1.1' }, { id: '1.2' }] }, { id: '2' }],
         defaultSelectedItems: '1.1',
         defaultExpandedItems: ['1'],
         checkboxSelection: true,
       });
-      expect(view.getItemCheckbox('1')).toHaveAttribute('aria-checked', 'mixed');
+      expect(view.getItemCheckbox('1')).toHaveAttribute('data-indeterminate');
+      expect(view.getItemRoot('1')).toHaveAttribute('aria-selected', 'false');
+      expect(view.getItemRoot('1')).not.toHaveAttribute('aria-checked');
     });
 
     it('keeps the mixed state of a partially selected parent while the tree is disabled', async () => {
@@ -1654,7 +1658,7 @@ describeTree('TreeRoot - Selection', ({ render }) => {
 
       await view.setProps({ disabled: true });
 
-      expect(view.getItemCheckbox('1')).toHaveAttribute('aria-checked', 'mixed');
+      expect(view.getItemCheckbox('1')).toHaveAttribute('data-indeterminate');
     });
 
     it('should not show indeterminate when all selectable descendants are selected and some are disabled', async () => {
@@ -1673,7 +1677,7 @@ describeTree('TreeRoot - Selection', ({ render }) => {
       });
 
       // All selectable descendants are selected, so parent should show checked (not mixed)
-      expect(view.getItemCheckbox('1')).toHaveAttribute('aria-checked', 'true');
+      expect(view.getItemCheckbox('1')).toHaveAttribute('data-checked');
     });
 
     it('should not show indeterminate when all selectable descendants are selected via isItemSelectionDisabled', async () => {
@@ -1693,7 +1697,7 @@ describeTree('TreeRoot - Selection', ({ render }) => {
       });
 
       // '1.2' is not selectable, '1.1' and '1.3' are selected — parent should show checked
-      expect(view.getItemCheckbox('1')).toHaveAttribute('aria-checked', 'true');
+      expect(view.getItemCheckbox('1')).toHaveAttribute('data-checked');
     });
 
     it('should correctly handle checkbox status with deeply nested disabled items', async () => {
@@ -1720,10 +1724,10 @@ describeTree('TreeRoot - Selection', ({ render }) => {
 
       // '1.1' and its child '1.1.1' are disabled, so only '1.2' is selectable
       // Since '1.2' is selected, the parent should show checked
-      expect(view.getItemCheckbox('1')).toHaveAttribute('aria-checked', 'true');
+      expect(view.getItemCheckbox('1')).toHaveAttribute('data-checked');
     });
 
-    it('should keep `aria-checked` on a disabled item', async () => {
+    it('keeps the checked state of a disabled item', async () => {
       const view = await render({
         multiple: 'opt-in',
         items: [{ id: '1', disabled: true }, { id: '2' }],
@@ -1731,8 +1735,9 @@ describeTree('TreeRoot - Selection', ({ render }) => {
         checkboxSelection: true,
       });
 
-      expect(view.getItemCheckbox('1')).toHaveAttribute('aria-checked', 'true');
-      expect(view.getItemCheckbox('2')).toHaveAttribute('aria-checked', 'false');
+      expect(view.getItemCheckbox('1')).toHaveAttribute('data-checked');
+      expect(view.getItemRoot('1')).toHaveAttribute('aria-selected', 'true');
+      expect(view.getItemCheckbox('2')).toHaveAttribute('data-unchecked');
     });
   });
 

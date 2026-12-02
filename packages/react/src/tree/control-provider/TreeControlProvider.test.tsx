@@ -93,7 +93,7 @@ describe('<Tree.ControlProvider />', () => {
               {(item) => (
                 <Tree.Item itemId={item.id}>
                   <Tree.Cell>
-                    <Tree.RowCheckbox />
+                    <Tree.Checkbox />
                     {item.label}
                     <Tree.CellButton>Info</Tree.CellButton>
                   </Tree.Cell>
@@ -138,7 +138,6 @@ describe('<Tree.ControlProvider />', () => {
               {(item) => (
                 <Tree.Item itemId={item.id}>
                   <Tree.Cell>
-                    <Tree.RowCheckbox aria-label={`Sélectionner ${item.label}`} />
                     <Tree.ItemExpansionTrigger
                       render={(props, state) => (
                         <button
@@ -157,13 +156,12 @@ describe('<Tree.ControlProvider />', () => {
       );
 
       const trigger = screen.getByRole('button', { name: 'Développer Documents' });
-      expect(screen.getByRole('checkbox', { name: 'Sélectionner Documents' })).toBeInTheDocument();
 
       fireEvent.click(trigger);
       expect(trigger).toHaveAccessibleName('Réduire Documents');
     });
 
-    it('updates row and control names when an item label changes', async () => {
+    it('updates the row name when an item label changes', async () => {
       function Example({ label }: { label: string }) {
         return (
           <Tree.ControlProvider>
@@ -183,7 +181,6 @@ describe('<Tree.ControlProvider />', () => {
                     <Tree.Item itemId="documents">
                       <Tree.Cell>
                         <Tree.ItemExpansionTrigger />
-                        <Tree.RowCheckbox />
                         {item.label}
                       </Tree.Cell>
                     </Tree.Item>
@@ -197,11 +194,9 @@ describe('<Tree.ControlProvider />', () => {
 
       const { rerender } = await render(<Example label="Documents" />);
       expect(screen.getByRole('row')).toHaveAccessibleName('Documents');
-      expect(screen.getByRole('checkbox')).toHaveAccessibleName('Select Documents');
 
       await rerender(<Example label="Docs" />);
       expect(screen.getByRole('row')).toHaveAccessibleName('Docs');
-      expect(screen.getByRole('checkbox')).toHaveAccessibleName('Select Docs');
     });
   });
 
@@ -211,12 +206,12 @@ describe('<Tree.ControlProvider />', () => {
       await render(<TestTree onItemHighlighted={onItemHighlighted} />);
 
       const documents = screen.getByTestId('row-documents');
-      const musicCheckbox = screen.getByTestId('checkbox-music');
+      const musicEdit = screen.getByTestId('edit-music');
       act(() => documents.focus());
       onItemHighlighted.mockClear();
 
-      fireEvent.mouseDown(musicCheckbox);
-      act(() => musicCheckbox.focus());
+      fireEvent.mouseDown(musicEdit);
+      act(() => musicEdit.focus());
 
       expect(onItemHighlighted).toHaveBeenCalledWith(
         'music',
@@ -230,9 +225,9 @@ describe('<Tree.ControlProvider />', () => {
         <TestTree onItemHighlighted={onItemHighlighted} defaultExpandedItems={['documents']} />,
       );
 
-      const checkbox = screen.getByTestId('checkbox-documents');
+      const edit = screen.getByTestId('edit-documents');
       const trigger = screen.getByRole('button', { name: 'Collapse' });
-      act(() => checkbox.focus());
+      act(() => edit.focus());
       onItemHighlighted.mockClear();
 
       fireEvent.mouseDown(trigger);
@@ -299,7 +294,7 @@ describe('<Tree.ControlProvider />', () => {
       await render(<TestTree />);
 
       const row = screen.getByTestId('row-documents');
-      const checkbox = screen.getByTestId('checkbox-documents');
+      const edit = screen.getByTestId('edit-documents');
       const action = screen.getByTestId('action-documents');
 
       act(() => row.focus());
@@ -308,18 +303,18 @@ describe('<Tree.ControlProvider />', () => {
       expect(row).toHaveFocus();
 
       press(row, 'ArrowRight');
-      expect(checkbox).toHaveFocus();
+      expect(edit).toHaveFocus();
 
-      press(checkbox, 'ArrowRight');
+      press(edit, 'ArrowRight');
       expect(action).toHaveFocus();
 
       expect(fireEvent.keyDown(action, { key: 'ArrowRight' })).toBe(false);
       expect(action).toHaveFocus();
 
       press(action, 'ArrowLeft');
-      expect(checkbox).toHaveFocus();
+      expect(edit).toHaveFocus();
 
-      press(checkbox, 'ArrowLeft');
+      press(edit, 'ArrowLeft');
       expect(row).toHaveFocus();
 
       press(row, 'ArrowLeft');
@@ -346,11 +341,11 @@ describe('<Tree.ControlProvider />', () => {
       expect(row).toHaveAttribute('aria-expanded', 'false');
       expect(row).toHaveFocus();
 
-      const checkbox = screen.getByTestId('checkbox-documents');
-      act(() => checkbox.focus());
-      expect(fireEvent.keyDown(checkbox, { key: 'ArrowRight', metaKey: true })).toBe(true);
-      expect(fireEvent.keyDown(checkbox, { key: 'ArrowDown', shiftKey: true })).toBe(true);
-      expect(checkbox).toHaveFocus();
+      const edit = screen.getByTestId('edit-documents');
+      act(() => edit.focus());
+      expect(fireEvent.keyDown(edit, { key: 'ArrowRight', metaKey: true })).toBe(true);
+      expect(fireEvent.keyDown(edit, { key: 'ArrowDown', shiftKey: true })).toBe(true);
+      expect(edit).toHaveFocus();
     });
 
     it('moves to another row with vertical arrows from a control', async () => {
@@ -366,13 +361,13 @@ describe('<Tree.ControlProvider />', () => {
     it('moves to the first and last control with Home and End', async () => {
       await render(<TestTree />);
 
-      const checkbox = screen.getByTestId('checkbox-music');
+      const edit = screen.getByTestId('edit-music');
       const action = screen.getByTestId('action-music');
       act(() => action.focus());
       press(action, 'Home');
-      expect(checkbox).toHaveFocus();
+      expect(edit).toHaveFocus();
 
-      press(checkbox, 'End');
+      press(edit, 'End');
       expect(action).toHaveFocus();
     });
 
@@ -560,7 +555,7 @@ describe('<Tree.ControlProvider />', () => {
       act(() => row.focus());
       press(row, 'ArrowLeft');
 
-      expect(screen.getByTestId('checkbox-music')).toHaveFocus();
+      expect(screen.getByTestId('edit-music')).toHaveFocus();
     });
 
     it.skipIf(isJSDOM).each(['ltr', 'rtl'] as const)(
@@ -790,7 +785,7 @@ describe('<Tree.ControlProvider />', () => {
                 {(item: Item) => (
                   <Tree.Item itemId={item.id} data-testid={`tab-row-${item.id}`}>
                     <Tree.Cell>
-                      <Tree.RowCheckbox data-testid={`tab-checkbox-${item.id}`} />
+                      <Tree.CellButton data-testid={`tab-edit-${item.id}`}>Edit</Tree.CellButton>
                       <Tree.CellButton data-testid={`tab-action-${item.id}`}>Info</Tree.CellButton>
                       {props.children}
                     </Tree.Cell>
@@ -807,7 +802,7 @@ describe('<Tree.ControlProvider />', () => {
     it('walks the controls of the tab stop row, then leaves the tree', async () => {
       const { user } = await render(<TabTree />);
 
-      expect(screen.getByTestId('tab-checkbox-music')).toHaveAttribute('tabindex', '-1');
+      expect(screen.getByTestId('tab-edit-music')).toHaveAttribute('tabindex', '-1');
       expect(screen.getByTestId('tab-action-music')).toHaveAttribute('tabindex', '-1');
 
       await user.tab();
@@ -815,7 +810,7 @@ describe('<Tree.ControlProvider />', () => {
       await user.tab();
       expect(screen.getByTestId('tab-row-documents')).toHaveFocus();
       await user.tab();
-      expect(screen.getByTestId('tab-checkbox-documents')).toHaveFocus();
+      expect(screen.getByTestId('tab-edit-documents')).toHaveFocus();
       await user.tab();
       expect(screen.getByTestId('tab-action-documents')).toHaveFocus();
       await user.tab();
@@ -835,7 +830,7 @@ describe('<Tree.ControlProvider />', () => {
       expect(screen.getByTestId('tab-action-documents')).toHaveAttribute('tabindex', '-1');
 
       await user.tab();
-      expect(screen.getByTestId('tab-checkbox-music')).toHaveFocus();
+      expect(screen.getByTestId('tab-edit-music')).toHaveFocus();
     });
 
     it('keeps the tab stop on the last focused row after focus leaves the tree', async () => {
@@ -1454,11 +1449,6 @@ describe('<Tree.ControlProvider />', () => {
         { name: 'CellButton', part: <Tree.CellButton />, fix: /Wrap <Tree\.Root> in/ },
         { name: 'CellInput', part: <Tree.CellInput />, fix: /Wrap <Tree\.Root> in/ },
         { name: 'CellControl', part: <Tree.CellControl />, fix: /Wrap <Tree\.Root> in/ },
-        {
-          name: 'RowCheckbox',
-          part: <Tree.RowCheckbox />,
-          fix: /Render <Tree\.CheckboxItem> instead/,
-        },
         { name: 'CellLink', part: <Tree.CellLink />, fix: /Render <Tree\.LinkItem> instead/ },
       ])('throws when Tree.$name renders in a plain Tree.Root', async ({ name, part, fix }) => {
         vi.spyOn(console, 'error').mockImplementation(() => {});

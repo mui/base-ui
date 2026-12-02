@@ -196,9 +196,10 @@ describe('<Tree.Status />', () => {
   describe('selection', () => {
     function renderCheckboxItem(item: Item) {
       return (
-        <Tree.CheckboxItem itemId={item.id} data-testid={item.id}>
+        <Tree.Item itemId={item.id} data-testid={item.id}>
+          <Tree.Checkbox />
           {item.label}
-        </Tree.CheckboxItem>
+        </Tree.Item>
       );
     }
 
@@ -250,7 +251,7 @@ describe('<Tree.Status />', () => {
       const status = screen.getByTestId('status');
 
       fireEvent.click(screen.getByTestId('notes'));
-      expect(screen.getByTestId('notes')).toHaveAttribute('aria-checked', 'true');
+      expect(screen.getByTestId('notes')).toHaveAttribute('aria-selected', 'true');
       expect(status).toBeEmptyDOMElement();
 
       fireEvent.click(screen.getByTestId('invoice-q1'));

@@ -33,13 +33,15 @@ function CheckboxTree(props: { keepMounted?: boolean | undefined; select?: strin
       >
         <Tree.List>
           {(item) => (
-            <Tree.CheckboxItem itemId={item.id}>
-              <Tree.CheckboxItemIndicator
-                keepMounted={props.keepMounted}
-                data-testid={`indicator-${item.id}`}
-              />
+            <Tree.Item itemId={item.id}>
+              <Tree.Checkbox>
+                <Tree.CheckboxIndicator
+                  keepMounted={props.keepMounted}
+                  data-testid={`indicator-${item.id}`}
+                />
+              </Tree.Checkbox>
               {item.label}
-            </Tree.CheckboxItem>
+            </Tree.Item>
           )}
         </Tree.List>
       </Tree.Root>
@@ -47,7 +49,7 @@ function CheckboxTree(props: { keepMounted?: boolean | undefined; select?: strin
   );
 }
 
-describe('<Tree.CheckboxItemIndicator />', () => {
+describe('<Tree.CheckboxIndicator />', () => {
   const { render } = createRenderer();
 
   it('mounts only while the item is checked', async () => {
@@ -75,12 +77,12 @@ describe('<Tree.CheckboxItemIndicator />', () => {
 
     act(() => screen.getByTestId('select').click());
 
-    expect(screen.getByRole('treeitem', { name: 'A' })).toHaveAttribute('aria-checked', 'mixed');
+    expect(screen.getByRole('treeitem', { name: 'A' })).toHaveAttribute('aria-selected', 'false');
     expect(screen.getByTestId('indicator-a')).toHaveAttribute('data-indeterminate');
     expect(screen.getByTestId('indicator-a')).not.toHaveAttribute('data-checked');
   });
 
-  it('throws outside Tree.CheckboxItem', async () => {
+  it('throws outside Tree.Checkbox', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     await expect(
       render(
@@ -88,14 +90,12 @@ describe('<Tree.CheckboxItemIndicator />', () => {
           <Tree.List>
             {(item) => (
               <Tree.Item itemId={item.id}>
-                <Tree.CheckboxItemIndicator />
+                <Tree.CheckboxIndicator />
               </Tree.Item>
             )}
           </Tree.List>
         </Tree.Root>,
       ),
-    ).rejects.toThrow(
-      /<Tree\.CheckboxItemIndicator> reads the checked state of <Tree\.CheckboxItem>/,
-    );
+    ).rejects.toThrow(/<Tree\.CheckboxIndicator> reads the checked state of <Tree\.Checkbox>/);
   });
 });

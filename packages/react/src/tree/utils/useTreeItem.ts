@@ -6,7 +6,7 @@ import { fastObjectShallowCompare } from '@base-ui/utils/fastObjectShallowCompar
 import { activeElement, contains } from '@base-ui/utils/shadowDom';
 import { ownerDocument } from '@base-ui/utils/owner';
 import { error } from '@base-ui/utils/error';
-import type { TreeItemId, TreeItemKind, TreeState } from '../store/types';
+import type { TreeItemId, TreeItemPartKind, TreeState } from '../store/types';
 
 import type { TreeStore } from '../store/TreeStore';
 import { selectors } from '../store/selectors';
@@ -247,7 +247,7 @@ interface UseTreeItemParameters {
   store: TreeStore<any, any>;
   itemId: TreeItemId;
   /** The part the item renders as. Parts other than `Tree.Item` throw with `Tree.ControlProvider`. */
-  kind?: TreeItemKind | undefined;
+  kind?: TreeItemPartKind | undefined;
 }
 
 interface UseTreeItemReturnValue {

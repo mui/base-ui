@@ -757,7 +757,10 @@ export type FlatListEntry =
     };
 
 /**
- * The part an item renders as, which decides how a press acts on it:
- * `Tree.Item`, `Tree.CheckboxItem`, or `Tree.LinkItem`.
+ * How a press acts on an item: as on a `Tree.Item`, a `Tree.Item` that renders a
+ * `Tree.Checkbox`, or a `Tree.LinkItem`.
  */
 export type TreeItemKind = 'item' | 'checkbox' | 'link';
+
+/** The part an item renders as. */
+export type TreeItemPartKind = Exclude<TreeItemKind, 'checkbox'>;

@@ -6,6 +6,7 @@ import { warn } from '@base-ui/utils/warn';
 import type { TreeDefaultItem, TreeItemId, TreeMultiple } from '../../store/types';
 import type { TreeStore } from '../../store/TreeStore';
 import { isControlFocusable, sortInComposedOrder } from '../../utils/focusability';
+import { countItem } from '../../utils/countItem';
 import { getItemIdKey } from '../../utils/itemIdKey';
 import type { TreeCellControlKeys } from '../cell-control/TreeCellControl';
 import { getControlKeyIntent, isNavigationKey } from '../utils/getControlKeyIntent';
@@ -62,11 +63,6 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
    */
   declare private cellCounts: Map<string, number> | undefined;
 
-  /** The number of mounted `Tree.RowCheckbox` parts, keyed by item. */
-  private rowCheckboxCounts = new Map<string, number>();
-
-  private rendersRowCheckboxes = false;
-
   constructor(store: TreeStore<TreeMultiple | undefined, TItem>) {
     this.store = store;
   }
@@ -112,26 +108,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
       return undefined;
     }
     this.cellCounts ??= new Map();
-    return count(this.cellCounts, itemId);
-  }
-
-  /** Counts a row's checkbox. Returns the cleanup that uncounts it. */
-  public registerRowCheckbox = (itemId: TreeItemId): (() => void) => {
-    this.rendersRowCheckboxes = true;
-    return count(this.rowCheckboxCounts, itemId);
-  };
-
-  /** Whether an item's row renders a `Tree.RowCheckbox`. */
-  public hasRowCheckbox(itemId: TreeItemId): boolean {
-    return this.rowCheckboxCounts.has(getItemIdKey(itemId));
-  }
-
-  /**
-   * Whether a row has ever rendered a `Tree.RowCheckbox`. It stays set while none is
-   * mounted, such as while the filter matches nothing.
-   */
-  public hasRowCheckboxes(): boolean {
-    return this.rendersRowCheckboxes;
+    return countItem(this.cellCounts, itemId);
   }
 
   /** The registration of `element` among an item's controls. The last registration wins. */
@@ -267,18 +244,4 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
     event.preventDefault();
     return false;
   }
-}
-
-/** Counts an entry for an item. Returns the cleanup that uncounts it. */
-function count(counts: Map<string, number>, itemId: TreeItemId): () => void {
-  const key = getItemIdKey(itemId);
-  counts.set(key, (counts.get(key) ?? 0) + 1);
-  return () => {
-    const remaining = counts.get(key)! - 1;
-    if (remaining === 0) {
-      counts.delete(key);
-    } else {
-      counts.set(key, remaining);
-    }
-  };
 }

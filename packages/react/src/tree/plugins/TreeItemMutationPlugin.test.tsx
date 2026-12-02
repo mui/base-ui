@@ -1223,7 +1223,12 @@ describe('removal selection/expansion pruning', () => {
         onSelectedItemsChange={onSelectedItemsChange}
       >
         <Tree.List>
-          {(item) => <Tree.CheckboxItem itemId={item.id}>{item.label}</Tree.CheckboxItem>}
+          {(item) => (
+            <Tree.Item itemId={item.id}>
+              <Tree.Checkbox />
+              {item.label}
+            </Tree.Item>
+          )}
         </Tree.List>
       </Tree.Root>,
     );
@@ -1326,7 +1331,12 @@ describe('removal selection/expansion pruning', () => {
         onSelectedItemsChange={onSelectedItemsChange}
       >
         <Tree.List>
-          {(item) => <Tree.CheckboxItem itemId={item.id}>{item.label}</Tree.CheckboxItem>}
+          {(item) => (
+            <Tree.Item itemId={item.id}>
+              <Tree.Checkbox />
+              {item.label}
+            </Tree.Item>
+          )}
         </Tree.List>
       </Tree.Root>,
     );
@@ -1363,7 +1373,12 @@ describe('removal selection/expansion pruning', () => {
         onSelectedItemsChange={onSelectedItemsChange}
       >
         <Tree.List>
-          {(item) => <Tree.CheckboxItem itemId={item.id}>{item.label}</Tree.CheckboxItem>}
+          {(item) => (
+            <Tree.Item itemId={item.id}>
+              <Tree.Checkbox />
+              {item.label}
+            </Tree.Item>
+          )}
         </Tree.List>
       </Tree.Root>,
     );

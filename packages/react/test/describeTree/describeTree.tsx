@@ -8,17 +8,14 @@ import type { BaseUIRenderResult } from '../createRenderer';
 import { Tree } from '../../src/tree';
 import type { TreeDefaultItem, TreeItemId, TreeRootActions } from '../../src/tree/store/types';
 
-// Without the state callbacks, whose state differs between the item parts.
-type ItemPartProps = Omit<Tree.Item.Props, 'className' | 'style' | 'render'>;
-
 /** The parts of a kind, for tests that render their own tree. */
 interface DescribeTreeParts {
   Root: typeof Tree.Root;
   List: typeof Tree.List;
   /** A `Tree.Item`, with its content in a `Tree.Cell` when the root holds controls. */
-  Item: React.ComponentType<ItemPartProps>;
-  /** A `Tree.CheckboxItem`, or a `Tree.Item` with a `Tree.RowCheckbox` in its cell when the root holds controls. */
-  CheckboxItem: React.ComponentType<ItemPartProps>;
+  Item: React.ComponentType<Tree.Item.Props>;
+  /** An `Item` that renders a `Tree.Checkbox` before its content. */
+  CheckboxItem: React.ComponentType<Tree.Item.Props>;
 }
 
 interface TreeKindAdapter {
@@ -27,17 +24,21 @@ interface TreeKindAdapter {
   controls: boolean;
   parts: DescribeTreeParts;
   roles: { root: string; item: string; group: string };
-  /** The element that reports the checkbox state of an item. */
-  getCheckbox: (item: HTMLElement) => HTMLElement | null;
 }
 
-function TreeCheckboxItem(props: ItemPartProps) {
+const CHECKBOX = (
+  <Tree.Checkbox data-testid="checkbox">
+    <Tree.CheckboxIndicator />
+  </Tree.Checkbox>
+);
+
+function CheckboxItem(props: Tree.Item.Props) {
   const { children, ...other } = props;
   return (
-    <Tree.CheckboxItem {...other}>
-      <Tree.CheckboxItemIndicator />
+    <Tree.Item {...other}>
+      {CHECKBOX}
       {children}
-    </Tree.CheckboxItem>
+    </Tree.Item>
   );
 }
 
@@ -52,7 +53,7 @@ function ControlProviderRoot<
   );
 }
 
-function CellItem(props: ItemPartProps) {
+function CellItem(props: Tree.Item.Props) {
   const { children, ...other } = props;
   return (
     <Tree.Item {...other}>
@@ -61,14 +62,12 @@ function CellItem(props: ItemPartProps) {
   );
 }
 
-function RowCheckboxItem(props: ItemPartProps) {
+function CellCheckboxItem(props: Tree.Item.Props) {
   const { children, ...other } = props;
   return (
     <Tree.Item {...other}>
       <Tree.Cell>
-        <Tree.RowCheckbox>
-          <Tree.RowCheckboxIndicator />
-        </Tree.RowCheckbox>
+        {CHECKBOX}
         {children}
       </Tree.Cell>
     </Tree.Item>
@@ -79,9 +78,8 @@ const KINDS: TreeKindAdapter[] = [
   {
     name: 'Tree',
     controls: false,
-    parts: { Root: Tree.Root, List: Tree.List, Item: Tree.Item, CheckboxItem: TreeCheckboxItem },
+    parts: { Root: Tree.Root, List: Tree.List, Item: Tree.Item, CheckboxItem },
     roles: { root: 'tree', item: 'treeitem', group: 'group' },
-    getCheckbox: (item) => item,
   },
   {
     name: 'Tree with ControlProvider',
@@ -90,10 +88,9 @@ const KINDS: TreeKindAdapter[] = [
       Root: ControlProviderRoot,
       List: Tree.List,
       Item: CellItem,
-      CheckboxItem: RowCheckboxItem,
+      CheckboxItem: CellCheckboxItem,
     },
     roles: { root: 'treegrid', item: 'row', group: 'rowgroup' },
-    getCheckbox: (item) => item.querySelector<HTMLElement>('[role="checkbox"]'),
   },
 ];
 
@@ -113,7 +110,7 @@ export interface DescribeTreeRendererUtils {
   getItemByLabel: (label: string) => HTMLElement;
   /** The `Tree.Group` whose accessible name is `label`. */
   getGroupByLabel: (label: string) => HTMLElement;
-  /** The element that reports the checkbox state: the checkbox item, or the row's checkbox. */
+  /** The `Tree.Checkbox` of an item, whose data attributes show its checked state. */
   getItemCheckbox: (id: TreeItemId) => HTMLElement;
   getItemExpansionTrigger: (id: TreeItemId) => HTMLElement | null;
   getItemText: (id: TreeItemId) => HTMLElement | null;
@@ -193,7 +190,7 @@ function getUtils(result: BaseUIRenderResult, kind: TreeKindAdapter): DescribeTr
     within(result.container).getByRole(roles.group, { name: label });
 
   const getItemCheckbox = (id: TreeItemId) => {
-    const checkbox = kind.getCheckbox(getItemRoot(id));
+    const checkbox = getItemRoot(id).querySelector<HTMLElement>('[data-testid="checkbox"]');
     if (!checkbox) {
       throw new Error(`Could not find the checkbox of item "${id}"`);
     }
@@ -213,19 +210,12 @@ function getUtils(result: BaseUIRenderResult, kind: TreeKindAdapter): DescribeTr
   const isItemExpanded = (id: TreeItemId) =>
     getItemRoot(id).getAttribute('aria-expanded') === 'true';
 
-  // A checkbox item reports its selection with `aria-checked`, a row with `aria-selected`.
-  const isItemSelected = (id: TreeItemId) => {
-    const item = getItemRoot(id);
-    return (
-      item.getAttribute('aria-selected') === 'true' || item.getAttribute('aria-checked') === 'true'
-    );
-  };
+  const isItemSelected = (id: TreeItemId) =>
+    getItemRoot(id).getAttribute('aria-selected') === 'true';
 
   const getSelectedTreeItems = () =>
     Array.from(
-      result.container.querySelectorAll(
-        `[role="${roles.item}"][aria-selected="true"], [role="${roles.item}"][aria-checked="true"]`,
-      ),
+      result.container.querySelectorAll(`[role="${roles.item}"][aria-selected="true"]`),
     ).map((item) => (item as HTMLElement).dataset.itemId!);
 
   return {

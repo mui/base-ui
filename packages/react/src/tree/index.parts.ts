@@ -1,9 +1,9 @@
 export { TreeRoot as Root } from './root/TreeRoot';
 export { TreeLabel as Label } from './label/TreeLabel';
 export { TreeItem as Item } from './item/TreeItem';
-export { TreeCheckboxItem as CheckboxItem } from './checkbox-item/TreeCheckboxItem';
-export { TreeCheckboxItemIndicator as CheckboxItemIndicator } from './checkbox-item-indicator/TreeCheckboxItemIndicator';
 export { TreeLinkItem as LinkItem } from './link-item/TreeLinkItem';
+export { TreeCheckbox as Checkbox } from './checkbox/TreeCheckbox';
+export { TreeCheckboxIndicator as CheckboxIndicator } from './checkbox-indicator/TreeCheckboxIndicator';
 export { TreeItemExpansionTrigger as ItemExpansionTrigger } from './item-expansion-trigger/TreeItemExpansionTrigger';
 export { TreeItemGroupIndicator as ItemGroupIndicator } from './item-group-indicator/TreeItemGroupIndicator';
 export { TreeList as List } from './list/TreeList';
@@ -21,8 +21,6 @@ export { TreeCellButton as CellButton } from './grid/cell-button/TreeCellButton'
 export { TreeCellInput as CellInput } from './grid/cell-input/TreeCellInput';
 export { TreeCellLink as CellLink } from './grid/cell-link/TreeCellLink';
 export { TreeCellControl as CellControl } from './grid/cell-control/TreeCellControl';
-export { TreeRowCheckbox as RowCheckbox } from './grid/row-checkbox/TreeRowCheckbox';
-export { TreeRowCheckboxIndicator as RowCheckboxIndicator } from './grid/row-checkbox-indicator/TreeRowCheckboxIndicator';
 
 // Filtering. The provider is the only part that bundles the filter implementation.
 export { TreeFilterProvider as FilterProvider } from './filter-provider/TreeFilterProvider';
