@@ -8,7 +8,7 @@ import { isShadowRoot } from '@floating-ui/utils/dom';
 import { useFieldControl } from '../../field/control/useFieldControl';
 import { FieldControlOwnerContext } from '../../field/control/FieldControlOwnerContext';
 import { fieldValidityMapping } from '../../internals/field-constants/constants';
-import { unwrapLazyRenderProp, useRenderElement } from '../../internals/useRenderElement';
+import { useRenderElement } from '../../internals/useRenderElement';
 import { REASONS } from '../../internals/reasons';
 import { useRenderedId } from '../../internals/resolveRenderedId';
 import { styleHideNativeReveal } from '../../utils/styles';
@@ -54,20 +54,8 @@ export const PasswordFieldInput = React.forwardRef(function PasswordFieldInput(
     setRenderedInputId,
   );
 
-  // A `name` on the render element wins when the props are merged, so the Field registers that one
-  // and a Form submits the value under the same name as the native form data.
-  const renderElement = unwrapLazyRenderProp(render);
-  const renderName = React.isValidElement(renderElement)
-    ? (renderElement.props as { name?: string | undefined }).name
-    : undefined;
-
   // The Root owns `disabled`, so the input and the toggle share it.
-  const control = useFieldControl({
-    ...elementProps,
-    name: renderName ?? elementProps.name,
-    id,
-    disabled,
-  });
+  const control = useFieldControl({ ...elementProps, id, disabled });
 
   // A field that starts revealed mounts as `type="password"` and switches to text once mounted.
   // WebKit, Blink and Gecko all remember that a field has been a password field and keep

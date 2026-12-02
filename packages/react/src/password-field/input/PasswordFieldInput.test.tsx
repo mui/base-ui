@@ -557,26 +557,6 @@ describe('<PasswordField.Input />', () => {
       expect(input).toHaveClass('invalid');
     });
 
-    it('submits a name set on a Base UI Input render element through a Form', async () => {
-      const onFormSubmit = vi.fn();
-      const { user } = await render(
-        <Form onFormSubmit={onFormSubmit}>
-          <Field.Root>
-            <PasswordField.Root>
-              <PasswordField.Input render={<Input name="password" defaultValue="sample" />} />
-            </PasswordField.Root>
-          </Field.Root>
-          <button type="submit">Submit</button>
-        </Form>,
-      );
-
-      expect(document.querySelector('input')).toHaveAttribute('name', 'password');
-
-      await user.click(screen.getByRole('button', { name: 'Submit' }));
-
-      expect(onFormSubmit.mock.lastCall?.[0]).toEqual({ password: 'sample' });
-    });
-
     it('keeps a Form error when an edit is canceled while rendering a Base UI Input', async () => {
       await render(
         <Form errors={{ password: 'Incorrect password' }}>
