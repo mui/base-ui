@@ -448,6 +448,52 @@ describe('Tree.createItems', () => {
       expect(getId.mock.calls.map(([item]) => item.key)).not.toContain(undefined);
     });
 
+    it('reads groups with a `getChildren` that only works on items', async () => {
+      interface Entry {
+        key: string;
+        name: string;
+        payload: { children?: Entry[] };
+      }
+      const groups: { title: string; items: Entry[] }[] = [
+        {
+          title: 'Folders',
+          items: [
+            {
+              key: 'parent',
+              name: 'Folder',
+              payload: { children: [{ key: 'child', name: 'Child', payload: {} }] },
+            },
+          ],
+        },
+        { title: 'Files', items: [{ key: 'notes', name: 'Notes', payload: {} }] },
+      ];
+
+      await render(
+        <Tree.Root
+          items={Tree.createItems(groups, {
+            getId: (item) => item.key,
+            getLabel: (item) => item.name,
+            getChildren: (item) => item.payload.children,
+          })}
+          defaultExpandedItems={['parent']}
+        >
+          <Tree.List>
+            {(item: Entry) => (
+              <Tree.Item itemId={item.key} data-testid={item.key}>
+                {item.name}
+              </Tree.Item>
+            )}
+          </Tree.List>
+        </Tree.Root>,
+      );
+
+      expect(screen.getAllByRole('treeitem').map((item) => item.dataset.testid)).toEqual([
+        'parent',
+        'child',
+        'notes',
+      ]);
+    });
+
     it('does not read items whose children are in an `items` array as groups', async () => {
       interface Menu {
         key: string;

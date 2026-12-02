@@ -519,6 +519,13 @@ const itemPositionInSetSelector = (state: TreeState, itemId: TreeItemId): number
   return Math.max(index, 0) + 1;
 };
 
+/** With grouped data, the index of each group by its `items` array. */
+const groupIndexByItemsSelector = createSelectorMemoized(
+  itemAccessorsSelector,
+  ({ groups }): ReadonlyMap<readonly unknown[], number> | undefined =>
+    groups === undefined ? undefined : new Map(groups.map((group, index) => [group.items, index])),
+);
+
 /**
  * The index of the group whose items a `Tree.Group` receives, or `-1`. A copy of the items
  * finds the group of its first item.
@@ -528,11 +535,11 @@ function getGroupIndex(state: TreeState, items: readonly unknown[] | undefined):
   if (groups === undefined || items === undefined) {
     return -1;
   }
-  const index = groups.findIndex((group) => group.items === items);
-  if (index !== -1 || items.length === 0) {
+  const index = groupIndexByItemsSelector(state)!.get(items);
+  if (index !== undefined) {
     return index;
   }
-  return itemGroupIndexesSelector(state)?.get(itemToId(items[0])) ?? -1;
+  return items.length === 0 ? -1 : (itemGroupIndexesSelector(state)?.get(itemToId(items[0])) ?? -1);
 }
 
 const flatListWithGroupTransitionsSelector = createSelectorMemoized(

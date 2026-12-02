@@ -66,7 +66,8 @@ export class TreeItemsPlugin<TItem = TreeDefaultItem> {
   /**
    * Whether the item selects like a checkbox. An unmounted item does as its row last did,
    * or, if it never rendered, such as one under a collapsed parent, when the tree renders
-   * checkboxes.
+   * checkboxes. That guess is wrong for a never-rendered plain item in a virtualized tree that
+   * mixes checkbox and plain items, a case the tree accepts rather than deferring the press.
    */
   public isCheckboxItem(itemId: TreeItemId): boolean {
     if (this.hasRendered(itemId)) {

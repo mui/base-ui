@@ -75,11 +75,7 @@ export function createTreeItems<TItem>(
 
   return createInternalTreeItemCollection(
     () => {
-      // Groups carry an `items` array. Items whose children are in an `items` array aren't groups.
-      if (
-        !isGroupedItems(data) ||
-        getChildren(data[0] as TItem) === (data[0] as TreeItemGroup<TItem>).items
-      ) {
+      if (!isGroupedItems(data) || readsItemsAsChildren(data[0], getChildren)) {
         return { data: data as readonly TItem[] | undefined, groups: undefined };
       }
       const groups = data as readonly TreeItemGroup<TItem>[];
@@ -94,4 +90,19 @@ export function createTreeItems<TItem>(
       setItemChildren: setChildren,
     },
   );
+}
+
+/**
+ * Groups carry an `items` array. Items whose children are in an `items` array aren't groups.
+ * An accessor that throws on the group, which isn't an item, reads it as a group.
+ */
+function readsItemsAsChildren<TItem>(
+  first: TreeItemGroup<TItem>,
+  getChildren: (item: TItem) => readonly TItem[] | undefined,
+): boolean {
+  try {
+    return getChildren(first as TItem) === first.items;
+  } catch {
+    return false;
+  }
 }
