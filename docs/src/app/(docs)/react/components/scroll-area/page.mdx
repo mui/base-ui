@@ -54,7 +54,7 @@ Use the viewport overflow CSS variables to drive a CSS mask, which gradually inc
   mask-image: linear-gradient(
     to bottom,
     transparent 0,
-    black min(40px, var(--scroll-area-overflow-y-start)),
+    black min(40px, var(--scroll-area-overflow-y-start, 0px)),
     black calc(100% - min(40px, var(--scroll-area-overflow-y-end, 40px))),
     transparent 100%
   );
@@ -62,9 +62,11 @@ Use the viewport overflow CSS variables to drive a CSS mask, which gradually inc
 }
 ```
 
-For SSR, a fallback can be used as part of the end-side `var()` call so the mask is visible before the overflow CSS variables hydrate.
+For SSR, both `var()` calls need a fallback so the mask is visible before the overflow CSS variables hydrate. Without one, the whole `mask-image` value is invalid until then.
 
 ```css title="SSR fallback"
+/* @highlight-text ", 0px" */
+var(--scroll-area-overflow-y-start, 0px);
 /* @highlight-text ", 40px" */
 var(--scroll-area-overflow-y-end, 40px);
 ```

@@ -12,7 +12,7 @@ function getScrollAreaStyles() {
 }
 
 describe('<ScrollArea.Content />', () => {
-  const { render } = createRenderer();
+  const { render, renderToString } = createRenderer();
 
   describeConformance(<ScrollArea.Content />, () => ({
     refInstanceof: window.HTMLDivElement,
@@ -69,7 +69,7 @@ describe('<ScrollArea.Content />', () => {
           <ScrollArea.Viewport data-testid="viewport" style={{ width: '100%', height: '100%' }}>
             <div data-testid="sibling" />
             <ScrollArea.Content {...contentProps}>
-              {contentProps?.children ?? <div data-testid="descendant" style={{ height: 1000 }} />}
+              <div data-testid="descendant" style={{ height: 1000 }} />
             </ScrollArea.Content>
           </ScrollArea.Viewport>
         </ScrollArea.Root>
@@ -99,20 +99,35 @@ describe('<ScrollArea.Content />', () => {
       expect(getOverflowYStart('descendant')).toBe('');
     });
 
-    it('leaves var() fallbacks working inside the content', async () => {
-      await render(
-        renderArea({
-          children: (
-            <div
-              data-testid="fallback"
-              style={{ width: 'var(--scroll-area-overflow-y-end, 40px)', height: 1000 }}
-            />
-          ),
-        }),
-      );
-      await scrollTo(50);
+    it('keeps a mask fade with var() fallbacks in nested viewports before hydration', async () => {
+      const maskImage =
+        'linear-gradient(to bottom, transparent 0, ' +
+        'black min(40px, var(--scroll-area-overflow-y-start, 0px)), ' +
+        'black calc(100% - min(40px, var(--scroll-area-overflow-y-end, 40px))), transparent 100%)';
 
-      expect(getComputedStyle(screen.getByTestId('fallback')).width).toBe('40px');
+      function Area(props: { testId: string; children?: React.ReactNode }) {
+        return (
+          <ScrollArea.Root>
+            <ScrollArea.Viewport data-testid={props.testId} style={{ maskImage }}>
+              <ScrollArea.Content>{props.children}</ScrollArea.Content>
+            </ScrollArea.Viewport>
+          </ScrollArea.Root>
+        );
+      }
+
+      // Server-rendered markup that is not hydrated: no viewport has written its variables.
+      await renderToString(
+        <Area testId="outer">
+          <Area testId="inner" />
+        </Area>,
+      );
+
+      const endFadeOnly =
+        'linear-gradient(rgba(0, 0, 0, 0) 0px, rgb(0, 0, 0) 0px, ' +
+        'rgb(0, 0, 0) calc(100% - 40px), rgba(0, 0, 0, 0) 100%)';
+
+      expect(getComputedStyle(screen.getByTestId('outer')).maskImage).toBe(endFadeOnly);
+      expect(getComputedStyle(screen.getByTestId('inner')).maskImage).toBe(endFadeOnly);
     });
 
     it('lets a stylesheet opt the content back in', async () => {
