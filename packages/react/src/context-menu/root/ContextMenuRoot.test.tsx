@@ -392,6 +392,7 @@ describe('<ContextMenu.Root />', () => {
             <ContextMenu.Portal>
               <ContextMenu.Positioner>
                 <ContextMenu.Popup>
+                  <ContextMenu.Item>Item 1</ContextMenu.Item>
                   <ContextMenu.SubmenuRoot>
                     <ContextMenu.SubmenuTrigger>More</ContextMenu.SubmenuTrigger>
                     <ContextMenu.Portal>
@@ -411,10 +412,10 @@ describe('<ContextMenu.Root />', () => {
 
       fireEvent.contextMenu(screen.getByText('Surface'), { clientX: 20, clientY: 20, button: 2 });
       await waitFor(() => {
-        expect(screen.getByRole('menu')).toHaveFocus();
+        expect(screen.getByRole('menu')).toContainElement(document.activeElement as HTMLElement);
       });
 
-      await user.keyboard('{ArrowDown}');
+      await user.keyboard('{End}');
       const submenuTrigger = screen.getByRole('menuitem', { name: 'More' });
       await waitFor(() => {
         expect(submenuTrigger).toHaveFocus();
