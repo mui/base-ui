@@ -137,6 +137,35 @@ describe('<Tree.Link />', () => {
     expect(row).toHaveFocus();
   });
 
+  it('stops at the summary while its link has no URL', async () => {
+    await render(
+      <Tree.ControlProvider>
+        <Tree.Root items={items}>
+          <Tree.List aria-label="Pages">
+            {(item) => (
+              <Tree.Item itemId={item.id} data-testid={item.id}>
+                <Tree.Summary data-testid={`${item.id}-summary`}>
+                  <Tree.Link>{item.label}</Tree.Link>
+                </Tree.Summary>
+                <Tree.Control>
+                  <button type="button">Add to {item.label}</button>
+                </Tree.Control>
+              </Tree.Item>
+            )}
+          </Tree.List>
+        </Tree.Root>
+      </Tree.ControlProvider>,
+    );
+    const row = screen.getByTestId('about');
+    act(() => row.focus());
+
+    fireEvent.keyDown(row, { key: 'ArrowRight' });
+    const summary = screen.getByTestId('about-summary');
+    expect(summary).toHaveFocus();
+    fireEvent.keyDown(summary, { key: 'ArrowRight' });
+    expect(screen.getByRole('button', { name: 'Add to About' })).toHaveFocus();
+  });
+
   it('moves to the link of the next row with Arrow Down', async () => {
     await render(<Example controls />);
     const link = screen.getByRole('link', { name: 'Intro' });

@@ -22,6 +22,7 @@ import {
   getFocusableCandidates,
   getTabbableNearElement,
   getTabIndex,
+  isFocusableCandidate,
   isTabbableRadio,
   tabbable,
 } from '../../../utils/popups/focus/tabbable';
@@ -431,7 +432,12 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
       return null;
     }
     for (const link of this.links.get(getItemIdKey(itemId)) ?? EMPTY_ARRAY) {
-      if ((summary == null || contains(summary, link)) && isControlFocusable(link, itemElement)) {
+      // An `<a>` without `href` can't take focus, so the summary stops at itself instead.
+      if (
+        (summary == null || contains(summary, link)) &&
+        isFocusableCandidate(link) &&
+        isControlFocusable(link, itemElement)
+      ) {
         return link;
       }
     }
