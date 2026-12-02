@@ -153,6 +153,13 @@ function getOffset(ancestor: HTMLElement, element: HTMLElement, side: 'left' | '
     if (element.offsetParent === ancestor) {
       break;
     }
+    if (element.offsetParent === ancestor.offsetParent) {
+      // A statically positioned scroll container is not an offset parent, so the offset is
+      // measured from the one it shares with the item. Make it relative to the container's
+      // padding edge, where its scroll position starts.
+      result -= ancestor[propName] + ancestor[side === 'left' ? 'clientLeft' : 'clientTop'];
+      break;
+    }
     element = element.offsetParent as HTMLElement;
   }
 
@@ -166,9 +173,15 @@ function getStyles(element: HTMLElement) {
     scrollMarginRight: parseFloat(styles.scrollMarginRight) || 0,
     scrollMarginBottom: parseFloat(styles.scrollMarginBottom) || 0,
     scrollMarginLeft: parseFloat(styles.scrollMarginLeft) || 0,
-    scrollPaddingTop: parseFloat(styles.scrollPaddingTop) || 0,
-    scrollPaddingRight: parseFloat(styles.scrollPaddingRight) || 0,
-    scrollPaddingBottom: parseFloat(styles.scrollPaddingBottom) || 0,
-    scrollPaddingLeft: parseFloat(styles.scrollPaddingLeft) || 0,
+    scrollPaddingTop: getScrollPadding(styles.scrollPaddingTop, element.clientHeight),
+    scrollPaddingRight: getScrollPadding(styles.scrollPaddingRight, element.clientWidth),
+    scrollPaddingBottom: getScrollPadding(styles.scrollPaddingBottom, element.clientHeight),
+    scrollPaddingLeft: getScrollPadding(styles.scrollPaddingLeft, element.clientWidth),
   };
+}
+
+// Percentages stay percentages in the computed style and refer to the scrollport's size.
+function getScrollPadding(value: string, clientSize: number) {
+  const padding = parseFloat(value) || 0;
+  return /%$/.test(value) ? (padding * clientSize) / 100 : padding;
 }
