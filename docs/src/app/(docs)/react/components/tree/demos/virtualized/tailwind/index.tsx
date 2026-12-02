@@ -63,41 +63,45 @@ function VirtualizedList(props: { virtualizerRef: React.RefObject<Virtualizer | 
   React.useImperativeHandle(props.virtualizerRef, () => virtualizer);
 
   return (
-    <Tree.List
-      ref={listRef}
-      // The list has focus while the highlighted item isn't rendered.
-      className="box-border h-80 w-68 overflow-y-auto border border-neutral-200 bg-white text-neutral-950 focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-neutral-950 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white dark:focus-visible:outline-white"
-    >
-      <div
-        role="presentation"
-        className="relative w-full"
-        style={{ height: virtualizer.getTotalSize() }}
+    // The background is on this wrapper, not on the scrolling list,
+    // so the browser doesn't scroll past rows that haven't rendered yet.
+    <div className="box-border w-68 border border-neutral-200 bg-white text-neutral-950 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white">
+      <Tree.List
+        ref={listRef}
+        // The list has focus while the highlighted item isn't rendered.
+        className="h-80 overflow-y-auto focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-neutral-950 dark:focus-visible:outline-white"
       >
-        {virtualizer.getVirtualItems().map((virtualItem) => {
-          const item = visibleItems[virtualItem.index];
-          return (
-            <Tree.Item
-              key={item.id}
-              itemId={item.id}
-              className={ITEM_CLASS}
-              style={{ height: ITEM_HEIGHT, transform: `translateY(${virtualItem.start}px)` }}
-            >
-              <Tree.ItemExpansionTrigger
-                className={`${CONTROL_CLASS} data-expanded:[&_svg]:rotate-90`}
+        <div
+          role="presentation"
+          className="relative w-full"
+          style={{ height: virtualizer.getTotalSize() }}
+        >
+          {virtualizer.getVirtualItems().map((virtualItem) => {
+            const item = visibleItems[virtualItem.index];
+            return (
+              <Tree.Item
+                key={item.id}
+                itemId={item.id}
+                className={ITEM_CLASS}
+                style={{ height: ITEM_HEIGHT, transform: `translateY(${virtualItem.start}px)` }}
               >
-                <ChevronIcon />
-              </Tree.ItemExpansionTrigger>
-              <Tree.ItemGroupIndicator className="inline-flex shrink-0 text-neutral-500 dark:text-neutral-400 [&_svg]:size-4">
-                <FolderIcon />
-              </Tree.ItemGroupIndicator>
-              <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap">
-                {item.label}
-              </span>
-            </Tree.Item>
-          );
-        })}
-      </div>
-    </Tree.List>
+                <Tree.ItemExpansionTrigger
+                  className={`${CONTROL_CLASS} data-expanded:[&_svg]:rotate-90`}
+                >
+                  <ChevronIcon />
+                </Tree.ItemExpansionTrigger>
+                <Tree.ItemGroupIndicator className="inline-flex shrink-0 text-neutral-500 dark:text-neutral-400 [&_svg]:size-4">
+                  <FolderIcon />
+                </Tree.ItemGroupIndicator>
+                <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap">
+                  {item.label}
+                </span>
+              </Tree.Item>
+            );
+          })}
+        </div>
+      </Tree.List>
+    </div>
   );
 }
 

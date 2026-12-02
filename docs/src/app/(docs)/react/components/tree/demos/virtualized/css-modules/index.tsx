@@ -44,33 +44,37 @@ function VirtualizedList(props: { virtualizerRef: React.RefObject<Virtualizer | 
   React.useImperativeHandle(props.virtualizerRef, () => virtualizer);
 
   return (
-    <Tree.List ref={listRef} className={styles.List}>
-      <div
-        role="presentation"
-        className={styles.Content}
-        style={{ height: virtualizer.getTotalSize() }}
-      >
-        {virtualizer.getVirtualItems().map((virtualItem) => {
-          const item = visibleItems[virtualItem.index];
-          return (
-            <Tree.Item
-              key={item.id}
-              itemId={item.id}
-              className={styles.Item}
-              style={{ height: ITEM_HEIGHT, transform: `translateY(${virtualItem.start}px)` }}
-            >
-              <Tree.ItemExpansionTrigger className={styles.ExpansionTrigger}>
-                <ChevronIcon />
-              </Tree.ItemExpansionTrigger>
-              <Tree.ItemGroupIndicator className={styles.GroupIndicator}>
-                <FolderIcon />
-              </Tree.ItemGroupIndicator>
-              <span className={styles.ItemLabel}>{item.label}</span>
-            </Tree.Item>
-          );
-        })}
-      </div>
-    </Tree.List>
+    // The background is on this wrapper, not on the scrolling list,
+    // so the browser doesn't scroll past rows that haven't rendered yet.
+    <div className={styles.Panel}>
+      <Tree.List ref={listRef} className={styles.List}>
+        <div
+          role="presentation"
+          className={styles.Content}
+          style={{ height: virtualizer.getTotalSize() }}
+        >
+          {virtualizer.getVirtualItems().map((virtualItem) => {
+            const item = visibleItems[virtualItem.index];
+            return (
+              <Tree.Item
+                key={item.id}
+                itemId={item.id}
+                className={styles.Item}
+                style={{ height: ITEM_HEIGHT, transform: `translateY(${virtualItem.start}px)` }}
+              >
+                <Tree.ItemExpansionTrigger className={styles.ExpansionTrigger}>
+                  <ChevronIcon />
+                </Tree.ItemExpansionTrigger>
+                <Tree.ItemGroupIndicator className={styles.GroupIndicator}>
+                  <FolderIcon />
+                </Tree.ItemGroupIndicator>
+                <span className={styles.ItemLabel}>{item.label}</span>
+              </Tree.Item>
+            );
+          })}
+        </div>
+      </Tree.List>
+    </div>
   );
 }
 

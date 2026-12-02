@@ -17,11 +17,9 @@
   }
 }
 
-.List {
+.Panel {
   box-sizing: border-box;
   width: 17rem;
-  height: 20rem;
-  overflow-y: auto;
   color: oklch(14.5% 0 0deg);
   background: white;
   border: 1px solid oklch(92.2% 0 0deg);
@@ -31,6 +29,11 @@
     border: 1px solid oklch(37.1% 0 0deg);
     background: oklch(14.5% 0 0deg);
   }
+}
+
+.List {
+  height: 20rem;
+  overflow-y: auto;
 
   /* The list has focus while the highlighted item isn't rendered. */
   &:focus-visible {

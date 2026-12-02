@@ -19,6 +19,7 @@
   flex-direction: column;
   gap: 1.5rem;
   color: var(--fg);
+  background: var(--bg);
 }
 
 .Description {
@@ -72,7 +73,7 @@
   width: 18rem;
   height: 24rem;
   overflow-y: auto;
-  background: var(--bg);
+  /* No background, so the browser doesn't scroll past rows that haven't rendered yet. */
   border: 1px solid var(--frame);
 
   /* The list has focus while the highlighted row isn't rendered. */
