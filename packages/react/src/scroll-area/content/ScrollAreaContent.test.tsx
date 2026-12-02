@@ -43,7 +43,7 @@ describe('<ScrollArea.Content />', () => {
     }
   });
 
-  it('renders the overflow CSS variable defaults that WebKit applies to the content', async () => {
+  it('renders the overflow CSS variable reset that WebKit applies to the content', async () => {
     await render(
       <ScrollArea.Root>
         <ScrollArea.Viewport>
@@ -55,12 +55,12 @@ describe('<ScrollArea.Content />', () => {
     expect(screen.getByTestId('content')).toHaveClass('base-ui-scroll-area-content');
     expect(getScrollAreaStyles()).toContain(
       '@supports (-webkit-backdrop-filter:none){@layer{.base-ui-scroll-area-content{' +
-        '--scroll-area-overflow-x-start:0px;--scroll-area-overflow-x-end:0px;' +
-        '--scroll-area-overflow-y-start:0px;--scroll-area-overflow-y-end:0px}}}',
+        '--scroll-area-overflow-x-start:initial;--scroll-area-overflow-x-end:initial;' +
+        '--scroll-area-overflow-y-start:initial;--scroll-area-overflow-y-end:initial}}}',
     );
   });
 
-  // The defaults sit behind a WebKit-only `@supports` query, so their effect is only
+  // The reset sits behind a WebKit-only `@supports` query, so its effect is only
   // observable in a real WebKit browser.
   describe.skipIf(!platform.engine.webkit)('overflow CSS variables in WebKit', () => {
     function renderArea(contentProps?: ScrollArea.Content.Props) {
@@ -69,7 +69,7 @@ describe('<ScrollArea.Content />', () => {
           <ScrollArea.Viewport data-testid="viewport" style={{ width: '100%', height: '100%' }}>
             <div data-testid="sibling" />
             <ScrollArea.Content {...contentProps}>
-              <div data-testid="descendant" style={{ height: 1000 }} />
+              {contentProps?.children ?? <div data-testid="descendant" style={{ height: 1000 }} />}
             </ScrollArea.Content>
           </ScrollArea.Viewport>
         </ScrollArea.Root>
@@ -96,7 +96,23 @@ describe('<ScrollArea.Content />', () => {
 
       // The variables still inherit outside the content element.
       expect(getOverflowYStart('sibling')).toBe('50px');
-      expect(getOverflowYStart('descendant')).toBe('0px');
+      expect(getOverflowYStart('descendant')).toBe('');
+    });
+
+    it('leaves var() fallbacks working inside the content', async () => {
+      await render(
+        renderArea({
+          children: (
+            <div
+              data-testid="fallback"
+              style={{ width: 'var(--scroll-area-overflow-y-end, 40px)', height: 1000 }}
+            />
+          ),
+        }),
+      );
+      await scrollTo(50);
+
+      expect(getComputedStyle(screen.getByTestId('fallback')).width).toBe('40px');
     });
 
     it('lets a stylesheet opt the content back in', async () => {
@@ -115,7 +131,7 @@ describe('<ScrollArea.Content />', () => {
       const { rerender } = await render(renderArea());
       await scrollTo(50);
 
-      expect(getOverflowYStart('descendant')).toBe('0px');
+      expect(getOverflowYStart('descendant')).toBe('');
 
       await rerender(
         renderArea({ style: { [OVERFLOW_Y_START]: 'inherit' } as React.CSSProperties }),
@@ -127,21 +143,21 @@ describe('<ScrollArea.Content />', () => {
       await scrollTo(75);
 
       expect(getOverflowYStart('sibling')).toBe('75px');
-      expect(getOverflowYStart('descendant')).toBe('0px');
+      expect(getOverflowYStart('descendant')).toBe('');
     });
 
-    it('keeps the defaults when the rendered element changes', async () => {
+    it('keeps the reset when the rendered element changes', async () => {
       const { rerender } = await render(renderArea());
       await scrollTo(50);
 
-      expect(getOverflowYStart('descendant')).toBe('0px');
+      expect(getOverflowYStart('descendant')).toBe('');
 
       await rerender(renderArea({ render: <section /> }));
       await scrollTo(75);
 
       expect(screen.getByTestId('descendant').parentElement?.tagName).toBe('SECTION');
       expect(getOverflowYStart('sibling')).toBe('75px');
-      expect(getOverflowYStart('descendant')).toBe('0px');
+      expect(getOverflowYStart('descendant')).toBe('');
     });
   });
 

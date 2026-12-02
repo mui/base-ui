@@ -4,17 +4,11 @@ import { Select } from '@base-ui/react/select';
 import { CSPProvider } from '@base-ui/react/csp-provider';
 import { createRenderer } from '#test-utils';
 
-function queryStyle(className: string) {
-  const styles = Array.from(document.querySelectorAll('style'));
-  return styles.find((element) => element.textContent?.includes(`.${className}`)) ?? null;
-}
-
 function queryDisableScrollbarStyle() {
-  return queryStyle('base-ui-disable-scrollbar');
-}
-
-function queryScrollAreaContentStyle() {
-  return queryStyle('base-ui-scroll-area-content');
+  const styles = Array.from(document.querySelectorAll('style'));
+  return (
+    styles.find((element) => element.textContent?.includes('.base-ui-disable-scrollbar')) ?? null
+  );
 }
 
 describe('<CSPProvider />', () => {
@@ -30,7 +24,6 @@ describe('<CSPProvider />', () => {
     );
 
     expect(queryDisableScrollbarStyle()).toBeNull();
-    expect(queryScrollAreaContentStyle()).toBeNull();
   });
 
   it('does not render Select inline style tags when disableStyleElements is true', async () => {
@@ -66,8 +59,6 @@ describe('<CSPProvider />', () => {
     const style = queryDisableScrollbarStyle();
     expect(style).not.toBeNull();
     expect(style).toHaveAttribute('nonce', 'test-nonce');
-    // Scroll Area renders a single style element for both of its rules.
-    expect(queryScrollAreaContentStyle()).toBe(style);
   });
 
   it('renders inline style tags by default', async () => {

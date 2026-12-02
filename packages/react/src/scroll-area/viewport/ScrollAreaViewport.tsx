@@ -12,13 +12,21 @@ import { ScrollAreaViewportContext } from './ScrollAreaViewportContext';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useDirection } from '../../internals/direction-context/DirectionContext';
 import { getOffset } from '../utils/getOffset';
-import { MIN_THUMB_SIZE, OVERFLOW_EDGE_VARS } from '../constants';
+import { MIN_THUMB_SIZE } from '../constants';
 import { styleDisableScrollbar } from '../../utils/styles';
 import { scrollAreaStateAttributesMapping } from '../root/stateAttributes';
 import type { HiddenState, ScrollAreaRootState } from '../root/ScrollAreaRoot';
 import { normalizeScrollOffset } from '../../utils/scrollEdges';
 import { getFiniteAnimations } from '../../utils/getFiniteAnimations';
+import * as ScrollAreaViewportCssVars from './ScrollAreaViewportCssVars';
 import * as ScrollAreaScrollbarCssVars from '../scrollbar/ScrollAreaScrollbarCssVars';
+
+const OVERFLOW_EDGE_VARS = [
+  ScrollAreaViewportCssVars.scrollAreaOverflowXStart,
+  ScrollAreaViewportCssVars.scrollAreaOverflowXEnd,
+  ScrollAreaViewportCssVars.scrollAreaOverflowYStart,
+  ScrollAreaViewportCssVars.scrollAreaOverflowYEnd,
+];
 
 // Module-level flag to ensure we only register the CSS properties once,
 // regardless of how many Scroll Area components are mounted.
@@ -37,7 +45,7 @@ function removeCSSVariableInheritance() {
     scrollAreaOverflowVarsRegistered ||
     // With `inherits: false`, an element that opts in with `inherit` can keep a stale value in
     // WebKit when the viewport's value changes. `<ScrollArea.Content>` stops the inheritance
-    // through a stylesheet rule instead (see `styleScrollArea`).
+    // through a stylesheet rule instead (see `utils/styles`).
     // See https://bugs.webkit.org/show_bug.cgi?id=325900
     platform.engine.webkit
   ) {
