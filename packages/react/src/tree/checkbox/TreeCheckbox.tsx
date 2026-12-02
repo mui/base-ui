@@ -51,8 +51,8 @@ export const TreeCheckbox = fastComponentRef(function TreeCheckbox(
     if (!checkedUnselected || setItemCheckedUnselected === undefined) {
       return undefined;
     }
-    setItemCheckedUnselected(true);
-    return () => setItemCheckedUnselected(false);
+    setItemCheckedUnselected((count) => count + 1);
+    return () => setItemCheckedUnselected((count) => count - 1);
   }, [checkedUnselected, setItemCheckedUnselected]);
 
   const state: TreeCheckbox.State = React.useMemo(

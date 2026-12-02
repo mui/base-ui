@@ -100,6 +100,35 @@ describeTree('<Tree.Checkbox />', ({ renderElement, parts }) => {
     expect(screen.getByTestId('documents')).toHaveAttribute('aria-selected', 'false');
   });
 
+  it('keeps announcing a checked item as selected while one of its checkboxes remains', async () => {
+    function TwoCheckboxes(props: { second: boolean }) {
+      return (
+        <parts.Root
+          items={items}
+          multiple
+          defaultExpandedItems={['documents']}
+          defaultSelectedItems={['resume', 'cover-letter']}
+        >
+          <parts.List>
+            {(item: Tree.DefaultItem) => (
+              <parts.Item itemId={item.id} data-testid={item.id}>
+                <Tree.Checkbox />
+                {props.second ? <Tree.Checkbox /> : null}
+                {item.label}
+              </parts.Item>
+            )}
+          </parts.List>
+        </parts.Root>
+      );
+    }
+    const { setProps } = await renderElement(<TwoCheckboxes second />);
+    expect(screen.getByTestId('documents')).toHaveAttribute('aria-selected', 'true');
+
+    await setProps({ second: false });
+
+    expect(screen.getByTestId('documents')).toHaveAttribute('aria-selected', 'true');
+  });
+
   it('throws in a link item', async ({ skip }) => {
     if (parts.Root !== Tree.Root) {
       skip();

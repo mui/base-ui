@@ -20,7 +20,8 @@ export function useTreeItemContext(): TreeItemId {
 /**
  * Lets a `Tree.Checkbox` report that it shows its item as checked while the selection
  * doesn't hold it, as a parent whose descendants are all selected, so the item announces it.
+ * Counts the checkboxes that report it, as an item can render several.
  */
 export const TreeItemCheckedContext = React.createContext<
-  React.Dispatch<React.SetStateAction<boolean>> | undefined
+  React.Dispatch<React.SetStateAction<number>> | undefined
 >(undefined);

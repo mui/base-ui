@@ -26,8 +26,8 @@ export const TreeItem = fastComponentRef(function TreeItem(
   const store = useTreeRootContext();
   const sharedItemResponse = useTreeItem({ store, itemId });
   const { selected, selectionSupported } = sharedItemResponse;
-  // Set by a `Tree.Checkbox` that shows the item checked from its descendants.
-  const [checkedUnselected, setCheckedUnselected] = React.useState(false);
+  // Counts the `Tree.Checkbox` parts that show the item checked from its descendants.
+  const [checkedUnselectedCount, setCheckedUnselectedCount] = React.useState(0);
 
   const state: TreeItem.State = { ...sharedItemResponse.state, selected };
 
@@ -42,7 +42,7 @@ export const TreeItem = fastComponentRef(function TreeItem(
       // *selected* disabled row above all. Only a row that cannot be selected at all
       // (`isItemSelectionDisabled`) omits it.
       // A checked item is announced as selected, as a press on it would deselect it.
-      selectionSupported ? { 'aria-selected': selected || checkedUnselected } : undefined,
+      selectionSupported ? { 'aria-selected': selected || checkedUnselectedCount > 0 } : undefined,
       elementProps,
     ],
     stateAttributesMapping: itemMapping,
@@ -50,7 +50,7 @@ export const TreeItem = fastComponentRef(function TreeItem(
 
   return (
     <TreeItemContext.Provider value={itemId}>
-      <TreeItemCheckedContext.Provider value={setCheckedUnselected}>
+      <TreeItemCheckedContext.Provider value={setCheckedUnselectedCount}>
         {element}
       </TreeItemCheckedContext.Provider>
     </TreeItemContext.Provider>
