@@ -3,7 +3,6 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { screen, fireEvent, waitFor, act } from '@mui/internal-test-utils';
 import { createRenderer, isJSDOM, waitSingleFrame } from '#test-utils';
 import { Tree } from '..';
-import { TreeGrid } from '../../tree-grid';
 
 const { render } = createRenderer();
 
@@ -211,30 +210,32 @@ describe.skipIf(isJSDOM)('<Tree.GroupTransition /> focus preservation', () => {
 
   it('keeps an input of a row reached with the keyboard during the expand animation', async () => {
     await render(
-      <TreeGrid.Root
-        items={[{ id: 'parent', label: 'Parent', children: [{ id: 'child', label: 'Child' }] }]}
-      >
-        <TreeGrid.Table aria-label="Files">
-          {(item: Item) => (
-            <React.Fragment>
-              <TreeGrid.Row itemId={item.id} data-testid={`row-${item.id}`}>
-                <TreeGrid.Cell>
-                  {item.label}
-                  <TreeGrid.CellInput
-                    aria-label={`Rename ${item.label}`}
-                    defaultValue={item.label}
-                    data-testid={`input-${item.id}`}
-                  />
-                </TreeGrid.Cell>
-              </TreeGrid.Row>
-              <TreeGrid.GroupTransition
-                className="TestGroupTransition"
-                data-testid={`gt-${item.id}`}
-              />
-            </React.Fragment>
-          )}
-        </TreeGrid.Table>
-      </TreeGrid.Root>,
+      <Tree.ControlProvider>
+        <Tree.Root
+          items={[{ id: 'parent', label: 'Parent', children: [{ id: 'child', label: 'Child' }] }]}
+        >
+          <Tree.List aria-label="Files">
+            {(item: Item) => (
+              <React.Fragment>
+                <Tree.Item itemId={item.id} data-testid={`row-${item.id}`}>
+                  <Tree.Cell>
+                    {item.label}
+                    <Tree.CellInput
+                      aria-label={`Rename ${item.label}`}
+                      defaultValue={item.label}
+                      data-testid={`input-${item.id}`}
+                    />
+                  </Tree.Cell>
+                </Tree.Item>
+                <Tree.GroupTransition
+                  className="TestGroupTransition"
+                  data-testid={`gt-${item.id}`}
+                />
+              </React.Fragment>
+            )}
+          </Tree.List>
+        </Tree.Root>
+      </Tree.ControlProvider>,
     );
     const parent = screen.getByTestId('row-parent');
     act(() => parent.focus());

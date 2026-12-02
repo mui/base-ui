@@ -3,7 +3,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, screen } from '@mui/internal-test-utils';
 import { createRenderer } from '#test-utils';
 import { Tree } from '..';
-import { TreeGrid } from '../../tree-grid';
 
 const items: Tree.DefaultItem[] = [
   { id: 'documents', label: 'Documents', children: [{ id: 'resume', label: 'Resume' }] },
@@ -162,18 +161,20 @@ describe('<Tree.CheckboxItem />', () => {
     expect(screen.getByTestId('resume')).toHaveAttribute('aria-checked', 'false');
   });
 
-  it('throws in a TreeGrid.Root', async () => {
+  it('throws in a Tree.Root wrapped in Tree.ControlProvider', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     await expect(
       render(
-        <TreeGrid.Root items={[{ id: 'a', label: 'A' }]}>
-          <TreeGrid.Table>
-            {(item) => <Tree.CheckboxItem itemId={item.id}>{item.label}</Tree.CheckboxItem>}
-          </TreeGrid.Table>
-        </TreeGrid.Root>,
+        <Tree.ControlProvider>
+          <Tree.Root items={[{ id: 'a', label: 'A' }]}>
+            <Tree.List>
+              {(item) => <Tree.CheckboxItem itemId={item.id}>{item.label}</Tree.CheckboxItem>}
+            </Tree.List>
+          </Tree.Root>
+        </Tree.ControlProvider>,
       ),
     ).rejects.toThrow(
-      /<Tree\.CheckboxItem> cannot be placed in <TreeGrid\.Root>.*<TreeGrid\.RowCheckbox>/,
+      /<Tree\.CheckboxItem> cannot be placed in a <Tree\.Root> wrapped in <Tree\.ControlProvider>.*<Tree\.RowCheckbox>/,
     );
   });
 });

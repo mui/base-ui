@@ -13,7 +13,7 @@ export function useTreeGroupContext(): TreeGroupContext {
     throw new Error(
       'Base UI: TreeGroupContext is missing. ' +
         'A group label names the group it is placed in and cannot render outside one. ' +
-        'Place <Tree.GroupLabel> within <Tree.Group>, or <TreeGrid.GroupLabel> within <TreeGrid.Group>.',
+        'Place <Tree.GroupLabel> within <Tree.Group>.',
     );
   }
   return context;

@@ -559,7 +559,6 @@ describeTree('Tree filtering parts', ({ renderElement, parts }) => {
 });
 
 // Tree's own item parts, `useFilter` without a tree, and the errors that name Tree's parts.
-// TreeGrid.test.tsx covers the TreeGrid errors.
 describe('Tree filtering parts (Tree only)', () => {
   const { render } = createRenderer();
 

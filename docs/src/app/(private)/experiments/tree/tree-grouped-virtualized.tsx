@@ -1,7 +1,6 @@
 'use client';
 import * as React from 'react';
 import { Tree } from '@base-ui/react/tree';
-import { TreeGrid } from '@base-ui/react/tree-grid';
 import { useVirtualizer } from '@tanstack/react-virtual';
 
 import styles from './tree-grouped-virtualized.module.css';
@@ -11,7 +10,7 @@ import styles from './tree-grouped-virtualized.module.css';
 const ROW_HEIGHT = 28;
 
 /**
- * A grouped tree and a grouped tree grid, virtualized with `@tanstack/react-virtual`. The
+ * A grouped tree, with and without controls, virtualized with `@tanstack/react-virtual`. The
  * virtual rows are the group labels and the items in view. The items are grouped in
  * `createItems()`, so the positions count every item of the group, rendered or not, and each
  * group with a row in the window renders its label and those rows.
@@ -37,7 +36,7 @@ export default function TreeGroupedVirtualized() {
       </div>
       <div className={styles.Panels}>
         <GroupedTree />
-        <GroupedTreeGrid />
+        <GroupedTreeWithControls />
       </div>
     </div>
   );
@@ -110,36 +109,38 @@ function VirtualizedTreeList(props: { windowRef: React.Ref<WindowHandle> }) {
   );
 }
 
-function GroupedTreeGrid() {
+function GroupedTreeWithControls() {
   const windowRef = React.useRef<WindowHandle | null>(null);
 
   return (
-    <TreeGrid.FilterProvider>
-      <TreeGrid.Root
-        items={ITEMS}
-        defaultExpandedItems={DEFAULT_EXPANDED_ITEMS}
-        onItemHighlighted={(_, eventDetails) => {
-          if (eventDetails.reason !== 'pointer' && eventDetails.index !== -1) {
-            windowRef.current?.scrollToItem(eventDetails.index);
-          }
-        }}
-      >
-        <div className={styles.Panel}>
-          <TreeGrid.Label className={styles.Label}>Tree grid</TreeGrid.Label>
-          <TreeGrid.Input className={styles.Input} placeholder="Filter" />
-          <VirtualizedTreeGridTable windowRef={windowRef} />
-        </div>
-      </TreeGrid.Root>
-    </TreeGrid.FilterProvider>
+    <Tree.FilterProvider>
+      <Tree.ControlProvider>
+        <Tree.Root
+          items={ITEMS}
+          defaultExpandedItems={DEFAULT_EXPANDED_ITEMS}
+          onItemHighlighted={(_, eventDetails) => {
+            if (eventDetails.reason !== 'pointer' && eventDetails.index !== -1) {
+              windowRef.current?.scrollToItem(eventDetails.index);
+            }
+          }}
+        >
+          <div className={styles.Panel}>
+            <Tree.Label className={styles.Label}>Tree with controls</Tree.Label>
+            <Tree.Input className={styles.Input} placeholder="Filter" />
+            <VirtualizedTreeWithControls windowRef={windowRef} />
+          </div>
+        </Tree.Root>
+      </Tree.ControlProvider>
+    </Tree.FilterProvider>
   );
 }
 
-function VirtualizedTreeGridTable(props: { windowRef: React.Ref<WindowHandle> }) {
+function VirtualizedTreeWithControls(props: { windowRef: React.Ref<WindowHandle> }) {
   const tableRef = React.useRef<HTMLDivElement>(null);
   const groupedWindow = useGroupedWindow(tableRef, props.windowRef);
 
   return (
-    <TreeGrid.Table
+    <Tree.List
       ref={tableRef}
       className={styles.List}
       // The group labels are rows too.
@@ -151,38 +152,38 @@ function VirtualizedTreeGridTable(props: { windowRef: React.Ref<WindowHandle> })
         style={{ height: groupedWindow.virtualizer.getTotalSize() }}
       >
         {groupedWindow.groups.map((windowGroup) => (
-          <TreeGrid.Group
+          <Tree.Group
             key={windowGroup.group.id}
             items={windowGroup.group.items}
             className={styles.Group}
           >
-            <TreeGrid.GroupLabel
+            <Tree.GroupLabel
               className={styles.GroupLabel}
               style={{ transform: `translateY(${windowGroup.labelIndex * ROW_HEIGHT}px)` }}
               aria-rowindex={windowGroup.labelIndex + 1}
             >
               {windowGroup.group.label}
-            </TreeGrid.GroupLabel>
+            </Tree.GroupLabel>
             {windowGroup.rows.map((row) => (
-              <TreeGrid.Row
+              <Tree.Item
                 key={row.item.id}
                 itemId={row.item.id}
                 className={styles.Item}
                 style={{ transform: `translateY(${row.start}px)` }}
                 aria-rowindex={row.index + 1}
               >
-                <TreeGrid.Cell className={styles.Cell}>
-                  <TreeGrid.RowExpansionTrigger className={styles.ExpansionTrigger}>
+                <Tree.Cell className={styles.Cell}>
+                  <Tree.ItemExpansionTrigger className={styles.ExpansionTrigger}>
                     <ChevronIcon />
-                  </TreeGrid.RowExpansionTrigger>
+                  </Tree.ItemExpansionTrigger>
                   <span className={styles.ItemLabel}>{row.item.label}</span>
-                </TreeGrid.Cell>
-              </TreeGrid.Row>
+                </Tree.Cell>
+              </Tree.Item>
             ))}
-          </TreeGrid.Group>
+          </Tree.Group>
         ))}
       </div>
-    </TreeGrid.Table>
+    </Tree.List>
   );
 }
 
@@ -207,7 +208,7 @@ function useGroupedWindow(
   scrollRef: React.RefObject<HTMLDivElement | null>,
   windowRef: React.Ref<WindowHandle>,
 ) {
-  // The same hook as `TreeGrid.useVisibleItems()`.
+  // The same hook as `Tree.useVisibleItems()`.
   const visibleItems = Tree.useVisibleItems<Tree.DefaultItem>();
 
   const layout = React.useMemo(() => {

@@ -389,16 +389,16 @@ Renders a `<div>` element.
 
 **Item Data Attributes:**
 
-| Attribute         | Type     | Description                                                                                       |
-| :---------------- | :------- | :------------------------------------------------------------------------------------------------ |
-| data-selected     | -        | Present when the item is selected.                                                                |
-| data-highlighted  | -        | Present when the item is highlighted: it has focus, or, in a tree grid, one of its controls does. |
-| data-disabled     | -        | Present when the item is disabled.                                                                |
-| data-collapsed    | -        | Present when the item is collapsed.                                                               |
-| data-expandable   | -        | Present when the item can be expanded.                                                            |
-| data-expanded     | -        | Present when the item is expanded.                                                                |
-| data-filter-match | -        | Present when the item is an exact filter match.                                                   |
-| data-item-id      | `string` | The id of the item.                                                                               |
+| Attribute         | Type     | Description                                                                      |
+| :---------------- | :------- | :------------------------------------------------------------------------------- |
+| data-selected     | -        | Present when the item is selected.                                               |
+| data-highlighted  | -        | Present when the item is highlighted: it has focus, or one of its controls does. |
+| data-disabled     | -        | Present when the item is disabled.                                               |
+| data-collapsed    | -        | Present when the item is collapsed.                                              |
+| data-expandable   | -        | Present when the item can be expanded.                                           |
+| data-expanded     | -        | Present when the item is expanded.                                               |
+| data-filter-match | -        | Present when the item is an exact filter match.                                  |
+| data-item-id      | `string` | The id of the item.                                                              |
 
 **Item CSS Variables:**
 
@@ -424,7 +424,7 @@ type TreeItemState = {
   expandable: boolean;
   /** Whether the item is expandable and currently collapsed. */
   collapsed: boolean;
-  /** Whether the item is highlighted: it has focus, or, in a tree grid, one of its controls does. */
+  /** Whether the item is highlighted: it has focus, or one of its controls does. */
   highlighted: boolean;
   /** Whether the component should ignore user interaction. */
   disabled: boolean;
@@ -618,7 +618,7 @@ type TreeEmptyState = {};
 ### CheckboxItem
 
 An item that users check and uncheck like a checkbox.
-In a tree grid, render `TreeGrid.RowCheckbox` in the item instead.
+With a `ControlProvider`, render `RowCheckbox` in the item's `Cell` instead.
 Renders a `<div>` element.
 
 **CheckboxItem Props:**
@@ -671,7 +671,7 @@ type TreeCheckboxItemState = {
   expandable: boolean;
   /** Whether the item is expandable and currently collapsed. */
   collapsed: boolean;
-  /** Whether the item is highlighted: it has focus, or, in a tree grid, one of its controls does. */
+  /** Whether the item is highlighted: it has focus, or one of its controls does. */
   highlighted: boolean;
   /** Whether the component should ignore user interaction. */
   disabled: boolean;
@@ -724,6 +724,229 @@ type TreeCheckboxItemIndicatorState = {
   /** The transition status of the component. */
   transitionStatus: TransitionStatus;
 };
+```
+
+### Cell
+
+The cell of a row, which holds the content and the controls of its item.
+Render one in each row.
+Requires the root to be wrapped in `ControlProvider`.
+Renders a `<div>` element with `role="gridcell"`.
+
+**Cell Props:**
+
+| Prop      | Type                                                                                    | Default | Description                                                                                                                                                                                   |
+| :-------- | :-------------------------------------------------------------------------------------- | :------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| className | `string \| ((state: Tree.Cell.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                      |
+| style     | `React.CSSProperties \| ((state: Tree.Cell.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
+| render    | `ReactElement \| ((props: HTMLProps, state: Tree.Cell.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
+
+### Cell.Props
+
+Re-export of [Cell](#cell) props.
+
+### Cell.State
+
+```typescript
+type TreeCellState = {};
+```
+
+### CellButton
+
+A button inside a tree item that takes part in the item's keyboard navigation.
+Requires the root to be wrapped in `ControlProvider`.
+Renders a `<button>` element.
+
+**CellButton Props:**
+
+| Prop                  | Type                                                                                          | Default | Description                                                                                                                                                                                                                                                                           |
+| :-------------------- | :-------------------------------------------------------------------------------------------- | :------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| controlKeys           | `Tree.CellControl.Keys`                                                                       | -       | Which keys the button handles itself instead of the tree.&#xA;By default, the arrows, Home, End, and Escape navigate the tree.&#xA;A popup trigger, such as a menu or select trigger, keeps the Up and Down arrows so it&#xA;can open its popup. A dialog or popover trigger doesn't. |
+| focusableWhenDisabled | `boolean`                                                                                     | `true`  | Whether the button remains focusable when disabled.                                                                                                                                                                                                                                   |
+| nativeButton          | `boolean`                                                                                     | `true`  | Whether the component renders a native `<button>` element when replacing it&#xA;via the `render` prop.&#xA;Set to `false` if the rendered element is not a button (for example, `<div>`).                                                                                             |
+| disabled              | `boolean`                                                                                     | `false` | Whether the button should ignore user interaction.&#xA;The button is also disabled while its item or the tree is disabled.                                                                                                                                                            |
+| className             | `string \| ((state: Tree.CellButton.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                                                                                                              |
+| style                 | `React.CSSProperties \| ((state: Tree.CellButton.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                                                                                                           |
+| render                | `ReactElement \| ((props: HTMLProps, state: Tree.CellButton.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render.                                                                                         |
+
+**CellButton Data Attributes:**
+
+| Attribute      | Type | Description                                              |
+| :------------- | :--- | :------------------------------------------------------- |
+| data-disabled  | -    | Present when the button is disabled.                     |
+| data-focusable | -    | Present when the button remains focusable when disabled. |
+
+### CellButton.Props
+
+Re-export of [CellButton](#cellbutton) props.
+
+### CellButton.State
+
+```typescript
+type TreeCellButtonState = {
+  /** Whether the button is disabled. */
+  disabled: boolean;
+  /** Whether the button remains focusable when disabled. */
+  focusable: boolean;
+};
+```
+
+### CellControl
+
+Adds any focusable element inside a tree item to the item's keyboard navigation.
+Requires the root to be wrapped in `ControlProvider`.
+Renders a `<div>` element.
+
+**CellControl Props:**
+
+| Prop        | Type                                                                                           | Default | Description                                                                                                                                                                                   |
+| :---------- | :--------------------------------------------------------------------------------------------- | :------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| controlKeys | `Tree.CellControl.Keys`                                                                        | -       | Which keys the control handles itself instead of the tree.&#xA;By default, the control keeps every key. Assign a key group to `'tree'`&#xA;to let it navigate the item and the tree.          |
+| className   | `string \| ((state: Tree.CellControl.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                      |
+| style       | `React.CSSProperties \| ((state: Tree.CellControl.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
+| render      | `ReactElement \| ((props: HTMLProps, state: Tree.CellControl.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
+
+**CellControl Data Attributes:**
+
+| Attribute     | Type | Description                                              |
+| :------------ | :--- | :------------------------------------------------------- |
+| data-disabled | -    | Present when the control's item or the tree is disabled. |
+
+### CellControl.Props
+
+Re-export of [CellControl](#cellcontrol) props.
+
+### CellControl.State
+
+```typescript
+type TreeCellControlState = {
+  /**
+   * Whether the control's item or the tree is disabled.
+   * A rendered element receives it as its `disabled` prop. A widget without that prop
+   * has to read it from the state.
+   */
+  disabled: boolean;
+};
+```
+
+### CellControl.Keys
+
+```typescript
+type TreeCellControlKeys = {
+  /**
+   * Left and Right arrows. With `tree`, they move to the previous or next control,
+   * and back to the item from the first control. In a text input, they move the
+   * caret until it reaches the start or end of the text.
+   */
+  horizontal?: 'control' | 'tree';
+  /** Up and Down arrows. With `tree`, they move to the previous or next item. */
+  vertical?: 'control' | 'tree';
+  /** Home and End. With `tree`, they move to the first or last control of the item. */
+  homeEnd?: 'control' | 'tree';
+  /** Escape. With `tree`, it moves focus back to the item. */
+  escape?: 'control' | 'tree';
+};
+```
+
+### CellInput
+
+An input inside a tree item that takes part in the item's keyboard navigation.
+Requires the root to be wrapped in `ControlProvider`.
+Renders an `<input>` element.
+
+**CellInput Props:**
+
+| Prop                  | Type                                                                                         | Default | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| :-------------------- | :------------------------------------------------------------------------------------------- | :------ | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| defaultValue          | `string \| number \| string[]`                                                               | -       | The default value of the input. Use when uncontrolled.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| controlKeys           | `Tree.CellControl.Keys`                                                                      | -       | Which keys the input handles itself instead of the tree.&#xA;By default, a checkbox input leaves the arrows, Home, End, and Escape to the tree.&#xA;Other inputs keep Home and End, and the Left and Right arrows. A text input keeps&#xA;those arrows only until the caret reaches the start or end of its text. Email and&#xA;number inputs don't expose their caret, so they always keep them.&#xA;The Up and Down arrows move between items from a single-line text input without a&#xA;`list` of suggestions. Other inputs keep them, like a number or date input.&#xA;Escape moves focus back to the item, unless a search input has a value to clear. |
+| focusableWhenDisabled | `boolean`                                                                                    | `true`  | Whether the input remains focusable when disabled.&#xA;A disabled input that remains focusable is read-only, and still submits its value with a form.&#xA;Otherwise it is natively disabled, and a form doesn't submit its value.                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| disabled              | `boolean`                                                                                    | `false` | Whether the input is disabled.&#xA;The input is also disabled while its item or the tree is disabled.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| className             | `string \| ((state: Tree.CellInput.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| style                 | `React.CSSProperties \| ((state: Tree.CellInput.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| render                | `ReactElement \| ((props: HTMLProps, state: Tree.CellInput.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render.                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+
+**CellInput Data Attributes:**
+
+| Attribute      | Type | Description                                             |
+| :------------- | :--- | :------------------------------------------------------ |
+| data-disabled  | -    | Present when the input is disabled.                     |
+| data-focusable | -    | Present when the input remains focusable when disabled. |
+
+### CellInput.Props
+
+Re-export of [CellInput](#cellinput) props.
+
+### CellInput.State
+
+```typescript
+type TreeCellInputState = {
+  /** Whether the input is disabled. */
+  disabled: boolean;
+  /** Whether the input remains focusable when disabled. */
+  focusable: boolean;
+};
+```
+
+### CellLink
+
+A link inside a tree item that takes part in the item's keyboard navigation.
+Requires the root to be wrapped in `ControlProvider`.
+Renders an `<a>` element.
+
+**CellLink Props:**
+
+| Prop        | Type                                                                                                                                                               | Default | Description                                                                                                                                                                                                 |
+| :---------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------ | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| active      | `boolean`                                                                                                                                                          | `false` | Whether the link is the currently active page.&#xA;Marks the link and its item with `aria-current="page"`, and gives the item the&#xA;tree's tab stop when no item is selected and no other item had focus. |
+| controlKeys | `Tree.CellControl.Keys`                                                                                                                                            | -       | Which keys the link handles itself instead of the tree.&#xA;By default, the arrows, Home, End, and Escape navigate the tree.                                                                                |
+| className   | `string \| ((state: Tree.CellLink.State) => string \| undefined)`                                                                                                  | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                                    |
+| style       | `React.CSSProperties \| ((state: Tree.CellLink.State) => React.CSSProperties \| undefined)`                                                                        | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                                 |
+| render      | `ReactElement \| ((props: React.DetailedHTMLProps<React.AnchorHTMLAttributes<HTMLAnchorElement>, HTMLAnchorElement>, state: Tree.CellLink.State) => ReactElement)` | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render.               |
+
+**CellLink Data Attributes:**
+
+| Attribute     | Type | Description                                                         |
+| :------------ | :--- | :------------------------------------------------------------------ |
+| data-disabled | -    | Present when the link is disabled, because its item or the tree is. |
+| data-active   | -    | Present when the link is the currently active page.                 |
+
+### CellLink.Props
+
+Re-export of [CellLink](#celllink) props.
+
+### CellLink.State
+
+```typescript
+type TreeCellLinkState = {
+  /** Whether the link is the currently active page. */
+  active: boolean;
+  /** Whether the link is disabled, because its item or the tree is. */
+  disabled: boolean;
+};
+```
+
+### ControlProvider
+
+Lets the items of the tree it wraps hold controls that the keyboard reaches,
+such as buttons, inputs, and links.
+The tree then follows the tree grid pattern for its whole lifetime.
+Doesn't render its own HTML element.
+
+**ControlProvider Props:**
+
+| Prop     | Type              | Default | Description                           |
+| :------- | :---------------- | :------ | :------------------------------------ |
+| children | `React.ReactNode` | -       | The `Root` whose items hold controls. |
+
+### ControlProvider.Props
+
+Re-export of [ControlProvider](#controlprovider) props.
+
+### ControlProvider.State
+
+```typescript
+type TreeControlProviderState = {};
 ```
 
 ### createItems
@@ -1002,7 +1225,7 @@ type TreeItemIndentGuideState = {
 ### LinkItem
 
 An item that links to another page. Enter and clicks follow the link.
-In a tree grid, render `TreeGrid.CellLink` in the item instead.
+With a `ControlProvider`, render `CellLink` in the item's `Cell` instead.
 Renders an `<a>` element.
 
 **LinkItem Props:**
@@ -1055,7 +1278,7 @@ type TreeLinkItemState = {
   expandable: boolean;
   /** Whether the item is expandable and currently collapsed. */
   collapsed: boolean;
-  /** Whether the item is highlighted: it has focus, or, in a tree grid, one of its controls does. */
+  /** Whether the item is highlighted: it has focus, or one of its controls does. */
   highlighted: boolean;
   /** Whether the component should ignore user interaction. */
   disabled: boolean;
@@ -1063,6 +1286,93 @@ type TreeLinkItemState = {
   level: number;
   /** Whether the item is an exact match for the active filter. */
   filterMatch: boolean;
+};
+```
+
+### RowCheckbox
+
+A checkbox that controls selection for its tree item.
+Requires the root to be wrapped in `ControlProvider`.
+Renders a `<span>` element and a hidden `<input>` beside it.
+
+**RowCheckbox Props:**
+
+| Prop         | Type                                                                                           | Default | Description                                                                                                                                                                                   |
+| :----------- | :--------------------------------------------------------------------------------------------- | :------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| nativeButton | `boolean`                                                                                      | `false` | Whether the component renders a native `<button>` element when replacing it&#xA;via the `render` prop.&#xA;Set to `true` if the rendered element is a native button.                          |
+| inputRef     | `React.Ref<HTMLInputElement>`                                                                  | -       | A ref to access the hidden `<input>` element.                                                                                                                                                 |
+| id           | `string`                                                                                       | -       | The id of the hidden input element.                                                                                                                                                           |
+| className    | `string \| ((state: Tree.RowCheckbox.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                      |
+| style        | `React.CSSProperties \| ((state: Tree.RowCheckbox.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
+| render       | `ReactElement \| ((props: HTMLProps, state: Tree.RowCheckbox.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
+
+**RowCheckbox Data Attributes:**
+
+| Attribute          | Type | Description                                                                       |
+| :----------------- | :--- | :-------------------------------------------------------------------------------- |
+| data-checked       | -    | Present when the checkbox is checked.                                             |
+| data-unchecked     | -    | Present when the checkbox is not checked.                                         |
+| data-disabled      | -    | Present when the item is disabled or cannot be selected.                          |
+| data-indeterminate | -    | Present when the item is not selected but some of its selectable descendants are. |
+
+### RowCheckbox.Props
+
+Re-export of [RowCheckbox](#rowcheckbox) props.
+
+### RowCheckbox.State
+
+```typescript
+type TreeRowCheckboxState = {
+  /** Whether the item is selected. */
+  checked: boolean;
+  /** Whether the item is not selected but some of its selectable descendants are. */
+  indeterminate: boolean;
+  /** Whether the checkbox is disabled, because its item is disabled or can't be selected. */
+  disabled: boolean;
+};
+```
+
+### RowCheckboxIndicator
+
+Renders when the tree item checkbox is checked or mixed.
+Renders a `<span>` element.
+
+**RowCheckboxIndicator Props:**
+
+| Prop        | Type                                                                                                    | Default | Description                                                                                                                                                                                   |
+| :---------- | :------------------------------------------------------------------------------------------------------ | :------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| className   | `string \| ((state: Tree.RowCheckboxIndicator.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                      |
+| style       | `React.CSSProperties \| ((state: Tree.RowCheckboxIndicator.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
+| keepMounted | `boolean`                                                                                               | `false` | Whether to keep the element in the DOM when the checkbox is not checked.                                                                                                                      |
+| render      | `ReactElement \| ((props: HTMLProps, state: Tree.RowCheckboxIndicator.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
+
+**RowCheckboxIndicator Data Attributes:**
+
+| Attribute           | Type | Description                                                                       |
+| :------------------ | :--- | :-------------------------------------------------------------------------------- |
+| data-checked        | -    | Present when the checkbox is checked.                                             |
+| data-unchecked      | -    | Present when the checkbox is not checked.                                         |
+| data-disabled       | -    | Present when the item is disabled or cannot be selected.                          |
+| data-indeterminate  | -    | Present when the item is not selected but some of its selectable descendants are. |
+| data-starting-style | -    | Present when the indicator is animating in.                                       |
+| data-ending-style   | -    | Present when the indicator is animating out.                                      |
+
+### RowCheckboxIndicator.Props
+
+Re-export of [RowCheckboxIndicator](#rowcheckboxindicator) props.
+
+### RowCheckboxIndicator.State
+
+```typescript
+type TreeRowCheckboxIndicatorState = {
+  /** The transition status of the component. */
+  transitionStatus: TransitionStatus;
+  /** Whether the item is selected. */
+  checked: boolean;
+  /** Whether the item is not selected but some of its selectable descendants are. */
+  indeterminate: boolean;
+  /** Whether the checkbox is disabled, because its item is disabled or can't be selected. */
+  disabled: boolean;
 };
 ```
 
@@ -1295,6 +1605,56 @@ type TreeItemTransaction<TItem> = {
 };
 ```
 
+### TreeCellButtonDataAttributes
+
+Data attributes of [CellButton](#cellbutton).
+
+```typescript
+declare namespace TreeCellButtonDataAttributes {
+  /** Present when the button is disabled. */
+  const disabled: 'data-disabled';
+  /** Present when the button remains focusable when disabled. */
+  const focusable: 'data-focusable';
+}
+```
+
+### TreeCellControlDataAttributes
+
+Data attributes of [CellControl](#cellcontrol).
+
+```typescript
+declare namespace TreeCellControlDataAttributes {
+  /** Present when the control's item or the tree is disabled. */
+  const disabled: 'data-disabled';
+}
+```
+
+### TreeCellInputDataAttributes
+
+Data attributes of [CellInput](#cellinput).
+
+```typescript
+declare namespace TreeCellInputDataAttributes {
+  /** Present when the input is disabled. */
+  const disabled: 'data-disabled';
+  /** Present when the input remains focusable when disabled. */
+  const focusable: 'data-focusable';
+}
+```
+
+### TreeCellLinkDataAttributes
+
+Data attributes of [CellLink](#celllink).
+
+```typescript
+declare namespace TreeCellLinkDataAttributes {
+  /** Present when the link is the currently active page. */
+  const active: 'data-active';
+  /** Present when the link is disabled, because its item or the tree is. */
+  const disabled: 'data-disabled';
+}
+```
+
 ### TreeCheckboxItemCssVariables
 
 CSS variables of [CheckboxItem](#checkboxitem).
@@ -1451,7 +1811,7 @@ declare namespace TreeItemDataAttributes {
   const collapsed: 'data-collapsed';
   /** Present when the item is selected. */
   const selected: 'data-selected';
-  /** Present when the item is highlighted: it has focus, or, in a tree grid, one of its controls does. */
+  /** Present when the item is highlighted: it has focus, or one of its controls does. */
   const highlighted: 'data-highlighted';
   /** Present when the item is disabled. */
   const disabled: 'data-disabled';
@@ -1591,6 +1951,44 @@ declare namespace TreeListDataAttributes {
 }
 ```
 
+### TreeRowCheckboxDataAttributes
+
+Data attributes of [RowCheckbox](#rowcheckbox).
+
+```typescript
+declare namespace TreeRowCheckboxDataAttributes {
+  /** Present when the checkbox is checked. */
+  const checked: 'data-checked';
+  /** Present when the checkbox is not checked. */
+  const unchecked: 'data-unchecked';
+  /** Present when the item is not selected but some of its selectable descendants are. */
+  const indeterminate: 'data-indeterminate';
+  /** Present when the item is disabled or cannot be selected. */
+  const disabled: 'data-disabled';
+}
+```
+
+### TreeRowCheckboxIndicatorDataAttributes
+
+Data attributes of [RowCheckboxIndicator](#rowcheckboxindicator).
+
+```typescript
+declare namespace TreeRowCheckboxIndicatorDataAttributes {
+  /** Present when the checkbox is checked. */
+  const checked: 'data-checked';
+  /** Present when the checkbox is not checked. */
+  const unchecked: 'data-unchecked';
+  /** Present when the item is not selected but some of its selectable descendants are. */
+  const indeterminate: 'data-indeterminate';
+  /** Present when the item is disabled or cannot be selected. */
+  const disabled: 'data-disabled';
+  /** Present when the indicator is animating in. */
+  const startingStyle: 'data-starting-style';
+  /** Present when the indicator is animating out. */
+  const endingStyle: 'data-ending-style';
+}
+```
+
 ## Export Groups
 
 - `Tree.Root`: `Tree.Root`, `Tree.Root.State`, `Tree.Root.Props`, `Tree.Root.Actions`, `Tree.Root.ExpansionChangeEventReason`, `Tree.Root.ExpansionChangeEventDetails`, `Tree.Root.SelectionChangeEventReason`, `Tree.Root.SelectionChangeEventDetails`, `Tree.Root.HighlightEventReason`, `Tree.Root.HighlightEventDetails`, `Tree.Root.ItemsChangeEventReason`, `Tree.Root.ItemsChangeEventDetails`, `Tree.Root.Items`
@@ -1608,11 +2006,19 @@ declare namespace TreeListDataAttributes {
 - `Tree.Empty`: `Tree.Empty`, `Tree.Empty.State`, `Tree.Empty.Props`
 - `Tree.Status`: `Tree.Status`, `Tree.Status.State`, `Tree.Status.Props`, `Tree.Status.Change`, `Tree.Status.FilterChange`, `Tree.Status.SelectionChange`
 - `Tree.ItemIndentGuide`: `Tree.ItemIndentGuide`, `Tree.ItemIndentGuide.State`, `Tree.ItemIndentGuide.Props`
+- `Tree.ControlProvider`: `Tree.ControlProvider`, `Tree.ControlProvider.State`, `Tree.ControlProvider.Props`
+- `Tree.Cell`: `Tree.Cell`, `Tree.Cell.State`, `Tree.Cell.Props`
+- `Tree.CellButton`: `Tree.CellButton`, `Tree.CellButton.State`, `Tree.CellButton.Props`
+- `Tree.CellInput`: `Tree.CellInput`, `Tree.CellInput.State`, `Tree.CellInput.Props`
+- `Tree.CellLink`: `Tree.CellLink`, `Tree.CellLink.State`, `Tree.CellLink.Props`
+- `Tree.CellControl`: `Tree.CellControl`, `Tree.CellControl.State`, `Tree.CellControl.Props`, `Tree.CellControl.Keys`
+- `Tree.RowCheckbox`: `Tree.RowCheckbox`, `Tree.RowCheckbox.State`, `Tree.RowCheckbox.Props`
+- `Tree.RowCheckboxIndicator`: `Tree.RowCheckboxIndicator`, `Tree.RowCheckboxIndicator.State`, `Tree.RowCheckboxIndicator.Props`
 - `Tree.FilterProvider`: `Tree.FilterProvider`, `Tree.FilterProvider.State`, `Tree.FilterProvider.Props`, `Tree.FilterProvider.ChangeEventReason`, `Tree.FilterProvider.ChangeEventDetails`
 - `Tree.Input`: `Tree.Input`, `Tree.Input.State`, `Tree.Input.Props`
 - `Tree.Clear`: `Tree.Clear`, `Tree.Clear.State`, `Tree.Clear.Props`
 - `Tree.useFilter`
-- `Default`: `Tree.Filter`, `Tree.FilterOptions`, `Tree.DefaultItem`, `Tree.ItemId`, `Tree.CheckboxSelectionPropagation`, `Tree.FilterMode`, `Tree.ItemPosition`, `Tree.ItemDestination`, `Tree.ItemTransaction`, `Tree.ItemChange`, `TreeItemDataAttributes`, `TreeCheckboxItemDataAttributes`, `TreeCheckboxItemIndicatorDataAttributes`, `TreeLinkItemDataAttributes`, `TreeItemExpansionTriggerDataAttributes`, `TreeItemGroupIndicatorDataAttributes`, `TreeGroupTransitionDataAttributes`, `TreeItemIndentGuideDataAttributes`, `TreeInputDataAttributes`, `TreeClearDataAttributes`, `TreeListDataAttributes`, `TreeItemCssVariables`, `TreeCheckboxItemCssVariables`, `TreeLinkItemCssVariables`, `TreeGroupTransitionCssVariables`, `TreeItemIndentGuideCssVariables`, `TreeFilter`, `TreeFilterOptions`, `CreateTreeItemsOptions`, `TreeItemCollection`, `TreeItemGroup`, `TreeItemId`, `TreeFilterMode`, `TreeFilterFunction`, `TreeDefaultItem`, `TreeCheckboxSelectionPropagation`, `TreeRootActions`, `TreeRootExpansionChangeEventReason`, `TreeRootExpansionChangeEventDetails`, `TreeRootSelectionChangeEventReason`, `TreeRootSelectionChangeEventDetails`, `TreeRootHighlightEventReason`, `TreeRootHighlightEventDetails`, `TreeRootItemsChangeEventReason`, `TreeRootItemsChangeEventDetails`, `TreeItemChange`, `TreeItemDestination`, `TreeItemPosition`, `TreeItemTransaction`, `TreeRootState`, `TreeRootItems`, `TreeRootProps`, `TreeLabelState`, `TreeLabelProps`, `TreeItemState`, `TreeItemProps`, `TreeCheckboxItemState`, `TreeCheckboxItemProps`, `TreeCheckboxItemIndicatorState`, `TreeCheckboxItemIndicatorProps`, `TreeLinkItemState`, `TreeLinkItemProps`, `TreeItemExpansionTriggerState`, `TreeItemExpansionTriggerProps`, `TreeItemGroupIndicatorState`, `TreeItemGroupIndicatorProps`, `TreeListState`, `TreeListProps`, `TreeGroupState`, `TreeGroupProps`, `TreeGroupLabelState`, `TreeGroupLabelProps`, `TreeGroupTransitionState`, `TreeGroupTransitionProps`, `TreeEmptyState`, `TreeEmptyProps`, `TreeStatusFilterChange`, `TreeStatusSelectionChange`, `TreeStatusChange`, `TreeStatusState`, `TreeStatusProps`, `TreeItemIndentGuideState`, `TreeItemIndentGuideProps`, `TreeFilterProviderProps`, `TreeFilterProviderChangeEventReason`, `TreeFilterProviderChangeEventDetails`, `TreeFilterProviderState`, `TreeInputState`, `TreeInputProps`, `TreeClearState`, `TreeClearProps`
+- `Default`: `Tree.Filter`, `Tree.FilterOptions`, `Tree.DefaultItem`, `Tree.ItemId`, `Tree.CheckboxSelectionPropagation`, `Tree.FilterMode`, `Tree.ItemPosition`, `Tree.ItemDestination`, `Tree.ItemTransaction`, `Tree.ItemChange`, `TreeItemDataAttributes`, `TreeCheckboxItemDataAttributes`, `TreeCheckboxItemIndicatorDataAttributes`, `TreeLinkItemDataAttributes`, `TreeItemExpansionTriggerDataAttributes`, `TreeItemGroupIndicatorDataAttributes`, `TreeGroupTransitionDataAttributes`, `TreeItemIndentGuideDataAttributes`, `TreeInputDataAttributes`, `TreeClearDataAttributes`, `TreeListDataAttributes`, `TreeItemCssVariables`, `TreeCheckboxItemCssVariables`, `TreeLinkItemCssVariables`, `TreeGroupTransitionCssVariables`, `TreeItemIndentGuideCssVariables`, `TreeCellButtonDataAttributes`, `TreeCellInputDataAttributes`, `TreeCellLinkDataAttributes`, `TreeCellControlDataAttributes`, `TreeRowCheckboxDataAttributes`, `TreeRowCheckboxIndicatorDataAttributes`, `TreeFilter`, `TreeFilterOptions`, `CreateTreeItemsOptions`, `TreeItemCollection`, `TreeItemGroup`, `TreeItemId`, `TreeFilterMode`, `TreeFilterFunction`, `TreeDefaultItem`, `TreeCheckboxSelectionPropagation`, `TreeRootActions`, `TreeRootExpansionChangeEventReason`, `TreeRootExpansionChangeEventDetails`, `TreeRootSelectionChangeEventReason`, `TreeRootSelectionChangeEventDetails`, `TreeRootHighlightEventReason`, `TreeRootHighlightEventDetails`, `TreeRootItemsChangeEventReason`, `TreeRootItemsChangeEventDetails`, `TreeItemChange`, `TreeItemDestination`, `TreeItemPosition`, `TreeItemTransaction`, `TreeRootState`, `TreeRootItems`, `TreeRootProps`, `TreeLabelState`, `TreeLabelProps`, `TreeItemState`, `TreeItemProps`, `TreeCheckboxItemState`, `TreeCheckboxItemProps`, `TreeCheckboxItemIndicatorState`, `TreeCheckboxItemIndicatorProps`, `TreeLinkItemState`, `TreeLinkItemProps`, `TreeItemExpansionTriggerState`, `TreeItemExpansionTriggerProps`, `TreeItemGroupIndicatorState`, `TreeItemGroupIndicatorProps`, `TreeListState`, `TreeListProps`, `TreeGroupState`, `TreeGroupProps`, `TreeGroupLabelState`, `TreeGroupLabelProps`, `TreeGroupTransitionState`, `TreeGroupTransitionProps`, `TreeEmptyState`, `TreeEmptyProps`, `TreeStatusFilterChange`, `TreeStatusSelectionChange`, `TreeStatusChange`, `TreeStatusState`, `TreeStatusProps`, `TreeItemIndentGuideState`, `TreeItemIndentGuideProps`, `TreeFilterProviderProps`, `TreeFilterProviderChangeEventReason`, `TreeFilterProviderChangeEventDetails`, `TreeFilterProviderState`, `TreeInputState`, `TreeInputProps`, `TreeClearState`, `TreeClearProps`, `TreeControlProviderProps`, `TreeControlProviderState`, `TreeCellState`, `TreeCellProps`, `TreeCellButtonState`, `TreeCellButtonProps`, `TreeCellInputState`, `TreeCellInputProps`, `TreeCellLinkState`, `TreeCellLinkProps`, `TreeCellControlKeys`, `TreeCellControlState`, `TreeCellControlProps`, `TreeRowCheckboxProps`, `TreeRowCheckboxState`, `TreeRowCheckboxIndicatorState`, `TreeRowCheckboxIndicatorProps`
 - `Tree.useVisibleItems`
 - `Tree.createItems`
 - `Tree.ItemCollection`
@@ -1665,6 +2071,23 @@ Maps `Canonical`: `Alias` — Use Canonical when its namespace is already import
 - `Tree.Status.SelectionChange`: `TreeStatusSelectionChange`
 - `Tree.ItemIndentGuide.State`: `TreeItemIndentGuideState`
 - `Tree.ItemIndentGuide.Props`: `TreeItemIndentGuideProps`
+- `Tree.ControlProvider.State`: `TreeControlProviderState`
+- `Tree.ControlProvider.Props`: `TreeControlProviderProps`
+- `Tree.Cell.State`: `TreeCellState`
+- `Tree.Cell.Props`: `TreeCellProps`
+- `Tree.CellButton.State`: `TreeCellButtonState`
+- `Tree.CellButton.Props`: `TreeCellButtonProps`
+- `Tree.CellInput.State`: `TreeCellInputState`
+- `Tree.CellInput.Props`: `TreeCellInputProps`
+- `Tree.CellLink.State`: `TreeCellLinkState`
+- `Tree.CellLink.Props`: `TreeCellLinkProps`
+- `Tree.CellControl.State`: `TreeCellControlState`
+- `Tree.CellControl.Props`: `TreeCellControlProps`
+- `Tree.CellControl.Keys`: `TreeCellControlKeys`
+- `Tree.RowCheckbox.State`: `TreeRowCheckboxState`
+- `Tree.RowCheckbox.Props`: `TreeRowCheckboxProps`
+- `Tree.RowCheckboxIndicator.State`: `TreeRowCheckboxIndicatorState`
+- `Tree.RowCheckboxIndicator.Props`: `TreeRowCheckboxIndicatorProps`
 - `Tree.FilterProvider.State`: `TreeFilterProviderState`
 - `Tree.FilterProvider.Props`: `TreeFilterProviderProps`
 - `Tree.FilterProvider.ChangeEventReason`: `TreeFilterProviderChangeEventReason`
@@ -1695,6 +2118,7 @@ Maps `Type`: `URL` — the docs of a built-in type the page references.
 - `FocusEvent`: <https://developer.mozilla.org/docs/Web/API/FocusEvent>
 - `HTMLAnchorElement`: <https://developer.mozilla.org/docs/Web/API/HTMLAnchorElement>
 - `HTMLElement`: <https://developer.mozilla.org/docs/Web/API/HTMLElement>
+- `HTMLInputElement`: <https://developer.mozilla.org/docs/Web/API/HTMLInputElement>
 - `InputEvent`: <https://developer.mozilla.org/docs/Web/API/InputEvent>
 - `Intl.LocalesArgument`: <https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Intl#locales_argument>
 - `KeyboardEvent`: <https://developer.mozilla.org/docs/Web/API/KeyboardEvent>

@@ -6,7 +6,6 @@ import { ownerDocument } from '@base-ui/utils/owner';
 import { createRenderer } from '../createRenderer';
 import type { BaseUIRenderResult } from '../createRenderer';
 import { Tree } from '../../src/tree';
-import { TreeGrid } from '../../src/tree-grid';
 import type { TreeDefaultItem, TreeItemId, TreeRootActions } from '../../src/tree/store/types';
 
 // Without the state callbacks, whose state differs between the item parts.
@@ -16,14 +15,16 @@ type ItemPartProps = Omit<Tree.Item.Props, 'className' | 'style' | 'render'>;
 interface DescribeTreeParts {
   Root: typeof Tree.Root;
   List: typeof Tree.List;
-  /** A `Tree.Item`, or a `TreeGrid.Row` with its content in a `TreeGrid.Cell`. */
+  /** A `Tree.Item`, with its content in a `Tree.Cell` when the root holds controls. */
   Item: React.ComponentType<ItemPartProps>;
-  /** A `Tree.CheckboxItem`, or a `TreeGrid.Row` with a `TreeGrid.RowCheckbox` in its cell. */
+  /** A `Tree.CheckboxItem`, or a `Tree.Item` with a `Tree.RowCheckbox` in its cell when the root holds controls. */
   CheckboxItem: React.ComponentType<ItemPartProps>;
 }
 
 interface TreeKindAdapter {
-  name: 'Tree' | 'TreeGrid';
+  name: 'Tree' | 'Tree with ControlProvider';
+  /** Whether the root is wrapped in `Tree.ControlProvider`, so its items hold cells. */
+  controls: boolean;
   parts: DescribeTreeParts;
   roles: { root: string; item: string; group: string };
   /** The element that reports the checkbox state of an item. */
@@ -40,43 +41,56 @@ function TreeCheckboxItem(props: ItemPartProps) {
   );
 }
 
-function TreeGridItem(props: ItemPartProps) {
-  const { children, ...other } = props;
+function ControlProviderRoot<
+  TItem = Tree.DefaultItem,
+  Multiple extends boolean | 'opt-in' | undefined = false,
+>(props: Tree.Root.Props<TItem, Multiple>) {
   return (
-    <TreeGrid.Row {...other}>
-      <TreeGrid.Cell>{children}</TreeGrid.Cell>
-    </TreeGrid.Row>
+    <Tree.ControlProvider>
+      <Tree.Root {...props} />
+    </Tree.ControlProvider>
   );
 }
 
-function TreeGridCheckboxItem(props: ItemPartProps) {
+function CellItem(props: ItemPartProps) {
   const { children, ...other } = props;
   return (
-    <TreeGrid.Row {...other}>
-      <TreeGrid.Cell>
-        <TreeGrid.RowCheckbox>
-          <TreeGrid.RowCheckboxIndicator />
-        </TreeGrid.RowCheckbox>
+    <Tree.Item {...other}>
+      <Tree.Cell>{children}</Tree.Cell>
+    </Tree.Item>
+  );
+}
+
+function RowCheckboxItem(props: ItemPartProps) {
+  const { children, ...other } = props;
+  return (
+    <Tree.Item {...other}>
+      <Tree.Cell>
+        <Tree.RowCheckbox>
+          <Tree.RowCheckboxIndicator />
+        </Tree.RowCheckbox>
         {children}
-      </TreeGrid.Cell>
-    </TreeGrid.Row>
+      </Tree.Cell>
+    </Tree.Item>
   );
 }
 
 const KINDS: TreeKindAdapter[] = [
   {
     name: 'Tree',
+    controls: false,
     parts: { Root: Tree.Root, List: Tree.List, Item: Tree.Item, CheckboxItem: TreeCheckboxItem },
     roles: { root: 'tree', item: 'treeitem', group: 'group' },
     getCheckbox: (item) => item,
   },
   {
-    name: 'TreeGrid',
+    name: 'Tree with ControlProvider',
+    controls: true,
     parts: {
-      Root: TreeGrid.Root,
-      List: TreeGrid.Table,
-      Item: TreeGridItem,
-      CheckboxItem: TreeGridCheckboxItem,
+      Root: ControlProviderRoot,
+      List: Tree.List,
+      Item: CellItem,
+      CheckboxItem: RowCheckboxItem,
     },
     roles: { root: 'treegrid', item: 'row', group: 'rowgroup' },
     getCheckbox: (item) => item.querySelector<HTMLElement>('[role="checkbox"]'),
@@ -230,7 +244,7 @@ function getUtils(result: BaseUIRenderResult, kind: TreeKindAdapter): DescribeTr
   };
 }
 
-/** Registers the suite once for `Tree` and once for `TreeGrid`. */
+/** Registers the suite once for a plain `Tree`, and once for one wrapped in `Tree.ControlProvider`. */
 export function describeTree(
   message: string,
   testRunner: (params: {
@@ -239,6 +253,8 @@ export function describeTree(
     /** Renders the element to a string, as on the server, into a container in the document. */
     renderToString: ReturnType<typeof createRenderer>['renderToString'];
     parts: DescribeTreeParts;
+    /** Whether the root is wrapped in `Tree.ControlProvider`, so its items hold cells. */
+    controls: boolean;
   }) => void,
 ) {
   describe.each(KINDS)(`${message} ($name)`, (kind) => {
@@ -406,6 +422,6 @@ export function describeTree(
       return { ...result, ...getUtils(result, kind) };
     };
 
-    testRunner({ render, renderElement, renderToString, parts });
+    testRunner({ render, renderElement, renderToString, parts, controls: kind.controls });
   });
 }

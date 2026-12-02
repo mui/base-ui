@@ -20,7 +20,6 @@ import type { TreeStore } from '../store/TreeStore';
 import { EMPTY_SET, selectors } from '../store/selectors';
 import { createLookup } from '../utils/lookup';
 import { getItemIdKey } from '../utils/itemIdKey';
-import { getTreeNamespace } from '../utils/assertTreeKind';
 import { haveSameMembers } from '../utils/haveSameMembers';
 
 const EMPTY_OVERRIDES: Omit<TreeFilterExpansionOverrides, 'session'> = {
@@ -554,9 +553,8 @@ export class TreeFilteringPlugin<TItem = TreeDefaultItem> {
     if (process.env.NODE_ENV === 'production' || unknownIds.length === 0) {
       return;
     }
-    const component = getTreeNamespace(this.store);
     warn(
-      `${component}.FilterProvider received \`filteredItems\` containing item IDs that do not exist ` +
+      `Tree.FilterProvider received \`filteredItems\` containing item IDs that do not exist ` +
         `in the tree: ${unknownIds.map(String).join(', ')}. These matches are ignored ` +
         'because filtered items must first exist in `items` or `defaultItems`.',
     );

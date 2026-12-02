@@ -14,6 +14,16 @@ export { TreeEmpty as Empty } from './empty/TreeEmpty';
 export { TreeStatus as Status } from './status/TreeStatus';
 export { TreeItemIndentGuide as ItemIndentGuide } from './item-indent-guide/TreeItemIndentGuide';
 
+// Controls inside items. The provider is the only part that bundles the grid navigation.
+export { TreeControlProvider as ControlProvider } from './control-provider/TreeControlProvider';
+export { TreeCell as Cell } from './grid/cell/TreeCell';
+export { TreeCellButton as CellButton } from './grid/cell-button/TreeCellButton';
+export { TreeCellInput as CellInput } from './grid/cell-input/TreeCellInput';
+export { TreeCellLink as CellLink } from './grid/cell-link/TreeCellLink';
+export { TreeCellControl as CellControl } from './grid/cell-control/TreeCellControl';
+export { TreeRowCheckbox as RowCheckbox } from './grid/row-checkbox/TreeRowCheckbox';
+export { TreeRowCheckboxIndicator as RowCheckboxIndicator } from './grid/row-checkbox-indicator/TreeRowCheckboxIndicator';
+
 // Filtering. The provider is the only part that bundles the filter implementation.
 export { TreeFilterProvider as FilterProvider } from './filter-provider/TreeFilterProvider';
 export { TreeInput as Input } from './input/TreeInput';

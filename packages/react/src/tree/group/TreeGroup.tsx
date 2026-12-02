@@ -7,7 +7,6 @@ import { useRenderElement } from '../../internals/useRenderElement';
 import { useTreeRootContext } from '../root/TreeRootContext';
 import { TreeRowsContext } from '../list/TreeRowsContext';
 import { selectors } from '../store/selectors';
-import { DOCS_SLUGS, getTreeNamespace, LIST_PARTS } from '../utils/assertTreeKind';
 import { TreeGroupContext } from './TreeGroupContext';
 
 /**
@@ -24,14 +23,12 @@ export const TreeGroup = React.forwardRef(function TreeGroup(
   const { render, className, style, items, ...elementProps } = componentProps;
 
   const store = useTreeRootContext();
-  const tree = getTreeNamespace(store);
   if (React.useContext(TreeRowsContext) === store) {
-    const list = `<${tree}.${LIST_PARTS[tree]}>`;
     throw new Error(
-      `Base UI: <${tree}.Group> cannot be placed in the function child of ${list}. ` +
+      'Base UI: <Tree.Group> cannot be placed in the function child of <Tree.List>. ' +
         'The function renders one item at a time, so a group in it would hold a single item. ' +
-        `Render the items as children of ${list} and wrap them in <${tree}.Group> instead. ` +
-        `See https://base-ui.com/react/components/${DOCS_SLUGS[tree]}#grouped`,
+        'Render the items as children of <Tree.List> and wrap them in <Tree.Group> instead. ' +
+        'See https://base-ui.com/react/components/tree#grouped',
     );
   }
 
@@ -42,14 +39,14 @@ export const TreeGroup = React.forwardRef(function TreeGroup(
     React.useEffect(() => {
       if (ungrouped) {
         warn(
-          `a <${tree}.Group> is rendered, but the items of <${tree}.Root> aren't grouped, so ` +
+          "a <Tree.Group> is rendered, but the items of <Tree.Root> aren't grouped, so " +
             'screen readers announce the position of each top-level item among all of them ' +
             'instead of within its group. Pass an array of groups, each with an `items` array, ' +
-            `to \`${tree}.createItems()\`. ` +
-            `See https://base-ui.com/react/components/${DOCS_SLUGS[tree]}#grouped`,
+            'to `Tree.createItems()`. ' +
+            'See https://base-ui.com/react/components/tree#grouped',
         );
       }
-    }, [ungrouped, tree]);
+    }, [ungrouped]);
   }
 
   const [labelId, setLabelId] = React.useState<string | undefined>();

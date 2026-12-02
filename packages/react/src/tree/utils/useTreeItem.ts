@@ -12,7 +12,7 @@ import type { TreeStore } from '../store/TreeStore';
 import { selectors } from '../store/selectors';
 import { getItemIdKey } from './itemIdKey';
 import * as TreeItemCssVars from '../item/TreeItemCssVars';
-import { assertPlainTree, getTreeNamespace, ITEM_PARTS } from './assertTreeKind';
+import { assertNoControlProvider, ITEM_PARTS } from './assertControlProvider';
 import { TreeRowsContext } from '../list/TreeRowsContext';
 
 /**
@@ -25,7 +25,7 @@ import { TreeRowsContext } from '../list/TreeRowsContext';
 export function useTreeItem(parameters: UseTreeItemParameters): UseTreeItemReturnValue {
   const { store, itemId, kind = 'item' } = parameters;
   if (kind !== 'item') {
-    assertPlainTree(store, kind);
+    assertNoControlProvider(store, kind);
   }
   // A function child only renders the rows in view, or animating out of it.
   // Plain children render every item, so each one hides itself out of view.
@@ -131,12 +131,11 @@ export function useTreeItem(parameters: UseTreeItemParameters): UseTreeItemRetur
     // eslint-disable-next-line react-hooks/rules-of-hooks
     React.useEffect(() => {
       if (selectors.itemMeta(store.state, itemId) == null) {
-        const tree = getTreeNamespace(store);
-        const part = ITEM_PARTS[kind][tree];
+        const part = ITEM_PARTS[kind];
         error(
-          `A <${tree}.${part}> has the itemId ${JSON.stringify(itemId)}, which is not in the ` +
-            `\`items\` of <${tree}.Root>, so the tree can't show, focus or select it. ` +
-            `Give each <${tree}.${part}> the id of an item in \`items\`: its \`id\` field, or ` +
+          `A <Tree.${part}> has the itemId ${JSON.stringify(itemId)}, which is not in the ` +
+            "`items` of <Tree.Root>, so the tree can't show, focus or select it. " +
+            `Give each <Tree.${part}> the id of an item in \`items\`: its \`id\` field, or ` +
             'what `getId` returns for it with `createItems()`.',
         );
       }
@@ -227,7 +226,7 @@ export interface TreeItemBaseState {
    */
   collapsed: boolean;
   /**
-   * Whether the item is highlighted: it has focus, or, in a tree grid, one of its controls does.
+   * Whether the item is highlighted: it has focus, or one of its controls does.
    */
   highlighted: boolean;
   /**
@@ -247,7 +246,7 @@ export interface TreeItemBaseState {
 interface UseTreeItemParameters {
   store: TreeStore<any, any>;
   itemId: TreeItemId;
-  /** The part the item renders as. Parts other than `Tree.Item` throw in a tree grid. */
+  /** The part the item renders as. Parts other than `Tree.Item` throw with `Tree.ControlProvider`. */
   kind?: TreeItemKind | undefined;
 }
 

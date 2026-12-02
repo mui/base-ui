@@ -46,6 +46,19 @@ describe('Tree root features', () => {
     expect(screen.getByTestId('a')).toBeInTheDocument();
   });
 
+  it('warns when Tree.ControlProvider is rendered between the root and its list', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await render(
+      <Tree.Root defaultItems={items}>
+        <Tree.ControlProvider>
+          <List />
+        </Tree.ControlProvider>
+      </Tree.Root>,
+    );
+    expect(warn).toHaveBeenCalledWith(misplaced('ControlProvider'));
+    expect(screen.getByRole('tree')).toBeInTheDocument();
+  });
+
   it('warns when a provider without children is rendered inside the root', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     await render(

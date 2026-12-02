@@ -1,7 +1,7 @@
 import * as React from 'react';
-import { TreeGrid } from '@base-ui/react/tree-grid';
+import { Tree } from '@base-ui/react/tree';
 
-const items: TreeGrid.DefaultItem[] = [
+const items: Tree.DefaultItem[] = [
   {
     id: 'documents',
     label: 'Documents',
@@ -27,48 +27,55 @@ const visuallyHidden: React.CSSProperties = {
 
 export default function CheckboxStatusTree() {
   return (
-    <TreeGrid.Root items={items} defaultExpandedItems={['documents']} multiple>
-      <TreeGrid.Table aria-label="Files to share">
-        {(item: TreeGrid.DefaultItem) => (
-          <TreeGrid.Row itemId={item.id}>
-            <TreeGrid.Cell
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.25rem',
-                paddingInlineStart: 'calc((var(--tree-item-level) - 1) * 1.5rem)',
-              }}
-            >
-              <TreeGrid.RowCheckbox
+    <Tree.ControlProvider>
+      <Tree.Root items={items} defaultExpandedItems={['documents']} multiple>
+        <Tree.List aria-label="Files to share">
+          {(item: Tree.DefaultItem) => (
+            <Tree.Item itemId={item.id}>
+              <Tree.Cell
                 style={{
-                  display: 'inline-flex',
-                  width: '0.875rem',
-                  height: '0.875rem',
-                  border: '1px solid',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.25rem',
+                  paddingInlineStart: 'calc((var(--tree-item-level) - 1) * 1.5rem)',
                 }}
               >
-                <TreeGrid.RowCheckboxIndicator>
+                <Tree.RowCheckbox
+                  style={{
+                    display: 'inline-flex',
+                    width: '0.875rem',
+                    height: '0.875rem',
+                    border: '1px solid',
+                  }}
+                >
+                  <Tree.RowCheckboxIndicator>
+                    <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
+                      <path
+                        d="M2.5 6.5 5 9l4.5-6"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.5"
+                      />
+                    </svg>
+                  </Tree.RowCheckboxIndicator>
+                </Tree.RowCheckbox>
+                <Tree.ItemExpansionTrigger>
                   <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
                     <path
-                      d="M2.5 6.5 5 9l4.5-6"
+                      d="M4.5 2 8.5 6l-4 4"
                       fill="none"
                       stroke="currentColor"
                       strokeWidth="1.5"
                     />
                   </svg>
-                </TreeGrid.RowCheckboxIndicator>
-              </TreeGrid.RowCheckbox>
-              <TreeGrid.RowExpansionTrigger>
-                <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
-                  <path d="M4.5 2 8.5 6l-4 4" fill="none" stroke="currentColor" strokeWidth="1.5" />
-                </svg>
-              </TreeGrid.RowExpansionTrigger>
-              {item.label}
-            </TreeGrid.Cell>
-          </TreeGrid.Row>
-        )}
-      </TreeGrid.Table>
-      <TreeGrid.Status style={visuallyHidden} />
-    </TreeGrid.Root>
+                </Tree.ItemExpansionTrigger>
+                {item.label}
+              </Tree.Cell>
+            </Tree.Item>
+          )}
+        </Tree.List>
+        <Tree.Status style={visuallyHidden} />
+      </Tree.Root>
+    </Tree.ControlProvider>
   );
 }

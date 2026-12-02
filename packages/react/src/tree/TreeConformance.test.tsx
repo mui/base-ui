@@ -9,8 +9,8 @@ import { Tree } from '.';
  * one per part, because almost every part needs the same `Tree.Root` +
  * `Tree.List` + `Tree.Item` scaffolding around it.
  *
- * `Tree.Root` and `Tree.FilterProvider` are absent on purpose:
- * they render no element of their own.
+ * `Tree.Root`, `Tree.FilterProvider` and `Tree.ControlProvider` are absent on
+ * purpose: they render no element of their own.
  */
 // A single root row, so a part rendered through the list callback appears
 // exactly once — conformance looks the element up by a shared test id.
@@ -30,6 +30,23 @@ describe('Tree conformance', () => {
       <Tree.Root items={ITEMS} {...rootProps}>
         <Tree.List>{onlyRootRow(<Tree.Item itemId="a">{node}</Tree.Item>)}</Tree.List>
       </Tree.Root>,
+    );
+  }
+
+  /** Render `node` as the only child of the cell of an item row, in a root with controls. */
+  function renderInCell(node: React.ReactNode, rootProps?: object) {
+    return render(
+      <Tree.ControlProvider>
+        <Tree.Root items={ITEMS} {...rootProps}>
+          <Tree.List>
+            {onlyRootRow(
+              <Tree.Item itemId="a">
+                <Tree.Cell>{node}</Tree.Cell>
+              </Tree.Item>,
+            )}
+          </Tree.List>
+        </Tree.Root>
+      </Tree.ControlProvider>,
     );
   }
 
@@ -65,6 +82,24 @@ describe('Tree conformance', () => {
               <Tree.Group>{node}</Tree.Group>
             </Tree.List>
           </Tree.Root>,
+        );
+      },
+    }));
+  });
+
+  // With controls, the label is a row with a header in it.
+  describe('<Tree.GroupLabel /> with Tree.ControlProvider', () => {
+    describeConformance(<Tree.GroupLabel />, () => ({
+      refInstanceof: window.HTMLDivElement,
+      render(node) {
+        return render(
+          <Tree.ControlProvider>
+            <Tree.Root items={[]}>
+              <Tree.List>
+                <Tree.Group>{node}</Tree.Group>
+              </Tree.List>
+            </Tree.Root>
+          </Tree.ControlProvider>,
         );
       },
     }));
@@ -230,6 +265,70 @@ describe('Tree conformance', () => {
           </Tree.Root>,
         );
       },
+    }));
+  });
+
+  describe('<Tree.Cell />', () => {
+    describeConformance(<Tree.Cell />, () => ({
+      refInstanceof: window.HTMLDivElement,
+      testRenderPropWith: 'div',
+      render(node) {
+        return render(
+          <Tree.ControlProvider>
+            <Tree.Root items={ITEMS}>
+              <Tree.List>{onlyRootRow(<Tree.Item itemId="a">{node}</Tree.Item>)}</Tree.List>
+            </Tree.Root>
+          </Tree.ControlProvider>,
+        );
+      },
+    }));
+  });
+
+  describe('<Tree.CellButton />', () => {
+    describeConformance(<Tree.CellButton />, () => ({
+      refInstanceof: window.HTMLButtonElement,
+      testRenderPropWith: 'button',
+      render: (node) => renderInCell(node),
+    }));
+  });
+
+  describe('<Tree.CellInput />', () => {
+    describeConformance(<Tree.CellInput />, () => ({
+      refInstanceof: window.HTMLInputElement,
+      testRenderPropWith: 'input',
+      render: (node) => renderInCell(node),
+    }));
+  });
+
+  describe('<Tree.CellLink />', () => {
+    describeConformance(<Tree.CellLink />, () => ({
+      refInstanceof: window.HTMLAnchorElement,
+      testRenderPropWith: 'a',
+      render: (node) => renderInCell(node),
+    }));
+  });
+
+  describe('<Tree.CellControl />', () => {
+    describeConformance(<Tree.CellControl />, () => ({
+      refInstanceof: window.HTMLDivElement,
+      render: (node) => renderInCell(node),
+    }));
+  });
+
+  describe('<Tree.RowCheckbox />', () => {
+    describeConformance(<Tree.RowCheckbox />, () => ({
+      refInstanceof: window.HTMLSpanElement,
+      testRenderPropWith: 'span',
+      render: (node) => renderInCell(node, { multiple: 'opt-in' }),
+    }));
+  });
+
+  describe('<Tree.RowCheckboxIndicator />', () => {
+    describeConformance(<Tree.RowCheckboxIndicator keepMounted />, () => ({
+      refInstanceof: window.HTMLSpanElement,
+      testRenderPropWith: 'span',
+      render: (node) =>
+        renderInCell(<Tree.RowCheckbox>{node}</Tree.RowCheckbox>, { multiple: 'opt-in' }),
     }));
   });
 });

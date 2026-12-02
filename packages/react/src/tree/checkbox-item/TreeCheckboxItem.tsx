@@ -24,7 +24,7 @@ const mixedStateAttributesMapping: StateAttributesMapping<TreeCheckboxItemState>
 
 /**
  * An item that users check and uncheck like a checkbox.
- * In a tree grid, render `TreeGrid.RowCheckbox` in the item instead.
+ * With a `ControlProvider`, render `RowCheckbox` in the item's `Cell` instead.
  * Renders a `<div>` element.
  *
  * Documentation: [Base UI Tree](https://base-ui.com/react/components/tree)

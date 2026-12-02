@@ -11,7 +11,7 @@ import { getItemIdKey } from '../utils/itemIdKey';
 import { TreeRowsContext } from './TreeRowsContext';
 
 /**
- * Renders every visible row with `children`, for `Tree.List` and `TreeGrid.Table`.
+ * Renders every visible row with `children`, for `Tree.List`.
  */
 export function TreeRows(props: TreeRows.Props): React.JSX.Element {
   const { children } = props;

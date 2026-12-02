@@ -10,8 +10,8 @@ export function useTreeItemContext(): TreeItemId {
   if (context === undefined) {
     throw new Error(
       'Base UI: TreeItemContext is missing. ' +
-        'This part reads its item from the item or row it renders in, and cannot render ' +
-        'outside one. Place it within <Tree.Item> or <TreeGrid.Row>.',
+        'This part reads its item from the item it renders in, and cannot render ' +
+        'outside one. Place it within <Tree.Item>.',
     );
   }
   return context;

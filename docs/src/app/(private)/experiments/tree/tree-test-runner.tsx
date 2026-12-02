@@ -3,7 +3,7 @@ import * as React from 'react';
 import { Popover } from '@base-ui/react/popover';
 import { Toolbar } from '@base-ui/react/toolbar';
 import { Tooltip } from '@base-ui/react/tooltip';
-import { TreeGrid } from '@base-ui/react/tree-grid';
+import { Tree } from '@base-ui/react/tree';
 import { closest } from '@base-ui/utils/shadowDom';
 import { useInterval } from '@base-ui/utils/useInterval';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
@@ -97,10 +97,10 @@ function TestRunnerSession(props: { testCount: number; settings: Settings }) {
     () => new TestRunner(suite, settings.results === RESULTS_IN_MODELS),
   );
   const [recorder] = React.useState(() => new PerformanceRecorder(runner));
-  const [selectedItemId, setSelectedItemId] = React.useState<TreeGrid.ItemId | null>(null);
+  const [selectedItemId, setSelectedItemId] = React.useState<Tree.ItemId | null>(null);
   const selectedNode = selectedItemId == null ? undefined : suite.nodes.get(String(selectedItemId));
   const [shortcutsOpen, setShortcutsOpen] = React.useState(false);
-  const actionsRef = React.useRef<TreeGrid.Root.Actions<TestItem>>(null);
+  const actionsRef = React.useRef<Tree.Root.Actions<TestItem>>(null);
   const filterRef = React.useRef<HTMLInputElement>(null);
 
   React.useEffect(() => recorder.start(), [recorder]);
@@ -115,7 +115,7 @@ function TestRunnerSession(props: { testCount: number; settings: Settings }) {
   const runItem = useStableCallback((itemId: string) => run(getTestIds(suite, itemId)));
   const isFailedTest = (nodeId: string) =>
     suite.nodes.get(nodeId)!.kind === 'test' && runner.getResult(nodeId).status === 'failed';
-  const filter = TreeGrid.useFilter();
+  const filter = Tree.useFilter();
   // The default `hide-non-matches` mode shows the tests that match, or whose ancestor does.
   const isHiddenByFilter = (nodeId: string) => {
     const query = filterRef.current?.value.trim() ?? '';
@@ -219,9 +219,9 @@ const TestTree = React.memo(function TestTree(props: {
   runner: TestRunner;
   suite: Suite;
   settings: Settings;
-  actionsRef: React.RefObject<TreeGrid.Root.Actions<TestItem> | null>;
+  actionsRef: React.RefObject<Tree.Root.Actions<TestItem> | null>;
   filterRef: React.RefObject<HTMLInputElement | null>;
-  onSelectedItemChange: (itemId: TreeGrid.ItemId | null) => void;
+  onSelectedItemChange: (itemId: Tree.ItemId | null) => void;
   onRun: (itemId: string) => void;
 }) {
   const { runner, suite, settings, actionsRef, filterRef, onSelectedItemChange, onRun } = props;
@@ -257,18 +257,18 @@ const TestTree = React.memo(function TestTree(props: {
   const children = React.useMemo(
     () => (
       <React.Fragment>
-        <TreeGrid.Input
+        <Tree.Input
           ref={filterRef}
           className={styles.Filter}
           aria-label="Filter tests"
           aria-keyshortcuts={getAriaKeyShortcuts('filter')}
           placeholder="Filter tests"
         />
-        <TreeGrid.Table aria-label="Tests" className={styles.Tree}>
+        <Tree.List aria-label="Tests" className={styles.Tree}>
           {renderItem}
-        </TreeGrid.Table>
-        <TreeGrid.Empty className={styles.Empty}>No tests match the filter.</TreeGrid.Empty>
-        <TreeGrid.Status className={styles.VisuallyHidden} />
+        </Tree.List>
+        <Tree.Empty className={styles.Empty}>No tests match the filter.</Tree.Empty>
+        <Tree.Status className={styles.VisuallyHidden} />
         <RunStatus runner={runner} />
       </React.Fragment>
     ),
@@ -276,18 +276,20 @@ const TestTree = React.memo(function TestTree(props: {
   );
 
   return (
-    <TreeGrid.FilterProvider>
-      <TreeGrid.Root
-        items={mode === RESULTS_IN_MODELS ? items : undefined}
-        defaultItems={suite.items}
-        transactionThrottle={toInteger(settings.transactionThrottle, 0, 60_000, 0)}
-        actionsRef={actionsRef}
-        defaultExpandedItems={suite.groupIds}
-        onSelectedItemsChange={onSelectedItemChange}
-      >
-        {children}
-      </TreeGrid.Root>
-    </TreeGrid.FilterProvider>
+    <Tree.FilterProvider>
+      <Tree.ControlProvider>
+        <Tree.Root
+          items={mode === RESULTS_IN_MODELS ? items : undefined}
+          defaultItems={suite.items}
+          transactionThrottle={toInteger(settings.transactionThrottle, 0, 60_000, 0)}
+          actionsRef={actionsRef}
+          defaultExpandedItems={suite.groupIds}
+          onSelectedItemsChange={onSelectedItemChange}
+        >
+          {children}
+        </Tree.Root>
+      </Tree.ControlProvider>
+    </Tree.FilterProvider>
   );
 });
 
@@ -300,11 +302,11 @@ function TestRow(props: {
   const { item, runner, resultsInStore, onRun } = props;
   const descriptionId = React.useId();
   return (
-    <TreeGrid.Row itemId={item.id} className={styles.Item} aria-describedby={descriptionId}>
-      <TreeGrid.Cell className={styles.ItemContent}>
-        <TreeGrid.RowExpansionTrigger className={styles.ExpansionTrigger}>
+    <Tree.Item itemId={item.id} className={styles.Item} aria-describedby={descriptionId}>
+      <Tree.Cell className={styles.ItemContent}>
+        <Tree.ItemExpansionTrigger className={styles.ExpansionTrigger}>
           <ChevronIcon className={styles.ChevronIcon} />
-        </TreeGrid.RowExpansionTrigger>
+        </Tree.ItemExpansionTrigger>
         {resultsInStore ? (
           <SubscribedItemResult
             runner={runner}
@@ -315,16 +317,16 @@ function TestRow(props: {
         ) : (
           <ItemResult result={item.result} label={item.label} descriptionId={descriptionId} />
         )}
-        <TreeGrid.CellButton
+        <Tree.CellButton
           className={styles.RowButton}
           aria-label={`Run ${item.label}`}
           aria-keyshortcuts={getAriaKeyShortcuts('runFocused')}
           onClick={() => onRun(item.id)}
         >
           <PlayIcon />
-        </TreeGrid.CellButton>
-      </TreeGrid.Cell>
-    </TreeGrid.Row>
+        </Tree.CellButton>
+      </Tree.Cell>
+    </Tree.Item>
   );
 }
 
@@ -474,7 +476,7 @@ function RunSummary(props: { runner: TestRunner }) {
   );
 }
 
-// A second `TreeGrid.Status`, so the tree's own messages keep theirs.
+// A second `Tree.Status`, so the tree's own messages keep theirs.
 function RunStatus(props: { runner: TestRunner }) {
   const { runner } = props;
   const [message, setMessage] = React.useState('');
@@ -495,7 +497,7 @@ function RunStatus(props: { runner: TestRunner }) {
     return interval.clear;
   }, [runId, runStatus, runner, interval]);
 
-  return <TreeGrid.Status className={styles.VisuallyHidden}>{message}</TreeGrid.Status>;
+  return <Tree.Status className={styles.VisuallyHidden}>{message}</Tree.Status>;
 }
 
 function NodeDetails(props: { runner: TestRunner; suite: Suite; node: TestItem }) {

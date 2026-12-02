@@ -72,7 +72,6 @@ function splitPantry(split: number): ShelfGroup[] {
 
 const PANTRY_GROUPS = splitPantry(NUT_COUNT);
 
-// `TreeGrid.Group` and `TreeGrid.GroupLabel` are the same parts.
 describeTree('<Tree.Group />', ({ renderElement, renderToString, parts }) => {
   function TreeItems(props: { items: readonly Tree.DefaultItem[] }) {
     return props.items.map((item) => (

@@ -2,7 +2,6 @@ import { describe, it, expect, vi } from 'vitest';
 import { screen } from '@mui/internal-test-utils';
 import { createRenderer } from '#test-utils';
 import { Tree } from '..';
-import { TreeGrid } from '../../tree-grid';
 
 describe('<Tree.GroupLabel />', () => {
   const { render } = createRenderer();
@@ -71,15 +70,17 @@ describe('<Tree.GroupLabel />', () => {
     expect(screen.getByRole('group')).not.toHaveAttribute('aria-labelledby');
   });
 
-  it('is a row whose header names the group in a tree grid', async () => {
+  it('is a row whose header names the group with Tree.ControlProvider', async () => {
     await render(
-      <TreeGrid.Root items={[]}>
-        <TreeGrid.Table aria-label="Groceries">
-          <TreeGrid.Group>
-            <TreeGrid.GroupLabel data-testid="label">Bakery</TreeGrid.GroupLabel>
-          </TreeGrid.Group>
-        </TreeGrid.Table>
-      </TreeGrid.Root>,
+      <Tree.ControlProvider>
+        <Tree.Root items={[]}>
+          <Tree.List aria-label="Groceries">
+            <Tree.Group>
+              <Tree.GroupLabel data-testid="label">Bakery</Tree.GroupLabel>
+            </Tree.Group>
+          </Tree.List>
+        </Tree.Root>
+      </Tree.ControlProvider>,
     );
 
     const label = screen.getByTestId('label');

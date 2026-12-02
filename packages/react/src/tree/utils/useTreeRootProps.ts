@@ -16,13 +16,13 @@ import { useIsTreeEmpty } from './useIsTreeEmpty';
 
 /**
  * Returns the DOM props and ref that should be applied to the element
- * with `role="tree"`, or `role="treegrid"` in a tree grid.
+ * with `role="tree"`, or `role="treegrid"` with `Tree.ControlProvider`.
  *
  * @param props The list's `id` and `render` props.
  */
 export function useTreeRootProps(props: { id?: string | undefined; render?: unknown }) {
   const store = useTreeRootContext();
-  useWarnMisplacedTreeRootFeatures(store);
+  useWarnMisplacedTreeRootFeatures();
 
   // A filterable tree needs an id for `Tree.Input` to reference.
   const generatedId = useBaseUiId(props.id);

@@ -3,8 +3,8 @@ import * as React from 'react';
 import { Menu } from '@base-ui/react/menu';
 import { Popover } from '@base-ui/react/popover';
 import { Select } from '@base-ui/react/select';
-import { TreeGrid } from '@base-ui/react/tree-grid';
-import type { CreateTreeGridItemsOptions } from '@base-ui/react/tree-grid';
+import { Tree } from '@base-ui/react/tree';
+import type { CreateTreeItemsOptions } from '@base-ui/react/tree';
 import { contains, getTarget } from '@base-ui/utils/shadowDom';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 
@@ -69,7 +69,7 @@ const JOIN_ITEMS: { value: FilterJoin; label: string }[] = [
 
 const COLUMN_ITEMS = COLUMNS.map((column) => ({ value: column.id, label: column.label }));
 
-const ITEM_OPTIONS: CreateTreeGridItemsOptions<FilterNode> = {
+const ITEM_OPTIONS: CreateTreeItemsOptions<FilterNode> = {
   getId: (node) => node.id,
   getLabel: getNodeLabel,
   getChildren: (node) => (node.kind === 'group' ? node.children : undefined),
@@ -105,13 +105,13 @@ type FilterEditor = ReturnType<typeof createFilterEditor>;
 const FilterEditorContext = React.createContext<FilterEditor | null>(null);
 
 function createFilterEditor(
-  actionsRef: React.RefObject<TreeGrid.Root.Actions<FilterNode> | null>,
+  actionsRef: React.RefObject<Tree.Root.Actions<FilterNode> | null>,
   announce: (message: string) => void,
   openShortcuts: (returnFocusElement: HTMLElement) => void,
 ) {
   let pendingFocusId: string | null = null;
 
-  const transact = (callback: (transaction: TreeGrid.ItemTransaction<FilterNode>) => void) => {
+  const transact = (callback: (transaction: Tree.ItemTransaction<FilterNode>) => void) => {
     void actionsRef.current?.applyTransaction(callback);
   };
 
@@ -203,7 +203,7 @@ export default function TreeFilterBuilder() {
   const [announcement, setAnnouncement] = React.useState({ message: '', id: 0 });
   const [shortcutsOpen, setShortcutsOpen] = React.useState(false);
   const shortcutsReturnFocusRef = React.useRef<HTMLElement | null>(null);
-  const actionsRef = React.useRef<TreeGrid.Root.Actions<FilterNode>>(null);
+  const actionsRef = React.useRef<Tree.Root.Actions<FilterNode>>(null);
 
   const [editor] = React.useState(() =>
     createFilterEditor(
@@ -216,10 +216,7 @@ export default function TreeFilterBuilder() {
     ),
   );
 
-  const items = React.useMemo(
-    () => TreeGrid.createItems<FilterNode>([draft], ITEM_OPTIONS),
-    [draft],
-  );
+  const items = React.useMemo(() => Tree.createItems<FilterNode>([draft], ITEM_OPTIONS), [draft]);
   const expression = React.useMemo(() => formatFilter(applied) || 'No filter', [applied]);
   const canApply = draft !== applied && isFilterValid(draft);
 
@@ -281,22 +278,24 @@ export default function TreeFilterBuilder() {
           </Popover.Root>
         </header>
         <FilterEditorContext.Provider value={editor}>
-          <TreeGrid.Root
-            items={items}
-            onItemsChange={(nextItems) => {
-              const [root] = nextItems;
-              if (root?.kind === 'group') {
-                setDraft(root);
-              }
-            }}
-            actionsRef={actionsRef}
-            defaultExpandedItems={INITIAL_EXPANDED_ITEMS}
-          >
-            <FilterList />
-            <TreeGrid.Status className={styles.VisuallyHidden}>
-              <span key={announcement.id}>{announcement.message}</span>
-            </TreeGrid.Status>
-          </TreeGrid.Root>
+          <Tree.ControlProvider>
+            <Tree.Root
+              items={items}
+              onItemsChange={(nextItems) => {
+                const [root] = nextItems;
+                if (root?.kind === 'group') {
+                  setDraft(root);
+                }
+              }}
+              actionsRef={actionsRef}
+              defaultExpandedItems={INITIAL_EXPANDED_ITEMS}
+            >
+              <FilterList />
+              <Tree.Status className={styles.VisuallyHidden}>
+                <span key={announcement.id}>{announcement.message}</span>
+              </Tree.Status>
+            </Tree.Root>
+          </Tree.ControlProvider>
           <AddMenu editor={editor} />
         </FilterEditorContext.Provider>
         <footer className={styles.Footer}>
@@ -328,13 +327,13 @@ export default function TreeFilterBuilder() {
 // Keeps the rows out of the builder's renders, which every keystroke triggers.
 const FilterList = React.memo(function FilterList() {
   return (
-    <TreeGrid.Table
+    <Tree.List
       aria-label="Filter conditions"
       aria-description="Press Right Arrow to edit a condition, or question mark for keyboard shortcuts"
       className={styles.Builder}
     >
       {(node: FilterNode) => <FilterRow node={node} />}
-    </TreeGrid.Table>
+    </Tree.List>
   );
 });
 
@@ -347,7 +346,7 @@ function FilterRow({ node }: { node: FilterNode }) {
   const firstControlRef = React.useMemo(() => editor.focusIfAdded(node.id), [editor, node.id]);
 
   return (
-    <TreeGrid.Row
+    <Tree.Item
       itemId={node.id}
       render={(props) => (
         <div
@@ -368,8 +367,8 @@ function FilterRow({ node }: { node: FilterNode }) {
         }
       }}
     >
-      <TreeGrid.Cell className={styles.RowContent}>
-        <TreeGrid.RowIndentGuide className={styles.Guides} />
+      <Tree.Cell className={styles.RowContent}>
+        <Tree.ItemIndentGuide className={styles.Guides} />
         {/* The guide lines connect to the middle of this slot. */}
         <span className={styles.Handle} />
         {node.kind === 'group' ? (
@@ -394,26 +393,26 @@ function FilterRow({ node }: { node: FilterNode }) {
           />
         )}
         <span className={styles.RowActions}>
-          <TreeGrid.CellButton
+          <Tree.CellButton
             render={<Menu.Trigger handle={addMenu} payload={node.id} />}
             className={styles.IconButton}
             aria-label={node.kind === 'group' ? `Add to ${label}` : `Add after ${label}`}
           >
             <PlusIcon />
-          </TreeGrid.CellButton>
+          </Tree.CellButton>
           {!isRoot && (
-            <TreeGrid.CellButton
+            <Tree.CellButton
               className={styles.IconButton}
               aria-label={`Remove ${label}`}
               aria-keyshortcuts="Delete"
               onClick={() => editor.remove(node.id)}
             >
               <RemoveIcon />
-            </TreeGrid.CellButton>
+            </Tree.CellButton>
           )}
         </span>
-      </TreeGrid.Cell>
-    </TreeGrid.Row>
+      </Tree.Cell>
+    </Tree.Item>
   );
 }
 
@@ -524,7 +523,7 @@ function FieldSelect<Value extends string>(props: {
         }
       }}
     >
-      <TreeGrid.CellButton
+      <Tree.CellButton
         ref={triggerRef}
         render={<Select.Trigger />}
         aria-label={label}
@@ -535,7 +534,7 @@ function FieldSelect<Value extends string>(props: {
         <Select.Icon className={styles.FieldIcon}>
           <CaretIcon />
         </Select.Icon>
-      </TreeGrid.CellButton>
+      </Tree.CellButton>
       <SelectPopup items={items} />
     </Select.Root>
   );
@@ -551,7 +550,7 @@ function SetValueSelect(props: {
 
   return (
     <Select.Root multiple value={value} onValueChange={onChange}>
-      <TreeGrid.CellButton
+      <Tree.CellButton
         render={<Select.Trigger />}
         aria-label="Values"
         className={`${styles.Field} ${styles.Value}`}
@@ -564,7 +563,7 @@ function SetValueSelect(props: {
         <Select.Icon className={styles.FieldIcon}>
           <CaretIcon />
         </Select.Icon>
-      </TreeGrid.CellButton>
+      </Tree.CellButton>
       <SelectPopup items={options.map((option) => ({ value: option, label: option }))} />
     </Select.Root>
   );
@@ -612,7 +611,7 @@ function ValueInput(
   }, [value]);
 
   return (
-    <TreeGrid.CellInput
+    <Tree.CellInput
       ref={inputRef}
       type={type}
       aria-label={label}

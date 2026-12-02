@@ -57,6 +57,19 @@ function FilterableTree(props: { query: string }) {
   );
 }
 
+// Items for the trees with controls.
+const controlItems: Tree.DefaultItem[] = [
+  {
+    id: 'documents',
+    label: 'Documents',
+    children: [
+      { id: 'resume', label: 'Resume.pdf' },
+      { id: 'invoices', label: 'Invoices', children: [{ id: 'q1', label: 'Invoice Q1.pdf' }] },
+    ],
+  },
+  { id: 'notes', label: 'Notes.txt' },
+];
+
 function formatViolation(violation: axe.Result) {
   const targets = violation.nodes.map((node) => node.target.join(' ')).join(', ');
   return `${violation.id}: ${violation.help} (${targets})`;
@@ -190,6 +203,86 @@ describe.skipIf(isJSDOM)('Tree axe checks', () => {
     );
     expect(screen.getByRole('group', { name: 'Files' })).toContainElement(
       screen.getByRole('treeitem', { name: 'Notes.txt' }),
+    );
+
+    await expectNoAxeViolations(container);
+  });
+});
+
+describe.skipIf(isJSDOM)('Tree with ControlProvider axe checks', () => {
+  const { render } = createRenderer();
+
+  it('item controls that show text', async () => {
+    const { container } = await render(
+      <Tree.ControlProvider>
+        <Tree.Root items={controlItems} multiple="opt-in" defaultExpandedItems={['documents']}>
+          <Tree.List aria-label="Files">
+            {(item) => (
+              <Tree.Item itemId={item.id}>
+                <Tree.Cell>
+                  <Tree.RowCheckbox>
+                    <Tree.RowCheckboxIndicator />
+                  </Tree.RowCheckbox>
+                  <Tree.ItemExpansionTrigger />
+                  {item.label}
+                  <Tree.CellInput aria-label={`Rename ${item.label}`} defaultValue={item.label} />
+                  <Tree.CellButton aria-label={`Delete ${item.label}`}>Delete</Tree.CellButton>
+                </Tree.Cell>
+              </Tree.Item>
+            )}
+          </Tree.List>
+        </Tree.Root>
+      </Tree.ControlProvider>,
+    );
+    expect(screen.getByRole('treegrid', { name: 'Files' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Delete Resume.pdf' })).toHaveTextContent('Delete');
+
+    await expectNoAxeViolations(container);
+  });
+
+  it('groups', async () => {
+    const [documents, notes] = controlItems;
+    const groups = [
+      { label: 'Folders', items: [documents] },
+      { label: 'Files', items: [notes] },
+    ];
+    function renderRows(groupItems: readonly Tree.DefaultItem[]): React.ReactNode {
+      return groupItems.map((item) => (
+        <React.Fragment key={item.id}>
+          <Tree.Item itemId={item.id}>
+            <Tree.Cell>
+              <Tree.ItemExpansionTrigger />
+              {item.label}
+              <Tree.CellButton aria-label={`Delete ${item.label}`}>Delete</Tree.CellButton>
+            </Tree.Cell>
+          </Tree.Item>
+          {item.children && renderRows(item.children)}
+        </React.Fragment>
+      ));
+    }
+    const { container } = await render(
+      <Tree.ControlProvider>
+        <Tree.Root
+          items={Tree.createItems(groups, {
+            getId: (item) => item.id,
+            getLabel: (item) => item.label,
+            getChildren: (item) => item.children,
+          })}
+          defaultExpandedItems={['documents']}
+        >
+          <Tree.List aria-label="Files">
+            {groups.map((group) => (
+              <Tree.Group key={group.label} items={group.items}>
+                <Tree.GroupLabel>{group.label}</Tree.GroupLabel>
+                {renderRows(group.items)}
+              </Tree.Group>
+            ))}
+          </Tree.List>
+        </Tree.Root>
+      </Tree.ControlProvider>,
+    );
+    expect(screen.getByRole('rowgroup', { name: 'Files' })).toContainElement(
+      screen.getByRole('row', { name: 'Notes.txt' }),
     );
 
     await expectNoAxeViolations(container);

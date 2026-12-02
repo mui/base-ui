@@ -16,6 +16,12 @@ export * as TreeCheckboxItemCssVariables from './checkbox-item/TreeCheckboxItemC
 export * as TreeLinkItemCssVariables from './link-item/TreeLinkItemCssVars';
 export * as TreeGroupTransitionCssVariables from './group-transition/TreeGroupTransitionCssVars';
 export * as TreeItemIndentGuideCssVariables from './item-indent-guide/TreeItemIndentGuideCssVars';
+export * as TreeCellButtonDataAttributes from './grid/cell-button/TreeCellButtonDataAttributes';
+export * as TreeCellInputDataAttributes from './grid/cell-input/TreeCellInputDataAttributes';
+export * as TreeCellLinkDataAttributes from './grid/cell-link/TreeCellLinkDataAttributes';
+export * as TreeCellControlDataAttributes from './grid/cell-control/TreeCellControlDataAttributes';
+export * as TreeRowCheckboxDataAttributes from './grid/row-checkbox/TreeRowCheckboxDataAttributes';
+export * as TreeRowCheckboxIndicatorDataAttributes from './grid/row-checkbox-indicator/TreeRowCheckboxIndicatorDataAttributes';
 
 export type { TreeFilter, TreeFilterOptions } from './utils/useTreeFilter';
 export type { CreateTreeItemsOptions } from './items/createItems';
@@ -39,6 +45,14 @@ export type * from './item-indent-guide/TreeItemIndentGuide';
 export type * from './filter-provider/TreeFilterProvider';
 export type * from './input/TreeInput';
 export type * from './clear/TreeClear';
+export type * from './control-provider/TreeControlProvider';
+export type * from './grid/cell/TreeCell';
+export type * from './grid/cell-button/TreeCellButton';
+export type * from './grid/cell-input/TreeCellInput';
+export type * from './grid/cell-link/TreeCellLink';
+export type * from './grid/cell-control/TreeCellControl';
+export type * from './grid/row-checkbox/TreeRowCheckbox';
+export type * from './grid/row-checkbox-indicator/TreeRowCheckboxIndicator';
 export type {
   TreeItemId,
   TreeFilterMode,

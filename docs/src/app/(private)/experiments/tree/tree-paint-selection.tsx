@@ -1,6 +1,6 @@
 'use client';
 import * as React from 'react';
-import { TreeGrid } from '@base-ui/react/tree-grid';
+import { Tree } from '@base-ui/react/tree';
 import { addEventListener } from '@base-ui/utils/addEventListener';
 import { mergeCleanups } from '@base-ui/utils/mergeCleanups';
 import { ownerDocument, ownerWindow } from '@base-ui/utils/owner';
@@ -8,7 +8,7 @@ import { closest, contains, getTarget } from '@base-ui/utils/shadowDom';
 
 import styles from './tree-paint-selection.module.css';
 
-type Actions = TreeGrid.Root.Actions;
+type Actions = Tree.Root.Actions;
 
 /**
  * Paint selection built on the public Tree API: press a checkbox with a mouse or
@@ -26,20 +26,18 @@ export default function TreePaintSelection() {
 
   return (
     <div className={styles.Page}>
-      <TreeGrid.Root
-        items={ITEMS}
-        multiple
-        actionsRef={actionsRef}
-        onSelectedItemsChange={() => setChangeCount((count) => count + 1)}
-      >
-        <TreeGrid.Table
-          aria-label="Files"
-          className={styles.Tree}
-          onPointerDown={handlePointerDown}
+      <Tree.ControlProvider>
+        <Tree.Root
+          items={ITEMS}
+          multiple
+          actionsRef={actionsRef}
+          onSelectedItemsChange={() => setChangeCount((count) => count + 1)}
         >
-          {renderItem}
-        </TreeGrid.Table>
-      </TreeGrid.Root>
+          <Tree.List aria-label="Files" className={styles.Tree} onPointerDown={handlePointerDown}>
+            {renderItem}
+          </Tree.List>
+        </Tree.Root>
+      </Tree.ControlProvider>
       <p className={styles.Log}>
         <code>onSelectedItemsChange</code> calls: {changeCount}
       </p>
@@ -48,7 +46,7 @@ export default function TreePaintSelection() {
 }
 
 /**
- * Returns the `onPointerDown` handler of a `TreeGrid.Table` that paints the checkboxes
+ * Returns the `onPointerDown` handler of a `Tree.List` that paints the checkboxes
  * of its rows. Each painted checkbox goes through `actionsRef.setItemSelection()`,
  * so it calls `onSelectedItemsChange` on its own.
  */
@@ -84,12 +82,12 @@ function usePaintSelection(actionsRef: React.RefObject<Actions | null>) {
     // Retraced checkboxes return to their state from before the gesture.
     const original = actions.getSelectedItemIds();
     // The painted items, in the order the pointer crossed them.
-    const trail: TreeGrid.ItemId[] = [];
+    const trail: Tree.ItemId[] = [];
     const origin = { x: event.clientX, y: event.clientY };
     let previous = origin;
     let painting = false;
 
-    const paint = (itemId: TreeGrid.ItemId) => {
+    const paint = (itemId: Tree.ItemId) => {
       const index = trail.indexOf(itemId);
       if (index === -1) {
         trail.push(itemId);
@@ -198,22 +196,22 @@ function findCheckbox(list: HTMLElement, target: Element | null) {
   return { checkbox, itemId };
 }
 
-function renderItem(item: TreeGrid.DefaultItem) {
+function renderItem(item: Tree.DefaultItem) {
   return (
-    <TreeGrid.Row itemId={item.id} className={styles.Item}>
-      <TreeGrid.Cell className={styles.ItemContent}>
-        <TreeGrid.RowCheckbox className={styles.Checkbox}>
-          <TreeGrid.RowCheckboxIndicator className={styles.CheckboxIndicator} keepMounted>
+    <Tree.Item itemId={item.id} className={styles.Item}>
+      <Tree.Cell className={styles.ItemContent}>
+        <Tree.RowCheckbox className={styles.Checkbox}>
+          <Tree.RowCheckboxIndicator className={styles.CheckboxIndicator} keepMounted>
             <CheckIcon className={styles.CheckIcon} />
-          </TreeGrid.RowCheckboxIndicator>
-        </TreeGrid.RowCheckbox>
+          </Tree.RowCheckboxIndicator>
+        </Tree.RowCheckbox>
         <span className={styles.Label}>{item.label}</span>
-      </TreeGrid.Cell>
-    </TreeGrid.Row>
+      </Tree.Cell>
+    </Tree.Item>
   );
 }
 
-const ITEMS: TreeGrid.DefaultItem[] = [
+const ITEMS: Tree.DefaultItem[] = [
   { id: 'sunset', label: 'Sunset.jpg' },
   { id: 'mountains', label: 'Mountains.png' },
   { id: 'beach', label: 'Beach.jpg' },

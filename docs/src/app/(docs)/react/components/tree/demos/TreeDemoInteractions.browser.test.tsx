@@ -16,6 +16,8 @@ import IndentGuidesCSS from './indent-guides/css-modules';
 import IndentGuidesTailwind from './indent-guides/tailwind';
 import LinkItemsCSS from './link-items/css-modules';
 import LinkItemsTailwind from './link-items/tailwind';
+import ControlsCSS from './controls/css-modules';
+import ControlsTailwind from './controls/tailwind';
 
 const isJSDOM = window.navigator.userAgent.includes('jsdom');
 
@@ -37,6 +39,50 @@ describe.skipIf(isJSDOM)('Tree demo interactions', () => {
       'aria-description',
     );
   });
+
+  it.each([
+    { name: 'css-modules', Demo: ControlsCSS },
+    { name: 'tailwind', Demo: ControlsTailwind },
+  ])(
+    "moves through a task's controls with the arrow keys, then toggles and removes it in the $name controls demo",
+    async ({ Demo }) => {
+      await render(<Demo />);
+      const row = screen.getByRole('row', { name: 'Wireframes' });
+      const link = screen.getByRole('link', { name: 'Wireframes' });
+      const input = screen.getByRole('textbox', {
+        name: 'Estimate for Wireframes, in hours',
+      }) as HTMLInputElement;
+      const done = screen.getByRole('switch', { name: 'Mark Wireframes as done' });
+      const remove = screen.getByRole('button', { name: 'Remove Wireframes' });
+
+      act(() => row.focus());
+      fireEvent.keyDown(row, { key: 'ArrowRight' });
+      expect(link).toHaveFocus();
+      fireEvent.keyDown(link, { key: 'ArrowRight' });
+      expect(input).toHaveFocus();
+      input.setSelectionRange(input.value.length, input.value.length);
+      fireEvent.keyDown(input, { key: 'ArrowRight' });
+      expect(done).toHaveFocus();
+      fireEvent.keyDown(done, { key: 'ArrowRight' });
+      expect(remove).toHaveFocus();
+
+      // The arrows go back through every control.
+      fireEvent.keyDown(remove, { key: 'ArrowLeft' });
+      expect(done).toHaveFocus();
+      fireEvent.keyDown(done, { key: 'ArrowLeft' });
+      expect(input).toHaveFocus();
+
+      act(() => done.focus());
+      expect(done).toHaveAttribute('aria-checked', 'true');
+      fireEvent.click(done);
+      expect(done).toHaveAttribute('aria-checked', 'false');
+      fireEvent.keyDown(done, { key: 'ArrowDown' });
+      expect(screen.getByRole('row', { name: 'Homepage copy' })).toHaveFocus();
+
+      fireEvent.click(remove);
+      expect(screen.queryByRole('row', { name: 'Wireframes' })).toBe(null);
+    },
+  );
 
   it.each([
     { name: 'css-modules', Demo: UpdatingItemsCSS },

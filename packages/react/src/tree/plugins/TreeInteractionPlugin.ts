@@ -935,7 +935,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
   }
 
   /**
-   * Runs `action`, which reaches the controls of a tree grid row. They register as the row
+   * Runs `action`, which reaches the controls of a row. They register as the row
    * renders, so for a row that isn't rendered, it runs once the row renders.
    */
   private actOnControls(itemId: TreeItemId, event: React.KeyboardEvent, action: () => void) {

@@ -4,20 +4,19 @@ import { EMPTY_ARRAY } from '@base-ui/utils/empty';
 import { warn } from '@base-ui/utils/warn';
 import type { TreeStore } from '../store/TreeStore';
 import type { TreeState } from '../store/types';
-import { getTreeNamespace } from '../utils/assertTreeKind';
 import { TreeRootContext } from './TreeRootContext';
 
 /** The store state a provider wrapping the root controls. */
 export type TreeRootFeatureState = Pick<TreeState, 'filterOptions'>;
 
 /**
- * What a provider wrapping the root adds to the tree, such as filtering, or what
- * `TreeGrid.Root` adds to the `Tree.Root` it renders. Only the provider imports the feature's implementation, so trees that
- * don't render the provider don't bundle it.
+ * What a provider wrapping the root adds to the tree, such as filtering or controls inside
+ * items. Only the provider imports the feature's implementation, so trees that don't render
+ * the provider don't bundle it.
  */
 export interface TreeRootFeature {
   /** The provider's part name, such as `FilterProvider`, for its misplacement warnings. */
-  name?: string | undefined;
+  name: string;
   /**
    * Adds the feature's plugin to the store, such as `store.filtering`. Runs when
    * the root creates its store, so the first render already has the plugin.
@@ -37,15 +36,11 @@ export interface TreeRootFeature {
  */
 export const TreeRootFeaturesContext = React.createContext<readonly TreeRootFeature[]>(EMPTY_ARRAY);
 
-function warnMisplacedProvider(store: TreeStore<any, any>, name: string | undefined) {
-  if (name === undefined) {
-    return;
-  }
-  const component = getTreeNamespace(store);
+function warnMisplacedProvider(name: string) {
   warn(
-    `<${component}.${name}> has no effect inside <${component}.Root>.`,
+    `<Tree.${name}> has no effect inside <Tree.Root>.`,
     'Providers configure the tree they wrap.',
-    `Render <${component}.${name}> around <${component}.Root> instead.`,
+    `Render <Tree.${name}> around <Tree.Root> instead.`,
   );
 }
 
@@ -60,12 +55,12 @@ export function TreeRootFeatureProvider(props: TreeRootFeatureProvider.Props) {
 
   // A provider without children can't wrap a root, so inside a root it's misplaced.
   const rootStore = React.useContext(TreeRootContext);
-  const misplacedIn = children == null ? rootStore : undefined;
+  const misplaced = children == null && rootStore !== undefined;
   React.useEffect(() => {
-    if (process.env.NODE_ENV !== 'production' && misplacedIn !== undefined) {
-      warnMisplacedProvider(misplacedIn, feature.name);
+    if (process.env.NODE_ENV !== 'production' && misplaced) {
+      warnMisplacedProvider(feature.name);
     }
-  }, [misplacedIn, feature.name]);
+  }, [misplaced, feature.name]);
 
   return (
     <TreeRootFeaturesContext.Provider value={features}>{children}</TreeRootFeaturesContext.Provider>
@@ -84,13 +79,13 @@ export namespace TreeRootFeatureProvider {
  * features it applies, so any feature a list still sees comes from a provider
  * rendered inside the root, where it configures nothing.
  */
-export function useWarnMisplacedTreeRootFeatures(store: TreeStore<any, any>) {
+export function useWarnMisplacedTreeRootFeatures() {
   const features = React.useContext(TreeRootFeaturesContext);
   React.useEffect(() => {
     if (process.env.NODE_ENV !== 'production') {
       for (const feature of features) {
-        warnMisplacedProvider(store, feature.name);
+        warnMisplacedProvider(feature.name);
       }
     }
-  }, [store, features]);
+  }, [features]);
 }

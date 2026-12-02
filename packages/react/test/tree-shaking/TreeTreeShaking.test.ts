@@ -55,15 +55,17 @@ describe('Tree tree shaking', () => {
   });
 
   it.each([
-    { name: 'the tree grid parts', pattern: /\/tree-grid\// },
-    { name: 'the grid navigation', pattern: /\/tree-grid\/plugins\/TreeGridPlugin\.ts$/ },
+    { name: 'the provider', pattern: /\/tree\/control-provider\// },
+    { name: 'the cell parts', pattern: /\/tree\/grid\// },
+    { name: 'the grid navigation', pattern: /\/tree\/grid\/plugins\/TreeGridPlugin\.ts$/ },
+    // Only `Tree.RowCheckbox` renders it.
     { name: 'the Checkbox component', pattern: /\/src\/checkbox\// },
-  ])('keeps $name out of a Tree', async ({ pattern }) => {
+  ])('keeps $name out of a tree without Tree.ControlProvider', async ({ pattern }) => {
     // The item list renders `Tree.CheckboxItem`.
     const itemList = await buildFixture('tree-list.tsx');
-    const treeGrid = await buildFixture('tree-grid.tsx');
+    const withControls = await buildFixture('tree-with-control-provider.tsx');
     expect(includes(itemList, pattern)).toBe(false);
-    expect(includes(treeGrid, pattern)).toBe(true);
+    expect(includes(withControls, pattern)).toBe(true);
   });
 
   it('keeps the status plugin out of a tree without Tree.Status', async () => {

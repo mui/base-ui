@@ -15,11 +15,12 @@ import { DemoTreeHero } from './demos/hero';
 
 ## Usage guidelines
 
-- **Avoid when items contain controls**: A tree item is one focusable element that screen readers read as a whole, so it can't hold buttons, inputs, or links that keyboard users need to reach. Use [Tree Grid](/react/components/tree-grid) for those items instead.
+- **Add the control provider only when items contain controls**: A tree item is one focusable element that screen readers read as a whole, so it can't hold buttons, inputs, or links that keyboard users need to reach. For those items, wrap `<Tree.Root>` in `<Tree.ControlProvider>`, as [Controls inside items](#controls-inside-items) describes. Without controls, leave it out: screen readers read each item as a whole, and users need fewer key presses.
+- **Avoid for tabular data**: A tree has a single column, and doesn't sort, edit, or page through its items. When users compare values across rows, use a data grid instead.
 - **Avoid trees for site navigation**: Prefer links grouped under disclosure buttons, such as [Collapsible](/react/components/collapsible). The [WAI-ARIA Authoring Practices](https://www.w3.org/WAI/ARIA/apg/patterns/treeview/examples/treeview-navigation/) caution against trees for site navigation. If you use one, follow the [links](#links) example.
 - **Give the tree an accessible name**: Prefer `<Tree.Label>`, or provide an `aria-label` on `<Tree.List>` when no visible label is rendered.
-- **Name every control**: Give `<Tree.Input>` a visible `<label>`, since a placeholder disappears once the user types. An item is named by its `label`, so pass other visible content, such as a size, to `aria-describedby`. The expansion trigger and the clear button have English names, such as "Expand Documents" and "Clear filter": pass your own `aria-label` to translate them, based on `state.expanded` for the trigger. A clear button with text is named by that text instead.
-- **Support touch screen readers**: VoiceOver on iOS and TalkBack users can't press arrow keys. Render `<Tree.ItemExpansionTrigger>` so they can expand items by tapping. It's the only reliable way in a right-to-left tree, where TalkBack's Expand and Collapse actions are reversed on the item that has focus. A trigger inside a `<Tree.LinkItem>` can't be tapped, so use `<Tree.Item>` for items that have children. With `multiple="opt-in"`, render `<Tree.CheckboxItem>` so that tapping an item toggles it without clearing the others.
+- **Name every control**: Give `<Tree.Input>` a visible `<label>`, since a placeholder disappears once the user types. An item is named by its `label`, so pass other visible content, such as a size, to `aria-describedby`. Give each control inside an item a name that includes the item's label, such as "Remove Wireframes". Show what an input or a switch is for with visible text, such as a unit or a "Done" label, and keep that text in its name. The expansion trigger, the row checkbox, and the clear button have English names, such as "Expand Documents", "Select Documents", and "Clear filter": pass your own `aria-label` to translate them, based on `state.expanded` for the trigger. A clear button with text is named by that text instead.
+- **Support touch screen readers**: VoiceOver on iOS and TalkBack users can't press arrow keys. Render `<Tree.ItemExpansionTrigger>` so they can expand items by tapping. It's the only reliable way in a right-to-left tree, where TalkBack's Expand and Collapse actions are reversed on the item that has focus. A trigger inside a `<Tree.LinkItem>` can't be tapped, so use `<Tree.Item>` for items that have children. With `multiple="opt-in"`, render `<Tree.CheckboxItem>`, or `<Tree.RowCheckbox>` inside `<Tree.ControlProvider>`, so that tapping an item toggles it without clearing the others.
 
 ## Anatomy
 
@@ -56,6 +57,8 @@ import { Tree } from '@base-ui/react/tree';
 
 `<Tree.FilterProvider>` wraps `<Tree.Root>` to add filtering. Adding or removing it remounts the tree, so keep it rendered and pass an empty `value` to turn filtering off.
 
+`<Tree.ControlProvider>` wraps `<Tree.Root>` to let its items hold controls, as [Controls inside items](#controls-inside-items) describes. It combines with `<Tree.FilterProvider>` in either order.
+
 ## Item models
 
 To add fields to the standard item, extend `Tree.DefaultItem` and redeclare `children` with your own type. Otherwise, nested items only need the standard fields, while callbacks type them as your model.
@@ -84,6 +87,66 @@ const items = Tree.createItems(nodes, {
 
 The root infers the item type from `items`. Other parts, such as `<Tree.List>` and the providers, can't see it and type items as `any`. Annotate the parameter of the function you pass them, as `(node: Node)` does.
 
+## Controls inside items
+
+Wrap `<Tree.Root>` in `<Tree.ControlProvider>` to render buttons, inputs, links, or other controls inside items. The tree then follows the [tree grid pattern](https://www.w3.org/WAI/ARIA/apg/patterns/treegrid/) for its whole lifetime: adding or removing the provider remounts it.
+
+Each item is a row with a single `<Tree.Cell>`. Render the content of the item inside it, and its controls with `<Tree.CellButton>`, `<Tree.CellInput>`, `<Tree.CellLink>`, `<Tree.RowCheckbox>`, or `<Tree.CellControl>`. `<Tree.CheckboxItem>` and `<Tree.LinkItem>` can't be used inside the provider: render `<Tree.RowCheckbox>` or `<Tree.CellLink>` in the item's cell instead.
+
+import { DemoTreeControls } from './demos/controls';
+
+<DemoTreeControls />
+
+```tsx title="Controls inside an item"
+<Tree.ControlProvider>
+  <Tree.Root items={tasks}>
+    <Tree.List>
+      {(task) => (
+        <Tree.Item itemId={task.id} aria-description="Press Tab to reach the task controls">
+          <Tree.Cell>
+            <Tree.CellLink href={task.url}>{task.label}</Tree.CellLink>
+            <Tree.CellInput aria-label={`Estimate for ${task.label}`} />
+            <Tree.CellButton aria-label={`Remove ${task.label}`}>
+              <RemoveIcon />
+            </Tree.CellButton>
+          </Tree.Cell>
+        </Tree.Item>
+      )}
+    </Tree.List>
+  </Tree.Root>
+</Tree.ControlProvider>
+```
+
+From an item, <kbd>Arrow Right</kbd> and <kbd>Tab</kbd> move to its controls, and <kbd>Escape</kbd> returns to the item.
+
+A focused item announces its label, not its controls or the rest of its content.
+
+- Describe how to reach the controls with `aria-description` on the items that have them, or once on `<Tree.List>` when most items do.
+- Pass secondary content, such as a count or a status, to `aria-describedby` on `<Tree.Item>`.
+
+Base UI does not ship these strings. Translate them together with the rest of your interface.
+
+To use a popup trigger as a control, pass it to the `render` prop of `<Tree.CellButton>`:
+
+```tsx title="Using popups with cell controls"
+<Menu.Root>
+  {/* @highlight */}
+  <Tree.CellButton render={<Menu.Trigger />} aria-label={`Actions for ${item.label}`} />
+  <Menu.Portal>{/* Compose the rest of the menu */}</Menu.Portal>
+</Menu.Root>
+```
+
+Controls keep the keys they use, such as the caret keys of a text input or the up and down arrows of a menu or select trigger. Use the `controlKeys` prop to change which keys a control keeps. `<Tree.CellControl>` keeps every key by default, so assign the key groups the tree should handle. For example, a custom rating widget that only uses the left and right arrows:
+
+```tsx title="Custom control"
+<Tree.CellControl
+  render={<RatingInput />}
+  controlKeys={{ vertical: 'tree', homeEnd: 'tree', escape: 'tree' }}
+/>
+```
+
+The part must render the element that receives focus. Other focusable elements inside an item keep all of their keys, stay out of the item's navigation, and add a tab stop to every item.
+
 ## Examples
 
 ### Multiple selection
@@ -105,7 +168,7 @@ Use `multiple="opt-in"` when users opt in to selecting more than one item by hol
   selection, and <kbd>Ctrl</kbd>+<kbd>Space</kbd> adds or removes the focused item. On macOS, use
   <kbd>Option</kbd> instead of <kbd>Ctrl</kbd>.
 
-On touch devices, which have no modifier keys, a tap adds or removes an item, the same as `multiple`. A `<Tree.CheckboxItem>` always selects as with `multiple`.
+On touch devices, which have no modifier keys, a tap adds or removes an item, the same as `multiple`. A `<Tree.CheckboxItem>`, or an item with a `<Tree.RowCheckbox>`, always selects as with `multiple`.
 
 import { DemoTreeOptInSelection } from './demos/opt-in-selection';
 
@@ -115,13 +178,15 @@ import { DemoTreeOptInSelection } from './demos/opt-in-selection';
 
 Render `<Tree.CheckboxItem>` in place of `<Tree.Item>` to select items like checkboxes, and `<Tree.CheckboxItemIndicator>` inside it to show the state. Set `multiple` on `<Tree.Root>` to allow more than one item to be selected. In single selection, checking an item unchecks the others, so use `<Tree.Item>` there instead.
 
+With [`<Tree.ControlProvider>`](#controls-inside-items), render `<Tree.RowCheckbox>` inside `<Tree.Cell>` instead, and `<Tree.RowCheckboxIndicator>` inside it. A click on the item toggles it, like a click on its checkbox.
+
 import { DemoTreeCheckboxItems } from './demos/checkbox-items';
 
 <DemoTreeCheckboxItems />
 
 ### Selection propagation
 
-The `checkboxSelectionPropagation` prop controls how checking an item affects related items, with a `<Tree.CheckboxItem>` or with `actionsRef.setItemSelection()`. With `descendants`, checking a parent selects its whole branch. With `parents`, checking all of its selectable children selects the parent. Both are enabled by default with multiple selection. Pressing a `<Tree.Item>` selects or deselects that item only.
+The `checkboxSelectionPropagation` prop controls how checking an item affects related items, with a `<Tree.CheckboxItem>`, a `<Tree.RowCheckbox>`, or `actionsRef.setItemSelection()`. With `descendants`, checking a parent selects its whole branch. With `parents`, checking all of its selectable children selects the parent. Both are enabled by default with multiple selection. Pressing an item without a checkbox selects or deselects that item only.
 
 import { DemoTreeSelectionPropagation } from './demos/selection-propagation';
 
@@ -217,6 +282,8 @@ import { DemoTreeGrouped } from './demos/grouped';
 Render `<Tree.LinkItem>` in place of `<Tree.Item>` to link an item to another page, and set `active` on the current page's item. The current page is marked by `active` rather than by a selection, so return `true` from the `isSelectionDisabled` option of [`Tree.createItems()`](#createitems) to turn selection off.
 
 Use `<Tree.Item>` for items that have children. <kbd>Enter</kbd> follows the link of a `<Tree.LinkItem>` instead of expanding it, and touch screen readers can't reach its expansion trigger.
+
+With [`<Tree.ControlProvider>`](#controls-inside-items), render `<Tree.CellLink>` inside `<Tree.Cell>` instead, and set `active` on the current page's link. <kbd>Enter</kbd> follows the link of an item that can't expand or be selected.
 
 import { DemoTreeLinkItems } from './demos/link-items';
 
@@ -353,6 +420,7 @@ Render large trees with a virtualization library such as `@tanstack/react-virtua
 
 - **Render the items in view from `Tree.useVisibleItems()`**: It returns the items whose ancestors are expanded and that the filter shows, in order. Call it in a component inside `<Tree.Root>`, and render an item part for each virtual row as a child of `<Tree.List>`.
 - **Scroll the highlighted item into view**: In `onItemHighlighted`, scroll to `eventDetails.index` unless the reason is `'pointer'`, or the index is `-1`, which means that no item is highlighted. The item receives focus once it renders.
+- **With `<Tree.ControlProvider>`, give the rows their position**: Set `aria-rowcount` on `<Tree.List>` to the number of rows in view, and `aria-rowindex` on each `<Tree.Item>` to its index plus 1, so screen readers announce the position of a row among all of them. Each `<Tree.GroupLabel>` is a row too, so count the labels as well.
 - **Keep a focus indicator on the list**: `<Tree.List>` holds focus while the highlighted item isn't rendered, so don't remove its focus style without showing one elsewhere. <kbd>Space</kbd> and <kbd>Enter</kbd> pressed meanwhile select or expand the item without calling its `onClick`.
 
 import { DemoTreeVirtualized } from './demos/virtualized';
@@ -418,6 +486,31 @@ In `<Tree.Input>`:
 - <kbd>Esc</kbd> clears the query.
 
 In right-to-left layouts, <kbd>Arrow Right</kbd> and <kbd>Arrow Left</kbd> swap. The tree doesn't handle <kbd>Esc</kbd> on a row, so a popup or dialog around it can close.
+
+### Items with controls
+
+With [`<Tree.ControlProvider>`](#controls-inside-items), the keys work as above on a row, except:
+
+- <kbd>Arrow Right</kbd> expands a collapsed row. On any other row, it moves focus to the first
+  control, or to the first child of an expanded row without controls.
+- <kbd>Tab</kbd> moves focus from the row through its controls, then out of the tree.
+  <kbd>Shift</kbd>+<kbd>Tab</kbd> from the first control moves back to the row.
+- On a row with a `<Tree.RowCheckbox>`, <kbd>Space</kbd> checks or unchecks the row, as does <kbd>Enter</kbd> when it can't expand.
+- <kbd>Enter</kbd> follows the `<Tree.CellLink>` of a row that can't expand or be selected.
+
+On a control, for the keys it doesn't keep:
+
+- <kbd>Arrow Right</kbd> and <kbd>Arrow Left</kbd> move focus to the next and previous controls.
+  <kbd>Arrow Left</kbd> on the first control moves back to the row. In a text input, they move the
+  caret until it reaches the start or end of the text.
+- <kbd>Arrow Down</kbd> and <kbd>Arrow Up</kbd> move focus to the next and previous rows. With
+  `multiple="opt-in"`, the selection follows.
+- <kbd>Home</kbd> and <kbd>End</kbd> move focus to the first and last controls of the row.
+- <kbd>Esc</kbd> moves focus back to the row, and doesn't reach a popup or dialog around the tree.
+
+<kbd>Space</kbd>, <kbd>Enter</kbd>, and typed characters always belong to the control. To choose
+which of the other keys it keeps, see [Controls inside items](#controls-inside-items). In
+right-to-left layouts, <kbd>Arrow Right</kbd> and <kbd>Arrow Left</kbd> swap.
 
 ## API reference
 
@@ -495,6 +588,38 @@ import { TypesTree, TypesTreeAdditional } from './types';
 
 <TypesTree.GroupLabel />
 
+### ControlProvider
+
+<TypesTree.ControlProvider />
+
+### Cell
+
+<TypesTree.Cell />
+
+### CellButton
+
+<TypesTree.CellButton />
+
+### CellInput
+
+<TypesTree.CellInput />
+
+### CellLink
+
+<TypesTree.CellLink />
+
+### CellControl
+
+<TypesTree.CellControl />
+
+### RowCheckbox
+
+<TypesTree.RowCheckbox />
+
+### RowCheckboxIndicator
+
+<TypesTree.RowCheckboxIndicator />
+
 ## useFilter
 
 Matches items against a query using `Intl.Collator` for robust string matching.
@@ -532,5 +657,7 @@ export const metadata = {
     'Hierarchical List',
     'Nested List',
     'Expandable Tree',
+    'Accessible Treegrid',
+    'Outline View',
   ],
 };

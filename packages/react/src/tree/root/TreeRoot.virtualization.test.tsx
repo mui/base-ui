@@ -4,7 +4,6 @@ import { act, fireEvent, screen } from '@mui/internal-test-utils';
 import { isJSDOM, waitSingleFrame } from '#test-utils';
 import { describeTree } from '#test-utils/describeTree';
 import { Tree } from '..';
-import { TreeGrid } from '../../tree-grid';
 
 const ITEMS: Tree.DefaultItem[] = [
   'Apple',
@@ -57,7 +56,7 @@ type Checkbox = boolean | readonly string[];
 
 const getButton = (name: string) => screen.getByRole('button', { name });
 
-describeTree('TreeRoot - Virtualization', ({ renderElement, parts }) => {
+describeTree('TreeRoot - Virtualization', ({ renderElement, parts, controls }) => {
   // Renders the rows of the items in view from `start`, like a virtualizer.
   function WindowedItems(props: {
     initialStart: number;
@@ -322,7 +321,7 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts }) => {
       ]);
     });
 
-    it.skipIf(parts.Root !== Tree.Root)(
+    it.skipIf(controls)(
       'selects a link item that never rendered with Enter, without following its link',
       async () => {
         const onLinkClick = vi.fn((event: React.MouseEvent) => event.preventDefault());
@@ -339,7 +338,7 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts }) => {
       },
     );
 
-    it.skipIf(parts.Root !== TreeGrid.Root)(
+    it.skipIf(!controls)(
       'does not follow the cell link of a row that never rendered with Enter',
       async () => {
         const onLinkClick = vi.fn((event: React.MouseEvent) => event.preventDefault());
@@ -350,9 +349,9 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts }) => {
             isSelectionDisabled: () => true,
           }),
           renderControls: (item) => (
-            <TreeGrid.CellLink href={`#${item.id}`} onClick={onLinkClick}>
+            <Tree.CellLink href={`#${item.id}`} onClick={onLinkClick}>
               Open {item.label}
-            </TreeGrid.CellLink>
+            </Tree.CellLink>
           ),
         });
 
@@ -502,7 +501,7 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts }) => {
       },
     );
 
-    it.skipIf(parts.Root !== Tree.Root)(
+    it.skipIf(controls)(
       'follows the link of a link item with Enter once its row renders again',
       async () => {
         const onLinkClick = vi.fn((event: React.MouseEvent) => event.preventDefault());
@@ -519,7 +518,7 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts }) => {
       },
     );
 
-    it.skipIf(parts.Root !== Tree.Root)(
+    it.skipIf(controls)(
       'does not follow the link of a link item with Enter when focus leaves before its row renders',
       async () => {
         const onLinkClick = vi.fn((event: React.MouseEvent) => event.preventDefault());
@@ -535,7 +534,7 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts }) => {
       },
     );
 
-    it.skipIf(parts.Root !== Tree.Root)(
+    it.skipIf(controls)(
       'does not follow the link of a link item with Enter when another key is pressed before its row renders',
       async () => {
         const onLinkClick = vi.fn((event: React.MouseEvent) => event.preventDefault());
@@ -556,7 +555,7 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts }) => {
       },
     );
 
-    it.skipIf(parts.Root !== TreeGrid.Root)(
+    it.skipIf(!controls)(
       'follows the cell link of a row that cannot be selected with Enter once it renders again',
       async () => {
         const onLinkClick = vi.fn((event: React.MouseEvent) => event.preventDefault());
@@ -567,9 +566,9 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts }) => {
             isSelectionDisabled: () => true,
           }),
           renderControls: (item) => (
-            <TreeGrid.CellLink href={`#${item.id}`} onClick={onLinkClick}>
+            <Tree.CellLink href={`#${item.id}`} onClick={onLinkClick}>
               Open {item.label}
-            </TreeGrid.CellLink>
+            </Tree.CellLink>
           ),
         });
 
@@ -695,11 +694,11 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts }) => {
       expect(onSelectedItemsChange).not.toHaveBeenCalled();
     });
 
-    it.skipIf(parts.Root !== TreeGrid.Root)(
+    it.skipIf(!controls)(
       'move focus to the first control of its row with Arrow Right once the row renders',
       async () => {
         const view = await render({
-          renderControls: (item) => <TreeGrid.CellButton>Edit {item.label}</TreeGrid.CellButton>,
+          renderControls: (item) => <Tree.CellButton>Edit {item.label}</Tree.CellButton>,
         });
 
         fireEvent.keyDown(view.getRoot(), { key: 'ArrowRight' });
@@ -733,22 +732,19 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts }) => {
       ]);
     });
 
-    it.skipIf(parts.Root !== Tree.Root)(
-      'follows the link of the item with the tab stop with Enter',
-      async () => {
-        const onLinkClick = vi.fn((event: React.MouseEvent) => event.preventDefault());
-        const view = await renderWindowedTree({ onLinkClick });
+    it.skipIf(controls)('follows the link of the item with the tab stop with Enter', async () => {
+      const onLinkClick = vi.fn((event: React.MouseEvent) => event.preventDefault());
+      const view = await renderWindowedTree({ onLinkClick });
 
-        await view.user.click(view.getRoot());
-        expect(view.getRoot()).toHaveFocus();
+      await view.user.click(view.getRoot());
+      expect(view.getRoot()).toHaveFocus();
 
-        fireEvent.keyDown(view.getRoot(), { key: 'Enter', shiftKey: true });
+      fireEvent.keyDown(view.getRoot(), { key: 'Enter', shiftKey: true });
 
-        expect(view.getItemRoot('apple')).toHaveFocus();
-        expect(onLinkClick).toHaveBeenCalledTimes(1);
-        expect(onLinkClick.mock.lastCall![0].shiftKey).toBe(true);
-      },
-    );
+      expect(view.getItemRoot('apple')).toHaveFocus();
+      expect(onLinkClick).toHaveBeenCalledTimes(1);
+      expect(onLinkClick.mock.lastCall![0].shiftKey).toBe(true);
+    });
 
     it('puts focus back in the highlighted row', async () => {
       const view = await renderWindowedTree();

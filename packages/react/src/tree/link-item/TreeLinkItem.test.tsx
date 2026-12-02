@@ -3,7 +3,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, screen } from '@mui/internal-test-utils';
 import { createRenderer } from '#test-utils';
 import { Tree } from '..';
-import { TreeGrid } from '../../tree-grid';
 
 const items: Tree.DefaultItem[] = [
   { id: 'docs', label: 'Docs', children: [{ id: 'intro', label: 'Intro' }] },
@@ -237,22 +236,24 @@ describe('<Tree.LinkItem />', () => {
     });
   });
 
-  it('throws in a TreeGrid.Root', async () => {
+  it('throws in a Tree.Root wrapped in Tree.ControlProvider', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     await expect(
       render(
-        <TreeGrid.Root items={[{ id: 'a', label: 'A' }]}>
-          <TreeGrid.Table>
-            {(item) => (
-              <Tree.LinkItem itemId={item.id} href="#a">
-                {item.label}
-              </Tree.LinkItem>
-            )}
-          </TreeGrid.Table>
-        </TreeGrid.Root>,
+        <Tree.ControlProvider>
+          <Tree.Root items={[{ id: 'a', label: 'A' }]}>
+            <Tree.List>
+              {(item) => (
+                <Tree.LinkItem itemId={item.id} href="#a">
+                  {item.label}
+                </Tree.LinkItem>
+              )}
+            </Tree.List>
+          </Tree.Root>
+        </Tree.ControlProvider>,
       ),
     ).rejects.toThrow(
-      /<Tree\.LinkItem> cannot be placed in <TreeGrid\.Root>.*<TreeGrid\.CellLink>/,
+      /<Tree\.LinkItem> cannot be placed in a <Tree\.Root> wrapped in <Tree\.ControlProvider>.*<Tree\.CellLink>/,
     );
   });
 });
