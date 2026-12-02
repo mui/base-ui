@@ -731,7 +731,8 @@ type TreeCheckboxItemIndicatorState = {
 Creates an opaque item collection for the root component.
 
 Accepts either an array of items or an array of groups, each with an `items` array of
-top-level items. The accessors receive items, not groups. A top-level item can't have an
+top-level items. The accessors receive items, except for one `getChildren` call with the first
+entry that tells groups from items, where an error is ignored. A top-level item can't have an
 `items` array property, because it would be read as a group, unless `getChildren` returns it.
 
 Create static collections at module scope. Memoize dynamic collections by their data and every

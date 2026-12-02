@@ -444,7 +444,7 @@ describe('Tree.createItems', () => {
       expect(screen.getByTestId('child')).toHaveAttribute('aria-level', '2');
       expect(screen.getByTestId('todo')).toHaveAttribute('aria-posinset', '2');
       expect(screen.getByTestId('todo')).toHaveAttribute('aria-setsize', '2');
-      // The accessors receive items, not groups.
+      // `getId` receives items, not groups.
       expect(getId.mock.calls.map(([item]) => item.key)).not.toContain(undefined);
     });
 
