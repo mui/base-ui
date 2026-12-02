@@ -70,6 +70,16 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     action?: ((element: HTMLElement) => void) | undefined;
   } | null = null;
 
+  /** The items in view as `useVisibleItems` last rendered them. */
+  private renderedVisibleItems: readonly unknown[] | null = null;
+
+  /** The highlight of a held item, reported once the items in view that contain it render. */
+  private pendingHighlight: {
+    itemId: TreeItemId;
+    reason: TreeRootHighlightEventReason;
+    event: Event | undefined;
+  } | null = null;
+
   private focusRecoveryFrame = AnimationFrame.create();
 
   private controlRecoveryFrame = AnimationFrame.create();
@@ -445,6 +455,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     this.focusRecoveryCleanup?.();
     this.focusRecoveryCleanup = null;
     this.pendingFocus = null;
+    this.pendingHighlight = null;
     this.focusRecoveryFrame.cancel();
     this.controlRecoveryFrame.cancel();
   };
@@ -498,7 +509,14 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     // for the item already highlighted, such as one scrolled away, so the app scrolls back to it.
     if (this.holdFocus()) {
       this.store.set('focusedItemId', itemId);
-      this.reportHighlight(itemId, getHighlightReason(event), event);
+      const reason = getHighlightReason(event);
+      // The app scrolls with the item count it rendered, so when the same handler changed the
+      // items in view, such as expanding the item's parent, the index waits for them to render.
+      if (selectors.visibleItemModels(this.store.state) === this.renderedVisibleItems) {
+        this.reportHighlight(itemId, reason, event);
+      } else {
+        this.pendingHighlight = { itemId, reason, event };
+      }
     }
     // Without `event`: by the time the row mounts, it may no longer be the cause. Read
     // after holding focus, so the row takes the focus the list holds.
@@ -508,6 +526,19 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
       activeElement: rootElement == null ? null : activeElement(ownerDocument(rootElement)),
     };
   };
+
+  /** Called as `useVisibleItems` commits the items in view. */
+  public handleVisibleItemsCommit(visibleItems: readonly unknown[]): void {
+    this.renderedVisibleItems = visibleItems;
+    const pending = this.pendingHighlight;
+    if (pending == null || visibleItems !== selectors.visibleItemModels(this.store.state)) {
+      return;
+    }
+    this.pendingHighlight = null;
+    if (this.store.state.focusedItemId === pending.itemId) {
+      this.reportHighlight(pending.itemId, pending.reason, pending.event);
+    }
+  }
 
   /** Gives focus to a row that `focusItem` targeted before it rendered, now that it has. */
   public handleItemMount(itemId: TreeItemId, element: HTMLElement): void {

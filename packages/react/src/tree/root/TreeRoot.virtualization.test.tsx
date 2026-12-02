@@ -56,6 +56,7 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts }) => {
   // Renders the rows of the items in view from `start`, like a virtualizer.
   function WindowedItems(props: {
     start: number;
+    countRef: React.RefObject<number>;
     checkbox: Checkbox;
     onLinkClick?: React.MouseEventHandler<HTMLAnchorElement> | undefined;
     onItemClick?: Tree.Item.Props['onClick'];
@@ -63,6 +64,8 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts }) => {
   }) {
     const { checkbox, onLinkClick, onItemClick, renderControls } = props;
     const visibleItems = Tree.useVisibleItems<Tree.DefaultItem>();
+    // A virtualizer takes its count as it renders.
+    props.countRef.current = visibleItems.length;
     return visibleItems.slice(props.start, props.start + WINDOW_SIZE).map((item) => {
       if (onLinkClick != null) {
         return (
@@ -113,6 +116,7 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts }) => {
       ...other
     } = props;
     const [start, setStart] = React.useState(initialStart);
+    const countRef = React.useRef(0);
     React.useImperativeHandle(windowRef, () => ({ scrollTo: setStart }), []);
     return (
       <React.Fragment>
@@ -121,8 +125,9 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts }) => {
           defaultItems={ITEMS}
           onItemHighlighted={(itemId, eventDetails) => {
             onItemHighlighted?.(itemId, eventDetails);
-            // Brings the index into the window, as a virtualizer's `scrollToIndex()` does.
-            const index = eventDetails.index;
+            // Brings the index into the window, as a virtualizer's `scrollToIndex()` does,
+            // which clamps it to the count it rendered.
+            const index = Math.min(eventDetails.index, countRef.current - 1);
             if (autoScroll && eventDetails.reason !== 'pointer' && index !== -1) {
               setStart((current) => Math.min(index, Math.max(current, index - WINDOW_SIZE + 1)));
             }
@@ -132,6 +137,7 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts }) => {
           <parts.List style={{ height: 3 * 20, overflow: 'auto' }} onKeyDown={onListKeyDown}>
             <WindowedItems
               start={start}
+              countRef={countRef}
               checkbox={checkbox}
               onLinkClick={onLinkClick}
               onItemClick={onItemClick}
@@ -226,6 +232,24 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts }) => {
 
       expect(getButton('After')).toHaveFocus();
       expect(view.actions.getFocusedItemId()).toBe(null);
+    });
+
+    it('reports the index of an item that the same handler expanded into view once it renders', async () => {
+      const view = await renderWindowedTree({ defaultItems: withChild('lemon') });
+      act(() => view.getItemRoot('apple').focus());
+      view.onItemHighlighted.mockClear();
+
+      act(() => {
+        view.actions.setItemExpansion('lemon', true);
+        view.actions.focusItem('lemon-seed');
+      });
+
+      expect(view.onItemHighlighted).toHaveBeenCalledTimes(1);
+      expect(view.onItemHighlighted.mock.lastCall).toEqual([
+        'lemon-seed',
+        expect.objectContaining({ index: 10 }),
+      ]);
+      expect(view.getItemRoot('lemon-seed')).toHaveFocus();
     });
 
     it.each([

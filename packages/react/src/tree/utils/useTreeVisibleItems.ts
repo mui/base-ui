@@ -17,5 +17,9 @@ export function useTreeVisibleItems<TItem = any>(): TItem[] {
     store.updateCount('visibleItemsHookCount', 1);
     return () => store.updateCount('visibleItemsHookCount', -1);
   }, [store]);
-  return useStore(store, selectors.visibleItemModels);
+  const visibleItems = useStore(store, selectors.visibleItemModels);
+  useIsoLayoutEffect(() => {
+    store.interaction.handleVisibleItemsCommit(visibleItems);
+  }, [store, visibleItems]);
+  return visibleItems;
 }
