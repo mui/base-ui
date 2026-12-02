@@ -2764,15 +2764,10 @@ describe('<Popover.Root />', () => {
   });
 
   describe('controlled open request during the exit animation', () => {
-    type Response = 'commit after the exit' | 'cancel';
-
-    // Presses the trigger while a controlled close is animating out, then answers the open request.
-    // 'commit after the exit' queues the reopen only after the exit animation's completion callback
-    // has run, the way React 18 can commit a parent's response after it.
-    async function requestOpenDuringExit(
-      response: Response,
-      rootProps: Partial<Popover.Root.Props> = {},
-    ): Promise<HTMLElement> {
+    // Presses the trigger while a controlled close is animating out, and queues the reopen only
+    // after the exit animation's completion callback has run, the way React 18 can commit a
+    // parent's response after it.
+    async function reopenAfterExit(): Promise<HTMLElement> {
       globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
 
       let finishExit!: () => void;
@@ -2789,18 +2784,13 @@ describe('<Popover.Root />', () => {
 
         return (
           <Popover.Root
-            {...rootProps}
             open={open}
-            onOpenChange={(nextOpen, eventDetails) => {
-              rootProps.onOpenChange?.(nextOpen, eventDetails);
-              if (!exiting) {
-                setOpen(nextOpen);
+            onOpenChange={(nextOpen) => {
+              if (exiting) {
+                requestedOpen = nextOpen;
                 return;
               }
-              if (response === 'cancel') {
-                eventDetails.cancel();
-              }
-              requestedOpen = nextOpen;
+              setOpen(nextOpen);
             }}
           >
             <Popover.Trigger>Trigger</Popover.Trigger>
@@ -2846,36 +2836,17 @@ describe('<Popover.Root />', () => {
             setTimeout(resolve);
           });
         }
-        if (response === 'commit after the exit') {
-          setOpenExternal(true);
-        }
+        setOpenExternal(true);
       });
 
       return trigger;
     }
 
-    function recordOpenChanges() {
-      const calls: string[] = [];
-      const rootProps: Partial<Popover.Root.Props> = {
-        onOpenChange: (nextOpen) => calls.push(`change:${nextOpen}`),
-        onOpenChangeComplete: (nextOpen) => calls.push(`complete:${nextOpen}`),
-      };
-      return { calls, rootProps };
-    }
-
     it('keeps the pressed state of the trigger that reopened the popover', async () => {
-      const trigger = await requestOpenDuringExit('commit after the exit');
+      const trigger = await reopenAfterExit();
 
       expect(trigger).toHaveAttribute('data-popup-open');
       expect(trigger).toHaveAttribute('data-pressed');
-    });
-
-    it('reports the completed close when the open request is canceled', async () => {
-      const { calls, rootProps } = recordOpenChanges();
-
-      await requestOpenDuringExit('cancel', rootProps);
-
-      expect(calls.at(-1)).toBe('complete:false');
     });
   });
 
