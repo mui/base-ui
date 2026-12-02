@@ -269,6 +269,56 @@ describeTree('<Tree.Group />', ({ renderElement, renderToString, parts }) => {
       expect(screen.getByTestId('group-1')).toHaveAttribute('hidden');
     });
 
+    it('keeps its items out of the set of the items outside any group after it unmounts', async () => {
+      const NOTES = toItem('Notes');
+      function NotesAndPantryRows(props: { renderSeeds: boolean }) {
+        Tree.useVisibleItems();
+        return (
+          <React.Fragment>
+            <TreeItems items={[NOTES]} />
+            <Tree.Group items={NUTS}>
+              <TreeItems items={NUTS.slice(0, 1)} />
+            </Tree.Group>
+            {/* Unmounts like a virtualized group without a row in view. */}
+            {props.renderSeeds && (
+              <Tree.Group items={SEEDS}>
+                <TreeItems items={SEEDS.slice(0, 1)} />
+              </Tree.Group>
+            )}
+          </React.Fragment>
+        );
+      }
+
+      function NotesAndPantry(props: {
+        renderSeeds: boolean;
+        storeRef: React.RefObject<TreeStore | null>;
+      }) {
+        return (
+          <parts.Root items={[NOTES, ...PANTRY]}>
+            <TreeStoreTap storeRef={props.storeRef} />
+            <parts.List aria-label="Pantry">
+              <NotesAndPantryRows renderSeeds={props.renderSeeds} />
+            </parts.List>
+          </parts.Root>
+        );
+      }
+
+      const storeRef = React.createRef<TreeStore | null>();
+      const { getItemByLabel, setProps } = await renderElement(
+        <NotesAndPantry renderSeeds storeRef={storeRef} />,
+      );
+      expect(getItemByLabel('Notes')).toHaveAttribute('aria-setsize', '1');
+
+      await setProps({ renderSeeds: false });
+      expect(getItemByLabel('Notes')).toHaveAttribute('aria-posinset', '1');
+      expect(getItemByLabel('Notes')).toHaveAttribute('aria-setsize', '1');
+
+      // The group that mounts again replaces the one that unmounted.
+      await setProps({ renderSeeds: true });
+      expect(getItemByLabel('Notes')).toHaveAttribute('aria-setsize', '1');
+      expect(storeRef.current!.state.groupItems.size).toBe(2);
+    });
+
     describe('in a virtualized tree', () => {
       /** How many rows the window renders. */
       const WINDOW_SIZE = 3;

@@ -58,9 +58,13 @@ export const TreeGroup = React.forwardRef(function TreeGroup(
     store.setGroupItems(group, groupItemIds);
   }, [store, group, groupItemIds]);
 
+  // With `items`, the group keeps its items after it unmounts, as a virtualizer unmounts a
+  // group without a row in view.
+  const keepsItems = itemIds !== undefined;
   useIsoLayoutEffect(() => {
-    return () => store.setGroupItems(group, undefined);
-  }, [store, group]);
+    return () =>
+      keepsItems ? store.keepUnmountedGroupItems(group) : store.setGroupItems(group, undefined);
+  }, [store, group, keepsItems]);
 
   const isHidden = React.useCallback(
     (state: TreeState) =>
