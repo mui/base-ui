@@ -11,6 +11,10 @@ import { DemoScrollAreaHero } from './demos/hero';
 
 <DemoScrollAreaHero />
 
+## Usage guidelines
+
+- **Wrap the content in `<ScrollArea.Content>`**: This part updates the scrollbars when the content changes size, and keeps scrolling fast in Safari when the scroll area contains many elements.
+
 ## Anatomy
 
 Import the component and assemble its parts:
@@ -74,16 +78,16 @@ When the fade is applied to `<ScrollArea.Viewport>` itself, the variables can be
 }
 ```
 
-Elements inside `<ScrollArea.Content>` only receive the variables when the content element opts in as well. Use its `style` prop to do so, as Safari ignores an opt-in on this element that comes from a stylesheet.
+Elements inside `<ScrollArea.Content>` only receive the variables when the content element opts in as well. In Safari, this makes them inherit into every element inside it, which slows down scrolling in large scroll areas.
 
-```jsx title="Content opt-in"
-<ScrollArea.Content
-  style={{
-    '--scroll-area-overflow-y-start': 'inherit',
-    '--scroll-area-overflow-y-end': 'inherit',
-  }}
-/>
+```css title="Content opt-in"
+.Content {
+  --scroll-area-overflow-y-start: inherit;
+  --scroll-area-overflow-y-end: inherit;
+}
 ```
+
+If your styles are in a cascade layer, such as Tailwind utilities, set the variables with the `style` prop instead so the opt-in also applies in Safari.
 
 <DemoScrollAreaScrollFade />
 

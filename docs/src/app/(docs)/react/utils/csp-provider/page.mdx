@@ -56,7 +56,7 @@ This will ensure that all inline `<style>` and `<script>` tags rendered by BaseÂ
 
 ## Disable inline style elements
 
-You can avoid supplying a `nonce` if you disable inline `<style>` elements entirely and rely on external stylesheets only. The relevant components are `<ScrollArea.Viewport>` and `<Select.Popup>` or `<Select.List>` when `alignItemWithTrigger` is enabled, which inject a style tag to disable native scrollbars.
+You can avoid supplying a `nonce` if you disable inline `<style>` elements entirely and rely on external stylesheets only. The relevant components are `<ScrollArea.Viewport>` and `<Select.Popup>` or `<Select.List>` when `alignItemWithTrigger` is enabled, which inject a style tag to disable native scrollbars. The last rule keeps scrolling fast in Safari for `<ScrollArea.Content>`.
 
 ```html
 <style>
@@ -66,6 +66,16 @@ You can avoid supplying a `nonce` if you disable inline `<style>` elements entir
   @supports not (scrollbar-width: none) {
     .base-ui-disable-scrollbar::-webkit-scrollbar {
       display: none;
+    }
+  }
+  @supports (-webkit-backdrop-filter: none) {
+    @layer {
+      .base-ui-scroll-area-content {
+        --scroll-area-overflow-x-start: 0px;
+        --scroll-area-overflow-x-end: 0px;
+        --scroll-area-overflow-y-start: 0px;
+        --scroll-area-overflow-y-end: 0px;
+      }
     }
   }
 </style>

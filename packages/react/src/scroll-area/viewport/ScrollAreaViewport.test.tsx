@@ -20,6 +20,25 @@ describe('<ScrollArea.Viewport />', () => {
     },
   }));
 
+  it('only hides scrollbars with ::-webkit-scrollbar where scrollbar-width is unsupported', async () => {
+    await render(
+      <ScrollArea.Root>
+        <ScrollArea.Viewport data-testid="viewport" />
+      </ScrollArea.Root>,
+    );
+
+    const gatedRule =
+      '@supports not (scrollbar-width:none){.base-ui-disable-scrollbar::-webkit-scrollbar{display:none}}';
+    const styles = Array.from(
+      document.querySelectorAll('style'),
+      (element) => element.textContent,
+    ).join('');
+
+    expect(screen.getByTestId('viewport')).toHaveClass('base-ui-disable-scrollbar');
+    expect(styles).toContain(`.base-ui-disable-scrollbar{scrollbar-width:none}${gatedRule}`);
+    expect(styles.replace(gatedRule, '')).not.toContain('::-webkit-scrollbar');
+  });
+
   it('does not use a presentational role on the focusable viewport', async () => {
     await render(
       <ScrollArea.Root>

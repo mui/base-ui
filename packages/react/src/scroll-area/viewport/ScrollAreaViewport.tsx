@@ -35,9 +35,9 @@ let scrollAreaOverflowVarsRegistered = false;
 function removeCSSVariableInheritance() {
   if (
     scrollAreaOverflowVarsRegistered ||
-    // With `inherits: false`, WebKit resolves `inherit` on a child element once and never
-    // updates it when the viewport's value changes, so the opt-in would freeze at its
-    // first value. `<ScrollArea.Content>` stops the inheritance there instead.
+    // With `inherits: false`, an element that opts in with `inherit` can keep a stale value in
+    // WebKit when the viewport's value changes. `<ScrollArea.Content>` stops the inheritance
+    // through a stylesheet rule instead (see `utils/styles`).
     // See https://bugs.webkit.org/show_bug.cgi?id=325900
     platform.engine.webkit
   ) {

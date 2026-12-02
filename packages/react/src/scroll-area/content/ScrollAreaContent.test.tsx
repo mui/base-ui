@@ -2,8 +2,14 @@ import * as React from 'react';
 import { expect, vi, describe, it } from 'vitest';
 import { ScrollArea } from '@base-ui/react/scroll-area';
 import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
-import { screen, waitFor } from '@mui/internal-test-utils';
+import { fireEvent, screen, waitFor } from '@mui/internal-test-utils';
 import { platform } from '@base-ui/utils/platform';
+
+const OVERFLOW_Y_START = '--scroll-area-overflow-y-start';
+
+function getScrollAreaStyles() {
+  return Array.from(document.querySelectorAll('style'), (element) => element.textContent).join('');
+}
 
 describe('<ScrollArea.Content />', () => {
   const { render } = createRenderer();
@@ -37,22 +43,107 @@ describe('<ScrollArea.Content />', () => {
     }
   });
 
-  it.skipIf(platform.engine.webkit)(
-    'does not declare the viewport overflow CSS variables outside WebKit',
-    async () => {
-      await render(
-        <ScrollArea.Root>
-          <ScrollArea.Viewport>
-            <ScrollArea.Content data-testid="content" />
+  it('renders the overflow CSS variable defaults that WebKit applies to the content', async () => {
+    await render(
+      <ScrollArea.Root>
+        <ScrollArea.Viewport>
+          <ScrollArea.Content data-testid="content" />
+        </ScrollArea.Viewport>
+      </ScrollArea.Root>,
+    );
+
+    expect(screen.getByTestId('content')).toHaveClass('base-ui-scroll-area-content');
+    expect(getScrollAreaStyles()).toContain(
+      '@supports (-webkit-backdrop-filter:none){@layer{.base-ui-scroll-area-content{' +
+        '--scroll-area-overflow-x-start:0px;--scroll-area-overflow-x-end:0px;' +
+        '--scroll-area-overflow-y-start:0px;--scroll-area-overflow-y-end:0px}}}',
+    );
+  });
+
+  // The defaults sit behind a WebKit-only `@supports` query, so their effect is only
+  // observable in a real WebKit browser.
+  describe.skipIf(!platform.engine.webkit)('overflow CSS variables in WebKit', () => {
+    function renderArea(contentProps?: ScrollArea.Content.Props) {
+      return (
+        <ScrollArea.Root style={{ width: 100, height: 100 }}>
+          <ScrollArea.Viewport data-testid="viewport" style={{ width: '100%', height: '100%' }}>
+            <div data-testid="sibling" />
+            <ScrollArea.Content {...contentProps}>
+              <div data-testid="descendant" style={{ height: 1000 }} />
+            </ScrollArea.Content>
           </ScrollArea.Viewport>
-        </ScrollArea.Root>,
+        </ScrollArea.Root>
+      );
+    }
+
+    async function scrollTo(scrollTop: number) {
+      const viewport = screen.getByTestId('viewport');
+
+      fireEvent.scroll(viewport, { target: { scrollTop } });
+
+      await waitFor(() => {
+        expect(viewport.style.getPropertyValue(OVERFLOW_Y_START)).toBe(`${scrollTop}px`);
+      });
+    }
+
+    function getOverflowYStart(testId: string) {
+      return getComputedStyle(screen.getByTestId(testId)).getPropertyValue(OVERFLOW_Y_START);
+    }
+
+    it('keeps the viewport overflow CSS variables out of the content subtree', async () => {
+      await render(renderArea());
+      await scrollTo(50);
+
+      // The variables still inherit outside the content element.
+      expect(getOverflowYStart('sibling')).toBe('50px');
+      expect(getOverflowYStart('descendant')).toBe('0px');
+    });
+
+    it('lets a stylesheet opt the content back in', async () => {
+      await render(
+        <React.Fragment>
+          <style>{`.opt-in{${OVERFLOW_Y_START}:inherit}`}</style>
+          {renderArea({ className: 'opt-in' })}
+        </React.Fragment>,
+      );
+      await scrollTo(50);
+
+      expect(getOverflowYStart('descendant')).toBe('50px');
+    });
+
+    it('follows an inline opt-in as it is added and removed', async () => {
+      const { rerender } = await render(renderArea());
+      await scrollTo(50);
+
+      expect(getOverflowYStart('descendant')).toBe('0px');
+
+      await rerender(
+        renderArea({ style: { [OVERFLOW_Y_START]: 'inherit' } as React.CSSProperties }),
       );
 
-      expect(
-        screen.getByTestId('content').style.getPropertyValue('--scroll-area-overflow-y-start'),
-      ).toBe('');
-    },
-  );
+      expect(getOverflowYStart('descendant')).toBe('50px');
+
+      await rerender(renderArea());
+      await scrollTo(75);
+
+      expect(getOverflowYStart('sibling')).toBe('75px');
+      expect(getOverflowYStart('descendant')).toBe('0px');
+    });
+
+    it('keeps the defaults when the rendered element changes', async () => {
+      const { rerender } = await render(renderArea());
+      await scrollTo(50);
+
+      expect(getOverflowYStart('descendant')).toBe('0px');
+
+      await rerender(renderArea({ render: <section /> }));
+      await scrollTo(75);
+
+      expect(screen.getByTestId('descendant').parentElement?.tagName).toBe('SECTION');
+      expect(getOverflowYStart('sibling')).toBe('75px');
+      expect(getOverflowYStart('descendant')).toBe('0px');
+    });
+  });
 
   it.skipIf(isJSDOM)('recomputes overflow when observed content resizes', async () => {
     const renderArea = (contentHeight: number) => (
