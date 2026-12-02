@@ -1,8 +1,9 @@
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
 import { describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils';
+import { act, fireEvent, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
 import { createRenderer, isJSDOM, waitSingleFrame } from '#test-utils';
+import { Combobox } from '../../combobox';
 import { Dialog } from '../../dialog';
 import { DirectionProvider } from '../../direction-provider';
 import { Menu } from '../../menu';
@@ -15,23 +16,8 @@ import type { Item } from '../grid/utils/test-utils';
 
 const { render } = createRenderer();
 
-function press(element: HTMLElement, key: string) {
-  fireEvent.keyDown(element, { key });
-}
-
-interface NestedItem {
-  id: string;
-  label: string;
-  children?: NestedItem[];
-}
-
-const NESTED_ITEMS: NestedItem[] = [
-  { id: '1', label: 'One' },
-  { id: '2', label: 'Two' },
-];
-
-function nestedRow(itemId: string): HTMLElement {
-  return screen.getByTestId(`item-${itemId}`);
+function press(element: Element, key: string, options?: object) {
+  fireEvent.keyDown(element, { key, ...options });
 }
 
 describe('<Tree.ControlProvider />', () => {
@@ -44,7 +30,7 @@ describe('<Tree.ControlProvider />', () => {
       <Tree.List aria-label="Files">
         {(item: Tree.DefaultItem) => (
           <Tree.Item itemId={item.id}>
-            <Tree.Cell>{item.label}</Tree.Cell>
+            <Tree.Summary>{item.label}</Tree.Summary>
           </Tree.Item>
         )}
       </Tree.List>
@@ -80,45 +66,27 @@ describe('<Tree.ControlProvider />', () => {
   });
 
   describe('roles and names', () => {
-    const items: Tree.DefaultItem[] = [
-      { id: 'documents', label: 'Documents', children: [{ id: 'resume', label: 'Resume' }] },
-      { id: 'music', label: 'Music' },
-    ];
-
-    it('renders a treegrid whose rows have a cell named from its content', async () => {
-      await render(
-        <Tree.ControlProvider>
-          <Tree.Root items={items} multiple="opt-in">
-            <Tree.List aria-label="Files">
-              {(item) => (
-                <Tree.Item itemId={item.id}>
-                  <Tree.Cell>
-                    <Tree.Checkbox />
-                    {item.label}
-                    <Tree.CellButton>Info</Tree.CellButton>
-                  </Tree.Cell>
-                </Tree.Item>
-              )}
-            </Tree.List>
-          </Tree.Root>
-        </Tree.ControlProvider>,
-      );
-
-      expect(screen.getByRole('treegrid', { name: 'Files' })).toBeInTheDocument();
-      expect(screen.getAllByRole('row')).toHaveLength(2);
-      expect(screen.getByRole('row', { name: 'Documents' })).toBeInTheDocument();
-      expect(screen.getAllByRole('gridcell')).toHaveLength(2);
-      // Keeps the visible text of its controls in its name (label in name).
-      expect(screen.getByRole('gridcell', { name: /Documents.*Info/ })).toBeInTheDocument();
-      // A single column that is always rendered needs no column metadata.
-      expect(screen.getAllByRole('gridcell')[0]).not.toHaveAttribute('aria-colindex');
-      expect(screen.queryByRole('treeitem')).toBeNull();
-    });
-
-    it('names the expansion trigger by its action and keeps it out of the controls', async () => {
+    it('renders a treegrid whose rows hold a row header and a cell per control', async () => {
       await render(<TestTree />);
 
-      // Without the item's name, which the cell's own name already includes.
+      expect(screen.getByRole('treegrid', { name: 'Files' })).toBeInTheDocument();
+      expect(screen.queryByRole('treeitem')).toBeNull();
+      const row = screen.getByRole('row', { name: 'Documents' });
+      // The checkbox is hidden from assistive technology, so the row owns only its cells.
+      expect(
+        Array.from(row.children, (child) => child.getAttribute('role') ?? child.ariaHidden),
+      ).toEqual(['true', 'rowheader', 'gridcell', 'gridcell']);
+      // The cells take their name from their content (label in name).
+      expect(screen.getAllByRole('rowheader')[0]).toHaveAccessibleName('Documents');
+      expect(screen.getAllByRole('gridcell', { name: 'Edit' })).toHaveLength(2);
+      // The columns are always rendered, so they need no column metadata.
+      expect(screen.getAllByRole('gridcell')[0]).not.toHaveAttribute('aria-colindex');
+    });
+
+    it('names the expansion trigger by its action and keeps it out of the tab order', async () => {
+      await render(<TestTree />);
+
+      // Without the item's name, which the row header already includes.
       const trigger = screen.getByRole('button', { name: 'Expand' });
       expect(trigger).toHaveAttribute('tabindex', '-1');
 
@@ -130,14 +98,14 @@ describe('<Tree.ControlProvider />', () => {
       expect(screen.getByTestId('row-documents')).toHaveAttribute('aria-expanded', 'true');
     });
 
-    it('lets aria-label replace the built-in control names', async () => {
+    it('lets aria-label replace the name of the expansion trigger', async () => {
       await render(
         <Tree.ControlProvider>
-          <Tree.Root items={ITEMS} multiple="opt-in">
+          <Tree.Root items={ITEMS}>
             <Tree.List aria-label="Files">
               {(item) => (
                 <Tree.Item itemId={item.id}>
-                  <Tree.Cell>
+                  <Tree.Summary>
                     <Tree.ItemExpansionTrigger
                       render={(props, state) => (
                         <button
@@ -147,7 +115,7 @@ describe('<Tree.ControlProvider />', () => {
                       )}
                     />
                     {item.label}
-                  </Tree.Cell>
+                  </Tree.Summary>
                 </Tree.Item>
               )}
             </Tree.List>
@@ -165,27 +133,13 @@ describe('<Tree.ControlProvider />', () => {
       function Example({ label }: { label: string }) {
         return (
           <Tree.ControlProvider>
-            <Tree.Root
-              items={[
-                {
-                  id: 'documents',
-                  label,
-                  children: [{ id: 'child', label: 'Child' }],
-                },
-              ]}
-              multiple="opt-in"
-            >
+            <Tree.Root items={[{ id: 'documents', label }]}>
               <Tree.List>
-                {(item: Item) =>
-                  item.id === 'documents' ? (
-                    <Tree.Item itemId="documents">
-                      <Tree.Cell>
-                        <Tree.ItemExpansionTrigger />
-                        {item.label}
-                      </Tree.Cell>
-                    </Tree.Item>
-                  ) : null
-                }
+                {(item: Item) => (
+                  <Tree.Item itemId={item.id}>
+                    <Tree.Summary>{item.label}</Tree.Summary>
+                  </Tree.Item>
+                )}
               </Tree.List>
             </Tree.Root>
           </Tree.ControlProvider>
@@ -197,6 +151,82 @@ describe('<Tree.ControlProvider />', () => {
 
       await rerender(<Example label="Docs" />);
       expect(screen.getByRole('row')).toHaveAccessibleName('Docs');
+    });
+  });
+
+  describe('columns', () => {
+    function GroupedTree(props: { controls: number }) {
+      const groups = [
+        { label: 'Folders', items: [ITEMS[0]] },
+        { label: 'Files', items: [ITEMS[1]] },
+      ];
+      return (
+        <Tree.ControlProvider>
+          <Tree.Root
+            items={Tree.createItems(groups, {
+              getId: (item) => item.id,
+              getLabel: (item) => item.label,
+              getChildren: (item) => item.children,
+            })}
+          >
+            <Tree.List aria-label="Files">
+              {groups.map((group) => (
+                <Tree.Group key={group.label} items={group.items}>
+                  <Tree.GroupLabel>{group.label}</Tree.GroupLabel>
+                  {group.items.map((item) => (
+                    <Tree.Item key={item.id} itemId={item.id}>
+                      <Tree.Summary>{item.label}</Tree.Summary>
+                      {Array.from({ length: item.id === 'music' ? props.controls : 1 }, (_, i) => (
+                        <Tree.Control key={i}>
+                          <button type="button">Action {i}</button>
+                        </Tree.Control>
+                      ))}
+                    </Tree.Item>
+                  ))}
+                </Tree.Group>
+              ))}
+            </Tree.List>
+          </Tree.Root>
+        </Tree.ControlProvider>
+      );
+    }
+
+    it('spans the group labels across the most cells a row has', async () => {
+      const { setProps } = await render(<GroupedTree controls={2} />);
+      const label = screen.getByRole('rowheader', { name: 'Files' });
+      expect(label).toHaveAttribute('aria-colspan', '3');
+
+      await setProps({ controls: 1 });
+      expect(label).toHaveAttribute('aria-colspan', '2');
+
+      await setProps({ controls: 3 });
+      expect(label).toHaveAttribute('aria-colspan', '4');
+    });
+
+    it('leaves the span out while the rows have a single cell', async () => {
+      await render(
+        <Tree.ControlProvider>
+          <Tree.Root
+            items={Tree.createItems([{ label: 'Files', items: FLAT_ITEMS }], {
+              getId: (item) => item.id,
+              getLabel: (item) => item.label,
+            })}
+          >
+            <Tree.List aria-label="Files">
+              <Tree.Group items={FLAT_ITEMS}>
+                <Tree.GroupLabel>Files</Tree.GroupLabel>
+                {FLAT_ITEMS.map((item) => (
+                  <Tree.Item key={item.id} itemId={item.id}>
+                    <Tree.Summary>{item.label}</Tree.Summary>
+                  </Tree.Item>
+                ))}
+              </Tree.Group>
+            </Tree.List>
+          </Tree.Root>
+        </Tree.ControlProvider>,
+      );
+
+      expect(screen.getByRole('rowheader', { name: 'Files' })).not.toHaveAttribute('aria-colspan');
     });
   });
 
@@ -251,12 +281,12 @@ describe('<Tree.ControlProvider />', () => {
               <Tree.List>
                 {(item: Item) => (
                   <Tree.Item itemId={item.id} data-testid={`reason-row-${item.id}`}>
-                    <Tree.Cell>
-                      {item.label}
+                    <Tree.Summary>{item.label}</Tree.Summary>
+                    <Tree.Control>
                       <button type="button" disabled data-testid={`disabled-${item.id}`}>
                         Disabled action
                       </button>
-                    </Tree.Cell>
+                    </Tree.Control>
                   </Tree.Item>
                 )}
               </Tree.List>
@@ -290,10 +320,11 @@ describe('<Tree.ControlProvider />', () => {
       expect(lastAction).toHaveFocus();
     });
 
-    it('expands, then moves through the controls without wrapping', async () => {
+    it('expands, then moves through the cells without wrapping', async () => {
       await render(<TestTree />);
 
       const row = screen.getByTestId('row-documents');
+      const summary = screen.getByTestId('summary-documents');
       const edit = screen.getByTestId('edit-documents');
       const action = screen.getByTestId('action-documents');
 
@@ -303,6 +334,9 @@ describe('<Tree.ControlProvider />', () => {
       expect(row).toHaveFocus();
 
       press(row, 'ArrowRight');
+      expect(summary).toHaveFocus();
+
+      press(summary, 'ArrowRight');
       expect(edit).toHaveFocus();
 
       press(edit, 'ArrowRight');
@@ -315,6 +349,9 @@ describe('<Tree.ControlProvider />', () => {
       expect(edit).toHaveFocus();
 
       press(edit, 'ArrowLeft');
+      expect(summary).toHaveFocus();
+
+      press(summary, 'ArrowLeft');
       expect(row).toHaveFocus();
 
       press(row, 'ArrowLeft');
@@ -322,7 +359,7 @@ describe('<Tree.ControlProvider />', () => {
       expect(row).toHaveFocus();
     });
 
-    it('does not enter the controls with the backward arrow on a root row', async () => {
+    it('does not enter the cells with the backward arrow on a root row', async () => {
       await render(<TestTree />);
 
       const row = screen.getByTestId('row-music');
@@ -348,30 +385,201 @@ describe('<Tree.ControlProvider />', () => {
       expect(edit).toHaveFocus();
     });
 
-    it('moves to another row with vertical arrows from a control', async () => {
+    it.each([
+      { name: 'a control', path: ['summary-music', 'edit-music', 'action-music'] },
+      { name: 'a row header', path: ['summary-music'] },
+    ])('moves to the same column of another row from $name', async ({ path }) => {
       await render(<TestTree />);
 
-      const action = screen.getByTestId('action-documents');
-      act(() => action.focus());
-      press(action, 'ArrowDown');
+      let current = screen.getByTestId('row-music');
+      act(() => current.focus());
+      for (const testId of path) {
+        press(current, 'ArrowRight');
+        current = screen.getByTestId(testId);
+        expect(current).toHaveFocus();
+      }
+      const above = screen.getByTestId(path.at(-1)!.replace('music', 'documents'));
 
+      press(current, 'ArrowUp');
+      expect(above).toHaveFocus();
+
+      press(above, 'ArrowDown');
+      expect(current).toHaveFocus();
+    });
+
+    it('moves the selection with the cell to another row with multiple="opt-in"', async () => {
+      await render(
+        <Tree.ControlProvider>
+          <Tree.Root items={FLAT_ITEMS} multiple="opt-in">
+            <Tree.List aria-label="Files">
+              {(item: Item) => (
+                <Tree.Item itemId={item.id} data-testid={`row-${item.id}`}>
+                  <Tree.Summary>{item.label}</Tree.Summary>
+                  <Tree.Control>
+                    <button type="button" data-testid={`edit-${item.id}`}>
+                      Edit
+                    </button>
+                  </Tree.Control>
+                </Tree.Item>
+              )}
+            </Tree.List>
+          </Tree.Root>
+        </Tree.ControlProvider>,
+      );
+
+      const edit = screen.getByTestId('edit-documents');
+      act(() => edit.focus());
+      expect(screen.getByTestId('row-music')).toHaveAttribute('aria-selected', 'false');
+      press(edit, 'ArrowDown');
+
+      expect(screen.getByTestId('edit-music')).toHaveFocus();
+      expect(screen.getByTestId('row-music')).toHaveAttribute('aria-selected', 'true');
+    });
+
+    it('ends the typeahead search when it moves to another row in the column', async () => {
+      await render(
+        <Tree.ControlProvider>
+          <Tree.Root items={FLAT_ITEMS}>
+            <Tree.List aria-label="Files">
+              {(item: Item) => (
+                <Tree.Item itemId={item.id} data-testid={`row-${item.id}`}>
+                  <Tree.Summary data-testid={`summary-${item.id}`}>{item.label}</Tree.Summary>
+                  <Tree.Control>
+                    <button type="button">Edit</button>
+                  </Tree.Control>
+                </Tree.Item>
+              )}
+            </Tree.List>
+          </Tree.Root>
+        </Tree.ControlProvider>,
+      );
+
+      const row = screen.getByTestId('row-documents');
+      act(() => row.focus());
+      // Typing starts a search, which a Space typed next continues instead of selecting.
+      press(row, 'm');
       expect(screen.getByTestId('row-music')).toHaveFocus();
+      press(screen.getByTestId('row-music'), 'ArrowRight');
+      expect(screen.getByTestId('summary-music')).toHaveFocus();
+
+      press(screen.getByTestId('summary-music'), 'ArrowUp');
+      expect(screen.getByTestId('summary-documents')).toHaveFocus();
+
+      press(screen.getByTestId('summary-documents'), ' ');
+      expect(row).toHaveAttribute('aria-selected', 'true');
     });
 
-    it('moves to the first and last control with Home and End', async () => {
-      await render(<TestTree />);
+    describe('in rows with different cells', () => {
+      const items: Item[] = [
+        { id: 'a', label: 'A' },
+        { id: 'b', label: 'B' },
+        { id: 'c', label: 'C', disabled: true },
+        { id: 'd', label: 'D' },
+      ];
+      // A has 2 controls, B 1, C 2 but is disabled, D 2, of which the first can't take focus.
+      function ColumnTree(props: { itemFocusableWhenDisabled?: boolean }) {
+        return (
+          <Tree.ControlProvider>
+            <Tree.Root items={items} itemFocusableWhenDisabled={props.itemFocusableWhenDisabled}>
+              <Tree.List aria-label="Files">
+                {(item: Item) => (
+                  <Tree.Item itemId={item.id} data-testid={`row-${item.id}`}>
+                    <Tree.Summary data-testid={`summary-${item.id}`}>{item.label}</Tree.Summary>
+                    <Tree.Control data-testid={`first-cell-${item.id}`}>
+                      <button
+                        type="button"
+                        disabled={item.id === 'd'}
+                        data-testid={`first-${item.id}`}
+                      >
+                        First
+                      </button>
+                    </Tree.Control>
+                    {item.id === 'b' ? null : (
+                      <Tree.Control>
+                        <button type="button" data-testid={`second-${item.id}`}>
+                          Second
+                        </button>
+                      </Tree.Control>
+                    )}
+                  </Tree.Item>
+                )}
+              </Tree.List>
+            </Tree.Root>
+          </Tree.ControlProvider>
+        );
+      }
 
-      const edit = screen.getByTestId('edit-music');
-      const action = screen.getByTestId('action-music');
-      act(() => action.focus());
-      press(action, 'Home');
-      expect(edit).toHaveFocus();
+      it('moves to the row when the next row has no cell in the column', async () => {
+        await render(<ColumnTree />);
 
-      press(edit, 'End');
-      expect(action).toHaveFocus();
+        const second = screen.getByTestId('second-a');
+        act(() => second.focus());
+        press(second, 'ArrowDown');
+
+        expect(screen.getByTestId('row-b')).toHaveFocus();
+      });
+
+      it('skips the rows of disabled items that cannot be focused', async () => {
+        await render(<ColumnTree itemFocusableWhenDisabled={false} />);
+
+        const second = screen.getByTestId('second-a');
+        act(() => second.focus());
+        press(second, 'End', { ctrlKey: true });
+        expect(screen.getByTestId('second-d')).toHaveFocus();
+
+        const first = screen.getByTestId('first-b');
+        act(() => first.focus());
+        press(first, 'ArrowDown');
+        // C is disabled, so the column move lands on D, whose control is disabled: its cell.
+        expect(screen.getByTestId('first-cell-d')).toHaveFocus();
+      });
+
+      it('moves to the row of a disabled item that can be focused', async () => {
+        await render(<ColumnTree />);
+
+        const first = screen.getByTestId('first-b');
+        act(() => first.focus());
+        press(first, 'ArrowDown');
+
+        const row = screen.getByTestId('row-c');
+        expect(row).toHaveFocus();
+        // A disabled row has no stops.
+        press(row, 'ArrowRight');
+        expect(row).toHaveFocus();
+      });
+
+      it('moves to the same column of the first and last rows with Ctrl+Home and Ctrl+End', async () => {
+        await render(<ColumnTree />);
+
+        const summary = screen.getByTestId('summary-b');
+        const row = screen.getByTestId('row-b');
+        act(() => row.focus());
+        press(row, 'ArrowRight');
+        expect(summary).toHaveFocus();
+
+        press(summary, 'End', { ctrlKey: true });
+        const last = screen.getByTestId('summary-d');
+        expect(last).toHaveFocus();
+
+        press(last, 'Home', { metaKey: true });
+        expect(screen.getByTestId('summary-a')).toHaveFocus();
+      });
+
+      it('moves to the first and last cell of the row with Home and End', async () => {
+        await render(<ColumnTree />);
+
+        const second = screen.getByTestId('second-a');
+        act(() => second.focus());
+        press(second, 'Home');
+        const summary = screen.getByTestId('summary-a');
+        expect(summary).toHaveFocus();
+
+        press(summary, 'End');
+        expect(second).toHaveFocus();
+      });
     });
 
-    it('keeps typeahead and selection on the row', async () => {
+    it('keeps typeahead and selection on the row from a control', async () => {
       await render(<TestTree />);
 
       const action = screen.getByTestId('action-documents');
@@ -381,6 +589,27 @@ describe('<Tree.ControlProvider />', () => {
 
       expect(action).toHaveFocus();
       expect(screen.getByTestId('row-documents')).toHaveAttribute('aria-selected', 'false');
+    });
+
+    it.each([
+      { name: 'Space selects', key: ' ', expanded: 'true', selected: 'true' },
+      { name: 'Enter collapses', key: 'Enter', expanded: 'false', selected: 'false' },
+    ])('acts on the row from a row header: $name it', async ({ key, expanded, selected }) => {
+      await render(<TestTree />);
+
+      const row = screen.getByTestId('row-documents');
+      const summary = screen.getByTestId('summary-documents');
+      act(() => row.focus());
+      press(row, 'ArrowRight');
+      press(row, 'ArrowRight');
+      expect(summary).toHaveFocus();
+      expect(row).toHaveAttribute('aria-expanded', 'true');
+      expect(row).toHaveAttribute('aria-selected', 'false');
+
+      expect(fireEvent.keyDown(summary, { key })).toBe(false);
+
+      expect(row).toHaveAttribute('aria-expanded', expanded);
+      expect(row).toHaveAttribute('aria-selected', selected);
     });
 
     it('returns to the row with Escape', async () => {
@@ -400,7 +629,11 @@ describe('<Tree.ControlProvider />', () => {
           <Dialog.Portal>
             <Dialog.Popup>
               <SingleRowTree>
-                <Tree.CellButton data-testid="action">Action</Tree.CellButton>
+                <Tree.Control>
+                  <button type="button" data-testid="action">
+                    Action
+                  </button>
+                </Tree.Control>
               </SingleRowTree>
             </Dialog.Popup>
           </Dialog.Portal>
@@ -423,16 +656,19 @@ describe('<Tree.ControlProvider />', () => {
     it('leaves Escape to a control that handles it', async () => {
       await render(
         <SingleRowTree>
-          <Tree.CellButton
-            data-testid="action"
-            onKeyDown={(event) => {
-              if (event.key === 'Escape') {
-                event.preventDefault();
-              }
-            }}
-          >
-            Close
-          </Tree.CellButton>
+          <Tree.Control>
+            <button
+              type="button"
+              data-testid="action"
+              onKeyDown={(event) => {
+                if (event.key === 'Escape') {
+                  event.preventDefault();
+                }
+              }}
+            >
+              Close
+            </button>
+          </Tree.Control>
         </SingleRowTree>,
       );
 
@@ -443,52 +679,66 @@ describe('<Tree.ControlProvider />', () => {
       expect(action).toHaveFocus();
     });
 
-    it('skips disabled and hidden controls', async () => {
+    it('focuses the cell of a control that cannot take focus, and skips hidden cells', async () => {
+      // The control hidden from assistive technology isn't one.
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
       await render(
         <SingleRowTree>
-          <fieldset disabled>
-            <Tree.CellButton data-testid="fieldset-disabled">Disabled</Tree.CellButton>
-          </fieldset>
-          <span hidden>
-            <Tree.CellButton>Hidden</Tree.CellButton>
-          </span>
-          <span aria-hidden="true">
-            <Tree.CellButton>ARIA hidden</Tree.CellButton>
-          </span>
-          <span ref={(element) => element?.setAttribute('inert', '')}>
-            <Tree.CellButton>Inert</Tree.CellButton>
-          </span>
-          <Tree.CellButton data-testid="action">Action</Tree.CellButton>
+          <Tree.Control data-testid="disabled-cell">
+            <fieldset disabled>
+              <button type="button">Disabled</button>
+            </fieldset>
+          </Tree.Control>
+          <Tree.Control hidden>
+            <button type="button">Hidden</button>
+          </Tree.Control>
+          <Tree.Control data-testid="aria-hidden-cell">
+            <span aria-hidden="true">
+              <button type="button">ARIA hidden</button>
+            </span>
+          </Tree.Control>
+          <Tree.Control>
+            <button type="button" data-testid="action">
+              Action
+            </button>
+          </Tree.Control>
         </SingleRowTree>,
       );
 
       const row = screen.getByTestId('row-documents');
       act(() => row.focus());
-      press(row, 'ArrowRight');
-
-      expect(screen.getByTestId('action')).toHaveFocus();
+      let current = row;
+      for (const testId of ['summary-documents', 'disabled-cell', 'aria-hidden-cell', 'action']) {
+        press(current, 'ArrowRight');
+        current = screen.getByTestId(testId);
+        expect(current).toHaveFocus();
+      }
+      await waitSingleFrame();
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining('A <Tree.Control> holds no element that can take focus.'),
+      );
     });
 
-    it('reaches a visible control inside a hidden ancestor', async () => {
+    it('reaches a visible control inside a hidden cell', async () => {
       await render(
         <SingleRowTree>
-          <span style={{ visibility: 'hidden' }}>
-            <Tree.CellButton data-testid="hidden">Hidden</Tree.CellButton>
-            <Tree.CellButton style={{ visibility: 'visible' }} data-testid="visible">
+          <Tree.Control style={{ visibility: 'hidden' }}>
+            <button type="button" style={{ visibility: 'visible' }} data-testid="visible">
               Visible
-            </Tree.CellButton>
-          </span>
+            </button>
+          </Tree.Control>
         </SingleRowTree>,
       );
 
       const row = screen.getByTestId('row-documents');
       act(() => row.focus());
       press(row, 'ArrowRight');
+      press(screen.getByTestId('summary-documents'), 'ArrowRight');
 
       expect(screen.getByTestId('visible')).toHaveFocus();
     });
 
-    it('follows slot assignment to order controls in a shadow root', async () => {
+    it('follows slot assignment to order cells in a shadow root', async () => {
       function ReversedSlots(props: { children: React.ReactNode }) {
         const setHost = React.useCallback((host: HTMLSpanElement | null) => {
           if (host == null || host.shadowRoot != null) {
@@ -507,41 +757,55 @@ describe('<Tree.ControlProvider />', () => {
       await render(
         <SingleRowTree>
           <ReversedSlots>
-            <Tree.CellButton slot="first" data-testid="first">
-              First
-            </Tree.CellButton>
-            <Tree.CellButton slot="second" data-testid="second">
-              Second
-            </Tree.CellButton>
+            <Tree.Control slot="first">
+              <button type="button" data-testid="first">
+                First
+              </button>
+            </Tree.Control>
+            <Tree.Control slot="second">
+              <button type="button" data-testid="second">
+                Second
+              </button>
+            </Tree.Control>
           </ReversedSlots>
         </SingleRowTree>,
       );
 
-      const row = screen.getByTestId('row-documents');
-      act(() => row.focus());
-      press(row, 'ArrowRight');
+      const summary = screen.getByTestId('summary-documents');
+      act(() => screen.getByTestId('row-documents').focus());
+      press(screen.getByTestId('row-documents'), 'ArrowRight');
+      expect(summary).toHaveFocus();
+      press(summary, 'ArrowRight');
       expect(screen.getByTestId('second')).toHaveFocus();
 
       press(screen.getByTestId('second'), 'ArrowRight');
       expect(screen.getByTestId('first')).toHaveFocus();
     });
 
-    it('leaves unregistered focusable elements out of the navigation', async () => {
+    it('leaves focusable elements outside the cells and the link out of the navigation', async () => {
       await render(
-        <SingleRowTree>
-          <button type="button" data-testid="plain">
-            Plain
-          </button>
-          <Tree.CellButton data-testid="action">Action</Tree.CellButton>
+        <SingleRowTree
+          summary={
+            <button type="button" data-testid="in-summary">
+              Info
+            </button>
+          }
+        >
+          <Tree.Control>
+            <button type="button" data-testid="action">
+              Action
+            </button>
+          </Tree.Control>
         </SingleRowTree>,
       );
 
       const row = screen.getByTestId('row-documents');
       act(() => row.focus());
       press(row, 'ArrowRight');
+      press(screen.getByTestId('summary-documents'), 'ArrowRight');
       expect(screen.getByTestId('action')).toHaveFocus();
 
-      const plain = screen.getByTestId('plain');
+      const plain = screen.getByTestId('in-summary');
       act(() => plain.focus());
       expect(fireEvent.keyDown(plain, { key: 'ArrowDown' })).toBe(true);
       expect(fireEvent.keyDown(plain, { key: 'Escape' })).toBe(true);
@@ -554,8 +818,15 @@ describe('<Tree.ControlProvider />', () => {
       const row = screen.getByTestId('row-music');
       act(() => row.focus());
       press(row, 'ArrowLeft');
+      const summary = screen.getByTestId('summary-music');
+      expect(summary).toHaveFocus();
 
-      expect(screen.getByTestId('edit-music')).toHaveFocus();
+      press(summary, 'ArrowLeft');
+      const edit = screen.getByTestId('edit-music');
+      expect(edit).toHaveFocus();
+
+      press(edit, 'ArrowRight');
+      expect(summary).toHaveFocus();
     });
 
     it.skipIf(isJSDOM).each(['ltr', 'rtl'] as const)(
@@ -563,16 +834,17 @@ describe('<Tree.ControlProvider />', () => {
       async (direction) => {
         function renderRow(item: Item) {
           return (
-            <Tree.Item itemId={item.id} data-testid={`row-${item.id}`} style={{ width: 600 }}>
-              <Tree.Cell style={{ display: 'flex', height: 28 }}>
-                {item.label}
-                <Tree.CellButton
-                  data-testid={`action-${item.id}`}
-                  style={{ marginInlineStart: 'auto' }}
-                >
+            <Tree.Item
+              itemId={item.id}
+              data-testid={`row-${item.id}`}
+              style={{ width: 600, display: 'flex', height: 28 }}
+            >
+              <Tree.Summary>{item.label}</Tree.Summary>
+              <Tree.Control style={{ marginInlineStart: 'auto' }}>
+                <button type="button" data-testid={`action-${item.id}`}>
                   Info
-                </Tree.CellButton>
-              </Tree.Cell>
+                </button>
+              </Tree.Control>
             </Tree.Item>
           );
         }
@@ -593,9 +865,13 @@ describe('<Tree.ControlProvider />', () => {
         const scroller = screen.getByTestId('scroller');
         const row = screen.getByTestId('row-documents');
         const action = screen.getByTestId('action-documents');
+        act(() => action.focus());
         act(() => row.focus());
+        scroller.scrollLeft = 0;
         const scrollTop = scroller.scrollTop;
-        press(row, direction === 'rtl' ? 'ArrowLeft' : 'ArrowRight');
+        const forward = direction === 'rtl' ? 'ArrowLeft' : 'ArrowRight';
+        press(row, forward);
+        press(row.querySelector('[role="rowheader"]')!, forward);
 
         expect(action).toHaveFocus();
         const scrollerRect = scroller.getBoundingClientRect();
@@ -603,55 +879,6 @@ describe('<Tree.ControlProvider />', () => {
         expect(actionRect.left).toBeGreaterThanOrEqual(scrollerRect.left);
         expect(actionRect.right).toBeLessThanOrEqual(scrollerRect.left + scroller.clientWidth + 1);
         expect(scroller.scrollTop).toBe(scrollTop);
-      },
-    );
-
-    it.skipIf(isJSDOM)(
-      'scrolls a control into view in a container that only scrolls horizontally',
-      async () => {
-        await render(
-          <Tree.ControlProvider>
-            <Tree.Root items={FLAT_ITEMS}>
-              <div
-                data-testid="scroller"
-                style={{ width: 200, overflowX: 'auto', overflowY: 'hidden' }}
-              >
-                <Tree.List aria-label="Files">
-                  {(item: Item) => (
-                    <Tree.Item
-                      itemId={item.id}
-                      data-testid={`row-${item.id}`}
-                      style={{ width: 600 }}
-                    >
-                      <Tree.Cell style={{ display: 'flex', height: 28 }}>
-                        {item.label}
-                        <Tree.CellButton
-                          data-testid={`action-${item.id}`}
-                          style={{ marginInlineStart: 'auto' }}
-                        >
-                          Info
-                        </Tree.CellButton>
-                      </Tree.Cell>
-                    </Tree.Item>
-                  )}
-                </Tree.List>
-              </div>
-            </Tree.Root>
-          </Tree.ControlProvider>,
-        );
-
-        const scroller = screen.getByTestId('scroller');
-        const row = screen.getByTestId('row-documents');
-        act(() => row.focus());
-        expect(scroller.scrollLeft).toBe(0);
-        press(row, 'ArrowRight');
-
-        const action = screen.getByTestId('action-documents');
-        expect(action).toHaveFocus();
-        const scrollerRect = scroller.getBoundingClientRect();
-        expect(action.getBoundingClientRect().right).toBeLessThanOrEqual(
-          scrollerRect.left + scroller.clientWidth + 1,
-        );
       },
     );
 
@@ -674,11 +901,17 @@ describe('<Tree.ControlProvider />', () => {
               <div data-testid="scroller" style={{ height: 100, overflow: 'auto' }}>
                 <Tree.List aria-label="Files">
                   {(item: Item) => (
-                    <Tree.Item itemId={item.id} data-testid={`row-${item.id}`}>
-                      <Tree.Cell style={{ display: 'flex', height: 28 }}>
-                        {item.label}
-                        <Tree.CellButton data-testid={`action-${item.id}`}>Info</Tree.CellButton>
-                      </Tree.Cell>
+                    <Tree.Item
+                      itemId={item.id}
+                      data-testid={`row-${item.id}`}
+                      style={{ display: 'flex', height: 28 }}
+                    >
+                      <Tree.Summary data-testid={`summary-${item.id}`}>{item.label}</Tree.Summary>
+                      <Tree.Control>
+                        <button type="button" data-testid={`action-${item.id}`}>
+                          Info
+                        </button>
+                      </Tree.Control>
                     </Tree.Item>
                   )}
                 </Tree.List>
@@ -695,29 +928,35 @@ describe('<Tree.ControlProvider />', () => {
         expect(isInScrollport(element, scroller)).toBe(false);
       }
 
-      it('scrolls the control reached with Arrow Right into view', async () => {
+      it('scrolls the cell reached with Arrow Right into view', async () => {
         const { scroller, row } = await renderScrolledAwayGrid();
         act(() => row.focus());
         scrollAway(row, scroller);
 
         press(row, 'ArrowRight');
 
-        const action = screen.getByTestId('action-file-0');
-        expect(action).toHaveFocus();
-        expect(isInScrollport(action, scroller)).toBe(true);
+        const summary = screen.getByTestId('summary-file-0');
+        expect(summary).toHaveFocus();
+        expect(isInScrollport(summary, scroller)).toBe(true);
       });
 
-      it.each([{ key: 'ArrowLeft' }, { key: 'Escape' }])(
-        'scrolls the row into view when $key moves focus back to it from a control',
-        async ({ key }) => {
+      it.each([
+        { key: 'ArrowLeft', path: ['summary-file-0'] },
+        { key: 'Escape', path: ['summary-file-0', 'action-file-0'] },
+      ])(
+        'scrolls the row into view when $key moves focus back to it from a cell',
+        async ({ key, path }) => {
           const { scroller, row } = await renderScrolledAwayGrid();
-          act(() => row.focus());
-          press(row, 'ArrowRight');
-          const action = screen.getByTestId('action-file-0');
-          expect(action).toHaveFocus();
-          scrollAway(action, scroller);
+          let current = row;
+          act(() => current.focus());
+          for (const testId of path) {
+            press(current, 'ArrowRight');
+            current = screen.getByTestId(testId);
+            expect(current).toHaveFocus();
+          }
+          scrollAway(current, scroller);
 
-          press(action, key);
+          press(current, key);
 
           expect(row).toHaveFocus();
           expect(isInScrollport(row, scroller)).toBe(true);
@@ -725,7 +964,7 @@ describe('<Tree.ControlProvider />', () => {
       );
     });
 
-    it.each(['row', 'button'] as const)(
+    it.each(['row', 'control cell'] as const)(
       'does not navigate when a %s keydown handler prevents the Base UI handler',
       async (part) => {
         const preventArrowDown = (
@@ -737,24 +976,17 @@ describe('<Tree.ControlProvider />', () => {
         };
         await render(
           <Tree.ControlProvider>
-            <Tree.Root
-              items={[
-                { id: 'a', label: 'A' },
-                { id: 'b', label: 'B' },
-              ]}
-            >
+            <Tree.Root items={FLAT_ITEMS}>
               <Tree.List>
                 {(item: TreeDefaultItem) => (
                   <Tree.Item
                     itemId={item.id}
                     onKeyDown={part === 'row' ? preventArrowDown : undefined}
                   >
-                    <Tree.Cell>
-                      {item.label}
-                      <Tree.CellButton onKeyDown={part === 'button' ? preventArrowDown : undefined}>
-                        Open {item.label}
-                      </Tree.CellButton>
-                    </Tree.Cell>
+                    <Tree.Summary>{item.label}</Tree.Summary>
+                    <Tree.Control onKeyDown={part === 'row' ? undefined : preventArrowDown}>
+                      <button type="button">Open {item.label}</button>
+                    </Tree.Control>
                   </Tree.Item>
                 )}
               </Tree.List>
@@ -762,14 +994,14 @@ describe('<Tree.ControlProvider />', () => {
           </Tree.ControlProvider>,
         );
 
-        const focused =
+        const target =
           part === 'row'
-            ? screen.getByRole('row', { name: 'A' })
-            : screen.getByRole('button', { name: 'Open A' });
-        act(() => focused.focus());
-        fireEvent.keyDown(focused, { key: 'ArrowDown' });
+            ? screen.getByRole('row', { name: 'Documents' })
+            : screen.getByRole('button', { name: 'Open Documents' });
+        act(() => target.focus());
+        fireEvent.keyDown(target, { key: 'ArrowDown' });
 
-        expect(focused).toHaveFocus();
+        expect(target).toHaveFocus();
       },
     );
   });
@@ -784,11 +1016,18 @@ describe('<Tree.ControlProvider />', () => {
               <Tree.List aria-label="Files">
                 {(item: Item) => (
                   <Tree.Item itemId={item.id} data-testid={`tab-row-${item.id}`}>
-                    <Tree.Cell>
-                      <Tree.CellButton data-testid={`tab-edit-${item.id}`}>Edit</Tree.CellButton>
-                      <Tree.CellButton data-testid={`tab-action-${item.id}`}>Info</Tree.CellButton>
-                      {props.children}
-                    </Tree.Cell>
+                    <Tree.Summary>{item.label}</Tree.Summary>
+                    <Tree.Control>
+                      <button type="button" data-testid={`tab-edit-${item.id}`}>
+                        Edit
+                      </button>
+                    </Tree.Control>
+                    <Tree.Control>
+                      <button type="button" data-testid={`tab-action-${item.id}`}>
+                        Info
+                      </button>
+                    </Tree.Control>
+                    {props.children}
                   </Tree.Item>
                 )}
               </Tree.List>
@@ -841,6 +1080,7 @@ describe('<Tree.ControlProvider />', () => {
 
       expect(screen.getByTestId('tab-row-music')).toHaveAttribute('tabindex', '0');
       expect(screen.getByTestId('tab-row-documents')).toHaveAttribute('tabindex', '-1');
+      expect(screen.getByTestId('tab-action-documents')).toHaveAttribute('tabindex', '-1');
 
       act(() => screen.getByRole('button', { name: 'Before' }).focus());
       await user.tab();
@@ -848,21 +1088,51 @@ describe('<Tree.ControlProvider />', () => {
     });
 
     it('lets a control leave the tab sequence with tabIndex={-1}', async () => {
-      await render(
-        <SingleRowTree>
-          <Tree.CellButton tabIndex={-1} data-testid="action">
-            Action
-          </Tree.CellButton>
-        </SingleRowTree>,
+      const { user } = await render(
+        <TabTree>
+          <Tree.Control>
+            <button type="button" tabIndex={-1} data-testid="opted-out">
+              Opted out
+            </button>
+          </Tree.Control>
+        </TabTree>,
       );
 
-      const action = screen.getByTestId('action');
-      expect(action).toHaveAttribute('tabindex', '-1');
+      // The first one is in the row with the tab stop.
+      const [documentsOptedOut] = screen.getAllByTestId('opted-out');
+      expect(screen.getByTestId('tab-action-documents')).toHaveAttribute('tabindex', '0');
+      expect(documentsOptedOut).toHaveAttribute('tabindex', '-1');
 
-      const row = screen.getByTestId('row-documents');
-      act(() => row.focus());
-      press(row, 'ArrowRight');
-      expect(action).toHaveFocus();
+      act(() => screen.getByTestId('tab-action-documents').focus());
+      await user.tab();
+      expect(screen.getByRole('button', { name: 'After' })).toHaveFocus();
+
+      // The arrows still reach it.
+      const action = screen.getByTestId('tab-action-documents');
+      act(() => action.focus());
+      press(action, 'ArrowRight');
+      expect(documentsOptedOut).toHaveFocus();
+    });
+
+    it.skipIf(isJSDOM)('walks an editable element as the control of its cell', async () => {
+      const { user } = await render(
+        <TabTree>
+          <Tree.Control>
+            <div contentEditable aria-label="Note" data-testid="note" />
+          </Tree.Control>
+        </TabTree>,
+      );
+
+      // The first one is in the row with the tab stop.
+      const [documentsNote, musicNote] = screen.getAllByTestId('note');
+      expect(documentsNote).toHaveAttribute('tabindex', '0');
+      expect(musicNote).toHaveAttribute('tabindex', '-1');
+
+      act(() => screen.getByTestId('tab-action-documents').focus());
+      await user.tab();
+      expect(documentsNote).toHaveFocus();
+      await user.tab();
+      expect(screen.getByRole('button', { name: 'After' })).toHaveFocus();
     });
 
     it('updates controls added after mount', async () => {
@@ -878,12 +1148,14 @@ describe('<Tree.ControlProvider />', () => {
                 <Tree.List aria-label="Files">
                   {(item: Item) => (
                     <Tree.Item itemId={item.id} data-testid={`dynamic-row-${item.id}`}>
-                      <Tree.Cell>
-                        {item.label}
-                        {showAction && item.id === 'music' ? (
-                          <Tree.CellButton data-testid="dynamic-action">Info</Tree.CellButton>
-                        ) : null}
-                      </Tree.Cell>
+                      <Tree.Summary>{item.label}</Tree.Summary>
+                      {showAction && item.id === 'music' ? (
+                        <Tree.Control>
+                          <button type="button" data-testid="dynamic-action">
+                            Info
+                          </button>
+                        </Tree.Control>
+                      ) : null}
                     </Tree.Item>
                   )}
                 </Tree.List>
@@ -902,7 +1174,143 @@ describe('<Tree.ControlProvider />', () => {
       act(() => row.focus());
       expect(action).toHaveAttribute('tabindex', '0');
       press(row, 'ArrowRight');
+      press(row.querySelector('[role="rowheader"]')!, 'ArrowRight');
       expect(action).toHaveFocus();
+    });
+
+    it('updates a control that swaps its element', async () => {
+      function SwapTree() {
+        const [link, setLink] = React.useState(false);
+        return (
+          <React.Fragment>
+            <button type="button" onClick={() => setLink(true)}>
+              Swap
+            </button>
+            <Tree.ControlProvider>
+              <Tree.Root items={FLAT_ITEMS}>
+                <Tree.List aria-label="Files">
+                  {(item: Item) => (
+                    <Tree.Item itemId={item.id}>
+                      <Tree.Summary>{item.label}</Tree.Summary>
+                      <Tree.Control>
+                        {link ? (
+                          <a href={`#${item.id}`} data-testid={`control-${item.id}`}>
+                            Open
+                          </a>
+                        ) : (
+                          <button type="button" data-testid={`control-${item.id}`}>
+                            Open
+                          </button>
+                        )}
+                      </Tree.Control>
+                    </Tree.Item>
+                  )}
+                </Tree.List>
+              </Tree.Root>
+            </Tree.ControlProvider>
+          </React.Fragment>
+        );
+      }
+
+      await render(<SwapTree />);
+      expect(screen.getByTestId('control-music')).toHaveAttribute('tabindex', '-1');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Swap' }));
+      await flushMicrotasks();
+
+      expect(screen.getByTestId('control-music').localName).toBe('a');
+      expect(screen.getByTestId('control-music')).toHaveAttribute('tabindex', '-1');
+      expect(screen.getByTestId('control-documents')).toHaveAttribute('tabindex', '0');
+    });
+
+    it('walks a Switch, a Select trigger and a Combobox input with Tab, and moves between them with the arrows', async () => {
+      const { user } = await render(
+        <React.Fragment>
+          <Tree.ControlProvider>
+            <Tree.Root items={FLAT_ITEMS}>
+              <Tree.List aria-label="Files">
+                {(item: Item) => (
+                  <Tree.Item itemId={item.id} data-testid={`row-${item.id}`}>
+                    <Tree.Summary>{item.label}</Tree.Summary>
+                    <Tree.Control>
+                      <Switch.Root aria-label={`Sync ${item.label}`} />
+                    </Tree.Control>
+                    <Tree.Control>
+                      <Select.Root defaultValue="a">
+                        <Select.Trigger aria-label={`Status of ${item.label}`}>
+                          <Select.Value />
+                        </Select.Trigger>
+                        <Select.Portal>
+                          <Select.Positioner>
+                            <Select.Popup>
+                              <Select.List>
+                                <Select.Item value="a">A</Select.Item>
+                                <Select.Item value="b">B</Select.Item>
+                              </Select.List>
+                            </Select.Popup>
+                          </Select.Positioner>
+                        </Select.Portal>
+                      </Select.Root>
+                    </Tree.Control>
+                    <Tree.Control>
+                      <Combobox.Root items={['Alice', 'Bob']}>
+                        <Combobox.Input aria-label={`Owner of ${item.label}`} />
+                        <Combobox.Trigger aria-label="Open owners" />
+                      </Combobox.Root>
+                    </Tree.Control>
+                  </Tree.Item>
+                )}
+              </Tree.List>
+            </Tree.Root>
+          </Tree.ControlProvider>
+          <button type="button">After</button>
+        </React.Fragment>,
+      );
+
+      const sync = screen.getByRole('switch', { name: 'Sync Documents' });
+      const status = screen.getByRole('combobox', { name: 'Status of Documents' });
+      const owner = screen.getByRole('combobox', { name: 'Owner of Documents' });
+      for (const name of ['Sync Music']) {
+        expect(screen.getByRole('switch', { name })).toHaveAttribute('tabindex', '-1');
+      }
+      expect(screen.getByRole('combobox', { name: 'Status of Music' })).toHaveAttribute(
+        'tabindex',
+        '-1',
+      );
+      expect(screen.getByRole('combobox', { name: 'Owner of Music' })).toHaveAttribute(
+        'tabindex',
+        '-1',
+      );
+
+      act(() => screen.getByTestId('row-documents').focus());
+      await user.tab();
+      expect(sync).toHaveFocus();
+      await user.tab();
+      expect(status).toHaveFocus();
+      await user.tab();
+      expect(owner).toHaveFocus();
+      await user.tab();
+      expect(screen.getByRole('button', { name: 'After' })).toHaveFocus();
+
+      // The arrows move between them too.
+      act(() => sync.focus());
+      press(sync, 'ArrowRight');
+      expect(status).toHaveFocus();
+      press(status, 'ArrowRight');
+      expect(owner).toHaveFocus();
+      press(owner, 'ArrowLeft');
+      expect(status).toHaveFocus();
+
+      // Down from the switch moves to the switch of the next row, which takes the tab stop.
+      act(() => sync.focus());
+      press(sync, 'ArrowDown');
+      expect(screen.getByRole('switch', { name: 'Sync Music' })).toHaveFocus();
+      expect(screen.getByRole('switch', { name: 'Sync Music' })).toHaveAttribute('tabindex', '0');
+      expect(sync).toHaveAttribute('tabindex', '-1');
+      // The combobox took its trigger out of the tab order after it mounted.
+      for (const trigger of screen.getAllByRole('button', { name: 'Open owners' })) {
+        expect(trigger).toHaveAttribute('tabindex', '-1');
+      }
     });
 
     it.skipIf(isJSDOM)('moves Tab from a popup to the next control of its row', async () => {
@@ -910,22 +1318,28 @@ describe('<Tree.ControlProvider />', () => {
       await render(
         <React.Fragment>
           <SingleRowTree>
-            <Select.Root multiple defaultValue={['a']}>
-              <Tree.CellButton render={<Select.Trigger />} data-testid="trigger">
-                <Select.Value />
-              </Tree.CellButton>
-              <Select.Portal>
-                <Select.Positioner>
-                  <Select.Popup>
-                    <Select.List>
-                      <Select.Item value="a">A</Select.Item>
-                      <Select.Item value="b">B</Select.Item>
-                    </Select.List>
-                  </Select.Popup>
-                </Select.Positioner>
-              </Select.Portal>
-            </Select.Root>
-            <Tree.CellButton data-testid="next">Add</Tree.CellButton>
+            <Tree.Control>
+              <Select.Root multiple defaultValue={['a']}>
+                <Select.Trigger data-testid="trigger">
+                  <Select.Value />
+                </Select.Trigger>
+                <Select.Portal>
+                  <Select.Positioner>
+                    <Select.Popup>
+                      <Select.List>
+                        <Select.Item value="a">A</Select.Item>
+                        <Select.Item value="b">B</Select.Item>
+                      </Select.List>
+                    </Select.Popup>
+                  </Select.Positioner>
+                </Select.Portal>
+              </Select.Root>
+            </Tree.Control>
+            <Tree.Control>
+              <button type="button" data-testid="next">
+                Add
+              </button>
+            </Tree.Control>
           </SingleRowTree>
           <button type="button">After</button>
         </React.Fragment>,
@@ -954,29 +1368,20 @@ describe('<Tree.ControlProvider />', () => {
         items: [{ ...FLAT_ITEMS[0], disabled: true }, FLAT_ITEMS[1]],
       },
     ])(
-      'disables the built-in controls while the $source is disabled',
+      'takes the controls out of the tab order while the $source is disabled',
       async ({ disabled, items }) => {
-        const onClick = vi.fn();
         await render(
           <Tree.ControlProvider>
-            <Tree.Root items={items} disabled={disabled}>
+            <Tree.Root items={items} disabled={disabled} itemFocusableWhenDisabled>
               <Tree.List>
                 {(item: TreeDefaultItem) => (
-                  <Tree.Item itemId={item.id}>
-                    <Tree.Cell>
-                      {item.label}
-                      {item.id === 'documents' ? (
-                        <React.Fragment>
-                          <Tree.CellButton onClick={onClick} data-testid="action">
-                            Action
-                          </Tree.CellButton>
-                          <Tree.CellInput aria-label="Name" data-testid="input" />
-                          <Tree.CellControl
-                            render={<Switch.Root aria-label="Notify" data-testid="switch" />}
-                          />
-                        </React.Fragment>
-                      ) : null}
-                    </Tree.Cell>
+                  <Tree.Item itemId={item.id} data-testid={`row-${item.id}`}>
+                    <Tree.Summary>{item.label}</Tree.Summary>
+                    <Tree.Control data-testid={`cell-${item.id}`}>
+                      <button type="button" data-testid={`action-${item.id}`}>
+                        Action
+                      </button>
+                    </Tree.Control>
                   </Tree.Item>
                 )}
               </Tree.List>
@@ -984,18 +1389,8 @@ describe('<Tree.ControlProvider />', () => {
           </Tree.ControlProvider>,
         );
 
-        const action = screen.getByTestId('action');
-        fireEvent.click(action);
-        expect(onClick).not.toHaveBeenCalled();
-        expect(action).toHaveAttribute('aria-disabled', 'true');
-        expect(action).toHaveAttribute('data-disabled');
-        expect(screen.getByTestId('input')).toHaveAttribute('aria-disabled', 'true');
-        expect(screen.getByTestId('input')).toHaveAttribute('data-disabled');
-
-        const control = screen.getByTestId('switch');
-        expect(control).toHaveAttribute('data-disabled');
-        fireEvent.click(control);
-        expect(control).toHaveAttribute('aria-checked', 'false');
+        expect(screen.getByTestId('cell-documents')).toHaveAttribute('data-disabled');
+        expect(screen.getByTestId('action-documents')).toHaveAttribute('tabindex', '-1');
       },
     );
   });
@@ -1009,7 +1404,7 @@ describe('<Tree.ControlProvider />', () => {
             <Tree.List>
               {(item: Item) => (
                 <Tree.Item itemId={item.id} data-testid={`row-${item.id}`}>
-                  <Tree.Cell>
+                  <Tree.Summary>
                     {item.label}
                     {item.id === 'documents'
                       ? ReactDOM.createPortal(
@@ -1020,7 +1415,7 @@ describe('<Tree.ControlProvider />', () => {
                           document.body,
                         )
                       : null}
-                  </Tree.Cell>
+                  </Tree.Summary>
                 </Tree.Item>
               )}
             </Tree.List>
@@ -1047,14 +1442,17 @@ describe('<Tree.ControlProvider />', () => {
             <Tree.List>
               {(item: Item) => (
                 <Tree.Item itemId={item.id}>
-                  <Tree.Cell>
+                  <Tree.Summary data-testid="summary">{item.label}</Tree.Summary>
+                  <Tree.Control>
                     <label>
                       <input type="checkbox" /> Native option
                     </label>
+                  </Tree.Control>
+                  <Tree.Control>
                     <button type="button" disabled>
                       Disabled action
                     </button>
-                  </Tree.Cell>
+                  </Tree.Control>
                 </Tree.Item>
               )}
             </Tree.List>
@@ -1065,20 +1463,39 @@ describe('<Tree.ControlProvider />', () => {
       fireEvent.click(screen.getByText('Native option'));
       fireEvent.mouseDown(screen.getByRole('button', { name: 'Disabled action' }));
       fireEvent.click(screen.getByRole('button', { name: 'Disabled action' }));
-
       expect(onSelectedItemsChange).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByTestId('summary'));
+      expect(onSelectedItemsChange).toHaveBeenCalledTimes(1);
     });
 
-    describe('on controls nested in item content', () => {
+    it('focuses the row on a click on the text of its summary', async () => {
+      const { user } = await render(<TestTree />);
+
+      const row = screen.getByTestId('row-music');
+      expect(row).not.toHaveFocus();
+
+      await user.click(screen.getByText('Music'));
+
+      expect(row).toHaveFocus();
+      expect(row).toHaveAttribute('aria-selected', 'true');
+    });
+
+    describe('on controls in the cells of an item', () => {
+      const NESTED_ITEMS: Item[] = [
+        { id: '1', label: 'One' },
+        { id: '2', label: 'Two' },
+      ];
+
       function TreeWithButtons(props: { onAction?: (() => void) | undefined }) {
         return (
           <Tree.ControlProvider>
             <Tree.Root items={NESTED_ITEMS} multiple="opt-in">
               <Tree.List>
-                {(item: NestedItem) => (
+                {(item: Item) => (
                   <Tree.Item itemId={item.id} data-testid={`item-${item.id}`}>
-                    <Tree.Cell>
-                      {item.label}
+                    <Tree.Summary>{item.label}</Tree.Summary>
+                    <Tree.Control>
                       <button
                         type="button"
                         data-testid={`action-${item.id}`}
@@ -1086,7 +1503,7 @@ describe('<Tree.ControlProvider />', () => {
                       >
                         Actions
                       </button>
-                    </Tree.Cell>
+                    </Tree.Control>
                   </Tree.Item>
                 )}
               </Tree.List>
@@ -1095,34 +1512,31 @@ describe('<Tree.ControlProvider />', () => {
         );
       }
 
-      it('leaves Space to a nested button instead of toggling the row', async () => {
+      it('leaves Space to the button instead of toggling the row', async () => {
         await render(<TreeWithButtons />);
 
         const button = screen.getByTestId('action-1');
-        act(() => {
-          nestedRow('1').focus();
-          button.focus();
-        });
+        act(() => button.focus());
 
         const event = fireEvent.keyDown(button, { key: ' ' });
 
         // Not `preventDefault`ed, so the browser still activates the button…
         expect(event).toBe(true);
         // …and the row's selection is untouched.
-        expect(nestedRow('1')).toHaveAttribute('aria-selected', 'false');
+        expect(screen.getByTestId('item-1')).toHaveAttribute('aria-selected', 'false');
       });
 
-      it('leaves click activation to a nested button', async () => {
+      it('leaves click activation to the button', async () => {
         const onAction = vi.fn();
         await render(<TreeWithButtons onAction={onAction} />);
 
         fireEvent.click(screen.getByTestId('action-1'));
 
         expect(onAction).toHaveBeenCalledOnce();
-        expect(nestedRow('1')).toHaveAttribute('aria-selected', 'false');
+        expect(screen.getByTestId('item-1')).toHaveAttribute('aria-selected', 'false');
       });
 
-      it('does not expand a row when clicking a nested button', async () => {
+      it('does not expand a row when clicking the button', async () => {
         await render(
           <Tree.ControlProvider>
             <Tree.Root
@@ -1132,14 +1546,14 @@ describe('<Tree.ControlProvider />', () => {
               expandOnClick
             >
               <Tree.List>
-                {(item: NestedItem) => (
+                {(item: Item) => (
                   <Tree.Item itemId={item.id} data-testid={`item-${item.id}`}>
-                    <Tree.Cell>
-                      {item.label}
+                    <Tree.Summary data-testid={`summary-${item.id}`}>{item.label}</Tree.Summary>
+                    <Tree.Control>
                       <button type="button" data-testid={`action-${item.id}`}>
                         Actions
                       </button>
-                    </Tree.Cell>
+                    </Tree.Control>
                   </Tree.Item>
                 )}
               </Tree.List>
@@ -1148,34 +1562,36 @@ describe('<Tree.ControlProvider />', () => {
         );
 
         fireEvent.click(screen.getByTestId('action-parent'));
-
-        expect(nestedRow('parent')).toHaveAttribute('aria-expanded', 'false');
+        expect(screen.getByTestId('item-parent')).toHaveAttribute('aria-expanded', 'false');
         expect(screen.queryByTestId('item-child')).toBeNull();
+
+        fireEvent.click(screen.getByTestId('summary-parent'));
+        expect(screen.getByTestId('item-parent')).toHaveAttribute('aria-expanded', 'true');
       });
 
       it('still handles keys pressed on the row itself', async () => {
         await render(<TreeWithButtons />);
 
-        act(() => {
-          nestedRow('1').focus();
-        });
-        fireEvent.keyDown(nestedRow('1'), { key: ' ' });
+        act(() => screen.getByTestId('item-1').focus());
+        fireEvent.keyDown(screen.getByTestId('item-1'), { key: ' ' });
 
-        expect(nestedRow('1')).toHaveAttribute('aria-selected', 'true');
+        expect(screen.getByTestId('item-1')).toHaveAttribute('aria-selected', 'true');
       });
     });
   });
 
   describe('focus recovery', () => {
-    it('returns focus to the row when a focused control unmounts', async () => {
+    it('returns focus to the row when a focused control unmounts with its cell', async () => {
       function RetryTree() {
         const [failed, setFailed] = React.useState(true);
         return (
           <SingleRowTree>
             {failed ? (
-              <Tree.CellButton data-testid="retry" onClick={() => setFailed(false)}>
-                Retry
-              </Tree.CellButton>
+              <Tree.Control>
+                <button type="button" data-testid="retry" onClick={() => setFailed(false)}>
+                  Retry
+                </button>
+              </Tree.Control>
             ) : null}
           </SingleRowTree>
         );
@@ -1191,36 +1607,48 @@ describe('<Tree.ControlProvider />', () => {
       expect(screen.getByTestId('row-documents')).toHaveFocus();
     });
 
-    it('returns focus to the row when a focused control swaps its element', async () => {
-      function SwapTree() {
-        const [swapped, setSwapped] = React.useState(false);
-        return (
-          <SingleRowTree>
-            <Tree.CellControl
-              data-testid="swap"
-              render={
-                swapped ? (
-                  <span />
+    it.each([
+      {
+        name: 'the control that replaces it',
+        replacement: (
+          <a href="#retry" data-testid="replacement">
+            Retry now
+          </a>
+        ),
+        expected: 'replacement',
+      },
+      { name: 'its cell when nothing replaces it', replacement: null, expected: 'cell' },
+    ])(
+      'moves focus to $name when a focused control swaps its element',
+      async ({ replacement, expected }) => {
+        function SwapTree() {
+          const [swapped, setSwapped] = React.useState(false);
+          return (
+            <SingleRowTree>
+              <Tree.Control data-testid="cell">
+                {swapped ? (
+                  replacement
                 ) : (
-                  <button type="button" onClick={() => setSwapped(true)}>
+                  <button type="button" data-testid="swap" onClick={() => setSwapped(true)}>
                     Swap
                   </button>
-                )
-              }
-            />
-          </SingleRowTree>
-        );
-      }
+                )}
+              </Tree.Control>
+            </SingleRowTree>
+          );
+        }
 
-      await render(<SwapTree />);
-      const button = screen.getByTestId('swap');
-      act(() => button.focus());
-      fireEvent.click(button);
-      await waitSingleFrame();
+        await render(<SwapTree />);
+        const button = screen.getByTestId('swap');
+        act(() => button.focus());
+        fireEvent.click(button);
+        await flushMicrotasks();
+        await waitSingleFrame();
 
-      expect(screen.getByTestId('swap').localName).toBe('span');
-      expect(screen.getByTestId('row-documents')).toHaveFocus();
-    });
+        expect(screen.queryByTestId('swap')).toBeNull();
+        expect(screen.getByTestId(expected)).toHaveFocus();
+      },
+    );
 
     it('leaves focus where it moved before the recovery frame', async () => {
       function RetryTree() {
@@ -1228,11 +1656,13 @@ describe('<Tree.ControlProvider />', () => {
         return (
           <React.Fragment>
             <SingleRowTree>
-              {failed ? (
-                <Tree.CellButton data-testid="retry" onClick={() => setFailed(false)}>
-                  Retry
-                </Tree.CellButton>
-              ) : null}
+              <Tree.Control>
+                {failed ? (
+                  <button type="button" data-testid="retry" onClick={() => setFailed(false)}>
+                    Retry
+                  </button>
+                ) : null}
+              </Tree.Control>
             </SingleRowTree>
             <button type="button">Status</button>
           </React.Fragment>
@@ -1247,9 +1677,44 @@ describe('<Tree.ControlProvider />', () => {
 
       const status = screen.getByRole('button', { name: 'Status' });
       act(() => status.focus());
+      await flushMicrotasks();
       await waitSingleFrame();
 
       expect(status).toHaveFocus();
+    });
+
+    it('does not take focus back when a control that lost focus earlier swaps its element', async () => {
+      function LateSwapTree() {
+        const [swapped, setSwapped] = React.useState(false);
+        return (
+          <React.Fragment>
+            <SingleRowTree>
+              <Tree.Control>
+                {swapped ? null : (
+                  <button type="button" data-testid="swap">
+                    Swap
+                  </button>
+                )}
+              </Tree.Control>
+            </SingleRowTree>
+            <button type="button" onClick={() => setSwapped(true)}>
+              Finish
+            </button>
+          </React.Fragment>
+        );
+      }
+
+      await render(<LateSwapTree />);
+      act(() => screen.getByTestId('swap').focus());
+      act(() => screen.getByTestId('swap').blur());
+      await flushMicrotasks();
+      expect(document.body).toHaveFocus();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
+      await flushMicrotasks();
+      await waitSingleFrame();
+
+      expect(document.body).toHaveFocus();
     });
 
     describe('from a popup opened on a row', () => {
@@ -1296,15 +1761,10 @@ describe('<Tree.ControlProvider />', () => {
                 <Tree.List aria-label="Files">
                   {(item: MenuItem) => (
                     <Tree.Item itemId={item.id} data-testid={`row-${item.id}`}>
-                      <Tree.Cell>
-                        {item.label}
+                      <Tree.Summary>{item.label}</Tree.Summary>
+                      <Tree.Control>
                         <Menu.Root>
-                          <Tree.CellButton
-                            render={<Menu.Trigger />}
-                            data-testid={`menu-${item.id}`}
-                          >
-                            Actions
-                          </Tree.CellButton>
+                          <Menu.Trigger data-testid={`menu-${item.id}`}>Actions</Menu.Trigger>
                           <Menu.Portal>
                             <Menu.Positioner>
                               <Menu.Popup>
@@ -1330,7 +1790,7 @@ describe('<Tree.ControlProvider />', () => {
                             </Menu.Positioner>
                           </Menu.Portal>
                         </Menu.Root>
-                      </Tree.Cell>
+                      </Tree.Control>
                     </Tree.Item>
                   )}
                 </Tree.List>
@@ -1348,7 +1808,7 @@ describe('<Tree.ControlProvider />', () => {
         async ({ name, target }) => {
           const { user } = await render(<MenuTree />);
           act(() => screen.getByTestId('row-documents').focus());
-          await user.keyboard('{ArrowRight}{Enter}');
+          await user.keyboard('{ArrowRight}{ArrowRight}{Enter}');
           const menuItem = await screen.findByRole('menuitem', { name });
           act(() => menuItem.focus());
           expect(menuItem).toHaveFocus();
@@ -1367,7 +1827,7 @@ describe('<Tree.ControlProvider />', () => {
           <MenuTree items={[{ id: 'documents', label: 'Documents' }]} />,
         );
         act(() => screen.getByTestId('row-documents').focus());
-        await user.keyboard('{ArrowRight}{Enter}');
+        await user.keyboard('{ArrowRight}{ArrowRight}{Enter}');
         const menuItem = await screen.findByRole('menuitem', { name: 'Delete' });
         act(() => menuItem.focus());
         expect(menuItem).toHaveFocus();
@@ -1410,7 +1870,7 @@ describe('<Tree.ControlProvider />', () => {
               <Tree.List aria-label="Files">
                 {(item: MenuItem) => (
                   <Tree.Item itemId={item.id} data-testid={`row-${item.id}`}>
-                    <Tree.Cell>{item.label}</Tree.Cell>
+                    <Tree.Summary>{item.label}</Tree.Summary>
                   </Tree.Item>
                 )}
               </Tree.List>
@@ -1438,39 +1898,23 @@ describe('<Tree.ControlProvider />', () => {
   });
 
   describe('errors', () => {
-    describe('without Tree.ControlProvider', () => {
-      const items: Tree.DefaultItem[] = [
-        { id: 'documents', label: 'Documents', children: [{ id: 'resume', label: 'Resume' }] },
-        { id: 'music', label: 'Music' },
-      ];
-
-      it.each([
-        { name: 'Cell', part: <Tree.Cell />, fix: /Wrap <Tree\.Root> in/ },
-        { name: 'CellButton', part: <Tree.CellButton />, fix: /Wrap <Tree\.Root> in/ },
-        { name: 'CellInput', part: <Tree.CellInput />, fix: /Wrap <Tree\.Root> in/ },
-        { name: 'CellControl', part: <Tree.CellControl />, fix: /Wrap <Tree\.Root> in/ },
-        { name: 'CellLink', part: <Tree.CellLink />, fix: /Render <Tree\.LinkItem> instead/ },
-      ])('throws when Tree.$name renders in a plain Tree.Root', async ({ name, part, fix }) => {
-        vi.spyOn(console, 'error').mockImplementation(() => {});
-        const view = render(
-          <Tree.Root items={items}>
-            <Tree.List>
-              {(item) => (
-                <Tree.Item itemId={item.id}>
-                  {part}
-                  {item.label}
-                </Tree.Item>
-              )}
-            </Tree.List>
-          </Tree.Root>,
-        );
-        await expect(view).rejects.toThrow(
-          new RegExp(
-            `<Tree\\.${name}> must be placed in a <Tree\\.Root> wrapped in <Tree\\.ControlProvider>`,
-          ),
-        );
-        await expect(view).rejects.toThrow(fix);
-      });
+    it('throws when Tree.Control renders in a plain Tree.Root', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const view = render(
+        <Tree.Root items={FLAT_ITEMS}>
+          <Tree.List>
+            {(item) => (
+              <Tree.Item itemId={item.id}>
+                <Tree.Summary>{item.label}</Tree.Summary>
+                <Tree.Control />
+              </Tree.Item>
+            )}
+          </Tree.List>
+        </Tree.Root>,
+      );
+      await expect(view).rejects.toThrow(
+        /<Tree\.Control> must be placed in a <Tree\.Root> wrapped in <Tree\.ControlProvider>/,
+      );
     });
   });
 

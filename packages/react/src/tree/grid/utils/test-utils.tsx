@@ -8,6 +8,7 @@ import { Tree } from '../..';
 export interface Item {
   id: string;
   label: string;
+  disabled?: boolean | undefined;
   children?: Item[] | undefined;
 }
 
@@ -35,8 +36,8 @@ export const FLAT_ITEMS: Item[] = [
 ];
 
 /**
- * Renders `ITEMS` with an expansion trigger, a checkbox, a hidden button and two
- * visible buttons in each row.
+ * Renders `ITEMS` with a checkbox, a summary holding an expansion trigger, and two
+ * controls in each row: Edit and Info.
  * @internal
  */
 export function TestTree(props: {
@@ -55,16 +56,23 @@ export function TestTree(props: {
         <Tree.List aria-label="Files">
           {(item: Item) => (
             <Tree.Item itemId={item.id} data-testid={`row-${item.id}`}>
-              <Tree.Cell>
+              <Tree.Checkbox data-testid={`checkbox-${item.id}`}>
+                <Tree.CheckboxIndicator />
+              </Tree.Checkbox>
+              <Tree.Summary data-testid={`summary-${item.id}`}>
                 <Tree.ItemExpansionTrigger />
-                <Tree.Checkbox data-testid={`checkbox-${item.id}`}>
-                  <Tree.CheckboxIndicator />
-                </Tree.Checkbox>
                 {item.label}
-                <Tree.CellButton style={{ display: 'none' }}>Hidden action</Tree.CellButton>
-                <Tree.CellButton data-testid={`edit-${item.id}`}>Edit</Tree.CellButton>
-                <Tree.CellButton data-testid={`action-${item.id}`}>Info</Tree.CellButton>
-              </Tree.Cell>
+              </Tree.Summary>
+              <Tree.Control>
+                <button type="button" data-testid={`edit-${item.id}`}>
+                  Edit
+                </button>
+              </Tree.Control>
+              <Tree.Control>
+                <button type="button" data-testid={`action-${item.id}`}>
+                  Info
+                </button>
+              </Tree.Control>
             </Tree.Item>
           )}
         </Tree.List>
@@ -80,11 +88,14 @@ export function TestTree(props: {
 }
 
 /**
- * Renders `children` as the controls of the first of two leaf rows.
+ * Renders `children`, such as `Tree.Control` parts, after the summary of the first of
+ * two leaf rows.
  * @internal
  */
 export function SingleRowTree(props: {
   children: React.ReactNode;
+  /** Renders in the summary of the first row, after its label. */
+  summary?: React.ReactNode;
   direction?: 'ltr' | 'rtl' | undefined;
 }) {
   return (
@@ -94,10 +105,11 @@ export function SingleRowTree(props: {
           <Tree.List aria-label="Files">
             {(item: Item) => (
               <Tree.Item itemId={item.id} data-testid={`row-${item.id}`}>
-                <Tree.Cell>
+                <Tree.Summary data-testid={`summary-${item.id}`}>
                   {item.label}
-                  {item.id === 'documents' ? props.children : null}
-                </Tree.Cell>
+                  {item.id === 'documents' ? props.summary : null}
+                </Tree.Summary>
+                {item.id === 'documents' ? props.children : null}
               </Tree.Item>
             )}
           </Tree.List>

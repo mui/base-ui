@@ -517,27 +517,14 @@ describe('<Tree.List /> prop: children', () => {
     { id: 'vegetables', label: 'Vegetables' },
   ];
 
-  type ItemPart = React.ElementType<{ itemId: Tree.ItemId; children?: React.ReactNode }>;
-
-  const PARTS: { name: string; Part: ItemPart }[] = [
-    { name: 'Tree.Item', Part: Tree.Item },
-    { name: 'Tree.LinkItem', Part: Tree.LinkItem },
-  ];
-
-  function TreeItems({
-    items,
-    Part = Tree.Item,
-  }: {
-    items: readonly Tree.DefaultItem[];
-    Part?: ItemPart | undefined;
-  }) {
+  function TreeItems({ items }: { items: readonly Tree.DefaultItem[] }) {
     return items.map((item) => (
       <React.Fragment key={item.id}>
-        <Part itemId={item.id}>
+        <Tree.Item itemId={item.id}>
           <Tree.ItemExpansionTrigger />
           {item.label}
-        </Part>
-        {item.children && <TreeItems items={item.children} Part={Part} />}
+        </Tree.Item>
+        {item.children && <TreeItems items={item.children} />}
       </React.Fragment>
     ));
   }
@@ -548,28 +535,25 @@ describe('<Tree.List /> prop: children', () => {
       .map((item) => item.dataset.itemId);
   }
 
-  it.each(PARTS)(
-    'renders the plain $name children of an item only while it is expanded',
-    async ({ Part }) => {
-      const { user } = await render(
-        <Tree.Root items={ITEMS}>
-          <Tree.List>
-            <TreeItems items={ITEMS} Part={Part} />
-          </Tree.List>
-        </Tree.Root>,
-      );
-      expect(getRenderedItemIds()).toEqual(['fruits', 'vegetables']);
+  it('renders the plain children of an item only while it is expanded', async () => {
+    const { user } = await render(
+      <Tree.Root items={ITEMS}>
+        <Tree.List>
+          <TreeItems items={ITEMS} />
+        </Tree.List>
+      </Tree.Root>,
+    );
+    expect(getRenderedItemIds()).toEqual(['fruits', 'vegetables']);
 
-      await act(async () => {
-        screen.getByRole('treeitem', { name: 'Fruits' }).focus();
-      });
-      await user.keyboard('{ArrowRight}');
-      expect(getRenderedItemIds()).toEqual(['fruits', 'apple', 'banana', 'vegetables']);
+    await act(async () => {
+      screen.getByRole('treeitem', { name: 'Fruits' }).focus();
+    });
+    await user.keyboard('{ArrowRight}');
+    expect(getRenderedItemIds()).toEqual(['fruits', 'apple', 'banana', 'vegetables']);
 
-      await user.keyboard('{ArrowLeft}');
-      expect(getRenderedItemIds()).toEqual(['fruits', 'vegetables']);
-    },
-  );
+    await user.keyboard('{ArrowLeft}');
+    expect(getRenderedItemIds()).toEqual(['fruits', 'vegetables']);
+  });
 
   it('moves focus with the keyboard through the plain children of an item it expands', async () => {
     const { user } = await render(
@@ -652,7 +636,7 @@ describe('<Tree.List /> prop: children', () => {
                   <Tree.List data-testid="nested">
                     {['fruits', 'apple', 'vegetables'].map((id) => (
                       <Tree.Item key={id} itemId={id}>
-                        <Tree.Cell>{id}</Tree.Cell>
+                        <Tree.Summary>{id}</Tree.Summary>
                       </Tree.Item>
                     ))}
                   </Tree.List>

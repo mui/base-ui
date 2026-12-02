@@ -2,7 +2,7 @@ import * as React from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, screen } from '@mui/internal-test-utils';
 import { createRenderer } from '#test-utils';
-import { Tree } from '../..';
+import { Tree } from '..';
 
 const items: Tree.DefaultItem[] = [
   { id: 'docs', label: 'Docs', children: [{ id: 'intro', label: 'Intro' }] },
@@ -19,7 +19,9 @@ const unselectableItems = Tree.createItems(items, {
 function Example(props: {
   items?: Tree.DefaultItem[] | Tree.ItemCollection<Tree.DefaultItem> | undefined;
   current?: string | undefined;
-  onNavigate?: ((itemId: Tree.ItemId) => void) | undefined;
+  onNavigate?: ((itemId: Tree.ItemId, event: React.MouseEvent) => void) | undefined;
+  /** Renders an Add button in a cell after the summary of each row. */
+  controls?: boolean | undefined;
   root?:
     | {
         disabled?: boolean;
@@ -27,36 +29,44 @@ function Example(props: {
       }
     | undefined;
 }) {
-  const { items: treeItems = items, current, onNavigate, root } = props;
+  const { items: treeItems = items, current, onNavigate, controls = false, root } = props;
   return (
-    <Tree.ControlProvider>
-      <Tree.Root items={treeItems} defaultExpandedItems={['docs']} {...root}>
-        <Tree.List aria-label="Pages">
-          {(item) => (
-            <Tree.Item itemId={item.id} data-testid={item.id}>
-              <Tree.Cell>
-                <Tree.CellLink
-                  href={`#${item.id}`}
-                  active={item.id === current}
-                  onClick={(event) => {
-                    event.preventDefault();
-                    onNavigate?.(item.id);
-                  }}
-                  onAuxClick={() => onNavigate?.(item.id)}
-                >
-                  {item.label}
-                </Tree.CellLink>
-              </Tree.Cell>
-            </Tree.Item>
-          )}
-        </Tree.List>
-      </Tree.Root>
-    </Tree.ControlProvider>
+    <React.Fragment>
+      <button type="button">Before</button>
+      <Tree.ControlProvider>
+        <Tree.Root items={treeItems} defaultExpandedItems={['docs']} {...root}>
+          <Tree.List aria-label="Pages">
+            {(item) => (
+              <Tree.Item itemId={item.id} data-testid={item.id}>
+                <Tree.Summary>
+                  <Tree.Link
+                    href={`#${item.id}`}
+                    active={item.id === current}
+                    onClick={(event) => {
+                      event.preventDefault();
+                      onNavigate?.(item.id, event);
+                    }}
+                    onAuxClick={(event) => onNavigate?.(item.id, event)}
+                  >
+                    {item.label}
+                  </Tree.Link>
+                </Tree.Summary>
+                {controls ? (
+                  <Tree.Control>
+                    <button type="button">Add to {item.label}</button>
+                  </Tree.Control>
+                ) : null}
+              </Tree.Item>
+            )}
+          </Tree.List>
+        </Tree.Root>
+      </Tree.ControlProvider>
+    </React.Fragment>
   );
 }
 
-describe('<Tree.CellLink />', () => {
-  const { render } = createRenderer();
+describe('<Tree.Link />', () => {
+  const { render, renderToString } = createRenderer();
 
   it('marks the active link and its item as the current page', async () => {
     const { setProps } = await render(<Example current="about" />);
@@ -72,6 +82,12 @@ describe('<Tree.CellLink />', () => {
     expect(screen.getByTestId('intro')).toHaveAttribute('aria-current', 'page');
   });
 
+  it('marks the active link as the current page in the server-rendered HTML', async () => {
+    await renderToString(<Example current="about" />);
+    expect(screen.getByRole('link', { name: 'About' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Docs' })).not.toHaveAttribute('aria-current');
+  });
+
   it('gives the tab stop to the current page when no item is selected', async () => {
     const { setProps } = await render(<Example current="intro" />);
     expect(screen.getByTestId('intro')).toHaveAttribute('tabindex', '0');
@@ -80,6 +96,60 @@ describe('<Tree.CellLink />', () => {
     await setProps({ current: 'about' });
     expect(screen.getByTestId('about')).toHaveAttribute('tabindex', '0');
     expect(screen.getByTestId('intro')).toHaveAttribute('tabindex', '-1');
+  });
+
+  it('walks the link and the controls of the row with the tab stop with Tab', async () => {
+    const { user } = await render(<Example controls />);
+    expect(screen.getByRole('link', { name: 'About' })).toHaveAttribute('tabindex', '-1');
+    expect(screen.getByRole('button', { name: 'Add to About' })).toHaveAttribute('tabindex', '-1');
+
+    act(() => screen.getByRole('button', { name: 'Before' }).focus());
+    await user.tab();
+    expect(screen.getByTestId('docs')).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole('link', { name: 'Docs' })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Add to Docs' })).toHaveFocus();
+  });
+
+  it('moves through the link, then the controls, with the arrow keys', async () => {
+    await render(<Example controls />);
+    const row = screen.getByTestId('about');
+    const link = screen.getByRole('link', { name: 'About' });
+    act(() => row.focus());
+
+    fireEvent.keyDown(row, { key: 'ArrowRight' });
+    expect(link).toHaveFocus();
+    fireEvent.keyDown(link, { key: 'ArrowRight' });
+    const add = screen.getByRole('button', { name: 'Add to About' });
+    expect(add).toHaveFocus();
+    fireEvent.keyDown(add, { key: 'ArrowLeft' });
+    expect(link).toHaveFocus();
+    fireEvent.keyDown(link, { key: 'ArrowLeft' });
+    expect(row).toHaveFocus();
+  });
+
+  it('moves to the link of the next row with Arrow Down', async () => {
+    await render(<Example controls />);
+    const link = screen.getByRole('link', { name: 'Intro' });
+    act(() => link.focus());
+
+    fireEvent.keyDown(link, { key: 'ArrowDown' });
+
+    expect(screen.getByRole('link', { name: 'About' })).toHaveFocus();
+  });
+
+  it('follows the link with Space', async () => {
+    const onNavigate = vi.fn();
+    await render(<Example onNavigate={onNavigate} />);
+    const link = screen.getByRole('link', { name: 'About' });
+    act(() => link.focus());
+
+    expect(fireEvent.keyDown(link, { key: ' ' })).toBe(false);
+
+    expect(onNavigate).toHaveBeenCalledTimes(1);
+    expect(onNavigate.mock.lastCall![0]).toBe('about');
+    expect(screen.getByTestId('about')).toHaveAttribute('aria-selected', 'false');
   });
 
   it('selects the item on Enter instead of following its link', async () => {
@@ -99,7 +169,7 @@ describe('<Tree.CellLink />', () => {
     const row = screen.getByTestId('about');
     act(() => row.focus());
     fireEvent.keyDown(row, { key: 'Enter' });
-    expect(onNavigate).toHaveBeenCalledWith('about');
+    expect(onNavigate).toHaveBeenCalledWith('about', expect.anything());
   });
 
   it.each([
@@ -109,37 +179,15 @@ describe('<Tree.CellLink />', () => {
   ] as const)(
     'follows the link with $name held on $name+Enter when the item cannot be selected',
     async ({ modifier }) => {
-      const handleClick = vi.fn();
-      await render(
-        <Tree.ControlProvider>
-          <Tree.Root items={unselectableItems}>
-            <Tree.List aria-label="Pages">
-              {(item) => (
-                <Tree.Item itemId={item.id} data-testid={item.id}>
-                  <Tree.Cell>
-                    <Tree.CellLink
-                      href={`#${item.id}`}
-                      onClick={(event) => {
-                        event.preventDefault();
-                        handleClick(event[modifier]);
-                      }}
-                    >
-                      {item.label}
-                    </Tree.CellLink>
-                  </Tree.Cell>
-                </Tree.Item>
-              )}
-            </Tree.List>
-          </Tree.Root>
-        </Tree.ControlProvider>,
-      );
+      const onNavigate = vi.fn();
+      await render(<Example onNavigate={onNavigate} items={unselectableItems} />);
       const row = screen.getByTestId('about');
       act(() => row.focus());
 
       fireEvent.keyDown(row, { key: 'Enter', [modifier]: true });
 
-      expect(handleClick).toHaveBeenCalledTimes(1);
-      expect(handleClick).toHaveBeenCalledWith(true);
+      expect(onNavigate).toHaveBeenCalledTimes(1);
+      expect(onNavigate.mock.lastCall![1][modifier]).toBe(true);
     },
   );
 
@@ -150,6 +198,7 @@ describe('<Tree.CellLink />', () => {
           { id: 'docs', label: 'Docs' },
           { id: 'about', label: 'About', disabled: true },
         ]}
+        root={{ itemFocusableWhenDisabled: true }}
       />,
     );
     const row = screen.getByTestId('about');
@@ -172,9 +221,9 @@ describe('<Tree.CellLink />', () => {
             <Tree.List aria-label="Pages">
               {(item) => (
                 <Tree.Item itemId={item.id}>
-                  <Tree.Cell>
-                    <Tree.CellLink href={`#${item.id}`}>{item.label}</Tree.CellLink>
-                  </Tree.Cell>
+                  <Tree.Summary>
+                    <Tree.Link href={`#${item.id}`}>{item.label}</Tree.Link>
+                  </Tree.Summary>
                 </Tree.Item>
               )}
             </Tree.List>
@@ -223,6 +272,7 @@ describe('<Tree.CellLink />', () => {
     const link = screen.getByRole('link', { name: 'Intro' });
     expect(link).toHaveAttribute('aria-disabled', 'true');
     expect(link).toHaveAttribute('data-disabled', '');
+    expect(link).toHaveAttribute('tabindex', '-1');
 
     const click = fireEvent.click(link);
     expect(click).toBe(false);
@@ -270,5 +320,73 @@ describe('<Tree.CellLink />', () => {
     fireEvent.keyDown(leaf, { key: 'Enter' });
     expect(leaf).toHaveAttribute('aria-selected', 'true');
     expect(onNavigate).not.toHaveBeenCalled();
+  });
+
+  describe('errors', () => {
+    it('throws without Tree.ControlProvider', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const view = render(
+        <Tree.Root items={items}>
+          <Tree.List>
+            {(item) => (
+              <Tree.Item itemId={item.id}>
+                <Tree.Summary>
+                  <Tree.Link href="#">{item.label}</Tree.Link>
+                </Tree.Summary>
+              </Tree.Item>
+            )}
+          </Tree.List>
+        </Tree.Root>,
+      );
+      await expect(view).rejects.toThrow(
+        /<Tree\.Link> must be placed in a <Tree\.Root> wrapped in <Tree\.ControlProvider>/,
+      );
+    });
+
+    it('throws outside a Tree.Summary', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const view = render(
+        <Tree.ControlProvider>
+          <Tree.Root items={items}>
+            <Tree.List>
+              {(item) => (
+                <Tree.Item itemId={item.id}>
+                  <Tree.Summary>{item.label}</Tree.Summary>
+                  <Tree.Control>
+                    <Tree.Link href="#">Open</Tree.Link>
+                  </Tree.Control>
+                </Tree.Item>
+              )}
+            </Tree.List>
+          </Tree.Root>
+        </Tree.ControlProvider>,
+      );
+      await expect(view).rejects.toThrow(/<Tree\.Link> must be placed in a <Tree\.Summary>/);
+    });
+  });
+
+  it('warns when a summary renders several links', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await render(
+      <Tree.ControlProvider>
+        <Tree.Root items={items}>
+          <Tree.List>
+            {(item) => (
+              <Tree.Item itemId={item.id}>
+                <Tree.Summary>
+                  <Tree.Link href={`#${item.id}`}>{item.label}</Tree.Link>
+                  {item.id === 'about' ? <Tree.Link href="#more">More</Tree.Link> : null}
+                </Tree.Summary>
+              </Tree.Item>
+            )}
+          </Tree.List>
+        </Tree.Root>
+      </Tree.ControlProvider>,
+    );
+
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('A <Tree.Summary> renders several <Tree.Link> parts.'),
+    );
   });
 });

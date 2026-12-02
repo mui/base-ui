@@ -682,6 +682,7 @@ export const selectors = {
   isItemFocused: isItemFocusedSelector,
   tabbableItemId: tabbableItemIdSelector,
   isItemDefaultFocusable: isItemDefaultFocusableSelector,
+  maxCellCount: (state: TreeState): number => state.maxCellCount,
   itemSiblingsCount: itemSiblingsCountSelector,
   itemPositionInSet: itemPositionInSetSelector,
   /** Whether the filter hides every item of the group whose items a `Tree.Group` receives. */

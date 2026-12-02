@@ -1,10 +1,4 @@
-import type {
-  TreeDefaultItem,
-  TreeItemId,
-  TreeItemKind,
-  TreeItemPartKind,
-  TreeMultiple,
-} from '../store/types';
+import type { TreeDefaultItem, TreeItemId, TreeMultiple } from '../store/types';
 import type { TreeStore } from '../store/TreeStore';
 import { selectors } from '../store/selectors';
 import { buildItemsState } from '../store/itemIndex';
@@ -16,7 +10,7 @@ import type { TreeViewport } from '../utils/viewport';
 export class TreeItemsPlugin<TItem = TreeDefaultItem> {
   declare private store: TreeStore<TreeMultiple | undefined, TItem>;
 
-  private elements = new Map<string, { element: HTMLElement; kind: TreeItemPartKind }>();
+  private elements = new Map<string, HTMLElement>();
 
   /** The number of mounted `Tree.Checkbox` parts, keyed by item. */
   private checkboxCounts = new Map<string, number>();
@@ -28,10 +22,11 @@ export class TreeItemsPlugin<TItem = TreeDefaultItem> {
   private rendersCheckboxes = false;
 
   /**
-   * The kind of the rows that unmounted, so a row scrolled out of a virtualized list keeps
-   * acting as it rendered, in a tree that mixes kinds.
+   * Whether the rows that unmounted rendered a `Tree.Checkbox`, so a row scrolled out of a
+   * virtualized list keeps acting as it rendered, in a tree that renders checkboxes on some
+   * rows only.
    */
-  private unmountedKinds = new Map<string, TreeItemKind>();
+  private unmountedCheckboxes = new Map<string, boolean>();
 
   /** The mounted list. */
   private viewport: TreeViewport | null = null;
@@ -40,32 +35,22 @@ export class TreeItemsPlugin<TItem = TreeDefaultItem> {
     this.store = store;
     // Forgets the items removed while unmounted.
     void store.observe(selectors.itemMetaLookup, (lookup) => {
-      for (const key of this.unmountedKinds.keys()) {
+      for (const key of this.unmountedCheckboxes.keys()) {
         if (lookup[key] == null) {
-          this.unmountedKinds.delete(key);
+          this.unmountedCheckboxes.delete(key);
         }
       }
     });
   }
 
   public getItemDOMElement(itemId: TreeItemId): HTMLElement | null {
-    return this.elements.get(getItemIdKey(itemId))?.element ?? null;
-  }
-
-  /** How a press acts on the item as it renders, or rendered last while unmounted. */
-  public getItemKind(itemId: TreeItemId): TreeItemKind {
-    const key = getItemIdKey(itemId);
-    const entry = this.elements.get(key);
-    if (entry == null) {
-      return this.unmountedKinds.get(key) ?? 'item';
-    }
-    return entry.kind === 'item' && this.checkboxCounts.has(key) ? 'checkbox' : entry.kind;
+    return this.elements.get(getItemIdKey(itemId)) ?? null;
   }
 
   /** Whether the row of the item is rendered, or was before it unmounted. */
   public hasRendered(itemId: TreeItemId): boolean {
     const key = getItemIdKey(itemId);
-    return this.elements.has(key) || this.unmountedKinds.has(key);
+    return this.elements.has(key) || this.unmountedCheckboxes.has(key);
   }
 
   /**
@@ -76,10 +61,11 @@ export class TreeItemsPlugin<TItem = TreeDefaultItem> {
    * than deferring the press, or the selection that follows focus with `multiple="opt-in"`.
    */
   public isCheckboxItem(itemId: TreeItemId): boolean {
-    if (this.hasRendered(itemId)) {
-      return this.getItemKind(itemId) === 'checkbox';
+    const key = getItemIdKey(itemId);
+    if (this.elements.has(key)) {
+      return this.checkboxCounts.has(key);
     }
-    return this.rendersCheckboxes;
+    return this.unmountedCheckboxes.get(key) ?? this.rendersCheckboxes;
   }
 
   /** Counts a `Tree.Checkbox` of an item's row. Returns the cleanup that uncounts it. */
@@ -88,21 +74,16 @@ export class TreeItemsPlugin<TItem = TreeDefaultItem> {
     return countItem(this.checkboxCounts, itemId);
   }
 
-  public registerItemDOMElement(
-    itemId: TreeItemId,
-    element: HTMLElement,
-    kind: TreeItemPartKind,
-  ): () => void {
+  public registerItemDOMElement(itemId: TreeItemId, element: HTMLElement): () => void {
     const key = getItemIdKey(itemId);
-    const entry = { element, kind };
-    this.elements.set(key, entry);
-    this.unmountedKinds.delete(key);
+    this.elements.set(key, element);
+    this.unmountedCheckboxes.delete(key);
     return () => {
-      if (this.elements.get(key) === entry) {
+      if (this.elements.get(key) === element) {
         // Read before the row's checkbox, which unmounts after it, uncounts itself. An item
         // already removed isn't kept.
         if (selectors.hasItem(this.store.state, itemId)) {
-          this.unmountedKinds.set(key, this.getItemKind(itemId));
+          this.unmountedCheckboxes.set(key, this.checkboxCounts.has(key));
         }
         this.elements.delete(key);
       }

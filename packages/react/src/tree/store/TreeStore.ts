@@ -108,6 +108,7 @@ export class TreeStore<
         direction,
         animatingGroups: EMPTY_OBJECT,
         activeLinkCounts: EMPTY_OBJECT,
+        maxCellCount: 0,
         hasItemsChangeHandler: false,
         statusChange: null,
         visibleItemsHookCount: 0,

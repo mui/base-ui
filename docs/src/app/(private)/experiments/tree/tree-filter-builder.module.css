@@ -281,6 +281,12 @@
   color: var(--invalid);
 }
 
+.FieldCell {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
 .RowActions {
   display: inline-flex;
   flex-shrink: 0;

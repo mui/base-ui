@@ -10,7 +10,7 @@ export function App() {
             <Tree.Checkbox>
               <Tree.CheckboxIndicator />
             </Tree.Checkbox>
-            {item.label}
+            <Tree.Summary>{item.label}</Tree.Summary>
           </Tree.Item>
         )}
       </Tree.List>

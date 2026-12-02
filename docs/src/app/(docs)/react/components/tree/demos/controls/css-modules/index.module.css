@@ -77,8 +77,7 @@
   }
 }
 
-.Cell {
-  width: 100%;
+.Summary {
   display: flex;
   align-items: inherit;
   gap: 0.5rem;

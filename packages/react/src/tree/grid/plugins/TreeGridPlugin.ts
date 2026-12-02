@@ -1,21 +1,64 @@
 import type * as React from 'react';
-import { EMPTY_ARRAY } from '@base-ui/utils/empty';
+import { addEventListener } from '@base-ui/utils/addEventListener';
+import { EMPTY_ARRAY, EMPTY_OBJECT } from '@base-ui/utils/empty';
 import { ownerDocument, ownerWindow } from '@base-ui/utils/owner';
-import { activeElement } from '@base-ui/utils/shadowDom';
+import { activeElement, contains, getTarget } from '@base-ui/utils/shadowDom';
+import { AnimationFrame } from '@base-ui/utils/useAnimationFrame';
 import { warn } from '@base-ui/utils/warn';
-import type { TreeDefaultItem, TreeItemId, TreeMultiple } from '../../store/types';
+import { isElement, isHTMLElement } from '@floating-ui/utils/dom';
+import type { TreeDefaultItem, TreeItemId, TreeMultiple, TreeState } from '../../store/types';
 import type { TreeStore } from '../../store/TreeStore';
-import { isControlFocusable, sortInComposedOrder } from '../../utils/focusability';
-import { countItem } from '../../utils/countItem';
+import { selectors } from '../../store/selectors';
+import {
+  isControlFocusable,
+  isHiddenFromAssistiveTechnology,
+  sortInComposedOrder,
+} from '../../utils/focusability';
 import { getItemIdKey } from '../../utils/itemIdKey';
-import type { TreeCellControlKeys } from '../cell-control/TreeCellControl';
-import { getControlKeyIntent, isNavigationKey } from '../utils/getControlKeyIntent';
+import { createAttribute } from '../../../utils/popups/createAttribute';
+import {
+  getComposedParentElement,
+  getFocusableCandidates,
+  getTabIndex,
+} from '../../../utils/popups/focus/tabbable';
+import type { TreeControlKeys } from '../../control/TreeControl';
+import { getCellKeyIntent, isCellKey } from '../utils/getCellKeyIntent';
+import { getDefaultControlKeys } from '../utils/getDefaultControlKeys';
 
-interface RegisteredControl {
+/** A cell of a row: its `Tree.Summary`, or one of its `Tree.Control` parts. */
+interface Cell {
+  itemId: TreeItemId;
   element: HTMLElement;
-  getKeys: () => Required<TreeCellControlKeys>;
-  isDisabled: () => boolean;
+  kind: 'summary' | 'control';
+  /** The `controlKeys` of a `Tree.Control`, which override the keys its control keeps by default. */
+  getKeys: (() => TreeControlKeys | undefined) | undefined;
 }
+
+/** A place the arrows stop at in a row: at most one per cell. */
+interface Stop {
+  /** What takes focus: the link of the summary, the control of a cell, or the cell itself. */
+  element: HTMLElement;
+  cell: Cell;
+}
+
+/** The cells and stops of a row, read once per key press. */
+interface RowLayout {
+  /** The cells in composed order, hidden ones included, so columns line up across rows. */
+  cells: Cell[];
+  stops: Stop[];
+}
+
+const EMPTY_LAYOUT: RowLayout = { cells: [], stops: [] };
+
+const FOCUS_GUARD_ATTRIBUTE = createAttribute('focus-guard');
+
+// What changes which element of a cell is its control.
+const CELL_OBSERVER_OPTIONS: MutationObserverInit = {
+  childList: true,
+  subtree: true,
+  attributes: true,
+  attributeFilter: ['tabindex', 'disabled', 'hidden', 'inert'],
+};
 
 /**
  * Whether a horizontal arrow moves the caret of a text field instead of leaving
@@ -41,10 +84,16 @@ function keepsHorizontalArrow(element: Element, key: string): boolean {
   return forward ? selectionStart < value.length : selectionStart > 0;
 }
 
+/** The item whose controls Tab walks: the tab stop, unless it's disabled. */
+function selectTabbableRow(state: TreeState): TreeItemId | null {
+  const itemId = selectors.tabbableItemId(state);
+  return itemId != null && !selectors.isItemDisabled(state, itemId) ? itemId : null;
+}
+
 /**
- * Lets the keyboard reach the controls of the rows, for `Tree.ControlProvider`: the arrows
- * move between a row and the controls it can focus, and each control keeps the
- * keys it uses.
+ * Lets the keyboard reach the cells of the rows, for `Tree.ControlProvider`, as in the
+ * tree grid pattern: the arrows move between a row and the stops of its cells, Up and
+ * Down stay in the column, and each control keeps the keys it uses.
  */
 export class TreeGridPlugin<TItem = TreeDefaultItem> {
   /** Adds the grid navigation to a store. Installed by `Tree.ControlProvider`. */
@@ -54,174 +103,553 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
 
   declare private store: TreeStore<TreeMultiple | undefined, TItem>;
 
-  /** Controls registered by the cell parts, keyed by item. */
-  private controls = new Map<string, Set<RegisteredControl>>();
+  /** The cells registered by `Tree.Summary` and `Tree.Control`, keyed by item. */
+  private cells = new Map<string, Set<Cell>>();
+
+  private cellsByElement = new WeakMap<Element, Cell>();
+
+  /** The links registered by `Tree.Link`, keyed by item. */
+  private links = new Map<string, Set<HTMLElement>>();
+
+  /** The number of rows with each number of cells. Index 0, never counted, is the floor. */
+  private rowsByCellCount: number[] = [0];
 
   /**
-   * The number of mounted `Tree.Cell` parts, keyed by item. Created and read only in
-   * development, so production builds leave it out.
+   * The `tabindex` the author gave a control before the grid wrote over it, so a control
+   * the author took out of the tab order with `tabIndex={-1}` stays out.
    */
-  declare private cellCounts: Map<string, number> | undefined;
+  private authoredTabIndexes = new WeakMap<Element, number>();
+
+  /** Watches the `Tree.Control` cells for controls that change. */
+  private cellObserver: MutationObserver | null = null;
+
+  /** The element of a `Tree.Control` cell that has focus, and its cell. */
+  private focusedControl: { cell: Cell; element: Element } | null = null;
 
   constructor(store: TreeStore<TreeMultiple | undefined, TItem>) {
     this.store = store;
+    // Tab walks the controls of the row with the tab stop, and skips the others.
+    void store.observe(selectTabbableRow, (next, previous) => {
+      if (previous != null) {
+        this.syncRowTabIndexes(previous);
+      }
+      if (next != null) {
+        this.syncRowTabIndexes(next);
+      }
+    });
   }
 
   /**
-   * Registers a control rendered inside an item's row so the row's keyboard
-   * navigation can reach it. Returns the cleanup that unregisters it, to run
-   * from a ref cleanup.
+   * Registers a cell of an item's row. Returns the cleanup that unregisters it, to run from
+   * a ref cleanup.
    */
-  public registerControl = (
+  public registerCell = (
     itemId: TreeItemId,
     element: HTMLElement,
-    getKeys: () => Required<TreeCellControlKeys>,
-    isDisabled: () => boolean,
+    kind: Cell['kind'],
+    getKeys?: () => TreeControlKeys | undefined,
   ): (() => void) => {
-    const control: RegisteredControl = { element, getKeys, isDisabled };
+    const cell: Cell = { itemId, element, kind, getKeys };
     const key = getItemIdKey(itemId);
-    let itemControls = this.controls.get(key);
-    if (itemControls == null) {
-      itemControls = new Set();
-      this.controls.set(key, itemControls);
+    const itemCells = addToRegistry(this.cells, key, cell);
+    this.cellsByElement.set(element, cell);
+    this.updateCellCount(itemCells.size - 1, itemCells.size);
+    let warningFrame: number | undefined;
+    if (kind === 'control') {
+      this.observeCell(element);
+      this.syncTabIndexes(cell);
+      if (process.env.NODE_ENV !== 'production') {
+        // Once the control settled: a widget can update its elements after it mounts, such
+        // as a combobox trigger that leaves the tab order once its input mounts.
+        warningFrame = AnimationFrame.request(() => this.warnAboutControls(element));
+      }
     }
-    itemControls.add(control);
 
     return () => {
-      itemControls.delete(control);
-      if (itemControls.size === 0 && this.controls.get(key) === itemControls) {
-        this.controls.delete(key);
+      if (warningFrame !== undefined) {
+        AnimationFrame.cancel(warningFrame);
       }
-      // React detaches a ref before it removes the node, so a focused control
-      // that unmounts or swaps its element (a retry button whose error cleared)
-      // is still focused here. Once the node is gone, focus falls to the
-      // document body.
-      if (activeElement(ownerDocument(element)) === element) {
-        this.store.interaction.recoverFocusFromRemovedControl(itemId);
+      const count = itemCells.size;
+      removeFromRegistry(this.cells, key, itemCells, cell);
+      if (this.cellsByElement.get(element) === cell) {
+        this.cellsByElement.delete(element);
       }
+      this.updateCellCount(count, itemCells.size);
+      if (this.focusedControl?.cell === cell) {
+        this.focusedControl = null;
+      }
+      this.recoverFocusFrom(itemId, element);
     };
   };
 
-  /** Counts a cell of an item's row, in development. Returns the cleanup that uncounts it. */
-  public registerCell(itemId: TreeItemId): (() => void) | undefined {
-    if (process.env.NODE_ENV === 'production') {
-      return undefined;
+  /** Registers the link of an item's summary. Returns the cleanup that unregisters it. */
+  public registerLink = (itemId: TreeItemId, element: HTMLElement): (() => void) => {
+    const key = getItemIdKey(itemId);
+    const itemLinks = addToRegistry(this.links, key, element);
+    return () => {
+      removeFromRegistry(this.links, key, itemLinks, element);
+      this.recoverFocusFrom(itemId, element);
+    };
+  };
+
+  /**
+   * React detaches a ref before it removes the node, so a cell or link that unmounts
+   * or swaps its element (a retry button whose error cleared) still contains focus here.
+   * Once the node is gone, focus falls to the document body, so it goes back to the row.
+   */
+  private recoverFocusFrom(itemId: TreeItemId, element: HTMLElement) {
+    if (contains(element, activeElement(ownerDocument(element)))) {
+      this.store.interaction.recoverFocusFromRemovedControl(itemId);
     }
-    this.cellCounts ??= new Map();
-    return countItem(this.cellCounts, itemId);
   }
 
-  /** The registration of `element` among an item's controls. The last registration wins. */
-  public findControl(itemKey: string | null, element: Element): RegisteredControl | undefined {
-    let control: RegisteredControl | undefined;
-    for (const candidate of (itemKey == null ? null : this.controls.get(itemKey)) ?? EMPTY_ARRAY) {
-      if (candidate.element === element) {
-        control = candidate;
-      }
+  /**
+   * Moves a row from `previous` to `next` cells, and keeps the most cells a rendered row has
+   * in the store.
+   */
+  private updateCellCount(previous: number, next: number) {
+    const rowsByCount = this.rowsByCellCount;
+    if (previous > 0) {
+      rowsByCount[previous] -= 1;
     }
-    return control;
+    if (next > 0) {
+      rowsByCount[next] = (rowsByCount[next] ?? 0) + 1;
+    }
+    let max = rowsByCount.length - 1;
+    while (max > 0 && !rowsByCount[max]) {
+      max -= 1;
+    }
+    rowsByCount.length = max + 1;
+    if (this.store.state.maxCellCount !== max) {
+      this.store.set('maxCellCount', max);
+    }
   }
 
-  /** Warns in development when an item's row doesn't render exactly one cell. */
+  /**
+   * Whether an element, a control's cell, owns the events it receives instead of its row. A
+   * link does as interactive content.
+   */
+  public ownsEvents(element: Element): boolean {
+    return this.cellsByElement.get(element)?.kind === 'control';
+  }
+
+  /**
+   * Warns in development when an item's row doesn't render exactly one summary, or its
+   * summary renders several links.
+   */
   public warnAboutCells(itemId: TreeItemId) {
     if (process.env.NODE_ENV === 'production') {
       return;
     }
-    const cells = this.cellCounts?.get(getItemIdKey(itemId)) ?? 0;
-    if (cells === 0) {
+    const key = getItemIdKey(itemId);
+    let summaries = 0;
+    for (const cell of this.cells.get(key) ?? EMPTY_ARRAY) {
+      if (cell.kind === 'summary') {
+        summaries += 1;
+      }
+    }
+    if (summaries === 0) {
       warn(
-        'A <Tree.Item> renders no cell.',
-        'Each row of the treegrid needs one for assistive technology to read its content.',
-        'Render the content of the item inside <Tree.Cell>.',
+        'A <Tree.Item> renders no <Tree.Summary>.',
+        'Each row of the tree grid needs a row header for assistive technology to read its name.',
+        'Render the name of the item inside <Tree.Summary>.',
       );
-    } else if (cells > 1) {
+    } else if (summaries > 1) {
       warn(
-        `A <Tree.Item> renders ${cells} cells.`,
-        'The tree has a single column, so screen readers announce the extra cells as columns without a header.',
-        'Render the content and the controls of the item inside one <Tree.Cell>.',
+        `A <Tree.Item> renders ${summaries} <Tree.Summary> parts.`,
+        'Screen readers announce each of them as a header of the row.',
+        'Render one <Tree.Summary> per item, and its controls in <Tree.Control>.',
+      );
+    } else if ((this.links.get(key)?.size ?? 0) > 1) {
+      warn(
+        'A <Tree.Summary> renders several <Tree.Link> parts.',
+        'The row follows a single link with Enter, and the keyboard reaches only the first one.',
+        'Render one <Tree.Link> per <Tree.Summary>, and other links in a <Tree.Control>.',
       );
     }
   }
 
-  /** The elements of an item's registered controls that can take focus, in composed tree order. */
-  private getFocusableControls(itemId: TreeItemId): HTMLElement[] {
-    const itemElement = this.store.items.getItemDOMElement(itemId);
-    const itemControls = this.controls.get(getItemIdKey(itemId));
-    if (itemElement == null || itemControls == null) {
-      return [];
+  /** Warns in development when a `Tree.Control` cell doesn't hold exactly one control. */
+  private warnAboutControls(cell: HTMLElement) {
+    const elements = getCellElements(cell);
+    // Natively disabled controls count: they can't take focus, but they're still the control.
+    const controls = elements.filter((element) => this.getAuthoredTabIndex(element) >= 0).length;
+    // An empty cell keeps the columns of its row aligned with the other rows.
+    const empty = cell.childElementCount === 0 && (cell.textContent ?? '').trim() === '';
+    if (elements.length === 0 && !empty) {
+      warn(
+        'A <Tree.Control> holds no element that can take focus.',
+        'The keyboard reaches the cell itself instead, which screen readers announce without the role or state of a control.',
+        'Render a focusable control inside it, such as a <button>, or leave it empty to keep the columns aligned.',
+      );
+    } else if (controls > 1) {
+      warn(
+        `A <Tree.Control> holds ${controls} elements in the tab order.`,
+        'The arrow keys only reach the first one.',
+        'Render each control in its own <Tree.Control>.',
+      );
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Controls and their tab order
+  // ---------------------------------------------------------------------------
+
+  /** The `tabindex` the author gave an element, from before the grid wrote over it. */
+  private getAuthoredTabIndex(element: HTMLElement): number {
+    const authored = this.authoredTabIndexes.get(element);
+    if (authored !== undefined) {
+      return authored;
+    }
+    // Browsers report `-1` for an editable element without a `tabindex`, yet tab to it.
+    return element.hasAttribute('tabindex') ? element.tabIndex : getTabIndex(element);
+  }
+
+  /**
+   * The elements of a `Tree.Control` cell in the tab order its author gave them, whether they
+   * can take focus now or not, such as controls hidden until the row is hovered.
+   */
+  private getTabbableCandidates(cell: HTMLElement): HTMLElement[] {
+    return getCellElements(cell).filter((element) => this.getAuthoredTabIndex(element) >= 0);
+  }
+
+  /**
+   * The control of a `Tree.Control` cell: the first element that can take focus and that its
+   * author left in the tab order, which skips hidden inputs and the inner elements of widgets
+   * such as a combobox. Else the first element that can take focus.
+   */
+  private getControl(cell: HTMLElement): HTMLElement | null {
+    let fallback: HTMLElement | null = null;
+    for (const element of getCellElements(cell)) {
+      if (isControlFocusable(element, cell)) {
+        if (this.getAuthoredTabIndex(element) >= 0) {
+          return element;
+        }
+        fallback ??= element;
+      }
+    }
+    return fallback;
+  }
+
+  /**
+   * Puts the controls of a cell in the tab order while their row holds the tab stop, so Tab
+   * walks them, and takes them out otherwise.
+   */
+  private syncTabIndexes(cell: Cell) {
+    // Every control cell is observed before it syncs.
+    const observer = this.cellObserver!;
+    // The changes queued so far go first, as the records of the writes below are dropped.
+    const records = observer.takeRecords();
+    if (records.length > 0) {
+      this.handleCellMutations(records);
+    }
+    const value = selectTabbableRow(this.store.state) === cell.itemId ? '0' : '-1';
+    for (const element of this.getTabbableCandidates(cell.element)) {
+      if (element.getAttribute('tabindex') !== value) {
+        this.authoredTabIndexes.set(element, this.getAuthoredTabIndex(element));
+        element.setAttribute('tabindex', value);
+      }
+    }
+    // So every `tabindex` record the observer reports is a write of the author.
+    observer.takeRecords();
+  }
+
+  private syncRowTabIndexes(itemId: TreeItemId) {
+    for (const cell of this.cells.get(getItemIdKey(itemId)) ?? EMPTY_ARRAY) {
+      if (cell.kind === 'control') {
+        this.syncTabIndexes(cell);
+      }
+    }
+  }
+
+  private observeCell(element: HTMLElement) {
+    this.cellObserver ??= new (ownerWindow(element).MutationObserver)(this.handleCellMutations);
+    this.cellObserver.observe(element, CELL_OBSERVER_OPTIONS);
+  }
+
+  /**
+   * A control can swap its element without its cell rendering again, such as a retry
+   * button replaced by a spinner, so its tab order follows, and focus it had goes to
+   * what replaced it.
+   */
+  private handleCellMutations = (records: MutationRecord[]) => {
+    const changed = new Set<Cell>();
+    for (const record of records) {
+      if (record.attributeName === 'tabindex') {
+        // The author wrote it, even with the value the grid wrote last.
+        this.authoredTabIndexes.delete(record.target as Element);
+      }
+      const cell = this.findCell(record.target);
+      if (cell?.kind === 'control') {
+        changed.add(cell);
+      }
+    }
+    for (const cell of changed) {
+      this.syncTabIndexes(cell);
+    }
+
+    const focused = this.focusedControl;
+    if (focused == null || focused.element.isConnected || !changed.has(focused.cell)) {
+      return;
+    }
+    this.focusedControl = null;
+    if (this.store.interaction.getFocusLocation(focused.cell.element) === 'lost') {
+      this.store.interaction.recoverFocusFromRemovedControl(focused.cell.itemId, () =>
+        this.focusCellStop(focused.cell),
+      );
+    }
+  };
+
+  /** Tracks focus moving into a `Tree.Control` cell, so focus lost with its control comes back. */
+  public handleFocus(target: Element) {
+    const cell = this.findCell(target);
+    if (cell?.kind !== 'control' || target === cell.element) {
+      this.focusedControl = null;
+      return;
+    }
+    const focused = { cell, element: target };
+    this.focusedControl = focused;
+    // Focus that moves on, to the page or elsewhere, isn't recovered. A control removed while
+    // focused doesn't count, nor does the window losing focus, which keeps the active element.
+    target.addEventListener(
+      'focusout',
+      (event) => {
+        const doc = ownerDocument(target);
+        const moved = (event as FocusEvent).relatedTarget != null;
+        queueMicrotask(() => {
+          if (
+            this.focusedControl === focused &&
+            (moved || (target.isConnected && activeElement(doc) !== target))
+          ) {
+            this.focusedControl = null;
+          }
+        });
+      },
+      { once: true },
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Layout
+  // ---------------------------------------------------------------------------
+
+  /** The registered cell that contains `node`, if any. */
+  private findCell(node: Node | null): Cell | undefined {
+    for (
+      let current: Element | null = isElement(node) ? node : (node?.parentElement ?? null);
+      current != null;
+      current = getComposedParentElement(current)
+    ) {
+      const cell = this.cellsByElement.get(current);
+      if (cell !== undefined) {
+        return cell;
+      }
+    }
+    return undefined;
+  }
+
+  /** The cells of a row in composed order. */
+  private getCells(itemId: TreeItemId, itemElement: HTMLElement): Cell[] {
+    const itemCells = this.cells.get(getItemIdKey(itemId));
+    if (itemCells == null) {
+      return EMPTY_ARRAY as Cell[];
     }
     return sortInComposedOrder(
       itemElement,
-      Array.from(itemControls).filter(
-        (control) => !control.isDisabled() && isControlFocusable(control.element, itemElement),
-      ),
-    ).map((control) => control.element);
-  }
-
-  /** Focuses the first control of an item. Returns whether the item has one it can focus. */
-  public focusFirstControl(itemId: TreeItemId): boolean {
-    this.store.expansion.settleItem(itemId);
-    const controls = this.getFocusableControls(itemId);
-    if (controls.length === 0) {
-      return false;
-    }
-    this.focusControl(controls[0]);
-    return true;
-  }
-
-  /** The link among an item's controls. */
-  public getLink(itemId: TreeItemId): HTMLElement | undefined {
-    return this.getFocusableControls(itemId).find(
-      (element) => element.localName === 'a' && element.hasAttribute('href'),
+      Array.from(itemCells).filter((cell) => contains(itemElement, cell.element)),
     );
   }
 
   /**
-   * Focuses a control without the browser's focus scroll, which scrolls every
-   * ancestor. The list only reveals a row when focus moves to another one, so
-   * bring the control itself into view: it can sit outside the visible part of its
-   * row, or the row may have been scrolled away.
+   * The cells and stops of an item's row. The summary stops at its link, or, in a row that
+   * has controls, at itself, so the keyboard reads the name in its column. A control cell
+   * stops at its control, or at itself while it has none that can take focus, so the
+   * columns stay aligned. A disabled row has no stops.
    */
-  private focusControl(element: HTMLElement) {
-    this.store.interaction.focusElement(element);
-    this.store.items.revealElement(element);
+  private getLayout(
+    itemId: TreeItemId,
+    itemElement = this.store.items.getItemDOMElement(itemId),
+  ): RowLayout {
+    if (itemElement == null) {
+      return EMPTY_LAYOUT;
+    }
+    const cells = this.getCells(itemId, itemElement);
+    if (cells.length === 0 || selectors.isItemDisabled(this.store.state, itemId)) {
+      return { cells, stops: EMPTY_ARRAY as Stop[] };
+    }
+    const hasControls = cells.some((cell) => cell.kind === 'control');
+    const stops: Stop[] = [];
+    for (const cell of cells) {
+      const element =
+        cell.kind === 'summary'
+          ? this.getLink(itemId, itemElement, cell.element)
+          : this.getControl(cell.element);
+      if (element != null) {
+        stops.push({ element, cell });
+      } else if (
+        (cell.kind === 'control' || hasControls) &&
+        isControlFocusable(cell.element, itemElement)
+      ) {
+        stops.push({ element: cell.element, cell });
+      }
+    }
+    return { cells, stops };
   }
 
   /**
-   * Keys pressed on a registered control: reads the row, then applies what
-   * `getControlKeyIntent` decides.
-   * Returns whether the row should handle the key as if pressed on itself.
+   * The link of an item's summary that can take focus, which Enter on the row follows.
+   * `summary` limits it to the link of that summary.
    */
-  public handleControlKeyDown(
+  public getLink(
+    itemId: TreeItemId,
+    itemElement = this.store.items.getItemDOMElement(itemId),
+    summary?: HTMLElement,
+  ): HTMLElement | null {
+    if (itemElement == null) {
+      return null;
+    }
+    for (const link of this.links.get(getItemIdKey(itemId)) ?? EMPTY_ARRAY) {
+      if ((summary == null || contains(summary, link)) && isControlFocusable(link, itemElement)) {
+        return link;
+      }
+    }
+    return null;
+  }
+
+  /** The column of the cell that contains `element` in its row, or `-1`. */
+  public getColumn(itemId: TreeItemId, element: Element, itemElement: HTMLElement): number {
+    const cell = this.findCell(element);
+    return cell == null ? -1 : this.getCells(itemId, itemElement).indexOf(cell);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Focus
+  // ---------------------------------------------------------------------------
+
+  /**
+   * Focuses a stop without the browser's focus scroll, which scrolls every
+   * ancestor. The list only reveals a row when focus moves to another one, so
+   * bring the stop itself into view: it can sit outside the visible part of its
+   * row, or the row may have been scrolled away.
+   */
+  private focusStop(stop: Stop, event?: Event) {
+    const element = stop.element;
+    // A cell only takes focus while the keyboard is on it, so a click on its text still
+    // focuses the row. It stays focusable until focus moves elsewhere, not on blur, so
+    // switching windows brings focus back to it.
+    if (element === stop.cell.element && !element.hasAttribute('tabindex')) {
+      element.setAttribute('tabindex', '-1');
+      const removeListener = addEventListener(
+        ownerDocument(element),
+        'focusin',
+        (focusEvent) => {
+          if (getTarget(focusEvent) !== element) {
+            removeListener();
+            element.removeAttribute('tabindex');
+          }
+        },
+        true,
+      );
+    }
+    this.store.interaction.focusElement(element, event);
+    this.store.items.revealElement(element);
+  }
+
+  /** Focuses the stop of a cell. Returns whether it has one. */
+  private focusCellStop(cell: Cell): boolean {
+    const stop = this.getLayout(cell.itemId).stops.find((candidate) => candidate.cell === cell);
+    if (stop == null) {
+      return false;
+    }
+    this.focusStop(stop);
+    return true;
+  }
+
+  /** Focuses the first stop of an item. Returns whether the item has one. */
+  public focusFirstCell(itemId: TreeItemId): boolean {
+    this.store.expansion.settleItem(itemId);
+    const stops = this.getLayout(itemId).stops;
+    if (stops.length === 0) {
+      return false;
+    }
+    this.focusStop(stops[0]);
+    return true;
+  }
+
+  /** Focuses the stop of the cell in `column` of an item's row. Returns whether it has one. */
+  public focusCellAt(itemId: TreeItemId, column: number, event?: Event): boolean {
+    this.store.expansion.settleItem(itemId);
+    const layout = this.getLayout(itemId);
+    const cell = layout.cells[column];
+    const stop =
+      cell == null ? undefined : layout.stops.find((candidate) => candidate.cell === cell);
+    if (stop == null) {
+      return false;
+    }
+    this.focusStop(stop, event);
+    return true;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Keys
+  // ---------------------------------------------------------------------------
+
+  /**
+   * Keys pressed inside a cell: applies what `getCellKeyIntent` decides. Returns whether the
+   * row should handle the key as if pressed on itself.
+   */
+  public handleCellKeyDown(
     event: React.KeyboardEvent,
     itemId: TreeItemId,
     itemElement: HTMLElement,
     target: Element,
   ): boolean {
-    if (!isNavigationKey(event.key)) {
+    if (!isCellKey(event.key)) {
+      return false;
+    }
+    const cell = this.findCell(target);
+    if (cell == null || !contains(itemElement, cell.element)) {
       return false;
     }
     const element = target as HTMLElement;
-    const control = this.findControl(getItemIdKey(itemId), element);
-    if (control == null) {
+    let focus: 'cell' | 'link' | 'control';
+    if (element === cell.element) {
+      focus = 'cell';
+    } else if (cell.kind === 'control') {
+      focus = 'control';
+    } else if (this.links.get(getItemIdKey(itemId))?.has(element)) {
+      focus = 'link';
+    } else {
+      // Other content of the summary, such as a nested widget, keeps its keys.
       return false;
     }
-    const controls = this.getFocusableControls(itemId);
-    const index = controls.indexOf(element);
-    const disabledFocusable = element.getAttribute('aria-disabled') === 'true';
-    // A disabled control can't act on any key, so the navigation keys move
-    // focus away from it, including from one that stays focusable.
-    const unavailable = disabledFocusable || index === -1;
-    const intent = getControlKeyIntent(event, {
-      isRtl: this.store.state.direction === 'rtl',
+
+    const state = this.store.state;
+    // Reading the row is costly, so only a key that moves between its stops does.
+    let stops: Stop[] | undefined;
+    const getStops = () => {
+      stops ??= this.getLayout(itemId, itemElement).stops;
+      return stops;
+    };
+    const disabledFocusable =
+      focus === 'control' && element.getAttribute('aria-disabled') === 'true';
+    // A disabled control can't act on any key, so the navigation keys move focus away from it,
+    // including from one that stays focusable. So do those of a disabled row.
+    const available =
+      focus === 'control' && !disabledFocusable && !selectors.isItemDisabled(state, itemId);
+    const intent = getCellKeyIntent(event, {
+      isRtl: state.direction === 'rtl',
+      focus,
       disabledFocusable,
-      keys: unavailable ? {} : control.getKeys(),
+      keys: available ? getControlKeys(element, cell) : EMPTY_OBJECT,
       keepsCaret:
-        !unavailable &&
+        available &&
         (event.key === 'ArrowLeft' || event.key === 'ArrowRight') &&
         keepsHorizontalArrow(element, event.key),
-      index,
-      count: controls.length,
+      getStops: () => ({
+        index: getStops().findIndex((stop) => stop.cell === cell),
+        count: getStops().length,
+      }),
     });
 
     switch (intent.type) {
@@ -229,8 +657,11 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
         return false;
       case 'row':
         return true;
-      case 'focus-control':
-        this.focusControl(controls[intent.index]);
+      case 'stop':
+        this.focusStop(getStops()[intent.index], event.nativeEvent);
+        break;
+      case 'click':
+        element.click();
         break;
       case 'focus-row':
         if (intent.stopPropagation) {
@@ -238,10 +669,70 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
         }
         this.store.interaction.focusElement(itemElement, event.nativeEvent);
         break;
+      case 'column': {
+        const targetItem = intent.row(state, itemId);
+        if (targetItem != null) {
+          const column = this.getCells(itemId, itemElement).indexOf(cell);
+          // Moves to the cell in the same column, or to the row when it has no stop there.
+          this.store.interaction.navigateTo(targetItem, event, (cause) =>
+            this.focusCellAt(targetItem, column, cause),
+          );
+        }
+        break;
+      }
       default:
         break;
     }
     event.preventDefault();
     return false;
+  }
+}
+
+/** The keys the control keeps: its `controlKeys`, over the defaults for what it is. */
+function getControlKeys(element: HTMLElement, cell: Cell): Required<TreeControlKeys> {
+  const defaults = getDefaultControlKeys(element, cell.element);
+  const keys = cell.getKeys?.();
+  return keys == null
+    ? defaults
+    : {
+        horizontal: keys.horizontal ?? defaults.horizontal,
+        vertical: keys.vertical ?? defaults.vertical,
+        homeEnd: keys.homeEnd ?? defaults.homeEnd,
+        escape: keys.escape ?? defaults.escape,
+      };
+}
+
+/**
+ * The elements of a `Tree.Control` cell that focus can reach when shown and enabled, except
+ * the ones hidden from assistive technology, such as the focus guards of an open popup.
+ */
+function getCellElements(cell: HTMLElement): HTMLElement[] {
+  return getFocusableCandidates(cell).filter(
+    (element): element is HTMLElement =>
+      isHTMLElement(element) &&
+      !element.hasAttribute(FOCUS_GUARD_ATTRIBUTE) &&
+      !isHiddenFromAssistiveTechnology(element, cell),
+  );
+}
+
+function addToRegistry<T>(registry: Map<string, Set<T>>, key: string, entry: T): Set<T> {
+  let entries = registry.get(key);
+  if (entries == null) {
+    entries = new Set();
+    registry.set(key, entries);
+  }
+  entries.add(entry);
+  return entries;
+}
+
+function removeFromRegistry<T>(
+  registry: Map<string, Set<T>>,
+  key: string,
+  entries: Set<T>,
+  entry: T,
+) {
+  entries.delete(entry);
+  if (entries.size === 0 && registry.get(key) === entries) {
+    registry.delete(key);
   }
 }

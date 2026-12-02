@@ -1,0 +1,86 @@
+'use client';
+import * as React from 'react';
+import { fastComponentRef } from '@base-ui/utils/fastHooks';
+import { warn } from '@base-ui/utils/warn';
+import type { BaseUIComponentProps } from '../../internals/types';
+import { useRenderElement } from '../../internals/useRenderElement';
+import { useTreeRootContext } from '../root/TreeRootContext';
+import { useTreeItemContext } from '../item/TreeItemContext';
+import type { TreeStore } from '../store/TreeStore';
+import type { TreeItemId } from '../store/types';
+import { TreeSummaryContext } from './TreeSummaryContext';
+
+/**
+ * The name of an item, such as its icon and label.
+ * With `ControlProvider`, it's the header of the item's row, and can hold the item's `Link`.
+ * Renders a `<div>` element, with `role="rowheader"` inside a `ControlProvider`.
+ *
+ * Documentation: [Base UI Tree](https://base-ui.com/react/components/tree)
+ */
+export const TreeSummary = fastComponentRef(function TreeSummary(
+  componentProps: TreeSummary.Props,
+  forwardedRef: React.ForwardedRef<HTMLDivElement>,
+) {
+  const { className, render, style, ...elementProps } = componentProps;
+
+  const store = useTreeRootContext();
+  const itemId = useTreeItemContext();
+  const grid = store.grid;
+
+  const registerRef = React.useCallback(
+    (element: HTMLDivElement | null) =>
+      element == null || grid == null ? undefined : grid.registerCell(itemId, element, 'summary'),
+    [grid, itemId],
+  );
+
+  let labelCheckRef: React.RefObject<HTMLDivElement | null> | undefined;
+  if (process.env.NODE_ENV !== 'production') {
+    // eslint-disable-next-line react-hooks/rules-of-hooks
+    labelCheckRef = useLabelCheck(store, itemId);
+  }
+
+  const element = useRenderElement('div', componentProps, {
+    state: {},
+    ref: [forwardedRef, registerRef, labelCheckRef],
+    // Like the row, a rowheader names the item. Its name comes from its content, so it keeps
+    // the visible text of the item (label in name).
+    props: [grid == null ? undefined : { role: 'rowheader' }, elementProps],
+  });
+
+  return <TreeSummaryContext.Provider value>{element}</TreeSummaryContext.Provider>;
+});
+
+const normalizeText = (text: string) => text.replace(/\s+/g, ' ').trim().toLowerCase();
+
+/**
+ * Warns when the summary doesn't show the item's label, which names its row: speech
+ * input users say what they see to reach it.
+ */
+function useLabelCheck(
+  store: TreeStore<any, any>,
+  itemId: TreeItemId,
+): React.RefObject<HTMLDivElement | null> {
+  const label = store.useState('itemLabel', itemId);
+  const elementRef = React.useRef<HTMLDivElement | null>(null);
+  React.useEffect(() => {
+    const text = normalizeText(elementRef.current?.textContent ?? '');
+    // An empty summary, such as one that renders an icon only, has nothing to compare.
+    if (text !== '' && label !== '' && !text.includes(normalizeText(label))) {
+      warn(
+        `The <Tree.Summary> of the item ${JSON.stringify(itemId)} doesn't show its label "${label}".`,
+        'The label names the item for assistive technology, so the name would differ from what the item shows.',
+        'Render the label inside <Tree.Summary>, or make the label of the item match its content.',
+      );
+    }
+  }, [label, itemId]);
+  return elementRef;
+}
+
+export interface TreeSummaryState {}
+
+export interface TreeSummaryProps extends BaseUIComponentProps<'div', TreeSummaryState> {}
+
+export namespace TreeSummary {
+  export type State = TreeSummaryState;
+  export type Props = TreeSummaryProps;
+}

@@ -2030,6 +2030,7 @@ A hierarchical list of items that expand to reveal their children.
   - Anatomy
   - Item models
   - Controls inside items
+    - Control keys
   - Examples
     - Multiple selection
     - Opt-in multiple selection
@@ -2062,7 +2063,7 @@ A hierarchical list of items that expand to reveal their children.
     - Empty
     - List
     - Item
-    - LinkItem
+    - Summary
     - Checkbox
     - CheckboxIndicator
     - ItemIndentGuide
@@ -2072,11 +2073,8 @@ A hierarchical list of items that expand to reveal their children.
     - Group
     - GroupLabel
     - ControlProvider
-    - Cell
-    - CellButton
-    - CellInput
-    - CellLink
-    - CellControl
+    - Control
+    - Link
   - useFilter
   - useVisibleItems
   - createItems
@@ -2101,26 +2099,18 @@ A hierarchical list of items that expand to reveal their children.
     - Props: className, items, render, style
   - Tree - GroupLabel
     - Props: className, render, style
+  - Tree - Control
+    - Props: className, controlKeys, render, style
+    - Data Attributes: data-disabled
   - Tree - Label
     - Props: className, render, style
+  - Tree - Link
+    - Props: active, className, render, style
+    - Data Attributes: data-active, data-disabled
   - Tree - Status
     - Props: children, className, render, style
   - Tree - Empty
     - Props: className, render, style
-  - Tree - Cell
-    - Props: className, render, style
-  - Tree - CellButton
-    - Props: className, controlKeys, disabled, focusableWhenDisabled, nativeButton, render, style
-    - Data Attributes: data-disabled, data-focusable
-  - Tree - CellControl
-    - Props: className, controlKeys, render, style
-    - Data Attributes: data-disabled
-  - Tree - CellInput
-    - Props: className, controlKeys, defaultValue, disabled, focusableWhenDisabled, render, style
-    - Data Attributes: data-disabled, data-focusable
-  - Tree - CellLink
-    - Props: active, className, controlKeys, render, style
-    - Data Attributes: data-active, data-disabled
   - Tree - Checkbox
     - Props: className, render, style
     - Data Attributes: data-checked, data-disabled, data-indeterminate, data-unchecked
@@ -2150,17 +2140,15 @@ A hierarchical list of items that expand to reveal their children.
     - Props: className, render, style
     - Data Attributes: data-last, data-level
     - CSS Variables: --tree-indent-guide-level
-  - Tree - LinkItem
-    - Props: active, className, itemId, render, style
-    - Data Attributes: data-active, data-collapsed, data-disabled, data-expandable, data-expanded, data-filter-match, data-highlighted, data-item-id, data-selected
-    - CSS Variables: --tree-item-level
+  - Tree - Summary
+    - Props: className, render, style
   - Tree - useFilter
     - Parameters: options
   - Tree - useVisibleItems
   - TreeFilterFunction
     - Parameters: text, query, item
   - TreeItemCollection
-- Types: Tree.Cell.Props, Tree.Cell.State, Tree.CellButton.Props, Tree.CellButton.State, Tree.CellControl.Keys, Tree.CellControl.Props, Tree.CellControl.State, Tree.CellInput.Props, Tree.CellInput.State, Tree.CellLink.Props, Tree.CellLink.State, Tree.Checkbox.Props, Tree.Checkbox.State, Tree.CheckboxIndicator.Props, Tree.CheckboxIndicator.State, Tree.Clear.Props, Tree.Clear.State, Tree.ControlProvider.Props, Tree.ControlProvider.State, Tree.Empty.Props, Tree.Empty.State, Tree.FilterProvider.ChangeEventDetails, Tree.FilterProvider.ChangeEventReason, Tree.FilterProvider.Props, Tree.FilterProvider.State, Tree.Group.Props, Tree.Group.State, Tree.GroupLabel.Props, Tree.GroupLabel.State, Tree.GroupTransition.Props, Tree.GroupTransition.State, Tree.Input.Props, Tree.Input.State, Tree.Item.Props, Tree.Item.State, Tree.ItemExpansionTrigger.Props, Tree.ItemExpansionTrigger.State, Tree.ItemGroupIndicator.Props, Tree.ItemGroupIndicator.State, Tree.ItemIndentGuide.Props, Tree.ItemIndentGuide.State, Tree.Label.Props, Tree.Label.State, Tree.LinkItem.Props, Tree.LinkItem.State, Tree.List.Props, Tree.List.State, Tree.Root.Actions, Tree.Root.ExpansionChangeEventDetails, Tree.Root.ExpansionChangeEventReason, Tree.Root.HighlightEventDetails, Tree.Root.HighlightEventReason, Tree.Root.Items, Tree.Root.ItemsChangeEventDetails, Tree.Root.ItemsChangeEventReason, Tree.Root.Props, Tree.Root.SelectionChangeEventDetails, Tree.Root.SelectionChangeEventReason, Tree.Root.State, Tree.Status.Change, Tree.Status.FilterChange, Tree.Status.Props, Tree.Status.SelectionChange, Tree.Status.State
+- Types: Tree.Checkbox.Props, Tree.Checkbox.State, Tree.CheckboxIndicator.Props, Tree.CheckboxIndicator.State, Tree.Clear.Props, Tree.Clear.State, Tree.Control.Keys, Tree.Control.Props, Tree.Control.State, Tree.ControlProvider.Props, Tree.ControlProvider.State, Tree.Empty.Props, Tree.Empty.State, Tree.FilterProvider.ChangeEventDetails, Tree.FilterProvider.ChangeEventReason, Tree.FilterProvider.Props, Tree.FilterProvider.State, Tree.Group.Props, Tree.Group.State, Tree.GroupLabel.Props, Tree.GroupLabel.State, Tree.GroupTransition.Props, Tree.GroupTransition.State, Tree.Input.Props, Tree.Input.State, Tree.Item.Props, Tree.Item.State, Tree.ItemExpansionTrigger.Props, Tree.ItemExpansionTrigger.State, Tree.ItemGroupIndicator.Props, Tree.ItemGroupIndicator.State, Tree.ItemIndentGuide.Props, Tree.ItemIndentGuide.State, Tree.Label.Props, Tree.Label.State, Tree.Link.Props, Tree.Link.State, Tree.List.Props, Tree.List.State, Tree.Root.Actions, Tree.Root.ExpansionChangeEventDetails, Tree.Root.ExpansionChangeEventReason, Tree.Root.HighlightEventDetails, Tree.Root.HighlightEventReason, Tree.Root.Items, Tree.Root.ItemsChangeEventDetails, Tree.Root.ItemsChangeEventReason, Tree.Root.Props, Tree.Root.SelectionChangeEventDetails, Tree.Root.SelectionChangeEventReason, Tree.Root.State, Tree.Status.Change, Tree.Status.FilterChange, Tree.Status.Props, Tree.Status.SelectionChange, Tree.Status.State, Tree.Summary.Props, Tree.Summary.State
 
 </details>
 

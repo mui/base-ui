@@ -123,10 +123,7 @@
 
 .Cell {
   display: flex;
-  flex: 1;
   align-items: center;
-  gap: 0.25rem;
-  min-width: 0;
 }
 
 .Block {
@@ -137,6 +134,12 @@
   min-width: 0;
   padding-inline-start: calc(var(--indent) * (var(--tree-item-level) - 1) + var(--leaf-offset));
   padding-inline-end: 0.25rem;
+  outline: none;
+
+  &:focus-visible {
+    outline: 2px solid var(--fg);
+    outline-offset: -2px;
+  }
 }
 
 /* Only the block dims, so the controls that bring it back stay readable. */

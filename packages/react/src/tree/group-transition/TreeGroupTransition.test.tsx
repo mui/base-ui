@@ -218,14 +218,14 @@ describe.skipIf(isJSDOM)('<Tree.GroupTransition /> focus preservation', () => {
             {(item: Item) => (
               <React.Fragment>
                 <Tree.Item itemId={item.id} data-testid={`row-${item.id}`}>
-                  <Tree.Cell>
-                    {item.label}
-                    <Tree.CellInput
+                  <Tree.Summary>{item.label}</Tree.Summary>
+                  <Tree.Control>
+                    <input
                       aria-label={`Rename ${item.label}`}
                       defaultValue={item.label}
                       data-testid={`input-${item.id}`}
                     />
-                  </Tree.Cell>
+                  </Tree.Control>
                 </Tree.Item>
                 <Tree.GroupTransition
                   className="TestGroupTransition"
@@ -245,6 +245,10 @@ describe.skipIf(isJSDOM)('<Tree.GroupTransition /> focus preservation', () => {
     fireEvent.keyDown(parent, { key: 'ArrowDown' });
     const child = screen.getByTestId('row-child');
     fireEvent.keyDown(child, { key: 'ArrowRight' });
+    // The summary of the row, then its input.
+    const summary = screen.getByRole('rowheader', { name: 'Child' });
+    expect(summary).toHaveFocus();
+    fireEvent.keyDown(summary, { key: 'ArrowRight' });
     const input = screen.getByTestId<HTMLInputElement>('input-child');
     expect(input).toHaveFocus();
     fireEvent.change(input, { target: { value: 'Child X' } });

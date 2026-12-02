@@ -1,5 +1,6 @@
 'use client';
 import * as React from 'react';
+import { Button } from '@base-ui/react/button';
 import { Menu } from '@base-ui/react/menu';
 import { Tree } from '@base-ui/react/tree';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
@@ -266,57 +267,66 @@ function BlockRow({ block }: { block: Block }) {
       aria-describedby={typeId}
       data-dimmed={hidden || position.hiddenByAncestor ? '' : undefined}
     >
-      <Tree.Cell className={styles.Cell}>
-        <span className={styles.Block}>
-          <Tree.ItemExpansionTrigger className={styles.ExpansionTrigger}>
-            <ChevronIcon />
-          </Tree.ItemExpansionTrigger>
-          <BlockIcon type={block.type} />
-          <span className={styles.Label}>{label}</span>
-          <span id={typeId} className={styles.BlockType}>
-            {BLOCK_TYPE_NAMES[block.type]}
-          </span>
+      <Tree.Summary className={styles.Block}>
+        <Tree.ItemExpansionTrigger className={styles.ExpansionTrigger}>
+          <ChevronIcon />
+        </Tree.ItemExpansionTrigger>
+        <BlockIcon type={block.type} />
+        <span className={styles.Label}>{label}</span>
+        <span id={typeId} className={styles.BlockType}>
+          {BLOCK_TYPE_NAMES[block.type]}
         </span>
-        <Tree.CellButton
+      </Tree.Summary>
+      <Tree.Control className={styles.Cell}>
+        <button
+          type="button"
           className={styles.IconButton}
           aria-label={`Hide ${label}`}
           aria-pressed={hidden}
           onClick={() => outline.run('toggleHidden', block)}
         >
           {hidden ? <EyeOffIcon /> : <EyeIcon />}
-        </Tree.CellButton>
-        <Tree.CellButton
+        </button>
+      </Tree.Control>
+      <Tree.Control className={styles.Cell}>
+        <button
+          type="button"
           className={styles.IconButton}
           aria-label={`Lock ${label}`}
           aria-pressed={locked}
           onClick={() => outline.run('toggleLocked', block)}
         >
           {locked ? <LockIcon /> : <UnlockIcon />}
-        </Tree.CellButton>
-        <Tree.CellButton
+        </button>
+      </Tree.Control>
+      <Tree.Control className={styles.Cell}>
+        {/* Stays focusable while disabled, so the keyboard keeps its place after a move. */}
+        <Button
+          focusableWhenDisabled
           className={styles.IconButton}
           aria-label={`Move ${label} up`}
           disabled={locked || position.previousId == null}
           onClick={() => outline.run('moveUp', block)}
         >
           <ArrowUpIcon />
-        </Tree.CellButton>
-        <Tree.CellButton
+        </Button>
+      </Tree.Control>
+      <Tree.Control className={styles.Cell}>
+        <Button
+          focusableWhenDisabled
           className={styles.IconButton}
           aria-label={`Move ${label} down`}
           disabled={locked || position.nextId == null}
           onClick={() => outline.run('moveDown', block)}
         >
           <ArrowDownIcon />
-        </Tree.CellButton>
+        </Button>
+      </Tree.Control>
+      <Tree.Control className={styles.Cell}>
         <Menu.Root>
-          <Tree.CellButton
-            render={<Menu.Trigger />}
-            className={styles.IconButton}
-            aria-label={`Options for ${label}`}
-          >
+          <Menu.Trigger className={styles.IconButton} aria-label={`Options for ${label}`}>
             <MoreIcon />
-          </Tree.CellButton>
+          </Menu.Trigger>
           <Menu.Portal>
             <Menu.Positioner sideOffset={4} align="end">
               <Menu.Popup className={styles.Menu}>
@@ -338,7 +348,7 @@ function BlockRow({ block }: { block: Block }) {
             </Menu.Positioner>
           </Menu.Portal>
         </Menu.Root>
-      </Tree.Cell>
+      </Tree.Control>
     </Tree.Item>
   );
 }

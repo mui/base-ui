@@ -62,7 +62,8 @@ describeTree('TreeRoot - Items', ({ render, renderElement, parts }) => {
       expect(view.getItemRoot('1')).not.toHaveAttribute('aria-expanded');
     });
 
-    it('should use itemToStringLabel to name the rows', async () => {
+    it('should use itemToStringLabel to name the rows, and warn when the summary does not show it', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
       const view = await render({
         items: [{ id: '1' }, { id: '2' }],
         itemToStringLabel: (item: any) => `Label: ${item.id}`,
@@ -70,6 +71,11 @@ describeTree('TreeRoot - Items', ({ render, renderElement, parts }) => {
 
       expect(view.getItemRoot('1')).toHaveAttribute('aria-label', 'Label: 1');
       expect(view.getItemRoot('2')).toHaveAttribute('aria-label', 'Label: 2');
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining(
+          'The <Tree.Summary> of the item "1" doesn\'t show its label "Label: 1".',
+        ),
+      );
     });
 
     it('should use itemToChildren to find children', async () => {

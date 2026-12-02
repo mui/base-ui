@@ -25,14 +25,6 @@ const items: Task[] = [
   },
 ];
 
-// A switch only uses Space and Enter, so it leaves the other keys to the tree.
-const SWITCH_CONTROL_KEYS: Tree.CellControl.Keys = {
-  horizontal: 'tree',
-  vertical: 'tree',
-  homeEnd: 'tree',
-  escape: 'tree',
-};
-
 const ROW_CLASS =
   'flex items-center gap-2 px-2 py-1 select-none text-sm/[1.5] text-neutral-950 ' +
   '[--leaf-offset:0rem] not-data-expandable:[--leaf-offset:1.75rem] ' +
@@ -43,7 +35,7 @@ const ROW_CLASS =
   'border-s-2 border-transparent data-selected:border-neutral-950 dark:data-selected:border-white ' +
   'forced-colors:border-[color:Canvas] forced-colors:data-selected:border-[color:Highlight]';
 
-const CELL_CLASS =
+const SUMMARY_CLASS =
   'ms-[calc(1.5rem*(var(--tree-item-level)-1))] flex min-w-0 flex-1 items-center gap-2 ' +
   'ps-[var(--leaf-offset)]';
 
@@ -103,7 +95,7 @@ export default function ExampleTreeControls() {
                   task.children ? undefined : 'Press Tab to reach the task controls'
                 }
               >
-                <Tree.Cell className={CELL_CLASS}>
+                <Tree.Summary className={SUMMARY_CLASS}>
                   <Tree.ItemExpansionTrigger
                     className={`${ICON_BUTTON_CLASS} data-expanded:[&_svg]:rotate-90 [&_svg]:size-3`}
                   >
@@ -114,38 +106,40 @@ export default function ExampleTreeControls() {
                       {task.label}
                     </span>
                   ) : (
-                    <React.Fragment>
-                      <Tree.CellLink
-                        href="#"
-                        onClick={(event) => event.preventDefault()}
-                        className={LINK_CLASS}
-                      >
-                        {task.label}
-                      </Tree.CellLink>
-                      <span className="flex shrink-0 items-center gap-1">
-                        <Tree.CellInput
-                          defaultValue={task.estimate}
-                          aria-label={`Estimate for ${task.label}, in hours`}
-                          className={INPUT_CLASS}
-                        />
-                        <span aria-hidden="true">h</span>
-                      </span>
+                    <Tree.Link
+                      href="#"
+                      onClick={(event) => event.preventDefault()}
+                      className={LINK_CLASS}
+                    >
+                      {task.label}
+                    </Tree.Link>
+                  )}
+                </Tree.Summary>
+                {task.children ? null : (
+                  <React.Fragment>
+                    <Tree.Control className="flex shrink-0 items-center gap-1">
+                      <input
+                        defaultValue={task.estimate}
+                        aria-label={`Estimate for ${task.label}, in hours`}
+                        className={INPUT_CLASS}
+                      />
+                      <span aria-hidden="true">h</span>
+                    </Tree.Control>
+                    <Tree.Control>
                       <label className="flex shrink-0 items-center gap-1.5">
-                        <Tree.CellControl
-                          controlKeys={SWITCH_CONTROL_KEYS}
-                          render={
-                            <Switch.Root
-                              defaultChecked={task.done}
-                              aria-label={`Mark ${task.label} as done`}
-                              className={SWITCH_CLASS}
-                            />
-                          }
+                        <Switch.Root
+                          defaultChecked={task.done}
+                          aria-label={`Mark ${task.label} as done`}
+                          className={SWITCH_CLASS}
                         >
                           <Switch.Thumb className={THUMB_CLASS} />
-                        </Tree.CellControl>
+                        </Switch.Root>
                         Done
                       </label>
-                      <Tree.CellButton
+                    </Tree.Control>
+                    <Tree.Control>
+                      <button
+                        type="button"
                         aria-label={`Remove ${task.label}`}
                         className={`${ICON_BUTTON_CLASS} [&_svg]:size-3.5`}
                         onClick={() =>
@@ -155,10 +149,10 @@ export default function ExampleTreeControls() {
                         }
                       >
                         <RemoveIcon />
-                      </Tree.CellButton>
-                    </React.Fragment>
-                  )}
-                </Tree.Cell>
+                      </button>
+                    </Tree.Control>
+                  </React.Fragment>
+                )}
               </Tree.Item>
             )}
           </Tree.List>

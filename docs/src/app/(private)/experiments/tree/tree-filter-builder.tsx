@@ -7,6 +7,7 @@ import { Tree } from '@base-ui/react/tree';
 import type { CreateTreeItemsOptions } from '@base-ui/react/tree';
 import { contains, getTarget } from '@base-ui/utils/shadowDom';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
+import { visuallyHidden } from '@base-ui/utils/visuallyHidden';
 
 import styles from './tree-filter-builder.module.css';
 import {
@@ -367,10 +368,15 @@ function FilterRow({ node }: { node: FilterNode }) {
         }
       }}
     >
-      <Tree.Cell className={styles.RowContent}>
+      <div className={styles.RowContent}>
         <Tree.ItemIndentGuide className={styles.Guides} />
-        {/* The guide lines connect to the middle of this slot. */}
-        <span className={styles.Handle} />
+        {/* The guide lines connect to the middle of this slot, which names the row. */}
+        <Tree.Summary className={styles.Handle}>
+          <span style={visuallyHidden}>
+            {label}
+            {node.kind === 'group' && node.children.length === 0 ? ', no conditions' : null}
+          </span>
+        </Tree.Summary>
         {node.kind === 'group' ? (
           <React.Fragment>
             <FieldSelect
@@ -381,7 +387,12 @@ function FilterRow({ node }: { node: FilterNode }) {
               onChange={(join) => editor.update(node.id, { join })}
               triggerRef={firstControlRef}
             />
-            {node.children.length === 0 && <span className={styles.Muted}>No conditions</span>}
+            {/* The summary says it, as the row is made of cells only. */}
+            {node.children.length === 0 && (
+              <span className={styles.Muted} aria-hidden="true">
+                No conditions
+              </span>
+            )}
           </React.Fragment>
         ) : (
           <ConditionFields
@@ -393,25 +404,31 @@ function FilterRow({ node }: { node: FilterNode }) {
           />
         )}
         <span className={styles.RowActions}>
-          <Tree.CellButton
-            render={<Menu.Trigger handle={addMenu} payload={node.id} />}
-            className={styles.IconButton}
-            aria-label={node.kind === 'group' ? `Add to ${label}` : `Add after ${label}`}
-          >
-            <PlusIcon />
-          </Tree.CellButton>
-          {!isRoot && (
-            <Tree.CellButton
+          <Tree.Control className={styles.FieldCell}>
+            <Menu.Trigger
+              handle={addMenu}
+              payload={node.id}
               className={styles.IconButton}
-              aria-label={`Remove ${label}`}
-              aria-keyshortcuts="Delete"
-              onClick={() => editor.remove(node.id)}
+              aria-label={node.kind === 'group' ? `Add to ${label}` : `Add after ${label}`}
             >
-              <RemoveIcon />
-            </Tree.CellButton>
+              <PlusIcon />
+            </Menu.Trigger>
+          </Tree.Control>
+          {!isRoot && (
+            <Tree.Control className={styles.FieldCell}>
+              <button
+                type="button"
+                className={styles.IconButton}
+                aria-label={`Remove ${label}`}
+                aria-keyshortcuts="Delete"
+                onClick={() => editor.remove(node.id)}
+              >
+                <RemoveIcon />
+              </button>
+            </Tree.Control>
           )}
         </span>
-      </Tree.Cell>
+      </div>
     </Tree.Item>
   );
 }
@@ -484,11 +501,15 @@ function ConditionFields(props: {
       {column != null && operator?.operand === 'range' && (
         <span className={styles.Range}>
           <ValueInput type={column.type} label="From" {...getInputProps('value')} />
-          <span className={styles.Muted}>and</span>
+          {/* Each value names itself, and the row is made of cells only. */}
+          <span className={styles.Muted} aria-hidden="true">
+            and
+          </span>
           <ValueInput type={column.type} label="To" {...getInputProps('valueTo')} />
         </span>
       )}
-      <span className={styles.Invalid}>
+      {/* The descriptions of the row and its field read the error from here. */}
+      <span className={styles.Invalid} aria-hidden="true">
         {error != null && (
           <span id={errorId} role="img" aria-label={error.message} title={error.message}>
             <InvalidIcon />
@@ -523,18 +544,19 @@ function FieldSelect<Value extends string>(props: {
         }
       }}
     >
-      <Tree.CellButton
-        ref={triggerRef}
-        render={<Select.Trigger />}
-        aria-label={label}
-        className={`${styles.Field} ${className}`}
-        {...triggerProps}
-      >
-        <Select.Value className={styles.FieldValue} placeholder={placeholder} />
-        <Select.Icon className={styles.FieldIcon}>
-          <CaretIcon />
-        </Select.Icon>
-      </Tree.CellButton>
+      <Tree.Control className={styles.FieldCell}>
+        <Select.Trigger
+          ref={triggerRef}
+          aria-label={label}
+          className={`${styles.Field} ${className}`}
+          {...triggerProps}
+        >
+          <Select.Value className={styles.FieldValue} placeholder={placeholder} />
+          <Select.Icon className={styles.FieldIcon}>
+            <CaretIcon />
+          </Select.Icon>
+        </Select.Trigger>
+      </Tree.Control>
       <SelectPopup items={items} />
     </Select.Root>
   );
@@ -550,20 +572,21 @@ function SetValueSelect(props: {
 
   return (
     <Select.Root multiple value={value} onValueChange={onChange}>
-      <Tree.CellButton
-        render={<Select.Trigger />}
-        aria-label="Values"
-        className={`${styles.Field} ${styles.Value}`}
-        data-placeholder={value.length === 0 ? '' : undefined}
-        {...triggerProps}
-      >
-        <Select.Value className={styles.FieldValue}>
-          {(selected: string[]) => (selected.length === 0 ? 'Values' : selected.join(', '))}
-        </Select.Value>
-        <Select.Icon className={styles.FieldIcon}>
-          <CaretIcon />
-        </Select.Icon>
-      </Tree.CellButton>
+      <Tree.Control className={styles.FieldCell}>
+        <Select.Trigger
+          aria-label="Values"
+          className={`${styles.Field} ${styles.Value}`}
+          data-placeholder={value.length === 0 ? '' : undefined}
+          {...triggerProps}
+        >
+          <Select.Value className={styles.FieldValue}>
+            {(selected: string[]) => (selected.length === 0 ? 'Values' : selected.join(', '))}
+          </Select.Value>
+          <Select.Icon className={styles.FieldIcon}>
+            <CaretIcon />
+          </Select.Icon>
+        </Select.Trigger>
+      </Tree.Control>
       <SelectPopup items={options.map((option) => ({ value: option, label: option }))} />
     </Select.Root>
   );
@@ -611,16 +634,18 @@ function ValueInput(
   }, [value]);
 
   return (
-    <Tree.CellInput
-      ref={inputRef}
-      type={type}
-      aria-label={label}
-      className={`${styles.Field} ${styles.Value}`}
-      placeholder={type === 'text' ? 'Value' : undefined}
-      defaultValue={value}
-      onChange={(event) => onValueChange(event.currentTarget.value)}
-      {...otherProps}
-    />
+    <Tree.Control className={styles.FieldCell}>
+      <input
+        ref={inputRef}
+        type={type}
+        aria-label={label}
+        className={`${styles.Field} ${styles.Value}`}
+        placeholder={type === 'text' ? 'Value' : undefined}
+        defaultValue={value}
+        onChange={(event) => onValueChange(event.currentTarget.value)}
+        {...otherProps}
+      />
+    </Tree.Control>
   );
 }
 

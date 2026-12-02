@@ -1,7 +1,7 @@
 export { TreeRoot as Root } from './root/TreeRoot';
 export { TreeLabel as Label } from './label/TreeLabel';
 export { TreeItem as Item } from './item/TreeItem';
-export { TreeLinkItem as LinkItem } from './link-item/TreeLinkItem';
+export { TreeSummary as Summary } from './summary/TreeSummary';
 export { TreeCheckbox as Checkbox } from './checkbox/TreeCheckbox';
 export { TreeCheckboxIndicator as CheckboxIndicator } from './checkbox-indicator/TreeCheckboxIndicator';
 export { TreeItemExpansionTrigger as ItemExpansionTrigger } from './item-expansion-trigger/TreeItemExpansionTrigger';
@@ -16,11 +16,8 @@ export { TreeItemIndentGuide as ItemIndentGuide } from './item-indent-guide/Tree
 
 // Controls inside items. The provider is the only part that bundles the grid navigation.
 export { TreeControlProvider as ControlProvider } from './control-provider/TreeControlProvider';
-export { TreeCell as Cell } from './grid/cell/TreeCell';
-export { TreeCellButton as CellButton } from './grid/cell-button/TreeCellButton';
-export { TreeCellInput as CellInput } from './grid/cell-input/TreeCellInput';
-export { TreeCellLink as CellLink } from './grid/cell-link/TreeCellLink';
-export { TreeCellControl as CellControl } from './grid/cell-control/TreeCellControl';
+export { TreeControl as Control } from './control/TreeControl';
+export { TreeLink as Link } from './link/TreeLink';
 
 // Filtering. The provider is the only part that bundles the filter implementation.
 export { TreeFilterProvider as FilterProvider } from './filter-provider/TreeFilterProvider';

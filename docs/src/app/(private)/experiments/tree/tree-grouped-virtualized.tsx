@@ -32,6 +32,11 @@ export default function TreeGroupedVirtualized() {
           <li>
             Filter: the groups without a match disappear, and the positions count the matches.
           </li>
+          <li>
+            With controls: Arrow Right moves through the name and the buttons of a row, Up and Down
+            stay in the column, including to rows that aren&apos;t rendered, and Tab walks the
+            buttons of the focused row.
+          </li>
         </ul>
       </div>
       <div className={styles.Panels}>
@@ -138,6 +143,17 @@ function GroupedTreeWithControls() {
 function VirtualizedTreeWithControls(props: { windowRef: React.Ref<WindowHandle> }) {
   const tableRef = React.useRef<HTMLDivElement>(null);
   const groupedWindow = useGroupedWindow(tableRef, props.windowRef);
+  const [starred, setStarred] = React.useState<ReadonlySet<Tree.ItemId>>(() => new Set());
+
+  const toggleStar = (itemId: Tree.ItemId) => {
+    setStarred((previous) => {
+      const next = new Set(previous);
+      if (!next.delete(itemId)) {
+        next.add(itemId);
+      }
+      return next;
+    });
+  };
 
   return (
     <Tree.List
@@ -172,12 +188,32 @@ function VirtualizedTreeWithControls(props: { windowRef: React.Ref<WindowHandle>
                 style={{ transform: `translateY(${row.start}px)` }}
                 aria-rowindex={row.index + 1}
               >
-                <Tree.Cell className={styles.Cell}>
+                <Tree.Summary className={styles.Summary}>
                   <Tree.ItemExpansionTrigger className={styles.ExpansionTrigger}>
                     <ChevronIcon />
                   </Tree.ItemExpansionTrigger>
                   <span className={styles.ItemLabel}>{row.item.label}</span>
-                </Tree.Cell>
+                </Tree.Summary>
+                <Tree.Control>
+                  <button
+                    type="button"
+                    className={styles.Action}
+                    aria-label={`Star ${row.item.label}`}
+                    aria-pressed={starred.has(row.item.id)}
+                    onClick={() => toggleStar(row.item.id)}
+                  >
+                    {starred.has(row.item.id) ? '★' : '☆'}
+                  </button>
+                </Tree.Control>
+                <Tree.Control>
+                  <button
+                    type="button"
+                    className={styles.Action}
+                    aria-label={`Share ${row.item.label}`}
+                  >
+                    Share
+                  </button>
+                </Tree.Control>
               </Tree.Item>
             ))}
           </Tree.Group>

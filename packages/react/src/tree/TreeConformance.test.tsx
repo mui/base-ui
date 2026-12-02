@@ -33,15 +33,16 @@ describe('Tree conformance', () => {
     );
   }
 
-  /** Render `node` as the only child of the cell of an item row, in a root with controls. */
-  function renderInCell(node: React.ReactNode, rootProps?: object) {
+  /** Render `node` after the summary of an item row, in a root with controls. */
+  function renderInRow(node: React.ReactNode) {
     return render(
       <Tree.ControlProvider>
-        <Tree.Root items={ITEMS} {...rootProps}>
+        <Tree.Root items={ITEMS}>
           <Tree.List>
             {onlyRootRow(
               <Tree.Item itemId="a">
-                <Tree.Cell>{node}</Tree.Cell>
+                <Tree.Summary>A</Tree.Summary>
+                {node}
               </Tree.Item>,
             )}
           </Tree.List>
@@ -241,64 +242,40 @@ describe('Tree conformance', () => {
     }));
   });
 
-  describe('<Tree.LinkItem />', () => {
-    describeConformance(<Tree.LinkItem itemId="a" href="#a" />, () => ({
-      refInstanceof: window.HTMLAnchorElement,
-      testRenderPropWith: 'a',
-      render(node) {
-        return render(
-          <Tree.Root items={ITEMS}>
-            <Tree.List>{onlyRootRow(node)}</Tree.List>
-          </Tree.Root>,
-        );
-      },
-    }));
-  });
-
-  describe('<Tree.Cell />', () => {
-    describeConformance(<Tree.Cell />, () => ({
+  describe('<Tree.Summary />', () => {
+    describeConformance(<Tree.Summary />, () => ({
       refInstanceof: window.HTMLDivElement,
       testRenderPropWith: 'div',
-      render(node) {
-        return render(
-          <Tree.ControlProvider>
-            <Tree.Root items={ITEMS}>
-              <Tree.List>{onlyRootRow(<Tree.Item itemId="a">{node}</Tree.Item>)}</Tree.List>
-            </Tree.Root>
-          </Tree.ControlProvider>,
-        );
-      },
+      render: (node) => renderInItem(node),
     }));
   });
 
-  describe('<Tree.CellButton />', () => {
-    describeConformance(<Tree.CellButton />, () => ({
-      refInstanceof: window.HTMLButtonElement,
-      testRenderPropWith: 'button',
-      render: (node) => renderInCell(node),
+  describe('<Tree.Control />', () => {
+    describeConformance(<Tree.Control />, () => ({
+      refInstanceof: window.HTMLDivElement,
+      testRenderPropWith: 'div',
+      render: (node) => renderInRow(node),
     }));
   });
 
-  describe('<Tree.CellInput />', () => {
-    describeConformance(<Tree.CellInput />, () => ({
-      refInstanceof: window.HTMLInputElement,
-      testRenderPropWith: 'input',
-      render: (node) => renderInCell(node),
-    }));
-  });
-
-  describe('<Tree.CellLink />', () => {
-    describeConformance(<Tree.CellLink />, () => ({
+  describe('<Tree.Link />', () => {
+    describeConformance(<Tree.Link href="#a" />, () => ({
       refInstanceof: window.HTMLAnchorElement,
       testRenderPropWith: 'a',
-      render: (node) => renderInCell(node),
-    }));
-  });
-
-  describe('<Tree.CellControl />', () => {
-    describeConformance(<Tree.CellControl />, () => ({
-      refInstanceof: window.HTMLDivElement,
-      render: (node) => renderInCell(node),
+      render: (node) =>
+        render(
+          <Tree.ControlProvider>
+            <Tree.Root items={ITEMS}>
+              <Tree.List>
+                {onlyRootRow(
+                  <Tree.Item itemId="a">
+                    <Tree.Summary>{node}</Tree.Summary>
+                  </Tree.Item>,
+                )}
+              </Tree.List>
+            </Tree.Root>
+          </Tree.ControlProvider>,
+        ),
     }));
   });
 });

@@ -14,8 +14,8 @@ import FilteringCSS from './filtering/css-modules';
 import FilteringTailwind from './filtering/tailwind';
 import IndentGuidesCSS from './indent-guides/css-modules';
 import IndentGuidesTailwind from './indent-guides/tailwind';
-import LinkItemsCSS from './link-items/css-modules';
-import LinkItemsTailwind from './link-items/tailwind';
+import LinksCSS from './links/css-modules';
+import LinksTailwind from './links/tailwind';
 import ControlsCSS from './controls/css-modules';
 import ControlsTailwind from './controls/tailwind';
 
@@ -76,8 +76,9 @@ describe.skipIf(isJSDOM)('Tree demo interactions', () => {
       expect(done).toHaveAttribute('aria-checked', 'true');
       fireEvent.click(done);
       expect(done).toHaveAttribute('aria-checked', 'false');
+      // Down stays in the column.
       fireEvent.keyDown(done, { key: 'ArrowDown' });
-      expect(screen.getByRole('row', { name: 'Homepage copy' })).toHaveFocus();
+      expect(screen.getByRole('switch', { name: 'Mark Homepage copy as done' })).toHaveFocus();
 
       fireEvent.click(remove);
       expect(screen.queryByRole('row', { name: 'Wireframes' })).toBe(null);
@@ -217,20 +218,43 @@ describe.skipIf(isJSDOM)('Tree demo interactions', () => {
   );
 
   it.each([
-    { name: 'css-modules', Demo: LinkItemsCSS },
-    { name: 'tailwind', Demo: LinkItemsTailwind },
-  ])('does not select a link with Space in the $name links demo', async ({ Demo }) => {
-    const { user } = await render(<Demo />);
-    const link = screen.getByRole('treeitem', { name: 'Accessibility' });
-    act(() => link.focus());
-    expect(link).toHaveFocus();
+    { name: 'css-modules', Demo: LinksCSS },
+    { name: 'tailwind', Demo: LinksTailwind },
+  ])(
+    'follows a link with Space, and adds a page with its control in the $name links demo',
+    async ({ Demo }) => {
+      const { user } = await render(<Demo />);
+      expect(screen.getByRole('row', { name: 'Quick start' })).toHaveAttribute(
+        'aria-current',
+        'page',
+      );
+      const row = screen.getByRole('row', { name: 'Accessibility' });
+      act(() => row.focus());
+      await user.keyboard('{ArrowRight}');
+      const link = screen.getByRole('link', { name: 'Accessibility' });
+      expect(link).toHaveFocus();
 
-    await user.keyboard(' ');
+      await user.keyboard(' ');
 
-    expect(
-      screen.getAllByRole('treeitem').filter((row) => row.hasAttribute('aria-selected')),
-    ).toEqual([]);
-  });
+      expect(row).toHaveAttribute('aria-current', 'page');
+      expect(
+        screen.getAllByRole('row').filter((item) => item.hasAttribute('aria-selected')),
+      ).toEqual([]);
+
+      // The Add button of the row, then Down to the same button of the next row.
+      await user.keyboard('{ArrowRight}');
+      expect(screen.getByRole('button', { name: 'Add a page in Accessibility' })).toHaveFocus();
+      await user.keyboard('{ArrowDown}');
+      expect(screen.getByRole('button', { name: 'Add a page in Meeting notes' })).toHaveFocus();
+
+      await user.keyboard('{Enter}');
+      expect(screen.getByRole('row', { name: 'Meeting notes' })).toHaveAttribute(
+        'aria-expanded',
+        'true',
+      );
+      expect(screen.getByRole('row', { name: /^Untitled \d+$/ })).toBeVisible();
+    },
+  );
 
   it.each([
     { name: 'css-modules', Demo: HighFrequencyCSS },

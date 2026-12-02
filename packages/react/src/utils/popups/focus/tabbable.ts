@@ -99,7 +99,11 @@ function isVisibleInTabbableTree(element: Element, isAncestor: boolean) {
   return styles.display !== 'none';
 }
 
-function getTabIndex(element: FocusableElement) {
+/**
+ * The tab index of an element in the tab sequence. Browsers report `-1` for some elements
+ * they tab to, such as `<details>` or an editable element, which count as `0` here.
+ */
+export function getTabIndex(element: FocusableElement) {
   const tabIndex = element.tabIndex;
   if (tabIndex < 0) {
     const nodeName = getNodeName(element);
@@ -188,10 +192,15 @@ export function isTabbable(element: Element | null) {
   return isFocusableElement(element) && getTabIndex(element) >= 0;
 }
 
-export function focusable(container: Element) {
+/** The elements of `container` that focus can reach when shown and enabled, in composed order. */
+export function getFocusableCandidates(container: Element) {
   const candidates: FocusableElement[] = [];
   appendCandidates(container, candidates);
-  return candidates.filter(isFocusableElement);
+  return candidates;
+}
+
+export function focusable(container: Element) {
+  return getFocusableCandidates(container).filter(isFocusableElement);
 }
 
 export function tabbable(container: Element) {

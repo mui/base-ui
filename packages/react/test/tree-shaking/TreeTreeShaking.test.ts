@@ -56,7 +56,8 @@ describe('Tree tree shaking', () => {
 
   it.each([
     { name: 'the provider', pattern: /\/tree\/control-provider\// },
-    { name: 'the cell parts', pattern: /\/tree\/grid\// },
+    { name: 'the cell parts', pattern: /\/tree\/(control|link)\// },
+    { name: 'the cell key handling', pattern: /\/tree\/grid\/utils\// },
     { name: 'the grid navigation', pattern: /\/tree\/grid\/plugins\/TreeGridPlugin\.ts$/ },
   ])('keeps $name out of a tree without Tree.ControlProvider', async ({ pattern }) => {
     const itemList = await buildFixture('tree-list.tsx');

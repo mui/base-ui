@@ -1,5 +1,5 @@
 'use client';
-import * as React from 'react';
+import type * as React from 'react';
 import { fastComponentRef } from '@base-ui/utils/fastHooks';
 import type { BaseUIComponentProps, NativeButtonProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
@@ -7,14 +7,13 @@ import { useButton } from '../../internals/use-button';
 import { REASONS } from '../../internals/reasons';
 import { useTreeRootContext } from '../root/TreeRootContext';
 import { useTreeItemContext } from '../item/TreeItemContext';
-import { TreeLinkItemContext } from '../link-item/TreeLinkItemContext';
 import { expansionMapping } from '../utils/stateAttributesMapping';
 
 /**
  * A button that toggles the expansion state of an item.
  * Alt-click (Option-click on macOS) toggles its descendants too.
- * Renders a `<button>` element when the item can be expanded, or a `<span>` inside
- * a `Tree.LinkItem`, since a link can't contain a button.
+ * With `ControlProvider`, place it in the item's `Summary`.
+ * Renders a `<button>` element when the item can be expanded.
  *
  * Documentation: [Base UI Tree](https://base-ui.com/react/components/tree)
  */
@@ -37,7 +36,6 @@ export const TreeItemExpansionTrigger = fastComponentRef(function TreeItemExpans
   // Match the row's behavior: a resolved-disabled item can't toggle expansion.
   const disabled = store.useState('isItemDisabled', itemId) || disabledProp;
   const label = store.useState('itemLabel', itemId);
-  const inLink = React.useContext(TreeLinkItemContext);
 
   const { getButtonProps, buttonRef } = useButton({
     disabled,
@@ -53,16 +51,6 @@ export const TreeItemExpansionTrigger = fastComponentRef(function TreeItemExpans
       store.interaction.focusItem(itemId, event.nativeEvent);
     },
     onClick: (event: React.MouseEvent) => {
-      if (inLink) {
-        // The click would also follow the link, and the row can't tell the span
-        // from its own content.
-        event.preventDefault();
-        store.interaction.claimTriggerClick(event.nativeEvent);
-        // A disabled button gets no click, but the span does.
-        if (disabled) {
-          return;
-        }
-      }
       // Alt-click (Option-click on macOS) also toggles the descendants, as in
       // VS Code. It has no keyboard equivalent on purpose: Finder's
       // Option+Arrow would clash with Alt+Arrow keyboard reordering, and
@@ -80,24 +68,16 @@ export const TreeItemExpansionTrigger = fastComponentRef(function TreeItemExpans
   // The label names what a press does, and the row carries `aria-expanded`.
   // Setting it here too would announce the state twice: "Collapse Documents, expanded".
   const action = expanded ? 'Collapse' : 'Expand';
-  // A grid cell takes its name from its content, labels included, and the cell already shows
-  // the item's name. Repeating it here would make the cell "Expand Documents Documents".
+  // A row header takes its name from its content, labels included, and already shows
+  // the item's name. Repeating it here would make it "Expand Documents Documents".
   const ariaLabel = store.grid === undefined ? `${action} ${label}` : action;
 
-  // A link can't contain a button, so inside one the trigger is a plain `<span>`
-  // with no role or name, as in the WAI-ARIA navigation tree example. Screen readers
-  // can't reach it, so a touch screen reader user's tap follows the link and can't
-  // expand the item. The APG accepts that gap:
-  // https://github.com/w3c/aria-practices/issues/2577
-  return useRenderElement(inLink ? 'span' : 'button', componentProps, {
+  // Out of the tab order, as the row expands with the arrow keys, but a touch screen reader
+  // can still tap it.
+  return useRenderElement('button', componentProps, {
     state,
-    ref: inLink ? forwardedRef : [forwardedRef, buttonRef],
-    props: [
-      inLink
-        ? pressProps
-        : getButtonProps({ 'aria-label': ariaLabel, tabIndex: -1, ...pressProps }),
-      elementProps,
-    ],
+    ref: [forwardedRef, buttonRef],
+    props: [getButtonProps({ 'aria-label': ariaLabel, tabIndex: -1, ...pressProps }), elementProps],
     stateAttributesMapping: expansionMapping,
     enabled: expandable,
   });

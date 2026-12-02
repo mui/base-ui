@@ -303,29 +303,34 @@ function TestRow(props: {
   const descriptionId = React.useId();
   return (
     <Tree.Item itemId={item.id} className={styles.Item} aria-describedby={descriptionId}>
-      <Tree.Cell className={styles.ItemContent}>
-        <Tree.ItemExpansionTrigger className={styles.ExpansionTrigger}>
-          <ChevronIcon className={styles.ChevronIcon} />
-        </Tree.ItemExpansionTrigger>
-        {resultsInStore ? (
-          <SubscribedItemResult
-            runner={runner}
-            itemId={item.id}
-            label={item.label}
-            descriptionId={descriptionId}
-          />
-        ) : (
-          <ItemResult result={item.result} label={item.label} descriptionId={descriptionId} />
-        )}
-        <Tree.CellButton
-          className={styles.RowButton}
-          aria-label={`Run ${item.label}`}
-          aria-keyshortcuts={getAriaKeyShortcuts('runFocused')}
-          onClick={() => onRun(item.id)}
-        >
-          <PlayIcon />
-        </Tree.CellButton>
-      </Tree.Cell>
+      <div className={styles.ItemContent}>
+        <Tree.Summary className={styles.Summary}>
+          <Tree.ItemExpansionTrigger className={styles.ExpansionTrigger}>
+            <ChevronIcon className={styles.ChevronIcon} />
+          </Tree.ItemExpansionTrigger>
+          {resultsInStore ? (
+            <SubscribedItemResult
+              runner={runner}
+              itemId={item.id}
+              label={item.label}
+              descriptionId={descriptionId}
+            />
+          ) : (
+            <ItemResult result={item.result} label={item.label} descriptionId={descriptionId} />
+          )}
+        </Tree.Summary>
+        <Tree.Control>
+          <button
+            type="button"
+            className={styles.RowButton}
+            aria-label={`Run ${item.label}`}
+            aria-keyshortcuts={getAriaKeyShortcuts('runFocused')}
+            onClick={() => onRun(item.id)}
+          >
+            <PlayIcon />
+          </button>
+        </Tree.Control>
+      </div>
     </Tree.Item>
   );
 }

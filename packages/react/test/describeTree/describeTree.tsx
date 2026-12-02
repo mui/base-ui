@@ -12,15 +12,15 @@ import type { TreeDefaultItem, TreeItemId, TreeRootActions } from '../../src/tre
 interface DescribeTreeParts {
   Root: typeof Tree.Root;
   List: typeof Tree.List;
-  /** A `Tree.Item`, with its content in a `Tree.Cell` when the root holds controls. */
+  /** A `Tree.Item` with its content in a `Tree.Summary`. */
   Item: React.ComponentType<Tree.Item.Props>;
-  /** An `Item` that renders a `Tree.Checkbox` before its content. */
+  /** An `Item` that renders a `Tree.Checkbox` before its summary. */
   CheckboxItem: React.ComponentType<Tree.Item.Props>;
 }
 
 interface TreeKindAdapter {
   name: 'Tree' | 'Tree with ControlProvider';
-  /** Whether the root is wrapped in `Tree.ControlProvider`, so its items hold cells. */
+  /** Whether the root is wrapped in `Tree.ControlProvider`, so its items are rows of cells. */
   controls: boolean;
   parts: DescribeTreeParts;
   roles: { root: string; item: string; group: string };
@@ -32,12 +32,21 @@ const CHECKBOX = (
   </Tree.Checkbox>
 );
 
+function SummaryItem(props: Tree.Item.Props) {
+  const { children, ...other } = props;
+  return (
+    <Tree.Item {...other}>
+      <Tree.Summary>{children}</Tree.Summary>
+    </Tree.Item>
+  );
+}
+
 function CheckboxItem(props: Tree.Item.Props) {
   const { children, ...other } = props;
   return (
     <Tree.Item {...other}>
       {CHECKBOX}
-      {children}
+      <Tree.Summary>{children}</Tree.Summary>
     </Tree.Item>
   );
 }
@@ -53,43 +62,17 @@ function ControlProviderRoot<
   );
 }
 
-function CellItem(props: Tree.Item.Props) {
-  const { children, ...other } = props;
-  return (
-    <Tree.Item {...other}>
-      <Tree.Cell>{children}</Tree.Cell>
-    </Tree.Item>
-  );
-}
-
-function CellCheckboxItem(props: Tree.Item.Props) {
-  const { children, ...other } = props;
-  return (
-    <Tree.Item {...other}>
-      <Tree.Cell>
-        {CHECKBOX}
-        {children}
-      </Tree.Cell>
-    </Tree.Item>
-  );
-}
-
 const KINDS: TreeKindAdapter[] = [
   {
     name: 'Tree',
     controls: false,
-    parts: { Root: Tree.Root, List: Tree.List, Item: Tree.Item, CheckboxItem },
+    parts: { Root: Tree.Root, List: Tree.List, Item: SummaryItem, CheckboxItem },
     roles: { root: 'tree', item: 'treeitem', group: 'group' },
   },
   {
     name: 'Tree with ControlProvider',
     controls: true,
-    parts: {
-      Root: ControlProviderRoot,
-      List: Tree.List,
-      Item: CellItem,
-      CheckboxItem: CellCheckboxItem,
-    },
+    parts: { Root: ControlProviderRoot, List: Tree.List, Item: SummaryItem, CheckboxItem },
     roles: { root: 'treegrid', item: 'row', group: 'rowgroup' },
   },
 ];
@@ -243,7 +226,7 @@ export function describeTree(
     /** Renders the element to a string, as on the server, into a container in the document. */
     renderToString: ReturnType<typeof createRenderer>['renderToString'];
     parts: DescribeTreeParts;
-    /** Whether the root is wrapped in `Tree.ControlProvider`, so its items hold cells. */
+    /** Whether the root is wrapped in `Tree.ControlProvider`, so its items are rows of cells. */
     controls: boolean;
   }) => void,
 ) {

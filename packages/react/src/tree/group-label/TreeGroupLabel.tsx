@@ -21,6 +21,8 @@ export const TreeGroupLabel = React.forwardRef(function TreeGroupLabel(
 
   const store = useTreeRootContext();
   const group = useTreeGroupContext();
+  // The label spans every column, so screen readers don't announce it as the first of several.
+  const columns = store.useState('maxCellCount');
 
   const id = useRegisteredLabelId(
     // In a tree, the `render` element's id wins, so the group references the id it renders.
@@ -39,7 +41,12 @@ export const TreeGroupLabel = React.forwardRef(function TreeGroupLabel(
             // names the group.
             role: 'row',
             children: (
-              <div role="rowheader" id={id} style={{ display: 'contents' }}>
+              <div
+                role="rowheader"
+                id={id}
+                aria-colspan={columns > 1 ? columns : undefined}
+                style={{ display: 'contents' }}
+              >
                 {children}
               </div>
             ),

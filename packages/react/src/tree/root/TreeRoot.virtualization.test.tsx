@@ -56,17 +56,40 @@ type Checkbox = boolean | readonly string[];
 
 const getButton = (name: string) => screen.getByRole('button', { name });
 
+/** The props of a windowed tree whose rows link to their page, and can't be selected. */
+function withLinks(onLinkClick: React.MouseEventHandler<HTMLAnchorElement>) {
+  return {
+    defaultItems: Tree.createItems(ITEMS, {
+      getId: (item) => item.id,
+      getLabel: (item) => item.label,
+      isSelectionDisabled: () => true,
+    }),
+    renderSummary: (item: Tree.DefaultItem) => (
+      <Tree.Link href={`#${item.id}`} onClick={onLinkClick}>
+        {item.label}
+      </Tree.Link>
+    ),
+  };
+}
+
+/** Renders a cell with an Edit button after the summary of each row. */
+const renderEditControl = (item: Tree.DefaultItem) => (
+  <Tree.Control>
+    <button type="button">Edit {item.label}</button>
+  </Tree.Control>
+);
+
 describeTree('TreeRoot - Virtualization', ({ renderElement, parts, controls }) => {
   // Renders the rows of the items in view from `start`, like a virtualizer.
   function WindowedItems(props: {
     initialStart: number;
     windowRef: React.Ref<WindowHandle> | undefined;
     checkbox: Checkbox;
-    onLinkClick?: React.MouseEventHandler<HTMLAnchorElement> | undefined;
     onItemClick?: Tree.Item.Props['onClick'];
+    renderSummary?: ((item: Tree.DefaultItem) => React.ReactNode) | undefined;
     renderControls?: ((item: Tree.DefaultItem) => React.ReactNode) | undefined;
   }) {
-    const { checkbox, onLinkClick, onItemClick, renderControls } = props;
+    const { checkbox, onItemClick, renderSummary, renderControls } = props;
     const visibleItems = Tree.useVisibleItems<Tree.DefaultItem>();
     const [start, setStart] = React.useState(props.initialStart);
     const count = visibleItems.length;
@@ -79,11 +102,14 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts, controls }) =
       },
     }));
     return visibleItems.slice(start, start + WINDOW_SIZE).map((item) => {
-      if (onLinkClick != null) {
+      if (renderSummary != null || renderControls != null) {
         return (
-          <Tree.LinkItem key={item.id} itemId={item.id} href={`#${item.id}`} onClick={onLinkClick}>
-            <div style={{ height: 20 }}>{item.label}</div>
-          </Tree.LinkItem>
+          <Tree.Item key={item.id} itemId={item.id} onClick={onItemClick}>
+            <Tree.Summary style={{ height: 20 }}>
+              {renderSummary?.(item) ?? item.label}
+            </Tree.Summary>
+            {renderControls?.(item)}
+          </Tree.Item>
         );
       }
       const ItemPart =
@@ -93,7 +119,6 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts, controls }) =
       return (
         <ItemPart key={item.id} itemId={item.id} onClick={onItemClick}>
           <div style={{ height: 20 }}>{item.label}</div>
-          {renderControls?.(item)}
         </ItemPart>
       );
     });
@@ -106,10 +131,10 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts, controls }) =
       autoScroll?: boolean;
       /** Whether the rows have a checkbox, or the items whose rows have one. */
       checkbox?: Checkbox;
-      /** Renders the rows as `Tree.LinkItem`s with this click handler. */
-      onLinkClick?: React.MouseEventHandler<HTMLAnchorElement>;
       onItemClick?: Tree.Item.Props['onClick'];
-      /** Renders content after the label of each row, such as its controls. */
+      /** Renders the content of the summary of each row, such as its link. */
+      renderSummary?: (item: Tree.DefaultItem) => React.ReactNode;
+      /** Renders the cells after the summary of each row. */
       renderControls?: (item: Tree.DefaultItem) => React.ReactNode;
       onListKeyDown?: Tree.List.Props['onKeyDown'];
       windowRef?: React.RefObject<WindowHandle | null>;
@@ -119,8 +144,8 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts, controls }) =
       initialStart = 0,
       autoScroll = true,
       checkbox = false,
-      onLinkClick,
       onItemClick,
+      renderSummary,
       renderControls,
       onListKeyDown,
       windowRef,
@@ -145,8 +170,8 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts, controls }) =
               initialStart={initialStart}
               windowRef={windowRef}
               checkbox={checkbox}
-              onLinkClick={onLinkClick}
               onItemClick={onItemClick}
+              renderSummary={renderSummary}
               renderControls={renderControls}
             />
           </parts.List>
@@ -302,6 +327,36 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts, controls }) =
     );
   });
 
+  describe.skipIf(!controls)('moving in a column to a row that is not rendered', () => {
+    it('focuses the same cell of the row once it renders', async () => {
+      const view = await renderWindowedTree({
+        renderControls: renderEditControl,
+        autoScroll: false,
+      });
+      act(() => getButton('Edit Cherry').focus());
+      expect(view.getAllTreeItemIds()).not.toContain('date');
+
+      fireEvent.keyDown(getButton('Edit Cherry'), { key: 'ArrowDown' });
+
+      expect(view.getRoot()).toHaveFocus();
+      expect(view.onItemHighlighted.mock.lastCall).toEqual([
+        'date',
+        expect.objectContaining({ reason: 'keyboard', index: 3 }),
+      ]);
+      await view.scrollTo(1);
+      expect(getButton('Edit Date')).toHaveFocus();
+    });
+
+    it('focuses the same cell of the last row with Ctrl+End', async () => {
+      await renderWindowedTree({ renderControls: renderEditControl });
+      act(() => getButton('Edit Apple').focus());
+
+      fireEvent.keyDown(getButton('Edit Apple'), { key: 'End', ctrlKey: true });
+
+      expect(getButton('Edit Lemon')).toHaveFocus();
+    });
+  });
+
   describe('while the list holds focus', () => {
     it.each([
       { name: 'ArrowDown', key: 'ArrowDown', target: 'elderberry', index: 4 },
@@ -321,39 +376,11 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts, controls }) =
       ]);
     });
 
-    it.skipIf(controls)(
-      'selects a link item that never rendered with Enter, without following its link',
-      async () => {
-        const onLinkClick = vi.fn((event: React.MouseEvent) => event.preventDefault());
-        const onSelectedItemsChange = vi.fn();
-        const view = await renderHoldingTree({ onLinkClick, onSelectedItemsChange });
-
-        fireEvent.keyDown(view.getRoot(), { key: 'Enter' });
-
-        expect(onSelectedItemsChange).toHaveBeenCalledTimes(1);
-        expect(onSelectedItemsChange.mock.lastCall![0]).toBe('date');
-        await view.scrollTo(1);
-        expect(view.getItemRoot('date')).toHaveFocus();
-        expect(onLinkClick).not.toHaveBeenCalled();
-      },
-    );
-
     it.skipIf(!controls)(
-      'does not follow the cell link of a row that never rendered with Enter',
+      'does not follow the link of a row that never rendered with Enter',
       async () => {
         const onLinkClick = vi.fn((event: React.MouseEvent) => event.preventDefault());
-        const view = await renderHoldingTree({
-          defaultItems: Tree.createItems(ITEMS, {
-            getId: (item) => item.id,
-            getLabel: (item) => item.label,
-            isSelectionDisabled: () => true,
-          }),
-          renderControls: (item) => (
-            <Tree.CellLink href={`#${item.id}`} onClick={onLinkClick}>
-              Open {item.label}
-            </Tree.CellLink>
-          ),
-        });
+        const view = await renderHoldingTree(withLinks(onLinkClick));
 
         fireEvent.keyDown(view.getRoot(), { key: 'Enter' });
         await view.scrollTo(1);
@@ -501,28 +528,14 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts, controls }) =
       },
     );
 
-    it.skipIf(controls)(
-      'follows the link of a link item with Enter once its row renders again',
+    it.skipIf(!controls)(
+      'does not follow the link with Enter when focus leaves before its row renders',
       async () => {
         const onLinkClick = vi.fn((event: React.MouseEvent) => event.preventDefault());
-        const onSelectedItemsChange = vi.fn();
-        const view = await renderScrolledAway('banana', { onLinkClick, onSelectedItemsChange });
-
-        fireEvent.keyDown(view.getRoot(), { key: 'Enter', shiftKey: true });
-
-        expect(view.getItemRoot('banana')).toHaveFocus();
-        expect(onLinkClick).toHaveBeenCalledTimes(1);
-        expect(onLinkClick.mock.lastCall![0].target).toBe(view.getItemRoot('banana'));
-        expect(onLinkClick.mock.lastCall![0].shiftKey).toBe(true);
-        expect(onSelectedItemsChange).not.toHaveBeenCalled();
-      },
-    );
-
-    it.skipIf(controls)(
-      'does not follow the link of a link item with Enter when focus leaves before its row renders',
-      async () => {
-        const onLinkClick = vi.fn((event: React.MouseEvent) => event.preventDefault());
-        const view = await renderScrolledAway('banana', { onLinkClick, autoScroll: false });
+        const view = await renderScrolledAway('banana', {
+          ...withLinks(onLinkClick),
+          autoScroll: false,
+        });
 
         fireEvent.keyDown(view.getRoot(), { key: 'Enter' });
         expect(view.getRoot()).toHaveFocus();
@@ -534,20 +547,17 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts, controls }) =
       },
     );
 
-    it.skipIf(controls)(
-      'does not follow the link of a link item with Enter when another key is pressed before its row renders',
+    it.skipIf(!controls)(
+      'does not follow the link with Enter when another key is pressed before its row renders',
       async () => {
         const onLinkClick = vi.fn((event: React.MouseEvent) => event.preventDefault());
-        const onSelectedItemsChange = vi.fn();
         const view = await renderScrolledAway('banana', {
-          onLinkClick,
-          onSelectedItemsChange,
+          ...withLinks(onLinkClick),
           autoScroll: false,
         });
 
         fireEvent.keyDown(view.getRoot(), { key: 'Enter' });
-        fireEvent.keyDown(view.getRoot(), { key: ' ' });
-        expect(onSelectedItemsChange).toHaveBeenCalledTimes(1);
+        fireEvent.keyDown(view.getRoot(), { key: 'Shift' });
         await view.scrollTo(0);
 
         expect(view.getItemRoot('banana')).toHaveFocus();
@@ -556,27 +566,32 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts, controls }) =
     );
 
     it.skipIf(!controls)(
-      'follows the cell link of a row that cannot be selected with Enter once it renders again',
+      'follows the link of a row that cannot be selected with Enter once it renders again',
       async () => {
         const onLinkClick = vi.fn((event: React.MouseEvent) => event.preventDefault());
-        const view = await renderScrolledAway('banana', {
-          defaultItems: Tree.createItems(ITEMS, {
-            getId: (item) => item.id,
-            getLabel: (item) => item.label,
-            isSelectionDisabled: () => true,
-          }),
-          renderControls: (item) => (
-            <Tree.CellLink href={`#${item.id}`} onClick={onLinkClick}>
-              Open {item.label}
-            </Tree.CellLink>
-          ),
-        });
+        const view = await renderScrolledAway('banana', withLinks(onLinkClick));
 
         fireEvent.keyDown(view.getRoot(), { key: 'Enter', ctrlKey: true });
 
         expect(view.getItemRoot('banana')).toHaveFocus();
         expect(onLinkClick).toHaveBeenCalledTimes(1);
         expect(onLinkClick.mock.lastCall![0].ctrlKey).toBe(true);
+      },
+    );
+
+    it.skipIf(!controls)(
+      'puts focus back in the same cell once the row renders again',
+      async () => {
+        const view = await renderWindowedTree({ renderControls: renderEditControl });
+        act(() => getButton('Edit Banana').focus());
+        expect(getButton('Edit Banana')).toHaveFocus();
+
+        await view.scrollTo(5);
+        expect(view.getRoot()).toHaveFocus();
+        expect(view.getAllTreeItemIds()).not.toContain('banana');
+
+        await view.scrollTo(0);
+        expect(getButton('Edit Banana')).toHaveFocus();
       },
     );
 
@@ -695,11 +710,9 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts, controls }) =
     });
 
     it.skipIf(!controls)(
-      'move focus to the first control of its row with Arrow Right once the row renders',
+      'move focus to the first cell of its row with Arrow Right once the row renders',
       async () => {
-        const view = await render({
-          renderControls: (item) => <Tree.CellButton>Edit {item.label}</Tree.CellButton>,
-        });
+        const view = await render({ renderControls: renderEditControl });
 
         fireEvent.keyDown(view.getRoot(), { key: 'ArrowRight' });
         expect(view.onItemHighlighted.mock.lastCall).toEqual([
@@ -709,7 +722,7 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts, controls }) =
         await view.scrollTo(start);
 
         const label = ITEMS.find((item) => item.id === itemId)!.label;
-        expect(getButton(`Edit ${label}`)).toHaveFocus();
+        expect(screen.getByRole('rowheader', { name: label })).toHaveFocus();
       },
     );
   });
@@ -732,16 +745,15 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts, controls }) =
       ]);
     });
 
-    it.skipIf(controls)('follows the link of the item with the tab stop with Enter', async () => {
+    it.skipIf(!controls)('follows the link of the item with the tab stop with Enter', async () => {
       const onLinkClick = vi.fn((event: React.MouseEvent) => event.preventDefault());
-      const view = await renderWindowedTree({ onLinkClick });
+      const view = await renderWindowedTree(withLinks(onLinkClick));
 
       await view.user.click(view.getRoot());
       expect(view.getRoot()).toHaveFocus();
 
       fireEvent.keyDown(view.getRoot(), { key: 'Enter', shiftKey: true });
 
-      expect(view.getItemRoot('apple')).toHaveFocus();
       expect(onLinkClick).toHaveBeenCalledTimes(1);
       expect(onLinkClick.mock.lastCall![0].shiftKey).toBe(true);
     });

@@ -140,12 +140,32 @@
   }
 }
 
-.Cell {
+.Summary {
   display: flex;
   flex: 1;
   align-items: center;
   gap: 0.25rem;
   min-width: 0;
+
+  &:focus-visible {
+    outline: 2px solid var(--fg);
+    outline-offset: -2px;
+  }
+}
+
+.Action {
+  flex-shrink: 0;
+  height: 1.25rem;
+  padding: 0 0.375rem;
+  font: inherit;
+  font-size: 0.75rem;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+
+  &:focus-visible {
+    outline: 2px solid var(--fg);
+  }
 }
 
 .ExpansionTrigger {

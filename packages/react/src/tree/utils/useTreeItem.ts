@@ -6,13 +6,12 @@ import { fastObjectShallowCompare } from '@base-ui/utils/fastObjectShallowCompar
 import { activeElement, contains } from '@base-ui/utils/shadowDom';
 import { ownerDocument } from '@base-ui/utils/owner';
 import { error } from '@base-ui/utils/error';
-import type { TreeItemId, TreeItemPartKind, TreeState } from '../store/types';
+import type { TreeItemId, TreeState } from '../store/types';
 
 import type { TreeStore } from '../store/TreeStore';
 import { selectors } from '../store/selectors';
 import { getItemIdKey } from './itemIdKey';
 import * as TreeItemCssVars from '../item/TreeItemCssVars';
-import { assertNoControlProvider, ITEM_PARTS } from './assertControlProvider';
 import { TreeRowsContext } from '../list/TreeRowsContext';
 
 /**
@@ -23,10 +22,7 @@ import { TreeRowsContext } from '../list/TreeRowsContext';
  * - Computing shared element props (role, aria-expanded, tabIndex, etc.).
  */
 export function useTreeItem(parameters: UseTreeItemParameters): UseTreeItemReturnValue {
-  const { store, itemId, kind = 'item' } = parameters;
-  if (kind !== 'item') {
-    assertNoControlProvider(store, kind);
-  }
+  const { store, itemId } = parameters;
   // A function child only renders the rows in view, or animating out of it.
   // Plain children render every item, so each one hides itself out of view.
   const renderedByList = React.useContext(TreeRowsContext) === store;
@@ -108,13 +104,13 @@ export function useTreeItem(parameters: UseTreeItemParameters): UseTreeItemRetur
       unregisterRef.current = null;
       elementRef.current = element;
       if (element != null) {
-        unregisterRef.current = store.items.registerItemDOMElement(itemId, element, kind);
+        unregisterRef.current = store.items.registerItemDOMElement(itemId, element);
         store.interaction.handleItemMount(itemId, element);
       } else if (previousElement != null) {
         store.interaction.handleItemUnmount(itemId, previousElement);
       }
     },
-    [store, itemId, kind],
+    [store, itemId],
   );
 
   const isGrid = store.grid != null;
@@ -131,15 +127,14 @@ export function useTreeItem(parameters: UseTreeItemParameters): UseTreeItemRetur
     // eslint-disable-next-line react-hooks/rules-of-hooks
     React.useEffect(() => {
       if (selectors.itemMeta(store.state, itemId) == null) {
-        const part = ITEM_PARTS[kind];
         error(
-          `A <Tree.${part}> has the itemId ${JSON.stringify(itemId)}, which is not in the ` +
+          `A <Tree.Item> has the itemId ${JSON.stringify(itemId)}, which is not in the ` +
             "`items` of <Tree.Root>, so the tree can't show, focus or select it. " +
-            `Give each <Tree.${part}> the id of an item in \`items\`: its \`id\` field, or ` +
+            'Give each <Tree.Item> the id of an item in `items`: its `id` field, or ' +
             'what `getId` returns for it with `createItems()`.',
         );
       }
-    }, [store, itemId, kind, hidden]);
+    }, [store, itemId, hidden]);
   }
 
   // Restore focus when the focused row remounts. A `Tree.GroupTransition`
@@ -246,8 +241,6 @@ export interface TreeItemBaseState {
 interface UseTreeItemParameters {
   store: TreeStore<any, any>;
   itemId: TreeItemId;
-  /** The part the item renders as. Parts other than `Tree.Item` throw with `Tree.ControlProvider`. */
-  kind?: TreeItemPartKind | undefined;
 }
 
 interface UseTreeItemReturnValue {

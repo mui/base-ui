@@ -27,14 +27,6 @@ const items: Task[] = [
   },
 ];
 
-// A switch only uses Space and Enter, so it leaves the other keys to the tree.
-const SWITCH_CONTROL_KEYS: Tree.CellControl.Keys = {
-  horizontal: 'tree',
-  vertical: 'tree',
-  homeEnd: 'tree',
-  escape: 'tree',
-};
-
 export default function ExampleTreeControls() {
   const actionsRef = React.useRef<Tree.Root.Actions<Task>>(null);
 
@@ -57,45 +49,47 @@ export default function ExampleTreeControls() {
                   task.children ? undefined : 'Press Tab to reach the task controls'
                 }
               >
-                <Tree.Cell className={controlStyles.Cell}>
+                <Tree.Summary className={controlStyles.Summary}>
                   <Tree.ItemExpansionTrigger className={styles.ExpansionTrigger}>
                     <ChevronIcon />
                   </Tree.ItemExpansionTrigger>
                   {task.children ? (
                     <span className={styles.ItemLabel}>{task.label}</span>
                   ) : (
-                    <React.Fragment>
-                      <Tree.CellLink
-                        href="#"
-                        onClick={(event) => event.preventDefault()}
-                        className={controlStyles.Link}
-                      >
-                        {task.label}
-                      </Tree.CellLink>
-                      <span className={controlStyles.Estimate}>
-                        <Tree.CellInput
-                          defaultValue={task.estimate}
-                          aria-label={`Estimate for ${task.label}, in hours`}
-                          className={controlStyles.Input}
-                        />
-                        <span aria-hidden="true">h</span>
-                      </span>
+                    <Tree.Link
+                      href="#"
+                      onClick={(event) => event.preventDefault()}
+                      className={controlStyles.Link}
+                    >
+                      {task.label}
+                    </Tree.Link>
+                  )}
+                </Tree.Summary>
+                {task.children ? null : (
+                  <React.Fragment>
+                    <Tree.Control className={controlStyles.Estimate}>
+                      <input
+                        defaultValue={task.estimate}
+                        aria-label={`Estimate for ${task.label}, in hours`}
+                        className={controlStyles.Input}
+                      />
+                      <span aria-hidden="true">h</span>
+                    </Tree.Control>
+                    <Tree.Control>
                       <label className={controlStyles.SwitchLabel}>
-                        <Tree.CellControl
-                          controlKeys={SWITCH_CONTROL_KEYS}
-                          render={
-                            <Switch.Root
-                              defaultChecked={task.done}
-                              aria-label={`Mark ${task.label} as done`}
-                              className={controlStyles.Switch}
-                            />
-                          }
+                        <Switch.Root
+                          defaultChecked={task.done}
+                          aria-label={`Mark ${task.label} as done`}
+                          className={controlStyles.Switch}
                         >
                           <Switch.Thumb className={controlStyles.Thumb} />
-                        </Tree.CellControl>
+                        </Switch.Root>
                         Done
                       </label>
-                      <Tree.CellButton
+                    </Tree.Control>
+                    <Tree.Control>
+                      <button
+                        type="button"
                         aria-label={`Remove ${task.label}`}
                         className={controlStyles.RemoveButton}
                         onClick={() =>
@@ -105,10 +99,10 @@ export default function ExampleTreeControls() {
                         }
                       >
                         <RemoveIcon />
-                      </Tree.CellButton>
-                    </React.Fragment>
-                  )}
-                </Tree.Cell>
+                      </button>
+                    </Tree.Control>
+                  </React.Fragment>
+                )}
               </Tree.Item>
             )}
           </Tree.List>

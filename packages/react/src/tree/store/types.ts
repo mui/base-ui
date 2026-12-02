@@ -455,8 +455,13 @@ export interface TreeState<TItem = any> extends TreeItemsState<TItem> {
    * Key: parent item ID, Value: animation direction and affected children.
    */
   animatingGroups: TreeItemKeyed<TreeAnimatingGroup>;
-  /** How many active `Tree.LinkItem` and `Tree.CellLink` parts each item renders. */
+  /** How many active `Tree.Link` parts each item renders. */
   activeLinkCounts: TreeItemKeyed<number>;
+  /**
+   * The most cells a rendered row has, with `Tree.ControlProvider`, so a group label spans
+   * them all.
+   */
+  maxCellCount: number;
   /**
    * Whether the consumer passed `onItemsChange`. The store's context always holds
    * a stable wrapper for it, so checking that would never tell a supplied handler
@@ -755,12 +760,3 @@ export type FlatListEntry =
       childIds: TreeItemId[];
       animation: 'expanding' | 'collapsing';
     };
-
-/**
- * How a press acts on an item: as on a `Tree.Item`, a `Tree.Item` that renders a
- * `Tree.Checkbox`, or a `Tree.LinkItem`.
- */
-export type TreeItemKind = 'item' | 'checkbox' | 'link';
-
-/** The part an item renders as. */
-export type TreeItemPartKind = Exclude<TreeItemKind, 'checkbox'>;

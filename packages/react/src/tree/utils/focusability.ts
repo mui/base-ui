@@ -2,17 +2,17 @@ import { contains } from '@base-ui/utils/shadowDom';
 import { ownerWindow } from '@base-ui/utils/owner';
 import { getComposedChildren, getComposedParentElement } from '../../utils/popups/focus/tabbable';
 
+function isAriaHidden(element: Element): boolean {
+  return element.getAttribute('aria-hidden') === 'true';
+}
+
 function hasExcludedAncestor(element: HTMLElement, container: HTMLElement): boolean {
   for (
     let current: Element | null = element;
     current;
     current = getComposedParentElement(current)
   ) {
-    if (
-      current.hasAttribute('hidden') ||
-      current.hasAttribute('inert') ||
-      current.getAttribute('aria-hidden') === 'true'
-    ) {
+    if (current.hasAttribute('hidden') || current.hasAttribute('inert') || isAriaHidden(current)) {
       return true;
     }
 
@@ -45,6 +45,23 @@ function hasExcludedAncestor(element: HTMLElement, container: HTMLElement): bool
     }
   }
 
+  return false;
+}
+
+/**
+ * Whether `element` or an ancestor below `container` is hidden from assistive technology,
+ * such as the focus guards of an open popup.
+ */
+export function isHiddenFromAssistiveTechnology(element: Element, container: Element): boolean {
+  for (
+    let current: Element | null = element;
+    current != null && current !== container;
+    current = getComposedParentElement(current)
+  ) {
+    if (isAriaHidden(current)) {
+      return true;
+    }
+  }
   return false;
 }
 

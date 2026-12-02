@@ -150,27 +150,6 @@ describe.skipIf(isJSDOM)('Tree axe checks', () => {
     await expectNoAxeViolations(container);
   });
 
-  it('link items', async () => {
-    const { container } = await render(
-      <Tree.Root items={items} defaultExpandedItems={['documents']}>
-        <Tree.List aria-label="Files">
-          {(item: Tree.DefaultItem) => (
-            <Tree.LinkItem itemId={item.id} href={`#${item.id}`} active={item.id === 'resume'}>
-              <Tree.ItemExpansionTrigger />
-              {item.label}
-            </Tree.LinkItem>
-          )}
-        </Tree.List>
-      </Tree.Root>,
-    );
-    expect(screen.getByRole('treeitem', { name: 'Resume.pdf' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
-
-    await expectNoAxeViolations(container);
-  });
-
   it('groups', async () => {
     const [documents, photos, notes] = items;
     const groups = [
@@ -215,36 +194,8 @@ describe.skipIf(isJSDOM)('Tree axe checks', () => {
 describe.skipIf(isJSDOM)('Tree with ControlProvider axe checks', () => {
   const { render } = createRenderer();
 
-  it('item controls that show text', async () => {
-    const { container } = await render(
-      <Tree.ControlProvider>
-        <Tree.Root items={controlItems} multiple="opt-in" defaultExpandedItems={['documents']}>
-          <Tree.List aria-label="Files">
-            {(item) => (
-              <Tree.Item itemId={item.id}>
-                <Tree.Cell>
-                  <Tree.Checkbox>
-                    <Tree.CheckboxIndicator />
-                  </Tree.Checkbox>
-                  <Tree.ItemExpansionTrigger />
-                  {item.label}
-                  <Tree.CellInput aria-label={`Rename ${item.label}`} defaultValue={item.label} />
-                  <Tree.CellButton aria-label={`Delete ${item.label}`}>Delete</Tree.CellButton>
-                </Tree.Cell>
-              </Tree.Item>
-            )}
-          </Tree.List>
-        </Tree.Root>
-      </Tree.ControlProvider>,
-    );
-    expect(screen.getByRole('treegrid', { name: 'Files' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Delete Resume.pdf' })).toHaveTextContent('Delete');
-
-    await expectNoAxeViolations(container);
-  });
-
-  // The checkbox is hidden from assistive technology, so the row still owns only its cell.
-  it('checkbox selection with the checkbox outside the cell', async () => {
+  // A row owns only its cells: the checkbox outside them is hidden from assistive technology.
+  it('summaries, links and controls', async () => {
     const { container } = await render(
       <Tree.ControlProvider>
         <Tree.Root
@@ -259,22 +210,55 @@ describe.skipIf(isJSDOM)('Tree with ControlProvider axe checks', () => {
                 <Tree.Checkbox data-testid={`checkbox-${item.id}`}>
                   <Tree.CheckboxIndicator />
                 </Tree.Checkbox>
-                <Tree.Cell>
+                <Tree.Summary>
                   <Tree.ItemExpansionTrigger />
-                  {item.label}
-                  <Tree.CellButton aria-label={`Delete ${item.label}`}>Delete</Tree.CellButton>
-                </Tree.Cell>
+                  <Tree.Link href={`#${item.id}`} active={item.id === 'resume'}>
+                    {item.label}
+                  </Tree.Link>
+                </Tree.Summary>
+                <Tree.Control>
+                  <input aria-label={`Rename ${item.label}`} defaultValue={item.label} />
+                </Tree.Control>
+                <Tree.Control>
+                  <button type="button" aria-label={`Delete ${item.label}`}>
+                    Delete
+                  </button>
+                </Tree.Control>
               </Tree.Item>
             )}
           </Tree.List>
         </Tree.Root>
       </Tree.ControlProvider>,
     );
-    expect(screen.getByRole('row', { name: 'Documents' })).toHaveAttribute(
-      'aria-selected',
-      'false',
-    );
+    const row = screen.getByRole('row', { name: 'Documents' });
+    expect(row).toHaveAttribute('aria-selected', 'false');
     expect(screen.getByTestId('checkbox-documents')).toHaveAttribute('data-indeterminate');
+    expect(screen.getByRole('row', { name: 'Resume.pdf' })).toHaveAttribute('aria-current', 'page');
+    expect(
+      Array.from(row.children, (child) => child.getAttribute('role') ?? child.ariaHidden),
+    ).toEqual(['true', 'rowheader', 'gridcell', 'gridcell']);
+
+    await expectNoAxeViolations(container);
+  });
+
+  it('a row with a summary only', async () => {
+    const { container } = await render(
+      <Tree.ControlProvider>
+        <Tree.Root items={controlItems} defaultExpandedItems={['documents']}>
+          <Tree.List aria-label="Files">
+            {(item) => (
+              <Tree.Item itemId={item.id}>
+                <Tree.Summary>
+                  <Tree.ItemExpansionTrigger />
+                  {item.label}
+                </Tree.Summary>
+              </Tree.Item>
+            )}
+          </Tree.List>
+        </Tree.Root>
+      </Tree.ControlProvider>,
+    );
+    expect(screen.getByRole('rowheader', { name: /Notes\.txt/ })).toBeVisible();
 
     await expectNoAxeViolations(container);
   });
@@ -289,11 +273,15 @@ describe.skipIf(isJSDOM)('Tree with ControlProvider axe checks', () => {
       return groupItems.map((item) => (
         <React.Fragment key={item.id}>
           <Tree.Item itemId={item.id}>
-            <Tree.Cell>
+            <Tree.Summary>
               <Tree.ItemExpansionTrigger />
               {item.label}
-              <Tree.CellButton aria-label={`Delete ${item.label}`}>Delete</Tree.CellButton>
-            </Tree.Cell>
+            </Tree.Summary>
+            <Tree.Control>
+              <button type="button" aria-label={`Delete ${item.label}`}>
+                Delete
+              </button>
+            </Tree.Control>
           </Tree.Item>
           {item.children && renderRows(item.children)}
         </React.Fragment>
@@ -323,6 +311,7 @@ describe.skipIf(isJSDOM)('Tree with ControlProvider axe checks', () => {
     expect(screen.getByRole('rowgroup', { name: 'Files' })).toContainElement(
       screen.getByRole('row', { name: 'Notes.txt' }),
     );
+    expect(screen.getByRole('rowheader', { name: 'Files' })).toHaveAttribute('aria-colspan', '2');
 
     await expectNoAxeViolations(container);
   });

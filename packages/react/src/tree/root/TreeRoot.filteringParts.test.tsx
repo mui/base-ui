@@ -562,47 +562,32 @@ describeTree('Tree filtering parts', ({ renderElement, parts }) => {
 describe('Tree filtering parts (Tree only)', () => {
   const { render } = createRenderer();
 
-  it('exposes filterMatch state and data-filter-match on each item part', async () => {
-    const matchItems = [
-      { id: 'item', label: 'Match item' },
-      { id: 'link', label: 'Match link' },
-    ];
-
+  it('exposes filterMatch state and data-filter-match on an item', async () => {
     await render(
       <Tree.FilterProvider defaultValue="match">
-        <Tree.Root items={matchItems}>
+        <Tree.Root
+          items={[
+            { id: 'item', label: 'Match item' },
+            { id: 'other', label: 'Other' },
+          ]}
+        >
           <Tree.List>
-            {(item) => {
-              if (item.id === 'link') {
-                return (
-                  <Tree.LinkItem
-                    itemId={item.id}
-                    href="#link"
-                    className={(state) => (state.filterMatch ? 'exact-match' : undefined)}
-                  >
-                    {item.label}
-                  </Tree.LinkItem>
-                );
-              }
-              return (
-                <Tree.Item
-                  itemId={item.id}
-                  className={(state) => (state.filterMatch ? 'exact-match' : undefined)}
-                >
-                  {item.label}
-                </Tree.Item>
-              );
-            }}
+            {(item) => (
+              <Tree.Item
+                itemId={item.id}
+                className={(state) => (state.filterMatch ? 'exact-match' : undefined)}
+              >
+                {item.label}
+              </Tree.Item>
+            )}
           </Tree.List>
         </Tree.Root>
       </Tree.FilterProvider>,
     );
 
-    for (const name of ['Match item', 'Match link']) {
-      const row = screen.getByRole('treeitem', { name });
-      expect(row).toHaveAttribute('data-filter-match');
-      expect(row).toHaveClass('exact-match');
-    }
+    const row = screen.getByRole('treeitem', { name: 'Match item' });
+    expect(row).toHaveAttribute('data-filter-match');
+    expect(row).toHaveClass('exact-match');
   });
 
   it('returns the same matchers for the same options', async () => {

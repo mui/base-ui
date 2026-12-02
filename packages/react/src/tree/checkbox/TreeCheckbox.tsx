@@ -7,7 +7,6 @@ import { useRenderElement } from '../../internals/useRenderElement';
 import { REASONS } from '../../internals/reasons';
 import { useTreeRootContext } from '../root/TreeRootContext';
 import { TreeItemCheckedContext, useTreeItemContext } from '../item/TreeItemContext';
-import { TreeLinkItemContext } from '../link-item/TreeLinkItemContext';
 import { checkedMapping, mixedMapping } from '../utils/stateAttributesMapping';
 import { TreeCheckboxContext } from './TreeCheckboxContext';
 
@@ -28,13 +27,6 @@ export const TreeCheckbox = fastComponentRef(function TreeCheckbox(
 
   const store = useTreeRootContext();
   const itemId = useTreeItemContext();
-  if (React.useContext(TreeLinkItemContext)) {
-    throw new Error(
-      'Base UI: <Tree.Checkbox> cannot be placed in a <Tree.LinkItem>. A press on a link item ' +
-        'follows its link, so the item cannot toggle like a checkbox. ' +
-        'Render the checkbox in a <Tree.Item> instead.',
-    );
-  }
   const setItemCheckedUnselected = React.useContext(TreeItemCheckedContext);
   const status = store.useState('checkboxSelectionStatus', itemId);
   const selected = store.useState('isItemSelected', itemId);

@@ -84,9 +84,6 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
 
   private controlRecoveryFrame = AnimationFrame.create();
 
-  /** The click a link item's expansion trigger handled, which its row ignores. */
-  private triggerClick: Event | null = null;
-
   /** The pointer type of the last press on a row, so a touch tap can be told apart from a click. */
   private lastPointerType: string | null = null;
 
@@ -474,13 +471,17 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
 
   /**
    * Moves focus back to the item once a focused control has left the DOM,
-   * unless something else took focus in the meantime.
+   * unless something else took focus in the meantime. `recover` moves it
+   * elsewhere in the row first, such as to what replaced the control, and
+   * returns whether it did.
    */
-  public recoverFocusFromRemovedControl(itemId: TreeItemId) {
+  public recoverFocusFromRemovedControl(itemId: TreeItemId, recover?: () => boolean) {
     this.scheduleFocusRecovery((_rootElement, focusLocation) => {
       // Leave focus alone when something already took it deliberately.
       if (focusLocation === 'lost' && selectors.itemMeta(this.store.state, itemId) != null) {
-        this.focusItem(itemId);
+        if (!recover?.()) {
+          this.focusItem(itemId);
+        }
       }
     }, this.controlRecoveryFrame);
   }
@@ -577,20 +578,30 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     const state = this.store.state;
     const active = activeElement(ownerDocument(element));
     if (
-      state.focusedItemId === itemId &&
-      selectors.isItemFocusTarget(state, itemId) &&
-      contains(element, active) &&
-      this.holdFocus() &&
-      active !== element
+      state.focusedItemId !== itemId ||
+      !selectors.isItemFocusTarget(state, itemId) ||
+      !contains(element, active)
     ) {
-      // StrictMode detaches and reattaches the ref of a row that just mounted, with the same
-      // elements: focus goes back to the control in the row that had it.
+      return;
+    }
+    // Read before the list takes focus, while the cells are still in the row.
+    const column =
+      active === element ? -1 : (this.store.grid?.getColumn(itemId, active!, element) ?? -1);
+    // A focused row takes focus back as it renders again (see `useTreeItem`).
+    if (this.holdFocus() && active !== element) {
       this.pendingFocus = {
         itemId,
         activeElement: activeElement(ownerDocument(element)),
         action: (row) => {
+          // StrictMode detaches and reattaches the ref of a row that just mounted, with the
+          // same elements: focus goes back to the element that had it. A row rendered again
+          // has new elements, and a cell can't take focus once it lost it, so focus goes back
+          // to the same cell.
           if (contains(row, active)) {
             this.focusElement(active as HTMLElement);
+          }
+          if (column !== -1 && activeElement(ownerDocument(row)) !== active) {
+            this.store.grid?.focusCellAt(itemId, column);
           }
         },
       };
@@ -712,19 +723,6 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
       event.preventDefault();
     } else if (
       key === 'Enter' &&
-      !event.defaultPrevented &&
-      this.store.items.getItemKind(itemId) === 'link'
-    ) {
-      // A link item follows its link on Enter like any focused link, and the click that
-      // follows selects it. When the list has focus, the key clicks the row once it takes
-      // focus, which a row that isn't rendered does once it renders. A row that never
-      // rendered isn't known as a link item, so Enter acts on it as on any other item.
-      if (getTarget(event.nativeEvent) !== this.store.items.getItemDOMElement(itemId)) {
-        event.preventDefault();
-        this.focusItemThen(itemId, event, (element) => dispatchClickWithModifiers(element, event));
-      }
-    } else if (
-      key === 'Enter' &&
       // As on a button, a keydown whose default was prevented does nothing.
       !event.defaultPrevented
     ) {
@@ -738,7 +736,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
         // Without another action, Enter follows the item's link, as on a link
         // that has focus itself, with the modifiers held. A disabled item doesn't forward it,
         // nor does a row that never rendered, whose link the user hasn't seen.
-        this.actOnControls(itemId, event, () => {
+        this.actOnCells(itemId, event, () => {
           const link = this.store.grid?.getLink(itemId);
           if (link != null) {
             event.preventDefault();
@@ -774,9 +772,9 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
           event.nativeEvent,
         );
       } else {
-        this.actOnControls(itemId, event, () => {
+        this.actOnCells(itemId, event, () => {
           if (
-            !this.store.grid?.focusFirstControl(itemId) &&
+            !this.store.grid?.focusFirstCell(itemId) &&
             selectors.isItemExpanded(this.store.state, itemId)
           ) {
             const firstFocusableChild = getFirstNavigableChild(this.store.state, itemId);
@@ -886,10 +884,10 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     }
     event.preventDefault();
     const element = this.store.items.getItemDOMElement(itemId);
-    // A click on a link item would follow the link, so it selects from the key. While the
-    // list holds focus for a row that isn't rendered, the key acts on the item directly, as
-    // in Listbox: the row's handlers don't run. Handle the key on the list to opt out.
-    if (element == null || this.store.items.getItemKind(itemId) === 'link') {
+    // While the list holds focus for a row that isn't rendered, the key acts on the item
+    // directly, as in Listbox: the row's handlers don't run. Handle the key on the list to
+    // opt out.
+    if (element == null) {
       this.store.selection.press(
         itemId,
         { shiftKey: event.shiftKey, ctrlKey: ctrlPressed || macToggle },
@@ -935,10 +933,10 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
   }
 
   /**
-   * Runs `action`, which reaches the controls of a row. They register as the row
+   * Runs `action`, which reaches the cells of a row. They register as the row
    * renders, so for a row that isn't rendered, it runs once the row renders.
    */
-  private actOnControls(itemId: TreeItemId, event: React.KeyboardEvent, action: () => void) {
+  private actOnCells(itemId: TreeItemId, event: React.KeyboardEvent, action: () => void) {
     if (this.store.grid != null && this.store.items.getItemDOMElement(itemId) == null) {
       event.preventDefault();
       this.focusItemThen(itemId, event, action);
@@ -947,11 +945,26 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     }
   }
 
-  /** Moves focus to an item the keyboard navigated to, and the selection with it. */
-  private navigateTo(itemId: TreeItemId, event: React.KeyboardEvent) {
+  /**
+   * Moves focus to an item the keyboard navigated to, and the selection with it.
+   * `focusInRow` focuses an element of the row instead, such as a cell, and returns whether
+   * it did. For a row that isn't rendered, it runs once the row renders and takes focus.
+   */
+  public navigateTo(
+    itemId: TreeItemId,
+    event: React.KeyboardEvent,
+    focusInRow?: (cause?: Event) => boolean,
+  ) {
     // A navigation key ends the search, so Space selects the row it reaches.
     this.typeahead?.endSession();
-    this.focusItem(itemId, event.nativeEvent);
+    if (focusInRow == null) {
+      this.focusItem(itemId, event.nativeEvent);
+    } else if (this.store.items.getItemDOMElement(itemId) == null) {
+      // By the time the row renders, the key may no longer be the cause.
+      this.focusItemThen(itemId, event, () => focusInRow());
+    } else if (!focusInRow(event.nativeEvent)) {
+      this.focusItem(itemId, event.nativeEvent);
+    }
     this.moveSelectionWithFocus(itemId, event);
   }
 
@@ -980,30 +993,17 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
   }
 
   /**
-   * Keeps the row from handling a click on its expansion trigger. Inside a link
-   * item, the trigger is a `<span>`, which the row can't tell from its own content.
-   */
-  public claimTriggerClick(event: Event): void {
-    this.triggerClick = event;
-  }
-
-  /**
-   * Whether the event comes from interactive content of the row, such as a registered
+   * Whether the event comes from interactive content of the row, such as the cell of a
    * control, which owns it: it doesn't select, expand, or sort the item.
    */
   private isEventFromInteractiveDescendant(event: React.SyntheticEvent): boolean {
-    if (event.nativeEvent === this.triggerClick) {
-      return true;
-    }
     const target = getTarget(event.nativeEvent);
-    const row = event.currentTarget as Element;
-    const itemKey = row.getAttribute(ITEM_KEY_ATTRIBUTE);
     return (
       isElement(target) &&
       isWithinInteractiveContent(
         target,
-        row,
-        (node) => this.store.grid?.findControl(itemKey, node) != null,
+        event.currentTarget as Element,
+        (node) => this.store.grid?.ownsEvents(node) === true,
       )
     );
   }
@@ -1015,14 +1015,6 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
   private isEventFromOutsideItem(event: React.SyntheticEvent): boolean {
     const target = getTarget(event.nativeEvent);
     return isElement(target) && !contains(event.currentTarget as Element, target);
-  }
-
-  /** Whether a press on a link item opens it in a new tab or window, as modifier keys do. */
-  private isBrowserLinkPress(itemId: TreeItemId, event: React.MouseEvent): boolean {
-    return (
-      this.store.items.getItemKind(itemId) === 'link' &&
-      (event.shiftKey || event.ctrlKey || event.metaKey)
-    );
   }
 
   private readonly handleItemFocus = (event: React.FocusEvent) => {
@@ -1037,6 +1029,10 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     this.focusCause = undefined;
     // Another row took focus first.
     this.pendingFocus = null;
+    const target = getTarget(event.nativeEvent);
+    if (isElement(target)) {
+      this.store.grid?.handleFocus(target);
+    }
 
     if (
       selectors.canItemBeFocused(this.store.state, itemId) &&
@@ -1093,9 +1089,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
       return;
     }
 
-    // On a link, modifier keys open it in a new tab or window instead.
-    const hasModifier =
-      (event.shiftKey || event.ctrlKey || event.metaKey) && !this.isBrowserLinkPress(itemId, event);
+    const hasModifier = event.shiftKey || event.ctrlKey || event.metaKey;
 
     // Prevent text selection when using modifier keys for multi-select.
     // Also prevent default for disabled items to avoid browser focus.
@@ -1193,13 +1187,12 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
         this.handleKeyDown(event, focusedId);
         return;
       }
-      // In a grid, registered controls share the row's navigation keys. Anything
-      // else, such as popups rendered from the row or unregistered elements, keeps
-      // all of its keys.
+      // In a grid, the cells share the row's navigation keys. Anything else, such as
+      // popups rendered from the row, keeps all of its keys.
       if (
         itemElement != null &&
         contains(itemElement, target) &&
-        this.store.grid?.handleControlKeyDown(event, focusedId, itemElement, target)
+        this.store.grid?.handleCellKeyDown(event, focusedId, itemElement, target)
       ) {
         this.handleKeyDown(event, focusedId);
       }
@@ -1270,11 +1263,6 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     if (itemId == null) {
       return;
     }
-    // The link opens in a new tab or window, so the tree stays as it is.
-    if (this.isBrowserLinkPress(itemId, event)) {
-      return;
-    }
-    const kind = this.store.items.getItemKind(itemId);
     const { multiple } = this.store.state;
     const ctrlKey = event.ctrlKey || event.metaKey;
     const pressed = this.store.selection.press(
@@ -1289,14 +1277,8 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     }
 
     // The second click of a double-click must not toggle the row straight back.
-    // A link item's click navigates instead. Space only selects, and Enter tried
-    // to expand before it clicked.
-    if (
-      this.store.state.expandOnClick &&
-      kind !== 'link' &&
-      event.detail <= 1 &&
-      !this.keyboardClick
-    ) {
+    // Space only selects, and Enter tried to expand before it clicked.
+    if (this.store.state.expandOnClick && event.detail <= 1 && !this.keyboardClick) {
       this.store.expansion.toggleItemExpansion(itemId, REASONS.itemPress, event.nativeEvent);
     }
   };

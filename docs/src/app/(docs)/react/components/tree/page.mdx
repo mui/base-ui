@@ -20,7 +20,7 @@ import { DemoTreeHero } from './demos/hero';
 - **Avoid trees for site navigation**: Prefer links grouped under disclosure buttons, such as [Collapsible](/react/components/collapsible). The [WAI-ARIA Authoring Practices](https://www.w3.org/WAI/ARIA/apg/patterns/treeview/examples/treeview-navigation/) caution against trees for site navigation. If you use one, follow the [links](#links) example.
 - **Give the tree an accessible name**: Prefer `<Tree.Label>`, or provide an `aria-label` on `<Tree.List>` when no visible label is rendered.
 - **Name every control**: Give `<Tree.Input>` a visible `<label>`, since a placeholder disappears once the user types. An item is named by its `label`, so pass other visible content, such as a size, to `aria-describedby`. Give each control inside an item a name that includes the item's label, such as "Remove Wireframes". Show what an input or a switch is for with visible text, such as a unit or a "Done" label, and keep that text in its name. The expansion trigger and the clear button have English names, such as "Expand Documents" and "Clear filter": pass your own `aria-label` to translate them, based on `state.expanded` for the trigger. A clear button with text is named by that text instead.
-- **Support touch screen readers**: VoiceOver on iOS and TalkBack users can't press arrow keys. Render `<Tree.ItemExpansionTrigger>` so they can expand items by tapping. It's the only reliable way in a right-to-left tree, where TalkBack's Expand and Collapse actions are reversed on the item that has focus. A trigger inside a `<Tree.LinkItem>` can't be tapped, so use `<Tree.Item>` for items that have children. With `multiple="opt-in"`, render `<Tree.Checkbox>` in each item so that tapping an item toggles it without clearing the others.
+- **Support touch screen readers**: VoiceOver on iOS and TalkBack users can't press arrow keys. Render `<Tree.ItemExpansionTrigger>` so they can expand items by tapping. It's the only reliable way in a right-to-left tree, where TalkBack's Expand and Collapse actions are reversed on the item that has focus. With `<Tree.ControlProvider>`, render it inside `<Tree.Summary>`, so screen readers can reach it. With `multiple="opt-in"`, render `<Tree.Checkbox>` in each item so that tapping an item toggles it without clearing the others.
 
 ## Anatomy
 
@@ -40,11 +40,13 @@ import { Tree } from '@base-ui/react/tree';
     <Tree.List>
       <Tree.Item>
         <Tree.ItemIndentGuide />
-        <Tree.ItemExpansionTrigger />
-        <Tree.ItemGroupIndicator />
         <Tree.Checkbox>
           <Tree.CheckboxIndicator />
         </Tree.Checkbox>
+        <Tree.Summary>
+          <Tree.ItemExpansionTrigger />
+          <Tree.ItemGroupIndicator />
+        </Tree.Summary>
       </Tree.Item>
       <Tree.GroupTransition />
 
@@ -56,11 +58,25 @@ import { Tree } from '@base-ui/react/tree';
 </Tree.FilterProvider>;
 ```
 
-`<Tree.LinkItem>` replaces `<Tree.Item>` for items that link to another page, and takes the same children, except `<Tree.Checkbox>`.
-
 `<Tree.FilterProvider>` wraps `<Tree.Root>` to add filtering. Adding or removing it remounts the tree, so keep it rendered and pass an empty `value` to turn filtering off.
 
-`<Tree.ControlProvider>` wraps `<Tree.Root>` to let its items hold controls, as [Controls inside items](#controls-inside-items) describes. It combines with `<Tree.FilterProvider>` in either order.
+`<Tree.ControlProvider>` wraps `<Tree.Root>` to let its items hold links and controls, as [Controls inside items](#controls-inside-items) describes. It combines with `<Tree.FilterProvider>` in either order.
+
+```jsx title="Anatomy with controls"
+<Tree.ControlProvider>
+  <Tree.Root>
+    <Tree.List>
+      <Tree.Item>
+        <Tree.Summary>
+          <Tree.ItemExpansionTrigger />
+          <Tree.Link />
+        </Tree.Summary>
+        <Tree.Control />
+      </Tree.Item>
+    </Tree.List>
+  </Tree.Root>
+</Tree.ControlProvider>
+```
 
 ## Item models
 
@@ -92,9 +108,14 @@ The root infers the item type from `items`. Other parts, such as `<Tree.List>` a
 
 ## Controls inside items
 
-Wrap `<Tree.Root>` in `<Tree.ControlProvider>` to render buttons, inputs, links, or other controls inside items. The tree then follows the [tree grid pattern](https://www.w3.org/WAI/ARIA/apg/patterns/treegrid/) for its whole lifetime: adding or removing the provider remounts it.
+Wrap `<Tree.Root>` in `<Tree.ControlProvider>` to render links, buttons, inputs, or other controls inside items. The tree then follows the [tree grid pattern](https://www.w3.org/WAI/ARIA/apg/patterns/treegrid/) for its whole lifetime: adding or removing the provider remounts it.
 
-Each item is a row with a single `<Tree.Cell>`. Render the content of the item inside it, and its controls with `<Tree.CellButton>`, `<Tree.CellInput>`, `<Tree.CellLink>`, or `<Tree.CellControl>`. `<Tree.LinkItem>` can't be used inside the provider: render `<Tree.CellLink>` in the item's cell instead. [`<Tree.Checkbox>`](#checkbox-selection) isn't a control, so it can go in the cell or next to it.
+Each item is a row of cells:
+
+- `<Tree.Summary>` holds the name of the item. Render it once in each item, with the item's label as its text. It can hold a `<Tree.Link>` to the item's page, and the `<Tree.ItemExpansionTrigger>`.
+- `<Tree.Control>` holds a single control, such as a button, an input, a switch, or a select trigger. Render one for each control, after the summary.
+
+Anything else in an item, such as [`<Tree.Checkbox>`](#checkbox-selection) or `<Tree.ItemIndentGuide>`, must be hidden from assistive technology, as these parts are.
 
 import { DemoTreeControls } from './demos/controls';
 
@@ -106,13 +127,19 @@ import { DemoTreeControls } from './demos/controls';
     <Tree.List>
       {(task) => (
         <Tree.Item itemId={task.id} aria-description="Press Tab to reach the task controls">
-          <Tree.Cell>
-            <Tree.CellLink href={task.url}>{task.label}</Tree.CellLink>
-            <Tree.CellInput aria-label={`Estimate for ${task.label}`} />
-            <Tree.CellButton aria-label={`Remove ${task.label}`}>
-              <RemoveIcon />
-            </Tree.CellButton>
-          </Tree.Cell>
+          <Tree.Summary>
+            <Tree.ItemExpansionTrigger />
+            <Tree.Link href={task.url}>{task.label}</Tree.Link>
+          </Tree.Summary>
+          <Tree.Control>
+            <input aria-label={`Estimate for ${task.label}`} />
+          </Tree.Control>
+          <Tree.Control>
+            <Menu.Root>
+              <Menu.Trigger aria-label={`Actions for ${task.label}`} />
+              <Menu.Portal>{/* Compose the rest of the menu */}</Menu.Portal>
+            </Menu.Root>
+          </Tree.Control>
         </Tree.Item>
       )}
     </Tree.List>
@@ -120,7 +147,9 @@ import { DemoTreeControls } from './demos/controls';
 </Tree.ControlProvider>
 ```
 
-From an item, <kbd>Arrow Right</kbd> and <kbd>Tab</kbd> move to its controls, and <kbd>Escape</kbd> returns to the item.
+From an item, <kbd>Arrow Right</kbd> moves through its link and controls, and <kbd>Tab</kbd> walks them. <kbd>Arrow Down</kbd> and <kbd>Arrow Up</kbd> move to the same column of the next and previous items, and <kbd>Escape</kbd> returns to the item. Columns follow the order of the cells, so keep the same controls in the same order in each item, and render an empty `<Tree.Control>` where an item lacks one.
+
+When an item has controls but no link, its summary also takes focus, so screen readers read the name of the item in its column. A control that can't take focus, such as a disabled button, leaves the focus to its cell.
 
 A focused item announces its label, not its controls or the rest of its content.
 
@@ -129,26 +158,24 @@ A focused item announces its label, not its controls or the rest of its content.
 
 Base UI does not ship these strings. Translate them together with the rest of your interface.
 
-To use a popup trigger as a control, pass it to the `render` prop of `<Tree.CellButton>`:
+### Control keys
 
-```tsx title="Using popups with cell controls"
-<Menu.Root>
-  {/* @highlight */}
-  <Tree.CellButton render={<Menu.Trigger />} aria-label={`Actions for ${item.label}`} />
-  <Menu.Portal>{/* Compose the rest of the menu */}</Menu.Portal>
-</Menu.Root>
-```
+Controls keep the keys they use:
 
-Controls keep the keys they use, such as the caret keys of a text input or the up and down arrows of a menu or select trigger. Use the `controlKeys` prop to change which keys a control keeps. `<Tree.CellControl>` keeps every key by default, so assign the key groups the tree should handle. For example, a custom rating widget that only uses the left and right arrows:
+- A text input keeps the left and right arrows until the caret reaches the start or end of its text, and keeps the up and down arrows unless it's a single-line field.
+- A popup trigger, such as a menu or select trigger, keeps the up and down arrows.
+- A select, an editable element, and a widget that uses the arrow keys, such as a slider or a radio group, keep every key.
+- Other controls, such as buttons, links, checkboxes, and switches, leave the arrows, <kbd>Home</kbd>, <kbd>End</kbd>, and <kbd>Escape</kbd> to the tree.
+
+Use the `controlKeys` prop of `<Tree.Control>` to change which keys its control keeps. For example, a custom rating widget that only uses the left and right arrows:
 
 ```tsx title="Custom control"
-<Tree.CellControl
-  render={<RatingInput />}
-  controlKeys={{ vertical: 'tree', homeEnd: 'tree', escape: 'tree' }}
-/>
+<Tree.Control controlKeys={{ vertical: 'tree', homeEnd: 'tree', escape: 'tree' }}>
+  <RatingInput />
+</Tree.Control>
 ```
 
-The part must render the element that receives focus. Other focusable elements inside an item keep all of their keys, stay out of the item's navigation, and add a tab stop to every item.
+The control is the first element of the cell that can take focus and is in the tab order. Its other elements, such as the inner buttons of a combobox, keep their own keys. A control that leaves the tab order with `tabIndex={-1}` stays out of it, and the arrow keys still reach it.
 
 ## Examples
 
@@ -282,15 +309,13 @@ import { DemoTreeGrouped } from './demos/grouped';
 
 ### Links
 
-Render `<Tree.LinkItem>` in place of `<Tree.Item>` to link an item to another page, and set `active` on the current page's item. The current page is marked by `active` rather than by a selection, so return `true` from the `isSelectionDisabled` option of [`Tree.createItems()`](#createitems) to turn selection off.
+Render `<Tree.Link>` inside the `<Tree.Summary>` of an item to link it to its page, and set `active` on the current page's link. Links need [`<Tree.ControlProvider>`](#controls-inside-items), which lets each item hold controls next to its link, such as buttons to add or delete a page.
 
-Use `<Tree.Item>` for items that have children. <kbd>Enter</kbd> follows the link of a `<Tree.LinkItem>` instead of expanding it, and touch screen readers can't reach its expansion trigger.
+The current page is marked by `active` rather than by a selection, so return `true` from the `isSelectionDisabled` option of [`Tree.createItems()`](#createitems) to turn selection off. <kbd>Enter</kbd> then follows the link of an item that can't expand, and <kbd>Space</kbd> on a link follows it too.
 
-With [`<Tree.ControlProvider>`](#controls-inside-items), render `<Tree.CellLink>` inside `<Tree.Cell>` instead, and set `active` on the current page's link. <kbd>Enter</kbd> follows the link of an item that can't expand or be selected.
+import { DemoTreeLinks } from './demos/links';
 
-import { DemoTreeLinkItems } from './demos/link-items';
-
-<DemoTreeLinkItems />
+<DemoTreeLinks />
 
 ### Indent guides
 
@@ -445,7 +470,7 @@ In every selection mode:
 - <kbd>\*</kbd> expands every sibling of the focused row.
 - Typing characters moves focus to the next row whose label starts with them, ignoring case. A space typed during the search is part of it, so "New folder" can match. The search ends after a pause, when a navigation key moves focus, or when focus leaves the tree. With a `<Tree.Input>`, the characters go to the input instead.
 - <kbd>Space</kbd> selects the focused row.
-- <kbd>Enter</kbd> expands or collapses a row that can expand, and selects any other row. On a `<Tree.LinkItem>`, it follows the link and selects the row, even when the row can expand.
+- <kbd>Enter</kbd> expands or collapses a row that can expand, and selects any other row.
 - <kbd>Tab</kbd> moves focus into the tree and out of it. Focus returns to the row that had it last,
   or else to the first selected row, the row that links to the current page, or the first row.
 
@@ -495,23 +520,27 @@ In right-to-left layouts, <kbd>Arrow Right</kbd> and <kbd>Arrow Left</kbd> swap.
 With [`<Tree.ControlProvider>`](#controls-inside-items), the keys work as above on a row, except:
 
 - <kbd>Arrow Right</kbd> expands a collapsed row. On any other row, it moves focus to the first
-  control, or to the first child of an expanded row without controls.
-- <kbd>Tab</kbd> moves focus from the row through its controls, then out of the tree.
-  <kbd>Shift</kbd>+<kbd>Tab</kbd> from the first control moves back to the row.
-- <kbd>Enter</kbd> follows the `<Tree.CellLink>` of a row that can't expand or be selected.
+  cell, or to the first child of an expanded row without cells to focus.
+- <kbd>Tab</kbd> moves focus from the row through its link and controls, then out of the tree.
+  <kbd>Shift</kbd>+<kbd>Tab</kbd> from the first of them moves back to the row.
+- <kbd>Enter</kbd> follows the `<Tree.Link>` of a row that can't expand or be selected.
 
-On a control, for the keys it doesn't keep:
+In a cell, for the keys its control doesn't keep:
 
-- <kbd>Arrow Right</kbd> and <kbd>Arrow Left</kbd> move focus to the next and previous controls.
-  <kbd>Arrow Left</kbd> on the first control moves back to the row. In a text input, they move the
+- <kbd>Arrow Right</kbd> and <kbd>Arrow Left</kbd> move focus to the next and previous cells.
+  <kbd>Arrow Left</kbd> on the first cell moves back to the row. In a text input, they move the
   caret until it reaches the start or end of the text.
-- <kbd>Arrow Down</kbd> and <kbd>Arrow Up</kbd> move focus to the next and previous rows. With
-  `multiple="opt-in"`, the selection follows.
-- <kbd>Home</kbd> and <kbd>End</kbd> move focus to the first and last controls of the row.
+- <kbd>Arrow Down</kbd> and <kbd>Arrow Up</kbd> move focus to the same cell of the next and previous
+  rows, or to the row when it has no cell there. With `multiple="opt-in"`, the selection follows.
+- <kbd>Home</kbd> and <kbd>End</kbd> move focus to the first and last cells of the row.
+- <kbd>Ctrl</kbd>+<kbd>Home</kbd> and <kbd>Ctrl</kbd>+<kbd>End</kbd> move focus to the same cell of
+  the first and last rows. On macOS, use <kbd>Cmd</kbd> instead of <kbd>Ctrl</kbd>.
 - <kbd>Esc</kbd> moves focus back to the row, and doesn't reach a popup or dialog around the tree.
+- <kbd>Space</kbd> and <kbd>Enter</kbd> act on the row from the summary, or from a cell whose
+  control can't take focus. <kbd>Space</kbd> follows a link, as <kbd>Enter</kbd> does.
 
-<kbd>Space</kbd>, <kbd>Enter</kbd>, and typed characters always belong to the control. To choose
-which of the other keys it keeps, see [Controls inside items](#controls-inside-items). In
+Typed characters, and <kbd>Space</kbd> and <kbd>Enter</kbd> on a control, always belong to the
+control. To choose which of the other keys it keeps, see [Control keys](#control-keys). In
 right-to-left layouts, <kbd>Arrow Right</kbd> and <kbd>Arrow Left</kbd> swap.
 
 ## API reference
@@ -554,9 +583,9 @@ import { TypesTree, TypesTreeAdditional } from './types';
 
 <TypesTree.Item />
 
-### LinkItem
+### Summary
 
-<TypesTree.LinkItem />
+<TypesTree.Summary />
 
 ### Checkbox
 
@@ -594,25 +623,13 @@ import { TypesTree, TypesTreeAdditional } from './types';
 
 <TypesTree.ControlProvider />
 
-### Cell
+### Control
 
-<TypesTree.Cell />
+<TypesTree.Control />
 
-### CellButton
+### Link
 
-<TypesTree.CellButton />
-
-### CellInput
-
-<TypesTree.CellInput />
-
-### CellLink
-
-<TypesTree.CellLink />
-
-### CellControl
-
-<TypesTree.CellControl />
+<TypesTree.Link />
 
 ## useFilter
 

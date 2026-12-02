@@ -8,13 +8,15 @@ export function App() {
         <Tree.List>
           {(item) => (
             <Tree.Item itemId={item.id}>
-              <Tree.Cell>
-                <Tree.Checkbox>
-                  <Tree.CheckboxIndicator />
-                </Tree.Checkbox>
-                {item.label}
-                <Tree.CellButton>Info</Tree.CellButton>
-              </Tree.Cell>
+              <Tree.Checkbox>
+                <Tree.CheckboxIndicator />
+              </Tree.Checkbox>
+              <Tree.Summary>
+                <Tree.Link href={`#${item.id}`}>{item.label}</Tree.Link>
+              </Tree.Summary>
+              <Tree.Control>
+                <button type="button">Info</button>
+              </Tree.Control>
             </Tree.Item>
           )}
         </Tree.List>
