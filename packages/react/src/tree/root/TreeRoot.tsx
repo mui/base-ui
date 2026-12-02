@@ -23,10 +23,6 @@ import type {
   TreeRootHighlightEventDetails,
   TreeRootItemsChangeEventReason,
   TreeRootItemsChangeEventDetails,
-  TreeRootItemExpansionToggleEventDetails,
-  TreeRootItemExpansionToggleValue,
-  TreeRootItemSelectionToggleEventDetails,
-  TreeRootItemSelectionToggleValue,
   TreeStateDefaultedKeys,
   TreeStoreParameters,
   TreeCheckboxSelectionPropagation,
@@ -60,12 +56,10 @@ export function TreeRoot<
     expandOnClick = false,
     onExpandedItemsChange,
     transactionThrottle = 0,
-    onItemExpansionToggle,
     // Selection
     selectedItems,
     defaultSelectedItems,
     onSelectedItemsChange,
-    onItemSelectionToggle,
     multiple = false as TreeMultiple,
     checkboxSelectionPropagation,
     // Focus
@@ -144,11 +138,9 @@ export function TreeRoot<
       defaultExpandedItems,
       expandOnClick,
       onExpandedItemsChange,
-      onItemExpansionToggle,
       selectedItems: selectedItemsProp,
       defaultSelectedItems,
       onSelectedItemsChange,
-      onItemSelectionToggle,
       multiple,
       checkboxSelectionPropagation: effectiveCheckboxSelectionPropagation,
       itemFocusableWhenDisabled,
@@ -182,19 +174,16 @@ export function TreeRoot<
     itemFocusableWhenDisabled,
     direction,
     hasItemsChangeHandler: onItemsChange != null,
-    hasItemSelectionToggleHandler: onItemSelectionToggle != null,
     ...featureState,
   });
   store.useControlledProp('expandedItemsProp', expandedItems);
   store.useControlledProp('selectedItemsProp', selectedItemsProp);
 
   store.useContextCallback('onExpandedItemsChange', onExpandedItemsChange);
-  store.useContextCallback('onItemExpansionToggle', onItemExpansionToggle);
   store.useContextCallback(
     'onSelectedItemsChange',
     onSelectedItemsChange as TreeStoreContext<TItem>['onSelectedItemsChange'],
   );
-  store.useContextCallback('onItemSelectionToggle', onItemSelectionToggle);
   store.useContextCallback('onItemHighlighted', onItemHighlighted);
   store.useContextCallback('onItemsChange', onItemsChange);
 
@@ -324,10 +313,6 @@ export namespace TreeRoot {
   export type ExpansionChangeEventDetails = TreeRootExpansionChangeEventDetails;
   export type SelectionChangeEventReason = TreeRootSelectionChangeEventReason;
   export type SelectionChangeEventDetails = TreeRootSelectionChangeEventDetails;
-  export type ItemExpansionToggleEventDetails = TreeRootItemExpansionToggleEventDetails;
-  export type ItemExpansionToggleValue = TreeRootItemExpansionToggleValue;
-  export type ItemSelectionToggleEventDetails = TreeRootItemSelectionToggleEventDetails;
-  export type ItemSelectionToggleValue = TreeRootItemSelectionToggleValue;
   export type HighlightEventReason = TreeRootHighlightEventReason;
   export type HighlightEventDetails = TreeRootHighlightEventDetails;
   export type ItemsChangeEventReason = TreeRootItemsChangeEventReason;

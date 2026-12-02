@@ -1,10 +1,7 @@
 import * as ReactDOM from 'react-dom';
 import { areArraysEqual } from '@base-ui/utils/areArraysEqual';
 import { NOOP } from '@base-ui/utils/empty';
-import {
-  createChangeEventDetails,
-  createGenericEventDetails,
-} from '../../internals/createBaseUIEventDetails';
+import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import type {
   TreeItemId,
@@ -171,8 +168,6 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
     const oldExpanded = this.store.state.expandedItems;
     this.commitExpansion(
       shouldBeExpanded ? [...oldExpanded, itemId] : oldExpanded.filter((id) => id !== itemId),
-      [itemId],
-      shouldBeExpanded,
       reason,
       event,
       oldExpanded,
@@ -279,33 +274,35 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
     rootId?: TreeItemId,
     event?: Event,
   ) => {
-    const subtree = rootId === undefined ? undefined : new Set(this.getSubtreeIds(rootId));
-    const isInScope = (itemId: TreeItemId) => subtree == null || subtree.has(itemId);
     const oldExpanded = this.store.state.expandedItems;
-    let collapsed = this.withoutDetachedIds(oldExpanded).filter(isInScope);
     const effectiveExpanded = [...effectiveExpandedItemsSetSelector(this.store.state)];
-    const viewChange = this.planVisibleExpansion(
-      subtree == null
-        ? effectiveExpanded
-        : [...new Set([...effectiveExpanded.filter(isInScope), ...collapsed])],
-      false,
-    );
-    if (subtree != null) {
-      // Like a single toggle, a subtree toggle leaves the model alone where the
-      // filter view decides the expansion.
-      const modelItemIds = new Set(viewChange.modelItemIds);
-      collapsed = collapsed.filter((itemId) => modelItemIds.has(itemId));
-    }
-    if (subtree == null ? oldExpanded.length === 0 : collapsed.length === 0) {
-      viewChange.apply();
+    if (rootId === undefined) {
+      const viewChange = this.planVisibleExpansion(effectiveExpanded, false);
+      if (oldExpanded.length === 0) {
+        viewChange.apply();
+        return;
+      }
+      this.commitExpansion([], reason, event, undefined, viewChange.apply);
       return;
     }
 
-    const collapsedSet = new Set(collapsed);
-    this.commitExpansion(
-      subtree == null ? [] : oldExpanded.filter((itemId) => !collapsedSet.has(itemId)),
-      collapsed,
+    const subtree = new Set(this.getSubtreeIds(rootId));
+    const isInSubtree = (itemId: TreeItemId) => subtree.has(itemId);
+    const expandedInSubtree = this.withoutDetachedIds(oldExpanded).filter(isInSubtree);
+    const viewChange = this.planVisibleExpansion(
+      [...new Set([...effectiveExpanded.filter(isInSubtree), ...expandedInSubtree])],
       false,
+    );
+    // Like a single toggle, a subtree toggle leaves the model alone where the
+    // filter view decides the expansion.
+    const modelItemIds = new Set(viewChange.modelItemIds);
+    const collapsed = new Set(expandedInSubtree.filter((itemId) => modelItemIds.has(itemId)));
+    if (collapsed.size === 0) {
+      viewChange.apply();
+      return;
+    }
+    this.commitExpansion(
+      oldExpanded.filter((itemId) => !collapsed.has(itemId)),
       reason,
       event,
       undefined,
@@ -338,17 +335,16 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
       modelItemIds == null ? candidates : candidates.filter((itemId) => modelItemIds.has(itemId));
     if (toCommit.length > 0) {
       const newExpanded = [...this.store.state.expandedItems, ...toCommit];
-      this.commitExpansion(newExpanded, toCommit, true, reason, event, undefined, applyView);
+      this.commitExpansion(newExpanded, reason, event, undefined, applyView);
     } else {
       applyView?.();
     }
   };
 
   /**
-   * Commits a new `expandedItems` model and fires the associated callbacks:
-   * invokes `onExpandedItemsChange`, bails if the change was canceled, writes the
-   * store, then fires `onItemExpansionToggle` for each toggled item with the
-   * given expanded state. Shared by single and bulk expansion changes.
+   * Commits a new `expandedItems` model: invokes `onExpandedItemsChange`, then
+   * writes the store unless the change was canceled. Shared by single and bulk
+   * expansion changes.
    *
    * @param previousExpanded The model the group transitions start from. A single
    * toggle captures it before `onExpandedItemsChange`; a bulk change reads the
@@ -358,8 +354,6 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
    */
   private commitExpansion = (
     newExpanded: TreeItemId[],
-    toggledItemIds: readonly TreeItemId[],
-    isExpanded: boolean,
     reason: TreeRootExpansionChangeEventReason,
     event?: Event,
     previousExpanded?: readonly TreeItemId[],
@@ -367,7 +361,7 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
   ) => {
     // An action called from `onExpandedItemsChange` waits for the write, which would
     // overwrite it.
-    const written = this.nestedChanges.write(() => {
+    this.nestedChanges.write(() => {
       const details = createChangeEventDetails(reason, event);
       const reported = this.withoutDetachedIds(newExpanded);
       // A change to items the tree doesn't have yet, such as expanding a folder
@@ -380,7 +374,7 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
         this.propagationAllowedEvent = event;
       }
       if (details.isCanceled) {
-        return false;
+        return;
       }
       applyView?.();
       // Only persist internally when uncontrolled; when `expandedItems` is
@@ -390,20 +384,7 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
       if (this.store.state.expandedItemsProp === undefined) {
         this.applyExpandedItems(previousExpanded ?? this.store.state.expandedItems, newExpanded);
       }
-      return true;
     });
-    if (!written) {
-      return;
-    }
-    for (const toggledItemId of toggledItemIds) {
-      if (selectors.itemMeta(this.store.state, toggledItemId) == null) {
-        continue;
-      }
-      this.store.context.onItemExpansionToggle?.(
-        { itemId: toggledItemId, expanded: isExpanded },
-        createGenericEventDetails(reason, event),
-      );
-    }
   };
 
   /**

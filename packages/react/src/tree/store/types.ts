@@ -1,6 +1,5 @@
 import type {
   BaseUIChangeEventDetails,
-  BaseUIGenericEventDetails,
   BaseUIHighlightEventDetails,
 } from '../../internals/createBaseUIEventDetails';
 import type { REASONS } from '../../internals/reasons';
@@ -161,12 +160,6 @@ export type TreeRootHighlightEventReason =
 
 export type TreeRootHighlightEventDetails =
   BaseUIHighlightEventDetails<TreeRootHighlightEventReason>;
-
-export type TreeRootItemExpansionToggleEventDetails =
-  BaseUIGenericEventDetails<TreeRootExpansionChangeEventReason>;
-
-export type TreeRootItemSelectionToggleEventDetails =
-  BaseUIGenericEventDetails<TreeRootSelectionChangeEventReason>;
 
 /** `'imperative-action'`: an `actionsRef` mutation method. */
 export type TreeRootItemsChangeEventReason = typeof REASONS.imperativeAction;
@@ -362,16 +355,6 @@ export type TreeRootItemsChangeEventDetails<TItem> = BaseUIChangeEventDetails<
   }
 >;
 
-export interface TreeRootItemExpansionToggleValue {
-  itemId: TreeItemId;
-  expanded: boolean;
-}
-
-export interface TreeRootItemSelectionToggleValue {
-  itemId: TreeItemId;
-  selected: boolean;
-}
-
 /**
  * The full store state for the Tree component.
  */
@@ -472,8 +455,6 @@ export interface TreeState<TItem = any> extends TreeItemsState<TItem> {
    * from an absent one — which is what the controlled-`items` warning needs.
    */
   hasItemsChangeHandler: boolean;
-  /** Whether `onItemSelectionToggle` is set; the context always holds a callable. */
-  hasItemSelectionToggleHandler: boolean;
   /** The latest change `Tree.Status` announces. */
   statusChange: TreeStatusChange | null;
   /** How many `Tree.Empty` parts are mounted, which announce that nothing matches instead of `Tree.Status`. */
@@ -492,18 +473,6 @@ export interface TreeStoreContext<TItem> {
     | ((
         selectedItems: TreeItemId | null | TreeItemId[],
         eventDetails: TreeRootSelectionChangeEventDetails,
-      ) => void)
-    | undefined;
-  onItemExpansionToggle:
-    | ((
-        value: TreeRootItemExpansionToggleValue,
-        eventDetails: TreeRootItemExpansionToggleEventDetails,
-      ) => void)
-    | undefined;
-  onItemSelectionToggle:
-    | ((
-        value: TreeRootItemSelectionToggleValue,
-        eventDetails: TreeRootItemSelectionToggleEventDetails,
       ) => void)
     | undefined;
   onItemHighlighted:
@@ -574,15 +543,6 @@ export interface TreeStoreParameters<
     | ((expandedItems: TreeItemId[], eventDetails: TreeRootExpansionChangeEventDetails) => void)
     | undefined;
   /**
-   * Event handler called when an item is expanded or collapsed.
-   */
-  onItemExpansionToggle?:
-    | ((
-        value: TreeRootItemExpansionToggleValue,
-        eventDetails: TreeRootItemExpansionToggleEventDetails,
-      ) => void)
-    | undefined;
-  /**
    * The selected items. With multiple selection, `null` is the same as `[]`.
    *
    * To render an uncontrolled component, use the `defaultSelectedItems` prop instead.
@@ -610,15 +570,6 @@ export interface TreeStoreParameters<
           | TreeSelectedItemsChangeValue<Multiple>
           | (Multiple extends true | 'opt-in' ? never : null),
         eventDetails: TreeRootSelectionChangeEventDetails,
-      ) => void)
-    | undefined;
-  /**
-   * Event handler called when an item is selected or deselected.
-   */
-  onItemSelectionToggle?:
-    | ((
-        value: TreeRootItemSelectionToggleValue,
-        eventDetails: TreeRootItemSelectionToggleEventDetails,
       ) => void)
     | undefined;
   /**

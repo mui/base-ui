@@ -1,9 +1,6 @@
 import { areArraysEqual } from '@base-ui/utils/areArraysEqual';
 import { EMPTY_ARRAY, NOOP } from '@base-ui/utils/empty';
-import {
-  createChangeEventDetails,
-  createGenericEventDetails,
-} from '../../internals/createBaseUIEventDetails';
+import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import type {
   TreeItemId,
@@ -553,13 +550,12 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
     } = {},
   ): void {
     const { anchor, automatic = false } = options;
-    const oldModel = this.store.state.selectedItems;
 
     // No-op guard: don't fire onSelectedItemsChange (or churn state) when the
     // resulting model is identical to the current one — e.g. re-clicking the
     // already-selected item in single-select mode. The anchor still moves, as the
     // gesture that made it would have.
-    if (selectionModelsEqual(oldModel, newModel)) {
+    if (selectionModelsEqual(this.store.state.selectedItems, newModel)) {
       if (anchor !== undefined) {
         this.applyAnchor(anchor);
       }
@@ -568,63 +564,34 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
 
     // An action called from `onSelectedItemsChange` waits for the write, which would
     // overwrite it.
-    const written = this.nestedChanges.write(() =>
-      this.writeSelectedItems(newModel, reason, event, anchor, automatic),
-    );
+    this.nestedChanges.write(() => {
+      this.keepAnchorUntilAccepted(newModel, anchor);
 
-    // Fire onItemSelectionToggle for each item whose selection state changed
-    if (written && this.store.state.hasItemSelectionToggleHandler) {
-      const normalizedOld = new Set(normalizeSelectedItems(oldModel));
-      const normalizedNew = new Set(normalizeSelectedItems(newModel));
-      const selectionDetails = createGenericEventDetails(reason, event);
-      for (const itemId of normalizedNew) {
-        if (!normalizedOld.has(itemId)) {
-          this.store.context.onItemSelectionToggle?.({ itemId, selected: true }, selectionDetails);
+      const details = createChangeEventDetails(reason, event);
+      // Recorded before the callback, which a controlled parent can apply synchronously.
+      const { status } = this.store;
+      status?.handleSelectionProposal(
+        automatic || reason === REASONS.imperativeAction ? undefined : newModel,
+      );
+      // Reports the model the tree stores, so controlled and uncontrolled trees agree.
+      this.store.context.onSelectedItemsChange?.(copySelectionModel(newModel), details);
+      if (details.isCanceled && !automatic) {
+        if (this.pendingControlledAnchor?.model === newModel) {
+          this.pendingControlledAnchor = null;
+        }
+        status?.discardUserSelection(newModel);
+        return;
+      }
+      // Only persist internally when uncontrolled; when `selectedItems` is
+      // controlled the prop drives the state (synced by the store observer).
+      if (this.store.state.selectedItemsProp === undefined) {
+        this.store.set('selectedItems', newModel);
+        // A canceled change leaves the anchor where it was.
+        if (anchor !== undefined) {
+          this.applyAnchor(anchor);
         }
       }
-      for (const itemId of normalizedOld) {
-        if (!normalizedNew.has(itemId)) {
-          this.store.context.onItemSelectionToggle?.({ itemId, selected: false }, selectionDetails);
-        }
-      }
-    }
-  }
-
-  /** Reports a new selection model and writes it, unless it's canceled. Returns whether it was. */
-  private writeSelectedItems(
-    newModel: TreeItemId[] | TreeItemId | null,
-    reason: TreeRootSelectionChangeEventReason,
-    event: Event | undefined,
-    anchor: SelectionAnchor | undefined,
-    automatic: boolean,
-  ): boolean {
-    this.keepAnchorUntilAccepted(newModel, anchor);
-
-    const details = createChangeEventDetails(reason, event);
-    // Recorded before the callback, which a controlled parent can apply synchronously.
-    const { status } = this.store;
-    status?.handleSelectionProposal(
-      automatic || reason === REASONS.imperativeAction ? undefined : newModel,
-    );
-    // Reports the model the tree stores, so controlled and uncontrolled trees agree.
-    this.store.context.onSelectedItemsChange?.(copySelectionModel(newModel), details);
-    if (details.isCanceled && !automatic) {
-      if (this.pendingControlledAnchor?.model === newModel) {
-        this.pendingControlledAnchor = null;
-      }
-      status?.discardUserSelection(newModel);
-      return false;
-    }
-    // Only persist internally when uncontrolled; when `selectedItems` is
-    // controlled the prop drives the state (synced by the store observer).
-    if (this.store.state.selectedItemsProp === undefined) {
-      this.store.set('selectedItems', newModel);
-      // A canceled change leaves the anchor where it was.
-      if (anchor !== undefined) {
-        this.applyAnchor(anchor);
-      }
-    }
-    return true;
+    });
   }
 
   /**

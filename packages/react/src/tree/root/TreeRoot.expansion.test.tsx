@@ -175,45 +175,23 @@ describeTree('TreeRoot - Expansion', ({ render }) => {
       expect(view.isItemExpanded('1')).toBe(true);
       expect(view.isItemExpanded('1.1')).toBe(true);
     });
-
-    it('should apply an expansion that onItemExpansionToggle makes right away', async () => {
-      const actionsRef: { current: TreeRootActions | null } = { current: null };
-      const expandedInToggle: boolean[] = [];
-      const view = await render({
-        items: [{ id: '1', children: [{ id: '1.1', children: [{ id: '1.1.1' }] }] }],
-        actionsRef,
-        onItemExpansionToggle: ({ itemId }: { itemId: TreeItemId }) => {
-          if (itemId === '1') {
-            actionsRef.current!.setItemExpansion('1.1', true);
-            expandedInToggle.push(actionsRef.current!.isItemExpanded('1.1'));
-          }
-        },
-      });
-
-      fireEvent.click(view.getItemExpansionTrigger('1')!);
-
-      expect(expandedInToggle).toEqual([true]);
-      expect(view.isItemExpanded('1.1')).toBe(true);
-    });
   });
 
   // A controlled component must not mutate its own state; only the parent's
   // prop should drive it. These tests interact under a STATIC controlled
   // `expandedItems={[]}` prop (with handlers that never feed the change back):
-  // the intent is reported via the callbacks, but the item stays collapsed
+  // the intent is reported via `onExpandedItemsChange`, but the item stays collapsed
   // because `TreeExpansionPlugin` only writes `expandedItems` when the prop is
   // uncontrolled (`state.expandedItemsProp === undefined`), matching the
   // Calendar/DateField `valueProp` pattern.
   describe('controlled mode', () => {
     it('should report the intended toggle when clicking the expansion trigger while controlled', async () => {
       const onExpandedItemsChange = vi.fn();
-      const onItemExpansionToggle = vi.fn();
 
       const view = await render({
         items: [{ id: '1', children: [{ id: '1.1' }] }, { id: '2' }],
         expandedItems: [],
         onExpandedItemsChange,
-        onItemExpansionToggle,
       });
 
       expect(view.isItemExpanded('1')).toBe(false);
@@ -223,12 +201,6 @@ describeTree('TreeRoot - Expansion', ({ render }) => {
       expect(onExpandedItemsChange.mock.calls.length).toBe(1);
       expect(onExpandedItemsChange.mock.calls.at(-1)![0]).toEqual(['1']);
       expect(onExpandedItemsChange.mock.calls.at(-1)![1]).toHaveProperty('reason', 'trigger-press');
-      expect(onItemExpansionToggle.mock.calls.length).toBe(1);
-      expect(onItemExpansionToggle.mock.calls.at(-1)![0]).toEqual({
-        itemId: '1',
-        expanded: true,
-      });
-      expect(onItemExpansionToggle.mock.calls.at(-1)![1]).toHaveProperty('reason', 'trigger-press');
     });
 
     it('should select the item without expanding it on Space (expandOnClick)', async () => {
@@ -248,14 +220,12 @@ describeTree('TreeRoot - Expansion', ({ render }) => {
 
     it('should report the intended toggle when clicking the item (expandOnClick) while controlled', async () => {
       const onExpandedItemsChange = vi.fn();
-      const onItemExpansionToggle = vi.fn();
 
       const view = await render({
         items: [{ id: '1', children: [{ id: '1.1' }] }, { id: '2' }],
         expandedItems: [],
         expandOnClick: true,
         onExpandedItemsChange,
-        onItemExpansionToggle,
       });
 
       expect(view.isItemExpanded('1')).toBe(false);
@@ -264,7 +234,6 @@ describeTree('TreeRoot - Expansion', ({ render }) => {
 
       expect(onExpandedItemsChange.mock.calls.length).toBe(1);
       expect(onExpandedItemsChange.mock.calls.at(-1)![0]).toEqual(['1']);
-      expect(onItemExpansionToggle.mock.calls.length).toBe(1);
     });
 
     it('should not expand when clicking the expansion trigger while controlled', async () => {
@@ -301,103 +270,6 @@ describeTree('TreeRoot - Expansion', ({ render }) => {
 
       expect(view.isItemExpanded('1')).toBe(false);
       expect(view.getAllTreeItemIds()).toEqual(['1', '2']);
-    });
-  });
-
-  describe('onItemExpansionToggle prop', () => {
-    it('should call onItemExpansionToggle when expanding an item', async () => {
-      const onItemExpansionToggle = vi.fn();
-
-      const view = await render({
-        items: [{ id: '1', children: [{ id: '1.1' }] }],
-        expandOnClick: true,
-        onItemExpansionToggle,
-      });
-
-      fireEvent.click(view.getItemRoot('1'));
-      expect(onItemExpansionToggle.mock.calls.length).toBe(1);
-      expect(onItemExpansionToggle.mock.calls.at(-1)![0]).toEqual({
-        itemId: '1',
-        expanded: true,
-      });
-      expect(onItemExpansionToggle.mock.calls.at(-1)![1]).toHaveProperty('reason', 'item-press');
-      expect(onItemExpansionToggle.mock.calls.at(-1)![1]).toHaveProperty('event');
-    });
-
-    it('should call onItemExpansionToggle when collapsing an item', async () => {
-      const onItemExpansionToggle = vi.fn();
-
-      const view = await render({
-        items: [{ id: '1', children: [{ id: '1.1' }] }],
-        defaultExpandedItems: ['1'],
-        expandOnClick: true,
-        onItemExpansionToggle,
-      });
-
-      fireEvent.click(view.getItemRoot('1'));
-      expect(onItemExpansionToggle.mock.calls.length).toBe(1);
-      expect(onItemExpansionToggle.mock.calls.at(-1)![0]).toEqual({
-        itemId: '1',
-        expanded: false,
-      });
-      expect(onItemExpansionToggle.mock.calls.at(-1)![1]).toHaveProperty('reason', 'item-press');
-    });
-
-    it('should not call onItemExpansionToggle when the expansion is canceled', async () => {
-      const onItemExpansionToggle = vi.fn();
-      const onExpandedItemsChange = vi.fn((_expandedItems: string[], eventDetails: any) => {
-        eventDetails.cancel();
-      });
-
-      const view = await render({
-        items: [{ id: '1', children: [{ id: '1.1' }] }],
-        expandOnClick: true,
-        onItemExpansionToggle,
-        onExpandedItemsChange,
-      });
-
-      fireEvent.click(view.getItemRoot('1'));
-      expect(onExpandedItemsChange).toHaveBeenCalledTimes(1);
-      expect(onItemExpansionToggle.mock.calls.length).toBe(0);
-    });
-
-    it('should call onItemExpansionToggle when using the setItemExpansion imperative API', async () => {
-      const onItemExpansionToggle = vi.fn();
-
-      const view = await render({
-        items: [{ id: '1', children: [{ id: '1.1' }] }],
-        onItemExpansionToggle,
-      });
-
-      act(() => {
-        view.actionsRef.current!.setItemExpansion('1', true);
-      });
-
-      expect(onItemExpansionToggle.mock.calls.length).toBe(1);
-      expect(onItemExpansionToggle.mock.calls.at(-1)![0]).toEqual({
-        itemId: '1',
-        expanded: true,
-      });
-      expect(onItemExpansionToggle.mock.calls.at(-1)![1]).toHaveProperty(
-        'reason',
-        'imperative-action',
-      );
-    });
-
-    it('should not call onItemExpansionToggle when expanding an already expanded item via API', async () => {
-      const onItemExpansionToggle = vi.fn();
-
-      const view = await render({
-        items: [{ id: '1', children: [{ id: '1.1' }] }],
-        defaultExpandedItems: ['1'],
-        onItemExpansionToggle,
-      });
-
-      act(() => {
-        view.actionsRef.current!.setItemExpansion('1', true);
-      });
-
-      expect(onItemExpansionToggle.mock.calls.length).toBe(0);
     });
   });
 
@@ -589,27 +461,6 @@ describeTree('TreeRoot - Expansion', ({ render }) => {
     });
   });
 
-  describe('collapseAll API method', () => {
-    it('reports only the items still in the tree as toggled', async () => {
-      const onItemExpansionToggle = vi.fn();
-      const view = await render({
-        items: [
-          { id: '1', children: [{ id: '1.1' }] },
-          { id: '2', children: [{ id: '2.1' }] },
-        ],
-        defaultExpandedItems: ['1', '2'],
-        onItemExpansionToggle,
-      });
-
-      await view.setItems([{ id: '1', children: [{ id: '1.1' }] }]);
-      act(() => view.actionsRef.current!.collapseAll());
-
-      expect(onItemExpansionToggle.mock.calls.map(([value]) => value)).toEqual([
-        { itemId: '1', expanded: false },
-      ]);
-    });
-  });
-
   describe('items changes', () => {
     it('reports only the items still in the tree when a removal collapses an item', async () => {
       const onExpandedItemsChange = vi.fn();
@@ -669,18 +520,15 @@ describeTree('TreeRoot - Expansion', ({ render }) => {
   describe('setItemExpansion API method', () => {
     it('should keep the expansion of an item added later without reporting it', async () => {
       const onExpandedItemsChange = vi.fn();
-      const onItemExpansionToggle = vi.fn();
       const view = await render({
         items: [{ id: '1', children: [{ id: '1.1' }] }],
         onExpandedItemsChange,
-        onItemExpansionToggle,
       });
 
       act(() => {
         view.actionsRef.current!.setItemExpansion('2', true);
       });
       expect(onExpandedItemsChange).not.toHaveBeenCalled();
-      expect(onItemExpansionToggle).not.toHaveBeenCalled();
 
       await act(async () => {
         await view.actionsRef.current!.applyTransaction((transaction) =>

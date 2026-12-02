@@ -43,10 +43,6 @@ export namespace TreeGridRoot {
   export type ExpansionChangeEventDetails = TreeRoot.ExpansionChangeEventDetails;
   export type SelectionChangeEventReason = TreeRoot.SelectionChangeEventReason;
   export type SelectionChangeEventDetails = TreeRoot.SelectionChangeEventDetails;
-  export type ItemExpansionToggleEventDetails = TreeRoot.ItemExpansionToggleEventDetails;
-  export type ItemExpansionToggleValue = TreeRoot.ItemExpansionToggleValue;
-  export type ItemSelectionToggleEventDetails = TreeRoot.ItemSelectionToggleEventDetails;
-  export type ItemSelectionToggleValue = TreeRoot.ItemSelectionToggleValue;
   export type HighlightEventReason = TreeRoot.HighlightEventReason;
   export type HighlightEventDetails = TreeRoot.HighlightEventDetails;
   export type ItemsChangeEventReason = TreeRoot.ItemsChangeEventReason;

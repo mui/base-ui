@@ -24,9 +24,7 @@ Doesn't render its own HTML element.
 | items                        | `Tree.Root.Items<TItem>`                                                                                                                                                                                                                                               | -                                      | The controlled item data. Pass a standard item array, or a collection returned by&#xA;`createItems()` for a custom item model.&#xA;A model that extends the standard item must redeclare `children` with its own type.                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | multiple                     | `boolean \| 'opt-in'`                                                                                                                                                                                                                                                  | `false`                                | Whether multiple items can be selected, and how selecting an item affects the current selection. `false`: only one item can be selected.`true`: each item is toggled independently.`'opt-in'`: selecting an item moves the current selection to it, and users hold a modifier key&#xA;to select more than one item. It behaves like `true` on touch devices, where there are no&#xA;modifier keys, and for items with a checkbox.                                                                                                                                                                                                                          |
 | onExpandedItemsChange        | `((expandedItems: Tree.ItemId[], eventDetails: Tree.Root.ExpansionChangeEventDetails) => void)`                                                                                                                                                                        | -                                      | Event handler called when items are expanded or collapsed. The event `reason` is `'list-navigation'` for Arrow Right, Arrow Left and `*`, and&#xA;`'missing'` when expanded items are removed by a transaction.&#xA;Automatic changes cannot be canceled; calling `eventDetails.cancel()` for `'missing'` has&#xA;no effect.                                                                                                                                                                                                                                                                                                                               |
-| onItemExpansionToggle        | `((value: Tree.Root.ItemExpansionToggleValue, eventDetails: Tree.Root.ItemExpansionToggleEventDetails) => void)`                                                                                                                                                       | -                                      | Event handler called when an item is expanded or collapsed.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | onItemHighlighted            | `((itemId: Tree.ItemId \| undefined, eventDetails: Tree.Root.HighlightEventDetails) => void)`                                                                                                                                                                          | -                                      | Event handler called when an item is highlighted (it receives focus, or one of its&#xA;controls does) or unhighlighted.&#xA;Receives the highlighted item's id, or `undefined` when no item is highlighted anymore,&#xA;such as when focus leaves the tree. The event `reason` is `'keyboard'` when a key press moved focus, `'pointer'` when a press&#xA;did, and `'none'` otherwise, such as when tabbing into or out of the tree, calling&#xA;`actionsRef.focusItem()`, or when focus moves away from a removed item.                                                                                                                                   |
-| onItemSelectionToggle        | `((value: Tree.Root.ItemSelectionToggleValue, eventDetails: Tree.Root.ItemSelectionToggleEventDetails) => void)`                                                                                                                                                       | -                                      | Event handler called when an item is selected or deselected.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | onItemsChange                | `((items: TItem[], eventDetails?: { reason: 'imperative-action'; event: Event; cancel: (() => void); allowPropagation: (() => void); isCanceled: boolean; isPropagationAllowed: boolean; trigger: Element \| undefined; changes: Tree.ItemChange<TItem>[] }) => void)` | -                                      | Event handler called when the items change.&#xA;Fires when items are added, removed, moved, or updated, so controlled&#xA;hierarchies can persist every edit. With a controlled `items`, pass the items back right away, not in a transition or after an&#xA;async step. A change made before they render applies to the items rendered at that time, so&#xA;the items it passes leave out the earlier change. Applying `eventDetails.changes` to your own&#xA;items keeps both.                                                                                                                                                                           |
 | onSelectedItemsChange        | `((selectedItems: Tree.ItemId[] \| Tree.ItemId \| null, eventDetails: Tree.Root.SelectionChangeEventDetails) => void)`                                                                                                                                                 | -                                      | Event handler called when the selected items change. The event `reason` is `'list-navigation'` when a key that moves focus, or Ctrl+A, changes&#xA;the selection, `'missing'` when selected items are removed by a transaction, and `'none'`&#xA;when the tree re-applies checkbox propagation after its items change, such as when a&#xA;checked folder loads its children. Automatic changes cannot be canceled; calling&#xA;`eventDetails.cancel()` for `'missing'` or `'none'` has no effect.                                                                                                                                                          |
 | selectedItems                | `Tree.ItemId[] \| Tree.ItemId \| null`                                                                                                                                                                                                                                 | -                                      | The selected items. With multiple selection, `null` is the same as `[]`. To render an uncontrolled component, use the `defaultSelectedItems` prop instead.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
@@ -192,24 +190,6 @@ type TreeRootExpansionChangeEventReason =
   'item-press' | 'trigger-press' | 'list-navigation' | 'imperative-action' | 'missing' | 'none';
 ```
 
-### Root.ItemExpansionToggleEventDetails
-
-```typescript
-type TreeRootItemExpansionToggleEventDetails =
-  | { reason: 'item-press'; event: MouseEvent | KeyboardEvent | PointerEvent }
-  | { reason: 'trigger-press'; event: MouseEvent | KeyboardEvent | PointerEvent | TouchEvent }
-  | { reason: 'list-navigation'; event: KeyboardEvent }
-  | { reason: 'imperative-action'; event: Event }
-  | { reason: 'missing'; event: Event }
-  | { reason: 'none'; event: Event };
-```
-
-### Root.ItemExpansionToggleValue
-
-```typescript
-type TreeRootItemExpansionToggleValue = { itemId: Tree.ItemId; expanded: boolean };
-```
-
 ### Root.Items
 
 ```typescript
@@ -248,23 +228,6 @@ type TreeRootItemsChangeEventDetails<TItem = Tree.DefaultItem> = {
 
 ```typescript
 type TreeRootItemsChangeEventReason = 'imperative-action';
-```
-
-### Root.ItemSelectionToggleEventDetails
-
-```typescript
-type TreeRootItemSelectionToggleEventDetails =
-  | { reason: 'item-press'; event: MouseEvent | KeyboardEvent | PointerEvent }
-  | { reason: 'list-navigation'; event: KeyboardEvent }
-  | { reason: 'imperative-action'; event: Event }
-  | { reason: 'missing'; event: Event }
-  | { reason: 'none'; event: Event };
-```
-
-### Root.ItemSelectionToggleValue
-
-```typescript
-type TreeRootItemSelectionToggleValue = { itemId: Tree.ItemId; selected: boolean };
 ```
 
 ### Root.SelectionChangeEventDetails
@@ -1555,7 +1518,7 @@ declare namespace TreeListDataAttributes {
 
 ## Export Groups
 
-- `Tree.Root`: `Tree.Root`, `Tree.Root.State`, `Tree.Root.Props`, `Tree.Root.Actions`, `Tree.Root.ExpansionChangeEventReason`, `Tree.Root.ExpansionChangeEventDetails`, `Tree.Root.SelectionChangeEventReason`, `Tree.Root.SelectionChangeEventDetails`, `Tree.Root.ItemExpansionToggleEventDetails`, `Tree.Root.ItemExpansionToggleValue`, `Tree.Root.ItemSelectionToggleEventDetails`, `Tree.Root.ItemSelectionToggleValue`, `Tree.Root.HighlightEventReason`, `Tree.Root.HighlightEventDetails`, `Tree.Root.ItemsChangeEventReason`, `Tree.Root.ItemsChangeEventDetails`, `Tree.Root.Items`
+- `Tree.Root`: `Tree.Root`, `Tree.Root.State`, `Tree.Root.Props`, `Tree.Root.Actions`, `Tree.Root.ExpansionChangeEventReason`, `Tree.Root.ExpansionChangeEventDetails`, `Tree.Root.SelectionChangeEventReason`, `Tree.Root.SelectionChangeEventDetails`, `Tree.Root.HighlightEventReason`, `Tree.Root.HighlightEventDetails`, `Tree.Root.ItemsChangeEventReason`, `Tree.Root.ItemsChangeEventDetails`, `Tree.Root.Items`
 - `Tree.Label`: `Tree.Label`, `Tree.Label.State`, `Tree.Label.Props`
 - `Tree.Item`: `Tree.Item`, `Tree.Item.State`, `Tree.Item.Props`
 - `Tree.CheckboxItem`: `Tree.CheckboxItem`, `Tree.CheckboxItem.State`, `Tree.CheckboxItem.Props`
@@ -1572,7 +1535,7 @@ declare namespace TreeListDataAttributes {
 - `Tree.Input`: `Tree.Input`, `Tree.Input.State`, `Tree.Input.Props`
 - `Tree.Clear`: `Tree.Clear`, `Tree.Clear.State`, `Tree.Clear.Props`
 - `Tree.useFilter`
-- `Default`: `Tree.Filter`, `Tree.FilterOptions`, `Tree.DefaultItem`, `Tree.ItemId`, `Tree.CheckboxSelectionPropagation`, `Tree.FilterMode`, `Tree.ItemPosition`, `Tree.ItemDestination`, `Tree.ItemTransaction`, `Tree.ItemChange`, `TreeItemDataAttributes`, `TreeCheckboxItemDataAttributes`, `TreeCheckboxItemIndicatorDataAttributes`, `TreeLinkItemDataAttributes`, `TreeItemExpansionTriggerDataAttributes`, `TreeItemGroupIndicatorDataAttributes`, `TreeGroupTransitionDataAttributes`, `TreeItemIndentGuideDataAttributes`, `TreeInputDataAttributes`, `TreeClearDataAttributes`, `TreeListDataAttributes`, `TreeItemCssVariables`, `TreeCheckboxItemCssVariables`, `TreeLinkItemCssVariables`, `TreeGroupTransitionCssVariables`, `TreeItemIndentGuideCssVariables`, `TreeFilter`, `TreeFilterOptions`, `CreateTreeItemsOptions`, `TreeItemCollection`, `TreeItemId`, `TreeFilterMode`, `TreeFilterFunction`, `TreeDefaultItem`, `TreeCheckboxSelectionPropagation`, `TreeRootActions`, `TreeRootExpansionChangeEventReason`, `TreeRootExpansionChangeEventDetails`, `TreeRootSelectionChangeEventReason`, `TreeRootSelectionChangeEventDetails`, `TreeRootHighlightEventReason`, `TreeRootHighlightEventDetails`, `TreeRootItemExpansionToggleEventDetails`, `TreeRootItemExpansionToggleValue`, `TreeRootItemSelectionToggleEventDetails`, `TreeRootItemSelectionToggleValue`, `TreeRootItemsChangeEventReason`, `TreeRootItemsChangeEventDetails`, `TreeItemChange`, `TreeItemDestination`, `TreeItemPosition`, `TreeItemTransaction`, `TreeRootState`, `TreeRootItems`, `TreeRootProps`, `TreeLabelState`, `TreeLabelProps`, `TreeItemState`, `TreeItemProps`, `TreeCheckboxItemState`, `TreeCheckboxItemProps`, `TreeCheckboxItemIndicatorState`, `TreeCheckboxItemIndicatorProps`, `TreeLinkItemState`, `TreeLinkItemProps`, `TreeItemExpansionTriggerState`, `TreeItemExpansionTriggerProps`, `TreeItemGroupIndicatorState`, `TreeItemGroupIndicatorProps`, `TreeListState`, `TreeListProps`, `TreeGroupTransitionState`, `TreeGroupTransitionProps`, `TreeEmptyState`, `TreeEmptyProps`, `TreeStatusFilterChange`, `TreeStatusSelectionChange`, `TreeStatusChange`, `TreeStatusState`, `TreeStatusProps`, `TreeItemIndentGuideState`, `TreeItemIndentGuideProps`, `TreeFilterProviderProps`, `TreeFilterProviderChangeEventReason`, `TreeFilterProviderChangeEventDetails`, `TreeFilterProviderState`, `TreeInputState`, `TreeInputProps`, `TreeClearState`, `TreeClearProps`
+- `Default`: `Tree.Filter`, `Tree.FilterOptions`, `Tree.DefaultItem`, `Tree.ItemId`, `Tree.CheckboxSelectionPropagation`, `Tree.FilterMode`, `Tree.ItemPosition`, `Tree.ItemDestination`, `Tree.ItemTransaction`, `Tree.ItemChange`, `TreeItemDataAttributes`, `TreeCheckboxItemDataAttributes`, `TreeCheckboxItemIndicatorDataAttributes`, `TreeLinkItemDataAttributes`, `TreeItemExpansionTriggerDataAttributes`, `TreeItemGroupIndicatorDataAttributes`, `TreeGroupTransitionDataAttributes`, `TreeItemIndentGuideDataAttributes`, `TreeInputDataAttributes`, `TreeClearDataAttributes`, `TreeListDataAttributes`, `TreeItemCssVariables`, `TreeCheckboxItemCssVariables`, `TreeLinkItemCssVariables`, `TreeGroupTransitionCssVariables`, `TreeItemIndentGuideCssVariables`, `TreeFilter`, `TreeFilterOptions`, `CreateTreeItemsOptions`, `TreeItemCollection`, `TreeItemId`, `TreeFilterMode`, `TreeFilterFunction`, `TreeDefaultItem`, `TreeCheckboxSelectionPropagation`, `TreeRootActions`, `TreeRootExpansionChangeEventReason`, `TreeRootExpansionChangeEventDetails`, `TreeRootSelectionChangeEventReason`, `TreeRootSelectionChangeEventDetails`, `TreeRootHighlightEventReason`, `TreeRootHighlightEventDetails`, `TreeRootItemsChangeEventReason`, `TreeRootItemsChangeEventDetails`, `TreeItemChange`, `TreeItemDestination`, `TreeItemPosition`, `TreeItemTransaction`, `TreeRootState`, `TreeRootItems`, `TreeRootProps`, `TreeLabelState`, `TreeLabelProps`, `TreeItemState`, `TreeItemProps`, `TreeCheckboxItemState`, `TreeCheckboxItemProps`, `TreeCheckboxItemIndicatorState`, `TreeCheckboxItemIndicatorProps`, `TreeLinkItemState`, `TreeLinkItemProps`, `TreeItemExpansionTriggerState`, `TreeItemExpansionTriggerProps`, `TreeItemGroupIndicatorState`, `TreeItemGroupIndicatorProps`, `TreeListState`, `TreeListProps`, `TreeGroupTransitionState`, `TreeGroupTransitionProps`, `TreeEmptyState`, `TreeEmptyProps`, `TreeStatusFilterChange`, `TreeStatusSelectionChange`, `TreeStatusChange`, `TreeStatusState`, `TreeStatusProps`, `TreeItemIndentGuideState`, `TreeItemIndentGuideProps`, `TreeFilterProviderProps`, `TreeFilterProviderChangeEventReason`, `TreeFilterProviderChangeEventDetails`, `TreeFilterProviderState`, `TreeInputState`, `TreeInputProps`, `TreeClearState`, `TreeClearProps`
 - `Tree.createItems`
 - `Tree.ItemCollection`
 - `Tree.FilterFunction`
@@ -1588,10 +1551,6 @@ Maps `Canonical`: `Alias` — Use Canonical when its namespace is already import
 - `Tree.Root.ExpansionChangeEventDetails`: `TreeRootExpansionChangeEventDetails`
 - `Tree.Root.SelectionChangeEventReason`: `TreeRootSelectionChangeEventReason`
 - `Tree.Root.SelectionChangeEventDetails`: `TreeRootSelectionChangeEventDetails`
-- `Tree.Root.ItemExpansionToggleEventDetails`: `TreeRootItemExpansionToggleEventDetails`
-- `Tree.Root.ItemExpansionToggleValue`: `TreeRootItemExpansionToggleValue`
-- `Tree.Root.ItemSelectionToggleEventDetails`: `TreeRootItemSelectionToggleEventDetails`
-- `Tree.Root.ItemSelectionToggleValue`: `TreeRootItemSelectionToggleValue`
 - `Tree.Root.HighlightEventReason`: `TreeRootHighlightEventReason`
 - `Tree.Root.HighlightEventDetails`: `TreeRootHighlightEventDetails`
 - `Tree.Root.ItemsChangeEventReason`: `TreeRootItemsChangeEventReason`

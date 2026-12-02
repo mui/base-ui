@@ -5,12 +5,7 @@ import type {
   DescribeTreeRendererReturnValue,
   DescribeTreeRendererUtils,
 } from '#test-utils/describeTree';
-import type {
-  TreeDefaultItem,
-  TreeItemId,
-  TreeItemTransaction,
-  TreeRootActions,
-} from '../store/types';
+import type { TreeDefaultItem, TreeItemTransaction, TreeRootActions } from '../store/types';
 
 /**
  * All tests related to keyboard navigation (e.g.: selection using "Space")
@@ -220,27 +215,6 @@ describeTree('TreeRoot - Selection', ({ render }) => {
         ['1'],
         ['1', '2'],
       ]);
-      expect(view.getSelectedTreeItems()).toEqual(['1', '2']);
-    });
-
-    it('should apply a selection that onItemSelectionToggle makes right away', async () => {
-      const actionsRef: { current: TreeRootActions | null } = { current: null };
-      const selectedInToggle: boolean[] = [];
-      const view = await render({
-        items: [{ id: '1' }, { id: '2' }, { id: '3' }],
-        multiple: true,
-        actionsRef,
-        onItemSelectionToggle: ({ itemId }: { itemId: TreeItemId }) => {
-          if (itemId === '1') {
-            actionsRef.current!.setItemSelection('2', true);
-            selectedInToggle.push(actionsRef.current!.isItemSelected('2'));
-          }
-        },
-      });
-
-      fireEvent.click(view.getItemRoot('1'));
-
-      expect(selectedInToggle).toEqual([true]);
       expect(view.getSelectedTreeItems()).toEqual(['1', '2']);
     });
 
@@ -700,104 +674,6 @@ describeTree('TreeRoot - Selection', ({ render }) => {
 
         expect(onSelectedItemsChange.mock.calls.at(-1)![0]).toEqual(['2', '3']);
       });
-    });
-  });
-
-  describe('onItemSelectionToggle prop', () => {
-    it('should call onItemSelectionToggle when selecting an item', async () => {
-      const onItemSelectionToggle = vi.fn();
-
-      const view = await render({
-        items: [{ id: '1' }, { id: '2' }],
-        onItemSelectionToggle,
-      });
-
-      fireEvent.click(view.getItemRoot('1'));
-      expect(onItemSelectionToggle.mock.calls.length).toBe(1);
-      expect(onItemSelectionToggle.mock.calls.at(-1)![0]).toEqual({
-        itemId: '1',
-        selected: true,
-      });
-      expect(onItemSelectionToggle.mock.calls.at(-1)![1]).toHaveProperty('reason', 'item-press');
-      expect(onItemSelectionToggle.mock.calls.at(-1)![1]).toHaveProperty('event');
-    });
-
-    it('should call onItemSelectionToggle when un-selecting an item (multi selection)', async () => {
-      const onItemSelectionToggle = vi.fn();
-
-      const view = await render({
-        multiple: 'opt-in',
-        items: [{ id: '1' }, { id: '2' }],
-        defaultSelectedItems: ['1'],
-        onItemSelectionToggle,
-      });
-
-      fireEvent.click(view.getItemRoot('1'), { ctrlKey: true });
-      expect(onItemSelectionToggle.mock.calls.length).toBe(1);
-      expect(onItemSelectionToggle.mock.calls.at(-1)![0]).toEqual({
-        itemId: '1',
-        selected: false,
-      });
-      expect(onItemSelectionToggle.mock.calls.at(-1)![1]).toHaveProperty('reason', 'item-press');
-    });
-
-    it('should not call onItemSelectionToggle when the selection is canceled', async () => {
-      const onItemSelectionToggle = vi.fn();
-
-      const view = await render({
-        items: [{ id: '1' }, { id: '2' }],
-        onItemSelectionToggle,
-        onSelectedItemsChange: (_selectedItems: any, eventDetails: any) => {
-          eventDetails.cancel();
-        },
-      });
-
-      fireEvent.click(view.getItemRoot('1'));
-      expect(onItemSelectionToggle.mock.calls.length).toBe(0);
-    });
-
-    it('should call onItemSelectionToggle when using the setItemSelection imperative API', async () => {
-      const onItemSelectionToggle = vi.fn();
-
-      const view = await render({
-        items: [{ id: '1' }, { id: '2' }],
-        onItemSelectionToggle,
-      });
-
-      act(() => {
-        view.actionsRef.current!.setItemSelection('1', true);
-      });
-
-      expect(onItemSelectionToggle.mock.calls.length).toBe(1);
-      expect(onItemSelectionToggle.mock.calls.at(-1)![0]).toEqual({
-        itemId: '1',
-        selected: true,
-      });
-      expect(onItemSelectionToggle.mock.calls.at(-1)![1]).toHaveProperty(
-        'reason',
-        'imperative-action',
-      );
-    });
-
-    it('should call onItemSelectionToggle for each changed item when selecting replaces previous selection (single select)', async () => {
-      const onItemSelectionToggle = vi.fn();
-
-      const view = await render({
-        items: [{ id: '1' }, { id: '2' }],
-        defaultSelectedItems: '1',
-        onItemSelectionToggle,
-      });
-
-      fireEvent.click(view.getItemRoot('2'));
-      expect(onItemSelectionToggle.mock.calls.length).toBe(2);
-
-      const calls = onItemSelectionToggle.mock.calls.map((call: any) => call[0]);
-      expect(calls).toEqual(
-        expect.arrayContaining([
-          { itemId: '2', selected: true },
-          { itemId: '1', selected: false },
-        ]),
-      );
     });
   });
 
@@ -2115,22 +1991,6 @@ describeTree('TreeRoot - Selection', ({ render }) => {
   });
 
   describe('select all', () => {
-    it('reports per-item toggles when selecting all items', async () => {
-      const onItemSelectionToggle = vi.fn();
-      const view = await render({
-        items: [{ id: '1' }, { id: '2' }, { id: '3', disabled: true }],
-        multiple: 'opt-in',
-        onItemSelectionToggle,
-      });
-
-      act(() => view.getItemRoot('1').focus());
-      fireEvent.keyDown(view.getItemRoot('1'), { key: 'a', ctrlKey: true });
-      expect(onItemSelectionToggle.mock.calls.map((call) => call[0])).toEqual([
-        { itemId: '1', selected: true },
-        { itemId: '2', selected: true },
-      ]);
-    });
-
     it('selects the items under collapsed parents, in tree order, on Ctrl+A', async () => {
       const onSelectedItemsChange = vi.fn();
       const view = await render({
