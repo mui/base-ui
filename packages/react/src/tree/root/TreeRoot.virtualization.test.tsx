@@ -258,6 +258,20 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts }) => {
       expect(onSelectedItemsChange.mock.lastCall![0]).toBe('date');
     });
 
+    it('selects the held item with Space when a key moves focus on before its row renders', async () => {
+      const onSelectedItemsChange = vi.fn();
+      const view = await renderHoldingTree({ onSelectedItemsChange });
+
+      fireEvent.keyDown(view.getRoot(), { key: ' ' });
+      fireEvent.keyDown(view.getRoot(), { key: 'ArrowDown' });
+
+      expect(onSelectedItemsChange).toHaveBeenCalledTimes(1);
+      expect(onSelectedItemsChange.mock.lastCall![0]).toBe('date');
+      await view.scrollTo(2);
+      expect(view.getItemRoot('elderberry')).toHaveFocus();
+      expect(onSelectedItemsChange).toHaveBeenCalledTimes(1);
+    });
+
     it('keeps the selection of the held item when it has a checkbox', async () => {
       const onSelectedItemsChange = vi.fn();
       const view = await renderHoldingTree({

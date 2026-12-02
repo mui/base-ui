@@ -68,6 +68,8 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     activeElement: Element | null;
     /** What the key pressed meanwhile does on the row, once it takes focus. */
     action?: ((element: HTMLElement) => void) | undefined;
+    /** What the key does without the row, when another key moves focus on first. */
+    fallback?: (() => void) | undefined;
   } | null = null;
 
   private focusRecoveryFrame = AnimationFrame.create();
@@ -486,9 +488,12 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     if (getHighlightReason(event) === REASONS.keyboard) {
       this.store.expansion.settleItem(itemId);
     }
+    // A key pressed while the row was pending still acts before focus moves on.
+    const superseded = this.pendingFocus;
+    this.pendingFocus = null;
+    superseded?.fallback?.();
     const element = this.store.items.getItemDOMElement(itemId);
     if (element) {
-      this.pendingFocus = null;
       // The viewport brings the focused row into view (see `revealItem`).
       this.focusElement(element, event);
       return;
@@ -841,14 +846,16 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
       return true;
     }
     event.preventDefault();
-    // A click on a link item would follow the link, so it selects from the key.
-    if (this.store.items.getItemKind(itemId) === 'link') {
+    const press = () =>
       this.store.selection.press(
         itemId,
         { shiftKey: event.shiftKey, ctrlKey: ctrlPressed || macToggle },
         REASONS.itemPress,
         event.nativeEvent,
       );
+    // A click on a link item would follow the link, so it selects from the key.
+    if (this.store.items.getItemKind(itemId) === 'link') {
+      press();
       return true;
     }
     // Otherwise the key presses the row through its click, as on a button, so the
@@ -869,7 +876,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     };
     const element = this.store.items.getItemDOMElement(itemId);
     if (element == null) {
-      this.focusItemThen(itemId, event, click);
+      this.focusItemThen(itemId, event, click, press);
     } else {
       click(element);
     }
@@ -878,12 +885,14 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
 
   /**
    * Focuses the row, then runs `action` on it. The list holds focus for a row that isn't
-   * rendered: the action runs once the row renders and takes focus.
+   * rendered: the action runs once the row renders and takes focus, or `fallback` runs when
+   * another key moves focus on first.
    */
   private focusItemThen(
     itemId: TreeItemId,
     event: React.KeyboardEvent,
     action: (element: HTMLElement) => void,
+    fallback?: () => void,
   ) {
     this.focusItem(itemId, event.nativeEvent);
     const element = this.store.items.getItemDOMElement(itemId);
@@ -891,6 +900,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
       action(element);
     } else if (this.pendingFocus?.itemId === itemId) {
       this.pendingFocus.action = action;
+      this.pendingFocus.fallback = fallback;
     }
   }
 

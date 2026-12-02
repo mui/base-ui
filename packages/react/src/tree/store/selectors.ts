@@ -491,13 +491,16 @@ export function createGroupPositionsSelector(itemIds: ReadonlyMap<TreeItemId, tr
   return createSelectorMemoized(
     (state: TreeState) => projectedItemOrderedChildrenIdsSelector(state, null),
     (rootIds): ReadonlyMap<TreeItemId, number> => {
-      const indexes = new Map<TreeItemId, number>();
-      for (const itemId of rootIds) {
-        if (itemIds.has(itemId)) {
-          indexes.set(itemId, indexes.size);
+      // Reads the shared root indexes rather than scanning every root item for each group.
+      const rootIndexes = getChildrenIndexes(rootIds);
+      const shown: TreeItemId[] = [];
+      itemIds.forEach((_, itemId) => {
+        if (rootIndexes[getItemIdKey(itemId)] !== undefined) {
+          shown.push(itemId);
         }
-      }
-      return indexes;
+      });
+      shown.sort((a, b) => rootIndexes[getItemIdKey(a)]! - rootIndexes[getItemIdKey(b)]!);
+      return new Map(shown.map((itemId, index) => [itemId, index]));
     },
   );
 }

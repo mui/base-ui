@@ -133,8 +133,8 @@ export interface TreeGroupState {}
 
 export interface TreeGroupProps extends BaseUIComponentProps<'div', TreeGroupState> {
   /**
-   * The items of this group, in the same shape as the root's `items`: its top-level items,
-   * with their children.
+   * The top-level items of this group: an array of the same objects as in the root's `items`.
+   * With a custom item model, pass the objects themselves, not a `createItems()` collection.
    * Pass them so the group knows its items while some aren't rendered, such as in a
    * virtualized tree.
    */
