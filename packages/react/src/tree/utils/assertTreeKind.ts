@@ -35,6 +35,9 @@ export const ITEM_PARTS = {
 // The part that contains the items, by namespace.
 export const LIST_PARTS = { Tree: 'List', TreeGrid: 'Table' } as const;
 
+// The docs page, by namespace.
+export const DOCS_SLUGS = { Tree: 'tree', TreeGrid: 'tree-grid' } as const;
+
 /** The namespace of the root's parts. */
 export function getTreeNamespace(store: TreeStore<any, any>): 'Tree' | 'TreeGrid' {
   return store.grid === undefined ? 'Tree' : 'TreeGrid';

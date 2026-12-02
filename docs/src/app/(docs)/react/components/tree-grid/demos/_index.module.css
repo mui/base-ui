@@ -33,6 +33,23 @@
   }
 }
 
+.GroupLabel {
+  padding: 0.5rem 0.5rem 0.25rem;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: oklch(55.6% 0 0deg);
+  cursor: default;
+  -webkit-user-select: none;
+  user-select: none;
+
+  @media (prefers-color-scheme: dark) {
+    color: oklch(70.8% 0 0deg);
+  }
+}
+
 .Row {
   --indent: 1.5rem;
   --trigger-width: 1.75rem;

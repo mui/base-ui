@@ -61,6 +61,8 @@ import { TreeGrid } from '@base-ui/react/tree-grid';
 </TreeGrid.FilterProvider>;
 ```
 
+`<TreeGrid.Group>` and `<TreeGrid.GroupLabel>` group top-level rows rendered as children of `<TreeGrid.Table>`. See [groups](#groups).
+
 ## Item models
 
 To add fields to the standard item, extend `TreeGrid.DefaultItem` and redeclare `children` with your own type. For any other item model, use `TreeGrid.createItems()`, and supply `setChildren` for nested edits and managed reparenting.
@@ -163,6 +165,16 @@ The `checkboxSelectionPropagation` prop controls how a checkbox affects related 
 import { DemoTreeGridCheckboxSelection } from './demos/checkbox-selection';
 
 <DemoTreeGridCheckboxSelection />
+
+### Groups
+
+Use `<TreeGrid.Group>` and `<TreeGrid.GroupLabel>` to group related top-level rows under a label. Groups need the rows [rendered as children](/react/components/tree#rendering-items) of `<TreeGrid.Table>`, not by a function. Each group holds the next top-level items of `items`, each followed by its descendants.
+
+Keyboard navigation moves across groups, and screen readers count the position of a top-level row among the rows of its group. While the filter hides every row of a group, the group is hidden too.
+
+import { DemoTreeGridGroups } from './demos/groups';
+
+<DemoTreeGridGroups />
 
 ### Links
 
@@ -277,6 +289,14 @@ import { TypesTreeGrid, TypesTreeGridAdditional } from './types';
 ### Table
 
 <TypesTreeGrid.Table />
+
+### Group
+
+<TypesTreeGrid.Group />
+
+### GroupLabel
+
+<TypesTreeGrid.GroupLabel />
 
 ### Row
 

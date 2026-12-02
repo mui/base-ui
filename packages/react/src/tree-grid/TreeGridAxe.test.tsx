@@ -58,4 +58,41 @@ describe.skipIf(isJSDOM)('TreeGrid axe checks', () => {
 
     await expectNoAxeViolations(container);
   });
+
+  it('groups', async () => {
+    const [documents, notes] = items;
+    function renderRows(groupItems: readonly TreeGrid.DefaultItem[]): React.ReactNode {
+      return groupItems.map((item) => (
+        <React.Fragment key={item.id}>
+          <TreeGrid.Row itemId={item.id}>
+            <TreeGrid.Cell>
+              <TreeGrid.RowExpansionTrigger />
+              {item.label}
+              <TreeGrid.CellButton aria-label={`Delete ${item.label}`}>Delete</TreeGrid.CellButton>
+            </TreeGrid.Cell>
+          </TreeGrid.Row>
+          {item.children && renderRows(item.children)}
+        </React.Fragment>
+      ));
+    }
+    const { container } = await render(
+      <TreeGrid.Root items={items} defaultExpandedItems={['documents']}>
+        <TreeGrid.Table aria-label="Files">
+          <TreeGrid.Group>
+            <TreeGrid.GroupLabel>Folders</TreeGrid.GroupLabel>
+            {renderRows([documents])}
+          </TreeGrid.Group>
+          <TreeGrid.Group>
+            <TreeGrid.GroupLabel>Files</TreeGrid.GroupLabel>
+            {renderRows([notes])}
+          </TreeGrid.Group>
+        </TreeGrid.Table>
+      </TreeGrid.Root>,
+    );
+    expect(screen.getByRole('rowgroup', { name: 'Files' })).toContainElement(
+      screen.getByRole('row', { name: 'Notes.txt' }),
+    );
+
+    await expectNoAxeViolations(container);
+  });
 });

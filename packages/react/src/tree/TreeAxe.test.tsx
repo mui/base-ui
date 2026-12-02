@@ -154,4 +154,35 @@ describe.skipIf(isJSDOM)('Tree axe checks', () => {
 
     await expectNoAxeViolations(container);
   });
+
+  it('groups', async () => {
+    const [documents, photos, notes] = items;
+    function renderItems(groupItems: readonly Tree.DefaultItem[]): React.ReactNode {
+      return groupItems.map((item) => (
+        <React.Fragment key={item.id}>
+          {renderItem(item)}
+          {item.children && renderItems(item.children)}
+        </React.Fragment>
+      ));
+    }
+    const { container } = await render(
+      <Tree.Root items={items} defaultExpandedItems={['documents']}>
+        <Tree.List aria-label="Files">
+          <Tree.Group>
+            <Tree.GroupLabel>Folders</Tree.GroupLabel>
+            {renderItems([documents, photos])}
+          </Tree.Group>
+          <Tree.Group>
+            <Tree.GroupLabel>Files</Tree.GroupLabel>
+            {renderItems([notes])}
+          </Tree.Group>
+        </Tree.List>
+      </Tree.Root>,
+    );
+    expect(screen.getByRole('group', { name: 'Files' })).toContainElement(
+      screen.getByRole('treeitem', { name: 'Notes.txt' }),
+    );
+
+    await expectNoAxeViolations(container);
+  });
 });

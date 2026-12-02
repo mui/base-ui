@@ -7,6 +7,8 @@ export { TreeLinkItem as LinkItem } from './link-item/TreeLinkItem';
 export { TreeItemExpansionTrigger as ItemExpansionTrigger } from './item-expansion-trigger/TreeItemExpansionTrigger';
 export { TreeItemGroupIndicator as ItemGroupIndicator } from './item-group-indicator/TreeItemGroupIndicator';
 export { TreeList as List } from './list/TreeList';
+export { TreeGroup as Group } from './group/TreeGroup';
+export { TreeGroupLabel as GroupLabel } from './group-label/TreeGroupLabel';
 export { TreeGroupTransition as GroupTransition } from './group-transition/TreeGroupTransition';
 export { TreeEmpty as Empty } from './empty/TreeEmpty';
 export { TreeStatus as Status } from './status/TreeStatus';

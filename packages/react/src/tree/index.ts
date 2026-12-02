@@ -30,6 +30,8 @@ export type * from './link-item/TreeLinkItem';
 export type * from './item-expansion-trigger/TreeItemExpansionTrigger';
 export type * from './item-group-indicator/TreeItemGroupIndicator';
 export type * from './list/TreeList';
+export type * from './group/TreeGroup';
+export type * from './group-label/TreeGroupLabel';
 export type * from './group-transition/TreeGroupTransition';
 export type * from './empty/TreeEmpty';
 export type * from './status/TreeStatus';

@@ -1,6 +1,8 @@
 export { TreeGridRoot as Root } from './root/TreeGridRoot';
 export { TreeLabel as Label } from '../tree/label/TreeLabel';
 export { TreeGridTable as Table } from './table/TreeGridTable';
+export { TreeGroup as Group } from '../tree/group/TreeGroup';
+export { TreeGroupLabel as GroupLabel } from '../tree/group-label/TreeGroupLabel';
 export { TreeItem as Row } from '../tree/item/TreeItem';
 export { TreeGridCell as Cell } from './cell/TreeGridCell';
 export { TreeGridRowCheckbox as RowCheckbox } from './row-checkbox/TreeGridRowCheckbox';

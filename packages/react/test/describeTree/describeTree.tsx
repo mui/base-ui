@@ -25,7 +25,7 @@ interface TreeKindAdapter {
   parts: DescribeTreeParts;
   /** A `Tree.CheckboxItem`, or a `TreeGrid.Row` with a `TreeGrid.RowCheckbox` in its cell. */
   CheckboxItem: React.ComponentType<ItemPartProps>;
-  roles: { root: string; item: string };
+  roles: { root: string; item: string; group: string };
   /** The element that reports the checkbox state of an item. */
   getCheckbox: (item: HTMLElement) => HTMLElement | null;
 }
@@ -68,14 +68,14 @@ const KINDS: TreeKindAdapter[] = [
     name: 'Tree',
     parts: { Root: Tree.Root, List: Tree.List, Item: Tree.Item },
     CheckboxItem: TreeCheckboxItem,
-    roles: { root: 'tree', item: 'treeitem' },
+    roles: { root: 'tree', item: 'treeitem', group: 'group' },
     getCheckbox: (item) => item,
   },
   {
     name: 'TreeGrid',
     parts: { Root: TreeGrid.Root, List: TreeGrid.Table, Item: TreeGridItem },
     CheckboxItem: TreeGridCheckboxItem,
-    roles: { root: 'treegrid', item: 'row' },
+    roles: { root: 'treegrid', item: 'row', group: 'rowgroup' },
     getCheckbox: (item) => item.querySelector<HTMLElement>('[role="checkbox"]'),
   },
 ];
@@ -94,6 +94,8 @@ export interface DescribeTreeRendererUtils {
   getItemRoot: (id: TreeItemId) => HTMLElement;
   /** The item whose accessible name is `label`. */
   getItemByLabel: (label: string) => HTMLElement;
+  /** The `Tree.Group` whose accessible name is `label`. */
+  getGroupByLabel: (label: string) => HTMLElement;
   /** The element that reports the checkbox state: the checkbox item, or the row's checkbox. */
   getItemCheckbox: (id: TreeItemId) => HTMLElement;
   getItemExpansionTrigger: (id: TreeItemId) => HTMLElement | null;
@@ -170,6 +172,9 @@ function getUtils(result: BaseUIRenderResult, kind: TreeKindAdapter): DescribeTr
   const getItemByLabel = (label: string) =>
     within(result.container).getByRole(roles.item, { name: label });
 
+  const getGroupByLabel = (label: string) =>
+    within(result.container).getByRole(roles.group, { name: label });
+
   const getItemCheckbox = (id: TreeItemId) => {
     const checkbox = kind.getCheckbox(getItemRoot(id));
     if (!checkbox) {
@@ -212,6 +217,7 @@ function getUtils(result: BaseUIRenderResult, kind: TreeKindAdapter): DescribeTr
     getFocusedItemId,
     getItemRoot,
     getItemByLabel,
+    getGroupByLabel,
     getItemCheckbox,
     getItemExpansionTrigger,
     getItemText,

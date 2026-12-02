@@ -39,6 +39,22 @@ describe('TreeGrid conformance', () => {
     }));
   });
 
+  // Shared with `Tree`, but a tree grid renders the label as a row with a header in it.
+  describe('<TreeGrid.GroupLabel />', () => {
+    describeConformance(<TreeGrid.GroupLabel />, () => ({
+      refInstanceof: window.HTMLDivElement,
+      render(node) {
+        return render(
+          <TreeGrid.Root items={[]}>
+            <TreeGrid.Table>
+              <TreeGrid.Group>{node}</TreeGrid.Group>
+            </TreeGrid.Table>
+          </TreeGrid.Root>,
+        );
+      },
+    }));
+  });
+
   describe('<TreeGrid.Cell />', () => {
     describeConformance(<TreeGrid.Cell />, () => ({
       refInstanceof: window.HTMLDivElement,

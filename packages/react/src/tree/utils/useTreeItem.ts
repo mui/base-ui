@@ -1,6 +1,7 @@
 'use client';
 import * as React from 'react';
 import { useStore } from '@base-ui/utils/store';
+import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { fastObjectShallowCompare } from '@base-ui/utils/fastObjectShallowCompare';
 import { activeElement, contains } from '@base-ui/utils/shadowDom';
 import { ownerDocument } from '@base-ui/utils/owner';
@@ -13,6 +14,7 @@ import { getItemIdKey } from './itemIdKey';
 import * as TreeItemCssVars from '../item/TreeItemCssVars';
 import { assertPlainTree, getTreeNamespace, ITEM_PARTS } from './assertTreeKind';
 import { TreeRowsContext } from '../list/TreeRowsContext';
+import { TreeGroupContext } from '../group/TreeGroupContext';
 
 /**
  * State and DOM registration for TreeItem.
@@ -83,6 +85,16 @@ export function useTreeItem(parameters: UseTreeItemParameters): UseTreeItemRetur
     selectionSupported,
     current,
   } = useStore(store, selectItemState);
+
+  // A top-level item in a `Tree.Group` counts its position among the group's items.
+  const group = React.useContext(TreeGroupContext);
+  const isRootItem = level === 1;
+  useIsoLayoutEffect(() => {
+    if (group === undefined || group.store !== store || !isRootItem) {
+      return undefined;
+    }
+    return group.registerItem(itemId, true);
+  }, [group, store, itemId, isRootItem]);
 
   const elementRef = React.useRef<HTMLElement | null>(null);
   const unregisterRef = React.useRef<(() => void) | null>(null);

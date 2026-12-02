@@ -451,13 +451,50 @@ const tabbableItemIdSelector = (state: TreeState): TreeItemId | null =>
 const isItemDefaultFocusableSelector = (state: TreeState, itemId: TreeItemId): boolean =>
   tabbableItemIdSelector(state) === itemId;
 
+/**
+ * The sets the shown top-level items count their positions in: one per `Tree.Group`, and
+ * one, under `undefined`, for the items outside any group.
+ */
+const rootItemSetsSelector = createSelectorMemoized(
+  (state: TreeState) => projectedItemOrderedChildrenIdsSelector(state, null),
+  (state: TreeState) => state.groupItems,
+  (rootIds, groupItems) => {
+    const groupByItem = new Map<TreeItemId, symbol>();
+    groupItems.forEach((itemIds, group) => {
+      itemIds.forEach((_, itemId) => groupByItem.set(itemId, group));
+    });
+    const indexes = new Map<TreeItemId, number>();
+    const sizes = new Map<symbol | undefined, number>();
+    for (const itemId of rootIds) {
+      const group = groupByItem.get(itemId);
+      const index = sizes.get(group) ?? 0;
+      indexes.set(itemId, index);
+      sizes.set(group, index + 1);
+    }
+    return { groupByItem, indexes, sizes };
+  },
+);
+
 const itemSiblingsCountSelector = (state: TreeState, itemId: TreeItemId): number => {
   const meta = itemMetaLookupSelector(state)[getItemIdKey(itemId)];
-  return meta ? projectedItemOrderedChildrenIdsSelector(state, meta.parentId).length : 0;
+  if (meta == null) {
+    return 0;
+  }
+  if (meta.parentId === null) {
+    const sets = rootItemSetsSelector(state);
+    return sets.sizes.get(sets.groupByItem.get(itemId)) ?? 0;
+  }
+  return projectedItemOrderedChildrenIdsSelector(state, meta.parentId).length;
 };
 
-const itemPositionInSetSelector = (state: TreeState, itemId: TreeItemId): number =>
-  Math.max(projectedItemIndexSelector(state, itemId), 0) + 1;
+const itemPositionInSetSelector = (state: TreeState, itemId: TreeItemId): number => {
+  const meta = itemMetaLookupSelector(state)[getItemIdKey(itemId)];
+  const index =
+    meta?.parentId === null
+      ? (rootItemSetsSelector(state).indexes.get(itemId) ?? -1)
+      : getSiblingIndex(projectedChildrenLookupSelector(state), meta);
+  return Math.max(index, 0) + 1;
+};
 
 const flatListWithGroupTransitionsSelector = createSelectorMemoized(
   flatListSelector,
@@ -594,6 +631,9 @@ export const selectors = {
   isItemDefaultFocusable: isItemDefaultFocusableSelector,
   itemSiblingsCount: itemSiblingsCountSelector,
   itemPositionInSet: itemPositionInSetSelector,
+  /** Whether the filter hides every item of a `Tree.Group`. */
+  isGroupHidden: (state: TreeState, group: symbol): boolean =>
+    state.groupItems.has(group) && !rootItemSetsSelector(state).sizes.has(group),
   itemLabel: (state: TreeState, itemId: TreeItemId): string =>
     itemMetaLookupSelector(state)[getItemIdKey(itemId)]?.label ?? '',
   expandedItemsSet: expandedItemsSetSelector,

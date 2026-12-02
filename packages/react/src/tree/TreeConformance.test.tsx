@@ -42,6 +42,34 @@ describe('Tree conformance', () => {
     }));
   });
 
+  describe('<Tree.Group />', () => {
+    describeConformance(<Tree.Group />, () => ({
+      refInstanceof: window.HTMLDivElement,
+      render(node) {
+        return render(
+          <Tree.Root items={[]}>
+            <Tree.List>{node}</Tree.List>
+          </Tree.Root>,
+        );
+      },
+    }));
+  });
+
+  describe('<Tree.GroupLabel />', () => {
+    describeConformance(<Tree.GroupLabel />, () => ({
+      refInstanceof: window.HTMLDivElement,
+      render(node) {
+        return render(
+          <Tree.Root items={[]}>
+            <Tree.List>
+              <Tree.Group>{node}</Tree.Group>
+            </Tree.List>
+          </Tree.Root>,
+        );
+      },
+    }));
+  });
+
   describe('<Tree.Label />', () => {
     describeConformance(<Tree.Label />, () => ({
       refInstanceof: window.HTMLDivElement,

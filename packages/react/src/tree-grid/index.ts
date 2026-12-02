@@ -33,6 +33,14 @@ export type {
   TreeLabelState as TreeGridLabelState,
 } from '../tree/label/TreeLabel';
 export type {
+  TreeGroupProps as TreeGridGroupProps,
+  TreeGroupState as TreeGridGroupState,
+} from '../tree/group/TreeGroup';
+export type {
+  TreeGroupLabelProps as TreeGridGroupLabelProps,
+  TreeGroupLabelState as TreeGridGroupLabelState,
+} from '../tree/group-label/TreeGroupLabel';
+export type {
   TreeItemProps as TreeGridRowProps,
   TreeItemState as TreeGridRowState,
 } from '../tree/item/TreeItem';

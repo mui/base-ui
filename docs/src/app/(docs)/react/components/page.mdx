@@ -2038,6 +2038,7 @@ A hierarchical list of items that expand to reveal their children.
     - Select all
     - Requiring a selection
     - Rendering items
+    - Groups
     - Links
     - Animated expansion
     - Indent guides
@@ -2058,6 +2059,8 @@ A hierarchical list of items that expand to reveal their children.
     - Status
     - Empty
     - List
+    - Group
+    - GroupLabel
     - Item
     - CheckboxItem
     - CheckboxItemIndicator
@@ -2085,6 +2088,10 @@ A hierarchical list of items that expand to reveal their children.
     - Props: className, itemId, render, style
     - Data Attributes: data-collapsed, data-disabled, data-expandable, data-expanded, data-filter-match, data-highlighted, data-item-id, data-selected
     - CSS Variables: --tree-item-level
+  - Tree - Group
+    - Props: className, render, style
+  - Tree - GroupLabel
+    - Props: className, render, style
   - Tree - Label
     - Props: className, render, style
   - Tree - Status
@@ -2128,7 +2135,7 @@ A hierarchical list of items that expand to reveal their children.
   - TreeFilterFunction
     - Parameters: text, query, item
   - TreeItemCollection
-- Types: Tree.CheckboxItem.Props, Tree.CheckboxItem.State, Tree.CheckboxItemIndicator.Props, Tree.CheckboxItemIndicator.State, Tree.Clear.Props, Tree.Clear.State, Tree.Empty.Props, Tree.Empty.State, Tree.FilterProvider.ChangeEventDetails, Tree.FilterProvider.ChangeEventReason, Tree.FilterProvider.Props, Tree.FilterProvider.State, Tree.GroupTransition.Props, Tree.GroupTransition.State, Tree.Input.Props, Tree.Input.State, Tree.Item.Props, Tree.Item.State, Tree.ItemExpansionTrigger.Props, Tree.ItemExpansionTrigger.State, Tree.ItemGroupIndicator.Props, Tree.ItemGroupIndicator.State, Tree.ItemIndentGuide.Props, Tree.ItemIndentGuide.State, Tree.Label.Props, Tree.Label.State, Tree.LinkItem.Props, Tree.LinkItem.State, Tree.List.Props, Tree.List.State, Tree.Root.Actions, Tree.Root.ExpansionChangeEventDetails, Tree.Root.ExpansionChangeEventReason, Tree.Root.HighlightEventDetails, Tree.Root.HighlightEventReason, Tree.Root.Items, Tree.Root.ItemsChangeEventDetails, Tree.Root.ItemsChangeEventReason, Tree.Root.Props, Tree.Root.SelectionChangeEventDetails, Tree.Root.SelectionChangeEventReason, Tree.Root.State, Tree.Status.Change, Tree.Status.FilterChange, Tree.Status.Props, Tree.Status.SelectionChange, Tree.Status.State
+- Types: Tree.CheckboxItem.Props, Tree.CheckboxItem.State, Tree.CheckboxItemIndicator.Props, Tree.CheckboxItemIndicator.State, Tree.Clear.Props, Tree.Clear.State, Tree.Empty.Props, Tree.Empty.State, Tree.FilterProvider.ChangeEventDetails, Tree.FilterProvider.ChangeEventReason, Tree.FilterProvider.Props, Tree.FilterProvider.State, Tree.Group.Props, Tree.Group.State, Tree.GroupLabel.Props, Tree.GroupLabel.State, Tree.GroupTransition.Props, Tree.GroupTransition.State, Tree.Input.Props, Tree.Input.State, Tree.Item.Props, Tree.Item.State, Tree.ItemExpansionTrigger.Props, Tree.ItemExpansionTrigger.State, Tree.ItemGroupIndicator.Props, Tree.ItemGroupIndicator.State, Tree.ItemIndentGuide.Props, Tree.ItemIndentGuide.State, Tree.Label.Props, Tree.Label.State, Tree.LinkItem.Props, Tree.LinkItem.State, Tree.List.Props, Tree.List.State, Tree.Root.Actions, Tree.Root.ExpansionChangeEventDetails, Tree.Root.ExpansionChangeEventReason, Tree.Root.HighlightEventDetails, Tree.Root.HighlightEventReason, Tree.Root.Items, Tree.Root.ItemsChangeEventDetails, Tree.Root.ItemsChangeEventReason, Tree.Root.Props, Tree.Root.SelectionChangeEventDetails, Tree.Root.SelectionChangeEventReason, Tree.Root.State, Tree.Status.Change, Tree.Status.FilterChange, Tree.Status.Props, Tree.Status.SelectionChange, Tree.Status.State
 
 </details>
 
@@ -2153,6 +2160,7 @@ A hierarchical list of rows that contain buttons, inputs, and links.
     - Opt-in multiple selection
     - Requiring a selection
     - Checkbox selection
+    - Groups
     - Links
     - Animated expansion
     - Indent guides
@@ -2169,6 +2177,8 @@ A hierarchical list of rows that contain buttons, inputs, and links.
     - Status
     - Empty
     - Table
+    - Group
+    - GroupLabel
     - Row
     - Cell
     - RowIndentGuide
@@ -2193,6 +2203,10 @@ A hierarchical list of rows that contain buttons, inputs, and links.
   - Tree Grid - Clear
     - Props: className, disabled, nativeButton, render, style
     - Data Attributes: data-disabled
+  - Tree Grid - Group
+    - Props: className, render, style
+  - Tree Grid - GroupLabel
+    - Props: className, render, style
   - Tree Grid - Label
     - Props: className, render, style
   - Tree Grid - Status
@@ -2252,7 +2266,7 @@ A hierarchical list of rows that contain buttons, inputs, and links.
   - TreeGridFilterFunction
     - Parameters: text, query, item
   - TreeGridItemCollection
-- Types: TreeGrid.Cell.Props, TreeGrid.Cell.State, TreeGrid.CellButton.Props, TreeGrid.CellButton.State, TreeGrid.CellControl.Keys, TreeGrid.CellControl.Props, TreeGrid.CellControl.State, TreeGrid.CellInput.Props, TreeGrid.CellInput.State, TreeGrid.CellLink.Props, TreeGrid.CellLink.State, TreeGrid.Clear.Props, TreeGrid.Clear.State, TreeGrid.Empty.Props, TreeGrid.Empty.State, TreeGrid.FilterProvider.ChangeEventDetails, TreeGrid.FilterProvider.ChangeEventReason, TreeGrid.FilterProvider.Props, TreeGrid.FilterProvider.State, TreeGrid.GroupTransition.Props, TreeGrid.GroupTransition.State, TreeGrid.Input.Props, TreeGrid.Input.State, TreeGrid.Label.Props, TreeGrid.Label.State, TreeGrid.Root.Actions, TreeGrid.Root.ExpansionChangeEventDetails, TreeGrid.Root.ExpansionChangeEventReason, TreeGrid.Root.HighlightEventDetails, TreeGrid.Root.HighlightEventReason, TreeGrid.Root.Items, TreeGrid.Root.ItemsChangeEventDetails, TreeGrid.Root.ItemsChangeEventReason, TreeGrid.Root.Props, TreeGrid.Root.SelectionChangeEventDetails, TreeGrid.Root.SelectionChangeEventReason, TreeGrid.Root.State, TreeGrid.Row.Props, TreeGrid.Row.State, TreeGrid.RowCheckbox.Props, TreeGrid.RowCheckbox.State, TreeGrid.RowCheckboxIndicator.Props, TreeGrid.RowCheckboxIndicator.State, TreeGrid.RowExpansionTrigger.Props, TreeGrid.RowExpansionTrigger.State, TreeGrid.RowGroupIndicator.Props, TreeGrid.RowGroupIndicator.State, TreeGrid.RowIndentGuide.Props, TreeGrid.RowIndentGuide.State, TreeGrid.Status.Change, TreeGrid.Status.FilterChange, TreeGrid.Status.Props, TreeGrid.Status.SelectionChange, TreeGrid.Status.State, TreeGrid.Table.Props, TreeGrid.Table.State
+- Types: TreeGrid.Cell.Props, TreeGrid.Cell.State, TreeGrid.CellButton.Props, TreeGrid.CellButton.State, TreeGrid.CellControl.Keys, TreeGrid.CellControl.Props, TreeGrid.CellControl.State, TreeGrid.CellInput.Props, TreeGrid.CellInput.State, TreeGrid.CellLink.Props, TreeGrid.CellLink.State, TreeGrid.Clear.Props, TreeGrid.Clear.State, TreeGrid.Empty.Props, TreeGrid.Empty.State, TreeGrid.FilterProvider.ChangeEventDetails, TreeGrid.FilterProvider.ChangeEventReason, TreeGrid.FilterProvider.Props, TreeGrid.FilterProvider.State, TreeGrid.Group.Props, TreeGrid.Group.State, TreeGrid.GroupLabel.Props, TreeGrid.GroupLabel.State, TreeGrid.GroupTransition.Props, TreeGrid.GroupTransition.State, TreeGrid.Input.Props, TreeGrid.Input.State, TreeGrid.Label.Props, TreeGrid.Label.State, TreeGrid.Root.Actions, TreeGrid.Root.ExpansionChangeEventDetails, TreeGrid.Root.ExpansionChangeEventReason, TreeGrid.Root.HighlightEventDetails, TreeGrid.Root.HighlightEventReason, TreeGrid.Root.Items, TreeGrid.Root.ItemsChangeEventDetails, TreeGrid.Root.ItemsChangeEventReason, TreeGrid.Root.Props, TreeGrid.Root.SelectionChangeEventDetails, TreeGrid.Root.SelectionChangeEventReason, TreeGrid.Root.State, TreeGrid.Row.Props, TreeGrid.Row.State, TreeGrid.RowCheckbox.Props, TreeGrid.RowCheckbox.State, TreeGrid.RowCheckboxIndicator.Props, TreeGrid.RowCheckboxIndicator.State, TreeGrid.RowExpansionTrigger.Props, TreeGrid.RowExpansionTrigger.State, TreeGrid.RowGroupIndicator.Props, TreeGrid.RowGroupIndicator.State, TreeGrid.RowIndentGuide.Props, TreeGrid.RowIndentGuide.State, TreeGrid.Status.Change, TreeGrid.Status.FilterChange, TreeGrid.Status.Props, TreeGrid.Status.SelectionChange, TreeGrid.Status.State, TreeGrid.Table.Props, TreeGrid.Table.State
 
 </details>
 

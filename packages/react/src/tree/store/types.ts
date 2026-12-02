@@ -449,6 +449,8 @@ export interface TreeState<TItem = any> extends TreeItemsState<TItem> {
   animatingGroups: TreeItemKeyed<TreeAnimatingGroup>;
   /** How many active `Tree.LinkItem` and `TreeGrid.CellLink` parts each item renders. */
   activeLinkCounts: TreeItemKeyed<number>;
+  /** The top-level items each `Tree.Group` renders, which count their positions apart. */
+  groupItems: ReadonlyMap<symbol, ReadonlyMap<TreeItemId, true>>;
   /**
    * Whether the consumer passed `onItemsChange`. The store's context always holds
    * a stable wrapper for it, so checking that would never tell a supplied handler

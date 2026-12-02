@@ -108,6 +108,7 @@ export class TreeStore<
         direction,
         animatingGroups: EMPTY_OBJECT,
         activeLinkCounts: EMPTY_OBJECT,
+        groupItems: new Map(),
         hasItemsChangeHandler: false,
         statusChange: null,
       },
@@ -240,6 +241,21 @@ export class TreeStore<
       delete next[key];
     }
     this.set(field, next);
+  }
+
+  /** Records the top-level items a `Tree.Group` renders, or forgets the group without any. */
+  public setGroupItems(group: symbol, itemIds: ReadonlyMap<TreeItemId, true> | undefined): void {
+    const nextItemIds = itemIds?.size ? itemIds : undefined;
+    if (this.state.groupItems.get(group) === nextItemIds) {
+      return;
+    }
+    const next = new Map(this.state.groupItems);
+    if (nextItemIds === undefined) {
+      next.delete(group);
+    } else {
+      next.set(group, nextItemIds);
+    }
+    this.set('groupItems', next);
   }
 
   public getActions = (): TreeRootActions<TItem> => {
