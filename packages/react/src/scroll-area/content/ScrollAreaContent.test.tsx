@@ -3,6 +3,7 @@ import { expect, vi, describe, it } from 'vitest';
 import { ScrollArea } from '@base-ui/react/scroll-area';
 import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
 import { screen, waitFor } from '@mui/internal-test-utils';
+import { platform } from '@base-ui/utils/platform';
 
 describe('<ScrollArea.Content />', () => {
   const { render } = createRenderer();
@@ -35,6 +36,23 @@ describe('<ScrollArea.Content />', () => {
       errorSpy.mockRestore();
     }
   });
+
+  it.skipIf(platform.engine.webkit)(
+    'does not declare the viewport overflow CSS variables outside WebKit',
+    async () => {
+      await render(
+        <ScrollArea.Root>
+          <ScrollArea.Viewport>
+            <ScrollArea.Content data-testid="content" />
+          </ScrollArea.Viewport>
+        </ScrollArea.Root>,
+      );
+
+      expect(
+        screen.getByTestId('content').style.getPropertyValue('--scroll-area-overflow-y-start'),
+      ).toBe('');
+    },
+  );
 
   it.skipIf(isJSDOM)('recomputes overflow when observed content resizes', async () => {
     const renderArea = (contentHeight: number) => (

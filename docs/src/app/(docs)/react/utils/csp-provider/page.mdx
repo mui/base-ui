@@ -63,8 +63,10 @@ You can avoid supplying a `nonce` if you disable inline `<style>` elements entir
   .base-ui-disable-scrollbar {
     scrollbar-width: none;
   }
-  .base-ui-disable-scrollbar::-webkit-scrollbar {
-    display: none;
+  @supports not (scrollbar-width: none) {
+    .base-ui-disable-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
   }
 </style>
 ```

@@ -1,12 +1,14 @@
 'use client';
 import * as React from 'react';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
+import { platform } from '@base-ui/utils/platform';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useScrollAreaViewportContext } from '../viewport/ScrollAreaViewportContext';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useScrollAreaRootContext } from '../root/ScrollAreaRootContext';
 import { scrollAreaStateAttributesMapping } from '../root/stateAttributes';
 import type { ScrollAreaRootState } from '../root/ScrollAreaRoot';
+import { OVERFLOW_EDGE_VARS } from '../constants';
 
 /**
  * A container for the content of the scroll area.
@@ -56,6 +58,24 @@ export const ScrollAreaContent = React.forwardRef(function ScrollAreaContent(
       resizeObserver.disconnect();
     };
   }, [computeThumbPosition]);
+
+  useIsoLayoutEffect(() => {
+    const content = contentWrapperRef.current;
+    // The viewport can't register its overflow CSS variables as non-inheriting in WebKit,
+    // so each scroll update would restyle every element in the scroll area. Declaring them
+    // here ends the inheritance at this element, which keeps the restyle off its subtree.
+    // `0px` matches the registered initial value other engines resolve to.
+    if (!platform.engine.webkit || !content) {
+      return;
+    }
+
+    OVERFLOW_EDGE_VARS.forEach((name) => {
+      // A value from the `style` prop (such as `inherit`) opts this element back in.
+      if (content.style.getPropertyValue(name) === '') {
+        content.style.setProperty(name, '0px');
+      }
+    });
+  }, []);
 
   const element = useRenderElement('div', componentProps, {
     ref: [forwardedRef, contentWrapperRef],
