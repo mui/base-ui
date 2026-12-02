@@ -825,7 +825,7 @@ export function popupConformanceTests(config: PopupTestConfig) {
 
         await openWithTrigger(user);
         await waitFor(() => {
-          expect(getPopup()).toHaveAttribute('data-open');
+          expect(calls).toContain('complete:true');
         });
         const popup = getPopup()!;
 
@@ -838,9 +838,10 @@ export function popupConformanceTests(config: PopupTestConfig) {
         expect(popup).toHaveAttribute('data-ending-style');
 
         exiting = true;
+        const requestIndex = calls.length;
         await openWithTrigger(user);
         await waitFor(() => {
-          expect(calls.at(-1)).toBe('change:true');
+          expect(calls.slice(requestIndex)).toContain('change:true');
         });
 
         await act(async () => {
@@ -867,26 +868,26 @@ export function popupConformanceTests(config: PopupTestConfig) {
           }
         });
 
-        return calls;
+        return { calls, requestIndex };
       }
 
       it('keeps the popup open and reports no completed close when the reopen commits after the exit', async () => {
-        const calls = await requestOpenDuringExit('commit after the exit');
+        const { calls, requestIndex } = await requestOpenDuringExit('commit after the exit');
 
         await waitFor(() => {
           expect(getPopup()).toHaveAttribute('data-open');
         });
-        expect(calls.slice(calls.lastIndexOf('change:true'))).not.toContain('complete:false');
+        expect(calls.slice(requestIndex)).not.toContain('complete:false');
       });
 
       it('reports the completed close when the open request is ignored', async () => {
-        const calls = await requestOpenDuringExit('ignore');
+        const { calls } = await requestOpenDuringExit('ignore');
 
         expect(calls.at(-1)).toBe('complete:false');
       });
 
       it('reports the completed close when the open request is ignored and the root unmounts', async () => {
-        const calls = await requestOpenDuringExit('ignore and unmount the root');
+        const { calls } = await requestOpenDuringExit('ignore and unmount the root');
 
         expect(getPopup()).toBe(null);
         expect(calls.at(-1)).toBe('complete:false');
@@ -900,7 +901,7 @@ export function popupConformanceTests(config: PopupTestConfig) {
             finishAction = resolve;
           });
 
-          const calls = await requestOpenDuringExit('ignore', pendingAction);
+          const { calls } = await requestOpenDuringExit('ignore', pendingAction);
 
           expect(calls.at(-1)).toBe('complete:false');
           await act(async () => finishAction());
