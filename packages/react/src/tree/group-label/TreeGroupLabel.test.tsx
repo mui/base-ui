@@ -6,7 +6,7 @@ import { Tree } from '..';
 describe('<Tree.GroupLabel />', () => {
   const { render } = createRenderer();
 
-  it('is hidden from assistive technology, since it names the group', async () => {
+  it('is presentational and hidden from assistive technology, since it names the group', async () => {
     await render(
       <Tree.Root items={[]}>
         <Tree.List aria-label="Groceries">
@@ -18,6 +18,8 @@ describe('<Tree.GroupLabel />', () => {
     );
 
     expect(screen.getByText('Bakery')).toHaveAttribute('aria-hidden', 'true');
+    // Safari exposes a tree holding an element without a role as a generic element.
+    expect(screen.getByText('Bakery')).toHaveAttribute('role', 'presentation');
     expect(screen.getByRole('group')).toHaveAttribute(
       'aria-labelledby',
       screen.getByText('Bakery').id,
