@@ -1,4 +1,5 @@
 'use client';
+import * as React from 'react';
 import { useStore } from '@base-ui/utils/store';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useTreeRootContext } from '../root/TreeRootContext';
@@ -18,7 +19,9 @@ export function useTreeVisibleItems<TItem = any>(): TItem[] {
     return () => store.updateCount('visibleItemsHookCount', -1);
   }, [store]);
   const visibleItems = useStore(store, selectors.visibleItemModels);
-  useIsoLayoutEffect(() => {
+  // A passive effect, so a highlight reported here reaches the app after its layout effects
+  // run, such as the one that sets the ref to its virtualizer.
+  React.useEffect(() => {
     store.interaction.handleVisibleItemsCommit(visibleItems);
   }, [store, visibleItems]);
   return visibleItems;

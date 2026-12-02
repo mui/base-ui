@@ -45,6 +45,11 @@ const WINDOW_SIZE = 3;
 
 interface WindowHandle {
   scrollTo: (start: number) => void;
+  /**
+   * Brings the index into the window, as a virtualizer's `scrollToIndex()` does,
+   * which clamps it to the count it rendered.
+   */
+  scrollToIndex: (index: number) => void;
 }
 
 /** Whether the rows have a checkbox, or the items whose rows have one. */
@@ -55,8 +60,8 @@ const getButton = (name: string) => screen.getByRole('button', { name });
 describeTree('TreeRoot - Virtualization', ({ renderElement, parts }) => {
   // Renders the rows of the items in view from `start`, like a virtualizer.
   function WindowedItems(props: {
-    start: number;
-    countRef: React.RefObject<number>;
+    initialStart: number;
+    windowRef: React.Ref<WindowHandle> | undefined;
     checkbox: Checkbox;
     onLinkClick?: React.MouseEventHandler<HTMLAnchorElement> | undefined;
     onItemClick?: Tree.Item.Props['onClick'];
@@ -64,9 +69,17 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts }) => {
   }) {
     const { checkbox, onLinkClick, onItemClick, renderControls } = props;
     const visibleItems = Tree.useVisibleItems<Tree.DefaultItem>();
-    // A virtualizer takes its count as it renders.
-    props.countRef.current = visibleItems.length;
-    return visibleItems.slice(props.start, props.start + WINDOW_SIZE).map((item) => {
+    const [start, setStart] = React.useState(props.initialStart);
+    const count = visibleItems.length;
+    // Without dependencies, as in the demos: React detaches the handle as each render commits.
+    React.useImperativeHandle(props.windowRef, () => ({
+      scrollTo: setStart,
+      scrollToIndex: (index) => {
+        const target = Math.min(index, count - 1);
+        setStart((current) => Math.min(target, Math.max(current, target - WINDOW_SIZE + 1)));
+      },
+    }));
+    return visibleItems.slice(start, start + WINDOW_SIZE).map((item) => {
       if (onLinkClick != null) {
         return (
           <Tree.LinkItem key={item.id} itemId={item.id} href={`#${item.id}`} onClick={onLinkClick}>
@@ -100,7 +113,7 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts }) => {
       /** Renders content after the label of each row, such as its controls. */
       renderControls?: (item: Tree.DefaultItem) => React.ReactNode;
       onListKeyDown?: Tree.List.Props['onKeyDown'];
-      windowRef?: React.Ref<WindowHandle>;
+      windowRef?: React.RefObject<WindowHandle | null>;
     },
   ) {
     const {
@@ -115,9 +128,6 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts }) => {
       onItemHighlighted,
       ...other
     } = props;
-    const [start, setStart] = React.useState(initialStart);
-    const countRef = React.useRef(0);
-    React.useImperativeHandle(windowRef, () => ({ scrollTo: setStart }), []);
     return (
       <React.Fragment>
         <button type="button">Before</button>
@@ -125,19 +135,16 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts }) => {
           defaultItems={ITEMS}
           onItemHighlighted={(itemId, eventDetails) => {
             onItemHighlighted?.(itemId, eventDetails);
-            // Brings the index into the window, as a virtualizer's `scrollToIndex()` does,
-            // which clamps it to the count it rendered.
-            const index = Math.min(eventDetails.index, countRef.current - 1);
-            if (autoScroll && eventDetails.reason !== 'pointer' && index !== -1) {
-              setStart((current) => Math.min(index, Math.max(current, index - WINDOW_SIZE + 1)));
+            if (autoScroll && eventDetails.reason !== 'pointer' && eventDetails.index !== -1) {
+              windowRef?.current?.scrollToIndex(eventDetails.index);
             }
           }}
           {...other}
         >
           <parts.List style={{ height: 3 * 20, overflow: 'auto' }} onKeyDown={onListKeyDown}>
             <WindowedItems
-              start={start}
-              countRef={countRef}
+              initialStart={initialStart}
+              windowRef={windowRef}
               checkbox={checkbox}
               onLinkClick={onLinkClick}
               onItemClick={onItemClick}
@@ -250,6 +257,24 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts }) => {
         expect.objectContaining({ index: 10 }),
       ]);
       expect(view.getItemRoot('lemon-seed')).toHaveFocus();
+    });
+
+    it('reports the new index of a rendered item that the same handler moved down once it renders', async () => {
+      const view = await renderWindowedTree({ defaultItems: withChild('apple'), initialStart: 7 });
+      act(() => view.getItemRoot('kiwi').focus());
+      view.onItemHighlighted.mockClear();
+
+      act(() => {
+        view.actions.setItemExpansion('apple', true);
+        view.actions.focusItem('lemon');
+      });
+
+      expect(view.onItemHighlighted).toHaveBeenCalledTimes(1);
+      expect(view.onItemHighlighted.mock.lastCall).toEqual([
+        'lemon',
+        expect.objectContaining({ index: 10 }),
+      ]);
+      expect(view.getItemRoot('lemon')).toHaveFocus();
     });
 
     it.each([
@@ -556,9 +581,8 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts }) => {
       },
     );
 
-    it('moves focus to the next item when the focused item is removed', async () => {
-      const view = await renderWindowedTree();
-      act(() => view.getItemRoot('banana').focus());
+    it('moves focus to the next item when the item is removed', async () => {
+      const view = await renderScrolledAway('banana');
 
       await act(async () => {
         await view.actions.applyTransaction((transaction) => transaction.remove('banana'));
@@ -567,8 +591,26 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts }) => {
         await waitSingleFrame();
       });
 
+      expect(view.onItemHighlighted.mock.lastCall).toEqual([
+        'cherry',
+        expect.objectContaining({ index: 1 }),
+      ]);
       expect(view.getItemRoot('cherry')).toHaveFocus();
     });
+  });
+
+  it('moves focus to the next item when the focused row is removed', async () => {
+    const view = await renderWindowedTree();
+    act(() => view.getItemRoot('banana').focus());
+
+    await act(async () => {
+      await view.actions.applyTransaction((transaction) => transaction.remove('banana'));
+    });
+    await act(async () => {
+      await waitSingleFrame();
+    });
+
+    expect(view.getItemRoot('cherry')).toHaveFocus();
   });
 
   describe.each([

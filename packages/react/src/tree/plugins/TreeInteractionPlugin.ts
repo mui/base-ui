@@ -73,7 +73,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
   /** The items in view as `useVisibleItems` last rendered them. */
   private renderedVisibleItems: readonly unknown[] | null = null;
 
-  /** The highlight of a held item, reported once the items in view that contain it render. */
+  /** A highlight reported once the items in view that contain the item render. */
   private pendingHighlight: {
     itemId: TreeItemId;
     reason: TreeRootHighlightEventReason;
@@ -365,7 +365,19 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     if (this.store.context.onItemHighlighted == null) {
       return;
     }
-    const index = itemId === undefined ? -1 : selectors.flatListIndex(this.store.state, itemId);
+    // The app scrolls with the item count it rendered, so when the items in view changed since,
+    // such as when the same handler expanded an item, the index waits for them to render.
+    const state = this.store.state;
+    if (
+      itemId !== undefined &&
+      selectors.rendersVisibleItems(state) &&
+      selectors.visibleItemModels(state) !== this.renderedVisibleItems
+    ) {
+      this.pendingHighlight = { itemId, reason, event };
+      return;
+    }
+    this.pendingHighlight = null;
+    const index = itemId === undefined ? -1 : selectors.flatListIndex(state, itemId);
     this.store.context.onItemHighlighted(
       itemId,
       createGenericEventDetails(reason, event, { index }),
@@ -509,14 +521,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     // for the item already highlighted, such as one scrolled away, so the app scrolls back to it.
     if (this.holdFocus()) {
       this.store.set('focusedItemId', itemId);
-      const reason = getHighlightReason(event);
-      // The app scrolls with the item count it rendered, so when the same handler changed the
-      // items in view, such as expanding the item's parent, the index waits for them to render.
-      if (selectors.visibleItemModels(this.store.state) === this.renderedVisibleItems) {
-        this.reportHighlight(itemId, reason, event);
-      } else {
-        this.pendingHighlight = { itemId, reason, event };
-      }
+      this.reportHighlight(itemId, getHighlightReason(event), event);
     }
     // Without `event`: by the time the row mounts, it may no longer be the cause. Read
     // after holding focus, so the row takes the focus the list holds.
@@ -527,7 +532,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     };
   };
 
-  /** Called as `useVisibleItems` commits the items in view. */
+  /** Called once `useVisibleItems` committed the items in view, and the app's refs are set. */
   public handleVisibleItemsCommit(visibleItems: readonly unknown[]): void {
     this.renderedVisibleItems = visibleItems;
     const pending = this.pendingHighlight;
