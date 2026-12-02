@@ -150,10 +150,6 @@ import { DemoTreeGridOptInSelection } from './demos/opt-in-selection';
 
 <DemoTreeGridOptInSelection />
 
-### Requiring a selection
-
-To keep at least one row selected, cancel the change that would leave the selection empty, as in [Tree](/react/components/tree#requiring-a-selection).
-
 ### Checkbox selection
 
 Render `<TreeGrid.RowCheckbox>` inside `<TreeGrid.Cell>` to select a row with a checkbox, and `<TreeGrid.RowCheckboxIndicator>` inside it to show the state. Set `multiple` on `<TreeGrid.Root>` to allow more than one row to be selected. A click on the row toggles it, like a click on its checkbox.
@@ -163,6 +159,10 @@ The `checkboxSelectionPropagation` prop controls how a checkbox affects related 
 import { DemoTreeGridCheckboxSelection } from './demos/checkbox-selection';
 
 <DemoTreeGridCheckboxSelection />
+
+### Requiring a selection
+
+To keep at least one row selected, cancel the change that would leave the selection empty, as in [Tree](/react/components/tree#requiring-a-selection).
 
 ### Grouped
 
@@ -184,13 +184,13 @@ import { DemoTreeGridLinks } from './demos/links';
 
 <DemoTreeGridLinks />
 
-### Animated expansion
-
-Render `<TreeGrid.GroupTransition>` after each row, as in the anatomy, to animate expanding and collapsing branches. Use the `--tree-group-transition-height` CSS variable with the `data-starting-style` and `data-ending-style` attributes to animate the group's height.
-
 ### Indent guides
 
 Render `<TreeGrid.RowIndentGuide>` inside `<TreeGrid.Cell>` to draw a line for each ancestor of a row, as in [Tree](/react/components/tree#indent-guides).
+
+### Animated expansion
+
+Render `<TreeGrid.GroupTransition>` after each row, as in the anatomy, to animate expanding and collapsing branches. Use the `--tree-group-transition-height` CSS variable with the `data-starting-style` and `data-ending-style` attributes to animate the group's height.
 
 ### Filtering
 

@@ -220,14 +220,6 @@ import { DemoTreeLinkItems } from './demos/link-items';
 
 <DemoTreeLinkItems />
 
-### Animated expansion
-
-Render `<Tree.GroupTransition>` after each item to animate expanding and collapsing branches. Use the `--tree-group-transition-height` CSS variable with the `data-starting-style` and `data-ending-style` attributes to animate the group's height.
-
-import { DemoTreeAnimated } from './demos/animated';
-
-<DemoTreeAnimated />
-
 ### Indent guides
 
 Render `<Tree.ItemIndentGuide>` inside an item to draw a line for each of its ancestors. Each line is a `<span>` with the ancestor's level, from `1` for the root items, in the `--tree-indent-guide-level` CSS variable. Use it to place the line under the ancestor's expansion trigger.
@@ -235,6 +227,22 @@ Render `<Tree.ItemIndentGuide>` inside an item to draw a line for each of its an
 import { DemoTreeIndentGuides } from './demos/indent-guides';
 
 <DemoTreeIndentGuides />
+
+### Sticky ancestors
+
+To keep the ancestors of the rows at the top visible while scrolling, render copies of them above the list. With a fixed row height, the scroll position tells which row each copy covers, and `actionsRef` gives that row's ancestors. Hide the copies from assistive technology, and in `onItemHighlighted`, scroll a highlighted row out from under them.
+
+import { DemoTreeStickyAncestors } from './demos/sticky-ancestors';
+
+<DemoTreeStickyAncestors />
+
+### Animated expansion
+
+Render `<Tree.GroupTransition>` after each item to animate expanding and collapsing branches. Use the `--tree-group-transition-height` CSS variable with the `data-starting-style` and `data-ending-style` attributes to animate the group's height.
+
+import { DemoTreeAnimated } from './demos/animated';
+
+<DemoTreeAnimated />
 
 ### Filtering
 
@@ -316,14 +324,6 @@ To translate them or write your own, pass the content as `children`, or a functi
   }
 </Tree.Status>
 ```
-
-### Sticky ancestors
-
-To keep the ancestors of the rows at the top visible while scrolling, render copies of them above the list. With a fixed row height, the scroll position tells which row each copy covers, and `actionsRef` gives that row's ancestors. Hide the copies from assistive technology, and in `onItemHighlighted`, scroll a highlighted row out from under them.
-
-import { DemoTreeStickyAncestors } from './demos/sticky-ancestors';
-
-<DemoTreeStickyAncestors />
 
 ### Updating items
 
