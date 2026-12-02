@@ -61,6 +61,9 @@ const FOCUS_GUARD_ATTRIBUTE = createAttribute('focus-guard');
 // A control swapped while it has focus leaves its cell, or the shadow root it's in.
 const FOCUSED_CELL_OBSERVER_OPTIONS: MutationObserverInit = { childList: true, subtree: true };
 
+/** The grids sending focus past their guards, so unavailable grids can't pass it in a loop. */
+let gridsPassingFocus: Set<TreeGridPlugin<any>> | null = null;
+
 /**
  * Whether a horizontal arrow moves the caret of a text field instead of leaving
  * it: the field has a selection, or its caret is away from the edge the arrow
@@ -715,11 +718,24 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
 
   /** Focuses the element the tab order reaches past the guard on one side of the grid. */
   private focusPast(before: boolean, root: HTMLElement) {
+    if (gridsPassingFocus?.has(this)) {
+      return;
+    }
     const guard = (before ? this.beforeGuardRef : this.afterGuardRef).current;
     const next = getTabbableNearElement(guard, before ? -1 : 1, root);
     // It wraps around, or stays on the guard, when nothing else in the page is tabbable.
-    if (next !== this.beforeGuardRef.current && next !== this.afterGuardRef.current) {
+    if (next === this.beforeGuardRef.current || next === this.afterGuardRef.current) {
+      return;
+    }
+    const first = gridsPassingFocus == null;
+    gridsPassingFocus ??= new Set();
+    gridsPassingFocus.add(this);
+    try {
       next?.focus();
+    } finally {
+      if (first) {
+        gridsPassingFocus = null;
+      }
     }
   }
 }

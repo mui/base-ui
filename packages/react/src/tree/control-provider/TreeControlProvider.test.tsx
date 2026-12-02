@@ -1629,7 +1629,36 @@ describe('<Tree.ControlProvider />', () => {
       await user.tab({ shift: true });
       expect(screen.getByRole('button', { name: 'Before' })).toHaveFocus();
     });
+
+    it('stops passing focus between disabled trees when nothing else takes it', async () => {
+      await render(
+        <React.Fragment>
+          {[0, 1].map((index) => (
+            <Tree.ControlProvider key={index}>
+              <Tree.Root items={FLAT_ITEMS} disabled>
+                <Tree.List aria-label={`Files ${index}`}>
+                  {(item: TreeDefaultItem) => (
+                    <Tree.Item itemId={item.id}>
+                      <Tree.Summary>{item.label}</Tree.Summary>
+                    </Tree.Item>
+                  )}
+                </Tree.List>
+              </Tree.Root>
+            </Tree.ControlProvider>
+          ))}
+        </React.Fragment>,
+      );
+      const guard = screen.getAllByRole('treegrid')[0].previousElementSibling as HTMLElement;
+      const handleFocus = vi.fn();
+      document.addEventListener('focusin', handleFocus);
+
+      act(() => guard.focus());
+      document.removeEventListener('focusin', handleFocus);
+
+      expect(handleFocus.mock.calls.length).toBeLessThan(5);
+    });
   });
+
   describe('presses', () => {
     it('ignores presses and focus in content a row portals elsewhere', async () => {
       const onItemHighlighted = vi.fn();
