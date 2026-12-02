@@ -39,7 +39,7 @@ export const TreeLink = fastComponentRef(function TreeLink(
   const grid = store.grid;
   const disabled = store.useState('isItemDisabled', itemId);
 
-  // The row takes focus instead of the link, so it reports the current page too.
+  // The active link's row takes the tab stop when no item is selected or had focus.
   useActiveLink(store, itemId, active);
 
   const registerRef = React.useCallback(
