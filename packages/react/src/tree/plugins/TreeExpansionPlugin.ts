@@ -21,6 +21,7 @@ import {
 import { cloneLookup } from '../utils/lookup';
 import { getItemIdKey } from '../utils/itemIdKey';
 import { forEachDescendant, getVisibleDescendants } from '../utils/forEachDescendant';
+import { haveSameMembers } from '../utils/haveSameMembers';
 import { NestedChanges } from '../utils/NestedChanges';
 
 export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
@@ -288,7 +289,8 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
 
     const subtree = new Set(this.getSubtreeIds(rootId));
     const isInSubtree = (itemId: TreeItemId) => subtree.has(itemId);
-    const expandedInSubtree = this.withoutDetachedIds(oldExpanded).filter(isInSubtree);
+    // The subtree only holds items the tree has, so this drops the detached ids too.
+    const expandedInSubtree = oldExpanded.filter(isInSubtree);
     const viewChange = this.planVisibleExpansion(
       [...new Set([...effectiveExpanded.filter(isInSubtree), ...expandedInSubtree])],
       false,
@@ -366,7 +368,7 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
       const reported = this.withoutDetachedIds(newExpanded);
       // A change to items the tree doesn't have yet, such as expanding a folder
       // added in the same handler, is kept below but leaves nothing to report.
-      if (!this.hasSameIds(reported, this.withoutDetachedIds(this.store.state.expandedItems))) {
+      if (!haveSameMembers(this.withoutDetachedIds(this.store.state.expandedItems), reported)) {
         // A copy, so the handler can't mutate the tree's own array.
         this.store.context.onExpandedItemsChange?.([...reported], details);
       }
@@ -604,14 +606,6 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
       (itemId) => expandedItems.has(itemId),
     );
     return result;
-  }
-
-  private hasSameIds(a: readonly TreeItemId[], b: readonly TreeItemId[]): boolean {
-    if (a.length !== b.length) {
-      return false;
-    }
-    const ids = new Set(b);
-    return a.every((itemId) => ids.has(itemId));
   }
 
   /**
