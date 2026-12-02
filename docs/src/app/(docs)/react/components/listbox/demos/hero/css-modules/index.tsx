@@ -58,7 +58,7 @@ export default function ExampleListbox() {
         </div>
         <Listbox.List className={styles.List}>
           {genres.map((genre) => (
-            <Listbox.Group key={genre.label}>
+            <Listbox.Group key={genre.label} className={styles.Group}>
               <Listbox.GroupLabel className={styles.GroupLabel}>{genre.label}</Listbox.GroupLabel>
               {genre.songs.map((song) => (
                 <Listbox.Item key={song.value} value={song.value} className={styles.Item}>

@@ -46,7 +46,7 @@ export default function ExampleListboxGrouped() {
         </div>
         <Listbox.List className={styles.List}>
           {(group: FolderGroup) => (
-            <Listbox.Group key={group.label} items={group.items}>
+            <Listbox.Group key={group.label} items={group.items} className={styles.Group}>
               <Listbox.GroupLabel className={styles.GroupLabel}>{group.label}</Listbox.GroupLabel>
               <Listbox.Collection>
                 {(item: Folder) => (

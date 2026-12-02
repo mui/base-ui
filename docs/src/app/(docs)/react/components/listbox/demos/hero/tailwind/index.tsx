@@ -57,8 +57,8 @@ export default function ExampleListbox() {
         </div>
         <Listbox.List className="max-h-72 overflow-y-auto outline-hidden">
           {genres.map((genre) => (
-            <Listbox.Group key={genre.label}>
-              <Listbox.GroupLabel className="cursor-default border-b border-neutral-200 px-3.5 pt-2 pb-1.5 text-xs font-bold tracking-wider text-neutral-500 uppercase select-none dark:border-neutral-800 dark:text-neutral-400">
+            <Listbox.Group key={genre.label} className="pb-2 last:pb-0">
+              <Listbox.GroupLabel className="py-2 pr-3.5 pl-10.5 text-sm leading-4 text-neutral-500 select-none dark:text-neutral-400">
                 {genre.label}
               </Listbox.GroupLabel>
               {genre.songs.map((song) => (

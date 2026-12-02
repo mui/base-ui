@@ -45,8 +45,8 @@ export default function ExampleListboxGrouped() {
         </div>
         <Listbox.List className="max-h-80 overflow-y-auto outline-hidden">
           {(group: FolderGroup) => (
-            <Listbox.Group key={group.label} items={group.items}>
-              <Listbox.GroupLabel className="cursor-default border-b border-neutral-200 px-3.5 pt-2 pb-1.5 text-xs font-bold tracking-wider text-neutral-500 uppercase select-none dark:border-neutral-800 dark:text-neutral-400">
+            <Listbox.Group key={group.label} items={group.items} className="pb-2 last:pb-0">
+              <Listbox.GroupLabel className="py-2 pr-3.5 pl-10.5 text-sm leading-4 text-neutral-500 select-none dark:text-neutral-400">
                 {group.label}
               </Listbox.GroupLabel>
               <Listbox.Collection>
