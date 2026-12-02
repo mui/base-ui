@@ -6,6 +6,7 @@ import type { BaseUIComponentProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useTreeRootContext } from '../root/TreeRootContext';
 import { useTreeItemContext } from '../item/TreeItemContext';
+import type { TreeStore } from '../store/TreeStore';
 import type { TreeItemId } from '../store/types';
 import { TreeSummaryContext } from './TreeSummaryContext';
 
@@ -32,20 +33,22 @@ export const TreeSummary = fastComponentRef(function TreeSummary(
     [grid, itemId],
   );
 
-  const label = store.useState('itemLabel', itemId);
-
   let labelCheckRef: React.RefObject<HTMLDivElement | null> | undefined;
   if (process.env.NODE_ENV !== 'production') {
     // eslint-disable-next-line react-hooks/rules-of-hooks
-    labelCheckRef = useLabelCheck(label, itemId);
+    labelCheckRef = useLabelCheck(store, itemId);
   }
 
   const element = useRenderElement('div', componentProps, {
     state: {},
     ref: [forwardedRef, registerRef, labelCheckRef],
-    // Named after the item, like the row, so the expansion trigger and the link inside don't add
-    // to its name. The label check keeps that name in its visible text (label in name).
-    props: [grid == null ? undefined : { role: 'rowheader', 'aria-label': label }, elementProps],
+    // Like the row, a rowheader names the item. Its name comes from its content, so it keeps
+    // the visible text of the item (label in name). The expansion trigger is part of that
+    // content, so an expandable row's header reads "Expand Documents". An `aria-label` with the
+    // item's label fixes that in NVDA and JAWS, but VoiceOver then reads the label and the
+    // content: "Documents Expand Documents Documents". Hiding the trigger instead would leave
+    // touch screen readers no way to expand the row.
+    props: [grid == null ? undefined : { role: 'rowheader' }, elementProps],
   });
 
   return <TreeSummaryContext.Provider value>{element}</TreeSummaryContext.Provider>;
@@ -57,7 +60,11 @@ const normalizeText = (text: string) => text.replace(/\s+/g, ' ').trim().toLower
  * Warns when the summary doesn't show the item's label, which names its row: speech
  * input users say what they see to reach it.
  */
-function useLabelCheck(label: string, itemId: TreeItemId): React.RefObject<HTMLDivElement | null> {
+function useLabelCheck(
+  store: TreeStore<any, any>,
+  itemId: TreeItemId,
+): React.RefObject<HTMLDivElement | null> {
+  const label = store.useState('itemLabel', itemId);
   const elementRef = React.useRef<HTMLDivElement | null>(null);
   React.useEffect(() => {
     const text = normalizeText(elementRef.current?.textContent ?? '');

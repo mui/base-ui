@@ -84,17 +84,18 @@ describe('<Tree.ControlProvider />', () => {
       expect(screen.getAllByRole('gridcell')[0]).not.toHaveAttribute('aria-colindex');
     });
 
-    it('names the expansion trigger after its action and item, and keeps it out of the tab order', async () => {
+    it('names the expansion trigger by its action and keeps it out of the tab order', async () => {
       await render(<TestTree />);
 
-      const trigger = screen.getByRole('button', { name: 'Expand Documents' });
+      // Without the item's name, which the row header already includes.
+      const trigger = screen.getByRole('button', { name: 'Expand' });
       expect(trigger).toHaveAttribute('tabindex', '-1');
-      // Browsers would add the trigger's name to the name the summary takes from its content.
-      expect(screen.getByTestId('summary-documents')).toHaveAttribute('aria-label', 'Documents');
+      // VoiceOver would read an `aria-label` on the row header, then its content.
+      expect(screen.getByTestId('summary-documents')).not.toHaveAttribute('aria-label');
 
       fireEvent.click(trigger);
 
-      expect(trigger).toHaveAccessibleName('Collapse Documents');
+      expect(trigger).toHaveAccessibleName('Collapse');
       // The row carries the state; the trigger's label already names the action.
       expect(trigger).not.toHaveAttribute('aria-expanded');
       expect(screen.getByTestId('row-documents')).toHaveAttribute('aria-expanded', 'true');
@@ -258,7 +259,7 @@ describe('<Tree.ControlProvider />', () => {
       );
 
       const edit = screen.getByTestId('edit-documents');
-      const trigger = screen.getByRole('button', { name: 'Collapse Documents' });
+      const trigger = screen.getByRole('button', { name: 'Collapse' });
       act(() => edit.focus());
       onItemHighlighted.mockClear();
 

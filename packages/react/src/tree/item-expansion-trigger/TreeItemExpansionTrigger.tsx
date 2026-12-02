@@ -67,7 +67,11 @@ export const TreeItemExpansionTrigger = fastComponentRef(function TreeItemExpans
 
   // The label names what a press does, and the row carries `aria-expanded`.
   // Setting it here too would announce the state twice: "Collapse Documents, expanded".
-  const ariaLabel = `${expanded ? 'Collapse' : 'Expand'} ${label}`;
+  const action = expanded ? 'Collapse' : 'Expand';
+  // A row header takes its name from its content, labels included, and already shows
+  // the item's name. Repeating it here would make it "Expand Documents Documents".
+  // See `TreeSummary` for why the row header isn't named after the item alone.
+  const ariaLabel = store.grid === undefined ? `${action} ${label}` : action;
 
   // Out of the tab order, as the row expands with the arrow keys, but a touch screen reader
   // can still tap it.
