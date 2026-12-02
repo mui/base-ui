@@ -4,6 +4,7 @@ import { TreeGrid } from '@base-ui/react/tree-grid';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import styles from './index.module.css';
 
+// The rows take this height too, so the virtualizer places them where they render.
 const ROW_HEIGHT = 32;
 
 export default function ExampleTreeGridVirtualized() {
@@ -51,7 +52,12 @@ function VirtualizedTable(props: {
   React.useImperativeHandle(virtualizerRef, () => virtualizer);
 
   return (
-    <TreeGrid.Table ref={tableRef} className={styles.Table}>
+    <TreeGrid.Table
+      ref={tableRef}
+      className={styles.Table}
+      // The number of rows in view, as only some are rendered.
+      aria-rowcount={visibleItems.length}
+    >
       <div
         role="presentation"
         className={styles.Content}
@@ -64,7 +70,8 @@ function VirtualizedTable(props: {
               key={item.id}
               itemId={item.id}
               className={styles.Row}
-              style={{ transform: `translateY(${virtualItem.start}px)` }}
+              style={{ height: ROW_HEIGHT, transform: `translateY(${virtualItem.start}px)` }}
+              aria-rowindex={virtualItem.index + 1}
               aria-description={item.children ? undefined : 'Press Tab to reach the remove button'}
             >
               <TreeGrid.Cell className={styles.Cell}>

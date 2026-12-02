@@ -17,6 +17,12 @@ export class TreeItemsPlugin<TItem = TreeDefaultItem> {
    */
   private rendersCheckboxItems = false;
 
+  /**
+   * Whether the rows that unmounted selected like a checkbox, so a tree that mixes both
+   * keeps each kind for a row scrolled out of a virtualized list.
+   */
+  private unmountedCheckboxes = new Map<string, boolean>();
+
   /** The mounted list. */
   private viewport: TreeViewport | null = null;
 
@@ -35,14 +41,19 @@ export class TreeItemsPlugin<TItem = TreeDefaultItem> {
   }
 
   /**
-   * Whether the item selects like a checkbox. An unmounted item, such as one under a
-   * collapsed parent, does when the tree renders checkboxes.
+   * Whether the item selects like a checkbox. An unmounted item does as its row last did,
+   * or, if it never rendered, such as one under a collapsed parent, when the tree renders
+   * checkboxes.
    */
   public isCheckboxItem(itemId: TreeItemId): boolean {
-    if (this.elements.has(getItemIdKey(itemId))) {
+    const key = getItemIdKey(itemId);
+    if (this.elements.has(key)) {
       return this.getItemKind(itemId) === 'checkbox';
     }
-    return this.rendersCheckboxItems || (this.store.grid?.hasRowCheckboxes() ?? false);
+    return (
+      this.unmountedCheckboxes.get(key) ??
+      (this.rendersCheckboxItems || (this.store.grid?.hasRowCheckboxes() ?? false))
+    );
   }
 
   public registerItemDOMElement(
@@ -58,6 +69,8 @@ export class TreeItemsPlugin<TItem = TreeDefaultItem> {
     }
     return () => {
       if (this.elements.get(key) === entry) {
+        // Read before the row's checkbox, which unmounts after it, uncounts itself.
+        this.unmountedCheckboxes.set(key, this.getItemKind(itemId) === 'checkbox');
         this.elements.delete(key);
       }
     };

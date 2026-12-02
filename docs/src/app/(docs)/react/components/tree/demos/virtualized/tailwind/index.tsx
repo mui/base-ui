@@ -3,10 +3,11 @@ import * as React from 'react';
 import { Tree } from '@base-ui/react/tree';
 import { useVirtualizer } from '@tanstack/react-virtual';
 
+// The rows take this height too, so the virtualizer places them where they render.
 const ITEM_HEIGHT = 32;
 
 const ITEM_CLASS =
-  'absolute top-0 left-0 box-border flex h-8 w-full items-center gap-2 pe-2 select-none ' +
+  'absolute top-0 left-0 box-border flex w-full items-center gap-2 pe-2 select-none ' +
   'text-sm/[1.5] text-neutral-950 ' +
   'ps-[calc(0.5rem+1.5rem*(var(--tree-item-level)-1)+var(--leaf-offset))] ' +
   '[--leaf-offset:0rem] not-data-expandable:[--leaf-offset:3.25rem] ' +
@@ -79,7 +80,7 @@ function VirtualizedList(props: { virtualizerRef: React.RefObject<Virtualizer | 
               key={item.id}
               itemId={item.id}
               className={ITEM_CLASS}
-              style={{ transform: `translateY(${virtualItem.start}px)` }}
+              style={{ height: ITEM_HEIGHT, transform: `translateY(${virtualItem.start}px)` }}
             >
               <Tree.ItemExpansionTrigger
                 className={`${CONTROL_CLASS} data-expanded:[&_svg]:rotate-90`}

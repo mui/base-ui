@@ -347,8 +347,11 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     reason: TreeRootHighlightEventReason,
     event?: Event,
   ): void {
+    if (this.store.context.onItemHighlighted == null) {
+      return;
+    }
     const index = itemId === undefined ? -1 : selectors.flatListIndex(this.store.state, itemId);
-    this.store.context.onItemHighlighted?.(
+    this.store.context.onItemHighlighted(
       itemId,
       createGenericEventDetails(reason, event, { index }),
     );
@@ -486,8 +489,9 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
       return;
     }
     // A virtualized list renders the row once the app scrolls to the index it reports.
-    // Meanwhile, the list holds focus, and keys act on the item.
-    if (this.holdFocus() && this.store.state.focusedItemId !== itemId) {
+    // Meanwhile, the list holds focus, and keys act on the item. The index is reported even
+    // for the item already highlighted, such as one scrolled away, so the app scrolls back to it.
+    if (this.holdFocus()) {
       this.store.set('focusedItemId', itemId);
       this.reportHighlight(itemId, getHighlightReason(event), event);
     }

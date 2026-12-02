@@ -37,18 +37,27 @@ interface WindowHandle {
   scrollTo: (start: number) => void;
 }
 
+/** Whether the rows have a checkbox, or the items whose rows have one. */
+type Checkbox = boolean | readonly string[];
+
 const getButton = (name: string) => screen.getByRole('button', { name });
 
 describeTree('TreeRoot - Virtualization', ({ renderElement, parts }) => {
   // Renders the rows of the items in view from `start`, like a virtualizer.
-  function WindowedItems(props: { start: number; checkbox: boolean }) {
+  function WindowedItems(props: { start: number; checkbox: Checkbox }) {
+    const { checkbox } = props;
     const visibleItems = Tree.useVisibleItems<Tree.DefaultItem>();
-    const ItemPart = props.checkbox ? parts.CheckboxItem : parts.Item;
-    return visibleItems.slice(props.start, props.start + WINDOW_SIZE).map((item) => (
-      <ItemPart key={item.id} itemId={item.id}>
-        <div style={{ height: 20 }}>{item.label}</div>
-      </ItemPart>
-    ));
+    return visibleItems.slice(props.start, props.start + WINDOW_SIZE).map((item) => {
+      const ItemPart =
+        checkbox === true || (Array.isArray(checkbox) && checkbox.includes(item.id))
+          ? parts.CheckboxItem
+          : parts.Item;
+      return (
+        <ItemPart key={item.id} itemId={item.id}>
+          <div style={{ height: 20 }}>{item.label}</div>
+        </ItemPart>
+      );
+    });
   }
 
   function WindowedTree(
@@ -56,8 +65,8 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts }) => {
       initialStart?: number;
       /** Whether the window moves to the item that `onItemHighlighted` reports. */
       autoScroll?: boolean;
-      /** Whether the rows have a checkbox. */
-      checkbox?: boolean;
+      /** Whether the rows have a checkbox, or the items whose rows have one. */
+      checkbox?: Checkbox;
       windowRef?: React.Ref<WindowHandle>;
     },
   ) {
@@ -94,6 +103,8 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts }) => {
       </React.Fragment>
     );
   }
+
+  type TreeView = Awaited<ReturnType<typeof renderWindowedTree>>;
 
   async function renderWindowedTree(props: React.ComponentProps<typeof WindowedTree> = {}) {
     const windowRef = React.createRef<WindowHandle>();
@@ -148,6 +159,16 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts }) => {
 
       expect(view.getItemRoot('date')).toHaveFocus();
       expect(view.onItemHighlighted).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves focus where it moved before the row renders', async () => {
+      const view = await renderHoldingTree();
+
+      act(() => getButton('After').focus());
+      await view.scrollTo(1);
+
+      expect(getButton('After')).toHaveFocus();
+      expect(view.actions.getFocusedItemId()).toBe(null);
     });
 
     it.each([
@@ -239,10 +260,13 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts }) => {
   });
 
   describe('when the focused row scrolls out of view', () => {
-    async function renderScrolledAway() {
-      const view = await renderWindowedTree();
-      act(() => view.getItemRoot('banana').focus());
-      expect(view.getItemRoot('banana')).toHaveFocus();
+    async function renderScrolledAway(
+      itemId = 'banana',
+      props: React.ComponentProps<typeof WindowedTree> = {},
+    ) {
+      const view = await renderWindowedTree(props);
+      act(() => view.getItemRoot(itemId).focus());
+      expect(view.getItemRoot(itemId)).toHaveFocus();
       view.onItemHighlighted.mockClear();
 
       await view.scrollTo(5);
@@ -279,6 +303,48 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts }) => {
       expect(view.getItemRoot('banana')).toHaveFocus();
       expect(view.onItemHighlighted).not.toHaveBeenCalled();
     });
+
+    it.each([
+      {
+        name: 'Home',
+        focus: (view: TreeView) => fireEvent.keyDown(view.getRoot(), { key: 'Home' }),
+      },
+      {
+        name: 'actionsRef.focusItem()',
+        focus: (view: TreeView) => view.actions.focusItem('apple'),
+      },
+    ])('scrolls back to the item when $name moves focus to it', async ({ focus }) => {
+      const view = await renderScrolledAway('apple');
+
+      act(() => focus(view));
+
+      expect(view.onItemHighlighted.mock.lastCall).toEqual([
+        'apple',
+        expect.objectContaining({ index: 0 }),
+      ]);
+      expect(view.getItemRoot('apple')).toHaveFocus();
+    });
+
+    it.each([
+      { name: 'a plain item', checkbox: ['apple'], expected: ['banana'] },
+      { name: 'a checkbox item', checkbox: ['banana'], expected: ['cherry', 'banana'] },
+    ])(
+      'selects $name with Space as its row did, with checkboxes on some rows',
+      async ({ checkbox, expected }) => {
+        const onSelectedItemsChange = vi.fn();
+        const view = await renderScrolledAway('banana', {
+          checkbox,
+          multiple: 'opt-in',
+          defaultSelectedItems: ['cherry'],
+          onSelectedItemsChange,
+        });
+
+        fireEvent.keyDown(view.getRoot(), { key: ' ' });
+
+        expect(onSelectedItemsChange).toHaveBeenCalledTimes(1);
+        expect(onSelectedItemsChange.mock.lastCall![0]).toEqual(expected);
+      },
+    );
 
     it('moves focus to the next item when the focused item is removed', async () => {
       const view = await renderWindowedTree();

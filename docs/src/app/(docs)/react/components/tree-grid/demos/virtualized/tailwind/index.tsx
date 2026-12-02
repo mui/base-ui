@@ -3,10 +3,11 @@ import * as React from 'react';
 import { TreeGrid } from '@base-ui/react/tree-grid';
 import { useVirtualizer } from '@tanstack/react-virtual';
 
+// The rows take this height too, so the virtualizer places them where they render.
 const ROW_HEIGHT = 32;
 
 const ROW_CLASS =
-  'absolute top-0 left-0 box-border flex h-8 w-full items-center gap-2 px-2 select-none ' +
+  'absolute top-0 left-0 box-border flex w-full items-center gap-2 px-2 select-none ' +
   'text-sm/[1.5] text-neutral-950 ' +
   '[--leaf-offset:0rem] not-data-expandable:[--leaf-offset:1.75rem] ' +
   'hover:bg-neutral-100 ' +
@@ -76,6 +77,8 @@ function VirtualizedTable(props: {
   return (
     <TreeGrid.Table
       ref={tableRef}
+      // The number of rows in view, as only some are rendered.
+      aria-rowcount={visibleItems.length}
       // The table has focus while the highlighted row isn't rendered.
       className="box-border h-80 w-96 max-w-full overflow-y-auto border border-neutral-200 bg-white text-neutral-950 focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-neutral-950 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white dark:focus-visible:outline-white"
     >
@@ -91,7 +94,8 @@ function VirtualizedTable(props: {
               key={item.id}
               itemId={item.id}
               className={ROW_CLASS}
-              style={{ transform: `translateY(${virtualItem.start}px)` }}
+              style={{ height: ROW_HEIGHT, transform: `translateY(${virtualItem.start}px)` }}
+              aria-rowindex={virtualItem.index + 1}
               aria-description={item.children ? undefined : 'Press Tab to reach the remove button'}
             >
               <TreeGrid.Cell className={CELL_CLASS}>

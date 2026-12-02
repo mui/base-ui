@@ -4,6 +4,7 @@ import { Tree } from '@base-ui/react/tree';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import styles from './index.module.css';
 
+// The rows take this height too, so the virtualizer places them where they render.
 const ITEM_HEIGHT = 32;
 
 export default function ExampleTreeVirtualized() {
@@ -56,7 +57,7 @@ function VirtualizedList(props: { virtualizerRef: React.RefObject<Virtualizer | 
               key={item.id}
               itemId={item.id}
               className={styles.Item}
-              style={{ transform: `translateY(${virtualItem.start}px)` }}
+              style={{ height: ITEM_HEIGHT, transform: `translateY(${virtualItem.start}px)` }}
             >
               <Tree.ItemExpansionTrigger className={styles.ExpansionTrigger}>
                 <ChevronIcon />

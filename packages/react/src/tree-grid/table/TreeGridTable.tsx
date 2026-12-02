@@ -40,7 +40,9 @@ export interface TreeGridTableProps extends Omit<
    * The rows of the tree grid. A function renders the row of each of the root's `items` whose
    * ancestors are expanded, and receives an item. Annotate its parameter to type it.
    * Otherwise, render a row for each of the root's `items` as children, in order. Each one
-   * renders nothing while an ancestor is collapsed or the filter hides it.
+   * renders nothing while an ancestor is collapsed or the filter hides it. To render only some
+   * of them, such as in a virtualized tree grid, render the rows of the items from
+   * `useVisibleItems()`.
    */
   children?: React.ReactNode | ((item: any) => React.ReactNode);
 }
