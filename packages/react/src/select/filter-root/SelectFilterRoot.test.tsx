@@ -835,6 +835,45 @@ describe('<Select.FilterProvider><Select.Root/></Select.FilterProvider>', () => 
       );
     });
 
+    it('keeps the input highlighted on a pointer open after keyboard interaction', async () => {
+      const { user } = await render(<Test root={{ defaultValue: 'de' }} />);
+      const trigger = screen.getByTestId('trigger');
+
+      await user.click(trigger);
+      const input = await screen.findByRole('searchbox', { name: 'Filter countries' });
+      await waitFor(() => {
+        expect(input).toHaveFocus();
+      });
+      await waitFor(() => {
+        expect(input).toHaveAttribute(
+          'aria-activedescendant',
+          screen.getByRole('option', { name: 'Germany' }).id,
+        );
+      });
+      expect(input).toHaveAttribute('data-highlighted');
+
+      await user.keyboard('[ArrowDown]');
+      expect(input).not.toHaveAttribute('data-highlighted');
+
+      await user.keyboard('[Escape]');
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).toBe(null);
+      });
+
+      await user.click(trigger);
+      const reopenedInput = await screen.findByRole('searchbox', { name: 'Filter countries' });
+      await waitFor(() => {
+        expect(reopenedInput).toHaveFocus();
+      });
+      await waitFor(() => {
+        expect(reopenedInput).toHaveAttribute(
+          'aria-activedescendant',
+          screen.getByRole('option', { name: 'Germany' }).id,
+        );
+      });
+      expect(reopenedInput).toHaveAttribute('data-highlighted');
+    });
+
     it.skipIf(isJSDOM)('scrolls the selected option into view on open', async () => {
       const manyCountries = Array.from({ length: 60 }, (_, index) => ({
         value: `c${index}`,
