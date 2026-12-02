@@ -89,13 +89,22 @@ export class HoverIntent {
   handleCloseOptions: HandleCloseOptions | undefined = undefined;
 
   constructor(private readonly store: PopupInteractionStore) {
-    // A close request while the popup is already closed isn't an open change, but it still
-    // cancels a pending open. The emitter lives as long as this intent, so it needs no cleanup.
-    store.context.events.on('droppedClose', () => this.cancel());
+    // A close request while the popup is already closed, or a close through the `open` prop,
+    // skips `dispatchOpenChange` and does not emit `openChange`. Cancel in-flight hover timers
+    // and the safe polygon directly. The emitter lives as long as this intent, so it needs no
+    // cleanup.
+    const cancel = () => this.cancel();
+    store.context.events.on('droppedClose', cancel);
+    store.context.events.on('openPropClose', cancel);
   }
 
   private isClickLikeOpen() {
-    return isClickLikeOpenEvent(this.store.context.openEvent?.type, this.interactedInside);
+    // A close through the `open` prop leaves the previous session's open event in place, so it
+    // only describes how the popup opened while the popup is open.
+    return (
+      this.store.select('open') &&
+      isClickLikeOpenEvent(this.store.context.openEvent?.type, this.interactedInside)
+    );
   }
 
   /**
@@ -488,7 +497,11 @@ export class HoverIntent {
     }
 
     this.restoreOutsidePointerEvents();
-    if (isHoverOpenEvent(this.store.context.openEvent?.type) && !this.isClickLikeOpen()) {
+    if (
+      this.store.select('open') &&
+      isHoverOpenEvent(this.store.context.openEvent?.type) &&
+      !this.isClickLikeOpen()
+    ) {
       this.closeWithDelay(event, closeDelay);
     }
   }
