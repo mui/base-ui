@@ -398,6 +398,95 @@ describe('Tree.createItems', () => {
     },
   );
 
+  describe('with groups', () => {
+    const GROUPS: { title: string; items: Node[] }[] = [
+      {
+        title: 'Folders',
+        items: [{ key: 'parent', name: 'Folder', nodes: [{ key: 'child', name: 'Child' }] }],
+      },
+      {
+        title: 'Files',
+        items: [
+          { key: 'notes', name: 'Notes' },
+          { key: 'todo', name: 'Todo' },
+        ],
+      },
+    ];
+
+    it('does not call accessors while creating a collection', () => {
+      const getId = vi.fn((item: Node) => item.key);
+      const getLabel = vi.fn((item: Node) => item.name);
+
+      Tree.createItems(GROUPS, { getId, getLabel });
+
+      expect(getId).not.toHaveBeenCalled();
+      expect(getLabel).not.toHaveBeenCalled();
+    });
+
+    it('renders the items of every group as the top-level items, in order', async () => {
+      const getId = vi.fn((item: Node) => item.key);
+      await render(
+        <TestTree
+          items={Tree.createItems(GROUPS, {
+            getId,
+            getLabel: (item) => item.name,
+            getChildren: (item) => item.nodes,
+          })}
+        />,
+      );
+
+      expect(screen.getAllByRole('treeitem').map((item) => item.dataset.testid)).toEqual([
+        'parent',
+        'child',
+        'notes',
+        'todo',
+      ]);
+      expect(screen.getByTestId('child')).toHaveAttribute('aria-level', '2');
+      expect(screen.getByTestId('todo')).toHaveAttribute('aria-posinset', '2');
+      expect(screen.getByTestId('todo')).toHaveAttribute('aria-setsize', '2');
+      // The accessors receive items, not groups.
+      expect(getId.mock.calls.map(([item]) => item.key)).not.toContain(undefined);
+    });
+
+    it('does not read items whose children are in an `items` array as groups', async () => {
+      interface Menu {
+        key: string;
+        name: string;
+        items?: Menu[];
+      }
+      const menus: Menu[] = [
+        { key: 'file', name: 'File', items: [{ key: 'open', name: 'Open' }] },
+        { key: 'edit', name: 'Edit', items: [] },
+      ];
+      const getChildren = vi.fn((item: Menu) => item.items);
+
+      const collection = Tree.createItems(menus, {
+        getId: (item) => item.key,
+        getLabel: (item) => item.name,
+        getChildren,
+      });
+      expect(getChildren).not.toHaveBeenCalled();
+      await render(
+        <Tree.Root items={collection} defaultExpandedItems={['file']}>
+          <Tree.List>
+            {(item: Menu) => (
+              <Tree.Item itemId={item.key} data-testid={item.key}>
+                {item.name}
+              </Tree.Item>
+            )}
+          </Tree.List>
+        </Tree.Root>,
+      );
+
+      expect(screen.getAllByRole('treeitem').map((item) => item.dataset.testid)).toEqual([
+        'file',
+        'open',
+        'edit',
+      ]);
+      expect(screen.getByTestId('open')).toHaveAttribute('aria-level', '2');
+    });
+  });
+
   it('keeps the first item when custom items derive duplicate IDs', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {

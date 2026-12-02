@@ -2,25 +2,40 @@
 import * as React from 'react';
 import { TreeGrid } from '@base-ui/react/tree-grid';
 
-const initialItems: TreeGrid.DefaultItem[] = [
+interface FileGroup {
+  label: string;
+  items: TreeGrid.DefaultItem[];
+}
+
+const initialGroups: FileGroup[] = [
   {
-    id: 'documents',
-    label: 'Documents',
-    children: [
-      { id: 'resume', label: 'Resume.pdf' },
-      { id: 'cover-letter', label: 'Cover Letter.docx' },
+    label: 'Folders',
+    items: [
+      {
+        id: 'documents',
+        label: 'Documents',
+        children: [
+          { id: 'resume', label: 'Resume.pdf' },
+          { id: 'cover-letter', label: 'Cover Letter.docx' },
+        ],
+      },
+      {
+        id: 'photos',
+        label: 'Photos',
+        children: [
+          { id: 'sunset', label: 'Sunset.jpg' },
+          { id: 'mountains', label: 'Mountains.png' },
+        ],
+      },
     ],
   },
   {
-    id: 'photos',
-    label: 'Photos',
-    children: [
-      { id: 'sunset', label: 'Sunset.jpg' },
-      { id: 'mountains', label: 'Mountains.png' },
+    label: 'Files',
+    items: [
+      { id: 'notes', label: 'Notes.txt' },
+      { id: 'todo', label: 'Todo.md' },
     ],
   },
-  { id: 'notes', label: 'Notes.txt' },
-  { id: 'todo', label: 'Todo.md' },
 ];
 
 // Lines up with the names of the items.
@@ -50,10 +65,22 @@ const ICON_BUTTON_CLASS =
   'dark:focus-visible:outline-white';
 
 export default function ExampleTreeGridGrouped() {
-  const [items, setItems] = React.useState(initialItems);
-  const actionsRef = React.useRef<TreeGrid.Root.Actions>(null);
-  const folders = React.useMemo(() => items.filter((item) => item.children), [items]);
-  const files = React.useMemo(() => items.filter((item) => !item.children), [items]);
+  const [groups, setGroups] = React.useState(initialGroups);
+  const items = React.useMemo(
+    () =>
+      TreeGrid.createItems(groups, {
+        getId: (item) => item.id,
+        getLabel: (item) => item.label,
+        getChildren: (item) => item.children,
+      }),
+    [groups],
+  );
+
+  function removeFile(fileId: TreeGrid.ItemId) {
+    setGroups((current) =>
+      current.map((group) => ({ ...group, items: withoutItem(group.items, fileId) })),
+    );
+  }
 
   function renderRows(rows: readonly TreeGrid.DefaultItem[]): React.ReactNode {
     return rows.map((item) => (
@@ -76,9 +103,7 @@ export default function ExampleTreeGridGrouped() {
               <TreeGrid.CellButton
                 aria-label={`Remove ${item.label}`}
                 className={`${ICON_BUTTON_CLASS} [&_svg]:size-3.5`}
-                onClick={() =>
-                  actionsRef.current?.applyTransaction((transaction) => transaction.remove(item.id))
-                }
+                onClick={() => removeFile(item.id)}
               >
                 <RemoveIcon />
               </TreeGrid.CellButton>
@@ -93,29 +118,33 @@ export default function ExampleTreeGridGrouped() {
   return (
     <div className="flex flex-col items-start gap-1">
       {/* @focus-start */}
-      <TreeGrid.Root
-        items={items}
-        onItemsChange={setItems}
-        actionsRef={actionsRef}
-        defaultExpandedItems={['documents']}
-      >
+      <TreeGrid.Root items={items} defaultExpandedItems={['documents']}>
         <TreeGrid.Label className="cursor-default text-sm font-bold text-neutral-950 dark:text-white">
           File system
         </TreeGrid.Label>
         <TreeGrid.Table className="box-border w-96 max-w-full border border-neutral-200 bg-white p-1 text-neutral-950 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white">
-          <TreeGrid.Group items={folders} className="block pb-2 last:pb-0">
-            <TreeGrid.GroupLabel className={GROUP_LABEL_CLASS}>Folders</TreeGrid.GroupLabel>
-            {renderRows(folders)}
-          </TreeGrid.Group>
-          <TreeGrid.Group items={files} className="block pb-2 last:pb-0">
-            <TreeGrid.GroupLabel className={GROUP_LABEL_CLASS}>Files</TreeGrid.GroupLabel>
-            {renderRows(files)}
-          </TreeGrid.Group>
+          {groups.map((group) => (
+            <TreeGrid.Group key={group.label} items={group.items} className="block pb-2 last:pb-0">
+              <TreeGrid.GroupLabel className={GROUP_LABEL_CLASS}>{group.label}</TreeGrid.GroupLabel>
+              {renderRows(group.items)}
+            </TreeGrid.Group>
+          ))}
         </TreeGrid.Table>
       </TreeGrid.Root>
       {/* @focus-end */}
     </div>
   );
+}
+
+function withoutItem(
+  items: readonly TreeGrid.DefaultItem[],
+  itemId: TreeGrid.ItemId,
+): TreeGrid.DefaultItem[] {
+  return items
+    .filter((item) => item.id !== itemId)
+    .map((item) =>
+      item.children ? { ...item, children: withoutItem(item.children, itemId) } : item,
+    );
 }
 
 function ChevronIcon() {

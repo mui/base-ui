@@ -94,7 +94,10 @@ export type {
   TreeFilterOptions as TreeGridFilterOptions,
 } from '../tree/utils/useTreeFilter';
 export type { CreateTreeItemsOptions as CreateTreeGridItemsOptions } from '../tree/items/createItems';
-export type { TreeItemCollection as TreeGridItemCollection } from '../tree/items/itemCollection';
+export type {
+  TreeItemCollection as TreeGridItemCollection,
+  TreeItemGroup as TreeGridItemGroup,
+} from '../tree/items/itemCollection';
 export type { TreeRootItems as TreeGridRootItems } from '../tree/root/TreeRoot';
 export type {
   TreeItemId as TreeGridItemId,

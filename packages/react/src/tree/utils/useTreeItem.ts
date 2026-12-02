@@ -14,7 +14,6 @@ import { getItemIdKey } from './itemIdKey';
 import * as TreeItemCssVars from '../item/TreeItemCssVars';
 import { assertPlainTree, getTreeNamespace, ITEM_PARTS } from './assertTreeKind';
 import { TreeRowsContext } from '../list/TreeRowsContext';
-import { TreeGroupContext } from '../group/TreeGroupContext';
 
 /**
  * State and DOM registration for TreeItem.
@@ -31,39 +30,26 @@ export function useTreeItem(parameters: UseTreeItemParameters): UseTreeItemRetur
   // A function child only renders the rows in view, or animating out of it.
   // Plain children render every item, so each one hides itself out of view.
   const renderedByList = React.useContext(TreeRowsContext) === store;
-  // A top-level item in a `Tree.Group` counts its position among the group's items.
-  // A tree nested in an item doesn't join the group.
-  const treeGroup = React.useContext(TreeGroupContext);
-  const group = treeGroup?.store === store ? treeGroup : undefined;
-  const selectGroupPositions = group?.selectPositions;
   // Keep one snapshot per row instead of nesting memoized selectors. Store
   // notifications still check the values, but unchanged rows retain their snapshot.
   const selectItemState = React.useMemo(() => {
-    const readState = (state: TreeState) => {
-      // A group with `items` knows the positions before it publishes its items to the store.
-      const groupPositions = selectGroupPositions?.(state);
-      const groupIndex = groupPositions?.get(itemId);
-      return {
-        hidden: !renderedByList && !selectors.isItemVisible(state, itemId),
-        expanded: selectors.isItemExpanded(state, itemId),
-        expandable: selectors.isItemExpandable(state, itemId),
-        focused: selectors.isItemFocused(state, itemId),
-        disabled: selectors.isItemDisabled(state, itemId),
-        isDefaultFocusable: selectors.isItemDefaultFocusable(state, itemId),
-        siblingsCount: groupPositions?.has(itemId)
-          ? groupPositions.size
-          : selectors.itemSiblingsCount(state, itemId),
-        posInSet:
-          groupIndex === undefined ? selectors.itemPositionInSet(state, itemId) : groupIndex + 1,
-        level: selectors.itemLevel(state, itemId),
-        ariaLabel: selectors.itemLabel(state, itemId),
-        filterMatch: store.filtering?.isItemMatch(state, itemId) ?? false,
-        selected: selectors.isItemSelected(state, itemId),
-        selectionSupported: selectors.isItemSelectionSupported(state, itemId),
-        current: state.activeLinkCounts[getItemIdKey(itemId)] !== undefined,
-        rendersVisibleItems: selectors.rendersVisibleItems(state),
-      };
-    };
+    const readState = (state: TreeState) => ({
+      hidden: !renderedByList && !selectors.isItemVisible(state, itemId),
+      expanded: selectors.isItemExpanded(state, itemId),
+      expandable: selectors.isItemExpandable(state, itemId),
+      focused: selectors.isItemFocused(state, itemId),
+      disabled: selectors.isItemDisabled(state, itemId),
+      isDefaultFocusable: selectors.isItemDefaultFocusable(state, itemId),
+      siblingsCount: selectors.itemSiblingsCount(state, itemId),
+      posInSet: selectors.itemPositionInSet(state, itemId),
+      level: selectors.itemLevel(state, itemId),
+      ariaLabel: selectors.itemLabel(state, itemId),
+      filterMatch: store.filtering?.isItemMatch(state, itemId) ?? false,
+      selected: selectors.isItemSelected(state, itemId),
+      selectionSupported: selectors.isItemSelectionSupported(state, itemId),
+      current: state.activeLinkCounts[getItemIdKey(itemId)] !== undefined,
+      rendersVisibleItems: selectors.rendersVisibleItems(state),
+    });
     let previousState: TreeState | undefined;
     let previous: ReturnType<typeof readState> | undefined;
     return (state: TreeState) => {
@@ -82,7 +68,7 @@ export function useTreeItem(parameters: UseTreeItemParameters): UseTreeItemRetur
       previous = next;
       return next;
     };
-  }, [store, itemId, renderedByList, selectGroupPositions]);
+  }, [store, itemId, renderedByList]);
   const {
     hidden,
     expanded,
@@ -100,16 +86,6 @@ export function useTreeItem(parameters: UseTreeItemParameters): UseTreeItemRetur
     current,
     rendersVisibleItems,
   } = useStore(store, selectItemState);
-
-  // A group without `items` learns its top-level items from the rows it renders.
-  const registerGroupItem = group?.registerItem;
-  const isRootItem = level === 1;
-  useIsoLayoutEffect(() => {
-    if (registerGroupItem === undefined || !isRootItem) {
-      return undefined;
-    }
-    return registerGroupItem(itemId, true);
-  }, [registerGroupItem, itemId, isRootItem]);
 
   // A virtualized list takes the tab stop while the row that has it isn't rendered.
   const rendersTabStop = rendersVisibleItems && isDefaultFocusable && !hidden;

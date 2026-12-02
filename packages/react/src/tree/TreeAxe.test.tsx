@@ -157,6 +157,10 @@ describe.skipIf(isJSDOM)('Tree axe checks', () => {
 
   it('groups', async () => {
     const [documents, photos, notes] = items;
+    const groups = [
+      { label: 'Folders', items: [documents, photos] },
+      { label: 'Files', items: [notes] },
+    ];
     function renderItems(groupItems: readonly Tree.DefaultItem[]): React.ReactNode {
       return groupItems.map((item) => (
         <React.Fragment key={item.id}>
@@ -166,16 +170,21 @@ describe.skipIf(isJSDOM)('Tree axe checks', () => {
       ));
     }
     const { container } = await render(
-      <Tree.Root items={items} defaultExpandedItems={['documents']}>
+      <Tree.Root
+        items={Tree.createItems(groups, {
+          getId: (item) => item.id,
+          getLabel: (item) => item.label,
+          getChildren: (item) => item.children,
+        })}
+        defaultExpandedItems={['documents']}
+      >
         <Tree.List aria-label="Files">
-          <Tree.Group>
-            <Tree.GroupLabel>Folders</Tree.GroupLabel>
-            {renderItems([documents, photos])}
-          </Tree.Group>
-          <Tree.Group>
-            <Tree.GroupLabel>Files</Tree.GroupLabel>
-            {renderItems([notes])}
-          </Tree.Group>
+          {groups.map((group) => (
+            <Tree.Group key={group.label} items={group.items}>
+              <Tree.GroupLabel>{group.label}</Tree.GroupLabel>
+              {renderItems(group.items)}
+            </Tree.Group>
+          ))}
         </Tree.List>
       </Tree.Root>,
     );

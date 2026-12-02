@@ -12,18 +12,18 @@ const ROW_HEIGHT = 28;
 
 /**
  * A grouped tree and a grouped tree grid, virtualized with `@tanstack/react-virtual`. The
- * virtual rows are the group labels and the items in view. Each group renders its label and
- * its rows in the window, and passes its `items`, so the positions count every item of the
- * group, rendered or not.
+ * virtual rows are the group labels and the items in view. The items are grouped in
+ * `createItems()`, so the positions count every item of the group, rendered or not, and each
+ * group with a row in the window renders its label and those rows.
  */
 export default function TreeGroupedVirtualized() {
   return (
     <div className={styles.Page}>
       <div className={styles.Description}>
         <p>
-          {GROUPS.length} groups of {ITEM_COUNT.toLocaleString()} items. Each group passes its{' '}
-          <code>items</code>, so screen readers announce the position of a top-level item among all
-          the items of its group, while only the rows in view render.
+          {GROUPS.length} groups of {ITEM_COUNT.toLocaleString()} items, grouped in{' '}
+          <code>createItems()</code>, so screen readers announce the position of a top-level item
+          among all the items of its group, while only the rows in view render.
         </p>
         <ul>
           <li>Move with the arrow keys from the last item of a group to the next group.</li>
@@ -320,9 +320,16 @@ const GROUPS: Group[] = Array.from({ length: 20 }, (_, groupIndex) => {
   };
 });
 
-const ITEMS = GROUPS.flatMap((group) => group.items);
+const ITEMS = Tree.createItems(GROUPS, {
+  getId: (item) => item.id,
+  getLabel: (item) => item.label,
+  getChildren: (item) => item.children,
+});
 
-const ITEM_COUNT = ITEMS.reduce((count, item) => count + 1 + (item.children?.length ?? 0), 0);
+const ITEM_COUNT = GROUPS.flatMap((group) => group.items).reduce(
+  (count, item) => count + 1 + (item.children?.length ?? 0),
+  0,
+);
 
 const GROUP_BY_TOP_LEVEL_ID = new Map(
   GROUPS.flatMap((group) => group.items.map((item) => [item.id, group] as const)),

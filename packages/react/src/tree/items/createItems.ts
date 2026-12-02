@@ -1,10 +1,17 @@
 import type { TreeItemId } from '../store/types';
+import { isGroupedItems } from '../../internals/resolveValueLabel';
 
 import { createInternalTreeItemCollection } from './itemCollection';
-import type { TreeItemCollection } from './itemCollection';
+import type { TreeItemCollection, TreeItemGroup } from './itemCollection';
 
 const DEFAULT_GET_CHILDREN = () => undefined;
 const DEFAULT_IS_DISABLED = () => false;
+
+// Accepts a group written inline with other fields, which a type without an index signature
+// rejects as excess properties, as well as one declared as an `interface`, which a type with an
+// index signature rejects.
+export type TreeItemGroupInput<TItem> =
+  TreeItemGroup<TItem> | (TreeItemGroup<TItem> & { [key: string]: unknown });
 
 export interface CreateTreeItemsOptions<TItem> {
   /** Returns the unique ID that identifies an item. */
@@ -31,17 +38,30 @@ export interface CreateTreeItemsOptions<TItem> {
 /**
  * Creates an opaque item collection for the root component.
  *
+ * Accepts either an array of items or an array of groups, each with an `items` array of
+ * top-level items. The accessors receive items, not groups. A top-level item can't have an
+ * `items` array property, because it would be read as a group, unless `getChildren` returns it.
+ *
  * Create static collections at module scope. Memoize dynamic collections by their data and every
  * reactive value used by their accessors.
  * Accessors are not called until the collection is consumed by a root component.
  *
  * Documentation: [Base UI Tree](https://base-ui.com/react/components/tree#createitems)
  *
- * @param data The items to render, or `undefined` when there are none yet.
+ * @param data The items or groups of items to render, or `undefined` when there are none yet.
  * @param options Accessors that read and update the item model.
  */
 export function createTreeItems<TItem>(
+  /** @type readonly TItem[] | readonly TreeItemGroup<TItem>[] | undefined */
+  data: readonly TreeItemGroupInput<TItem>[] | undefined,
+  options: CreateTreeItemsOptions<TItem>,
+): TreeItemCollection<TItem>;
+export function createTreeItems<TItem>(
   data: readonly TItem[] | undefined,
+  options: CreateTreeItemsOptions<TItem>,
+): TreeItemCollection<TItem>;
+export function createTreeItems<TItem>(
+  data: readonly TItem[] | readonly TreeItemGroup<TItem>[] | undefined,
   options: CreateTreeItemsOptions<TItem>,
 ): TreeItemCollection<TItem> {
   const {
@@ -53,12 +73,25 @@ export function createTreeItems<TItem>(
     setChildren,
   } = options;
 
-  return createInternalTreeItemCollection(data, {
-    itemToId: getId,
-    itemToStringLabel: getLabel,
-    itemToChildren: getChildren,
-    isItemDisabled: isDisabled,
-    isItemSelectionDisabled: isSelectionDisabled,
-    setItemChildren: setChildren,
-  });
+  return createInternalTreeItemCollection(
+    () => {
+      // Groups carry an `items` array. Items whose children are in an `items` array aren't groups.
+      if (
+        !isGroupedItems(data) ||
+        getChildren(data[0] as TItem) === (data[0] as TreeItemGroup<TItem>).items
+      ) {
+        return { data: data as readonly TItem[] | undefined, groups: undefined };
+      }
+      const groups = data as readonly TreeItemGroup<TItem>[];
+      return { data: groups.flatMap((group) => group.items), groups };
+    },
+    {
+      itemToId: getId,
+      itemToStringLabel: getLabel,
+      itemToChildren: getChildren,
+      isItemDisabled: isDisabled,
+      isItemSelectionDisabled: isSelectionDisabled,
+      setItemChildren: setChildren,
+    },
+  );
 }

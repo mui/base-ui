@@ -208,6 +208,43 @@ Tree.createItems(customItems, { getId: (item) => item.key });
 // @ts-expect-error getId is required.
 Tree.createItems(customItems, { getLabel: (item) => item.name });
 
+// Grouped data: the accessors receive the items of the groups.
+interface CustomGroup {
+  title: string;
+  items: CustomItem[];
+}
+
+const groupedCollection: Tree.ItemCollection<CustomItem> = Tree.createItems([] as CustomGroup[], {
+  getId: (item) => {
+    expectType<CustomItem, typeof item>(item);
+    return item.key;
+  },
+  getLabel: (item) => item.name,
+  getChildren: (item) => item.nodes,
+});
+<Tree.Root items={groupedCollection}>{list}</Tree.Root>;
+
+// Groups written inline can carry any other field.
+Tree.createItems([{ title: 'Recent', pinned: true, items: customItems }], {
+  getId: (item) => {
+    expectType<CustomItem, typeof item>(item);
+    return item.key;
+  },
+  getLabel: (item) => item.name,
+});
+
+// Readonly groups and readonly items.
+Tree.createItems([{ title: 'Recent', items: customItems }] as const, {
+  getId: (item) => item.key,
+  getLabel: (item) => item.name,
+});
+
+Tree.createItems([] as CustomGroup[], {
+  getId: (item) => item.key,
+  // @ts-expect-error The accessors receive items, which have no title.
+  getLabel: (item) => item.title,
+});
+
 const deeplyReadonlyStandardItems = [
   { id: 'parent', label: 'Parent', disabled: true, children: [{ id: 'child', label: 'Child' }] },
 ] as const;

@@ -458,73 +458,82 @@ const tabbableItemIdSelector = (state: TreeState): TreeItemId | null =>
 const isItemDefaultFocusableSelector = (state: TreeState, itemId: TreeItemId): boolean =>
   tabbableItemIdSelector(state) === itemId;
 
-/**
- * The sets the shown top-level items count their positions in: one per `Tree.Group`, and
- * one, under `undefined`, for the items outside any group.
- */
-const rootItemSetsSelector = createSelectorMemoized(
-  (state: TreeState) => projectedItemOrderedChildrenIdsSelector(state, null),
-  (state: TreeState) => state.groupItems,
-  (rootIds, groupItems) => {
-    const groupByItem = new Map<TreeItemId, symbol>();
-    groupItems.forEach((itemIds, group) => {
-      itemIds.forEach((_, itemId) => groupByItem.set(itemId, group));
-    });
-    const indexes = new Map<TreeItemId, number>();
-    const sizes = new Map<symbol | undefined, number>();
-    for (const itemId of rootIds) {
-      const group = groupByItem.get(itemId);
-      const index = sizes.get(group) ?? 0;
-      indexes.set(itemId, index);
-      sizes.set(group, index + 1);
+/** With grouped data, the index of the group of each top-level item. */
+const itemGroupIndexesSelector = createSelectorMemoized(
+  itemAccessorsSelector,
+  ({ groups, itemToId }): ReadonlyMap<TreeItemId, number> | undefined => {
+    if (groups === undefined) {
+      return undefined;
     }
-    return { groupByItem, indexes, sizes };
+    const groupIndexes = new Map<TreeItemId, number>();
+    groups.forEach((group, groupIndex) => {
+      for (const item of group.items) {
+        groupIndexes.set(itemToId(item), groupIndex);
+      }
+    });
+    return groupIndexes;
   },
 );
 
 /**
- * Creates a selector of the index of each top-level item in `itemIds` among the ones the
- * view shows, for a `Tree.Group` that gets its items from its `items` prop. Unlike the
- * sets above, it doesn't wait for the group to publish its items to the store.
+ * With grouped data, the index of each top-level item the view shows among the ones of its
+ * group, and how many each group shows.
  */
-export function createGroupPositionsSelector(itemIds: ReadonlyMap<TreeItemId, true>) {
-  return createSelectorMemoized(
-    (state: TreeState) => projectedItemOrderedChildrenIdsSelector(state, null),
-    (rootIds): ReadonlyMap<TreeItemId, number> => {
-      // Reads the shared root indexes rather than scanning every root item for each group.
-      const rootIndexes = getChildrenIndexes(rootIds);
-      const shown: TreeItemId[] = [];
-      itemIds.forEach((_, itemId) => {
-        if (rootIndexes[getItemIdKey(itemId)] !== undefined) {
-          shown.push(itemId);
-        }
-      });
-      shown.sort((a, b) => rootIndexes[getItemIdKey(a)]! - rootIndexes[getItemIdKey(b)]!);
-      return new Map(shown.map((itemId, index) => [itemId, index]));
-    },
-  );
-}
+const rootItemSetsSelector = createSelectorMemoized(
+  (state: TreeState) => projectedItemOrderedChildrenIdsSelector(state, null),
+  itemGroupIndexesSelector,
+  (rootIds, groupIndexes) => {
+    if (groupIndexes === undefined) {
+      return undefined;
+    }
+    const indexes = new Map<TreeItemId, number>();
+    const sizes = new Map<number | undefined, number>();
+    for (const itemId of rootIds) {
+      const group = groupIndexes.get(itemId);
+      const index = sizes.get(group) ?? 0;
+      indexes.set(itemId, index);
+      sizes.set(group, index + 1);
+    }
+    return { groupIndexes, indexes, sizes };
+  },
+);
 
 const itemSiblingsCountSelector = (state: TreeState, itemId: TreeItemId): number => {
   const meta = itemMetaLookupSelector(state)[getItemIdKey(itemId)];
   if (meta == null) {
     return 0;
   }
-  if (meta.parentId === null) {
-    const sets = rootItemSetsSelector(state);
-    return sets.sizes.get(sets.groupByItem.get(itemId)) ?? 0;
-  }
-  return projectedItemOrderedChildrenIdsSelector(state, meta.parentId).length;
+  const sets = meta.parentId === null ? rootItemSetsSelector(state) : undefined;
+  return sets === undefined
+    ? projectedItemOrderedChildrenIdsSelector(state, meta.parentId).length
+    : (sets.sizes.get(sets.groupIndexes.get(itemId)) ?? 0);
 };
 
 const itemPositionInSetSelector = (state: TreeState, itemId: TreeItemId): number => {
   const meta = itemMetaLookupSelector(state)[getItemIdKey(itemId)];
+  const sets = meta?.parentId === null ? rootItemSetsSelector(state) : undefined;
   const index =
-    meta?.parentId === null
-      ? (rootItemSetsSelector(state).indexes.get(itemId) ?? -1)
-      : getSiblingIndex(projectedChildrenLookupSelector(state), meta);
+    sets === undefined
+      ? getSiblingIndex(projectedChildrenLookupSelector(state), meta)
+      : (sets.indexes.get(itemId) ?? -1);
   return Math.max(index, 0) + 1;
 };
+
+/**
+ * The index of the group whose items a `Tree.Group` receives, or `-1`. A copy of the items
+ * finds the group of its first item.
+ */
+function getGroupIndex(state: TreeState, items: readonly unknown[] | undefined): number {
+  const { groups, itemToId } = itemAccessorsSelector(state);
+  if (groups === undefined || items === undefined) {
+    return -1;
+  }
+  const index = groups.findIndex((group) => group.items === items);
+  if (index !== -1 || items.length === 0) {
+    return index;
+  }
+  return itemGroupIndexesSelector(state)?.get(itemToId(items[0])) ?? -1;
+}
 
 const flatListWithGroupTransitionsSelector = createSelectorMemoized(
   flatListSelector,
@@ -668,9 +677,18 @@ export const selectors = {
   isItemDefaultFocusable: isItemDefaultFocusableSelector,
   itemSiblingsCount: itemSiblingsCountSelector,
   itemPositionInSet: itemPositionInSetSelector,
-  /** Whether the filter hides every item of a `Tree.Group`. */
-  isGroupHidden: (state: TreeState, group: symbol): boolean =>
-    state.groupItems.has(group) && !rootItemSetsSelector(state).sizes.has(group),
+  /** Whether the filter hides every item of the group whose items a `Tree.Group` receives. */
+  isGroupHidden: (state: TreeState, items: readonly unknown[] | undefined): boolean => {
+    const groupIndex = getGroupIndex(state, items);
+    return (
+      groupIndex !== -1 &&
+      state.itemCollection.groups![groupIndex].items.length > 0 &&
+      !rootItemSetsSelector(state)!.sizes.has(groupIndex)
+    );
+  },
+  /** Whether the tree has items, and they aren't grouped. */
+  hasUngroupedItems: (state: TreeState): boolean =>
+    state.itemCollection.groups === undefined && state.items.length > 0,
   itemLabel: (state: TreeState, itemId: TreeItemId): string =>
     itemMetaLookupSelector(state)[getItemIdKey(itemId)]?.label ?? '',
   expandedItemsSet: expandedItemsSetSelector,

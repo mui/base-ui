@@ -1,4 +1,5 @@
 import { warn } from '@base-ui/utils/warn';
+import { areArraysEqual } from '@base-ui/utils/areArraysEqual';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import type {
@@ -18,6 +19,7 @@ import { getTransactionEdit, recordItemsTransaction } from '../store/itemsTransa
 import type { TreeItemsOperation } from '../store/itemsTransaction';
 import { TreeItemsProposals } from '../store/itemsProposals';
 import { areItemModelsEquivalent } from '../utils/areItemModelsEquivalent';
+import { DOCS_SLUGS, getTreeNamespace } from '../utils/assertTreeKind';
 
 export class TreeItemMutationPlugin<TItem> {
   declare private store: TreeStore<TreeMultiple | undefined, TItem>;
@@ -145,6 +147,23 @@ export class TreeItemMutationPlugin<TItem> {
   private commitOperations(operations: readonly TreeItemsOperation<TItem>[]): Promise<boolean> {
     const state = this.getMutationState();
     const { edit } = getTransactionEdit(state, operations);
+    if (
+      edit != null &&
+      state.itemCollection.groups !== undefined &&
+      !areArraysEqual(
+        selectors.itemOrderedChildrenIds(state, null),
+        selectors.itemOrderedChildrenIds({ ...state, ...edit.lookups }, null),
+      )
+    ) {
+      const tree = getTreeNamespace(this.store);
+      throw new Error(
+        `Base UI: \`applyTransaction()\` can't add, move, or remove the top-level items of a grouped <${tree}.Root>. ` +
+          `They belong to the groups passed to \`${tree}.createItems()\`, which the tree can't update, ` +
+          'so the groups would no longer hold its top-level items. ' +
+          'Update the groups and pass a new collection to `items` instead. Changes inside an item still apply. ' +
+          `See https://base-ui.com/react/components/${DOCS_SLUGS[tree]}#grouped`,
+      );
+    }
     const committed = edit != null && this.applyEdit(state, edit, REASONS.imperativeAction);
     if (committed) {
       this.lastTransactionTime = performance.now();

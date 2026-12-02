@@ -1,5 +1,13 @@
 import type { TreeItemId } from '../store/types';
 
+/**
+ * A group of items in the data passed to `createItems()`.
+ * It can carry any other fields, such as a label to render.
+ */
+export interface TreeItemGroup<TItem> {
+  items: readonly TItem[];
+}
+
 const TREE_ITEM_COLLECTION = Symbol('TreeItemCollection');
 
 /**
@@ -19,7 +27,10 @@ export declare class TreeItemCollection<in out TItem> {
  */
 export interface InternalTreeItemCollection<TItem = any> {
   readonly [TREE_ITEM_COLLECTION]: true;
+  /** The top-level items, without their groups. */
   readonly data: readonly TItem[] | undefined;
+  /** The groups the top-level items were passed in, or `undefined` when they weren't grouped. */
+  readonly groups: readonly TreeItemGroup<TItem>[] | undefined;
   readonly itemToId: (item: TItem) => TreeItemId;
   readonly itemToStringLabel: (item: TItem) => string;
   readonly itemToChildren: (item: TItem) => readonly TItem[] | undefined;
@@ -43,12 +54,27 @@ export type TreeItemReaders<TItem> = Pick<
 >;
 
 export function createInternalTreeItemCollection<TItem>(
-  data: readonly TItem[] | undefined,
-  accessors: Omit<InternalTreeItemCollection<TItem>, typeof TREE_ITEM_COLLECTION | 'data'>,
+  // Read on first access: telling items from groups can call an accessor, which a collection
+  // only does once a root component consumes it.
+  resolveData: () => Pick<InternalTreeItemCollection<TItem>, 'data' | 'groups'>,
+  accessors: Omit<
+    InternalTreeItemCollection<TItem>,
+    typeof TREE_ITEM_COLLECTION | 'data' | 'groups'
+  >,
 ): TreeItemCollection<TItem> {
+  let resolved: Pick<InternalTreeItemCollection<TItem>, 'data' | 'groups'> | undefined;
+  const read = () => {
+    resolved ??= resolveData();
+    return resolved;
+  };
   return {
     [TREE_ITEM_COLLECTION]: true,
-    data,
+    get data() {
+      return read().data;
+    },
+    get groups() {
+      return read().groups;
+    },
     ...accessors,
   } as unknown as TreeItemCollection<TItem>;
 }
@@ -68,6 +94,7 @@ export function createStandardTreeItemCollection<TItem>(
   return {
     [TREE_ITEM_COLLECTION]: true,
     data,
+    groups: undefined,
     ...STANDARD_ACCESSORS,
   };
 }

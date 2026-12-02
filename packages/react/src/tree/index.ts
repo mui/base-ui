@@ -19,7 +19,7 @@ export * as TreeItemIndentGuideCssVariables from './item-indent-guide/TreeItemIn
 
 export type { TreeFilter, TreeFilterOptions } from './utils/useTreeFilter';
 export type { CreateTreeItemsOptions } from './items/createItems';
-export type { TreeItemCollection } from './items/itemCollection';
+export type { TreeItemCollection, TreeItemGroup } from './items/itemCollection';
 
 export type * from './root/TreeRoot';
 export type * from './label/TreeLabel';

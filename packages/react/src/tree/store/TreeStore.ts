@@ -108,7 +108,6 @@ export class TreeStore<
         direction,
         animatingGroups: EMPTY_OBJECT,
         activeLinkCounts: EMPTY_OBJECT,
-        groupItems: new Map(),
         hasItemsChangeHandler: false,
         statusChange: null,
         visibleItemsHookCount: 0,
@@ -248,47 +247,6 @@ export class TreeStore<
   /** Adds `delta` to a counter of mounted parts. */
   public updateCount(field: 'visibleItemsHookCount' | 'renderedTabStopCount', delta: number): void {
     this.set(field, this.state[field] + delta);
-  }
-
-  /**
-   * Groups that passed `items` and unmounted, such as a virtualized group without a row in
-   * view. They keep their items, so the items outside any group still count without them,
-   * until a group that mounts claims those items.
-   */
-  private unmountedGroups = new Set<symbol>();
-
-  /** Records the top-level items a `Tree.Group` renders, or forgets the group without any. */
-  public setGroupItems(group: symbol, itemIds: ReadonlyMap<TreeItemId, true> | undefined): void {
-    this.unmountedGroups.delete(group);
-    const nextItemIds = itemIds?.size ? itemIds : undefined;
-    if (this.state.groupItems.get(group) === nextItemIds) {
-      return;
-    }
-    const next = new Map(this.state.groupItems);
-    if (nextItemIds === undefined) {
-      next.delete(group);
-    } else {
-      next.set(group, nextItemIds);
-      this.unmountedGroups.forEach((unmountedGroup) => {
-        const unmountedItemIds = next.get(unmountedGroup)!;
-        const kept = new Map(unmountedItemIds);
-        nextItemIds.forEach((_, itemId) => kept.delete(itemId));
-        if (kept.size === 0) {
-          next.delete(unmountedGroup);
-          this.unmountedGroups.delete(unmountedGroup);
-        } else if (kept.size < unmountedItemIds.size) {
-          next.set(unmountedGroup, kept);
-        }
-      });
-    }
-    this.set('groupItems', next);
-  }
-
-  /** Keeps the items of a `Tree.Group` that passed `items` after it unmounts. */
-  public keepUnmountedGroupItems(group: symbol): void {
-    if (this.state.groupItems.has(group)) {
-      this.unmountedGroups.add(group);
-    }
   }
 
   public getActions = (): TreeRootActions<TItem> => {

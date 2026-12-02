@@ -61,6 +61,10 @@ describe.skipIf(isJSDOM)('TreeGrid axe checks', () => {
 
   it('groups', async () => {
     const [documents, notes] = items;
+    const groups = [
+      { label: 'Folders', items: [documents] },
+      { label: 'Files', items: [notes] },
+    ];
     function renderRows(groupItems: readonly TreeGrid.DefaultItem[]): React.ReactNode {
       return groupItems.map((item) => (
         <React.Fragment key={item.id}>
@@ -76,16 +80,21 @@ describe.skipIf(isJSDOM)('TreeGrid axe checks', () => {
       ));
     }
     const { container } = await render(
-      <TreeGrid.Root items={items} defaultExpandedItems={['documents']}>
+      <TreeGrid.Root
+        items={TreeGrid.createItems(groups, {
+          getId: (item) => item.id,
+          getLabel: (item) => item.label,
+          getChildren: (item) => item.children,
+        })}
+        defaultExpandedItems={['documents']}
+      >
         <TreeGrid.Table aria-label="Files">
-          <TreeGrid.Group>
-            <TreeGrid.GroupLabel>Folders</TreeGrid.GroupLabel>
-            {renderRows([documents])}
-          </TreeGrid.Group>
-          <TreeGrid.Group>
-            <TreeGrid.GroupLabel>Files</TreeGrid.GroupLabel>
-            {renderRows([notes])}
-          </TreeGrid.Group>
+          {groups.map((group) => (
+            <TreeGrid.Group key={group.label} items={group.items}>
+              <TreeGrid.GroupLabel>{group.label}</TreeGrid.GroupLabel>
+              {renderRows(group.items)}
+            </TreeGrid.Group>
+          ))}
         </TreeGrid.Table>
       </TreeGrid.Root>,
     );

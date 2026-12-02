@@ -168,9 +168,11 @@ To keep at least one row selected, cancel the change that would leave the select
 
 Use `<TreeGrid.Group>` and `<TreeGrid.GroupLabel>` to group related rows.
 
-Render the rows [as children](/react/components/tree#rendering-items) of `<TreeGrid.Table>`, and wrap the top-level rows of each group, each followed by its descendants, in `<TreeGrid.Group>`, in the order of `items`. Pass the group's items to `<TreeGrid.Group>` too, so it knows them while some rows aren't rendered, such as in a [virtualized](#virtualized) tree grid.
+To describe grouped items with the `items` prop, pass an array of groups, each with an `items` array, to [`TreeGrid.createItems()`](#createitems). Render the rows [as children](/react/components/tree#rendering-items) of `<TreeGrid.Table>`: wrap the rows of each group, each followed by its descendants, in `<TreeGrid.Group>`, and pass it the group's items.
 
-Each `<TreeGrid.GroupLabel>` is a row too. When a virtualizer renders the labels, count them in `aria-rowcount` and `aria-rowindex`. `eventDetails.index` counts items only, so add the labels before the item to find its virtual row.
+[`applyTransaction()`](#updating-items) can't add, move, or remove the items of a group, only their descendants. Update the groups and pass a new collection instead.
+
+Each `<TreeGrid.GroupLabel>` is a row too, so a virtualized tree grid counts the labels in `aria-rowcount` and `aria-rowindex`.
 
 import { DemoTreeGridGrouped } from './demos/grouped';
 
@@ -377,6 +379,7 @@ Call it in a component inside `<TreeGrid.Root>` to render only some of the rows,
 ## createItems
 
 Normalizes a custom item model into a collection for the `items` prop of `<TreeGrid.Root>`, deriving each item's ID, label, and children.
+Pass an array of groups, each with an `items` array, to [group the items](#grouped).
 Create static collections at module scope, and memoize dynamic collections by their data and every value their accessors read.
 
 <TypesTreeGrid.createItems hideDescription />

@@ -204,9 +204,9 @@ To render only the items scrolled into view, see [Virtualized](#virtualized).
 
 Use `<Tree.Group>` and `<Tree.GroupLabel>` to group related items.
 
-Render the items [as children](#rendering-items) of `<Tree.List>`, and wrap the top-level items of each group, each followed by its descendants, in `<Tree.Group>`, in the order of `items`. Pass the group's items to `<Tree.Group>` too, so it knows them while some aren't rendered, such as in a [virtualized](#virtualized) tree.
+To describe grouped items with the `items` prop, pass an array of groups, each with an `items` array, to [`Tree.createItems()`](#createitems). Render the items [as children](#rendering-items) of `<Tree.List>`: wrap the items of each group, each followed by its descendants, in `<Tree.Group>`, and pass it the group's items.
 
-When a virtualizer also renders the labels, `eventDetails.index` still counts items only, so add the labels before the item to find its virtual row.
+[`applyTransaction()`](#updating-items) can't add, move, or remove the items of a group, only their descendants. Update the groups and pass a new collection instead.
 
 import { DemoTreeGrouped } from './demos/grouped';
 
@@ -513,6 +513,7 @@ Call it in a component inside `<Tree.Root>` to render only some of the items, su
 ## createItems
 
 Normalizes a custom item model into a collection for the `items` prop of `<Tree.Root>`, deriving each item's ID, label, and children.
+Pass an array of groups, each with an `items` array, to [group the items](#grouped).
 Create static collections at module scope, and memoize dynamic collections by their data and every value their accessors read.
 
 <TypesTree.createItems hideDescription />

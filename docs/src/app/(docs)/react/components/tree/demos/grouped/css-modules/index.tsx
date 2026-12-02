@@ -3,31 +3,47 @@ import * as React from 'react';
 import { Tree } from '@base-ui/react/tree';
 import styles from '../../_index.module.css';
 
-const folders: Tree.DefaultItem[] = [
+interface FileGroup {
+  label: string;
+  items: Tree.DefaultItem[];
+}
+
+const groups: FileGroup[] = [
   {
-    id: 'documents',
-    label: 'Documents',
-    children: [
-      { id: 'resume', label: 'Resume.pdf' },
-      { id: 'cover-letter', label: 'Cover Letter.docx' },
+    label: 'Folders',
+    items: [
+      {
+        id: 'documents',
+        label: 'Documents',
+        children: [
+          { id: 'resume', label: 'Resume.pdf' },
+          { id: 'cover-letter', label: 'Cover Letter.docx' },
+        ],
+      },
+      {
+        id: 'photos',
+        label: 'Photos',
+        children: [
+          { id: 'sunset', label: 'Sunset.jpg' },
+          { id: 'mountains', label: 'Mountains.png' },
+        ],
+      },
     ],
   },
   {
-    id: 'photos',
-    label: 'Photos',
-    children: [
-      { id: 'sunset', label: 'Sunset.jpg' },
-      { id: 'mountains', label: 'Mountains.png' },
+    label: 'Files',
+    items: [
+      { id: 'notes', label: 'Notes.txt' },
+      { id: 'todo', label: 'Todo.md' },
     ],
   },
 ];
 
-const files: Tree.DefaultItem[] = [
-  { id: 'notes', label: 'Notes.txt' },
-  { id: 'todo', label: 'Todo.md' },
-];
-
-const items = [...folders, ...files];
+const items = Tree.createItems(groups, {
+  getId: (item) => item.id,
+  getLabel: (item) => item.label,
+  getChildren: (item) => item.children,
+});
 
 export default function ExampleTreeGrouped() {
   return (
@@ -36,14 +52,12 @@ export default function ExampleTreeGrouped() {
       <Tree.Root items={items} defaultExpandedItems={['documents']}>
         <Tree.Label className={styles.Label}>File system</Tree.Label>
         <Tree.List className={styles.Tree}>
-          <Tree.Group items={folders} className={styles.Group}>
-            <Tree.GroupLabel className={styles.GroupLabel}>Folders</Tree.GroupLabel>
-            <TreeItems items={folders} />
-          </Tree.Group>
-          <Tree.Group items={files} className={styles.Group}>
-            <Tree.GroupLabel className={styles.GroupLabel}>Files</Tree.GroupLabel>
-            <TreeItems items={files} />
-          </Tree.Group>
+          {groups.map((group) => (
+            <Tree.Group key={group.label} items={group.items} className={styles.Group}>
+              <Tree.GroupLabel className={styles.GroupLabel}>{group.label}</Tree.GroupLabel>
+              <TreeItems items={group.items} />
+            </Tree.Group>
+          ))}
         </Tree.List>
       </Tree.Root>
       {/* @focus-end */}
