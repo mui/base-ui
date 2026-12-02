@@ -25,9 +25,10 @@ function hasInsetScrollbars(referenceElement: Element | null) {
   if (typeof document === 'undefined') {
     return false;
   }
-  const doc = ownerDocument(referenceElement);
-  const win = ownerWindow(doc);
-  return win.innerWidth - doc.documentElement.clientWidth > 0;
+  const html = ownerDocument(referenceElement).documentElement;
+  // The window is resolved from the element: a document node has no owner document, so it
+  // would resolve to the global window, which is the wrong one for an iframe.
+  return ownerWindow(html).innerWidth - html.clientWidth > 0;
 }
 
 function supportsStableScrollbarGutter(referenceElement: Element | null) {
