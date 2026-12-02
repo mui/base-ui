@@ -36,11 +36,11 @@ export default function ExampleTreeGrouped() {
       <Tree.Root items={items} defaultExpandedItems={['documents']}>
         <Tree.Label className={styles.Label}>File system</Tree.Label>
         <Tree.List className={styles.Tree}>
-          <Tree.Group className={styles.Group}>
+          <Tree.Group items={folders} className={styles.Group}>
             <Tree.GroupLabel className={styles.GroupLabel}>Folders</Tree.GroupLabel>
             <TreeItems items={folders} />
           </Tree.Group>
-          <Tree.Group className={styles.Group}>
+          <Tree.Group items={files} className={styles.Group}>
             <Tree.GroupLabel className={styles.GroupLabel}>Files</Tree.GroupLabel>
             <TreeItems items={files} />
           </Tree.Group>

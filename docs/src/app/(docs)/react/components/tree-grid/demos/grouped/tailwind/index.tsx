@@ -52,6 +52,8 @@ const ICON_BUTTON_CLASS =
 export default function ExampleTreeGridGrouped() {
   const [items, setItems] = React.useState(initialItems);
   const actionsRef = React.useRef<TreeGrid.Root.Actions>(null);
+  const folders = React.useMemo(() => items.filter((item) => item.children), [items]);
+  const files = React.useMemo(() => items.filter((item) => !item.children), [items]);
 
   function renderRows(rows: readonly TreeGrid.DefaultItem[]): React.ReactNode {
     return rows.map((item) => (
@@ -101,13 +103,13 @@ export default function ExampleTreeGridGrouped() {
           File system
         </TreeGrid.Label>
         <TreeGrid.Table className="box-border w-96 max-w-full border border-neutral-200 bg-white p-1 text-neutral-950 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white">
-          <TreeGrid.Group className="block pb-2 last:pb-0">
+          <TreeGrid.Group items={folders} className="block pb-2 last:pb-0">
             <TreeGrid.GroupLabel className={GROUP_LABEL_CLASS}>Folders</TreeGrid.GroupLabel>
-            {renderRows(items.filter((item) => item.children))}
+            {renderRows(folders)}
           </TreeGrid.Group>
-          <TreeGrid.Group className="block pb-2 last:pb-0">
+          <TreeGrid.Group items={files} className="block pb-2 last:pb-0">
             <TreeGrid.GroupLabel className={GROUP_LABEL_CLASS}>Files</TreeGrid.GroupLabel>
-            {renderRows(items.filter((item) => !item.children))}
+            {renderRows(files)}
           </TreeGrid.Group>
         </TreeGrid.Table>
       </TreeGrid.Root>

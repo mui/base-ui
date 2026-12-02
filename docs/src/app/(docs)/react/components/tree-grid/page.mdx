@@ -168,7 +168,7 @@ To keep at least one row selected, cancel the change that would leave the select
 
 Use `<TreeGrid.Group>` and `<TreeGrid.GroupLabel>` to group related rows.
 
-Groups need the rows [rendered as children](/react/components/tree#rendering-items) of `<TreeGrid.Table>`, not by a function. Wrap related top-level rows in `<TreeGrid.Group>`, each followed by its descendants, in the order of `items`. Screen readers count the position of a top-level row among the rows of its group, and a group is hidden while the filter hides all of its rows.
+Render the rows [as children](/react/components/tree#rendering-items) of `<TreeGrid.Table>`, and wrap the top-level rows of each group, each followed by its descendants, in `<TreeGrid.Group>`, in the order of `items`. Pass the group's items to `<TreeGrid.Group>` too, so it knows them while some rows aren't rendered, such as in a [virtualized](#virtualized) tree grid.
 
 import { DemoTreeGridGrouped } from './demos/grouped';
 

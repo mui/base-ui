@@ -204,7 +204,7 @@ To render only the items scrolled into view, see [Virtualized](#virtualized).
 
 Use `<Tree.Group>` and `<Tree.GroupLabel>` to group related items.
 
-Groups need the items [rendered as children](#rendering-items) of `<Tree.List>`, not by a function. Wrap related top-level items in `<Tree.Group>`, each followed by its descendants, in the order of `items`. Screen readers count the position of a top-level item among the items of its group, and a group is hidden while the filter hides all of its items.
+Render the items [as children](#rendering-items) of `<Tree.List>`, and wrap the top-level items of each group, each followed by its descendants, in `<Tree.Group>`, in the order of `items`. Pass the group's items to `<Tree.Group>` too, so it knows them while some aren't rendered, such as in a [virtualized](#virtualized) tree.
 
 import { DemoTreeGrouped } from './demos/grouped';
 

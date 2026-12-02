@@ -482,6 +482,26 @@ const rootItemSetsSelector = createSelectorMemoized(
   },
 );
 
+/**
+ * Creates a selector of the index of each top-level item in `itemIds` among the ones the
+ * view shows, for a `Tree.Group` that gets its items from its `items` prop. Unlike the
+ * sets above, it doesn't wait for the group to publish its items to the store.
+ */
+export function createGroupPositionsSelector(itemIds: ReadonlyMap<TreeItemId, true>) {
+  return createSelectorMemoized(
+    (state: TreeState) => projectedItemOrderedChildrenIdsSelector(state, null),
+    (rootIds): ReadonlyMap<TreeItemId, number> => {
+      const indexes = new Map<TreeItemId, number>();
+      for (const itemId of rootIds) {
+        if (itemIds.has(itemId)) {
+          indexes.set(itemId, indexes.size);
+        }
+      }
+      return indexes;
+    },
+  );
+}
+
 const itemSiblingsCountSelector = (state: TreeState, itemId: TreeItemId): number => {
   const meta = itemMetaLookupSelector(state)[getItemIdKey(itemId)];
   if (meta == null) {
@@ -587,6 +607,7 @@ export const selectors = {
     itemMetaLookupSelector(state)[getItemIdKey(itemId)] != null,
   itemModel: (state: TreeState, itemId: TreeItemId) =>
     itemModelLookupSelector(state)[getItemIdKey(itemId)],
+  itemToId: (state: TreeState) => itemAccessorsSelector(state).itemToId,
   itemOrderedChildrenIds: itemOrderedChildrenIdsSelector,
   /** The children the view shows, without the ones the filter hides. */
   projectedItemOrderedChildrenIds: projectedItemOrderedChildrenIdsSelector,

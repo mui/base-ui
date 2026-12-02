@@ -338,15 +338,17 @@ type TreeGridClearState = {
 ### Group
 
 Groups related tree items with the corresponding label.
+Hidden while the filter hides all of its items.
 Renders a `<div>` element.
 
 **Group Props:**
 
-| Prop      | Type                                                                                         | Default | Description                                                                                                                                                                                   |
-| :-------- | :------------------------------------------------------------------------------------------- | :------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| className | `string \| ((state: TreeGrid.Group.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                      |
-| style     | `React.CSSProperties \| ((state: TreeGrid.Group.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
-| render    | `ReactElement \| ((props: HTMLProps, state: TreeGrid.Group.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
+| Prop      | Type                                                                                         | Default | Description                                                                                                                                                                                                               |
+| :-------- | :------------------------------------------------------------------------------------------- | :------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| items     | `any[]`                                                                                      | -       | The items of this group, in the same shape as the root's `items`: its top-level items,&#xA;with their children.&#xA;Pass them so the group knows its items while some aren't rendered, such as in a&#xA;virtualized tree. |
+| className | `string \| ((state: TreeGrid.Group.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                                                  |
+| style     | `React.CSSProperties \| ((state: TreeGrid.Group.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                                               |
+| render    | `ReactElement \| ((props: HTMLProps, state: TreeGrid.Group.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render.                             |
 
 ### Group.Props
 

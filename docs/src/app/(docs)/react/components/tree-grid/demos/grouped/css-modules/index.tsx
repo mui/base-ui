@@ -27,6 +27,8 @@ const initialItems: TreeGrid.DefaultItem[] = [
 export default function ExampleTreeGridGrouped() {
   const [items, setItems] = React.useState(initialItems);
   const actionsRef = React.useRef<TreeGrid.Root.Actions>(null);
+  const folders = React.useMemo(() => items.filter((item) => item.children), [items]);
+  const files = React.useMemo(() => items.filter((item) => !item.children), [items]);
 
   function renderRows(rows: readonly TreeGrid.DefaultItem[]): React.ReactNode {
     return rows.map((item) => (
@@ -70,13 +72,13 @@ export default function ExampleTreeGridGrouped() {
       >
         <TreeGrid.Label className={styles.Label}>File system</TreeGrid.Label>
         <TreeGrid.Table className={styles.Table}>
-          <TreeGrid.Group className={styles.Group}>
+          <TreeGrid.Group items={folders} className={styles.Group}>
             <TreeGrid.GroupLabel className={styles.GroupLabel}>Folders</TreeGrid.GroupLabel>
-            {renderRows(items.filter((item) => item.children))}
+            {renderRows(folders)}
           </TreeGrid.Group>
-          <TreeGrid.Group className={styles.Group}>
+          <TreeGrid.Group items={files} className={styles.Group}>
             <TreeGrid.GroupLabel className={styles.GroupLabel}>Files</TreeGrid.GroupLabel>
-            {renderRows(items.filter((item) => !item.children))}
+            {renderRows(files)}
           </TreeGrid.Group>
         </TreeGrid.Table>
       </TreeGrid.Root>

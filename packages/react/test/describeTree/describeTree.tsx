@@ -236,11 +236,13 @@ export function describeTree(
   testRunner: (params: {
     render: DescribeTreeRenderer;
     renderElement: DescribeTreeElementRenderer;
+    /** Renders the element to a string, as on the server, into a container in the document. */
+    renderToString: ReturnType<typeof createRenderer>['renderToString'];
     parts: DescribeTreeParts;
   }) => void,
 ) {
   describe.each(KINDS)(`${message} ($name)`, (kind) => {
-    const { render: baseRender } = createRenderer();
+    const { render: baseRender, renderToString } = createRenderer();
     const { parts } = kind;
 
     /**
@@ -404,6 +406,6 @@ export function describeTree(
       return { ...result, ...getUtils(result, kind) };
     };
 
-    testRunner({ render, renderElement, parts });
+    testRunner({ render, renderElement, renderToString, parts });
   });
 }
