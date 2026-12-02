@@ -738,6 +738,30 @@ describe('<Tree.ControlProvider />', () => {
       expect(screen.getByTestId('visible')).toHaveFocus();
     });
 
+    it('skips a cell inside a hidden wrapper', async () => {
+      await render(
+        <SingleRowTree>
+          <div hidden>
+            <Tree.Control>
+              <button type="button">Hidden</button>
+            </Tree.Control>
+          </div>
+          <Tree.Control>
+            <button type="button" data-testid="action">
+              Action
+            </button>
+          </Tree.Control>
+        </SingleRowTree>,
+      );
+
+      const row = screen.getByTestId('row-documents');
+      act(() => row.focus());
+      press(row, 'ArrowRight');
+      press(screen.getByTestId('summary-documents'), 'ArrowRight');
+
+      expect(screen.getByTestId('action')).toHaveFocus();
+    });
+
     it('follows slot assignment to order cells in a shadow root', async () => {
       function ReversedSlots(props: { children: React.ReactNode }) {
         const setHost = React.useCallback((host: HTMLSpanElement | null) => {
@@ -1114,6 +1138,37 @@ describe('<Tree.ControlProvider />', () => {
       expect(documentsOptedOut).toHaveFocus();
     });
 
+    it('follows the tabIndex the author changes while the row is out of the tab sequence', async () => {
+      function OptOutTree(props: { tabIndex: number }) {
+        return (
+          <TabTree>
+            <Tree.Control>
+              <button type="button" tabIndex={props.tabIndex} data-testid="opt-out">
+                Opt out
+              </button>
+            </Tree.Control>
+          </TabTree>
+        );
+      }
+
+      const { setProps, user } = await render(<OptOutTree tabIndex={0} />);
+      const musicOptOut = screen.getAllByTestId('opt-out')[1];
+      expect(musicOptOut).toHaveAttribute('tabindex', '-1');
+
+      await setProps({ tabIndex: -1 });
+      await flushMicrotasks();
+      act(() => screen.getByTestId('tab-action-music').focus());
+      expect(musicOptOut).toHaveAttribute('tabindex', '-1');
+      await user.tab();
+      expect(screen.getByRole('button', { name: 'After' })).toHaveFocus();
+
+      await setProps({ tabIndex: 0 });
+      await flushMicrotasks();
+      act(() => screen.getByTestId('tab-action-music').focus());
+      await user.tab();
+      expect(musicOptOut).toHaveFocus();
+    });
+
     it.skipIf(isJSDOM)('walks an editable element as the control of its cell', async () => {
       const { user } = await render(
         <TabTree>
@@ -1268,6 +1323,49 @@ describe('<Tree.ControlProvider />', () => {
       await flushMicrotasks();
 
       expect(replacement).toHaveAttribute('tabindex', '-1');
+    });
+
+    it('updates a link that gets its href after mount', async () => {
+      function LoadingLinks() {
+        const [loaded, setLoaded] = React.useState(false);
+        return (
+          <React.Fragment>
+            <button type="button" onClick={() => setLoaded(true)}>
+              Load
+            </button>
+            <Tree.ControlProvider>
+              <Tree.Root items={FLAT_ITEMS}>
+                <Tree.List aria-label="Files">
+                  {(item: Item) => (
+                    <Tree.Item itemId={item.id}>
+                      <Tree.Summary>{item.label}</Tree.Summary>
+                      <Tree.Control>
+                        <a
+                          href={loaded ? `#${item.id}` : undefined}
+                          data-testid={`link-${item.id}`}
+                        >
+                          Open
+                        </a>
+                      </Tree.Control>
+                    </Tree.Item>
+                  )}
+                </Tree.List>
+              </Tree.Root>
+            </Tree.ControlProvider>
+          </React.Fragment>
+        );
+      }
+
+      // A link without `href` can't take focus, which the cell warns about until it loads.
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      await render(<LoadingLinks />);
+      expect(screen.getByTestId('link-music')).not.toHaveAttribute('tabindex');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Load' }));
+      await flushMicrotasks();
+
+      expect(screen.getByTestId('link-music')).toHaveAttribute('tabindex', '-1');
+      expect(screen.getByTestId('link-documents')).toHaveAttribute('tabindex', '0');
     });
 
     it('walks a Switch, a Select trigger and a Combobox input with Tab, and moves between them with the arrows', async () => {

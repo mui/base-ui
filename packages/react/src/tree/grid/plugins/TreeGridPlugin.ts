@@ -52,12 +52,22 @@ const EMPTY_LAYOUT: RowLayout = { cells: [], stops: [] };
 
 const FOCUS_GUARD_ATTRIBUTE = createAttribute('focus-guard');
 
-// What changes which element of a cell is its control.
+// What changes which element of a cell is its control, such as a link that gets its `href`.
 const CELL_OBSERVER_OPTIONS: MutationObserverInit = {
   childList: true,
   subtree: true,
   attributes: true,
-  attributeFilter: ['tabindex', 'disabled', 'hidden', 'inert'],
+  attributeFilter: [
+    'tabindex',
+    'disabled',
+    'hidden',
+    'inert',
+    'href',
+    'type',
+    'contenteditable',
+    'controls',
+    'aria-hidden',
+  ],
 };
 
 /**
@@ -316,12 +326,13 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
   /**
    * The control of a `Tree.Control` cell: the first element that can take focus and that its
    * author left in the tab order, which skips hidden inputs and the inner elements of widgets
-   * such as a combobox. Else the first element that can take focus.
+   * such as a combobox. Else the first element that can take focus. A wrapper between the
+   * cell and its row can hide it too.
    */
-  private getControl(cell: HTMLElement): HTMLElement | null {
+  private getControl(cell: HTMLElement, itemElement: HTMLElement): HTMLElement | null {
     let fallback: HTMLElement | null = null;
     for (const element of getCellElements(cell)) {
-      if (isControlFocusable(element, cell)) {
+      if (isControlFocusable(element, itemElement)) {
         if (this.getAuthoredTabIndex(element) >= 0) {
           return element;
         }
@@ -487,7 +498,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
       const element =
         cell.kind === 'summary'
           ? this.getLink(itemId, itemElement, cell.element)
-          : this.getControl(cell.element);
+          : this.getControl(cell.element, itemElement);
       if (element != null) {
         stops.push({ element, cell });
       } else if (
