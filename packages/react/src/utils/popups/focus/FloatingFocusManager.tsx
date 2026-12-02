@@ -576,7 +576,11 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
           // A popup that stays mounted after it closed (during its exit animation or after
           // `preventUnmountOnClose()`) already reported that close.
           if (store.select('open')) {
-            store.setOpen(false, createChangeEventDetails(REASONS.focusOut, event));
+            const details = createChangeEventDetails(REASONS.focusOut, event);
+            store.setOpen(false, details);
+            if (details.isCanceled) {
+              preventReturnFocusRef.current = false;
+            }
           }
         }
       });

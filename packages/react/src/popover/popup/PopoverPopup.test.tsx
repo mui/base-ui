@@ -108,6 +108,54 @@ describe('<Popover.Popup />', () => {
     ),
   });
 
+  describe('prop: finalFocus', () => {
+    it('focuses the element after an earlier focus-out close was canceled', async () => {
+      function App() {
+        const [open, setOpen] = React.useState(true);
+        const finalFocusRef = React.useRef<HTMLButtonElement>(null);
+
+        return (
+          <div>
+            <button ref={finalFocusRef}>Final focus</button>
+            <button>Outside</button>
+            <Popover.Root
+              open={open}
+              onOpenChange={(nextOpen, details) => {
+                if (details.reason === 'outside-press' || details.reason === 'focus-out') {
+                  details.cancel();
+                  return;
+                }
+                setOpen(nextOpen);
+              }}
+            >
+              <Popover.Portal>
+                <Popover.Positioner anchor={finalFocusRef}>
+                  <Popover.Popup finalFocus={finalFocusRef}>
+                    <Popover.Close>Close</Popover.Close>
+                  </Popover.Popup>
+                </Popover.Positioner>
+              </Popover.Portal>
+            </Popover.Root>
+          </div>
+        );
+      }
+
+      const { user } = await render(<App />);
+
+      const outside = screen.getByRole('button', { name: 'Outside' });
+      await user.click(outside);
+
+      expect(outside).toHaveFocus();
+      expect(screen.getByRole('button', { name: 'Close' })).not.toBe(null);
+
+      await user.click(screen.getByRole('button', { name: 'Close' }));
+
+      await waitFor(() => {
+        expect(screen.getByRole('button', { name: 'Final focus' })).toHaveFocus();
+      });
+    });
+  });
+
   it.skipIf(isJSDOM)('focuses the popup when the active element becomes display:none', async () => {
     function TestComponent() {
       const [hidden, setHidden] = React.useState(false);
