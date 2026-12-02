@@ -20,6 +20,7 @@ import {
   getComposedParentElement,
   getFocusableCandidates,
   getTabIndex,
+  isNativelyFocusable,
 } from '../../../utils/popups/focus/tabbable';
 import type { TreeControlKeys } from '../../control/TreeControl';
 import { getCellKeyIntent, isCellKey } from '../utils/getCellKeyIntent';
@@ -52,7 +53,8 @@ const EMPTY_LAYOUT: RowLayout = { cells: [], stops: [] };
 
 const FOCUS_GUARD_ATTRIBUTE = createAttribute('focus-guard');
 
-// What changes which element of a cell is its control, such as a link that gets its `href`.
+// What changes which element of a cell is its control, such as a link that gets its `href`, or
+// a button assigned to a slot.
 const CELL_OBSERVER_OPTIONS: MutationObserverInit = {
   childList: true,
   subtree: true,
@@ -67,6 +69,8 @@ const CELL_OBSERVER_OPTIONS: MutationObserverInit = {
     'contenteditable',
     'controls',
     'aria-hidden',
+    'slot',
+    'name',
   ],
 };
 
@@ -129,6 +133,9 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
    * the author took out of the tab order with `tabIndex={-1}` stays out.
    */
   private authoredTabIndexes = new WeakMap<Element, number>();
+
+  /** The controls whose `tabindex` only the grid wrote, as their author gave them none. */
+  private injectedTabIndexes = new WeakSet<Element>();
 
   /** Watches the `Tree.Control` cells for controls that change. */
   private cellObserver: MutationObserver | null = null;
@@ -316,14 +323,6 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
   }
 
   /**
-   * The elements of a `Tree.Control` cell in the tab order its author gave them, whether they
-   * can take focus now or not, such as controls hidden until the row is hovered.
-   */
-  private getTabbableCandidates(cell: HTMLElement): HTMLElement[] {
-    return getCellElements(cell).filter((element) => this.getAuthoredTabIndex(element) >= 0);
-  }
-
-  /**
    * The control of a `Tree.Control` cell: the first element that can take focus and that its
    * author left in the tab order, which skips hidden inputs and the inner elements of widgets
    * such as a combobox. Else the first element that can take focus. A wrapper between the
@@ -359,10 +358,21 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
       observer.observe(root, CELL_OBSERVER_OPTIONS);
     }
     const value = selectTabbableRow(this.store.state) === cell.itemId ? '0' : '-1';
-    for (const element of this.getTabbableCandidates(cell.element)) {
-      if (element.getAttribute('tabindex') !== value) {
-        this.authoredTabIndexes.set(element, this.getAuthoredTabIndex(element));
-        element.setAttribute('tabindex', value);
+    for (const element of getCellElements(cell.element)) {
+      // Only the grid's `tabindex` keeps it focusable, such as a link that lost its `href`.
+      if (this.injectedTabIndexes.has(element) && !isNativelyFocusable(element)) {
+        this.injectedTabIndexes.delete(element);
+        this.authoredTabIndexes.delete(element);
+        element.removeAttribute('tabindex');
+      } else if (element.getAttribute('tabindex') !== value) {
+        const authored = this.getAuthoredTabIndex(element);
+        if (authored >= 0) {
+          if (!element.hasAttribute('tabindex')) {
+            this.injectedTabIndexes.add(element);
+          }
+          this.authoredTabIndexes.set(element, authored);
+          element.setAttribute('tabindex', value);
+        }
       }
     }
     // So every `tabindex` record the observer reports is a write of the author.
@@ -393,6 +403,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
       if (record.attributeName === 'tabindex') {
         // The author wrote it, even with the value the grid wrote last.
         this.authoredTabIndexes.delete(record.target as Element);
+        this.injectedTabIndexes.delete(record.target as Element);
       }
       const cell = this.findCell(record.target);
       if (cell?.kind === 'control') {

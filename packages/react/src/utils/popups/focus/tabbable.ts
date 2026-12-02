@@ -5,8 +5,10 @@ import { isElementVisible } from '../../../internals/composite/listIndex';
 
 export type FocusableElement = HTMLElement | SVGElement;
 
-const CANDIDATE_SELECTOR =
-  'a[href],button,input,select,textarea,summary,details,iframe,object,embed,[tabindex],[contenteditable]:not([contenteditable="false"]),audio[controls],video[controls]';
+const NATIVE_CANDIDATE_SELECTOR =
+  'a[href],button,input,select,textarea,summary,details,iframe,object,embed,[contenteditable]:not([contenteditable="false"]),audio[controls],video[controls]';
+
+const CANDIDATE_SELECTOR = `${NATIVE_CANDIDATE_SELECTOR},[tabindex]`;
 
 /** The parent of `element` in the composed tree: its slot, parent, or shadow host. */
 export function getComposedParentElement(element: Element) {
@@ -186,6 +188,11 @@ function appendMatchingElements(container: ParentNode, selector: string, list: H
 
     appendMatchingElements(child, selector, list);
   });
+}
+
+/** Whether an element can take focus without a `tabindex`, such as a link with an `href`. */
+export function isNativelyFocusable(element: Element) {
+  return element.matches(NATIVE_CANDIDATE_SELECTOR);
 }
 
 export function isTabbable(element: Element | null) {

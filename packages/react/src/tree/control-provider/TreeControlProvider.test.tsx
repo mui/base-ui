@@ -1368,6 +1368,98 @@ describe('<Tree.ControlProvider />', () => {
       expect(screen.getByTestId('link-documents')).toHaveAttribute('tabindex', '0');
     });
 
+    it('drops the tabindex it gave a link that loses its href', async () => {
+      function UnloadingLinks() {
+        const [loaded, setLoaded] = React.useState(true);
+        return (
+          <React.Fragment>
+            <button type="button" onClick={() => setLoaded(false)}>
+              Unload
+            </button>
+            <Tree.ControlProvider>
+              <Tree.Root items={FLAT_ITEMS}>
+                <Tree.List aria-label="Files">
+                  {(item: Item) => (
+                    <Tree.Item itemId={item.id}>
+                      <Tree.Summary>{item.label}</Tree.Summary>
+                      <Tree.Control>
+                        <a
+                          href={loaded ? `#${item.id}` : undefined}
+                          data-testid={`link-${item.id}`}
+                        >
+                          Open
+                        </a>
+                      </Tree.Control>
+                    </Tree.Item>
+                  )}
+                </Tree.List>
+              </Tree.Root>
+            </Tree.ControlProvider>
+          </React.Fragment>
+        );
+      }
+
+      await render(<UnloadingLinks />);
+      expect(screen.getByTestId('link-documents')).toHaveAttribute('tabindex', '0');
+      expect(screen.getByTestId('link-music')).toHaveAttribute('tabindex', '-1');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Unload' }));
+      await flushMicrotasks();
+
+      expect(screen.getByTestId('link-documents')).not.toHaveAttribute('tabindex');
+      expect(screen.getByTestId('link-music')).not.toHaveAttribute('tabindex');
+    });
+
+    it('updates a control assigned to a slot after mount', async () => {
+      function SlottedControl() {
+        const [slot, setSlot] = React.useState('other');
+        const setHost = React.useCallback((host: HTMLSpanElement | null) => {
+          if (host == null || host.shadowRoot != null) {
+            return;
+          }
+          const slotElement = host.ownerDocument.createElement('slot');
+          slotElement.name = 'control';
+          host.attachShadow({ mode: 'open' }).append(slotElement);
+        }, []);
+        return (
+          <React.Fragment>
+            <button type="button" onClick={() => setSlot('control')}>
+              Assign
+            </button>
+            <Tree.ControlProvider>
+              <Tree.Root items={FLAT_ITEMS}>
+                <Tree.List aria-label="Files">
+                  {(item: Item) => (
+                    <Tree.Item itemId={item.id}>
+                      <Tree.Summary>{item.label}</Tree.Summary>
+                      <Tree.Control>
+                        <span ref={setHost}>
+                          <button type="button" slot={slot} data-testid={`slotted-${item.id}`}>
+                            Open
+                          </button>
+                        </span>
+                      </Tree.Control>
+                    </Tree.Item>
+                  )}
+                </Tree.List>
+              </Tree.Root>
+            </Tree.ControlProvider>
+          </React.Fragment>
+        );
+      }
+
+      // Until it's assigned, the button isn't rendered, which the cell warns about.
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      await render(<SlottedControl />);
+      expect(screen.getByTestId('slotted-music')).not.toHaveAttribute('tabindex');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Assign' }));
+      await flushMicrotasks();
+
+      expect(screen.getByTestId('slotted-music')).toHaveAttribute('tabindex', '-1');
+      expect(screen.getByTestId('slotted-documents')).toHaveAttribute('tabindex', '0');
+    });
+
     it('walks a Switch, a Select trigger and a Combobox input with Tab, and moves between them with the arrows', async () => {
       const { user } = await render(
         <React.Fragment>
