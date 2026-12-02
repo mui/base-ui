@@ -776,8 +776,8 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
     storeContext,
   ]);
 
-  // A return-focus queued by the effect cleanup. If the effect re-arms in the same commit, a
-  // dependency changed while the popup stayed open, so the cleanup was not a close.
+  // A return-focus queued by the effect cleanup. If the effect re-arms before that microtask
+  // runs, the popup stayed open, so the cleanup was not a close.
   const pendingReturnFocusRef = React.useRef<{ cancelled: boolean } | null>(null);
 
   // Track return focus targets and restore focus on unmount/close.
@@ -787,8 +787,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
       return undefined;
     }
 
-    // The popup ref can still be detached when React reveals an open Activity.
-    // Keep the pending job available for the effect to cancel once the ref is restored.
+    // Keep the pending job: the popup ref is briefly null when an open Activity is revealed.
     if (!floatingFocusElement) {
       return undefined;
     }

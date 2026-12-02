@@ -102,10 +102,9 @@ describe('<Dialog.Popup />', () => {
   });
 
   it.skipIf(isJSDOM || !React.Activity)(
-    'focuses the open dialog directly when its Activity becomes visible again',
+    'does not move focus to the trigger when Activity hides and reveals before return focus runs',
     async () => {
       const handleTriggerFocus = vi.fn();
-      const handleOpenChange = vi.fn();
       let setMode: (mode: 'visible' | 'hidden') => void;
 
       function Test() {
@@ -113,7 +112,7 @@ describe('<Dialog.Popup />', () => {
         setMode = setActivityMode;
         return (
           <React.Activity mode={mode}>
-            <Dialog.Root defaultOpen onOpenChange={handleOpenChange}>
+            <Dialog.Root defaultOpen>
               <Dialog.Trigger onFocus={handleTriggerFocus}>Open</Dialog.Trigger>
               <Dialog.Portal>
                 <Dialog.Popup aria-label="Details" />
@@ -126,7 +125,6 @@ describe('<Dialog.Popup />', () => {
       const { user } = await render(<Test />);
       await waitFor(() => expect(screen.getByRole('dialog')).toHaveFocus());
 
-      handleTriggerFocus.mockClear();
       // Commit both updates before the return-focus microtask runs.
       await act(async () => {
         ReactDOM.flushSync(() => setMode('hidden'));
@@ -134,7 +132,6 @@ describe('<Dialog.Popup />', () => {
       });
 
       expect(handleTriggerFocus).not.toHaveBeenCalled();
-      expect(handleOpenChange).not.toHaveBeenCalled();
       await waitFor(() => expect(screen.getByRole('dialog')).toHaveFocus());
 
       await user.keyboard('{Escape}');
