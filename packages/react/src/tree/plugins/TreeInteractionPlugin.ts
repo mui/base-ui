@@ -63,7 +63,12 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
    * The row `focusItem` targeted before it rendered, which takes focus once it mounts,
    * and the element that had focus then. Dropped once something else takes focus.
    */
-  private pendingFocus: { itemId: TreeItemId; activeElement: Element | null } | null = null;
+  private pendingFocus: {
+    itemId: TreeItemId;
+    activeElement: Element | null;
+    /** The Enter press that clicks the row, with its modifiers, once it takes focus. */
+    click?: KeyboardEvent | undefined;
+  } | null = null;
 
   private focusRecoveryFrame = AnimationFrame.create();
 
@@ -522,6 +527,9 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
       ((active == null || active === doc.body) && previous != null && !previous.isConnected)
     ) {
       this.focusElement(element);
+      if (pending.click != null) {
+        dispatchClickWithModifiers(element, pending.click);
+      }
     }
   }
 
@@ -653,11 +661,23 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
       event.preventDefault();
     } else if (
       key === 'Enter' &&
-      // As on a button, a keydown whose default was prevented does nothing.
       !event.defaultPrevented &&
-      // A link item follows its link on Enter like any focused link, and the
-      // click that follows selects it.
-      this.store.items.getItemKind(itemId) !== 'link'
+      this.store.items.getItemKind(itemId) === 'link'
+    ) {
+      // A link item follows its link on Enter like any focused link, and the click that
+      // follows selects it. The list holds focus for one that isn't rendered: it's
+      // clicked once its row renders.
+      if (this.store.items.getItemDOMElement(itemId) == null) {
+        event.preventDefault();
+        this.focusItem(itemId, event.nativeEvent);
+        if (this.pendingFocus?.itemId === itemId) {
+          this.pendingFocus.click = event.nativeEvent;
+        }
+      }
+    } else if (
+      key === 'Enter' &&
+      // As on a button, a keydown whose default was prevented does nothing.
+      !event.defaultPrevented
     ) {
       if (this.store.expansion.toggleItemExpansion(itemId, REASONS.itemPress, event.nativeEvent)) {
         event.preventDefault();

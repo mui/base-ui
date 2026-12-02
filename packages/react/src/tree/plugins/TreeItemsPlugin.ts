@@ -18,26 +18,43 @@ export class TreeItemsPlugin<TItem = TreeDefaultItem> {
   private rendersCheckboxItems = false;
 
   /**
-   * Whether the rows that unmounted selected like a checkbox, so a tree that mixes both
-   * keeps each kind for a row scrolled out of a virtualized list.
+   * The kind of the rows that unmounted, so a row scrolled out of a virtualized list keeps
+   * acting as it rendered, in a tree that mixes kinds.
    */
-  private unmountedCheckboxes = new Map<string, boolean>();
+  private unmountedKinds = new Map<string, TreeItemKind>();
 
   /** The mounted list. */
   private viewport: TreeViewport | null = null;
 
   constructor(store: TreeStore<TreeMultiple | undefined, TItem>) {
     this.store = store;
+    // Forgets the items removed while unmounted.
+    void store.observe(selectors.itemMetaLookup, (lookup) => {
+      for (const key of this.unmountedKinds.keys()) {
+        if (lookup[key] == null) {
+          this.unmountedKinds.delete(key);
+        }
+      }
+    });
   }
 
   public getItemDOMElement(itemId: TreeItemId): HTMLElement | null {
     return this.elements.get(getItemIdKey(itemId))?.element ?? null;
   }
 
-  /** The part the item renders as. A grid row with a checkbox selects like `Tree.CheckboxItem`. */
+  /**
+   * The part the item renders as, or rendered as last while unmounted. A grid row with a
+   * checkbox selects like `Tree.CheckboxItem`.
+   */
   public getItemKind(itemId: TreeItemId): TreeItemKind {
-    const kind = this.elements.get(getItemIdKey(itemId))?.kind ?? 'item';
-    return kind === 'item' && this.store.grid?.hasRowCheckbox(itemId) ? 'checkbox' : kind;
+    const key = getItemIdKey(itemId);
+    const entry = this.elements.get(key);
+    if (entry == null) {
+      return this.unmountedKinds.get(key) ?? 'item';
+    }
+    return entry.kind === 'item' && this.store.grid?.hasRowCheckbox(itemId)
+      ? 'checkbox'
+      : entry.kind;
   }
 
   /**
@@ -47,13 +64,10 @@ export class TreeItemsPlugin<TItem = TreeDefaultItem> {
    */
   public isCheckboxItem(itemId: TreeItemId): boolean {
     const key = getItemIdKey(itemId);
-    if (this.elements.has(key)) {
+    if (this.elements.has(key) || this.unmountedKinds.has(key)) {
       return this.getItemKind(itemId) === 'checkbox';
     }
-    return (
-      this.unmountedCheckboxes.get(key) ??
-      (this.rendersCheckboxItems || (this.store.grid?.hasRowCheckboxes() ?? false))
-    );
+    return this.rendersCheckboxItems || (this.store.grid?.hasRowCheckboxes() ?? false);
   }
 
   public registerItemDOMElement(
@@ -64,13 +78,17 @@ export class TreeItemsPlugin<TItem = TreeDefaultItem> {
     const key = getItemIdKey(itemId);
     const entry = { element, kind };
     this.elements.set(key, entry);
+    this.unmountedKinds.delete(key);
     if (kind === 'checkbox') {
       this.rendersCheckboxItems = true;
     }
     return () => {
       if (this.elements.get(key) === entry) {
-        // Read before the row's checkbox, which unmounts after it, uncounts itself.
-        this.unmountedCheckboxes.set(key, this.getItemKind(itemId) === 'checkbox');
+        // Read before the row's checkbox, which unmounts after it, uncounts itself. An item
+        // already removed isn't kept.
+        if (selectors.hasItem(this.store.state, itemId)) {
+          this.unmountedKinds.set(key, this.getItemKind(itemId));
+        }
         this.elements.delete(key);
       }
     };

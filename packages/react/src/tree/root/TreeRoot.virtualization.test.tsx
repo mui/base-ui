@@ -44,10 +44,21 @@ const getButton = (name: string) => screen.getByRole('button', { name });
 
 describeTree('TreeRoot - Virtualization', ({ renderElement, parts }) => {
   // Renders the rows of the items in view from `start`, like a virtualizer.
-  function WindowedItems(props: { start: number; checkbox: Checkbox }) {
-    const { checkbox } = props;
+  function WindowedItems(props: {
+    start: number;
+    checkbox: Checkbox;
+    onLinkClick?: React.MouseEventHandler<HTMLAnchorElement> | undefined;
+  }) {
+    const { checkbox, onLinkClick } = props;
     const visibleItems = Tree.useVisibleItems<Tree.DefaultItem>();
     return visibleItems.slice(props.start, props.start + WINDOW_SIZE).map((item) => {
+      if (onLinkClick != null) {
+        return (
+          <Tree.LinkItem key={item.id} itemId={item.id} href={`#${item.id}`} onClick={onLinkClick}>
+            <div style={{ height: 20 }}>{item.label}</div>
+          </Tree.LinkItem>
+        );
+      }
       const ItemPart =
         checkbox === true || (Array.isArray(checkbox) && checkbox.includes(item.id))
           ? parts.CheckboxItem
@@ -67,6 +78,8 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts }) => {
       autoScroll?: boolean;
       /** Whether the rows have a checkbox, or the items whose rows have one. */
       checkbox?: Checkbox;
+      /** Renders the rows as `Tree.LinkItem`s with this click handler. */
+      onLinkClick?: React.MouseEventHandler<HTMLAnchorElement>;
       windowRef?: React.Ref<WindowHandle>;
     },
   ) {
@@ -74,6 +87,7 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts }) => {
       initialStart = 0,
       autoScroll = true,
       checkbox = false,
+      onLinkClick,
       windowRef,
       onItemHighlighted,
       ...other
@@ -96,7 +110,7 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts }) => {
           {...other}
         >
           <parts.List style={{ height: 3 * 20, overflow: 'auto' }}>
-            <WindowedItems start={start} checkbox={checkbox} />
+            <WindowedItems start={start} checkbox={checkbox} onLinkClick={onLinkClick} />
           </parts.List>
         </parts.Root>
         <button type="button">After</button>
@@ -343,6 +357,23 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts }) => {
 
         expect(onSelectedItemsChange).toHaveBeenCalledTimes(1);
         expect(onSelectedItemsChange.mock.lastCall![0]).toEqual(expected);
+      },
+    );
+
+    it.skipIf(parts.Root !== Tree.Root)(
+      'follows the link of a link item with Enter once its row renders again',
+      async () => {
+        const onLinkClick = vi.fn((event: React.MouseEvent) => event.preventDefault());
+        const onSelectedItemsChange = vi.fn();
+        const view = await renderScrolledAway('banana', { onLinkClick, onSelectedItemsChange });
+
+        fireEvent.keyDown(view.getRoot(), { key: 'Enter', shiftKey: true });
+
+        expect(view.getItemRoot('banana')).toHaveFocus();
+        expect(onLinkClick).toHaveBeenCalledTimes(1);
+        expect(onLinkClick.mock.lastCall![0].target).toBe(view.getItemRoot('banana'));
+        expect(onLinkClick.mock.lastCall![0].shiftKey).toBe(true);
+        expect(onSelectedItemsChange).not.toHaveBeenCalled();
       },
     );
 
