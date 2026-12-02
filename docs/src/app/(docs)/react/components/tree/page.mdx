@@ -206,6 +206,8 @@ Use `<Tree.Group>` and `<Tree.GroupLabel>` to group related items.
 
 Render the items [as children](#rendering-items) of `<Tree.List>`, and wrap the top-level items of each group, each followed by its descendants, in `<Tree.Group>`, in the order of `items`. Pass the group's items to `<Tree.Group>` too, so it knows them while some aren't rendered, such as in a [virtualized](#virtualized) tree.
 
+When a virtualizer also renders the labels, `eventDetails.index` still counts items only, so add the labels before the item to find its virtual row.
+
 import { DemoTreeGrouped } from './demos/grouped';
 
 <DemoTreeGrouped />

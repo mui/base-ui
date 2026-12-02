@@ -518,6 +518,20 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     pending?.fallback?.();
   }
 
+  /**
+   * Runs the selection of a key pressed on a row that hasn't rendered yet, so a later
+   * key acts after it. The row still takes focus once it renders.
+   */
+  private settlePendingSelection() {
+    const pending = this.pendingFocus;
+    if (pending?.fallback != null) {
+      const fallback = pending.fallback;
+      pending.action = undefined;
+      pending.fallback = undefined;
+      fallback();
+    }
+  }
+
   /** Gives focus to a row that `focusItem` targeted before it rendered, now that it has. */
   public handleItemMount(itemId: TreeItemId, element: HTMLElement): void {
     const pending = this.pendingFocus;
@@ -631,6 +645,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
   };
 
   private handleKeyDown(event: React.KeyboardEvent, itemId: TreeItemId) {
+    this.settlePendingSelection();
     const ctrlPressed = event.ctrlKey || event.metaKey;
     const key = event.key;
     const { multiple } = this.store.state;
@@ -880,7 +895,13 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     };
     const element = this.store.items.getItemDOMElement(itemId);
     if (element == null) {
-      this.focusItemThen(itemId, event, click, press);
+      // The row may render as a link item: it then selects from the key too.
+      this.focusItemThen(
+        itemId,
+        event,
+        (row) => (this.store.items.getItemKind(itemId) === 'link' ? press() : click(row)),
+        press,
+      );
     } else {
       click(element);
     }

@@ -300,6 +300,36 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts }) => {
       expect(onSelectedItemsChange).toHaveBeenCalledTimes(1);
     });
 
+    it('selects the held item with Space before a later Ctrl+A', async () => {
+      const onSelectedItemsChange = vi.fn();
+      const view = await renderHoldingTree({ multiple: true, onSelectedItemsChange });
+
+      fireEvent.keyDown(view.getRoot(), { key: ' ' });
+      fireEvent.keyDown(view.getRoot(), { key: 'a', ctrlKey: true });
+      await view.scrollTo(1);
+
+      expect(view.getItemRoot('date')).toHaveFocus();
+      expect(onSelectedItemsChange).toHaveBeenCalledTimes(2);
+      expect(onSelectedItemsChange.mock.lastCall![0]).toEqual(ITEMS.map((item) => item.id));
+    });
+
+    it.skipIf(parts.Root !== Tree.Root)(
+      'selects a held link item that never rendered with Space without following its link',
+      async () => {
+        const onLinkClick = vi.fn((event: React.MouseEvent) => event.preventDefault());
+        const onSelectedItemsChange = vi.fn();
+        const view = await renderHoldingTree({ onLinkClick, onSelectedItemsChange });
+
+        fireEvent.keyDown(view.getRoot(), { key: ' ' });
+        await view.scrollTo(1);
+
+        expect(view.getItemRoot('date')).toHaveFocus();
+        expect(onLinkClick).not.toHaveBeenCalled();
+        expect(onSelectedItemsChange).toHaveBeenCalledTimes(1);
+        expect(onSelectedItemsChange.mock.lastCall![0]).toBe('date');
+      },
+    );
+
     it('keeps the selection of the held item when it has a checkbox', async () => {
       const onSelectedItemsChange = vi.fn();
       const view = await renderHoldingTree({

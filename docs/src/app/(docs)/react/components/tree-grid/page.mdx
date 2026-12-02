@@ -170,6 +170,8 @@ Use `<TreeGrid.Group>` and `<TreeGrid.GroupLabel>` to group related rows.
 
 Render the rows [as children](/react/components/tree#rendering-items) of `<TreeGrid.Table>`, and wrap the top-level rows of each group, each followed by its descendants, in `<TreeGrid.Group>`, in the order of `items`. Pass the group's items to `<TreeGrid.Group>` too, so it knows them while some rows aren't rendered, such as in a [virtualized](#virtualized) tree grid.
 
+Each `<TreeGrid.GroupLabel>` is a row too. When a virtualizer renders the labels, count them in `aria-rowcount` and `aria-rowindex`. `eventDetails.index` counts items only, so add the labels before the item to find its virtual row.
+
 import { DemoTreeGridGrouped } from './demos/grouped';
 
 <DemoTreeGridGrouped />
