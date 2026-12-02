@@ -66,7 +66,8 @@ describe('<CSPProvider />', () => {
     const style = queryDisableScrollbarStyle();
     expect(style).not.toBeNull();
     expect(style).toHaveAttribute('nonce', 'test-nonce');
-    expect(queryScrollAreaContentStyle()).toHaveAttribute('nonce', 'test-nonce');
+    // Scroll Area renders a single style element for both of its rules.
+    expect(queryScrollAreaContentStyle()).toBe(style);
   });
 
   it('renders inline style tags by default', async () => {

@@ -36,7 +36,7 @@ describe('<ScrollArea.Viewport />', () => {
 
     expect(screen.getByTestId('viewport')).toHaveClass('base-ui-disable-scrollbar');
     expect(styles).toContain(`.base-ui-disable-scrollbar{scrollbar-width:none}${gatedRule}`);
-    expect(styles.replace(gatedRule, '')).not.toContain('::-webkit-scrollbar');
+    expect(styles.split(gatedRule).join('')).not.toContain('::-webkit-scrollbar');
   });
 
   it('does not use a presentational role on the focusable viewport', async () => {
