@@ -2,15 +2,12 @@
 import * as React from 'react';
 import { NOOP } from '@base-ui/utils/empty';
 import { useMenuFilterItem } from '../filter-root/MenuFilterContext';
-import { useMenuRootContext } from '../root/MenuRootContext';
 import { useRenderElement } from '../../internals/useRenderElement';
-import { useBaseUiId } from '../../internals/useBaseUiId';
 import type { BaseUIComponentProps, NonNativeButtonProps } from '../../internals/types';
 import { useMenuRadioGroupContext } from '../radio-group/MenuRadioGroupContext';
 import { MenuRadioItemContext } from './MenuRadioItemContext';
 import { itemMapping } from '../utils/stateAttributesMapping';
-import { useCompositeListItem } from '../../internals/composite/list/useCompositeListItem';
-import { REGULAR_ITEM, useMenuItem } from '../item/useMenuItem';
+import { useRegularMenuItem } from '../item/useRegularMenuItem';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 
@@ -18,47 +15,22 @@ const MenuRadioItemPlain = React.forwardRef(function MenuRadioItemPlain(
   componentProps: MenuRadioItem.Props,
   forwardedRef: React.ForwardedRef<HTMLElement>,
 ) {
-  const {
-    render,
-    className,
-    id: idProp,
-    label,
-    nativeButton = false,
-    disabled: disabledProp = false,
-    closeOnClick = false,
-    value,
-    style,
-    ...elementProps
-  } = componentProps;
+  const { value, ...itemComponentProps } = componentProps;
 
-  const { store } = useMenuRootContext();
   const {
     value: selectedValue,
     setValue: setSelectedValue,
     disabled: groupDisabled,
   } = useMenuRadioGroupContext();
 
-  const listItem = useCompositeListItem({ guess: true, label });
-  const id = useBaseUiId(idProp);
-
-  const highlighted = store.useState('isActive', listItem.index);
-  const nodeId = store.useState('popupNodeId');
-  const itemProps = store.useState('itemProps');
-  const rootDisabled = store.useState('disabled');
-
-  const disabled = disabledProp || groupDisabled || rootDisabled;
   const checked = selectedValue === value;
 
-  const { getItemProps, itemRef } = useMenuItem({
-    closeOnClick,
-    disabled,
-    highlighted,
-    id,
-    store,
-    nativeButton,
-    nodeId,
-    itemMetadata: REGULAR_ITEM,
-  });
+  const { disabled, highlighted, itemProps, elementProps, getItemProps, ref } = useRegularMenuItem(
+    itemComponentProps,
+    forwardedRef,
+    false,
+    groupDisabled,
+  );
 
   const state: MenuRadioItemState = React.useMemo(
     () => ({
@@ -90,7 +62,7 @@ const MenuRadioItemPlain = React.forwardRef(function MenuRadioItemPlain(
       elementProps,
       getItemProps,
     ],
-    ref: [itemRef, forwardedRef, listItem.ref],
+    ref,
   });
 
   return <MenuRadioItemContext.Provider value={state}>{element}</MenuRadioItemContext.Provider>;

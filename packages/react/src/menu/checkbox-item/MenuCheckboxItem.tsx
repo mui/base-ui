@@ -4,11 +4,8 @@ import { useControlled } from '@base-ui/utils/useControlled';
 import { NOOP } from '@base-ui/utils/empty';
 import { useMenuFilterItem } from '../filter-root/MenuFilterContext';
 import { MenuCheckboxItemContext } from './MenuCheckboxItemContext';
-import { REGULAR_ITEM, useMenuItem } from '../item/useMenuItem';
-import { useCompositeListItem } from '../../internals/composite/list/useCompositeListItem';
-import { useMenuRootContext } from '../root/MenuRootContext';
+import { useRegularMenuItem } from '../item/useRegularMenuItem';
 import { useRenderElement } from '../../internals/useRenderElement';
-import { useBaseUiId } from '../../internals/useBaseUiId';
 import type { BaseUIComponentProps, NonNativeButtonProps } from '../../internals/types';
 import { itemMapping } from '../utils/stateAttributesMapping';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
@@ -19,42 +16,13 @@ const MenuCheckboxItemPlain = React.forwardRef(function MenuCheckboxItemPlain(
   componentProps: MenuCheckboxItem.Props,
   forwardedRef: React.ForwardedRef<HTMLElement>,
 ) {
-  const {
-    render,
-    className,
-    id: idProp,
-    label,
-    nativeButton = false,
-    disabled: disabledProp = false,
-    closeOnClick = false,
-    checked = false,
-    onCheckedChange,
-    style,
-    ...elementProps
-  } = componentProps;
+  const { checked = false, onCheckedChange, ...itemComponentProps } = componentProps;
 
-  const { store } = useMenuRootContext();
-
-  const listItem = useCompositeListItem({ guess: true, label });
-  const id = useBaseUiId(idProp);
-
-  const rootDisabled = store.useState('disabled');
-  const highlighted = store.useState('isActive', listItem.index);
-  const nodeId = store.useState('popupNodeId');
-  const itemProps = store.useState('itemProps');
-
-  const disabled = disabledProp || rootDisabled;
-
-  const { getItemProps, itemRef } = useMenuItem({
-    closeOnClick,
-    disabled,
-    highlighted,
-    id,
-    store,
-    nativeButton,
-    nodeId,
-    itemMetadata: REGULAR_ITEM,
-  });
+  const { disabled, highlighted, itemProps, elementProps, getItemProps, ref } = useRegularMenuItem(
+    itemComponentProps,
+    forwardedRef,
+    false,
+  );
 
   const state: MenuCheckboxItemState = React.useMemo(
     () => ({
@@ -86,7 +54,7 @@ const MenuCheckboxItemPlain = React.forwardRef(function MenuCheckboxItemPlain(
       elementProps,
       getItemProps,
     ],
-    ref: [itemRef, forwardedRef, listItem.ref],
+    ref,
   });
 
   return (
