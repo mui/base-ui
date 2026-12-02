@@ -7,7 +7,7 @@ import { useRenderElement } from '../../internals/useRenderElement';
 import { useScrollAreaRootContext } from '../root/ScrollAreaRootContext';
 import { scrollAreaStateAttributesMapping } from '../root/stateAttributes';
 import type { ScrollAreaRootState } from '../root/ScrollAreaRoot';
-import { SCROLL_AREA_CONTENT_CLASS_NAME } from '../../utils/styles';
+import { styleContent } from '../utils/styleContent';
 
 /**
  * A container for the content of the scroll area.
@@ -65,7 +65,7 @@ export const ScrollAreaContent = React.forwardRef(function ScrollAreaContent(
     props: [
       {
         role: 'presentation',
-        className: SCROLL_AREA_CONTENT_CLASS_NAME,
+        className: styleContent.className,
         style: {
           minWidth: 'fit-content',
         },

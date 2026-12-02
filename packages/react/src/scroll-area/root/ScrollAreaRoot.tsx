@@ -9,6 +9,7 @@ import { useRenderElement } from '../../internals/useRenderElement';
 import { SCROLL_TIMEOUT } from '../constants';
 import { getOffset } from '../utils/getOffset';
 import { styleDisableScrollbar } from '../../utils/styles';
+import { styleContent } from '../utils/styleContent';
 import { useBaseUiId } from '../../internals/useBaseUiId';
 import { scrollAreaStateAttributesMapping } from './stateAttributes';
 import { useCSPContext } from '../../internals/csp-context/CSPContext';
@@ -343,6 +344,7 @@ export const ScrollAreaRoot = React.forwardRef(function ScrollAreaRoot(
   return (
     <ScrollAreaRootContext.Provider value={contextValue}>
       {!disableStyleElements && styleDisableScrollbar.getElement(nonce)}
+      {!disableStyleElements && styleContent.getElement(nonce)}
       {element}
     </ScrollAreaRootContext.Provider>
   );
