@@ -1845,6 +1845,19 @@ describe('<Select.Popup />', () => {
       expect(screen.getByTestId('positioner')).toHaveAttribute('data-instant', 'click');
     });
 
+    it('is "click" on the popup and the positioner when an arrow key opens the popup', async () => {
+      const { user } = await render(<TestSelect />);
+
+      await act(async () => {
+        screen.getByTestId('trigger').focus();
+      });
+      await user.keyboard('{ArrowDown}');
+
+      expect(screen.getByTestId('popup')).toHaveAttribute('data-open');
+      expect(screen.getByTestId('popup')).toHaveAttribute('data-instant', 'click');
+      expect(screen.getByTestId('positioner')).toHaveAttribute('data-instant', 'click');
+    });
+
     it('is "click" when a keyboard press on an item closes the popup', async () => {
       const { user } = await render(<TestSelect />);
       await openWithMouse(user);

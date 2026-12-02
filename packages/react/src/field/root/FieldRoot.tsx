@@ -3,6 +3,7 @@ import * as React from 'react';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { FieldRootContext } from '../../internals/field-root-context/FieldRootContext';
+import { FieldControlOwnerContext } from '../control/FieldControlOwnerContext';
 import {
   DEFAULT_VALIDITY_STATE,
   fieldValidityMapping,
@@ -192,7 +193,14 @@ const FieldRootInner = React.forwardRef(function FieldRootInner(
     stateAttributesMapping: fieldValidityMapping,
   });
 
-  return <FieldRootContext.Provider value={contextValue}>{element}</FieldRootContext.Provider>;
+  return (
+    <FieldRootContext.Provider value={contextValue}>
+      {/* A nested field's controls register with it, not with a control that owns an outer one. */}
+      <FieldControlOwnerContext.Provider value={undefined}>
+        {element}
+      </FieldControlOwnerContext.Provider>
+    </FieldRootContext.Provider>
+  );
 });
 
 /**
