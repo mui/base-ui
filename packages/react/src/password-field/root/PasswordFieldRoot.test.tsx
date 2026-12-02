@@ -1042,7 +1042,7 @@ describe('<PasswordField.Root />', () => {
           controlled: true,
         },
       ] as const)(
-        'keeps the password out of autofill when submitted through $name',
+        'has type password or autocomplete off when the form data is built after submitting through $name',
         async ({ trigger, updateOnSubmit, controlled, hides }) => {
           await render(
             <App trigger={trigger} updateOnSubmit={updateOnSubmit} controlled={controlled} />,
