@@ -78,17 +78,6 @@ When the fade is applied to `<ScrollArea.Viewport>` itself, the variables can be
 }
 ```
 
-Elements inside `<ScrollArea.Content>` only receive the variables when the content element opts in as well. In Safari, this makes them inherit into every element inside it, which slows down scrolling in large scroll areas.
-
-```css title="Content opt-in"
-.Content {
-  --scroll-area-overflow-y-start: inherit;
-  --scroll-area-overflow-y-end: inherit;
-}
-```
-
-If your styles are in a cascade layer, such as Tailwind utilities, set the variables with the `style` prop instead so the opt-in also applies in Safari.
-
 <DemoScrollAreaScrollFade />
 
 ## API reference
