@@ -272,6 +272,34 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts }) => {
       expect(onSelectedItemsChange).toHaveBeenCalledTimes(1);
     });
 
+    it('selects the held item with Space when focus leaves the tree before its row renders', async () => {
+      const onSelectedItemsChange = vi.fn();
+      const view = await renderHoldingTree({ onSelectedItemsChange });
+
+      fireEvent.keyDown(view.getRoot(), { key: ' ' });
+      act(() => getButton('After').focus());
+
+      expect(onSelectedItemsChange).toHaveBeenCalledTimes(1);
+      expect(onSelectedItemsChange.mock.lastCall![0]).toBe('date');
+      await view.scrollTo(1);
+      expect(getButton('After')).toHaveFocus();
+      expect(onSelectedItemsChange).toHaveBeenCalledTimes(1);
+    });
+
+    it('selects the held item with Space when another row takes focus before its row renders', async () => {
+      const onSelectedItemsChange = vi.fn();
+      const view = await renderHoldingTree({ onSelectedItemsChange });
+
+      fireEvent.keyDown(view.getRoot(), { key: ' ' });
+      act(() => view.getItemRoot('banana').focus());
+
+      expect(onSelectedItemsChange).toHaveBeenCalledTimes(1);
+      expect(onSelectedItemsChange.mock.lastCall![0]).toBe('date');
+      await view.scrollTo(1);
+      expect(view.getItemRoot('banana')).toHaveFocus();
+      expect(onSelectedItemsChange).toHaveBeenCalledTimes(1);
+    });
+
     it('keeps the selection of the held item when it has a checkbox', async () => {
       const onSelectedItemsChange = vi.fn();
       const view = await renderHoldingTree({

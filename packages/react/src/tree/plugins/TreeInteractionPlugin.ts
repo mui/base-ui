@@ -68,7 +68,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     activeElement: Element | null;
     /** What the key pressed meanwhile does on the row, once it takes focus. */
     action?: ((element: HTMLElement) => void) | undefined;
-    /** What the key does without the row, when another key moves focus on first. */
+    /** What the key does without the row, when focus moves on first. */
     fallback?: (() => void) | undefined;
   } | null = null;
 
@@ -488,10 +488,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     if (getHighlightReason(event) === REASONS.keyboard) {
       this.store.expansion.settleItem(itemId);
     }
-    // A key pressed while the row was pending still acts before focus moves on.
-    const superseded = this.pendingFocus;
-    this.pendingFocus = null;
-    superseded?.fallback?.();
+    this.dropPendingFocus();
     const element = this.store.items.getItemDOMElement(itemId);
     if (element) {
       // The viewport brings the focused row into view (see `revealItem`).
@@ -513,6 +510,13 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
       activeElement: rootElement == null ? null : activeElement(ownerDocument(rootElement)),
     };
   };
+
+  /** Drops the pending row as focus moves on. A key pressed meanwhile still acts first. */
+  private dropPendingFocus() {
+    const pending = this.pendingFocus;
+    this.pendingFocus = null;
+    pending?.fallback?.();
+  }
 
   /** Gives focus to a row that `focusItem` targeted before it rendered, now that it has. */
   public handleItemMount(itemId: TreeItemId, element: HTMLElement): void {
@@ -886,7 +890,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
   /**
    * Focuses the row, then runs `action` on it. The list holds focus for a row that isn't
    * rendered: the action runs once the row renders and takes focus, or `fallback` runs when
-   * another key moves focus on first.
+   * focus moves on first.
    */
   private focusItemThen(
     itemId: TreeItemId,
@@ -1006,7 +1010,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     // next item reached with the keyboard.
     this.focusCause = undefined;
     // Another row took focus first.
-    this.pendingFocus = null;
+    this.dropPendingFocus();
 
     if (
       selectors.canItemBeFocused(this.store.state, itemId) &&
@@ -1128,7 +1132,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
         // Typing after coming back starts a new search, and a row that renders
         // later doesn't pull focus back in.
         this.typeahead?.endSession();
-        this.pendingFocus = null;
+        this.dropPendingFocus();
         const focusedItemId = this.store.state.focusedItemId;
         this.store.update({
           focusedItemId: null,
