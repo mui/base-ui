@@ -1223,6 +1223,53 @@ describe('<Tree.ControlProvider />', () => {
       expect(screen.getByTestId('control-documents')).toHaveAttribute('tabindex', '0');
     });
 
+    it('updates a control that swaps its element inside an open shadow root', async () => {
+      function ShadowButton(props: { testId: string }) {
+        const setHost = React.useCallback(
+          (host: HTMLSpanElement | null) => {
+            if (host == null || host.shadowRoot != null) {
+              return;
+            }
+            const button = host.ownerDocument.createElement('button');
+            button.dataset.testid = props.testId;
+            host.attachShadow({ mode: 'open' }).append(button);
+          },
+          [props.testId],
+        );
+        return <span ref={setHost} />;
+      }
+
+      await render(
+        <Tree.ControlProvider>
+          <Tree.Root items={FLAT_ITEMS}>
+            <Tree.List aria-label="Files">
+              {(item: Item) => (
+                <Tree.Item itemId={item.id}>
+                  <Tree.Summary>{item.label}</Tree.Summary>
+                  <Tree.Control>
+                    <ShadowButton testId={`shadow-${item.id}`} />
+                  </Tree.Control>
+                </Tree.Item>
+              )}
+            </Tree.List>
+          </Tree.Root>
+        </Tree.ControlProvider>,
+      );
+
+      const host = Array.from(document.querySelectorAll('span')).find(
+        (element) => element.shadowRoot?.querySelector('[data-testid="shadow-music"]') != null,
+      )!;
+      const initial = host.shadowRoot!.querySelector('button')!;
+      expect(initial).toHaveAttribute('tabindex', '-1');
+
+      const replacement = document.createElement('a');
+      replacement.href = '#music';
+      act(() => initial.replaceWith(replacement));
+      await flushMicrotasks();
+
+      expect(replacement).toHaveAttribute('tabindex', '-1');
+    });
+
     it('walks a Switch, a Select trigger and a Combobox input with Tab, and moves between them with the arrows', async () => {
       const { user } = await render(
         <React.Fragment>

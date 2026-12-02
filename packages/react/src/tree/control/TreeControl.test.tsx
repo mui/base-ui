@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, screen } from '@mui/internal-test-utils';
 import { createRenderer, waitSingleFrame } from '#test-utils';
 import { AlertDialog } from '../../alert-dialog';
+import { Button } from '../../button';
 import { Combobox } from '../../combobox';
 import { Popover } from '../../popover';
 import { Tree } from '..';
@@ -227,6 +228,43 @@ describe('<Tree.Control />', () => {
       act(() => input.focus());
       expect(fireEvent.keyDown(input, { key: 'ArrowDown' })).toBe(true);
       expect(input).toHaveFocus();
+    });
+
+    it('moves to the next row from a disabled popup trigger that stays focusable', async () => {
+      await render(
+        <Tree.ControlProvider>
+          <Tree.Root items={FLAT_ITEMS}>
+            <Tree.List aria-label="Files">
+              {(item: Item) => (
+                <Tree.Item itemId={item.id}>
+                  <Tree.Summary>{item.label}</Tree.Summary>
+                  <Tree.Control>
+                    <Button
+                      aria-haspopup="menu"
+                      disabled={item.id === 'documents'}
+                      focusableWhenDisabled
+                      data-testid={`trigger-${item.id}`}
+                    >
+                      Actions
+                    </Button>
+                  </Tree.Control>
+                </Tree.Item>
+              )}
+            </Tree.List>
+          </Tree.Root>
+        </Tree.ControlProvider>,
+      );
+
+      const enabled = screen.getByTestId('trigger-music');
+      act(() => enabled.focus());
+      expect(fireEvent.keyDown(enabled, { key: 'ArrowUp' })).toBe(true);
+      expect(enabled).toHaveFocus();
+
+      const disabled = screen.getByTestId('trigger-documents');
+      expect(disabled).toHaveAttribute('aria-disabled', 'true');
+      act(() => disabled.focus());
+      press(disabled, 'ArrowDown');
+      expect(enabled).toHaveFocus();
     });
 
     it('returns to the row with Escape unless a search field has a value', async () => {

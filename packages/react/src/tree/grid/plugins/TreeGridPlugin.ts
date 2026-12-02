@@ -5,7 +5,7 @@ import { ownerDocument, ownerWindow } from '@base-ui/utils/owner';
 import { activeElement, contains, getTarget } from '@base-ui/utils/shadowDom';
 import { AnimationFrame } from '@base-ui/utils/useAnimationFrame';
 import { warn } from '@base-ui/utils/warn';
-import { isElement, isHTMLElement } from '@floating-ui/utils/dom';
+import { isElement, isHTMLElement, isShadowRoot } from '@floating-ui/utils/dom';
 import type { TreeDefaultItem, TreeItemId, TreeMultiple, TreeState } from '../../store/types';
 import type { TreeStore } from '../../store/TreeStore';
 import { selectors } from '../../store/selectors';
@@ -343,6 +343,10 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
     if (records.length > 0) {
       this.handleCellMutations(records);
     }
+    // Controls can live in open shadow roots, whose changes the cell's observation misses.
+    for (const root of getShadowRoots(cell.element)) {
+      observer.observe(root, CELL_OBSERVER_OPTIONS);
+    }
     const value = selectTabbableRow(this.store.state) === cell.itemId ? '0' : '-1';
     for (const element of this.getTabbableCandidates(cell.element)) {
       if (element.getAttribute('tabindex') !== value) {
@@ -436,7 +440,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
   /** The registered cell that contains `node`, if any. */
   private findCell(node: Node | null): Cell | undefined {
     for (
-      let current: Element | null = isElement(node) ? node : (node?.parentElement ?? null);
+      let current = getOwnerElement(node);
       current != null;
       current = getComposedParentElement(current)
     ) {
@@ -713,6 +717,28 @@ function getCellElements(cell: HTMLElement): HTMLElement[] {
       !element.hasAttribute(FOCUS_GUARD_ATTRIBUTE) &&
       !isHiddenFromAssistiveTechnology(element, cell),
   );
+}
+
+/** The element itself, the host of a shadow root, or the parent of another node. */
+function getOwnerElement(node: Node | null): Element | null {
+  if (isShadowRoot(node)) {
+    return node.host;
+  }
+  return isElement(node) ? node : (node?.parentElement ?? null);
+}
+
+/** The open shadow roots inside an element, nested ones included. */
+function getShadowRoots(element: Element, roots: ShadowRoot[] = []): ShadowRoot[] {
+  if (element.shadowRoot) {
+    roots.push(element.shadowRoot);
+    for (const child of Array.from(element.shadowRoot.children)) {
+      getShadowRoots(child, roots);
+    }
+  }
+  for (const child of Array.from(element.children)) {
+    getShadowRoots(child, roots);
+  }
+  return roots;
 }
 
 function addToRegistry<T>(registry: Map<string, Set<T>>, key: string, entry: T): Set<T> {
