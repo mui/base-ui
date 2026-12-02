@@ -4,6 +4,7 @@ import { act, fireEvent, screen } from '@mui/internal-test-utils';
 import { isJSDOM, waitSingleFrame } from '#test-utils';
 import { describeTree } from '#test-utils/describeTree';
 import { Tree } from '..';
+import { TreeGrid } from '../../tree-grid';
 
 const ITEMS: Tree.DefaultItem[] = [
   'Apple',
@@ -48,8 +49,10 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts }) => {
     start: number;
     checkbox: Checkbox;
     onLinkClick?: React.MouseEventHandler<HTMLAnchorElement> | undefined;
+    onItemClick?: Tree.Item.Props['onClick'];
+    renderControls?: ((item: Tree.DefaultItem) => React.ReactNode) | undefined;
   }) {
-    const { checkbox, onLinkClick } = props;
+    const { checkbox, onLinkClick, onItemClick, renderControls } = props;
     const visibleItems = Tree.useVisibleItems<Tree.DefaultItem>();
     return visibleItems.slice(props.start, props.start + WINDOW_SIZE).map((item) => {
       if (onLinkClick != null) {
@@ -64,8 +67,9 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts }) => {
           ? parts.CheckboxItem
           : parts.Item;
       return (
-        <ItemPart key={item.id} itemId={item.id}>
+        <ItemPart key={item.id} itemId={item.id} onClick={onItemClick}>
           <div style={{ height: 20 }}>{item.label}</div>
+          {renderControls?.(item)}
         </ItemPart>
       );
     });
@@ -80,6 +84,9 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts }) => {
       checkbox?: Checkbox;
       /** Renders the rows as `Tree.LinkItem`s with this click handler. */
       onLinkClick?: React.MouseEventHandler<HTMLAnchorElement>;
+      onItemClick?: Tree.Item.Props['onClick'];
+      /** Renders content after the label of each row, such as its controls. */
+      renderControls?: (item: Tree.DefaultItem) => React.ReactNode;
       windowRef?: React.Ref<WindowHandle>;
     },
   ) {
@@ -88,6 +95,8 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts }) => {
       autoScroll = true,
       checkbox = false,
       onLinkClick,
+      onItemClick,
+      renderControls,
       windowRef,
       onItemHighlighted,
       ...other
@@ -110,7 +119,13 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts }) => {
           {...other}
         >
           <parts.List style={{ height: 3 * 20, overflow: 'auto' }}>
-            <WindowedItems start={start} checkbox={checkbox} onLinkClick={onLinkClick} />
+            <WindowedItems
+              start={start}
+              checkbox={checkbox}
+              onLinkClick={onLinkClick}
+              onItemClick={onItemClick}
+              renderControls={renderControls}
+            />
           </parts.List>
         </parts.Root>
         <button type="button">After</button>
@@ -230,17 +245,17 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts }) => {
       ]);
     });
 
-    it('selects the held item with Space', async () => {
+    it('selects the held item with Space once its row renders', async () => {
       const onSelectedItemsChange = vi.fn();
       const view = await renderHoldingTree({ onSelectedItemsChange });
 
       fireEvent.keyDown(view.getRoot(), { key: ' ' });
 
-      expect(onSelectedItemsChange).toHaveBeenCalledTimes(1);
-      expect(onSelectedItemsChange.mock.lastCall![0]).toBe('date');
+      expect(onSelectedItemsChange).not.toHaveBeenCalled();
       await view.scrollTo(1);
       expect(view.getItemRoot('date')).toHaveFocus();
-      expect(view.isItemSelected('date')).toBe(true);
+      expect(onSelectedItemsChange).toHaveBeenCalledTimes(1);
+      expect(onSelectedItemsChange.mock.lastCall![0]).toBe('date');
     });
 
     it('keeps the selection of the held item when it has a checkbox', async () => {
@@ -255,6 +270,7 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts }) => {
       expect(onSelectedItemsChange).not.toHaveBeenCalled();
 
       fireEvent.keyDown(view.getRoot(), { key: ' ' });
+      await view.scrollTo(1);
 
       expect(onSelectedItemsChange).toHaveBeenCalledTimes(1);
       expect(onSelectedItemsChange.mock.lastCall![0]).toEqual(['apple', 'date']);
@@ -377,6 +393,66 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts }) => {
       },
     );
 
+    it('runs the onClick of the item with Space once its row renders again', async () => {
+      const onItemClick = vi.fn();
+      const onSelectedItemsChange = vi.fn();
+      const view = await renderScrolledAway('banana', {
+        onItemClick: (event) => {
+          onItemClick();
+          event.preventBaseUIHandler();
+        },
+        onSelectedItemsChange,
+      });
+
+      fireEvent.keyDown(view.getRoot(), { key: ' ' });
+
+      expect(view.getItemRoot('banana')).toHaveFocus();
+      expect(onItemClick).toHaveBeenCalledTimes(1);
+      expect(onSelectedItemsChange).not.toHaveBeenCalled();
+    });
+
+    it.skipIf(parts.Root !== TreeGrid.Root)(
+      'moves focus to the first control of the row with Arrow Right once it renders again',
+      async () => {
+        const view = await renderScrolledAway('banana', {
+          renderControls: (item) => <TreeGrid.CellButton>Edit {item.label}</TreeGrid.CellButton>,
+        });
+
+        fireEvent.keyDown(view.getRoot(), { key: 'ArrowRight' });
+
+        expect(getButton('Edit Banana')).toHaveFocus();
+        expect(view.onItemHighlighted.mock.lastCall).toEqual([
+          'banana',
+          expect.objectContaining({ reason: 'keyboard', index: 1 }),
+        ]);
+      },
+    );
+
+    it.skipIf(parts.Root !== TreeGrid.Root)(
+      'follows the cell link of a row that cannot be selected with Enter once it renders again',
+      async () => {
+        const onLinkClick = vi.fn((event: React.MouseEvent) => event.preventDefault());
+        const view = await renderScrolledAway('banana', {
+          defaultItems: Tree.createItems(ITEMS, {
+            getId: (item) => item.id,
+            getLabel: (item) => item.label,
+            isSelectionDisabled: () => true,
+          }),
+          renderControls: (item) => (
+            <TreeGrid.CellLink href={`#${item.id}`} onClick={onLinkClick}>
+              Open {item.label}
+            </TreeGrid.CellLink>
+          ),
+        });
+
+        fireEvent.keyDown(view.getRoot(), { key: 'Enter', ctrlKey: true });
+
+        expect(view.getItemRoot('banana')).toHaveFocus();
+        expect(onLinkClick).toHaveBeenCalledTimes(1);
+        expect(onLinkClick.mock.lastCall![0].ctrlKey).toBe(true);
+      },
+    );
+
     it('moves focus to the next item when the focused item is removed', async () => {
       const view = await renderWindowedTree();
       act(() => view.getItemRoot('banana').focus());
@@ -409,6 +485,23 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts }) => {
         expect.objectContaining({ reason: 'keyboard', index: 1 }),
       ]);
     });
+
+    it.skipIf(parts.Root !== Tree.Root)(
+      'follows the link of the item with the tab stop with Enter',
+      async () => {
+        const onLinkClick = vi.fn((event: React.MouseEvent) => event.preventDefault());
+        const view = await renderWindowedTree({ onLinkClick });
+
+        await view.user.click(view.getRoot());
+        expect(view.getRoot()).toHaveFocus();
+
+        fireEvent.keyDown(view.getRoot(), { key: 'Enter', shiftKey: true });
+
+        expect(view.getItemRoot('apple')).toHaveFocus();
+        expect(onLinkClick).toHaveBeenCalledTimes(1);
+        expect(onLinkClick.mock.lastCall![0].shiftKey).toBe(true);
+      },
+    );
 
     it('puts focus back in the highlighted row', async () => {
       const view = await renderWindowedTree();
