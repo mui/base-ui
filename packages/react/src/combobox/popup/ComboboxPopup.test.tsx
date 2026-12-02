@@ -308,6 +308,32 @@ describe('<Combobox.Popup />', () => {
       expect(screen.getByTestId('positioner')).toHaveAttribute('data-instant', 'click');
     });
 
+    it('is "click" on the popup and the positioner when an arrow key on the trigger opens the popup', async () => {
+      const { user } = await render(<TestCombobox />);
+
+      await act(async () => {
+        screen.getByTestId('trigger').focus();
+      });
+      await user.keyboard('{ArrowDown}');
+
+      expect(screen.getByTestId('popup')).toHaveAttribute('data-open');
+      expect(screen.getByTestId('popup')).toHaveAttribute('data-instant', 'click');
+      expect(screen.getByTestId('positioner')).toHaveAttribute('data-instant', 'click');
+    });
+
+    it('is "click" on the popup and the positioner when an arrow key on the input opens the popup', async () => {
+      const { user } = await render(<TestCombobox />);
+
+      await act(async () => {
+        screen.getByTestId('input').focus();
+      });
+      await user.keyboard('{ArrowDown}');
+
+      expect(screen.getByTestId('popup')).toHaveAttribute('data-open');
+      expect(screen.getByTestId('popup')).toHaveAttribute('data-instant', 'click');
+      expect(screen.getByTestId('positioner')).toHaveAttribute('data-instant', 'click');
+    });
+
     it('is "click" when Enter selects the highlighted item', async () => {
       const { user } = await render(<TestCombobox />);
 
