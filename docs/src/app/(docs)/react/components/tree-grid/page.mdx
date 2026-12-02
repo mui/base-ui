@@ -16,7 +16,7 @@ import { DemoTreeGridHero } from './demos/hero';
 ## Usage guidelines
 
 - **Avoid when rows hold no controls**: Use [Tree](/react/components/tree) instead when each item is a single element, including items that toggle like a checkbox or link to another page. Screen readers read a tree item as a whole, and users need fewer key presses.
-- **Avoid for tabular data**: Tree Grid has a single column, and doesn't sort, edit, or page through its rows. It doesn't virtualize them yet either, so it renders a row for every item whose ancestors are expanded, including rows scrolled out of view. When users compare values across rows, use a data grid instead.
+- **Avoid for tabular data**: Tree Grid has a single column, and doesn't sort, edit, or page through its rows. When users compare values across rows, use a data grid instead.
 - **Give the tree grid an accessible name**: Prefer `<TreeGrid.Label>`, or provide an `aria-label` on `<TreeGrid.Table>` when no visible label is rendered.
 - **Name every control**: Give each control inside a row a name that includes the item's label, such as "Remove Wireframes". Show what an input or a switch is for with visible text, such as a unit or a "Done" label, and keep that text in its name. Give `<TreeGrid.Input>` a visible `<label>`. The checkbox, expansion trigger, and clear button have English names, such as "Select Documents", "Expand", and "Clear filter": pass your own `aria-label` to translate them, based on `state.expanded` for the trigger. A clear button with text is named by that text instead.
 - **Support touch screen readers**: VoiceOver on iOS and TalkBack users can't press arrow keys. Render `<TreeGrid.RowExpansionTrigger>`, and `<TreeGrid.RowCheckbox>` with checkbox selection, so they can expand and select rows by tapping.
@@ -226,6 +226,18 @@ The messages are in English. To translate them or write your own, pass the conte
 
 Use `actionsRef.current.applyTransaction()` to add, update, move, or remove items without rebuilding `items` yourself, as the remove buttons of the demos above do. The operations apply in order, as a single change, and `onItemsChange` lists them in `eventDetails.changes`. With a controlled `items`, inserted rows render only once the parent passes them back. Set `transactionThrottle` to commit the transactions of a short window together.
 
+### Virtualized
+
+Render large tree grids with a virtualization library such as `@tanstack/react-virtual`. Because only some of the rows are rendered, a virtualized tree grid needs the following:
+
+- **Render the items in view from `TreeGrid.useVisibleItems()`**: It returns the items whose ancestors are expanded and that the filter shows, in order. Call it in a component inside `<TreeGrid.Root>`, and render a `<TreeGrid.Row>` for each virtual row as a child of `<TreeGrid.Table>`.
+- **Scroll the highlighted row into view**: In `onItemHighlighted`, scroll to `eventDetails.index` unless the reason is `'pointer'`, or the index is `-1`, which means that no row is highlighted. The row receives focus once it renders.
+- **Keep a focus indicator on the table**: `<TreeGrid.Table>` holds focus while the highlighted row isn't rendered, so don't remove its focus style without showing one elsewhere.
+
+import { DemoTreeGridVirtualized } from './demos/virtualized';
+
+<DemoTreeGridVirtualized />
+
 ## Keyboard interactions
 
 On a row, the keys work as in [Tree](/react/components/tree#keyboard-interactions), except:
@@ -351,6 +363,13 @@ This hook is used when customizing how items match.
 Call its methods inside the `filter` prop of `<TreeGrid.FilterProvider>`.
 
 <TypesTreeGrid.useFilter hideDescription />
+
+## useVisibleItems
+
+Returns the items in view: the items whose ancestors are expanded and that the filter shows, in order.
+Call it in a component inside `<TreeGrid.Root>` to render only some of the rows, such as in a [virtualized](#virtualized) tree grid.
+
+<TypesTreeGrid.useVisibleItems hideDescription />
 
 ## createItems
 

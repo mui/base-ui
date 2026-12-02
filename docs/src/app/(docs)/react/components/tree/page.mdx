@@ -198,7 +198,7 @@ An item part rendered as a child renders nothing while one of its ancestors is c
 - **Render the data you pass to `items`**: With `defaultItems`, the items that [`actionsRef`](#updating-items) adds aren't in your data, so they don't render. Pass `items` and update it in `onItemsChange` instead.
 - **Prefer a function for large or animated trees**: A function renders only the items whose ancestors are expanded, and only a function can animate branches with `<Tree.GroupTransition>`.
 
-Tree doesn't virtualize its rows yet. It renders a row for every item whose ancestors are expanded, including rows scrolled out of view, and keyboard navigation can't move focus to a row that isn't rendered.
+To render only the items scrolled into view, see [Virtualized](#virtualized).
 
 ### Grouped
 
@@ -345,6 +345,18 @@ import { DemoTreeHighFrequencyUpdates } from './demos/high-frequency-updates';
 
 <DemoTreeHighFrequencyUpdates />
 
+### Virtualized
+
+Render large trees with a virtualization library such as `@tanstack/react-virtual`. Because only some of the items are rendered, a virtualized tree needs the following:
+
+- **Render the items in view from `Tree.useVisibleItems()`**: It returns the items whose ancestors are expanded and that the filter shows, in order. Call it in a component inside `<Tree.Root>`, and render an item part for each virtual row as a child of `<Tree.List>`.
+- **Scroll the highlighted item into view**: In `onItemHighlighted`, scroll to `eventDetails.index` unless the reason is `'pointer'`, or the index is `-1`, which means that no item is highlighted. The item receives focus once it renders.
+- **Keep a focus indicator on the list**: `<Tree.List>` holds focus while the highlighted item isn't rendered, so don't remove its focus style without showing one elsewhere.
+
+import { DemoTreeVirtualized } from './demos/virtualized';
+
+<DemoTreeVirtualized />
+
 ## Keyboard interactions
 
 In every selection mode:
@@ -488,6 +500,13 @@ This hook is used when customizing how items match.
 Call its methods inside the `filter` prop of `<Tree.FilterProvider>`.
 
 <TypesTree.useFilter hideDescription />
+
+## useVisibleItems
+
+Returns the items in view: the items whose ancestors are expanded and that the filter shows, in order.
+Call it in a component inside `<Tree.Root>` to render only some of the items, such as in a [virtualized](#virtualized) tree.
+
+<TypesTree.useVisibleItems hideDescription />
 
 ## createItems
 

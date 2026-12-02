@@ -28,6 +28,8 @@ export type {
   TreeFilterOptions as FilterOptions,
 } from '../tree/utils/useTreeFilter';
 
+export { useTreeVisibleItems as useVisibleItems } from '../tree/utils/useTreeVisibleItems';
+
 export { createTreeItems as createItems } from '../tree/items/createItems';
 export type { TreeItemCollection as ItemCollection } from '../tree/items/itemCollection';
 export type {

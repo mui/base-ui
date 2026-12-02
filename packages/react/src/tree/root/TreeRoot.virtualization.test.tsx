@@ -1,0 +1,470 @@
+import { describe, it, expect, vi } from 'vitest';
+import * as React from 'react';
+import { act, fireEvent, screen } from '@mui/internal-test-utils';
+import { isJSDOM, waitSingleFrame } from '#test-utils';
+import { describeTree } from '#test-utils/describeTree';
+import { Tree } from '..';
+
+const ITEMS: Tree.DefaultItem[] = [
+  'Apple',
+  'Banana',
+  'Cherry',
+  'Date',
+  'Elderberry',
+  'Fig',
+  'Grape',
+  'Honeydew',
+  'Kiwi',
+  'Lemon',
+].map((label) => ({ id: label.toLowerCase(), label }));
+
+const NESTED_ITEMS: Tree.DefaultItem[] = [
+  {
+    id: 'fruits',
+    label: 'Fruits',
+    children: [
+      { id: 'apple', label: 'Apple' },
+      { id: 'banana', label: 'Banana' },
+    ],
+  },
+  { id: 'bread', label: 'Bread' },
+];
+
+/** How many rows the window renders. */
+const WINDOW_SIZE = 3;
+
+interface WindowHandle {
+  scrollTo: (start: number) => void;
+}
+
+const getButton = (name: string) => screen.getByRole('button', { name });
+
+describeTree('TreeRoot - Virtualization', ({ renderElement, parts }) => {
+  // Renders the rows of the items in view from `start`, like a virtualizer.
+  function WindowedItems(props: { start: number; checkbox: boolean }) {
+    const visibleItems = Tree.useVisibleItems<Tree.DefaultItem>();
+    const ItemPart = props.checkbox ? parts.CheckboxItem : parts.Item;
+    return visibleItems.slice(props.start, props.start + WINDOW_SIZE).map((item) => (
+      <ItemPart key={item.id} itemId={item.id}>
+        <div style={{ height: 20 }}>{item.label}</div>
+      </ItemPart>
+    ));
+  }
+
+  function WindowedTree(
+    props: Partial<Tree.Root.Props<Tree.DefaultItem, boolean | 'opt-in'>> & {
+      initialStart?: number;
+      /** Whether the window moves to the item that `onItemHighlighted` reports. */
+      autoScroll?: boolean;
+      /** Whether the rows have a checkbox. */
+      checkbox?: boolean;
+      windowRef?: React.Ref<WindowHandle>;
+    },
+  ) {
+    const {
+      initialStart = 0,
+      autoScroll = true,
+      checkbox = false,
+      windowRef,
+      onItemHighlighted,
+      ...other
+    } = props;
+    const [start, setStart] = React.useState(initialStart);
+    React.useImperativeHandle(windowRef, () => ({ scrollTo: setStart }), []);
+    return (
+      <React.Fragment>
+        <button type="button">Before</button>
+        <parts.Root
+          defaultItems={ITEMS}
+          onItemHighlighted={(itemId, eventDetails) => {
+            onItemHighlighted?.(itemId, eventDetails);
+            // Brings the index into the window, as a virtualizer's `scrollToIndex()` does.
+            const index = eventDetails.index;
+            if (autoScroll && eventDetails.reason !== 'pointer' && index !== -1) {
+              setStart((current) => Math.min(index, Math.max(current, index - WINDOW_SIZE + 1)));
+            }
+          }}
+          {...other}
+        >
+          <parts.List style={{ height: 3 * 20, overflow: 'auto' }}>
+            <WindowedItems start={start} checkbox={checkbox} />
+          </parts.List>
+        </parts.Root>
+        <button type="button">After</button>
+      </React.Fragment>
+    );
+  }
+
+  async function renderWindowedTree(props: React.ComponentProps<typeof WindowedTree> = {}) {
+    const windowRef = React.createRef<WindowHandle>();
+    const actionsRef = React.createRef<Tree.Root.Actions>();
+    const onItemHighlighted = vi.fn();
+    const view = await renderElement(
+      <WindowedTree
+        windowRef={windowRef}
+        actionsRef={actionsRef}
+        onItemHighlighted={onItemHighlighted}
+        {...props}
+      />,
+    );
+    return {
+      ...view,
+      actions: actionsRef.current!,
+      onItemHighlighted,
+      scrollTo: async (start: number) => {
+        await act(async () => windowRef.current!.scrollTo(start));
+      },
+    };
+  }
+
+  /** Moves focus from Cherry, the last rendered row, to Date, which the list holds focus for. */
+  async function renderHoldingTree(props: React.ComponentProps<typeof WindowedTree> = {}) {
+    const view = await renderWindowedTree({ autoScroll: false, ...props });
+    act(() => view.getItemRoot('cherry').focus());
+    fireEvent.keyDown(view.getItemRoot('cherry'), { key: 'ArrowDown' });
+    expect(view.getRoot()).toHaveFocus();
+    expect(view.getAllTreeItemIds()).toEqual(['apple', 'banana', 'cherry']);
+    view.onItemHighlighted.mockClear();
+    return view;
+  }
+
+  describe('moving focus to an item whose row is not rendered', () => {
+    it('reports its index, holds focus on the list, and focuses the row once it renders', async () => {
+      const view = await renderWindowedTree({ autoScroll: false });
+      act(() => view.getItemRoot('cherry').focus());
+      view.onItemHighlighted.mockClear();
+
+      fireEvent.keyDown(view.getItemRoot('cherry'), { key: 'ArrowDown' });
+
+      expect(view.onItemHighlighted).toHaveBeenCalledTimes(1);
+      expect(view.onItemHighlighted.mock.lastCall).toEqual([
+        'date',
+        expect.objectContaining({ reason: 'keyboard', index: 3 }),
+      ]);
+      expect(view.getRoot()).toHaveFocus();
+      expect(view.getAllTreeItemIds()).toEqual(['apple', 'banana', 'cherry']);
+
+      await view.scrollTo(1);
+
+      expect(view.getItemRoot('date')).toHaveFocus();
+      expect(view.onItemHighlighted).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      { name: 'ArrowDown', key: 'ArrowDown', from: 'cherry', start: 0, target: 'date', index: 3 },
+      { name: 'ArrowUp', key: 'ArrowUp', from: 'fig', start: 5, target: 'elderberry', index: 4 },
+      { name: 'End', key: 'End', from: 'apple', start: 0, target: 'lemon', index: 9 },
+      { name: 'Home', key: 'Home', from: 'lemon', start: 7, target: 'apple', index: 0 },
+      { name: 'typeahead', key: 'h', from: 'apple', start: 0, target: 'honeydew', index: 7 },
+    ])(
+      'focuses the item that $name reaches once the app scrolls to its index',
+      async ({ key, from, start, target, index }) => {
+        const view = await renderWindowedTree({ initialStart: start });
+        act(() => view.getItemRoot(from).focus());
+        expect(view.getAllTreeItemIds()).not.toContain(target);
+        view.onItemHighlighted.mockClear();
+
+        fireEvent.keyDown(view.getItemRoot(from), { key });
+
+        expect(view.getItemRoot(target)).toHaveFocus();
+        expect(view.onItemHighlighted).toHaveBeenCalledTimes(1);
+        expect(view.onItemHighlighted.mock.lastCall).toEqual([
+          target,
+          expect.objectContaining({ reason: 'keyboard', index }),
+        ]);
+      },
+    );
+  });
+
+  describe('while the list holds focus', () => {
+    it.each([
+      { name: 'ArrowDown', key: 'ArrowDown', target: 'elderberry', index: 4 },
+      { name: 'ArrowUp', key: 'ArrowUp', target: 'cherry', index: 2 },
+      { name: 'End', key: 'End', target: 'lemon', index: 9 },
+      { name: 'Home', key: 'Home', target: 'apple', index: 0 },
+      { name: 'typeahead', key: 'k', target: 'kiwi', index: 8 },
+    ])('moves the highlight from the held item with $name', async ({ key, target, index }) => {
+      const view = await renderHoldingTree();
+
+      fireEvent.keyDown(view.getRoot(), { key });
+
+      expect(view.onItemHighlighted).toHaveBeenCalledTimes(1);
+      expect(view.onItemHighlighted.mock.lastCall).toEqual([
+        target,
+        expect.objectContaining({ reason: 'keyboard', index }),
+      ]);
+    });
+
+    it('selects the held item with Space', async () => {
+      const onSelectedItemsChange = vi.fn();
+      const view = await renderHoldingTree({ onSelectedItemsChange });
+
+      fireEvent.keyDown(view.getRoot(), { key: ' ' });
+
+      expect(onSelectedItemsChange).toHaveBeenCalledTimes(1);
+      expect(onSelectedItemsChange.mock.lastCall![0]).toBe('date');
+      await view.scrollTo(1);
+      expect(view.getItemRoot('date')).toHaveFocus();
+      expect(view.isItemSelected('date')).toBe(true);
+    });
+
+    it('keeps the selection of the held item when it has a checkbox', async () => {
+      const onSelectedItemsChange = vi.fn();
+      const view = await renderHoldingTree({
+        checkbox: true,
+        multiple: 'opt-in',
+        defaultSelectedItems: ['apple'],
+        onSelectedItemsChange,
+      });
+      // Focus moved to Date without moving the selection, as on a rendered checkbox item.
+      expect(onSelectedItemsChange).not.toHaveBeenCalled();
+
+      fireEvent.keyDown(view.getRoot(), { key: ' ' });
+
+      expect(onSelectedItemsChange).toHaveBeenCalledTimes(1);
+      expect(onSelectedItemsChange.mock.lastCall![0]).toEqual(['apple', 'date']);
+    });
+
+    it.skipIf(isJSDOM)('pages from the held item by the height of a rendered row', async () => {
+      const view = await renderHoldingTree();
+
+      fireEvent.keyDown(view.getRoot(), { key: 'PageDown' });
+
+      // The list shows three rows of 20px.
+      expect(view.onItemHighlighted.mock.lastCall).toEqual([
+        'grape',
+        expect.objectContaining({ reason: 'keyboard', index: 6 }),
+      ]);
+    });
+  });
+
+  describe('when the focused row scrolls out of view', () => {
+    async function renderScrolledAway() {
+      const view = await renderWindowedTree();
+      act(() => view.getItemRoot('banana').focus());
+      expect(view.getItemRoot('banana')).toHaveFocus();
+      view.onItemHighlighted.mockClear();
+
+      await view.scrollTo(5);
+
+      expect(view.getAllTreeItemIds()).toEqual(['fig', 'grape', 'honeydew']);
+      return view;
+    }
+
+    it('keeps the highlight while the list holds focus', async () => {
+      const view = await renderScrolledAway();
+
+      expect(view.getRoot()).toHaveFocus();
+      expect(view.actions.getFocusedItemId()).toBe('banana');
+      expect(view.onItemHighlighted).not.toHaveBeenCalled();
+    });
+
+    it('moves the highlight from the item with the keys pressed on the list', async () => {
+      const view = await renderScrolledAway();
+
+      fireEvent.keyDown(view.getRoot(), { key: 'ArrowDown' });
+
+      expect(view.getItemRoot('cherry')).toHaveFocus();
+      expect(view.onItemHighlighted.mock.lastCall).toEqual([
+        'cherry',
+        expect.objectContaining({ reason: 'keyboard', index: 2 }),
+      ]);
+    });
+
+    it('puts focus back in the row once it renders again', async () => {
+      const view = await renderScrolledAway();
+
+      await view.scrollTo(0);
+
+      expect(view.getItemRoot('banana')).toHaveFocus();
+      expect(view.onItemHighlighted).not.toHaveBeenCalled();
+    });
+
+    it('moves focus to the next item when the focused item is removed', async () => {
+      const view = await renderWindowedTree();
+      act(() => view.getItemRoot('banana').focus());
+
+      await act(async () => {
+        await view.actions.applyTransaction((transaction) => transaction.remove('banana'));
+      });
+      await act(async () => {
+        await waitSingleFrame();
+      });
+
+      expect(view.getItemRoot('cherry')).toHaveFocus();
+    });
+  });
+
+  describe('pressing the list outside the rows', () => {
+    it('leaves focus on the list, from where keys start at the tab stop', async () => {
+      const view = await renderWindowedTree({ initialStart: 5 });
+
+      await view.user.click(view.getRoot());
+
+      expect(view.getRoot()).toHaveFocus();
+      expect(view.onItemHighlighted).not.toHaveBeenCalled();
+      expect(view.getAllTreeItemIds()).toEqual(['fig', 'grape', 'honeydew']);
+
+      fireEvent.keyDown(view.getRoot(), { key: 'ArrowDown' });
+
+      expect(view.onItemHighlighted.mock.lastCall).toEqual([
+        'banana',
+        expect.objectContaining({ reason: 'keyboard', index: 1 }),
+      ]);
+    });
+
+    it('puts focus back in the highlighted row', async () => {
+      const view = await renderWindowedTree();
+      act(() => view.getItemRoot('banana').focus());
+      view.onItemHighlighted.mockClear();
+
+      await view.user.click(view.getRoot());
+
+      expect(view.getItemRoot('banana')).toHaveFocus();
+      expect(view.onItemHighlighted).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('tab stop', () => {
+    it('makes the list tabbable while the row with the tab stop is not rendered', async () => {
+      const view = await renderWindowedTree({ initialStart: 5 });
+      expect(view.getRoot()).toHaveAttribute('tabindex', '0');
+      act(() => getButton('Before').focus());
+
+      await view.user.keyboard('{Tab}');
+
+      expect(view.getItemRoot('apple')).toHaveFocus();
+      expect(view.onItemHighlighted.mock.lastCall).toEqual([
+        'apple',
+        expect.objectContaining({ reason: 'none', index: 0 }),
+      ]);
+      expect(view.getRoot()).toHaveAttribute('tabindex', '-1');
+    });
+
+    it('leaves the list out of the tab order while the row with the tab stop is rendered', async () => {
+      const view = await renderWindowedTree();
+      expect(view.getRoot()).toHaveAttribute('tabindex', '-1');
+      act(() => getButton('Before').focus());
+
+      await view.user.keyboard('{Tab}');
+
+      expect(view.getItemRoot('apple')).toHaveFocus();
+    });
+  });
+
+  it.each([
+    { name: 'a row', holding: false },
+    { name: 'the list holding it', holding: true },
+  ])('reports -1 as the index when focus leaves $name', async ({ holding }) => {
+    const view = holding ? await renderHoldingTree() : await renderWindowedTree();
+    if (!holding) {
+      act(() => view.getItemRoot('cherry').focus());
+      view.onItemHighlighted.mockClear();
+    }
+
+    act(() => getButton('After').focus());
+
+    expect(view.onItemHighlighted).toHaveBeenCalledTimes(1);
+    expect(view.onItemHighlighted.mock.lastCall).toEqual([
+      undefined,
+      expect.objectContaining({ reason: 'none', index: -1 }),
+    ]);
+  });
+
+  it('does not report the rows the list does not render while useVisibleItems is used', async () => {
+    const view = await renderWindowedTree();
+    expect(view.getAllTreeItemIds()).toEqual(['apple', 'banana', 'cherry']);
+  });
+
+  describe('useVisibleItems', () => {
+    function VisibleItems(props: { onItems: (items: Tree.DefaultItem[]) => void }) {
+      const { onItems } = props;
+      const visibleItems = Tree.useVisibleItems<Tree.DefaultItem>();
+      React.useEffect(() => {
+        onItems(visibleItems);
+      }, [visibleItems, onItems]);
+      return visibleItems.map((item) => (
+        <parts.Item key={item.id} itemId={item.id}>
+          {item.label}
+        </parts.Item>
+      ));
+    }
+
+    async function renderVisibleItems() {
+      const actionsRef = React.createRef<Tree.Root.Actions>();
+      const onItemHighlighted = vi.fn();
+      const results: Tree.DefaultItem[][] = [];
+      const onItems = (items: Tree.DefaultItem[]) => results.push(items);
+      const view = await renderElement(
+        <Tree.FilterProvider value="">
+          <parts.Root
+            defaultItems={NESTED_ITEMS}
+            actionsRef={actionsRef}
+            onItemHighlighted={onItemHighlighted}
+          >
+            <parts.List>
+              <VisibleItems onItems={onItems} />
+            </parts.List>
+          </parts.Root>
+        </Tree.FilterProvider>,
+      );
+      return {
+        ...view,
+        actions: actionsRef.current!,
+        onItemHighlighted,
+        results,
+        getVisibleItemIds: () => results.at(-1)!.map((item) => item.id),
+      };
+    }
+
+    it('returns the items in view, in order, as items expand and collapse', async () => {
+      const view = await renderVisibleItems();
+      expect(view.getVisibleItemIds()).toEqual(['fruits', 'bread']);
+
+      act(() => view.actions.setItemExpansion('fruits', true));
+      expect(view.getVisibleItemIds()).toEqual(['fruits', 'apple', 'banana', 'bread']);
+
+      act(() => view.actions.setItemExpansion('fruits', false));
+      expect(view.getVisibleItemIds()).toEqual(['fruits', 'bread']);
+    });
+
+    it('leaves out the items that the filter hides', async () => {
+      const view = await renderVisibleItems();
+
+      await view.setProps({ value: 'ban' });
+
+      expect(view.getVisibleItemIds()).toEqual(['fruits', 'banana']);
+    });
+
+    it.each([
+      { name: 'unfiltered', query: '', expectedIndex: 2 },
+      { name: 'filtered', query: 'ban', expectedIndex: 1 },
+    ])(
+      'gives an item the index that onItemHighlighted reports when $name',
+      async ({ query, expectedIndex }) => {
+        const view = await renderVisibleItems();
+        act(() => view.actions.setItemExpansion('fruits', true));
+        await view.setProps({ value: query });
+
+        act(() => view.getItemRoot('banana').focus());
+
+        expect(view.getVisibleItemIds().indexOf('banana')).toBe(expectedIndex);
+        expect(view.onItemHighlighted.mock.lastCall).toEqual([
+          'banana',
+          expect.objectContaining({ index: expectedIndex }),
+        ]);
+      },
+    );
+
+    it('keeps the same array while the items in view do not change', async () => {
+      const view = await renderVisibleItems();
+      const count = view.results.length;
+
+      act(() => view.actions.setItemSelection('bread', true));
+      act(() => view.getItemRoot('bread').focus());
+
+      expect(view.isItemSelected('bread')).toBe(true);
+      expect(view.results).toHaveLength(count);
+    });
+  });
+});

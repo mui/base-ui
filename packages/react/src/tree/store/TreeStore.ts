@@ -111,6 +111,8 @@ export class TreeStore<
         groupItems: new Map(),
         hasItemsChangeHandler: false,
         statusChange: null,
+        visibleItemsHookCount: 0,
+        renderedTabStopCount: 0,
       },
       {
         onExpandedItemsChange,
@@ -241,6 +243,11 @@ export class TreeStore<
       delete next[key];
     }
     this.set(field, next);
+  }
+
+  /** Adds `delta` to a counter of mounted parts. */
+  public updateCount(field: 'visibleItemsHookCount' | 'renderedTabStopCount', delta: number): void {
+    this.set(field, this.state[field] + delta);
   }
 
   /** Records the top-level items a `Tree.Group` renders, or forgets the group without any. */

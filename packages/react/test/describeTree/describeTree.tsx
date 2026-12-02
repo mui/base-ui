@@ -18,13 +18,13 @@ interface DescribeTreeParts {
   List: typeof Tree.List;
   /** A `Tree.Item`, or a `TreeGrid.Row` with its content in a `TreeGrid.Cell`. */
   Item: React.ComponentType<ItemPartProps>;
+  /** A `Tree.CheckboxItem`, or a `TreeGrid.Row` with a `TreeGrid.RowCheckbox` in its cell. */
+  CheckboxItem: React.ComponentType<ItemPartProps>;
 }
 
 interface TreeKindAdapter {
   name: 'Tree' | 'TreeGrid';
   parts: DescribeTreeParts;
-  /** A `Tree.CheckboxItem`, or a `TreeGrid.Row` with a `TreeGrid.RowCheckbox` in its cell. */
-  CheckboxItem: React.ComponentType<ItemPartProps>;
   roles: { root: string; item: string; group: string };
   /** The element that reports the checkbox state of an item. */
   getCheckbox: (item: HTMLElement) => HTMLElement | null;
@@ -66,15 +66,18 @@ function TreeGridCheckboxItem(props: ItemPartProps) {
 const KINDS: TreeKindAdapter[] = [
   {
     name: 'Tree',
-    parts: { Root: Tree.Root, List: Tree.List, Item: Tree.Item },
-    CheckboxItem: TreeCheckboxItem,
+    parts: { Root: Tree.Root, List: Tree.List, Item: Tree.Item, CheckboxItem: TreeCheckboxItem },
     roles: { root: 'tree', item: 'treeitem', group: 'group' },
     getCheckbox: (item) => item,
   },
   {
     name: 'TreeGrid',
-    parts: { Root: TreeGrid.Root, List: TreeGrid.Table, Item: TreeGridItem },
-    CheckboxItem: TreeGridCheckboxItem,
+    parts: {
+      Root: TreeGrid.Root,
+      List: TreeGrid.Table,
+      Item: TreeGridItem,
+      CheckboxItem: TreeGridCheckboxItem,
+    },
     roles: { root: 'treegrid', item: 'row', group: 'rowgroup' },
     getCheckbox: (item) => item.querySelector<HTMLElement>('[role="checkbox"]'),
   },
@@ -356,7 +359,7 @@ export function describeTree(
           }
         : undefined;
 
-      const ItemPart = checkboxSelection ? kind.CheckboxItem : parts.Item;
+      const ItemPart = checkboxSelection ? parts.CheckboxItem : parts.Item;
       const renderItem = (item: TreeDefaultItem) => (
         <ItemPart key={item.id} itemId={item.id}>
           <Tree.ItemExpansionTrigger />

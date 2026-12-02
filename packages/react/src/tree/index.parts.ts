@@ -24,6 +24,8 @@ export type {
   TreeFilterOptions as FilterOptions,
 } from './utils/useTreeFilter';
 
+export { useTreeVisibleItems as useVisibleItems } from './utils/useTreeVisibleItems';
+
 export { createTreeItems as createItems } from './items/createItems';
 export type { TreeItemCollection as ItemCollection } from './items/itemCollection';
 export type {

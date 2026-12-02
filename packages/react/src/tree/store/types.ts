@@ -158,8 +158,16 @@ export type TreeRootSelectionChangeEventDetails =
 export type TreeRootHighlightEventReason =
   typeof REASONS.keyboard | typeof REASONS.pointer | typeof REASONS.none;
 
-export type TreeRootHighlightEventDetails =
-  BaseUIHighlightEventDetails<TreeRootHighlightEventReason>;
+export type TreeRootHighlightEventDetails = BaseUIHighlightEventDetails<
+  TreeRootHighlightEventReason,
+  {
+    /**
+     * The index of the highlighted item among the items in view, as `useVisibleItems()` returns
+     * them, or `-1` when no item is highlighted.
+     */
+    index: number;
+  }
+>;
 
 /** `'imperative-action'`: an `actionsRef` mutation method. */
 export type TreeRootItemsChangeEventReason = typeof REASONS.imperativeAction;
@@ -461,6 +469,17 @@ export interface TreeState<TItem = any> extends TreeItemsState<TItem> {
   statusChange: TreeStatusChange | null;
   /** How many `Tree.Empty` parts are mounted, which announce that nothing matches instead of `Tree.Status`. */
   emptyCount?: number | undefined;
+  /**
+   * How many components call `useVisibleItems`. While one does, the rows rendered can be a
+   * part of the items in view, such as in a virtualized list, so the list holds focus for a
+   * row that isn't rendered.
+   */
+  visibleItemsHookCount: number;
+  /**
+   * How many rows of the item with the tab stop are mounted. Only counted while a component
+   * calls `useVisibleItems`.
+   */
+  renderedTabStopCount: number;
 }
 
 /**
@@ -583,6 +602,8 @@ export interface TreeStoreParameters<
    * The event `reason` is `'keyboard'` when a key press moved focus, `'pointer'` when a press
    * did, and `'none'` otherwise, such as when tabbing into or out of the tree, calling
    * `actionsRef.focusItem()`, or when focus moves away from a removed item.
+   * `eventDetails.index` is the index of the item among the items in view, as
+   * `useVisibleItems()` returns them, or `-1` when no item is highlighted.
    */
   onItemHighlighted?:
     | ((itemId: TreeItemId | undefined, eventDetails: TreeRootHighlightEventDetails) => void)

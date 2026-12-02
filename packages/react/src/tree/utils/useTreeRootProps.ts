@@ -38,7 +38,12 @@ export function useTreeRootProps(props: { id?: string | undefined; render?: unkn
   // re-render the whole list.
   const containerFocus = useStore(store, (s): 'tab-stop' | 'focusable' | 'none' => {
     if (selectors.tabbableItemId(s) != null) {
-      return 'none';
+      if (!selectors.rendersVisibleItems(s)) {
+        return 'none';
+      }
+      // A virtualized list takes the tab stop while the row that has it isn't rendered,
+      // and stays focusable otherwise, to hold the focus of a row that goes away.
+      return s.renderedTabStopCount > 0 ? 'focusable' : 'tab-stop';
     }
     // A disabled tree leaves the tab order. It stays focusable to hold the
     // focus of a row that just became disabled.
@@ -88,7 +93,7 @@ export function useTreeRootProps(props: { id?: string | undefined; render?: unkn
     'aria-multiselectable': (multiple !== false || undefined) as true | undefined,
     'aria-disabled': disabled || undefined,
     // The roving tab stop normally lives on a row. The container takes it when
-    // there is no focusable row.
+    // there is no focusable row, or the row that has it isn't rendered.
     tabIndex,
     ...store.interaction.rootEventHandlers,
   };

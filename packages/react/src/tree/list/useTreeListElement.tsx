@@ -7,7 +7,7 @@ import { useRenderElement } from '../../internals/useRenderElement';
 import type { UseRenderElementComponentProps } from '../../internals/useRenderElement';
 import { useTreeRootContext } from '../root/TreeRootContext';
 import { selectors } from '../store/selectors';
-import type { TreeItemId } from '../store/types';
+import type { TreeItemId, TreeState } from '../store/types';
 import { getTreeNamespace, LIST_PARTS } from '../utils/assertTreeKind';
 import { getItemIdKey, ITEM_KEY_ATTRIBUTE, ITEM_SELECTOR } from '../utils/itemIdKey';
 import { useTreeRootProps } from '../utils/useTreeRootProps';
@@ -54,6 +54,11 @@ export function useTreeListElement(
 
 const selectNoItems = (): readonly TreeItemId[] => EMPTY_ARRAY;
 
+// A component that renders the items in view with `useVisibleItems`, such as a
+// virtualized list, can render only some of them.
+const selectItemsToRender = (state: TreeState): readonly TreeItemId[] =>
+  selectors.rendersVisibleItems(state) ? EMPTY_ARRAY : selectors.flatList(state);
+
 /**
  * Reports an item in view that the plain children of the list don't render, as
  * keyboard navigation can't move focus to it.
@@ -63,11 +68,16 @@ function useUnrenderedItemsCheck(
   plainChildren: boolean,
 ) {
   const store = useTreeRootContext();
-  const flatList = useStore(store, plainChildren ? selectors.flatList : selectNoItems);
+  const flatList = useStore(store, plainChildren ? selectItemsToRender : selectNoItems);
 
   React.useEffect(() => {
     const listElement = listRef.current;
-    if (listElement == null || flatList.length === 0) {
+    // `useVisibleItems` registers in a layout effect, after this list first rendered.
+    if (
+      listElement == null ||
+      flatList.length === 0 ||
+      selectors.rendersVisibleItems(store.state)
+    ) {
       return;
     }
     const renderedKeys = new Set(

@@ -365,6 +365,13 @@ export const flatListSelector = createSelectorMemoized(
 
 const flatListIndexLookupSelector = createSelectorMemoized(flatListSelector, buildChildrenIndexes);
 
+/** The models of the items in view, in order. */
+const visibleItemModelsSelector = createSelectorMemoized(
+  flatListSelector,
+  itemModelLookupSelector,
+  (flatList, modelLookup): any[] => flatList.map((itemId) => modelLookup[getItemIdKey(itemId)]),
+);
+
 /**
  * The selected row that comes first in the view, whatever the order of the selection.
  * With `isEligible`, the first one it accepts.
@@ -614,6 +621,12 @@ export const selectors = {
   flatListIndex: (state: TreeState, itemId: TreeItemId): number =>
     flatListIndexLookupSelector(state)[getItemIdKey(itemId)] ?? -1,
   flatListWithGroupTransitions: flatListWithGroupTransitionsSelector,
+  visibleItemModels: visibleItemModelsSelector,
+  /**
+   * Whether a component renders the items in view itself with `useVisibleItems`, such as a
+   * virtualized list, so a row in view may not be rendered.
+   */
+  rendersVisibleItems: (state: TreeState): boolean => state.visibleItemsHookCount > 0,
   isViewTransformed: (state: TreeState): boolean => viewSelector(state).transformed,
   /** Whether the filter hides the item, as opposed to a collapsed ancestor. */
   isItemFilteredOut: (state: TreeState, itemId: TreeItemId): boolean =>

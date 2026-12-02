@@ -49,6 +49,7 @@ export function useTreeItem(parameters: UseTreeItemParameters): UseTreeItemRetur
       selected: selectors.isItemSelected(state, itemId),
       selectionSupported: selectors.isItemSelectionSupported(state, itemId),
       current: state.activeLinkCounts[getItemIdKey(itemId)] !== undefined,
+      rendersVisibleItems: selectors.rendersVisibleItems(state),
     });
     let previousState: TreeState | undefined;
     let previous: ReturnType<typeof readState> | undefined;
@@ -84,6 +85,7 @@ export function useTreeItem(parameters: UseTreeItemParameters): UseTreeItemRetur
     selected,
     selectionSupported,
     current,
+    rendersVisibleItems,
   } = useStore(store, selectItemState);
 
   // A top-level item in a `Tree.Group` counts its position among the group's items.
@@ -96,18 +98,31 @@ export function useTreeItem(parameters: UseTreeItemParameters): UseTreeItemRetur
     return group.registerItem(itemId, true);
   }, [group, store, itemId, isRootItem]);
 
+  // A virtualized list takes the tab stop while the row that has it isn't rendered.
+  const rendersTabStop = rendersVisibleItems && isDefaultFocusable && !hidden;
+  useIsoLayoutEffect(() => {
+    if (!rendersTabStop) {
+      return undefined;
+    }
+    store.updateCount('renderedTabStopCount', 1);
+    return () => store.updateCount('renderedTabStopCount', -1);
+  }, [store, rendersTabStop]);
+
   const elementRef = React.useRef<HTMLElement | null>(null);
   const unregisterRef = React.useRef<(() => void) | null>(null);
   // Registers the element as it attaches. Keeping it in state instead would render
   // every new row twice.
   const ref = React.useCallback(
     (element: HTMLElement | null) => {
+      const previousElement = elementRef.current;
       unregisterRef.current?.();
       unregisterRef.current = null;
       elementRef.current = element;
       if (element != null) {
         unregisterRef.current = store.items.registerItemDOMElement(itemId, element, kind);
         store.interaction.handleItemMount(itemId, element);
+      } else if (previousElement != null) {
+        store.interaction.handleItemUnmount(itemId, previousElement);
       }
     },
     [store, itemId, kind],
