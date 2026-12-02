@@ -251,6 +251,32 @@ describe('<Toolbar.Root />', () => {
       expectFocusedWhenDisabled(groupedButton1);
     });
 
+    it('restores navigation to buttons and inputs when their group is enabled', async () => {
+      function App({ disabled }: { disabled: boolean }) {
+        return (
+          <Toolbar.Root orientation="vertical">
+            <Toolbar.Button>First</Toolbar.Button>
+            <Toolbar.Group disabled={disabled}>
+              <Toolbar.Button focusableWhenDisabled={false}>Grouped</Toolbar.Button>
+              <Toolbar.Input focusableWhenDisabled={false} />
+            </Toolbar.Group>
+            <Toolbar.Button>Last</Toolbar.Button>
+          </Toolbar.Root>
+        );
+      }
+
+      const { user, setProps } = await render(<App disabled />);
+
+      await user.keyboard('[Tab][ArrowDown]');
+      expect(screen.getByRole('button', { name: 'Last' })).toHaveFocus();
+
+      await setProps({ disabled: false });
+      await user.keyboard('[ArrowUp]');
+      expect(screen.getByRole('textbox')).toHaveFocus();
+      await user.keyboard('[ArrowUp]');
+      expect(screen.getByRole('button', { name: 'Grouped' })).toHaveFocus();
+    });
+
     it('moves the initial tab stop off a disabled, non-focusable first item', async () => {
       const { user } = await render(
         <Toolbar.Root>
