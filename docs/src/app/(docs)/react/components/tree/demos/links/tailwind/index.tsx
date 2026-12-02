@@ -108,7 +108,7 @@ export default function ExampleTreeLinks() {
                 </Tree.ItemExpansionTrigger>
                 {/* @highlight-start */}
                 <Tree.Link
-                  href={`#${page.id}`}
+                  href="#"
                   active={page.id === currentPage}
                   onClick={(event) => {
                     event.preventDefault();
