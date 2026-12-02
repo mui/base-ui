@@ -78,7 +78,12 @@ function formatViolation(violation: axe.Result) {
 }
 
 async function expectNoAxeViolations(container: HTMLElement) {
-  const results = await axe.run(container, { resultTypes: ['violations'] });
+  // The focus guards around a tree grid are tabbable but hidden from assistive technology, as
+  // in Base UI popups: they pass focus on as soon as they get it, which axe can't tell.
+  const results = await axe.run(
+    { include: [container], exclude: [['[data-base-ui-focus-guard]']] },
+    { resultTypes: ['violations'] },
+  );
   expect(results.violations.map(formatViolation)).toEqual([]);
 }
 

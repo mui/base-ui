@@ -390,6 +390,20 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts, controls }) =
       },
     );
 
+    it.each([
+      { name: 'Tab', shift: false, destination: 'After' },
+      { name: 'Shift+Tab', shift: true, destination: 'Before' },
+    ])('leaves the tree with $name', async ({ shift, destination }) => {
+      // The rendered rows hold controls, which Tab skips as well.
+      const view = await renderHoldingTree({
+        renderControls: controls ? renderEditControl : undefined,
+      });
+
+      await view.user.tab({ shift });
+
+      expect(getButton(destination)).toHaveFocus();
+    });
+
     it('keeps the selection of the held item when it has a checkbox', async () => {
       const onSelectedItemsChange = vi.fn();
       const view = await renderHoldingTree({

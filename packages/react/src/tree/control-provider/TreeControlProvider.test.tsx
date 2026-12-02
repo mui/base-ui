@@ -2,6 +2,7 @@ import * as React from 'react';
 import * as ReactDOM from 'react-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
+import { activeElement } from '@base-ui/utils/shadowDom';
 import { createRenderer, isJSDOM, waitSingleFrame } from '#test-utils';
 import { Combobox } from '../../combobox';
 import { Dialog } from '../../dialog';
@@ -1062,14 +1063,64 @@ describe('<Tree.ControlProvider />', () => {
       );
     }
 
-    it('walks the controls of the tab stop row, then leaves the tree', async () => {
-      const { user } = await render(<TabTree />);
+    const getButton = (name: string) => screen.getByRole('button', { name });
 
-      expect(screen.getByTestId('tab-edit-music')).toHaveAttribute('tabindex', '-1');
-      expect(screen.getByTestId('tab-action-music')).toHaveAttribute('tabindex', '-1');
+    /** Focuses the last control of the documents row, from where Tab leaves its controls. */
+    function focusLastDocumentsControl() {
+      act(() => screen.getByTestId('tab-action-documents').focus());
+    }
+
+    it('renders focus guards beside the treegrid, hidden from assistive technology', async () => {
+      await render(<TabTree />);
+      const treegrid = screen.getByRole('treegrid');
+
+      for (const guard of [treegrid.previousElementSibling, treegrid.nextElementSibling]) {
+        expect(guard).toHaveAttribute('data-base-ui-focus-guard');
+        expect(guard).toHaveAttribute('aria-hidden', 'true');
+      }
+    });
+
+    it('renders no focus guards around a tree without Tree.ControlProvider', async () => {
+      await render(
+        <React.Fragment>
+          <button type="button">Before</button>
+          <Tree.Root items={ITEMS}>
+            <Tree.List aria-label="Files">
+              {(item: Item) => <Tree.Item itemId={item.id}>{item.label}</Tree.Item>}
+            </Tree.List>
+          </Tree.Root>
+          <button type="button">After</button>
+        </React.Fragment>,
+      );
+      const tree = screen.getByRole('tree');
+
+      expect(tree.previousElementSibling).toBe(getButton('Before'));
+      expect(tree.nextElementSibling).toBe(getButton('After'));
+    });
+
+    it('enters at the row with the tab stop, past the controls of the rows before it', async () => {
+      const { user } = await render(<TabTree />);
+      act(() => screen.getByTestId('tab-row-music').focus());
+      act(() => getButton('Before').focus());
 
       await user.tab();
-      expect(screen.getByRole('button', { name: 'Before' })).toHaveFocus();
+
+      expect(screen.getByTestId('tab-row-music')).toHaveFocus();
+    });
+
+    it('enters at the row with the tab stop with Shift+Tab, past the controls of the rows after it', async () => {
+      const { user } = await render(<TabTree />);
+      act(() => getButton('After').focus());
+
+      await user.tab({ shift: true });
+
+      expect(screen.getByTestId('tab-row-documents')).toHaveFocus();
+    });
+
+    it('walks the controls of the focused row, then leaves the tree', async () => {
+      const { user } = await render(<TabTree />);
+      act(() => getButton('Before').focus());
+
       await user.tab();
       expect(screen.getByTestId('tab-row-documents')).toHaveFocus();
       await user.tab();
@@ -1077,41 +1128,36 @@ describe('<Tree.ControlProvider />', () => {
       await user.tab();
       expect(screen.getByTestId('tab-action-documents')).toHaveFocus();
       await user.tab();
-      expect(screen.getByRole('button', { name: 'After' })).toHaveFocus();
-
-      await user.tab({ shift: true });
-      expect(screen.getByTestId('tab-action-documents')).toHaveFocus();
+      expect(getButton('After')).toHaveFocus();
     });
 
-    it('moves the tab stop controls with the focused row', async () => {
+    it('walks back through the controls of the focused row to the row, then leaves the tree', async () => {
       const { user } = await render(<TabTree />);
+      act(() => screen.getByTestId('tab-action-music').focus());
 
+      await user.tab({ shift: true });
+      expect(screen.getByTestId('tab-edit-music')).toHaveFocus();
+      await user.tab({ shift: true });
+      expect(screen.getByTestId('tab-row-music')).toHaveFocus();
+      await user.tab({ shift: true });
+      expect(getButton('Before')).toHaveFocus();
+    });
+
+    it('walks the controls of the row focus moves to', async () => {
+      const { user } = await render(<TabTree />);
       act(() => screen.getByTestId('tab-row-documents').focus());
       press(screen.getByTestId('tab-row-documents'), 'ArrowDown');
-
-      expect(screen.getByTestId('tab-action-music')).toHaveAttribute('tabindex', '0');
-      expect(screen.getByTestId('tab-action-documents')).toHaveAttribute('tabindex', '-1');
+      expect(screen.getByTestId('tab-row-music')).toHaveFocus();
 
       await user.tab();
       expect(screen.getByTestId('tab-edit-music')).toHaveFocus();
-    });
-
-    it('keeps the tab stop on the last focused row after focus leaves the tree', async () => {
-      const { user } = await render(<TabTree />);
-
-      act(() => screen.getByTestId('tab-action-music').focus());
-      act(() => screen.getByRole('button', { name: 'After' }).focus());
-
-      expect(screen.getByTestId('tab-row-music')).toHaveAttribute('tabindex', '0');
-      expect(screen.getByTestId('tab-row-documents')).toHaveAttribute('tabindex', '-1');
-      expect(screen.getByTestId('tab-action-documents')).toHaveAttribute('tabindex', '-1');
-
-      act(() => screen.getByRole('button', { name: 'Before' }).focus());
-      await user.tab();
+      await user.tab({ shift: true });
       expect(screen.getByTestId('tab-row-music')).toHaveFocus();
+      await user.tab({ shift: true });
+      expect(getButton('Before')).toHaveFocus();
     });
 
-    it('lets a control leave the tab sequence with tabIndex={-1}', async () => {
+    it('skips a control with tabIndex={-1}, and goes on from it once the arrows focus it', async () => {
       const { user } = await render(
         <TabTree>
           <Tree.Control>
@@ -1121,24 +1167,26 @@ describe('<Tree.ControlProvider />', () => {
           </Tree.Control>
         </TabTree>,
       );
-
-      // The first one is in the row with the tab stop.
-      const [documentsOptedOut] = screen.getAllByTestId('opted-out');
-      expect(screen.getByTestId('tab-action-documents')).toHaveAttribute('tabindex', '0');
-      expect(documentsOptedOut).toHaveAttribute('tabindex', '-1');
-
-      act(() => screen.getByTestId('tab-action-documents').focus());
-      await user.tab();
-      expect(screen.getByRole('button', { name: 'After' })).toHaveFocus();
-
-      // The arrows still reach it.
       const action = screen.getByTestId('tab-action-documents');
+      const [optedOut] = screen.getAllByTestId('opted-out');
+
+      focusLastDocumentsControl();
+      await user.tab();
+      expect(getButton('After')).toHaveFocus();
+
       act(() => action.focus());
       press(action, 'ArrowRight');
-      expect(documentsOptedOut).toHaveFocus();
+      expect(optedOut).toHaveFocus();
+      await user.tab({ shift: true });
+      expect(action).toHaveFocus();
+
+      press(action, 'ArrowRight');
+      expect(optedOut).toHaveFocus();
+      await user.tab();
+      expect(getButton('After')).toHaveFocus();
     });
 
-    it('follows the tabIndex the author changes while the row is out of the tab sequence', async () => {
+    it('follows the tabIndex the author changes', async () => {
       function OptOutTree(props: { tabIndex: number }) {
         return (
           <TabTree>
@@ -1152,267 +1200,117 @@ describe('<Tree.ControlProvider />', () => {
       }
 
       const { setProps, user } = await render(<OptOutTree tabIndex={0} />);
-      const musicOptOut = screen.getAllByTestId('opt-out')[1];
-      expect(musicOptOut).toHaveAttribute('tabindex', '-1');
+      focusLastDocumentsControl();
+      await user.tab();
+      expect(screen.getAllByTestId('opt-out')[0]).toHaveFocus();
 
       await setProps({ tabIndex: -1 });
-      await flushMicrotasks();
-      act(() => screen.getByTestId('tab-action-music').focus());
-      expect(musicOptOut).toHaveAttribute('tabindex', '-1');
+      focusLastDocumentsControl();
       await user.tab();
-      expect(screen.getByRole('button', { name: 'After' })).toHaveFocus();
-
-      await setProps({ tabIndex: 0 });
-      await flushMicrotasks();
-      act(() => screen.getByTestId('tab-action-music').focus());
-      await user.tab();
-      expect(musicOptOut).toHaveFocus();
+      expect(getButton('After')).toHaveFocus();
     });
 
-    it.skipIf(isJSDOM)('walks an editable element as the control of its cell', async () => {
+    it('walks the controls added, removed, or hidden after mount', async () => {
+      function DynamicTree(props: { extra: 'none' | 'shown' | 'hidden' }) {
+        return (
+          <TabTree>
+            {props.extra === 'none' ? null : (
+              <Tree.Control hidden={props.extra === 'hidden'}>
+                <button type="button" data-testid="extra">
+                  Extra
+                </button>
+              </Tree.Control>
+            )}
+          </TabTree>
+        );
+      }
+
+      const { setProps, user } = await render(<DynamicTree extra="none" />);
+      focusLastDocumentsControl();
+      await user.tab();
+      expect(getButton('After')).toHaveFocus();
+
+      await setProps({ extra: 'shown' });
+      focusLastDocumentsControl();
+      await user.tab();
+      expect(screen.getAllByTestId('extra')[0]).toHaveFocus();
+
+      await setProps({ extra: 'hidden' });
+      focusLastDocumentsControl();
+      await user.tab();
+      expect(getButton('After')).toHaveFocus();
+
+      await setProps({ extra: 'none' });
+      focusLastDocumentsControl();
+      await user.tab();
+      expect(getButton('After')).toHaveFocus();
+    });
+
+    it('skips a link once it loses its href', async () => {
+      function LinkTree(props: { loaded: boolean }) {
+        return (
+          <TabTree>
+            <Tree.Control>
+              <a href={props.loaded ? '#open' : undefined} data-testid="open">
+                Open
+              </a>
+            </Tree.Control>
+          </TabTree>
+        );
+      }
+
+      const { setProps, user } = await render(<LinkTree loaded />);
+      focusLastDocumentsControl();
+      await user.tab();
+      expect(screen.getAllByTestId('open')[0]).toHaveFocus();
+
+      // A link without `href` can't take focus, which the cell warns about.
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      await setProps({ loaded: false });
+      focusLastDocumentsControl();
+      await user.tab();
+      expect(getButton('After')).toHaveFocus();
+    });
+
+    it('walks a control inside an open shadow root that enters the tab order after mount', async () => {
+      function ShadowButton() {
+        const setHost = React.useCallback((host: HTMLSpanElement | null) => {
+          if (host == null || host.shadowRoot != null) {
+            return;
+          }
+          const button = host.ownerDocument.createElement('button');
+          button.tabIndex = -1;
+          button.textContent = 'Shadow';
+          host.attachShadow({ mode: 'open' }).append(button);
+        }, []);
+        return <span ref={setHost} data-testid="shadow-host" />;
+      }
+
       const { user } = await render(
         <TabTree>
           <Tree.Control>
-            <div contentEditable aria-label="Note" data-testid="note" />
+            <ShadowButton />
           </Tree.Control>
         </TabTree>,
       );
-
-      // The first one is in the row with the tab stop.
-      const [documentsNote, musicNote] = screen.getAllByTestId('note');
-      expect(documentsNote).toHaveAttribute('tabindex', '0');
-      expect(musicNote).toHaveAttribute('tabindex', '-1');
-
-      act(() => screen.getByTestId('tab-action-documents').focus());
+      const shadowButton = screen
+        .getAllByTestId('shadow-host')[0]
+        .shadowRoot!.querySelector('button')!;
+      focusLastDocumentsControl();
       await user.tab();
-      expect(documentsNote).toHaveFocus();
+      expect(getButton('After')).toHaveFocus();
+
+      act(() => shadowButton.removeAttribute('tabindex'));
+      focusLastDocumentsControl();
       await user.tab();
-      expect(screen.getByRole('button', { name: 'After' })).toHaveFocus();
+
+      expect(activeElement(document)).toBe(shadowButton);
+      await user.tab();
+      expect(getButton('After')).toHaveFocus();
     });
 
-    it('updates controls added after mount', async () => {
-      function DynamicControls() {
-        const [showAction, setShowAction] = React.useState(false);
-        return (
-          <React.Fragment>
-            <button type="button" onClick={() => setShowAction(true)}>
-              Add action
-            </button>
-            <Tree.ControlProvider>
-              <Tree.Root items={ITEMS}>
-                <Tree.List aria-label="Files">
-                  {(item: Item) => (
-                    <Tree.Item itemId={item.id} data-testid={`dynamic-row-${item.id}`}>
-                      <Tree.Summary>{item.label}</Tree.Summary>
-                      {showAction && item.id === 'music' ? (
-                        <Tree.Control>
-                          <button type="button" data-testid="dynamic-action">
-                            Info
-                          </button>
-                        </Tree.Control>
-                      ) : null}
-                    </Tree.Item>
-                  )}
-                </Tree.List>
-              </Tree.Root>
-            </Tree.ControlProvider>
-          </React.Fragment>
-        );
-      }
-
-      await render(<DynamicControls />);
-      fireEvent.click(screen.getByRole('button', { name: 'Add action' }));
-      const action = screen.getByTestId('dynamic-action');
-      expect(action).toHaveAttribute('tabindex', '-1');
-
-      const row = screen.getByTestId('dynamic-row-music');
-      act(() => row.focus());
-      expect(action).toHaveAttribute('tabindex', '0');
-      press(row, 'ArrowRight');
-      press(row.querySelector('[role="rowheader"]')!, 'ArrowRight');
-      expect(action).toHaveFocus();
-    });
-
-    it('updates a control that swaps its element', async () => {
-      function SwapTree() {
-        const [link, setLink] = React.useState(false);
-        return (
-          <React.Fragment>
-            <button type="button" onClick={() => setLink(true)}>
-              Swap
-            </button>
-            <Tree.ControlProvider>
-              <Tree.Root items={FLAT_ITEMS}>
-                <Tree.List aria-label="Files">
-                  {(item: Item) => (
-                    <Tree.Item itemId={item.id}>
-                      <Tree.Summary>{item.label}</Tree.Summary>
-                      <Tree.Control>
-                        {link ? (
-                          <a href={`#${item.id}`} data-testid={`control-${item.id}`}>
-                            Open
-                          </a>
-                        ) : (
-                          <button type="button" data-testid={`control-${item.id}`}>
-                            Open
-                          </button>
-                        )}
-                      </Tree.Control>
-                    </Tree.Item>
-                  )}
-                </Tree.List>
-              </Tree.Root>
-            </Tree.ControlProvider>
-          </React.Fragment>
-        );
-      }
-
-      await render(<SwapTree />);
-      expect(screen.getByTestId('control-music')).toHaveAttribute('tabindex', '-1');
-
-      fireEvent.click(screen.getByRole('button', { name: 'Swap' }));
-      await flushMicrotasks();
-
-      expect(screen.getByTestId('control-music').localName).toBe('a');
-      expect(screen.getByTestId('control-music')).toHaveAttribute('tabindex', '-1');
-      expect(screen.getByTestId('control-documents')).toHaveAttribute('tabindex', '0');
-    });
-
-    it('updates a control that swaps its element inside an open shadow root', async () => {
-      function ShadowButton(props: { testId: string }) {
-        const setHost = React.useCallback(
-          (host: HTMLSpanElement | null) => {
-            if (host == null || host.shadowRoot != null) {
-              return;
-            }
-            const button = host.ownerDocument.createElement('button');
-            button.dataset.testid = props.testId;
-            host.attachShadow({ mode: 'open' }).append(button);
-          },
-          [props.testId],
-        );
-        return <span ref={setHost} />;
-      }
-
-      await render(
-        <Tree.ControlProvider>
-          <Tree.Root items={FLAT_ITEMS}>
-            <Tree.List aria-label="Files">
-              {(item: Item) => (
-                <Tree.Item itemId={item.id}>
-                  <Tree.Summary>{item.label}</Tree.Summary>
-                  <Tree.Control>
-                    <ShadowButton testId={`shadow-${item.id}`} />
-                  </Tree.Control>
-                </Tree.Item>
-              )}
-            </Tree.List>
-          </Tree.Root>
-        </Tree.ControlProvider>,
-      );
-
-      const host = Array.from(document.querySelectorAll('span')).find(
-        (element) => element.shadowRoot?.querySelector('[data-testid="shadow-music"]') != null,
-      )!;
-      const initial = host.shadowRoot!.querySelector('button')!;
-      expect(initial).toHaveAttribute('tabindex', '-1');
-
-      const replacement = document.createElement('a');
-      replacement.href = '#music';
-      act(() => initial.replaceWith(replacement));
-      await flushMicrotasks();
-
-      expect(replacement).toHaveAttribute('tabindex', '-1');
-    });
-
-    it('updates a link that gets its href after mount', async () => {
-      function LoadingLinks() {
-        const [loaded, setLoaded] = React.useState(false);
-        return (
-          <React.Fragment>
-            <button type="button" onClick={() => setLoaded(true)}>
-              Load
-            </button>
-            <Tree.ControlProvider>
-              <Tree.Root items={FLAT_ITEMS}>
-                <Tree.List aria-label="Files">
-                  {(item: Item) => (
-                    <Tree.Item itemId={item.id}>
-                      <Tree.Summary>{item.label}</Tree.Summary>
-                      <Tree.Control>
-                        <a
-                          href={loaded ? `#${item.id}` : undefined}
-                          data-testid={`link-${item.id}`}
-                        >
-                          Open
-                        </a>
-                      </Tree.Control>
-                    </Tree.Item>
-                  )}
-                </Tree.List>
-              </Tree.Root>
-            </Tree.ControlProvider>
-          </React.Fragment>
-        );
-      }
-
-      // A link without `href` can't take focus, which the cell warns about until it loads.
-      vi.spyOn(console, 'warn').mockImplementation(() => {});
-      await render(<LoadingLinks />);
-      expect(screen.getByTestId('link-music')).not.toHaveAttribute('tabindex');
-
-      fireEvent.click(screen.getByRole('button', { name: 'Load' }));
-      await flushMicrotasks();
-
-      expect(screen.getByTestId('link-music')).toHaveAttribute('tabindex', '-1');
-      expect(screen.getByTestId('link-documents')).toHaveAttribute('tabindex', '0');
-    });
-
-    it('drops the tabindex it gave a link that loses its href', async () => {
-      function UnloadingLinks() {
-        const [loaded, setLoaded] = React.useState(true);
-        return (
-          <React.Fragment>
-            <button type="button" onClick={() => setLoaded(false)}>
-              Unload
-            </button>
-            <Tree.ControlProvider>
-              <Tree.Root items={FLAT_ITEMS}>
-                <Tree.List aria-label="Files">
-                  {(item: Item) => (
-                    <Tree.Item itemId={item.id}>
-                      <Tree.Summary>{item.label}</Tree.Summary>
-                      <Tree.Control>
-                        <a
-                          href={loaded ? `#${item.id}` : undefined}
-                          data-testid={`link-${item.id}`}
-                        >
-                          Open
-                        </a>
-                      </Tree.Control>
-                    </Tree.Item>
-                  )}
-                </Tree.List>
-              </Tree.Root>
-            </Tree.ControlProvider>
-          </React.Fragment>
-        );
-      }
-
-      await render(<UnloadingLinks />);
-      expect(screen.getByTestId('link-documents')).toHaveAttribute('tabindex', '0');
-      expect(screen.getByTestId('link-music')).toHaveAttribute('tabindex', '-1');
-
-      fireEvent.click(screen.getByRole('button', { name: 'Unload' }));
-      await flushMicrotasks();
-
-      expect(screen.getByTestId('link-documents')).not.toHaveAttribute('tabindex');
-      expect(screen.getByTestId('link-music')).not.toHaveAttribute('tabindex');
-    });
-
-    it('updates a control assigned to a slot after mount', async () => {
-      function SlottedControl() {
-        const [slot, setSlot] = React.useState('other');
+    it('walks a control once it is assigned to a slot', async () => {
+      function SlottedControl(props: { slot: string }) {
         const setHost = React.useCallback((host: HTMLSpanElement | null) => {
           if (host == null || host.shadowRoot != null) {
             return;
@@ -1422,43 +1320,69 @@ describe('<Tree.ControlProvider />', () => {
           host.attachShadow({ mode: 'open' }).append(slotElement);
         }, []);
         return (
-          <React.Fragment>
-            <button type="button" onClick={() => setSlot('control')}>
-              Assign
-            </button>
-            <Tree.ControlProvider>
-              <Tree.Root items={FLAT_ITEMS}>
-                <Tree.List aria-label="Files">
-                  {(item: Item) => (
-                    <Tree.Item itemId={item.id}>
-                      <Tree.Summary>{item.label}</Tree.Summary>
-                      <Tree.Control>
-                        <span ref={setHost}>
-                          <button type="button" slot={slot} data-testid={`slotted-${item.id}`}>
-                            Open
-                          </button>
-                        </span>
-                      </Tree.Control>
-                    </Tree.Item>
-                  )}
-                </Tree.List>
-              </Tree.Root>
-            </Tree.ControlProvider>
-          </React.Fragment>
+          <TabTree>
+            <Tree.Control>
+              <span ref={setHost}>
+                <button type="button" slot={props.slot} data-testid="slotted">
+                  Open
+                </button>
+              </span>
+            </Tree.Control>
+          </TabTree>
         );
       }
 
       // Until it's assigned, the button isn't rendered, which the cell warns about.
       vi.spyOn(console, 'warn').mockImplementation(() => {});
-      await render(<SlottedControl />);
-      expect(screen.getByTestId('slotted-music')).not.toHaveAttribute('tabindex');
+      const { setProps, user } = await render(<SlottedControl slot="other" />);
+      focusLastDocumentsControl();
+      await user.tab();
+      expect(getButton('After')).toHaveFocus();
 
-      fireEvent.click(screen.getByRole('button', { name: 'Assign' }));
-      await flushMicrotasks();
-
-      expect(screen.getByTestId('slotted-music')).toHaveAttribute('tabindex', '-1');
-      expect(screen.getByTestId('slotted-documents')).toHaveAttribute('tabindex', '0');
+      await setProps({ slot: 'control' });
+      focusLastDocumentsControl();
+      await user.tab();
+      expect(screen.getAllByTestId('slotted')[0]).toHaveFocus();
     });
+
+    it.skipIf(isJSDOM)(
+      'walks an editable element while it is editable and in the tab order',
+      async () => {
+        function NoteTree(props: { editable: boolean; tabIndex?: number }) {
+          return (
+            <TabTree>
+              <Tree.Control>
+                <div
+                  contentEditable={props.editable}
+                  tabIndex={props.tabIndex}
+                  aria-label="Note"
+                  data-testid="note"
+                />
+              </Tree.Control>
+            </TabTree>
+          );
+        }
+
+        const { setProps, user } = await render(<NoteTree editable />);
+        focusLastDocumentsControl();
+        await user.tab();
+        expect(screen.getAllByTestId('note')[0]).toHaveFocus();
+        await user.tab();
+        expect(getButton('After')).toHaveFocus();
+
+        await setProps({ tabIndex: -1 });
+        focusLastDocumentsControl();
+        await user.tab();
+        expect(getButton('After')).toHaveFocus();
+
+        // A cell whose element can't take focus warns.
+        vi.spyOn(console, 'warn').mockImplementation(() => {});
+        await setProps({ editable: false, tabIndex: undefined });
+        focusLastDocumentsControl();
+        await user.tab();
+        expect(getButton('After')).toHaveFocus();
+      },
+    );
 
     it('walks a Switch, a Select trigger and a Combobox input with Tab, and moves between them with the arrows', async () => {
       const { user } = await render(
@@ -1507,17 +1431,6 @@ describe('<Tree.ControlProvider />', () => {
       const sync = screen.getByRole('switch', { name: 'Sync Documents' });
       const status = screen.getByRole('combobox', { name: 'Status of Documents' });
       const owner = screen.getByRole('combobox', { name: 'Owner of Documents' });
-      for (const name of ['Sync Music']) {
-        expect(screen.getByRole('switch', { name })).toHaveAttribute('tabindex', '-1');
-      }
-      expect(screen.getByRole('combobox', { name: 'Status of Music' })).toHaveAttribute(
-        'tabindex',
-        '-1',
-      );
-      expect(screen.getByRole('combobox', { name: 'Owner of Music' })).toHaveAttribute(
-        'tabindex',
-        '-1',
-      );
 
       act(() => screen.getByTestId('row-documents').focus());
       await user.tab();
@@ -1526,6 +1439,7 @@ describe('<Tree.ControlProvider />', () => {
       expect(status).toHaveFocus();
       await user.tab();
       expect(owner).toHaveFocus();
+      // The combobox keeps its trigger out of the tab order.
       await user.tab();
       expect(screen.getByRole('button', { name: 'After' })).toHaveFocus();
 
@@ -1538,16 +1452,12 @@ describe('<Tree.ControlProvider />', () => {
       press(owner, 'ArrowLeft');
       expect(status).toHaveFocus();
 
-      // Down from the switch moves to the switch of the next row, which takes the tab stop.
+      // Down from the switch moves to the switch of the next row, whose controls Tab walks.
       act(() => sync.focus());
       press(sync, 'ArrowDown');
       expect(screen.getByRole('switch', { name: 'Sync Music' })).toHaveFocus();
-      expect(screen.getByRole('switch', { name: 'Sync Music' })).toHaveAttribute('tabindex', '0');
-      expect(sync).toHaveAttribute('tabindex', '-1');
-      // The combobox took its trigger out of the tab order after it mounted.
-      for (const trigger of screen.getAllByRole('button', { name: 'Open owners' })) {
-        expect(trigger).toHaveAttribute('tabindex', '-1');
-      }
+      await user.tab();
+      expect(screen.getByRole('combobox', { name: 'Status of Music' })).toHaveFocus();
     });
 
     it.skipIf(isJSDOM)('moves Tab from a popup to the next control of its row', async () => {
@@ -1597,19 +1507,12 @@ describe('<Tree.ControlProvider />', () => {
   });
 
   describe('disabled state', () => {
-    it.each([
-      { source: 'tree', disabled: true, items: FLAT_ITEMS },
-      {
-        source: 'item',
-        disabled: false,
-        items: [{ ...FLAT_ITEMS[0], disabled: true }, FLAT_ITEMS[1]],
-      },
-    ])(
-      'takes the controls out of the tab order while the $source is disabled',
-      async ({ disabled, items }) => {
-        await render(
+    function DisabledTree(props: { disabled: boolean; items: TreeDefaultItem[] }) {
+      return (
+        <React.Fragment>
+          <button type="button">Before</button>
           <Tree.ControlProvider>
-            <Tree.Root items={items} disabled={disabled} itemFocusableWhenDisabled>
+            <Tree.Root items={props.items} disabled={props.disabled} itemFocusableWhenDisabled>
               <Tree.List>
                 {(item: TreeDefaultItem) => (
                   <Tree.Item itemId={item.id} data-testid={`row-${item.id}`}>
@@ -1623,15 +1526,38 @@ describe('<Tree.ControlProvider />', () => {
                 )}
               </Tree.List>
             </Tree.Root>
-          </Tree.ControlProvider>,
-        );
+          </Tree.ControlProvider>
+          <button type="button">After</button>
+        </React.Fragment>
+      );
+    }
 
-        expect(screen.getByTestId('cell-documents')).toHaveAttribute('data-disabled');
-        expect(screen.getByTestId('action-documents')).toHaveAttribute('tabindex', '-1');
-      },
-    );
+    it('leaves the controls of a disabled item out of the tab sequence', async () => {
+      const { user } = await render(
+        <DisabledTree
+          disabled={false}
+          items={[{ ...FLAT_ITEMS[0], disabled: true }, FLAT_ITEMS[1]]}
+        />,
+      );
+      expect(screen.getByTestId('cell-documents')).toHaveAttribute('data-disabled');
+      act(() => screen.getByTestId('row-documents').focus());
+
+      await user.tab();
+
+      expect(screen.getByRole('button', { name: 'After' })).toHaveFocus();
+    });
+
+    it('leaves a disabled tree out of the tab sequence', async () => {
+      const { user } = await render(<DisabledTree disabled items={FLAT_ITEMS} />);
+      expect(screen.getByTestId('cell-documents')).toHaveAttribute('data-disabled');
+      act(() => screen.getByRole('button', { name: 'Before' }).focus());
+
+      await user.tab();
+      expect(screen.getByRole('button', { name: 'After' })).toHaveFocus();
+      await user.tab({ shift: true });
+      expect(screen.getByRole('button', { name: 'Before' })).toHaveFocus();
+    });
   });
-
   describe('presses', () => {
     it('ignores presses and focus in content a row portals elsewhere', async () => {
       const onItemHighlighted = vi.fn();
@@ -1886,6 +1812,43 @@ describe('<Tree.ControlProvider />', () => {
         expect(screen.getByTestId(expected)).toHaveFocus();
       },
     );
+
+    it('moves focus to the control that replaces a focused control inside an open shadow root', async () => {
+      function ShadowButton() {
+        const setHost = React.useCallback((host: HTMLSpanElement | null) => {
+          if (host == null || host.shadowRoot != null) {
+            return;
+          }
+          const button = host.ownerDocument.createElement('button');
+          button.textContent = 'Swap';
+          host.attachShadow({ mode: 'open' }).append(button);
+        }, []);
+        return <span ref={setHost} data-testid="shadow-host" />;
+      }
+
+      await render(
+        <SingleRowTree>
+          <Tree.Control>
+            <ShadowButton />
+          </Tree.Control>
+        </SingleRowTree>,
+      );
+      const button = screen.getByTestId('shadow-host').shadowRoot!.querySelector('button')!;
+      act(() => button.focus());
+      expect(activeElement(document)).toBe(button);
+
+      const replacement = document.createElement('a');
+      replacement.href = '#retry';
+      replacement.textContent = 'Retry now';
+      act(() => button.replaceWith(replacement));
+      await flushMicrotasks();
+      // The focus the recovery frame moves updates the tree.
+      await act(async () => {
+        await waitSingleFrame();
+      });
+
+      expect(activeElement(document)).toBe(replacement);
+    });
 
     it('leaves focus where it moved before the recovery frame', async () => {
       function RetryTree() {

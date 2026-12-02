@@ -22,7 +22,7 @@ export const TreeLink = fastComponentRef(function TreeLink(
   componentProps: TreeLink.Props,
   forwardedRef: React.ForwardedRef<HTMLAnchorElement>,
 ) {
-  const { className, render, style, tabIndex, active = false, ...elementProps } = componentProps;
+  const { className, render, style, active = false, ...elementProps } = componentProps;
 
   const store = useTreeRootContext();
   assertControlProvider(store, 'Link');
@@ -38,8 +38,6 @@ export const TreeLink = fastComponentRef(function TreeLink(
   const itemId = useTreeItemContext();
   const grid = store.grid;
   const disabled = store.useState('isItemDisabled', itemId);
-  // While the item holds the tab stop, Tab walks its link and controls.
-  const tabbable = store.useState('isItemDefaultFocusable', itemId) && !disabled;
 
   // The row takes focus instead of the link, so it reports the current page too.
   useActiveLink(store, itemId, active);
@@ -59,7 +57,6 @@ export const TreeLink = fastComponentRef(function TreeLink(
       {
         'aria-current': active ? 'page' : undefined,
         'aria-disabled': disabled || undefined,
-        tabIndex: tabIndex ?? (tabbable ? 0 : -1),
       },
       elementProps,
       disabled ? getDisabledLinkProps : EMPTY_OBJECT,

@@ -26,6 +26,7 @@ export const TreeList = React.forwardRef(function TreeList(
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
   const { children, className, render, style, ...elementProps } = componentProps;
+  const store = useTreeRootContext();
   const { rootProps, rootRef, state } = useTreeRootProps(componentProps);
   const renderFunction = typeof children === 'function';
 
@@ -40,7 +41,7 @@ export const TreeList = React.forwardRef(function TreeList(
     useUnrenderedItemsCheck(listRef, !renderFunction);
   }
 
-  return useRenderElement('div', componentProps, {
+  const element = useRenderElement('div', componentProps, {
     state,
     ref: [forwardedRef, rootRef, listRef],
     props: [
@@ -49,6 +50,10 @@ export const TreeList = React.forwardRef(function TreeList(
       elementProps,
     ],
   });
+
+  const grid = store.grid;
+  // Tab enters the grid at its tab stop through the guards, whatever controls other rows hold.
+  return grid == null ? element : <grid.FocusGuards grid={grid}>{element}</grid.FocusGuards>;
 });
 
 export interface TreeListState {

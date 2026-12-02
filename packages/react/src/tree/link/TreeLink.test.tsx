@@ -61,6 +61,7 @@ function Example(props: {
           </Tree.List>
         </Tree.Root>
       </Tree.ControlProvider>
+      <button type="button">After</button>
     </React.Fragment>
   );
 }
@@ -98,18 +99,25 @@ describe('<Tree.Link />', () => {
     expect(screen.getByTestId('intro')).toHaveAttribute('tabindex', '-1');
   });
 
-  it('walks the link and the controls of the row with the tab stop with Tab', async () => {
-    const { user } = await render(<Example controls />);
-    expect(screen.getByRole('link', { name: 'About' })).toHaveAttribute('tabindex', '-1');
-    expect(screen.getByRole('button', { name: 'Add to About' })).toHaveAttribute('tabindex', '-1');
+  it('walks the link and the controls of the row with the tab stop with Tab, past the other rows', async () => {
+    const { user } = await render(<Example controls current="intro" />);
+    const before = screen.getByRole('button', { name: 'Before' });
+    const after = screen.getByRole('button', { name: 'After' });
+    act(() => before.focus());
 
-    act(() => screen.getByRole('button', { name: 'Before' }).focus());
     await user.tab();
-    expect(screen.getByTestId('docs')).toHaveFocus();
+    expect(screen.getByTestId('intro')).toHaveFocus();
     await user.tab();
-    expect(screen.getByRole('link', { name: 'Docs' })).toHaveFocus();
+    expect(screen.getByRole('link', { name: 'Intro' })).toHaveFocus();
     await user.tab();
-    expect(screen.getByRole('button', { name: 'Add to Docs' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Add to Intro' })).toHaveFocus();
+    await user.tab();
+    expect(after).toHaveFocus();
+
+    await user.tab({ shift: true });
+    expect(screen.getByTestId('intro')).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(before).toHaveFocus();
   });
 
   it('moves through the link, then the controls, with the arrow keys', async () => {
@@ -272,7 +280,6 @@ describe('<Tree.Link />', () => {
     const link = screen.getByRole('link', { name: 'Intro' });
     expect(link).toHaveAttribute('aria-disabled', 'true');
     expect(link).toHaveAttribute('data-disabled', '');
-    expect(link).toHaveAttribute('tabindex', '-1');
 
     const click = fireEvent.click(link);
     expect(click).toBe(false);

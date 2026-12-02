@@ -175,7 +175,7 @@ Use the `controlKeys` prop of `<Tree.Control>` to change which keys its control 
 </Tree.Control>
 ```
 
-The control is the first element of the cell that can take focus and is in the tab order. Its other elements, such as the inner buttons of a combobox, keep their own keys. A control that leaves the tab order with `tabIndex={-1}` stays out of it, and the arrow keys still reach it.
+The control is the first element of the cell that can take focus and is in the tab order. Its other elements, such as the inner buttons of a combobox, keep their own keys. Leave the controls of every item in the tab order: <kbd>Tab</kbd> only walks those of the focused item. A control that leaves the tab order with `tabIndex={-1}` stays out of it, and the arrow keys still reach it.
 
 ## Examples
 

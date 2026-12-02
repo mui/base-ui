@@ -1170,7 +1170,11 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
         return;
       }
       const target = getTarget(event.nativeEvent);
-      if (!isElement(target) || this.handleExpansionAction(event, target)) {
+      if (
+        !isElement(target) ||
+        this.handleExpansionAction(event, target) ||
+        this.store.grid?.handleTabKeyDown(event, target)
+      ) {
         return;
       }
       // The list holds focus for a row that isn't rendered, so it takes the row's keys.

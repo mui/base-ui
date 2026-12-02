@@ -6,7 +6,7 @@ import { activeElement, contains, getTarget } from '@base-ui/utils/shadowDom';
 import { AnimationFrame } from '@base-ui/utils/useAnimationFrame';
 import { warn } from '@base-ui/utils/warn';
 import { isElement, isHTMLElement, isShadowRoot } from '@floating-ui/utils/dom';
-import type { TreeDefaultItem, TreeItemId, TreeMultiple, TreeState } from '../../store/types';
+import type { TreeDefaultItem, TreeItemId, TreeMultiple } from '../../store/types';
 import type { TreeStore } from '../../store/TreeStore';
 import { selectors } from '../../store/selectors';
 import {
@@ -15,16 +15,19 @@ import {
   sortInComposedOrder,
 } from '../../utils/focusability';
 import { getItemIdKey } from '../../utils/itemIdKey';
+import { isImeKeyDown } from '../../../internals/isImeKeyDown';
 import { createAttribute } from '../../../utils/popups/createAttribute';
 import {
   getComposedParentElement,
   getFocusableCandidates,
+  getTabbableNearElement,
   getTabIndex,
-  isNativelyFocusable,
+  tabbable,
 } from '../../../utils/popups/focus/tabbable';
 import type { TreeControlKeys } from '../../control/TreeControl';
 import { getCellKeyIntent, isCellKey } from '../utils/getCellKeyIntent';
 import { getDefaultControlKeys } from '../utils/getDefaultControlKeys';
+import { TreeGridFocusGuards } from '../TreeGridFocusGuards';
 
 /** A cell of a row: its `Tree.Summary`, or one of its `Tree.Control` parts. */
 interface Cell {
@@ -53,26 +56,8 @@ const EMPTY_LAYOUT: RowLayout = { cells: [], stops: [] };
 
 const FOCUS_GUARD_ATTRIBUTE = createAttribute('focus-guard');
 
-// What changes which element of a cell is its control, such as a link that gets its `href`, or
-// a button assigned to a slot.
-const CELL_OBSERVER_OPTIONS: MutationObserverInit = {
-  childList: true,
-  subtree: true,
-  attributes: true,
-  attributeFilter: [
-    'tabindex',
-    'disabled',
-    'hidden',
-    'inert',
-    'href',
-    'type',
-    'contenteditable',
-    'controls',
-    'aria-hidden',
-    'slot',
-    'name',
-  ],
-};
+// A control swapped while it has focus leaves its cell, or the shadow root it's in.
+const FOCUSED_CELL_OBSERVER_OPTIONS: MutationObserverInit = { childList: true, subtree: true };
 
 /**
  * Whether a horizontal arrow moves the caret of a text field instead of leaving
@@ -96,12 +81,6 @@ function keepsHorizontalArrow(element: Element, key: string): boolean {
   const isRtl = ownerWindow(element).getComputedStyle(element).direction === 'rtl';
   const forward = key === (isRtl ? 'ArrowLeft' : 'ArrowRight');
   return forward ? selectionStart < value.length : selectionStart > 0;
-}
-
-/** The item whose controls Tab walks: the tab stop, unless it's disabled. */
-function selectTabbableRow(state: TreeState): TreeItemId | null {
-  const itemId = selectors.tabbableItemId(state);
-  return itemId != null && !selectors.isItemDisabled(state, itemId) ? itemId : null;
 }
 
 /**
@@ -128,32 +107,17 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
   /** The number of rows with each number of cells. Index 0, never counted, is the floor. */
   private rowsByCellCount: number[] = [0];
 
-  /**
-   * The `tabindex` the author gave a control before the grid wrote over it, so a control
-   * the author took out of the tab order with `tabIndex={-1}` stays out.
-   */
-  private authoredTabIndexes = new WeakMap<Element, number>();
-
-  /** The controls whose `tabindex` only the grid wrote, as their author gave them none. */
-  private injectedTabIndexes = new WeakSet<Element>();
-
-  /** Watches the `Tree.Control` cells for controls that change. */
-  private cellObserver: MutationObserver | null = null;
-
   /** The element of a `Tree.Control` cell that has focus, and its cell. */
   private focusedControl: { cell: Cell; element: Element } | null = null;
 
+  /** Watches the cell of `focusedControl`, so focus lost with its control comes back. */
+  private focusedCellObserver: MutationObserver | null = null;
+
+  /** Whether the grid itself moves focus to a guard, which the guard then leaves to the browser. */
+  private passingGuard = false;
+
   constructor(store: TreeStore<TreeMultiple | undefined, TItem>) {
     this.store = store;
-    // Tab walks the controls of the row with the tab stop, and skips the others.
-    void store.observe(selectTabbableRow, (next, previous) => {
-      if (previous != null) {
-        this.syncRowTabIndexes(previous);
-      }
-      if (next != null) {
-        this.syncRowTabIndexes(next);
-      }
-    });
   }
 
   /**
@@ -173,8 +137,6 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
     this.updateCellCount(itemCells.size - 1, itemCells.size);
     let warningFrame: number | undefined;
     if (kind === 'control') {
-      this.observeCell(element);
-      this.syncTabIndexes(cell);
       if (process.env.NODE_ENV !== 'production') {
         // Once the control settled: a widget can update its elements after it mounts, such
         // as a combobox trigger that leaves the tab order once its input mounts.
@@ -193,7 +155,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
       }
       this.updateCellCount(count, itemCells.size);
       if (this.focusedControl?.cell === cell) {
-        this.focusedControl = null;
+        this.unwatchFocusedControl();
       }
       this.recoverFocusFrom(itemId, element);
     };
@@ -290,7 +252,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
   private warnAboutControls(cell: HTMLElement) {
     const elements = getCellElements(cell);
     // Natively disabled controls count: they can't take focus, but they're still the control.
-    const controls = elements.filter((element) => this.getAuthoredTabIndex(element) >= 0).length;
+    const controls = elements.filter((element) => getTabIndex(element) >= 0).length;
     // An empty cell keeps the columns of its row aligned with the other rows.
     const empty = cell.childElementCount === 0 && (cell.textContent ?? '').trim() === '';
     if (elements.length === 0 && !empty) {
@@ -309,30 +271,20 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
   }
 
   // ---------------------------------------------------------------------------
-  // Controls and their tab order
+  // Controls
   // ---------------------------------------------------------------------------
 
-  /** The `tabindex` the author gave an element, from before the grid wrote over it. */
-  private getAuthoredTabIndex(element: HTMLElement): number {
-    const authored = this.authoredTabIndexes.get(element);
-    if (authored !== undefined) {
-      return authored;
-    }
-    // Browsers report `-1` for an editable element without a `tabindex`, yet tab to it.
-    return element.hasAttribute('tabindex') ? element.tabIndex : getTabIndex(element);
-  }
-
   /**
-   * The control of a `Tree.Control` cell: the first element that can take focus and that its
-   * author left in the tab order, which skips hidden inputs and the inner elements of widgets
-   * such as a combobox. Else the first element that can take focus. A wrapper between the
-   * cell and its row can hide it too.
+   * The control of a `Tree.Control` cell: the first element that can take focus and is in
+   * the tab order, which skips hidden inputs and the inner elements of widgets such as a
+   * combobox. Else the first element that can take focus. A wrapper between the cell and
+   * its row can hide it too.
    */
   private getControl(cell: HTMLElement, itemElement: HTMLElement): HTMLElement | null {
     let fallback: HTMLElement | null = null;
     for (const element of getCellElements(cell)) {
       if (isControlFocusable(element, itemElement)) {
-        if (this.getAuthoredTabIndex(element) >= 0) {
+        if (getTabIndex(element) >= 0) {
           return element;
         }
         fallback ??= element;
@@ -342,99 +294,30 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
   }
 
   /**
-   * Puts the controls of a cell in the tab order while their row holds the tab stop, so Tab
-   * walks them, and takes them out otherwise.
+   * Tracks focus moving into a `Tree.Control` cell: a control can swap its element without
+   * its cell rendering again, such as a retry button replaced by a spinner, and the focus it
+   * had then goes to what replaced it.
    */
-  private syncTabIndexes(cell: Cell) {
-    // Every control cell is observed before it syncs.
-    const observer = this.cellObserver!;
-    // The changes queued so far go first, as the records of the writes below are dropped.
-    const records = observer.takeRecords();
-    if (records.length > 0) {
-      this.handleCellMutations(records);
-    }
-    // Controls can live in open shadow roots, whose changes the cell's observation misses.
-    for (const root of getShadowRoots(cell.element)) {
-      observer.observe(root, CELL_OBSERVER_OPTIONS);
-    }
-    const value = selectTabbableRow(this.store.state) === cell.itemId ? '0' : '-1';
-    for (const element of getCellElements(cell.element)) {
-      // Only the grid's `tabindex` keeps it focusable, such as a link that lost its `href`.
-      if (this.injectedTabIndexes.has(element) && !isNativelyFocusable(element)) {
-        this.injectedTabIndexes.delete(element);
-        this.authoredTabIndexes.delete(element);
-        element.removeAttribute('tabindex');
-      } else if (element.getAttribute('tabindex') !== value) {
-        const authored = this.getAuthoredTabIndex(element);
-        if (authored >= 0) {
-          if (!element.hasAttribute('tabindex')) {
-            this.injectedTabIndexes.add(element);
-          }
-          this.authoredTabIndexes.set(element, authored);
-          element.setAttribute('tabindex', value);
-        }
-      }
-    }
-    // So every `tabindex` record the observer reports is a write of the author.
-    observer.takeRecords();
-  }
-
-  private syncRowTabIndexes(itemId: TreeItemId) {
-    for (const cell of this.cells.get(getItemIdKey(itemId)) ?? EMPTY_ARRAY) {
-      if (cell.kind === 'control') {
-        this.syncTabIndexes(cell);
-      }
-    }
-  }
-
-  private observeCell(element: HTMLElement) {
-    this.cellObserver ??= new (ownerWindow(element).MutationObserver)(this.handleCellMutations);
-    this.cellObserver.observe(element, CELL_OBSERVER_OPTIONS);
-  }
-
-  /**
-   * A control can swap its element without its cell rendering again, such as a retry
-   * button replaced by a spinner, so its tab order follows, and focus it had goes to
-   * what replaced it.
-   */
-  private handleCellMutations = (records: MutationRecord[]) => {
-    const changed = new Set<Cell>();
-    for (const record of records) {
-      if (record.attributeName === 'tabindex') {
-        // The author wrote it, even with the value the grid wrote last.
-        this.authoredTabIndexes.delete(record.target as Element);
-        this.injectedTabIndexes.delete(record.target as Element);
-      }
-      const cell = this.findCell(record.target);
-      if (cell?.kind === 'control') {
-        changed.add(cell);
-      }
-    }
-    for (const cell of changed) {
-      this.syncTabIndexes(cell);
-    }
-
-    const focused = this.focusedControl;
-    if (focused == null || focused.element.isConnected || !changed.has(focused.cell)) {
-      return;
-    }
-    this.focusedControl = null;
-    if (this.store.interaction.getFocusLocation(focused.cell.element) === 'lost') {
-      this.store.interaction.recoverFocusFromRemovedControl(focused.cell.itemId, () =>
-        this.focusCellStop(focused.cell),
-      );
-    }
-  };
-
-  /** Tracks focus moving into a `Tree.Control` cell, so focus lost with its control comes back. */
   public handleFocus(target: Element) {
+    this.unwatchFocusedControl();
     const cell = this.findCell(target);
     if (cell?.kind !== 'control' || target === cell.element) {
-      this.focusedControl = null;
       return;
     }
     const focused = { cell, element: target };
     this.focusedControl = focused;
+    this.focusedCellObserver ??= new (ownerWindow(target).MutationObserver)(
+      this.handleFocusedCellMutations,
+    );
+    this.focusedCellObserver.observe(cell.element, FOCUSED_CELL_OBSERVER_OPTIONS);
+    // The observation of the cell misses changes inside the shadow roots around the control.
+    for (
+      let root = target.getRootNode();
+      isShadowRoot(root) && contains(cell.element, root.host);
+      root = root.host.getRootNode()
+    ) {
+      this.focusedCellObserver.observe(root, FOCUSED_CELL_OBSERVER_OPTIONS);
+    }
     // Focus that moves on, to the page or elsewhere, isn't recovered. A control removed while
     // focused doesn't count, nor does the window losing focus, which keeps the active element.
     target.addEventListener(
@@ -447,13 +330,31 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
             this.focusedControl === focused &&
             (moved || (target.isConnected && activeElement(doc) !== target))
           ) {
-            this.focusedControl = null;
+            this.unwatchFocusedControl();
           }
         });
       },
       { once: true },
     );
   }
+
+  private unwatchFocusedControl() {
+    this.focusedControl = null;
+    this.focusedCellObserver?.disconnect();
+  }
+
+  private handleFocusedCellMutations = () => {
+    const focused = this.focusedControl;
+    if (focused == null || focused.element.isConnected) {
+      return;
+    }
+    this.unwatchFocusedControl();
+    if (this.store.interaction.getFocusLocation(focused.cell.element) === 'lost') {
+      this.store.interaction.recoverFocusFromRemovedControl(focused.cell.itemId, () =>
+        this.focusCellStop(focused.cell),
+      );
+    }
+  };
 
   // ---------------------------------------------------------------------------
   // Layout
@@ -712,6 +613,136 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
     event.preventDefault();
     return false;
   }
+
+  // ---------------------------------------------------------------------------
+  // Tab sequence
+  // ---------------------------------------------------------------------------
+  // The controls of every row stay in the tab order, so the tree moves Tab itself: through
+  // the focused row, then out of the grid. The guards `Tree.List` renders around the grid
+  // send the focus Tab brings in to the tab stop.
+
+  /** Renders the guards around the list. Here, so a tree without controls doesn't bundle them. */
+  public readonly FocusGuards = TreeGridFocusGuards;
+
+  public readonly beforeGuardRef: React.RefObject<HTMLElement | null> = { current: null };
+
+  public readonly afterGuardRef: React.RefObject<HTMLElement | null> = { current: null };
+
+  /** Moves Tab and Shift+Tab pressed in the grid. Returns whether it handled the key. */
+  public handleTabKeyDown(event: React.KeyboardEvent, target: Element): boolean {
+    if (
+      event.key !== 'Tab' ||
+      event.defaultPrevented ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      isImeKeyDown(event.nativeEvent)
+    ) {
+      return false;
+    }
+    const backward = event.shiftKey;
+    // The list holds focus for a row that isn't rendered.
+    if (target === event.currentTarget) {
+      return this.leave(backward);
+    }
+    const itemId = this.store.state.focusedItemId;
+    const row = itemId == null ? null : this.store.items.getItemDOMElement(itemId);
+    // Content rendered outside the row, such as a popup, keeps its own tab order.
+    if (itemId == null || row == null || !contains(row, target)) {
+      return false;
+    }
+    // The keyboard doesn't reach the controls of a disabled row.
+    const next = selectors.isItemDisabled(this.store.state, itemId)
+      ? null
+      : getAdjacentTabbable(row, target, backward);
+    // Shift+Tab from the first control returns to the row.
+    const destination = next ?? (backward && target !== row ? row : null);
+    if (destination == null) {
+      return this.leave(backward);
+    }
+    event.preventDefault();
+    this.store.interaction.focusElement(destination, event.nativeEvent);
+    this.store.items.revealElement(destination);
+    return true;
+  }
+
+  /**
+   * Focuses the guard on one side of the grid, from where the browser's Tab moves on to the
+   * element before or after the tree.
+   */
+  private leave(backward: boolean): boolean {
+    const guard = (backward ? this.beforeGuardRef : this.afterGuardRef).current;
+    if (guard == null) {
+      return false;
+    }
+    this.passingGuard = true;
+    try {
+      guard.focus({ preventScroll: true });
+    } finally {
+      this.passingGuard = false;
+    }
+    return true;
+  }
+
+  /**
+   * Focus that reaches a guard from outside the tree enters it at the tab stop. Focus from
+   * inside, which the browser or a popup moved without the tree, goes on past the tree.
+   */
+  public handleGuardFocus = (event: React.FocusEvent) => {
+    const root = this.store.context.rootRef.current;
+    if (this.passingGuard || root == null) {
+      return;
+    }
+    const before = event.currentTarget === this.beforeGuardRef.current;
+    if (contains(root, event.relatedTarget as Element | null)) {
+      this.focusPast(before, root);
+    } else if (!this.store.interaction.focusTabStop()) {
+      if (root.tabIndex >= 0) {
+        // The list is the tab stop while no row can take focus, such as in an empty tree.
+        root.focus({ preventScroll: true });
+      } else {
+        // A disabled tree is out of the tab order.
+        this.focusPast(!before, root);
+      }
+    }
+  };
+
+  /** Focuses the element the tab order reaches past the guard on one side of the grid. */
+  private focusPast(before: boolean, root: HTMLElement) {
+    const guard = (before ? this.beforeGuardRef : this.afterGuardRef).current;
+    const next = getTabbableNearElement(guard, before ? -1 : 1, root);
+    // It wraps around, or stays on the guard, when nothing else in the page is tabbable.
+    if (next !== this.beforeGuardRef.current && next !== this.afterGuardRef.current) {
+      next?.focus();
+    }
+  }
+}
+
+/**
+ * The element Tab or Shift+Tab reaches from `active` in its row, in the row's tab order, or
+ * `null` past its first or last one.
+ */
+function getAdjacentTabbable(
+  row: HTMLElement,
+  active: Element,
+  backward: boolean,
+): HTMLElement | null {
+  const elements = tabbable(row).filter(isHTMLElement);
+  if (active === row) {
+    return backward ? null : (elements[0] ?? null);
+  }
+  const index = elements.findIndex((element) => element === active);
+  let nextIndex = index + (backward ? -1 : 1);
+  // Focus can be out of the tab order, such as on a cell the arrows reached: Tab goes on
+  // from where it sits among the others.
+  if (index === -1) {
+    const position = sortInComposedOrder(
+      row,
+      [...elements, active].map((element) => ({ element })),
+    ).findIndex((entry) => entry.element === active);
+    nextIndex = backward ? position - 1 : position;
+  }
+  return elements[nextIndex] ?? null;
 }
 
 /** The keys the control keeps: its `controlKeys`, over the defaults for what it is. */
@@ -747,20 +778,6 @@ function getOwnerElement(node: Node | null): Element | null {
     return node.host;
   }
   return isElement(node) ? node : (node?.parentElement ?? null);
-}
-
-/** The open shadow roots inside an element, nested ones included. */
-function getShadowRoots(element: Element, roots: ShadowRoot[] = []): ShadowRoot[] {
-  if (element.shadowRoot) {
-    roots.push(element.shadowRoot);
-    for (const child of Array.from(element.shadowRoot.children)) {
-      getShadowRoots(child, roots);
-    }
-  }
-  for (const child of Array.from(element.children)) {
-    getShadowRoots(child, roots);
-  }
-  return roots;
 }
 
 function addToRegistry<T>(registry: Map<string, Set<T>>, key: string, entry: T): Set<T> {
