@@ -45,11 +45,12 @@ const CONTROL_CLASS =
   'text-neutral-500 focus-visible:outline-2 focus-visible:outline-neutral-950 ' +
   'dark:text-neutral-400 dark:focus-visible:outline-white [&_svg]:size-3';
 
+// Lines up with the names of the items.
 const GROUP_LABEL_CLASS =
-  'cursor-default px-2 pt-2 pb-1 text-xs font-bold tracking-wider text-neutral-500 uppercase ' +
-  'select-none dark:text-neutral-400';
+  'py-2 pe-2 ps-[calc(3.75rem+2px)] text-sm leading-4 text-neutral-500 select-none ' +
+  'dark:text-neutral-400';
 
-export default function ExampleTreeGroups() {
+export default function ExampleTreeGrouped() {
   return (
     <div className="flex flex-col items-start gap-1">
       {/* @focus-start */}
@@ -58,11 +59,11 @@ export default function ExampleTreeGroups() {
           File system
         </Tree.Label>
         <Tree.List className="box-content w-68 border border-neutral-200 bg-white p-1 text-neutral-950 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white">
-          <Tree.Group>
+          <Tree.Group className="block pb-2 last:pb-0">
             <Tree.GroupLabel className={GROUP_LABEL_CLASS}>Folders</Tree.GroupLabel>
             <TreeItems items={folders} />
           </Tree.Group>
-          <Tree.Group>
+          <Tree.Group className="block pb-2 last:pb-0">
             <Tree.GroupLabel className={GROUP_LABEL_CLASS}>Files</Tree.GroupLabel>
             <TreeItems items={files} />
           </Tree.Group>

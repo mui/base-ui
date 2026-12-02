@@ -23,9 +23,10 @@ const initialItems: TreeGrid.DefaultItem[] = [
   { id: 'todo', label: 'Todo.md' },
 ];
 
+// Lines up with the names of the items.
 const GROUP_LABEL_CLASS =
-  'cursor-default px-2 pt-2 pb-1 text-xs font-bold tracking-wider text-neutral-500 uppercase ' +
-  'select-none dark:text-neutral-400';
+  'py-2 pe-2 ps-[calc(2.25rem+2px)] text-sm leading-4 text-neutral-500 select-none ' +
+  'dark:text-neutral-400';
 
 const ROW_CLASS =
   'flex items-center gap-2 px-2 py-1 select-none text-sm/[1.5] text-neutral-950 ' +
@@ -48,7 +49,7 @@ const ICON_BUTTON_CLASS =
   'focus-visible:outline-neutral-950 dark:text-neutral-400 dark:hover:text-white ' +
   'dark:focus-visible:outline-white';
 
-export default function ExampleTreeGridGroups() {
+export default function ExampleTreeGridGrouped() {
   const [items, setItems] = React.useState(initialItems);
   const actionsRef = React.useRef<TreeGrid.Root.Actions>(null);
 
@@ -100,11 +101,11 @@ export default function ExampleTreeGridGroups() {
           File system
         </TreeGrid.Label>
         <TreeGrid.Table className="box-border w-96 max-w-full border border-neutral-200 bg-white p-1 text-neutral-950 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white">
-          <TreeGrid.Group>
+          <TreeGrid.Group className="block pb-2 last:pb-0">
             <TreeGrid.GroupLabel className={GROUP_LABEL_CLASS}>Folders</TreeGrid.GroupLabel>
             {renderRows(items.filter((item) => item.children))}
           </TreeGrid.Group>
-          <TreeGrid.Group>
+          <TreeGrid.Group className="block pb-2 last:pb-0">
             <TreeGrid.GroupLabel className={GROUP_LABEL_CLASS}>Files</TreeGrid.GroupLabel>
             {renderRows(items.filter((item) => !item.children))}
           </TreeGrid.Group>

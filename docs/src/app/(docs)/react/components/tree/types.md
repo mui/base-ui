@@ -437,7 +437,7 @@ type TreeItemState = {
 
 ### Group
 
-Groups related top-level items with the corresponding label.
+Groups related tree items with the corresponding label.
 Renders a `<div>` element.
 
 **Group Props:**

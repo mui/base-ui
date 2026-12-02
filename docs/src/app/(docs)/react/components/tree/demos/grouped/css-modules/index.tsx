@@ -29,18 +29,18 @@ const files: Tree.DefaultItem[] = [
 
 const items = [...folders, ...files];
 
-export default function ExampleTreeGroups() {
+export default function ExampleTreeGrouped() {
   return (
     <div className={styles.Field}>
       {/* @focus-start */}
       <Tree.Root items={items} defaultExpandedItems={['documents']}>
         <Tree.Label className={styles.Label}>File system</Tree.Label>
         <Tree.List className={styles.Tree}>
-          <Tree.Group>
+          <Tree.Group className={styles.Group}>
             <Tree.GroupLabel className={styles.GroupLabel}>Folders</Tree.GroupLabel>
             <TreeItems items={folders} />
           </Tree.Group>
-          <Tree.Group>
+          <Tree.Group className={styles.Group}>
             <Tree.GroupLabel className={styles.GroupLabel}>Files</Tree.GroupLabel>
             <TreeItems items={files} />
           </Tree.Group>

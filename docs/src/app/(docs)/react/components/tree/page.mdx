@@ -37,24 +37,22 @@ import { Tree } from '@base-ui/react/tree';
     <Tree.Empty />
 
     <Tree.List>
-      {(item) => (
-        <>
-          <Tree.Item itemId={item.id}>
-            <Tree.ItemIndentGuide />
-            <Tree.ItemExpansionTrigger />
-            <Tree.ItemGroupIndicator />
-          </Tree.Item>
-          <Tree.GroupTransition />
-        </>
-      )}
+      <Tree.Item>
+        <Tree.ItemIndentGuide />
+        <Tree.ItemExpansionTrigger />
+        <Tree.ItemGroupIndicator />
+      </Tree.Item>
+      <Tree.GroupTransition />
+
+      <Tree.Group>
+        <Tree.GroupLabel />
+      </Tree.Group>
     </Tree.List>
   </Tree.Root>
 </Tree.FilterProvider>;
 ```
 
 `<Tree.CheckboxItem>` and `<Tree.LinkItem>` replace `<Tree.Item>` for items that toggle like a checkbox or link to another page. They take the same children, and `<Tree.CheckboxItemIndicator>` goes inside `<Tree.CheckboxItem>`.
-
-`<Tree.Group>` and `<Tree.GroupLabel>` group top-level items rendered as children of `<Tree.List>`. See [groups](#groups).
 
 `<Tree.FilterProvider>` wraps `<Tree.Root>` to add filtering. Adding or removing it remounts the tree, so keep it rendered and pass an empty `value` to turn filtering off.
 
@@ -202,15 +200,15 @@ An item part rendered as a child renders nothing while one of its ancestors is c
 
 Tree doesn't virtualize its rows yet. It renders a row for every item whose ancestors are expanded, including rows scrolled out of view, and keyboard navigation can't move focus to a row that isn't rendered.
 
-### Groups
+### Grouped
 
-Use `<Tree.Group>` and `<Tree.GroupLabel>` to group related top-level items under a label. Groups need the items [rendered as children](#rendering-items) of `<Tree.List>`, not by a function. Each group holds the next top-level items of `items`, each followed by its descendants.
+Use `<Tree.Group>` and `<Tree.GroupLabel>` to group related items.
 
-Keyboard navigation moves across groups, and screen readers count the position of a top-level item among the items of its group. While the filter hides every item of a group, the group is hidden too.
+Groups need the items [rendered as children](#rendering-items) of `<Tree.List>`, not by a function. Wrap related top-level items in `<Tree.Group>`, each followed by its descendants, in the order of `items`. Screen readers count the position of a top-level item among the items of its group, and a group is hidden while the filter hides all of its items.
 
-import { DemoTreeGroups } from './demos/groups';
+import { DemoTreeGrouped } from './demos/grouped';
 
-<DemoTreeGroups />
+<DemoTreeGrouped />
 
 ### Links
 
@@ -443,14 +441,6 @@ import { TypesTree, TypesTreeAdditional } from './types';
 
 <TypesTree.List />
 
-### Group
-
-<TypesTree.Group />
-
-### GroupLabel
-
-<TypesTree.GroupLabel />
-
 ### Item
 
 <TypesTree.Item />
@@ -482,6 +472,14 @@ import { TypesTree, TypesTreeAdditional } from './types';
 ### GroupTransition
 
 <TypesTree.GroupTransition />
+
+### Group
+
+<TypesTree.Group />
+
+### GroupLabel
+
+<TypesTree.GroupLabel />
 
 ## useFilter
 

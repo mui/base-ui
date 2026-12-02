@@ -14,7 +14,7 @@ import { DOCS_SLUGS, getTreeNamespace, LIST_PARTS } from '../utils/assertTreeKin
 import { TreeGroupContext } from './TreeGroupContext';
 
 /**
- * Groups related top-level items with the corresponding label.
+ * Groups related tree items with the corresponding label.
  * Renders a `<div>` element.
  *
  * Documentation: [Base UI Tree](https://base-ui.com/react/components/tree)
@@ -33,7 +33,7 @@ export const TreeGroup = React.forwardRef(function TreeGroup(
       `Base UI: <${tree}.Group> cannot be placed in the function child of ${list}. ` +
         'The function renders one item at a time, so a group in it would hold a single item. ' +
         `Render the items as children of ${list} and wrap them in <${tree}.Group> instead. ` +
-        `See https://base-ui.com/react/components/${DOCS_SLUGS[tree]}#groups`,
+        `See https://base-ui.com/react/components/${DOCS_SLUGS[tree]}#grouped`,
     );
   }
 

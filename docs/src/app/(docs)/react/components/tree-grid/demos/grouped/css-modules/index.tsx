@@ -24,7 +24,7 @@ const initialItems: TreeGrid.DefaultItem[] = [
   { id: 'todo', label: 'Todo.md' },
 ];
 
-export default function ExampleTreeGridGroups() {
+export default function ExampleTreeGridGrouped() {
   const [items, setItems] = React.useState(initialItems);
   const actionsRef = React.useRef<TreeGrid.Root.Actions>(null);
 
@@ -70,11 +70,11 @@ export default function ExampleTreeGridGroups() {
       >
         <TreeGrid.Label className={styles.Label}>File system</TreeGrid.Label>
         <TreeGrid.Table className={styles.Table}>
-          <TreeGrid.Group>
+          <TreeGrid.Group className={styles.Group}>
             <TreeGrid.GroupLabel className={styles.GroupLabel}>Folders</TreeGrid.GroupLabel>
             {renderRows(items.filter((item) => item.children))}
           </TreeGrid.Group>
-          <TreeGrid.Group>
+          <TreeGrid.Group className={styles.Group}>
             <TreeGrid.GroupLabel className={styles.GroupLabel}>Files</TreeGrid.GroupLabel>
             {renderRows(items.filter((item) => !item.children))}
           </TreeGrid.Group>

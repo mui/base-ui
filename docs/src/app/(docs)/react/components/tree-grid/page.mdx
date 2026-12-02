@@ -37,31 +37,29 @@ import { TreeGrid } from '@base-ui/react/tree-grid';
     <TreeGrid.Empty />
 
     <TreeGrid.Table>
-      {(item) => (
-        <>
-          <TreeGrid.Row itemId={item.id}>
-            <TreeGrid.Cell>
-              <TreeGrid.RowIndentGuide />
-              <TreeGrid.RowExpansionTrigger />
-              <TreeGrid.RowCheckbox>
-                <TreeGrid.RowCheckboxIndicator />
-              </TreeGrid.RowCheckbox>
-              <TreeGrid.RowGroupIndicator />
-              <TreeGrid.CellLink />
-              <TreeGrid.CellInput />
-              <TreeGrid.CellButton />
-              <TreeGrid.CellControl />
-            </TreeGrid.Cell>
-          </TreeGrid.Row>
-          <TreeGrid.GroupTransition />
-        </>
-      )}
+      <TreeGrid.Row>
+        <TreeGrid.Cell>
+          <TreeGrid.RowIndentGuide />
+          <TreeGrid.RowExpansionTrigger />
+          <TreeGrid.RowCheckbox>
+            <TreeGrid.RowCheckboxIndicator />
+          </TreeGrid.RowCheckbox>
+          <TreeGrid.RowGroupIndicator />
+          <TreeGrid.CellLink />
+          <TreeGrid.CellInput />
+          <TreeGrid.CellButton />
+          <TreeGrid.CellControl />
+        </TreeGrid.Cell>
+      </TreeGrid.Row>
+      <TreeGrid.GroupTransition />
+
+      <TreeGrid.Group>
+        <TreeGrid.GroupLabel />
+      </TreeGrid.Group>
     </TreeGrid.Table>
   </TreeGrid.Root>
 </TreeGrid.FilterProvider>;
 ```
-
-`<TreeGrid.Group>` and `<TreeGrid.GroupLabel>` group top-level rows rendered as children of `<TreeGrid.Table>`. See [groups](#groups).
 
 ## Item models
 
@@ -166,15 +164,15 @@ import { DemoTreeGridCheckboxSelection } from './demos/checkbox-selection';
 
 <DemoTreeGridCheckboxSelection />
 
-### Groups
+### Grouped
 
-Use `<TreeGrid.Group>` and `<TreeGrid.GroupLabel>` to group related top-level rows under a label. Groups need the rows [rendered as children](/react/components/tree#rendering-items) of `<TreeGrid.Table>`, not by a function. Each group holds the next top-level items of `items`, each followed by its descendants.
+Use `<TreeGrid.Group>` and `<TreeGrid.GroupLabel>` to group related rows.
 
-Keyboard navigation moves across groups, and screen readers count the position of a top-level row among the rows of its group. While the filter hides every row of a group, the group is hidden too.
+Groups need the rows [rendered as children](/react/components/tree#rendering-items) of `<TreeGrid.Table>`, not by a function. Wrap related top-level rows in `<TreeGrid.Group>`, each followed by its descendants, in the order of `items`. Screen readers count the position of a top-level row among the rows of its group, and a group is hidden while the filter hides all of its rows.
 
-import { DemoTreeGridGroups } from './demos/groups';
+import { DemoTreeGridGrouped } from './demos/grouped';
 
-<DemoTreeGridGroups />
+<DemoTreeGridGrouped />
 
 ### Links
 
@@ -290,14 +288,6 @@ import { TypesTreeGrid, TypesTreeGridAdditional } from './types';
 
 <TypesTreeGrid.Table />
 
-### Group
-
-<TypesTreeGrid.Group />
-
-### GroupLabel
-
-<TypesTreeGrid.GroupLabel />
-
 ### Row
 
 <TypesTreeGrid.Row />
@@ -345,6 +335,14 @@ import { TypesTreeGrid, TypesTreeGridAdditional } from './types';
 ### GroupTransition
 
 <TypesTreeGrid.GroupTransition />
+
+### Group
+
+<TypesTreeGrid.Group />
+
+### GroupLabel
+
+<TypesTreeGrid.GroupLabel />
 
 ## useFilter
 

@@ -33,17 +33,25 @@
   }
 }
 
+.Group {
+  display: block;
+  padding-bottom: 0.5rem;
+
+  &:last-child {
+    padding-bottom: 0;
+  }
+}
+
 .GroupLabel {
-  padding: 0.5rem 0.5rem 0.25rem;
-  font-size: 0.75rem;
-  line-height: 1rem;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: oklch(55.6% 0 0deg);
-  cursor: default;
+  box-sizing: border-box;
   -webkit-user-select: none;
   user-select: none;
+  /* Lines up with the names of the items. */
+  padding-block: 0.5rem;
+  padding-inline: calc(2.25rem + 2px) 0.5rem;
+  font-size: 0.875rem;
+  line-height: 1rem;
+  color: oklch(55.6% 0 0deg);
 
   @media (prefers-color-scheme: dark) {
     color: oklch(70.8% 0 0deg);
