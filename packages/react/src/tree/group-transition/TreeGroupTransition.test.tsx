@@ -2,7 +2,7 @@ import * as React from 'react';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { screen, fireEvent, waitFor, act } from '@mui/internal-test-utils';
 import { createRenderer, isJSDOM, waitSingleFrame } from '#test-utils';
-import { activeElement } from '@base-ui/utils/shadowDom';
+import { activeElement, contains } from '@base-ui/utils/shadowDom';
 import { Tree } from '..';
 
 const { render } = createRenderer();
@@ -332,22 +332,32 @@ describe.skipIf(isJSDOM)('<Tree.GroupTransition /> focus preservation', () => {
     'keeps an input of a row pressed during the expand animation in $name',
     async ({ TestTree, shadow }) => {
       const { userEvent: browserUser } = await import('vitest/browser');
+      // Longer than any browser latency, so the press lands while the group animates,
+      // and at its full height from the start, so the input shows right away. The test
+      // then finishes the animation itself.
+      style.textContent += '.TestGroupTransition { transition: height 60s steps(1, jump-start); }';
       await render(<TestTree shadow={shadow} />);
       const parent = screen.getByTestId('row-parent');
       act(() => parent.focus());
       fireEvent.keyDown(parent, { key: 'ArrowRight' });
       const group = screen.getByTestId('gt-parent');
-      expect(group).toContainElement(screen.getByTestId('row-child'));
       // The press waits until the input shows in the growing group.
       await waitFor(() => {
         expect(group).not.toHaveAttribute('data-starting-style');
       });
+      expect(contains(group, getRowInput(shadow))).toBe(true);
 
       await act(async () => {
         await browserUser.click(getRowInput(shadow));
       });
       await act(async () => {
         await browserUser.keyboard('X');
+      });
+      act(() => {
+        screen
+          .queryByTestId('gt-parent')
+          ?.getAnimations()
+          .forEach((animation) => animation.finish());
       });
       await waitFor(() => {
         expect(screen.queryByTestId('gt-parent')).toBe(null);
