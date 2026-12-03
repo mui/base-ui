@@ -15,12 +15,12 @@ import { DemoTreeHero } from './demos/hero';
 
 ## Usage guidelines
 
-- **Add the control provider only when items contain controls**: A tree item is one focusable element that screen readers read as a whole, so it can't hold buttons, inputs, or links that keyboard users need to reach. For those items, wrap `<Tree.Root>` in `<Tree.ControlProvider>`, as [Controls inside items](#controls-inside-items) describes. Without controls, leave it out: screen readers read each item as a whole, and users need fewer key presses.
+- **Add the control provider only when items contain controls**: Screen readers read a tree item as a whole, so keyboard users can't reach buttons, inputs, or links inside it. Wrap `<Tree.Root>` in `<Tree.ControlProvider>` for those items, as [Controls inside items](#controls-inside-items) describes, and leave it out otherwise so users need fewer key presses.
 - **Avoid for tabular data**: A tree has a single column, and doesn't sort, edit, or page through its items. When users compare values across rows, use a data grid instead.
 - **Avoid for site navigation**: Prefer links grouped under disclosure buttons, such as [Collapsible](/react/components/collapsible). The [WAI-ARIA Authoring Practices](https://www.w3.org/WAI/ARIA/apg/patterns/treeview/examples/treeview-navigation/) caution against trees for site navigation. If you use one, follow the [links](#links) example.
 - **Give the tree an accessible name**: Prefer `<Tree.Label>`, or provide an `aria-label` on `<Tree.List>` when no visible label is rendered. See [Labeling a tree](#labeling-a-tree).
-- **Name every control**: Give `<Tree.Input>` a visible `<label>`, since a placeholder disappears once the user types. An item is named by its `label`, so pass other visible content, such as a size, to `aria-describedby`. Give each control inside an item a name that includes the item's label, such as "Remove Wireframes". Show what an input or a switch is for with visible text, such as a unit or a "Done" label, and keep that text in its name. The expansion trigger and the clear button have English names, such as "Expand Documents" and "Clear filter": pass your own `aria-label` to translate them, based on `state.expanded` for the trigger. A clear button with text is named by that text instead.
-- **Support touch screen readers**: VoiceOver on iOS and TalkBack users can't press arrow keys. Render `<Tree.ItemExpansionTrigger>` so they can expand items by tapping. It's the only reliable way in a right-to-left tree, where TalkBack's Expand and Collapse actions are reversed on the item that has focus. With `<Tree.ControlProvider>`, render it inside `<Tree.Summary>`, so screen readers can reach it. With `multiple="opt-in"`, render `<Tree.Checkbox>` in each item so that tapping an item toggles it without clearing the others.
+- **Name every control**: Give `<Tree.Input>` a visible `<label>`, and give each control inside an item a name that includes the item's label, such as "Remove Wireframes". `<Tree.ItemExpansionTrigger>` and `<Tree.Clear>` have English names: pass `aria-label` to translate them, based on `state.expanded` for the trigger.
+- **Support touch screen readers**: VoiceOver on iOS and TalkBack users can't press arrow keys, so render `<Tree.ItemExpansionTrigger>` to let them expand items by tapping, inside `<Tree.Summary>` with the control provider. With `multiple="opt-in"`, also render `<Tree.Checkbox>`, so a tap toggles an item without clearing the others.
 
 ## Anatomy
 
@@ -105,6 +105,54 @@ const items = Tree.createItems(nodes, {
 ```
 
 The root infers the item type from `items`. Other parts, such as `<Tree.List>` and the providers, can't see it and type items as `any`. Annotate the parameter of the function you pass them, as `(node: Node)` does.
+
+## Rendering items
+
+Pass a function to `<Tree.List>` to render the items. It's called with each item whose ancestors are expanded. Give each `<Tree.Item>` the item's ID as `itemId`:
+
+```jsx title="Rendering items with a function"
+<Tree.Root items={items}>
+  <Tree.List>
+    {(item) => (
+      <Tree.Item itemId={item.id}>
+        <Tree.ItemExpansionTrigger />
+        {item.label}
+      </Tree.Item>
+    )}
+  </Tree.List>
+</Tree.Root>
+```
+
+You can also map over the data yourself and render an item part for each item as children:
+
+```jsx title="Rendering items as children"
+function TreeItems({ items }) {
+  return items.map((item) => (
+    <React.Fragment key={item.id}>
+      <Tree.Item itemId={item.id}>
+        <Tree.ItemExpansionTrigger />
+        {item.label}
+      </Tree.Item>
+      {item.children && <TreeItems items={item.children} />}
+    </React.Fragment>
+  ));
+}
+
+<Tree.Root items={items}>
+  <Tree.List>
+    <TreeItems items={items} />
+  </Tree.List>
+</Tree.Root>;
+```
+
+An item part rendered as a child renders nothing while one of its ancestors is collapsed or the filter hides it. When you render the items this way:
+
+- **Render every item, in order**: Render an item part for each item in `items`, collapsed ones included, with its children right after it. Keyboard navigation can't reach an item that isn't rendered.
+- **Make the item part the outer element**: Only the item part hides, so content around it stays visible. Use its `render` prop to change the element instead.
+- **Render the data you pass to `items`**: With `defaultItems`, the items that [`actionsRef`](#updating-items) adds aren't in your data, so they don't render. Pass `items` and update it in `onItemsChange` instead.
+- **Prefer a function for large or animated trees**: A function renders only the items whose ancestors are expanded, and only a function can animate branches with `<Tree.GroupTransition>`.
+
+To render only the items scrolled into view, see [Virtualized](#virtualized).
 
 ## Controls inside items
 
@@ -225,6 +273,8 @@ import { DemoTreeMultipleSelection } from './demos/multiple-selection';
 
 <DemoTreeMultipleSelection />
 
+With `multiple` or `multiple="opt-in"`, <kbd>Ctrl</kbd>+<kbd>A</kbd> (<kbd>Cmd</kbd>+<kbd>A</kbd> on macOS) selects every item, including the ones under collapsed parents, and `onSelectedItemsChange` receives their IDs in tree order. Disabled items keep their state. While the tree is filtered, the shortcut adds the items the filter shows to the selection and keeps the rest of it.
+
 ### Opt-in multiple selection
 
 Use `multiple="opt-in"` when a click or an arrow key should select a single item, and users hold a modifier key to select more, as in a file manager.
@@ -257,58 +307,6 @@ The `checkboxSelectionPropagation` prop controls how checking an item affects re
 import { DemoTreeSelectionPropagation } from './demos/selection-propagation';
 
 <DemoTreeSelectionPropagation />
-
-### Select all
-
-With multiple selection, <kbd>Ctrl</kbd>+<kbd>A</kbd> (<kbd>Cmd</kbd>+<kbd>A</kbd> on macOS) selects every item, including the ones under collapsed parents, and `onSelectedItemsChange` receives their IDs in tree order. Disabled items keep their state: a selected one stays selected, and the others stay unselected. While the tree is filtered, the shortcut adds the items the filter shows to the selection and keeps the rest of it.
-
-### Rendering items
-
-To render the items, pass a function to `<Tree.List>`. It's called with each item whose ancestors are expanded:
-
-```jsx title="Rendering items with a function"
-<Tree.Root items={items}>
-  <Tree.List>
-    {(item) => (
-      <Tree.Item itemId={item.id}>
-        <Tree.ItemExpansionTrigger />
-        {item.label}
-      </Tree.Item>
-    )}
-  </Tree.List>
-</Tree.Root>
-```
-
-You can also map over the data yourself and render an item part for each item as children:
-
-```jsx title="Rendering items as children"
-function TreeItems({ items }) {
-  return items.map((item) => (
-    <React.Fragment key={item.id}>
-      <Tree.Item itemId={item.id}>
-        <Tree.ItemExpansionTrigger />
-        {item.label}
-      </Tree.Item>
-      {item.children && <TreeItems items={item.children} />}
-    </React.Fragment>
-  ));
-}
-
-<Tree.Root items={items}>
-  <Tree.List>
-    <TreeItems items={items} />
-  </Tree.List>
-</Tree.Root>;
-```
-
-An item part rendered as a child renders nothing while one of its ancestors is collapsed or the filter hides it. When you render the items this way:
-
-- **Render every item, in order**: Render an item part for each item in `items`, collapsed ones included, with its children right after it. Keyboard navigation can't reach an item that isn't rendered.
-- **Make the item part the outer element**: Only the item part hides, so content around it stays visible. Use its `render` prop to change the element instead.
-- **Render the data you pass to `items`**: With `defaultItems`, the items that [`actionsRef`](#updating-items) adds aren't in your data, so they don't render. Pass `items` and update it in `onItemsChange` instead.
-- **Prefer a function for large or animated trees**: A function renders only the items whose ancestors are expanded, and only a function can animate branches with `<Tree.GroupTransition>`.
-
-To render only the items scrolled into view, see [Virtualized](#virtualized).
 
 ### Grouped
 
