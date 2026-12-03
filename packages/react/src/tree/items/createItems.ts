@@ -48,6 +48,8 @@ export interface CreateTreeItemsOptions<TItem> {
  *
  * Create static collections at module scope. Memoize dynamic collections by their data and every
  * reactive value used by their accessors.
+ * To change the groups, pass a new array of groups: a collection of the same groups array uses the
+ * items it read from them the first time, even after they were mutated.
  * Accessors are not called until the collection is consumed by a root component.
  *
  * Documentation: [Base UI Tree](https://base-ui.com/react/components/tree#createitems)
