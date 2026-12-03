@@ -41,7 +41,6 @@ export const Toggle = React.forwardRef(function Toggle<Value extends string>(
   // `|| undefined` handles cases, where value is falsy (i.e. "")
   const value = useBaseUiId(valueProp || undefined);
   const groupContext = useToggleGroupContext();
-  const groupValue = groupContext?.value ?? [];
 
   const disabled = (disabledProp || groupContext?.disabled) ?? false;
 
@@ -59,7 +58,9 @@ export const Toggle = React.forwardRef(function Toggle<Value extends string>(
   }
 
   const [pressed, setPressedState] = useControlled({
-    controlled: groupContext ? value !== undefined && groupValue.indexOf(value) > -1 : pressedProp,
+    controlled: groupContext
+      ? value !== undefined && groupContext.value.includes(value)
+      : pressedProp,
     default: defaultPressed,
     name: 'Toggle',
     state: 'pressed',
