@@ -948,38 +948,26 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
     } as React.CSSProperties;
   }, [dragDismissed, movementCssVars]);
 
-  function getPointerProps() {
-    if (!enabled) {
-      return {};
-    }
-
-    return {
-      onPointerDown: handleStart,
-      onPointerMove: handleMove,
-      onPointerUp: handleEnd,
-      onPointerCancel: handleEnd,
-    } as const;
-  }
-
-  function getTouchProps() {
-    if (!enabled) {
-      return {};
-    }
-
-    return {
-      onTouchStart: handleStart,
-      onTouchMove: handleMove,
-      onTouchEnd: handleEnd,
-      onTouchCancel: handleEnd,
-    } as const;
-  }
-
   return {
     swiping: isSwiping,
     swipeDirection: currentSwipeDirection,
     dragDismissed,
-    getPointerProps,
-    getTouchProps,
+    pointerProps: enabled
+      ? {
+          onPointerDown: handleStart,
+          onPointerMove: handleMove,
+          onPointerUp: handleEnd,
+          onPointerCancel: handleEnd,
+        }
+      : {},
+    touchProps: enabled
+      ? {
+          onTouchStart: handleStart,
+          onTouchMove: handleMove,
+          onTouchEnd: handleEnd,
+          onTouchCancel: handleEnd,
+        }
+      : {},
     moveNative,
     getDragStyles,
     reset,
@@ -1063,13 +1051,13 @@ export interface UseSwipeDismissReturnValue {
   swiping: boolean;
   swipeDirection: SwipeDirection | undefined;
   dragDismissed: boolean;
-  getPointerProps: () => {
+  pointerProps: {
     onPointerDown?: ((event: React.PointerEvent) => void) | undefined;
     onPointerMove?: ((event: React.PointerEvent) => void) | undefined;
     onPointerUp?: ((event: React.PointerEvent) => void) | undefined;
     onPointerCancel?: ((event: React.PointerEvent) => void) | undefined;
   };
-  getTouchProps: () => {
+  touchProps: {
     onTouchStart?: ((event: React.TouchEvent) => void) | undefined;
     onTouchMove?: ((event: React.TouchEvent) => void) | undefined;
     onTouchEnd?: ((event: React.TouchEvent) => void) | undefined;

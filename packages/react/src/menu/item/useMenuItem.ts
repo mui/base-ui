@@ -5,16 +5,13 @@ import { useButton } from '../../internals/use-button';
 import { mergeProps } from '../../merge-props';
 import type { HTMLProps } from '../../internals/types';
 import { useMenuItemCommonProps } from './useMenuItemCommonProps';
+import type { UseMenuItemCommonPropsParameters } from './useMenuItemCommonProps';
 import { useMenuRootContext } from '../root/MenuRootContext';
 import { useBaseUiId } from '../../internals/useBaseUiId';
 import { useCompositeListItem } from '../../internals/composite/list/useCompositeListItem';
 
-export const REGULAR_ITEM = {
-  type: 'regular-item' as const,
-};
-
 export function useMenuItem(params: UseMenuItemParameters): UseMenuItemReturnValue {
-  const { closeOnClick, disabled, highlighted, id, nativeButton, itemMetadata } = params;
+  const { closeOnClick, disabled, highlighted, id, nativeButton, isSubmenuTrigger } = params;
 
   const itemRef = React.useRef<HTMLElement | null>(null);
 
@@ -30,22 +27,11 @@ export function useMenuItem(params: UseMenuItemParameters): UseMenuItemReturnVal
     highlighted,
     id,
     itemRef,
-    itemMetadata,
+    isSubmenuTrigger,
   });
 
   function getItemProps(externalProps?: HTMLProps): HTMLProps {
-    return mergeProps<'div'>(
-      commonProps,
-      {
-        onMouseEnter(event) {
-          if (itemMetadata.type === 'submenu-trigger') {
-            itemMetadata.setActive(event.nativeEvent);
-          }
-        },
-      },
-      externalProps,
-      getButtonProps,
-    );
+    return mergeProps<'div'>(commonProps, externalProps, getButtonProps);
   }
 
   return { getItemProps, itemRef: useMergedRefs(itemRef, buttonRef) };
@@ -76,7 +62,6 @@ export function useRegularMenuItem(
     highlighted,
     id,
     nativeButton: params.nativeButton,
-    itemMetadata: REGULAR_ITEM,
   });
 
   return {
@@ -120,23 +105,11 @@ export interface UseRegularMenuItemReturnValue extends Pick<
   ref: React.Ref<HTMLElement>[];
 }
 
-export interface UseMenuItemParameters {
-  /**
-   * Whether to close the menu when the item is clicked.
-   */
-  closeOnClick: boolean;
+export interface UseMenuItemParameters extends Omit<UseMenuItemCommonPropsParameters, 'itemRef'> {
   /**
    * Whether the component should ignore user interaction.
    */
   disabled: boolean;
-  /**
-   * Determines if the menu item is highlighted.
-   */
-  highlighted: boolean;
-  /**
-   * The id of the menu item.
-   */
-  id: string | undefined;
   /**
    * Whether the component renders a native `<button>` element when replacing it
    * via the `render` prop.
@@ -144,18 +117,7 @@ export interface UseMenuItemParameters {
    * @default false
    */
   nativeButton: boolean;
-  /**
-   * Additional data specific to the item type.
-   */
-  itemMetadata: UseMenuItemMetadata;
 }
-
-export type UseMenuItemMetadata =
-  | typeof REGULAR_ITEM
-  | {
-      type: 'submenu-trigger';
-      setActive: (event: MouseEvent) => void;
-    };
 
 export interface UseMenuItemReturnValue {
   /**

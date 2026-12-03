@@ -374,8 +374,6 @@ export const DrawerSwipeArea = React.forwardRef(function DrawerSwipeArea(
     onCancel: finishSwipeInteraction,
   });
 
-  const swipePointerProps = swipe.getPointerProps();
-  const swipeTouchProps = swipe.getTouchProps();
   const resetSwipe = swipe.reset;
 
   // The commit that opens the drawer re-renders the popup, resetting `--swipe-movement-*` to `0px`
@@ -436,18 +434,18 @@ export const DrawerSwipeArea = React.forwardRef(function DrawerSwipeArea(
           if (event.pointerType === 'touch') {
             return;
           }
-          swipePointerProps.onPointerDown?.(event);
+          swipe.pointerProps.onPointerDown?.(event);
 
           // Prevent native text selection/drag gestures from competing with swipe-open dragging.
           if (event.cancelable) {
             event.preventDefault();
           }
         },
-        onPointerMove: ignoreTouchPointer(swipePointerProps.onPointerMove),
-        onPointerUp: ignoreTouchPointer(swipePointerProps.onPointerUp),
-        onPointerCancel: ignoreTouchPointer(swipePointerProps.onPointerCancel),
+        onPointerMove: ignoreTouchPointer(swipe.pointerProps.onPointerMove),
+        onPointerUp: ignoreTouchPointer(swipe.pointerProps.onPointerUp),
+        onPointerCancel: ignoreTouchPointer(swipe.pointerProps.onPointerCancel),
       },
-      swipeTouchProps,
+      swipe.touchProps,
       swipeAreaId ? { id: swipeAreaId } : undefined,
       elementProps,
     ],

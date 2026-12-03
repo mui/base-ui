@@ -148,25 +148,13 @@ const MenuSubmenuTriggerPlain = React.forwardRef(function MenuSubmenuTriggerPlai
   const itemProps = parentMenuStore.useState('itemProps');
   const highlighted = parentMenuStore.useState('isActive', listItem.index);
 
-  const itemMetadata = React.useMemo(
-    () => ({
-      type: 'submenu-trigger' as const,
-      setActive(event: MouseEvent) {
-        if (parentMenuStore.select('highlightItemOnHover')) {
-          parentMenuStore.setActiveIndex(listItem.index, REASONS.pointer, event);
-        }
-      },
-    }),
-    [parentMenuStore, listItem.index],
-  );
-
   const { getItemProps, itemRef } = useMenuItem({
     closeOnClick: false,
     disabled,
     highlighted,
     id: thisTriggerId,
     nativeButton,
-    itemMetadata,
+    isSubmenuTrigger: true,
   });
 
   const hoverEnabled = store.useState('hoverEnabled');
@@ -220,6 +208,13 @@ const MenuSubmenuTriggerPlain = React.forwardRef(function MenuSubmenuTriggerPlai
     state,
     stateAttributesMapping: triggerOpenStateMapping,
     props: [
+      {
+        onMouseEnter(event) {
+          if (parentMenuStore.select('highlightItemOnHover')) {
+            parentMenuStore.setActiveIndex(listItem.index, REASONS.pointer, event.nativeEvent);
+          }
+        },
+      },
       localInteractionProps,
       hoverProps,
       rootTriggerProps,

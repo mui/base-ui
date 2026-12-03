@@ -77,7 +77,7 @@ function ComboboxItemInner(props: ComboboxItemInnerProps) {
   const itemRef = React.useRef<HTMLDivElement | null>(null);
 
   const id = rootId != null && hasRegistered ? `${rootId}-${index}` : undefined;
-  const selected = matchesSelectedValue && selectable;
+  const selected = Boolean(matchesSelectedValue) && selectable;
 
   useIsoLayoutEffect(() => {
     const shouldRun = hasRegistered && (virtualized || indexProp != null);

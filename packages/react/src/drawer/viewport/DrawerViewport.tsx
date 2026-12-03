@@ -667,8 +667,6 @@ export const DrawerViewport = React.forwardRef(function DrawerViewport(
     },
   });
 
-  const swipePointerProps = swipe.getPointerProps();
-  const swipeTouchProps = swipe.getTouchProps();
   const { moveNative: moveSwipeNative, reset: resetSwipe } = swipe;
 
   resetSwipeRef.current = resetSwipe;
@@ -869,7 +867,7 @@ export const DrawerViewport = React.forwardRef(function DrawerViewport(
   function handlePointerEnd(event: React.PointerEvent) {
     ignoreNextTouchStartFromPenRef.current = false;
     if (event.pointerType !== 'touch') {
-      swipePointerProps.onPointerUp?.(event);
+      swipe.pointerProps.onPointerUp?.(event);
     }
   }
 
@@ -902,14 +900,14 @@ export const DrawerViewport = React.forwardRef(function DrawerViewport(
             return;
           }
 
-          swipePointerProps.onPointerDown?.(event);
+          swipe.pointerProps.onPointerDown?.(event);
         },
         onPointerMove(event) {
           if (event.pointerType === 'touch') {
             return;
           }
 
-          swipePointerProps.onPointerMove?.(event);
+          swipe.pointerProps.onPointerMove?.(event);
         },
         onPointerUp: handlePointerEnd,
         onPointerCancel: handlePointerEnd,
@@ -988,17 +986,17 @@ export const DrawerViewport = React.forwardRef(function DrawerViewport(
             drawerAxisAttributed: false,
           };
 
-          swipeTouchProps.onTouchStart?.(event);
+          swipe.touchProps.onTouchStart?.(event);
         },
         onTouchEnd(event) {
           virtualKeyboard?.onTouchEnd(event);
           resetTouchTrackingState();
-          swipeTouchProps.onTouchEnd?.(event);
+          swipe.touchProps.onTouchEnd?.(event);
         },
         onTouchCancel(event) {
           virtualKeyboard?.onTouchCancel();
           resetTouchTrackingState();
-          swipeTouchProps.onTouchCancel?.(event);
+          swipe.touchProps.onTouchCancel?.(event);
         },
         // Drawer popups use drawer-specific nested state attributes.
         // Suppress DialogViewport's generic nested dialog attribute.
