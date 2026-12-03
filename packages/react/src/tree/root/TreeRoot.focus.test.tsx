@@ -497,6 +497,20 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts }) => {
         expect(view.getAllTreeItemIds()).toContain('2.1');
         expect(button).toHaveFocus();
       });
+
+      it('should not focus a hidden item once a later expansion shows it', async () => {
+        const actionsRef = React.createRef<Tree.Root.Actions>();
+        const view = await renderElement(
+          <ControlledTree actionsRef={actionsRef} onPress={() => {}} />,
+        );
+        act(() => view.getItemRoot('2').focus());
+
+        act(() => actionsRef.current!.focusItem('2.1'));
+        await view.user.keyboard('{ArrowRight}');
+
+        expect(view.getAllTreeItemIds()).toContain('2.1');
+        expect(view.getItemRoot('2')).toHaveFocus();
+      });
     });
 
     describe('with an item that has not rendered yet', () => {
@@ -709,6 +723,40 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts }) => {
       const details = onItemHighlighted.mock.calls.at(-1)![1];
       expect(details.reason).toBe(reason);
       expect(details.event.type).toBe(eventType);
+    });
+
+    it('should report none for the next focus when an onFocus handler moved focus out of the tree', async () => {
+      const onItemHighlighted = vi.fn();
+      const items: Tree.DefaultItem[] = ['1', '2', '3'].map((id) => ({ id, label: id }));
+      const view = await renderElement(
+        <React.Fragment>
+          <parts.Root items={items} onItemHighlighted={onItemHighlighted}>
+            <parts.List>
+              {(item: Tree.DefaultItem) => (
+                <parts.Item
+                  itemId={item.id}
+                  onFocus={() => {
+                    if (item.id === '2') {
+                      screen.getByRole('button', { name: 'Outside' }).focus();
+                    }
+                  }}
+                >
+                  {item.id}
+                </parts.Item>
+              )}
+            </parts.List>
+          </parts.Root>
+          <button type="button">Outside</button>
+        </React.Fragment>,
+      );
+      act(() => view.getItemRoot('1').focus());
+      fireEvent.keyDown(view.getItemRoot('1'), { key: 'ArrowDown' });
+      expect(screen.getByRole('button', { name: 'Outside' })).toHaveFocus();
+
+      act(() => view.getItemRoot('3').focus());
+
+      expect(onItemHighlighted.mock.calls.at(-1)![0]).toBe('3');
+      expect(onItemHighlighted.mock.calls.at(-1)![1]).toHaveProperty('reason', 'none');
     });
 
     it('should not report pointer after a prevented press on a disabled item', async () => {

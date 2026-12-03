@@ -644,6 +644,30 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts, controls }) =
       },
     );
 
+    it.skipIf(!controls)(
+      'puts focus back in the same cell once the row renders again after a focusItem() call that waits for the parent',
+      async () => {
+        const view = await renderWindowedTree({
+          renderControls: renderEditControl,
+          defaultItems: withChild('lemon'),
+          expandedItems: [],
+          onExpandedItemsChange: () => {},
+        });
+        act(() => getButton('Edit Banana').focus());
+        await view.scrollTo(5);
+        expect(view.getRoot()).toHaveFocus();
+
+        // The parent doesn't pass the expansion back, so the item stays hidden.
+        act(() => {
+          view.actions.setItemExpansion('lemon', true);
+          view.actions.focusItem('lemon-seed');
+        });
+        await view.scrollTo(0);
+
+        expect(getButton('Edit Banana')).toHaveFocus();
+      },
+    );
+
     it('moves focus to the next item when the item is removed', async () => {
       const view = await renderScrolledAway('banana');
 

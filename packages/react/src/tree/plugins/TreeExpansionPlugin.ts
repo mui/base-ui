@@ -375,7 +375,11 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
       const reported = this.withoutDetachedIds(newExpanded);
       // A change to items the tree doesn't have yet, such as expanding a folder
       // added in the same handler, is kept below but leaves nothing to report.
-      if (!haveSameMembers(this.withoutDetachedIds(this.store.state.expandedItems), reported)) {
+      const changed = !haveSameMembers(
+        this.withoutDetachedIds(this.store.state.expandedItems),
+        reported,
+      );
+      if (changed) {
         // A copy, so the handler can't mutate the tree's own array.
         this.store.context.onExpandedItemsChange?.([...reported], details);
       }
@@ -392,6 +396,9 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
       // collapse the parent may never accept, leaving the children to snap back.
       if (this.store.state.expandedItemsProp === undefined) {
         this.applyExpandedItems(previousExpanded ?? this.store.state.expandedItems, newExpanded);
+      } else if (changed) {
+        // `focusItem()` called next waits for the parent to pass the change back.
+        this.store.interaction.handleControlledChangeReported();
       }
     });
   };

@@ -50,6 +50,11 @@ interface PendingFocus {
   awaitingParent?: boolean | undefined;
   /** Whether the parent passed back a controlled change since. */
   parentAnswered?: boolean | undefined;
+  /**
+   * The pending row this one replaced while it waits for the parent, such as a focused row
+   * scrolled away, which still takes focus back if this one doesn't take it.
+   */
+  previous?: PendingFocus | null | undefined;
 }
 
 function isPrintableKey(key: string): boolean {
@@ -102,6 +107,12 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
 
   /** Whether the list is taking focus to hold it for a row, which its focus handler ignores. */
   private holdingFocus = false;
+
+  /**
+   * Whether the tree reported a change to a controlled `items` or `expandedItems` in the
+   * current task, which `focusItem` then waits for the parent to pass back.
+   */
+  private reportedControlledChange = false;
 
   constructor(store: TreeStore<TreeMultiple | undefined, TItem>) {
     this.store = store;
@@ -157,7 +168,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
       // until they all have.
       queueMicrotask(() => {
         if (this.pendingFocus === pending) {
-          this.pendingFocus = null;
+          this.pendingFocus = pending.previous ?? null;
         }
       });
     }
@@ -614,9 +625,11 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
 
   /** Gives focus to a row that `focusItem` targeted before it rendered, now that it has. */
   public handleItemMount(itemId: TreeItemId, element: HTMLElement): void {
-    const pending = this.pendingFocus;
-    // A row still waiting for its parent isn't a focus target yet.
-    if (pending == null || pending.itemId !== itemId || pending.awaitingParent) {
+    // A row still waiting for its parent isn't a focus target yet, but the one it replaced is.
+    const pending = this.pendingFocus?.awaitingParent
+      ? this.pendingFocus.previous
+      : this.pendingFocus;
+    if (pending == null || pending.itemId !== itemId) {
       return;
     }
     this.pendingFocus = null;
@@ -695,13 +708,22 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     }
   }
 
+  /** Called as the tree reports a change to a controlled `items` or `expandedItems`. */
+  public handleControlledChangeReported(): void {
+    if (this.reportedControlledChange) {
+      return;
+    }
+    this.reportedControlledChange = true;
+    queueMicrotask(() => {
+      this.reportedControlledChange = false;
+    });
+  }
+
   public actions = {
     focusItem: (itemId: TreeItemId) => {
-      const state = this.store.state;
-      if (
-        selectors.isItemFocusTarget(state, itemId) ||
-        (state.itemsProp === undefined && state.expandedItemsProp === undefined)
-      ) {
+      // Only a call that follows a controlled change in the same task waits: a call for an
+      // item hidden otherwise does nothing, rather than taking focus on some later change.
+      if (selectors.isItemFocusTarget(this.store.state, itemId) || !this.reportedControlledChange) {
         this.focusItem(itemId);
         return;
       }
@@ -712,6 +734,9 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
         itemId,
         activeElement: rootElement == null ? null : activeElement(ownerDocument(rootElement)),
         awaitingParent: true,
+        previous: this.pendingFocus?.awaitingParent
+          ? this.pendingFocus.previous
+          : this.pendingFocus,
       };
     },
     getFocusedItemId: (): TreeItemId | null => selectors.focusedItemId(this.store.state),
@@ -1106,6 +1131,8 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     const doc = ownerDocument(event.currentTarget as Element);
     const active = activeElement(doc);
     if (active != null && active !== doc.body && active !== target) {
+      // The cause was for this focus: a later one, such as tabbing back in, has its own.
+      this.focusCause = undefined;
       return;
     }
     const cause = this.focusCause ?? event.nativeEvent;
