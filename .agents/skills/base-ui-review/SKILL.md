@@ -30,8 +30,10 @@ Local review: diff branch against upstream
 Fold in uncommitted + untracked changes — review often runs pre-commit. If PR link,
 branch name, or file path passed as argument, review that target instead.
 
-Record merge base (`git merge-base <base branch> HEAD`, or PR's base SHA) as
-`<base ref>` — "master" for the [master check](#master-check).
+Record `<base ref>` = `git merge-base <base> <reviewed head>` — "master" for the
+[master check](#master-check). Use the reviewed head's SHA, not session `HEAD`,
+when target is a PR or branch. Never the base branch tip: it may have moved
+since the fork, and a bug it gained or lost is not this PR's.
 
 ## Effort levels
 
@@ -317,8 +319,9 @@ Evidence is **ran** (failing test or repro executed on both sides) or **traced**
 and `medium` may trace; `medium` runs when a trace can't settle it (timing,
 effect order, browser behavior). `high` and above run every 🟣 / 🔴 when the
 environment can execute tests; otherwise trace and name the limit in the
-summary. Run master in a throwaway worktree, or reverse-apply the PR's source
-hunks under the repro test — never stash or reset the user's tree.
+summary. Run master in a throwaway worktree at `<base ref>` with only the repro
+copied in, so it uses master's dependencies and config. Never edit, stash, or
+reset the user's tree.
 
 ## Phase 3 - Sweep for gaps (xhigh / max effort)
 
@@ -344,6 +347,10 @@ A section with 0 findings gets nothing — no heading, no count, no
 once; one that is both contrived and pre-existing goes under
 `Rejected as unrealistic`. When no findings exist anywhere, use the
 [No findings](#no-findings) format.
+
+Report headed for a GitHub comment — `--comment`, or a CI job publishing your
+final message? Collapse each of the two non-blocking sections in a `<details>`
+block with `<summary>{Section} ({count})</summary>` in place of its heading.
 
 ### Severity rubric
 
@@ -476,7 +483,8 @@ summary instead of `No findings.`; verdict stays **Approve**.
 Output format is a hard contract. Before sending, check; rewrite on any failure:
 
 - `# PR review`; summary starts with concrete risk, not target/base filler.
-- Exact `## {Section} ({count})` headings for non-empty sections only.
+- Exact `## {Section} ({count})` headings for non-empty sections only
+  (`<summary>` for collapsed ones).
 - Each finding printed exactly once; every section count verified.
 - Every Bugs finding shows realism and master result; no 🟣 / 🔴 above its
   realism or master cap; no severity markers in the two non-blocking sections.
@@ -502,7 +510,7 @@ Target not a PR? Print findings and note `--comment` was ignored. Without
   one line isn't commentable.
 
 In both modes, `Pre-existing on master` and `Rejected as unrealistic` post only
-in the top-level comment, each collapsed in a `<details>` block — never inline.
+in the top-level comment, collapsed — never inline.
 
 ## Applying fixes (--fix)
 
