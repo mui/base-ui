@@ -1,5 +1,6 @@
 'use client';
 import * as React from 'react';
+import { useEnhancedClickHandler } from '@base-ui/utils/useEnhancedClickHandler';
 import { useRenderElement } from '../../internals/useRenderElement';
 import type { BaseUIComponentProps, NativeButtonProps } from '../../internals/types';
 import { useComboboxRootContext } from '../root/ComboboxRootContext';
@@ -73,9 +74,7 @@ export const ComboboxChipRemove = React.forwardRef(function ComboboxChipRemove(
     }
   }
 
-  function removeChip(
-    event: React.MouseEvent<HTMLButtonElement> | React.KeyboardEvent<HTMLButtonElement>,
-  ) {
+  function removeChip(event: React.MouseEvent | React.KeyboardEvent, focusInput: boolean) {
     const eventDetails = createChangeEventDetails(REASONS.chipRemovePress, event.nativeEvent);
     const removedItem = selectedValue[index];
 
@@ -86,9 +85,26 @@ export const ComboboxChipRemove = React.forwardRef(function ComboboxChipRemove(
       eventDetails,
     );
 
-    store.context.inputRef.current?.focus();
+    if (focusInput) {
+      store.context.inputRef.current?.focus();
+    }
     return eventDetails;
   }
+
+  const { onClick, onPointerDown } = useEnhancedClickHandler((event, interactionType) => {
+    if (event.type !== 'click') {
+      return;
+    }
+
+    // Focusing the input after a tap would raise the on-screen keyboard.
+    const eventDetails = removeChip(
+      event,
+      interactionType !== 'touch' && interactionType !== 'pen',
+    );
+    if (!eventDetails.isPropagationAllowed) {
+      event.stopPropagation();
+    }
+  });
 
   const element = useRenderElement('button', componentProps, {
     ref: [forwardedRef, buttonRef],
@@ -99,15 +115,11 @@ export const ComboboxChipRemove = React.forwardRef(function ComboboxChipRemove(
         onMouseDown(event) {
           event.preventDefault();
         },
-        onClick(event) {
-          const eventDetails = removeChip(event);
-          if (!eventDetails.isPropagationAllowed) {
-            event.stopPropagation();
-          }
-        },
+        onClick,
+        onPointerDown,
         onKeyDown(event) {
           if (event.key === 'Enter' || event.key === ' ') {
-            const eventDetails = removeChip(event);
+            const eventDetails = removeChip(event, true);
             if (!eventDetails.isPropagationAllowed) {
               stopEvent(event);
             }

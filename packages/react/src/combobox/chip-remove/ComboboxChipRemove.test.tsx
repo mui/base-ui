@@ -199,6 +199,35 @@ describe('<Combobox.ChipRemove />', () => {
       expect(input).toHaveFocus();
     });
 
+    it.each([{ pointerType: 'touch' }, { pointerType: 'pen' }])(
+      'does not focus the input after a $pointerType press',
+      async ({ pointerType }) => {
+        const handleValueChange = vi.fn();
+        await render(
+          <Combobox.Root
+            multiple
+            defaultValue={['apple', 'banana']}
+            onValueChange={handleValueChange}
+          >
+            <Combobox.Input data-testid="input" />
+            <Combobox.Chips>
+              <Combobox.Chip>
+                apple
+                <Combobox.ChipRemove data-testid="remove" />
+              </Combobox.Chip>
+            </Combobox.Chips>
+          </Combobox.Root>,
+        );
+
+        const remove = screen.getByTestId('remove');
+        fireEvent.pointerDown(remove, { pointerType });
+        fireEvent.click(remove, { detail: 1 });
+
+        expect(handleValueChange.mock.calls[0][0]).toEqual(['banana']);
+        expect(screen.getByTestId('input')).not.toHaveFocus();
+      },
+    );
+
     it('should keep the popup open while removing a chip', async () => {
       const { user } = await render(
         <Combobox.Root items={['apple', 'banana']} multiple defaultValue={['apple']}>
