@@ -1,5 +1,5 @@
 'use client';
-import * as React from 'react';
+import type * as React from 'react';
 import { TreeRootFeatureProvider } from '../root/TreeRootFeatures';
 import type { TreeRootFeature } from '../root/TreeRootFeatures';
 import { TreeGridPlugin } from '../grid/plugins/TreeGridPlugin';
