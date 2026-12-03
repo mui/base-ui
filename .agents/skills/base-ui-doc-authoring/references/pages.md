@@ -85,7 +85,7 @@ Every section except Anatomy and API reference is optional. Add the preview note
 ## Usage guidelines
 
 - Bullets shaped `- **Label**: One or two sentences.`, with the colon outside the bold.
-- They cover when to pick this component over a sibling, accessibility obligations that fall on the developer, and gotchas. They don't list features.
+- They cover when to pick this component over a sibling, accessibility obligations that fall on the developer, and gotchas. They don't list features or setup steps.
 - A guideline holds for every example on the page. Before writing "one", "always" or "never", check that no example does otherwise.
 - Labels are short directives: "Prefer Select for forms", "Avoid for site navigation", "Provide an accessible name".
 - When sending readers to a sibling, say what they'd lose with this component, and link the sibling by name.
@@ -113,6 +113,8 @@ Every section except Anatomy and API reference is optional. Add the preview note
 - Include every exported part, providers too. Parts are empty and self-closing where they can be. Show groups nested the way they're used.
 - No props, no render functions, no native elements or labels. Demos show those.
 - When a provider changes the tree, a second block such as "Anatomy with controls" can follow, with one sentence before it.
+- Where to render a provider the component needs, such as `<Toast.Provider>` near the root of the app, goes in one sentence after the block.
+- There's no `## General usage` section. Move its content to where it belongs: setup after the anatomy block, keys to Keyboard interactions, the rest to the concept or example it affects.
 
 ## Concept sections
 
@@ -137,7 +139,7 @@ A concept that every example relies on gets its own h2 between Anatomy and Examp
 
 ## Keyboard interactions
 
-New components get this section, in the Listbox page's format. Existing pages get it in the library-wide rollout, not one by one.
+Every component with keyboard behavior gets this section, in the Listbox page's format. When you edit a page that doesn't have it yet, add it.
 
 - `## Keyboard interactions` after Examples, before API reference.
 - Group keys by mode with a short lead line ending in a colon: "In every selection mode:", "With `multiple="opt-in"`, the selection follows focus:", "In `<Tree.Input>`:". A sub-case of the whole component, such as items with controls, can be an h3.

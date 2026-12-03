@@ -9,7 +9,7 @@ The docs are read by developers wiring a component into their app, and by agents
 
 ## Workflow
 
-1. **Open the reference pages first.** Before writing, read the closest existing pages and copy their structure, wording, level of detail, and what they leave out. Sibling components must read the same. If a section, sentence shape or demo has no equivalent on any other page, assume it doesn't belong. Then list the open PRs that touch the same files (replace `toast` with your component), and leave the text one of them rewrites to that PR:
+1. **Open the reference pages first.** Before writing, read the closest existing pages and copy their structure, wording, level of detail, and what they leave out. Sibling components must read the same. If a section, sentence shape or demo has no equivalent on any other page, assume it doesn't belong. Then list the open PRs that touch the same files (replace `toast` with your component), and leave text that one of them rewrites, or that describes behavior one of them changes, to that PR:
 
    ```bash
    gh pr list --repo mui/base-ui --state open --limit 200 --json number,title,files \
@@ -21,9 +21,9 @@ The docs are read by developers wiring a component into their app, and by agents
    - [references/writing.md](references/writing.md): voice, terms, how to write parts, props, keys and links, lint rules.
    - [references/demos.md](references/demos.md): demos and code snippets.
    - [references/jsdoc.md](references/jsdoc.md): public JSDoc and the generated API reference.
-3. **Cut.** For each sentence, ask whether a developer would do something differently after reading it. If not, delete it, or move it to a code comment when it records a decision. Then read the page top to bottom as a newcomer: each concept should be introduced before the first example that relies on it.
+3. **Cut.** Go through every sentence on the page, including the ones you didn't rewrite, and each clause in it. Ask whether a developer would do something differently after reading it, and whether it covers a common use. If not, delete it, or move it to a code comment when it records a decision. Where the page names a prop or attribute, open its JSDoc and delete what the page repeats: value formats, defaults, conditions. Then read the page top to bottom as a newcomer: each concept should be introduced before the first example that relies on it.
 4. **Run the checks** below and look at the rendered page.
-5. **Report** what you couldn't settle (see [Not settled yet](#not-settled-yet), or a conflict between sibling pages) instead of inventing a convention.
+5. **Report** what you couldn't settle (see [Not settled yet](#not-settled-yet), or a conflict between sibling pages) instead of inventing a convention, and the restructures you'd propose.
 
 On an existing page, make small fixes directly. Propose restructures first: moving, merging or removing sections, replacing a demo, adding a section type.
 
@@ -42,7 +42,7 @@ On an existing page, make small fixes directly. Propose restructures first: movi
 ## Core rules
 
 1. **Users, not internals.** Document what a developer needs to wire the component in: which part to render, which prop to set, what their users get. Leave out how it works inside: stores, effects, focus algorithms, the order handlers run in, ARIA and HTML attributes the component manages on its own (`aria-hidden`, `inert`), why the API has its shape. Documented internals become something people rely on, and they make pages intimidating. Rationale goes in a code comment, or a blog post when it's worth telling.
-2. **Same as the other pages.** Use the sections, headings, sentence shapes and level of detail the other pages use. Don't add a section type no other component page has (testing, error behavior, native form mechanics, framework notes) unless the component needs different treatment, and say why in the PR. When you change a passage that sibling pages share or mirror, such as the popup handle paragraph or the Dialog and Drawer guidelines that point at each other, change every copy.
+2. **Same as the other pages.** Use the sections, headings, sentence shapes and level of detail the other pages use. Don't add a section type no other component page has (testing, error behavior, native form mechanics, framework notes) unless the component needs different treatment, and say why in the PR. Sibling pages describe a shared feature with the same sentences: the popup handle paragraph, the swipe-ignore attribute on Toast and Drawer, the Dialog and Drawer guidelines that point at each other. When you change one copy, change every copy.
 3. **Short.** One idea per sentence, one or two sentences per paragraph. When something has to be added, prefer one sentence in an existing paragraph over a new section. If the page already says it, add nothing.
 4. **The happy path.** Pages show the common uses of the component. Edge cases, stress tests, unusual combinations and recipes go in `docs/src/app/(private)/experiments/`. A component page can show this component with another one when that combination is a common use, after the simpler examples. Product-specific patterns don't go on component pages, where they'd read as officially supported. General composition techniques belong in the Composition handbook.
 5. **Self-contained.** A reader shouldn't need another component's page to use this one. When two components share a feature, document it on both, with a demo adapted to each. Linking a sibling as an alternative is fine.
@@ -100,6 +100,5 @@ Don't write rules for these. Follow the latest sibling page and flag the choice 
 
 - **What the hero demo is for**: the simplest use of the component, or its range (discussed on #5115).
 - **Server Component guidance**: no page has it. Whether it gets a dedicated section is open (#5115).
-- **Keyboard interactions on every page**: the format is settled on the Listbox page, the rollout to other components isn't. New components with keyboard behavior include the section. Don't add it to an existing page in a cleanup PR: it will roll out in one PR across the library, because documenting keys commits the team to them.
 - **Subtitle, Meta and keywords**: #6216 proposes guidelines (longer, specific Meta descriptions; no `Base UI`, `Headless React Components` or title words in keywords). Once it merges, follow `CONTRIBUTING.md`.
 - **CSS notes in feature examples**: whether an example explains the CSS it needs. Don't add CSS prose.
