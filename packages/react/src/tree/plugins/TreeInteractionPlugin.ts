@@ -99,9 +99,6 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
 
   private controlRecoveryFrame = AnimationFrame.create();
 
-  /** Ends the wait of a `focusItem` call for its parent. */
-  private awaitingParentFrame = AnimationFrame.create();
-
   /** The pointer type of the last press on a row, so a touch tap can be told apart from a click. */
   private lastPointerType: string | null = null;
 
@@ -155,6 +152,13 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
       }
       return null;
     }
+    // The row it replaced takes focus back later only while it can.
+    if (
+      pending.previous != null &&
+      !selectors.isItemFocusTarget(newState, pending.previous.itemId)
+    ) {
+      pending.previous = null;
+    }
     if (
       !pending.parentAnswered &&
       (newState.itemsProp !== previousState.itemsProp ||
@@ -163,11 +167,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
       pending.parentAnswered = true;
       // The props a parent render passes back sync one after another, so the item gets
       // until they all have.
-      queueMicrotask(() => {
-        if (this.pendingFocus === pending) {
-          this.pendingFocus = pending.previous ?? null;
-        }
-      });
+      queueMicrotask(() => this.endAwaitingFocus(pending));
     }
     if (!isTarget) {
       return null;
@@ -181,6 +181,28 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
       ? pending.itemId
       : null;
   }
+
+  /**
+   * Ends the wait of a `focusItem` call for its parent, giving back the pending row it
+   * replaced if that row can still take focus.
+   */
+  private endAwaitingFocus(pending: PendingFocus): void {
+    if (this.pendingFocus !== pending) {
+      return;
+    }
+    const previous = pending.previous;
+    this.pendingFocus =
+      previous != null && selectors.isItemFocusTarget(this.store.state, previous.itemId)
+        ? previous
+        : null;
+  }
+
+  /** The user acting again in the tree supersedes a `focusItem` call waiting for its parent. */
+  private readonly dropAwaitingFocus = () => {
+    if (this.pendingFocus?.awaitingParent) {
+      this.endAwaitingFocus(this.pendingFocus);
+    }
+  };
 
   /**
    * Whether focus is where it was when a pending row was asked to take it. Focus lost to
@@ -541,7 +563,6 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     this.pendingHighlight = null;
     this.focusRecoveryFrame.cancel();
     this.controlRecoveryFrame.cancel();
-    this.awaitingParentFrame.cancel();
   };
 
   /**
@@ -627,7 +648,11 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     const pending = this.pendingFocus?.awaitingParent
       ? this.pendingFocus.previous
       : this.pendingFocus;
-    if (pending == null || pending.itemId !== itemId) {
+    if (
+      pending == null ||
+      pending.itemId !== itemId ||
+      !selectors.isItemFocusTarget(this.store.state, itemId)
+    ) {
       return;
     }
     this.pendingFocus = null;
@@ -717,9 +742,9 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
         return;
       }
       // A controlled change, such as adding the item or expanding its parent, reaches the
-      // tree once the parent passes it back. The parent renders before the next frame, so
-      // the wait ends there: a call for an item that stays hidden does nothing, rather than
-      // taking focus on some later change.
+      // tree once the parent passes it back, which can take a while, such as in a transition.
+      // The call is dropped once the user acts again in the tree, focus moves, or the parent
+      // passes back a value without the item, so it doesn't take focus on some later change.
       const rootElement = this.store.context.rootRef.current;
       const pending: PendingFocus = {
         itemId,
@@ -730,11 +755,6 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
           : this.pendingFocus,
       };
       this.pendingFocus = pending;
-      this.awaitingParentFrame.request(() => {
-        if (this.pendingFocus === pending) {
-          this.pendingFocus = pending.previous ?? null;
-        }
-      });
     },
     getFocusedItemId: (): TreeItemId | null => selectors.focusedItemId(this.store.state),
   };
@@ -1223,6 +1243,9 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
   };
 
   public readonly rootEventHandlers = {
+    // Captured, so a handler in the tree that calls `focusItem` for the key or press waits.
+    onKeyDownCapture: this.dropAwaitingFocus,
+    onPointerDownCapture: this.dropAwaitingFocus,
     onFocus: (event: React.FocusEvent) => {
       // Only handle focus if it's on the root element itself (not bubbled from
       // children), and give it to the row that carries the tab stop. A row that

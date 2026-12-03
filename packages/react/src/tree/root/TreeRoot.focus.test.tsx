@@ -3,7 +3,7 @@ import * as React from 'react';
 import { ownerDocument } from '@base-ui/utils/owner';
 import { AnimationFrame } from '@base-ui/utils/useAnimationFrame';
 import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils';
-import { waitSingleFrame } from '#test-utils';
+import { firePointer, waitSingleFrame } from '#test-utils';
 import { describeTree } from '#test-utils/describeTree';
 import type { DescribeTreeRendererUtils } from '#test-utils/describeTree';
 import type { Tree } from '..';
@@ -410,6 +410,8 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts }) => {
     });
 
     describe('with a controlled `items` and `expandedItems`', () => {
+      type RenderedView = Awaited<ReturnType<typeof renderElement>>;
+
       interface ControlledTreeParent {
         setItems: (items: Tree.DefaultItem[]) => void;
         setExpandedItems: (expandedItems: Tree.ItemId[]) => void;
@@ -429,6 +431,8 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts }) => {
         onItemsChange?: ((actions: Tree.Root.Actions) => void) | undefined;
         onExpandedItemsChange?: ((actions: Tree.Root.Actions) => void) | undefined;
         expandedItems?: Tree.ItemId[] | undefined;
+        /** Takes the expansion changes, which the parent then passes back in a transition. */
+        deferredExpansionRef?: React.RefObject<(() => void) | null> | undefined;
       }) {
         const { actionsRef, onPress } = props;
         const [items, setItems] = React.useState(ITEMS);
@@ -449,6 +453,11 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts }) => {
               }}
               expandedItems={props.expandedItems ?? expandedItems}
               onExpandedItemsChange={(newExpandedItems) => {
+                if (props.deferredExpansionRef) {
+                  props.deferredExpansionRef.current = () =>
+                    React.startTransition(() => setExpandedItems(newExpandedItems));
+                  return;
+                }
                 setExpandedItems(newExpandedItems);
                 props.onExpandedItemsChange?.(actionsRef.current!);
               }}
@@ -560,18 +569,21 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts }) => {
         act(() => view.getItemRoot('2').focus());
 
         act(() => actionsRef.current!.focusItem('2.1'));
-        // The call waits until the next frame for the parent to show the item.
-        await waitSingleFrame();
         await view.user.keyboard('{ArrowRight}');
 
         expect(view.getAllTreeItemIds()).toContain('2.1');
         expect(view.getItemRoot('2')).toHaveFocus();
       });
 
-      it('should not focus the item once a later change shows it after the parent ignored the change', async () => {
+      it('should focus the item once the parent passes it back in a transition after more than a frame', async () => {
         const actionsRef = React.createRef<Tree.Root.Actions>();
+        const deferredExpansionRef = React.createRef<(() => void) | null>();
         const view = await renderElement(
-          <ControlledTree actionsRef={actionsRef} expandedItems={[]} onPress={() => {}} />,
+          <ControlledTree
+            actionsRef={actionsRef}
+            deferredExpansionRef={deferredExpansionRef}
+            onPress={() => {}}
+          />,
         );
         act(() => view.getItemRoot('2').focus());
 
@@ -580,10 +592,90 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts }) => {
           actionsRef.current!.focusItem('2.1');
         });
         await waitSingleFrame();
-        await view.setProps({ expandedItems: ['2'] });
+        await waitSingleFrame();
+        expect(view.getAllTreeItemIds()).not.toContain('2.1');
+        await act(async () => deferredExpansionRef.current!());
 
-        expect(view.getAllTreeItemIds()).toContain('2.1');
-        expect(view.getItemRoot('2')).toHaveFocus();
+        expect(view.getItemRoot('2.1')).toHaveFocus();
+      });
+
+      it.each([
+        {
+          name: 'a key pressed in the tree',
+          act: (view: RenderedView) => view.user.keyboard('{ArrowRight}'),
+        },
+        {
+          name: 'a pointerdown in the tree',
+          act: async (view: RenderedView) => {
+            firePointer.down(view.getItemRoot('1'), { pointerType: 'mouse', timeStamp: 1 });
+          },
+        },
+      ])(
+        'should not focus the item once a later change shows it after $name',
+        async ({ act: interact }) => {
+          const actionsRef = React.createRef<Tree.Root.Actions>();
+          const view = await renderElement(
+            <ControlledTree actionsRef={actionsRef} expandedItems={[]} onPress={() => {}} />,
+          );
+          act(() => view.getItemRoot('2').focus());
+
+          // The parent ignores the change, then expands the item after the user acted again.
+          act(() => {
+            actionsRef.current!.setItemExpansion('2', true);
+            actionsRef.current!.focusItem('2.1');
+          });
+          await interact(view);
+          expect(view.getItemRoot('2')).toHaveFocus();
+          await view.setProps({ expandedItems: ['2'] });
+
+          expect(view.getAllTreeItemIds()).toContain('2.1');
+          expect(view.getItemRoot('2')).toHaveFocus();
+        },
+      );
+
+      it('should not focus a row that can no longer take focus once a call waiting for another item ends', async () => {
+        const actionsRef = React.createRef<Tree.Root.Actions>();
+        const items: Tree.DefaultItem[] = [
+          { id: '1', label: 'One' },
+          { id: '2', label: 'Two', disabled: true },
+        ];
+        // Renders item 2 only once `showLast` is set, so its focus waits for it.
+        function LateControlledTree(props: {
+          items: Tree.DefaultItem[];
+          showLast: boolean;
+          itemFocusableWhenDisabled: boolean;
+        }) {
+          return (
+            <parts.Root
+              items={props.items}
+              onItemsChange={() => {}}
+              itemFocusableWhenDisabled={props.itemFocusableWhenDisabled}
+              actionsRef={actionsRef}
+            >
+              <parts.List>
+                {(item: Tree.DefaultItem) =>
+                  item.id === '2' && !props.showLast ? null : (
+                    <parts.Item itemId={item.id}>{item.label}</parts.Item>
+                  )
+                }
+              </parts.List>
+            </parts.Root>
+          );
+        }
+        const view = await renderElement(
+          <LateControlledTree items={items} showLast={false} itemFocusableWhenDisabled />,
+        );
+        act(() => view.getItemRoot('1').focus());
+
+        act(() => actionsRef.current!.focusItem('2'));
+        // Waits for the parent to add the item, which it doesn't.
+        act(() => actionsRef.current!.focusItem('3'));
+        await view.setProps({ itemFocusableWhenDisabled: false });
+        await view.setProps({ items: [...items] });
+        await view.setProps({ showLast: true });
+
+        expect(view.getAllTreeItemIds()).toContain('2');
+        expect(view.getItemRoot('1')).toHaveFocus();
       });
     });
 
