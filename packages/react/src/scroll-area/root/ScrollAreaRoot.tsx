@@ -94,14 +94,15 @@ export const ScrollAreaRoot = React.forwardRef(function ScrollAreaRoot(
 
   const handleScroll = useStableCallback((viewportEl: HTMLElement) => {
     const { x, y } = scrollPositionRef.current;
+    const { scrollLeft, scrollTop } = viewportEl;
 
-    scrollPositionRef.current = { x: viewportEl.scrollLeft, y: viewportEl.scrollTop };
+    scrollPositionRef.current = { x: scrollLeft, y: scrollTop };
 
-    if (viewportEl.scrollTop !== y) {
+    if (scrollTop !== y) {
       startScrolling(true);
     }
 
-    if (viewportEl.scrollLeft !== x) {
+    if (scrollLeft !== x) {
       startScrolling(false);
     }
   });
