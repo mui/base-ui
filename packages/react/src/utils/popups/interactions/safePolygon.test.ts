@@ -278,6 +278,35 @@ describe('safePolygon', () => {
     },
   );
 
+  it.each([
+    { name: 'keeps open inside the polygon', point: [110, 100], closeCount: 0 },
+    { name: 'closes just outside the polygon', point: [110, 115], closeCount: 1 },
+  ] as const)('$name while moving diagonally toward a taller popup', ({ point, closeCount }) => {
+    const domReference = document.createElement('button');
+    const floating = document.createElement('div');
+    domReference.getBoundingClientRect = () => createRect(0, 0, 100, 30);
+    floating.getBoundingClientRect = () => createRect(120, 0, 100, 200);
+
+    const tree = new PopupTreeRegistry();
+    const onClose = vi.fn();
+    const context = createHandleCloseContext({
+      domReference,
+      floating,
+      onClose,
+      tree,
+      placement: 'right',
+      x: 100,
+      y: 15,
+    });
+
+    const handler = safePolygon()(context);
+    // Both points are below the rectangular trough between the two elements, which ends at the
+    // bottom of the reference.
+    handler(createMouseMoveEvent(point[0], point[1]));
+
+    expect(onClose).toHaveBeenCalledTimes(closeCount);
+  });
+
   it('resets traversal state for a new handler invocation', () => {
     const domReference = document.createElement('button');
     const floating = document.createElement('div');

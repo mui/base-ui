@@ -18,7 +18,7 @@ function Test({
   return null;
 }
 
-test('uses the supplied root store while preserving the position reference', async () => {
+test('uses the supplied root store while preserving DOM and position references', async () => {
   const referenceElement = document.createElement('button');
   const positionerElement = document.createElement('div');
   document.body.append(referenceElement, positionerElement);
@@ -47,6 +47,7 @@ test('uses the supplied root store while preserving the position reference', asy
     expect(floating?.context.rootStore).toBe(store);
     expect(store.context.positioning).toBe(floating?.context);
     expect(floating?.refs.floating.current).toBe(positionerElement);
+    expect(floating?.elements.domReference).toBe(referenceElement);
 
     const anchorOverride: VirtualElement = {
       getBoundingClientRect: () => new DOMRect(1, 2, 3, 4),
@@ -59,6 +60,7 @@ test('uses the supplied root store while preserving the position reference', asy
     expect(floating?.refs.reference.current).toBe(anchorOverride);
     expect(floating?.elements.reference).toBe(anchorOverride);
     expect(store.state.anchorElement).toBe(referenceElement);
+    expect(floating?.elements.domReference).toBe(referenceElement);
   } finally {
     referenceElement.remove();
     positionerElement.remove();
