@@ -20,7 +20,7 @@ export const CompositeRootContext = React.createContext<CompositeRootContext | u
 
 export function useCompositeRootContext(optional: true): CompositeRootContext | undefined;
 export function useCompositeRootContext(optional?: false): CompositeRootContext;
-export function useCompositeRootContext(optional = false) {
+export function useCompositeRootContext(optional?: boolean) {
   const context = React.useContext(CompositeRootContext);
   if (context === undefined && !optional) {
     throw new Error(
