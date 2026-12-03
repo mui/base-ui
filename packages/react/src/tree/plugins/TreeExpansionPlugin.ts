@@ -40,6 +40,13 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
   /** The actions called while a change is written, which run once it is. */
   private nestedChanges = new NestedChanges();
 
+  /**
+   * The ids a removal dropped from a controlled `expandedItems`, and the prop they were
+   * dropped from. The prop holds them until the parent applies the removal, so a change
+   * made meanwhile must not report them again.
+   */
+  private prunedIds: { prop: readonly TreeItemId[]; ids: ReadonlySet<TreeItemId> } | null = null;
+
   constructor(store: TreeStore<TreeMultiple | undefined, TItem>) {
     this.store = store;
   }
@@ -403,6 +410,17 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
     if (newExpanded.length === state.expandedItems.length) {
       return { updates: {}, dispatch: NOOP };
     }
+    if (state.expandedItemsProp !== undefined) {
+      const ids = new Set(
+        this.prunedIds?.prop === state.expandedItemsProp ? this.prunedIds.ids : undefined,
+      );
+      for (const id of state.expandedItems) {
+        if (removedIds.has(id)) {
+          ids.add(id);
+        }
+      }
+      this.prunedIds = { prop: state.expandedItemsProp, ids };
+    }
     const { context } = this.store;
     return {
       updates: state.expandedItemsProp === undefined ? { expandedItems: newExpanded } : {},
@@ -616,14 +634,21 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
    * would collapse a row the moment it was filtered out. What must not happen is
    * a *callback* reporting an id that is not in the tree — a consumer storing
    * that payload would accumulate ids for items it removed long ago. The ids a
-   * controlled parent passed stay: it would lose them otherwise.
+   * controlled parent passed stay: it would lose them otherwise. Not the ones a
+   * removal dropped and the parent still passes because it hasn't re-rendered yet.
    */
   private withoutDetachedIds(itemIds: readonly TreeItemId[]): readonly TreeItemId[] {
     const { state } = this.store;
     const passedIds =
       state.expandedItemsProp === undefined ? null : selectors.expandedItemsSet(state);
+    if (this.prunedIds != null && this.prunedIds.prop !== state.expandedItemsProp) {
+      this.prunedIds = null;
+    }
+    const prunedIds = this.prunedIds?.ids;
     const kept = itemIds.filter(
-      (itemId) => selectors.itemMeta(state, itemId) != null || passedIds?.has(itemId),
+      (itemId) =>
+        selectors.itemMeta(state, itemId) != null ||
+        (passedIds?.has(itemId) && !prunedIds?.has(itemId)),
     );
     return kept.length === itemIds.length ? itemIds : kept;
   }

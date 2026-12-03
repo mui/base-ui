@@ -53,6 +53,13 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
     model: SelectionModel;
   } | null = null;
 
+  /**
+   * The ids a removal dropped from a controlled `selectedItems`, and the prop they were
+   * dropped from. The prop holds them until the parent applies the removal, so a change
+   * made meanwhile must not report them again.
+   */
+  private prunedIds: { prop: SelectionModel; ids: ReadonlySet<TreeItemId> } | null = null;
+
   /** The children before the latest items change, which tell the children it added. */
   declare private previousChildrenLookup: TreeState['itemOrderedChildrenIdsLookup'];
 
@@ -548,6 +555,17 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
     if (pruned === state.selectedItems) {
       return { updates: {}, dispatch: NOOP };
     }
+    if (state.selectedItemsProp !== undefined) {
+      const ids = new Set(
+        this.prunedIds?.prop === state.selectedItemsProp ? this.prunedIds.ids : undefined,
+      );
+      for (const id of normalizeSelectedItems(state.selectedItems)) {
+        if (removedIds.has(id)) {
+          ids.add(id);
+        }
+      }
+      this.prunedIds = { prop: state.selectedItemsProp, ids };
+    }
     const { context } = this.store;
     return {
       updates: state.selectedItemsProp === undefined ? { selectedItems: pruned } : {},
@@ -559,6 +577,29 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
         );
       },
     };
+  }
+
+  /**
+   * The model without the removed ids a controlled parent still passes because it
+   * hasn't re-rendered since their removal. The other ids missing from the tree stay.
+   */
+  private withoutPrunedIds(
+    model: TreeItemId[] | TreeItemId | null,
+  ): TreeItemId[] | TreeItemId | null {
+    const { state } = this.store;
+    if (this.prunedIds != null && this.prunedIds.prop !== state.selectedItemsProp) {
+      this.prunedIds = null;
+    }
+    const prunedIds = this.prunedIds?.ids;
+    if (prunedIds == null || model == null) {
+      return model;
+    }
+    const keep = (itemId: TreeItemId) => !prunedIds.has(itemId) || selectors.hasItem(state, itemId);
+    if (Array.isArray(model)) {
+      const kept = model.filter(keep);
+      return kept.length === model.length ? model : kept;
+    }
+    return keep(model) ? model : null;
   }
 
   /**
@@ -580,6 +621,7 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
     } = {},
   ): void {
     const { anchor, automatic = false } = options;
+    newModel = this.withoutPrunedIds(newModel);
 
     // No-op guard: don't fire onSelectedItemsChange (or churn state) when the
     // resulting model is identical to the current one — e.g. re-clicking the
