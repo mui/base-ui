@@ -37,44 +37,31 @@ function resolveSnapPointHeight(
   rootFontSize: number,
   popupHeight: number,
 ) {
-  const value = resolveSnapPointValue(snapPoint, viewportHeight, rootFontSize);
-  return value === null ? null : clamp(value, 0, Math.min(popupHeight, viewportHeight));
-}
-
-function resolveSnapPointValue(
-  snapPoint: DrawerSnapPoint,
-  viewportHeight: number,
-  rootFontSize: number,
-) {
   if (!Number.isFinite(viewportHeight) || viewportHeight <= 0) {
     return null;
   }
 
+  let value: number;
+  let scale = 1;
   if (typeof snapPoint === 'number') {
-    if (!Number.isFinite(snapPoint)) {
+    value = snapPoint;
+    if (snapPoint <= 1) {
+      scale = viewportHeight;
+    }
+  } else {
+    const trimmed = snapPoint.trim();
+    if (trimmed.endsWith('rem')) {
+      scale = rootFontSize;
+    } else if (!trimmed.endsWith('px')) {
       return null;
     }
-
-    if (snapPoint <= 1) {
-      return clamp(snapPoint, 0, 1) * viewportHeight;
-    }
-
-    return snapPoint;
+    value = Number.parseFloat(trimmed);
   }
 
-  const trimmed = snapPoint.trim();
-
-  if (trimmed.endsWith('px')) {
-    const value = Number.parseFloat(trimmed);
-    return Number.isFinite(value) ? value : null;
+  if (!Number.isFinite(value)) {
+    return null;
   }
-
-  if (trimmed.endsWith('rem')) {
-    const value = Number.parseFloat(trimmed);
-    return Number.isFinite(value) ? value * rootFontSize : null;
-  }
-
-  return null;
+  return clamp(value * scale, 0, Math.min(popupHeight, viewportHeight));
 }
 
 /**
@@ -130,7 +117,7 @@ export function useDrawerSnapPoints() {
   }, [measureViewportHeight, viewportElement]);
 
   const resolvedSnapPoints = React.useMemo<ResolvedDrawerSnapPoint[]>(() => {
-    if (!snapPoints || snapPoints.length === 0 || viewportHeight <= 0 || popupHeight <= 0) {
+    if (!snapPoints || viewportHeight <= 0 || popupHeight <= 0) {
       return [];
     }
 
@@ -139,7 +126,7 @@ export function useDrawerSnapPoints() {
       .reduceRight<ResolvedDrawerSnapPoint[]>((points, value) => {
         const height = resolveSnapPointHeight(value, viewportHeight, rootFontSize, popupHeight);
         if (height !== null && !points.some((point) => Math.abs(point.height - height) <= 1)) {
-          points.push({ value, height, offset: Math.max(0, popupHeight - height) });
+          points.push({ value, height, offset: popupHeight - height });
         }
         return points;
       }, [])
