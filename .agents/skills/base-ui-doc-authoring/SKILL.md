@@ -36,7 +36,7 @@ On an existing page, make small fixes directly. Propose restructures first: movi
 ## Core rules
 
 1. **Users, not internals.** Document what a developer needs to wire the component in: which part to render, which prop to set, what their users get. Leave out how it works inside: stores, effects, focus algorithms, the order handlers run in, ARIA attributes the component manages on its own, why the API has its shape. Documented internals become something people rely on, and they make pages intimidating. Rationale goes in a code comment, or a blog post when it's worth telling.
-2. **Same as the other pages.** Use the sections, headings, sentence shapes and level of detail the other pages use. Don't add a section type no other component page has (testing, error behavior, native form mechanics, framework notes) unless the component needs different treatment, and say why in the PR.
+2. **Same as the other pages.** Use the sections, headings, sentence shapes and level of detail the other pages use. Don't add a section type no other component page has (testing, error behavior, native form mechanics, framework notes) unless the component needs different treatment, and say why in the PR. When you change a passage that sibling pages share word for word, such as the popup handle paragraph, change every copy.
 3. **Short.** One idea per sentence, one or two sentences per paragraph. When something has to be added, prefer one sentence in an existing paragraph over a new section. If the page already says it, add nothing.
 4. **The happy path.** Pages show the common uses of the component. Edge cases, stress tests, unusual combinations and recipes go in `docs/src/app/(private)/experiments/`. A component page can show this component with another one when that combination is a common use, after the simpler examples. Product-specific patterns don't go on component pages, where they'd read as officially supported. General composition techniques belong in the Composition handbook.
 5. **Self-contained.** A reader shouldn't need another component's page to use this one. When two components share a feature, document it on both, with a demo adapted to each. Linking a sibling as an alternative is fine.
@@ -86,7 +86,7 @@ On an existing page, make small fixes directly. Propose restructures first: movi
 | Demo changes                                                 | `pnpm typescript`, `pnpm stylelint`                                          |
 | Shared JSDoc wording (Accordion, DirectionProvider tables)   | `pnpm test:jsdom mdxToMarkdown --no-watch`, then `-u` to update the snapshot |
 
-After rewriting a page, check two things the tools don't catch: the non-breaking spaces survived (`grep -c $'Base\u00a0UI'` returns the original count), and prettier didn't split a key combination (no line ends with `+`). Code inside MDX fences isn't typechecked or linted, so check snippets against the current API by hand. Then look at the page in `pnpm docs:dev` (port 3005) or the deploy preview, in light and dark mode, and open "View as Markdown" when you changed structure.
+After rewriting a page, check two things the tools don't catch: no prose line outside code fences has `Base UI` with a normal space, and prettier didn't split a key combination (no line ends with `+`). Code inside MDX fences isn't typechecked or linted, so check snippets against the current API by hand. Then look at the page in `pnpm docs:dev` (port 3005) or the deploy preview, in light and dark mode, and open "View as Markdown" when you changed structure.
 
 ## Not settled yet
 

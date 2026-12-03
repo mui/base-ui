@@ -66,7 +66,7 @@ Use "Note that" rarely.
 
 Vale (`pnpm valelint`, errors fail CI; `pnpm vale:fix` fixes some automatically):
 
-- Brand names take a non-breaking space (U+00A0) in page prose: "Base UI", "Tailwind CSS", "CSS Modules", "Material UI". Code, code block titles and JSDoc keep a normal space; the docs build converts JSDoc. Rewriting a whole file with a write tool turns them into normal spaces, including the `'Base UI'` keyword in `metadata`. Prefer targeted edits, and after a rewrite check that `grep -c $'Base\u00a0UI'` still returns the original count.
+- Brand names take a non-breaking space (U+00A0) in page prose: "Base UI", "Tailwind CSS", "CSS Modules", "Material UI". Code, code block titles and JSDoc keep a normal space; the docs build converts JSDoc. Rewriting a whole file with a write tool turns them into normal spaces, including the `'Base UI'` keyword in `metadata`. Prefer targeted edits, and type the non-breaking space in their match strings too, or the match fails. After editing, no prose line outside code fences should contain `Base UI` with a normal space.
 - "for example" and "that is", never "e.g." or "i.e.".
 - US spelling: "labeled", "canceled", "behavior".
 - Casing: API, JavaScript, TypeScript, npm, GitHub.
