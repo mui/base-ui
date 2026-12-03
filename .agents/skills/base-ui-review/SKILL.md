@@ -177,6 +177,32 @@ Flag documentation and comments diff makes wrong or leaves stale:
 
 Quote stale line and state what it should say.
 
+When the diff touches a docs page or demo (`docs/src/app/(docs)/**`) or public
+JSDoc that the API reference renders (parts, props, State, data attributes, CSS
+variables in `packages/react/src` or `packages/utils/src`), also review it
+against the doc authoring skill. Read
+`.agents/skills/base-ui-doc-authoring/SKILL.md` and the reference file for what
+the diff touches (`references/pages.md`, `writing.md`, `demos.md`, `jsdoc.md`).
+If the read root doesn't have them, use `git show <base ref>:<path>`. A docs
+subagent gets this instruction in its prompt. Flag:
+
+- Text documenting internals instead of what a developer does: stores, effects,
+  focus algorithms, handler order, ARIA attributes the component manages itself,
+  why the API has its shape. It makes pages intimidating, and users come to rely
+  on whatever is documented.
+- Sections, sentence shapes or level of detail no sibling page has, and wording
+  that drifts from the sibling component's for the same concept.
+- Prose a developer wouldn't act on, explanations the page already gives, and
+  history ("previously", "no longer").
+- Breaks of the skill's mechanical rules: section order, how parts, props and
+  keys are written, MDX the markdown export rejects, JSDoc shapes and tags, CSS
+  Modules and Tailwind demo parity.
+
+Skip its "Not settled yet" topics. Quote the line, name the rule, and give the
+replacement wording or the cut. Documented internals and misleading prose are
+🟠 medium, MDX the export rejects is 🔴 high (it breaks `docs:build`), and the
+rest is 🟡 low.
+
 ### Conditional specialist - API design
 
 Not part of default four-area fan-out. Skip entirely at
