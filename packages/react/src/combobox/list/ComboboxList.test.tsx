@@ -191,28 +191,32 @@ describe('<Combobox.List />', () => {
 
   describe('data-empty', () => {
     it.each([
-      { name: 'Combobox', Root: Combobox.Root, List: Combobox.List, Item: Combobox.Item },
+      {
+        name: 'Combobox',
+        element: (
+          <Combobox.Root defaultOpen>
+            <Combobox.List data-testid="list">
+              <Combobox.Item value="a">a</Combobox.Item>
+            </Combobox.List>
+          </Combobox.Root>
+        ),
+      },
       {
         name: 'Autocomplete',
-        Root: Autocomplete.Root,
-        List: Autocomplete.List,
-        Item: Autocomplete.Item,
+        element: (
+          <Autocomplete.Root defaultOpen>
+            <Autocomplete.List data-testid="list">
+              <Autocomplete.Item value="a">a</Autocomplete.Item>
+            </Autocomplete.List>
+          </Autocomplete.Root>
+        ),
       },
-    ])(
-      'is not set on a $name list with JSX items and no items prop',
-      async ({ Root, List, Item }) => {
-        await render(
-          <Root defaultOpen>
-            <List data-testid="list">
-              <Item value="a">a</Item>
-            </List>
-          </Root>,
-        );
+    ])('is not set on a $name list with JSX items and no items prop', async ({ element }) => {
+      await render(element);
 
-        expect(screen.getByRole('option')).toBeVisible();
-        expect(screen.getByTestId('list')).not.toHaveAttribute('data-empty');
-      },
-    );
+      expect(screen.getByRole('option')).toBeVisible();
+      expect(screen.getByTestId('list')).not.toHaveAttribute('data-empty');
+    });
 
     it('is set when the JSX items are removed', async () => {
       function App({ showItem }: { showItem: boolean }) {
