@@ -445,6 +445,7 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts }) => {
             >
               Press
             </button>
+            <button type="button">Other</button>
             <parts.Root
               items={items}
               onItemsChange={(newItems: Tree.DefaultItem[]) => {
@@ -597,6 +598,32 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts }) => {
         await act(async () => deferredExpansionRef.current!());
 
         expect(view.getItemRoot('2.1')).toHaveFocus();
+      });
+
+      it('should not focus the item once the parent passes it back after focus moved away and back', async () => {
+        const actionsRef = React.createRef<Tree.Root.Actions>();
+        const deferredExpansionRef = React.createRef<(() => void) | null>();
+        const view = await renderElement(
+          <ControlledTree
+            actionsRef={actionsRef}
+            deferredExpansionRef={deferredExpansionRef}
+            onPress={(actions) => {
+              actions.setItemExpansion('2', true);
+              actions.focusItem('2.1');
+            }}
+          />,
+        );
+        const button = screen.getByRole('button', { name: 'Press' });
+        await view.user.click(button);
+
+        await view.user.keyboard('{Tab}');
+        expect(screen.getByRole('button', { name: 'Other' })).toHaveFocus();
+        await view.user.keyboard('{Shift>}{Tab}{/Shift}');
+        expect(button).toHaveFocus();
+        await act(async () => deferredExpansionRef.current!());
+
+        expect(view.getAllTreeItemIds()).toContain('2.1');
+        expect(button).toHaveFocus();
       });
 
       it.each([

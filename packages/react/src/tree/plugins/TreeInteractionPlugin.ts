@@ -85,6 +85,9 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
    */
   private pendingFocus: PendingFocus | null = null;
 
+  /** Stops watching focus for the `focusItem` call waiting for its parent. */
+  private awaitingFocusCleanup: (() => void) | null = null;
+
   /** The items in view as `useVisibleItems` last rendered them. */
   private renderedVisibleItems: readonly unknown[] | null = null;
 
@@ -172,6 +175,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     if (!isTarget) {
       return null;
     }
+    this.stopWatchingAwaitingFocus();
     this.pendingFocus = pending.previous ?? null;
     // A change the tree made after the call doesn't count, as without a controlled prop.
     const rootElement = this.store.context.rootRef.current;
@@ -190,11 +194,17 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     if (this.pendingFocus !== pending) {
       return;
     }
+    this.stopWatchingAwaitingFocus();
     const previous = pending.previous;
     this.pendingFocus =
       previous != null && selectors.isItemFocusTarget(this.store.state, previous.itemId)
         ? previous
         : null;
+  }
+
+  private stopWatchingAwaitingFocus(): void {
+    this.awaitingFocusCleanup?.();
+    this.awaitingFocusCleanup = null;
   }
 
   /** The user acting again in the tree supersedes a `focusItem` call waiting for its parent. */
@@ -560,6 +570,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     this.focusRecoveryCleanup?.();
     this.focusRecoveryCleanup = null;
     this.pendingFocus = null;
+    this.stopWatchingAwaitingFocus();
     this.pendingHighlight = null;
     this.focusRecoveryFrame.cancel();
     this.controlRecoveryFrame.cancel();
@@ -755,6 +766,19 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
           : this.pendingFocus,
       };
       this.pendingFocus = pending;
+      this.stopWatchingAwaitingFocus();
+      if (rootElement != null) {
+        // The first focus move drops the call for good, even one that comes back to where
+        // focus was, such as tabbing away and back.
+        const doc = ownerDocument(rootElement);
+        // Only the latest call has a listener, which goes even when the call ended already.
+        const handleFocusIn = () => {
+          this.stopWatchingAwaitingFocus();
+          this.endAwaitingFocus(pending);
+        };
+        doc.addEventListener('focusin', handleFocusIn, true);
+        this.awaitingFocusCleanup = () => doc.removeEventListener('focusin', handleFocusIn, true);
+      }
     },
     getFocusedItemId: (): TreeItemId | null => selectors.focusedItemId(this.store.state),
   };
