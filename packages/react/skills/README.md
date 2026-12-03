@@ -1,24 +1,25 @@
 # Base UI agent skills
 
-Skills for people who build with Base UI. Skills for working on this repository (review, release) live in `.agents/skills/` and are never published.
+Skills for people who build with Base UI. Skills for working on this repository (review, release) live in `.agents/skills/`, are marked `metadata.internal: true`, and are never published.
 
 ## Layout
 
 ```text
-skills/                          # plugin root
+packages/react/skills/           # plugin root, copied into @base-ui/react on build
 ├── <skill-name>/SKILL.md        # one folder per skill
 ├── .claude-plugin/plugin.json   # Claude Code plugin manifest
 ├── .codex-plugin/plugin.json    # Codex plugin manifest
 └── assets/logo.svg
-.claude-plugin/marketplace.json  # Claude Code marketplace, points to ./skills
-.agents/plugins/marketplace.json # generic agent marketplace, points to ./skills
+.claude-plugin/marketplace.json  # Claude Code marketplace, points here
+.agents/plugins/marketplace.json # generic agent marketplace, points here
+skills.sh.json                   # tells `npx skills add` to look here
 ```
 
 ## Distribution
 
 This folder is the single source for every channel:
 
-- **npm:** each skill folder (any folder with a `SKILL.md`) is copied into `@base-ui/react` at `skills/<name>/` on build. `npx skills experimental_sync` links it from `node_modules`, so the skill matches the installed version.
+- **npm:** copied into `@base-ui/react` at `skills/`. `npx skills experimental_sync` links it from `node_modules`, so the skill matches the installed version.
 - **`skills` CLI:** `npx skills add mui/base-ui` installs from the default branch (latest).
 - **Plugin marketplaces:** `claude plugin marketplace add mui/base-ui`, then `claude plugin install base-ui@base-ui`. Codex reads `.agents/plugins/marketplace.json`. Also installs from the default branch.
 
@@ -44,5 +45,5 @@ How to write them:
 
 ## Adding a skill
 
-1. Create `skills/<kebab-case-name>/SKILL.md` with `name` and `description` frontmatter.
+1. Create `<kebab-case-name>/SKILL.md` in this folder with `name` and `description` frontmatter.
 2. Add `./<kebab-case-name>` to `skills` in `.claude-plugin/plugin.json` and `.codex-plugin/plugin.json`.

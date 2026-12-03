@@ -9,7 +9,7 @@
     {
       "name": "base-ui",
       "description": "Base UI agent skills for building with @base-ui/react headless components.",
-      "source": "./skills",
+      "source": "./packages/react/skills",
       "author": {
         "name": "MUI",
         "url": "https://mui.com"
