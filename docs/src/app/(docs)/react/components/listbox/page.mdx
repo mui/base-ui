@@ -105,14 +105,9 @@ import { DemoListboxOptInSelection } from './demos/opt-in-selection';
 
 ### Items
 
-Without the `items` prop, the rendered `<Listbox.Item>` parts are the whole list. Pass `items` to `<Listbox.Root>` to describe every item up front, which lets the listbox render them for you and reach items that aren't rendered, as in a [virtualized](#virtualized) list. It accepts:
+Pass `items` to `<Listbox.Root>` to describe every item, including those that aren't rendered, as in a [virtualized](#virtualized) list. Without it, the rendered `<Listbox.Item>` parts are the whole list. `items` accepts an array of strings or numbers, each of which is an item's value and label, or a collection created with [`Listbox.createItems()`](#custom-data) for objects and [groups](#grouped).
 
-- An array of strings or numbers. Each one is an item's value and label.
-- A collection created with [`Listbox.createItems()`](#custom-data) for any other data, such as objects or [groups](#grouped) of items.
-
-Give each `<Listbox.Item>` its value. The selection holds the same values.
-
-Pass the same array or collection on every render, by defining it outside the component or memoizing it. A new one makes the listbox read the items again and render every item again.
+Define `items` outside the component, or memoize it on its data, so it's rebuilt only when the data changes.
 
 The `items` prop describes the list, and rendering the items is a separate step. There are two ways to do it, and keyboard navigation and selection work the same with either:
 
@@ -151,26 +146,16 @@ const fonts = ['Sans-serif', 'Serif', 'Monospace'];
 </Listbox.List>
 ```
 
-When `items` is set, disabled items and the labels used for keyboard text navigation come from the data. The `disabled` and `label` props of `<Listbox.Item>` are ignored. An array of strings or numbers has no disabled items, so to disable some, create a collection with `Listbox.createItems()` and pass it `isDisabled`.
+When `items` is set, typeahead labels and disabled states come from the data, and the `label` and `disabled` props of `<Listbox.Item>` are ignored.
 
-Filter the data before you pass it to `items`. Selecting everything with <kbd>Ctrl</kbd> or <kbd>Cmd</kbd>+<kbd>A</kbd>, or a range with <kbd>Shift</kbd>, replaces the selection with items from the current `items`, so selected items that a filter has removed are deselected.
-
-### Grouped
-
-Use `<Listbox.Group>` and `<Listbox.GroupLabel>` to group related items.
-
-To describe grouped items with the `items` prop, pass an array of groups, each with an `items` array, to [`Listbox.createItems()`](#custom-data). The function passed to `<Listbox.List>` then receives each group. Pass the group's items to `<Listbox.Group>` and render them with `<Listbox.Collection>`.
-
-import { DemoListboxGrouped } from './demos/grouped';
-
-<DemoListboxGrouped />
+Filter the data before you pass it to `items`. Selecting everything with <kbd>Ctrl</kbd>+<kbd>A</kbd> (<kbd>Cmd</kbd>+<kbd>A</kbd> on macOS), or a range with <kbd>Shift</kbd>, replaces the selection with items from the current `items`, so selected items that a filter has removed are deselected.
 
 ### Custom data
 
 For data that isn't an array of strings or numbers, create a collection with `Listbox.createItems()` and pass it to the `items` prop. The function takes your data and an object of callbacks that tell the listbox how to read each item:
 
 - **`getValue`** returns the value that identifies an item. It must be a unique string or number for each item, such as its ID. The selection holds these values, so give each `<Listbox.Item>` the same one as its `value`.
-- **`getLabel`** returns an item's text as a string. It's what users match by typing characters. It doesn't change what an item renders, which is still up to you.
+- **`getLabel`** returns an item's text as a string. It's used for typeahead. It doesn't change what an item renders, which is still up to you.
 - **`isDisabled`** is optional and returns whether an item is disabled. Without it, no item is.
 
 The selection holds values, not your objects. `items.get()` returns the object for a value.
@@ -184,6 +169,7 @@ interface User {
 
 function UserList({ users }: { users: User[] }) {
   const [value, setValue] = React.useState<string | null>(users[0].id);
+  // @highlight-start
   const items = React.useMemo(
     () =>
       Listbox.createItems(users, {
@@ -193,6 +179,7 @@ function UserList({ users }: { users: User[] }) {
       }),
     [users],
   );
+  // @highlight-end
   const selectedUser = items.get(value);
 
   return (
@@ -212,7 +199,17 @@ function UserList({ users }: { users: User[] }) {
 }
 ```
 
-`items.map()` calls a function with each item in order, and its argument is typed from your data. `createItems()` also accepts an array of groups, each with an `items` array; an item can't have an `items` array property of its own. The collection holds the functions you pass, so create it in a Client Component.
+`items.map()` calls a function with each item in order, and its argument is typed from your data.
+
+### Grouped
+
+Organize related items with `<Listbox.Group>` and `<Listbox.GroupLabel>` to add section headings to the list.
+
+To describe groups with the `items` prop, pass an array of objects with an `items` property to [`Listbox.createItems()`](#custom-data). The function passed to `<Listbox.List>` then receives each group: pass its items to `<Listbox.Group>` and render them with `<Listbox.Collection>`.
+
+import { DemoListboxGrouped } from './demos/grouped';
+
+<DemoListboxGrouped />
 
 ### Virtualized
 
