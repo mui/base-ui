@@ -229,9 +229,7 @@ export function updateInlineRectCoords(
   clientX: number,
   clientY: number,
 ) {
-  const nextCoords = getInlineRectCoords(element, clientX, clientY);
-  coordsRef.current = nextCoords;
-  return nextCoords;
+  coordsRef.current = getInlineRectCoords(element, clientX, clientY);
 }
 
 export function createInlineMiddleware(
