@@ -196,13 +196,13 @@ describe.skipIf(isJSDOM)('Tree axe checks', () => {
   });
 });
 
-describe.skipIf(isJSDOM)('Tree with ControlProvider axe checks', () => {
+describe.skipIf(isJSDOM)('Tree with ActionProvider axe checks', () => {
   const { render } = createRenderer();
 
   // A row owns only its cells: the checkbox outside them is hidden from assistive technology.
   it('summaries, links and controls', async () => {
     const { container } = await render(
-      <Tree.ControlProvider>
+      <Tree.ActionProvider>
         <Tree.Root
           items={controlItems}
           multiple="opt-in"
@@ -217,23 +217,23 @@ describe.skipIf(isJSDOM)('Tree with ControlProvider axe checks', () => {
                 </Tree.Checkbox>
                 <Tree.Summary>
                   <Tree.ItemExpansionTrigger />
-                  <Tree.Link href={`#${item.id}`} active={item.id === 'resume'}>
+                  <Tree.LinkAction href={`#${item.id}`} active={item.id === 'resume'}>
                     {item.label}
-                  </Tree.Link>
+                  </Tree.LinkAction>
                 </Tree.Summary>
-                <Tree.Control>
+                <Tree.Action>
                   <input aria-label={`Rename ${item.label}`} defaultValue={item.label} />
-                </Tree.Control>
-                <Tree.Control>
+                </Tree.Action>
+                <Tree.Action>
                   <button type="button" aria-label={`Delete ${item.label}`}>
                     Delete
                   </button>
-                </Tree.Control>
+                </Tree.Action>
               </Tree.Item>
             )}
           </Tree.List>
         </Tree.Root>
-      </Tree.ControlProvider>,
+      </Tree.ActionProvider>,
     );
     const row = screen.getByRole('row', { name: 'Documents' });
     expect(row).toHaveAttribute('aria-selected', 'false');
@@ -251,7 +251,7 @@ describe.skipIf(isJSDOM)('Tree with ControlProvider axe checks', () => {
 
   it('a row with a summary only', async () => {
     const { container } = await render(
-      <Tree.ControlProvider>
+      <Tree.ActionProvider>
         <Tree.Root items={controlItems} defaultExpandedItems={['documents']}>
           <Tree.List aria-label="Files">
             {(item) => (
@@ -264,7 +264,7 @@ describe.skipIf(isJSDOM)('Tree with ControlProvider axe checks', () => {
             )}
           </Tree.List>
         </Tree.Root>
-      </Tree.ControlProvider>,
+      </Tree.ActionProvider>,
     );
     expect(screen.getByRole('rowheader', { name: /Notes\.txt/ })).toBeVisible();
 
@@ -285,18 +285,18 @@ describe.skipIf(isJSDOM)('Tree with ControlProvider axe checks', () => {
               <Tree.ItemExpansionTrigger />
               {item.label}
             </Tree.Summary>
-            <Tree.Control>
+            <Tree.Action>
               <button type="button" aria-label={`Delete ${item.label}`}>
                 Delete
               </button>
-            </Tree.Control>
+            </Tree.Action>
           </Tree.Item>
           {item.children && renderRows(item.children)}
         </React.Fragment>
       ));
     }
     const { container } = await render(
-      <Tree.ControlProvider>
+      <Tree.ActionProvider>
         <Tree.Root
           items={Tree.createItems(groups, {
             getId: (item) => item.id,
@@ -314,7 +314,7 @@ describe.skipIf(isJSDOM)('Tree with ControlProvider axe checks', () => {
             ))}
           </Tree.List>
         </Tree.Root>
-      </Tree.ControlProvider>,
+      </Tree.ActionProvider>,
     );
     expect(screen.getByRole('rowgroup', { name: 'Files' })).toContainElement(
       screen.getByRole('row', { name: 'Notes.txt' }),

@@ -17,13 +17,13 @@ function press(element: Element, key: string) {
   fireEvent.keyDown(element, { key });
 }
 
-describe('<Tree.Control />', () => {
+describe('<Tree.Action />', () => {
   it('renders a grid cell', async () => {
     await render(
       <SingleRowTree>
-        <Tree.Control data-testid="cell">
+        <Tree.Action data-testid="cell">
           <button type="button">Edit</button>
-        </Tree.Control>
+        </Tree.Action>
       </SingleRowTree>,
     );
 
@@ -33,23 +33,23 @@ describe('<Tree.Control />', () => {
 
   it('marks the cell disabled while its item is disabled', async () => {
     await render(
-      <Tree.ControlProvider>
+      <Tree.ActionProvider>
         <Tree.Root items={[{ id: 'docs', label: 'Docs', disabled: true }, FLAT_ITEMS[1]]}>
           <Tree.List>
             {(item: TreeDefaultItem) => (
               <Tree.Item itemId={item.id}>
                 <Tree.Summary>{item.label}</Tree.Summary>
-                <Tree.Control
+                <Tree.Action
                   data-testid={`cell-${item.id}`}
                   className={(state) => (state.disabled ? 'disabled' : undefined)}
                 >
                   <button type="button">Edit</button>
-                </Tree.Control>
+                </Tree.Action>
               </Tree.Item>
             )}
           </Tree.List>
         </Tree.Root>
-      </Tree.ControlProvider>,
+      </Tree.ActionProvider>,
     );
 
     expect(screen.getByTestId('cell-docs')).toHaveAttribute('data-disabled');
@@ -60,12 +60,12 @@ describe('<Tree.Control />', () => {
   it('is announced as disabled while it takes focus in place of its disabled control', async () => {
     await render(
       <SingleRowTree>
-        <Tree.Control data-testid="disabled-cell">
+        <Tree.Action data-testid="disabled-cell">
           <button type="button" disabled>
             Delete
           </button>
-        </Tree.Control>
-        <Tree.Control data-testid="empty-cell" />
+        </Tree.Action>
+        <Tree.Action data-testid="empty-cell" />
       </SingleRowTree>,
     );
 
@@ -87,22 +87,22 @@ describe('<Tree.Control />', () => {
 
   it('keeps clicks away from the item', async () => {
     await render(
-      <Tree.ControlProvider>
+      <Tree.ActionProvider>
         <Tree.Root items={FLAT_ITEMS}>
           <Tree.List>
             {(item: Item) => (
               <Tree.Item itemId={item.id} data-testid={`row-${item.id}`}>
                 <Tree.Summary data-testid={`summary-${item.id}`}>{item.label}</Tree.Summary>
-                <Tree.Control data-testid={`control-${item.id}`}>
+                <Tree.Action data-testid={`control-${item.id}`}>
                   <span tabIndex={0}>
                     <span>Widget</span>
                   </span>
-                </Tree.Control>
+                </Tree.Action>
               </Tree.Item>
             )}
           </Tree.List>
         </Tree.Root>
-      </Tree.ControlProvider>,
+      </Tree.ActionProvider>,
     );
 
     const row = screen.getByTestId('row-music');
@@ -124,14 +124,14 @@ describe('<Tree.Control />', () => {
       async ({ direction, nextKey, previousKey }) => {
         await render(
           <SingleRowTree direction={direction}>
-            <Tree.Control data-testid="input-cell">
+            <Tree.Action data-testid="input-cell">
               <input aria-label="Name" data-testid="input" defaultValue="Notes" dir={direction} />
-            </Tree.Control>
-            <Tree.Control>
+            </Tree.Action>
+            <Tree.Action>
               <button type="button" data-testid="action">
                 Action
               </button>
-            </Tree.Control>
+            </Tree.Action>
           </SingleRowTree>,
         );
 
@@ -161,14 +161,14 @@ describe('<Tree.Control />', () => {
     it('follows the text direction of an input whose direction differs from the tree', async () => {
       await render(
         <SingleRowTree direction="rtl">
-          <Tree.Control>
+          <Tree.Action>
             <input aria-label="Name" data-testid="input" defaultValue="abc" dir="ltr" />
-          </Tree.Control>
-          <Tree.Control>
+          </Tree.Action>
+          <Tree.Action>
             <button type="button" data-testid="action">
               Action
             </button>
-          </Tree.Control>
+          </Tree.Action>
         </SingleRowTree>,
       );
 
@@ -196,9 +196,9 @@ describe('<Tree.Control />', () => {
       async ({ type }) => {
         await render(
           <SingleRowTree>
-            <Tree.Control>
+            <Tree.Action>
               <input type={type} aria-label="Value" data-testid="input" />
-            </Tree.Control>
+            </Tree.Action>
           </SingleRowTree>,
         );
 
@@ -214,9 +214,9 @@ describe('<Tree.Control />', () => {
     it('moves to the next row with the vertical arrows from a single-line input', async () => {
       await render(
         <SingleRowTree>
-          <Tree.Control>
+          <Tree.Action>
             <input aria-label="Name" data-testid="input" />
-          </Tree.Control>
+          </Tree.Action>
         </SingleRowTree>,
       );
 
@@ -248,7 +248,7 @@ describe('<Tree.Control />', () => {
     ])('lets $name keep the vertical arrows', async ({ control }) => {
       await render(
         <SingleRowTree>
-          <Tree.Control>{control}</Tree.Control>
+          <Tree.Action>{control}</Tree.Action>
         </SingleRowTree>,
       );
 
@@ -260,13 +260,13 @@ describe('<Tree.Control />', () => {
 
     it('moves to the next row from a disabled popup trigger that stays focusable', async () => {
       await render(
-        <Tree.ControlProvider>
+        <Tree.ActionProvider>
           <Tree.Root items={FLAT_ITEMS}>
             <Tree.List aria-label="Files">
               {(item: Item) => (
                 <Tree.Item itemId={item.id}>
                   <Tree.Summary>{item.label}</Tree.Summary>
-                  <Tree.Control>
+                  <Tree.Action>
                     <Button
                       aria-haspopup="menu"
                       disabled={item.id === 'documents'}
@@ -275,12 +275,12 @@ describe('<Tree.Control />', () => {
                     >
                       Actions
                     </Button>
-                  </Tree.Control>
+                  </Tree.Action>
                 </Tree.Item>
               )}
             </Tree.List>
           </Tree.Root>
-        </Tree.ControlProvider>,
+        </Tree.ActionProvider>,
       );
 
       const enabled = screen.getByTestId('trigger-music');
@@ -298,9 +298,9 @@ describe('<Tree.Control />', () => {
     it('returns to the row with Escape unless a search field has a value', async () => {
       await render(
         <SingleRowTree>
-          <Tree.Control>
+          <Tree.Action>
             <input type="search" aria-label="Search" data-testid="input" />
-          </Tree.Control>
+          </Tree.Action>
         </SingleRowTree>,
       );
 
@@ -318,7 +318,7 @@ describe('<Tree.Control />', () => {
     it('lets a widget that uses the arrows keep every key', async () => {
       await render(
         <SingleRowTree>
-          <Tree.Control>
+          <Tree.Action>
             <span
               role="slider"
               tabIndex={0}
@@ -326,7 +326,7 @@ describe('<Tree.Control />', () => {
               aria-label="Level"
               data-testid="slider"
             />
-          </Tree.Control>
+          </Tree.Action>
         </SingleRowTree>,
       );
 
@@ -358,7 +358,7 @@ describe('<Tree.Control />', () => {
     ])('moves between rows from $name, which opens a dialog', async ({ trigger }) => {
       await render(
         <SingleRowTree>
-          <Tree.Control>{trigger}</Tree.Control>
+          <Tree.Action>{trigger}</Tree.Action>
         </SingleRowTree>,
       );
 
@@ -374,11 +374,11 @@ describe('<Tree.Control />', () => {
     it('leaves Arrow Down to a Combobox.Trigger', async () => {
       await render(
         <SingleRowTree>
-          <Tree.Control>
+          <Tree.Action>
             <Combobox.Root items={['Alice', 'Bob']}>
               <Combobox.Trigger data-testid="trigger">Assignee</Combobox.Trigger>
             </Combobox.Root>
-          </Tree.Control>
+          </Tree.Action>
         </SingleRowTree>,
       );
 
@@ -397,7 +397,7 @@ describe('<Tree.Control />', () => {
     it('hands key groups of a widget to the tree', async () => {
       await render(
         <SingleRowTree>
-          <Tree.Control controlKeys={{ vertical: 'tree', escape: 'tree' }}>
+          <Tree.Action controlKeys={{ vertical: 'tree', escape: 'tree' }}>
             <span
               role="slider"
               tabIndex={0}
@@ -405,7 +405,7 @@ describe('<Tree.Control />', () => {
               aria-label="Level"
               data-testid="slider"
             />
-          </Tree.Control>
+          </Tree.Action>
         </SingleRowTree>,
       );
 
@@ -423,11 +423,11 @@ describe('<Tree.Control />', () => {
     it('lets a button keep key groups the tree would handle', async () => {
       await render(
         <SingleRowTree>
-          <Tree.Control controlKeys={{ horizontal: 'control' }}>
+          <Tree.Action controlKeys={{ horizontal: 'control' }}>
             <button type="button" data-testid="action">
               Rating
             </button>
-          </Tree.Control>
+          </Tree.Action>
         </SingleRowTree>,
       );
 
@@ -447,7 +447,7 @@ describe('<Tree.Control />', () => {
     'lets a press focus a control of a disabled row only when the row $name',
     async ({ rowFocusable }) => {
       const { user } = await render(
-        <Tree.ControlProvider>
+        <Tree.ActionProvider>
           <Tree.Root
             items={[
               { id: 'docs', label: 'Docs' },
@@ -459,19 +459,19 @@ describe('<Tree.Control />', () => {
               {(item: TreeDefaultItem) => (
                 <Tree.Item itemId={item.id}>
                   <Tree.Summary>{item.label}</Tree.Summary>
-                  <Tree.Control>
+                  <Tree.Action>
                     <span
                       role="slider"
                       tabIndex={0}
                       aria-label={`Priority of ${item.label}`}
                       aria-valuenow={1}
                     />
-                  </Tree.Control>
+                  </Tree.Action>
                 </Tree.Item>
               )}
             </Tree.List>
           </Tree.Root>
-        </Tree.ControlProvider>,
+        </Tree.ActionProvider>,
       );
       const control = screen.getByRole('slider', { name: 'Priority of About' });
       expect(control).not.toHaveFocus();
@@ -487,7 +487,7 @@ describe('<Tree.Control />', () => {
       {
         name: 'holds no control',
         children: <span>Widget</span>,
-        message: 'A <Tree.Control> holds no element that can take focus.',
+        message: 'A <Tree.Action> holds no element that can take focus.',
       },
       {
         name: 'holds several controls',
@@ -497,13 +497,13 @@ describe('<Tree.Control />', () => {
             <button type="button">Delete</button>
           </React.Fragment>
         ),
-        message: 'A <Tree.Control> holds 2 elements in the tab order.',
+        message: 'A <Tree.Action> holds 2 elements in the tab order.',
       },
     ])('warns when it $name', async ({ children, message }) => {
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
       await render(
         <SingleRowTree>
-          <Tree.Control>{children}</Tree.Control>
+          <Tree.Action>{children}</Tree.Action>
         </SingleRowTree>,
       );
       await waitSingleFrame();
@@ -516,27 +516,27 @@ describe('<Tree.Control />', () => {
       const warn = vi.spyOn(console, 'warn');
       await render(
         <SingleRowTree>
-          <Tree.Control />
-          <Tree.Control>
+          <Tree.Action />
+          <Tree.Action>
             <button type="button" disabled>
               Delete
             </button>
-          </Tree.Control>
-          <Tree.Control>
+          </Tree.Action>
+          <Tree.Action>
             <span role="switch" aria-checked="false" tabIndex={0} aria-label="Notify" />
             <input type="checkbox" aria-hidden tabIndex={-1} />
-          </Tree.Control>
-          <Tree.Control>
+          </Tree.Action>
+          <Tree.Action>
             <button type="button" tabIndex={-1}>
               Out of the tab order
             </button>
-          </Tree.Control>
-          <Tree.Control>
+          </Tree.Action>
+          <Tree.Action>
             <Combobox.Root items={['Alice', 'Bob']}>
               <Combobox.Input aria-label="Owner" />
               <Combobox.Trigger aria-label="Open owners" />
             </Combobox.Root>
-          </Tree.Control>
+          </Tree.Action>
         </SingleRowTree>,
       );
       await waitSingleFrame();
@@ -546,15 +546,15 @@ describe('<Tree.Control />', () => {
 
     it.each([
       { name: 'a Tree.Summary', Parent: Tree.Summary, message: 'placed inside a <Tree.Summary>' },
-      { name: 'a Tree.Control', Parent: Tree.Control, message: 'placed inside a <Tree.Control>' },
+      { name: 'a Tree.Action', Parent: Tree.Action, message: 'placed inside a <Tree.Action>' },
     ])('warns when it is nested in $name', async ({ Parent, message }) => {
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
       await render(
         <SingleRowTree>
           <Parent>
-            <Tree.Control>
+            <Tree.Action>
               <button type="button">Edit</button>
-            </Tree.Control>
+            </Tree.Action>
           </Parent>
         </SingleRowTree>,
       );

@@ -40,16 +40,16 @@ describe('Tree root features', () => {
     expect(screen.getByTestId('a')).toBeInTheDocument();
   });
 
-  it('warns when Tree.ControlProvider is rendered between the root and its list', async () => {
+  it('warns when Tree.ActionProvider is rendered between the root and its list', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     await render(
       <Tree.Root defaultItems={items}>
-        <Tree.ControlProvider>
+        <Tree.ActionProvider>
           <List />
-        </Tree.ControlProvider>
+        </Tree.ActionProvider>
       </Tree.Root>,
     );
-    expect(warn).toHaveBeenCalledWith(misplaced('ControlProvider'));
+    expect(warn).toHaveBeenCalledWith(misplaced('ActionProvider'));
     expect(screen.getByRole('tree')).toBeInTheDocument();
   });
 

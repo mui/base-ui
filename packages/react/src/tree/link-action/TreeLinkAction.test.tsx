@@ -33,13 +33,13 @@ function Example(props: {
   return (
     <React.Fragment>
       <button type="button">Before</button>
-      <Tree.ControlProvider>
+      <Tree.ActionProvider>
         <Tree.Root items={treeItems} defaultExpandedItems={['docs']} {...root}>
           <Tree.List aria-label="Pages">
             {(item) => (
               <Tree.Item itemId={item.id} data-testid={item.id}>
                 <Tree.Summary>
-                  <Tree.Link
+                  <Tree.LinkAction
                     href={`#${item.id}`}
                     active={item.id === current}
                     onClick={(event) => {
@@ -49,24 +49,24 @@ function Example(props: {
                     onAuxClick={(event) => onNavigate?.(item.id, event)}
                   >
                     {item.label}
-                  </Tree.Link>
+                  </Tree.LinkAction>
                 </Tree.Summary>
                 {controls ? (
-                  <Tree.Control>
+                  <Tree.Action>
                     <button type="button">Add to {item.label}</button>
-                  </Tree.Control>
+                  </Tree.Action>
                 ) : null}
               </Tree.Item>
             )}
           </Tree.List>
         </Tree.Root>
-      </Tree.ControlProvider>
+      </Tree.ActionProvider>
       <button type="button">After</button>
     </React.Fragment>
   );
 }
 
-describe('<Tree.Link />', () => {
+describe('<Tree.LinkAction />', () => {
   const { render, renderToString } = createRenderer();
 
   it('marks the active link as the current page, and not its item', async () => {
@@ -139,22 +139,22 @@ describe('<Tree.Link />', () => {
 
   it('stops at the summary while its link has no URL', async () => {
     await render(
-      <Tree.ControlProvider>
+      <Tree.ActionProvider>
         <Tree.Root items={items}>
           <Tree.List aria-label="Pages">
             {(item) => (
               <Tree.Item itemId={item.id} data-testid={item.id}>
                 <Tree.Summary data-testid={`${item.id}-summary`}>
-                  <Tree.Link>{item.label}</Tree.Link>
+                  <Tree.LinkAction>{item.label}</Tree.LinkAction>
                 </Tree.Summary>
-                <Tree.Control>
+                <Tree.Action>
                   <button type="button">Add to {item.label}</button>
-                </Tree.Control>
+                </Tree.Action>
               </Tree.Item>
             )}
           </Tree.List>
         </Tree.Root>
-      </Tree.ControlProvider>,
+      </Tree.ActionProvider>,
     );
     const row = screen.getByTestId('about');
     act(() => row.focus());
@@ -266,19 +266,19 @@ describe('<Tree.Link />', () => {
     async ({ modifier }) => {
       const onSelectedItemsChange = vi.fn();
       await render(
-        <Tree.ControlProvider>
+        <Tree.ActionProvider>
           <Tree.Root items={items} multiple onSelectedItemsChange={onSelectedItemsChange}>
             <Tree.List aria-label="Pages">
               {(item) => (
                 <Tree.Item itemId={item.id}>
                   <Tree.Summary>
-                    <Tree.Link href={`#${item.id}`}>{item.label}</Tree.Link>
+                    <Tree.LinkAction href={`#${item.id}`}>{item.label}</Tree.LinkAction>
                   </Tree.Summary>
                 </Tree.Item>
               )}
             </Tree.List>
           </Tree.Root>
-        </Tree.ControlProvider>,
+        </Tree.ActionProvider>,
       );
       const link = screen.getByRole('link', { name: 'About' });
       // Records whether the tree prevented the click, then keeps the page from navigating.
@@ -372,7 +372,7 @@ describe('<Tree.Link />', () => {
   });
 
   describe('errors', () => {
-    it('throws without Tree.ControlProvider', async () => {
+    it('throws without Tree.ActionProvider', async () => {
       vi.spyOn(console, 'error').mockImplementation(() => {});
       const view = render(
         <Tree.Root items={items}>
@@ -380,7 +380,7 @@ describe('<Tree.Link />', () => {
             {(item) => (
               <Tree.Item itemId={item.id}>
                 <Tree.Summary>
-                  <Tree.Link href="#">{item.label}</Tree.Link>
+                  <Tree.LinkAction href="#">{item.label}</Tree.LinkAction>
                 </Tree.Summary>
               </Tree.Item>
             )}
@@ -388,54 +388,56 @@ describe('<Tree.Link />', () => {
         </Tree.Root>,
       );
       await expect(view).rejects.toThrow(
-        /<Tree\.Link> must be placed in a <Tree\.Root> wrapped in <Tree\.ControlProvider>/,
+        /<Tree\.LinkAction> must be placed in a <Tree\.Root> wrapped in <Tree\.ActionProvider>/,
       );
     });
 
     it('throws outside a Tree.Summary', async () => {
       vi.spyOn(console, 'error').mockImplementation(() => {});
       const view = render(
-        <Tree.ControlProvider>
+        <Tree.ActionProvider>
           <Tree.Root items={items}>
             <Tree.List>
               {(item) => (
                 <Tree.Item itemId={item.id}>
                   <Tree.Summary>{item.label}</Tree.Summary>
-                  <Tree.Control>
-                    <Tree.Link href="#">Open</Tree.Link>
-                  </Tree.Control>
+                  <Tree.Action>
+                    <Tree.LinkAction href="#">Open</Tree.LinkAction>
+                  </Tree.Action>
                 </Tree.Item>
               )}
             </Tree.List>
           </Tree.Root>
-        </Tree.ControlProvider>,
+        </Tree.ActionProvider>,
       );
-      await expect(view).rejects.toThrow(/<Tree\.Link> must be placed in a <Tree\.Summary>/);
+      await expect(view).rejects.toThrow(/<Tree\.LinkAction> must be placed in a <Tree\.Summary>/);
     });
   });
 
   it('warns when a summary renders several links', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     await render(
-      <Tree.ControlProvider>
+      <Tree.ActionProvider>
         <Tree.Root items={items}>
           <Tree.List>
             {(item) => (
               <Tree.Item itemId={item.id}>
                 <Tree.Summary>
-                  <Tree.Link href={`#${item.id}`}>{item.label}</Tree.Link>
-                  {item.id === 'about' ? <Tree.Link href="#more">More</Tree.Link> : null}
+                  <Tree.LinkAction href={`#${item.id}`}>{item.label}</Tree.LinkAction>
+                  {item.id === 'about' ? (
+                    <Tree.LinkAction href="#more">More</Tree.LinkAction>
+                  ) : null}
                 </Tree.Summary>
               </Tree.Item>
             )}
           </Tree.List>
         </Tree.Root>
-      </Tree.ControlProvider>,
+      </Tree.ActionProvider>,
     );
 
     expect(warn).toHaveBeenCalledTimes(1);
     expect(warn).toHaveBeenCalledWith(
-      expect.stringContaining('A <Tree.Summary> renders several <Tree.Link> parts.'),
+      expect.stringContaining('A <Tree.Summary> renders several <Tree.LinkAction> parts.'),
     );
   });
 });

@@ -79,18 +79,18 @@ describe('<Tree.ItemExpansionTrigger />', () => {
 
   it.each([
     {
-      name: 'outside the summary with the control provider',
+      name: 'outside the summary with the action provider',
       grid: true,
       inSummary: false,
       warns: true,
     },
     {
-      name: 'inside the summary with the control provider',
+      name: 'inside the summary with the action provider',
       grid: true,
       inSummary: true,
       warns: false,
     },
-    { name: 'in a tree without the control provider', grid: false, inSummary: false, warns: false },
+    { name: 'in a tree without the action provider', grid: false, inSummary: false, warns: false },
   ])('warns about its placement only when rendered $name', async ({ grid, inSummary, warns }) => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const trigger = <Tree.ItemExpansionTrigger />;
@@ -115,7 +115,7 @@ describe('<Tree.ItemExpansionTrigger />', () => {
         </Tree.List>
       </Tree.Root>
     );
-    await render(grid ? <Tree.ControlProvider>{tree}</Tree.ControlProvider> : tree);
+    await render(grid ? <Tree.ActionProvider>{tree}</Tree.ActionProvider> : tree);
 
     const calls = warn.mock.calls.filter((call) =>
       String(call[0]).includes('<Tree.ItemExpansionTrigger> is placed outside'),

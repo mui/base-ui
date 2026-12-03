@@ -619,14 +619,14 @@ describe('<Tree.List /> prop: children', () => {
     expect(getRenderedItemIds(screen.getByTestId('nested'))).toEqual(['fruits', 'vegetables']);
   });
 
-  it('hides the collapsed plain rows of a tree with Tree.ControlProvider nested in a row of a function child', async () => {
+  it('hides the collapsed plain rows of a tree with Tree.ActionProvider nested in a row of a function child', async () => {
     await render(
       <Tree.Root items={[{ id: 'outer', label: 'Outer' }]}>
         <Tree.List>
           {(item: Tree.DefaultItem) => (
             <Tree.Item itemId={item.id}>
               {item.label}
-              <Tree.ControlProvider>
+              <Tree.ActionProvider>
                 <Tree.Root
                   items={[
                     { id: 'fruits', label: 'Fruits', children: [{ id: 'apple', label: 'Apple' }] },
@@ -641,7 +641,7 @@ describe('<Tree.List /> prop: children', () => {
                     ))}
                   </Tree.List>
                 </Tree.Root>
-              </Tree.ControlProvider>
+              </Tree.ActionProvider>
             </Tree.Item>
           )}
         </Tree.List>

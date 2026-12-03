@@ -15,9 +15,9 @@ export { TreeStatus as Status } from './status/TreeStatus';
 export { TreeItemIndentGuide as ItemIndentGuide } from './item-indent-guide/TreeItemIndentGuide';
 
 // Controls inside items. The provider is the only part that bundles the grid navigation.
-export { TreeControlProvider as ControlProvider } from './control-provider/TreeControlProvider';
-export { TreeControl as Control } from './control/TreeControl';
-export { TreeLink as Link } from './link/TreeLink';
+export { TreeActionProvider as ActionProvider } from './action-provider/TreeActionProvider';
+export { TreeAction as Action } from './action/TreeAction';
+export { TreeLinkAction as LinkAction } from './link-action/TreeLinkAction';
 
 // Filtering. The provider is the only part that bundles the filter implementation.
 export { TreeFilterProvider as FilterProvider } from './filter-provider/TreeFilterProvider';

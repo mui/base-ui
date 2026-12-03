@@ -25,7 +25,7 @@ export const TreeGroupLabel = React.forwardRef(function TreeGroupLabel(
 
   const id = useRegisteredLabelId(
     // In a tree, the `render` element's id wins, so the group references the id it renders.
-    // With `Tree.ControlProvider`, the id goes on the inner row header instead.
+    // With `Tree.ActionProvider`, the id goes on the inner row header instead.
     store.grid === undefined ? { render, id: idProp } : { id: idProp },
     group.setLabelId,
   );
@@ -38,7 +38,7 @@ export const TreeGroupLabel = React.forwardRef(function TreeGroupLabel(
           // so the label is presentational too, and its content should be text.
           { id, role: 'presentation', 'aria-hidden': true, children }
         : {
-            // With `Tree.ControlProvider`, the tree holds rows, so the label is a row whose header
+            // With `Tree.ActionProvider`, the tree holds rows, so the label is a row whose header
             // names the group.
             role: 'row',
             children: (

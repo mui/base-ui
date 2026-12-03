@@ -77,7 +77,7 @@ export default function ExampleTreeControls() {
   return (
     <div className="flex flex-col items-start gap-1">
       {/* @focus-start */}
-      <Tree.ControlProvider>
+      <Tree.ActionProvider>
         <Tree.Root
           defaultItems={items}
           defaultExpandedItems={['website', 'mobile-app']}
@@ -106,33 +106,33 @@ export default function ExampleTreeControls() {
                       {task.label}
                     </span>
                   ) : (
-                    <Tree.Link
+                    <Tree.LinkAction
                       href="#"
                       onClick={(event) => event.preventDefault()}
                       className={LINK_CLASS}
                     >
                       {task.label}
-                    </Tree.Link>
+                    </Tree.LinkAction>
                   )}
                 </Tree.Summary>
                 {task.children ? (
                   // Empty cells keep the controls of the tasks in the same columns.
                   <React.Fragment>
-                    <Tree.Control className="self-stretch" />
-                    <Tree.Control className="self-stretch" />
-                    <Tree.Control className="self-stretch" />
+                    <Tree.Action className="self-stretch" />
+                    <Tree.Action className="self-stretch" />
+                    <Tree.Action className="self-stretch" />
                   </React.Fragment>
                 ) : (
                   <React.Fragment>
-                    <Tree.Control className="flex shrink-0 items-center gap-1">
+                    <Tree.Action className="flex shrink-0 items-center gap-1">
                       <input
                         defaultValue={task.estimate}
                         aria-label={`Estimate for ${task.label}, in hours`}
                         className={INPUT_CLASS}
                       />
                       <span aria-hidden="true">h</span>
-                    </Tree.Control>
-                    <Tree.Control>
+                    </Tree.Action>
+                    <Tree.Action>
                       <label className="flex shrink-0 items-center gap-1.5">
                         <Switch.Root
                           defaultChecked={task.done}
@@ -143,8 +143,8 @@ export default function ExampleTreeControls() {
                         </Switch.Root>
                         Done
                       </label>
-                    </Tree.Control>
-                    <Tree.Control>
+                    </Tree.Action>
+                    <Tree.Action>
                       <button
                         type="button"
                         aria-label={`Remove ${task.label}`}
@@ -157,14 +157,14 @@ export default function ExampleTreeControls() {
                       >
                         <RemoveIcon />
                       </button>
-                    </Tree.Control>
+                    </Tree.Action>
                   </React.Fragment>
                 )}
               </Tree.Item>
             )}
           </Tree.List>
         </Tree.Root>
-      </Tree.ControlProvider>
+      </Tree.ActionProvider>
       {/* @focus-end */}
     </div>
   );

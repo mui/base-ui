@@ -55,14 +55,14 @@ describe('Tree tree shaking', () => {
   });
 
   it.each([
-    { name: 'the provider', pattern: /\/tree\/control-provider\// },
-    { name: 'the cell parts', pattern: /\/tree\/(control|link)\// },
+    { name: 'the provider', pattern: /\/tree\/action-provider\// },
+    { name: 'the cell parts', pattern: /\/tree\/(action|link-action)\// },
     { name: 'the cell key handling', pattern: /\/tree\/grid\/utils\// },
     { name: 'the grid navigation', pattern: /\/tree\/grid\/plugins\/TreeGridPlugin\.ts$/ },
     { name: 'the focus guards', pattern: /\/utils\/popups\/focus\/FocusGuard\.tsx$/ },
-  ])('keeps $name out of a tree without Tree.ControlProvider', async ({ pattern }) => {
+  ])('keeps $name out of a tree without Tree.ActionProvider', async ({ pattern }) => {
     const itemList = await buildFixture('tree-list.tsx');
-    const withControls = await buildFixture('tree-with-control-provider.tsx');
+    const withControls = await buildFixture('tree-with-action-provider.tsx');
     expect(includes(itemList, pattern)).toBe(false);
     expect(includes(withControls, pattern)).toBe(true);
   });
@@ -73,7 +73,7 @@ describe('Tree tree shaking', () => {
     { name: 'the CheckboxGroup component', pattern: /\/src\/checkbox-group\// },
   ])('keeps $name out of the trees that render Tree.Checkbox', async ({ pattern }) => {
     const itemList = await buildFixture('tree-list.tsx');
-    const withControls = await buildFixture('tree-with-control-provider.tsx');
+    const withControls = await buildFixture('tree-with-action-provider.tsx');
     expect(includes(itemList, /\/tree\/checkbox\/TreeCheckbox\.tsx$/)).toBe(true);
     expect(includes(withControls, /\/tree\/checkbox\/TreeCheckbox\.tsx$/)).toBe(true);
     expect(includes(itemList, pattern)).toBe(false);

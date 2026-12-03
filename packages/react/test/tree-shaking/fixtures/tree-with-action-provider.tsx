@@ -3,7 +3,7 @@ import { Tree } from '../../../src/tree';
 
 export function App() {
   return (
-    <Tree.ControlProvider>
+    <Tree.ActionProvider>
       <Tree.Root defaultItems={[]}>
         <Tree.List>
           {(item) => (
@@ -12,15 +12,15 @@ export function App() {
                 <Tree.CheckboxIndicator />
               </Tree.Checkbox>
               <Tree.Summary>
-                <Tree.Link href={`#${item.id}`}>{item.label}</Tree.Link>
+                <Tree.LinkAction href={`#${item.id}`}>{item.label}</Tree.LinkAction>
               </Tree.Summary>
-              <Tree.Control>
+              <Tree.Action>
                 <button type="button">Info</button>
-              </Tree.Control>
+              </Tree.Action>
             </Tree.Item>
           )}
         </Tree.List>
       </Tree.Root>
-    </Tree.ControlProvider>
+    </Tree.ActionProvider>
   );
 }

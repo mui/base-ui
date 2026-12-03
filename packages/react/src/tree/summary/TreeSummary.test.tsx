@@ -12,7 +12,7 @@ const ITEMS: Tree.DefaultItem[] = [
 ];
 
 describe('<Tree.Summary />', () => {
-  it('renders a plain element in a tree without Tree.ControlProvider', async () => {
+  it('renders a plain element in a tree without Tree.ActionProvider', async () => {
     await render(
       <Tree.Root items={ITEMS}>
         <Tree.List>
@@ -31,7 +31,7 @@ describe('<Tree.Summary />', () => {
     );
   });
 
-  it('renders the row header of its row with Tree.ControlProvider', async () => {
+  it('renders the row header of its row with Tree.ActionProvider', async () => {
     await render(<TestTree />);
 
     expect(screen.getByTestId('summary-music')).toHaveAttribute('role', 'rowheader');
@@ -98,7 +98,7 @@ describe('<Tree.Summary />', () => {
     ])('warns when a row renders $name', async ({ summaries, message }) => {
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
       await render(
-        <Tree.ControlProvider>
+        <Tree.ActionProvider>
           <Tree.Root items={ITEMS}>
             <Tree.List aria-label="Files">
               {(item) => (
@@ -110,14 +110,14 @@ describe('<Tree.Summary />', () => {
               )}
             </Tree.List>
           </Tree.Root>
-        </Tree.ControlProvider>,
+        </Tree.ActionProvider>,
       );
 
       expect(warn).toHaveBeenCalledTimes(1);
       expect(warn).toHaveBeenCalledWith(expect.stringContaining(message));
     });
 
-    it('does not warn about the summaries of a tree without Tree.ControlProvider', async () => {
+    it('does not warn about the summaries of a tree without Tree.ActionProvider', async () => {
       const warn = vi.spyOn(console, 'warn');
       await render(
         <Tree.Root items={ITEMS}>

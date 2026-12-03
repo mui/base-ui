@@ -7,26 +7,26 @@ import type { BaseUIComponentProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useTreeRootContext } from '../root/TreeRootContext';
 import { useTreeItemContext } from '../item/TreeItemContext';
-import { assertControlProvider } from '../utils/assertControlProvider';
+import { assertActionProvider } from '../utils/assertActionProvider';
 import { TreeSummaryContext } from '../summary/TreeSummaryContext';
-import { TreeControlContext } from './TreeControlContext';
+import { TreeActionContext } from './TreeActionContext';
 
 /**
  * A cell that holds one control of its item, such as a button, an input, or a switch.
  * Arrow keys move focus to the control, which keeps the keys it uses.
- * Requires the root to be wrapped in `ControlProvider`.
+ * Requires the root to be wrapped in `ActionProvider`.
  * Renders a `<div>` element with `role="gridcell"`.
  *
  * Documentation: [Base UI Tree](https://base-ui.com/react/components/tree)
  */
-export const TreeControl = fastComponentRef(function TreeControl(
-  componentProps: TreeControl.Props,
+export const TreeAction = fastComponentRef(function TreeAction(
+  componentProps: TreeAction.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
   const { className, controlKeys, render, style, ...elementProps } = componentProps;
 
   const store = useTreeRootContext();
-  assertControlProvider(store, 'Control');
+  assertActionProvider(store, 'Action');
   const itemId = useTreeItemContext();
   const grid = store.grid;
   const disabled = store.useState('isItemDisabled', itemId);
@@ -35,12 +35,12 @@ export const TreeControl = fastComponentRef(function TreeControl(
     // eslint-disable-next-line react-hooks/rules-of-hooks
     const inSummary = React.useContext(TreeSummaryContext);
     // eslint-disable-next-line react-hooks/rules-of-hooks
-    const inControl = React.useContext(TreeControlContext);
+    const inControl = React.useContext(TreeActionContext);
     if (inSummary || inControl) {
       warn(
-        `A <Tree.Control> is placed inside a <Tree.${inSummary ? 'Summary' : 'Control'}>.`,
+        `A <Tree.Action> is placed inside a <Tree.${inSummary ? 'Summary' : 'Action'}>.`,
         'Cells of a row cannot be nested, so screen readers would read the control as part of the outer cell.',
-        'Render each <Tree.Control> as a sibling of <Tree.Summary> in the <Tree.Item>.',
+        'Render each <Tree.Action> as a sibling of <Tree.Summary> in the <Tree.Item>.',
       );
     }
   }
@@ -52,7 +52,7 @@ export const TreeControl = fastComponentRef(function TreeControl(
     [grid, itemId, getKeys],
   );
 
-  const state: TreeControl.State = { disabled };
+  const state: TreeAction.State = { disabled };
 
   const element = useRenderElement('div', componentProps, {
     state,
@@ -62,7 +62,7 @@ export const TreeControl = fastComponentRef(function TreeControl(
 
   // Only the warning about nested cells reads it.
   if (process.env.NODE_ENV !== 'production') {
-    return <TreeControlContext.Provider value>{element}</TreeControlContext.Provider>;
+    return <TreeActionContext.Provider value>{element}</TreeActionContext.Provider>;
   }
   return element;
 });
@@ -71,7 +71,7 @@ export const TreeControl = fastComponentRef(function TreeControl(
  * Which keys a control inside a tree item handles itself.
  * Keys assigned to `tree` navigate the item and the tree instead.
  */
-export interface TreeControlKeys {
+export interface TreeActionKeys {
   /**
    * Left and Right arrows. With `tree`, they move to the previous or next cell,
    * and back to the item from the first one. In a text input, they move the
@@ -93,7 +93,7 @@ export interface TreeControlKeys {
   escape?: 'control' | 'tree' | undefined;
 }
 
-export interface TreeControlState {
+export interface TreeActionState {
   /**
    * Whether the control's item or the tree is disabled.
    * The control inside doesn't receive it, so disable it from the state if needed.
@@ -101,7 +101,7 @@ export interface TreeControlState {
   disabled: boolean;
 }
 
-export interface TreeControlProps extends BaseUIComponentProps<'div', TreeControlState> {
+export interface TreeActionProps extends BaseUIComponentProps<'div', TreeActionState> {
   /**
    * Which keys the control handles itself instead of the tree.
    * By default, a text input keeps its caret keys, and the Up and Down arrows unless it's
@@ -110,11 +110,11 @@ export interface TreeControlProps extends BaseUIComponentProps<'div', TreeContro
    * keys, such as a slider or a radio group, keeps every key. Other controls, such as
    * buttons, links, checkboxes, and switches, leave the arrows, Home, End, and Escape to the tree.
    */
-  controlKeys?: TreeControlKeys | undefined;
+  controlKeys?: TreeActionKeys | undefined;
 }
 
-export namespace TreeControl {
-  export type State = TreeControlState;
-  export type Props = TreeControlProps;
-  export type Keys = TreeControlKeys;
+export namespace TreeAction {
+  export type State = TreeActionState;
+  export type Props = TreeActionProps;
+  export type Keys = TreeActionKeys;
 }

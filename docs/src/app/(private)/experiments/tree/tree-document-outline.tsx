@@ -196,7 +196,7 @@ export default function TreeDocumentOutline() {
 
   return (
     <OutlineContext.Provider value={contextValue}>
-      <Tree.ControlProvider>
+      <Tree.ActionProvider>
         <Tree.Root
           items={blocks}
           onItemsChange={setBlocks}
@@ -230,7 +230,7 @@ export default function TreeDocumentOutline() {
             <Tree.Status style={visuallyHidden}>{announcement}</Tree.Status>
           </div>
         </Tree.Root>
-      </Tree.ControlProvider>
+      </Tree.ActionProvider>
     </OutlineContext.Provider>
   );
 }
@@ -272,7 +272,7 @@ function BlockRow({ block }: { block: Block }) {
           {BLOCK_TYPE_NAMES[block.type]}
         </span>
       </Tree.Summary>
-      <Tree.Control className={styles.Cell}>
+      <Tree.Action className={styles.Cell}>
         <button
           type="button"
           className={styles.IconButton}
@@ -282,8 +282,8 @@ function BlockRow({ block }: { block: Block }) {
         >
           {hidden ? <EyeOffIcon /> : <EyeIcon />}
         </button>
-      </Tree.Control>
-      <Tree.Control className={styles.Cell}>
+      </Tree.Action>
+      <Tree.Action className={styles.Cell}>
         <button
           type="button"
           className={styles.IconButton}
@@ -293,8 +293,8 @@ function BlockRow({ block }: { block: Block }) {
         >
           {locked ? <LockIcon /> : <UnlockIcon />}
         </button>
-      </Tree.Control>
-      <Tree.Control className={styles.Cell}>
+      </Tree.Action>
+      <Tree.Action className={styles.Cell}>
         {/* Stays focusable while disabled, so the keyboard keeps its place after a move. */}
         <Button
           focusableWhenDisabled
@@ -305,8 +305,8 @@ function BlockRow({ block }: { block: Block }) {
         >
           <ArrowUpIcon />
         </Button>
-      </Tree.Control>
-      <Tree.Control className={styles.Cell}>
+      </Tree.Action>
+      <Tree.Action className={styles.Cell}>
         <Button
           focusableWhenDisabled
           className={styles.IconButton}
@@ -316,8 +316,8 @@ function BlockRow({ block }: { block: Block }) {
         >
           <ArrowDownIcon />
         </Button>
-      </Tree.Control>
-      <Tree.Control className={styles.Cell}>
+      </Tree.Action>
+      <Tree.Action className={styles.Cell}>
         <Menu.Root>
           <Menu.Trigger className={styles.IconButton} aria-label={`Options for ${label}`}>
             <MoreIcon />
@@ -343,7 +343,7 @@ function BlockRow({ block }: { block: Block }) {
             </Menu.Positioner>
           </Menu.Portal>
         </Menu.Root>
-      </Tree.Control>
+      </Tree.Action>
     </Tree.Item>
   );
 }

@@ -12,8 +12,8 @@ import { TreeSummaryContext } from './TreeSummaryContext';
 
 /**
  * The name of an item, such as its icon and label.
- * With `ControlProvider`, it's the header of the item's row, and can hold the item's `Link`.
- * Renders a `<div>` element, with `role="rowheader"` inside a `ControlProvider`.
+ * With `ActionProvider`, it's the header of the item's row, and can hold the item's `Link`.
+ * Renders a `<div>` element, with `role="rowheader"` inside a `ActionProvider`.
  *
  * Documentation: [Base UI Tree](https://base-ui.com/react/components/tree)
  */

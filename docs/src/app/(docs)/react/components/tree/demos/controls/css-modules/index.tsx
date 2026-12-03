@@ -33,7 +33,7 @@ export default function ExampleTreeControls() {
   return (
     <div className={styles.Field}>
       {/* @focus-start */}
-      <Tree.ControlProvider>
+      <Tree.ActionProvider>
         <Tree.Root
           defaultItems={items}
           defaultExpandedItems={['website', 'mobile-app']}
@@ -56,33 +56,33 @@ export default function ExampleTreeControls() {
                   {task.children ? (
                     <span className={styles.ItemLabel}>{task.label}</span>
                   ) : (
-                    <Tree.Link
+                    <Tree.LinkAction
                       href="#"
                       onClick={(event) => event.preventDefault()}
                       className={controlStyles.Link}
                     >
                       {task.label}
-                    </Tree.Link>
+                    </Tree.LinkAction>
                   )}
                 </Tree.Summary>
                 {task.children ? (
                   // Empty cells keep the controls of the tasks in the same columns.
                   <React.Fragment>
-                    <Tree.Control className={controlStyles.EmptyCell} />
-                    <Tree.Control className={controlStyles.EmptyCell} />
-                    <Tree.Control className={controlStyles.EmptyCell} />
+                    <Tree.Action className={controlStyles.EmptyCell} />
+                    <Tree.Action className={controlStyles.EmptyCell} />
+                    <Tree.Action className={controlStyles.EmptyCell} />
                   </React.Fragment>
                 ) : (
                   <React.Fragment>
-                    <Tree.Control className={controlStyles.Estimate}>
+                    <Tree.Action className={controlStyles.Estimate}>
                       <input
                         defaultValue={task.estimate}
                         aria-label={`Estimate for ${task.label}, in hours`}
                         className={controlStyles.Input}
                       />
                       <span aria-hidden="true">h</span>
-                    </Tree.Control>
-                    <Tree.Control>
+                    </Tree.Action>
+                    <Tree.Action>
                       <label className={controlStyles.SwitchLabel}>
                         <Switch.Root
                           defaultChecked={task.done}
@@ -93,8 +93,8 @@ export default function ExampleTreeControls() {
                         </Switch.Root>
                         Done
                       </label>
-                    </Tree.Control>
-                    <Tree.Control>
+                    </Tree.Action>
+                    <Tree.Action>
                       <button
                         type="button"
                         aria-label={`Remove ${task.label}`}
@@ -107,14 +107,14 @@ export default function ExampleTreeControls() {
                       >
                         <RemoveIcon />
                       </button>
-                    </Tree.Control>
+                    </Tree.Action>
                   </React.Fragment>
                 )}
               </Tree.Item>
             )}
           </Tree.List>
         </Tree.Root>
-      </Tree.ControlProvider>
+      </Tree.ActionProvider>
       {/* @focus-end */}
     </div>
   );

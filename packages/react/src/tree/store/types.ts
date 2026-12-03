@@ -456,10 +456,10 @@ export interface TreeState<TItem = any> extends TreeItemsState<TItem> {
    * Key: parent item ID, Value: animation direction and affected children.
    */
   animatingGroups: TreeItemKeyed<TreeAnimatingGroup>;
-  /** How many active `Tree.Link` parts each item renders. */
+  /** How many active `Tree.LinkAction` parts each item renders. */
   activeLinkCounts: TreeItemKeyed<number>;
   /**
-   * The most cells a rendered row has, with `Tree.ControlProvider`, so a group label spans
+   * The most cells a rendered row has, with `Tree.ActionProvider`, so a group label spans
    * them all.
    */
   maxCellCount: number;

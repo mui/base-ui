@@ -46,7 +46,7 @@ export function TestTree(props: {
   onItemHighlighted?: Tree.Root.Props['onItemHighlighted'] | undefined;
 }) {
   const grid = (
-    <Tree.ControlProvider>
+    <Tree.ActionProvider>
       <Tree.Root
         items={ITEMS}
         multiple="opt-in"
@@ -63,21 +63,21 @@ export function TestTree(props: {
                 <Tree.ItemExpansionTrigger />
                 {item.label}
               </Tree.Summary>
-              <Tree.Control>
+              <Tree.Action>
                 <button type="button" data-testid={`edit-${item.id}`}>
                   Edit
                 </button>
-              </Tree.Control>
-              <Tree.Control>
+              </Tree.Action>
+              <Tree.Action>
                 <button type="button" data-testid={`action-${item.id}`}>
                   Info
                 </button>
-              </Tree.Control>
+              </Tree.Action>
             </Tree.Item>
           )}
         </Tree.List>
       </Tree.Root>
-    </Tree.ControlProvider>
+    </Tree.ActionProvider>
   );
 
   return props.direction ? (
@@ -88,7 +88,7 @@ export function TestTree(props: {
 }
 
 /**
- * Renders `children`, such as `Tree.Control` parts, after the summary of the first of
+ * Renders `children`, such as `Tree.Action` parts, after the summary of the first of
  * two leaf rows.
  * @internal
  */
@@ -100,7 +100,7 @@ export function SingleRowTree(props: {
 }) {
   return (
     <DirectionProvider direction={props.direction ?? 'ltr'}>
-      <Tree.ControlProvider>
+      <Tree.ActionProvider>
         <Tree.Root items={FLAT_ITEMS}>
           <Tree.List aria-label="Files">
             {(item: Item) => (
@@ -114,7 +114,7 @@ export function SingleRowTree(props: {
             )}
           </Tree.List>
         </Tree.Root>
-      </Tree.ControlProvider>
+      </Tree.ActionProvider>
     </DirectionProvider>
   );
 }

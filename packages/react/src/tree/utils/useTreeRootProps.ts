@@ -16,7 +16,7 @@ import { useIsTreeEmpty } from './useIsTreeEmpty';
 
 /**
  * Returns the DOM props and ref that should be applied to the element
- * with `role="tree"`, or `role="treegrid"` with `Tree.ControlProvider`.
+ * with `role="tree"`, or `role="treegrid"` with `Tree.ActionProvider`.
  *
  * @param props The list's `id` and `render` props.
  */

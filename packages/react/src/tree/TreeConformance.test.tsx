@@ -12,7 +12,7 @@ import type { TreeStore } from './store/TreeStore';
  * one per part, because almost every part needs the same `Tree.Root` +
  * `Tree.List` + `Tree.Item` scaffolding around it.
  *
- * `Tree.Root`, `Tree.FilterProvider` and `Tree.ControlProvider` are absent on
+ * `Tree.Root`, `Tree.FilterProvider` and `Tree.ActionProvider` are absent on
  * purpose: they render no element of their own.
  */
 // A single root row, so a part rendered through the list callback appears
@@ -39,7 +39,7 @@ describe('Tree conformance', () => {
   /** Render `node` after the summary of an item row, in a root with controls. */
   function renderInRow(node: React.ReactNode) {
     return render(
-      <Tree.ControlProvider>
+      <Tree.ActionProvider>
         <Tree.Root items={ITEMS}>
           <Tree.List>
             {onlyRootRow(
@@ -50,7 +50,7 @@ describe('Tree conformance', () => {
             )}
           </Tree.List>
         </Tree.Root>
-      </Tree.ControlProvider>,
+      </Tree.ActionProvider>,
     );
   }
 
@@ -92,18 +92,18 @@ describe('Tree conformance', () => {
   });
 
   // With controls, the label is a row with a header in it.
-  describe('<Tree.GroupLabel /> with Tree.ControlProvider', () => {
+  describe('<Tree.GroupLabel /> with Tree.ActionProvider', () => {
     describeConformance(<Tree.GroupLabel />, () => ({
       refInstanceof: window.HTMLDivElement,
       render(node) {
         return render(
-          <Tree.ControlProvider>
+          <Tree.ActionProvider>
             <Tree.Root items={[]}>
               <Tree.List>
                 <Tree.Group>{node}</Tree.Group>
               </Tree.List>
             </Tree.Root>
-          </Tree.ControlProvider>,
+          </Tree.ActionProvider>,
         );
       },
     }));
@@ -281,21 +281,21 @@ describe('Tree conformance', () => {
     }));
   });
 
-  describe('<Tree.Control />', () => {
-    describeConformance(<Tree.Control />, () => ({
+  describe('<Tree.Action />', () => {
+    describeConformance(<Tree.Action />, () => ({
       refInstanceof: window.HTMLDivElement,
       testRenderPropWith: 'div',
       render: (node) => renderInRow(node),
     }));
   });
 
-  describe('<Tree.Link />', () => {
-    describeConformance(<Tree.Link href="#a" />, () => ({
+  describe('<Tree.LinkAction />', () => {
+    describeConformance(<Tree.LinkAction href="#a" />, () => ({
       refInstanceof: window.HTMLAnchorElement,
       testRenderPropWith: 'a',
       render: (node) =>
         render(
-          <Tree.ControlProvider>
+          <Tree.ActionProvider>
             <Tree.Root items={ITEMS}>
               <Tree.List>
                 {onlyRootRow(
@@ -305,7 +305,7 @@ describe('Tree conformance', () => {
                 )}
               </Tree.List>
             </Tree.Root>
-          </Tree.ControlProvider>,
+          </Tree.ActionProvider>,
         ),
     }));
   });

@@ -119,7 +119,7 @@ function GroupedTreeWithControls() {
 
   return (
     <Tree.FilterProvider>
-      <Tree.ControlProvider>
+      <Tree.ActionProvider>
         <Tree.Root
           items={ITEMS}
           defaultExpandedItems={DEFAULT_EXPANDED_ITEMS}
@@ -135,7 +135,7 @@ function GroupedTreeWithControls() {
             <VirtualizedTreeWithControls windowRef={windowRef} />
           </div>
         </Tree.Root>
-      </Tree.ControlProvider>
+      </Tree.ActionProvider>
     </Tree.FilterProvider>
   );
 }
@@ -194,7 +194,7 @@ function VirtualizedTreeWithControls(props: { windowRef: React.Ref<WindowHandle>
                   </Tree.ItemExpansionTrigger>
                   <span className={styles.ItemLabel}>{row.item.label}</span>
                 </Tree.Summary>
-                <Tree.Control>
+                <Tree.Action>
                   <button
                     type="button"
                     className={styles.Action}
@@ -204,8 +204,8 @@ function VirtualizedTreeWithControls(props: { windowRef: React.Ref<WindowHandle>
                   >
                     {starred.has(row.item.id) ? '★' : '☆'}
                   </button>
-                </Tree.Control>
-                <Tree.Control>
+                </Tree.Action>
+                <Tree.Action>
                   <button
                     type="button"
                     className={styles.Action}
@@ -213,7 +213,7 @@ function VirtualizedTreeWithControls(props: { windowRef: React.Ref<WindowHandle>
                   >
                     Share
                   </button>
-                </Tree.Control>
+                </Tree.Action>
               </Tree.Item>
             ))}
           </Tree.Group>

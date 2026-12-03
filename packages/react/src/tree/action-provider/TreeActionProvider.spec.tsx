@@ -4,7 +4,7 @@ import { Tree } from '..';
 const list = <Tree.List aria-label="Files">{() => null}</Tree.List>;
 
 // The provider leaves the root's inference alone.
-<Tree.ControlProvider>
+<Tree.ActionProvider>
   <Tree.Root
     items={[]}
     multiple
@@ -14,20 +14,20 @@ const list = <Tree.List aria-label="Files">{() => null}</Tree.List>;
   >
     {list}
   </Tree.Root>
-</Tree.ControlProvider>;
+</Tree.ActionProvider>;
 
 // It combines with the filter provider, in either order.
 <Tree.FilterProvider>
-  <Tree.ControlProvider>
+  <Tree.ActionProvider>
     <Tree.Root items={[]}>{list}</Tree.Root>
-  </Tree.ControlProvider>
+  </Tree.ActionProvider>
 </Tree.FilterProvider>;
 
-<Tree.ControlProvider>
+<Tree.ActionProvider>
   <Tree.FilterProvider>
     <Tree.Root items={[]}>{list}</Tree.Root>
   </Tree.FilterProvider>
-</Tree.ControlProvider>;
+</Tree.ActionProvider>;
 
 // @ts-expect-error The provider takes no props other than `children`.
-<Tree.ControlProvider items={[]}>{list}</Tree.ControlProvider>;
+<Tree.ActionProvider items={[]}>{list}</Tree.ActionProvider>;

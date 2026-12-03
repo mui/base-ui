@@ -65,18 +65,18 @@ function withLinks(onLinkClick: React.MouseEventHandler<HTMLAnchorElement>) {
       isSelectionDisabled: () => true,
     }),
     renderSummary: (item: Tree.DefaultItem) => (
-      <Tree.Link href={`#${item.id}`} onClick={onLinkClick}>
+      <Tree.LinkAction href={`#${item.id}`} onClick={onLinkClick}>
         {item.label}
-      </Tree.Link>
+      </Tree.LinkAction>
     ),
   };
 }
 
 /** Renders a cell with an Edit button after the summary of each row. */
 const renderEditControl = (item: Tree.DefaultItem) => (
-  <Tree.Control>
+  <Tree.Action>
     <button type="button">Edit {item.label}</button>
-  </Tree.Control>
+  </Tree.Action>
 );
 
 describeTree('TreeRoot - Virtualization', ({ renderElement, parts, controls }) => {

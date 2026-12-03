@@ -277,7 +277,7 @@ const TestTree = React.memo(function TestTree(props: {
 
   return (
     <Tree.FilterProvider>
-      <Tree.ControlProvider>
+      <Tree.ActionProvider>
         <Tree.Root
           items={mode === RESULTS_IN_MODELS ? items : undefined}
           defaultItems={suite.items}
@@ -288,7 +288,7 @@ const TestTree = React.memo(function TestTree(props: {
         >
           {children}
         </Tree.Root>
-      </Tree.ControlProvider>
+      </Tree.ActionProvider>
     </Tree.FilterProvider>
   );
 });
@@ -319,7 +319,7 @@ function TestRow(props: {
             <ItemResult result={item.result} label={item.label} descriptionId={descriptionId} />
           )}
         </Tree.Summary>
-        <Tree.Control>
+        <Tree.Action>
           <button
             type="button"
             className={styles.RowButton}
@@ -329,7 +329,7 @@ function TestRow(props: {
           >
             <PlayIcon />
           </button>
-        </Tree.Control>
+        </Tree.Action>
       </div>
     </Tree.Item>
   );

@@ -1,8 +1,8 @@
-import type { TreeControlKeys } from '../../control/TreeControl';
+import type { TreeActionKeys } from '../../action/TreeAction';
 import { getComposedParentElement } from '../../../utils/popups/focus/tabbable';
 
 /** The tree handles every navigation key: the control only acts on Enter and Space. */
-export const ACTION_CONTROL_KEYS: Required<TreeControlKeys> = {
+export const ACTION_CONTROL_KEYS: Required<TreeActionKeys> = {
   horizontal: 'tree',
   vertical: 'tree',
   homeEnd: 'tree',
@@ -10,7 +10,7 @@ export const ACTION_CONTROL_KEYS: Required<TreeControlKeys> = {
 };
 
 /** The control handles every navigation key, as a widget that uses them does. */
-export const WIDGET_CONTROL_KEYS: Required<TreeControlKeys> = {
+export const WIDGET_CONTROL_KEYS: Required<TreeActionKeys> = {
   horizontal: 'control',
   vertical: 'control',
   homeEnd: 'control',
@@ -18,7 +18,7 @@ export const WIDGET_CONTROL_KEYS: Required<TreeControlKeys> = {
 };
 
 // Popup triggers such as `<Select.Trigger>` and `<Menu.Trigger>` open with the vertical arrows.
-const POPUP_TRIGGER_CONTROL_KEYS: Required<TreeControlKeys> = {
+const POPUP_TRIGGER_CONTROL_KEYS: Required<TreeActionKeys> = {
   ...ACTION_CONTROL_KEYS,
   vertical: 'control',
 };
@@ -66,7 +66,7 @@ function hasArrowPopup(element: Element): boolean {
 
 function getTextFieldKeys(
   element: HTMLInputElement | HTMLTextAreaElement,
-): Required<TreeControlKeys> {
+): Required<TreeActionKeys> {
   const isInput = element.localName === 'input';
   const type = isInput ? element.type : 'textarea';
   // A `list` attribute attaches native suggestions, which the vertical arrows browse, as do
@@ -95,7 +95,7 @@ function getTextFieldKeys(
 export function getDefaultControlKeys(
   element: Element,
   container: Element,
-): Required<TreeControlKeys> {
+): Required<TreeActionKeys> {
   const name = element.localName;
   if (name === 'input') {
     const input = element as HTMLInputElement;

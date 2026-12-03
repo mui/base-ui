@@ -99,7 +99,7 @@ function getRowInput(shadow: boolean | undefined) {
 
 function ControlTree(props: { shadow?: boolean }) {
   return (
-    <Tree.ControlProvider>
+    <Tree.ActionProvider>
       <Tree.Root
         items={[{ id: 'parent', label: 'Parent', children: [{ id: 'child', label: 'Child' }] }]}
       >
@@ -108,16 +108,16 @@ function ControlTree(props: { shadow?: boolean }) {
             <React.Fragment>
               <Tree.Item itemId={item.id} data-testid={`row-${item.id}`}>
                 <Tree.Summary>{item.label}</Tree.Summary>
-                <Tree.Control>
+                <Tree.Action>
                   <RowInput item={item} shadow={props.shadow} />
-                </Tree.Control>
+                </Tree.Action>
               </Tree.Item>
               <Tree.GroupTransition className="TestGroupTransition" data-testid={`gt-${item.id}`} />
             </React.Fragment>
           )}
         </Tree.List>
       </Tree.Root>
-    </Tree.ControlProvider>
+    </Tree.ActionProvider>
   );
 }
 

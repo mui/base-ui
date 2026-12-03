@@ -24,7 +24,7 @@ function press(element: Element, key: string, options?: object) {
   fireEvent.keyDown(element, { key, ...options });
 }
 
-describe('<Tree.ControlProvider />', () => {
+describe('<Tree.ActionProvider />', () => {
   describe('with Tree.FilterProvider', () => {
     const items: Tree.DefaultItem[] = [
       { id: 'documents', label: 'Documents' },
@@ -44,20 +44,20 @@ describe('<Tree.ControlProvider />', () => {
       {
         name: 'inside',
         tree: (
-          <Tree.ControlProvider>
+          <Tree.ActionProvider>
             <Tree.FilterProvider defaultValue="mus">
               <Tree.Root items={items}>{list}</Tree.Root>
             </Tree.FilterProvider>
-          </Tree.ControlProvider>
+          </Tree.ActionProvider>
         ),
       },
       {
         name: 'around',
         tree: (
           <Tree.FilterProvider defaultValue="mus">
-            <Tree.ControlProvider>
+            <Tree.ActionProvider>
               <Tree.Root items={items}>{list}</Tree.Root>
-            </Tree.ControlProvider>
+            </Tree.ActionProvider>
           </Tree.FilterProvider>
         ),
       },
@@ -107,7 +107,7 @@ describe('<Tree.ControlProvider />', () => {
 
     it('lets aria-label replace the name of the expansion trigger', async () => {
       await render(
-        <Tree.ControlProvider>
+        <Tree.ActionProvider>
           <Tree.Root items={ITEMS}>
             <Tree.List aria-label="Files">
               {(item) => (
@@ -127,7 +127,7 @@ describe('<Tree.ControlProvider />', () => {
               )}
             </Tree.List>
           </Tree.Root>
-        </Tree.ControlProvider>,
+        </Tree.ActionProvider>,
       );
 
       const trigger = screen.getByRole('button', { name: 'Développer Documents' });
@@ -139,7 +139,7 @@ describe('<Tree.ControlProvider />', () => {
     it('updates the row name when an item label changes', async () => {
       function Example({ label }: { label: string }) {
         return (
-          <Tree.ControlProvider>
+          <Tree.ActionProvider>
             <Tree.Root items={[{ id: 'documents', label }]}>
               <Tree.List>
                 {(item: Item) => (
@@ -149,7 +149,7 @@ describe('<Tree.ControlProvider />', () => {
                 )}
               </Tree.List>
             </Tree.Root>
-          </Tree.ControlProvider>
+          </Tree.ActionProvider>
         );
       }
 
@@ -207,22 +207,22 @@ describe('<Tree.ControlProvider />', () => {
 
       try {
         await render(
-          <Tree.ControlProvider>
+          <Tree.ActionProvider>
             <Tree.Root items={ITEMS} onItemHighlighted={onItemHighlighted}>
               <Tree.List>
                 {(item: Item) => (
                   <Tree.Item itemId={item.id} data-testid={`reason-row-${item.id}`}>
                     <Tree.Summary>{item.label}</Tree.Summary>
-                    <Tree.Control>
+                    <Tree.Action>
                       <button type="button" disabled data-testid={`disabled-${item.id}`}>
                         Disabled action
                       </button>
-                    </Tree.Control>
+                    </Tree.Action>
                   </Tree.Item>
                 )}
               </Tree.List>
             </Tree.Root>
-          </Tree.ControlProvider>,
+          </Tree.ActionProvider>,
         );
 
         act(() => screen.getByTestId('reason-row-documents').focus());
@@ -340,22 +340,22 @@ describe('<Tree.ControlProvider />', () => {
 
     it('moves the selection with the cell to another row with multiple="opt-in"', async () => {
       await render(
-        <Tree.ControlProvider>
+        <Tree.ActionProvider>
           <Tree.Root items={FLAT_ITEMS} multiple="opt-in">
             <Tree.List aria-label="Files">
               {(item: Item) => (
                 <Tree.Item itemId={item.id} data-testid={`row-${item.id}`}>
                   <Tree.Summary>{item.label}</Tree.Summary>
-                  <Tree.Control>
+                  <Tree.Action>
                     <button type="button" data-testid={`edit-${item.id}`}>
                       Edit
                     </button>
-                  </Tree.Control>
+                  </Tree.Action>
                 </Tree.Item>
               )}
             </Tree.List>
           </Tree.Root>
-        </Tree.ControlProvider>,
+        </Tree.ActionProvider>,
       );
 
       const edit = screen.getByTestId('edit-documents');
@@ -369,20 +369,20 @@ describe('<Tree.ControlProvider />', () => {
 
     it('ends the typeahead search when it moves to another row in the column', async () => {
       await render(
-        <Tree.ControlProvider>
+        <Tree.ActionProvider>
           <Tree.Root items={FLAT_ITEMS}>
             <Tree.List aria-label="Files">
               {(item: Item) => (
                 <Tree.Item itemId={item.id} data-testid={`row-${item.id}`}>
                   <Tree.Summary data-testid={`summary-${item.id}`}>{item.label}</Tree.Summary>
-                  <Tree.Control>
+                  <Tree.Action>
                     <button type="button">Edit</button>
-                  </Tree.Control>
+                  </Tree.Action>
                 </Tree.Item>
               )}
             </Tree.List>
           </Tree.Root>
-        </Tree.ControlProvider>,
+        </Tree.ActionProvider>,
       );
 
       const row = screen.getByTestId('row-documents');
@@ -410,13 +410,13 @@ describe('<Tree.ControlProvider />', () => {
       // A has 2 controls, B 1, C 2 but is disabled, D 2, of which the first can't take focus.
       function ColumnTree(props: { itemFocusableWhenDisabled?: boolean }) {
         return (
-          <Tree.ControlProvider>
+          <Tree.ActionProvider>
             <Tree.Root items={items} itemFocusableWhenDisabled={props.itemFocusableWhenDisabled}>
               <Tree.List aria-label="Files">
                 {(item: Item) => (
                   <Tree.Item itemId={item.id} data-testid={`row-${item.id}`}>
                     <Tree.Summary data-testid={`summary-${item.id}`}>{item.label}</Tree.Summary>
-                    <Tree.Control data-testid={`first-cell-${item.id}`}>
+                    <Tree.Action data-testid={`first-cell-${item.id}`}>
                       <button
                         type="button"
                         disabled={item.id === 'd'}
@@ -424,19 +424,19 @@ describe('<Tree.ControlProvider />', () => {
                       >
                         First
                       </button>
-                    </Tree.Control>
+                    </Tree.Action>
                     {item.id === 'b' ? null : (
-                      <Tree.Control>
+                      <Tree.Action>
                         <button type="button" data-testid={`second-${item.id}`}>
                           Second
                         </button>
-                      </Tree.Control>
+                      </Tree.Action>
                     )}
                   </Tree.Item>
                 )}
               </Tree.List>
             </Tree.Root>
-          </Tree.ControlProvider>
+          </Tree.ActionProvider>
         );
       }
 
@@ -560,11 +560,11 @@ describe('<Tree.ControlProvider />', () => {
           <Dialog.Portal>
             <Dialog.Popup>
               <SingleRowTree>
-                <Tree.Control>
+                <Tree.Action>
                   <button type="button" data-testid="action">
                     Action
                   </button>
-                </Tree.Control>
+                </Tree.Action>
               </SingleRowTree>
             </Dialog.Popup>
           </Dialog.Portal>
@@ -587,7 +587,7 @@ describe('<Tree.ControlProvider />', () => {
     it('leaves Escape to a control that handles it', async () => {
       await render(
         <SingleRowTree>
-          <Tree.Control>
+          <Tree.Action>
             <button
               type="button"
               data-testid="action"
@@ -599,7 +599,7 @@ describe('<Tree.ControlProvider />', () => {
             >
               Close
             </button>
-          </Tree.Control>
+          </Tree.Action>
         </SingleRowTree>,
       );
 
@@ -613,15 +613,15 @@ describe('<Tree.ControlProvider />', () => {
     it('leaves the keys to the other elements of a cell', async () => {
       await render(
         <SingleRowTree>
-          <Tree.Control>
+          <Tree.Action>
             <input aria-label="Name" />
             <button type="button" tabIndex={-1} data-testid="clear">
               Clear
             </button>
-          </Tree.Control>
-          <Tree.Control>
+          </Tree.Action>
+          <Tree.Action>
             <button type="button">Action</button>
-          </Tree.Control>
+          </Tree.Action>
         </SingleRowTree>,
       );
 
@@ -637,10 +637,10 @@ describe('<Tree.ControlProvider />', () => {
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
       await render(
         <SingleRowTree>
-          <Tree.Control>
+          <Tree.Action>
             <input type="radio" name="size" aria-label="Small" />
             <input type="radio" name="size" aria-label="Large" defaultChecked />
-          </Tree.Control>
+          </Tree.Action>
         </SingleRowTree>,
       );
 
@@ -660,24 +660,24 @@ describe('<Tree.ControlProvider />', () => {
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
       await render(
         <SingleRowTree>
-          <Tree.Control data-testid="disabled-cell">
+          <Tree.Action data-testid="disabled-cell">
             <fieldset disabled>
               <button type="button">Disabled</button>
             </fieldset>
-          </Tree.Control>
-          <Tree.Control hidden>
+          </Tree.Action>
+          <Tree.Action hidden>
             <button type="button">Hidden</button>
-          </Tree.Control>
-          <Tree.Control data-testid="aria-hidden-cell">
+          </Tree.Action>
+          <Tree.Action data-testid="aria-hidden-cell">
             <span aria-hidden="true">
               <button type="button">ARIA hidden</button>
             </span>
-          </Tree.Control>
-          <Tree.Control>
+          </Tree.Action>
+          <Tree.Action>
             <button type="button" data-testid="action">
               Action
             </button>
-          </Tree.Control>
+          </Tree.Action>
         </SingleRowTree>,
       );
 
@@ -691,18 +691,18 @@ describe('<Tree.ControlProvider />', () => {
       }
       await waitSingleFrame();
       expect(warn).toHaveBeenCalledWith(
-        expect.stringContaining('A <Tree.Control> holds no element that can take focus.'),
+        expect.stringContaining('A <Tree.Action> holds no element that can take focus.'),
       );
     });
 
     it('reaches a visible control inside a hidden cell', async () => {
       await render(
         <SingleRowTree>
-          <Tree.Control style={{ visibility: 'hidden' }}>
+          <Tree.Action style={{ visibility: 'hidden' }}>
             <button type="button" style={{ visibility: 'visible' }} data-testid="visible">
               Visible
             </button>
-          </Tree.Control>
+          </Tree.Action>
         </SingleRowTree>,
       );
 
@@ -718,15 +718,15 @@ describe('<Tree.ControlProvider />', () => {
       await render(
         <SingleRowTree>
           <div hidden>
-            <Tree.Control>
+            <Tree.Action>
               <button type="button">Hidden</button>
-            </Tree.Control>
+            </Tree.Action>
           </div>
-          <Tree.Control>
+          <Tree.Action>
             <button type="button" data-testid="action">
               Action
             </button>
-          </Tree.Control>
+          </Tree.Action>
         </SingleRowTree>,
       );
 
@@ -757,16 +757,16 @@ describe('<Tree.ControlProvider />', () => {
       await render(
         <SingleRowTree>
           <ReversedSlots>
-            <Tree.Control slot="first">
+            <Tree.Action slot="first">
               <button type="button" data-testid="first">
                 First
               </button>
-            </Tree.Control>
-            <Tree.Control slot="second">
+            </Tree.Action>
+            <Tree.Action slot="second">
               <button type="button" data-testid="second">
                 Second
               </button>
-            </Tree.Control>
+            </Tree.Action>
           </ReversedSlots>
         </SingleRowTree>,
       );
@@ -791,11 +791,11 @@ describe('<Tree.ControlProvider />', () => {
             </button>
           }
         >
-          <Tree.Control>
+          <Tree.Action>
             <button type="button" data-testid="action">
               Action
             </button>
-          </Tree.Control>
+          </Tree.Action>
         </SingleRowTree>,
       );
 
@@ -843,24 +843,24 @@ describe('<Tree.ControlProvider />', () => {
               style={{ width: 600, display: 'flex', height: 28 }}
             >
               <Tree.Summary>{item.label}</Tree.Summary>
-              <Tree.Control style={{ marginInlineStart: 'auto' }}>
+              <Tree.Action style={{ marginInlineStart: 'auto' }}>
                 <button type="button" data-testid={`action-${item.id}`}>
                   Info
                 </button>
-              </Tree.Control>
+              </Tree.Action>
             </Tree.Item>
           );
         }
         await render(
           <DirectionProvider direction={direction}>
             <div dir={direction}>
-              <Tree.ControlProvider>
+              <Tree.ActionProvider>
                 <Tree.Root items={FLAT_ITEMS}>
                   <div data-testid="scroller" style={{ width: 200, height: 40, overflow: 'auto' }}>
                     <Tree.List aria-label="Files">{renderRow}</Tree.List>
                   </div>
                 </Tree.Root>
-              </Tree.ControlProvider>
+              </Tree.ActionProvider>
             </div>
           </DirectionProvider>,
         );
@@ -899,7 +899,7 @@ describe('<Tree.ControlProvider />', () => {
 
       async function renderScrolledAwayGrid() {
         await render(
-          <Tree.ControlProvider>
+          <Tree.ActionProvider>
             <Tree.Root items={MANY_ITEMS}>
               <div data-testid="scroller" style={{ height: 100, overflow: 'auto' }}>
                 <Tree.List aria-label="Files">
@@ -910,17 +910,17 @@ describe('<Tree.ControlProvider />', () => {
                       style={{ display: 'flex', height: 28 }}
                     >
                       <Tree.Summary data-testid={`summary-${item.id}`}>{item.label}</Tree.Summary>
-                      <Tree.Control>
+                      <Tree.Action>
                         <button type="button" data-testid={`action-${item.id}`}>
                           Info
                         </button>
-                      </Tree.Control>
+                      </Tree.Action>
                     </Tree.Item>
                   )}
                 </Tree.List>
               </div>
             </Tree.Root>
-          </Tree.ControlProvider>,
+          </Tree.ActionProvider>,
         );
         return { scroller: screen.getByTestId('scroller'), row: screen.getByTestId('row-file-0') };
       }
@@ -981,7 +981,7 @@ describe('<Tree.ControlProvider />', () => {
           }
         };
         await render(
-          <Tree.ControlProvider>
+          <Tree.ActionProvider>
             <Tree.Root items={FLAT_ITEMS}>
               <Tree.List>
                 {(item: TreeDefaultItem) => (
@@ -990,14 +990,14 @@ describe('<Tree.ControlProvider />', () => {
                     onKeyDown={part === 'row' ? preventArrowDown : undefined}
                   >
                     <Tree.Summary>{item.label}</Tree.Summary>
-                    <Tree.Control onKeyDown={part === 'row' ? undefined : preventArrowDown}>
+                    <Tree.Action onKeyDown={part === 'row' ? undefined : preventArrowDown}>
                       <button type="button">Open {item.label}</button>
-                    </Tree.Control>
+                    </Tree.Action>
                   </Tree.Item>
                 )}
               </Tree.List>
             </Tree.Root>
-          </Tree.ControlProvider>,
+          </Tree.ActionProvider>,
         );
 
         const target =
@@ -1017,28 +1017,28 @@ describe('<Tree.ControlProvider />', () => {
       return (
         <React.Fragment>
           <button type="button">Before</button>
-          <Tree.ControlProvider>
+          <Tree.ActionProvider>
             <Tree.Root items={ITEMS} multiple="opt-in">
               <Tree.List aria-label="Files">
                 {(item: Item) => (
                   <Tree.Item itemId={item.id} data-testid={`tab-row-${item.id}`}>
                     <Tree.Summary>{item.label}</Tree.Summary>
-                    <Tree.Control>
+                    <Tree.Action>
                       <button type="button" data-testid={`tab-edit-${item.id}`}>
                         Edit
                       </button>
-                    </Tree.Control>
-                    <Tree.Control>
+                    </Tree.Action>
+                    <Tree.Action>
                       <button type="button" data-testid={`tab-action-${item.id}`}>
                         Info
                       </button>
-                    </Tree.Control>
+                    </Tree.Action>
                     {props.children}
                   </Tree.Item>
                 )}
               </Tree.List>
             </Tree.Root>
-          </Tree.ControlProvider>
+          </Tree.ActionProvider>
           <button type="button">After</button>
         </React.Fragment>
       );
@@ -1065,7 +1065,7 @@ describe('<Tree.ControlProvider />', () => {
       const { user } = await render(
         <React.Fragment>
           <button type="button">Before</button>
-          <Tree.ControlProvider>
+          <Tree.ActionProvider>
             <Tree.Root items={ITEMS}>
               <Tree.List aria-label="Files" hidden>
                 {(item: Item) => (
@@ -1075,7 +1075,7 @@ describe('<Tree.ControlProvider />', () => {
                 )}
               </Tree.List>
             </Tree.Root>
-          </Tree.ControlProvider>
+          </Tree.ActionProvider>
           <button type="button">After</button>
         </React.Fragment>,
       );
@@ -1087,7 +1087,7 @@ describe('<Tree.ControlProvider />', () => {
       expect(getButton('Before')).toHaveFocus();
     });
 
-    it('renders no focus guards around a tree without Tree.ControlProvider', async () => {
+    it('renders no focus guards around a tree without Tree.ActionProvider', async () => {
       await render(
         <React.Fragment>
           <button type="button">Before</button>
@@ -1167,11 +1167,11 @@ describe('<Tree.ControlProvider />', () => {
     it('skips a control with tabIndex={-1}, and goes on from it once the arrows focus it', async () => {
       const { user } = await render(
         <TabTree>
-          <Tree.Control>
+          <Tree.Action>
             <button type="button" tabIndex={-1} data-testid="opted-out">
               Opted out
             </button>
-          </Tree.Control>
+          </Tree.Action>
         </TabTree>,
       );
       const action = screen.getByTestId('tab-action-documents');
@@ -1197,11 +1197,11 @@ describe('<Tree.ControlProvider />', () => {
       function OptOutTree(props: { tabIndex: number }) {
         return (
           <TabTree>
-            <Tree.Control>
+            <Tree.Action>
               <button type="button" tabIndex={props.tabIndex} data-testid="opt-out">
                 Opt out
               </button>
-            </Tree.Control>
+            </Tree.Action>
           </TabTree>
         );
       }
@@ -1222,11 +1222,11 @@ describe('<Tree.ControlProvider />', () => {
         return (
           <TabTree>
             {props.extra === 'none' ? null : (
-              <Tree.Control hidden={props.extra === 'hidden'}>
+              <Tree.Action hidden={props.extra === 'hidden'}>
                 <button type="button" data-testid="extra">
                   Extra
                 </button>
-              </Tree.Control>
+              </Tree.Action>
             )}
           </TabTree>
         );
@@ -1257,11 +1257,11 @@ describe('<Tree.ControlProvider />', () => {
       function LinkTree(props: { loaded: boolean }) {
         return (
           <TabTree>
-            <Tree.Control>
+            <Tree.Action>
               <a href={props.loaded ? '#open' : undefined} data-testid="open">
                 Open
               </a>
-            </Tree.Control>
+            </Tree.Action>
           </TabTree>
         );
       }
@@ -1295,9 +1295,9 @@ describe('<Tree.ControlProvider />', () => {
 
       const { user } = await render(
         <TabTree>
-          <Tree.Control>
+          <Tree.Action>
             <ShadowButton />
-          </Tree.Control>
+          </Tree.Action>
         </TabTree>,
       );
       const shadowButton = screen
@@ -1328,13 +1328,13 @@ describe('<Tree.ControlProvider />', () => {
         }, []);
         return (
           <TabTree>
-            <Tree.Control>
+            <Tree.Action>
               <span ref={setHost}>
                 <button type="button" slot={props.slot} data-testid="slotted">
                   Open
                 </button>
               </span>
-            </Tree.Control>
+            </Tree.Action>
           </TabTree>
         );
       }
@@ -1358,14 +1358,14 @@ describe('<Tree.ControlProvider />', () => {
         function NoteTree(props: { editable: boolean; tabIndex?: number }) {
           return (
             <TabTree>
-              <Tree.Control>
+              <Tree.Action>
                 <div
                   contentEditable={props.editable}
                   tabIndex={props.tabIndex}
                   aria-label="Note"
                   data-testid="note"
                 />
-              </Tree.Control>
+              </Tree.Action>
             </TabTree>
           );
         }
@@ -1394,16 +1394,16 @@ describe('<Tree.ControlProvider />', () => {
     it('walks a Switch, a Select trigger and a Combobox input with Tab, and moves between them with the arrows', async () => {
       const { user } = await render(
         <React.Fragment>
-          <Tree.ControlProvider>
+          <Tree.ActionProvider>
             <Tree.Root items={FLAT_ITEMS}>
               <Tree.List aria-label="Files">
                 {(item: Item) => (
                   <Tree.Item itemId={item.id} data-testid={`row-${item.id}`}>
                     <Tree.Summary>{item.label}</Tree.Summary>
-                    <Tree.Control>
+                    <Tree.Action>
                       <Switch.Root aria-label={`Sync ${item.label}`} />
-                    </Tree.Control>
-                    <Tree.Control>
+                    </Tree.Action>
+                    <Tree.Action>
                       <Select.Root defaultValue="a">
                         <Select.Trigger aria-label={`Status of ${item.label}`}>
                           <Select.Value />
@@ -1419,18 +1419,18 @@ describe('<Tree.ControlProvider />', () => {
                           </Select.Positioner>
                         </Select.Portal>
                       </Select.Root>
-                    </Tree.Control>
-                    <Tree.Control>
+                    </Tree.Action>
+                    <Tree.Action>
                       <Combobox.Root items={['Alice', 'Bob']}>
                         <Combobox.Input aria-label={`Owner of ${item.label}`} />
                         <Combobox.Trigger aria-label="Open owners" />
                       </Combobox.Root>
-                    </Tree.Control>
+                    </Tree.Action>
                   </Tree.Item>
                 )}
               </Tree.List>
             </Tree.Root>
-          </Tree.ControlProvider>
+          </Tree.ActionProvider>
           <button type="button">After</button>
         </React.Fragment>,
       );
@@ -1514,25 +1514,25 @@ describe('<Tree.ControlProvider />', () => {
       }) {
         return (
           <React.Fragment>
-            <Tree.ControlProvider>
+            <Tree.ActionProvider>
               <Tree.Root items={FLAT_ITEMS}>
                 <Tree.List aria-label="Files">
                   {(item: Item) => (
                     <Tree.Item itemId={item.id} data-testid={`row-${item.id}`}>
                       <Tree.Summary>{item.label}</Tree.Summary>
-                      <Tree.Control>{props.renderPopup(item.id)}</Tree.Control>
+                      <Tree.Action>{props.renderPopup(item.id)}</Tree.Action>
                       {props.nextControl ? (
-                        <Tree.Control>
+                        <Tree.Action>
                           <button type="button" data-testid={`next-${item.id}`}>
                             Add
                           </button>
-                        </Tree.Control>
+                        </Tree.Action>
                       ) : null}
                     </Tree.Item>
                   )}
                 </Tree.List>
               </Tree.Root>
-            </Tree.ControlProvider>
+            </Tree.ActionProvider>
             <button type="button">After</button>
           </React.Fragment>
         );
@@ -1647,18 +1647,18 @@ describe('<Tree.ControlProvider />', () => {
         return (
           <React.Fragment>
             <button type="button">Before</button>
-            <Tree.ControlProvider>
+            <Tree.ActionProvider>
               <Tree.Root items={FLAT_ITEMS}>
                 <Tree.List aria-label="Files">
                   {(item: Item) => (
                     <Tree.Item itemId={item.id} data-testid={`row-${item.id}`}>
                       <Tree.Summary>{item.label}</Tree.Summary>
-                      <Tree.Control>
+                      <Tree.Action>
                         <button type="button" onClick={() => setOpenItemId(item.id)}>
                           Open {item.label}
                         </button>
-                      </Tree.Control>
-                      <Tree.Control>
+                      </Tree.Action>
+                      <Tree.Action>
                         {/* Opens the popup without taking focus. */}
                         <button
                           type="button"
@@ -1676,12 +1676,12 @@ describe('<Tree.ControlProvider />', () => {
                               document.body,
                             )
                           : null}
-                      </Tree.Control>
+                      </Tree.Action>
                     </Tree.Item>
                   )}
                 </Tree.List>
               </Tree.Root>
-            </Tree.ControlProvider>
+            </Tree.ActionProvider>
           </React.Fragment>
         );
       }
@@ -1728,22 +1728,22 @@ describe('<Tree.ControlProvider />', () => {
       return (
         <React.Fragment>
           <button type="button">Before</button>
-          <Tree.ControlProvider>
+          <Tree.ActionProvider>
             <Tree.Root items={props.items} disabled={props.disabled} itemFocusableWhenDisabled>
               <Tree.List>
                 {(item: TreeDefaultItem) => (
                   <Tree.Item itemId={item.id} data-testid={`row-${item.id}`}>
                     <Tree.Summary>{item.label}</Tree.Summary>
-                    <Tree.Control data-testid={`cell-${item.id}`}>
+                    <Tree.Action data-testid={`cell-${item.id}`}>
                       <button type="button" data-testid={`action-${item.id}`}>
                         Action
                       </button>
-                    </Tree.Control>
+                    </Tree.Action>
                   </Tree.Item>
                 )}
               </Tree.List>
             </Tree.Root>
-          </Tree.ControlProvider>
+          </Tree.ActionProvider>
           <button type="button">After</button>
         </React.Fragment>
       );
@@ -1779,7 +1779,7 @@ describe('<Tree.ControlProvider />', () => {
       await render(
         <React.Fragment>
           {[0, 1].map((index) => (
-            <Tree.ControlProvider key={index}>
+            <Tree.ActionProvider key={index}>
               <Tree.Root items={FLAT_ITEMS} disabled>
                 <Tree.List aria-label={`Files ${index}`}>
                   {(item: TreeDefaultItem) => (
@@ -1789,7 +1789,7 @@ describe('<Tree.ControlProvider />', () => {
                   )}
                 </Tree.List>
               </Tree.Root>
-            </Tree.ControlProvider>
+            </Tree.ActionProvider>
           ))}
         </React.Fragment>,
       );
@@ -1808,7 +1808,7 @@ describe('<Tree.ControlProvider />', () => {
     it('ignores presses and focus in content a row portals elsewhere', async () => {
       const onItemHighlighted = vi.fn();
       await render(
-        <Tree.ControlProvider>
+        <Tree.ActionProvider>
           <Tree.Root items={FLAT_ITEMS} multiple="opt-in" onItemHighlighted={onItemHighlighted}>
             <Tree.List>
               {(item: Item) => (
@@ -1829,7 +1829,7 @@ describe('<Tree.ControlProvider />', () => {
               )}
             </Tree.List>
           </Tree.Root>
-        </Tree.ControlProvider>,
+        </Tree.ActionProvider>,
       );
 
       fireEvent.click(screen.getByTestId('popup'));
@@ -1842,7 +1842,7 @@ describe('<Tree.ControlProvider />', () => {
     it('does not select a row when a nested label or disabled control is pressed', async () => {
       const onSelectedItemsChange = vi.fn();
       await render(
-        <Tree.ControlProvider>
+        <Tree.ActionProvider>
           <Tree.Root
             items={[{ id: 'music', label: 'Music' }]}
             multiple="opt-in"
@@ -1852,21 +1852,21 @@ describe('<Tree.ControlProvider />', () => {
               {(item: Item) => (
                 <Tree.Item itemId={item.id}>
                   <Tree.Summary data-testid="summary">{item.label}</Tree.Summary>
-                  <Tree.Control>
+                  <Tree.Action>
                     <label>
                       <input type="checkbox" /> Native option
                     </label>
-                  </Tree.Control>
-                  <Tree.Control>
+                  </Tree.Action>
+                  <Tree.Action>
                     <button type="button" disabled>
                       Disabled action
                     </button>
-                  </Tree.Control>
+                  </Tree.Action>
                 </Tree.Item>
               )}
             </Tree.List>
           </Tree.Root>
-        </Tree.ControlProvider>,
+        </Tree.ActionProvider>,
       );
 
       fireEvent.click(screen.getByText('Native option'));
@@ -1898,13 +1898,13 @@ describe('<Tree.ControlProvider />', () => {
 
       function TreeWithButtons(props: { onAction?: (() => void) | undefined }) {
         return (
-          <Tree.ControlProvider>
+          <Tree.ActionProvider>
             <Tree.Root items={NESTED_ITEMS} multiple="opt-in">
               <Tree.List>
                 {(item: Item) => (
                   <Tree.Item itemId={item.id} data-testid={`item-${item.id}`}>
                     <Tree.Summary>{item.label}</Tree.Summary>
-                    <Tree.Control>
+                    <Tree.Action>
                       <button
                         type="button"
                         data-testid={`action-${item.id}`}
@@ -1912,12 +1912,12 @@ describe('<Tree.ControlProvider />', () => {
                       >
                         Actions
                       </button>
-                    </Tree.Control>
+                    </Tree.Action>
                   </Tree.Item>
                 )}
               </Tree.List>
             </Tree.Root>
-          </Tree.ControlProvider>
+          </Tree.ActionProvider>
         );
       }
 
@@ -1947,7 +1947,7 @@ describe('<Tree.ControlProvider />', () => {
 
       it('does not expand a row when clicking the button', async () => {
         await render(
-          <Tree.ControlProvider>
+          <Tree.ActionProvider>
             <Tree.Root
               items={[
                 { id: 'parent', label: 'Parent', children: [{ id: 'child', label: 'Child' }] },
@@ -1958,16 +1958,16 @@ describe('<Tree.ControlProvider />', () => {
                 {(item: Item) => (
                   <Tree.Item itemId={item.id} data-testid={`item-${item.id}`}>
                     <Tree.Summary data-testid={`summary-${item.id}`}>{item.label}</Tree.Summary>
-                    <Tree.Control>
+                    <Tree.Action>
                       <button type="button" data-testid={`action-${item.id}`}>
                         Actions
                       </button>
-                    </Tree.Control>
+                    </Tree.Action>
                   </Tree.Item>
                 )}
               </Tree.List>
             </Tree.Root>
-          </Tree.ControlProvider>,
+          </Tree.ActionProvider>,
         );
 
         fireEvent.click(screen.getByTestId('action-parent'));
@@ -1996,11 +1996,11 @@ describe('<Tree.ControlProvider />', () => {
         return (
           <SingleRowTree>
             {failed ? (
-              <Tree.Control>
+              <Tree.Action>
                 <button type="button" data-testid="retry" onClick={() => setFailed(false)}>
                   Retry
                 </button>
-              </Tree.Control>
+              </Tree.Action>
             ) : null}
           </SingleRowTree>
         );
@@ -2034,7 +2034,7 @@ describe('<Tree.ControlProvider />', () => {
           const [swapped, setSwapped] = React.useState(false);
           return (
             <SingleRowTree>
-              <Tree.Control data-testid="cell">
+              <Tree.Action data-testid="cell">
                 {swapped ? (
                   replacement
                 ) : (
@@ -2042,7 +2042,7 @@ describe('<Tree.ControlProvider />', () => {
                     Swap
                   </button>
                 )}
-              </Tree.Control>
+              </Tree.Action>
             </SingleRowTree>
           );
         }
@@ -2074,9 +2074,9 @@ describe('<Tree.ControlProvider />', () => {
 
       await render(
         <SingleRowTree>
-          <Tree.Control>
+          <Tree.Action>
             <ShadowButton />
-          </Tree.Control>
+          </Tree.Action>
         </SingleRowTree>,
       );
       const button = screen.getByTestId('shadow-host').shadowRoot!.querySelector('button')!;
@@ -2098,13 +2098,13 @@ describe('<Tree.ControlProvider />', () => {
 
     it('keeps focus where a focus handler moves it to another row', async () => {
       await render(
-        <Tree.ControlProvider>
+        <Tree.ActionProvider>
           <Tree.Root items={FLAT_ITEMS}>
             <Tree.List aria-label="Files">
               {(item: Item) => (
                 <Tree.Item itemId={item.id} data-testid={`row-${item.id}`}>
                   <Tree.Summary>{item.label}</Tree.Summary>
-                  <Tree.Control>
+                  <Tree.Action>
                     {/* Moves focus on as it takes it, as the focus guard of a popup does. */}
                     <button
                       type="button"
@@ -2117,12 +2117,12 @@ describe('<Tree.ControlProvider />', () => {
                     >
                       Relay
                     </button>
-                  </Tree.Control>
+                  </Tree.Action>
                 </Tree.Item>
               )}
             </Tree.List>
           </Tree.Root>
-        </Tree.ControlProvider>,
+        </Tree.ActionProvider>,
       );
       expect(screen.getByTestId('row-documents')).toHaveAttribute('tabindex', '0');
 
@@ -2152,7 +2152,7 @@ describe('<Tree.ControlProvider />', () => {
         function SaveControl() {
           const [saved, setSaved] = React.useState(false);
           return (
-            <Tree.Control data-testid="save-cell">
+            <Tree.Action data-testid="save-cell">
               <button
                 type="button"
                 data-testid="save"
@@ -2161,29 +2161,29 @@ describe('<Tree.ControlProvider />', () => {
               >
                 Save
               </button>
-            </Tree.Control>
+            </Tree.Action>
           );
         }
 
         const { user } = await render(
           <React.Fragment>
-            <Tree.ControlProvider>
+            <Tree.ActionProvider>
               <Tree.Root items={FLAT_ITEMS}>
                 <Tree.List aria-label="Files">
                   {(item: Item) => (
                     <Tree.Item itemId={item.id}>
                       <Tree.Summary>{item.label}</Tree.Summary>
-                      <Tree.Control>
+                      <Tree.Action>
                         <button type="button" data-testid={`edit-${item.id}`}>
                           Edit
                         </button>
-                      </Tree.Control>
+                      </Tree.Action>
                       {item.id === 'documents' ? <SaveControl /> : null}
                     </Tree.Item>
                   )}
                 </Tree.List>
               </Tree.Root>
-            </Tree.ControlProvider>
+            </Tree.ActionProvider>
             <button type="button">After</button>
           </React.Fragment>,
         );
@@ -2200,26 +2200,26 @@ describe('<Tree.ControlProvider />', () => {
       it('moves focus to the row header of a link that loses its href', async () => {
         function LinkTree(props: { href?: string | undefined }) {
           return (
-            <Tree.ControlProvider>
+            <Tree.ActionProvider>
               <Tree.Root items={FLAT_ITEMS}>
                 <Tree.List aria-label="Files">
                   {(item: Item) => (
                     <Tree.Item itemId={item.id}>
                       <Tree.Summary data-testid={`summary-${item.id}`}>
-                        <Tree.Link href={props.href} data-testid={`link-${item.id}`}>
+                        <Tree.LinkAction href={props.href} data-testid={`link-${item.id}`}>
                           {item.label}
-                        </Tree.Link>
+                        </Tree.LinkAction>
                       </Tree.Summary>
-                      <Tree.Control>
+                      <Tree.Action>
                         <button type="button" data-testid={`edit-${item.id}`}>
                           Edit
                         </button>
-                      </Tree.Control>
+                      </Tree.Action>
                     </Tree.Item>
                   )}
                 </Tree.List>
               </Tree.Root>
-            </Tree.ControlProvider>
+            </Tree.ActionProvider>
           );
         }
 
@@ -2242,13 +2242,13 @@ describe('<Tree.ControlProvider />', () => {
         return (
           <React.Fragment>
             <SingleRowTree>
-              <Tree.Control>
+              <Tree.Action>
                 {failed ? (
                   <button type="button" data-testid="retry" onClick={() => setFailed(false)}>
                     Retry
                   </button>
                 ) : null}
-              </Tree.Control>
+              </Tree.Action>
             </SingleRowTree>
             <button type="button">Status</button>
           </React.Fragment>
@@ -2275,13 +2275,13 @@ describe('<Tree.ControlProvider />', () => {
         return (
           <React.Fragment>
             <SingleRowTree>
-              <Tree.Control>
+              <Tree.Action>
                 {swapped ? null : (
                   <button type="button" data-testid="swap">
                     Swap
                   </button>
                 )}
-              </Tree.Control>
+              </Tree.Action>
             </SingleRowTree>
             <button type="button" onClick={() => setSwapped(true)}>
               Finish
@@ -2324,7 +2324,7 @@ describe('<Tree.ControlProvider />', () => {
             <button type="button" data-testid="before">
               Before
             </button>
-            <Tree.ControlProvider>
+            <Tree.ActionProvider>
               <Tree.Root defaultItems={items} actionsRef={actionsRef}>
                 <Menu.Root>
                   <Menu.Trigger data-testid="page-menu">Page actions</Menu.Trigger>
@@ -2348,7 +2348,7 @@ describe('<Tree.ControlProvider />', () => {
                   {(item: MenuItem) => (
                     <Tree.Item itemId={item.id} data-testid={`row-${item.id}`}>
                       <Tree.Summary>{item.label}</Tree.Summary>
-                      <Tree.Control>
+                      <Tree.Action>
                         <Menu.Root>
                           <Menu.Trigger data-testid={`menu-${item.id}`}>Actions</Menu.Trigger>
                           <Menu.Portal>
@@ -2376,12 +2376,12 @@ describe('<Tree.ControlProvider />', () => {
                             </Menu.Positioner>
                           </Menu.Portal>
                         </Menu.Root>
-                      </Tree.Control>
+                      </Tree.Action>
                     </Tree.Item>
                   )}
                 </Tree.List>
               </Tree.Root>
-            </Tree.ControlProvider>
+            </Tree.ActionProvider>
           </React.Fragment>
         );
       }
@@ -2451,7 +2451,7 @@ describe('<Tree.ControlProvider />', () => {
       it('leaves focus on the body when the row focused last is removed after focus was lost', async () => {
         const actionsRef = React.createRef<Tree.Root.Actions<MenuItem>>();
         await render(
-          <Tree.ControlProvider>
+          <Tree.ActionProvider>
             <Tree.Root defaultItems={MENU_ITEMS} actionsRef={actionsRef}>
               <Tree.List aria-label="Files">
                 {(item: MenuItem) => (
@@ -2461,7 +2461,7 @@ describe('<Tree.ControlProvider />', () => {
                 )}
               </Tree.List>
             </Tree.Root>
-          </Tree.ControlProvider>,
+          </Tree.ActionProvider>,
         );
         const row = screen.getByTestId('row-documents');
         act(() => row.focus());
@@ -2484,7 +2484,7 @@ describe('<Tree.ControlProvider />', () => {
   });
 
   describe('errors', () => {
-    it('throws when Tree.Control renders in a plain Tree.Root', async () => {
+    it('throws when Tree.Action renders in a plain Tree.Root', async () => {
       vi.spyOn(console, 'error').mockImplementation(() => {});
       const view = render(
         <Tree.Root items={FLAT_ITEMS}>
@@ -2492,14 +2492,14 @@ describe('<Tree.ControlProvider />', () => {
             {(item) => (
               <Tree.Item itemId={item.id}>
                 <Tree.Summary>{item.label}</Tree.Summary>
-                <Tree.Control />
+                <Tree.Action />
               </Tree.Item>
             )}
           </Tree.List>
         </Tree.Root>,
       );
       await expect(view).rejects.toThrow(
-        /<Tree\.Control> must be placed in a <Tree\.Root> wrapped in <Tree\.ControlProvider>/,
+        /<Tree\.Action> must be placed in a <Tree\.Root> wrapped in <Tree\.ActionProvider>/,
       );
     });
   });

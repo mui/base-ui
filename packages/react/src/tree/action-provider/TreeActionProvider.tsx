@@ -5,7 +5,7 @@ import type { TreeRootFeature } from '../root/TreeRootFeatures';
 import { TreeGridPlugin } from '../grid/plugins/TreeGridPlugin';
 
 const CONTROL_FEATURE: TreeRootFeature = {
-  name: 'ControlProvider',
+  name: 'ActionProvider',
   install: TreeGridPlugin.install,
 };
 
@@ -17,22 +17,22 @@ const CONTROL_FEATURE: TreeRootFeature = {
  *
  * Documentation: [Base UI Tree](https://base-ui.com/react/components/tree)
  */
-export function TreeControlProvider(props: TreeControlProvider.Props): React.JSX.Element {
+export function TreeActionProvider(props: TreeActionProvider.Props): React.JSX.Element {
   return (
     <TreeRootFeatureProvider feature={CONTROL_FEATURE}>{props.children}</TreeRootFeatureProvider>
   );
 }
 
-export interface TreeControlProviderProps {
+export interface TreeActionProviderProps {
   /**
    * The `Root` whose items hold controls.
    */
   children?: React.ReactNode;
 }
 
-export interface TreeControlProviderState {}
+export interface TreeActionProviderState {}
 
-export namespace TreeControlProvider {
-  export type State = TreeControlProviderState;
-  export type Props = TreeControlProviderProps;
+export namespace TreeActionProvider {
+  export type State = TreeActionProviderState;
+  export type Props = TreeActionProviderProps;
 }

@@ -73,9 +73,9 @@ describe('<Tree.GroupLabel />', () => {
     expect(screen.getByRole('group')).not.toHaveAttribute('aria-labelledby');
   });
 
-  it('is a row whose header names the group with Tree.ControlProvider', async () => {
+  it('is a row whose header names the group with Tree.ActionProvider', async () => {
     await render(
-      <Tree.ControlProvider>
+      <Tree.ActionProvider>
         <Tree.Root items={[]}>
           <Tree.List aria-label="Groceries">
             <Tree.Group>
@@ -83,7 +83,7 @@ describe('<Tree.GroupLabel />', () => {
             </Tree.Group>
           </Tree.List>
         </Tree.Root>
-      </Tree.ControlProvider>,
+      </Tree.ActionProvider>,
     );
 
     const label = screen.getByTestId('label');
@@ -94,14 +94,14 @@ describe('<Tree.GroupLabel />', () => {
     expect(screen.getByRole('rowgroup')).toHaveAttribute('aria-labelledby', header.id);
   });
 
-  describe('with Tree.ControlProvider', () => {
+  describe('with Tree.ActionProvider', () => {
     function GroupedTree(props: { controls: number }) {
       const groups = [
         { label: 'Folders', items: [ITEMS[0]] },
         { label: 'Files', items: [ITEMS[1]] },
       ];
       return (
-        <Tree.ControlProvider>
+        <Tree.ActionProvider>
           <Tree.Root
             items={Tree.createItems(groups, {
               getId: (item) => item.id,
@@ -117,9 +117,9 @@ describe('<Tree.GroupLabel />', () => {
                     <Tree.Item key={item.id} itemId={item.id}>
                       <Tree.Summary>{item.label}</Tree.Summary>
                       {Array.from({ length: item.id === 'music' ? props.controls : 1 }, (_, i) => (
-                        <Tree.Control key={i}>
+                        <Tree.Action key={i}>
                           <button type="button">Action {i}</button>
-                        </Tree.Control>
+                        </Tree.Action>
                       ))}
                     </Tree.Item>
                   ))}
@@ -127,7 +127,7 @@ describe('<Tree.GroupLabel />', () => {
               ))}
             </Tree.List>
           </Tree.Root>
-        </Tree.ControlProvider>
+        </Tree.ActionProvider>
       );
     }
 
@@ -145,7 +145,7 @@ describe('<Tree.GroupLabel />', () => {
 
     it('leaves the span out while the rows have a single cell', async () => {
       await render(
-        <Tree.ControlProvider>
+        <Tree.ActionProvider>
           <Tree.Root
             items={Tree.createItems([{ label: 'Files', items: FLAT_ITEMS }], {
               getId: (item) => item.id,
@@ -163,7 +163,7 @@ describe('<Tree.GroupLabel />', () => {
               </Tree.Group>
             </Tree.List>
           </Tree.Root>
-        </Tree.ControlProvider>,
+        </Tree.ActionProvider>,
       );
 
       expect(screen.getByRole('rowheader', { name: 'Files' })).not.toHaveAttribute('aria-colspan');

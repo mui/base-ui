@@ -5,7 +5,7 @@ import {
   getPreviousNavigableItem,
 } from '../../store/treeNavigation';
 import type { TreeItemId, TreeState } from '../../store/types';
-import type { TreeControlKeys } from '../../control/TreeControl';
+import type { TreeActionKeys } from '../../action/TreeAction';
 import { isImeKeyDown } from '../../../internals/isImeKeyDown';
 
 /** Finds the row a move in the column goes to, from the row the key was pressed in. */
@@ -51,7 +51,7 @@ export interface CellKeyFacts {
    */
   disabledFocusable: boolean;
   /** The keys the focused element keeps: none for a cell, a link, or a disabled control. */
-  keys: TreeControlKeys;
+  keys: TreeActionKeys;
   /** Whether a text field moves its caret with the horizontal arrow pressed. */
   keepsCaret: boolean;
   /**

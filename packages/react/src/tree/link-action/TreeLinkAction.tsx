@@ -6,30 +6,30 @@ import type { BaseUIComponentProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useTreeRootContext } from '../root/TreeRootContext';
 import { useTreeItemContext } from '../item/TreeItemContext';
-import { assertControlProvider } from '../utils/assertControlProvider';
+import { assertActionProvider } from '../utils/assertActionProvider';
 import { useActiveLink } from '../utils/useActiveLink';
 import { TreeSummaryContext } from '../summary/TreeSummaryContext';
 
 /**
  * A link to the page of an item. Clicks, Enter, and Space follow it, and Enter on its
  * item does too when the item can't expand or be selected.
- * Requires the root to be wrapped in `ControlProvider`, and must be placed in `Summary`.
+ * Requires the root to be wrapped in `ActionProvider`, and must be placed in `Summary`.
  * Renders an `<a>` element.
  *
  * Documentation: [Base UI Tree](https://base-ui.com/react/components/tree)
  */
-export const TreeLink = fastComponentRef(function TreeLink(
-  componentProps: TreeLink.Props,
+export const TreeLinkAction = fastComponentRef(function TreeLinkAction(
+  componentProps: TreeLinkAction.Props,
   forwardedRef: React.ForwardedRef<HTMLAnchorElement>,
 ) {
   const { className, render, style, active = false, ...elementProps } = componentProps;
 
   const store = useTreeRootContext();
-  assertControlProvider(store, 'Link');
+  assertActionProvider(store, 'LinkAction');
   const inSummary = React.useContext(TreeSummaryContext);
   if (!inSummary) {
     throw new Error(
-      'Base UI: <Tree.Link> must be placed in a <Tree.Summary>. ' +
+      'Base UI: <Tree.LinkAction> must be placed in a <Tree.Summary>. ' +
         'The link is the name of its item, which the summary holds, so the keyboard reaches it there. ' +
         'Render the link inside the <Tree.Summary> of its <Tree.Item>. ' +
         'See https://base-ui.com/react/components/tree#controls-inside-items',
@@ -48,7 +48,7 @@ export const TreeLink = fastComponentRef(function TreeLink(
     [grid, itemId],
   );
 
-  const state: TreeLink.State = { active, disabled };
+  const state: TreeLinkAction.State = { active, disabled };
 
   return useRenderElement('a', componentProps, {
     state,
@@ -78,7 +78,7 @@ function preventDefault(event: React.MouseEvent) {
   event.preventDefault();
 }
 
-export interface TreeLinkState {
+export interface TreeLinkActionState {
   /**
    * Whether the link is the currently active page.
    */
@@ -89,9 +89,9 @@ export interface TreeLinkState {
   disabled: boolean;
 }
 
-export interface TreeLinkProps extends BaseUIComponentProps<
+export interface TreeLinkActionProps extends BaseUIComponentProps<
   'a',
-  TreeLinkState,
+  TreeLinkActionState,
   React.ComponentPropsWithRef<'a'>
 > {
   /**
@@ -103,7 +103,7 @@ export interface TreeLinkProps extends BaseUIComponentProps<
   active?: boolean | undefined;
 }
 
-export namespace TreeLink {
-  export type State = TreeLinkState;
-  export type Props = TreeLinkProps;
+export namespace TreeLinkAction {
+  export type State = TreeLinkActionState;
+  export type Props = TreeLinkActionProps;
 }

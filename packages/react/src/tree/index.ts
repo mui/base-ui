@@ -13,8 +13,8 @@ export * as TreeListDataAttributes from './list/TreeListDataAttributes';
 export * as TreeItemCssVariables from './item/TreeItemCssVars';
 export * as TreeGroupTransitionCssVariables from './group-transition/TreeGroupTransitionCssVars';
 export * as TreeItemIndentGuideCssVariables from './item-indent-guide/TreeItemIndentGuideCssVars';
-export * as TreeControlDataAttributes from './control/TreeControlDataAttributes';
-export * as TreeLinkDataAttributes from './link/TreeLinkDataAttributes';
+export * as TreeActionDataAttributes from './action/TreeActionDataAttributes';
+export * as TreeLinkActionDataAttributes from './link-action/TreeLinkActionDataAttributes';
 
 export type { TreeFilter, TreeFilterOptions } from './utils/useTreeFilter';
 export type { CreateTreeItemsOptions } from './items/createItems';
@@ -38,9 +38,9 @@ export type * from './item-indent-guide/TreeItemIndentGuide';
 export type * from './filter-provider/TreeFilterProvider';
 export type * from './input/TreeInput';
 export type * from './clear/TreeClear';
-export type * from './control-provider/TreeControlProvider';
-export type * from './control/TreeControl';
-export type * from './link/TreeLink';
+export type * from './action-provider/TreeActionProvider';
+export type * from './action/TreeAction';
+export type * from './link-action/TreeLinkAction';
 export type {
   TreeItemId,
   TreeFilterMode,

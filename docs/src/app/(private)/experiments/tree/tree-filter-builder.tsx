@@ -270,7 +270,7 @@ export default function TreeFilterBuilder() {
           </Popover.Root>
         </header>
         <FilterEditorContext.Provider value={editor}>
-          <Tree.ControlProvider>
+          <Tree.ActionProvider>
             <Tree.Root
               items={items}
               onItemsChange={(nextItems) => {
@@ -287,7 +287,7 @@ export default function TreeFilterBuilder() {
                 <span key={announcement.id}>{announcement.message}</span>
               </Tree.Status>
             </Tree.Root>
-          </Tree.ControlProvider>
+          </Tree.ActionProvider>
           <AddMenu editor={editor} />
         </FilterEditorContext.Provider>
         <footer className={styles.Footer}>
@@ -395,7 +395,7 @@ function FilterRow({ node }: { node: FilterNode }) {
           />
         )}
         <span className={styles.RowActions}>
-          <Tree.Control className={styles.FieldCell}>
+          <Tree.Action className={styles.FieldCell}>
             <Menu.Trigger
               handle={addMenu}
               payload={node.id}
@@ -404,9 +404,9 @@ function FilterRow({ node }: { node: FilterNode }) {
             >
               <PlusIcon />
             </Menu.Trigger>
-          </Tree.Control>
+          </Tree.Action>
           {!isRoot && (
-            <Tree.Control className={styles.FieldCell}>
+            <Tree.Action className={styles.FieldCell}>
               <button
                 type="button"
                 className={styles.IconButton}
@@ -416,7 +416,7 @@ function FilterRow({ node }: { node: FilterNode }) {
               >
                 <RemoveIcon />
               </button>
-            </Tree.Control>
+            </Tree.Action>
           )}
         </span>
       </div>
@@ -535,7 +535,7 @@ function FieldSelect<Value extends string>(props: {
         }
       }}
     >
-      <Tree.Control className={styles.FieldCell}>
+      <Tree.Action className={styles.FieldCell}>
         <Select.Trigger
           ref={triggerRef}
           aria-label={label}
@@ -547,7 +547,7 @@ function FieldSelect<Value extends string>(props: {
             <CaretIcon />
           </Select.Icon>
         </Select.Trigger>
-      </Tree.Control>
+      </Tree.Action>
       <SelectPopup items={items} />
     </Select.Root>
   );
@@ -563,7 +563,7 @@ function SetValueSelect(props: {
 
   return (
     <Select.Root multiple value={value} onValueChange={onChange}>
-      <Tree.Control className={styles.FieldCell}>
+      <Tree.Action className={styles.FieldCell}>
         <Select.Trigger
           aria-label="Values"
           className={`${styles.Field} ${styles.Value}`}
@@ -577,7 +577,7 @@ function SetValueSelect(props: {
             <CaretIcon />
           </Select.Icon>
         </Select.Trigger>
-      </Tree.Control>
+      </Tree.Action>
       <SelectPopup items={options.map((option) => ({ value: option, label: option }))} />
     </Select.Root>
   );
@@ -615,7 +615,7 @@ function ValueInput(
   const { type, label, value, onValueChange, ...otherProps } = props;
 
   return (
-    <Tree.Control className={styles.FieldCell}>
+    <Tree.Action className={styles.FieldCell}>
       <input
         type={type}
         aria-label={label}
@@ -625,7 +625,7 @@ function ValueInput(
         onChange={(event) => onValueChange(event.currentTarget.value)}
         {...otherProps}
       />
-    </Tree.Control>
+    </Tree.Action>
   );
 }
 

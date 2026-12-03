@@ -54,7 +54,7 @@ export default function ExampleTreeLinks() {
 
   return (
     // @highlight-start @focus @padding 1
-    <Tree.ControlProvider>
+    <Tree.ActionProvider>
       {/* @highlight-end */}
       <Tree.Root
         defaultItems={items}
@@ -73,7 +73,7 @@ export default function ExampleTreeLinks() {
                   <ChevronIcon />
                 </Tree.ItemExpansionTrigger>
                 {/* @highlight-start */}
-                <Tree.Link
+                <Tree.LinkAction
                   href="#"
                   active={page.id === currentPage}
                   onClick={(event) => {
@@ -83,10 +83,10 @@ export default function ExampleTreeLinks() {
                   className={styles.Link}
                 >
                   {page.label}
-                </Tree.Link>
+                </Tree.LinkAction>
                 {/* @highlight-end */}
               </Tree.Summary>
-              <Tree.Control>
+              <Tree.Action>
                 <button
                   type="button"
                   aria-label={`Add a page in ${page.label}`}
@@ -95,8 +95,8 @@ export default function ExampleTreeLinks() {
                 >
                   <PlusIcon />
                 </button>
-              </Tree.Control>
-              <Tree.Control>
+              </Tree.Action>
+              <Tree.Action>
                 <button
                   type="button"
                   aria-label={`Delete ${page.label}`}
@@ -109,12 +109,12 @@ export default function ExampleTreeLinks() {
                 >
                   <TrashIcon />
                 </button>
-              </Tree.Control>
+              </Tree.Action>
             </Tree.Item>
           )}
         </Tree.List>
       </Tree.Root>
-    </Tree.ControlProvider>
+    </Tree.ActionProvider>
   );
 }
 

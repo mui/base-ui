@@ -19,8 +19,8 @@ interface DescribeTreeParts {
 }
 
 interface TreeKindAdapter {
-  name: 'Tree' | 'Tree with ControlProvider';
-  /** Whether the root is wrapped in `Tree.ControlProvider`, so its items are rows of cells. */
+  name: 'Tree' | 'Tree with ActionProvider';
+  /** Whether the root is wrapped in `Tree.ActionProvider`, so its items are rows of cells. */
   controls: boolean;
   parts: DescribeTreeParts;
   roles: { root: string; item: string; group: string };
@@ -51,14 +51,14 @@ function CheckboxItem(props: Tree.Item.Props) {
   );
 }
 
-function ControlProviderRoot<
+function ActionProviderRoot<
   TItem = Tree.DefaultItem,
   Multiple extends boolean | 'opt-in' | undefined = false,
 >(props: Tree.Root.Props<TItem, Multiple>) {
   return (
-    <Tree.ControlProvider>
+    <Tree.ActionProvider>
       <Tree.Root {...props} />
-    </Tree.ControlProvider>
+    </Tree.ActionProvider>
   );
 }
 
@@ -70,9 +70,9 @@ const KINDS: TreeKindAdapter[] = [
     roles: { root: 'tree', item: 'treeitem', group: 'group' },
   },
   {
-    name: 'Tree with ControlProvider',
+    name: 'Tree with ActionProvider',
     controls: true,
-    parts: { Root: ControlProviderRoot, List: Tree.List, Item: SummaryItem, CheckboxItem },
+    parts: { Root: ActionProviderRoot, List: Tree.List, Item: SummaryItem, CheckboxItem },
     roles: { root: 'treegrid', item: 'row', group: 'rowgroup' },
   },
 ];
@@ -217,7 +217,7 @@ function getUtils(result: BaseUIRenderResult, kind: TreeKindAdapter): DescribeTr
   };
 }
 
-/** Registers the suite once for a plain `Tree`, and once for one wrapped in `Tree.ControlProvider`. */
+/** Registers the suite once for a plain `Tree`, and once for one wrapped in `Tree.ActionProvider`. */
 export function describeTree(
   message: string,
   testRunner: (params: {
@@ -226,7 +226,7 @@ export function describeTree(
     /** Renders the element to a string, as on the server, into a container in the document. */
     renderToString: ReturnType<typeof createRenderer>['renderToString'];
     parts: DescribeTreeParts;
-    /** Whether the root is wrapped in `Tree.ControlProvider`, so its items are rows of cells. */
+    /** Whether the root is wrapped in `Tree.ActionProvider`, so its items are rows of cells. */
     controls: boolean;
   }) => void,
 ) {

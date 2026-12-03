@@ -48,7 +48,7 @@ export class TreeStore<
   /** Installed by `Tree.FilterProvider`. */
   public filtering: TreeFilteringPlugin<TItem> | undefined;
 
-  /** Installed by `Tree.ControlProvider`. */
+  /** Installed by `Tree.ActionProvider`. */
   public grid: TreeGridPlugin<TItem> | undefined;
 
   /** Installed lazily by `Tree.Status` so Root-only bundles exclude it. */

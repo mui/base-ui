@@ -15,7 +15,7 @@ import { expansionMapping } from '../utils/stateAttributesMapping';
  * A button that toggles the expansion state of an item.
  * Alt-click (Option-click on macOS) toggles its descendants too.
  * Its English name says "Expand" or "Collapse", unless its children are text.
- * With `ControlProvider`, place it in the item's `Summary`.
+ * With `ActionProvider`, place it in the item's `Summary`.
  * Renders a `<button>` element when the item can be expanded.
  *
  * Documentation: [Base UI Tree](https://base-ui.com/react/components/tree)
@@ -46,7 +46,7 @@ export const TreeItemExpansionTrigger = fastComponentRef(function TreeItemExpans
     if (store.grid !== undefined && !inSummary) {
       warn(
         'A <Tree.ItemExpansionTrigger> is placed outside the <Tree.Summary> of its <Tree.Item>.',
-        'With <Tree.ControlProvider>, the trigger is named only "Expand" or "Collapse", so screen readers announce it without the name of its item.',
+        'With <Tree.ActionProvider>, the trigger is named only "Expand" or "Collapse", so screen readers announce it without the name of its item.',
         'Render the trigger inside <Tree.Summary>.',
       );
     }

@@ -26,18 +26,18 @@ import {
   isTabbableRadio,
   tabbable,
 } from '../../../utils/popups/focus/tabbable';
-import type { TreeControlKeys } from '../../control/TreeControl';
+import type { TreeActionKeys } from '../../action/TreeAction';
 import { getCellKeyIntent, isCellKey } from '../utils/getCellKeyIntent';
 import { getDefaultControlKeys } from '../utils/getDefaultControlKeys';
 import { TreeGridFocusGuards } from '../TreeGridFocusGuards';
 
-/** A cell of a row: its `Tree.Summary`, or one of its `Tree.Control` parts. */
+/** A cell of a row: its `Tree.Summary`, or one of its `Tree.Action` parts. */
 interface Cell {
   itemId: TreeItemId;
   element: HTMLElement;
   kind: 'summary' | 'control';
-  /** The `controlKeys` of a `Tree.Control`, which override the keys its control keeps by default. */
-  getKeys: (() => TreeControlKeys | undefined) | undefined;
+  /** The `controlKeys` of a `Tree.Action`, which override the keys its control keeps by default. */
+  getKeys: (() => TreeActionKeys | undefined) | undefined;
 }
 
 /** A place the arrows stop at in a row: at most one per cell. */
@@ -89,30 +89,30 @@ function keepsHorizontalArrow(element: Element, key: string): boolean {
 }
 
 /**
- * Lets the keyboard reach the cells of the rows, for `Tree.ControlProvider`, as in the
+ * Lets the keyboard reach the cells of the rows, for `Tree.ActionProvider`, as in the
  * tree grid pattern: the arrows move between a row and the stops of its cells, Up and
  * Down stay in the column, and each control keeps the keys it uses.
  */
 export class TreeGridPlugin<TItem = TreeDefaultItem> {
-  /** Adds the grid navigation to a store. Installed by `Tree.ControlProvider`. */
+  /** Adds the grid navigation to a store. Installed by `Tree.ActionProvider`. */
   static install(store: TreeStore<any, any>) {
     store.grid = new TreeGridPlugin(store);
   }
 
   declare private store: TreeStore<TreeMultiple | undefined, TItem>;
 
-  /** The cells registered by `Tree.Summary` and `Tree.Control`, keyed by item. */
+  /** The cells registered by `Tree.Summary` and `Tree.Action`, keyed by item. */
   private cells = new Map<string, Set<Cell>>();
 
   private cellsByElement = new WeakMap<Element, Cell>();
 
-  /** The links registered by `Tree.Link`, keyed by item. */
+  /** The links registered by `Tree.LinkAction`, keyed by item. */
   private links = new Map<string, Set<HTMLElement>>();
 
   /** The number of rows with each number of cells. Index 0, never counted, is the floor. */
   private rowsByCellCount: number[] = [0];
 
-  /** The control of a `Tree.Control` cell, or the link of a summary, that has focus. */
+  /** The control of a `Tree.Action` cell, or the link of a summary, that has focus. */
   private focusedControl: { cell: Cell; element: Element } | null = null;
 
   /** Watches the cell of `focusedControl`, so focus lost with its control comes back. */
@@ -142,7 +142,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
     itemId: TreeItemId,
     element: HTMLElement,
     kind: Cell['kind'],
-    getKeys?: () => TreeControlKeys | undefined,
+    getKeys?: () => TreeActionKeys | undefined,
   ): (() => void) => {
     const cell: Cell = { itemId, element, kind, getKeys };
     const key = getItemIdKey(itemId);
@@ -251,18 +251,18 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
       warn(
         `A <Tree.Item> renders ${summaries} <Tree.Summary> parts.`,
         'Screen readers announce each of them as a header of the row.',
-        'Render one <Tree.Summary> per item, and its controls in <Tree.Control>.',
+        'Render one <Tree.Summary> per item, and its controls in <Tree.Action>.',
       );
     } else if ((this.links.get(key)?.size ?? 0) > 1) {
       warn(
-        'A <Tree.Summary> renders several <Tree.Link> parts.',
+        'A <Tree.Summary> renders several <Tree.LinkAction> parts.',
         'The row follows a single link with Enter, and the keyboard reaches only the first one.',
-        'Render one <Tree.Link> per <Tree.Summary>, and other links in a <Tree.Control>.',
+        'Render one <Tree.LinkAction> per <Tree.Summary>, and other links in a <Tree.Action>.',
       );
     }
   }
 
-  /** Warns in development when a `Tree.Control` cell doesn't hold exactly one control. */
+  /** Warns in development when a `Tree.Action` cell doesn't hold exactly one control. */
   private warnAboutControls(cell: HTMLElement) {
     const elements = getCellElements(cell);
     // Natively disabled controls count: they can't take focus, but they're still the control.
@@ -271,15 +271,15 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
     const empty = cell.childElementCount === 0 && (cell.textContent ?? '').trim() === '';
     if (elements.length === 0 && !empty) {
       warn(
-        'A <Tree.Control> holds no element that can take focus.',
+        'A <Tree.Action> holds no element that can take focus.',
         'The keyboard reaches the cell itself instead, which screen readers announce without the role or state of a control.',
         'Render a focusable control inside it, such as a <button>, or leave it empty to keep the columns aligned.',
       );
     } else if (controls > 1) {
       warn(
-        `A <Tree.Control> holds ${controls} elements in the tab order.`,
+        `A <Tree.Action> holds ${controls} elements in the tab order.`,
         'The arrow keys only reach the first one.',
-        'Render each control in its own <Tree.Control>.',
+        'Render each control in its own <Tree.Action>.',
       );
     }
   }
@@ -289,7 +289,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
   // ---------------------------------------------------------------------------
 
   /**
-   * The control of a `Tree.Control` cell: the first element that can take focus and is in
+   * The control of a `Tree.Action` cell: the first element that can take focus and is in
    * the tab order, which skips hidden inputs, the inner elements of widgets such as a
    * combobox, and the unchecked radios of a group. Else the first element that can take
    * focus. A wrapper between the cell and its row can hide it too.
@@ -874,7 +874,7 @@ function isInTabOrder(element: HTMLElement, elements: HTMLElement[]): boolean {
 }
 
 /** The keys the control keeps: its `controlKeys`, over the defaults for what it is. */
-function getControlKeys(element: HTMLElement, cell: Cell): Required<TreeControlKeys> {
+function getControlKeys(element: HTMLElement, cell: Cell): Required<TreeActionKeys> {
   const defaults = getDefaultControlKeys(element, cell.element);
   const keys = cell.getKeys?.();
   return keys == null
@@ -888,7 +888,7 @@ function getControlKeys(element: HTMLElement, cell: Cell): Required<TreeControlK
 }
 
 /**
- * The elements of a `Tree.Control` cell that focus can reach when shown and enabled, except
+ * The elements of a `Tree.Action` cell that focus can reach when shown and enabled, except
  * the ones hidden from assistive technology, such as the focus guards of an open popup.
  */
 function getCellElements(cell: HTMLElement): HTMLElement[] {
