@@ -996,6 +996,81 @@ describe('<RadioGroup />', () => {
       expect(screen.getByTestId('a')).toHaveAttribute('tabindex', '-1');
       expect(screen.getByTestId('b')).toHaveAttribute('tabindex', '0');
     });
+
+    it('moves the tab stop to the checked radio when it is enabled as an earlier radio is removed', async () => {
+      function App({ changed }: { changed: boolean }) {
+        return (
+          <RadioGroup value="b">
+            {!changed && <Radio.Root value="a" data-testid="a" />}
+            <Radio.Root value="b" disabled={!changed} data-testid="b" />
+          </RadioGroup>
+        );
+      }
+
+      const { setProps } = await render(<App changed={false} />);
+
+      expect(screen.getByTestId('a')).toHaveAttribute('tabindex', '0');
+
+      await setProps({ changed: true });
+
+      expect(screen.getByTestId('b')).toHaveAttribute('tabindex', '0');
+    });
+
+    it('moves the tab stop to a checked radio mounted in place of a disabled checked radio', async () => {
+      function App({ value }: { value: string }) {
+        return (
+          <RadioGroup value={value}>
+            <Radio.Root value="a" data-testid="a" />
+            <Radio.Root key={value} value={value} disabled={value === 'b'} data-testid={value} />
+          </RadioGroup>
+        );
+      }
+
+      const { setProps } = await render(<App value="b" />);
+
+      expect(screen.getByTestId('a')).toHaveAttribute('tabindex', '0');
+
+      await setProps({ value: 'c' });
+
+      expect(screen.getByTestId('a')).toHaveAttribute('tabindex', '-1');
+      expect(screen.getByTestId('c')).toHaveAttribute('tabindex', '0');
+    });
+  });
+
+  describe('prop: value', () => {
+    it('moves the tab stop to the checked radio when the value changes while focus is outside the group', async () => {
+      const { setProps } = await render(
+        <RadioGroup value="a">
+          <Radio.Root value="a" data-testid="a" />
+          <Radio.Root value="b" data-testid="b" />
+        </RadioGroup>,
+      );
+
+      expect(screen.getByTestId('a')).toHaveAttribute('tabindex', '0');
+
+      await setProps({ value: 'b' });
+
+      expect(screen.getByTestId('a')).toHaveAttribute('tabindex', '-1');
+      expect(screen.getByTestId('b')).toHaveAttribute('tabindex', '0');
+    });
+
+    it('keeps the tab stop on the focused radio when the value changes while focus is inside the group', async () => {
+      const { setProps } = await render(
+        <RadioGroup value="a">
+          <Radio.Root value="a" data-testid="a" />
+          <Radio.Root value="b" data-testid="b" />
+        </RadioGroup>,
+      );
+
+      await act(async () => {
+        screen.getByTestId('a').focus();
+      });
+
+      await setProps({ value: 'b' });
+
+      expect(screen.getByTestId('a')).toHaveAttribute('tabindex', '0');
+      expect(screen.getByTestId('b')).toHaveAttribute('tabindex', '-1');
+    });
   });
 
   describe('style hooks', () => {

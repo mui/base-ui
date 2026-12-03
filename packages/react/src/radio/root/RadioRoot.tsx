@@ -282,30 +282,23 @@ export const RadioRoot = React.forwardRef(function RadioRoot<Value>(
 };
 
 /**
- * A composite item that takes the group's tab stop when its radio becomes checked and enabled
- * after mount. The initial tab stop comes from `ACTIVE_COMPOSITE_ITEM`, which the composite only
- * reads when its items first register.
+ * A composite item that takes the group's tab stop while its radio is checked and enabled.
+ * `ACTIVE_COMPOSITE_ITEM` only sets the initial tab stop: the composite reads it when its items
+ * first register.
  */
 function RadioGroupItem(props: RadioGroupItemProps) {
   const { state, refs, props: itemProps, stateAttributesMapping } = props;
-  const { highlightedIndex, onHighlightedIndexChange } = useCompositeRootContext();
+  const { onHighlightedIndexChange } = useCompositeRootContext();
   const { compositeProps, compositeRef, index } = useCompositeItem();
 
   const itemRef = React.useRef<HTMLElement | null>(null);
   const isTabStopCandidate = state.checked && !state.disabled;
-  const wasTabStopCandidateRef = React.useRef(isTabStopCandidate);
 
+  // Runs when the radio becomes checked and enabled or its index changes, but not when the
+  // highlight moves, so roving focus that leaves the checked radio (e.g. in a read-only group)
+  // isn't pulled back.
   useIsoLayoutEffect(() => {
-    if (index === -1) {
-      return;
-    }
-
-    const wasTabStopCandidate = wasTabStopCandidateRef.current;
-    wasTabStopCandidateRef.current = isTabStopCandidate;
-
-    // Only react to the radio becoming checked and enabled, so roving focus that moves the
-    // highlight away from the checked radio (e.g. in a read-only group) isn't pulled back.
-    if (!isTabStopCandidate || wasTabStopCandidate || highlightedIndex === index) {
+    if (index === -1 || !isTabStopCandidate) {
       return;
     }
 
@@ -321,7 +314,7 @@ function RadioGroupItem(props: RadioGroupItemProps) {
     }
 
     onHighlightedIndexChange(index);
-  }, [isTabStopCandidate, index, highlightedIndex, onHighlightedIndexChange]);
+  }, [isTabStopCandidate, index, onHighlightedIndexChange]);
 
   return useRenderElement('span', props, {
     state,
