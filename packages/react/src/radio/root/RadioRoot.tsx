@@ -4,10 +4,7 @@ import { useMergedRefs } from '@base-ui/utils/useMergedRefs';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { visuallyHiddenInput, visuallyHiddenInputPinned } from '@base-ui/utils/visuallyHidden';
 import { EMPTY_OBJECT } from '@base-ui/utils/empty';
-import { ownerDocument } from '@base-ui/utils/owner';
-import { activeElement, closest, contains } from '@base-ui/utils/shadowDom';
 import type { BaseUIComponentProps, HTMLProps, NonNativeButtonProps } from '../../internals/types';
-import type { StateAttributesMapping } from '../../internals/getStateAttributesProps';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import { NOOP } from '../../internals/noop';
@@ -17,8 +14,7 @@ import { useBaseUiId } from '../../internals/useBaseUiId';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useButton } from '../../internals/use-button';
 import { ACTIVE_COMPOSITE_ITEM } from '../../internals/composite/constants';
-import { useCompositeItem } from '../../internals/composite/item/useCompositeItem';
-import { useCompositeRootContext } from '../../internals/composite/root/CompositeRootContext';
+import { CompositeItem } from '../../internals/composite/item/CompositeItem';
 import type { FieldRootState } from '../../field/root/FieldRoot';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';
 import { useSetFieldFocused } from '../../internals/field-root-context/useSetFieldFocused';
@@ -128,9 +124,7 @@ export const RadioRoot = React.forwardRef(function RadioRoot<Value>(
     role: 'radio',
     'aria-checked': checked,
     'aria-labelledby': ariaLabelledBy,
-    // A disabled checked radio can't hold the group's tab stop, so the composite falls
-    // back to the first enabled radio instead.
-    [ACTIVE_COMPOSITE_ITEM as string]: checked && !disabled ? '' : undefined,
+    [ACTIVE_COMPOSITE_ITEM as string]: checked ? '' : undefined,
     id: nativeButton ? inputId : id,
     // Only a fully disabled group leaves the tab order. A single disabled radio
     // keeps the composite tab index.
@@ -240,6 +234,8 @@ export const RadioRoot = React.forwardRef(function RadioRoot<Value>(
 
   const isRadioGroup = groupContext !== undefined;
 
+  const metadata = React.useMemo(() => ({ value, disabled }), [value, disabled]);
+
   const refs = [forwardedRef, radioRef, buttonRef];
   const props = [
     rootProps,
@@ -262,10 +258,12 @@ export const RadioRoot = React.forwardRef(function RadioRoot<Value>(
   return (
     <RadioRootContext.Provider value={state}>
       {isRadioGroup ? (
-        <RadioGroupItem
+        <CompositeItem
+          tag="span"
           render={render}
           className={className}
           style={style}
+          metadata={metadata}
           state={state}
           refs={refs}
           props={props}
@@ -280,59 +278,6 @@ export const RadioRoot = React.forwardRef(function RadioRoot<Value>(
 }) as {
   <Value>(props: RadioRoot.Props<Value>): React.JSX.Element;
 };
-
-/**
- * A composite item that takes the group's tab stop while its radio is checked and enabled.
- * `ACTIVE_COMPOSITE_ITEM` only sets the initial tab stop: the composite reads it when its items
- * first register.
- */
-function RadioGroupItem(props: RadioGroupItemProps) {
-  const { state, refs, props: itemProps, stateAttributesMapping } = props;
-  const { onHighlightedIndexChange } = useCompositeRootContext();
-  const { compositeProps, compositeRef, index } = useCompositeItem();
-
-  const itemRef = React.useRef<HTMLElement | null>(null);
-  const isTabStopCandidate = state.checked && !state.disabled;
-
-  // Runs when the radio becomes checked and enabled or its index changes, but not when the
-  // highlight moves, so roving focus that leaves the checked radio (e.g. in a read-only group)
-  // isn't pulled back.
-  useIsoLayoutEffect(() => {
-    if (index === -1 || !isTabStopCandidate) {
-      return;
-    }
-
-    // While focus is inside the group, keep the highlight on the focused radio so keyboard
-    // navigation stays relative to it after a late or rejected value change.
-    const element = itemRef.current;
-    const group = element ? closest(element, '[role="radiogroup"]') : null;
-    if (group) {
-      const focused = activeElement(ownerDocument(group));
-      if (focused && contains(group, focused)) {
-        return;
-      }
-    }
-
-    onHighlightedIndexChange(index);
-  }, [isTabStopCandidate, index, onHighlightedIndexChange]);
-
-  return useRenderElement('span', props, {
-    state,
-    ref: [compositeRef, itemRef, ...refs],
-    props: [compositeProps, ...itemProps],
-    stateAttributesMapping,
-  });
-}
-
-interface RadioGroupItemProps extends Pick<
-  BaseUIComponentProps<'span', RadioRootState>,
-  'render' | 'className' | 'style'
-> {
-  state: RadioRootState;
-  refs: React.Ref<HTMLElement | null>[];
-  props: Array<Record<string, any> | (() => Record<string, any>)>;
-  stateAttributesMapping: StateAttributesMapping<RadioRootState>;
-}
 
 export interface RadioRootState extends FieldRootState {
   /**

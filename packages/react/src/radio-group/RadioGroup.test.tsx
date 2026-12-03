@@ -1054,7 +1054,7 @@ describe('<RadioGroup />', () => {
       expect(screen.getByTestId('b')).toHaveAttribute('tabindex', '0');
     });
 
-    it('keeps the tab stop on the focused radio when the value changes while focus is inside the group', async () => {
+    it('keeps the tab stop on the focused radio until focus leaves the group when the value changes', async () => {
       const { setProps } = await render(
         <RadioGroup value="a">
           <Radio.Root value="a" data-testid="a" />
@@ -1070,6 +1070,187 @@ describe('<RadioGroup />', () => {
 
       expect(screen.getByTestId('a')).toHaveAttribute('tabindex', '0');
       expect(screen.getByTestId('b')).toHaveAttribute('tabindex', '-1');
+
+      await act(async () => {
+        screen.getByTestId('a').blur();
+      });
+
+      expect(screen.getByTestId('a')).toHaveAttribute('tabindex', '-1');
+      expect(screen.getByTestId('b')).toHaveAttribute('tabindex', '0');
+    });
+  });
+
+  describe('tab stop', () => {
+    function App(props: {
+      value?: string | null | undefined;
+      radios?: string[] | undefined;
+      disabled?: string[] | undefined;
+      readOnly?: boolean | undefined;
+    }) {
+      const { value, radios = ['a', 'b', 'c'], disabled = [], readOnly } = props;
+      return (
+        <RadioGroup value={value} readOnly={readOnly}>
+          {radios.map((item) => (
+            <Radio.Root
+              key={item}
+              value={item}
+              disabled={disabled.includes(item)}
+              data-testid={item}
+            />
+          ))}
+        </RadioGroup>
+      );
+    }
+
+    function getTabStops() {
+      return screen
+        .getAllByRole('radio')
+        .filter((radio) => radio.tabIndex === 0)
+        .map((radio) => radio.getAttribute('data-testid'));
+    }
+
+    it.each([
+      { name: 'checked radio', value: 'b', tabStop: 'b', nextTabStop: 'a' },
+      { name: 'unchecked tab stop', value: null, tabStop: 'a', nextTabStop: 'b' },
+    ])(
+      'moves the tab stop to the first enabled radio when the $name becomes disabled',
+      async ({ value, tabStop, nextTabStop }) => {
+        const { setProps } = await render(<App value={value} />);
+
+        expect(getTabStops()).toEqual([tabStop]);
+
+        await setProps({ value, disabled: [tabStop] });
+
+        expect(getTabStops()).toEqual([nextTabStop]);
+      },
+    );
+
+    it('moves the tab stop to a radio that becomes enabled when every radio was disabled', async () => {
+      const { setProps } = await render(<App value="a" disabled={['a', 'b', 'c']} />);
+
+      expect(getTabStops()).toEqual(['a']);
+
+      await setProps({ value: 'a', disabled: ['a', 'b'] });
+
+      expect(getTabStops()).toEqual(['c']);
+    });
+
+    it.each([
+      {
+        name: 'hidden',
+        first: <Radio.Root value="a" hidden nativeButton render={<button type="button" />} />,
+      },
+      {
+        name: 'inside a disabled fieldset',
+        first: (
+          <fieldset disabled>
+            <Radio.Root value="a" nativeButton render={<button type="button" />} />
+          </fieldset>
+        ),
+      },
+    ])('skips a first radio that is $name when no radio is checked', async ({ first }) => {
+      await render(
+        <RadioGroup>
+          {first}
+          <Radio.Root value="b" data-testid="b" />
+        </RadioGroup>,
+      );
+
+      expect(screen.getByTestId('b')).toHaveAttribute('tabindex', '0');
+    });
+
+    it('keeps the tab stop on the focused radio while roving in a read-only group', async () => {
+      const { user } = await render(<App value="a" readOnly />);
+
+      await act(async () => {
+        screen.getByTestId('a').focus();
+      });
+
+      await user.keyboard('{ArrowDown}');
+
+      expect(screen.getByTestId('b')).toHaveFocus();
+      expect(getTabStops()).toEqual(['b']);
+
+      await user.keyboard('{ArrowDown}');
+
+      expect(screen.getByTestId('c')).toHaveFocus();
+      expect(screen.getByTestId('a')).toHaveAttribute('aria-checked', 'true');
+    });
+
+    it('moves the tab stop to the checked radio when the value changes as the radios are reordered', async () => {
+      const { setProps } = await render(<App value="a" />);
+
+      expect(getTabStops()).toEqual(['a']);
+
+      await setProps({ value: 'b', radios: ['c', 'b', 'a'] });
+
+      expect(getTabStops()).toEqual(['b']);
+    });
+
+    it.each([
+      { name: 'three radios', radios: ['a', 'b', 'c'] },
+      { name: 'two radios', radios: ['a', 'b'] },
+    ])(
+      'moves to the next enabled radio with ArrowDown after the focused radio becomes disabled ($name)',
+      async ({ radios }) => {
+        const { setProps, user } = await render(<App radios={radios} />);
+
+        await act(async () => {
+          screen.getByTestId('a').focus();
+        });
+
+        await setProps({ radios, disabled: ['a'] });
+
+        expect(screen.getByTestId('a')).toHaveFocus();
+
+        await user.keyboard('{ArrowDown}');
+
+        expect(screen.getByTestId('b')).toHaveFocus();
+      },
+    );
+
+    it('moves the tab stop to an enabled radio once focus leaves a radio that became disabled', async () => {
+      const { setProps } = await render(<App />);
+
+      await act(async () => {
+        screen.getByTestId('a').focus();
+      });
+
+      await setProps({ disabled: ['a'] });
+
+      expect(getTabStops()).toEqual(['a']);
+
+      await act(async () => {
+        screen.getByTestId('a').blur();
+      });
+
+      expect(getTabStops()).toEqual(['b']);
+    });
+
+    it.skipIf(isJSDOM)('scrolls the checked radio into view on mount', async () => {
+      await render(
+        <RadioGroup
+          defaultValue={7}
+          data-testid="group"
+          style={{ overflowY: 'auto', height: 60, position: 'relative' }}
+        >
+          {Array.from({ length: 8 }, (_, value) => (
+            <Radio.Root
+              key={value}
+              value={value}
+              data-testid={`radio-${value}`}
+              style={{ display: 'block', height: 30 }}
+            />
+          ))}
+        </RadioGroup>,
+      );
+
+      const group = screen.getByTestId('group');
+
+      expect(group.scrollTop).toBeGreaterThan(0);
+      expect(screen.getByTestId('radio-7').getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        group.getBoundingClientRect().bottom,
+      );
     });
   });
 

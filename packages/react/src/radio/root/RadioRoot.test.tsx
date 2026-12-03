@@ -361,17 +361,24 @@ describe('<Radio.Root />', () => {
       expect(screen.getByRole('radio', { name: 'B' })).toHaveFocus();
     });
 
-    it('keeps a single tab stop on the first radio when every radio is disabled', async () => {
-      await render(
-        <RadioGroup defaultValue="b">
-          <Radio.Root value="a" disabled data-testid="a" />
-          <Radio.Root value="b" disabled data-testid="b" />
-        </RadioGroup>,
-      );
+    it.each([
+      { name: 'checked radio', checked: 'b', tabStop: 'b' },
+      { name: 'first radio when none is checked', checked: null, tabStop: 'a' },
+    ])(
+      'keeps a single tab stop on the $name when every radio is disabled',
+      async ({ checked, tabStop }) => {
+        await render(
+          <RadioGroup defaultValue={checked}>
+            <Radio.Root value="a" disabled data-testid="a" />
+            <Radio.Root value="b" disabled data-testid="b" />
+          </RadioGroup>,
+        );
 
-      expect(screen.getByTestId('a')).toHaveAttribute('tabindex', '0');
-      expect(screen.getByTestId('b')).toHaveAttribute('tabindex', '-1');
-    });
+        expect(screen.getAllByRole('radio').filter((radio) => radio.tabIndex === 0)).toEqual([
+          screen.getByTestId(tabStop),
+        ]);
+      },
+    );
   });
 
   describe('prop: readOnly', () => {
