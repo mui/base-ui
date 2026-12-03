@@ -305,10 +305,7 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
     };
   }, [store, getCommittedOpenState]);
 
-  let ctx: ContextMenuRootContext | undefined;
-  if (parent.type === 'context-menu') {
-    ctx = parent.context;
-  }
+  const ctx = parent.type === 'context-menu' ? parent.context : undefined;
 
   React.useImperativeHandle<HTMLElement | null, HTMLElement | null>(
     ctx?.positionerRef,
@@ -791,11 +788,6 @@ export type MenuParent =
   | {
       type: 'context-menu';
       context: ContextMenuRootContext;
-    }
-  | {
-      type: 'nested-context-menu';
-      context: ContextMenuRootContext;
-      menuContext: MenuRootContext;
     }
   | {
       type: undefined;

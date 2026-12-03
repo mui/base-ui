@@ -6,8 +6,6 @@ import { useMenuRootContext } from '../root/MenuRootContext';
 import { MenuSubmenuRootContext } from './MenuSubmenuRootContext';
 import { MenuFilterProviderContext } from '../filter-provider/MenuFilterProviderContext';
 
-export { useMenuSubmenuRootContext } from './MenuSubmenuRootContext';
-
 const EMPTY_SUBMENU_ROOT_CONTEXT = {};
 
 /**

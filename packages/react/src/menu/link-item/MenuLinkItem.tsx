@@ -33,10 +33,7 @@ const MenuLinkItemPlain = React.forwardRef(function MenuLinkItemPlain(
   const id = useBaseUiId(idProp);
 
   const highlighted = store.useState('isActive', listItem.index);
-  const nodeId = store.useState('popupNodeId');
   const itemProps = store.useState('itemProps');
-
-  const typingRef = store.context.typingRef;
 
   const { getButtonProps, buttonRef } = useButton({
     native: false,
@@ -47,9 +44,6 @@ const MenuLinkItemPlain = React.forwardRef(function MenuLinkItemPlain(
     closeOnClick,
     highlighted,
     id,
-    nodeId,
-    store,
-    typingRef,
     itemRef: linkRef,
     itemMetadata: REGULAR_ITEM,
   });

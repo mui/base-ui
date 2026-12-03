@@ -165,11 +165,8 @@ const MenuSubmenuTriggerPlain = React.forwardRef(function MenuSubmenuTriggerPlai
     disabled,
     highlighted,
     id: thisTriggerId,
-    store,
-    typingRef: parentMenuStore.context.typingRef,
     nativeButton,
     itemMetadata,
-    nodeId: parentMenuStore.useState('popupNodeId'),
   });
 
   const hoverEnabled = store.useState('hoverEnabled');
@@ -219,7 +216,7 @@ const MenuSubmenuTriggerPlain = React.forwardRef(function MenuSubmenuTriggerPlai
     ? { onKeyDown: submenuRootContext.onTriggerKeyDown }
     : undefined;
 
-  const element = useRenderElement('div', componentProps, {
+  return useRenderElement('div', componentProps, {
     state,
     stateAttributesMapping: triggerOpenStateMapping,
     props: [
@@ -262,8 +259,6 @@ const MenuSubmenuTriggerPlain = React.forwardRef(function MenuSubmenuTriggerPlai
     ],
     ref: [forwardedRef, listItem.ref, itemRef, registerTrigger, handleTriggerElementRef],
   });
-
-  return element;
 });
 
 /**

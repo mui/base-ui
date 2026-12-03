@@ -2,7 +2,6 @@
 import * as React from 'react';
 import { platform } from '@base-ui/utils/platform';
 import type { HTMLProps } from '../../internals/types';
-import type { MenuStore } from '../store/MenuStore';
 import { REASONS } from '../../internals/reasons';
 import { useContextMenuRootContext } from '../../context-menu/root/ContextMenuRootContext';
 import { useMenuRootContext } from '../root/MenuRootContext';
@@ -28,18 +27,6 @@ export interface UseMenuItemCommonPropsParameters {
    */
   id: string | undefined;
   /**
-   * The node id of the menu positioner.
-   */
-  nodeId: string | undefined;
-  /**
-   * The menu store.
-   */
-  store: MenuStore<any>;
-  /**
-   * Whether a typeahead session is in progress.
-   */
-  typingRef?: React.RefObject<boolean> | undefined;
-  /**
    * Ref to the item element.
    */
   itemRef: React.RefObject<HTMLElement | null>;
@@ -54,24 +41,24 @@ export interface UseMenuItemCommonPropsParameters {
  * This hook extracts the shared logic for id, role, tabIndex, and interaction handlers.
  */
 export function useMenuItemCommonProps(params: UseMenuItemCommonPropsParameters): HTMLProps {
-  const { closeOnClick, highlighted, id, nodeId, store, typingRef, itemRef, itemMetadata } = params;
+  const { closeOnClick, highlighted, id, itemRef, itemMetadata } = params;
 
   const rootContext = useMenuRootContext();
   const contextMenuContext = useContextMenuRootContext(true);
+  const { store } = rootContext;
 
   // A submenu trigger is an item of the parent menu's list, so it follows that list's focus model.
   const isSubmenuTrigger = itemMetadata.type === 'submenu-trigger';
   const virtualFocus = isSubmenuTrigger ? rootContext.parentVirtualFocus : rootContext.virtualFocus;
-  const selectionStore =
-    isSubmenuTrigger && rootContext.parent.type === 'menu'
-      ? rootContext.parent.store
-      : rootContext.store;
-  const ariaSelected = selectionStore.useState('webkitAriaSelected', highlighted);
+  const listStore =
+    isSubmenuTrigger && rootContext.parent.type === 'menu' ? rootContext.parent.store : store;
+  const ariaSelected = listStore.useState('webkitAriaSelected', highlighted);
+  const nodeId = listStore.useState('popupNodeId');
+  const typingRef = listStore.context.typingRef;
 
   const menuEvents = getMenuTreeEvents(store.useState('popupTree'));
   const highlightedWhileOpen = store.useState('highlightedWhileOpen', highlighted);
 
-  const isContextMenu = contextMenuContext !== undefined;
   // `-1` rather than omitting it, which leaves links and buttons in the tab order.
   const tabIndex = !virtualFocus && highlightedWhileOpen ? 0 : -1;
 
@@ -84,7 +71,7 @@ export function useMenuItemCommonProps(params: UseMenuItemCommonPropsParameters)
       // Real focus stays on the input or list that owns virtual navigation.
       onMouseDown: virtualFocus ? preventMouseDownDefault : undefined,
       onKeyDown(event: React.KeyboardEvent) {
-        if (event.key === ' ' && typingRef?.current) {
+        if (event.key === ' ' && typingRef.current) {
           event.preventDefault();
         }
       },
@@ -110,7 +97,6 @@ export function useMenuItemCommonProps(params: UseMenuItemCommonPropsParameters)
           const initialCursorPoint = contextMenuContext.initialCursorPointRef.current;
           contextMenuContext.initialCursorPointRef.current = null;
           if (
-            isContextMenu &&
             initialCursorPoint &&
             Math.abs(event.clientX - initialCursorPoint.x) <= 1 &&
             Math.abs(event.clientY - initialCursorPoint.y) <= 1
@@ -120,7 +106,7 @@ export function useMenuItemCommonProps(params: UseMenuItemCommonPropsParameters)
 
           // On non-macOS platforms, this mouseup belongs to the right-click gesture
           // that opened the context menu, so it must not activate an item.
-          if (isContextMenu && !platform.os.mac && event.button === 2) {
+          if (!platform.os.mac && event.button === 2) {
             return;
           }
         }
@@ -129,7 +115,7 @@ export function useMenuItemCommonProps(params: UseMenuItemCommonPropsParameters)
           itemRef.current &&
           itemMetadata.type === 'regular-item' &&
           store.context.allowMouseUpTriggerRef.current &&
-          (!isContextMenu || event.button === 2)
+          (!contextMenuContext || event.button === 2)
         ) {
           // Drag release has no mousedown on this item. Focus it before activation so
           // arrow navigation continues from it when the menu stays open.
@@ -157,7 +143,6 @@ export function useMenuItemCommonProps(params: UseMenuItemCommonPropsParameters)
       typingRef,
       itemRef,
       contextMenuContext,
-      isContextMenu,
       itemMetadata.type,
       ariaSelected,
       virtualFocus,
