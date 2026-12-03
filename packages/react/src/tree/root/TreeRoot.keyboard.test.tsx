@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, onTestFinished } from 'vitest';
 import * as React from 'react';
-import { act, fireEvent } from '@mui/internal-test-utils';
+import { act, fireEvent, screen, within } from '@mui/internal-test-utils';
+import { isJSDOM } from '#test-utils';
 import { describeTree } from '#test-utils/describeTree';
 import { DirectionProvider } from '../../direction-provider';
 import { TYPEAHEAD_RESET_MS } from '../../internals/constants';
@@ -536,6 +537,47 @@ describeTree('TreeRoot - Keyboard', ({ render, renderElement, parts }) => {
         fireEvent.keyDown(view.getItemRoot('1'), { key: 'End' });
         expect(view.getFocusedItemId()).toBe('4.1.1');
       });
+    });
+
+    describe('key: PageDown', () => {
+      // jsdom has no layout to measure a page with.
+      it.skipIf(isJSDOM)(
+        'should move the focus by the rows the window shows when the page scrolls through the body',
+        async () => {
+          const ROW_HEIGHT = 20;
+          const items: Tree.DefaultItem[] = Array.from({ length: 200 }, (_, index) => ({
+            id: String(index),
+            label: String(index),
+          }));
+          // The body's overflow applies to the window, so the page scrolls and the body doesn't.
+          document.body.style.overflowY = 'scroll';
+          onTestFinished(() => {
+            document.body.style.overflowY = '';
+          });
+          const view = await renderElement(
+            <parts.Root defaultItems={items}>
+              <parts.List>
+                {(item: Tree.DefaultItem) => (
+                  <parts.Item
+                    itemId={item.id}
+                    style={{ height: ROW_HEIGHT, boxSizing: 'border-box', margin: 0 }}
+                  >
+                    {item.id}
+                  </parts.Item>
+                )}
+              </parts.List>
+            </parts.Root>,
+          );
+
+          act(() => {
+            view.getItemRoot('0').focus();
+          });
+          fireEvent.keyDown(view.getItemRoot('0'), { key: 'PageDown' });
+
+          const rowsPerPage = Math.floor(document.documentElement.clientHeight / ROW_HEIGHT);
+          expect(view.getFocusedItemId()).toBe(String(rowsPerPage));
+        },
+      );
     });
 
     describe('key: * (asterisk)', () => {
@@ -1338,6 +1380,30 @@ describeTree('TreeRoot - Keyboard', ({ render, renderElement, parts }) => {
           expect(onSelectedItemsChange.mock.calls.at(-1)![0]).toEqual(['1', '2', '3', '4']);
         });
 
+        it.each([
+          { name: 'selects all items on a layout without Latin letters', key: 'ф', selected: true },
+          // AZERTY puts Q in the position of A.
+          {
+            name: 'leaves the selection on a layout that types a Latin letter',
+            key: 'q',
+            selected: false,
+          },
+        ])(
+          '$name when Ctrl and the key in the position of A are pressed',
+          async ({ key, selected }) => {
+            const view = await render({
+              items: [{ id: '1' }, { id: '2' }],
+              multiple: 'opt-in',
+            });
+
+            act(() => {
+              view.getItemRoot('1').focus();
+            });
+            fireEvent.keyDown(view.getItemRoot('1'), { key, code: 'KeyA', ctrlKey: true });
+            expect(view.getSelectedTreeItems()).toEqual(selected ? ['1', '2'] : []);
+          },
+        );
+
         it('should not report a change when Ctrl + A is pressed and every item is already selected', async () => {
           const onSelectedItemsChange = vi.fn();
           const view = await render({
@@ -1665,6 +1731,28 @@ describeTree('TreeRoot - Keyboard', ({ render, renderElement, parts }) => {
 
       fireEvent.keyDown(view.getItemRoot('3'), { key: ' ' });
       expect(view.getSelectedTreeItems()).toEqual(['3']);
+    });
+
+    it('should select with Space once a press on another row moved focus during a query', async () => {
+      const view = await render({
+        items: [
+          { id: '1', label: 'Alpha', children: [{ id: '1.1', label: 'Alpha one' }] },
+          { id: '2', label: 'Beta' },
+        ],
+      });
+
+      act(() => {
+        view.getItemRoot('1').focus();
+      });
+      fireEvent.keyDown(view.getItemRoot('1'), { key: 'b' });
+      expect(view.getFocusedItemId()).toBe('2');
+      // The trigger expands the row and focuses it without selecting it.
+      await view.user.click(view.getItemExpansionTrigger('1')!);
+      expect(view.getFocusedItemId()).toBe('1');
+      expect(view.getSelectedTreeItems()).toEqual([]);
+
+      fireEvent.keyDown(view.getItemRoot('1'), { key: ' ' });
+      expect(view.getSelectedTreeItems()).toEqual(['1']);
     });
 
     it('should toggle the selection with Ctrl+Space while a type-ahead query is in progress', async () => {
@@ -2278,6 +2366,41 @@ describeTree('TreeRoot - Keyboard', ({ render, renderElement, parts }) => {
 
       expect(view.getItemRoot('1')).toHaveAttribute('aria-expanded', 'true');
       expect(outside).toHaveFocus();
+    });
+
+    it('leaves the item of a nested tree to its own root', async () => {
+      // The nested tree has an item with the same id as one of the enclosing tree.
+      const view = await renderElement(
+        <parts.Root items={ITEMS}>
+          <parts.List aria-label="Items">
+            {(item: any) => (
+              <parts.Item itemId={item.id}>
+                {item.label}
+                {item.id === '2' && (
+                  <Tree.Root items={ITEMS}>
+                    <Tree.List aria-label="Nested">
+                      {(nestedItem) => (
+                        <Tree.Item itemId={nestedItem.id}>{nestedItem.label}</Tree.Item>
+                      )}
+                    </Tree.List>
+                  </Tree.Root>
+                )}
+              </parts.Item>
+            )}
+          </parts.List>
+        </parts.Root>,
+      );
+      const nestedItem = within(screen.getByRole('tree', { name: 'Nested' })).getByRole(
+        'treeitem',
+        { name: 'One' },
+      );
+      act(() => view.getItemRoot('2').focus());
+
+      sendAction(nestedItem, 'ArrowRight');
+
+      expect(nestedItem).toHaveAttribute('aria-expanded', 'true');
+      expect(view.getItemRoot('1')).toHaveAttribute('aria-expanded', 'false');
+      expect(view.getItemRoot('2')).toHaveFocus();
     });
   });
 });

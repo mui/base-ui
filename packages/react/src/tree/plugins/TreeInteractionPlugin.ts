@@ -37,6 +37,21 @@ export type FocusLocation = 'lost' | 'inside' | 'outside';
 /** The part of the typeahead that the tree's key handler uses. */
 type TreeTypeahead = Pick<UseTypeaheadReturnValue, 'onKeyDown' | 'endSession'>;
 
+/** A row asked to take focus before it rendered, and the element that had focus then. */
+interface PendingFocus {
+  itemId: TreeItemId;
+  activeElement: Element | null;
+  /** What runs on the row once it takes focus, such as focusing one of its controls. */
+  action?: ((element: HTMLElement) => void) | undefined;
+  /**
+   * Whether the item waits to become a focus target through a controlled `items` or
+   * `expandedItems`, such as one the same handler added or expanded into view.
+   */
+  awaitingParent?: boolean | undefined;
+  /** Whether the parent passed back a controlled change since. */
+  parentAnswered?: boolean | undefined;
+}
+
 function isPrintableKey(key: string): boolean {
   return key.length === 1 && !!key.match(/\S/);
 }
@@ -60,15 +75,10 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
   private focusRecoveryCleanup: (() => void) | null = null;
 
   /**
-   * The row `focusItem` targeted before it rendered, which takes focus once it mounts,
-   * and the element that had focus then. Dropped once something else takes focus.
+   * The row `focusItem` targeted before it rendered, which takes focus once it mounts.
+   * Dropped once something else takes focus.
    */
-  private pendingFocus: {
-    itemId: TreeItemId;
-    activeElement: Element | null;
-    /** What runs on the row once it takes focus, such as focusing one of its controls. */
-    action?: ((element: HTMLElement) => void) | undefined;
-  } | null = null;
+  private pendingFocus: PendingFocus | null = null;
 
   /** The items in view as `useVisibleItems` last rendered them. */
   private renderedVisibleItems: readonly unknown[] | null = null;
@@ -107,17 +117,76 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     let previousState = this.store.state;
 
     this.focusRecoveryCleanup = this.store.subscribe((newState) => {
-      // A pending row that went away, or can't take focus anymore, doesn't take it later.
-      if (
-        this.pendingFocus != null &&
-        !selectors.isItemFocusTarget(newState, this.pendingFocus.itemId)
-      ) {
-        this.pendingFocus = null;
-      }
+      const answeredItemId = this.updatePendingFocus(newState, previousState);
       this.recoverFocus(newState, previousState);
       previousState = newState;
+      // Last, as focusing updates the state again.
+      if (answeredItemId != null) {
+        this.focusItem(answeredItemId);
+      }
     });
   };
+
+  /**
+   * Drops the pending row once it can't take focus. Returns the item that a controlled
+   * change it waited for made a focus target, to focus now.
+   */
+  private updatePendingFocus(
+    newState: TreeState<TItem>,
+    previousState: TreeState<TItem>,
+  ): TreeItemId | null {
+    const pending = this.pendingFocus;
+    if (pending == null) {
+      return null;
+    }
+    const isTarget = selectors.isItemFocusTarget(newState, pending.itemId);
+    if (!pending.awaitingParent) {
+      // A pending row that went away, or can't take focus anymore, doesn't take it later.
+      if (!isTarget) {
+        this.pendingFocus = null;
+      }
+      return null;
+    }
+    if (
+      !pending.parentAnswered &&
+      (newState.itemsProp !== previousState.itemsProp ||
+        newState.expandedItemsProp !== previousState.expandedItemsProp)
+    ) {
+      pending.parentAnswered = true;
+      // The props a parent render passes back sync one after another, so the item gets
+      // until they all have.
+      queueMicrotask(() => {
+        if (this.pendingFocus === pending) {
+          this.pendingFocus = null;
+        }
+      });
+    }
+    if (!isTarget) {
+      return null;
+    }
+    this.pendingFocus = null;
+    // A change the tree made after the call doesn't count, as without a controlled prop.
+    const rootElement = this.store.context.rootRef.current;
+    return pending.parentAnswered &&
+      rootElement != null &&
+      this.hasFocusStayed(pending, ownerDocument(rootElement))
+      ? pending.itemId
+      : null;
+  }
+
+  /**
+   * Whether focus is where it was when a pending row was asked to take it. Focus lost to
+   * `<body>` counts as unmoved when the element that had it was removed, such as a closed
+   * menu's item.
+   */
+  private hasFocusStayed(pending: PendingFocus, doc: Document): boolean {
+    const active = activeElement(doc);
+    const previous = pending.activeElement;
+    return (
+      active === previous ||
+      ((active == null || active === doc.body) && previous != null && !previous.isConnected)
+    );
+  }
 
   private recoverFocus(newState: TreeState<TItem>, previousState: TreeState<TItem>): void {
     const newMetaLookup = newState.itemMetaLookup;
@@ -359,9 +428,6 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     reason: TreeRootHighlightEventReason,
     event?: Event,
   ): void {
-    if (this.store.context.onItemHighlighted == null) {
-      return;
-    }
     // The app scrolls with the item count it rendered, so when the items in view changed since,
     // such as when the same handler expanded an item, the index waits for them to render.
     const state = this.store.state;
@@ -375,7 +441,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     }
     this.pendingHighlight = null;
     const index = itemId === undefined ? -1 : selectors.flatListIndex(state, itemId);
-    this.store.context.onItemHighlighted(
+    this.store.context.onItemHighlighted?.(
       itemId,
       createGenericEventDetails(reason, event, { index }),
     );
@@ -549,20 +615,14 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
   /** Gives focus to a row that `focusItem` targeted before it rendered, now that it has. */
   public handleItemMount(itemId: TreeItemId, element: HTMLElement): void {
     const pending = this.pendingFocus;
-    if (pending == null || pending.itemId !== itemId) {
+    // A row still waiting for its parent isn't a focus target yet.
+    if (pending == null || pending.itemId !== itemId || pending.awaitingParent) {
       return;
     }
     this.pendingFocus = null;
-    const doc = ownerDocument(element);
-    const active = activeElement(doc);
-    const previous = pending.activeElement;
     // Focus that moved meanwhile stays, so the list only passes on the focus it held for
-    // the row. Focus lost to `<body>` only counts as unmoved when the element that had it
-    // was removed, such as a closed menu's item.
-    if (
-      active === previous ||
-      ((active == null || active === doc.body) && previous != null && !previous.isConnected)
-    ) {
+    // the row.
+    if (this.hasFocusStayed(pending, ownerDocument(element))) {
       this.focusElement(element);
       pending.action?.(element);
     }
@@ -636,7 +696,24 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
   }
 
   public actions = {
-    focusItem: (itemId: TreeItemId) => this.focusItem(itemId),
+    focusItem: (itemId: TreeItemId) => {
+      const state = this.store.state;
+      if (
+        selectors.isItemFocusTarget(state, itemId) ||
+        (state.itemsProp === undefined && state.expandedItemsProp === undefined)
+      ) {
+        this.focusItem(itemId);
+        return;
+      }
+      // A controlled change, such as adding the item or expanding its parent, reaches the
+      // tree once the parent passes it back.
+      const rootElement = this.store.context.rootRef.current;
+      this.pendingFocus = {
+        itemId,
+        activeElement: rootElement == null ? null : activeElement(ownerDocument(rootElement)),
+        awaitingParent: true,
+      };
+    },
     getFocusedItemId: (): TreeItemId | null => selectors.focusedItemId(this.store.state),
   };
 
@@ -1253,6 +1330,9 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
 
   private readonly handleItemPointerDown = (event: React.PointerEvent): void => {
     this.lastPointerType = event.pointerType;
+    // A press ends the search, so Space selects the row it reaches. Not on `mousedown`,
+    // which a press on the expansion trigger cancels.
+    this.typeahead?.endSession();
   };
 
   private readonly handleItemClick = (event: React.MouseEvent): void => {

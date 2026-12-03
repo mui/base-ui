@@ -54,15 +54,8 @@ export default function TreeFileExplorer() {
     index: 0,
   }));
   const [helpOpen, setHelpOpen] = React.useState(false);
-  // Inserted items have no row until the items come back through the `items` prop.
-  const afterItemsChangeRef = React.useRef<(() => void) | null>(null);
   const lastFocusedIdRef = React.useRef<Tree.ItemId | null>(null);
   const items = history.stack[history.index];
-
-  React.useEffect(() => {
-    afterItemsChangeRef.current?.();
-    afterItemsChangeRef.current = null;
-  }, [items]);
 
   const run = useStableCallback((command: Command, targetId: Tree.ItemId | null) => {
     const actions = actionsRef.current;
@@ -106,7 +99,7 @@ export default function TreeFileExplorer() {
         if (folderId != null) {
           actions.setItemExpansion(folderId, true);
         }
-        afterItemsChangeRef.current = () => actions.focusItem(pastedId);
+        actions.focusItem(pastedId);
         const folder = folderId == null ? 'the root folder' : describe([folderId]);
         announce(`Pasted ${describe(ids)} into ${folder}.`);
         break;
@@ -114,7 +107,7 @@ export default function TreeFileExplorer() {
       case 'duplicate': {
         const parentId = actions.getParentId(itemId!);
         const copy = insertCopies(actions, parentId, actions.getItemModels(targets));
-        afterItemsChangeRef.current = () => actions.focusItem(copy.id);
+        actions.focusItem(copy.id);
         announce(`Duplicated ${describe(targets)}.`);
         break;
       }

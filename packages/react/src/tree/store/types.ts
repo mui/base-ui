@@ -744,7 +744,8 @@ export interface TreeRootActions<TItem = TreeDefaultItem> {
    * Moves focus to an item. Does nothing while a collapsed ancestor or the filter hides it, or
    * when it can't take focus.
    * An item that hasn't rendered yet, such as one just added or whose parent was just expanded,
-   * takes focus once it renders.
+   * takes focus once it renders. With a controlled `items` or `expandedItems`, it does if the
+   * next value the parent passes shows it.
    */
   focusItem: (itemId: TreeItemId) => void;
 }

@@ -299,19 +299,31 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts }) => {
       expect(view.getFocusedItemId()).toBe('2');
     });
 
-    it('should not focus item if parent is collapsed', async () => {
-      const view = await render({
-        items: [{ id: '1' }, { id: '2', children: [{ id: '2.1' }] }],
-      });
+    it.each([
+      { name: 'controlled', uncontrolled: false },
+      { name: 'uncontrolled', uncontrolled: true },
+    ])(
+      'should not focus item if parent is collapsed, even once it expands ($name items)',
+      async ({ uncontrolled }) => {
+        const view = await render({
+          uncontrolled,
+          items: [{ id: '1' }, { id: '2', children: [{ id: '2.1' }] }],
+        });
+        act(() => view.getItemRoot('1').focus());
 
-      act(() => {
-        view.actionsRef.current!.focusItem('2.1');
-      });
+        act(() => {
+          view.actionsRef.current!.focusItem('2.1');
+        });
+        act(() => {
+          view.actionsRef.current!.setItemExpansion('2', true);
+        });
 
-      expect(view.getFocusedItemId()).toBe(null);
-    });
+        expect(view.getAllTreeItemIds()).toContain('2.1');
+        expect(view.getFocusedItemId()).toBe('1');
+      },
+    );
 
-    it('should not focus item if grandparent is collapsed', async () => {
+    it('should not focus item if grandparent is collapsed, even once it expands', async () => {
       const view = await render({
         items: [
           { id: '1' },
@@ -322,12 +334,17 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts }) => {
         ],
         defaultExpandedItems: ['2.1'],
       });
+      act(() => view.getItemRoot('1').focus());
 
       act(() => {
         view.actionsRef.current!.focusItem('2.1.1');
       });
+      act(() => {
+        view.actionsRef.current!.setItemExpansion('2', true);
+      });
 
-      expect(view.getFocusedItemId()).toBe(null);
+      expect(view.getAllTreeItemIds()).toContain('2.1.1');
+      expect(view.getFocusedItemId()).toBe('1');
     });
 
     it('should focus a deeply nested item if all ancestors are expanded', async () => {
@@ -392,33 +409,34 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts }) => {
       expect(view.getFocusedItemId()).toBe('2');
     });
 
-    it('should focus an item that the parent adds to a controlled `items`', async () => {
-      const actionsRef = React.createRef<Tree.Root.Actions>();
+    describe('with a controlled `items` and `expandedItems`', () => {
+      const ITEMS: Tree.DefaultItem[] = [
+        { id: '1', label: 'One', children: [{ id: '1.1', label: 'One one' }] },
+        { id: '2', label: 'Two', children: [{ id: '2.1', label: 'Two one' }] },
+      ];
 
-      function ControlledTree() {
-        const [items, setItems] = React.useState<Tree.DefaultItem[]>([{ id: '1', label: 'One' }]);
-        const addedIdRef = React.useRef<Tree.ItemId | null>(null);
-        // The added item joins the tree once the parent renders it.
-        React.useEffect(() => {
-          if (addedIdRef.current != null) {
-            actionsRef.current!.focusItem(addedIdRef.current);
-            addedIdRef.current = null;
-          }
-        }, [items]);
+      // The tree has a change once the parent passes it back. A parent given
+      // `expandedItems` ignores the expansion changes.
+      function ControlledTree(props: {
+        actionsRef: React.RefObject<Tree.Root.Actions | null>;
+        onPress: (actions: Tree.Root.Actions) => void;
+        expandedItems?: Tree.ItemId[] | undefined;
+      }) {
+        const { actionsRef, onPress } = props;
+        const [items, setItems] = React.useState(ITEMS);
+        const [expandedItems, setExpandedItems] = React.useState<Tree.ItemId[]>([]);
         return (
           <React.Fragment>
-            <button
-              type="button"
-              onClick={() => {
-                addedIdRef.current = '2';
-                void actionsRef.current!.applyTransaction((transaction) =>
-                  transaction.add({ id: '2', label: 'Two' }),
-                );
-              }}
-            >
-              Add
+            <button type="button" onClick={() => onPress(actionsRef.current!)}>
+              Press
             </button>
-            <parts.Root items={items} onItemsChange={setItems} actionsRef={actionsRef}>
+            <parts.Root
+              items={items}
+              onItemsChange={setItems}
+              expandedItems={props.expandedItems ?? expandedItems}
+              onExpandedItemsChange={setExpandedItems}
+              actionsRef={actionsRef}
+            >
               <parts.List>
                 {(item: Tree.DefaultItem) => <parts.Item itemId={item.id}>{item.label}</parts.Item>}
               </parts.List>
@@ -427,10 +445,58 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts }) => {
         );
       }
 
-      const view = await renderElement(<ControlledTree />);
-      await view.user.click(screen.getByRole('button', { name: 'Add' }));
+      it.each([
+        {
+          name: 'an item whose parent the same handler expanded',
+          itemId: '2.1',
+          onPress: (actions: Tree.Root.Actions) => {
+            actions.setItemExpansion('2', true);
+            actions.focusItem('2.1');
+          },
+        },
+        {
+          name: 'an item the same handler added',
+          itemId: '3',
+          onPress: (actions: Tree.Root.Actions) => {
+            void actions.applyTransaction((transaction) =>
+              transaction.add({ id: '3', label: 'Three' }),
+            );
+            actions.focusItem('3');
+          },
+        },
+      ])('should focus $name once the parent passes it back', async ({ itemId, onPress }) => {
+        const actionsRef = React.createRef<Tree.Root.Actions>();
+        const view = await renderElement(
+          <ControlledTree actionsRef={actionsRef} onPress={onPress} />,
+        );
 
-      expect(view.getItemRoot('2')).toHaveFocus();
+        await view.user.click(screen.getByRole('button', { name: 'Press' }));
+
+        expect(view.getItemRoot(itemId)).toHaveFocus();
+      });
+
+      it('should not focus the item once the parent passed back a change that leaves it hidden', async () => {
+        const actionsRef = React.createRef<Tree.Root.Actions>();
+        const view = await renderElement(
+          <ControlledTree
+            actionsRef={actionsRef}
+            expandedItems={[]}
+            onPress={(actions) => {
+              actions.setItemExpansion('2', true);
+              actions.focusItem('2.1');
+            }}
+          />,
+        );
+        const button = screen.getByRole('button', { name: 'Press' });
+        await view.user.click(button);
+
+        // The parent expands another item instead, then the item later.
+        await view.setProps({ expandedItems: ['1'] });
+        await view.setProps({ expandedItems: ['1', '2'] });
+
+        expect(view.getAllTreeItemIds()).toContain('2.1');
+        expect(button).toHaveFocus();
+      });
     });
 
     describe('with an item that has not rendered yet', () => {

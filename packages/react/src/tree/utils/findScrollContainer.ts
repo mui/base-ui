@@ -5,9 +5,20 @@ import { isDocumentScroller } from './viewport';
 
 /** Whether `element` scrolls along `axis` once it overflows, whatever its current size. */
 function scrollsAlong(element: HTMLElement, axis: ScrollAxis): boolean {
-  const style = ownerWindow(element).getComputedStyle(element);
+  const win = ownerWindow(element);
+  const style = win.getComputedStyle(element);
   const overflow = axis === 'vertical' ? style.overflowY : style.overflowX;
-  return overflow === 'auto' || overflow === 'scroll';
+  if (overflow !== 'auto' && overflow !== 'scroll') {
+    return false;
+  }
+  const doc = ownerDocument(element);
+  if (element !== doc.body) {
+    return true;
+  }
+  // While the root element's overflow is `visible`, the body's applies to the
+  // viewport instead: the page scrolls, not the body.
+  const rootStyle = win.getComputedStyle(doc.documentElement);
+  return rootStyle.overflowX !== 'visible' || rootStyle.overflowY !== 'visible';
 }
 
 /**

@@ -1,4 +1,5 @@
 import { describe, it, expect, afterEach } from 'vitest';
+import { isJSDOM } from '#test-utils';
 import { findScrollContainer } from './findScrollContainer';
 
 const created: HTMLElement[] = [];
@@ -113,5 +114,39 @@ describe('findScrollContainer', () => {
     shadow.appendChild(inner);
 
     expect(findScrollContainer(inner, 'vertical')).toBe(host);
+  });
+
+  // jsdom doesn't propagate the body's overflow to the viewport.
+  describe.skipIf(isJSDOM)('with an overflow on the body', () => {
+    afterEach(() => {
+      document.documentElement.style.overflowY = '';
+      document.body.style.overflowX = '';
+      document.body.style.overflowY = '';
+    });
+
+    it.each([
+      { name: 'overflow-y: scroll', overflowX: '', overflowY: 'scroll' },
+      // The other axis then computes to `auto`.
+      { name: 'overflow-x: hidden', overflowX: 'hidden', overflowY: '' },
+    ])(
+      'falls back to the scrolling element when the page scrolls through $name on the body',
+      ({ overflowX, overflowY }) => {
+        document.body.style.overflowX = overflowX;
+        document.body.style.overflowY = overflowY;
+        const el = makeEl();
+        document.body.appendChild(el);
+
+        expect(findScrollContainer(el, 'vertical')).toBe(document.scrollingElement);
+      },
+    );
+
+    it('returns the body when the root element has an overflow of its own', () => {
+      document.documentElement.style.overflowY = 'auto';
+      document.body.style.overflowY = 'scroll';
+      const el = makeEl();
+      document.body.appendChild(el);
+
+      expect(findScrollContainer(el, 'vertical')).toBe(document.body);
+    });
   });
 });

@@ -1,6 +1,5 @@
 import * as React from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { reset as resetLogOnce } from '@base-ui/utils/createLogOnce';
+import { describe, expect, it, vi } from 'vitest';
 import { screen } from '@mui/internal-test-utils';
 import { createRenderer } from '#test-utils';
 import { Tree } from '..';
@@ -27,11 +26,6 @@ const misplaced = (name: string) =>
 
 describe('Tree root features', () => {
   const { render } = createRenderer();
-
-  afterEach(() => {
-    resetLogOnce();
-    vi.restoreAllMocks();
-  });
 
   it('warns when a provider is rendered between the root and its list', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});

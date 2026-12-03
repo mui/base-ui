@@ -443,7 +443,7 @@ import { DemoTreeUpdatingItems } from './demos/updating-items';
 
 <DemoTreeUpdatingItems />
 
-`onItemsChange` lists the changes in `eventDetails.changes`, in the order they applied, so applying them to another copy of the items, such as on a server, gives the same result. With a controlled `items`, inserted items render only once the parent passes them back, so wait for that before focusing them.
+`onItemsChange` lists the changes in `eventDetails.changes`, in the order they applied, so applying them to another copy of the items, such as on a server, gives the same result. With a controlled `items`, inserted items render only once the parent passes them back. `actionsRef.focusItem()` called in the same handler focuses them then.
 
 Pass the items from `onItemsChange` back right away, not in a transition or after an async step, or apply `eventDetails.changes` to your own items instead: a change made before the new items render applies to the items rendered at that time.
 
