@@ -89,11 +89,11 @@ describe('<Tree.Control />', () => {
 
   describe('default keys', () => {
     it.each([
-      ['ltr', 'ArrowRight', 'ArrowLeft'],
-      ['rtl', 'ArrowLeft', 'ArrowRight'],
+      { name: 'ltr', direction: 'ltr', nextKey: 'ArrowRight', previousKey: 'ArrowLeft' },
+      { name: 'rtl', direction: 'rtl', nextKey: 'ArrowLeft', previousKey: 'ArrowRight' },
     ] as const)(
-      'lets a text input keep the horizontal arrows in %s until the caret reaches the edge of the text',
-      async (direction, nextKey, previousKey) => {
+      'lets a text input keep the horizontal arrows in $name until the caret reaches the edge of the text',
+      async ({ direction, nextKey, previousKey }) => {
         await render(
           <SingleRowTree direction={direction}>
             <Tree.Control data-testid="input-cell">

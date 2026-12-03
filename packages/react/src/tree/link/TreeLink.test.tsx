@@ -189,6 +189,19 @@ describe('<Tree.Link />', () => {
     expect(screen.getByTestId('about')).toHaveAttribute('aria-selected', 'false');
   });
 
+  it('follows the link once while Space is held', async () => {
+    const onNavigate = vi.fn();
+    await render(<Example onNavigate={onNavigate} />);
+    const link = screen.getByRole('link', { name: 'About' });
+    act(() => link.focus());
+
+    fireEvent.keyDown(link, { key: ' ' });
+    expect(fireEvent.keyDown(link, { key: ' ', repeat: true })).toBe(false);
+    fireEvent.keyDown(link, { key: ' ', repeat: true });
+
+    expect(onNavigate).toHaveBeenCalledTimes(1);
+  });
+
   it('selects the item on Enter instead of following its link', async () => {
     const onNavigate = vi.fn();
     await render(<Example onNavigate={onNavigate} />);
@@ -289,10 +302,10 @@ describe('<Tree.Link />', () => {
   );
 
   it.each([
-    ['tree', { root: { disabled: true } }],
-    [
-      'ancestor',
-      {
+    { name: 'tree', props: { root: { disabled: true } } },
+    {
+      name: 'ancestor',
+      props: {
         items: [
           {
             id: 'docs',
@@ -302,8 +315,8 @@ describe('<Tree.Link />', () => {
           },
         ],
       },
-    ],
-  ])('does not follow the link when its %s is disabled', async (_, props) => {
+    },
+  ])('does not follow the link when its $name is disabled', async ({ props }) => {
     const onNavigate = vi.fn();
     await render(<Example onNavigate={onNavigate} {...props} />);
     const link = screen.getByRole('link', { name: 'Intro' });

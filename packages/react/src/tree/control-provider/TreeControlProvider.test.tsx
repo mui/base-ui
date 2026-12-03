@@ -17,6 +17,8 @@ import type { Item } from '../grid/utils/test-utils';
 
 const { render } = createRenderer();
 
+type User = Awaited<ReturnType<typeof render>>['user'];
+
 function press(element: Element, key: string, options?: object) {
   fireEvent.keyDown(element, { key, ...options });
 }
@@ -77,8 +79,9 @@ describe('<Tree.ControlProvider />', () => {
       expect(
         Array.from(row.children, (child) => child.getAttribute('role') ?? child.ariaHidden),
       ).toEqual(['true', 'rowheader', 'gridcell', 'gridcell']);
-      // The cells take their name from their content (label in name).
-      expect(screen.getAllByRole('rowheader')[0]).toHaveAccessibleName('Documents');
+      // The cells take their name from their content (label in name). A header with an
+      // expansion trigger includes the trigger's name, as in "Expand Documents".
+      expect(screen.getByTestId('summary-music')).toHaveAccessibleName('Music');
       expect(screen.getAllByRole('gridcell', { name: 'Edit' })).toHaveLength(2);
       // The columns are always rendered, so they need no column metadata.
       expect(screen.getAllByRole('gridcell')[0]).not.toHaveAttribute('aria-colindex');
@@ -154,82 +157,6 @@ describe('<Tree.ControlProvider />', () => {
 
       await rerender(<Example label="Docs" />);
       expect(screen.getByRole('row')).toHaveAccessibleName('Docs');
-    });
-  });
-
-  describe('columns', () => {
-    function GroupedTree(props: { controls: number }) {
-      const groups = [
-        { label: 'Folders', items: [ITEMS[0]] },
-        { label: 'Files', items: [ITEMS[1]] },
-      ];
-      return (
-        <Tree.ControlProvider>
-          <Tree.Root
-            items={Tree.createItems(groups, {
-              getId: (item) => item.id,
-              getLabel: (item) => item.label,
-              getChildren: (item) => item.children,
-            })}
-          >
-            <Tree.List aria-label="Files">
-              {groups.map((group) => (
-                <Tree.Group key={group.label} items={group.items}>
-                  <Tree.GroupLabel>{group.label}</Tree.GroupLabel>
-                  {group.items.map((item) => (
-                    <Tree.Item key={item.id} itemId={item.id}>
-                      <Tree.Summary>{item.label}</Tree.Summary>
-                      {Array.from({ length: item.id === 'music' ? props.controls : 1 }, (_, i) => (
-                        <Tree.Control key={i}>
-                          <button type="button">Action {i}</button>
-                        </Tree.Control>
-                      ))}
-                    </Tree.Item>
-                  ))}
-                </Tree.Group>
-              ))}
-            </Tree.List>
-          </Tree.Root>
-        </Tree.ControlProvider>
-      );
-    }
-
-    it('spans the group labels across the most cells a row has', async () => {
-      const { setProps } = await render(<GroupedTree controls={2} />);
-      const label = screen.getByRole('rowheader', { name: 'Files' });
-      expect(label).toHaveAttribute('aria-colspan', '3');
-
-      await setProps({ controls: 1 });
-      expect(label).toHaveAttribute('aria-colspan', '2');
-
-      await setProps({ controls: 3 });
-      expect(label).toHaveAttribute('aria-colspan', '4');
-    });
-
-    it('leaves the span out while the rows have a single cell', async () => {
-      await render(
-        <Tree.ControlProvider>
-          <Tree.Root
-            items={Tree.createItems([{ label: 'Files', items: FLAT_ITEMS }], {
-              getId: (item) => item.id,
-              getLabel: (item) => item.label,
-            })}
-          >
-            <Tree.List aria-label="Files">
-              <Tree.Group items={FLAT_ITEMS}>
-                <Tree.GroupLabel>Files</Tree.GroupLabel>
-                {FLAT_ITEMS.map((item) => (
-                  <Tree.Item key={item.id} itemId={item.id}>
-                    <Tree.Summary>{item.label}</Tree.Summary>
-                  </Tree.Item>
-                ))}
-              </Tree.Group>
-            </Tree.List>
-          </Tree.Root>
-        </Tree.ControlProvider>,
-      );
-
-      expect(screen.getByRole('rowheader', { name: 'Files' })).not.toHaveAttribute('aria-colspan');
     });
   });
 
@@ -901,9 +828,12 @@ describe('<Tree.ControlProvider />', () => {
       expect(summary).toHaveFocus();
     });
 
-    it.skipIf(isJSDOM).each(['ltr', 'rtl'] as const)(
-      'scrolls a control reached with the arrows into view horizontally (%s)',
-      async (direction) => {
+    it.skipIf(isJSDOM).each([
+      { name: 'ltr', direction: 'ltr' },
+      { name: 'rtl', direction: 'rtl' },
+    ] as const)(
+      'scrolls a control reached with the arrows into view horizontally ($name)',
+      async ({ direction }) => {
         function renderRow(item: Item) {
           return (
             <Tree.Item
@@ -1036,9 +966,12 @@ describe('<Tree.ControlProvider />', () => {
       );
     });
 
-    it.each(['row', 'control cell'] as const)(
-      'does not navigate when a %s keydown handler prevents the Base UI handler',
-      async (part) => {
+    it.each([
+      { name: 'row', part: 'row' },
+      { name: 'control cell', part: 'control cell' },
+    ] as const)(
+      'does not navigate when a $name keydown handler prevents the Base UI handler',
+      async ({ part }) => {
         const preventArrowDown = (
           event: React.KeyboardEvent & { preventBaseUIHandler: () => void },
         ) => {
@@ -1533,49 +1466,131 @@ describe('<Tree.ControlProvider />', () => {
       expect(screen.getByRole('combobox', { name: 'Status of Music' })).toHaveFocus();
     });
 
-    it.skipIf(isJSDOM)('moves Tab from a popup to the next control of its row', async () => {
-      const { userEvent: browserUser } = await import('vitest/browser');
-      await render(
-        <React.Fragment>
-          <SingleRowTree>
-            <Tree.Control>
-              <Select.Root multiple defaultValue={['a']}>
-                <Select.Trigger data-testid="trigger">
-                  <Select.Value />
-                </Select.Trigger>
-                <Select.Portal>
-                  <Select.Positioner>
-                    <Select.Popup>
-                      <Select.List>
-                        <Select.Item value="a">A</Select.Item>
-                        <Select.Item value="b">B</Select.Item>
-                      </Select.List>
-                    </Select.Popup>
-                  </Select.Positioner>
-                </Select.Portal>
-              </Select.Root>
-            </Tree.Control>
-            <Tree.Control>
-              <button type="button" data-testid="next">
-                Add
-              </button>
-            </Tree.Control>
-          </SingleRowTree>
-          <button type="button">After</button>
-        </React.Fragment>,
+    describe('from a popup opened on a row', () => {
+      const POPUPS = [
+        {
+          name: 'Menu',
+          role: 'menu',
+          renderPopup: (itemId: string) => (
+            <Menu.Root>
+              <Menu.Trigger data-testid={`trigger-${itemId}`}>Actions</Menu.Trigger>
+              <Menu.Portal>
+                <Menu.Positioner>
+                  <Menu.Popup>
+                    <Menu.Item>Rename</Menu.Item>
+                  </Menu.Popup>
+                </Menu.Positioner>
+              </Menu.Portal>
+            </Menu.Root>
+          ),
+        },
+        ...[false, true].map((multiple) => ({
+          name: multiple ? 'multiple Select' : 'Select',
+          role: 'listbox',
+          renderPopup: (itemId: string) => (
+            <Select.Root multiple={multiple} defaultValue={multiple ? ['a'] : 'a'}>
+              <Select.Trigger data-testid={`trigger-${itemId}`}>
+                <Select.Value />
+              </Select.Trigger>
+              <Select.Portal>
+                <Select.Positioner>
+                  <Select.Popup>
+                    <Select.List>
+                      <Select.Item value="a">A</Select.Item>
+                      <Select.Item value="b">B</Select.Item>
+                    </Select.List>
+                  </Select.Popup>
+                </Select.Positioner>
+              </Select.Portal>
+            </Select.Root>
+          ),
+        })),
+      ];
+
+      function PopupTree(props: {
+        renderPopup: (itemId: string) => React.ReactNode;
+        nextControl: boolean;
+      }) {
+        return (
+          <React.Fragment>
+            <Tree.ControlProvider>
+              <Tree.Root items={FLAT_ITEMS}>
+                <Tree.List aria-label="Files">
+                  {(item: Item) => (
+                    <Tree.Item itemId={item.id} data-testid={`row-${item.id}`}>
+                      <Tree.Summary>{item.label}</Tree.Summary>
+                      <Tree.Control>{props.renderPopup(item.id)}</Tree.Control>
+                      {props.nextControl ? (
+                        <Tree.Control>
+                          <button type="button" data-testid={`next-${item.id}`}>
+                            Add
+                          </button>
+                        </Tree.Control>
+                      ) : null}
+                    </Tree.Item>
+                  )}
+                </Tree.List>
+              </Tree.Root>
+            </Tree.ControlProvider>
+            <button type="button">After</button>
+          </React.Fragment>
+        );
+      }
+
+      /** Opens the popup of a row from its trigger, then presses Tab in it. */
+      async function tabFromPopup(itemId: string, role: string, user: User) {
+        act(() => screen.getByTestId(`trigger-${itemId}`).focus());
+        await user.keyboard('{ArrowDown}');
+        const popup = await screen.findByRole(role);
+        await waitFor(() => {
+          expect(popup).toContainElement(activeElement(document) as HTMLElement);
+        });
+        // The browser moves focus itself, through the focus guards of the popup.
+        if (isJSDOM) {
+          await user.keyboard('{Tab}');
+        } else {
+          const { userEvent: browserUser } = await import('vitest/browser');
+          await act(async () => {
+            await browserUser.keyboard('{Tab}');
+          });
+        }
+      }
+
+      it.each(POPUPS)(
+        'leaves the tree with Tab from a $name opened from the last control of a row',
+        async ({ role, renderPopup }) => {
+          const { user } = await render(
+            <PopupTree renderPopup={renderPopup} nextControl={false} />,
+          );
+          const after = screen.getByRole('button', { name: 'After' });
+
+          await tabFromPopup('documents', role, user);
+          await waitFor(() => {
+            expect(after).toHaveFocus();
+          });
+          // The row keeps the tab stop.
+          expect(screen.getByTestId('row-documents')).toHaveAttribute('tabindex', '0');
+
+          // From the last row, the browser reaches the guard after the list.
+          await tabFromPopup('music', role, user);
+          await waitFor(() => {
+            expect(after).toHaveFocus();
+          });
+        },
       );
 
-      const trigger = screen.getByTestId('trigger');
-      act(() => trigger.focus());
-      await act(async () => {
-        await browserUser.keyboard('{ArrowDown}');
-      });
-      await vi.waitFor(() => expect(screen.getByRole('listbox')).toBeInTheDocument());
-      await act(async () => {
-        await browserUser.keyboard('{Tab}');
-      });
+      it.each(POPUPS)(
+        'moves Tab from a $name to the next control of its row',
+        async ({ role, renderPopup }) => {
+          const { user } = await render(<PopupTree renderPopup={renderPopup} nextControl />);
 
-      await vi.waitFor(() => expect(screen.getByTestId('next')).toHaveFocus());
+          await tabFromPopup('documents', role, user);
+
+          await waitFor(() => {
+            expect(screen.getByTestId('next-documents')).toHaveFocus();
+          });
+        },
+      );
     });
   });
 
@@ -1952,6 +1967,146 @@ describe('<Tree.ControlProvider />', () => {
       expect(activeElement(document)).toBe(replacement);
     });
 
+    it('keeps focus where a focus handler moves it to another row', async () => {
+      await render(
+        <Tree.ControlProvider>
+          <Tree.Root items={FLAT_ITEMS}>
+            <Tree.List aria-label="Files">
+              {(item: Item) => (
+                <Tree.Item itemId={item.id} data-testid={`row-${item.id}`}>
+                  <Tree.Summary>{item.label}</Tree.Summary>
+                  <Tree.Control>
+                    {/* Moves focus on as it takes it, as the focus guard of a popup does. */}
+                    <button
+                      type="button"
+                      data-testid={`relay-${item.id}`}
+                      onFocus={() => {
+                        if (item.id === 'documents') {
+                          screen.getByTestId('relay-music').focus();
+                        }
+                      }}
+                    >
+                      Relay
+                    </button>
+                  </Tree.Control>
+                </Tree.Item>
+              )}
+            </Tree.List>
+          </Tree.Root>
+        </Tree.ControlProvider>,
+      );
+      expect(screen.getByTestId('row-documents')).toHaveAttribute('tabindex', '0');
+
+      act(() => screen.getByTestId('relay-documents').focus());
+      await act(async () => {
+        await waitSingleFrame();
+      });
+
+      expect(screen.getByTestId('relay-music')).toHaveFocus();
+      expect(screen.getByTestId('row-music')).toHaveAttribute('tabindex', '0');
+    });
+
+    // The browser drops focus to the body: the next Tab would start from where the control
+    // was, and reach the next row.
+    describe.skipIf(isJSDOM)('from a focused element that can no longer take it', () => {
+      async function pressTab() {
+        const { userEvent: browserUser } = await import('vitest/browser');
+        await act(async () => {
+          await browserUser.keyboard('{Tab}');
+        });
+      }
+
+      it.each([
+        { name: 'disabled', lostFocusProps: { disabled: true } },
+        { name: 'hidden', lostFocusProps: { hidden: true } },
+      ])('moves focus to the cell of a control that becomes $name', async ({ lostFocusProps }) => {
+        function SaveControl() {
+          const [saved, setSaved] = React.useState(false);
+          return (
+            <Tree.Control data-testid="save-cell">
+              <button
+                type="button"
+                data-testid="save"
+                onClick={() => setSaved(true)}
+                {...(saved ? lostFocusProps : undefined)}
+              >
+                Save
+              </button>
+            </Tree.Control>
+          );
+        }
+
+        const { user } = await render(
+          <React.Fragment>
+            <Tree.ControlProvider>
+              <Tree.Root items={FLAT_ITEMS}>
+                <Tree.List aria-label="Files">
+                  {(item: Item) => (
+                    <Tree.Item itemId={item.id}>
+                      <Tree.Summary>{item.label}</Tree.Summary>
+                      <Tree.Control>
+                        <button type="button" data-testid={`edit-${item.id}`}>
+                          Edit
+                        </button>
+                      </Tree.Control>
+                      {item.id === 'documents' ? <SaveControl /> : null}
+                    </Tree.Item>
+                  )}
+                </Tree.List>
+              </Tree.Root>
+            </Tree.ControlProvider>
+            <button type="button">After</button>
+          </React.Fragment>,
+        );
+        await user.click(screen.getByTestId('save'));
+
+        await waitFor(() => {
+          expect(screen.getByTestId('save-cell')).toHaveFocus();
+        });
+        // Tab goes on from the cell, past the last control of its row.
+        await pressTab();
+        expect(screen.getByRole('button', { name: 'After' })).toHaveFocus();
+      });
+
+      it('moves focus to the row header of a link that loses its href', async () => {
+        function LinkTree(props: { href?: string | undefined }) {
+          return (
+            <Tree.ControlProvider>
+              <Tree.Root items={FLAT_ITEMS}>
+                <Tree.List aria-label="Files">
+                  {(item: Item) => (
+                    <Tree.Item itemId={item.id}>
+                      <Tree.Summary data-testid={`summary-${item.id}`}>
+                        <Tree.Link href={props.href} data-testid={`link-${item.id}`}>
+                          {item.label}
+                        </Tree.Link>
+                      </Tree.Summary>
+                      <Tree.Control>
+                        <button type="button" data-testid={`edit-${item.id}`}>
+                          Edit
+                        </button>
+                      </Tree.Control>
+                    </Tree.Item>
+                  )}
+                </Tree.List>
+              </Tree.Root>
+            </Tree.ControlProvider>
+          );
+        }
+
+        const { setProps } = await render(<LinkTree href="#page" />);
+        act(() => screen.getByTestId('link-documents').focus());
+
+        await setProps({ href: undefined });
+
+        await waitFor(() => {
+          expect(screen.getByTestId('summary-documents')).toHaveFocus();
+        });
+        await pressTab();
+        expect(screen.getByTestId('edit-documents')).toHaveFocus();
+      });
+    });
+
     it('leaves focus where it moved before the recovery frame', async () => {
       function RetryTree() {
         const [failed, setFailed] = React.useState(true);
@@ -2217,40 +2372,6 @@ describe('<Tree.ControlProvider />', () => {
       await expect(view).rejects.toThrow(
         /<Tree\.Control> must be placed in a <Tree\.Root> wrapped in <Tree\.ControlProvider>/,
       );
-    });
-  });
-
-  describe('deep hierarchies', () => {
-    it('walks hierarchies deeper than the call stack', async () => {
-      const depth = 20000;
-      let root: Item = { id: `n${depth - 1}`, label: 'Needle' };
-      for (let index = depth - 2; index >= 0; index -= 1) {
-        root = { id: `n${index}`, label: `Node ${index}`, children: [root] };
-      }
-      const actionsRef = React.createRef<Tree.Root.Actions | null>();
-      const onSelectedItemsChange = vi.fn();
-      const renderTree = (filterValue: string) => (
-        <Tree.FilterProvider value={filterValue}>
-          <Tree.ControlProvider>
-            <Tree.Root
-              items={[root]}
-              multiple="opt-in"
-              actionsRef={actionsRef}
-              onSelectedItemsChange={onSelectedItemsChange}
-            >
-              {null}
-            </Tree.Root>
-          </Tree.ControlProvider>
-        </Tree.FilterProvider>
-      );
-      const view = await render(renderTree(''));
-
-      act(() => actionsRef.current!.setItemSelection('n0', true));
-      expect(onSelectedItemsChange.mock.calls.at(-1)![0]).toHaveLength(depth);
-
-      await view.rerender(renderTree('needle'));
-      expect(actionsRef.current!.isItemExpanded('n0')).toBe(true);
-      expect(actionsRef.current!.isItemExpanded(`n${depth - 2}`)).toBe(true);
     });
   });
 });

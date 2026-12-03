@@ -112,7 +112,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
   /** The number of rows with each number of cells. Index 0, never counted, is the floor. */
   private rowsByCellCount: number[] = [0];
 
-  /** The element of a `Tree.Control` cell that has focus, and its cell. */
+  /** The control of a `Tree.Control` cell, or the link of a summary, that has focus. */
   private focusedControl: { cell: Cell; element: Element } | null = null;
 
   /** Watches the cell of `focusedControl`, so focus lost with its control comes back. */
@@ -120,6 +120,9 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
 
   /** Whether the grid itself moves focus to a guard, which the guard then leaves to the browser. */
   private passingGuard = false;
+
+  /** A Tab pressed in a popup opened from a row, until the browser moved focus for it. */
+  private popupTab: { backward: boolean } | null = null;
 
   constructor(store: TreeStore<TreeMultiple | undefined, TItem>) {
     this.store = store;
@@ -293,15 +296,25 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
   }
 
   /**
-   * Tracks focus moving into a `Tree.Control` cell: a control can swap its element without
-   * its cell rendering again, such as a retry button replaced by a spinner, and the focus it
-   * had then goes to what replaced it.
+   * Tracks focus moving into a row. Returns whether it passed the focus on instead.
+   *
+   * A control can swap its element without its cell rendering again, such as a retry button
+   * replaced by a spinner, and the focus it had then goes to what replaced it. A control or
+   * link that can no longer take focus gives it back to its cell.
    */
-  public handleFocus(target: Element) {
+  public handleFocus(target: Element): boolean {
     this.unwatchFocusedControl();
+    if (this.passFocusFromPopup(target)) {
+      return true;
+    }
     const cell = this.findCell(target);
-    if (cell?.kind !== 'control' || target === cell.element) {
-      return;
+    if (
+      cell == null ||
+      target === cell.element ||
+      (cell.kind === 'summary' &&
+        !this.links.get(getItemIdKey(cell.itemId))?.has(target as HTMLElement))
+    ) {
+      return false;
     }
     const focused = { cell, element: target };
     this.focusedControl = focused;
@@ -326,15 +339,53 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
         const moved = (event as FocusEvent).relatedTarget != null;
         queueMicrotask(() => {
           if (
-            this.focusedControl === focused &&
-            (moved || (target.isConnected && activeElement(doc) !== target))
+            this.focusedControl !== focused ||
+            !(moved || (target.isConnected && activeElement(doc) !== target))
           ) {
-            this.unwatchFocusedControl();
+            return;
+          }
+          this.unwatchFocusedControl();
+          // A control that becomes disabled or hidden drops focus to the body, as a removed
+          // one does, and the next Tab would start from it and reach another row. One that
+          // can still take focus lost it to a click on the page, or to another frame.
+          const row = this.store.items.getItemDOMElement(cell.itemId);
+          if (
+            !moved &&
+            activeElement(doc) === doc.body &&
+            row != null &&
+            !(isFocusableCandidate(target) && isControlFocusable(target as HTMLElement, row))
+          ) {
+            this.store.interaction.recoverFocusFromRemovedControl(cell.itemId, () =>
+              this.focusCellStop(cell),
+            );
           }
         });
       },
       { once: true },
     );
+    return false;
+  }
+
+  /**
+   * Focus that Tab in a popup opened from a row moves to another row leaves the grid instead.
+   * The popup moves it past its trigger in the page, which can be the controls of the next
+   * row, since every row keeps its controls in the tab order. Returns whether it moved focus.
+   */
+  private passFocusFromPopup(target: Element): boolean {
+    const tab = this.popupTab;
+    const root = this.store.context.rootRef.current;
+    if (tab == null || root == null) {
+      return false;
+    }
+    // The popup belongs to the row with the tab stop, which focus left for it.
+    const itemId = selectors.tabbableItemId(this.store.state);
+    const row = itemId == null ? null : this.store.items.getItemDOMElement(itemId);
+    if (row != null && contains(row, target)) {
+      return false;
+    }
+    this.popupTab = null;
+    this.focusPast(tab.backward, root);
+    return true;
   }
 
   private unwatchFocusedControl() {
@@ -653,9 +704,18 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
     if (target === event.currentTarget) {
       return this.leave(backward);
     }
+    // A popup opened from a row keeps its own tab order, but the focus it moves to another
+    // row goes past the grid (see `passFocusFromPopup`).
+    if (!contains(event.currentTarget, target)) {
+      this.popupTab = { backward };
+      this.store.timeoutManager.start('grid-popup-tab', 0, () => {
+        this.popupTab = null;
+      });
+      return false;
+    }
     const itemId = this.store.state.focusedItemId;
     const row = itemId == null ? null : this.store.items.getItemDOMElement(itemId);
-    // Content rendered outside the row, such as a popup, keeps its own tab order.
+    // Other content rendered outside the row keeps its own tab order too.
     if (itemId == null || row == null || !contains(row, target)) {
       return false;
     }
@@ -702,7 +762,9 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
       return;
     }
     const before = event.currentTarget === this.beforeGuardRef.current;
-    if (contains(root, event.relatedTarget as Element | null)) {
+    // A popup that closes as Tab leaves it can drop focus before it moves it here.
+    if (contains(root, event.relatedTarget as Element | null) || this.popupTab != null) {
+      this.popupTab = null;
       this.focusPast(before, root);
       return;
     }

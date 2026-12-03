@@ -60,7 +60,11 @@ export const TreeControl = fastComponentRef(function TreeControl(
     props: [{ role: 'gridcell' }, elementProps],
   });
 
-  return <TreeControlContext.Provider value>{element}</TreeControlContext.Provider>;
+  // Only the warning about nested cells reads it.
+  if (process.env.NODE_ENV !== 'production') {
+    return <TreeControlContext.Provider value>{element}</TreeControlContext.Provider>;
+  }
+  return element;
 });
 
 /**

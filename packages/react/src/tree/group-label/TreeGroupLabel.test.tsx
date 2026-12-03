@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { screen } from '@mui/internal-test-utils';
 import { createRenderer } from '#test-utils';
 import { Tree } from '..';
+import { FLAT_ITEMS, ITEMS } from '../grid/utils/test-utils';
 
 describe('<Tree.GroupLabel />', () => {
   const { render } = createRenderer();
@@ -91,6 +92,82 @@ describe('<Tree.GroupLabel />', () => {
     const header = screen.getByRole('rowheader', { name: 'Bakery' });
     expect(label).toContainElement(header);
     expect(screen.getByRole('rowgroup')).toHaveAttribute('aria-labelledby', header.id);
+  });
+
+  describe('with Tree.ControlProvider', () => {
+    function GroupedTree(props: { controls: number }) {
+      const groups = [
+        { label: 'Folders', items: [ITEMS[0]] },
+        { label: 'Files', items: [ITEMS[1]] },
+      ];
+      return (
+        <Tree.ControlProvider>
+          <Tree.Root
+            items={Tree.createItems(groups, {
+              getId: (item) => item.id,
+              getLabel: (item) => item.label,
+              getChildren: (item) => item.children,
+            })}
+          >
+            <Tree.List aria-label="Files">
+              {groups.map((group) => (
+                <Tree.Group key={group.label} items={group.items}>
+                  <Tree.GroupLabel>{group.label}</Tree.GroupLabel>
+                  {group.items.map((item) => (
+                    <Tree.Item key={item.id} itemId={item.id}>
+                      <Tree.Summary>{item.label}</Tree.Summary>
+                      {Array.from({ length: item.id === 'music' ? props.controls : 1 }, (_, i) => (
+                        <Tree.Control key={i}>
+                          <button type="button">Action {i}</button>
+                        </Tree.Control>
+                      ))}
+                    </Tree.Item>
+                  ))}
+                </Tree.Group>
+              ))}
+            </Tree.List>
+          </Tree.Root>
+        </Tree.ControlProvider>
+      );
+    }
+
+    it('spans its row header across the most cells a row has', async () => {
+      const { setProps } = await render(<GroupedTree controls={2} />);
+      const label = screen.getByRole('rowheader', { name: 'Files' });
+      expect(label).toHaveAttribute('aria-colspan', '3');
+
+      await setProps({ controls: 1 });
+      expect(label).toHaveAttribute('aria-colspan', '2');
+
+      await setProps({ controls: 3 });
+      expect(label).toHaveAttribute('aria-colspan', '4');
+    });
+
+    it('leaves the span out while the rows have a single cell', async () => {
+      await render(
+        <Tree.ControlProvider>
+          <Tree.Root
+            items={Tree.createItems([{ label: 'Files', items: FLAT_ITEMS }], {
+              getId: (item) => item.id,
+              getLabel: (item) => item.label,
+            })}
+          >
+            <Tree.List aria-label="Files">
+              <Tree.Group items={FLAT_ITEMS}>
+                <Tree.GroupLabel>Files</Tree.GroupLabel>
+                {FLAT_ITEMS.map((item) => (
+                  <Tree.Item key={item.id} itemId={item.id}>
+                    <Tree.Summary>{item.label}</Tree.Summary>
+                  </Tree.Item>
+                ))}
+              </Tree.Group>
+            </Tree.List>
+          </Tree.Root>
+        </Tree.ControlProvider>,
+      );
+
+      expect(screen.getByRole('rowheader', { name: 'Files' })).not.toHaveAttribute('aria-colspan');
+    });
   });
 
   it('throws outside a group', async () => {

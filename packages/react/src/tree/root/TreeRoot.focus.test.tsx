@@ -19,11 +19,11 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts }) => {
         items: [{ id: '1' }, { id: '2' }],
       });
 
-      fireEvent.focus(view.getItemRoot('2'));
-      expect(view.getFocusedItemId()).toBe('2');
+      act(() => view.getItemRoot('2').focus());
+      expect(view.actionsRef.current!.getFocusedItemId()).toBe('2');
 
-      fireEvent.focus(view.getItemRoot('1'));
-      expect(view.getFocusedItemId()).toBe('1');
+      act(() => view.getItemRoot('1').focus());
+      expect(view.actionsRef.current!.getFocusedItemId()).toBe('1');
     });
 
     it('should move DOM focus to a modifier-clicked item', async () => {

@@ -1099,6 +1099,15 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     if (itemId == null || this.isEventFromOutsideItem(event)) {
       return;
     }
+    const target = getTarget(event.nativeEvent);
+    // A focus handler below the row can move focus on, such as the focus guard of a popup
+    // opened from a control. The event then reaches the row stale, after the element that
+    // has focus now updated the tree.
+    const doc = ownerDocument(event.currentTarget as Element);
+    const active = activeElement(doc);
+    if (active != null && active !== doc.body && active !== target) {
+      return;
+    }
     const cause = this.focusCause ?? event.nativeEvent;
     // A focus event consumes the pending cause even when focus only moved from
     // a control back to its existing row. Otherwise that press leaks into the
@@ -1106,9 +1115,9 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     this.focusCause = undefined;
     // Another row took focus first.
     this.pendingFocus = null;
-    const target = getTarget(event.nativeEvent);
-    if (isElement(target)) {
-      this.store.grid?.handleFocus(target);
+    if (isElement(target) && this.store.grid?.handleFocus(target)) {
+      // The grid passed focus on.
+      return;
     }
 
     if (

@@ -1,8 +1,10 @@
 import { describe, it, expect, vi } from 'vitest';
 import * as React from 'react';
 import { act, fireEvent, screen } from '@mui/internal-test-utils';
+import { createRenderer } from '#test-utils';
 import { describeTree } from '#test-utils/describeTree';
 import { Tree } from '..';
+import type { TreeDefaultItem } from '../store/types';
 
 describeTree('TreeRoot - Items', ({ render, renderElement, parts }) => {
   describe('items prop', () => {
@@ -586,5 +588,39 @@ describeTree('TreeRoot - Items', ({ render, renderElement, parts }) => {
         warnSpy.mockRestore();
       }
     });
+  });
+});
+
+describe('TreeRoot - deep hierarchies', () => {
+  const { render } = createRenderer();
+
+  it('selects and filters hierarchies deeper than the call stack', async () => {
+    const depth = 20000;
+    let root: TreeDefaultItem = { id: `n${depth - 1}`, label: 'Needle' };
+    for (let index = depth - 2; index >= 0; index -= 1) {
+      root = { id: `n${index}`, label: `Node ${index}`, children: [root] };
+    }
+    const actionsRef = React.createRef<Tree.Root.Actions | null>();
+    const onSelectedItemsChange = vi.fn();
+    const renderTree = (filterValue: string) => (
+      <Tree.FilterProvider value={filterValue}>
+        <Tree.Root
+          items={[root]}
+          multiple="opt-in"
+          actionsRef={actionsRef}
+          onSelectedItemsChange={onSelectedItemsChange}
+        >
+          {null}
+        </Tree.Root>
+      </Tree.FilterProvider>
+    );
+    const view = await render(renderTree(''));
+
+    act(() => actionsRef.current!.setItemSelection('n0', true));
+    expect(onSelectedItemsChange.mock.calls.at(-1)![0]).toHaveLength(depth);
+
+    await view.rerender(renderTree('needle'));
+    expect(actionsRef.current!.isItemExpanded('n0')).toBe(true);
+    expect(actionsRef.current!.isItemExpanded(`n${depth - 2}`)).toBe(true);
   });
 });

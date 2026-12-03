@@ -14,6 +14,7 @@ interface Input extends Partial<Omit<CellKeyFacts, 'getStops'>> {
   ctrlKey?: boolean | undefined;
   metaKey?: boolean | undefined;
   shiftKey?: boolean | undefined;
+  repeat?: boolean | undefined;
   defaultPrevented?: boolean | undefined;
   isComposing?: boolean | undefined;
   keyCode?: number | undefined;
@@ -40,6 +41,7 @@ function intentOf(input: Input) {
     ctrlKey = false,
     metaKey = false,
     shiftKey = false,
+    repeat = false,
     defaultPrevented = false,
     isComposing = false,
     keyCode = 0,
@@ -54,6 +56,7 @@ function intentOf(input: Input) {
       ctrlKey,
       metaKey,
       shiftKey,
+      repeat,
       defaultPrevented,
       nativeEvent: { isComposing, keyCode },
     },
@@ -202,6 +205,11 @@ describe('getCellKeyIntent', () => {
       name: 'Space on a link clicks it',
       input: { key: ' ', focus: 'link' },
       intent: { type: 'click' },
+    },
+    {
+      name: 'a repeated Space on a link does nothing',
+      input: { key: ' ', focus: 'link', repeat: true },
+      intent: { type: 'none' },
     },
     {
       name: 'Enter on a link is left to the browser',

@@ -35,6 +35,7 @@ export interface CellKeyEvent {
   ctrlKey: boolean;
   metaKey: boolean;
   shiftKey: boolean;
+  repeat: boolean;
   defaultPrevented: boolean;
   nativeEvent: Pick<KeyboardEvent, 'isComposing' | 'keyCode'>;
 }
@@ -98,7 +99,11 @@ export function getCellKeyIntent(event: CellKeyEvent, cell: CellKeyFacts): CellK
     if (cell.focus === 'cell') {
       return ROW;
     }
-    return cell.focus === 'link' && key === ' ' ? { type: 'click' } : CONTROL;
+    if (cell.focus !== 'link' || key !== ' ') {
+      return CONTROL;
+    }
+    // Holding Space follows the link once, as the row ignores repeated keys.
+    return event.repeat ? NONE : { type: 'click' };
   }
   if (!NAVIGATION_KEYS.has(key)) {
     return CONTROL;
