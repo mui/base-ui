@@ -42,6 +42,8 @@ interface ReasonToEventMap {
   [REASONS.missing]: Event;
   [REASONS.initial]: Event;
   [REASONS.imperativeAction]: Event;
+  [REASONS.formSubmit]: SubmitEvent;
+  [REASONS.formReset]: Event;
 
   [REASONS.windowResize]: UIEvent;
 }

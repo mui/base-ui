@@ -87,8 +87,8 @@ const flushBeforePaint = createFlushBeforePaint();
  */
 export function useAnimationsFinished(
   elementOrRef: React.RefObject<Element | null> | Element | null,
-  waitForStartingStyleRemoved = false,
-  batch = false,
+  waitForStartingStyleRemoved?: boolean,
+  batch?: boolean,
 ) {
   const frame = useAnimationFrame();
 
@@ -101,9 +101,8 @@ export function useAnimationsFinished(
       /**
        * An optional [AbortSignal](https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal) that
        * can be used to abort `fnToExecute` before all the animations have finished.
-       * @default null
        */
-      signal: AbortSignal | null = null,
+      signal?: AbortSignal | null,
     ) => {
       frame.cancel();
 
