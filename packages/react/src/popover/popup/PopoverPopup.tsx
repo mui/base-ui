@@ -46,7 +46,7 @@ export const PopoverPopup = React.forwardRef(function PopoverPopup(
 
   const positioner = usePopoverPositionerContext();
   const insideToolbar = useToolbarRootContext(true) != null;
-  const { context: closePartContext, hasClosePart } = useClosePartCount();
+  const { register: registerClosePart, hasClosePart } = useClosePartCount();
 
   const open = store.useState('open');
   const openMethod = store.useState('openMethod');
@@ -131,7 +131,7 @@ export const PopoverPopup = React.forwardRef(function PopoverPopup(
       nextFocusableElement={store.context.triggerFocusTargetRef}
       beforeContentFocusGuardRef={store.context.beforeContentFocusGuardRef}
     >
-      <ClosePartContext.Provider value={closePartContext}>{element}</ClosePartContext.Provider>
+      <ClosePartContext.Provider value={registerClosePart}>{element}</ClosePartContext.Provider>
     </FloatingFocusManager>
   );
 });

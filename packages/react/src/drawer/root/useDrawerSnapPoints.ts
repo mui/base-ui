@@ -28,6 +28,19 @@ export function getSnapPointSwipeMovement(baseOffset: number, movementValue: num
   return -Math.sqrt(-nextOffset) - baseOffset;
 }
 
+/**
+ * Resolves a snap point to a height clamped to the popup and viewport, or `null` if it is invalid.
+ */
+function resolveSnapPointHeight(
+  snapPoint: DrawerSnapPoint,
+  viewportHeight: number,
+  rootFontSize: number,
+  popupHeight: number,
+) {
+  const value = resolveSnapPointValue(snapPoint, viewportHeight, rootFontSize);
+  return value === null ? null : clamp(value, 0, Math.min(popupHeight, viewportHeight));
+}
+
 function resolveSnapPointValue(
   snapPoint: DrawerSnapPoint,
   viewportHeight: number,
@@ -121,27 +134,14 @@ export function useDrawerSnapPoints() {
       return [];
     }
 
-    const maxHeight = Math.min(popupHeight, viewportHeight);
-
     const resolved = snapPoints
       .map((value): ResolvedDrawerSnapPoint | null => {
-        const resolvedHeight = resolveSnapPointValue(value, viewportHeight, rootFontSize);
-        if (resolvedHeight === null) {
-          return null;
-        }
-
-        const clampedHeight = clamp(resolvedHeight, 0, maxHeight);
-        return {
-          value,
-          height: clampedHeight,
-          offset: Math.max(0, popupHeight - clampedHeight),
-        };
+        const height = resolveSnapPointHeight(value, viewportHeight, rootFontSize, popupHeight);
+        return height === null
+          ? null
+          : { value, height, offset: Math.max(0, popupHeight - height) };
       })
       .filter((point): point is ResolvedDrawerSnapPoint => Boolean(point));
-
-    if (resolved.length <= 1) {
-      return resolved;
-    }
 
     const deduped: ResolvedDrawerSnapPoint[] = [];
     const seenHeights: number[] = [];
@@ -171,17 +171,20 @@ export function useDrawerSnapPoints() {
       return exactMatch;
     }
 
-    const maxHeight = Math.min(popupHeight, viewportHeight);
-    const resolvedHeight = resolveSnapPointValue(activeSnapPoint, viewportHeight, rootFontSize);
-    if (resolvedHeight === null) {
+    const height = resolveSnapPointHeight(
+      activeSnapPoint,
+      viewportHeight,
+      rootFontSize,
+      popupHeight,
+    );
+    if (height === null) {
       return undefined;
     }
 
-    const clampedHeight = clamp(resolvedHeight, 0, maxHeight);
     return resolvedSnapPoints[
       closestSnapPointIndex(
         resolvedSnapPoints.map((point) => point.height),
-        clampedHeight,
+        height,
       )
     ];
   }, [activeSnapPoint, popupHeight, resolvedSnapPoints, rootFontSize, viewportHeight]);
@@ -191,7 +194,6 @@ export function useDrawerSnapPoints() {
     activeSnapPoint,
     setActiveSnapPoint,
     popupHeight,
-    viewportHeight,
     resolvedSnapPoints,
     activeSnapPointOffset: resolvedActiveSnapPoint?.offset ?? null,
   };

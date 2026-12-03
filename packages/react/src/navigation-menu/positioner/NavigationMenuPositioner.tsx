@@ -90,8 +90,7 @@ export const NavigationMenuPositioner = React.forwardRef(function NavigationMenu
     // element outside or using the mouse.
     function onFocus(event: FocusEvent) {
       if (positionerElement && isOutsideEvent(event)) {
-        const focusing = event.type === 'focusin';
-        const manageFocus = focusing ? enableFocusInside : disableFocusInside;
+        const manageFocus = event.type === 'focusin' ? enableFocusInside : disableFocusInside;
         manageFocus(positionerElement);
       }
     }

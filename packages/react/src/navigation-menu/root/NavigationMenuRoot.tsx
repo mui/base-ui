@@ -29,31 +29,11 @@ import { REASONS } from '../../internals/reasons';
 import * as NavigationMenuPositionerCssVars from '../positioner/NavigationMenuPositionerCssVars';
 import { setSharedFixedSize } from '../utils/setSharedFixedSize';
 
-const blockedReturnFocusReasons = new Set<string>([
+const blockedReturnFocusReasons = new Set<string | undefined>([
   REASONS.triggerHover,
   REASONS.outsidePress,
   REASONS.focusOut,
 ]);
-
-function getPositionerFixedSize(positionerElement: HTMLElement) {
-  // Read the last fixed positioner size rather than measuring the popup now:
-  // during a controlled close, the popup can already be in its exit render and
-  // report 0 before the closing transition gets a stable size to animate from.
-  const width =
-    parseFloat(
-      positionerElement.style.getPropertyValue(NavigationMenuPositionerCssVars.positionerWidth),
-    ) || 0;
-  const height =
-    parseFloat(
-      positionerElement.style.getPropertyValue(NavigationMenuPositionerCssVars.positionerHeight),
-    ) || 0;
-
-  if (width <= 0 || height <= 0) {
-    return null;
-  }
-
-  return { width, height };
-}
 
 /**
  * Groups all parts of the navigation menu.
@@ -74,6 +54,10 @@ export const NavigationMenuRoot = React.forwardRef(function NavigationMenuRoot<V
     closeDelay = 50,
     orientation = 'horizontal',
     onOpenChangeComplete,
+    className,
+    render,
+    style,
+    ...elementProps
   } = componentProps;
 
   const nested = usePopupParentNodeId() != null;
@@ -133,12 +117,8 @@ export const NavigationMenuRoot = React.forwardRef(function NavigationMenuRoot<V
       const doc = ownerDocument(rootRef.current);
       const activeEl = activeElement(doc);
 
-      const isReturnFocusBlocked = closeReasonRef.current
-        ? blockedReturnFocusReasons.has(closeReasonRef.current)
-        : false;
-
       if (
-        !isReturnFocusBlocked &&
+        !blockedReturnFocusReasons.has(closeReasonRef.current) &&
         isHTMLElement(prevTriggerElementRef.current) &&
         (activeEl === ownerDocument(popupElement).body || contains(popupElement, activeEl)) &&
         popupElement
@@ -169,29 +149,27 @@ export const NavigationMenuRoot = React.forwardRef(function NavigationMenuRoot<V
   });
 
   useIsoLayoutEffect(() => {
-    if (open) {
+    if (open || !positionerElement || !popupElement) {
       return;
     }
 
-    if (!positionerElement || !popupElement) {
-      return;
-    }
-
-    const closeTransitionSize = getPositionerFixedSize(positionerElement);
-
-    if (!closeTransitionSize) {
-      return;
-    }
+    // Read the last fixed positioner size rather than measuring the popup now:
+    // during a controlled close, the popup can already be in its exit render and
+    // report 0 before the closing transition gets a stable size to animate from.
+    const { style } = positionerElement;
+    const width = parseFloat(
+      style.getPropertyValue(NavigationMenuPositionerCssVars.positionerWidth),
+    );
+    const height = parseFloat(
+      style.getPropertyValue(NavigationMenuPositionerCssVars.positionerHeight),
+    );
 
     // No cleanup is needed for this fixed size: if the popup unmounts, the inline
     // styles are removed with it. If it stays mounted, reopening runs the trigger's
-    // sizing logic which clears these vars via `clearFixedSizes`/`setAutoSizes`.
-    setSharedFixedSize(
-      popupElement,
-      positionerElement,
-      closeTransitionSize.width,
-      closeTransitionSize.height,
-    );
+    // sizing logic which clears these vars via `measureWithoutFixedSizes`/`setAutoSizes`.
+    if (width > 0 && height > 0) {
+      setSharedFixedSize(popupElement, positionerElement, width, height);
+    }
   }, [open, popupElement, positionerElement]);
 
   React.useEffect(() => {
@@ -312,54 +290,34 @@ export const NavigationMenuRoot = React.forwardRef(function NavigationMenuRoot<V
 
   const jsx = (
     <NavigationMenuRootContext.Provider value={contextValue}>
-      <TreeContext componentProps={componentProps} forwardedRef={forwardedRef}>
-        {componentProps.children}
-      </TreeContext>
+      <TreeContext
+        componentProps={componentProps}
+        elementProps={elementProps}
+        forwardedRef={forwardedRef}
+      />
     </NavigationMenuRootContext.Provider>
   );
 
-  if (!nested) {
-    // PopupTree provides context to nested menus
-    return <PopupTree>{jsx}</PopupTree>;
-  }
-
-  return jsx;
+  // PopupTree provides context to nested menus
+  return nested ? jsx : <PopupTree>{jsx}</PopupTree>;
 }) as {
   <Value = any>(props: NavigationMenuRoot.Props<Value>): React.JSX.Element;
 };
 
 function TreeContext<Value>(props: {
   componentProps: NavigationMenuRoot.Props<Value>;
+  elementProps: React.ComponentProps<'nav'>;
   forwardedRef: React.ForwardedRef<HTMLElement>;
-  children: React.ReactNode;
 }) {
-  const {
-    className,
-    render,
-    defaultValue,
-    value: valueParam,
-    onValueChange,
-    actionsRef,
-    delay,
-    closeDelay,
-    orientation,
-    onOpenChangeComplete,
-    style,
-    ...elementProps
-  } = props.componentProps;
-
   const nodeId = usePopupNodeId();
   const { rootRef, nested, open } = useNavigationMenuRootContext();
 
-  const state: NavigationMenuRootState = {
-    open,
-    nested,
-  };
+  const state: NavigationMenuRootState = { open, nested };
 
   const element = useRenderElement(nested ? 'div' : 'nav', props.componentProps, {
     state,
     ref: [props.forwardedRef, rootRef],
-    props: elementProps,
+    props: props.elementProps,
   });
 
   return (

@@ -29,7 +29,6 @@ export type State<Payload> = PopupStoreState<Payload> & {
 };
 
 type Context = PopupStoreContext<DialogRoot.ChangeEventDetails> & {
-  readonly popupRef: React.RefObject<HTMLElement | null>;
   readonly backdropRef: React.RefObject<HTMLDivElement | null>;
   readonly internalBackdropRef: React.RefObject<HTMLDivElement | null>;
   readonly outsidePressEnabledRef: React.MutableRefObject<boolean>;
@@ -70,9 +69,11 @@ export class DialogStore<Payload> extends BasePopupStore<
     initialState: Partial<State<Payload>> | undefined,
     defaultPopupId: string | undefined,
   ) {
-    const state = createInitialState<Payload>(initialState, defaultPopupId);
-
-    super(state, createInitialContext(), selectors);
+    super(
+      createInitialState<Payload>(initialState, defaultPopupId),
+      createInitialContext(),
+      selectors,
+    );
   }
 }
 
@@ -94,7 +95,7 @@ function createInitialState<Payload>(
   initialState: Partial<State<Payload>> | undefined,
   defaultPopupId?: string | undefined,
 ): State<Payload> {
-  const state: State<Payload> = {
+  return {
     ...createInitialPopupStoreState<Payload>(defaultPopupId),
     modal: true,
     disablePointerDismissal: false,
@@ -108,8 +109,6 @@ function createInitialState<Payload>(
     role: 'dialog',
     ...initialState,
   };
-
-  return state;
 }
 
 function createInitialContext(): Context {

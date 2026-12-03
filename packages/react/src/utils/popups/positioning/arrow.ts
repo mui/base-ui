@@ -23,12 +23,18 @@ export interface ArrowOptions {
 }
 
 /**
+ * Provides data to position an inner element of the floating element so that it
+ * appears centered to the reference element.
  * Fork of the original `arrow` middleware from Floating UI that always uses the floating element
- * as the arrow's offset parent.
+ * as the arrow's offset parent. `deps` are compared along with the options, so React refs can be
+ * used as the element.
+ * @see https://floating-ui.com/docs/arrow
  */
-export const baseArrow = (options: ArrowOptions | Derivable<ArrowOptions>): Middleware => ({
+export const arrow = (
+  options: ArrowOptions | Derivable<ArrowOptions>,
+  deps?: React.DependencyList,
+): Middleware => ({
   name: 'arrow',
-  options,
   async fn(state) {
     const { x, y, placement, rects, platform, elements, middlewareData } = state;
     // Since `element` is required, we don't Partial<> the type.
@@ -94,22 +100,5 @@ export const baseArrow = (options: ArrowOptions | Derivable<ArrowOptions>): Midd
       reset: shouldAddOffset,
     };
   },
+  options: [options, deps],
 });
-
-/**
- * Provides data to position an inner element of the floating element so that it
- * appears centered to the reference element.
- * This wraps the core `arrow` middleware to allow React refs as the element.
- * @see https://floating-ui.com/docs/arrow
- */
-export const arrow = (
-  options: ArrowOptions | Derivable<ArrowOptions>,
-  deps?: React.DependencyList,
-): Middleware => {
-  const { name, fn } = baseArrow(options);
-  return {
-    name,
-    fn,
-    options: [options, deps],
-  };
-};
