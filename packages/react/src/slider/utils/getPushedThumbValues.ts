@@ -42,9 +42,5 @@ export function getPushedThumbValues(
     nextValues[i] = clamp(candidate, minAllowed, maxAllowed);
   }
 
-  for (let i = 0; i <= lastIndex; i += 1) {
-    nextValues[i] = Number(nextValues[i].toFixed(12));
-  }
-
-  return nextValues;
+  return nextValues.map((value) => Number(value.toFixed(12)));
 }
