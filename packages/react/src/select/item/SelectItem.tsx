@@ -130,6 +130,7 @@ export const SelectItemPlain = React.forwardRef(function SelectItem(
 
   const state: SelectItemState = {
     disabled,
+    readOnly,
     selected,
     highlighted,
   };
@@ -295,6 +296,10 @@ export interface SelectItemState {
    * Whether the item should ignore user interaction.
    */
   disabled: boolean;
+  /**
+   * Whether the user should be unable to choose a different option from the select popup.
+   */
+  readOnly: boolean;
   /**
    * Whether the item is selected.
    */

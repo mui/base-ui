@@ -408,6 +408,13 @@ Renders a `<div>` element.
 | style     | `React.CSSProperties \| ((state: Autocomplete.List.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
 | render    | `ReactElement \| ((props: HTMLProps, state: Autocomplete.List.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
 
+**List Data Attributes:**
+
+| Attribute     | Type | Description                             |
+| :------------ | :--- | :-------------------------------------- |
+| data-readonly | -    | Present when the component is readonly. |
+| data-empty    | -    | Present when the list is empty.         |
+
 ### List.Props
 
 Re-export of [List](#list) props.
@@ -418,6 +425,8 @@ Re-export of [List](#list) props.
 type AutocompleteListState = {
   /** Whether the list is empty. */
   empty: boolean;
+  /** Whether the user should be unable to choose a different option from the popup. */
+  readOnly: boolean;
 };
 ```
 
@@ -607,6 +616,7 @@ Renders a `<div>` element.
 | :------------------ | :------------------------------------------------------------------------- | :-------------------------------------------------------------------- |
 | data-open           | -                                                                          | Present when the popup is open.                                       |
 | data-closed         | -                                                                          | Present when the popup is closed.                                     |
+| data-readonly       | -                                                                          | Present when the component is readonly.                               |
 | data-anchor-hidden  | -                                                                          | Present when the anchor is hidden.                                    |
 | data-align          | `'start' \| 'center' \| 'end'`                                             | Indicates how the popup is aligned relative to specified side.        |
 | data-empty          | -                                                                          | Present when the items list is empty.                                 |
@@ -637,6 +647,8 @@ type AutocompletePopupState = {
   empty: boolean;
   /** Whether transitions should be skipped. */
   instant: 'click' | 'dismiss' | undefined;
+  /** Whether the user should be unable to choose a different option from the popup. */
+  readOnly: boolean;
 };
 ```
 
@@ -703,10 +715,11 @@ Renders a `<div>` element.
 
 **Item Data Attributes:**
 
-| Attribute        | Type | Description                           |
-| :--------------- | :--- | :------------------------------------ |
-| data-highlighted | -    | Present when the item is highlighted. |
-| data-disabled    | -    | Present when the item is disabled.    |
+| Attribute        | Type | Description                             |
+| :--------------- | :--- | :-------------------------------------- |
+| data-highlighted | -    | Present when the item is highlighted.   |
+| data-disabled    | -    | Present when the item is disabled.      |
+| data-readonly    | -    | Present when the component is readonly. |
 
 ### Item.Props
 
@@ -718,6 +731,8 @@ Re-export of [Item](#item) props.
 type AutocompleteItemState = {
   /** Whether the item should ignore user interaction. */
   disabled: boolean;
+  /** Whether the user should be unable to choose an option from the popup. */
+  readOnly: boolean;
   /** Whether the item is highlighted. */
   highlighted: boolean;
 };
@@ -1167,6 +1182,21 @@ declare namespace AutocompleteItemDataAttributes {
   const highlighted: 'data-highlighted';
   /** Present when the item is disabled. */
   const disabled: 'data-disabled';
+  /** Present when the component is readonly. */
+  const readonly: 'data-readonly';
+}
+```
+
+### AutocompleteListDataAttributes
+
+Data attributes of [List](#list).
+
+```typescript
+declare namespace AutocompleteListDataAttributes {
+  /** Present when the list is empty. */
+  const empty: 'data-empty';
+  /** Present when the component is readonly. */
+  const readonly: 'data-readonly';
 }
 ```
 
@@ -1203,6 +1233,8 @@ declare namespace AutocompletePopupDataAttributes {
    * @type 'click' | 'dismiss'
    */
   const instant: 'data-instant';
+  /** Present when the component is readonly. */
+  const readonly: 'data-readonly';
 }
 ```
 
@@ -1386,7 +1418,7 @@ type Orientation = 'horizontal' | 'vertical';
 - `Autocomplete.Separator`: `Autocomplete.Separator`, `Autocomplete.Separator.Props`, `Autocomplete.Separator.State`
 - `Autocomplete.useFilter`
 - `Autocomplete.useFilteredItems`
-- `Default`: `AutocompleteSeparatorProps`, `AutocompleteSeparatorState`, `AutocompleteInputProps`, `AutocompleteInputState`, `AutocompleteIconProps`, `AutocompleteIconState`, `AutocompleteClearProps`, `AutocompleteClearState`, `AutocompletePopupProps`, `AutocompletePopupState`, `AutocompletePositionerProps`, `AutocompletePositionerState`, `AutocompleteListProps`, `AutocompleteListState`, `AutocompleteRowProps`, `AutocompleteRowState`, `AutocompleteArrowProps`, `AutocompleteArrowState`, `AutocompleteBackdropProps`, `AutocompleteBackdropState`, `AutocompletePortalProps`, `AutocompletePortalState`, `AutocompleteGroupProps`, `AutocompleteGroupState`, `AutocompleteGroupLabelProps`, `AutocompleteGroupLabelState`, `AutocompleteEmptyProps`, `AutocompleteEmptyState`, `AutocompleteStatusProps`, `AutocompleteStatusState`, `AutocompleteCollectionState`, `AutocompleteCollectionProps`, `AutocompleteFilter`, `AutocompleteFilterOptions`, `AutocompleteTriggerDataAttributes`, `AutocompleteInputDataAttributes`, `AutocompleteInputGroupDataAttributes`, `AutocompleteClearDataAttributes`, `AutocompleteBackdropDataAttributes`, `AutocompletePositionerCssVariables`, `AutocompletePositionerDataAttributes`, `AutocompletePopupDataAttributes`, `AutocompleteArrowDataAttributes`, `AutocompleteItemDataAttributes`, `AutocompleteSeparatorDataAttributes`, `AutocompleteRootState`, `AutocompleteRootActions`, `AutocompleteRootChangeEventReason`, `AutocompleteRootChangeEventDetails`, `AutocompleteRootOpenChangeEventDetails`, `AutocompleteRootHighlightEventReason`, `AutocompleteRootHighlightEventDetails`, `AutocompleteRootProps`, `AutocompleteTriggerState`, `AutocompleteTriggerProps`, `AutocompleteInputGroupState`, `AutocompleteInputGroupProps`, `AutocompleteItemState`, `AutocompleteItemProps`, `AutocompleteValueState`, `AutocompleteValueProps`
+- `Default`: `AutocompleteSeparatorProps`, `AutocompleteSeparatorState`, `AutocompleteInputProps`, `AutocompleteInputState`, `AutocompleteIconProps`, `AutocompleteIconState`, `AutocompleteClearProps`, `AutocompleteClearState`, `AutocompletePopupProps`, `AutocompletePopupState`, `AutocompletePositionerProps`, `AutocompletePositionerState`, `AutocompleteListProps`, `AutocompleteListState`, `AutocompleteRowProps`, `AutocompleteRowState`, `AutocompleteArrowProps`, `AutocompleteArrowState`, `AutocompleteBackdropProps`, `AutocompleteBackdropState`, `AutocompletePortalProps`, `AutocompletePortalState`, `AutocompleteGroupProps`, `AutocompleteGroupState`, `AutocompleteGroupLabelProps`, `AutocompleteGroupLabelState`, `AutocompleteEmptyProps`, `AutocompleteEmptyState`, `AutocompleteStatusProps`, `AutocompleteStatusState`, `AutocompleteCollectionState`, `AutocompleteCollectionProps`, `AutocompleteFilter`, `AutocompleteFilterOptions`, `AutocompleteTriggerDataAttributes`, `AutocompleteInputDataAttributes`, `AutocompleteInputGroupDataAttributes`, `AutocompleteClearDataAttributes`, `AutocompleteBackdropDataAttributes`, `AutocompletePositionerCssVariables`, `AutocompletePositionerDataAttributes`, `AutocompletePopupDataAttributes`, `AutocompleteArrowDataAttributes`, `AutocompleteListDataAttributes`, `AutocompleteItemDataAttributes`, `AutocompleteSeparatorDataAttributes`, `AutocompleteRootState`, `AutocompleteRootActions`, `AutocompleteRootChangeEventReason`, `AutocompleteRootChangeEventDetails`, `AutocompleteRootOpenChangeEventDetails`, `AutocompleteRootHighlightEventReason`, `AutocompleteRootHighlightEventDetails`, `AutocompleteRootProps`, `AutocompleteTriggerState`, `AutocompleteTriggerProps`, `AutocompleteInputGroupState`, `AutocompleteInputGroupProps`, `AutocompleteItemState`, `AutocompleteItemProps`, `AutocompleteValueState`, `AutocompleteValueProps`
 
 ## Canonical Types
 

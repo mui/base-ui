@@ -22,6 +22,26 @@ describe('<Select.Item />', () => {
     },
   }));
 
+  it('has data-readonly only while the select is readOnly', async () => {
+    const { setProps } = await render(
+      <Select.Root open readOnly>
+        <Select.Portal>
+          <Select.Positioner>
+            <Select.Popup>
+              <Select.Item value="a">a</Select.Item>
+            </Select.Popup>
+          </Select.Positioner>
+        </Select.Portal>
+      </Select.Root>,
+    );
+
+    const item = screen.getByRole('option', { name: 'a' });
+    expect(item).toHaveAttribute('data-readonly', '');
+
+    await setProps({ readOnly: false });
+    expect(item).not.toHaveAttribute('data-readonly');
+  });
+
   it('treats a null value as an empty selection in multiple mode', async () => {
     const handleValueChange = vi.fn();
 

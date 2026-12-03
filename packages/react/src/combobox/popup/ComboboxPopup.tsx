@@ -42,6 +42,7 @@ export const ComboboxPopup = React.forwardRef(function ComboboxPopup(
   const inputElement = store.useState('inputElement');
   const modal = store.useState('modal');
   const rootId = store.useState('id');
+  const readOnly = store.useState('readOnly');
 
   const empty = useListEmpty();
   const popupId = elementProps.id ?? (inputInsidePopup ? getComboboxPopupId(rootId) : undefined);
@@ -66,6 +67,7 @@ export const ComboboxPopup = React.forwardRef(function ComboboxPopup(
 
   const state: ComboboxPopupState = {
     open,
+    readOnly,
     side: positioning.side,
     align: positioning.align,
     anchorHidden: positioning.anchorHidden,
@@ -168,6 +170,10 @@ export interface ComboboxPopupState {
    * Whether transitions should be skipped.
    */
   instant: 'click' | 'dismiss' | undefined;
+  /**
+   * Whether the user should be unable to choose a different option from the popup.
+   */
+  readOnly: boolean;
 }
 
 export interface ComboboxPopupProps extends BaseUIComponentProps<'div', ComboboxPopupState> {
