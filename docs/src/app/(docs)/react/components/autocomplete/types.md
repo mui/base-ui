@@ -731,7 +731,7 @@ Re-export of [Item](#item) props.
 type AutocompleteItemState = {
   /** Whether the item should ignore user interaction. */
   disabled: boolean;
-  /** Whether the user should be unable to choose an option from the popup. */
+  /** Whether the user should be unable to choose a different option from the popup. */
   readOnly: boolean;
   /** Whether the item is highlighted. */
   highlighted: boolean;

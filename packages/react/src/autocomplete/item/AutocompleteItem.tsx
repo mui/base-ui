@@ -17,7 +17,7 @@ export interface AutocompleteItemState {
    */
   disabled: boolean;
   /**
-   * Whether the user should be unable to choose an option from the popup.
+   * Whether the user should be unable to choose a different option from the popup.
    */
   readOnly: boolean;
   /**
