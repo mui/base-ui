@@ -5,11 +5,11 @@
 - **One concept.** A demo uses only the feature its section is about, and makes that feature's effect visible compared with the default. Split a demo that teaches two things.
 - **Simple.** The simplest version that shows the feature. Otherwise keep the component's default behavior.
 - **A real use case.** Pick a scenario where developers would use the component. Skip the demo when there's no real use case.
-- **Only this component.** Use native elements around it, not other Base UI components, unless the composition is the point. Those examples go last on the page.
+- **Only this component.** Use native elements around it, not other Base UI components, unless the combination is the point, such as opening a dialog from a menu. Those examples go last on the page. Product-specific patterns don't belong in demos.
 - **Supported patterns only.** No workarounds presented as the official approach.
 - **Follows the page.** A demo applies the page's own usage guidelines. Readers and LLMs copy demos as starting points, so a demo that breaks the advice teaches the wrong thing.
 - **Production-correct code.**
-  - Label every control. Popups get a visible close control, not just <kbd>Esc</kbd>.
+  - Label every control. Dialogs, drawers and popovers get a visible close control, not just <kbd>Esc</kbd>. Other popups follow their hero demo: a tooltip holds no controls, and a menu closes when an item is chosen.
   - Mark decorative icons `aria-hidden`. Don't name an element that assistive technology can't reach, and only label an element while it has the role the label describes.
   - Pass translatable strings (`aria-label`, status text) from the demo. Base UI doesn't ship strings.
   - No hard-coded `id`s; use `React.useId()`.
@@ -50,7 +50,7 @@
 - Handlers are named `handle…`: `const handleOpenChange = (open: boolean, eventDetails: Dialog.Root.ChangeEventDetails) => {…}`.
 - Never destructure `eventDetails`. Name it and read `eventDetails.reason`. Destructuring the value argument is fine.
 - Icons are local function components at the end of the file, copied from `docs/src/icons/`. No icon library.
-- Heroes are uncontrolled. Controlled state appears only in examples that teach it.
+- Heroes use uncontrolled `default*` props when the component has them. Controlled state appears in examples that teach it, and where the component has no uncontrolled form (Progress, Meter).
 
 ## Styling
 

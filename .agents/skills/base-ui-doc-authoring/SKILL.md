@@ -23,22 +23,22 @@ On an existing page, make small fixes directly. Propose restructures first: movi
 
 ## Reference pages
 
-| For                                                                                    | Copy from                                |
-| -------------------------------------------------------------------------------------- | ---------------------------------------- |
-| Anatomy with groups, a concept h2 before Examples, introducing demos, `useFilter`      | Combobox                                 |
-| Usage guidelines that send readers to a sibling component                              | Select, Combobox, Autocomplete           |
-| Accessibility guidance                                                                 | Tooltip, Combobox, Preview Card          |
-| Popup examples (detached triggers, handles, animating)                                 | Dialog, Popover, Menu                    |
-| Form controls (labeling, native button, forms guide)                                   | Checkbox, Switch, Slider                 |
-| List components: items, groups, selection modes, virtualization, Keyboard interactions | Listbox (on #5115 until it merges)       |
-| Additional types                                                                       | Toast, Avatar                            |
+| For                                                                                    | Copy from                          |
+| -------------------------------------------------------------------------------------- | ---------------------------------- |
+| Anatomy with groups, a concept h2 before Examples, introducing demos, `useFilter`      | Combobox                           |
+| Usage guidelines that send readers to a sibling component                              | Select, Combobox, Autocomplete     |
+| Accessibility guidance                                                                 | Tooltip, Combobox, Preview Card    |
+| Popup examples (detached triggers, handles, animating)                                 | Dialog, Popover, Menu              |
+| Form controls (labeling, native button, forms guide)                                   | Checkbox, Switch, Slider           |
+| List components: items, groups, selection modes, virtualization, Keyboard interactions | Listbox (on #5115 until it merges) |
+| Additional types                                                                       | Toast, Avatar                      |
 
 ## Core rules
 
 1. **Users, not internals.** Document what a developer needs to wire the component in: which part to render, which prop to set, what their users get. Leave out how it works inside: stores, effects, focus algorithms, the order handlers run in, ARIA attributes the component manages on its own, why the API has its shape. Documented internals become something people rely on, and they make pages intimidating. Rationale goes in a code comment, or a blog post when it's worth telling.
 2. **Same as the other pages.** Use the sections, headings, sentence shapes and level of detail the other pages use. Don't add a section type no other component page has (testing, error behavior, native form mechanics, framework notes) unless the component needs different treatment, and say why in the PR.
 3. **Short.** One idea per sentence, one or two sentences per paragraph. When something has to be added, prefer one sentence in an existing paragraph over a new section. If the page already says it, add nothing.
-4. **The happy path.** Pages show the common uses of the component. Edge cases, stress tests, unusual combinations and recipes go in `docs/src/app/(private)/experiments/`. Patterns that combine several components belong in the Composition handbook or a blog post, so they don't read as officially supported.
+4. **The happy path.** Pages show the common uses of the component. Edge cases, stress tests, unusual combinations and recipes go in `docs/src/app/(private)/experiments/`. A component page can show this component with another one when that combination is a common use, after the simpler examples. Product-specific patterns don't go on component pages, where they'd read as officially supported. General composition techniques belong in the Composition handbook.
 5. **Self-contained.** A reader shouldn't need another component's page to use this one. When two components share a feature, document it on both, with a demo adapted to each. Linking a sibling as an alternative is fine.
 6. **Shipped features only.** Don't document, demo or hint at features cut from the release or planned as follow-ups. Don't name unreleased products. Say "a data grid", not a product name.
 7. **Accurate today.** Describe what the code does now, including odd behavior that isn't changing yet. Don't describe history ("previously", "no longer", "now also"). When behavior changes, update the page, the demos, the JSDoc and the generated `types.md` in the same PR, and delete examples that only existed as workarounds.
@@ -70,7 +70,7 @@ On an existing page, make small fixes directly. Propose restructures first: movi
 
 **JSDoc**
 
-- Booleans start with "Whether", callbacks with "Event handler called when".
+- Booleans start with "Whether", `on…` props with "Event handler called when". Other function props say what they return and how the component uses it.
 - Reuse the sibling component's sentence for the same prop or attribute, changing only the noun.
 - Declare every data attribute a part renders. Value attributes get an `@type`.
 - `@deprecated` and `@see` aren't rendered. Say it in the text.

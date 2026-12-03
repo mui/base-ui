@@ -29,7 +29,7 @@ A part that renders nothing says "Doesn't render its own HTML element." The `Doc
 
 **Boolean prop:** "Whether …". Use "Whether to <verb> …" for opt-in behavior and "Whether the <noun> …" for state: "Whether multiple items can be open at the same time." Not "If `true`", "When `true`" or "Determines if".
 
-**Callback:**
+**Event handler (`on…` prop):**
 
 - "Event handler called when …".
 - `onOpenChange`: "Event handler called when the dialog is opened or closed."
@@ -37,6 +37,8 @@ A part that renders nothing says "Doesn't render its own HTML element." The `Doc
 - Don't restate the signature; the Type column shows it.
 - When behavior depends on the reason, list the reasons as ``- `'input-change'` for …``.
 - Parameter names show in the Type column, so name them like the siblings do (`highlightedValue`).
+
+**Other function props** (getters, predicates, formatters, render callbacks): say what the function returns and how the component uses it, as Select's `isItemEqualToValue` and Slider's `getAriaLabel` do.
 
 **Controlled and uncontrolled pairs:**
 

@@ -78,7 +78,8 @@ Every section except Anatomy and API reference is optional. Add the preview note
 ## Hero demo
 
 - Right after `<Meta>` (or the preview note), with no heading and no prose before it.
-- Uncontrolled, using `default*` props. Leave out performance props and explanatory comments.
+- Uncontrolled `default*` props when the component has them. Use a controlled value only when the component has no uncontrolled form (Progress, Meter) or the demo needs changing app data.
+- Leave out performance props and explanatory comments.
 - The only demo whose `index.ts` passes `{ highlightAfter: 'init', enhanceAfter: 'init' }`.
 
 ## Usage guidelines
@@ -89,9 +90,19 @@ Every section except Anatomy and API reference is optional. Add the preview note
 - When sending readers to a sibling, say what they'd lose with this component, and link the sibling by name.
 - Accessibility guidance lives here. There's no separate Accessibility section. Explain a trade-off in plain words with what to do; labels such as "progressive enhancement" read as excuses.
 - Guidance about a single part goes in that part's JSDoc, not here.
-- Stock bullets, copied word for word with the component name changed:
-  - Form controls: `- **Form controls must have an accessible name**: It can be created using a `<label>`element or the`Field` component. See [Labeling a switch](#labeling-a-switch) and the [forms guide](/react/handbook/forms).`
-  - Popups with closing animations: `- **Closing animations**: The popup stays rendered until its closing animation finishes. See [JavaScript animations](/react/handbook/animation#javascript-animations) for animating it with Motion and for manual control.`
+- Form controls open with a "Form controls must have an accessible name" bullet. Copy it from a page with the same labeling mechanism, and name the label part and the part that takes `aria-label`. The generic wording fits controls that a native `<label>` or `Field` can name; Select and Slider show the label-part form:
+
+  ```mdx
+  - **Form controls must have an accessible name**: It can be created using a `<label>` element or the `Field` component. See [Labeling a switch](#labeling-a-switch) and the [forms guide](/react/handbook/forms).
+  - **Form controls must have an accessible name**: Prefer `<Select.Label>`, or provide an `aria-label` on `<Select.Trigger>` when no visible label is rendered. See [Labeling a select](#labeling-a-select) and the [forms guide](/react/handbook/forms).
+  ```
+
+- Popups with closing animations reuse this bullet word for word:
+
+  ```mdx
+  - **Closing animations**: The popup stays rendered until its closing animation finishes. See [JavaScript animations](/react/handbook/animation#javascript-animations) for animating it with Motion and for manual control.
+  ```
+
 - Form integration details live in the Forms handbook. Link to it from here instead of documenting it on the page.
 
 ## Anatomy
@@ -113,7 +124,7 @@ A concept that every example relies on gets its own h2 between Anatomy and Examp
 - h4 only splits a long example. h4s don't show in the sidebar or the quick nav.
 - Open with one or two sentences in the imperative that name the prop and the part: "Add the `multiple` prop to `<Listbox.Root>` to allow multiple selections." "Use the `step` prop to …". Avoid "You can …".
 - Then a demo or a snippet. Import the demo right before rendering it, with a blank line on each side. Use a snippet instead of a demo for a single prop or a pattern with no visible UI.
-- Order: foundational examples first ("Labeling a X", "Typed wrapper component"), then related examples next to each other, simple before advanced. Examples that combine with another component go last.
+- Order: foundational examples first ("Labeling a X", "Typed wrapper component"), then related examples next to each other, simple before advanced. Examples where combining with another component is the point, such as opening a dialog from a menu, go last.
 - An example that would only be a shortcut or a one-line variant joins its parent example.
 - Standard examples, worded like the sibling page:
   - "Labeling a <name>" for anything that needs an accessible name. Opens with "Use `<X.Label>` to provide a visible label for the <name>:" or, for form controls, "An enclosing `<label>` is the simplest labeling pattern:".
