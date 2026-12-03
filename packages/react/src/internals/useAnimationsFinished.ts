@@ -87,10 +87,10 @@ const flushBeforePaint = createFlushBeforePaint();
  * @returns A function that takes a callback to execute once all animations have finished, and an optional AbortSignal to abort the callback
  */
 export function useAnimationsFinished(
-  elementOrRef: React.RefObject<HTMLElement | null> | HTMLElement | null,
-  waitForStartingStyleRemoved = false,
-  batch = false,
-  subtree = false,
+  elementOrRef: React.RefObject<Element | null> | Element | null,
+  waitForStartingStyleRemoved?: boolean,
+  batch?: boolean,
+  subtree?: boolean,
 ) {
   const frame = useAnimationFrame();
 
@@ -103,9 +103,8 @@ export function useAnimationsFinished(
       /**
        * An optional [AbortSignal](https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal) that
        * can be used to abort `fnToExecute` before all the animations have finished.
-       * @default null
        */
-      signal: AbortSignal | null = null,
+      signal?: AbortSignal | null,
     ) => {
       frame.cancel();
 

@@ -50,7 +50,7 @@ export const SelectPositioner = React.forwardRef(function SelectPositioner(
     arrowPadding,
     sticky,
     disableAnchorTracking,
-    alignItemWithTrigger = true,
+    alignItemWithTrigger: alignItemWithTriggerProp = true,
     collisionAvoidance = DROPDOWN_COLLISION_AVOIDANCE,
     style,
     ...elementProps
@@ -59,10 +59,15 @@ export const SelectPositioner = React.forwardRef(function SelectPositioner(
   const store = useSelectRootContext();
   const selection = useSelectSelectionContext();
 
+  // A filterable popup holds an input above the list, so it never overlaps the trigger.
+  const { filterable } = store.context;
+  const alignItemWithTrigger = !filterable && alignItemWithTriggerProp;
+
   const open = store.useState('open');
   const mounted = store.useState('mounted');
   const modal = store.useState('modal');
   const openMethod = store.useState('openMethod');
+  const instantType = store.useState('instantType');
   const positionerElement = store.useState('positionerElement');
   const triggerElement = store.useState('triggerElement');
   const transitionStatus = store.useState('transitionStatus');
@@ -117,6 +122,7 @@ export const SelectPositioner = React.forwardRef(function SelectPositioner(
     side: renderedSide,
     align: positioning.align,
     anchorHidden: positioning.anchorHidden,
+    instant: instantType,
   };
 
   useIsoLayoutEffect(() => {
@@ -144,6 +150,12 @@ export const SelectPositioner = React.forwardRef(function SelectPositioner(
 
       const prevSize = prevMapSizeRef.current;
       prevMapSizeRef.current = map.size;
+
+      // Filtering unmounts options without removing them from the select: the value stays, and
+      // `Select.Value` resolves its label from `items` rather than from a mounted option.
+      if (filterable) {
+        return;
+      }
 
       const { value, multiple } = selection;
       const { isItemEqualToValue } = store.context;
@@ -249,12 +261,17 @@ export interface SelectPositionerState {
    * Whether the anchor element is hidden.
    */
   anchorHidden: boolean;
+  /**
+   * Whether CSS transitions should be disabled.
+   */
+  instant: 'click' | 'dismiss' | undefined;
 }
 
 export interface SelectPositionerProps
   extends UseAnchorPositioningSharedParameters, BaseUIComponentProps<'div', SelectPositionerState> {
   /**
    * Whether the positioner overlaps the trigger so the selected item's text is aligned with the trigger's value text. This only applies to mouse input and is automatically disabled if there is not enough space.
+   * Ignored in a filterable select.
    * @default true
    */
   alignItemWithTrigger?: boolean | undefined;
