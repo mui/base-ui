@@ -2,12 +2,13 @@
 import * as React from 'react';
 import { NOOP } from '@base-ui/utils/empty';
 import { useMenuFilterItem } from '../filter-root/MenuFilterContext';
+import { useMenuRootContext } from '../root/MenuRootContext';
 import { useRenderElement } from '../../internals/useRenderElement';
 import type { BaseUIComponentProps, NonNativeButtonProps } from '../../internals/types';
 import { useMenuRadioGroupContext } from '../radio-group/MenuRadioGroupContext';
 import { MenuRadioItemContext } from './MenuRadioItemContext';
 import { itemMapping } from '../utils/stateAttributesMapping';
-import { useRegularMenuItem } from '../item/useRegularMenuItem';
+import { useRegularMenuItem } from '../item/useMenuItem';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 
@@ -15,22 +16,34 @@ const MenuRadioItemPlain = React.forwardRef(function MenuRadioItemPlain(
   componentProps: MenuRadioItem.Props,
   forwardedRef: React.ForwardedRef<HTMLElement>,
 ) {
-  const { value, ...itemComponentProps } = componentProps;
+  const {
+    render,
+    className,
+    id,
+    label,
+    nativeButton,
+    disabled: disabledProp,
+    closeOnClick,
+    value,
+    style,
+    ...elementProps
+  } = componentProps;
 
+  // Reports a missing `Menu.Root` before a missing `Menu.RadioGroup`.
+  useMenuRootContext();
   const {
     value: selectedValue,
     setValue: setSelectedValue,
     disabled: groupDisabled,
   } = useMenuRadioGroupContext();
 
-  const checked = selectedValue === value;
-
-  const { disabled, highlighted, itemProps, elementProps, getItemProps, ref } = useRegularMenuItem(
-    itemComponentProps,
+  const { disabled, highlighted, itemProps, getItemProps, ref } = useRegularMenuItem(
+    componentProps,
     forwardedRef,
     false,
     groupDisabled,
   );
+  const checked = selectedValue === value;
 
   const state: MenuRadioItemState = React.useMemo(
     () => ({

@@ -13,16 +13,11 @@ export function AutocompleteValue(props: AutocompleteValue.Props): React.ReactEl
 
   const inputValue = useComboboxInputValueContext();
 
-  let returnValue = null;
-  if (typeof children === 'function') {
-    returnValue = children(String(inputValue));
-  } else if (children != null) {
-    returnValue = children;
-  } else {
-    returnValue = inputValue;
-  }
-
-  return <React.Fragment>{returnValue}</React.Fragment>;
+  return (
+    <React.Fragment>
+      {typeof children === 'function' ? children(String(inputValue)) : (children ?? inputValue)}
+    </React.Fragment>
+  );
 }
 
 export interface AutocompleteValueState {}

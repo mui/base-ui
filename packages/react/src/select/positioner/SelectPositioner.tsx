@@ -72,9 +72,6 @@ export const SelectPositioner = React.forwardRef(function SelectPositioner(
   const triggerElement = store.useState('triggerElement');
   const transitionStatus = store.useState('transitionStatus');
 
-  const scrollUpArrowRef = React.useRef<HTMLDivElement | null>(null);
-  const scrollDownArrowRef = React.useRef<HTMLDivElement | null>(null);
-
   const [controlledAlignItemWithTrigger, setControlledAlignItemWithTrigger] =
     React.useState(alignItemWithTrigger);
   const alignItemWithTriggerActive =
@@ -160,41 +157,25 @@ export const SelectPositioner = React.forwardRef(function SelectPositioner(
       const { value, multiple } = selection;
       const { isItemEqualToValue } = store.context;
       const eventDetails = createChangeEventDetails(REASONS.none);
+      const hasItem = (itemValue: any) =>
+        findItemIndex(store.context.valuesRef.current, itemValue, isItemEqualToValue) !== -1;
 
-      if (prevSize !== 0 && !multiple && value != null) {
-        const selectedValueIndex = findItemIndex(
-          store.context.valuesRef.current,
-          value,
-          isItemEqualToValue,
-        );
-        if (selectedValueIndex === -1) {
-          const initialSelectedValue = store.context.initialValueRef.current;
-          const hasInitial =
-            initialSelectedValue != null &&
-            findItemIndex(
-              store.context.valuesRef.current,
-              initialSelectedValue,
-              isItemEqualToValue,
-            ) !== -1;
-          const nextValue = hasInitial ? initialSelectedValue : null;
-          store.context.setValue(nextValue, eventDetails);
+      if (prevSize !== 0 && !multiple && value != null && !hasItem(value)) {
+        const initialSelectedValue = store.context.initialValueRef.current;
+        const nextValue =
+          initialSelectedValue != null && hasItem(initialSelectedValue)
+            ? initialSelectedValue
+            : null;
+        store.context.setValue(nextValue, eventDetails);
 
-          if (nextValue === null) {
-            store.set('selectedIndex', null);
-            store.context.selectedItemTextRef.current = null;
-          }
+        if (nextValue === null) {
+          store.set('selectedIndex', null);
+          store.context.selectedItemTextRef.current = null;
         }
       }
 
       if (prevSize !== 0 && multiple && Array.isArray(value)) {
-        const nextValue = value.filter(
-          (selectedItemValue) =>
-            findItemIndex(
-              store.context.valuesRef.current,
-              selectedItemValue,
-              isItemEqualToValue,
-            ) !== -1,
-        );
+        const nextValue = value.filter(hasItem);
         if (nextValue.length !== value.length) {
           store.context.setValue(nextValue, eventDetails);
 
@@ -224,8 +205,6 @@ export const SelectPositioner = React.forwardRef(function SelectPositioner(
       side: renderedSide,
       alignItemWithTriggerActive,
       setControlledAlignItemWithTrigger,
-      scrollUpArrowRef,
-      scrollDownArrowRef,
     }),
     [positioning, renderedSide, alignItemWithTriggerActive, setControlledAlignItemWithTrigger],
   );

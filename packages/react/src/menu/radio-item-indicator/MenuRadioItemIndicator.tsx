@@ -15,8 +15,7 @@ export const MenuRadioItemIndicator = React.forwardRef(function MenuRadioItemInd
   componentProps: MenuRadioItemIndicator.Props,
   forwardedRef: React.ForwardedRef<HTMLSpanElement>,
 ) {
-  const item = useMenuRadioItemContext();
-  return useMenuItemIndicator(componentProps, forwardedRef, item);
+  return useMenuItemIndicator(componentProps, forwardedRef, useMenuRadioItemContext());
 });
 
 export interface MenuRadioItemIndicatorProps extends BaseUIComponentProps<

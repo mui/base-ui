@@ -1,7 +1,7 @@
 'use client';
 import * as React from 'react';
 import { useMenuFilterItem } from '../filter-root/MenuFilterContext';
-import { useRegularMenuItem } from './useRegularMenuItem';
+import { useRegularMenuItem } from './useMenuItem';
 import { useRenderElement } from '../../internals/useRenderElement';
 import type { BaseUIComponentProps, NonNativeButtonProps } from '../../internals/types';
 
@@ -9,7 +9,19 @@ const MenuItemPlain = React.forwardRef(function MenuItemPlain(
   componentProps: MenuItem.Props,
   forwardedRef: React.ForwardedRef<HTMLElement>,
 ) {
-  const { disabled, highlighted, itemProps, elementProps, getItemProps, ref } = useRegularMenuItem(
+  const {
+    render,
+    className,
+    id,
+    label,
+    nativeButton,
+    disabled: disabledProp,
+    closeOnClick,
+    style,
+    ...elementProps
+  } = componentProps;
+
+  const { disabled, highlighted, itemProps, getItemProps, ref } = useRegularMenuItem(
     componentProps,
     forwardedRef,
     true,

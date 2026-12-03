@@ -4,7 +4,7 @@ import { useControlled } from '@base-ui/utils/useControlled';
 import { NOOP } from '@base-ui/utils/empty';
 import { useMenuFilterItem } from '../filter-root/MenuFilterContext';
 import { MenuCheckboxItemContext } from './MenuCheckboxItemContext';
-import { useRegularMenuItem } from '../item/useRegularMenuItem';
+import { useRegularMenuItem } from '../item/useMenuItem';
 import { useRenderElement } from '../../internals/useRenderElement';
 import type { BaseUIComponentProps, NonNativeButtonProps } from '../../internals/types';
 import { itemMapping } from '../utils/stateAttributesMapping';
@@ -16,12 +16,23 @@ const MenuCheckboxItemPlain = React.forwardRef(function MenuCheckboxItemPlain(
   componentProps: MenuCheckboxItem.Props,
   forwardedRef: React.ForwardedRef<HTMLElement>,
 ) {
-  const { checked = false, onCheckedChange, ...itemComponentProps } = componentProps;
+  const {
+    render,
+    className,
+    id,
+    label,
+    nativeButton,
+    disabled: disabledProp,
+    closeOnClick,
+    checked = false,
+    onCheckedChange,
+    style,
+    ...elementProps
+  } = componentProps;
 
-  const { disabled, highlighted, itemProps, elementProps, getItemProps, ref } = useRegularMenuItem(
-    itemComponentProps,
+  const { disabled, highlighted, itemProps, getItemProps, ref } = useRegularMenuItem(
+    componentProps,
     forwardedRef,
-    false,
   );
 
   const state: MenuCheckboxItemState = React.useMemo(

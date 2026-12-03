@@ -15,8 +15,7 @@ export const MenuCheckboxItemIndicator = React.forwardRef(function MenuCheckboxI
   componentProps: MenuCheckboxItemIndicator.Props,
   forwardedRef: React.ForwardedRef<HTMLSpanElement>,
 ) {
-  const item = useMenuCheckboxItemContext();
-  return useMenuItemIndicator(componentProps, forwardedRef, item);
+  return useMenuItemIndicator(componentProps, forwardedRef, useMenuCheckboxItemContext());
 });
 
 export interface MenuCheckboxItemIndicatorProps extends BaseUIComponentProps<

@@ -115,9 +115,10 @@ export function resolveSelectedLabel(
   }
 
   // Items provided as array (flat or grouped)
-  if (Array.isArray(items)) {
-    const arrayItems = items as ReadonlyArray<LabeledItem> | ReadonlyArray<Group<any>>;
-    const flatItems = flattenLeafItems<LabeledItem>(arrayItems);
+  if (items) {
+    const flatItems = flattenLeafItems<LabeledItem>(
+      items as ReadonlyArray<LabeledItem> | ReadonlyArray<Group<any>>,
+    );
 
     if (value == null || typeof value !== 'object') {
       const match = flatItems.find((item) => item.value === value);

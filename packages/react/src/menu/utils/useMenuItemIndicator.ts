@@ -1,31 +1,26 @@
 'use client';
 import * as React from 'react';
-import type { BaseUIComponentProps } from '../../internals/types';
-import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
 import { useRenderElement } from '../../internals/useRenderElement';
-import { useTransitionStatus } from '../../internals/useTransitionStatus';
-import type { TransitionStatus } from '../../internals/useTransitionStatus';
-import type { MenuItem } from '../item/MenuItem';
+import type { BaseUIComponentProps } from '../../internals/types';
 import { itemMapping } from './stateAttributesMapping';
+import type { TransitionStatus } from '../../internals/useTransitionStatus';
+import { useTransitionStatus } from '../../internals/useTransitionStatus';
+import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
 
-interface CheckableItemState extends MenuItem.State {
-  checked: boolean;
-}
-
-interface IndicatorProps extends BaseUIComponentProps<
-  'span',
-  CheckableItemState & { transitionStatus: TransitionStatus }
-> {
-  keepMounted?: boolean | undefined;
-}
-
+/**
+ * Renders the indicator of a checkbox or radio item, keeping it mounted until its exit
+ * transition finishes.
+ */
 export function useMenuItemIndicator(
-  componentProps: IndicatorProps,
+  componentProps: MenuItemIndicatorProps,
   forwardedRef: React.ForwardedRef<HTMLSpanElement>,
-  { checked, disabled, highlighted }: CheckableItemState,
+  item: Omit<MenuItemIndicatorState, 'transitionStatus'>,
 ) {
-  const { render, className, style, keepMounted, ...elementProps } = componentProps;
+  const { render, className, style, keepMounted = false, ...elementProps } = componentProps;
+  const { checked, disabled, highlighted } = item;
+
   const indicatorRef = React.useRef<HTMLSpanElement | null>(null);
+
   const { transitionStatus, mounted, setMounted } = useTransitionStatus(checked);
 
   useOpenChangeComplete({
@@ -44,7 +39,21 @@ export function useMenuItemIndicator(
     state: { checked, disabled, highlighted, transitionStatus },
     ref: [forwardedRef, indicatorRef],
     stateAttributesMapping: itemMapping,
-    props: { 'aria-hidden': true, ...elementProps },
+    props: {
+      'aria-hidden': true,
+      ...elementProps,
+    },
     enabled: keepMounted || mounted,
   });
+}
+
+interface MenuItemIndicatorState {
+  checked: boolean;
+  disabled: boolean;
+  highlighted: boolean;
+  transitionStatus: TransitionStatus;
+}
+
+interface MenuItemIndicatorProps extends BaseUIComponentProps<'span', MenuItemIndicatorState> {
+  keepMounted?: boolean | undefined;
 }
