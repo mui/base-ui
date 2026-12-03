@@ -3,7 +3,8 @@ import * as React from 'react';
 import { serializeValue } from './serializeValue';
 
 type ItemRecord = Record<string, React.ReactNode>;
-type ItemsInput = ItemRecord | ReadonlyArray<LabeledItem> | ReadonlyArray<Group<any>> | undefined;
+type ItemArray = ReadonlyArray<LabeledItem> | ReadonlyArray<Group<any>>;
+type ItemsInput = ItemRecord | ItemArray | undefined;
 
 interface LabeledItem {
   value: any;
@@ -35,6 +36,27 @@ export function flattenLeafItems<Item>(
     : (items as readonly Item[]);
 }
 
+function findLabeledItem(
+  items: ItemArray,
+  predicate: (item: LabeledItem) => boolean,
+): LabeledItem | undefined {
+  if (isGroupedItems(items)) {
+    for (const group of items) {
+      const item = group.items.find(predicate);
+      if (item !== undefined) {
+        return item;
+      }
+    }
+    return undefined;
+  }
+
+  return items.find(predicate);
+}
+
+function isLabeledNullItem(item: LabeledItem) {
+  return item != null && item.value == null && item.label != null;
+}
+
 /**
  * Checks if the items array contains an item with a null value that has a non-null label.
  */
@@ -43,26 +65,7 @@ export function hasNullItemLabel(items: ItemsInput): boolean {
     return items != null && 'null' in items;
   }
 
-  const arrayItems = items as ReadonlyArray<LabeledItem> | ReadonlyArray<Group<any>>;
-
-  if (isGroupedItems(arrayItems)) {
-    for (const group of arrayItems) {
-      for (const item of group.items) {
-        if (item && item.value == null && item.label != null) {
-          return true;
-        }
-      }
-    }
-    return false;
-  }
-
-  for (const item of arrayItems) {
-    if (item && item.value == null && item.label != null) {
-      return true;
-    }
-  }
-
-  return false;
+  return findLabeledItem(items, isLabeledNullItem) != null;
 }
 
 export function stringifyAsLabel(item: any, itemToStringLabel?: (item: any) => string) {
@@ -95,49 +98,27 @@ export function resolveSelectedLabel(
   items: ItemsInput,
   itemToStringLabel?: (item: any) => string,
 ): React.ReactNode {
-  function fallback() {
-    return stringifyAsLabel(value, itemToStringLabel);
-  }
-
   if (itemToStringLabel && value != null) {
     return itemToStringLabel(value);
   }
 
   // Custom object with explicit label takes precedence
-  if (value && typeof value === 'object' && 'label' in value && value.label != null) {
+  const isObjectValue = value != null && typeof value === 'object';
+  if (isObjectValue && 'label' in value && value.label != null) {
     return value.label;
   }
 
-  // Items provided as plain record map
-  if (items && !Array.isArray(items)) {
-    const label = Object.hasOwn(items, value) ? (items as any)[value] : undefined;
-    return label ?? fallback();
+  let label: React.ReactNode;
+  if (Array.isArray(items)) {
+    if (!isObjectValue || 'value' in value) {
+      const itemValue = isObjectValue ? value.value : value;
+      label = findLabeledItem(items, (item) => item != null && item.value === itemValue)?.label;
+    }
+  } else if (items && Object.hasOwn(items, value)) {
+    label = (items as ItemRecord)[value];
   }
 
-  // Items provided as array (flat or grouped)
-  if (items) {
-    const flatItems = flattenLeafItems<LabeledItem>(
-      items as ReadonlyArray<LabeledItem> | ReadonlyArray<Group<any>>,
-    );
-
-    if (value == null || typeof value !== 'object') {
-      const match = flatItems.find((item) => item.value === value);
-      if (match && match.label != null) {
-        return match.label;
-      }
-      return fallback();
-    }
-
-    // Object without explicit label: try matching by its `value` property
-    if ('value' in value) {
-      const match = flatItems.find((item) => item && item.value === value.value);
-      if (match && match.label != null) {
-        return match.label;
-      }
-    }
-  }
-
-  return fallback();
+  return label ?? stringifyAsLabel(value, itemToStringLabel);
 }
 
 export function resolveMultipleLabels(
