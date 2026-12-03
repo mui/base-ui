@@ -1,7 +1,6 @@
 'use client';
 import * as React from 'react';
 import { fastComponentRef } from '@base-ui/utils/fastHooks';
-import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { warn } from '@base-ui/utils/warn';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
@@ -23,7 +22,7 @@ export const TreeAction = fastComponentRef(function TreeAction(
   componentProps: TreeAction.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { className, controlKeys, render, style, ...elementProps } = componentProps;
+  const { className, render, style, ...elementProps } = componentProps;
 
   const store = useTreeRootContext();
   assertActionProvider(store, 'Action');
@@ -45,11 +44,10 @@ export const TreeAction = fastComponentRef(function TreeAction(
     }
   }
 
-  const getKeys = useStableCallback(() => controlKeys);
   const registerRef = React.useCallback(
     (element: HTMLDivElement | null) =>
-      element == null ? undefined : grid.registerCell(itemId, element, 'control', getKeys),
-    [grid, itemId, getKeys],
+      element == null ? undefined : grid.registerCell(itemId, element, 'control'),
+    [grid, itemId],
   );
 
   const state: TreeAction.State = { disabled };
@@ -67,32 +65,6 @@ export const TreeAction = fastComponentRef(function TreeAction(
   return element;
 });
 
-/**
- * Which keys a control inside a tree item handles itself.
- * Keys assigned to `tree` navigate the item and the tree instead.
- */
-export interface TreeActionKeys {
-  /**
-   * Left and Right arrows. With `tree`, they move to the previous or next cell,
-   * and back to the item from the first one. In a text input, they move the
-   * caret until it reaches the start or end of the text.
-   */
-  horizontal?: 'control' | 'tree' | undefined;
-  /**
-   * Up and Down arrows. With `tree`, they move to the same cell of the previous or next item.
-   */
-  vertical?: 'control' | 'tree' | undefined;
-  /**
-   * Home and End. With `tree`, they move to the first or last cell of the item, and
-   * Ctrl+Home and Ctrl+End to the same cell of the first or last item.
-   */
-  homeEnd?: 'control' | 'tree' | undefined;
-  /**
-   * Escape. With `tree`, it moves focus back to the item.
-   */
-  escape?: 'control' | 'tree' | undefined;
-}
-
 export interface TreeActionState {
   /**
    * Whether the control's item or the tree is disabled.
@@ -101,20 +73,9 @@ export interface TreeActionState {
   disabled: boolean;
 }
 
-export interface TreeActionProps extends BaseUIComponentProps<'div', TreeActionState> {
-  /**
-   * Which keys the control handles itself instead of the tree.
-   * By default, a text input keeps its caret keys, and the Up and Down arrows unless it's
-   * a single-line field. A popup trigger, such as a menu or select trigger, keeps the
-   * Up and Down arrows. A select, an editable element, or a widget that uses the arrow
-   * keys, such as a slider or a radio group, keeps every key. Other controls, such as
-   * buttons, links, checkboxes, and switches, leave the arrows, Home, End, and Escape to the tree.
-   */
-  controlKeys?: TreeActionKeys | undefined;
-}
+export interface TreeActionProps extends BaseUIComponentProps<'div', TreeActionState> {}
 
 export namespace TreeAction {
   export type State = TreeActionState;
   export type Props = TreeActionProps;
-  export type Keys = TreeActionKeys;
 }

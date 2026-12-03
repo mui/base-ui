@@ -1,8 +1,33 @@
-import type { TreeActionKeys } from '../../action/TreeAction';
 import { getComposedParentElement } from '../../../utils/popups/focus/tabbable';
 
+/**
+ * Which keys a control inside a tree item handles itself.
+ * Keys assigned to `tree` navigate the item and the tree instead.
+ */
+export interface ControlKeys {
+  /**
+   * Left and Right arrows. With `tree`, they move to the previous or next cell,
+   * and back to the item from the first one. In a text input, they move the
+   * caret until it reaches the start or end of the text.
+   */
+  horizontal?: 'control' | 'tree' | undefined;
+  /**
+   * Up and Down arrows. With `tree`, they move to the same cell of the previous or next item.
+   */
+  vertical?: 'control' | 'tree' | undefined;
+  /**
+   * Home and End. With `tree`, they move to the first or last cell of the item, and
+   * Ctrl+Home and Ctrl+End to the same cell of the first or last item.
+   */
+  homeEnd?: 'control' | 'tree' | undefined;
+  /**
+   * Escape. With `tree`, it moves focus back to the item.
+   */
+  escape?: 'control' | 'tree' | undefined;
+}
+
 /** The tree handles every navigation key: the control only acts on Enter and Space. */
-export const ACTION_CONTROL_KEYS: Required<TreeActionKeys> = {
+export const ACTION_CONTROL_KEYS: Required<ControlKeys> = {
   horizontal: 'tree',
   vertical: 'tree',
   homeEnd: 'tree',
@@ -10,7 +35,7 @@ export const ACTION_CONTROL_KEYS: Required<TreeActionKeys> = {
 };
 
 /** The control handles every navigation key, as a widget that uses them does. */
-export const WIDGET_CONTROL_KEYS: Required<TreeActionKeys> = {
+export const WIDGET_CONTROL_KEYS: Required<ControlKeys> = {
   horizontal: 'control',
   vertical: 'control',
   homeEnd: 'control',
@@ -18,7 +43,7 @@ export const WIDGET_CONTROL_KEYS: Required<TreeActionKeys> = {
 };
 
 // Popup triggers such as `<Select.Trigger>` and `<Menu.Trigger>` open with the vertical arrows.
-const POPUP_TRIGGER_CONTROL_KEYS: Required<TreeActionKeys> = {
+const POPUP_TRIGGER_CONTROL_KEYS: Required<ControlKeys> = {
   ...ACTION_CONTROL_KEYS,
   vertical: 'control',
 };
@@ -64,9 +89,7 @@ function hasArrowPopup(element: Element): boolean {
   return popup != null && popup !== 'false' && popup !== 'dialog';
 }
 
-function getTextFieldKeys(
-  element: HTMLInputElement | HTMLTextAreaElement,
-): Required<TreeActionKeys> {
+function getTextFieldKeys(element: HTMLInputElement | HTMLTextAreaElement): Required<ControlKeys> {
   const isInput = element.localName === 'input';
   const type = isInput ? element.type : 'textarea';
   // A `list` attribute attaches native suggestions, which the vertical arrows browse, as do
@@ -92,10 +115,7 @@ function getTextFieldKeys(
  * the element's current attributes, such as the value of a search field.
  * `container` bounds the search for a composite widget around the control.
  */
-export function getDefaultControlKeys(
-  element: Element,
-  container: Element,
-): Required<TreeActionKeys> {
+export function getDefaultControlKeys(element: Element, container: Element): Required<ControlKeys> {
   const name = element.localName;
   if (name === 'input') {
     const input = element as HTMLInputElement;

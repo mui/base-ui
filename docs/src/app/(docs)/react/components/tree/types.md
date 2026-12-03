@@ -447,12 +447,11 @@ Renders a `<div>` element with `role="gridcell"`.
 
 **Action Props:**
 
-| Prop        | Type                                                                                      | Default | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| :---------- | :---------------------------------------------------------------------------------------- | :------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| controlKeys | `Tree.Action.Keys`                                                                        | -       | Which keys the control handles itself instead of the tree.&#xA;By default, a text input keeps its caret keys, and the Up and Down arrows unless it's&#xA;a single-line field. A popup trigger, such as a menu or select trigger, keeps the&#xA;Up and Down arrows. A select, an editable element, or a widget that uses the arrow&#xA;keys, such as a slider or a radio group, keeps every key. Other controls, such as&#xA;buttons, links, checkboxes, and switches, leave the arrows, Home, End, and Escape to the tree. |
-| className   | `string \| ((state: Tree.Action.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| style       | `React.CSSProperties \| ((state: Tree.Action.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                                                                                                                                                                                                                                                                                                                                                |
-| render      | `ReactElement \| ((props: HTMLProps, state: Tree.Action.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render.                                                                                                                                                                                                                                                                                                                              |
+| Prop      | Type                                                                                      | Default | Description                                                                                                                                                                                   |
+| :-------- | :---------------------------------------------------------------------------------------- | :------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| className | `string \| ((state: Tree.Action.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                      |
+| style     | `React.CSSProperties \| ((state: Tree.Action.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
+| render    | `ReactElement \| ((props: HTMLProps, state: Tree.Action.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
 
 **Action Data Attributes:**
 
@@ -473,28 +472,6 @@ type TreeActionState = {
    * The control inside doesn't receive it, so disable it from the state if needed.
    */
   disabled: boolean;
-};
-```
-
-### Action.Keys
-
-```typescript
-type TreeActionKeys = {
-  /**
-   * Left and Right arrows. With `tree`, they move to the previous or next cell,
-   * and back to the item from the first one. In a text input, they move the
-   * caret until it reaches the start or end of the text.
-   */
-  horizontal?: 'control' | 'tree';
-  /** Up and Down arrows. With `tree`, they move to the same cell of the previous or next item. */
-  vertical?: 'control' | 'tree';
-  /**
-   * Home and End. With `tree`, they move to the first or last cell of the item, and
-   * Ctrl+Home and Ctrl+End to the same cell of the first or last item.
-   */
-  homeEnd?: 'control' | 'tree';
-  /** Escape. With `tree`, it moves focus back to the item. */
-  escape?: 'control' | 'tree';
 };
 ```
 
@@ -1648,13 +1625,13 @@ declare namespace TreeListDataAttributes {
 - `Tree.Status`: `Tree.Status`, `Tree.Status.State`, `Tree.Status.Props`, `Tree.Status.Change`, `Tree.Status.FilterChange`, `Tree.Status.SelectionChange`
 - `Tree.ItemIndentGuide`: `Tree.ItemIndentGuide`, `Tree.ItemIndentGuide.State`, `Tree.ItemIndentGuide.Props`
 - `Tree.ActionProvider`: `Tree.ActionProvider`, `Tree.ActionProvider.State`, `Tree.ActionProvider.Props`
-- `Tree.Action`: `Tree.Action`, `Tree.Action.State`, `Tree.Action.Props`, `Tree.Action.Keys`
+- `Tree.Action`: `Tree.Action`, `Tree.Action.State`, `Tree.Action.Props`
 - `Tree.LinkAction`: `Tree.LinkAction`, `Tree.LinkAction.State`, `Tree.LinkAction.Props`
 - `Tree.FilterProvider`: `Tree.FilterProvider`, `Tree.FilterProvider.State`, `Tree.FilterProvider.Props`, `Tree.FilterProvider.ChangeEventReason`, `Tree.FilterProvider.ChangeEventDetails`
 - `Tree.Input`: `Tree.Input`, `Tree.Input.State`, `Tree.Input.Props`
 - `Tree.Clear`: `Tree.Clear`, `Tree.Clear.State`, `Tree.Clear.Props`
 - `Tree.useFilter`
-- `Default`: `Tree.Filter`, `Tree.FilterOptions`, `Tree.CreateItemsOptions`, `Tree.ItemGroup`, `Tree.DefaultItem`, `Tree.ItemId`, `Tree.CheckboxSelectionPropagation`, `Tree.FilterMode`, `Tree.ItemPosition`, `Tree.ItemDestination`, `Tree.ItemTransaction`, `Tree.ItemChange`, `TreeItemDataAttributes`, `TreeCheckboxDataAttributes`, `TreeCheckboxIndicatorDataAttributes`, `TreeItemExpansionTriggerDataAttributes`, `TreeItemGroupIndicatorDataAttributes`, `TreeGroupTransitionDataAttributes`, `TreeItemIndentGuideDataAttributes`, `TreeInputDataAttributes`, `TreeClearDataAttributes`, `TreeListDataAttributes`, `TreeItemCssVariables`, `TreeGroupTransitionCssVariables`, `TreeItemIndentGuideCssVariables`, `TreeActionDataAttributes`, `TreeLinkActionDataAttributes`, `TreeFilter`, `TreeFilterOptions`, `CreateTreeItemsOptions`, `TreeItemCollection`, `TreeItemGroup`, `TreeItemId`, `TreeFilterMode`, `TreeFilterFunction`, `TreeDefaultItem`, `TreeCheckboxSelectionPropagation`, `TreeRootActions`, `TreeRootExpansionChangeEventReason`, `TreeRootExpansionChangeEventDetails`, `TreeRootSelectionChangeEventReason`, `TreeRootSelectionChangeEventDetails`, `TreeRootHighlightEventReason`, `TreeRootHighlightEventDetails`, `TreeRootItemsChangeEventReason`, `TreeRootItemsChangeEventDetails`, `TreeItemChange`, `TreeItemDestination`, `TreeItemPosition`, `TreeItemTransaction`, `TreeRootState`, `TreeRootItems`, `TreeRootProps`, `TreeLabelState`, `TreeLabelProps`, `TreeItemState`, `TreeItemProps`, `TreeSummaryState`, `TreeSummaryProps`, `TreeCheckboxState`, `TreeCheckboxProps`, `TreeCheckboxIndicatorState`, `TreeCheckboxIndicatorProps`, `TreeItemExpansionTriggerState`, `TreeItemExpansionTriggerProps`, `TreeItemGroupIndicatorState`, `TreeItemGroupIndicatorProps`, `TreeListState`, `TreeListProps`, `TreeGroupState`, `TreeGroupProps`, `TreeGroupLabelState`, `TreeGroupLabelProps`, `TreeGroupTransitionState`, `TreeGroupTransitionProps`, `TreeEmptyState`, `TreeEmptyProps`, `TreeStatusFilterChange`, `TreeStatusSelectionChange`, `TreeStatusChange`, `TreeStatusState`, `TreeStatusProps`, `TreeItemIndentGuideState`, `TreeItemIndentGuideProps`, `TreeFilterProviderProps`, `TreeFilterProviderChangeEventReason`, `TreeFilterProviderChangeEventDetails`, `TreeFilterProviderState`, `TreeInputState`, `TreeInputProps`, `TreeClearState`, `TreeClearProps`, `TreeActionProviderProps`, `TreeActionProviderState`, `TreeActionKeys`, `TreeActionState`, `TreeActionProps`, `TreeLinkActionState`, `TreeLinkActionProps`
+- `Default`: `Tree.Filter`, `Tree.FilterOptions`, `Tree.CreateItemsOptions`, `Tree.ItemGroup`, `Tree.DefaultItem`, `Tree.ItemId`, `Tree.CheckboxSelectionPropagation`, `Tree.FilterMode`, `Tree.ItemPosition`, `Tree.ItemDestination`, `Tree.ItemTransaction`, `Tree.ItemChange`, `TreeItemDataAttributes`, `TreeCheckboxDataAttributes`, `TreeCheckboxIndicatorDataAttributes`, `TreeItemExpansionTriggerDataAttributes`, `TreeItemGroupIndicatorDataAttributes`, `TreeGroupTransitionDataAttributes`, `TreeItemIndentGuideDataAttributes`, `TreeInputDataAttributes`, `TreeClearDataAttributes`, `TreeListDataAttributes`, `TreeItemCssVariables`, `TreeGroupTransitionCssVariables`, `TreeItemIndentGuideCssVariables`, `TreeActionDataAttributes`, `TreeLinkActionDataAttributes`, `TreeFilter`, `TreeFilterOptions`, `CreateTreeItemsOptions`, `TreeItemCollection`, `TreeItemGroup`, `TreeItemId`, `TreeFilterMode`, `TreeFilterFunction`, `TreeDefaultItem`, `TreeCheckboxSelectionPropagation`, `TreeRootActions`, `TreeRootExpansionChangeEventReason`, `TreeRootExpansionChangeEventDetails`, `TreeRootSelectionChangeEventReason`, `TreeRootSelectionChangeEventDetails`, `TreeRootHighlightEventReason`, `TreeRootHighlightEventDetails`, `TreeRootItemsChangeEventReason`, `TreeRootItemsChangeEventDetails`, `TreeItemChange`, `TreeItemDestination`, `TreeItemPosition`, `TreeItemTransaction`, `TreeRootState`, `TreeRootItems`, `TreeRootProps`, `TreeLabelState`, `TreeLabelProps`, `TreeItemState`, `TreeItemProps`, `TreeSummaryState`, `TreeSummaryProps`, `TreeCheckboxState`, `TreeCheckboxProps`, `TreeCheckboxIndicatorState`, `TreeCheckboxIndicatorProps`, `TreeItemExpansionTriggerState`, `TreeItemExpansionTriggerProps`, `TreeItemGroupIndicatorState`, `TreeItemGroupIndicatorProps`, `TreeListState`, `TreeListProps`, `TreeGroupState`, `TreeGroupProps`, `TreeGroupLabelState`, `TreeGroupLabelProps`, `TreeGroupTransitionState`, `TreeGroupTransitionProps`, `TreeEmptyState`, `TreeEmptyProps`, `TreeStatusFilterChange`, `TreeStatusSelectionChange`, `TreeStatusChange`, `TreeStatusState`, `TreeStatusProps`, `TreeItemIndentGuideState`, `TreeItemIndentGuideProps`, `TreeFilterProviderProps`, `TreeFilterProviderChangeEventReason`, `TreeFilterProviderChangeEventDetails`, `TreeFilterProviderState`, `TreeInputState`, `TreeInputProps`, `TreeClearState`, `TreeClearProps`, `TreeActionProviderProps`, `TreeActionProviderState`, `TreeActionState`, `TreeActionProps`, `TreeLinkActionState`, `TreeLinkActionProps`
 - `Tree.useVisibleItems`
 - `Tree.createItems`
 - `Tree.ItemCollection`
@@ -1711,7 +1688,6 @@ Maps `Canonical`: `Alias` — Use Canonical when its namespace is already import
 - `Tree.ActionProvider.Props`: `TreeActionProviderProps`
 - `Tree.Action.State`: `TreeActionState`
 - `Tree.Action.Props`: `TreeActionProps`
-- `Tree.Action.Keys`: `TreeActionKeys`
 - `Tree.LinkAction.State`: `TreeLinkActionState`
 - `Tree.LinkAction.Props`: `TreeLinkActionProps`
 - `Tree.FilterProvider.State`: `TreeFilterProviderState`

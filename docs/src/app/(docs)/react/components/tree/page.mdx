@@ -215,16 +215,6 @@ Controls keep the keys they use:
 - A select, an editable element, and a widget that uses the arrow keys, such as a slider or a radio group, keep every key.
 - Other controls, such as buttons, links, checkboxes, and switches, leave the arrows, <kbd>Home</kbd>, <kbd>End</kbd>, and <kbd>Esc</kbd> to the tree.
 
-Use the `controlKeys` prop of `<Tree.Action>` to change which keys its control keeps. For example, a custom rating widget that only uses the left and right arrows:
-
-```tsx title="Custom control"
-<Tree.Action
-  controlKeys={{ horizontal: 'control', vertical: 'tree', homeEnd: 'tree', escape: 'tree' }}
->
-  <RatingInput />
-</Tree.Action>
-```
-
 The control is the first element of the cell that can take focus and is in the tab order. Its other elements, such as the inner buttons of a combobox, keep their own keys. Leave the controls of every item in the tab order: <kbd>Tab</kbd> only walks those of the focused item. A control that leaves the tab order with `tabIndex={-1}` stays out of it, and the arrow keys still reach it.
 
 ## Examples
@@ -556,7 +546,7 @@ In a cell, for the keys its control doesn't keep:
 - <kbd>Space</kbd> and <kbd>Enter</kbd> act on the item from the summary, or from a cell whose
   control can't take focus. <kbd>Space</kbd> follows a link, as <kbd>Enter</kbd> does.
 
-Typed characters, and <kbd>Space</kbd> and <kbd>Enter</kbd> on a control, always belong to the control. To choose which of the other keys it keeps, see [Control keys](#control-keys). In right-to-left layouts, <kbd>Arrow Right</kbd> and <kbd>Arrow Left</kbd> swap.
+Typed characters, and <kbd>Space</kbd> and <kbd>Enter</kbd> on a control, always belong to the control. For the other keys it keeps, see [Control keys](#control-keys). In right-to-left layouts, <kbd>Arrow Right</kbd> and <kbd>Arrow Left</kbd> swap.
 
 ## API reference
 

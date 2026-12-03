@@ -454,53 +454,6 @@ describe('<Tree.Action />', () => {
     });
   });
 
-  describe('prop: controlKeys', () => {
-    it('hands key groups of a widget to the tree', async () => {
-      await render(
-        <SingleRowTree>
-          <Tree.Action controlKeys={{ vertical: 'tree', escape: 'tree' }}>
-            <span
-              role="slider"
-              tabIndex={0}
-              aria-valuenow={1}
-              aria-label="Level"
-              data-testid="slider"
-            />
-          </Tree.Action>
-        </SingleRowTree>,
-      );
-
-      const slider = screen.getByTestId('slider');
-      act(() => slider.focus());
-      expect(fireEvent.keyDown(slider, { key: 'ArrowRight' })).toBe(true);
-      press(slider, 'Escape');
-      expect(screen.getByTestId('row-documents')).toHaveFocus();
-
-      act(() => slider.focus());
-      press(slider, 'ArrowDown');
-      expect(screen.getByTestId('row-music')).toHaveFocus();
-    });
-
-    it('lets a button keep key groups the tree would handle', async () => {
-      await render(
-        <SingleRowTree>
-          <Tree.Action controlKeys={{ horizontal: 'control' }}>
-            <button type="button" data-testid="action">
-              Rating
-            </button>
-          </Tree.Action>
-        </SingleRowTree>,
-      );
-
-      const action = screen.getByTestId('action');
-      act(() => action.focus());
-      expect(fireEvent.keyDown(action, { key: 'ArrowLeft' })).toBe(true);
-      expect(action).toHaveFocus();
-      press(action, 'Escape');
-      expect(screen.getByTestId('row-documents')).toHaveFocus();
-    });
-  });
-
   it.each([
     { name: 'can be focused', rowFocusable: true },
     { name: 'cannot be focused', rowFocusable: false },

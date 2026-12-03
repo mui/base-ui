@@ -26,7 +26,6 @@ import {
   isTabbableRadio,
   tabbable,
 } from '../../../utils/popups/focus/tabbable';
-import type { TreeActionKeys } from '../../action/TreeAction';
 import { getCellKeyIntent, isCellKey } from '../utils/getCellKeyIntent';
 import { getDefaultControlKeys } from '../utils/getDefaultControlKeys';
 import { TreeGridFocusGuards } from '../TreeGridFocusGuards';
@@ -36,8 +35,6 @@ interface Cell {
   itemId: TreeItemId;
   element: HTMLElement;
   kind: 'summary' | 'control';
-  /** The `controlKeys` of a `Tree.Action`, which override the keys its control keeps by default. */
-  getKeys: (() => TreeActionKeys | undefined) | undefined;
 }
 
 /** A place the arrows stop at in a row: at most one per cell. */
@@ -148,9 +145,8 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
     itemId: TreeItemId,
     element: HTMLElement,
     kind: Cell['kind'],
-    getKeys?: () => TreeActionKeys | undefined,
   ): (() => void) => {
-    const cell: Cell = { itemId, element, kind, getKeys };
+    const cell: Cell = { itemId, element, kind };
     const key = getItemIdKey(itemId);
     const itemCells = addToRegistry(this.cells, key, cell);
     this.cellsByElement.set(element, cell);
@@ -669,7 +665,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
       isRtl: state.direction === 'rtl',
       focus,
       disabledFocusable,
-      keys: available ? getControlKeys(element, cell) : EMPTY_OBJECT,
+      keys: available ? getDefaultControlKeys(element, cell.element) : EMPTY_OBJECT,
       keepsCaret:
         available &&
         (event.key === 'ArrowLeft' || event.key === 'ArrowRight') &&
@@ -890,20 +886,6 @@ function getAdjacentTabbable(
 /** Whether Tab reaches `element`, among the other `elements` of its cell. */
 function isInTabOrder(element: HTMLElement, elements: HTMLElement[]): boolean {
   return getTabIndex(element) >= 0 && isTabbableRadio(element, elements);
-}
-
-/** The keys the control keeps: its `controlKeys`, over the defaults for what it is. */
-function getControlKeys(element: HTMLElement, cell: Cell): Required<TreeActionKeys> {
-  const defaults = getDefaultControlKeys(element, cell.element);
-  const keys = cell.getKeys?.();
-  return keys == null
-    ? defaults
-    : {
-        horizontal: keys.horizontal ?? defaults.horizontal,
-        vertical: keys.vertical ?? defaults.vertical,
-        homeEnd: keys.homeEnd ?? defaults.homeEnd,
-        escape: keys.escape ?? defaults.escape,
-      };
 }
 
 /**
