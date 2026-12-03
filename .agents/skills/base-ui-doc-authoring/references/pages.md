@@ -86,6 +86,7 @@ Every section except Anatomy and API reference is optional. Add the preview note
 
 - Bullets shaped `- **Label**: One or two sentences.`, with the colon outside the bold.
 - They cover when to pick this component over a sibling, accessibility obligations that fall on the developer, and gotchas. They don't list features.
+- A guideline holds for every example on the page. Before writing "one", "always" or "never", check that no example does otherwise.
 - Labels are short directives: "Prefer Select for forms", "Avoid for site navigation", "Provide an accessible name".
 - When sending readers to a sibling, say what they'd lose with this component, and link the sibling by name.
 - Accessibility guidance lives here. There's no separate Accessibility section. Explain a trade-off in plain words with what to do; labels such as "progressive enhancement" read as excuses.
@@ -136,7 +137,7 @@ A concept that every example relies on gets its own h2 between Anatomy and Examp
 
 ## Keyboard interactions
 
-Pages are gaining this section. Copy the Listbox page's format.
+New components get this section, in the Listbox page's format. Existing pages get it in the library-wide rollout, not one by one.
 
 - `## Keyboard interactions` after Examples, before API reference.
 - Group keys by mode with a short lead line ending in a colon: "In every selection mode:", "With `multiple="opt-in"`, the selection follows focus:", "In `<Tree.Input>`:". A sub-case of the whole component, such as items with controls, can be an h3.
