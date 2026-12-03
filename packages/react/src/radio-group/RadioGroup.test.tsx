@@ -1159,6 +1159,69 @@ describe('<RadioGroup />', () => {
       expect(screen.getByTestId('b')).toHaveAttribute('tabindex', '0');
     });
 
+    it.each([
+      {
+        name: 'unhidden',
+        renderChecked: (blocked: boolean) => (
+          <Radio.Root
+            value="b"
+            hidden={blocked}
+            nativeButton
+            render={<button type="button" />}
+            data-testid="b"
+          />
+        ),
+      },
+      {
+        name: 'enabled through its fieldset',
+        renderChecked: (blocked: boolean) => (
+          <fieldset disabled={blocked}>
+            <Radio.Root value="b" nativeButton render={<button type="button" />} data-testid="b" />
+          </fieldset>
+        ),
+      },
+    ])('moves the tab stop to the checked radio when it is $name', async ({ renderChecked }) => {
+      function Group({ blocked }: { blocked: boolean }) {
+        return (
+          <RadioGroup value="b">
+            <Radio.Root value="a" data-testid="a" />
+            {renderChecked(blocked)}
+          </RadioGroup>
+        );
+      }
+
+      const { setProps } = await render(<Group blocked />);
+
+      expect(screen.getByTestId('a')).toHaveAttribute('tabindex', '0');
+
+      await setProps({ blocked: false });
+
+      expect(screen.getByTestId('a')).toHaveAttribute('tabindex', '-1');
+      expect(screen.getByTestId('b')).toHaveAttribute('tabindex', '0');
+    });
+
+    it('keeps arrow keys relative to a radio focused through its input', async () => {
+      const inputRef = React.createRef<HTMLInputElement>();
+      const { user } = await render(
+        <RadioGroup defaultValue="a">
+          <Radio.Root value="a" data-testid="a" />
+          <Radio.Root value="b" inputRef={inputRef} data-testid="b" />
+          <Radio.Root value="c" data-testid="c" />
+        </RadioGroup>,
+      );
+
+      await act(async () => {
+        inputRef.current?.focus();
+      });
+
+      expect(screen.getByTestId('b')).toHaveFocus();
+      expect(getTabStops()).toEqual(['b']);
+
+      await user.keyboard('{ArrowDown}');
+
+      expect(screen.getByTestId('c')).toHaveFocus();
+    });
+
     it('keeps the tab stop on the focused radio while roving in a read-only group', async () => {
       const { user } = await render(<App value="a" readOnly />);
 

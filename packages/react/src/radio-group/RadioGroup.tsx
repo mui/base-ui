@@ -81,6 +81,18 @@ export const RadioGroup = React.forwardRef(function RadioGroup<Value>(
   const [touched, setTouched] = React.useState(false);
   const [itemMap, setItemMap] = React.useState<RadioGroupItemMap>(() => new Map());
   const [focusedElement, setFocusedElement] = React.useState<EventTarget | null>(null);
+  const [tabStop, setTabStop] = React.useState(0);
+
+  // Whether a radio can take focus is read from the DOM, which also covers hidden radios and
+  // ones disabled by an ancestor. Run after every commit so those changes are reflected even
+  // when no dependency changed.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useIsoLayoutEffect(() => {
+    const nextTabStop = getTabStop(itemMap, focusedElement, checkedValue);
+    if (nextTabStop !== tabStop) {
+      setTabStop(nextTabStop);
+    }
+  });
 
   const setCheckedValue = useStableCallback(
     (value: Value, eventDetails: RadioGroup.ChangeEventDetails) => {
@@ -230,7 +242,9 @@ export const RadioGroup = React.forwardRef(function RadioGroup<Value>(
     'aria-disabled': disabled || undefined,
     'aria-readonly': readOnly || undefined,
     'aria-labelledby': ariaLabelledby,
-    onFocus(event) {
+    // A hidden input forwards focus to its radio from its own focus handler. Capturing records
+    // the input first, so the radio it forwards to is the one that sticks.
+    onFocusCapture(event) {
       setFocusedElement(getTarget(event.nativeEvent));
     },
     onBlur(event) {
@@ -266,16 +280,8 @@ export const RadioGroup = React.forwardRef(function RadioGroup<Value>(
         ]}
         refs={[forwardedRef]}
         stateAttributesMapping={fieldValidityMapping}
-        highlightedIndex={getTabStop(itemMap, focusedElement, checkedValue)}
-        onMapChange={(map: RadioGroupItemMap) => {
-          // The metadata only republishes the map when a radio's `disabled` prop changes. Whether
-          // a radio can take focus is read from the DOM, which also covers hidden radios and
-          // ones disabled by an ancestor.
-          map.forEach((item, element) => {
-            item.disabled = isListIndexDisabled([element as HTMLElement], 0);
-          });
-          setItemMap(map);
-        }}
+        highlightedIndex={tabStop}
+        onMapChange={setItemMap}
         enableHomeAndEndKeys={false}
         modifierKeys={MODIFIER_KEYS}
       />
@@ -287,6 +293,7 @@ export const RadioGroup = React.forwardRef(function RadioGroup<Value>(
 
 interface RadioGroupItemMetadata {
   value: unknown;
+  // Only republishes the map, and so re-renders the group, when a radio's `disabled` changes.
   disabled: boolean;
 }
 
@@ -306,7 +313,8 @@ function getTabStop(
     const rank =
       element === focusedElement
         ? 4
-        : (item.disabled ? 0 : 2) + (item.value === checkedValue ? 1 : 0);
+        : (isListIndexDisabled([element as HTMLElement], 0) ? 0 : 2) +
+          (item.value === checkedValue ? 1 : 0);
     if (rank > highestRank) {
       highestRank = rank;
       tabStop = item.index;
