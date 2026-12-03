@@ -41,6 +41,7 @@ When a sentence names a prop, it also names the part that takes it: "add the `op
 
 - Every key in `<kbd>`: <kbd>Enter</kbd>, <kbd>Space</kbd>, <kbd>Esc</kbd> (not Escape), <kbd>Tab</kbd>, <kbd>Home</kbd>, <kbd>End</kbd>, <kbd>Arrow Down</kbd>, <kbd>Page Up</kbd>.
 - Combinations with `+` between the keys: <kbd>Shift</kbd>+<kbd>Tab</kbd>.
+- Prettier wraps lines at 100 columns and can break a combination after the `+`, which renders as "Shift+ Tab". After formatting, check that no line ends with `+`, and shorten or split the sentence if one does.
 - Platform modifiers: the Windows and Linux key first, the macOS key in parentheses: `<kbd>Ctrl</kbd>+<kbd>A</kbd> (<kbd>Cmd</kbd>+<kbd>A</kbd> on macOS)`. For several keys: `<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Home</kbd> (<kbd>Cmd</kbd> instead of <kbd>Ctrl</kbd> on macOS)`.
 - Clicks follow the same pattern: "<kbd>Ctrl</kbd>+click (<kbd>Cmd</kbd>+click on macOS)". Ctrl+click on macOS opens the context menu, so the macOS form matters.
 
@@ -65,7 +66,7 @@ Use "Note that" rarely.
 
 Vale (`pnpm valelint`, errors fail CI; `pnpm vale:fix` fixes some automatically):
 
-- Brand names take a non-breaking space (U+00A0) in page prose: "Base UI", "Tailwind CSS", "CSS Modules", "Material UI". Code, code block titles and JSDoc keep a normal space; the docs build converts JSDoc.
+- Brand names take a non-breaking space (U+00A0) in page prose: "Base UI", "Tailwind CSS", "CSS Modules", "Material UI". Code, code block titles and JSDoc keep a normal space; the docs build converts JSDoc. Rewriting a whole file with a write tool turns them into normal spaces, including the `'Base UI'` keyword in `metadata`. Prefer targeted edits, and after a rewrite check that `grep -c $'Base\u00a0UI'` still returns the original count.
 - "for example" and "that is", never "e.g." or "i.e.".
 - US spelling: "labeled", "canceled", "behavior".
 - Casing: API, JavaScript, TypeScript, npm, GitHub.

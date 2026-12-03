@@ -86,7 +86,7 @@ On an existing page, make small fixes directly. Propose restructures first: movi
 | Demo changes                                                 | `pnpm typescript`, `pnpm stylelint`                                          |
 | Shared JSDoc wording (Accordion, DirectionProvider tables)   | `pnpm test:jsdom mdxToMarkdown --no-watch`, then `-u` to update the snapshot |
 
-Code inside MDX fences isn't typechecked or linted, so check snippets against the current API by hand. Then look at the page in `pnpm docs:dev` (port 3005) or the deploy preview, in light and dark mode, and open "View as Markdown" when you changed structure.
+After rewriting a page, check two things the tools don't catch: the non-breaking spaces survived (`grep -c $'Base\u00a0UI'` returns the original count), and prettier didn't split a key combination (no line ends with `+`). Code inside MDX fences isn't typechecked or linted, so check snippets against the current API by hand. Then look at the page in `pnpm docs:dev` (port 3005) or the deploy preview, in light and dark mode, and open "View as Markdown" when you changed structure.
 
 ## Not settled yet
 
