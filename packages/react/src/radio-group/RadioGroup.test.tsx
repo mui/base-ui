@@ -1180,25 +1180,33 @@ describe('<RadioGroup />', () => {
           </fieldset>
         ),
       },
-    ])('moves the tab stop to the checked radio when it is $name', async ({ renderChecked }) => {
-      function Group({ blocked }: { blocked: boolean }) {
-        return (
+    ])(
+      'moves the tab stop to the checked radio when it is $name without the group rendering',
+      async ({ renderChecked }) => {
+        const BlockedContext = React.createContext(true);
+        function Checked() {
+          return renderChecked(React.useContext(BlockedContext));
+        }
+        const group = (
           <RadioGroup value="b">
             <Radio.Root value="a" data-testid="a" />
-            {renderChecked(blocked)}
+            <Checked />
           </RadioGroup>
         );
-      }
+        function Wrapper({ blocked }: { blocked: boolean }) {
+          return <BlockedContext.Provider value={blocked}>{group}</BlockedContext.Provider>;
+        }
 
-      const { setProps } = await render(<Group blocked />);
+        const { setProps } = await render(<Wrapper blocked />);
 
-      expect(screen.getByTestId('a')).toHaveAttribute('tabindex', '0');
+        expect(screen.getByTestId('a')).toHaveAttribute('tabindex', '0');
 
-      await setProps({ blocked: false });
+        await setProps({ blocked: false });
 
-      expect(screen.getByTestId('a')).toHaveAttribute('tabindex', '-1');
-      expect(screen.getByTestId('b')).toHaveAttribute('tabindex', '0');
-    });
+        expect(screen.getByTestId('a')).toHaveAttribute('tabindex', '-1');
+        expect(screen.getByTestId('b')).toHaveAttribute('tabindex', '0');
+      },
+    );
 
     it('keeps arrow keys relative to a radio focused through its input', async () => {
       const inputRef = React.createRef<HTMLInputElement>();
