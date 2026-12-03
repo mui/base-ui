@@ -4,7 +4,8 @@ import { useControlled } from '@base-ui/utils/useControlled';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useMergedRefs } from '@base-ui/utils/useMergedRefs';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
-import { contains, getTarget } from '@base-ui/utils/shadowDom';
+import { activeElement, contains, getTarget } from '@base-ui/utils/shadowDom';
+import { ownerDocument } from '@base-ui/utils/owner';
 import type { BaseUIComponentProps, HTMLProps } from '../internals/types';
 import { useBaseUiId } from '../internals/useBaseUiId';
 import { SHIFT } from '../internals/composite/composite';
@@ -269,7 +270,14 @@ export const RadioGroup = React.forwardRef(function RadioGroup<Value>(
         refs={[forwardedRef]}
         stateAttributesMapping={fieldValidityMapping}
         highlightedIndex={getTabStop(itemMap, focusedElement, checkedValue)}
-        onMapChange={setItemMap}
+        onMapChange={(map: RadioGroupItemMap) => {
+          setItemMap(map);
+          // A radio focused before hydration fires no focus event for the group to record.
+          const element = activeElement(ownerDocument(map.keys().next().value as Element));
+          if (element && map.has(element)) {
+            setFocusedElement(element);
+          }
+        }}
         enableHomeAndEndKeys={false}
         modifierKeys={MODIFIER_KEYS}
       />
@@ -282,12 +290,15 @@ export const RadioGroup = React.forwardRef(function RadioGroup<Value>(
 interface RadioGroupItemMetadata {
   value: unknown;
   disabled: boolean;
+  blocked: boolean;
 }
 
 type RadioGroupItemMap = Map<Node, CompositeMetadata<RadioGroupItemMetadata>>;
 
 // The focused radio holds the tab stop. Otherwise it is the checked radio if enabled, then the
-// first enabled radio, then the checked radio, then the first radio.
+// first enabled radio, then the checked radio, then the first radio. A blocked radio ranks below
+// the other enabled ones but above a disabled one: `blocked` can be stale once an ancestor is
+// shown or enabled without the radio rendering.
 function getTabStop(
   itemMap: RadioGroupItemMap,
   focusedElement: EventTarget | null,
@@ -299,8 +310,8 @@ function getTabStop(
   for (const [element, item] of itemMap) {
     const rank =
       element === focusedElement
-        ? 4
-        : (item.disabled ? 0 : 2) + (item.value === checkedValue ? 1 : 0);
+        ? 6
+        : (item.disabled ? 0 : 4) - (item.blocked ? 2 : 0) + (item.value === checkedValue ? 1 : 0);
     if (rank > highestRank) {
       highestRank = rank;
       tabStop = item.index;

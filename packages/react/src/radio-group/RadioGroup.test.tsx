@@ -12,7 +12,7 @@ import { isJSDOM, createRenderer, describeConformance } from '#test-utils';
 import { act, screen, fireEvent } from '@mui/internal-test-utils';
 
 describe('<RadioGroup />', () => {
-  const { render } = createRenderer();
+  const { render, renderToString } = createRenderer();
 
   describeConformance(<RadioGroup />, () => ({
     refInstanceof: window.HTMLDivElement,
@@ -1208,6 +1208,40 @@ describe('<RadioGroup />', () => {
       },
     );
 
+    it.each([
+      { name: 'hidden', renderAncestor: (blocked: boolean) => <div hidden={blocked} /> },
+      {
+        name: 'inside a disabled fieldset',
+        renderAncestor: (blocked: boolean) => <fieldset disabled={blocked} />,
+      },
+    ])(
+      'skips a disabled checked radio after a group mounted $name is unblocked without the radios rendering',
+      async ({ renderAncestor }) => {
+        const group = (
+          <RadioGroup value="b">
+            <Radio.Root value="a" nativeButton render={<button type="button" />} data-testid="a" />
+            <Radio.Root
+              value="b"
+              disabled
+              nativeButton
+              render={<button type="button" />}
+              data-testid="b"
+            />
+          </RadioGroup>
+        );
+        function Wrapper({ blocked }: { blocked: boolean }) {
+          return React.cloneElement(renderAncestor(blocked), undefined, group);
+        }
+
+        const { setProps } = await render(<Wrapper blocked />);
+
+        await setProps({ blocked: false });
+
+        expect(screen.getByTestId('a')).toHaveAttribute('tabindex', '0');
+        expect(screen.getByTestId('b')).toHaveAttribute('tabindex', '-1');
+      },
+    );
+
     it('keeps arrow keys relative to a radio focused through its input', async () => {
       const inputRef = React.createRef<HTMLInputElement>();
       const { user } = await render(
@@ -1230,6 +1264,25 @@ describe('<RadioGroup />', () => {
       expect(screen.getByTestId('c')).toHaveFocus();
     });
 
+    it('keeps arrow keys relative to a radio focused before hydration', async () => {
+      const { hydrate } = await renderToString(<App value="a" />);
+
+      screen.getByTestId('b').focus();
+
+      const { user } = await hydrate();
+
+      expect(screen.getByTestId('b')).toHaveFocus();
+
+      await user.keyboard('{ArrowDown}');
+
+      expect(screen.getByTestId('c')).toHaveFocus();
+
+      // The hydrated tree unmounts outside `act`, where a browser blurs the focused radio.
+      await act(async () => {
+        screen.getByTestId('c').blur();
+      });
+    });
+
     it('keeps the tab stop on the focused radio while roving in a read-only group', async () => {
       const { user } = await render(<App value="a" readOnly />);
 
@@ -1248,14 +1301,22 @@ describe('<RadioGroup />', () => {
       expect(screen.getByTestId('a')).toHaveAttribute('aria-checked', 'true');
     });
 
-    it('moves the tab stop to the checked radio when the value changes as the radios are reordered', async () => {
-      const { setProps } = await render(<App value="a" />);
+    it('follows the new order when the value changes as the radios are reordered', async () => {
+      const { setProps, user } = await render(<App value="a" />);
 
       expect(getTabStops()).toEqual(['a']);
 
-      await setProps({ value: 'b', radios: ['c', 'b', 'a'] });
+      await setProps({ value: 'b', radios: ['b', 'a', 'c'] });
 
       expect(getTabStops()).toEqual(['b']);
+
+      await act(async () => {
+        screen.getByTestId('b').focus();
+      });
+
+      await user.keyboard('{ArrowDown}');
+
+      expect(screen.getByTestId('a')).toHaveFocus();
     });
 
     it.each([

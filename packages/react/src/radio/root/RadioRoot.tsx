@@ -247,10 +247,7 @@ export const RadioRoot = React.forwardRef(function RadioRoot<Value>(
     }
   });
 
-  const metadata = React.useMemo(
-    () => ({ value, disabled: disabled || blocked }),
-    [value, disabled, blocked],
-  );
+  const metadata = React.useMemo(() => ({ value, disabled, blocked }), [value, disabled, blocked]);
 
   const refs = [forwardedRef, radioRef, buttonRef];
   const props = [
