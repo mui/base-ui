@@ -60,7 +60,7 @@ export const ComboboxInput = React.forwardRef(function ComboboxInput(
     validation,
   } = useFieldRootContext();
   const { labelId: fieldLabelId } = useLabelableContext();
-  const comboboxChipsContext = useComboboxChipsContext();
+  const chipsRef = useComboboxChipsContext();
   const positioning = useComboboxPositionerContext(true);
   const hasPositionerParent = Boolean(positioning);
   const store = useComboboxRootContext();
@@ -145,28 +145,6 @@ export const ComboboxInput = React.forwardRef(function ComboboxInput(
     popupSide,
     listEmpty,
   };
-
-  function handleKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
-    if (!comboboxChipsContext) {
-      return undefined;
-    }
-
-    let nextIndex: number | undefined;
-
-    const renderedChipsCount = comboboxChipsContext.chipsRef.current.length;
-    const [previousChipKey] = getChipNavigationKeys(direction);
-
-    if (
-      event.key === previousChipKey &&
-      (event.currentTarget.selectionStart ?? 0) === 0 &&
-      selectedValue.length > 0
-    ) {
-      event.preventDefault();
-      nextIndex = renderedChipsCount > 0 ? renderedChipsCount - 1 : undefined;
-    }
-
-    return nextIndex;
-  }
 
   const element = useRenderElement('input', componentProps, {
     state,
@@ -365,13 +343,13 @@ export const ComboboxInput = React.forwardRef(function ComboboxInput(
 
           // Handle deletion when the input is empty.
           if (
-            comboboxChipsContext &&
+            chipsRef &&
             event.key === 'Backspace' &&
             input.value === '' &&
             Array.isArray(selectedValue) &&
             selectedValue.length > 0
           ) {
-            const renderedChipsCount = comboboxChipsContext.chipsRef.current.length;
+            const renderedChipsCount = chipsRef.current.length;
             const removalIndex =
               renderedChipsCount > 0 ? renderedChipsCount - 1 : selectedValue.length - 1;
 
@@ -387,10 +365,15 @@ export const ComboboxInput = React.forwardRef(function ComboboxInput(
             return;
           }
 
-          const nextIndex = handleKeyDown(event);
-
-          if (nextIndex !== undefined) {
-            comboboxChipsContext?.chipsRef.current[nextIndex]?.focus();
+          // Move to the last chip from the start of the input.
+          if (
+            chipsRef &&
+            event.key === getChipNavigationKeys(direction)[0] &&
+            (input.selectionStart ?? 0) === 0 &&
+            selectedValue.length > 0
+          ) {
+            event.preventDefault();
+            chipsRef.current[chipsRef.current.length - 1]?.focus();
           }
 
           // event.isComposing

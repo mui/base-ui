@@ -26,7 +26,7 @@ export const ComboboxChip = React.forwardRef(function ComboboxChip(
   const { render, className, style, ...elementProps } = componentProps;
 
   const store = useComboboxRootContext();
-  const { chipsRef } = useComboboxChipsContext()!;
+  const chipsRef = useComboboxChipsContext()!;
   const direction = useDirection();
 
   const disabled = store.useState('disabled');
@@ -41,18 +41,10 @@ export const ComboboxChip = React.forwardRef(function ComboboxChip(
 
     if (event.key === previousChipKey) {
       event.preventDefault();
-      if (index > 0) {
-        nextIndex = index - 1;
-      } else {
-        nextIndex = undefined;
-      }
+      nextIndex = index > 0 ? index - 1 : undefined;
     } else if (event.key === nextChipKey) {
       event.preventDefault();
-      if (index < chipsRef.current.length - 1) {
-        nextIndex = index + 1;
-      } else {
-        nextIndex = undefined;
-      }
+      nextIndex = index < chipsRef.current.length - 1 ? index + 1 : undefined;
     } else if (event.key === 'Backspace' || event.key === 'Delete') {
       nextIndex = getIndexAfterChipRemoval(index, selectedValue.length);
 
@@ -124,16 +116,7 @@ export const ComboboxChip = React.forwardRef(function ComboboxChip(
     ],
   });
 
-  const contextValue: ComboboxChipContext = React.useMemo(
-    () => ({
-      index,
-    }),
-    [index],
-  );
-
-  return (
-    <ComboboxChipContext.Provider value={contextValue}>{element}</ComboboxChipContext.Provider>
-  );
+  return <ComboboxChipContext.Provider value={index}>{element}</ComboboxChipContext.Provider>;
 });
 
 export interface ComboboxChipState {

@@ -114,15 +114,13 @@ function createInitialState<Payload>(
   initialState: Partial<State<Payload>> | undefined,
   defaultPopupId?: string | undefined,
 ): State<Payload> {
-  const state: State<Payload> = {
+  return {
     ...createInitialPopupStoreState<Payload>(defaultPopupId),
     instantType: undefined,
     adaptiveOrigin: undefined,
     closeDelay: CLOSE_DELAY,
     ...initialState,
   };
-
-  return state;
 }
 
 function createInitialContext(): Context {

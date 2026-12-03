@@ -91,8 +91,7 @@ export type SelectStoreContext = ValuePopupContext<SelectRoot.OpenChangeEventDet
 export const selectors = {
   ...valuePopupSelectors,
   items: (state: State) => state.items,
-  hasNullItemLabel: (state: State, enabled: boolean) =>
-    enabled ? hasNullItemLabel(state.items) : false,
+  hasNullItemLabel: (state: State, enabled: boolean) => enabled && hasNullItemLabel(state.items),
   multiple: (state: State) => state.selectionMode === 'multiple',
   highlightItemOnHover: (state: State) => state.highlightItemOnHover,
 
@@ -133,9 +132,7 @@ export const selectors = {
   inputProps: (state: State) => state.inputProps,
   highlightedItemId: (state: State) => state.highlightedItem?.id || undefined,
 
-  isSelectedByFocus: (state: State, index: number) => {
-    return state.selectedIndex === index;
-  },
+  isSelectedByFocus: (state: State, index: number) => state.selectedIndex === index,
 
   itemRoot: (state: State) => state.itemRoot,
 
