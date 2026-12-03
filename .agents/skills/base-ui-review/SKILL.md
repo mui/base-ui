@@ -5,19 +5,21 @@ description: 'Review the current diff for regressions, correctness bugs, tests, 
 
 # Base UI Review
 
-Review current diff. Find **regressions and correctness bugs** first, then
-**cleanup** (reuse / simplification / efficiency). Default effort: `medium`.
+Review current diff. Find **regressions and correctness bugs** first. Also find
+**cleanup** (reuse / simplification / efficiency). Default effort: `medium`. See
+[Effort levels](#effort-levels) for depth and subagent fan-out.
 
 Argument hint: `[low|medium|high|xhigh|max] [--fix] [--comment [inline]] [<target>]`
 
-**Opt-in only**: run when the user asks for it by name (`/base-ui-review`,
-`$base-ui-review`, "the Base UI review skill", or a CI job configured to use
-it). A plain "review my changes" or "review this PR", or wrapping up an
-implementation, is not an invocation.
+This skill is **opt-in only**: run it when the user explicitly asks for it by
+name (`/base-ui-review`, `$base-ui-review`, "the Base UI review skill", or a CI
+job configured to use it). A plain "review my changes" or "review this PR", or
+wrapping up an implementation, is not an invocation — review without this
+workflow unless the user names it.
 
-`low`, `medium` = **precision**. Every finding actionable. `high`, `xhigh`,
-`max` = **recall**. Missed bug ships. Keep uncertain findings when mechanism is
-real; label them clearly.
+`medium` = **precision**. Every finding actionable. `high`, `xhigh`, `max` =
+**recall**. Missed bug ships. Keep uncertain findings when mechanism is real;
+label them clearly.
 
 Recall widens what gets found, not what blocks. At every level a bug blocks only
 when realistic ([realism grade](#realism-grade)) and caused by this diff
@@ -37,33 +39,39 @@ since the fork, and a bug it gained or lost is not this PR's.
 
 ## Effort levels
 
-- **low** — bugs only: runtime-correctness bugs and regressions. Skip Tests,
-  Simplifications, Docs, and test/fixture hunks. No subagents.
+- **low** — bugs only. Flag runtime-correctness bugs and regressions. Skip
+  Tests, Simplifications, Docs, and test/fixture hunks. No subagents. Precision
+  bias.
 - **medium** (default) — main agent reviews Bugs, Tests, Simplifications, Docs,
-  and triggered API/performance concerns, then verifies candidates. Large,
+  and triggered API/performance concerns. Main agent verifies candidates. Large,
   risky, fragile, shared, or cross-component diff? Add exactly one
-  [adversarial bug hunter](#adversarial-bug-hunter). Otherwise no subagent.
-- **high** — 3 independent subagents: bugs/regressions, test gaps,
-  simplifications. Main agent still reviews the whole diff (bugs, docs,
-  triggered API/performance concerns), dedups, and sanity-checks. Adversarial
-  bug hunter: same rule as `medium`. No verifiers. No final sweep.
-- **xhigh** — `high` plus a docs subagent and one fresh missed-bug sweep. Fan
-  adversarial bug hunters out across the highest-risk affected code regions
-  (modules/components — not the four review areas), max 2. No verifiers.
+  [adversarial bug hunter](#adversarial-bug-hunter) agent. Small, low-risk,
+  isolated diff? No subagent. Precision bias.
+- **high** — spawn 3 independent subagents: bugs/regressions, test gaps,
+  simplifications. Main agent reviews the whole diff, including bugs, docs, and
+  triggered API/performance concerns. Main agent dedups and sanity-checks. Large,
+  risky, fragile, shared, or cross-component diff? Add exactly one adversarial
+  bug hunter agent. No verifiers. No final sweep.
+- **xhigh** — `high` plus a docs subagent and one fresh missed-bug sweep. Fan out
+  adversarial bug hunters across the highest-risk affected code regions
+  (modules/components — not the four review areas). Max 2 adversarial bug
+  hunters total, including the hunter inherited from `high`. Other role
+  subagents do not count toward this cap. No verifiers. Recall bias.
 - **max** — `xhigh` plus an independent verifier for every surviving candidate.
-  Adversarial bug hunters cover every affected code region, max 6; with more
-  regions, give the highest-risk ones dedicated hunters and group related
-  remaining ones. Prioritize public runtime code, shared utilities,
-  cross-component invariants, and fragile state/timing boundaries.
-
-Hunter caps are totals, inherited hunters included; other role and verifier
-subagents don't count toward them.
+  Cover every affected code region across max 6 adversarial bug hunters total,
+  including hunters inherited from `xhigh`; other role and verifier subagents do
+  not count toward this cap. When there are more than 6 regions, give the
+  highest-risk regions dedicated hunters and group related remaining regions
+  into shared assignments. Prioritize public runtime code, shared utilities,
+  cross-component invariants, and fragile state/timing boundaries. Maximum
+  recall.
 
 ## Subagent scope contract
 
-Subagents don't read this skill or inherit the session prompt; the prompt you
-write is their only channel. Every subagent prompt — finder, specialist,
-verifier, sweep — must begin verbatim with the scope you resolved:
+Subagents start with no prior context: they do not read this skill and do not inherit
+the session system prompt. Their only channel is the prompt you write. Whatever scope
+you resolved from [Scope](#scope) or the invoking prompt, every subagent prompt you
+construct — finder, specialist, verifier, sweep — must begin verbatim with it:
 
 ```text
 Review ONLY: <resolved diff command>
@@ -100,31 +108,36 @@ silently drop half-believed candidates bypass verify step — dominant cause of 
 
 Core regression + correctness pass. Cover all sub-angles:
 
-- **Line-by-line diff scan.** Read every hunk, then its enclosing function. Bugs
-  in unchanged lines of a touched function are in scope when PR re-exposes them;
-  one merely left unfixed is pre-existing ([master check](#master-check) routes
-  it). For every line ask: what input, state, timing, platform makes it wrong?
-  Inverted conditions, off-by-one, null/undefined deref, missing `await`,
-  falsy-zero checks, wrong-variable copy-paste, swallowed errors.
+- **Line-by-line diff scan.** Read every hunk, line by line. Then read enclosing
+  function for each hunk — bugs in unchanged lines of touched function
+  in scope when PR re-exposes them. One the PR merely leaves unfixed is
+  pre-existing; [master check](#master-check) routes it. For every line ask: what
+  input, state, timing, platform makes line wrong? Look for inverted/wrong
+  conditions, off-by-one, null/undefined deref, missing `await`, falsy-zero checks,
+  wrong-variable copy-paste, error swallowed in catch, unescaped regex metachars.
 - **Regression hunting.** For each changed guard, branch, state transition, public
   contract, test expectation, documented example, ask what behavior previously
   worked and could break. Bias toward regressions in accessibility
   interactions, keyboard/focus flows, controlled/uncontrolled contracts, SSR,
   integrations between components, public API examples, and edge paths real
   apps reach (realism 3+).
-- **Base UI lens.** Controlled vs uncontrolled behavior, event ordering, ref
-  forwarding/merging, context registration cleanup, nested component
-  coordination, portals, focus management, keyboard navigation, ARIA attributes,
-  disabled/read-only states, form integration, SSR/hydration safety, Strict
-  Mode, shadow DOM-safe DOM access (`closest`, `contains`, `getTarget`,
-  `activeElement`, `ownerDocument`, `ownerWindow`).
-- **Removed behavior.** For every line the diff deletes or replaces, name the
-  invariant it enforced and find where new code re-establishes it. Can't find
-  it? Candidate.
-- **Cross-file tracer.** For each changed function, Grep callers and check each
-  call site against new preconditions, return shape, exceptions, and
-  timing/ordering. Check callees too: does a parallel change in same PR make a
-  call unsafe?
+- **Repository/framework correctness lens.** Apply invariants of codebase
+  under review, not just generic language bugs. For Base UI / React component
+  changes: controlled vs uncontrolled behavior, event ordering, ref
+  forwarding/merging, context registration cleanup, nested component coordination,
+  portals, focus management, keyboard navigation, ARIA attributes, disabled/read-only
+  states, form integration, SSR/hydration safety, Strict Mode behavior, shadow
+  DOM-safe DOM access (`closest`, `contains`, `getTarget`, `activeElement`, `ownerDocument`,
+  `ownerWindow`).
+- **Removed-behavior auditor.** For every line diff DELETES or replaces, name
+  invariant/behavior it enforced, then search new code for where invariant
+  re-established. Can't find it? Candidate: removed
+  guard, dropped error path, narrowed validation, deleted test covering real case.
+- **Cross-file tracer.** For each function diff changes, find callers (Grep
+  symbol) and check if change breaks any call site: new
+  precondition, changed return shape, new exception, timing/ordering
+  dependency. Also check callees: parallel change in same PR make call
+  unsafe?
 
 ### Area 2 - Tests
 
@@ -177,30 +190,38 @@ Flag documentation and comments the diff makes wrong or leaves stale:
 
 Quote stale line and state what it should say.
 
-### Conditional specialists
+### Conditional specialist - API design
 
-Not part of the four-area fan-out. Skip at `low`. When triggered: part of the
-main-agent pass at `medium`, an independent subagent each at `high`, `xhigh`,
-`max`.
+Not part of default four-area fan-out. Skip entirely at
+`low`. At `medium`, include in main-agent pass when diff adds/changes
+public API surface: component, prop, event, hook, provider, imperative method,
+exported type, value shape, behavior contract, docs example teaching API.
+At `high`, `xhigh`, `max`, run as independent API design subagent when
+triggered.
 
-- **API design** — diff adds or changes public API surface: component, prop,
-  event, hook, provider, imperative method, exported type, value shape, behavior
-  contract, docs example teaching API. Heavily critique API taste: naming,
-  mental model, consistency with nearby APIs, controlled/uncontrolled
-  ergonomics, composition, escape hatches, type shape, default behavior, future
-  extensibility, migration risk, likely user footguns. Prefer findings that
-  prevent awkward public contracts before they ship. Report under Bugs when
-  they create likely user-visible footguns or regressions, otherwise under
-  Simplifications.
-- **Runtime performance** — diff likely affects render hot paths, large item
-  collections, virtualization, positioning, layout measurement,
-  scroll/resize/pointer/keyboard handlers, observers, animations, repeated DOM
-  reads/writes, state updates in loops, component registration/lookup paths.
-  Measure when feasible (existing perf tests, targeted benchmark, small
-  reproducible measurement); otherwise state expected complexity or browser
-  work and what would confirm it. Report under Bugs when users can see lag,
-  jank, hangs, excessive work, otherwise under Simplifications. Never rejected
-  for low realism ([realism grade](#realism-grade)).
+Heavily critique API taste: naming, mental model, consistency with
+nearby APIs in same codebase, controlled/uncontrolled ergonomics, composition,
+escape hatches, type shape, default behavior, future extensibility, migration risk,
+likely user footguns. Prefer findings preventing awkward public contracts before they ship.
+Report API design findings under Bugs when they create likely user-visible footguns
+or regressions, otherwise under Simplifications.
+
+### Conditional specialist - Runtime performance
+
+Not part of default four-area fan-out. Skip entirely at
+`low`. At `medium`, include in main-agent pass when diff likely affects
+runtime performance: render hot paths, large item collections, virtualization,
+positioning, layout measurement, scroll/resize/pointer/keyboard handlers,
+observers, animations, repeated DOM reads/writes, state updates in loops,
+component registration/lookup paths. At `high`, `xhigh`, `max`, run as
+independent runtime performance subagent when triggered.
+
+Prefer concrete measurement when feasible: existing perf tests, targeted benchmark
+scripts, small reproducible measurement. If measuring not practical, state
+expected complexity or browser work and what would confirm it. Report runtime
+performance findings under Bugs when users can see lag, jank, hangs, excessive
+work, otherwise under Simplifications. Performance findings are never rejected
+for low realism — see [Realism grade](#realism-grade).
 
 ### Adversarial bug hunter
 
@@ -250,11 +271,13 @@ relevant file(s), candidate, have it return exactly one of:
 
 Keep candidates where vote CONFIRMED or PLAUSIBLE.
 
-At **max**, verify recall-biased — **PLAUSIBLE by default**: do not refute a
-candidate for being "speculative" or "depends on runtime state" when the state
-is realistic (race, undefined on a rare-but-reachable path, boundary value).
-REFUTE only when constructible from code: factually wrong, provably impossible,
-already handled in this diff, pure style with no observable effect.
+At **max**, verify recall-biased — **PLAUSIBLE by default**: do not
+refute candidate for being "speculative" or "depends on runtime state" when
+state realistic (concurrency races, nil/undefined on rare-but-reachable path,
+falsy-zero treated as missing, off-by-one on boundary code doesn't exclude,
+retry storms / partial failures, regex/allowlist lost anchor). REFUTE only
+when constructible from code: factually wrong, provably impossible, already
+handled in this diff, pure style with no observable effect.
 
 Recall bias decides whether a mechanism is real; it never raises a realism score
 or waives the master check. Verifier does not see the finder's grades and
@@ -335,10 +358,11 @@ graded. Nothing new? Return empty sweep — do not pad.
 
 ## Output
 
-Reply in Markdown, not JSON or a code fence. Sentence case for `#` heading and
-finding titles. Do not open with target/base filler like "Reviewed
-`owner/repo#123` against `branch`."; mention target or base branch only when
-explaining a specific finding or limitation.
+Reply in Markdown. Do not wrap main result in JSON or code fence. Use
+sentence case for `#` heading and all finding titles; no title case. Do
+not open with generic target/base filler like "Reviewed `owner/repo#123` against
+`branch`." Only mention target or base branch when explaining specific
+finding or limitation.
 
 Print only non-empty sections, in this order: `Bugs`, `Tests`,
 `Simplifications`, `Docs`, `Pre-existing on master`, `Rejected as unrealistic`.
@@ -402,7 +426,7 @@ Follow verdict with one clause naming deciding factor.
 
 ### Finding format
 
-Use this structure:
+Use this structure. Omit any category block whose count is zero:
 
 ````md
 # PR review
@@ -456,12 +480,13 @@ see.}
 🤖 Review generated with {Claude Code | Codex}
 ````
 
-Tests, Simplifications, Docs use the same per-finding shape. Failure scenario
-is the missing case or weak assertion (Tests), the duplicated, heavier, or
-harder-to-maintain code path (Simplifications), the stale or missing information
-(Docs). Tests keep only the `Realism` half of the grade line; Simplifications
-and Docs drop it. The two non-blocking sections are one bullet per finding: no
-severity marker, no fix.
+Same per-finding shape for Tests, Simplifications, Docs. For Tests,
+make failure scenario the missing case or weak assertion. For Simplifications,
+make it concrete duplicated, heavier, or harder-to-maintain code path. For Docs,
+make it stale or missing public/developer-facing information. Tests keep only
+the `Realism` half of the grade line; Simplifications and Docs drop the line.
+The two non-blocking sections are one bullet per finding: no severity marker, no
+fix.
 
 ### Finding quality
 
@@ -480,44 +505,58 @@ summary instead of `No findings.`; verdict stays **Approve**.
 
 ### Final output preflight
 
-Output format is a hard contract. Before sending, check; rewrite on any failure:
+Treat the output format as a hard contract. Before sending:
 
-- `# PR review`; summary starts with concrete risk, not target/base filler.
-- Exact `## {Section} ({count})` headings for non-empty sections only
+- Use `# PR review`; start the summary with concrete risk, not target/base filler.
+- Use exact `## {Section} ({count})` headings for non-empty sections only
   (`<summary>` for collapsed ones).
-- Each finding printed exactly once; every section count verified.
+- Print each finding exactly once and verify every section count.
 - Every Bugs finding shows realism and master result; no 🟣 / 🔴 above its
   realism or master cap; no severity markers in the two non-blocking sections.
-- Separate `## Verdict` heading, then `---`, blank line, and
-  `🤖 Review generated with {Claude Code | Codex}` — whichever harness executed
-  this skill.
+- Use a separate `## Verdict` heading and the required closing footer.
+
+If any check fails, rewrite the output before sending.
+
+Always close review with `---` horizontal rule, blank line, then
+`🤖 Review generated with {Claude Code | Codex}`. Use **Claude Code** when this
+skill executed by Claude Code harness, **Codex** when executed by Codex harness.
 
 ## Posting to GitHub (--comment)
 
-Post only when target is a GitHub PR and arguments include a comment mode.
-Target not a PR? Print findings and note `--comment` was ignored. Without
-`--comment` or `--fix`, stop at the Markdown report.
+Post to GitHub only when target is GitHub PR and arguments include
+comment mode:
 
+- No `--comment` — do not post to GitHub; if `--fix` also absent, stop at
+  Markdown review report.
 - `--comment` — post Markdown review as one top-level PR comment via
   `gh pr comment`.
-- `--comment inline` — post one inline comment per finding that maps to PR diff
-  lines, each with its severity marker, via `gh api`
-  (`repos/{owner}/{repo}/pulls/{pr}/comments`) with latest PR head `commit_id`,
-  `path`, `line`, `side` — or the GitHub inline-comment MCP tool if available.
-  Include a suggestion block only when it fully fixes the issue. Findings
-  outside the PR diff (unchanged lines in touched functions) go in a top-level
-  fallback comment via `gh pr comment`; never drop them or stop posting because
-  one line isn't commentable.
+- `--comment inline` — post inline comments for findings mapping to PR diff
+  lines, include all non-diff findings in top-level fallback comment.
+
+For `--comment inline`, include same severity marker in each inline comment
+body. Use latest PR head `commit_id`, `path`, `line`, `side`, post via
+`gh api` (`repos/{owner}/{repo}/pulls/{pr}/comments`), one call per finding. Include
+suggestion block only when it fully fixes issue. (If GitHub inline-comment
+MCP tool available in session, use instead.)
+
+Inline comments can only attach to lines present in PR diff. Put findings
+outside PR diff (unchanged lines in touched functions) in top-level
+fallback comment via `gh pr comment`; do not drop them or stop posting rest of
+review because one inline comment not commentable. If target not
+PR, print findings to terminal and note `--comment` was ignored.
 
 In both modes, `Pre-existing on master` and `Rejected as unrealistic` post only
 in the top-level comment, collapsed — never inline.
 
 ## Applying fixes (--fix)
 
-With `--fix`, after producing the findings list, apply findings to working tree:
-fix each one directly — correctness bugs and reuse/simplification/efficiency
-cleanups alike. Skip any finding whose fix would change intended behavior,
-require changes well outside reviewed diff, or you judge false positive — note
-the skip rather than arguing with it. Never patch `Pre-existing on master` or
+If `--fix` flag passed in arguments, after producing findings
+list, apply findings to working tree instead of stopping at report: fix
+each one directly — correctness bugs and reuse/simplification/efficiency cleanups
+alike. Skip any finding whose fix would change intended behavior, require changes
+well outside reviewed diff, or you judge false positive — note
+skip rather than arguing with it. Never patch `Pre-existing on master` or
 `Rejected as unrealistic` findings; list them as skipped. Finish with brief
-summary of what was fixed and what was skipped.
+summary of what fixed and what skipped.
+
+If neither `--comment` nor `--fix` passed, stop at Markdown review report.
