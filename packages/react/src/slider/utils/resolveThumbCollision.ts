@@ -83,10 +83,8 @@ export function resolveThumbCollision(
     return { value: candidateValues, thumbIndex: pressedIndex, didSwap: false };
   }
 
-  const baselineValues = initialValues ?? values;
-  const initialValuesForPush = candidateValues.map((current, index) =>
-    index === pressedIndex ? current : (baselineValues[index] ?? current),
-  );
+  const initialValuesForPush = (initialValues ?? values).slice(0, candidateValues.length);
+  initialValuesForPush[pressedIndex] = pressedValueAfterClamp;
   const nextValueForTarget =
     targetIndex > pressedIndex
       ? Math.max(nextValue, candidateValues[targetIndex])
