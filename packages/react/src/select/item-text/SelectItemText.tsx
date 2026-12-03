@@ -37,12 +37,10 @@ export const SelectItemText = React.memo(
       [store, index, selectedByFocus],
     );
 
-    const element = useRenderElement('div', componentProps, {
+    return useRenderElement('div', componentProps, {
       ref: [localRef, forwardedRef, textRef],
       props: elementProps,
     });
-
-    return element;
   }),
 );
 

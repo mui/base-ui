@@ -31,7 +31,7 @@ export const ComboboxChipRemove = React.forwardRef(function ComboboxChipRemove(
   } = componentProps;
 
   const store = useComboboxRootContext();
-  const { index } = useComboboxChipContext();
+  const index = useComboboxChipContext();
 
   const comboboxDisabled = store.useState('disabled');
   const readOnly = store.useState('readOnly');
@@ -50,36 +50,29 @@ export const ComboboxChipRemove = React.forwardRef(function ComboboxChipRemove(
     disabled,
   };
 
-  function clearActiveIndexForRemovedItem(removedItem: any, event: Event) {
-    const activeIndex = store.state.activeIndex;
-
-    if (activeIndex == null) {
-      return;
-    }
-
-    // Try current visible list first; if not found, it's filtered out.
-    // No need to clear highlight in that case since it can't equal activeIndex.
-    const removedIndex = findItemIndex(
-      store.context.valuesRef.current,
-      removedItem,
-      isItemEqualToValue,
-    );
-    if (removedIndex !== -1 && activeIndex === removedIndex) {
-      store.context.setIndices({
-        activeIndex: null,
-        type: getHighlightReason(event),
-        event,
-      });
-    }
-  }
-
   function removeChip(
     event: React.MouseEvent<HTMLButtonElement> | React.KeyboardEvent<HTMLButtonElement>,
   ) {
-    const eventDetails = createChangeEventDetails(REASONS.chipRemovePress, event.nativeEvent);
-    const removedItem = selectedValue[index];
+    const nativeEvent = event.nativeEvent;
+    const eventDetails = createChangeEventDetails(REASONS.chipRemovePress, nativeEvent);
+    const activeIndex = store.state.activeIndex;
 
-    clearActiveIndexForRemovedItem(removedItem, event.nativeEvent);
+    // Clear the highlight if it's on the removed item. An item that is filtered out of the
+    // visible list isn't found, and can't be the highlighted one.
+    if (activeIndex != null) {
+      const removedIndex = findItemIndex(
+        store.context.valuesRef.current,
+        selectedValue[index],
+        isItemEqualToValue,
+      );
+      if (removedIndex !== -1 && activeIndex === removedIndex) {
+        store.context.setIndices({
+          activeIndex: null,
+          type: getHighlightReason(nativeEvent),
+          event: nativeEvent,
+        });
+      }
+    }
 
     store.context.setSelectedValue(
       selectedValue.filter((_: any, i: number) => i !== index),

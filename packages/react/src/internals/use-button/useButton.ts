@@ -128,7 +128,6 @@ export function useButton(parameters: UseButtonParameters = {}): UseButtonReturn
             const currentTarget = event.currentTarget as Element;
             const isButton = isButtonElement(currentTarget);
             const isLink = !isNativeButton && isValidLinkElement(currentTarget);
-            const shouldClick = isCurrentTarget && (isNativeButton ? isButton : !isLink);
             const isEnterKey = event.key === 'Enter';
             const isSpaceKey = event.key === ' ';
             const role = currentTarget.getAttribute('role');
@@ -152,7 +151,7 @@ export function useButton(parameters: UseButtonParameters = {}): UseButtonReturn
             }
 
             // Keyboard accessibility for native and non-native elements.
-            if (!shouldClick || isNativeButton || (!isSpaceKey && !isEnterKey)) {
+            if (isNativeButton || !isCurrentTarget || isLink || (!isSpaceKey && !isEnterKey)) {
               // Space activates links on keyup (`role="button"` semantics, matching the
               // composite path); prevent the page scroll Space would otherwise trigger.
               // Enter is left to the browser's native link activation.

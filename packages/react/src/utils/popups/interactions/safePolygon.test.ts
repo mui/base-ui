@@ -278,6 +278,52 @@ describe('safePolygon', () => {
     },
   );
 
+  it.each([
+    {
+      name: 'right',
+      referenceRect: createRect(0, 0, 100, 30),
+      floatingRect: createRect(120, 0, 100, 200),
+      leave: [100, 15],
+      inside: [110, 100],
+      outside: [110, 115],
+    },
+    {
+      name: 'bottom',
+      referenceRect: createRect(0, 0, 30, 100),
+      floatingRect: createRect(0, 120, 200, 100),
+      leave: [15, 100],
+      inside: [100, 110],
+      outside: [115, 110],
+    },
+  ] as const)(
+    'stays open inside the diagonal polygon and closes just outside it on $name placement',
+    ({ name: placement, referenceRect, floatingRect, leave, inside, outside }) => {
+      const domReference = document.createElement('button');
+      const floating = document.createElement('div');
+      domReference.getBoundingClientRect = () => referenceRect;
+      floating.getBoundingClientRect = () => floatingRect;
+
+      const onClose = vi.fn();
+      const context = createHandleCloseContext({
+        domReference,
+        floating,
+        onClose,
+        tree: new PopupTreeRegistry(),
+        placement,
+        x: leave[0],
+        y: leave[1],
+      });
+
+      const handler = safePolygon()(context);
+      // Both points are outside the rectangular trough, so only the diagonal polygon keeps it open.
+      handler(createMouseMoveEvent(inside[0], inside[1]));
+      expect(onClose).not.toHaveBeenCalled();
+
+      handler(createMouseMoveEvent(outside[0], outside[1]));
+      expect(onClose).toHaveBeenCalledTimes(1);
+    },
+  );
+
   it('resets traversal state for a new handler invocation', () => {
     const domReference = document.createElement('button');
     const floating = document.createElement('div');

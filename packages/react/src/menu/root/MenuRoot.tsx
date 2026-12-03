@@ -305,10 +305,7 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
     };
   }, [store, getCommittedOpenState]);
 
-  let ctx: ContextMenuRootContext | undefined;
-  if (parent.type === 'context-menu') {
-    ctx = parent.context;
-  }
+  const ctx = parent.type === 'context-menu' ? parent.context : undefined;
 
   React.useImperativeHandle<HTMLElement | null, HTMLElement | null>(
     ctx?.positionerRef,
@@ -335,12 +332,14 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
 
   const direction = useDirection();
 
+  const hasParentList = parent.type === 'menubar' || (!virtualFocus && parent.type === 'menu');
+
   const listNavigation = useListNavigation(store, {
     enabled: !disabled,
     listRef: store.context.itemDomElements,
     activeIndex,
     virtual: virtualFocus,
-    nested: parent.type === 'menubar' || (!virtualFocus && parent.type !== undefined),
+    nested: hasParentList,
     parentOrientation: parent.type === 'menubar' ? parent.context.orientation : undefined,
     loopFocus,
     // Filtered menus keep DOM focus on the input, while keyboard and virtual opens initially
@@ -790,6 +789,7 @@ export type MenuParent =
       type: 'context-menu';
       context: ContextMenuRootContext;
     }
+  // No longer produced. Kept because `MenuParent` is part of the exported types.
   | {
       type: 'nested-context-menu';
       context: ContextMenuRootContext;

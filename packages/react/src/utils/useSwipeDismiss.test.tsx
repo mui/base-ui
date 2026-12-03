@@ -13,9 +13,7 @@ function SwipeBox() {
     movementCssVars: { x: '--x', y: '--y' },
   });
 
-  return (
-    <div data-testid="el" ref={ref} style={swipe.getDragStyles()} {...swipe.getPointerProps()} />
-  );
+  return <div data-testid="el" ref={ref} style={swipe.getDragStyles()} {...swipe.pointerProps} />;
 }
 
 function SwipeProgressBox({ onProgress }: { onProgress: (progress: number) => void }) {
@@ -29,12 +27,7 @@ function SwipeProgressBox({ onProgress }: { onProgress: (progress: number) => vo
   });
 
   return (
-    <div
-      data-testid="progress"
-      ref={ref}
-      style={swipe.getDragStyles()}
-      {...swipe.getPointerProps()}
-    />
+    <div data-testid="progress" ref={ref} style={swipe.getDragStyles()} {...swipe.pointerProps} />
   );
 }
 
@@ -72,7 +65,7 @@ describe('useSwipeDismiss', () => {
           data-testid="root"
           ref={ref}
           style={swipeDismiss.getDragStyles()}
-          {...swipeDismiss.getPointerProps()}
+          {...swipeDismiss.pointerProps}
         >
           <div data-testid="scroll" style={{ overflowY: 'auto', height: 100 }}>
             <div style={{ height: 200 }} />
@@ -153,7 +146,7 @@ describe('useSwipeDismiss', () => {
           data-testid="el"
           ref={ref}
           style={{ ...swipe.getDragStyles(), position: 'fixed', inset: 0 }}
-          {...swipe.getTouchProps()}
+          {...swipe.touchProps}
         />
       );
     }
@@ -215,7 +208,7 @@ describe('useSwipeDismiss', () => {
             data-testid="el"
             ref={ref}
             style={{ ...swipe.getDragStyles(), position: 'fixed', inset: 0 }}
-            {...swipe.getTouchProps()}
+            {...swipe.touchProps}
           >
             <div
               data-testid="scroll"
@@ -535,7 +528,7 @@ describe('useSwipeDismiss', () => {
               transform: 'scale(0.9)',
               transition: 'opacity 200ms ease',
             }}
-            {...swipe.getPointerProps()}
+            {...swipe.pointerProps}
           />
         </React.Fragment>
       );
@@ -675,12 +668,7 @@ describe('useSwipeDismiss', () => {
       }
 
       return (
-        <div
-          data-testid="el"
-          ref={ref}
-          style={swipe.getDragStyles()}
-          {...swipe.getPointerProps()}
-        />
+        <div data-testid="el" ref={ref} style={swipe.getDragStyles()} {...swipe.pointerProps} />
       );
     }
 
@@ -755,12 +743,7 @@ describe('useSwipeDismiss', () => {
       });
 
       return (
-        <div
-          data-testid="el"
-          ref={ref}
-          style={swipe.getDragStyles()}
-          {...swipe.getPointerProps()}
-        />
+        <div data-testid="el" ref={ref} style={swipe.getDragStyles()} {...swipe.pointerProps} />
       );
     }
 
@@ -836,12 +819,7 @@ describe('useSwipeDismiss', () => {
         });
 
         return (
-          <div
-            data-testid="el"
-            ref={ref}
-            style={swipe.getDragStyles()}
-            {...swipe.getPointerProps()}
-          />
+          <div data-testid="el" ref={ref} style={swipe.getDragStyles()} {...swipe.pointerProps} />
         );
       }
 
@@ -935,7 +913,7 @@ describe('useSwipeDismiss', () => {
           data-testid="swiping"
           ref={ref}
           style={swipe.getDragStyles()}
-          {...swipe.getPointerProps()}
+          {...swipe.pointerProps}
         />
       );
     }
@@ -991,7 +969,7 @@ describe('useSwipeDismiss', () => {
           data-testid="pointer-cancel"
           ref={ref}
           style={swipe.getDragStyles()}
-          {...swipe.getPointerProps()}
+          {...swipe.pointerProps}
         />
       );
     }
@@ -1096,7 +1074,7 @@ describe('useSwipeDismiss', () => {
           data-testid="flick-release"
           ref={ref}
           style={swipe.getDragStyles()}
-          {...swipe.getPointerProps()}
+          {...swipe.pointerProps}
         />
       );
     }
@@ -1172,7 +1150,7 @@ describe('useSwipeDismiss', () => {
           data-testid="release-move"
           ref={ref}
           style={swipe.getDragStyles()}
-          {...swipe.getPointerProps()}
+          {...swipe.pointerProps}
         />
       );
     }
@@ -1242,12 +1220,7 @@ describe('useSwipeDismiss', () => {
       });
 
       return (
-        <div
-          data-testid="touch-root"
-          ref={ref}
-          style={swipe.getDragStyles()}
-          {...swipe.getTouchProps()}
-        >
+        <div data-testid="touch-root" ref={ref} style={swipe.getDragStyles()} {...swipe.touchProps}>
           <div data-testid="touch-scroll" style={{ overflowY: 'auto', maxHeight: 40 }}>
             <div style={{ height: 120 }} />
           </div>
@@ -1330,7 +1303,7 @@ describe('useSwipeDismiss', () => {
           data-testid="release"
           ref={ref}
           style={swipe.getDragStyles()}
-          {...swipe.getPointerProps()}
+          {...swipe.pointerProps}
         />
       );
     }
@@ -1407,7 +1380,7 @@ describe('useSwipeDismiss', () => {
           data-testid="release-velocity"
           ref={ref}
           style={swipe.getDragStyles()}
-          {...swipe.getPointerProps()}
+          {...swipe.pointerProps}
         />
       );
     }
@@ -1494,7 +1467,7 @@ describe('useSwipeDismiss', () => {
           data-testid="release-velocity-latest"
           ref={ref}
           style={swipe.getDragStyles()}
-          {...swipe.getPointerProps()}
+          {...swipe.pointerProps}
         />
       );
     }
@@ -1600,7 +1573,7 @@ describe('useSwipeDismiss', () => {
             data-testid="release-velocity-trailing-sample"
             ref={ref}
             style={swipe.getDragStyles()}
-            {...swipe.getPointerProps()}
+            {...swipe.pointerProps}
           />
         );
       }
@@ -1786,7 +1759,7 @@ describe('useSwipeDismiss', () => {
             data-testid="release-velocity-latest-movement"
             ref={ref}
             style={swipe.getDragStyles()}
-            {...swipe.getPointerProps()}
+            {...swipe.pointerProps}
           />
         );
       }
@@ -1864,7 +1837,7 @@ describe('useSwipeDismiss', () => {
           data-testid="release-velocity-sparse"
           ref={ref}
           style={swipe.getDragStyles()}
-          {...swipe.getPointerProps()}
+          {...swipe.pointerProps}
         />
       );
     }
@@ -1964,7 +1937,7 @@ describe('useSwipeDismiss', () => {
           data-testid="release-velocity-held-press"
           ref={ref}
           style={swipe.getDragStyles()}
-          {...swipe.getPointerProps()}
+          {...swipe.pointerProps}
         />
       );
     }
@@ -2052,7 +2025,7 @@ describe('useSwipeDismiss', () => {
           data-testid="release-velocity-pinned"
           ref={ref}
           style={swipe.getDragStyles()}
-          {...swipe.getPointerProps()}
+          {...swipe.pointerProps}
         />
       );
     }
@@ -2156,7 +2129,7 @@ describe('useSwipeDismiss', () => {
           data-testid="release-velocity-stale"
           ref={ref}
           style={swipe.getDragStyles()}
-          {...swipe.getPointerProps()}
+          {...swipe.pointerProps}
         />
       );
     }
@@ -2269,7 +2242,7 @@ describe('useSwipeDismiss', () => {
           data-testid="release-velocity-short"
           ref={ref}
           style={swipe.getDragStyles()}
-          {...swipe.getPointerProps()}
+          {...swipe.pointerProps}
         />
       );
     }
@@ -2356,7 +2329,7 @@ describe('useSwipeDismiss', () => {
           data-testid="root"
           ref={ref}
           style={swipeDismiss.getDragStyles()}
-          {...swipeDismiss.getPointerProps()}
+          {...swipeDismiss.pointerProps}
         >
           <div data-testid="child" onPointerDown={(event) => event.preventDefault()} />
         </div>

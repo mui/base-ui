@@ -24,7 +24,6 @@ export type NarrowedElement<T> = T extends Element ? T : Element;
 export interface ExtendedRefs {
   reference: React.RefObject<ReferenceType | null>;
   floating: React.RefObject<HTMLElement | null>;
-  domReference: React.RefObject<NarrowedElement<ReferenceType> | null>;
   setReference(node: ReferenceType | null): void;
   setFloating(node: HTMLElement | null): void;
   setPositionReference(node: ReferenceType | null): void;
@@ -177,7 +176,6 @@ export type PopupPositioningContext = Omit<
   'refs' | 'elements'
 > & {
   open: boolean;
-  defaultPopupId: string | undefined;
   refs: ExtendedRefs;
   elements: ExtendedElements;
   rootStore: PopupInteractionStore;
@@ -191,8 +189,6 @@ export interface ElementProps {
 }
 
 export type ReferenceType = Element | VirtualElement;
-
-export type UseFloatingData = Prettify<UseFloatingReturn>;
 
 export type UseFloatingReturn = Prettify<
   UsePositionFloatingReturn & {

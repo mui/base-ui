@@ -331,7 +331,6 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
   const pointerDownTimeout = useTimeout();
   const restoreFocusFrame = useAnimationFrame();
 
-  const isInsidePortal = portalContext != null;
   const floatingFocusElement = getFloatingFocusElement(floating);
 
   const getTabbableContent = useStableCallback(
@@ -386,7 +385,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
         contains(floating, target) ||
         contains(domReference, target) ||
         contains(portalContext?.portalNode, target) ||
-        insideElements.some((element) => element === target || contains(element, target));
+        insideElements.some((element) => contains(element, target));
       pointerDownOutsideRef.current = !pointerTargetInside;
       lastInteractionTypeRef.current =
         (event.pointerType as React.PointerEvent['pointerType']) || 'keyboard';
@@ -482,9 +481,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
           contains(floating, relatedTarget) ||
           contains(relatedTarget, floating) ||
           contains(portalContext?.portalNode, relatedTarget) ||
-          insideElements.some(
-            (element) => element === relatedTarget || contains(element, relatedTarget),
-          ) ||
+          insideElements.some((element) => contains(element, relatedTarget)) ||
           triggers.hasMatchingElement((trigger) => contains(trigger, relatedTarget)) ||
           isRelatedFocusGuard ||
           tree?.descendantContains(
@@ -559,7 +556,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
         // Focus did not move inside the floating tree, and there are no tabbable
         // portal guards to handle closing.
         if (
-          (isUntrappedTypeableCombobox ? true : !modal) &&
+          (isUntrappedTypeableCombobox || !modal) &&
           relatedTarget &&
           movedToUnrelatedNode &&
           !isPointerDownRef.current &&
@@ -830,53 +827,41 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
         return;
       }
 
-      if (store.select('popupParentNodeId') != null) {
-        preventReturnFocusRef.current = false;
-      } else if (
+      let canReturnFocus =
+        store.select('popupParentNodeId') != null ||
         isVirtualClick(details.nativeEvent as MouseEvent) ||
-        isVirtualPointerEvent(details.nativeEvent as PointerEvent)
-      ) {
-        preventReturnFocusRef.current = false;
-      } else {
+        isVirtualPointerEvent(details.nativeEvent as PointerEvent);
+
+      if (!canReturnFocus) {
         // On outside press, only return focus to the reference when the browser supports the
         // `focus({ preventScroll })` option; without it, restoring focus scrolls the page.
         // Chrome on Android and Samsung Internet still don't support `preventScroll`
         // (https://issues.chromium.org/issues/41453122), so the runtime check keeps return
         // focus disabled there to avoid the scroll jump.
-        let isPreventScrollSupported = false;
         ownerDocument(floatingFocusElement)
           .createElement('div')
           .focus({
             get preventScroll() {
-              isPreventScrollSupported = true;
+              canReturnFocus = true;
               return false;
             },
           });
-
-        if (isPreventScrollSupported) {
-          preventReturnFocusRef.current = false;
-        } else {
-          preventReturnFocusRef.current = true;
-        }
       }
+
+      preventReturnFocusRef.current = !canReturnFocus;
     }
 
     events.on('openChange', onOpenChangeLocal);
 
     function getReturnElement(closeType: InteractionType) {
       const returnFocusValueOrFn = returnFocusRef.current;
-      let resolvedReturnFocusValue =
+      const resolvedReturnFocusValue =
         typeof returnFocusValueOrFn === 'function'
           ? returnFocusValueOrFn(closeType)
           : returnFocusValueOrFn;
 
-      // `null` should fallback to default behavior in case of an empty ref.
       if (resolvedReturnFocusValue === undefined || resolvedReturnFocusValue === false) {
         return null;
-      }
-
-      if (resolvedReturnFocusValue === null) {
-        resolvedReturnFocusValue = true;
       }
 
       const referenceReturnElement = domReference?.isConnected ? domReference : null;
@@ -885,19 +870,15 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
           ? elementFocusedBeforeOpen
           : null;
 
-      let defaultReturnElement = preferPreviousFocus
-        ? previousReturnElement || referenceReturnElement
-        : referenceReturnElement || previousReturnElement;
-
-      if (!defaultReturnElement) {
-        defaultReturnElement = getPreviouslyFocusedElement() || null;
-      }
-
-      if (typeof resolvedReturnFocusValue === 'boolean') {
-        return defaultReturnElement;
-      }
-
-      return resolveRef(resolvedReturnFocusValue) || defaultReturnElement || null;
+      // `true`, and `null` in case of an empty ref, fall back to the default element.
+      return (
+        (typeof resolvedReturnFocusValue === 'object' && resolveRef(resolvedReturnFocusValue)) ||
+        (preferPreviousFocus
+          ? previousReturnElement || referenceReturnElement
+          : referenceReturnElement || previousReturnElement) ||
+        getPreviouslyFocusedElement() ||
+        null
+      );
     }
 
     return () => {
@@ -907,7 +888,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
       const insideElements = getResolvedInsideElements();
       const isFocusInsideFloatingTree =
         contains(floating, activeEl) ||
-        insideElements.some((element) => element === activeEl || contains(element, activeEl)) ||
+        insideElements.some((element) => contains(element, activeEl)) ||
         tree?.descendantContains(store.select('popupNodeId'), activeEl, /* includeClosed */ true);
 
       // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -946,9 +927,10 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
           // If the focus moved somewhere else after mount, avoid returning focus
           // since it likely entered a different element which should be
           // respected: https://github.com/floating-ui/floating-ui/issues/2607
-          (!hasExplicitReturnFocus && tabbableReturnElement !== activeEl && activeEl !== doc.body
-            ? isFocusInsideFloatingTree
-            : true)
+          (hasExplicitReturnFocus ||
+            tabbableReturnElement === activeEl ||
+            activeEl === doc.body ||
+            isFocusInsideFloatingTree)
         ) {
           const focusOptions: FocusOptions = { preventScroll: true };
           if (closeType === 'keyboard') {
@@ -1025,7 +1007,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
   }, [disabled, floatingFocusElement]);
 
   const shouldRenderGuards =
-    !disabled && (modal ? !isUntrappedTypeableCombobox : true) && (isInsidePortal || modal);
+    !disabled && (modal ? !isUntrappedTypeableCombobox : portalContext != null);
 
   return (
     <React.Fragment>

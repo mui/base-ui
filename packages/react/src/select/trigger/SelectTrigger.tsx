@@ -113,9 +113,7 @@ export const SelectTrigger = React.forwardRef(function SelectTrigger(
         store.context.selectionRef.current.allowSelectedMouseUp = true;
       });
 
-      return () => {
-        selectedDelayTimeout.clear();
-      };
+      return selectedDelayTimeout.clear;
     }
 
     store.context.selectionRef.current = {

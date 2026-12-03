@@ -336,11 +336,7 @@ export function useListNavigation(
       runFocus(initialItem);
     }
 
-    const scheduler = forceSyncFocusRef.current
-      ? (callback: () => void) => callback()
-      : (callback: () => void) => focusFrame.request(callback);
-
-    scheduler(() => {
+    const focusWaitedItem = () => {
       const waitedItem = listRef.current[indexRef.current] || initialItem;
 
       if (!waitedItem) {
@@ -351,16 +347,18 @@ export function useListNavigation(
         runFocus(waitedItem);
       }
 
-      const shouldScrollIntoView =
-        // eslint-disable-next-line @typescript-eslint/no-use-before-define
-        item && (forceScrollIntoView || !isPointerModalityRef.current);
-
-      if (shouldScrollIntoView) {
+      if (forceScrollIntoView || !isPointerModalityRef.current) {
         // JSDOM doesn't support `.scrollIntoView()` but it's widely supported
         // by all browsers.
         waitedItem.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
       }
-    });
+    };
+
+    if (forceSyncFocusRef.current) {
+      focusWaitedItem();
+    } else {
+      focusFrame.request(focusWaitedItem);
+    }
   });
 
   useIsoLayoutEffect(() => {
@@ -438,7 +436,7 @@ export function useListNavigation(
       if (
         (!previousOpenRef.current || !previousMountedRef.current) &&
         focusItemOnOpenRef.current &&
-        (keyRef.current != null || (focusItemOnOpenRef.current === true && keyRef.current == null))
+        (keyRef.current != null || focusItemOnOpenRef.current === true)
       ) {
         let runs = 0;
         const waitForListPopulated = () => {
@@ -446,11 +444,10 @@ export function useListNavigation(
             // Avoid letting the browser paint if possible on the first try,
             // otherwise use rAF. Don't try more than twice, since something
             // is wrong otherwise.
-            if (runs < 2) {
-              const scheduler = runs
-                ? (callback: () => void) => waitForListPopulatedFrame.request(callback)
-                : queueMicrotask;
-              scheduler(waitForListPopulated);
+            if (runs === 0) {
+              queueMicrotask(waitForListPopulated);
+            } else if (runs === 1) {
+              waitForListPopulatedFrame.request(waitForListPopulated);
             }
             runs += 1;
           } else {

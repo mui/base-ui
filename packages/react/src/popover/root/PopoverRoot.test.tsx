@@ -37,6 +37,7 @@ describe('<Popover.Root />', () => {
   beforeEach(() => {
     globalThis.BASE_UI_ANIMATIONS_DISABLED = true;
   });
+  beforeEach(resetBrowserPointer);
 
   const { render, clock } = createRenderer();
 
@@ -3677,8 +3678,6 @@ describe('<Popover.Root />', () => {
   });
 
   describe('nested popups from other families', () => {
-    beforeEach(resetBrowserPointer);
-
     function openPopoverOnHover() {
       const trigger = screen.getByRole('button', { name: 'Popover' });
       fireEvent.mouseEnter(trigger);

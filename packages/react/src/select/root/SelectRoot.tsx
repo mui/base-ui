@@ -41,7 +41,8 @@ import {
 } from '../../internals/itemEquality';
 import { useValueChanged } from '../../internals/useValueChanged';
 import { useOpenInteractionType } from '../../utils/popups/interactions/useOpenInteractionType';
-import { getMaxScrollOffset, normalizeScrollOffset } from '../../utils/scrollEdges';
+import { normalizeScrollOffset } from '../../utils/scrollEdges';
+import { getMaxScrollTop } from '../popup/utils';
 import { mergeProps } from '../../merge-props';
 import { NOOP } from '../../internals/noop';
 import { getHiddenInputType } from '../../internals/getHiddenInputType';
@@ -91,7 +92,7 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
     itemToStringValue,
     isItemEqualToValue = defaultItemEquality,
     highlightItemOnHover = true,
-    onItemHighlighted: onItemHighlightedProp,
+    onItemHighlighted,
     children,
     filterable = false,
     allowEscape,
@@ -246,22 +247,16 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
   const previousOpenMethod = usePreviousValue(openMethod);
   const renderedOpenMethod = openMethod ?? previousOpenMethod;
 
-  const serializedValue = React.useMemo(() => {
-    // In multiple mode the shared input is nameless; per-value entries are submitted via
-    // `hiddenInputs`. Its value is therefore irrelevant, and passing the whole array to
-    // `stringifyAsValue` would invoke a user `itemToStringValue` with an array it doesn't expect.
-    if (multiple) {
-      return '';
-    }
-    return stringifyAsValue(value, itemToStringValue);
-  }, [multiple, value, itemToStringValue]);
-
   const fieldStringValue = React.useMemo(() => {
     if (multiple && Array.isArray(value)) {
       return value.map((currentValue) => stringifyAsValue(currentValue, itemToStringValue));
     }
     return stringifyAsValue(value, itemToStringValue);
   }, [multiple, value, itemToStringValue]);
+
+  // In multiple mode the shared input is nameless; per-value entries are submitted via
+  // `hiddenInputs`, so its value is irrelevant.
+  const serializedValue = multiple ? '' : (fieldStringValue as string);
 
   const controlRef = useValueAsRef(triggerElement);
   const getStringifiedValueForForm = useStableCallback(() => fieldStringValue);
@@ -329,7 +324,7 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
   );
 
   const handleScrollArrowVisibility = useStableCallback((scroller: HTMLElement) => {
-    const maxScrollTop = getMaxScrollOffset(scroller.scrollHeight, scroller.clientHeight);
+    const maxScrollTop = getMaxScrollTop(scroller);
     const scrollTop = normalizeScrollOffset(scroller.scrollTop, maxScrollTop);
     const shouldShowUp = scrollTop > 0;
     const shouldShowDown = scrollTop < maxScrollTop;
@@ -348,7 +343,6 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
 
   const dismiss = useDismiss(store);
 
-  const onItemHighlighted = useStableCallback(onItemHighlightedProp);
   // The navigation event behind the next highlight change, reported as its reason.
   const highlightEventRef = React.useRef<Event | undefined>(undefined);
   const reportedHighlightRef = React.useRef<{ index: number | null; value: any }>({
@@ -381,12 +375,10 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
     const event = highlightEventRef.current;
     highlightEventRef.current = undefined;
     reportedHighlightRef.current = { index, value };
-    if (onItemHighlightedProp) {
-      onItemHighlighted(
-        value,
-        createGenericEventDetails(getHighlightReason(event), event, { index: index ?? -1 }),
-      );
-    }
+    onItemHighlighted?.(
+      value,
+      createGenericEventDetails(getHighlightReason(event), event, { index: index ?? -1 }),
+    );
   }
 
   useIsoLayoutEffect(() => store.context.syncHighlight(), [activeIndex, store]);
@@ -548,24 +540,14 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
   const hiddenInputName = multiple ? undefined : name;
 
   const hiddenInputs = React.useMemo(() => {
-    if (!multiple || !Array.isArray(value) || !name) {
+    if (!multiple || !Array.isArray(fieldStringValue) || !name) {
       return null;
     }
 
-    return value.map((v) => {
-      const currentSerializedValue = stringifyAsValue(v, itemToStringValue);
-      return (
-        <input
-          key={currentSerializedValue}
-          type="hidden"
-          form={form}
-          name={name}
-          value={currentSerializedValue}
-          disabled={disabled}
-        />
-      );
-    });
-  }, [multiple, value, form, name, itemToStringValue, disabled]);
+    return fieldStringValue.map((v) => (
+      <input key={v} type="hidden" form={form} name={name} value={v} disabled={disabled} />
+    ));
+  }, [multiple, fieldStringValue, form, name, disabled]);
 
   const selection = React.useMemo(() => ({ value, multiple }), [value, multiple]);
 
@@ -610,10 +592,9 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
               );
 
               if (matchingIndex === -1) {
-                matchingIndex = valuesRef.current.findIndex((_, index) => {
-                  const renderedLabel = labelsRef.current[index];
-                  return renderedLabel != null && renderedLabel.toLowerCase() === nextValueLower;
-                });
+                matchingIndex = valuesRef.current.findIndex(
+                  (_, index) => labelsRef.current[index]?.toLowerCase() === nextValueLower,
+                );
               }
 
               const matchingValue = valuesRef.current[matchingIndex];

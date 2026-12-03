@@ -113,11 +113,10 @@ export const MenuTrigger = fastComponentRef(function MenuTrigger(
     }
   }, [store, isOpenedByThisTrigger, parent.type]);
 
-  const triggerRef = React.useRef<HTMLElement | null>(null);
   const allowMouseUpTriggerTimeout = useTimeout();
 
   const handleDocumentMouseUp = useStableCallback((mouseEvent: MouseEvent) => {
-    if (!triggerRef.current) {
+    if (!triggerElementRef.current) {
       return;
     }
 
@@ -127,9 +126,9 @@ export const MenuTrigger = fastComponentRef(function MenuTrigger(
     const mouseUpTarget = getTarget(mouseEvent) as Element | null;
 
     if (
-      contains(triggerRef.current, mouseUpTarget) ||
+      contains(triggerElementRef.current, mouseUpTarget) ||
       contains(store.select('positionerElement'), mouseUpTarget) ||
-      mouseUpTarget === triggerRef.current
+      mouseUpTarget === triggerElementRef.current
     ) {
       return;
     }
@@ -138,7 +137,7 @@ export const MenuTrigger = fastComponentRef(function MenuTrigger(
       return;
     }
 
-    if (isMouseWithinBounds(mouseEvent, triggerRef.current)) {
+    if (isMouseWithinBounds(mouseEvent, triggerElementRef.current)) {
       return;
     }
 
@@ -149,7 +148,7 @@ export const MenuTrigger = fastComponentRef(function MenuTrigger(
   });
 
   React.useEffect(() => {
-    const doc = ownerDocument(triggerRef.current);
+    const doc = ownerDocument(triggerElementRef.current);
 
     if (isOpenedByThisTrigger && store.select('lastOpenChangeReason') === REASONS.triggerHover) {
       doc.addEventListener('mouseup', handleDocumentMouseUp, { once: true });
@@ -199,7 +198,6 @@ export const MenuTrigger = fastComponentRef(function MenuTrigger(
   const mixedToggleHandlers = useMixedToggleClickHandler({
     open: isOpenedByThisTrigger,
     enabled: isInMenubar,
-    mouseDownAction: 'open',
   });
 
   const localInteractionProps = React.useMemo(
@@ -221,7 +219,7 @@ export const MenuTrigger = fastComponentRef(function MenuTrigger(
     open: isOpenedByThisTrigger,
   };
 
-  const ref = [triggerRef, forwardedRef, buttonRef, registerTrigger, triggerElementRef];
+  const ref = [forwardedRef, buttonRef, registerTrigger, triggerElementRef];
   const props = [
     localInteractionProps,
     hoverProps ?? EMPTY_OBJECT,
@@ -384,18 +382,8 @@ function useStickIfOpen(open: boolean, openReason: string | null) {
 function useMenuParent() {
   const menubarContext = useMenubarContext(true);
 
-  const parent: MenuParent = React.useMemo(() => {
-    if (menubarContext) {
-      return {
-        type: 'menubar',
-        context: menubarContext,
-      };
-    }
-
-    return {
-      type: undefined,
-    };
-  }, [menubarContext]);
-
-  return parent;
+  return React.useMemo<MenuParent>(
+    () => (menubarContext ? { type: 'menubar', context: menubarContext } : { type: undefined }),
+    [menubarContext],
+  );
 }
