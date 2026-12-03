@@ -65,7 +65,14 @@ export default function ExampleTreeControls() {
                     </Tree.Link>
                   )}
                 </Tree.Summary>
-                {task.children ? null : (
+                {task.children ? (
+                  // Empty cells keep the controls of the tasks in the same columns.
+                  <React.Fragment>
+                    <Tree.Control className={controlStyles.EmptyCell} />
+                    <Tree.Control className={controlStyles.EmptyCell} />
+                    <Tree.Control className={controlStyles.EmptyCell} />
+                  </React.Fragment>
+                ) : (
                   <React.Fragment>
                     <Tree.Control className={controlStyles.Estimate}>
                       <input

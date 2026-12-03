@@ -25,8 +25,9 @@ const items: Task[] = [
   },
 ];
 
+// The rows share the columns of the list, so an empty cell spans its column.
 const ROW_CLASS =
-  'flex items-center gap-2 px-2 py-1 select-none text-sm/[1.5] text-neutral-950 ' +
+  'col-span-full grid grid-cols-subgrid items-center gap-2 px-2 py-1 select-none text-sm/[1.5] text-neutral-950 ' +
   '[--leaf-offset:0rem] not-data-expandable:[--leaf-offset:1.75rem] ' +
   'hover:bg-neutral-100 ' +
   'data-selected:bg-neutral-200 focus-visible:outline-2 focus-visible:-outline-offset-1 ' +
@@ -42,9 +43,8 @@ const SUMMARY_CLASS =
 const ICON_BUTTON_CLASS =
   'relative after:absolute after:-inset-0.5 ' +
   'inline-flex size-5 shrink-0 items-center justify-center border-0 bg-transparent p-0 ' +
-  'text-neutral-500 hover:text-neutral-950 focus-visible:outline-2 ' +
-  'focus-visible:outline-neutral-950 dark:text-neutral-400 dark:hover:text-white ' +
-  'dark:focus-visible:outline-white';
+  'text-neutral-500 focus-visible:outline-2 focus-visible:outline-neutral-950 ' +
+  'dark:text-neutral-400 dark:focus-visible:outline-white';
 
 const LINK_CLASS =
   'min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-inherit underline ' +
@@ -86,7 +86,7 @@ export default function ExampleTreeControls() {
           <Tree.Label className="cursor-default text-sm font-bold text-neutral-950 dark:text-white">
             Projects
           </Tree.Label>
-          <Tree.List className="box-border w-96 max-w-full border border-neutral-200 bg-white p-1 text-neutral-950 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white">
+          <Tree.List className="box-border grid w-96 max-w-full grid-cols-[minmax(0,1fr)_repeat(3,auto)] border border-neutral-200 bg-white p-1 text-neutral-950 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white">
             {(task: Task) => (
               <Tree.Item
                 itemId={task.id}
@@ -115,7 +115,14 @@ export default function ExampleTreeControls() {
                     </Tree.Link>
                   )}
                 </Tree.Summary>
-                {task.children ? null : (
+                {task.children ? (
+                  // Empty cells keep the controls of the tasks in the same columns.
+                  <React.Fragment>
+                    <Tree.Control className="self-stretch" />
+                    <Tree.Control className="self-stretch" />
+                    <Tree.Control className="self-stretch" />
+                  </React.Fragment>
+                ) : (
                   <React.Fragment>
                     <Tree.Control className="flex shrink-0 items-center gap-1">
                       <input
@@ -141,7 +148,7 @@ export default function ExampleTreeControls() {
                       <button
                         type="button"
                         aria-label={`Remove ${task.label}`}
-                        className={`${ICON_BUTTON_CLASS} [&_svg]:size-3.5`}
+                        className={`${ICON_BUTTON_CLASS} hover:text-neutral-950 dark:hover:text-white [&_svg]:size-3.5`}
                         onClick={() =>
                           actionsRef.current?.applyTransaction((transaction) =>
                             transaction.remove(task.id),

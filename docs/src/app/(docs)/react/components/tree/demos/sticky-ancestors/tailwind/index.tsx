@@ -8,7 +8,7 @@ const ITEM_HEIGHT = 28;
 const ITEM_CLASS =
   'box-border flex h-7 items-center gap-2 pe-2 leading-[1.5] select-none ' +
   'ps-[calc(0.5rem+1.25rem*(var(--tree-item-level)-1)+var(--leaf-offset))] ' +
-  '[--leaf-offset:0rem] not-data-expandable:[--leaf-offset:2.5rem] ' +
+  '[--leaf-offset:0rem] not-data-expandable:[--leaf-offset:3.25rem] ' +
   'hover:bg-neutral-100 dark:hover:bg-neutral-800 ' +
   'data-selected:bg-neutral-200 dark:data-selected:bg-neutral-700 ' +
   'border-s-2 border-transparent data-selected:border-neutral-950 dark:data-selected:border-white ' +

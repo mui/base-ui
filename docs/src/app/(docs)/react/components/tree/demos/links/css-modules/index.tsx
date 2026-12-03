@@ -61,7 +61,11 @@ export default function ExampleTreeLinks() {
         defaultExpandedItems={['getting-started']}
         actionsRef={actionsRef}
       >
-        <Tree.List aria-label="Pages" className={styles.List}>
+        <Tree.List
+          aria-label="Pages"
+          aria-description="Press Tab to reach the page actions"
+          className={styles.List}
+        >
           {(page: Page) => (
             <Tree.Item itemId={page.id} className={styles.Item}>
               <Tree.Summary className={styles.Summary}>

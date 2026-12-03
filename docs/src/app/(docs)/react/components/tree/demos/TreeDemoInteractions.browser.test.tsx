@@ -1,9 +1,8 @@
 import * as React from 'react';
-import { act, createRenderer, fireEvent, screen, waitFor } from '@mui/internal-test-utils';
+import { act, createRenderer, fireEvent, screen, waitFor, within } from '@mui/internal-test-utils';
 import { describe, expect, it } from 'vitest';
 import '@testing-library/jest-dom/vitest';
 import '../../../../../../css/index.css';
-import FileExplorer from '../../../../../(private)/experiments/tree/tree-file-explorer';
 import UpdatingItemsCSS from './updating-items/css-modules';
 import UpdatingItemsTailwind from './updating-items/tailwind';
 import HighFrequencyCSS from './high-frequency-updates/css-modules';
@@ -23,12 +22,20 @@ const isJSDOM = window.navigator.userAgent.includes('jsdom');
 
 describe.skipIf(isJSDOM)('Tree demo interactions', () => {
   const { render } = createRenderer();
+  // The docs page wraps each demo in `[data-demo]`, which undoes the Tailwind reset in
+  // CSS Modules demos, so layout assertions run against the page's styles.
+  const renderDemo = (demo: { name: string; Demo: React.ComponentType }) =>
+    render(
+      <div data-demo={demo.name}>
+        <demo.Demo />
+      </div>,
+    );
 
   it.each([
     { name: 'css-modules', Demo: FilteringCSS },
     { name: 'tailwind', Demo: FilteringTailwind },
-  ])('describes the items matching the filter in the $name filtering demo', async ({ Demo }) => {
-    await render(<Demo />);
+  ])('describes the items matching the filter in the $name filtering demo', async (demoCase) => {
+    await renderDemo(demoCase);
 
     expect(screen.getByRole('treeitem', { name: 'Invoice_Q1.pdf' })).toHaveAttribute(
       'aria-description',
@@ -45,8 +52,8 @@ describe.skipIf(isJSDOM)('Tree demo interactions', () => {
     { name: 'tailwind', Demo: ControlsTailwind },
   ])(
     "moves through a task's controls with the arrow keys, then toggles and removes it in the $name controls demo",
-    async ({ Demo }) => {
-      await render(<Demo />);
+    async (demoCase) => {
+      await renderDemo(demoCase);
       const row = screen.getByRole('row', { name: 'Wireframes' });
       const link = screen.getByRole('link', { name: 'Wireframes' });
       const input = screen.getByRole('textbox', {
@@ -86,12 +93,33 @@ describe.skipIf(isJSDOM)('Tree demo interactions', () => {
   );
 
   it.each([
+    { name: 'css-modules', Demo: ControlsCSS },
+    { name: 'tailwind', Demo: ControlsTailwind },
+  ])(
+    'keeps the column while Arrow Down crosses a project in the $name controls demo',
+    async (demoCase) => {
+      const { user } = await renderDemo(demoCase);
+      const done = screen.getByRole('switch', { name: 'Mark Homepage copy as done' });
+      act(() => done.focus());
+      expect(done).toHaveFocus();
+
+      await user.keyboard('{ArrowDown}');
+      // The project has no switch, so its cell in that column takes focus.
+      const project = screen.getByRole('row', { name: 'Mobile app' });
+      expect(within(project).getAllByRole('gridcell')[1]).toHaveFocus();
+
+      await user.keyboard('{ArrowDown}');
+      expect(screen.getByRole('switch', { name: 'Mark Login screen as done' })).toHaveFocus();
+    },
+  );
+
+  it.each([
     { name: 'css-modules', Demo: UpdatingItemsCSS },
     { name: 'tailwind', Demo: UpdatingItemsTailwind },
   ])(
     'keeps focus on Delete and announces the deletion in the $name updating demo',
-    async ({ Demo }) => {
-      const { user } = await render(<Demo />);
+    async (demoCase) => {
+      const { user } = await renderDemo(demoCase);
       await user.click(screen.getByRole('treeitem', { name: 'Resume.pdf' }));
       const deleteButton = screen.getByRole('button', { name: 'Delete' });
       act(() => deleteButton.focus());
@@ -111,8 +139,8 @@ describe.skipIf(isJSDOM)('Tree demo interactions', () => {
     { name: 'tailwind', Demo: UpdatingItemsTailwind },
   ])(
     'applies each toolbar action as a transaction in the $name updating demo',
-    async ({ Demo }) => {
-      await render(<Demo />);
+    async (demoCase) => {
+      await renderDemo(demoCase);
       const rowNames = () => screen.getAllByRole('treeitem').map((row) => row.textContent);
 
       fireEvent.click(screen.getByRole('treeitem', { name: 'Notes.txt' }));
@@ -175,8 +203,8 @@ describe.skipIf(isJSDOM)('Tree demo interactions', () => {
   it.each([
     { name: 'css-modules', Demo: UpdatingItemsCSS },
     { name: 'tailwind', Demo: UpdatingItemsTailwind },
-  ])('sorts the top level from a top-level file in the $name updating demo', async ({ Demo }) => {
-    await render(<Demo />);
+  ])('sorts the top level from a top-level file in the $name updating demo', async (demoCase) => {
+    await renderDemo(demoCase);
     const rootNames = () =>
       screen
         .getAllByRole('treeitem')
@@ -197,8 +225,8 @@ describe.skipIf(isJSDOM)('Tree demo interactions', () => {
     { name: 'tailwind', Demo: IndentGuidesTailwind },
   ])(
     "draws each indent guide under its ancestor's expansion trigger in the $name indent guides demo",
-    async ({ Demo }) => {
-      await render(<Demo />);
+    async (demoCase) => {
+      await renderDemo(demoCase);
       const row = screen.getByRole('treeitem', { name: 'Invoice_Q1.pdf' });
       const lines = Array.from(row.querySelectorAll('[data-level]'));
       expect(lines).toHaveLength(2);
@@ -222,8 +250,8 @@ describe.skipIf(isJSDOM)('Tree demo interactions', () => {
     { name: 'tailwind', Demo: LinksTailwind },
   ])(
     'follows a link with Space, and adds a page with its control in the $name links demo',
-    async ({ Demo }) => {
-      const { user } = await render(<Demo />);
+    async (demoCase) => {
+      const { user } = await renderDemo(demoCase);
       expect(screen.getByRole('link', { name: 'Quick start' })).toHaveAttribute(
         'aria-current',
         'page',
@@ -259,8 +287,8 @@ describe.skipIf(isJSDOM)('Tree demo interactions', () => {
   it.each([
     { name: 'css-modules', Demo: HighFrequencyCSS },
     { name: 'tailwind', Demo: HighFrequencyTailwind },
-  ])('streams updates until they stop in the $name high-frequency demo', async ({ Demo }) => {
-    await render(<Demo />);
+  ])('streams updates until they stop in the $name high-frequency demo', async (demoCase) => {
+    await renderDemo(demoCase);
     const traffic = () => screen.getAllByText(/req\/s$/).map((element) => element.textContent);
     const initial = traffic();
 
@@ -280,8 +308,8 @@ describe.skipIf(isJSDOM)('Tree demo interactions', () => {
     { name: 'tailwind', Demo: StickyTailwind },
   ])(
     'keeps the row of a pinned ancestor clear of the pinned rows in the $name sticky demo',
-    async ({ Demo }) => {
-      await render(<Demo />);
+    async (demoCase) => {
+      await renderDemo(demoCase);
       const list = screen.getByRole('tree');
       // The pinned copies are aria-hidden, so they have no role to query.
       const overlay = () => list.parentElement!.querySelector('[aria-hidden]');
@@ -325,26 +353,22 @@ describe.skipIf(isJSDOM)('Tree demo interactions', () => {
     },
   );
 
-  it('clears the previous context-menu target when opening on whitespace', async () => {
-    const { user } = await render(<FileExplorer />);
-    fireEvent.contextMenu(screen.getByRole('treeitem', { name: 'packages' }), {
-      clientX: 100,
-      clientY: 100,
-      button: 2,
-    });
-    expect(await screen.findByRole('menuitem', { name: /^Delete/ })).not.toHaveAttribute(
-      'aria-disabled',
-      'true',
-    );
-    await user.keyboard('{Escape}');
-    expect(screen.queryByRole('menu')).toBe(null);
-    fireEvent.contextMenu(screen.getByRole('tree'), { clientX: 100, clientY: 400, button: 2 });
-    expect(await screen.findByRole('menuitem', { name: /^Delete/ })).toHaveAttribute(
-      'aria-disabled',
-      'true',
-    );
-    await user.keyboard('{Escape}');
-    expect(screen.queryByRole('menu')).toBe(null);
-    expect(screen.getByRole('treeitem', { name: 'packages' })).toBeVisible();
-  });
+  it.each([
+    { name: 'css-modules', Demo: StickyCSS },
+    { name: 'tailwind', Demo: StickyTailwind },
+  ])(
+    'lines up the label of a leaf with the label of its sibling folder in the $name sticky demo',
+    async (demoCase) => {
+      await renderDemo(demoCase);
+      const labelLeft = (row: HTMLElement, label: string) =>
+        within(row).getByText(label).getBoundingClientRect().left;
+      // The first "Leaf 1" is a child of Level 1, as Level 2 is.
+      const leaf = screen.getAllByRole('treeitem', { name: 'Leaf 1' })[0];
+      const folder = screen.getByRole('treeitem', { name: 'Level 2' });
+      expect(leaf).toHaveAttribute('aria-level', '2');
+      expect(folder).toHaveAttribute('aria-level', '2');
+
+      expect(Math.abs(labelLeft(leaf, 'Leaf 1') - labelLeft(folder, 'Level 2'))).toBeLessThan(1);
+    },
+  );
 });

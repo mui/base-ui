@@ -98,6 +98,7 @@ export default function ExampleTreeLinks() {
       >
         <Tree.List
           aria-label="Pages"
+          aria-description="Press Tab to reach the page actions"
           className="box-border w-60 border border-neutral-200 bg-white p-1 text-neutral-950 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white"
         >
           {(page: Page) => (

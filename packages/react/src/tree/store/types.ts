@@ -354,15 +354,15 @@ export type TreeItemChange<TItem> =
       item: TItem;
     };
 
-export type TreeRootItemsChangeEventDetails<TItem> = BaseUIChangeEventDetails<
-  TreeRootItemsChangeEventReason,
-  {
-    /**
-     * The changes, in the order they applied.
-     */
-    changes: TreeItemChange<TItem>[];
-  }
->;
+// An interface, so the docs keep the name of this generic type instead of expanding it.
+export interface TreeRootItemsChangeEventDetails<
+  TItem,
+> extends BaseUIChangeEventDetails<TreeRootItemsChangeEventReason> {
+  /**
+   * The changes, in the order they applied.
+   */
+  changes: TreeItemChange<TItem>[];
+}
 
 /**
  * The full store state for the Tree component.

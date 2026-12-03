@@ -42,7 +42,7 @@
 
 .Item {
   --indent: 1.25rem;
-  --trigger-width: 1.25rem;
+  --trigger-width: 1.75rem;
   --leaf-offset: 0rem;
 
   display: flex;

@@ -19,7 +19,7 @@ import { DemoTreeHero } from './demos/hero';
 - **Avoid for tabular data**: A tree has a single column, and doesn't sort, edit, or page through its items. When users compare values across rows, use a data grid instead.
 - **Avoid for site navigation**: Prefer links grouped under disclosure buttons, such as [Collapsible](/react/components/collapsible). The [WAI-ARIA Authoring Practices](https://www.w3.org/WAI/ARIA/apg/patterns/treeview/examples/treeview-navigation/) caution against trees for site navigation. If you use one, follow the [links](#links) example.
 - **Give the tree an accessible name**: Prefer `<Tree.Label>`, or provide an `aria-label` on `<Tree.List>` when no visible label is rendered. See [Labeling a tree](#labeling-a-tree).
-- **Name every control**: Give `<Tree.Input>` a visible `<label>`, and give each control inside an item a name that includes the item's label, such as "Remove Wireframes". `<Tree.ItemExpansionTrigger>` and `<Tree.Clear>` have English names: pass `aria-label` to translate them, based on `state.expanded` for the trigger.
+- **Name every control**: Give `<Tree.Input>` a visible `<label>`, and give each control inside an item a name that includes the item's label, such as "Remove Wireframes". `<Tree.ItemExpansionTrigger>` and `<Tree.Clear>` have English names: pass `aria-label` to translate them, and for the trigger, set it from `state.expanded` in a [render function](/react/handbook/composition#render-function).
 - **Support touch screen readers**: VoiceOver on iOS and TalkBack users can't press arrow keys, so render `<Tree.ItemExpansionTrigger>` to let them expand items by tapping, inside `<Tree.Summary>` with the control provider. With `multiple="opt-in"`, also render `<Tree.Checkbox>`, so a tap toggles an item without clearing the others.
 
 ## Anatomy
@@ -160,7 +160,7 @@ Wrap `<Tree.Root>` in `<Tree.ControlProvider>` to render links, buttons, inputs,
 
 Each item is a row of cells:
 
-- `<Tree.Summary>` holds the name of the item. Render it once in each item, with the item's label as its text. It can hold a `<Tree.Link>` to the item's page, and the `<Tree.ItemExpansionTrigger>`.
+- `<Tree.Summary>` holds the name of the item. Render it once in each item, with the item's label as its text. It can hold a `<Tree.Link>` to the item's page, and the `<Tree.ItemExpansionTrigger>`, which is then named "Expand" or "Collapse", without the label.
 - `<Tree.Control>` holds a single control, such as a button, an input, a switch, or a select trigger. Render one for each control, after the summary.
 
 Anything else in an item, such as [`<Tree.Checkbox>`](#checkbox-selection) or `<Tree.ItemIndentGuide>`, must be hidden from assistive technology, as these parts are.
@@ -210,7 +210,7 @@ Base UI does not ship these strings. Translate them together with the rest of y
 
 Controls keep the keys they use:
 
-- A text input keeps the left and right arrows until the caret reaches the start or end of its text, and keeps the up and down arrows unless it's a single-line field.
+- A text input keeps <kbd>Home</kbd> and <kbd>End</kbd>, the left and right arrows until the caret reaches the start or end of its text, and the up and down arrows unless it's a single-line field. Email, number, and date inputs, whose caret the tree can't read, always keep the left and right arrows.
 - A popup trigger, such as a menu or select trigger, keeps the up and down arrows.
 - A select, an editable element, and a widget that uses the arrow keys, such as a slider or a radio group, keep every key.
 - Other controls, such as buttons, links, checkboxes, and switches, leave the arrows, <kbd>Home</kbd>, <kbd>End</kbd>, and <kbd>Esc</kbd> to the tree.
@@ -218,7 +218,9 @@ Controls keep the keys they use:
 Use the `controlKeys` prop of `<Tree.Control>` to change which keys its control keeps. For example, a custom rating widget that only uses the left and right arrows:
 
 ```tsx title="Custom control"
-<Tree.Control controlKeys={{ vertical: 'tree', homeEnd: 'tree', escape: 'tree' }}>
+<Tree.Control
+  controlKeys={{ horizontal: 'control', vertical: 'tree', homeEnd: 'tree', escape: 'tree' }}
+>
   <RatingInput />
 </Tree.Control>
 ```
@@ -281,6 +283,8 @@ Use `multiple="opt-in"` when a click or an arrow key should select a single item
 
 - <kbd>Ctrl</kbd>+click (<kbd>Cmd</kbd>+click on macOS) adds or removes an item.
 - <kbd>Shift</kbd>+click selects a range.
+- <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+click (<kbd>Cmd</kbd>+<kbd>Shift</kbd>+click on macOS) adds a
+  range to the selection.
 
 On touch devices, which have no modifier keys, a tap adds or removes an item, the same as `multiple`. An item with a `<Tree.Checkbox>` always selects as with `multiple`.
 
@@ -294,7 +298,7 @@ import { DemoTreeOptInSelection } from './demos/opt-in-selection';
 
 Render `<Tree.Checkbox>` inside `<Tree.Item>` to select items like checkboxes, and `<Tree.CheckboxIndicator>` inside it to show the check mark. Set `multiple` on `<Tree.Root>` to allow more than one item to be selected. In single selection, checking an item unchecks the others, so leave the checkbox out there.
 
-Checking an item selects it. A press on the item or on its checkbox toggles it, and screen readers announce a checked item as selected. The checkbox only shows that state: screen readers skip it, and it never takes focus. An unselected parent with only some of its selectable descendants checked gets `data-indeterminate` on its checkbox and indicator.
+Checking an item selects it. A press on the item or on its checkbox toggles it, and screen readers announce a checked item as selected. The checkbox only shows that state: screen readers skip it, and it never takes focus. An unselected parent with checked descendants gets `data-indeterminate` on its checkbox and indicator. With [`parents` propagation](#selection-propagation), it shows as checked instead once all of its selectable descendants are.
 
 import { DemoTreeCheckboxSelection } from './demos/checkbox-selection';
 
@@ -314,7 +318,7 @@ Use `<Tree.Group>` and `<Tree.GroupLabel>` to group related items.
 
 To describe grouped items with the `items` prop, pass an array of groups, each with an `items` array, to [`Tree.createItems()`](#createitems). Render the items [as children](#rendering-items) of `<Tree.List>`: wrap the items of each group, each followed by its descendants, in `<Tree.Group>`, and pass it the group's items.
 
-[`applyTransaction()`](#updating-items) can't add, move, or remove the items of a group, only their descendants. Update the groups and pass a new collection instead.
+[`applyTransaction()`](#updating-items) can't add, move, or remove the items of a group, only their descendants. Update the groups and pass a new collection instead. `onItemsChange` receives the items of all the groups in a single array, without the groups, so apply `eventDetails.changes` to your groups to keep them.
 
 import { DemoTreeGrouped } from './demos/grouped';
 
@@ -499,6 +503,8 @@ With `multiple="opt-in"`, the selection follows focus:
   <kbd>Ctrl</kbd> on macOS) moves focus without changing the selection.
 - <kbd>Ctrl</kbd>+<kbd>Space</kbd> (<kbd>Option</kbd>+<kbd>Space</kbd> on macOS) adds or removes the
   focused item.
+- <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Space</kbd> (<kbd>Option</kbd> instead of <kbd>Ctrl</kbd> on
+  macOS) adds the range from the anchor to the focused item to the selection.
 
 In both multiple modes:
 
@@ -506,8 +512,8 @@ In both multiple modes:
   selection with the items from the focused item to the one it moves to. Right after a press with
   <kbd>Shift</kbd> or another <kbd>Shift</kbd>+arrow key, it grows or shrinks that range instead.
 - <kbd>Shift</kbd>+<kbd>Space</kbd> replaces the selection with the range from the anchor to the
-  focused item. The anchor is the last item pressed or selected without <kbd>Shift</kbd>, or the
-  start of the last <kbd>Shift</kbd>+arrow range.
+  focused item. The anchor is the last item pressed or selected, or the start of the last range that
+  replaced the selection.
 - <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Home</kbd> or <kbd>End</kbd> (<kbd>Cmd</kbd> instead of
   <kbd>Ctrl</kbd> on macOS) adds the items from the focused item to the first or last item to the
   selection.
