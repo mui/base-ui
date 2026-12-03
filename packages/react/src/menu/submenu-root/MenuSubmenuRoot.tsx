@@ -6,6 +6,9 @@ import { useMenuRootContext } from '../root/MenuRootContext';
 import { MenuSubmenuRootContext } from './MenuSubmenuRootContext';
 import { MenuFilterProviderContext } from '../filter-provider/MenuFilterProviderContext';
 
+// Kept for the exported types: `export type *` in `../index.ts` exposes it.
+export type { useMenuSubmenuRootContext } from './MenuSubmenuRootContext';
+
 const EMPTY_SUBMENU_ROOT_CONTEXT = {};
 
 /**
