@@ -104,20 +104,42 @@ describe('<Combobox.Clear />', () => {
     expect(document.activeElement).toBe(input);
   });
 
-  it('does not focus the input after a touch press', async () => {
+  it.each([{ pointerType: 'touch' }, { pointerType: 'pen' }])(
+    'does not focus the input after a $pointerType press',
+    async ({ pointerType }) => {
+      await render(
+        <Combobox.Root defaultValue="a">
+          <Combobox.Input data-testid="input" />
+          <Combobox.Clear data-testid="clear" />
+        </Combobox.Root>,
+      );
+
+      const clear = screen.getByTestId('clear');
+      fireEvent.pointerDown(clear, { pointerType });
+      fireEvent.click(clear, { detail: 1 });
+
+      expect(screen.queryByTestId('clear')).toBe(null);
+      expect(document.activeElement).not.toBe(screen.getByRole('combobox'));
+    },
+  );
+
+  it('does not focus the input after a touch press in no-selection mode', async () => {
     await render(
-      <Combobox.Root defaultValue="a">
-        <Combobox.Input data-testid="input" />
-        <Combobox.Clear data-testid="clear" />
-      </Combobox.Root>,
+      <Autocomplete.Root defaultValue="apple">
+        <Autocomplete.Input />
+        <Autocomplete.Clear data-testid="clear" />
+      </Autocomplete.Root>,
     );
+
+    const input = screen.getByRole<HTMLInputElement>('combobox');
+    expect(input.value).toBe('apple');
 
     const clear = screen.getByTestId('clear');
     fireEvent.pointerDown(clear, { pointerType: 'touch' });
     fireEvent.click(clear, { detail: 1 });
 
-    expect(screen.queryByTestId('clear')).toBe(null);
-    expect(document.activeElement).not.toBe(screen.getByRole('combobox'));
+    expect(input.value).toBe('');
+    expect(input).not.toHaveFocus();
   });
 
   it('clears after pointer interaction marks keyboard navigation inactive', async () => {
