@@ -17,32 +17,26 @@ export function useMenuItemIndicator(
   item: Omit<MenuItemIndicatorState, 'transitionStatus'>,
 ) {
   const { render, className, style, keepMounted = false, ...elementProps } = componentProps;
+  const { checked, disabled, highlighted } = item;
 
   const indicatorRef = React.useRef<HTMLSpanElement | null>(null);
 
-  const { transitionStatus, mounted, setMounted } = useTransitionStatus(item.checked);
+  const { transitionStatus, mounted, setMounted } = useTransitionStatus(checked);
 
   useOpenChangeComplete({
     batch: true,
-    enabled: !item.checked,
-    open: item.checked,
+    enabled: !checked,
+    open: checked,
     ref: indicatorRef,
     onComplete() {
-      if (!item.checked) {
+      if (!checked) {
         setMounted(false);
       }
     },
   });
 
-  const state: MenuItemIndicatorState = {
-    checked: item.checked,
-    disabled: item.disabled,
-    highlighted: item.highlighted,
-    transitionStatus,
-  };
-
   return useRenderElement('span', componentProps, {
-    state,
+    state: { checked, disabled, highlighted, transitionStatus },
     ref: [forwardedRef, indicatorRef],
     stateAttributesMapping: itemMapping,
     props: {

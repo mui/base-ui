@@ -19,11 +19,11 @@ const MenuCheckboxItemPlain = React.forwardRef(function MenuCheckboxItemPlain(
   const {
     render,
     className,
-    id: idProp,
+    id,
     label,
-    nativeButton = false,
-    disabled: disabledProp = false,
-    closeOnClick = false,
+    nativeButton,
+    disabled: disabledProp,
+    closeOnClick,
     checked = false,
     onCheckedChange,
     style,
@@ -31,7 +31,7 @@ const MenuCheckboxItemPlain = React.forwardRef(function MenuCheckboxItemPlain(
   } = componentProps;
 
   const { disabled, highlighted, itemProps, getItemProps, ref } = useRegularMenuItem(
-    { label, id: idProp, disabled: disabledProp, closeOnClick, nativeButton },
+    componentProps,
     forwardedRef,
   );
 
