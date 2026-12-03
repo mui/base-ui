@@ -187,10 +187,10 @@ export interface ListboxRootProps<Value, Multiple extends boolean | 'opt-in' | u
    */
   orientation?: 'vertical' | 'horizontal' | undefined;
   /**
-   * Whether moving the pointer over an item highlights it.
-   * While focus is in the listbox, the item also receives focus, except with `multiple="opt-in"`,
-   * where moving focus can change the selection. The pointer never takes focus from outside the
-   * listbox.
+   * Whether moving the pointer over items should highlight them.
+   * Disabling this prop allows CSS `:hover` to be differentiated from the `:focus` (`data-highlighted`) state.
+   * While focus is in the listbox, the hovered item also receives focus, except with `multiple="opt-in"`.
+   * The pointer never takes focus from outside the listbox.
    * @default true
    */
   highlightItemOnHover?: boolean | undefined;
@@ -227,24 +227,17 @@ export interface ListboxRootProps<Value, Multiple extends boolean | 'opt-in' | u
    * `eventDetails.index` is `-1` when no item is highlighted.
    */
   onItemHighlighted?:
-    | ((itemValue: Value | undefined, eventDetails: ListboxRootHighlightEventDetails) => void)
+    | ((
+        highlightedValue: Value | undefined,
+        eventDetails: ListboxRootHighlightEventDetails,
+      ) => void)
     | undefined;
   /**
-   * Every item in the list, including those that aren't rendered. Pass them when the list is
-   * virtualized, so keyboard navigation, typeahead and selection can reach items that aren't
-   * rendered.
-   *
-   * Pass one of the following:
-   * - An array of primitives, such as strings or numbers, each of which is an item's value and
-   *   label.
-   * - A collection created with `Listbox.createItems()` for any other data, such as objects or
-   *   groups of items.
-   *
-   * Give each `Listbox.Item` its value, which with a collection is what `getValue` returns for
-   * the item.
-   *
-   * Pass the same array or collection on every render, by defining it outside the component or
-   * memoizing it, since a new one makes every item render again.
+   * Every item in the list, including those that aren't rendered, so keyboard navigation,
+   * typeahead and selection can reach them in a virtualized list.
+   * Can be an array of strings or numbers, each of which is an item's value and label, or a
+   * collection created by `Listbox.createItems()` for objects or groups of items.
+   * Pass the same array or collection on every render, since a new one makes every item render again.
    *
    * @type readonly Value[] | ListboxItemCollection<any, Value>
    */

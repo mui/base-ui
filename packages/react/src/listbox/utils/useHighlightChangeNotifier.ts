@@ -18,7 +18,10 @@ import type { ListboxRoot } from '../root/ListboxRoot';
 export function useHighlightChangeNotifier<Value>(params: {
   store: ListboxStore;
   onItemHighlighted:
-    | ((itemValue: Value | undefined, eventDetails: ListboxRoot.HighlightEventDetails) => void)
+    | ((
+        highlightedValue: Value | undefined,
+        eventDetails: ListboxRoot.HighlightEventDetails,
+      ) => void)
     | undefined;
 }): void {
   const { store, onItemHighlighted } = params;

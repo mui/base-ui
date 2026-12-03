@@ -228,7 +228,7 @@ import { DemoListboxVirtualized } from './demos/virtualized';
 
 In every selection mode:
 
-- Arrow keys move focus to the next or previous item. Focus stops at the first and last items. A horizontal listbox uses the left and right arrow keys.
+- Arrow keys move focus to the next or previous item. Focus stops at the first and last items. With `orientation="horizontal"`, use the left and right arrow keys.
 - <kbd>Home</kbd> and <kbd>End</kbd> move focus to the first and last items.
 - Typing characters moves focus to the next item whose label starts with them.
 - <kbd>Space</kbd> or <kbd>Enter</kbd> selects the focused item.
@@ -236,9 +236,7 @@ In every selection mode:
   it. Coming back, focus returns to the item that had it last, unless the selection or the items
   have changed since.
 
-With `multiple`, each item is added or removed on its own:
-
-- <kbd>Space</kbd> or <kbd>Enter</kbd> adds or removes the focused item.
+With `multiple`, <kbd>Space</kbd> or <kbd>Enter</kbd> adds or removes the focused item.
 
 With `multiple="opt-in"`, the selection follows focus:
 
@@ -255,14 +253,12 @@ In both multiple modes:
   Right after a <kbd>Shift</kbd>+press or another <kbd>Shift</kbd>+arrow key, they grow or shrink
   that range instead.
 - <kbd>Shift</kbd>+<kbd>Space</kbd> replaces the selection with the range from the anchor to the
-  focused item. The anchor is the item that was last pressed without <kbd>Shift</kbd>, or the start
-  of the last range made with <kbd>Shift</kbd>+arrow keys. With `multiple="opt-in"`, moving the
-  selection with the keyboard moves the anchor too. When there's no anchor yet, the range starts at
-  the first selected item, or at the first item.
-- <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Home</kbd> or <kbd>End</kbd> adds the items from the focused
-  item to the first or last item to the selection. On macOS, use <kbd>Cmd</kbd> instead of
-  <kbd>Ctrl</kbd>.
-- <kbd>Ctrl</kbd> or <kbd>Cmd</kbd>+<kbd>A</kbd> selects every item.
+  focused item. The anchor is the last item pressed or selected without <kbd>Shift</kbd>, or the
+  start of the last <kbd>Shift</kbd>+arrow range.
+- <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Home</kbd> or <kbd>End</kbd> (<kbd>Cmd</kbd> instead of
+  <kbd>Ctrl</kbd> on macOS) adds the items from the focused item to the first or last item to the
+  selection.
+- <kbd>Ctrl</kbd>+<kbd>A</kbd> (<kbd>Cmd</kbd>+<kbd>A</kbd> on macOS) selects every item.
 
 None of these change a disabled item: a selected one stays selected, and the others are skipped.
 
