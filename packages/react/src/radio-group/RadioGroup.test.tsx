@@ -12,7 +12,7 @@ import { isJSDOM, createRenderer, describeConformance } from '#test-utils';
 import { act, screen, fireEvent } from '@mui/internal-test-utils';
 
 describe('<RadioGroup />', () => {
-  const { render, renderToString } = createRenderer();
+  const { render } = createRenderer();
 
   describeConformance(<RadioGroup />, () => ({
     refInstanceof: window.HTMLDivElement,
@@ -1262,25 +1262,6 @@ describe('<RadioGroup />', () => {
       await user.keyboard('{ArrowDown}');
 
       expect(screen.getByTestId('c')).toHaveFocus();
-    });
-
-    it('keeps arrow keys relative to a radio focused before hydration', async () => {
-      const { hydrate } = await renderToString(<App value="a" />);
-
-      screen.getByTestId('b').focus();
-
-      const { user } = await hydrate();
-
-      expect(screen.getByTestId('b')).toHaveFocus();
-
-      await user.keyboard('{ArrowDown}');
-
-      expect(screen.getByTestId('c')).toHaveFocus();
-
-      // The hydrated tree unmounts outside `act`, where a browser blurs the focused radio.
-      await act(async () => {
-        screen.getByTestId('c').blur();
-      });
     });
 
     it('keeps the tab stop on the focused radio while roving in a read-only group', async () => {

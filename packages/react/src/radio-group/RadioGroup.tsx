@@ -4,8 +4,7 @@ import { useControlled } from '@base-ui/utils/useControlled';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useMergedRefs } from '@base-ui/utils/useMergedRefs';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
-import { activeElement, contains, getTarget } from '@base-ui/utils/shadowDom';
-import { ownerDocument } from '@base-ui/utils/owner';
+import { contains, getTarget } from '@base-ui/utils/shadowDom';
 import type { BaseUIComponentProps, HTMLProps } from '../internals/types';
 import { useBaseUiId } from '../internals/useBaseUiId';
 import { SHIFT } from '../internals/composite/composite';
@@ -270,14 +269,7 @@ export const RadioGroup = React.forwardRef(function RadioGroup<Value>(
         refs={[forwardedRef]}
         stateAttributesMapping={fieldValidityMapping}
         highlightedIndex={getTabStop(itemMap, focusedElement, checkedValue)}
-        onMapChange={(map: RadioGroupItemMap) => {
-          setItemMap(map);
-          // A radio focused before hydration fires no focus event for the group to record.
-          const element = activeElement(ownerDocument(map.keys().next().value as Element));
-          if (element && map.has(element)) {
-            setFocusedElement(element);
-          }
-        }}
+        onMapChange={setItemMap}
         enableHomeAndEndKeys={false}
         modifierKeys={MODIFIER_KEYS}
       />
