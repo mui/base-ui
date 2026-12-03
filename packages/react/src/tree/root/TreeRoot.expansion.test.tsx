@@ -521,6 +521,31 @@ describeTree('TreeRoot - Expansion', ({ render }) => {
         ['2'],
       ]);
     });
+
+    it('does not report an item removed earlier when the controlled parent still passes it', async () => {
+      const onExpandedItemsChange = vi.fn();
+      const view = await render({
+        items: [
+          { id: '1', children: [{ id: '1.1' }] },
+          { id: '2', children: [{ id: '2.1' }] },
+          { id: '3', children: [{ id: '3.1' }] },
+        ],
+        uncontrolled: true,
+        expandedItems: ['1', '2', '3'],
+        onExpandedItemsChange,
+      });
+
+      // The parent hasn't passed the pruned `expandedItems` yet.
+      await act(async () => {
+        await view.actionsRef.current!.applyTransaction((transaction) => transaction.remove('1'));
+        await view.actionsRef.current!.applyTransaction((transaction) => transaction.remove('2'));
+      });
+
+      expect(onExpandedItemsChange.mock.calls.map(([expandedItems]) => expandedItems)).toEqual([
+        ['2', '3'],
+        ['3'],
+      ]);
+    });
   });
 
   describe('while filtered', () => {

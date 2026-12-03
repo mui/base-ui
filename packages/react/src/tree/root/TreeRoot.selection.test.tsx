@@ -310,6 +310,28 @@ describeTree('TreeRoot - Selection', ({ render }) => {
         ['2'],
       ]);
     });
+
+    it('does not report an item removed earlier when the controlled parent still passes it', async () => {
+      const onSelectedItemsChange = vi.fn();
+      const view = await render({
+        items: [{ id: '1' }, { id: '2' }, { id: '3' }],
+        uncontrolled: true,
+        multiple: true,
+        selectedItems: ['1', '2', '3'],
+        onSelectedItemsChange,
+      });
+
+      // The parent hasn't passed the pruned `selectedItems` yet.
+      await act(async () => {
+        await view.actionsRef.current!.applyTransaction((transaction) => transaction.remove('1'));
+        await view.actionsRef.current!.applyTransaction((transaction) => transaction.remove('2'));
+      });
+
+      expect(onSelectedItemsChange.mock.calls.map(([selectedItems]) => selectedItems)).toEqual([
+        ['2', '3'],
+        ['3'],
+      ]);
+    });
   });
 
   describe('items changes', () => {

@@ -570,9 +570,11 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
     return {
       updates: state.selectedItemsProp === undefined ? { selectedItems: pruned } : {},
       dispatch: () => {
-        this.keepAnchorUntilAccepted(pruned, undefined);
+        // The prop may still hold the ids earlier removals pruned too.
+        const reported = this.withoutPrunedIds(pruned);
+        this.keepAnchorUntilAccepted(reported, undefined);
         context.onSelectedItemsChange?.(
-          copySelectionModel(pruned),
+          copySelectionModel(reported),
           createChangeEventDetails(REASONS.missing),
         );
       },
@@ -585,7 +587,9 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
    */
   private withoutPrunedIds(
     model: TreeItemId[] | TreeItemId | null,
-  ): TreeItemId[] | TreeItemId | null {
+  ): TreeItemId[] | TreeItemId | null;
+  private withoutPrunedIds(model: SelectionModel): SelectionModel;
+  private withoutPrunedIds(model: SelectionModel): SelectionModel {
     const { state } = this.store;
     if (this.prunedIds != null && this.prunedIds.prop !== state.selectedItemsProp) {
       this.prunedIds = null;
@@ -594,12 +598,10 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
     if (prunedIds == null || model == null) {
       return model;
     }
-    const keep = (itemId: TreeItemId) => !prunedIds.has(itemId) || selectors.hasItem(state, itemId);
-    if (Array.isArray(model)) {
-      const kept = model.filter(keep);
-      return kept.length === model.length ? model : kept;
-    }
-    return keep(model) ? model : null;
+    return filterSelectionModel(
+      model,
+      (itemId) => !prunedIds.has(itemId) || selectors.hasItem(state, itemId),
+    );
   }
 
   /**
