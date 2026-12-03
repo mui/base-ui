@@ -114,6 +114,41 @@ describe('<Tree.ItemIndentGuide />', () => {
     expect(lastFlags()).toEqual([true, true]);
   });
 
+  it('marks the line of the last top-level item of a group with data-last', async () => {
+    const items = Tree.createItems(
+      [
+        {
+          label: 'Folders',
+          items: [
+            { id: 'a', label: 'A', children: [{ id: 'a1', label: 'A1' }] },
+            { id: 'b', label: 'B', children: [{ id: 'b1', label: 'B1' }] },
+          ],
+        },
+        { label: 'Files', items: [{ id: 'c', label: 'C' }] },
+      ],
+      {
+        getId: (item: Tree.DefaultItem) => item.id,
+        getLabel: (item) => item.label,
+        getChildren: (item) => item.children,
+      },
+    );
+    await render(
+      <Tree.Root items={items} defaultExpandedItems={['a', 'b']}>
+        <Tree.List>
+          {(item: Tree.DefaultItem) => (
+            <Tree.Item itemId={item.id}>
+              <Tree.ItemIndentGuide data-testid={`guide-${item.id}`} />
+              {item.label}
+            </Tree.Item>
+          )}
+        </Tree.List>
+      </Tree.Root>,
+    );
+
+    expect(screen.getByTestId('guide-a1').children[0]).not.toHaveAttribute('data-last');
+    expect(screen.getByTestId('guide-b1').children[0]).toHaveAttribute('data-last');
+  });
+
   describe('selectAncestorLastChildFlags', () => {
     it('computes flags lazily for a deep item without recursively walking the tree', async () => {
       const storeRef = React.createRef<TreeStore | null>();

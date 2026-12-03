@@ -35,13 +35,14 @@ describeTree('Tree filtering parts', ({ renderElement, parts }) => {
     props: Tree.FilterProvider.Props & {
       root?: Partial<Tree.Root.Props<Tree.DefaultItem, undefined>>;
       items?: Tree.DefaultItem[];
+      input?: Tree.Input.Props;
     },
   ) {
-    const { root, items: treeItems = items, ...providerProps } = props;
+    const { root, items: treeItems = items, input, ...providerProps } = props;
     return (
       <Tree.FilterProvider {...providerProps}>
         <parts.Root items={treeItems} {...root}>
-          <Tree.Input aria-label="Filter files" />
+          <Tree.Input aria-label="Filter files" {...input} />
           <Tree.Clear>Clear</Tree.Clear>
           <parts.List aria-label="Files">{renderItem}</parts.List>
           <Tree.Empty data-testid="empty">No results</Tree.Empty>
@@ -56,6 +57,10 @@ describeTree('Tree filtering parts', ({ renderElement, parts }) => {
     expect(view.getAllTreeItemIds()).toEqual([]);
 
     await view.setProps({ mode: 'collapse-non-matches' });
+    expect(view.getAllTreeItemIds()).toEqual(['documents', 'notes']);
+    expect(screen.getByTestId('empty')).toHaveTextContent('No results');
+
+    await view.setProps({ mode: 'expand-matches' });
     expect(view.getAllTreeItemIds()).toEqual(['documents', 'notes']);
     expect(screen.getByTestId('empty')).toHaveTextContent('No results');
 
@@ -470,6 +475,23 @@ describeTree('Tree filtering parts', ({ renderElement, parts }) => {
       fireEvent.keyDown(row, { key: 'x' });
       expect(getInput()).toHaveFocus();
     });
+
+    it.each([
+      { name: 'editable', input: {}, focused: 'input' },
+      { name: 'read-only', input: { readOnly: true }, focused: 'notes' },
+      { name: 'disabled', input: { disabled: true }, focused: 'notes' },
+    ])(
+      'leaves a key typed on a row to typeahead only when the input is not editable: $name',
+      async ({ input, focused }) => {
+        const view = await renderElement(<FilterableTree input={input} />);
+        const row = view.getItemRoot('documents');
+        act(() => row.focus());
+
+        fireEvent.keyDown(row, { key: 'n' });
+
+        expect(focused === 'input' ? getInput() : view.getItemRoot(focused)).toHaveFocus();
+      },
+    );
 
     // jsdom has no default action that types the key into the newly focused input.
     it.skipIf(isJSDOM)('types a key pressed on a row into the input', async () => {

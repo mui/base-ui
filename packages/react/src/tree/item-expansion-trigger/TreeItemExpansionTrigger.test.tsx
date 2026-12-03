@@ -1,3 +1,4 @@
+import * as React from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen } from '@mui/internal-test-utils';
 import { createRenderer } from '#test-utils';
@@ -53,6 +54,73 @@ describe('<Tree.ItemExpansionTrigger />', () => {
     fireEvent.click(trigger);
     expect(screen.getByRole('treeitem', { name: 'A1' })).toBeVisible();
     expect(trigger).toHaveAccessibleName('Collapse A');
+  });
+
+  it('takes its accessible name from its text children', async () => {
+    await render(
+      <Tree.Root items={[{ id: 'a', label: 'A', children: [{ id: 'a1', label: 'A1' }] }]}>
+        <Tree.List>
+          {(item) => (
+            <Tree.Item itemId={item.id}>
+              <Tree.ItemExpansionTrigger data-testid={`trigger-${item.id}`}>
+                Show contents
+              </Tree.ItemExpansionTrigger>
+              {item.label}
+            </Tree.Item>
+          )}
+        </Tree.List>
+      </Tree.Root>,
+    );
+
+    const trigger = screen.getByTestId('trigger-a');
+    expect(trigger).not.toHaveAttribute('aria-label');
+    expect(trigger).toHaveAccessibleName('Show contents');
+  });
+
+  it.each([
+    {
+      name: 'outside the summary with the control provider',
+      grid: true,
+      inSummary: false,
+      warns: true,
+    },
+    {
+      name: 'inside the summary with the control provider',
+      grid: true,
+      inSummary: true,
+      warns: false,
+    },
+    { name: 'in a tree without the control provider', grid: false, inSummary: false, warns: false },
+  ])('warns about its placement only when rendered $name', async ({ grid, inSummary, warns }) => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const trigger = <Tree.ItemExpansionTrigger />;
+    const tree = (
+      <Tree.Root items={[{ id: 'a', label: 'A', children: [{ id: 'a1', label: 'A1' }] }]}>
+        <Tree.List aria-label="Files">
+          {(item) => (
+            <Tree.Item itemId={item.id}>
+              {inSummary ? (
+                <Tree.Summary>
+                  {trigger}
+                  {item.label}
+                </Tree.Summary>
+              ) : (
+                <React.Fragment>
+                  {trigger}
+                  {grid ? <Tree.Summary>{item.label}</Tree.Summary> : item.label}
+                </React.Fragment>
+              )}
+            </Tree.Item>
+          )}
+        </Tree.List>
+      </Tree.Root>
+    );
+    await render(grid ? <Tree.ControlProvider>{tree}</Tree.ControlProvider> : tree);
+
+    const calls = warn.mock.calls.filter((call) =>
+      String(call[0]).includes('<Tree.ItemExpansionTrigger> is placed outside'),
+    );
+    expect(calls.length > 0).toBe(warns);
   });
 
   describe('Alt-click', () => {

@@ -32,7 +32,11 @@ export type {
 export { useTreeVisibleItems as useVisibleItems } from './utils/useTreeVisibleItems';
 
 export { createTreeItems as createItems } from './items/createItems';
-export type { TreeItemCollection as ItemCollection } from './items/itemCollection';
+export type { CreateTreeItemsOptions as CreateItemsOptions } from './items/createItems';
+export type {
+  TreeItemCollection as ItemCollection,
+  TreeItemGroup as ItemGroup,
+} from './items/itemCollection';
 export type {
   TreeDefaultItem as DefaultItem,
   TreeItemId as ItemId,

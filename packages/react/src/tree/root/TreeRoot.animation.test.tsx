@@ -144,9 +144,13 @@ describeTree('Tree.List group transitions', ({ renderElement, parts }) => {
     expect(view.getAllTreeItemIds()).toEqual(['a', 'b', 'c']);
   });
 
-  function PartiallyAnimatedTree(props: { animatedItemIds: readonly string[] }) {
+  function PartiallyAnimatedTree(props: {
+    animatedItemIds: readonly string[];
+    storeRef?: React.RefObject<TreeStore | null>;
+  }) {
     return (
       <parts.Root items={ITEMS}>
+        {props.storeRef && <TreeStoreTap storeRef={props.storeRef} />}
         <parts.List aria-label="Files">
           {(item: any) => (
             <React.Fragment>
@@ -199,12 +203,25 @@ describeTree('Tree.List group transitions', ({ renderElement, parts }) => {
   });
 
   it('releases the children when a row stops rendering its Tree.GroupTransition mid-transition', async () => {
-    const view = await renderElement(<PartiallyAnimatedTree animatedItemIds={['documents']} />);
+    const storeRef = React.createRef<TreeStore | null>();
+    const view = await renderElement(
+      <PartiallyAnimatedTree animatedItemIds={['documents']} storeRef={storeRef} />,
+    );
+    const store = storeRef.current!;
+    const completeGroupTransition = store.expansion.completeGroupTransition;
+    // Without a CSS transition, the group finishes on its own: skip that, so only the
+    // row dropping its `Tree.GroupTransition` can release the children.
+    const finishTransition = vi.fn();
+    store.expansion.completeGroupTransition = finishTransition;
 
     fireEvent.click(screen.getByTestId('trigger-documents'));
     expect(screen.getByTestId('gt-documents')).toContainElement(screen.getByTestId('item-resume'));
+    await waitFor(() => {
+      expect(finishTransition).toHaveBeenCalledWith('documents');
+    });
+    store.expansion.completeGroupTransition = completeGroupTransition;
 
-    await view.rerender(<PartiallyAnimatedTree animatedItemIds={[]} />);
+    await view.rerender(<PartiallyAnimatedTree animatedItemIds={[]} storeRef={storeRef} />);
 
     expect(document.querySelector('[data-parent-id]')).toBeNull();
     expect(screen.getByTestId('item-resume')).toBeInTheDocument();

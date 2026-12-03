@@ -138,6 +138,8 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts, controls }) =
       renderControls?: (item: Tree.DefaultItem) => React.ReactNode;
       onListKeyDown?: Tree.List.Props['onKeyDown'];
       windowRef?: React.RefObject<WindowHandle | null>;
+      /** Filters the tree with a `Tree.Input` holding this query. */
+      filterQuery?: string;
     },
   ) {
     const {
@@ -150,32 +152,41 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts, controls }) =
       onListKeyDown,
       windowRef,
       onItemHighlighted,
+      filterQuery,
       ...other
     } = props;
+    const tree = (
+      <parts.Root
+        defaultItems={ITEMS}
+        onItemHighlighted={(itemId, eventDetails) => {
+          onItemHighlighted?.(itemId, eventDetails);
+          if (autoScroll && eventDetails.reason !== 'pointer' && eventDetails.index !== -1) {
+            windowRef?.current?.scrollToIndex(eventDetails.index);
+          }
+        }}
+        {...other}
+      >
+        {filterQuery !== undefined && <Tree.Input aria-label="Filter fruits" />}
+        <parts.List style={{ height: 3 * 20, overflow: 'auto' }} onKeyDown={onListKeyDown}>
+          <WindowedItems
+            initialStart={initialStart}
+            windowRef={windowRef}
+            checkbox={checkbox}
+            onItemClick={onItemClick}
+            renderSummary={renderSummary}
+            renderControls={renderControls}
+          />
+        </parts.List>
+      </parts.Root>
+    );
     return (
       <React.Fragment>
         <button type="button">Before</button>
-        <parts.Root
-          defaultItems={ITEMS}
-          onItemHighlighted={(itemId, eventDetails) => {
-            onItemHighlighted?.(itemId, eventDetails);
-            if (autoScroll && eventDetails.reason !== 'pointer' && eventDetails.index !== -1) {
-              windowRef?.current?.scrollToIndex(eventDetails.index);
-            }
-          }}
-          {...other}
-        >
-          <parts.List style={{ height: 3 * 20, overflow: 'auto' }} onKeyDown={onListKeyDown}>
-            <WindowedItems
-              initialStart={initialStart}
-              windowRef={windowRef}
-              checkbox={checkbox}
-              onItemClick={onItemClick}
-              renderSummary={renderSummary}
-              renderControls={renderControls}
-            />
-          </parts.List>
-        </parts.Root>
+        {filterQuery === undefined ? (
+          tree
+        ) : (
+          <Tree.FilterProvider defaultValue={filterQuery}>{tree}</Tree.FilterProvider>
+        )}
         <button type="button">After</button>
       </React.Fragment>
     );
@@ -319,6 +330,30 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts, controls }) =
 
         expect(view.getItemRoot(target)).toHaveFocus();
         expect(view.onItemHighlighted).toHaveBeenCalledTimes(1);
+        expect(view.onItemHighlighted.mock.lastCall).toEqual([
+          target,
+          expect.objectContaining({ reason: 'keyboard', index }),
+        ]);
+      },
+    );
+  });
+
+  describe('moving focus from Tree.Input to a match whose row is not rendered', () => {
+    it.each([
+      { key: 'ArrowDown', start: 4, target: 'apple', index: 0 },
+      { key: 'ArrowUp', start: 0, target: 'lemon', index: 6 },
+    ])(
+      'focuses the match that $key reaches once the app scrolls to its index',
+      async ({ key, start, target, index }) => {
+        // Apple, Cherry, Date, Elderberry, Grape, Honeydew and Lemon match.
+        const view = await renderWindowedTree({ filterQuery: 'e', initialStart: start });
+        const input = screen.getByRole('searchbox', { name: 'Filter fruits' });
+        act(() => input.focus());
+        expect(view.getAllTreeItemIds()).not.toContain(target);
+
+        fireEvent.keyDown(input, { key });
+
+        expect(view.getItemRoot(target)).toHaveFocus();
         expect(view.onItemHighlighted.mock.lastCall).toEqual([
           target,
           expect.objectContaining({ reason: 'keyboard', index }),

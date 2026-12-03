@@ -138,7 +138,7 @@ const filterResultSelector = createSelectorMemoized(
       ancestorMatches: boolean;
       entered: boolean;
       containsMatch: boolean;
-      /** Whether the item is expandable and its children have loaded. */
+      /** Whether the item has children. */
       hasLoadedChildren: boolean;
       parent: VisitFrame | null;
     }
@@ -195,8 +195,7 @@ const filterResultSelector = createSelectorMemoized(
       if (retainedItemIds !== null && (ancestorMatches || containsMatch)) {
         retainedItemIds.add(itemId);
       }
-      // A folder whose children haven't loaded stays collapsed, so expanding it
-      // still loads them.
+      // A leaf has nothing to expand.
       if (containsMatch && frame.hasLoadedChildren) {
         expandedItemIds.add(itemId);
       }

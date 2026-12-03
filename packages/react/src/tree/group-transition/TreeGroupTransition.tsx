@@ -4,6 +4,8 @@ import { fastComponentRef } from '@base-ui/utils/fastHooks';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { AnimationFrame } from '@base-ui/utils/useAnimationFrame';
 import { inertValue } from '@base-ui/utils/inertValue';
+import { activeElement, contains } from '@base-ui/utils/shadowDom';
+import { ownerDocument } from '@base-ui/utils/owner';
 import { useAnimationsFinished } from '../../internals/useAnimationsFinished';
 import { transitionStatusMapping } from '../../internals/stateAttributesMapping';
 import type { StateAttributesMapping } from '../../internals/getStateAttributesProps';
@@ -142,6 +144,23 @@ function TreeGroupTransitionInner(
     };
   }, [transitionReady, runOnceAnimationsFinish, parentId, store, animation]);
 
+  // Focus a press leaves in a row's control would fall back to the row once the rows
+  // leave the wrapper, dropping what's typed meanwhile. Settle them now, as the
+  // keyboard does, and focus the same cell again.
+  const handleClick = () => {
+    const panel = panelRef.current;
+    const itemId = store.state.focusedItemId;
+    const grid = store.grid;
+    const row = itemId == null ? null : store.items.getItemDOMElement(itemId);
+    if (panel == null || itemId == null || grid == null || row == null) {
+      return;
+    }
+    const active = activeElement(ownerDocument(panel));
+    if (active != null && active !== row && contains(row, active) && contains(panel, row)) {
+      grid.focusCellAt(itemId, grid.getColumn(itemId, active, row));
+    }
+  };
+
   let transitionStatus: TransitionStatus;
   if (isExpanding && !transitionReady) {
     transitionStatus = 'starting';
@@ -160,6 +179,7 @@ function TreeGroupTransitionInner(
       {
         role: 'presentation',
         children: context.children,
+        onClick: isExpanding ? handleClick : undefined,
         style: {
           overflow: 'hidden',
           ...((height !== undefined && {

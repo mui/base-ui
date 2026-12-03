@@ -7,9 +7,9 @@ import { ITEM_SELECTOR } from '../utils/itemIdKey';
 import { useTreeRootContext } from '../root/TreeRootContext';
 
 /**
- * Attaches the viewport of a list that renders every row, which brings rows
- * into view within the nearest scroll container around the list, and within the
- * outer ones while the row has focus.
+ * Attaches the viewport of the list, which brings a rendered row into view within
+ * the nearest scroll container around the list, and within the outer ones while the
+ * row has focus. A virtualized list scrolls to the rows it doesn't render itself.
  */
 export function useTreeListViewport(listRef: React.RefObject<HTMLElement | null>) {
   const store = useTreeRootContext();
@@ -28,7 +28,8 @@ export function useTreeListViewport(listRef: React.RefObject<HTMLElement | null>
     // Rows are aligned with the nearest edge of the tree's own scroll container,
     // like Menu, Select and Combobox do.
     return store.items.attachViewport({
-      // Rows of a plain list can differ in height, so measure the row itself.
+      // Rows can differ in height, so measure the row itself, or a rendered one while
+      // a virtualized list doesn't render it.
       getRowHeight: (itemId) =>
         (store.items.getItemDOMElement(itemId) ?? listEl.querySelector<HTMLElement>(ITEM_SELECTOR))
           ?.offsetHeight ?? 0,

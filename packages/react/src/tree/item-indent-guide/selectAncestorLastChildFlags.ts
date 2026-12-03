@@ -1,6 +1,10 @@
 import { EMPTY_ARRAY } from '@base-ui/utils/empty';
 import type { TreeItemId, TreeState } from '../store/types';
-import { itemMetaLookupSelector, projectedChildrenLookupSelector } from '../store/selectors';
+import {
+  itemMetaLookupSelector,
+  projectedChildrenLookupSelector,
+  selectors,
+} from '../store/selectors';
 import { getItemIdKey, getParentKey } from '../utils/itemIdKey';
 
 // Cache flags only for rows that actually render an indent guide. Precomputing
@@ -42,8 +46,17 @@ export function selectAncestorLastChildFlags(state: TreeState, itemId: TreeItemI
     if (ancestorMeta == null) {
       break;
     }
-    const siblings = childrenLookup[getParentKey(ancestorMeta.parentId)] ?? EMPTY_ARRAY;
-    reversedFlags.push(siblings[siblings.length - 1] === ancestorId);
+    let isLast: boolean;
+    if (ancestorMeta.parentId === null && state.itemCollection.groups !== undefined) {
+      // Grouped top-level items count per group, as `aria-setsize` does.
+      isLast =
+        selectors.itemPositionInSet(state, ancestorId) ===
+        selectors.itemSiblingsCount(state, ancestorId);
+    } else {
+      const siblings = childrenLookup[getParentKey(ancestorMeta.parentId)] ?? EMPTY_ARRAY;
+      isLast = siblings[siblings.length - 1] === ancestorId;
+    }
+    reversedFlags.push(isLast);
     ancestorId = ancestorMeta.parentId;
   }
 

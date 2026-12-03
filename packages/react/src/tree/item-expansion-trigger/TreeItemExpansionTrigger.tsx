@@ -1,17 +1,20 @@
 'use client';
-import type * as React from 'react';
+import * as React from 'react';
 import { fastComponentRef } from '@base-ui/utils/fastHooks';
+import { warn } from '@base-ui/utils/warn';
 import type { BaseUIComponentProps, NativeButtonProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useButton } from '../../internals/use-button';
 import { REASONS } from '../../internals/reasons';
 import { useTreeRootContext } from '../root/TreeRootContext';
 import { useTreeItemContext } from '../item/TreeItemContext';
+import { TreeSummaryContext } from '../summary/TreeSummaryContext';
 import { expansionMapping } from '../utils/stateAttributesMapping';
 
 /**
  * A button that toggles the expansion state of an item.
  * Alt-click (Option-click on macOS) toggles its descendants too.
+ * Its English name says "Expand" or "Collapse", unless its children are text.
  * With `ControlProvider`, place it in the item's `Summary`.
  * Renders a `<button>` element when the item can be expanded.
  *
@@ -36,6 +39,18 @@ export const TreeItemExpansionTrigger = fastComponentRef(function TreeItemExpans
   // Match the row's behavior: a resolved-disabled item can't toggle expansion.
   const disabled = store.useState('isItemDisabled', itemId) || disabledProp;
   const label = store.useState('itemLabel', itemId);
+
+  if (process.env.NODE_ENV !== 'production') {
+    // eslint-disable-next-line react-hooks/rules-of-hooks
+    const inSummary = React.useContext(TreeSummaryContext);
+    if (store.grid !== undefined && !inSummary) {
+      warn(
+        'A <Tree.ItemExpansionTrigger> is placed outside the <Tree.Summary> of its <Tree.Item>.',
+        'With <Tree.ControlProvider>, the trigger is named only "Expand" or "Collapse", so screen readers announce it without the name of its item.',
+        'Render the trigger inside <Tree.Summary>.',
+      );
+    }
+  }
 
   const { getButtonProps, buttonRef } = useButton({
     disabled,
@@ -72,13 +87,25 @@ export const TreeItemExpansionTrigger = fastComponentRef(function TreeItemExpans
   // the item's name. Repeating it here would make it "Expand Documents Documents".
   // See `TreeSummary` for why the row header isn't named after the item alone.
   const ariaLabel = store.grid === undefined ? `${action} ${label}` : action;
+  // Visible text names the button, and a different `aria-label` would hide it from
+  // voice control users.
+  const hasTextChildren = React.Children.toArray(componentProps.children).some(
+    (child) => typeof child === 'number' || (typeof child === 'string' && child.trim() !== ''),
+  );
 
   // Out of the tab order, as the row expands with the arrow keys, but a touch screen reader
   // can still tap it.
   return useRenderElement('button', componentProps, {
     state,
     ref: [forwardedRef, buttonRef],
-    props: [getButtonProps({ 'aria-label': ariaLabel, tabIndex: -1, ...pressProps }), elementProps],
+    props: [
+      getButtonProps({
+        'aria-label': hasTextChildren ? undefined : ariaLabel,
+        tabIndex: -1,
+        ...pressProps,
+      }),
+      elementProps,
+    ],
     stateAttributesMapping: expansionMapping,
     enabled: expandable,
   });
