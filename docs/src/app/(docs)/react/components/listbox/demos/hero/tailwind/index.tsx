@@ -48,7 +48,7 @@ export default function ExampleListbox() {
 
   return (
     <Listbox.Root multiple value={value} onValueChange={setValue}>
-      <div className="w-64 border border-neutral-950 bg-white text-neutral-950 dark:border-white dark:bg-neutral-950 dark:text-white has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-1 has-[:focus-visible]:outline-neutral-950 dark:has-[:focus-visible]:outline-white">
+      <div className="w-64 border border-neutral-950 bg-white text-neutral-950 dark:border-white dark:bg-neutral-950 dark:text-white has-[[role=listbox]:focus-visible]:outline-2 has-[[role=listbox]:focus-visible]:-outline-offset-1 has-[[role=listbox]:focus-visible]:outline-neutral-950 dark:has-[[role=listbox]:focus-visible]:outline-white">
         <div className="flex items-baseline justify-between gap-4 border-b border-neutral-200 px-3.5 py-3 dark:border-neutral-800">
           <Listbox.Label className="cursor-default text-sm font-bold">Playlist</Listbox.Label>
           <span className="text-sm tabular-nums">
@@ -65,7 +65,7 @@ export default function ExampleListbox() {
                 <Listbox.Item
                   key={song.value}
                   value={song.value}
-                  className="group grid cursor-default grid-cols-[1rem_1fr] items-start gap-3 px-3.5 py-2 text-sm outline-hidden select-none data-highlighted:bg-neutral-100 dark:data-highlighted:bg-neutral-800 data-disabled:text-neutral-500 dark:data-disabled:text-neutral-400"
+                  className="group grid cursor-default grid-cols-[1rem_1fr] items-start gap-3 px-3.5 py-2 text-sm outline-0 select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-neutral-950 dark:focus-visible:outline-white data-highlighted:bg-neutral-100 dark:data-highlighted:bg-neutral-800 data-disabled:text-neutral-500 dark:data-disabled:text-neutral-400"
                 >
                   <span className="mt-0.5 flex size-4 items-center justify-center border border-neutral-950 bg-white text-white group-data-selected:bg-neutral-950 dark:border-white dark:bg-neutral-950 dark:text-neutral-950 dark:group-data-selected:bg-white">
                     <Listbox.ItemIndicator className="flex">

@@ -39,7 +39,7 @@ const items = Listbox.createItems(groups, {
 export default function ExampleListboxGrouped() {
   return (
     <Listbox.Root items={items} defaultValue="archive">
-      <div className="w-64 border border-neutral-950 bg-white text-neutral-950 dark:border-white dark:bg-neutral-950 dark:text-white has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-1 has-[:focus-visible]:outline-neutral-950 dark:has-[:focus-visible]:outline-white">
+      <div className="w-64 border border-neutral-950 bg-white text-neutral-950 dark:border-white dark:bg-neutral-950 dark:text-white has-[[role=listbox]:focus-visible]:outline-2 has-[[role=listbox]:focus-visible]:-outline-offset-1 has-[[role=listbox]:focus-visible]:outline-neutral-950 dark:has-[[role=listbox]:focus-visible]:outline-white">
         <div className="border-b border-neutral-200 px-3.5 py-3 dark:border-neutral-800">
           <Listbox.Label className="cursor-default text-sm font-bold">Move to</Listbox.Label>
         </div>
@@ -54,7 +54,7 @@ export default function ExampleListboxGrouped() {
                   <Listbox.Item
                     key={item.value}
                     value={item.value}
-                    className="grid cursor-default grid-cols-[1rem_1fr] items-center gap-3 px-3.5 py-1.5 text-sm outline-hidden select-none data-highlighted:bg-neutral-100 dark:data-highlighted:bg-neutral-800 data-disabled:text-neutral-500 dark:data-disabled:text-neutral-400"
+                    className="grid cursor-default grid-cols-[1rem_1fr] items-center gap-3 px-3.5 py-1.5 text-sm outline-0 select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-neutral-950 dark:focus-visible:outline-white data-highlighted:bg-neutral-100 dark:data-highlighted:bg-neutral-800 data-disabled:text-neutral-500 dark:data-disabled:text-neutral-400"
                   >
                     <Listbox.ItemIndicator className="col-start-1">
                       <CheckIcon />

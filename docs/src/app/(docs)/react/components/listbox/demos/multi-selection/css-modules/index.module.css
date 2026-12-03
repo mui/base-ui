@@ -11,7 +11,7 @@
     color: white;
   }
 
-  &:has(:focus-visible) {
+  &:has(.List:focus-visible) {
     outline: 2px solid oklch(14.5% 0 0deg);
     outline-offset: -1px;
 
@@ -67,6 +67,15 @@
   cursor: default;
   -webkit-user-select: none;
   user-select: none;
+
+  &:focus-visible {
+    outline: 2px solid oklch(14.5% 0 0deg);
+    outline-offset: -2px;
+
+    @media (prefers-color-scheme: dark) {
+      outline-color: white;
+    }
+  }
 
   &[data-highlighted] {
     background-color: oklch(97% 0 0deg);
