@@ -188,4 +188,61 @@ describe('<Combobox.List />', () => {
       expect(onValueChange).not.toHaveBeenCalled();
     },
   );
+
+  describe('data-empty', () => {
+    it.each([
+      { name: 'Combobox', Root: Combobox.Root, List: Combobox.List, Item: Combobox.Item },
+      {
+        name: 'Autocomplete',
+        Root: Autocomplete.Root,
+        List: Autocomplete.List,
+        Item: Autocomplete.Item,
+      },
+    ])(
+      'is not set on a $name list with JSX items and no items prop',
+      async ({ Root, List, Item }) => {
+        await render(
+          <Root defaultOpen>
+            <List data-testid="list">
+              <Item value="a">a</Item>
+            </List>
+          </Root>,
+        );
+
+        expect(screen.getByRole('option')).toBeVisible();
+        expect(screen.getByTestId('list')).not.toHaveAttribute('data-empty');
+      },
+    );
+
+    it('is set when the JSX items are removed', async () => {
+      function App({ showItem }: { showItem: boolean }) {
+        return (
+          <Combobox.Root defaultOpen>
+            <Combobox.List data-testid="list">
+              {showItem && <Combobox.Item value="a">a</Combobox.Item>}
+            </Combobox.List>
+          </Combobox.Root>
+        );
+      }
+
+      const { setProps } = await render(<App showItem />);
+      expect(screen.getByTestId('list')).not.toHaveAttribute('data-empty');
+
+      await setProps({ showItem: false });
+      expect(screen.queryByRole('option')).toBe(null);
+      expect(screen.getByTestId('list')).toHaveAttribute('data-empty');
+    });
+
+    it('follows the items prop when it is provided', async () => {
+      await render(
+        <Combobox.Root defaultOpen items={[]}>
+          <Combobox.List data-testid="list">
+            <Combobox.Item value="a">a</Combobox.Item>
+          </Combobox.List>
+        </Combobox.Root>,
+      );
+
+      expect(screen.getByTestId('list')).toHaveAttribute('data-empty');
+    });
+  });
 });
