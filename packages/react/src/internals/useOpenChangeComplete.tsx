@@ -7,14 +7,7 @@ import { useAnimationsFinished } from './useAnimationsFinished';
  * Calls the provided function when the CSS open/close animation or transition completes.
  */
 export function useOpenChangeComplete(parameters: UseOpenChangeCompleteParameters) {
-  const {
-    enabled = true,
-    open,
-    ref,
-    batch = false,
-    restartKey,
-    onComplete: onCompleteParam,
-  } = parameters;
+  const { enabled = true, open, ref, batch, restartKey, onComplete: onCompleteParam } = parameters;
 
   const onComplete = useStableCallback(onCompleteParam);
   const runOnceAnimationsFinish = useAnimationsFinished(ref, open, batch);

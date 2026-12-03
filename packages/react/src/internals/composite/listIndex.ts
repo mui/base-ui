@@ -87,7 +87,7 @@ export function findNonDisabledListIndex(
   list: ReadonlyArray<HTMLElement | null>,
   {
     startingIndex = -1,
-    decrement = false,
+    decrement,
     disabledIndices,
     amount = 1,
   }: {
@@ -122,7 +122,7 @@ export function getGridNavigatedIndex(
     minIndex,
     maxIndex,
     prevIndex,
-    stopEvent: stop = false,
+    stopEvent: stop,
   }: {
     event: React.KeyboardEvent;
     orientation: 'horizontal' | 'vertical' | 'both';
@@ -526,7 +526,7 @@ export function isListIndexDisabled(
   const isExplicitlyDisabled =
     typeof disabledIndices === 'function'
       ? disabledIndices(index)
-      : (disabledIndices?.includes(index) ?? false);
+      : disabledIndices?.includes(index);
 
   if (isExplicitlyDisabled) {
     return true;

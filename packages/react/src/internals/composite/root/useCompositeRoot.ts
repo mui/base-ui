@@ -82,14 +82,13 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
     highlightedIndex: externalHighlightedIndex,
     onHighlightedIndexChange: externalSetHighlightedIndex,
     rootRef: externalRef,
-    enableHomeAndEndKeys = false,
+    enableHomeAndEndKeys,
     stopEventPropagation,
     disabledIndices,
     modifierKeys = EMPTY_ARRAY,
   } = params;
 
   const [internalHighlightedIndex, internalSetHighlightedIndex] = React.useState(0);
-  const isGrid = grid != null;
 
   const rootRef = React.useRef<HTMLElement | null>(null);
   const mergedRef = useMergedRefs(rootRef, externalRef);
@@ -99,7 +98,7 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
   const highlightedElementRef = React.useRef<HTMLElement | null>(null);
 
   const highlightedIndex = externalHighlightedIndex ?? internalHighlightedIndex;
-  const onHighlightedIndexChange = useStableCallback((index, shouldScrollIntoView = false) => {
+  const onHighlightedIndexChange = useStableCallback((index, shouldScrollIntoView?: boolean) => {
     highlightedElementRef.current = elementsRef.current[index] ?? null;
     (externalSetHighlightedIndex ?? internalSetHighlightedIndex)(index);
     if (shouldScrollIntoView) {
@@ -259,7 +258,7 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
     const minIndex = getMinListIndex(elementsRef, disabledIndices);
     const maxIndex = getMaxListIndex(elementsRef, disabledIndices);
 
-    if (grid != null) {
+    if (grid) {
       nextIndex = grid({
         disabledIndices,
         elementsRef,
@@ -290,13 +289,8 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
     }
 
     if (nextIndex === highlightedIndex && (isForwardKey || isBackwardKey)) {
-      if (loopFocus && nextIndex === maxIndex && isForwardKey) {
-        nextIndex = minIndex;
-        if (onLoop) {
-          nextIndex = onLoop(event, highlightedIndex, nextIndex, elementsRef);
-        }
-      } else if (loopFocus && nextIndex === minIndex && isBackwardKey) {
-        nextIndex = maxIndex;
+      if (loopFocus && nextIndex === (isForwardKey ? maxIndex : minIndex)) {
+        nextIndex = isForwardKey ? minIndex : maxIndex;
         if (onLoop) {
           nextIndex = onLoop(event, highlightedIndex, nextIndex, elementsRef);
         }
@@ -314,7 +308,7 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
         event.stopPropagation();
       }
 
-      if (isGrid || isHomeOrEnd || isForwardKey || isBackwardKey) {
+      if (grid || isHomeOrEnd || isForwardKey || isBackwardKey) {
         event.preventDefault();
       }
       onHighlightedIndexChange(nextIndex, true);
@@ -334,7 +328,7 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
       // A focused item reports its own index, but until it re-renders with the index its list
       // delivered, that index is -1, for example when the item is focused in a mount effect. The
       // tab stop would then be on no item, so the item is resolved from the list instead.
-      const focusedIndex = elementsRef.current.findIndex((item) => item === target);
+      const focusedIndex = elementsRef.current.indexOf(target as HTMLElement | null);
       if (focusedIndex !== -1) {
         onHighlightedIndexChange(focusedIndex);
       }
