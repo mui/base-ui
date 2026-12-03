@@ -7,13 +7,14 @@ import { useRenderElement } from '../../internals/useRenderElement';
 import { useDrawerProviderContext } from '../provider/DrawerProviderContext';
 import * as DrawerBackdropCssVars from '../backdrop/DrawerBackdropCssVars';
 import * as DrawerPopupCssVars from '../popup/DrawerPopupCssVars';
+import * as DrawerIndentDataAttributes from './DrawerIndentDataAttributes';
 
 const stateAttributesMapping: StateAttributesMapping<DrawerIndentState> = {
   active(value): Record<string, string> | null {
     if (value) {
-      return { 'data-active': '' };
+      return { [DrawerIndentDataAttributes.active]: '' };
     }
-    return { 'data-inactive': '' };
+    return { [DrawerIndentDataAttributes.inactive]: '' };
   },
 };
 

@@ -54,7 +54,7 @@ However, if defining the preview card's content next to its trigger is not pract
 This involves placing the `<PreviewCard.Trigger>` outside of `<PreviewCard.Root>` and linking them with a `handle` created by the `PreviewCard.createHandle()` function.
 
 The imperative methods on the handle, such as `open()` and `close()`, require a `<PreviewCard.Root>` using the same handle to be mounted.
-Calls made while no root is attached to the handle — before one mounts, or after it unmounts — are ignored. Each time a root mounts, it starts from fresh state: a call made while no root was attached is not replayed, and no open state carries over from a previous mount.
+Calls made while no root is mounted are ignored, and aren't replayed when one mounts.
 
 ```jsx title="Detached triggers"
 const demoPreviewCard = PreviewCard.createHandle();

@@ -325,7 +325,7 @@ export interface DrawerRootProps<Payload = unknown> {
    */
   snapPoints?: DrawerSnapPoint[] | undefined;
   /**
-   * Disables velocity-based snap skipping so drag distance determines the next snap point.
+   * Whether to pick the next snap point by drag distance only, so a quick swipe can't skip snap points.
    * @default false
    */
   snapToSequentialPoints?: boolean | undefined;

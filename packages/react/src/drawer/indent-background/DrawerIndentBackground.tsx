@@ -4,13 +4,14 @@ import type { StateAttributesMapping } from '../../internals/getStateAttributesP
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useDrawerProviderContext } from '../provider/DrawerProviderContext';
+import * as DrawerIndentBackgroundDataAttributes from './DrawerIndentBackgroundDataAttributes';
 
 const stateAttributesMapping: StateAttributesMapping<DrawerIndentBackgroundState> = {
   active(value): Record<string, string> | null {
     if (value) {
-      return { 'data-active': '' };
+      return { [DrawerIndentBackgroundDataAttributes.active]: '' };
     }
-    return { 'data-inactive': '' };
+    return { [DrawerIndentBackgroundDataAttributes.inactive]: '' };
   },
 };
 

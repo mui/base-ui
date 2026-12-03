@@ -26,7 +26,7 @@ Doesn't render its own HTML element.
 | handle                  | `Drawer.Handle<Payload>`                                                                                | -        | A handle to associate the drawer with a trigger.&#xA;If specified, allows detached triggers to control the drawer's open state.&#xA;Can be created with the Drawer.createHandle() method.                                                                                                                                                                                                                                                         |
 | modal                   | `boolean \| 'trap-focus'`                                                                               | `true`   | Determines if the drawer enters a modal state when open. `true`: user interaction is limited to just the drawer: focus is trapped, document page scroll is locked, and pointer interactions on outside elements are disabled.`false`: user interaction with the rest of the document is allowed.`'trap-focus'`: focus is trapped inside the drawer, but document page scroll is not locked and pointer interactions outside of it remain enabled. |
 | onOpenChangeComplete    | `((open: boolean) => void)`                                                                             | -        | Event handler called after any animations complete when the drawer is opened or closed.                                                                                                                                                                                                                                                                                                                                                           |
-| snapToSequentialPoints  | `boolean`                                                                                               | `false`  | Disables velocity-based snap skipping so drag distance determines the next snap point.                                                                                                                                                                                                                                                                                                                                                            |
+| snapToSequentialPoints  | `boolean`                                                                                               | `false`  | Whether to pick the next snap point by drag distance only, so a quick swipe can't skip snap points.                                                                                                                                                                                                                                                                                                                                               |
 | swipeDirection          | `DrawerSwipeDirection`                                                                                  | `'down'` | The swipe direction used to dismiss the drawer.                                                                                                                                                                                                                                                                                                                                                                                                   |
 | triggerId               | `string \| null`                                                                                        | -        | ID of the trigger that the drawer is associated with.&#xA;This is useful in conjunction with the `open` prop to create a controlled drawer.&#xA;There's no need to specify this prop when the drawer is uncontrolled (that is, when the `open` prop is not set).                                                                                                                                                                                  |
 | children                | `React.ReactNode \| PayloadChildRenderFunction<Payload>`                                                | -        | The content of the drawer.                                                                                                                                                                                                                                                                                                                                                                                                                        |
@@ -563,6 +563,13 @@ Renders a `<div>` element.
 | style     | `React.CSSProperties \| ((state: Drawer.Indent.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
 | render    | `ReactElement \| ((props: HTMLProps, state: Drawer.Indent.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
 
+**Indent Data Attributes:**
+
+| Attribute     | Type | Description                                                             |
+| :------------ | :--- | :---------------------------------------------------------------------- |
+| data-active   | -    | Present when any drawer within the nearest `<Drawer.Provider>` is open. |
+| data-inactive | -    | Present when no drawer within the nearest `<Drawer.Provider>` is open.  |
+
 ### Indent.Props
 
 Re-export of [Indent](#indent) props.
@@ -588,6 +595,13 @@ Renders a `<div>` element.
 | className | `string \| ((state: Drawer.IndentBackground.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                      |
 | style     | `React.CSSProperties \| ((state: Drawer.IndentBackground.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
 | render    | `ReactElement \| ((props: HTMLProps, state: Drawer.IndentBackground.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
+
+**IndentBackground Data Attributes:**
+
+| Attribute     | Type | Description                                                             |
+| :------------ | :--- | :---------------------------------------------------------------------- |
+| data-active   | -    | Present when any drawer within the nearest `<Drawer.Provider>` is open. |
+| data-inactive | -    | Present when no drawer within the nearest `<Drawer.Provider>` is open.  |
 
 ### IndentBackground.Props
 
@@ -649,6 +663,7 @@ type DrawerSwipeAreaState = {
 ### VirtualKeyboardProvider
 
 Provides keyboard-aware focus and scroll handling for bottom-sheet drawers with form fields.
+Doesn't render its own HTML element.
 
 **VirtualKeyboardProvider Props:**
 
@@ -707,6 +722,32 @@ Data attributes of [Close](#close).
 declare namespace DrawerCloseDataAttributes {
   /** Present when the button is disabled. */
   const disabled: 'data-disabled';
+}
+```
+
+### DrawerIndentBackgroundDataAttributes
+
+Data attributes of [IndentBackground](#indentbackground).
+
+```typescript
+declare namespace DrawerIndentBackgroundDataAttributes {
+  /** Present when any drawer within the nearest `<Drawer.Provider>` is open. */
+  const active: 'data-active';
+  /** Present when no drawer within the nearest `<Drawer.Provider>` is open. */
+  const inactive: 'data-inactive';
+}
+```
+
+### DrawerIndentDataAttributes
+
+Data attributes of [Indent](#indent).
+
+```typescript
+declare namespace DrawerIndentDataAttributes {
+  /** Present when any drawer within the nearest `<Drawer.Provider>` is open. */
+  const active: 'data-active';
+  /** Present when no drawer within the nearest `<Drawer.Provider>` is open. */
+  const inactive: 'data-inactive';
 }
 ```
 
@@ -906,7 +947,7 @@ type SwipeDirection = 'up' | 'down' | 'left' | 'right';
 - `Drawer.VirtualKeyboardProvider`: `Drawer.VirtualKeyboardProvider`, `Drawer.VirtualKeyboardProvider.State`, `Drawer.VirtualKeyboardProvider.Props`
 - `Drawer.createHandle`
 - `Drawer.Handle`
-- `Default`: `DrawerBackdropCssVariables`, `DrawerBackdropDataAttributes`, `DrawerPopupCssVariables`, `DrawerPopupDataAttributes`, `DrawerSwipeAreaDataAttributes`, `DrawerViewportCssVariables`, `DrawerViewportDataAttributes`, `DrawerTriggerDataAttributes`, `DrawerCloseDataAttributes`, `DrawerRootState`, `DrawerRootProps`, `DrawerRootActions`, `DrawerRootChangeEventReason`, `DrawerRootChangeEventDetails`, `DrawerRootSnapPointChangeEventReason`, `DrawerRootSnapPointChangeEventDetails`, `DrawerProviderState`, `DrawerProviderProps`, `DrawerIndentState`, `DrawerIndentProps`, `DrawerIndentBackgroundState`, `DrawerIndentBackgroundProps`, `DrawerTriggerProps`, `DrawerTriggerState`, `DrawerPortalState`, `DrawerPortalProps`, `DrawerPopupProps`, `DrawerPopupState`, `DrawerSwipeAreaProps`, `DrawerSwipeAreaState`, `DrawerContentProps`, `DrawerContentState`, `DrawerBackdropProps`, `DrawerBackdropState`, `DrawerViewportState`, `DrawerViewportProps`, `DrawerTitleProps`, `DrawerTitleState`, `DrawerDescriptionProps`, `DrawerDescriptionState`, `DrawerCloseProps`, `DrawerCloseState`, `DrawerVirtualKeyboardProviderState`, `DrawerVirtualKeyboardProviderProps`
+- `Default`: `DrawerBackdropCssVariables`, `DrawerBackdropDataAttributes`, `DrawerIndentDataAttributes`, `DrawerIndentBackgroundDataAttributes`, `DrawerPopupCssVariables`, `DrawerPopupDataAttributes`, `DrawerSwipeAreaDataAttributes`, `DrawerViewportCssVariables`, `DrawerViewportDataAttributes`, `DrawerTriggerDataAttributes`, `DrawerCloseDataAttributes`, `DrawerRootState`, `DrawerRootProps`, `DrawerRootActions`, `DrawerRootChangeEventReason`, `DrawerRootChangeEventDetails`, `DrawerRootSnapPointChangeEventReason`, `DrawerRootSnapPointChangeEventDetails`, `DrawerProviderState`, `DrawerProviderProps`, `DrawerIndentState`, `DrawerIndentProps`, `DrawerIndentBackgroundState`, `DrawerIndentBackgroundProps`, `DrawerTriggerProps`, `DrawerTriggerState`, `DrawerPortalState`, `DrawerPortalProps`, `DrawerPopupProps`, `DrawerPopupState`, `DrawerSwipeAreaProps`, `DrawerSwipeAreaState`, `DrawerContentProps`, `DrawerContentState`, `DrawerBackdropProps`, `DrawerBackdropState`, `DrawerViewportState`, `DrawerViewportProps`, `DrawerTitleProps`, `DrawerTitleState`, `DrawerDescriptionProps`, `DrawerDescriptionState`, `DrawerCloseProps`, `DrawerCloseState`, `DrawerVirtualKeyboardProviderState`, `DrawerVirtualKeyboardProviderProps`
 
 ## Canonical Types
 
