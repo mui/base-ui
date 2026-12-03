@@ -439,6 +439,33 @@ describeTree('TreeRoot - Selection', ({ render }) => {
       expect([...view.actionsRef.current!.getSelectedItemIds()]).toEqual(expected);
     });
 
+    it('leaves a child added to a parent whose selected children are all disabled unchecked', async () => {
+      const view = await render({
+        items: [
+          {
+            id: 'p',
+            children: [
+              { id: 'c1', disabled: true },
+              { id: 'c2', disabled: true },
+            ],
+          },
+        ],
+        multiple: true,
+        checkboxSelection: true,
+        defaultExpandedItems: ['p'],
+        defaultSelectedItems: ['c1'],
+      });
+      expect(view.getItemCheckbox('p')).not.toHaveAttribute('data-checked');
+
+      await act(async () => {
+        await view.actionsRef.current!.applyTransaction((transaction) =>
+          transaction.add({ id: 'c3', label: 'c3' }, { parentId: 'p', index: 2 }),
+        );
+      });
+
+      expect([...view.actionsRef.current!.getSelectedItemIds()]).toEqual(['c1']);
+    });
+
     it('checks a child added to a checked parent while the tree is disabled', async () => {
       const view = await render({
         items: [{ id: 'p', children: [{ id: 'c1' }] }],

@@ -522,11 +522,14 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
     const { state } = this.store;
     let hasSelected = false;
     const allSelected = forEachDescendant(this.previousChildrenLookup, itemId, (descendantId) => {
-      if (selectedSet.has(descendantId)) {
-        hasSelected = true;
+      // Like the checkbox status, ignore the descendants that can't be checked, even selected.
+      if (!isItemCheckable(state, descendantId)) {
         return true;
       }
-      return !isItemCheckable(state, descendantId);
+      if (selectedSet.has(descendantId)) {
+        hasSelected = true;
+      }
+      return selectedSet.has(descendantId);
     });
     return allSelected && hasSelected;
   }
