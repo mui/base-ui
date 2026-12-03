@@ -5,14 +5,15 @@ Skills for people who build with Base UI. Skills for working on this repository
 ## Layout
 
 ```text
-packages/react/skills/           # plugin root, copied into @base-ui/react on build
-├── <skill-name>/SKILL.md        # one folder per skill
-├── .claude-plugin/plugin.json   # Claude Code plugin manifest
-├── .codex-plugin/plugin.json    # Codex plugin manifest
-└── assets/logo.svg
-.claude-plugin/marketplace.json  # Claude Code marketplace, points here
-.agents/plugins/marketplace.json # generic agent marketplace, points here
-skills.sh.json                   # tells `npx skills add` to look here
+packages/react/
+├── skills/                        # copied into @base-ui/react on build
+│   ├── <skill-name>/SKILL.md      # one folder per skill
+│   ├── .codex-plugin/plugin.json  # Codex plugin manifest (plugin root for Codex)
+│   └── assets/logo.svg
+└── .claude-plugin/plugin.json     # Claude Code plugin manifest, published with the package version
+.claude-plugin/marketplace.json    # Claude Code marketplace, installs @base-ui/react from npm
+.agents/plugins/marketplace.json   # Codex marketplace, points at packages/react/skills
+skills.sh.json                     # tells `npx skills add` to look in packages/react/skills
 ```
 
 ## Distribution
@@ -20,8 +21,8 @@ skills.sh.json                   # tells `npx skills add` to look here
 This folder is the single source for every channel:
 
 - **npm:** copied into `@base-ui/react` at `skills/`. `npx skills experimental_sync` links it from `node_modules`, so the skill matches the installed version.
-- **`skills` CLI:** `npx skills add mui/base-ui` installs from the default branch (latest).
-- **Plugin marketplaces:** `claude plugin marketplace add mui/base-ui`, then `claude plugin install base-ui@base-ui`. Codex reads `.agents/plugins/marketplace.json`. Also installs from the default branch.
+- **Claude Code marketplace:** `claude plugin marketplace add mui/base-ui`, then `claude plugin install base-ui@base-ui`. The plugin is the published `@base-ui/react` package, so it updates with releases.
+- **`skills` CLI and Codex marketplace:** `npx skills add mui/base-ui` and `.agents/plugins/marketplace.json` install from the default branch, which can be ahead of the latest release.
 
 ## Guidelines
 
@@ -46,4 +47,4 @@ How to write them:
 ## Adding a skill
 
 1. Create `<kebab-case-name>/SKILL.md` in this folder with `name` and `description` frontmatter.
-2. Add `./<kebab-case-name>` to `skills` in `.claude-plugin/plugin.json` and `.codex-plugin/plugin.json`.
+2. Add `./<kebab-case-name>` to `skills` in `.codex-plugin/plugin.json`. Claude Code finds it without a manifest entry.
