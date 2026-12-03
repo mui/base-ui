@@ -55,7 +55,8 @@ const MIN_SWIPE_RELEASE_SCALAR = 0.1;
 const MAX_SWIPE_RELEASE_SCALAR = 1;
 const AXIS_LOCK_SLOP = 6;
 const AXIS_LOCK_BIAS = 2;
-const DRAWER_CONTENT_SELECTOR = `[${DRAWER_CONTENT_ATTRIBUTE}]`;
+// Pointer drags are ignored on any `data-base-ui-swipe-ignore` element and on `Drawer.Content`.
+const POINTER_SWIPE_IGNORE_SELECTOR = `${BASE_UI_SWIPE_IGNORE_SELECTOR},[${DRAWER_CONTENT_ATTRIBUTE}]`;
 const AXIS_SWIPE_IGNORE_SELECTORS: Record<ScrollAxis, string> = {
   horizontal: `[${BASE_UI_SWIPE_IGNORE_ATTRIBUTE}="x"]`,
   vertical: `[${BASE_UI_SWIPE_IGNORE_ATTRIBUTE}="y"]`,
@@ -130,9 +131,8 @@ export const DrawerViewport = React.forwardRef(function DrawerViewport(
 
   const swipingRef = React.useRef(false);
   const nestedSwipeActiveRef = React.useRef(false);
-  const lastPointerTypeRef = React.useRef<React.PointerEvent['pointerType'] | ''>('');
+  // Set by a pen `pointerdown` until that pointer ends or its compatibility `touchstart` arrives.
   const ignoreNextTouchStartFromPenRef = React.useRef(false);
-  const ignoreTouchSwipeRef = React.useRef(false);
   const touchScrollStateRef = React.useRef<TouchScrollState | null>(null);
 
   const virtualKeyboard = useDrawerVirtualKeyboardContext();
@@ -156,25 +156,16 @@ export const DrawerViewport = React.forwardRef(function DrawerViewport(
     return { minOffset, range };
   }, [resolvedSnapPoints, snapPoints, swipeDirection]);
 
-  const snapPointProgress = React.useMemo(() => {
-    if (!snapPointRange || activeSnapPointOffset === null) {
-      return null;
-    }
+  const snapPointProgress =
+    snapPointRange && activeSnapPointOffset !== null
+      ? clamp((activeSnapPointOffset - snapPointRange.minOffset) / snapPointRange.range, 0, 1)
+      : null;
 
-    return clamp((activeSnapPointOffset - snapPointRange.minOffset) / snapPointRange.range, 0, 1);
-  }, [activeSnapPointOffset, snapPointRange]);
-
-  const swipeDirections = React.useMemo<SwipeDirection[]>(() => {
-    if (
-      snapPoints &&
-      snapPoints.length > 0 &&
-      (swipeDirection === 'down' || swipeDirection === 'up')
-    ) {
-      return swipeDirection === 'down' ? ['down', 'up'] : ['up', 'down'];
-    }
-
-    return [swipeDirection];
-  }, [snapPoints, swipeDirection]);
+  const hasSnapPoints = snapPoints != null && snapPoints.length > 0;
+  const swipeDirections: SwipeDirection[] = [swipeDirection];
+  if (hasSnapPoints && (swipeDirection === 'down' || swipeDirection === 'up')) {
+    swipeDirections.push(swipeDirection === 'down' ? 'up' : 'down');
+  }
 
   const setSwipeDismissed = useStableCallback((dismissed: boolean) => {
     popupRef.current?.toggleAttribute(DrawerPopupDataAttributes.swipeDismiss, dismissed);
@@ -204,10 +195,10 @@ export const DrawerViewport = React.forwardRef(function DrawerViewport(
   });
 
   const applySwipeProgress = useStableCallback(
-    (resolvedProgress: number, shouldTrackProgress: boolean, notifyParent: boolean) => {
-      const isActive = open && !nested && shouldTrackProgress;
+    (resolvedProgress: number, notifyParent: boolean) => {
+      const isActive = open && !nested;
       const swipeProgress = isActive ? resolvedProgress : 0;
-      const nestedSwipeProgress = open && shouldTrackProgress ? resolvedProgress : 0;
+      const nestedSwipeProgress = open ? resolvedProgress : 0;
 
       if (notifyParent && notifyParentSwipeProgressChange) {
         notifyParentSwipeProgressChange(nestedSwipeProgress);
@@ -240,65 +231,6 @@ export const DrawerViewport = React.forwardRef(function DrawerViewport(
     },
   );
 
-  function resolveSwipeRelease(
-    popupElement: HTMLElement,
-    direction: SwipeDirection,
-    deltaX: number,
-    deltaY: number,
-    velocityX: number,
-    velocityY: number,
-    releaseVelocityX: number,
-    releaseVelocityY: number,
-  ): number | null {
-    const size = getBaseSwipeSize(popupElement, direction);
-    if (size <= 0) {
-      return null;
-    }
-
-    // The snap point base offset shifts the popup along the dismiss direction for both
-    // `down` (+offset) and `up` (-offset), so it always adds to the directional translation.
-    const snapPointBaseOffset =
-      (direction === 'down' || direction === 'up') && snapPoints && snapPoints.length > 0
-        ? (activeSnapPointOffset ?? 0)
-        : 0;
-    const translationAlongDirection =
-      snapPointBaseOffset + getDisplacement(direction, deltaX, deltaY);
-    const remainingDistance = Math.max(0, size - translationAlongDirection);
-    if (remainingDistance <= 0) {
-      return null;
-    }
-
-    const releaseVelocity = getDisplacement(direction, releaseVelocityX, releaseVelocityY);
-    const directionalVelocity =
-      Math.abs(releaseVelocity) > 0
-        ? releaseVelocity
-        : getDisplacement(direction, velocityX, velocityY);
-    if (directionalVelocity <= MIN_SWIPE_RELEASE_VELOCITY) {
-      return null;
-    }
-
-    const clampedVelocity = clamp(
-      directionalVelocity,
-      MIN_SWIPE_RELEASE_VELOCITY,
-      MAX_SWIPE_RELEASE_VELOCITY,
-    );
-    // The gesture hook supplies finite deltas and velocities. The guards above keep the remaining
-    // distance and divisor positive, so the duration stays within [MIN, MAX] and the resulting
-    // scalar within (0, 1].
-    const durationMs = clamp(
-      remainingDistance / clampedVelocity,
-      MIN_SWIPE_RELEASE_DURATION_MS,
-      MAX_SWIPE_RELEASE_DURATION_MS,
-    );
-    const normalizedDuration =
-      (durationMs - MIN_SWIPE_RELEASE_DURATION_MS) /
-      (MAX_SWIPE_RELEASE_DURATION_MS - MIN_SWIPE_RELEASE_DURATION_MS);
-    return (
-      MIN_SWIPE_RELEASE_SCALAR +
-      normalizedDuration * (MAX_SWIPE_RELEASE_SCALAR - MIN_SWIPE_RELEASE_SCALAR)
-    );
-  }
-
   function updateNestedSwipeActive(details?: UseSwipeDismissProgressDetails) {
     if (nestedSwipeActiveRef.current || !details) {
       return;
@@ -317,7 +249,7 @@ export const DrawerViewport = React.forwardRef(function DrawerViewport(
   const swipe = useSwipeDismiss({
     enabled: mounted && !nestedDrawerOpen,
     directions: swipeDirections,
-    elementRef: store.context.popupRef,
+    elementRef: popupRef,
     ignoreSelectorWhenTouch: false,
     ignoreScrollableAncestors: true,
     movementCssVars: {
@@ -330,29 +262,18 @@ export const DrawerViewport = React.forwardRef(function DrawerViewport(
       }
 
       const popupElement = popupRef.current;
-
-      const doc = ownerDocument(popupElement);
-      const selection = doc.getSelection?.();
-      if (!selection || selection.isCollapsed) {
-        return;
+      const selection = ownerDocument(popupElement).getSelection?.();
+      if (
+        selection &&
+        !selection.isCollapsed &&
+        hasSelectionEndpointWithin(selection, popupElement)
+      ) {
+        selection.removeAllRanges();
       }
-
-      const anchorElement = isElement(selection.anchorNode)
-        ? selection.anchorNode
-        : selection.anchorNode?.parentElement;
-      const focusElement = isElement(selection.focusNode)
-        ? selection.focusNode
-        : selection.focusNode?.parentElement;
-
-      if (!contains(popupElement, anchorElement) && !contains(popupElement, focusElement)) {
-        return;
-      }
-
-      selection.removeAllRanges();
     },
     onSwipingChange(swiping) {
       swipingRef.current = swiping;
-      setBackdropSwipingAttribute(store.context.backdropRef.current, swiping);
+      setBackdropSwipingAttribute(backdropRef.current, swiping);
 
       if (!swiping && !notifyParentSwipeProgressChange) {
         finishNestedSwipe();
@@ -362,7 +283,7 @@ export const DrawerViewport = React.forwardRef(function DrawerViewport(
       return getBaseSwipeThreshold(element, direction);
     },
     canStart(position, details) {
-      const popupElement = store.context.popupRef.current;
+      const popupElement = popupRef.current;
       if (!popupElement) {
         return false;
       }
@@ -371,14 +292,16 @@ export const DrawerViewport = React.forwardRef(function DrawerViewport(
       const touchLike = 'touches' in nativeEvent || nativeEvent.pointerType === 'touch';
       const touchState = touchLike ? touchScrollStateRef.current : null;
 
-      const doc = popupElement.ownerDocument;
       const elementAtPoint = getElementAtPoint(popupElement.getRootNode(), position.x, position.y);
       // Activation can be deferred until after a touch that started inside has left the popup.
       if (!touchState?.startedInPopup && !contains(popupElement, elementAtPoint)) {
         return false;
       }
 
-      if (touchLike && shouldIgnoreSwipeForTextSelection(doc, popupElement)) {
+      if (
+        touchLike &&
+        shouldIgnoreSwipeForTextSelection(popupElement.ownerDocument, popupElement)
+      ) {
         return false;
       }
 
@@ -402,9 +325,8 @@ export const DrawerViewport = React.forwardRef(function DrawerViewport(
         updateNestedSwipeActive(details);
       }
 
-      const hasSnapPoints = Boolean(snapPoints && snapPoints.length > 0);
       if (swiping && swipeDirection === 'down' && hasSnapPoints && details) {
-        const popupElement = store.context.popupRef.current;
+        const popupElement = popupRef.current;
         if (popupElement) {
           popupElement.style.removeProperty('transform');
           popupElement.style.setProperty(
@@ -417,14 +339,17 @@ export const DrawerViewport = React.forwardRef(function DrawerViewport(
       let resolvedProgress = progress;
       if (snapPointRange && popupHeight > 0) {
         const baseOffset = activeSnapPointOffset ?? snapPointRange.minOffset;
-        const offsetToProgress = (nextOffset: number) =>
-          clamp((nextOffset - snapPointRange.minOffset) / snapPointRange.range, 0, 1);
 
         // Outside a drag the hook still reports the last drag deltas, both after a release and
         // on a gesture that never started (e.g. a press inside `Drawer.Content`). Recomputing
         // from them would re-apply drag progress to a drawer that rests on its snap point.
         if (swiping && details && Number.isFinite(details.deltaY)) {
-          resolvedProgress = offsetToProgress(clamp(baseOffset + details.deltaY, 0, popupHeight));
+          resolvedProgress = clamp(
+            (clamp(baseOffset + details.deltaY, 0, popupHeight) - snapPointRange.minOffset) /
+              snapPointRange.range,
+            0,
+            1,
+          );
         } else if (snapPointProgress !== null) {
           resolvedProgress = snapPointProgress;
         }
@@ -436,7 +361,7 @@ export const DrawerViewport = React.forwardRef(function DrawerViewport(
         finishNestedSwipe();
       }
 
-      applySwipeProgress(resolvedProgress, true, swiping);
+      applySwipeProgress(resolvedProgress, swiping);
     },
     onRelease({
       event,
@@ -448,38 +373,78 @@ export const DrawerViewport = React.forwardRef(function DrawerViewport(
       releaseVelocityX,
       releaseVelocityY,
     }) {
-      const popupElement = store.context.popupRef.current;
+      const popupElement = popupRef.current;
       if (!popupElement) {
         clearSwipeRelease();
         return undefined;
       }
-      const releasePopupElement = popupElement;
 
-      function startSwipeRelease(resolvedDirection: SwipeDirection) {
+      const resolveSwipeRelease = (resolvedDirection: SwipeDirection): number | null => {
+        const size = getBaseSwipeSize(popupElement, resolvedDirection);
+        if (size <= 0) {
+          return null;
+        }
+
+        // The snap point base offset shifts the popup along the dismiss direction for both
+        // `down` (+offset) and `up` (-offset), so it always adds to the directional translation.
+        // Snap points only apply to those two directions.
+        const snapPointBaseOffset = hasSnapPoints ? (activeSnapPointOffset ?? 0) : 0;
+        const translationAlongDirection =
+          snapPointBaseOffset + getDisplacement(resolvedDirection, deltaX, deltaY);
+        const remainingDistance = Math.max(0, size - translationAlongDirection);
+        if (remainingDistance <= 0) {
+          return null;
+        }
+
+        const releaseVelocity = getDisplacement(
+          resolvedDirection,
+          releaseVelocityX,
+          releaseVelocityY,
+        );
+        const directionalVelocity =
+          Math.abs(releaseVelocity) > 0
+            ? releaseVelocity
+            : getDisplacement(resolvedDirection, velocityX, velocityY);
+        if (directionalVelocity <= MIN_SWIPE_RELEASE_VELOCITY) {
+          return null;
+        }
+
+        const clampedVelocity = clamp(
+          directionalVelocity,
+          MIN_SWIPE_RELEASE_VELOCITY,
+          MAX_SWIPE_RELEASE_VELOCITY,
+        );
+        // The gesture hook supplies finite deltas and velocities. The guards above keep the
+        // remaining distance and divisor positive, so the duration stays within [MIN, MAX] and the
+        // resulting scalar within (0, 1].
+        const durationMs = clamp(
+          remainingDistance / clampedVelocity,
+          MIN_SWIPE_RELEASE_DURATION_MS,
+          MAX_SWIPE_RELEASE_DURATION_MS,
+        );
+        const normalizedDuration =
+          (durationMs - MIN_SWIPE_RELEASE_DURATION_MS) /
+          (MAX_SWIPE_RELEASE_DURATION_MS - MIN_SWIPE_RELEASE_DURATION_MS);
+        return (
+          MIN_SWIPE_RELEASE_SCALAR +
+          normalizedDuration * (MAX_SWIPE_RELEASE_SCALAR - MIN_SWIPE_RELEASE_SCALAR)
+        );
+      };
+
+      const startSwipeRelease = (resolvedDirection: SwipeDirection) => {
         // Start ending transition styles earlier and synchronously to prevent a period where
         // the popup appears stuck on release before the actual closing animation starts.
         finishNestedSwipe();
         setSwipeDismissed(true);
 
-        releasePopupElement.style.removeProperty('transition');
-        releasePopupElement.setAttribute(TransitionStatusDataAttributes.endingStyle, '');
+        popupElement.style.removeProperty('transition');
+        popupElement.setAttribute(TransitionStatusDataAttributes.endingStyle, '');
         ReactDOM.flushSync(() => {
-          setSwipeRelease(
-            resolveSwipeRelease(
-              releasePopupElement,
-              resolvedDirection,
-              deltaX,
-              deltaY,
-              velocityX,
-              velocityY,
-              releaseVelocityX,
-              releaseVelocityY,
-            ),
-          );
+          setSwipeRelease(resolveSwipeRelease(resolvedDirection));
         });
-      }
+      };
 
-      if (!snapPoints || snapPoints.length === 0) {
+      if (!hasSnapPoints) {
         if (!direction) {
           clearSwipeRelease();
           return undefined;
@@ -496,8 +461,7 @@ export const DrawerViewport = React.forwardRef(function DrawerViewport(
           return true;
         }
 
-        const shouldClose =
-          directionalDelta > getBaseSwipeThreshold(releasePopupElement, direction);
+        const shouldClose = directionalDelta > getBaseSwipeThreshold(popupElement, direction);
         if (shouldClose) {
           startSwipeRelease(direction);
         } else {
@@ -521,17 +485,19 @@ export const DrawerViewport = React.forwardRef(function DrawerViewport(
         return undefined;
       }
 
-      const dragDelta = swipeDirection === 'down' ? deltaY : -deltaY;
+      // `swipeDirection` is `down` or `up` here, so these are `deltaY`/`velocityY` or their negation.
+      const dragDelta = getDisplacement(swipeDirection, deltaX, deltaY);
       const dragDirection = Math.sign(dragDelta);
-      const releaseDirectionalVelocity =
-        swipeDirection === 'down' ? releaseVelocityY : -releaseVelocityY;
-      const fallbackDirectionalVelocity = swipeDirection === 'down' ? velocityY : -velocityY;
-      let resolvedDirectionalVelocity = releaseDirectionalVelocity;
+      let resolvedDirectionalVelocity = getDisplacement(
+        swipeDirection,
+        releaseVelocityX,
+        releaseVelocityY,
+      );
       if (dragDirection !== 0 && Math.abs(dragDelta) >= MIN_SWIPE_THRESHOLD) {
         const velocityDirection = Math.sign(resolvedDirectionalVelocity);
         if (velocityDirection !== 0 && velocityDirection !== dragDirection) {
           // Ignore touch reversals that would otherwise flip the snap decision.
-          resolvedDirectionalVelocity = fallbackDirectionalVelocity;
+          resolvedDirectionalVelocity = getDisplacement(swipeDirection, velocityX, velocityY);
         }
       }
 
@@ -550,7 +516,7 @@ export const DrawerViewport = React.forwardRef(function DrawerViewport(
       const settleInPlace = () => {
         // Reset nested swipe state now: the hook's trailing progress update is deduped
         // when the drag never produced dismissal progress, so it may not fire.
-        applySwipeProgress(0, true, true);
+        applySwipeProgress(0, true);
         clearSwipeRelease();
         return false;
       };
@@ -646,7 +612,7 @@ export const DrawerViewport = React.forwardRef(function DrawerViewport(
     onDismiss(event) {
       visualStateStore?.set({ swipeProgress: 0, frontmostHeight: 0 });
 
-      const backdropElement = store.context.backdropRef.current;
+      const backdropElement = backdropRef.current;
       if (backdropElement) {
         backdropElement.style.setProperty(DrawerBackdropCssVars.swipeProgress, '0');
         backdropElement.style.removeProperty(DrawerPopupCssVars.height);
@@ -658,13 +624,17 @@ export const DrawerViewport = React.forwardRef(function DrawerViewport(
       );
       store.setOpen(false, dismissEventDetails);
 
-      if (dismissEventDetails.isCanceled) {
+      const restorePendingSnapPoint = () => {
         const pendingSnapPoint = pendingSwipeCloseSnapPointRef.current;
         if (pendingSnapPoint !== undefined) {
           setActiveSnapPoint(pendingSnapPoint, createChangeEventDetails(REASONS.swipe, event));
         }
 
         pendingSwipeCloseSnapPointRef.current = undefined;
+      };
+
+      if (dismissEventDetails.isCanceled) {
+        restorePendingSnapPoint();
         resetSwipeRef.current?.();
         clearSwipeRelease();
         return;
@@ -678,18 +648,10 @@ export const DrawerViewport = React.forwardRef(function DrawerViewport(
       // call), the rAF check will see open === true, revert the animation, and the
       // drawer will close without animation when the parent eventually sets open={false}.
       if (store.select('open')) {
-        const savedEvent = event;
         controlledDismissFrame.request(() => {
           if (store.select('open')) {
             // Parent rejected: revert animation and restore snap point.
-            const pendingSnapPoint = pendingSwipeCloseSnapPointRef.current;
-            if (pendingSnapPoint !== undefined) {
-              setActiveSnapPoint(
-                pendingSnapPoint,
-                createChangeEventDetails(REASONS.swipe, savedEvent),
-              );
-            }
-            pendingSwipeCloseSnapPointRef.current = undefined;
+            restorePendingSnapPoint();
             clearSwipeRelease();
             resetSwipeRef.current?.();
           } else {
@@ -796,10 +758,6 @@ export const DrawerViewport = React.forwardRef(function DrawerViewport(
       // (and the provider) from ever seeing the move.
       virtualKeyboard?.onTouchMove(event);
 
-      if (ignoreTouchSwipeRef.current) {
-        return;
-      }
-
       const touchState = touchScrollStateRef.current;
       const touch = event.touches[0];
       if (!touch || !touchState) {
@@ -807,7 +765,8 @@ export const DrawerViewport = React.forwardRef(function DrawerViewport(
       }
 
       processTouchMove(event, touchState, touch);
-      updateTouchScrollPosition(touchState, touch);
+      touchState.lastX = touch.clientX;
+      touchState.lastY = touch.clientY;
     }
 
     return addEventListener(doc, 'touchmove', handleNativeTouchMove, {
@@ -832,7 +791,7 @@ export const DrawerViewport = React.forwardRef(function DrawerViewport(
       return;
     }
 
-    applySwipeProgress(!open || nested ? 0 : (snapPointProgress ?? 0), true, false);
+    applySwipeProgress(!open || nested ? 0 : (snapPointProgress ?? 0), false);
   }, [
     applySwipeProgress,
     frontmostHeight,
@@ -895,26 +854,23 @@ export const DrawerViewport = React.forwardRef(function DrawerViewport(
     () => ({
       swiping: swipe.swiping,
       getDragStyles: swipe.getDragStyles,
-      swipeStrength: swipeRelease ?? null,
+      swipeStrength: swipeRelease,
       setSwipeDismissed,
     }),
     [setSwipeDismissed, swipe.getDragStyles, swipe.swiping, swipeRelease],
   );
 
-  function resetTouchSwipeState(ignoreSwipe: boolean) {
-    ignoreTouchSwipeRef.current = ignoreSwipe;
-    touchScrollStateRef.current = null;
-  }
-
   function resetTouchTrackingState() {
-    resetTouchSwipeState(false);
-    lastPointerTypeRef.current = '';
+    touchScrollStateRef.current = null;
     ignoreNextTouchStartFromPenRef.current = false;
   }
 
-  function handlePointerEnd(event: React.PointerEvent): boolean {
-    lastPointerTypeRef.current = '';
-    return event.pointerType !== 'touch';
+  // The hook ends the gesture the same way for `pointerup` and `pointercancel`.
+  function handlePointerEnd(event: React.PointerEvent) {
+    ignoreNextTouchStartFromPenRef.current = false;
+    if (event.pointerType !== 'touch') {
+      swipePointerProps.onPointerUp?.(event);
+    }
   }
 
   return (
@@ -925,7 +881,6 @@ export const DrawerViewport = React.forwardRef(function DrawerViewport(
       render={render}
       {...mergeProps<'div'>(elementProps, {
         onPointerDown(event) {
-          lastPointerTypeRef.current = event.pointerType;
           ignoreNextTouchStartFromPenRef.current = event.pointerType === 'pen';
 
           if (!open || !mounted || nestedDrawerOpen) {
@@ -939,7 +894,7 @@ export const DrawerViewport = React.forwardRef(function DrawerViewport(
           );
           // Pointer drags capture the pointer on press, so they can't wait to see which axis the
           // gesture takes; any `data-base-ui-swipe-ignore` value ignores them.
-          if (isSwipeIgnoredTarget(elementAtPoint) || isDrawerContentTarget(elementAtPoint)) {
+          if (closest(elementAtPoint, POINTER_SWIPE_IGNORE_SELECTOR)) {
             return;
           }
 
@@ -956,27 +911,17 @@ export const DrawerViewport = React.forwardRef(function DrawerViewport(
 
           swipePointerProps.onPointerMove?.(event);
         },
-        onPointerUp(event) {
-          if (handlePointerEnd(event)) {
-            swipePointerProps.onPointerUp?.(event);
-          }
-        },
-        onPointerCancel(event) {
-          if (handlePointerEnd(event)) {
-            swipePointerProps.onPointerCancel?.(event);
-          }
-        },
+        onPointerUp: handlePointerEnd,
+        onPointerCancel: handlePointerEnd,
         onTouchStart(event) {
-          const startedFromPenPointerDown =
-            lastPointerTypeRef.current === 'pen' && ignoreNextTouchStartFromPenRef.current;
-          if (startedFromPenPointerDown) {
+          if (ignoreNextTouchStartFromPenRef.current) {
             ignoreNextTouchStartFromPenRef.current = false;
-            resetTouchSwipeState(false);
+            touchScrollStateRef.current = null;
             return;
           }
 
           if (!open || !mounted || nestedDrawerOpen) {
-            resetTouchSwipeState(false);
+            touchScrollStateRef.current = null;
             return;
           }
 
@@ -985,8 +930,8 @@ export const DrawerViewport = React.forwardRef(function DrawerViewport(
             return;
           }
 
-          if (isReactTouchEventOnRangeInput(event)) {
-            resetTouchSwipeState(false);
+          if (isTouchOnRangeInput(event)) {
+            touchScrollStateRef.current = null;
             return;
           }
 
@@ -999,7 +944,7 @@ export const DrawerViewport = React.forwardRef(function DrawerViewport(
           const eventTarget = getTarget(event.nativeEvent);
           const target = isElement(eventTarget) ? eventTarget : rootElement;
           if (!contains(rootElement, target)) {
-            resetTouchSwipeState(true);
+            touchScrollStateRef.current = null;
             return;
           }
 
@@ -1014,10 +959,9 @@ export const DrawerViewport = React.forwardRef(function DrawerViewport(
               `${BASE_UI_SWIPE_IGNORE_SELECTOR}:not(${AXIS_SWIPE_IGNORE_SELECTORS[crossScrollAxis]})`,
             )
           ) {
-            resetTouchSwipeState(true);
+            touchScrollStateRef.current = null;
             return;
           }
-          ignoreTouchSwipeRef.current = false;
 
           const scrollTarget = findScrollableTouchTarget(target, rootElement, scrollAxis);
           const hasCrossAxisGestureTarget =
@@ -1098,14 +1042,6 @@ function setBackdropSwipingAttribute(backdropElement: HTMLElement | null, swipin
   backdropElement?.toggleAttribute(DrawerPopupDataAttributes.swiping, swiping);
 }
 
-function isSwipeIgnoredTarget(target: Element | null): boolean {
-  return Boolean(closest(target, BASE_UI_SWIPE_IGNORE_SELECTOR));
-}
-
-function isDrawerContentTarget(target: Element | null): boolean {
-  return Boolean(closest(target, DRAWER_CONTENT_SELECTOR));
-}
-
 function getBaseSwipeSize(element: HTMLElement, direction: SwipeDirection): number {
   return direction === 'left' || direction === 'right' ? element.offsetWidth : element.offsetHeight;
 }
@@ -1114,18 +1050,11 @@ function getBaseSwipeThreshold(element: HTMLElement, direction: SwipeDirection):
   return Math.max(getBaseSwipeSize(element, direction) * 0.5, MIN_SWIPE_THRESHOLD);
 }
 
-function isRangeInput(
-  target: EventTarget | null,
-  win: ReturnType<typeof ownerWindow>,
-): target is HTMLInputElement {
-  return target instanceof win.HTMLInputElement && target.type === 'range';
-}
-
 function isTextSelectionControl(target: Element): target is HTMLInputElement | HTMLTextAreaElement {
   return target.tagName === 'INPUT' || target.tagName === 'TEXTAREA';
 }
 
-function hasExpandedSelectionWithinTarget(selection: Selection, target: Element): boolean {
+function hasSelectionEndpointWithin(selection: Selection, target: Element | null): boolean {
   const anchorElement = isElement(selection.anchorNode)
     ? selection.anchorNode
     : selection.anchorNode?.parentElement;
@@ -1133,11 +1062,7 @@ function hasExpandedSelectionWithinTarget(selection: Selection, target: Element)
     ? selection.focusNode
     : selection.focusNode?.parentElement;
 
-  return (
-    selection.containsNode(target, true) ||
-    contains(target, anchorElement) ||
-    contains(target, focusElement)
-  );
+  return contains(target, anchorElement) || contains(target, focusElement);
 }
 
 function shouldIgnoreSwipeForTextSelection(doc: Document, rootElement: HTMLElement): boolean {
@@ -1154,20 +1079,16 @@ function shouldIgnoreSwipeForTextSelection(doc: Document, rootElement: HTMLEleme
     return false;
   }
 
-  return hasExpandedSelectionWithinTarget(selection, rootElement);
+  return (
+    selection.containsNode(rootElement, true) || hasSelectionEndpointWithin(selection, rootElement)
+  );
 }
 
-function isEventOnRangeInput(event: TouchEvent, win: ReturnType<typeof ownerWindow>): boolean {
-  return event.composedPath().some((pathTarget) => isRangeInput(pathTarget, win));
-}
-
-function isReactTouchEventOnRangeInput(event: React.TouchEvent<Element>): boolean {
-  return isEventOnRangeInput(event.nativeEvent, ownerWindow(event.currentTarget));
-}
-
-function updateTouchScrollPosition(touchState: TouchScrollState, touch: Touch): void {
-  touchState.lastX = touch.clientX;
-  touchState.lastY = touch.clientY;
+function isTouchOnRangeInput(event: React.TouchEvent<Element>): boolean {
+  const win = ownerWindow(event.currentTarget);
+  return event.nativeEvent
+    .composedPath()
+    .some((target) => target instanceof win.HTMLInputElement && target.type === 'range');
 }
 
 /**
@@ -1252,9 +1173,8 @@ function isAtSwipeStartEdge(
   axis: ScrollAxis,
   direction: SwipeDirection,
 ): boolean {
-  const dismissFromStartEdge = shouldDismissFromStartEdge(direction, axis);
   const { offset, max } = getScrollMetrics(scrollTarget, axis);
-  return dismissFromStartEdge ? offset <= 0 : offset >= max;
+  return dismissesFromStartEdge(direction) ? offset <= 0 : offset >= max;
 }
 
 function canSwipeFromScrollEdgeOnMove(
@@ -1263,15 +1183,11 @@ function canSwipeFromScrollEdgeOnMove(
   direction: SwipeDirection,
   delta: number,
 ): boolean {
-  const dismissFromStartEdge = shouldDismissFromStartEdge(direction, axis);
-  const movingTowardDismiss = dismissFromStartEdge ? delta > 0 : delta < 0;
-  if (!movingTowardDismiss) {
-    return false;
-  }
-
-  return isAtSwipeStartEdge(scrollTarget, axis, direction);
+  const movingTowardDismiss = dismissesFromStartEdge(direction) ? delta > 0 : delta < 0;
+  return movingTowardDismiss && isAtSwipeStartEdge(scrollTarget, axis, direction);
 }
 
-function shouldDismissFromStartEdge(direction: SwipeDirection, axis: ScrollAxis): boolean {
-  return axis === 'vertical' ? direction === 'down' : direction === 'right';
+// The scroll axis follows the swipe direction, so the direction alone decides the edge.
+function dismissesFromStartEdge(direction: SwipeDirection): boolean {
+  return direction === 'down' || direction === 'right';
 }

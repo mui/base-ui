@@ -112,10 +112,6 @@ function getDragTransform(dragOffset: { x: number; y: number }, scale: number): 
   return `translate3d(${dragOffset.x}px,${dragOffset.y}px,0) scale(${scale})`;
 }
 
-function hasPrimaryMouseButton(buttons: number): boolean {
-  return buttons % 2 === 1;
-}
-
 function safelyChangePointerCapture(
   element: HTMLElement,
   pointerId: number,
@@ -183,7 +179,7 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
   const cancelledSwipeRef = React.useRef(false);
   const swipeCancelBaselineRef = React.useRef({ x: 0, y: 0 });
   const isFirstPointerMoveRef = React.useRef(false);
-  const pendingSwipeRef = React.useRef(false);
+  // Non-null while a press is waiting to activate the swipe on a later move.
   const pendingSwipeStartPosRef = React.useRef<{ x: number; y: number } | null>(null);
   const swipeFromScrollableRef = React.useRef(false);
   const sawPrimaryButtonsOnMoveRef = React.useRef(false);
@@ -338,7 +334,6 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
     swipeCancelBaselineRef.current = { x: 0, y: 0 };
     isFirstPointerMoveRef.current = false;
     lastMovePosRef.current = null;
-    pendingSwipeRef.current = false;
     pendingSwipeStartPosRef.current = null;
     swipeFromScrollableRef.current = false;
     sawPrimaryButtonsOnMoveRef.current = false;
@@ -365,10 +360,20 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
   function isTouchLikeEvent(
     event: SwipeDismissStartEvent | SwipeDismissMoveEvent | SwipeDismissEndEvent,
   ) {
-    if ('touches' in event) {
-      return true;
-    }
-    return event.pointerType === 'touch';
+    return 'touches' in event || event.pointerType === 'touch';
+  }
+
+  function isAllowedToStart(
+    position: { x: number; y: number },
+    event: SwipeDismissStartEvent | SwipeDismissMoveEvent,
+  ) {
+    return (
+      !canStart ||
+      canStart(position, {
+        nativeEvent: event.nativeEvent as SwipeDismissNativeEvent,
+        direction: primaryDirection,
+      })
+    );
   }
 
   function getTargetAtPoint(position: { x: number; y: number }, nativeEvent: Event) {
@@ -393,12 +398,9 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
   function startSwipeAtPosition(
     event: SwipeDismissStartEvent | SwipeDismissMoveEvent,
     position: { x: number; y: number },
-    startOptions?: {
-      ignoreScrollableTarget?: boolean | undefined;
-      ignoreScrollableAncestors?: boolean | undefined;
-    },
+    // Starts from a scroll edge: scrollable targets and ancestors no longer block the swipe.
+    ignoreScrollable = false,
   ) {
-    swipeFromScrollableRef.current = false;
     const touchLike = isTouchLikeEvent(event);
     const target = getTargetAtPoint(position, event.nativeEvent);
 
@@ -407,11 +409,10 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
 
     const scrollableTarget =
       touchLike && body ? findGestureScrollableTouchTarget(target, body) : null;
-    const ignoreScrollableTarget = startOptions?.ignoreScrollableTarget ?? false;
-    if (scrollableTarget && !ignoreScrollableTarget) {
+    swipeFromScrollableRef.current = scrollableTarget != null && ignoreScrollable;
+    if (scrollableTarget && !ignoreScrollable) {
       return false;
     }
-    swipeFromScrollableRef.current = Boolean(scrollableTarget && ignoreScrollableTarget);
 
     const isInteractiveElement = closest(target, DEFAULT_IGNORE_SELECTOR);
     if (isInteractiveElement && (!touchLike || ignoreSelectorWhenTouch)) {
@@ -419,11 +420,14 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
     }
 
     const element = elementRef.current;
-    if (ignoreScrollableAncestors && element && target) {
-      const ignoreAncestors = startOptions?.ignoreScrollableAncestors ?? false;
-      if (!ignoreAncestors && findScrollableAncestor(target, element, scrollAxis) != null) {
-        return false;
-      }
+    if (
+      ignoreScrollableAncestors &&
+      !ignoreScrollable &&
+      element &&
+      target &&
+      findScrollableAncestor(target, element, scrollAxis) != null
+    ) {
+      return false;
     }
 
     cancelledSwipeRef.current = false;
@@ -466,14 +470,9 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
   }
 
   function resetPendingSwipeState() {
-    clearPendingSwipeStartState();
+    pendingSwipeStartPosRef.current = null;
     swipeFromScrollableRef.current = false;
     lastMovePosRef.current = null;
-  }
-
-  function clearPendingSwipeStartState() {
-    pendingSwipeRef.current = false;
-    pendingSwipeStartPosRef.current = null;
   }
 
   function cancelSwipeInteraction(event: React.PointerEvent) {
@@ -564,23 +563,12 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
       return;
     }
 
-    pendingSwipeRef.current = true;
     pendingSwipeStartPosRef.current = startPos;
     swipeFromScrollableRef.current = false;
     sawPrimaryButtonsOnMoveRef.current = !('touches' in event);
 
-    const allowedToStart = canStart
-      ? canStart(startPos, {
-          nativeEvent: event.nativeEvent as SwipeDismissNativeEvent,
-          direction: primaryDirection,
-        })
-      : true;
-    if (!allowedToStart) {
-      return;
-    }
-
-    if (startSwipeAtPosition(event, startPos)) {
-      clearPendingSwipeStartState();
+    if (isAllowedToStart(startPos, event) && startSwipeAtPosition(event, startPos)) {
+      pendingSwipeStartPosRef.current = null;
     }
   });
 
@@ -593,12 +581,15 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
       return;
     }
 
-    const target = getTarget(event.nativeEvent) as HTMLElement | null;
-    if (isTouchLikeEvent(event) && !swipeFromScrollableRef.current) {
-      const boundaryElement = event.currentTarget as HTMLElement;
-      if (findGestureScrollableTouchTarget(target, boundaryElement)) {
-        return;
-      }
+    if (
+      isTouchLikeEvent(event) &&
+      !swipeFromScrollableRef.current &&
+      findGestureScrollableTouchTarget(
+        getTarget(event.nativeEvent),
+        event.currentTarget as HTMLElement,
+      )
+    ) {
+      return;
     }
 
     if (!('touches' in event)) {
@@ -820,7 +811,7 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
     let endAfterMove = false;
 
     if (!('touches' in event)) {
-      const hasPrimaryButton = hasPrimaryMouseButton(event.buttons);
+      const hasPrimaryButton = event.buttons % 2 === 1;
       if (hasPrimaryButton) {
         sawPrimaryButtonsOnMoveRef.current = true;
       }
@@ -849,7 +840,7 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
       }
     }
 
-    if (!isSwiping && pendingSwipeRef.current) {
+    if (!isSwiping && pendingSwipeStartPosRef.current) {
       if (
         !isTouchLikeEvent(event) &&
         (event.defaultPrevented || event.nativeEvent.defaultPrevented)
@@ -858,66 +849,45 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
         return;
       }
 
-      const allowedToStart = canStart
-        ? canStart(currentPos, {
-            nativeEvent: event.nativeEvent as SwipeDismissNativeEvent,
-            direction: primaryDirection,
-          })
-        : true;
-
-      if (allowedToStart) {
+      if (isAllowedToStart(currentPos, event)) {
         const pendingStartPos = pendingSwipeStartPosRef.current;
+        const element = elementRef.current;
         let ignoreScrollableOnStart = false;
-        if (isTouchLikeEvent(event)) {
-          const element = elementRef.current;
-          if (pendingStartPos && element) {
-            const target = getTargetAtPoint(currentPos, event.nativeEvent);
-            const doc = ownerDocument(element);
-            const body = doc.body;
-            const scrollTarget = body ? findGestureScrollableTouchTarget(target, body) : null;
+        if (isTouchLikeEvent(event) && pendingStartPos && element) {
+          const target = getTargetAtPoint(currentPos, event.nativeEvent);
+          const body = ownerDocument(element).body;
+          const scrollTarget = body ? findGestureScrollableTouchTarget(target, body) : null;
 
-            if (
-              scrollTarget &&
-              (contains(element, scrollTarget) || contains(scrollTarget, element))
-            ) {
-              const deltaX = currentPos.x - pendingStartPos.x;
-              const deltaY = currentPos.y - pendingStartPos.y;
-              const canSwipeFromEdge = canSwipeFromScrollEdgeOnPendingMove(
-                scrollTarget,
-                deltaX,
-                deltaY,
-              );
+          if (
+            scrollTarget &&
+            (contains(element, scrollTarget) || contains(scrollTarget, element))
+          ) {
+            const canSwipeFromEdge = canSwipeFromScrollEdgeOnPendingMove(
+              scrollTarget,
+              currentPos.x - pendingStartPos.x,
+              currentPos.y - pendingStartPos.y,
+            );
 
-              if (canSwipeFromEdge === false) {
-                return;
-              }
-
-              if (canSwipeFromEdge === true) {
-                ignoreScrollableOnStart = true;
-              }
+            if (canSwipeFromEdge === false) {
+              return;
             }
+
+            ignoreScrollableOnStart = canSwipeFromEdge === true;
           }
         }
 
-        const started = startSwipeAtPosition(event, currentPos, {
-          ignoreScrollableTarget: ignoreScrollableOnStart,
-          ignoreScrollableAncestors: ignoreScrollableOnStart,
-        });
-        if (started) {
+        if (startSwipeAtPosition(event, currentPos, ignoreScrollableOnStart)) {
+          pendingSwipeStartPosRef.current = null;
+          // By default the swipe starts from the current in-bounds position without dropping
+          // follow-up move displacement; this avoids jumps when entering from outside the
+          // element while keeping swipe tracking responsive on the next move.
           if (pendingStartPos && ignoreScrollableOnStart) {
             // Preserve displacement between touchstart and the move that activates swipe from
             // a scroll-edge so quick flicks can dismiss.
-            clearPendingSwipeStartState();
             dragStartPosRef.current = pendingStartPos;
             swipeCancelBaselineRef.current = pendingStartPos;
             lastMovePosRef.current = pendingStartPos;
             isFirstPointerMoveRef.current = false;
-          } else {
-            // Start from the current in-bounds position without dropping follow-up move
-            // displacement; this avoids jumps when entering from outside the element while
-            // keeping swipe tracking responsive on the next move.
-            clearPendingSwipeStartState();
-            swipeFromScrollableRef.current = false;
           }
         }
       }
@@ -978,7 +948,7 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
     } as React.CSSProperties;
   }, [dragDismissed, movementCssVars]);
 
-  const getPointerProps = React.useCallback(() => {
+  function getPointerProps() {
     if (!enabled) {
       return {};
     }
@@ -989,9 +959,9 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
       onPointerUp: handleEnd,
       onPointerCancel: handleEnd,
     } as const;
-  }, [enabled, handleEnd, handleMove, handleStart]);
+  }
 
-  const getTouchProps = React.useCallback(() => {
+  function getTouchProps() {
     if (!enabled) {
       return {};
     }
@@ -1002,7 +972,7 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
       onTouchEnd: handleEnd,
       onTouchCancel: handleEnd,
     } as const;
-  }, [enabled, handleEnd, handleMove, handleStart]);
+  }
 
   return {
     swiping: isSwiping,
