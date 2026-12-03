@@ -89,6 +89,25 @@ describe('<Combobox.ChipRemove />', () => {
     });
   });
 
+  it('has data-readonly only while the combobox is readOnly', async () => {
+    const { setProps } = await render(
+      <Combobox.Root multiple readOnly>
+        <Combobox.Chips>
+          <Combobox.Chip>
+            apple
+            <Combobox.ChipRemove data-testid="remove" />
+          </Combobox.Chip>
+        </Combobox.Chips>
+      </Combobox.Root>,
+    );
+
+    const remove = screen.getByTestId('remove');
+    expect(remove).toHaveAttribute('data-readonly', '');
+
+    await setProps({ readOnly: false });
+    expect(remove).not.toHaveAttribute('data-readonly');
+  });
+
   describe('prop: readOnly', () => {
     it('should not remove chip when readOnly', async () => {
       const handleValueChange = vi.fn();

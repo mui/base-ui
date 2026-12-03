@@ -371,6 +371,7 @@ Renders a `<button>` element.
 | :------------------ | :--- | :-------------------------------------------- |
 | data-popup-open     | -    | Present when the corresponding popup is open. |
 | data-disabled       | -    | Present when the button is disabled.          |
+| data-readonly       | -    | Present when the component is readonly.       |
 | data-visible        | -    | Present when the clear button is visible.     |
 | data-starting-style | -    | Present when the button begins animating in.  |
 | data-ending-style   | -    | Present when the button is animating out.     |
@@ -387,6 +388,8 @@ type AutocompleteClearState = {
   open: boolean;
   /** Whether the component should ignore user interaction. */
   disabled: boolean;
+  /** Whether the user should be unable to clear the value. */
+  readOnly: boolean;
   /** Whether the clear button should be visible. */
   visible: boolean;
   /** The transition status of the component. */
@@ -1064,6 +1067,8 @@ declare namespace AutocompleteClearDataAttributes {
   const popupOpen: 'data-popup-open';
   /** Present when the button is disabled. */
   const disabled: 'data-disabled';
+  /** Present when the component is readonly. */
+  const readonly: 'data-readonly';
   /** Present when the clear button is visible. */
   const visible: 'data-visible';
   /** Present when the button begins animating in. */

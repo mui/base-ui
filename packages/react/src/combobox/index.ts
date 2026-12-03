@@ -46,6 +46,7 @@ export * as ComboboxArrowDataAttributes from './arrow/ComboboxArrowDataAttribute
 export * as ComboboxListDataAttributes from './list/ComboboxListDataAttributes';
 export * as ComboboxItemDataAttributes from './item/ComboboxItemDataAttributes';
 export * as ComboboxChipDataAttributes from './chip/ComboboxChipDataAttributes';
+export * as ComboboxChipRemoveDataAttributes from './chip-remove/ComboboxChipRemoveDataAttributes';
 export * as ComboboxItemIndicatorDataAttributes from './item-indicator/ComboboxItemIndicatorDataAttributes';
 export * as ComboboxClearDataAttributes from './clear/ComboboxClearDataAttributes';
 export * as ComboboxSeparatorDataAttributes from '../separator/SeparatorDataAttributes';
