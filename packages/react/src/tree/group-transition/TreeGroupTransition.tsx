@@ -6,7 +6,7 @@ import { AnimationFrame } from '@base-ui/utils/useAnimationFrame';
 import { inertValue } from '@base-ui/utils/inertValue';
 import { activeElement, contains } from '@base-ui/utils/shadowDom';
 import { ownerDocument } from '@base-ui/utils/owner';
-import { isHTMLElement } from '@floating-ui/utils/dom';
+import { isHTMLElement, isShadowRoot } from '@floating-ui/utils/dom';
 import { useAnimationsFinished } from '../../internals/useAnimationsFinished';
 import { transitionStatusMapping } from '../../internals/stateAttributesMapping';
 import type { StateAttributesMapping } from '../../internals/getStateAttributesProps';
@@ -165,7 +165,7 @@ function TreeGroupTransitionInner(
       return;
     }
     // A plain tree has no cells: find the element by its path from the row, which
-    // renders the same elements again.
+    // renders the same elements again, through the shadow roots of their hosts.
     const path = getChildPath(row, active);
     store.expansion.settleItem(itemId);
     const target = followChildPath(store.items.getItemDOMElement(itemId), path);
@@ -218,30 +218,46 @@ function TreeGroupTransitionInner(
 }
 
 /**
- * The child indexes leading from `ancestor` down to `element`, or `null` when a shadow
- * root lies between them.
+ * A step down from an element: to one of its children, or to one of the children of
+ * its shadow root.
  */
-function getChildPath(ancestor: Element, element: Element): number[] | null {
-  const path: number[] = [];
+interface ChildPathStep {
+  index: number;
+  shadow: boolean;
+}
+
+/**
+ * The steps leading from `ancestor` down to `element`, through open shadow roots.
+ * `null` when `element` isn't inside `ancestor`.
+ */
+function getChildPath(ancestor: Element, element: Element): ChildPathStep[] | null {
+  const path: ChildPathStep[] = [];
   let node: Element = element;
   while (node !== ancestor) {
     const parent = node.parentElement;
-    if (parent == null) {
+    const root = node.getRootNode();
+    if (parent != null) {
+      path.unshift({ index: Array.prototype.indexOf.call(parent.children, node), shadow: false });
+      node = parent;
+    } else if (isShadowRoot(root)) {
+      // At the top of a shadow tree: step out to its host.
+      path.unshift({ index: Array.prototype.indexOf.call(root.children, node), shadow: true });
+      node = root.host;
+    } else {
       return null;
     }
-    path.unshift(Array.prototype.indexOf.call(parent.children, node));
-    node = parent;
   }
   return path;
 }
 
-function followChildPath(root: Element | null, path: number[] | null): Element | null {
+function followChildPath(root: Element | null, path: ChildPathStep[] | null): Element | null {
   if (path == null) {
     return null;
   }
   let node: Element | null = root;
-  for (const index of path) {
-    node = node?.children[index] ?? null;
+  for (const step of path) {
+    const parent = step.shadow ? node?.shadowRoot : node;
+    node = parent?.children[step.index] ?? null;
   }
   return node;
 }

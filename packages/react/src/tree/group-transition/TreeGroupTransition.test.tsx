@@ -2,6 +2,7 @@ import * as React from 'react';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { screen, fireEvent, waitFor, act } from '@mui/internal-test-utils';
 import { createRenderer, isJSDOM, waitSingleFrame } from '#test-utils';
+import { activeElement } from '@base-ui/utils/shadowDom';
 import { Tree } from '..';
 
 const { render } = createRenderer();
@@ -57,7 +58,46 @@ function AnimatedTree(props: {
   );
 }
 
-function ControlTree() {
+const SHADOW_INPUT_TAG = 'tree-test-shadow-input';
+
+// An input in the open shadow root of its host, set up as the host is created so the
+// input exists as soon as React mounts it.
+if (typeof customElements !== 'undefined' && !customElements.get(SHADOW_INPUT_TAG)) {
+  customElements.define(
+    SHADOW_INPUT_TAG,
+    class extends HTMLElement {
+      constructor() {
+        super();
+        const input = document.createElement('input');
+        input.setAttribute('aria-label', 'Rename');
+        input.value = 'Child';
+        this.attachShadow({ mode: 'open' }).append(input);
+      }
+    },
+  );
+}
+
+function RowInput(props: { item: Item; shadow?: boolean }) {
+  if (props.shadow) {
+    return React.createElement(SHADOW_INPUT_TAG, { 'data-testid': `host-${props.item.id}` });
+  }
+  return (
+    <input
+      aria-label={`Rename ${props.item.label}`}
+      defaultValue={props.item.label}
+      data-testid={`input-${props.item.id}`}
+    />
+  );
+}
+
+function getRowInput(shadow: boolean | undefined) {
+  if (shadow) {
+    return screen.getByTestId('host-child').shadowRoot!.querySelector('input')!;
+  }
+  return screen.getByTestId<HTMLInputElement>('input-child');
+}
+
+function ControlTree(props: { shadow?: boolean }) {
   return (
     <Tree.ControlProvider>
       <Tree.Root
@@ -69,11 +109,7 @@ function ControlTree() {
               <Tree.Item itemId={item.id} data-testid={`row-${item.id}`}>
                 <Tree.Summary>{item.label}</Tree.Summary>
                 <Tree.Control>
-                  <input
-                    aria-label={`Rename ${item.label}`}
-                    defaultValue={item.label}
-                    data-testid={`input-${item.id}`}
-                  />
+                  <RowInput item={item} shadow={props.shadow} />
                 </Tree.Control>
               </Tree.Item>
               <Tree.GroupTransition className="TestGroupTransition" data-testid={`gt-${item.id}`} />
@@ -85,7 +121,7 @@ function ControlTree() {
   );
 }
 
-function PlainControlTree() {
+function PlainControlTree(props: { shadow?: boolean }) {
   return (
     <Tree.Root
       items={[{ id: 'parent', label: 'Parent', children: [{ id: 'child', label: 'Child' }] }]}
@@ -97,11 +133,7 @@ function PlainControlTree() {
               {item.label}
               <span>
                 <button type="button">Edit</button>
-                <input
-                  aria-label={`Rename ${item.label}`}
-                  defaultValue={item.label}
-                  data-testid={`input-${item.id}`}
-                />
+                <RowInput item={item} shadow={props.shadow} />
               </span>
             </Tree.Item>
             <Tree.GroupTransition className="TestGroupTransition" data-testid={`gt-${item.id}`} />
@@ -294,11 +326,13 @@ describe.skipIf(isJSDOM)('<Tree.GroupTransition /> focus preservation', () => {
   it.each([
     { name: 'a data grid', TestTree: ControlTree },
     { name: 'a plain tree', TestTree: PlainControlTree },
+    { name: 'a data grid, inside a shadow root', TestTree: ControlTree, shadow: true },
+    { name: 'a plain tree, inside a shadow root', TestTree: PlainControlTree, shadow: true },
   ])(
     'keeps an input of a row pressed during the expand animation in $name',
-    async ({ TestTree }) => {
+    async ({ TestTree, shadow }) => {
       const { userEvent: browserUser } = await import('vitest/browser');
-      await render(<TestTree />);
+      await render(<TestTree shadow={shadow} />);
       const parent = screen.getByTestId('row-parent');
       act(() => parent.focus());
       fireEvent.keyDown(parent, { key: 'ArrowRight' });
@@ -310,7 +344,7 @@ describe.skipIf(isJSDOM)('<Tree.GroupTransition /> focus preservation', () => {
       });
 
       await act(async () => {
-        await browserUser.click(screen.getByTestId('input-child'));
+        await browserUser.click(getRowInput(shadow));
       });
       await act(async () => {
         await browserUser.keyboard('X');
@@ -319,8 +353,9 @@ describe.skipIf(isJSDOM)('<Tree.GroupTransition /> focus preservation', () => {
         expect(screen.queryByTestId('gt-parent')).toBe(null);
       });
 
-      const input = screen.getByTestId<HTMLInputElement>('input-child');
-      expect(input).toHaveFocus();
+      const input = getRowInput(shadow);
+      // `toHaveFocus` doesn't look into shadow roots.
+      expect(activeElement(document)).toBe(input);
       expect(input.value).toContain('X');
     },
   );
