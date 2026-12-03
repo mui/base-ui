@@ -626,7 +626,6 @@ export const selectors = {
     itemMetaLookupSelector(state)[getItemIdKey(itemId)] != null,
   itemModel: (state: TreeState, itemId: TreeItemId) =>
     itemModelLookupSelector(state)[getItemIdKey(itemId)],
-  itemToId: (state: TreeState) => itemAccessorsSelector(state).itemToId,
   itemOrderedChildrenIds: itemOrderedChildrenIdsSelector,
   /** The children the view shows, without the ones the filter hides. */
   projectedItemOrderedChildrenIds: projectedItemOrderedChildrenIdsSelector,

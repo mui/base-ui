@@ -23,9 +23,9 @@ describe('areItemModelsEquivalent', () => {
 
   const KEY = Symbol('label');
   it.each([
-    ['an array', (label: string) => Object.assign(['payload'], { [KEY]: label })],
-    ['a date', (label: string) => Object.assign(new Date(0), { label })],
-  ])('compares the fields of %s', (_, create) => {
+    { name: 'an array', create: (label: string) => Object.assign(['payload'], { [KEY]: label }) },
+    { name: 'a date', create: (label: string) => Object.assign(new Date(0), { label }) },
+  ])('compares the fields of $name', ({ create }) => {
     const item = (label: string) => ({ id: 'file', label: 'File', data: create(label) });
 
     expect(areItemModelsEquivalent([item('Old')], [item('Old')], readers)).toBe(true);
@@ -72,11 +72,14 @@ describe('areItemModelsEquivalent', () => {
     }
   }
   it.each([
-    ['a class', (state: string) => new Zone(state)],
-    ['a class without Object.prototype', (state: string) => new DetachedZone(state)],
-    ['a date subclass', (state: string) => new ZonedDate(state)],
-    ['an array subclass', (state: string) => new OwnedArray(state)],
-  ])('compares an instance of %s by identity, as its state can be private', (_, create) => {
+    { name: 'a class', create: (state: string) => new Zone(state) },
+    {
+      name: 'a class without Object.prototype',
+      create: (state: string) => new DetachedZone(state),
+    },
+    { name: 'a date subclass', create: (state: string) => new ZonedDate(state) },
+    { name: 'an array subclass', create: (state: string) => new OwnedArray(state) },
+  ])('compares an instance of $name by identity, as its state can be private', ({ create }) => {
     const item = (data: object) => ({ id: 'file', label: 'File', data });
     const data = create('UTC');
 

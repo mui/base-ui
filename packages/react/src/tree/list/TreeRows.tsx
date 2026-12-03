@@ -3,6 +3,7 @@ import * as React from 'react';
 import { useStore } from '@base-ui/utils/store';
 import type { TreeItemId, FlatListEntry } from '../store/types';
 import { useTreeRootContext } from '../root/TreeRootContext';
+import { TreeItemModelsContext } from '../root/TreeItemModelsContext';
 import { selectors } from '../store/selectors';
 import { TreeGroupTransitionContext } from '../group-transition/TreeGroupTransitionContext';
 import type { TreeGroupTransitionContextValue } from '../group-transition/TreeGroupTransitionContext';
@@ -18,6 +19,7 @@ export function TreeRows(props: TreeRows.Props): React.JSX.Element {
   const store = useTreeRootContext();
 
   const flatListEntries = useStore(store, selectors.flatListWithGroupTransitions);
+  const itemModels = React.useContext(TreeItemModelsContext);
 
   // Every row gets the same provider, whether or not a group animates: the list
   // switches between both layouts whenever a group starts or stops animating,
@@ -27,13 +29,16 @@ export function TreeRows(props: TreeRows.Props): React.JSX.Element {
   const renderRow = (
     itemId: TreeItemId,
     contextValue: TreeGroupTransitionContextValue = itemId,
-  ) => (
-    <TreeGroupTransitionContext.Provider key={getItemIdKey(itemId)} value={contextValue}>
-      <TreeItemModelProvider store={store} itemId={itemId}>
-        {children}
-      </TreeItemModelProvider>
-    </TreeGroupTransitionContext.Provider>
-  );
+  ) => {
+    const key = getItemIdKey(itemId);
+    return (
+      <TreeGroupTransitionContext.Provider key={key} value={contextValue}>
+        <TreeItemModelProvider store={store} itemId={itemId} model={itemModels?.[key]}>
+          {children}
+        </TreeItemModelProvider>
+      </TreeGroupTransitionContext.Provider>
+    );
+  };
 
   let rows: React.ReactNode;
   if (isPlainList(flatListEntries)) {

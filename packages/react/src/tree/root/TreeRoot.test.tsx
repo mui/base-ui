@@ -101,6 +101,60 @@ describeTree('TreeRoot - Items', ({ render, renderElement, parts }) => {
 
       expect(view.getAllTreeItemIds()).toEqual(['1', '1.1', '1.2', '2']);
     });
+
+    describe('a controlled input in a row', () => {
+      interface InputItem {
+        id: string;
+        label: string;
+      }
+
+      function InputRow(props: { item: InputItem; onChange: (item: InputItem) => void }) {
+        const { item, onChange } = props;
+        return (
+          <parts.Item itemId={item.id}>
+            <input
+              aria-label="Label"
+              value={item.label}
+              onChange={(event) => onChange({ id: item.id, label: event.target.value })}
+            />
+          </parts.Item>
+        );
+      }
+
+      function VisibleRows(props: { onChange: (item: InputItem) => void }) {
+        const visibleItems = Tree.useVisibleItems<InputItem>();
+        return visibleItems.map((item) => (
+          <InputRow key={item.id} item={item} onChange={props.onChange} />
+        ));
+      }
+
+      it.each([
+        { name: 'a function child of the list', visibleItemsHook: false },
+        { name: 'useVisibleItems', visibleItemsHook: true },
+      ])('keeps its caret while typing, when rendered from $name', async ({ visibleItemsHook }) => {
+        function App() {
+          const [items, setItems] = React.useState([{ id: 'a', label: 'xy' }]);
+          const onChange = (item: InputItem) => setItems([item]);
+          return (
+            <parts.Root items={items} onItemsChange={setItems}>
+              <parts.List>
+                {visibleItemsHook ? (
+                  <VisibleRows onChange={onChange} />
+                ) : (
+                  (item: InputItem) => <InputRow item={item} onChange={onChange} />
+                )}
+              </parts.List>
+            </parts.Root>
+          );
+        }
+        const { user } = await renderElement(<App />);
+        const input = screen.getByRole<HTMLInputElement>('textbox');
+
+        await user.type(input, 'ZW', { initialSelectionStart: 1, initialSelectionEnd: 1 });
+
+        expect(input.value).toBe('xZWy');
+      });
+    });
   });
 
   describe('transaction.move', () => {

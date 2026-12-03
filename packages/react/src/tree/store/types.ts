@@ -292,7 +292,8 @@ export interface TreeItemTransaction<TItem> {
    */
   move: (itemIds: TreeItemId | readonly TreeItemId[], position: TreeItemPosition) => void;
   /**
-   * Removes an item with its descendants. Unknown IDs are ignored.
+   * Removes an item with its descendants. An unknown ID changes no items, but it leaves the
+   * selection and the expanded items when the transaction changes the tree.
    */
   remove: (itemId: TreeItemId) => void;
 }
@@ -623,6 +624,8 @@ export interface TreeStoreParameters<
    * Event handler called when the items change.
    * Fires when items are added, removed, moved, or updated, so controlled
    * hierarchies can persist every edit.
+   * With items passed in groups to `createItems()`, it receives the top-level items of every
+   * group in one array, without the groups.
    *
    * With a controlled `items`, pass the items back right away, not in a transition or after an
    * async step. A change made before they render applies to the items rendered at that time, so

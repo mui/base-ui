@@ -7,6 +7,7 @@ import { EMPTY_ARRAY } from '@base-ui/utils/empty';
 import { warn } from '@base-ui/utils/warn';
 import { useDirection } from '../../direction-provider';
 import { TreeRootContext } from './TreeRootContext';
+import { TreeItemModelsContext } from './TreeItemModelsContext';
 import { TreeRootFeaturesContext } from './TreeRootFeatures';
 import type { TreeRootFeatureState } from './TreeRootFeatures';
 import { TreeStore } from '../store/TreeStore';
@@ -158,6 +159,17 @@ export function TreeRoot<
 
   useOnMount(store.mountEffect);
 
+  // The store gets controlled items in a layout effect, after the rows render. Rows read the
+  // new models from here, so they render them in the same commit: one that rendered its
+  // previous model would reset a controlled input in it, moving its caret to the end.
+  const itemModels = React.useMemo(
+    () =>
+      itemsControlled
+        ? store.itemMutation.prepareItemsState(itemData, itemCollection).itemModelLookup
+        : null,
+    [store, itemsControlled, itemData, itemCollection],
+  );
+
   // Sync controlled props. Selection/expansion sync into a dedicated `*Prop`
   // slot so the plugins can tell whether they are controlled and avoid
   // self-mutating internal state.
@@ -193,9 +205,11 @@ export function TreeRoot<
 
   return (
     <TreeRootContext.Provider value={store}>
-      <TreeRootFeaturesContext.Provider value={EMPTY_ARRAY}>
-        {children}
-      </TreeRootFeaturesContext.Provider>
+      <TreeItemModelsContext.Provider value={itemModels}>
+        <TreeRootFeaturesContext.Provider value={EMPTY_ARRAY}>
+          {children}
+        </TreeRootFeaturesContext.Provider>
+      </TreeItemModelsContext.Provider>
     </TreeRootContext.Provider>
   );
 }

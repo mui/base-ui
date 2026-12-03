@@ -6,7 +6,6 @@ import { Select } from '@base-ui/react/select';
 import { Tree } from '@base-ui/react/tree';
 import type { CreateTreeItemsOptions } from '@base-ui/react/tree';
 import { contains, getTarget } from '@base-ui/utils/shadowDom';
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { visuallyHidden } from '@base-ui/utils/visuallyHidden';
 
 import styles from './tree-filter-builder.module.css';
@@ -146,14 +145,6 @@ function createFilterEditor(
       const row = actions?.getItemModel(rowId);
       if (actions == null || row == null || rowId === ROOT_ID) {
         return;
-      }
-      const parentId = actions.getParentId(rowId);
-      const siblings = actions.getChildIds(parentId);
-      const index = siblings.indexOf(rowId);
-      const nextId = siblings[index + 1] ?? siblings[index - 1] ?? parentId;
-      // Move focus first, otherwise the Tree restores it to the parent row.
-      if (nextId != null) {
-        actions.focusItem(nextId);
       }
       transact((transaction) => transaction.remove(rowId));
       announce(`Removed ${getNodeLabel(row)}.`);
@@ -622,26 +613,15 @@ function ValueInput(
   } & Omit<React.ComponentProps<'input'>, 'value' | 'defaultValue'>,
 ) {
   const { type, label, value, onValueChange, ...otherProps } = props;
-  const inputRef = React.useRef<HTMLInputElement>(null);
-
-  // Rows render the draft one commit after it changes, so a controlled input would
-  // move its caret to the end on every keystroke. Only write values set elsewhere,
-  // such as by Cancel.
-  useIsoLayoutEffect(() => {
-    if (inputRef.current != null && inputRef.current.value !== value) {
-      inputRef.current.value = value;
-    }
-  }, [value]);
 
   return (
     <Tree.Control className={styles.FieldCell}>
       <input
-        ref={inputRef}
         type={type}
         aria-label={label}
         className={`${styles.Field} ${styles.Value}`}
         placeholder={type === 'text' ? 'Value' : undefined}
-        defaultValue={value}
+        value={value}
         onChange={(event) => onValueChange(event.currentTarget.value)}
         {...otherProps}
       />

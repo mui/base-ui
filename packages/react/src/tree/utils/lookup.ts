@@ -2,20 +2,16 @@ import type { TreeItemId, TreeItemKeyed } from '../store/types';
 import { getItemIdKey } from './itemIdKey';
 
 /**
- * A lookup keyed by consumer-supplied ids, with no prototype.
- *
- * A plain `{}` inherits `constructor`, `toString`, `__proto__` and friends, so
- * `itemMetaLookup['toString'] != null` is true for an item that does not exist —
- * and item ids are arbitrary strings, so `"constructor"` is a perfectly ordinary
- * file or node name. A null prototype makes a miss a miss.
+ * A lookup keyed by `getItemIdKey`, whose type prefix keeps an id such as `constructor`
+ * from reading an inherited property, or by the root's symbol.
  */
 export function createLookup<V>(): Record<PropertyKey, V> {
-  return Object.create(null);
+  return {};
 }
 
-/** Copy a lookup, preserving its null prototype (a `{ ...spread }` would not). */
+/** Copies a lookup. */
 export function cloneLookup<T extends object>(lookup: T): T {
-  return Object.assign(Object.create(null), lookup);
+  return { ...lookup };
 }
 
 export function buildChildrenIndexes(childrenIds: readonly TreeItemId[]): TreeItemKeyed<number> {

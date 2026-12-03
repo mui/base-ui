@@ -32,30 +32,28 @@ function build(items: readonly TestItem[]) {
 }
 
 describe('buildItemsState', () => {
-  it('does not report inherited object properties as existing items', () => {
-    // Item ids are arbitrary consumer strings, and `constructor` / `toString` /
-    // `valueOf` are perfectly ordinary file and node names. On a plain `{}`
-    // lookup they all resolve through the prototype, so every `!= null` existence
-    // check answered "yes" for items that were never in the tree.
+  it('does not report items for IDs named after inherited object properties', () => {
+    // `constructor` and `toString` are ordinary file and node names. The type prefix of
+    // the keys keeps them from reading the properties every object inherits.
     const state = build([{ id: 'a', label: 'a' }]);
 
     for (const inherited of ['constructor', 'toString', 'valueOf', 'hasOwnProperty']) {
-      expect(state.itemMetaLookup[inherited]).toBeUndefined();
-      expect(state.itemModelLookup[inherited]).toBeUndefined();
-      expect(state.itemOrderedChildrenIdsLookup[inherited]).toBeUndefined();
+      const key = getItemIdKey(inherited);
+      expect(state.itemMetaLookup[key]).toBeUndefined();
+      expect(state.itemModelLookup[key]).toBeUndefined();
+      expect(state.itemOrderedChildrenIdsLookup[key]).toBeUndefined();
     }
     expect(state.itemMetaLookup[getItemIdKey('a')]).toBeDefined();
   });
 
-  it('cannot be reached through __proto__', () => {
+  it('indexes an item whose ID is __proto__', () => {
     const state = build([{ id: '__proto__', label: 'proto' }]);
 
-    // On a plain object this assignment mutates the prototype instead of adding
-    // an entry, so the item silently vanishes.
+    // Assigning `__proto__` would set the prototype rather than add an entry, which
+    // the type prefix of the key avoids.
     const entry = state.itemMetaLookup[getItemIdKey('__proto__')];
     expect(entry).toBeDefined();
     expect(entry.id).toBe('__proto__');
-    expect(Object.getPrototypeOf(state.itemMetaLookup)).toBe(null);
   });
 
   it('keeps an item literally named __ROOT__ separate from the root', () => {
@@ -92,19 +90,15 @@ describe('buildItemsState', () => {
 
   it('skips a duplicate id and keeps the siblings after it', () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
-    try {
-      const state = build([
-        { id: 'a', label: 'a' },
-        { id: 'a', label: 'duplicate' },
-        { id: 'b', label: 'b' },
-      ]);
+    const state = build([
+      { id: 'a', label: 'a' },
+      { id: 'a', label: 'duplicate' },
+      { id: 'b', label: 'b' },
+    ]);
 
-      expect(state.itemOrderedChildrenIdsLookup[TREE_VIEW_ROOT_PARENT_ID]).toEqual(['a', 'b']);
-      expect(state.itemMetaLookup[getItemIdKey('a')]?.label).toBe('a');
-      expect(consoleError).toHaveBeenCalledWith(expect.stringContaining('have the same id'));
-    } finally {
-      consoleError.mockRestore();
-    }
+    expect(state.itemOrderedChildrenIdsLookup[TREE_VIEW_ROOT_PARENT_ID]).toEqual(['a', 'b']);
+    expect(state.itemMetaLookup[getItemIdKey('a')]?.label).toBe('a');
+    expect(consoleError).toHaveBeenCalledWith(expect.stringContaining('have the same id'));
   });
 
   describe('item metadata', () => {
@@ -288,27 +282,27 @@ describe('item index edits', () => {
     expect(read(edited)).toEqual(read(makeState(edit.items)));
   });
 
-  it.each<[string, (transaction: TreeItemTransaction<Item>) => void]>([
-    [
-      'updates many items',
-      (transaction) => {
+  it.each<{ name: string; record: (transaction: TreeItemTransaction<Item>) => void }>([
+    {
+      name: 'updates many items',
+      record: (transaction) => {
         for (const id of ['a1', 'a2', 'a2x', 'o1', 'leaf']) {
           transaction.update(id, { label: `${id} renamed` });
         }
       },
-    ],
-    [
-      'rejects a replacement after an insertion',
-      (transaction) => {
+    },
+    {
+      name: 'rejects a replacement after an insertion',
+      record: (transaction) => {
         transaction.add({ id: 'n', label: 'N' });
         // `leaf` is outside `a2`, so the new children are rejected.
         transaction.update('a2', { children: [{ id: 'leaf', label: 'Leaf' }] });
         transaction.update('o1', { label: 'Renamed' });
       },
-    ],
-    [
-      'mixes every operation',
-      (transaction) => {
+    },
+    {
+      name: 'mixes every operation',
+      record: (transaction) => {
         transaction.add({ id: 'n', label: 'N', children: [{ id: 'n1', label: 'N1' }] });
         transaction.move('a2', { parentId: 'off' });
         transaction.update('a2x', { label: 'Renamed' });
@@ -318,8 +312,8 @@ describe('item index edits', () => {
         transaction.add({ id: 'm', label: 'M' }, { after: 'n1' });
         transaction.remove('o1');
       },
-    ],
-  ])('derives the same index as a rebuild after a transaction that %s', (_, record) => {
+    },
+  ])('derives the same index as a rebuild after a transaction that $name', ({ record }) => {
     // A rejected replacement warns.
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const state = makeState(ITEMS);
@@ -333,40 +327,40 @@ describe('item index edits', () => {
     expect(read(state)).toEqual(before);
   });
 
-  it.each<[string, (transaction: TreeItemTransaction<Item>) => void]>([
-    [
-      'updates an item twice',
-      (transaction) => {
+  it.each<{ name: string; record: (transaction: TreeItemTransaction<Item>) => void }>([
+    {
+      name: 'updates an item twice',
+      record: (transaction) => {
         transaction.update('a1', { label: 'Renamed' });
         transaction.update('a1', { disabled: true });
       },
-    ],
-    [
-      'updates an item, then one of its descendants',
-      (transaction) => {
+    },
+    {
+      name: 'updates an item, then one of its descendants',
+      record: (transaction) => {
         transaction.update('a', { label: 'Renamed' });
         transaction.update('a2x', { label: 'Renamed' });
         transaction.update('a1', { disabled: true });
       },
-    ],
-    [
-      'updates an item, then one of its ancestors',
-      (transaction) => {
+    },
+    {
+      name: 'updates an item, then one of its ancestors',
+      record: (transaction) => {
         transaction.update('a2x', { label: 'Renamed' });
         transaction.set({ ...ITEMS[0], label: 'Replaced' });
         transaction.update('o1', { label: 'Renamed' });
       },
-    ],
-    [
-      'updates items around a no-op and an insertion',
-      (transaction) => {
+    },
+    {
+      name: 'updates items around a no-op and an insertion',
+      record: (transaction) => {
         transaction.update('leaf', { label: 'Renamed' });
         transaction.update('o1', { label: 'O1' });
         transaction.set({ id: 'n', label: 'N' });
         transaction.update('a1', { label: 'Renamed' });
       },
-    ],
-  ])('matches the operations applied one by one when a transaction %s', (_, record) => {
+    },
+  ])('matches the operations applied one by one when a transaction $name', ({ record }) => {
     // Frozen in place: the transaction must not write into the models it was given.
     const freeze = (items: readonly Item[]): readonly Item[] => {
       for (const item of items) {

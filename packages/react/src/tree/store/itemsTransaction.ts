@@ -114,7 +114,15 @@ function applyOperations<TItem>(
     // parent are applied as one.
     const run = getRunEdit(next, operations, index);
     const edit = run?.edit ?? getOperationEdit(next, operations[index]);
-    index += run?.length ?? 1;
+    const end = index + (run?.length ?? 1);
+    for (; index < end; index += 1) {
+      const operation = operations[index];
+      // An unknown ID may still be selected or expanded: a transaction that
+      // changes the tree drops it from both.
+      if (operation.type === 'remove' && selectors.itemMeta(next, operation.itemId) == null) {
+        removedIds.add(operation.itemId);
+      }
+    }
     if (edit == null || edit.items === next.items) {
       continue;
     }
@@ -158,24 +166,23 @@ function getRunEdit<TItem>(
 ): { edit: TreeItemsEdit<TItem> | null; length: number } | null {
   const first = operations[start];
   if (first.type === 'remove') {
-    // Unknown IDs are kept: one may still be selected or expanded, and a removal
-    // that changes the tree drops them from both.
+    // Unknown IDs edit nothing; `applyOperations` handles them.
     const itemIds = new Set<TreeItemId>();
-    let removesItem = false;
     let end = start;
     for (; end < operations.length; end += 1) {
       const operation = operations[end];
       if (operation.type !== 'remove') {
         break;
       }
-      itemIds.add(operation.itemId);
-      removesItem ||= selectors.itemMeta(state, operation.itemId) != null;
+      if (selectors.itemMeta(state, operation.itemId) != null) {
+        itemIds.add(operation.itemId);
+      }
     }
     if (end - start === 1) {
       return null;
     }
     return {
-      edit: removesItem ? getRemovalEdit(state, itemIds) : null,
+      edit: itemIds.size > 0 ? getRemovalEdit(state, itemIds) : null,
       length: end - start,
     };
   }

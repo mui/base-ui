@@ -9,7 +9,9 @@ import type {
   TreeState,
   TreeItemTransaction,
   TreeItemLookupKey,
+  TreeItemsState,
 } from '../store/types';
+import type { InternalTreeItemCollection } from '../items/itemCollection';
 
 import type { TreeStore } from '../store/TreeStore';
 import { EMPTY_SET, normalizeSelectedItems, selectors } from '../store/selectors';
@@ -28,8 +30,26 @@ export class TreeItemMutationPlugin<TItem> {
     this.matchesItemModels(items, expected),
   );
 
+  /** The lookups `prepareItemsState` returned last, with the items and collection they describe. */
+  declare private prepared: {
+    items: readonly TItem[];
+    itemCollection: InternalTreeItemCollection<TItem>;
+    state: TreeItemsState<TItem>;
+  };
+
   constructor(store: TreeStore<TreeMultiple | undefined, TItem>) {
     this.store = store;
+    // The lookups the store was created with.
+    const state = store.state;
+    this.prepared = {
+      items: state.items,
+      itemCollection: state.itemCollection,
+      state: {
+        itemModelLookup: state.itemModelLookup,
+        itemMetaLookup: state.itemMetaLookup,
+        itemOrderedChildrenIdsLookup: state.itemOrderedChildrenIdsLookup,
+      },
+    };
   }
 
   private getMutationState(): TreeState<TItem> {
@@ -50,6 +70,13 @@ export class TreeItemMutationPlugin<TItem> {
 
   /** When the last transaction committed, which starts a `transactionThrottle` window. */
   private lastTransactionTime = -Infinity;
+
+  /**
+   * The transactions that `onItemsChange` of an uncontrolled tree starts, held until the
+   * change that called it commits. Applied first, they would be built on the items before
+   * it, and the change would then be dropped.
+   */
+  private heldTransactions: Array<() => void> | null = null;
 
   /**
    * Applies the operations a callback records as a single items change, or adds
@@ -80,6 +107,23 @@ export class TreeItemMutationPlugin<TItem> {
     if (operations.length === 0) {
       return Promise.resolve(false);
     }
+    const held = this.heldTransactions;
+    if (held != null && !selectors.isItemsControlled(this.store.state)) {
+      return new Promise((resolve, reject) => {
+        held.push(() => {
+          try {
+            resolve(this.scheduleOperations(operations));
+          } catch (error) {
+            reject(error);
+          }
+        });
+      });
+    }
+    return this.scheduleOperations(operations);
+  }
+
+  /** Commits the operations, or adds them to the batch of the current `transactionThrottle` window. */
+  private scheduleOperations(operations: readonly TreeItemsOperation<TItem>[]): Promise<boolean> {
     const remaining = this.getRemainingWindow();
     const opensBatch = this.pendingOperations.length === 0;
     if (opensBatch && remaining <= 0) {
@@ -162,9 +206,18 @@ export class TreeItemMutationPlugin<TItem> {
           'See https://base-ui.com/react/components/tree#grouped',
       );
     }
-    const committed = edit != null && this.applyEdit(state, edit, REASONS.imperativeAction);
-    if (committed) {
-      this.lastTransactionTime = performance.now();
+    const previouslyHeld = this.heldTransactions;
+    const held: Array<() => void> = [];
+    this.heldTransactions = held;
+    let committed = false;
+    try {
+      committed = edit != null && this.applyEdit(state, edit, REASONS.imperativeAction);
+      if (committed) {
+        this.lastTransactionTime = performance.now();
+      }
+    } finally {
+      this.heldTransactions = previouslyHeld;
+      held.forEach((run) => run());
     }
     return Promise.resolve(committed);
   }
@@ -215,15 +268,35 @@ export class TreeItemMutationPlugin<TItem> {
   };
 
   /**
+   * @internal The lookups of `items` read with `itemCollection`. The root prepares
+   * them as it renders controlled items, so that its rows render them in the same
+   * commit, and the store installs the same lookups when it syncs.
+   */
+  public prepareItemsState(
+    items: readonly TItem[],
+    itemCollection: InternalTreeItemCollection<TItem>,
+  ): TreeItemsState<TItem> {
+    const prepared = this.prepared;
+    if (prepared.items !== items || prepared.itemCollection !== itemCollection) {
+      this.prepared = {
+        items,
+        itemCollection,
+        state:
+          this.proposals.getPreparedItemsState(items, this.store.state, itemCollection) ??
+          buildItemsState(items, itemCollection),
+      };
+    }
+    return this.prepared.state;
+  }
+
+  /**
    * @internal Installs an `items` value this plugin did not commit, along with
    * its lookups, then settles the controlled proposals against it.
    */
   public syncItems(items: readonly TItem[]): void {
-    const { state } = this.store;
     this.store.update({
       items,
-      ...(this.proposals.getPreparedItemsState(items, state) ??
-        buildItemsState(items, state.itemCollection)),
+      ...this.prepareItemsState(items, this.store.state.itemCollection),
     });
     this.acceptControlledItems(items);
   }
@@ -291,15 +364,16 @@ export class TreeItemMutationPlugin<TItem> {
     const itemsBeforeNotify = this.store.state.items;
     const base = this.proposals.latest;
     const notified = this.proposals.notify(newItems, () => {
-      this.store.context.onItemsChange?.(newItems as TItem[], details);
+      // A copy, so a handler that sorts it in place doesn't reorder the items the tree keeps.
+      this.store.context.onItemsChange?.([...newItems], details);
       return !details.isCanceled;
     });
     if (!notified) {
       return false;
     }
-    // `onItemsChange` ran another mutation, which changed the hierarchy this one
-    // was built on: committing would overwrite it, such as by putting back a
-    // removed parent.
+    // `onItemsChange` committed other changes, with `flushTransactions()`, which
+    // changed the hierarchy this one was built on: committing would overwrite them,
+    // such as by putting back a removed parent.
     if (!itemsControlled && this.store.state.items !== state.items) {
       return false;
     }

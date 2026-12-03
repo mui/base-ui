@@ -184,11 +184,6 @@ export default function TreeDocumentOutline() {
         break;
       }
       case 'remove': {
-        // The menu that ran the command leaves with the row, so focus goes to a neighbor first.
-        const neighborId = position.nextId ?? position.previousId ?? position.parentId;
-        if (neighborId != null) {
-          actions.focusItem(neighborId);
-        }
         void actions.applyTransaction((transaction) => transaction.remove(block.id));
         setAnnouncement(`Removed ${block.label}.`);
         break;
@@ -244,7 +239,7 @@ function renderBlockRow(block: Block) {
   return <BlockRow block={block} />;
 }
 
-// A row can render once before the outline sees its blocks change.
+// The row of a removed block renders once more, with the new positions, before the tree drops it.
 const FALLBACK_POSITION: Omit<BlockPosition, 'block'> = {
   parentId: null,
   previousId: null,

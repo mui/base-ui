@@ -7,6 +7,9 @@ import type { TreeItemCollection, TreeItemGroup } from './itemCollection';
 const DEFAULT_GET_CHILDREN = () => undefined;
 const DEFAULT_IS_DISABLED = () => false;
 
+// Collections of the same groups resolve to the same items, as collections of the same items do.
+const groupItemsCache = new WeakMap<readonly TreeItemGroup<unknown>[], readonly unknown[]>();
+
 // Accepts a group written inline with other fields, which a type without an index signature
 // rejects as excess properties, as well as one declared as an `interface`, which a type with an
 // index signature rejects.
@@ -80,7 +83,12 @@ export function createTreeItems<TItem>(
         return { data: data as readonly TItem[] | undefined, groups: undefined };
       }
       const groups = data as readonly TreeItemGroup<TItem>[];
-      return { data: groups.flatMap((group) => group.items), groups };
+      let items = groupItemsCache.get(groups) as readonly TItem[] | undefined;
+      if (items === undefined) {
+        items = groups.flatMap((group) => group.items);
+        groupItemsCache.set(groups, items);
+      }
+      return { data: items, groups };
     },
     {
       itemToId: getId,

@@ -109,28 +109,23 @@ function deriveExpandable<TItem>(item: TItem, readers: TreeItemReaders<TItem>): 
   return (readers.itemToChildren(item)?.length ?? 0) > 0;
 }
 
-/** Removes items, along with their descendants. */
+/** Removes items the tree has, along with their descendants. */
 export function getRemovalEdit<TItem>(
   state: TreeState<TItem>,
   itemIds: ReadonlySet<TreeItemId>,
 ): TreeItemsEdit<TItem> {
   const removalRoots = new Set(pruneDescendantIds(itemIds, state));
-  const removed = [...removalRoots].filter((itemId) => selectors.itemMeta(state, itemId) != null);
 
   // Before the lookups change: the walk reads the ancestors from them.
   const changedModels: TItem[] = [];
   const items = removeItemModels(state, removalRoots, changedModels);
 
   const { lookups, removedIds, parentIds } = removeItemsFromLookups(removalRoots, state);
-  // The requested ids the tree does not know may still be selected or expanded.
-  for (const itemId of removalRoots) {
-    removedIds.add(itemId);
-  }
 
   return {
     items,
     lookups: refreshExpandable(withChangedModels(lookups, state, changedModels), state, parentIds),
-    changes: [{ type: 'remove', itemIds: removed }],
+    changes: [{ type: 'remove', itemIds: [...removalRoots] }],
     removedIds,
   };
 }

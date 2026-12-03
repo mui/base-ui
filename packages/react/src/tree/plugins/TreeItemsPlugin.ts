@@ -1,7 +1,6 @@
 import type { TreeDefaultItem, TreeItemId, TreeMultiple } from '../store/types';
 import type { TreeStore } from '../store/TreeStore';
 import { selectors } from '../store/selectors';
-import { buildItemsState } from '../store/itemIndex';
 import { countItem } from '../utils/countItem';
 import { getItemIdKey } from '../utils/itemIdKey';
 import { getRowsPerPage } from '../utils/viewport';
@@ -135,8 +134,13 @@ export class TreeItemsPlugin<TItem = TreeDefaultItem> {
 
   /** Rebuilds all lookup tables from `state.items` and the current accessors. */
   public rebuildItemsState(): void {
-    const { state } = this.store;
-    this.store.update(buildItemsState(state.items, state.itemCollection));
+    // The root already prepared them while rendering controlled items.
+    this.store.update(
+      this.store.itemMutation.prepareItemsState(
+        this.store.state.items,
+        this.store.state.itemCollection,
+      ),
+    );
   }
 
   public actions = {

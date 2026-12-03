@@ -126,9 +126,9 @@ describe('Tree.createItems', () => {
     expect(screen.getByTestId('selection-disabled')).toHaveFocus();
   });
 
-  it.each(['collection', 'array'] as const)(
-    'keeps a selected disabled item selected but not selectable by default (%s)',
-    async (kind) => {
+  it.each([{ name: 'collection' }, { name: 'array' }] as const)(
+    'keeps a selected disabled item selected but not selectable by default ($name)',
+    async ({ name: kind }) => {
       const data = [
         { key: 'disabled', name: 'Disabled', locked: true },
         { key: 'other', name: 'Other', locked: true },
@@ -203,44 +203,48 @@ describe('Tree.createItems', () => {
 
   it('does not warn about collection churn when a memoized collection follows new data', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    try {
-      function App(props: { version: number }) {
-        const data = React.useMemo(
-          () => [{ key: `item-${props.version}`, name: `Item ${props.version}` }],
-          [props.version],
-        );
-        const collection = React.useMemo(
-          () =>
-            Tree.createItems(data, {
-              getId: (item) => item.key,
-              getLabel: (item) => item.name,
-            }),
-          [data],
-        );
-        return <TestTree items={collection} />;
-      }
-
-      const view = await render(<App version={0} />);
-      for (let version = 1; version <= 21; version += 1) {
-        // eslint-disable-next-line no-await-in-loop
-        await view.rerender(<App version={version} />);
-      }
-
-      expect(warn).not.toHaveBeenCalledWith(expect.stringContaining('item lookups'));
-    } finally {
-      warn.mockRestore();
+    function App(props: { version: number }) {
+      const data = React.useMemo(
+        () => [{ key: `item-${props.version}`, name: `Item ${props.version}` }],
+        [props.version],
+      );
+      const collection = React.useMemo(
+        () =>
+          Tree.createItems(data, {
+            getId: (item) => item.key,
+            getLabel: (item) => item.name,
+          }),
+        [data],
+      );
+      return <TestTree items={collection} />;
     }
+
+    const view = await render(<App version={0} />);
+    for (let version = 1; version <= 21; version += 1) {
+      // eslint-disable-next-line no-await-in-loop
+      await view.rerender(<App version={version} />);
+    }
+
+    expect(warn).not.toHaveBeenCalledWith(expect.stringContaining('item lookups'));
   });
 
-  it('warns when an unmemoized collection keeps rebuilding the item lookups', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    try {
-      const data = [{ key: 'a', name: 'A' }];
+  it.each([
+    { name: 'items', grouped: false },
+    { name: 'groups', grouped: true },
+  ])(
+    'warns when an unmemoized collection of $name keeps rebuilding the item lookups',
+    async ({ grouped }) => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const items = [{ key: 'a', name: 'A' }];
+      const groups = [{ items }];
       function App(props: { version: number }) {
-        const collection = Tree.createItems(data, {
-          getId: (item) => item.key,
-          getLabel: (item) => `${item.name}${props.version}`,
-        });
+        const options = {
+          getId: (item: Node) => item.key,
+          getLabel: (item: Node) => `${item.name}${props.version}`,
+        };
+        const collection = grouped
+          ? Tree.createItems(groups, options)
+          : Tree.createItems(items, options);
         return <TestTree items={collection} />;
       }
 
@@ -252,10 +256,8 @@ describe('Tree.createItems', () => {
 
       expect(warn).toHaveBeenCalledTimes(1);
       expect(warn).toHaveBeenCalledWith(expect.stringContaining('rebuilt its item lookups'));
-    } finally {
-      warn.mockRestore();
-    }
-  });
+    },
+  );
 
   it('rebuilds lookup metadata when accessor identity changes', async () => {
     const data = [{ key: 'a', name: 'A' }];
@@ -330,27 +332,26 @@ describe('Tree.createItems', () => {
     expect(screen.getByTestId('a')).toHaveTextContent('A');
   });
 
-  it.each(['items', 'defaultItems'] as const)(
-    'rejects non-collection objects passed as %s',
-    async (prop) => {
-      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
-      try {
-        await expect(
-          render(
-            <Tree.Root {...{ [prop]: { data: [] } as never }}>
-              <Tree.List>{() => null}</Tree.List>
-            </Tree.Root>,
-          ),
-        ).rejects.toThrow(/not a valid item collection/);
-      } finally {
-        consoleError.mockRestore();
-      }
+  it.each([{ name: 'items' }, { name: 'defaultItems' }] as const)(
+    'rejects non-collection objects passed as $name',
+    async ({ name: prop }) => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      await expect(
+        render(
+          <Tree.Root {...{ [prop]: { data: [] } as never }}>
+            <Tree.List>{() => null}</Tree.List>
+          </Tree.Root>,
+        ),
+      ).rejects.toThrow(/not a valid item collection/);
     },
   );
 
-  it.each([false, true])(
-    'derives a parent label from its children after a nested mutation, controlled: %s',
-    async (controlled) => {
+  it.each([
+    { name: 'uncontrolled', controlled: false },
+    { name: 'controlled', controlled: true },
+  ])(
+    'derives a parent label from its children after a nested mutation of $name items',
+    async ({ controlled }) => {
       const options = {
         getId: (item: Node) => item.key,
         getLabel: (item: Node) => `${item.name} (${item.nodes?.length ?? 0})`,
@@ -535,22 +536,18 @@ describe('Tree.createItems', () => {
 
   it('keeps the first item when custom items derive duplicate IDs', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
-    try {
-      await render(
-        <TestTree
-          items={createNodeCollection([
-            { key: 'duplicate', name: 'First' },
-            { key: 'duplicate', name: 'Second' },
-          ])}
-        />,
-      );
+    await render(
+      <TestTree
+        items={createNodeCollection([
+          { key: 'duplicate', name: 'First' },
+          { key: 'duplicate', name: 'Second' },
+        ])}
+      />,
+    );
 
-      expect(screen.getByText('First')).toBeVisible();
-      expect(screen.queryByText('Second')).toBeNull();
-      expect(consoleError).toHaveBeenCalledWith(expect.stringContaining('have the same id'));
-    } finally {
-      consoleError.mockRestore();
-    }
+    expect(screen.getByText('First')).toBeVisible();
+    expect(screen.queryByText('Second')).toBeNull();
+    expect(consoleError).toHaveBeenCalledWith(expect.stringContaining('have the same id'));
   });
 });
 

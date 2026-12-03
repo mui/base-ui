@@ -8,8 +8,13 @@ import type { TreeStore } from '../store/TreeStore';
 export const TreeItemModelProvider = React.memo(function TreeItemModelProvider(props: {
   store: TreeStore<any, any>;
   itemId: TreeItemId;
+  /**
+   * The model of controlled `items`, which reaches the store after the rows render.
+   * `undefined` for uncontrolled items, and for an item the new `items` removed.
+   */
+  model: unknown;
   children: (item: any) => React.ReactNode;
 }) {
-  const model = useStore(props.store, selectors.itemModel, props.itemId);
-  return props.children(model) as React.JSX.Element;
+  const storeModel = useStore(props.store, selectors.itemModel, props.itemId);
+  return props.children(props.model ?? storeModel) as React.JSX.Element;
 });

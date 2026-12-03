@@ -3,7 +3,12 @@ import * as React from 'react';
 import { useStore } from '@base-ui/utils/store';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useTreeRootContext } from '../root/TreeRootContext';
+import { TreeItemModelsContext } from '../root/TreeItemModelsContext';
 import { selectors } from '../store/selectors';
+import type { TreeState } from '../store/types';
+import { getItemIdKey } from './itemIdKey';
+
+const selectItemModelLookup = (state: TreeState) => state.itemModelLookup;
 
 /**
  * Returns the items in view: the items whose ancestors are expanded and that the filter shows,
@@ -19,10 +24,20 @@ export function useTreeVisibleItems<TItem = any>(): TItem[] {
     return () => store.updateCount('visibleItemsHookCount', -1);
   }, [store]);
   const visibleItems = useStore(store, selectors.visibleItemModels);
+  const flatList = useStore(store, selectors.flatList);
+  const storeItemModels = useStore(store, selectItemModelLookup);
+  const itemModels = React.useContext(TreeItemModelsContext);
   // A passive effect, so a highlight reported here reaches the app after its layout effects
   // run, such as the one that sets the ref to its virtualizer.
   React.useEffect(() => {
     store.interaction.handleVisibleItemsCommit(visibleItems);
   }, [store, visibleItems]);
-  return visibleItems;
+  // Controlled items reach the store after the items in view render.
+  return React.useMemo(
+    () =>
+      itemModels == null || itemModels === storeItemModels
+        ? visibleItems
+        : flatList.map((itemId, index) => itemModels[getItemIdKey(itemId)] ?? visibleItems[index]),
+    [itemModels, storeItemModels, flatList, visibleItems],
+  );
 }

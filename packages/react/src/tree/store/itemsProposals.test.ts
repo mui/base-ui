@@ -89,14 +89,26 @@ describe('TreeItemsProposals', () => {
   it('reuses the lookups the latest proposal prepared while those it was built from are current', () => {
     const proposals = new TreeItemsProposals<Item>((items, expected) => items === expected);
     const current = createState();
-    const state = propose(proposals, [{ id: 'a' }], current);
+    const readers = current.itemCollection;
+    const state = propose(proposals, [{ id: 'a' }, { id: 'b' }], current);
 
-    expect(proposals.getPreparedItemsState(state.items, current)?.itemMetaLookup).toBe(
+    expect(proposals.getPreparedItemsState(state.items, current, readers)?.itemMetaLookup).toBe(
       state.itemMetaLookup,
     );
-    expect(proposals.getPreparedItemsState([...state.items], current)).toBe(null);
-    expect(proposals.getPreparedItemsState(state.items, { ...current, itemMetaLookup: {} })).toBe(
+    expect(
+      proposals.getPreparedItemsState([...state.items], current, readers)?.itemMetaLookup,
+    ).toBe(state.itemMetaLookup);
+    expect(proposals.getPreparedItemsState([...state.items].reverse(), current, readers)).toBe(
       null,
     );
+    expect(
+      proposals.getPreparedItemsState(state.items, { ...current, itemMetaLookup: {} }, readers),
+    ).toBe(null);
+    expect(
+      proposals.getPreparedItemsState(state.items, current, {
+        ...readers,
+        itemToStringLabel: (item) => item.id.toUpperCase(),
+      }),
+    ).toBe(null);
   });
 });

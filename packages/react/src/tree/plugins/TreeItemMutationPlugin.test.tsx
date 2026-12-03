@@ -214,68 +214,68 @@ describe('applyTransaction', () => {
     ]);
   });
 
-  it.each<[string, (transaction: Tree.ItemTransaction<Item>) => void]>([
-    [
-      'a move into an item the transaction adds',
-      (transaction) => {
+  it.each<{ name: string; record: (transaction: Tree.ItemTransaction<Item>) => void }>([
+    {
+      name: 'a move into an item the transaction adds',
+      record: (transaction) => {
         transaction.add({ id: 'p', label: 'P', children: [] }, { after: 'c' });
         transaction.move('b1', { parentId: 'p' });
       },
-    ],
-    [
-      'a move out of an item the transaction removes',
-      (transaction) => {
+    },
+    {
+      name: 'a move out of an item the transaction removes',
+      record: (transaction) => {
         transaction.move('b1', { after: 'c' });
         transaction.remove('b');
       },
-    ],
-    [
-      'a move out of an item that moves into an added item',
-      (transaction) => {
+    },
+    {
+      name: 'a move out of an item that moves into an added item',
+      record: (transaction) => {
         transaction.add({ id: 'p', label: 'P', children: [] }, { after: 'c' });
         transaction.move('b', { parentId: 'p' });
         transaction.move('b1', { parentId: null });
       },
-    ],
-    [
-      'moves that leave an item at its starting index',
-      (transaction) => {
+    },
+    {
+      name: 'moves that leave an item at its starting index',
+      record: (transaction) => {
         transaction.move('b', { before: 'a' });
         transaction.move('c', { before: 'b' });
       },
-    ],
-    [
-      'moves of several items',
-      (transaction) => {
+    },
+    {
+      name: 'moves of several items',
+      record: (transaction) => {
         transaction.move(['a1', 'a3'], { parentId: 'a' });
         transaction.move('a2', { after: 'a1' });
       },
-    ],
-    [
-      'insertions at the same index',
-      (transaction) => {
+    },
+    {
+      name: 'insertions at the same index',
+      record: (transaction) => {
         for (const id of ['x', 'y', 'z']) {
           transaction.add({ id, label: id.toUpperCase() }, { parentId: null, index: 0 });
         }
       },
-    ],
-    [
-      'a replacement whose new child moves out',
-      (transaction) => {
+    },
+    {
+      name: 'a replacement whose new child moves out',
+      record: (transaction) => {
         transaction.set({ id: 'b', label: 'B', children: [{ id: 'b1', label: 'B1 renamed' }] });
         transaction.move('b1', { parentId: null });
       },
-    ],
-    [
-      'an item removed and added again',
-      (transaction) => {
+    },
+    {
+      name: 'an item removed and added again',
+      record: (transaction) => {
         transaction.remove('a');
         transaction.add({ id: 'a', label: 'A again' }, { after: 'c' });
       },
-    ],
+    },
   ])(
-    'reports changes that rebuild the items when applied in order, after %s',
-    async (_, record) => {
+    'reports changes that rebuild the items when applied in order, after $name',
+    async ({ record }) => {
       const actionsRef = React.createRef<Tree.Root.Actions<Item>>();
       const onItemsChange = vi.fn();
       await render(
@@ -449,72 +449,76 @@ describe('applyTransaction', () => {
 
   const itemX: Item = { id: 'x', label: 'X' };
   const itemY: Item = { id: 'y', label: 'Y' };
-  it.each<[string, (transaction: Tree.ItemTransaction<Item>) => void, string[]]>([
-    [
-      'at consecutive indexes',
-      (transaction) => {
+  it.each<{
+    name: string;
+    record: (transaction: Tree.ItemTransaction<Item>) => void;
+    expected: string[];
+  }>([
+    {
+      name: 'at consecutive indexes',
+      record: (transaction) => {
         transaction.add(itemX, { parentId: null, index: 0 });
         transaction.add(itemY, { parentId: null, index: 1 });
       },
-      ['x', 'y', 'a', 'b', 'c'],
-    ],
-    [
-      'at the same index',
-      (transaction) => {
+      expected: ['x', 'y', 'a', 'b', 'c'],
+    },
+    {
+      name: 'at the same index',
+      record: (transaction) => {
         transaction.add(itemX, { parentId: null, index: 0 });
         transaction.add(itemY, { parentId: null, index: 0 });
       },
-      ['y', 'x', 'a', 'b', 'c'],
-    ],
-    [
-      'each after the previous one',
-      (transaction) => {
+      expected: ['y', 'x', 'a', 'b', 'c'],
+    },
+    {
+      name: 'each after the previous one',
+      record: (transaction) => {
         transaction.add(itemX, { after: 'a' });
         transaction.add(itemY, { after: 'x' });
       },
-      ['a', 'x', 'y', 'b', 'c'],
-    ],
-    [
-      'after the same item',
-      (transaction) => {
+      expected: ['a', 'x', 'y', 'b', 'c'],
+    },
+    {
+      name: 'after the same item',
+      record: (transaction) => {
         transaction.add(itemX, { after: 'a' });
         transaction.add(itemY, { after: 'a' });
       },
-      ['a', 'y', 'x', 'b', 'c'],
-    ],
-    [
-      'before the same item',
-      (transaction) => {
+      expected: ['a', 'y', 'x', 'b', 'c'],
+    },
+    {
+      name: 'before the same item',
+      record: (transaction) => {
         transaction.add(itemX, { before: 'b' });
         transaction.add(itemY, { before: 'b' });
       },
-      ['a', 'x', 'y', 'b', 'c'],
-    ],
-    [
-      'at the end',
-      (transaction) => {
+      expected: ['a', 'x', 'y', 'b', 'c'],
+    },
+    {
+      name: 'at the end',
+      record: (transaction) => {
         transaction.add(itemX);
         transaction.add(itemY);
       },
-      ['a', 'b', 'c', 'x', 'y'],
-    ],
-    [
-      'past the end',
-      (transaction) => {
+      expected: ['a', 'b', 'c', 'x', 'y'],
+    },
+    {
+      name: 'past the end',
+      record: (transaction) => {
         transaction.add(itemX, { parentId: null, index: 10 });
         transaction.add(itemY, { parentId: null, index: 11 });
       },
-      ['a', 'b', 'c', 'x', 'y'],
-    ],
-    [
-      'before the start',
-      (transaction) => {
+      expected: ['a', 'b', 'c', 'x', 'y'],
+    },
+    {
+      name: 'before the start',
+      record: (transaction) => {
         transaction.add(itemX, { parentId: null, index: -1 });
         transaction.add(itemY, { parentId: null, index: -1 });
       },
-      ['y', 'x', 'a', 'b', 'c'],
-    ],
-  ])('places insertions %s as if applied one at a time', async (_, record, expected) => {
+      expected: ['y', 'x', 'a', 'b', 'c'],
+    },
+  ])('places insertions $name as if applied one at a time', async ({ record, expected }) => {
     const actionsRef = React.createRef<Tree.Root.Actions<Item>>();
     await render(<UncontrolledTree initialItems={ITEMS} actionsRef={actionsRef} />);
 
@@ -1114,9 +1118,12 @@ describe('removal selection/expansion pruning', () => {
     expect(onExpandedItemsChange).not.toHaveBeenCalled();
   });
 
-  it.each([false, true])(
-    'prunes interaction state when controlled items accept the proposal, flushSync: %s',
-    async (sync) => {
+  it.each([
+    { name: 'in a later render', sync: false },
+    { name: 'with flushSync', sync: true },
+  ])(
+    'prunes interaction state when controlled items accept the proposal $name',
+    async ({ sync }) => {
       const actionsRef = React.createRef<Tree.Root.Actions<Item>>();
       const onSelectedItemsChange = vi.fn();
       const onExpandedItemsChange = vi.fn();
@@ -1431,6 +1438,56 @@ describe('removal selection/expansion pruning', () => {
     expect(onExpandedItemsChange.mock.calls[0][0]).toEqual(['b']);
   });
 
+  it.each([
+    {
+      name: 'next to other removals',
+      apply: (transaction: Tree.ItemTransaction<Item>) => {
+        transaction.remove('gone');
+        transaction.remove('a');
+      },
+      expected: ['b'],
+    },
+    {
+      name: 'apart from other removals',
+      apply: (transaction: Tree.ItemTransaction<Item>) => {
+        transaction.remove('gone');
+        transaction.update('b', { label: 'Renamed' });
+        transaction.remove('a');
+      },
+      expected: ['b'],
+    },
+    {
+      name: 'in a transaction that changes nothing',
+      apply: (transaction: Tree.ItemTransaction<Item>) => {
+        transaction.remove('gone');
+      },
+      expected: null,
+    },
+  ])(
+    'drops an unknown removed ID from the selection only when the tree changes: $name',
+    async ({ apply, expected }) => {
+      const actionsRef = React.createRef<Tree.Root.Actions<Item>>();
+      const onSelectedItemsChange = vi.fn();
+      await render(
+        <Tree.Root
+          defaultItems={ITEMS}
+          actionsRef={actionsRef}
+          multiple
+          defaultSelectedItems={['a', 'b', 'gone']}
+          onSelectedItemsChange={onSelectedItemsChange}
+        >
+          <TreeRows />
+        </Tree.Root>,
+      );
+
+      act(() => {
+        actionsRef.current!.applyTransaction(apply);
+      });
+
+      expect(onSelectedItemsChange.mock.lastCall?.[0] ?? null).toEqual(expected);
+    },
+  );
+
   it('does not write the internal model while the selection is controlled', async () => {
     const actionsRef = React.createRef<Tree.Root.Actions<Item>>();
     const storeRef = React.createRef<TreeStore | null>();
@@ -1596,8 +1653,8 @@ describe('lookups tolerate Object.prototype ids', () => {
       </Tree.Root>,
     );
 
-    // A plain `{}` lookup hands back a function for these keys, which crashed
-    // typeahead and the indent guide.
+    // Read without the type prefix of the keys, these ids would find the properties
+    // every object inherits, which crashed typeahead and the indent guide.
     expect(renderedItemIds(container)).toEqual(['constructor', 'toString', 'hasOwnProperty']);
 
     act(() => {
@@ -1610,60 +1667,64 @@ describe('lookups tolerate Object.prototype ids', () => {
 });
 
 describe('controlled mutation lookup reuse', () => {
-  it.each(['exact', 'cloned', 'accessors changed', 'lookups changed'] as const)(
-    'accepts a delayed proposal with %s input',
-    async (mode) => {
-      const actionsRef = React.createRef<Tree.Root.Actions<Item>>();
-      const storeRef = React.createRef<TreeStore | null>();
-      const onItemsChange = vi.fn();
-      const getLabel = vi.fn((item: Item) => item.label);
-      const getId = (item: Item) => item.id;
-      const getChildren = (item: Item) => item.children;
-      const collection = (items: Item[], labelAccessor = getLabel) =>
-        Tree.createItems(items, { getId, getChildren, getLabel: labelAccessor });
-      function App({ items }: { items: Tree.ItemCollection<Item> }) {
-        return (
-          <Tree.Root items={items} actionsRef={actionsRef} onItemsChange={onItemsChange}>
-            <TreeStoreTap storeRef={storeRef} />
-            <Tree.List>{(item) => <Tree.Item itemId={item.id}>{item.label}</Tree.Item>}</Tree.List>
-          </Tree.Root>
-        );
-      }
-      const { rerender } = await render(<App items={collection(ITEMS)} />);
-      act(() => {
-        actionsRef.current!.applyTransaction((transaction) =>
-          transaction.update('c', { label: 'Renamed' }),
-        );
-      });
-      expect(screen.getByRole('treeitem', { name: 'C' })).toBeVisible();
-      expect(screen.queryByRole('treeitem', { name: 'Renamed' })).toBeNull();
-      const proposed = onItemsChange.mock.calls[0][0] as Item[];
-      if (mode === 'lookups changed') {
-        act(() =>
-          storeRef.current!.update({
-            itemMetaLookup: { ...storeRef.current!.state.itemMetaLookup },
-          }),
-        );
-      }
-      getLabel.mockClear();
-      const changedLabel = vi.fn((item: Item) => `${item.label}!`);
-      await rerender(
-        <App
-          items={collection(
-            mode === 'cloned' ? proposed.slice() : proposed,
-            mode === 'accessors changed' ? changedLabel : getLabel,
-          )}
-        />,
+  it.each([
+    { name: 'exact', rebuilds: false },
+    { name: 'copied', rebuilds: false },
+    { name: 'cloned', rebuilds: true },
+    { name: 'accessors changed', rebuilds: true },
+    { name: 'lookups changed', rebuilds: true },
+  ] as const)('accepts a delayed proposal with $name input', async ({ name: mode, rebuilds }) => {
+    const actionsRef = React.createRef<Tree.Root.Actions<Item>>();
+    const storeRef = React.createRef<TreeStore | null>();
+    const onItemsChange = vi.fn();
+    const getLabel = vi.fn((item: Item) => item.label);
+    const getId = (item: Item) => item.id;
+    const getChildren = (item: Item) => item.children;
+    const collection = (items: Item[], labelAccessor = getLabel) =>
+      Tree.createItems(items, { getId, getChildren, getLabel: labelAccessor });
+    function App({ items }: { items: Tree.ItemCollection<Item> }) {
+      return (
+        <Tree.Root items={items} actionsRef={actionsRef} onItemsChange={onItemsChange}>
+          <TreeStoreTap storeRef={storeRef} />
+          <Tree.List>{(item) => <Tree.Item itemId={item.id}>{item.label}</Tree.Item>}</Tree.List>
+        </Tree.Root>
       );
-      expect(
-        screen.getByRole('treeitem', {
-          name: mode === 'accessors changed' ? 'Renamed!' : 'Renamed',
+    }
+    const { rerender } = await render(<App items={collection(ITEMS)} />);
+    act(() => {
+      actionsRef.current!.applyTransaction((transaction) =>
+        transaction.update('c', { label: 'Renamed' }),
+      );
+    });
+    expect(screen.getByRole('treeitem', { name: 'C' })).toBeVisible();
+    expect(screen.queryByRole('treeitem', { name: 'Renamed' })).toBeNull();
+    const proposed = onItemsChange.mock.calls[0][0] as Item[];
+    if (mode === 'lookups changed') {
+      act(() =>
+        storeRef.current!.update({
+          itemMetaLookup: { ...storeRef.current!.state.itemMetaLookup },
         }),
-      ).toBeVisible();
-      const reader = mode === 'accessors changed' ? changedLabel : getLabel;
-      expect(reader.mock.calls.length > 0).toBe(mode !== 'exact');
-    },
-  );
+      );
+    }
+    getLabel.mockClear();
+    const changedLabel = vi.fn((item: Item) => `${item.label}!`);
+    let input = proposed;
+    if (mode === 'copied') {
+      input = proposed.slice();
+    } else if (mode === 'cloned') {
+      input = structuredClone(proposed);
+    }
+    await rerender(
+      <App items={collection(input, mode === 'accessors changed' ? changedLabel : getLabel)} />,
+    );
+    expect(
+      screen.getByRole('treeitem', {
+        name: mode === 'accessors changed' ? 'Renamed!' : 'Renamed',
+      }),
+    ).toBeVisible();
+    const reader = mode === 'accessors changed' ? changedLabel : getLabel;
+    expect(reader.mock.calls.length > 0).toBe(rebuilds);
+  });
 });
 
 describe('mutations run from onItemsChange', () => {
@@ -1708,6 +1769,44 @@ describe('mutations run from onItemsChange', () => {
     expect(actionsRef.current!.isItemExpanded('b')).toBe(true);
     expect([...actionsRef.current!.getSelectedItemIds()]).toEqual(['b']);
   });
+
+  it('applies a mutation run from the callback of an uncontrolled tree on top of the change', async () => {
+    const actionsRef = React.createRef<Tree.Root.Actions<Item>>();
+    const reported: string[][] = [];
+    let nested: Promise<boolean> | undefined;
+    const { container } = await render(
+      <Tree.Root
+        defaultItems={[
+          { id: 'a', label: 'A' },
+          { id: 'b', label: 'B' },
+          { id: 'c', label: 'C' },
+        ]}
+        actionsRef={actionsRef}
+        onItemsChange={(next) => {
+          reported.push(next.map((item) => item.label));
+          nested ??= actionsRef.current!.applyTransaction((transaction) => transaction.remove('c'));
+        }}
+      >
+        <TreeRows />
+      </Tree.Root>,
+    );
+
+    let outer: Promise<boolean> | undefined;
+    act(() => {
+      outer = actionsRef.current!.applyTransaction((transaction) =>
+        transaction.update('a', { label: 'Renamed' }),
+      );
+    });
+
+    expect(reported).toEqual([
+      ['Renamed', 'B', 'C'],
+      ['Renamed', 'B'],
+    ]);
+    expect(renderedItemIds(container)).toEqual(['a', 'b']);
+    expect(screen.getByTestId('item-a')).toHaveTextContent('Renamed');
+    expect(await outer).toBe(true);
+    expect(await nested).toBe(true);
+  });
 });
 
 function TreeRows() {
@@ -1721,6 +1820,76 @@ function TreeRows() {
     </Tree.List>
   );
 }
+
+describe('items passed to onItemsChange', () => {
+  const byLabel = (a: Item, b: Item) => a.label.localeCompare(b.label);
+
+  it('renders a controlled parent that sorts them in place in its own order', async () => {
+    const actionsRef = React.createRef<Tree.Root.Actions<Item>>();
+    function App() {
+      const [items, setItems] = React.useState<Item[]>([
+        { id: 'b', label: 'B' },
+        { id: 'c', label: 'C' },
+      ]);
+      return (
+        <Tree.Root
+          items={items}
+          actionsRef={actionsRef}
+          onItemsChange={(next) => setItems(next.sort(byLabel))}
+        >
+          <TreeRows />
+        </Tree.Root>
+      );
+    }
+    const { container } = await render(<App />);
+
+    await act(() =>
+      actionsRef.current!.applyTransaction((transaction) =>
+        transaction.add({ id: 'a', label: 'A' }),
+      ),
+    );
+
+    expect(renderedItemIds(container)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('keeps the order of an uncontrolled tree when the callback sorts them in place', async () => {
+    const actionsRef = React.createRef<Tree.Root.Actions<Item>>();
+    const onItemsChange = vi.fn((next: Item[]) => {
+      next.sort(byLabel);
+    });
+    const { container } = await render(
+      <Tree.Root
+        defaultItems={[
+          { id: 'b', label: 'B' },
+          { id: 'c', label: 'C' },
+        ]}
+        actionsRef={actionsRef}
+        onItemsChange={onItemsChange}
+      >
+        <TreeRows />
+      </Tree.Root>,
+    );
+
+    await act(() =>
+      actionsRef.current!.applyTransaction((transaction) =>
+        transaction.add({ id: 'a', label: 'A' }),
+      ),
+    );
+    onItemsChange.mockImplementation(() => {});
+    await act(() =>
+      actionsRef.current!.applyTransaction((transaction) =>
+        transaction.update('b', { label: 'Renamed' }),
+      ),
+    );
+
+    expect(renderedItemIds(container)).toEqual(['b', 'c', 'a']);
+    expect(onItemsChange.mock.calls[1][0].map((item: Item) => item.label)).toEqual([
+      'Renamed',
+      'C',
+      'A',
+    ]);
+  });
+});
 
 describe('onItemsChange details', () => {
   it('reports the inserted items with their index, skipping duplicates', async () => {
@@ -1790,103 +1959,109 @@ describe('onItemsChange details', () => {
 });
 
 describe('invalid mutations', () => {
-  it.each<[string, (actions: Tree.Root.Actions<Item>) => unknown, string[]]>([
+  it.each<{ name: string; run: (actions: Tree.Root.Actions<Item>) => unknown; warnings: string[] }>(
     [
-      'removing an unknown id',
-      (actions) => actions.applyTransaction((transaction) => transaction.remove('nope')),
-      [],
+      {
+        name: 'removing an unknown id',
+        run: (actions) => actions.applyTransaction((transaction) => transaction.remove('nope')),
+        warnings: [],
+      },
+      {
+        name: 'an empty transaction',
+        run: (actions) => actions.applyTransaction(() => {}),
+        warnings: [],
+      },
+      {
+        name: 'adding only duplicates',
+        run: (actions) =>
+          actions.applyTransaction((transaction) => {
+            transaction.add({ id: 'a', label: 'A again' }, { parentId: null, index: 0 });
+            transaction.add({ id: 'b1', label: 'B1 again' }, { parentId: null, index: 1 });
+          }),
+        warnings: ['ID "a", which already exists', 'ID "b1", which already exists'],
+      },
+      {
+        name: 'adding under an unknown parent',
+        run: (actions) =>
+          actions.applyTransaction((transaction) =>
+            transaction.add({ id: 'x', label: 'X' }, { parentId: 'unknown-parent', index: 0 }),
+          ),
+        warnings: ['under ID "unknown-parent"'],
+      },
+      {
+        name: 'moving an unknown id',
+        run: (actions) =>
+          actions.applyTransaction((transaction) =>
+            transaction.move('nope', { parentId: null, index: 0 }),
+          ),
+        warnings: [],
+      },
+      {
+        name: 'moving before an unknown reference',
+        run: (actions) =>
+          actions.applyTransaction((transaction) =>
+            transaction.move('a1', { before: 'unknown-before' }),
+          ),
+        warnings: ['under ID "unknown-before"'],
+      },
+      {
+        name: 'moving after an unknown reference',
+        run: (actions) =>
+          actions.applyTransaction((transaction) =>
+            transaction.move('a1', { after: 'unknown-after' }),
+          ),
+        warnings: ['under ID "unknown-after"'],
+      },
+      {
+        name: 'moving an item into itself',
+        run: (actions) =>
+          actions.applyTransaction((transaction) =>
+            transaction.move('a', { parentId: 'a', index: 0 }),
+          ),
+        warnings: ['inside the item with ID "a"'],
+      },
+      {
+        name: 'moving an item into its own descendant',
+        run: (actions) =>
+          actions.applyTransaction((transaction) =>
+            transaction.move(['a', 'b'], { parentId: 'a1', index: 0 }),
+          ),
+        warnings: ['inside the item with ID "a"'],
+      },
+      {
+        name: 'moving an item to its own position',
+        run: (actions) =>
+          actions.applyTransaction((transaction) =>
+            transaction.move('a2', { parentId: 'a', index: 1 }),
+          ),
+        warnings: [],
+      },
+      {
+        name: 'moving items within a parent to their own positions',
+        run: (actions) =>
+          actions.applyTransaction((transaction) => {
+            transaction.move('a2', { parentId: 'a', index: 2 });
+            transaction.move(['a2', 'a1'], { before: 'a3' });
+            transaction.move(['b1', 'b2'], { parentId: 'b' });
+          }),
+        warnings: [],
+      },
+      {
+        name: 'updating an unknown id',
+        run: (actions) =>
+          actions.applyTransaction((transaction) =>
+            transaction.update('unknown-update', { label: 'Nope' }),
+          ),
+        warnings: ['patch for ID "unknown-update"'],
+      },
+      {
+        name: 'changing the id of an item',
+        run: (actions) =>
+          actions.applyTransaction((transaction) => transaction.update('a1', { id: 'renamed' })),
+        warnings: ['changed the ID of the item with ID "a1"'],
+      },
     ],
-    ['an empty transaction', (actions) => actions.applyTransaction(() => {}), []],
-    [
-      'adding only duplicates',
-      (actions) =>
-        actions.applyTransaction((transaction) => {
-          transaction.add({ id: 'a', label: 'A again' }, { parentId: null, index: 0 });
-          transaction.add({ id: 'b1', label: 'B1 again' }, { parentId: null, index: 1 });
-        }),
-      ['ID "a", which already exists', 'ID "b1", which already exists'],
-    ],
-    [
-      'adding under an unknown parent',
-      (actions) =>
-        actions.applyTransaction((transaction) =>
-          transaction.add({ id: 'x', label: 'X' }, { parentId: 'unknown-parent', index: 0 }),
-        ),
-      ['under ID "unknown-parent"'],
-    ],
-    [
-      'moving an unknown id',
-      (actions) =>
-        actions.applyTransaction((transaction) =>
-          transaction.move('nope', { parentId: null, index: 0 }),
-        ),
-      [],
-    ],
-    [
-      'moving before an unknown reference',
-      (actions) =>
-        actions.applyTransaction((transaction) =>
-          transaction.move('a1', { before: 'unknown-before' }),
-        ),
-      ['under ID "unknown-before"'],
-    ],
-    [
-      'moving after an unknown reference',
-      (actions) =>
-        actions.applyTransaction((transaction) =>
-          transaction.move('a1', { after: 'unknown-after' }),
-        ),
-      ['under ID "unknown-after"'],
-    ],
-    [
-      'moving an item into itself',
-      (actions) =>
-        actions.applyTransaction((transaction) =>
-          transaction.move('a', { parentId: 'a', index: 0 }),
-        ),
-      ['inside the item with ID "a"'],
-    ],
-    [
-      'moving an item into its own descendant',
-      (actions) =>
-        actions.applyTransaction((transaction) =>
-          transaction.move(['a', 'b'], { parentId: 'a1', index: 0 }),
-        ),
-      ['inside the item with ID "a"'],
-    ],
-    [
-      'moving an item to its own position',
-      (actions) =>
-        actions.applyTransaction((transaction) =>
-          transaction.move('a2', { parentId: 'a', index: 1 }),
-        ),
-      [],
-    ],
-    [
-      'moving items within a parent to their own positions',
-      (actions) =>
-        actions.applyTransaction((transaction) => {
-          transaction.move('a2', { parentId: 'a', index: 2 });
-          transaction.move(['a2', 'a1'], { before: 'a3' });
-          transaction.move(['b1', 'b2'], { parentId: 'b' });
-        }),
-      [],
-    ],
-    [
-      'updating an unknown id',
-      (actions) =>
-        actions.applyTransaction((transaction) =>
-          transaction.update('unknown-update', { label: 'Nope' }),
-        ),
-      ['patch for ID "unknown-update"'],
-    ],
-    [
-      'changing the id of an item',
-      (actions) =>
-        actions.applyTransaction((transaction) => transaction.update('a1', { id: 'renamed' })),
-      ['changed the ID of the item with ID "a1"'],
-    ],
-  ])('ignores %s', async (_, run, warnings) => {
+  )('ignores $name', async ({ run, warnings }) => {
     const actionsRef = React.createRef<Tree.Root.Actions<Item>>();
     const onItemsChange = vi.fn();
     const { container } = await render(
@@ -1911,23 +2086,19 @@ describe('invalid mutations', () => {
 
   it('warns and changes nothing when controlled items have no change handler', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    try {
-      const actionsRef = React.createRef<Tree.Root.Actions<Item>>();
-      const { container } = await render(
-        <Tree.Root items={ITEMS} actionsRef={actionsRef} defaultExpandedItems={['a', 'b']}>
-          <TreeRows />
-        </Tree.Root>,
-      );
+    const actionsRef = React.createRef<Tree.Root.Actions<Item>>();
+    const { container } = await render(
+      <Tree.Root items={ITEMS} actionsRef={actionsRef} defaultExpandedItems={['a', 'b']}>
+        <TreeRows />
+      </Tree.Root>,
+    );
 
-      act(() => {
-        actionsRef.current!.applyTransaction((transaction) => transaction.remove('a'));
-      });
+    act(() => {
+      actionsRef.current!.applyTransaction((transaction) => transaction.remove('a'));
+    });
 
-      expect(renderedItemIds(container)).toEqual(['a', 'a1', 'a2', 'a3', 'b', 'b1', 'b2', 'c']);
-      expect(warn).toHaveBeenCalledWith(expect.stringContaining('no `onItemsChange` handler'));
-    } finally {
-      warn.mockRestore();
-    }
+    expect(renderedItemIds(container)).toEqual(['a', 'a1', 'a2', 'a3', 'b', 'b1', 'b2', 'c']);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('no `onItemsChange` handler'));
   });
 });
 

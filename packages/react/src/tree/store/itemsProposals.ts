@@ -1,5 +1,7 @@
+import { areArraysEqual } from '@base-ui/utils/areArraysEqual';
 import type { TreeItemId, TreeItemLookupKey, TreeItemsState, TreeState } from './types';
 import { ITEM_READER_KEYS } from '../items/itemCollection';
+import type { TreeItemReaders } from '../items/itemCollection';
 import { EMPTY_SET } from './selectors';
 
 export interface TreeItemsProposalEntry<TItem> {
@@ -118,16 +120,19 @@ export class TreeItemsProposals<TItem> {
   }
 
   /**
-   * The lookups of the latest proposal, the only one that keeps them, when it
-   * proposed `items` and the lookups and readers it was built from are current.
+   * The lookups of the latest proposal, the only one that keeps them, when `items`
+   * holds its top-level items, such as the copy `onItemsChange` received, the
+   * `current` lookups are the ones it was built from, and `readers` are the ones it
+   * was built with.
    */
   public getPreparedItemsState(
     items: readonly TItem[],
-    current: TreeState<TItem>,
+    current: TreeItemsState<TItem>,
+    readers: TreeItemReaders<TItem>,
   ): TreeItemsState<TItem> | null {
     const latest = this.latest;
     const snapshot = latest?.snapshot;
-    if (latest?.items !== items || snapshot == null) {
+    if (latest == null || snapshot == null || !areArraysEqual(latest.items, items)) {
       return null;
     }
     const base = snapshot.baseItemsState;
@@ -136,7 +141,7 @@ export class TreeItemsProposals<TItem> {
       base.itemModelLookup !== current.itemModelLookup ||
       base.itemMetaLookup !== current.itemMetaLookup ||
       base.itemOrderedChildrenIdsLookup !== current.itemOrderedChildrenIdsLookup ||
-      ITEM_READER_KEYS.some((key) => collection[key] !== current.itemCollection[key])
+      ITEM_READER_KEYS.some((key) => collection[key] !== readers[key])
     ) {
       return null;
     }
