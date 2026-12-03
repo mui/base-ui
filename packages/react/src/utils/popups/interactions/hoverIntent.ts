@@ -79,6 +79,12 @@ export class HoverIntent {
 
   private restTimeoutPending = false;
 
+  /**
+   * Whether an open request was accepted and has not yet been closed, including a controlled
+   * request the parent has not applied to `open` yet.
+   */
+  private hasOpenRequest = false;
+
   private readonly openChangeTimeout = new Timeout();
 
   private readonly restTimeout = new Timeout();
@@ -93,16 +99,22 @@ export class HoverIntent {
     // skips `dispatchOpenChange` and does not emit `openChange`. Cancel in-flight hover timers
     // and the safe polygon directly. The emitter lives as long as this intent, so it needs no
     // cleanup.
-    const cancel = () => this.cancel();
+    const cancel = () => {
+      this.hasOpenRequest = false;
+      this.cancel();
+    };
+    store.context.events.on('openChange', (details) => {
+      this.hasOpenRequest = details.open;
+    });
     store.context.events.on('droppedClose', cancel);
     store.context.events.on('openPropClose', cancel);
   }
 
   private isClickLikeOpen() {
     // A close through the `open` prop leaves the previous session's open event in place, so it
-    // only describes how the popup opened while the popup is open.
+    // only describes how the popup opened while the popup is open (or has a pending open request).
     return (
-      this.store.select('open') &&
+      (this.store.select('open') || this.hasOpenRequest) &&
       isClickLikeOpenEvent(this.store.context.openEvent?.type, this.interactedInside)
     );
   }
@@ -289,6 +301,12 @@ export class HoverIntent {
 
     this.stopSafePolygon();
 
+    if (!store.select('open') && !this.hasOpenRequest) {
+      this.restoreOutsidePointerEvents();
+      this.cancelPendingOpen();
+      return;
+    }
+
     const anchorElement = store.select('anchorElement');
     const doc = ownerDocument(anchorElement);
     this.restTimeout.clear();
@@ -303,11 +321,7 @@ export class HoverIntent {
 
     const handleClose = options.handleClose.current;
 
-    if (handleClose && handleCloseContextBase) {
-      if (!store.select('open')) {
-        this.openChangeTimeout.clear();
-      }
-
+    if (store.select('open') && handleClose && handleCloseContextBase) {
       const currentTrigger = options.triggerElementRef.current;
       const tree = store.select('popupTree');
 
