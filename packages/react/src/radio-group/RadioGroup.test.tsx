@@ -1160,51 +1160,27 @@ describe('<RadioGroup />', () => {
     });
 
     it.each([
-      {
-        name: 'unhidden',
-        renderChecked: (blocked: boolean) => (
-          <Radio.Root
-            value="b"
-            hidden={blocked}
-            nativeButton
-            render={<button type="button" />}
-            data-testid="b"
-          />
-        ),
-      },
-      {
-        name: 'enabled through its fieldset',
-        renderChecked: (blocked: boolean) => (
-          <fieldset disabled={blocked}>
-            <Radio.Root value="b" nativeButton render={<button type="button" />} data-testid="b" />
-          </fieldset>
-        ),
-      },
+      { name: 'becomes hidden', hidden: false, tabStop: 'a', nextTabStop: 'b' },
+      { name: 'is revealed', hidden: true, tabStop: 'b', nextTabStop: 'a' },
     ])(
-      'moves the tab stop to the checked radio when it is $name without the group rendering',
-      async ({ renderChecked }) => {
-        const BlockedContext = React.createContext(true);
-        function Checked() {
-          return renderChecked(React.useContext(BlockedContext));
-        }
-        const group = (
-          <RadioGroup value="b">
-            <Radio.Root value="a" data-testid="a" />
-            <Checked />
-          </RadioGroup>
-        );
-        function Wrapper({ blocked }: { blocked: boolean }) {
-          return <BlockedContext.Provider value={blocked}>{group}</BlockedContext.Provider>;
+      'moves the tab stop when the checked radio $name',
+      async ({ hidden, tabStop, nextTabStop }) => {
+        function Group(props: { hidden: boolean }) {
+          return (
+            <RadioGroup value="a">
+              <Radio.Root value="a" hidden={props.hidden} data-testid="a" />
+              <Radio.Root value="b" data-testid="b" />
+            </RadioGroup>
+          );
         }
 
-        const { setProps } = await render(<Wrapper blocked />);
+        const { setProps } = await render(<Group hidden={hidden} />);
 
-        expect(screen.getByTestId('a')).toHaveAttribute('tabindex', '0');
+        expect(getTabStops()).toEqual([tabStop]);
 
-        await setProps({ blocked: false });
+        await setProps({ hidden: !hidden });
 
-        expect(screen.getByTestId('a')).toHaveAttribute('tabindex', '-1');
-        expect(screen.getByTestId('b')).toHaveAttribute('tabindex', '0');
+        expect(getTabStops()).toEqual([nextTabStop]);
       },
     );
 

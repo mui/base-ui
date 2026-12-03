@@ -4,10 +4,13 @@ import { useControlled } from '@base-ui/utils/useControlled';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useMergedRefs } from '@base-ui/utils/useMergedRefs';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
-import { contains, getTarget } from '@base-ui/utils/shadowDom';
+import { activeElement, contains } from '@base-ui/utils/shadowDom';
+import { ownerDocument } from '@base-ui/utils/owner';
+import { isElementDisabled } from '@base-ui/utils/isElementDisabled';
 import type { BaseUIComponentProps, HTMLProps } from '../internals/types';
 import { useBaseUiId } from '../internals/useBaseUiId';
-import { SHIFT } from '../internals/composite/composite';
+import { SHIFT, isListIndexDisabled } from '../internals/composite/composite';
+import { ACTIVE_COMPOSITE_ITEM } from '../internals/composite/constants';
 import { CompositeRoot } from '../internals/composite/root/CompositeRoot';
 import type { CompositeMetadata } from '../internals/composite/list/CompositeList';
 import { useFieldRootContext } from '../internals/field-root-context/FieldRootContext';
@@ -79,8 +82,21 @@ export const RadioGroup = React.forwardRef(function RadioGroup<Value>(
     state: 'value',
   });
   const [touched, setTouched] = React.useState(false);
-  const [itemMap, setItemMap] = React.useState<RadioGroupItemMap>(() => new Map());
-  const [focusedElement, setFocusedElement] = React.useState<EventTarget | null>(null);
+  const [highlightedIndex, setHighlightedIndex] = React.useState(0);
+  const groupRef = React.useRef<HTMLElement | null>(null);
+  const itemMapRef = React.useRef<RadioGroupItemMap | null>(null);
+
+  function hasFocus() {
+    return contains(groupRef.current, activeElement(ownerDocument(groupRef.current)));
+  }
+
+  // While focus is in the group, the tab stop follows it as the composite reports. Otherwise it
+  // is resolved from the radios whenever the list, the value or a radio's `disabled` changes.
+  const syncTabStop = useStableCallback(() => {
+    if (itemMapRef.current && !hasFocus()) {
+      setHighlightedIndex(getTabStop(itemMapRef.current));
+    }
+  });
 
   const setCheckedValue = useStableCallback(
     (value: Value, eventDetails: RadioGroup.ChangeEventDetails) => {
@@ -179,6 +195,8 @@ export const RadioGroup = React.forwardRef(function RadioGroup<Value>(
 
     validation.change(checkedValue);
 
+    syncTabStop();
+
     const fallbackInput = firstEnabledInputRef.current;
     if (checkedValue == null && fallbackInput && !fallbackInput.disabled) {
       setInputRef(fallbackInput);
@@ -230,14 +248,9 @@ export const RadioGroup = React.forwardRef(function RadioGroup<Value>(
     'aria-disabled': disabled || undefined,
     'aria-readonly': readOnly || undefined,
     'aria-labelledby': ariaLabelledby,
-    // A hidden input forwards focus to its radio from its own focus handler. Capturing records
-    // the input first, so the radio it forwards to is the one that sticks.
-    onFocusCapture(event) {
-      setFocusedElement(getTarget(event.nativeEvent));
-    },
     onBlur(event) {
       if (!contains(event.currentTarget, event.relatedTarget)) {
-        setFocusedElement(null);
+        syncTabStop();
         setTouched(false);
         setFieldTouched(true);
         setFocused(false);
@@ -266,10 +279,18 @@ export const RadioGroup = React.forwardRef(function RadioGroup<Value>(
           elementProps,
           (props: HTMLProps) => validation.getValidationProps(disabled ?? false, props),
         ]}
-        refs={[forwardedRef]}
+        refs={[forwardedRef, groupRef]}
         stateAttributesMapping={fieldValidityMapping}
-        highlightedIndex={getTabStop(itemMap, focusedElement, checkedValue)}
-        onMapChange={setItemMap}
+        highlightedIndex={highlightedIndex}
+        onHighlightedIndexChange={(index) => {
+          if (hasFocus()) {
+            setHighlightedIndex(index);
+          }
+        }}
+        onMapChange={(map: RadioGroupItemMap) => {
+          itemMapRef.current = map;
+          syncTabStop();
+        }}
         enableHomeAndEndKeys={false}
         modifierKeys={MODIFIER_KEYS}
       />
@@ -279,36 +300,27 @@ export const RadioGroup = React.forwardRef(function RadioGroup<Value>(
   <Value>(props: RadioGroup.Props<Value>): React.JSX.Element;
 };
 
-interface RadioGroupItemMetadata {
-  value: unknown;
-  disabled: boolean;
-  blocked: boolean;
-}
+type RadioGroupItemMap = Map<Node, CompositeMetadata<{}>>;
 
-type RadioGroupItemMap = Map<Node, CompositeMetadata<RadioGroupItemMetadata>>;
-
-// The focused radio holds the tab stop. Otherwise it is the checked radio if enabled, then the
-// first enabled radio, then the checked radio, then the first radio. A blocked radio ranks below
-// the other enabled ones but above a disabled one: `blocked` can be stale once an ancestor is
-// shown or enabled without the radio rendering.
-function getTabStop(
-  itemMap: RadioGroupItemMap,
-  focusedElement: EventTarget | null,
-  checkedValue: unknown,
-) {
+// The checked radio if it can take focus, then the first radio that can, then the checked radio,
+// then the first radio. A radio blocked by an ancestor, such as a hidden panel or a disabled
+// fieldset, ranks above a disabled one: the ancestor can change without the tab stop being
+// resolved again.
+function getTabStop(itemMap: RadioGroupItemMap) {
   let tabStop = 0;
   let highestRank = 0;
 
-  for (const [element, item] of itemMap) {
-    const rank =
-      element === focusedElement
-        ? 6
-        : (item.disabled ? 0 : 4) - (item.blocked ? 2 : 0) + (item.value === checkedValue ? 1 : 0);
+  itemMap.forEach((item, node) => {
+    const element = node as HTMLElement;
+    let rank = element.hasAttribute(ACTIVE_COMPOSITE_ITEM) ? 1 : 0;
+    if (!isElementDisabled(element)) {
+      rank += isListIndexDisabled([element], 0) ? 2 : 4;
+    }
     if (rank > highestRank) {
       highestRank = rank;
       tabStop = item.index;
     }
-  }
+  });
 
   return tabStop;
 }

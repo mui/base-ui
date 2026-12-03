@@ -14,7 +14,6 @@ import { useBaseUiId } from '../../internals/useBaseUiId';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useButton } from '../../internals/use-button';
 import { ACTIVE_COMPOSITE_ITEM } from '../../internals/composite/constants';
-import { isListIndexDisabled } from '../../internals/composite/composite';
 import { CompositeItem } from '../../internals/composite/item/CompositeItem';
 import type { FieldRootState } from '../../field/root/FieldRoot';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';
@@ -235,20 +234,6 @@ export const RadioRoot = React.forwardRef(function RadioRoot<Value>(
 
   const isRadioGroup = groupContext !== undefined;
 
-  const [blocked, setBlocked] = React.useState(false);
-
-  // A radio that is hidden or disabled by an ancestor can't hold the group's tab stop. That is
-  // only known from the DOM, so it is read after every commit.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useIsoLayoutEffect(() => {
-    const nextBlocked = isRadioGroup && !disabled && isListIndexDisabled([radioRef.current], 0);
-    if (nextBlocked !== blocked) {
-      setBlocked(nextBlocked);
-    }
-  });
-
-  const metadata = React.useMemo(() => ({ value, disabled, blocked }), [value, disabled, blocked]);
-
   const refs = [forwardedRef, radioRef, buttonRef];
   const props = [
     rootProps,
@@ -276,7 +261,9 @@ export const RadioRoot = React.forwardRef(function RadioRoot<Value>(
           render={render}
           className={className}
           style={style}
-          metadata={metadata}
+          // Republishes the list when `disabled` or `hidden` changes, so the group resolves its tab
+          // stop again.
+          metadata={(disabled ? 1 : 0) + (elementProps.hidden ? 2 : 0)}
           state={state}
           refs={refs}
           props={props}
