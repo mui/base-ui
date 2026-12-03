@@ -197,7 +197,7 @@ import { DemoTreeControls } from './demos/controls';
 
 From an item, <kbd>Arrow Right</kbd> moves through its link and controls, and <kbd>Tab</kbd> walks them. <kbd>Arrow Down</kbd> and <kbd>Arrow Up</kbd> move to the same column of the next and previous items, and <kbd>Esc</kbd> returns to the item. Columns follow the order of the cells, so keep the same controls in the same order in each item, and render an empty `<Tree.Control>` where an item lacks one.
 
-When an item has controls but no link, its summary also takes focus, so screen readers read the name of the item in its column. A control that can't take focus, such as a disabled button, leaves the focus to its cell.
+When an item has controls but no link, its summary also takes focus, so screen readers read the name of the item in its column. A control that can't take focus, such as a disabled button, leaves the focus to its cell, which screen readers then announce as disabled.
 
 A focused item announces its label, not its controls or the rest of its content.
 

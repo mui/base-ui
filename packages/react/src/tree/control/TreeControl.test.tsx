@@ -57,6 +57,34 @@ describe('<Tree.Control />', () => {
     expect(screen.getByTestId('cell-music')).not.toHaveAttribute('data-disabled');
   });
 
+  it('is announced as disabled while it takes focus in place of its disabled control', async () => {
+    await render(
+      <SingleRowTree>
+        <Tree.Control data-testid="disabled-cell">
+          <button type="button" disabled>
+            Delete
+          </button>
+        </Tree.Control>
+        <Tree.Control data-testid="empty-cell" />
+      </SingleRowTree>,
+    );
+
+    const disabledCell = screen.getByTestId('disabled-cell');
+    const emptyCell = screen.getByTestId('empty-cell');
+    act(() => screen.getByTestId('row-documents').focus());
+    press(screen.getByTestId('row-documents'), 'ArrowRight');
+    expect(disabledCell).not.toHaveAttribute('aria-disabled');
+
+    press(screen.getByTestId('summary-documents'), 'ArrowRight');
+    expect(disabledCell).toHaveFocus();
+    expect(disabledCell).toHaveAttribute('aria-disabled', 'true');
+
+    press(disabledCell, 'ArrowRight');
+    expect(emptyCell).toHaveFocus();
+    expect(emptyCell).not.toHaveAttribute('aria-disabled');
+    expect(disabledCell).not.toHaveAttribute('aria-disabled');
+  });
+
   it('keeps clicks away from the item', async () => {
     await render(
       <Tree.ControlProvider>

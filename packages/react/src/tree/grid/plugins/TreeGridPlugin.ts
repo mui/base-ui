@@ -523,22 +523,38 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
    */
   private focusStop(stop: Stop, event?: Event) {
     const element = stop.element;
-    // A cell only takes focus while the keyboard is on it, so a click on its text still
-    // focuses the row. It stays focusable until focus moves elsewhere, not on blur, so
-    // switching windows brings focus back to it.
-    if (element === stop.cell.element && !element.hasAttribute('tabindex')) {
-      element.setAttribute('tabindex', '-1');
-      const removeListener = addEventListener(
-        ownerDocument(element),
-        'focusin',
-        (focusEvent) => {
-          if (getTarget(focusEvent) !== element) {
-            removeListener();
-            element.removeAttribute('tabindex');
-          }
-        },
-        true,
-      );
+    if (element === stop.cell.element) {
+      const added: string[] = [];
+      // A cell only takes focus while the keyboard is on it, so a click on its text still
+      // focuses the row. It stays focusable until focus moves elsewhere, not on blur, so
+      // switching windows brings focus back to it.
+      if (!element.hasAttribute('tabindex')) {
+        element.setAttribute('tabindex', '-1');
+        added.push('tabindex');
+      }
+      // Screen readers read the focused cell's content without the state of the disabled
+      // control it stands in for.
+      if (
+        stop.cell.kind === 'control' &&
+        !element.hasAttribute('aria-disabled') &&
+        getCellElements(element).some((cellElement) => cellElement.matches(':disabled'))
+      ) {
+        element.setAttribute('aria-disabled', 'true');
+        added.push('aria-disabled');
+      }
+      if (added.length > 0) {
+        const removeListener = addEventListener(
+          ownerDocument(element),
+          'focusin',
+          (focusEvent) => {
+            if (getTarget(focusEvent) !== element) {
+              removeListener();
+              added.forEach((name) => element.removeAttribute(name));
+            }
+          },
+          true,
+        );
+      }
     }
     this.store.interaction.focusElement(element, event);
     this.store.items.revealElement(element);
