@@ -30,26 +30,32 @@ export class TreeItemMutationPlugin<TItem> {
     this.matchesItemModels(items, expected),
   );
 
-  /** The lookups `prepareItemsState` returned last, with the items and collection they describe. */
+  /**
+   * The lookups `prepareItemsState` returned last, with the items and collection they
+   * describe. Only kept while `items` is controlled: nothing reuses them otherwise, and
+   * they would keep the items an uncontrolled tree removed since in memory.
+   */
   declare private prepared: {
     items: readonly TItem[];
     itemCollection: InternalTreeItemCollection<TItem>;
     state: TreeItemsState<TItem>;
-  };
+  } | null;
 
   constructor(store: TreeStore<TreeMultiple | undefined, TItem>) {
     this.store = store;
-    // The lookups the store was created with.
     const state = store.state;
-    this.prepared = {
-      items: state.items,
-      itemCollection: state.itemCollection,
-      state: {
-        itemModelLookup: state.itemModelLookup,
-        itemMetaLookup: state.itemMetaLookup,
-        itemOrderedChildrenIdsLookup: state.itemOrderedChildrenIdsLookup,
-      },
-    };
+    // The lookups the store was created with, which the root prepares on its first render.
+    this.prepared = selectors.isItemsControlled(state)
+      ? {
+          items: state.items,
+          itemCollection: state.itemCollection,
+          state: {
+            itemModelLookup: state.itemModelLookup,
+            itemMetaLookup: state.itemMetaLookup,
+            itemOrderedChildrenIdsLookup: state.itemOrderedChildrenIdsLookup,
+          },
+        }
+      : null;
   }
 
   private getMutationState(): TreeState<TItem> {
@@ -277,16 +283,20 @@ export class TreeItemMutationPlugin<TItem> {
     itemCollection: InternalTreeItemCollection<TItem>,
   ): TreeItemsState<TItem> {
     const prepared = this.prepared;
-    if (prepared.items !== items || prepared.itemCollection !== itemCollection) {
-      this.prepared = {
-        items,
-        itemCollection,
-        state:
-          this.proposals.getPreparedItemsState(items, this.store.state, itemCollection) ??
-          buildItemsState(items, itemCollection),
-      };
+    if (
+      prepared != null &&
+      prepared.items === items &&
+      prepared.itemCollection === itemCollection
+    ) {
+      return prepared.state;
     }
-    return this.prepared.state;
+    const state =
+      this.proposals.getPreparedItemsState(items, this.store.state, itemCollection) ??
+      buildItemsState(items, itemCollection);
+    this.prepared = selectors.isItemsControlled(this.store.state)
+      ? { items, itemCollection, state }
+      : null;
+    return state;
   }
 
   /**
