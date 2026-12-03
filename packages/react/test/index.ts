@@ -22,6 +22,7 @@ export { waitForPositioned } from './waitForPositioned';
 export { describeConformance } from './describeConformance';
 export { detachedTriggersConformanceTests } from './detachedTriggersConformanceTests';
 export { dialogRootSharedTests } from './dialogRootSharedTests';
+export { fieldControlConformanceTests } from './fieldControlConformanceTests';
 export { hiddenInputSizeTests } from './hiddenInputSizeTests';
 export { filterablePopupConformanceTests } from './filterablePopupConformanceTests';
 export { hiddenInputTypeTests } from './hiddenInputTypeTests';

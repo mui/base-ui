@@ -343,7 +343,7 @@ function createMetadataMap<Metadata>(items: readonly CompositeListItem<Metadata>
 
   items.forEach((item) => {
     map.set(item.element, {
-      ...(item.registration.metadata ?? ({} as Metadata)),
+      ...(item.registration.metadata as Metadata),
       index: item.index,
     });
   });
