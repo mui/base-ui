@@ -61,6 +61,12 @@ const FOCUS_GUARD_ATTRIBUTE = createAttribute('focus-guard');
 // A control swapped while it has focus leaves its cell, or the shadow root it's in.
 const FOCUSED_CELL_OBSERVER_OPTIONS: MutationObserverInit = { childList: true, subtree: true };
 
+const DISABLED_OBSERVER_OPTIONS: MutationObserverInit = {
+  childList: true,
+  subtree: true,
+  attributeFilter: ['disabled'],
+};
+
 /** The grids sending focus past their guards, so unavailable grids can't pass it in a loop. */
 let gridsPassingFocus: Set<TreeGridPlugin<any>> | null = null;
 
@@ -524,32 +530,40 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
   private focusStop(stop: Stop, event?: Event) {
     const element = stop.element;
     if (element === stop.cell.element) {
-      const added: string[] = [];
+      const cleanups: (() => void)[] = [];
       // A cell only takes focus while the keyboard is on it, so a click on its text still
       // focuses the row. It stays focusable until focus moves elsewhere, not on blur, so
       // switching windows brings focus back to it.
       if (!element.hasAttribute('tabindex')) {
         element.setAttribute('tabindex', '-1');
-        added.push('tabindex');
+        cleanups.push(() => element.removeAttribute('tabindex'));
       }
       // Screen readers read the focused cell's content without the state of the disabled
-      // control it stands in for.
-      if (
-        stop.cell.kind === 'control' &&
-        !element.hasAttribute('aria-disabled') &&
-        getCellElements(element).some((cellElement) => cellElement.matches(':disabled'))
-      ) {
-        element.setAttribute('aria-disabled', 'true');
-        added.push('aria-disabled');
+      // control it stands in for. The control can be enabled or disabled while the cell keeps focus.
+      if (stop.cell.kind === 'control' && !element.hasAttribute('aria-disabled')) {
+        const syncDisabled = () => {
+          if (getCellElements(element).some((cellElement) => cellElement.matches(':disabled'))) {
+            element.setAttribute('aria-disabled', 'true');
+          } else {
+            element.removeAttribute('aria-disabled');
+          }
+        };
+        syncDisabled();
+        const observer = new (ownerWindow(element).MutationObserver)(syncDisabled);
+        observer.observe(element, DISABLED_OBSERVER_OPTIONS);
+        cleanups.push(() => {
+          observer.disconnect();
+          element.removeAttribute('aria-disabled');
+        });
       }
-      if (added.length > 0) {
+      if (cleanups.length > 0) {
         const removeListener = addEventListener(
           ownerDocument(element),
           'focusin',
           (focusEvent) => {
             if (getTarget(focusEvent) !== element) {
               removeListener();
-              added.forEach((name) => element.removeAttribute(name));
+              cleanups.forEach((cleanup) => cleanup());
             }
           },
           true,

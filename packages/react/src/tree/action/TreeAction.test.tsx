@@ -85,6 +85,37 @@ describe('<Tree.Action />', () => {
     expect(disabledCell).not.toHaveAttribute('aria-disabled');
   });
 
+  it('updates the disabled announcement while the cell keeps focus', async () => {
+    function Retry({ disabled }: { disabled: boolean }) {
+      return (
+        <SingleRowTree>
+          <Tree.Action data-testid="cell">
+            <button type="button" disabled={disabled}>
+              Retry
+            </button>
+          </Tree.Action>
+        </SingleRowTree>
+      );
+    }
+    const { setProps } = await render(<Retry disabled />);
+
+    const cell = screen.getByTestId('cell');
+    act(() => screen.getByTestId('row-documents').focus());
+    press(screen.getByTestId('row-documents'), 'ArrowRight');
+    press(screen.getByTestId('summary-documents'), 'ArrowRight');
+    expect(cell).toHaveFocus();
+    expect(cell).toHaveAttribute('aria-disabled', 'true');
+
+    await setProps({ disabled: false });
+    await waitSingleFrame();
+    expect(cell).toHaveFocus();
+    expect(cell).not.toHaveAttribute('aria-disabled');
+
+    await setProps({ disabled: true });
+    await waitSingleFrame();
+    expect(cell).toHaveAttribute('aria-disabled', 'true');
+  });
+
   it('keeps clicks away from the item', async () => {
     await render(
       <Tree.ActionProvider>

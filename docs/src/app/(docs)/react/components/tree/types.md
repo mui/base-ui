@@ -1104,8 +1104,8 @@ type TreeLinkActionState = {
 ### Summary
 
 The name of an item, such as its icon and label.
-With `ActionProvider`, it's the header of the item's row, and can hold the item's `Link`.
-Renders a `<div>` element, with `role="rowheader"` inside a `ActionProvider`.
+With `ActionProvider`, it's the header of the item's row, and can hold the item's `LinkAction`.
+Renders a `<div>` element, with `role="rowheader"` inside an `ActionProvider`.
 
 **Summary Props:**
 
