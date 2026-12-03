@@ -399,7 +399,7 @@ function firstSelectedRow(
 }
 
 /**
- * The tab stop while no row had focus: the first selected row, then the row linking
+ * The tab stop while no row has focus: the first selected row, then the row linking
  * to the current page, as in the APG navigation tree view, then the first row. Every
  * row reads it, so it is computed once per state.
  */
@@ -428,12 +428,12 @@ const defaultFocusableItemIdSelector = createSelectorMemoized(
 );
 
 /**
- * The item that carries the roving `tabIndex={0}`: the focused one, or the one
- * focused last when focus is outside the tree, while it is still focusable; else
- * the default.
+ * The item that carries the roving `tabIndex={0}`: the focused one while it is still
+ * focusable, else the default. Focus that comes back into the tree goes to the default,
+ * not to the row it left, as the APG tree view pattern asks.
  */
 const focusedTabbableItemIdSelector = createSelectorMemoized(
-  (state: TreeState) => state.focusedItemId ?? state.lastFocusedItemId,
+  (state: TreeState) => state.focusedItemId,
   itemMetaLookupSelector,
   viewSelector,
   (state: TreeState) => state.itemFocusableWhenDisabled,

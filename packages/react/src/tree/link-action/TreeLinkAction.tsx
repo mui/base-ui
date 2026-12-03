@@ -39,7 +39,7 @@ export const TreeLinkAction = fastComponentRef(function TreeLinkAction(
   const grid = store.grid;
   const disabled = store.useState('isItemDisabled', itemId);
 
-  // The active link's row takes the tab stop when no item is selected or had focus.
+  // The active link's row takes the tab stop when no item is selected.
   useActiveLink(store, itemId, active);
 
   const registerRef = React.useCallback(
@@ -97,7 +97,7 @@ export interface TreeLinkActionProps extends BaseUIComponentProps<
   /**
    * Whether the link is the currently active page.
    * Marks the link with `aria-current="page"`, and gives its item the tree's tab stop
-   * when no item is selected and no other item had focus.
+   * when no item is selected.
    * @default false
    */
   active?: boolean | undefined;

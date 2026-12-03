@@ -1013,12 +1013,12 @@ describe('<Tree.ActionProvider />', () => {
   });
 
   describe('tab sequence', () => {
-    function TabTree(props: { children?: React.ReactNode }) {
+    function TabTree(props: { children?: React.ReactNode; selectedItems?: string[] }) {
       return (
         <React.Fragment>
           <button type="button">Before</button>
           <Tree.ActionProvider>
-            <Tree.Root items={ITEMS} multiple="opt-in">
+            <Tree.Root items={ITEMS} multiple="opt-in" defaultSelectedItems={props.selectedItems}>
               <Tree.List aria-label="Files">
                 {(item: Item) => (
                   <Tree.Item itemId={item.id} data-testid={`tab-row-${item.id}`}>
@@ -1106,8 +1106,7 @@ describe('<Tree.ActionProvider />', () => {
     });
 
     it('enters at the row with the tab stop, past the controls of the rows before it', async () => {
-      const { user } = await render(<TabTree />);
-      act(() => screen.getByTestId('tab-row-music').focus());
+      const { user } = await render(<TabTree selectedItems={['music']} />);
       act(() => getButton('Before').focus());
 
       await user.tab();
@@ -2407,6 +2406,21 @@ describe('<Tree.ActionProvider />', () => {
           });
         },
       );
+
+      it('focuses the next row, not the first one, when Delete in the menu of a row removes it', async () => {
+        const { user } = await render(<MenuTree />);
+        act(() => screen.getByTestId('row-music').focus());
+        await user.keyboard('{ArrowRight}{ArrowRight}{Enter}');
+        const menuItem = await screen.findByRole('menuitem', { name: 'Delete' });
+        act(() => menuItem.focus());
+
+        await user.keyboard('{Enter}');
+
+        expect(screen.queryByTestId('row-music')).toBe(null);
+        await waitFor(() => {
+          expect(screen.getByTestId('row-archive')).toHaveFocus();
+        });
+      });
 
       it('focuses the tree container when Delete in the menu of the last row empties the tree', async () => {
         const { user } = await render(

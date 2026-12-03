@@ -439,8 +439,9 @@ export interface TreeState<TItem = any> extends TreeItemsState<TItem> {
    */
   focusedItemId: TreeItemId | null;
   /**
-   * The item that held focus when focus last left the tree. It keeps the roving
-   * tab stop, so tabbing back in returns to where the user left.
+   * The item that held focus when focus last left the tree. When it leaves the view
+   * with the focus, such as with a menu opened from it, focus comes back to it or to
+   * the row that replaced it.
    */
   lastFocusedItemId: TreeItemId | null;
   /**

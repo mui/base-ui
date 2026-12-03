@@ -1422,27 +1422,31 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts }) => {
       expect(getTabStops(view)).toEqual(['apple']);
     });
 
-    it('should move the tab stop to the next row when the app removes the row focused last', async () => {
-      const view = await render({ items: [{ id: '1' }, { id: '2' }, { id: '3' }] });
-      act(() => view.getItemRoot('2').focus());
-      const outside = focusOutside(view.getRoot());
+    // The APG tree view pattern: focus that comes back into the tree goes to the first
+    // selected row, or to the first row, not to the row it left.
+    it.each([
+      { name: 'the first row, with no selection', selection: {}, tabStop: '1' },
+      { name: 'the selected row', selection: { selectedItems: '2' }, tabStop: '2' },
+      {
+        name: 'the first selected row',
+        selection: { multiple: true, selectedItems: ['4', '2'] },
+        tabStop: '2',
+      },
+    ])(
+      'should move the tab stop back to $name when focus leaves the tree',
+      async ({ selection, tabStop }) => {
+        const view = await render({
+          items: [{ id: '1' }, { id: '2' }, { id: '3' }, { id: '4' }],
+          ...selection,
+        });
+        act(() => view.getItemRoot('3').focus());
+        expect(getTabStops(view)).toEqual(['3']);
 
-      await view.setItems([{ id: '1' }, { id: '3' }]);
+        focusOutside(view.getRoot());
 
-      expect(outside).toHaveFocus();
-      expect(getTabStops(view)).toEqual(['3']);
-    });
-
-    it('should move the tab stop to the previous row when the removed row focused last was the last one', async () => {
-      const view = await render({ items: [{ id: '1' }, { id: '2' }, { id: '3' }] });
-      act(() => view.getItemRoot('3').focus());
-      const outside = focusOutside(view.getRoot());
-
-      await view.setItems([{ id: '1' }, { id: '2' }]);
-
-      expect(outside).toHaveFocus();
-      expect(getTabStops(view)).toEqual(['2']);
-    });
+        expect(getTabStops(view)).toEqual([tabStop]);
+      },
+    );
 
     it('should move focus to the first row when rows arrive in an empty focused tree', async () => {
       const view = await render({ items: [] });

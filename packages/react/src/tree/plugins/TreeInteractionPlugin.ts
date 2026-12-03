@@ -239,8 +239,8 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
         const removed =
           newMetaLookup[getItemIdKey(lastFocusedId)] == null &&
           previousMetaLookup[getItemIdKey(lastFocusedId)] != null;
-        // Focus is outside the tree, so the removed row's tab stop goes to the
-        // neighbor that would have taken focus.
+        // Focus is outside the tree, so focus that comes back for the removed row goes
+        // to the neighbor that would have taken it.
         if (removed) {
           this.store.set(
             'lastFocusedItemId',
@@ -382,8 +382,11 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
           : (selectors
               .ancestorIds(state, itemId)
               .find((ancestorId) => !selectors.isItemExpanded(state, ancestorId)) ?? null);
+      const lastFocusedId = state.lastFocusedItemId;
       if (ancestor != null && selectors.isItemFocusTarget(state, ancestor)) {
         this.focusItem(ancestor);
+      } else if (lastFocusedId != null && selectors.isItemFocusTarget(state, lastFocusedId)) {
+        this.focusItem(lastFocusedId);
       } else if (!this.focusTabStop()) {
         root.focus({ preventScroll: true });
       }
@@ -1302,8 +1305,8 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
       }
     },
     onBlur: (event: React.FocusEvent) => {
-      // Check if focus moved outside the tree entirely. The row that had focus
-      // keeps the tab stop, so tabbing back in returns to it.
+      // Check if focus moved outside the tree entirely. The tab stop goes back to the
+      // first selected row, or the first row, where focus returns when it comes back in.
       const rootElement = this.store.context.rootRef.current;
       if (rootElement && !contains(rootElement, event.relatedTarget as Element)) {
         // Typing after coming back starts a new search, and a row that renders

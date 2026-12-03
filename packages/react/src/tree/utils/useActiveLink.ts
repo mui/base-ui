@@ -5,7 +5,7 @@ import type { TreeItemId } from '../store/types';
 
 /**
  * Marks an item as linking to the current page while `active`. The item then
- * takes the tree's tab stop when no item is selected and no other item had focus.
+ * takes the tree's tab stop when no item is selected.
  */
 export function useActiveLink(store: TreeStore<any, any>, itemId: TreeItemId, active: boolean) {
   useIsoLayoutEffect(() => {
