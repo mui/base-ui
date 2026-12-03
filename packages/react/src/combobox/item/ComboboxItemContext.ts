@@ -1,16 +1,14 @@
 'use client';
 import * as React from 'react';
 
-export interface ComboboxItemContext {
-  selected: boolean;
-  textRef: React.RefObject<HTMLElement | null>;
-}
-
-export const ComboboxItemContext = React.createContext<ComboboxItemContext | undefined>(undefined);
+/**
+ * Whether the item is selected.
+ */
+export const ComboboxItemContext = React.createContext<boolean | undefined>(undefined);
 
 export function useComboboxItemContext() {
   const context = React.useContext(ComboboxItemContext);
-  if (!context) {
+  if (context === undefined) {
     throw new Error(
       'Base UI: ComboboxItemContext is missing. ComboboxItem parts must be placed within <Combobox.Item>.',
     );

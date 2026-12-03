@@ -48,11 +48,9 @@ function ComboboxItemInner(props: ComboboxItemInnerProps) {
     ...elementProps
   } = componentProps;
 
-  const textRef = React.useRef<HTMLElement | null>(null);
   const listItem = useCompositeListItem({
     guess: true,
     index: indexProp,
-    textRef,
   });
 
   const store = useComboboxRootContext();
@@ -207,17 +205,7 @@ function ComboboxItemInner(props: ComboboxItemInnerProps) {
     props: [itemProps, defaultProps, elementProps, getButtonProps],
   });
 
-  const contextValue: ComboboxItemContext = React.useMemo(
-    () => ({
-      selected,
-      textRef,
-    }),
-    [selected, textRef],
-  );
-
-  return (
-    <ComboboxItemContext.Provider value={contextValue}>{element}</ComboboxItemContext.Provider>
-  );
+  return <ComboboxItemContext.Provider value={selected}>{element}</ComboboxItemContext.Provider>;
 }
 
 /**
