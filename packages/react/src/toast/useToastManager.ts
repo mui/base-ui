@@ -46,15 +46,15 @@ export interface ToastObject<Data extends object> {
    */
   description?: React.ReactNode;
   /**
-   * The amount of time (in ms) before the toast is auto dismissed.
-   * A value of `0` will prevent the toast from being dismissed automatically.
+   * How long the toast stays open before it's dismissed automatically.
+   * Specified in milliseconds. A value of `0` prevents automatic dismissal.
    * @default 5000
    */
   timeout?: number | undefined;
   /**
    * The priority of the toast.
-   * - `low` - The toast will be announced politely.
-   * - `high` - The toast will be announced urgently.
+   * - `'low'`: the toast is announced politely.
+   * - `'high'`: the toast is announced urgently, from its `title` and `description`.
    * @default 'low'
    */
   priority?: 'low' | 'high' | undefined;
@@ -67,7 +67,7 @@ export interface ToastObject<Data extends object> {
    */
   updateKey?: number | undefined;
   /**
-   * Determines if the toast was limited because the toast limit was exceeded.
+   * Whether the toast was limited because the toast limit was exceeded.
    */
   limited?: boolean | undefined;
   /**

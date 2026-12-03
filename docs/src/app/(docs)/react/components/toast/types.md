@@ -82,15 +82,15 @@ type ToastRootToastObject<Data extends {} = any> = {
   /** The description of the toast. */
   description?: React.ReactNode;
   /**
-   * The amount of time (in ms) before the toast is auto dismissed.
-   * A value of `0` will prevent the toast from being dismissed automatically.
+   * How long the toast stays open before it's dismissed automatically.
+   * Specified in milliseconds. A value of `0` prevents automatic dismissal.
    * @default 5000
    */
   timeout?: number;
   /**
    * The priority of the toast.
-   * - `low` - The toast will be announced politely.
-   * - `high` - The toast will be announced urgently.
+   * - `'low'`: the toast is announced politely.
+   * - `'high'`: the toast is announced urgently, from its `title` and `description`.
    * @default 'low'
    */
   priority?: 'low' | 'high';
@@ -98,7 +98,7 @@ type ToastRootToastObject<Data extends {} = any> = {
   transitionStatus?: 'starting' | 'ending';
   /** A counter that increments whenever the toast is updated or upserted. */
   updateKey?: number;
-  /** Determines if the toast was limited because the toast limit was exceeded. */
+  /** Whether the toast was limited because the toast limit was exceeded. */
   limited?: boolean;
   /** The height of the toast. */
   height?: number;
@@ -128,7 +128,7 @@ Provides a context for creating and managing toasts.
 | :----------- | :---------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | limit        | `number`          | `3`     | The maximum number of toasts that can be displayed at once.&#xA;When the limit is exceeded, the oldest toasts are marked as `limited` (via the `data-limited`&#xA;attribute) rather than removed, so they can be hidden or animated out. |
 | toastManager | `ToastManager`    | -       | A global manager for toasts to use outside of a React component.                                                                                                                                                                         |
-| timeout      | `number`          | `5000`  | The default amount of time (in ms) before a toast is auto dismissed.&#xA;A value of `0` will prevent the toast from being dismissed automatically.                                                                                       |
+| timeout      | `number`          | `5000`  | How long toasts stay open before they're dismissed automatically, unless a toast sets its own `timeout`.&#xA;Specified in milliseconds. A value of `0` prevents automatic dismissal.                                                     |
 | children     | `React.ReactNode` | -       | -                                                                                                                                                                                                                                        |
 
 ### Provider.Props
@@ -541,15 +541,15 @@ type ToastObject<Data extends {}> = {
   /** The description of the toast. */
   description?: React.ReactNode;
   /**
-   * The amount of time (in ms) before the toast is auto dismissed.
-   * A value of `0` will prevent the toast from being dismissed automatically.
+   * How long the toast stays open before it's dismissed automatically.
+   * Specified in milliseconds. A value of `0` prevents automatic dismissal.
    * @default 5000
    */
   timeout?: number;
   /**
    * The priority of the toast.
-   * - `low` - The toast will be announced politely.
-   * - `high` - The toast will be announced urgently.
+   * - `'low'`: the toast is announced politely.
+   * - `'high'`: the toast is announced urgently, from its `title` and `description`.
    * @default 'low'
    */
   priority?: 'low' | 'high';
@@ -557,7 +557,7 @@ type ToastObject<Data extends {}> = {
   transitionStatus?: 'starting' | 'ending';
   /** A counter that increments whenever the toast is updated or upserted. */
   updateKey?: number;
-  /** Determines if the toast was limited because the toast limit was exceeded. */
+  /** Whether the toast was limited because the toast limit was exceeded. */
   limited?: boolean;
   /** The height of the toast. */
   height?: number;
@@ -697,15 +697,15 @@ type ToastManagerAddOptions<Data extends {}> = {
   /** The description of the toast. */
   description?: React.ReactNode;
   /**
-   * The amount of time (in ms) before the toast is auto dismissed.
-   * A value of `0` will prevent the toast from being dismissed automatically.
+   * How long the toast stays open before it's dismissed automatically.
+   * Specified in milliseconds. A value of `0` prevents automatic dismissal.
    * @default 5000
    */
   timeout?: number;
   /**
    * The priority of the toast.
-   * - `low` - The toast will be announced politely.
-   * - `high` - The toast will be announced urgently.
+   * - `'low'`: the toast is announced politely.
+   * - `'high'`: the toast is announced urgently, from its `title` and `description`.
    * @default 'low'
    */
   priority?: 'low' | 'high';
@@ -918,15 +918,15 @@ type ToastManagerUpdateOptions<Data extends {}> = {
   /** The description of the toast. */
   description?: React.ReactNode;
   /**
-   * The amount of time (in ms) before the toast is auto dismissed.
-   * A value of `0` will prevent the toast from being dismissed automatically.
+   * How long the toast stays open before it's dismissed automatically.
+   * Specified in milliseconds. A value of `0` prevents automatic dismissal.
    * @default 5000
    */
   timeout?: number;
   /**
    * The priority of the toast.
-   * - `low` - The toast will be announced politely.
-   * - `high` - The toast will be announced urgently.
+   * - `'low'`: the toast is announced politely.
+   * - `'high'`: the toast is announced urgently, from its `title` and `description`.
    * @default 'low'
    */
   priority?: 'low' | 'high';

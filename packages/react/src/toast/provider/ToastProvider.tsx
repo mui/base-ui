@@ -85,8 +85,8 @@ export interface ToastProviderState {}
 export interface ToastProviderProps {
   children?: React.ReactNode;
   /**
-   * The default amount of time (in ms) before a toast is auto dismissed.
-   * A value of `0` will prevent the toast from being dismissed automatically.
+   * How long toasts stay open before they're dismissed automatically, unless a toast sets its own `timeout`.
+   * Specified in milliseconds. A value of `0` prevents automatic dismissal.
    * @default 5000
    */
   timeout?: number | undefined;
