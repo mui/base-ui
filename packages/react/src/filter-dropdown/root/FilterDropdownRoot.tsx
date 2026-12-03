@@ -51,20 +51,18 @@ export function FilterDropdownRoot(props: FilterDropdownRoot.Props): React.JSX.E
   const [previousOpen, setPreviousOpen] = React.useState(open);
   const [previousOpenedByKeyboard, setPreviousOpenedByKeyboard] = React.useState(openedByKeyboard);
 
-  const openedByKeyboardChanged = openedByKeyboard !== previousOpenedByKeyboard;
-  const opened = open && !previousOpen;
-
-  // Reset during render to skip an extra commit. Modality also resets on a new open when
-  // `openedByKeyboard` stayed `false`, so keyboard use in a previous pointer open doesn't stick.
-  if (openedByKeyboardChanged) {
+  if (openedByKeyboard !== previousOpenedByKeyboard) {
     setPreviousOpenedByKeyboard(openedByKeyboard);
     setInputFocusVisible(openedByKeyboard);
+    setKeyboardModality(openedByKeyboard);
   }
+
+  // Two pointer opens can have keyboard interaction in between.
   if (open !== previousOpen) {
     setPreviousOpen(open);
-  }
-  if (openedByKeyboardChanged || opened) {
-    setKeyboardModality(openedByKeyboard);
+    if (open) {
+      setKeyboardModality(openedByKeyboard);
+    }
   }
 
   const {
