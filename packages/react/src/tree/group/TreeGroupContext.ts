@@ -2,6 +2,7 @@
 import * as React from 'react';
 
 export interface TreeGroupContext {
+  labelId: string | undefined;
   setLabelId: React.Dispatch<React.SetStateAction<string | undefined>>;
 }
 

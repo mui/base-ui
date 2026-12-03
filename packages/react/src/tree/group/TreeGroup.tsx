@@ -52,7 +52,7 @@ export const TreeGroup = React.forwardRef(function TreeGroup(
   const [labelId, setLabelId] = React.useState<string | undefined>();
   const hidden = useStore(store, selectors.isGroupHidden, items);
 
-  const contextValue: TreeGroupContext = React.useMemo(() => ({ setLabelId }), []);
+  const contextValue: TreeGroupContext = React.useMemo(() => ({ labelId, setLabelId }), [labelId]);
 
   const element = useRenderElement('div', componentProps, {
     ref: forwardedRef,

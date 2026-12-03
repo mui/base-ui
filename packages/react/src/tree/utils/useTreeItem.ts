@@ -12,6 +12,7 @@ import type { TreeStore } from '../store/TreeStore';
 import { selectors } from '../store/selectors';
 import * as TreeItemCssVars from '../item/TreeItemCssVars';
 import { TreeRowsContext } from '../list/TreeRowsContext';
+import { TreeGroupContext } from '../group/TreeGroupContext';
 
 /**
  * State and DOM registration for TreeItem.
@@ -111,6 +112,9 @@ export function useTreeItem(parameters: UseTreeItemParameters): UseTreeItemRetur
   );
 
   const isGrid = store.grid != null;
+  // Safari exposes the items of a tree without their groups, so VoiceOver never reads a
+  // group's label. It reads an item's description as a hint, which users can turn off.
+  const groupLabelId = React.useContext(TreeGroupContext)?.labelId;
 
   if (process.env.NODE_ENV !== 'production') {
     // eslint-disable-next-line react-hooks/rules-of-hooks
@@ -182,6 +186,7 @@ export function useTreeItem(parameters: UseTreeItemParameters): UseTreeItemRetur
     'aria-setsize': siblingsCount,
     'aria-posinset': posInSet,
     'aria-disabled': disabled || undefined,
+    'aria-describedby': isGrid ? undefined : groupLabelId,
     tabIndex: isDefaultFocusable ? 0 : -1,
     style: { [TreeItemCssVars.level]: level } as React.CSSProperties,
   };
