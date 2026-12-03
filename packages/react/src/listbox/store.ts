@@ -161,8 +161,8 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
   });
 
   /**
-   * The item that holds the tab stop by default: the first selected item, or the first item when
-   * nothing is selected, as the APG listbox pattern describes.
+   * The item that receives focus when the list does: the first selected item, or the first item
+   * that isn't disabled when nothing is selected, as the APG listbox pattern describes.
    */
   getTabStopIndex(): number {
     const { items, value } = this.state;
@@ -180,7 +180,17 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
         selectedValues.has(itemValue),
       );
     }
-    return tabStopIndex === -1 ? 0 : tabStopIndex;
+    if (tabStopIndex !== -1) {
+      return tabStopIndex;
+    }
+    const disabledItems = this.context.disabledItemsRef.current;
+    const count = items ? items.size : this.context.valuesRef.current.length;
+    for (let index = 0; index < count; index += 1) {
+      if (!(items ? items.isDisabled(index) : disabledItems[index])) {
+        return index;
+      }
+    }
+    return 0;
   }
 
   /** Puts the tab stop back on the item that should hold it, unless an item has focus. */

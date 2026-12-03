@@ -114,8 +114,14 @@ export const ListboxItem = React.memo(
       disabledItems[index] = itemDisabled;
 
       // A selected item holds the tab stop, which was placed before this position was known when
-      // the item mounted out of order.
-      if (store.select('isSelected', itemValue)) {
+      // the item mounted out of order. Without a selection, the first item that isn't disabled
+      // holds it, which changes with the disabled state of that item and of those before it.
+      const tabStopIndex = store.state.activeIndex ?? 0;
+      if (
+        store.select('isSelected', itemValue) ||
+        index <= tabStopIndex ||
+        disabledItems[tabStopIndex]
+      ) {
         store.syncTabStop();
       }
 

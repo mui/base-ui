@@ -661,40 +661,162 @@ describe('<Listbox.Root />', () => {
     });
 
     it.each([
-      { name: 'an item is selected', rootProps: { defaultValue: 'a' } },
-      { name: 'nothing is selected', rootProps: {} },
+      { name: 'the selected item', rootProps: { defaultValue: 'a' }, expected: 'a' },
+      { name: 'the first item when nothing is selected', rootProps: {}, expected: 'a' },
       {
-        name: 'several items are selected',
+        name: 'the first selected item with multiple selection',
         rootProps: { multiple: true, defaultValue: ['d', 'b'] },
+        expected: 'b',
       },
-    ])(
-      'returns focus to the last focused item when tabbing back in while $name',
-      async ({ rootProps }) => {
-        const { user } = await render(
+    ])('returns focus to $name when tabbing back in', async ({ rootProps, expected }) => {
+      const { user } = await render(
+        <div>
+          <Listbox.Root {...(rootProps as Listbox.Root.Props<string, boolean>)}>
+            <Listbox.List>
+              <Listbox.Item value="a">a</Listbox.Item>
+              <Listbox.Item value="b">b</Listbox.Item>
+              <Listbox.Item value="c">c</Listbox.Item>
+              <Listbox.Item value="d">d</Listbox.Item>
+            </Listbox.List>
+          </Listbox.Root>
+          <button>Outside</button>
+        </div>,
+      );
+      const itemC = screen.getByRole('option', { name: 'c' });
+
+      await act(async () => itemC.focus());
+      expect(itemC).toHaveAttribute('tabindex', '0');
+
+      await user.keyboard('{Tab}');
+      expect(screen.getByRole('button', { name: 'Outside' })).toHaveFocus();
+
+      await user.keyboard('{Shift>}{Tab}{/Shift}');
+      expect(screen.getByRole('option', { name: expected })).toHaveFocus();
+    });
+
+    describe('disabled items', () => {
+      const data = [
+        { value: 'a', disabled: true },
+        { value: 'b', disabled: true },
+        { value: 'c', disabled: false },
+        { value: 'd', disabled: false },
+      ];
+      const dataItems = Listbox.createItems(data, {
+        getValue: (item) => item.value,
+        getLabel: (item) => item.value,
+        isDisabled: (item) => item.disabled,
+      });
+
+      function renderList(rootProps: Listbox.Root.Props<string> = {}, withItems = false) {
+        return render(
           <div>
-            <Listbox.Root {...(rootProps as Listbox.Root.Props<string, boolean>)}>
+            <button>Before</button>
+            <Listbox.Root {...rootProps} items={withItems ? dataItems : undefined}>
               <Listbox.List>
-                <Listbox.Item value="a">a</Listbox.Item>
-                <Listbox.Item value="b">b</Listbox.Item>
-                <Listbox.Item value="c">c</Listbox.Item>
-                <Listbox.Item value="d">d</Listbox.Item>
+                {data.map((item) => (
+                  <Listbox.Item
+                    key={item.value}
+                    value={item.value}
+                    disabled={withItems ? undefined : item.disabled}
+                  >
+                    {item.value}
+                  </Listbox.Item>
+                ))}
               </Listbox.List>
             </Listbox.Root>
-            <button>Outside</button>
           </div>,
         );
-        const itemC = screen.getByRole('option', { name: 'c' });
+      }
 
-        await act(async () => itemC.focus());
-        expect(itemC).toHaveAttribute('tabindex', '0');
+      it.each([
+        { name: 'the items set `disabled`', withItems: false },
+        { name: '`items` marks them as disabled', withItems: true },
+      ])(
+        'focuses the first item that is not disabled when nothing is selected and $name',
+        async ({ withItems }) => {
+          const { user } = await renderList({}, withItems);
+          await act(async () => screen.getByRole('button', { name: 'Before' }).focus());
+
+          await user.keyboard('{Tab}');
+
+          expect(screen.getByRole('option', { name: 'c' })).toHaveFocus();
+        },
+      );
+
+      it.each([
+        { name: 'the items set `disabled`', withItems: false },
+        { name: '`items` marks them as disabled', withItems: true },
+      ])('focuses a selected item that is disabled when $name', async ({ withItems }) => {
+        const { user } = await renderList({ defaultValue: 'b' }, withItems);
+        await act(async () => screen.getByRole('button', { name: 'Before' }).focus());
 
         await user.keyboard('{Tab}');
-        expect(screen.getByRole('button', { name: 'Outside' })).toHaveFocus();
+
+        expect(screen.getByRole('option', { name: 'b' })).toHaveFocus();
+      });
+
+      it('returns focus to the first item that is not disabled when tabbing back in', async () => {
+        const { user } = await renderList();
+        const itemD = screen.getByRole('option', { name: 'd' });
+        await act(async () => itemD.focus());
+        expect(itemD).toHaveAttribute('tabindex', '0');
 
         await user.keyboard('{Shift>}{Tab}{/Shift}');
-        expect(itemC).toHaveFocus();
-      },
-    );
+        expect(screen.getByRole('button', { name: 'Before' })).toHaveFocus();
+
+        await user.keyboard('{Tab}');
+        expect(screen.getByRole('option', { name: 'c' })).toHaveFocus();
+      });
+
+      it('moves the tab stop when the item holding it becomes disabled', async () => {
+        function App(props: { disabled: boolean }) {
+          return (
+            <Listbox.Root>
+              <Listbox.List>
+                <Listbox.Item value="a" disabled={props.disabled}>
+                  a
+                </Listbox.Item>
+                <Listbox.Item value="b">b</Listbox.Item>
+              </Listbox.List>
+            </Listbox.Root>
+          );
+        }
+        const { setProps } = await render(<App disabled={false} />);
+        expect(screen.getByRole('option', { name: 'a' })).toHaveAttribute('tabindex', '0');
+
+        await setProps({ disabled: true });
+
+        expect(screen.getByRole('option', { name: 'b' })).toHaveAttribute('tabindex', '0');
+        expect(screen.getByRole('option', { name: 'a' })).toHaveAttribute('tabindex', '-1');
+
+        await setProps({ disabled: false });
+
+        expect(screen.getByRole('option', { name: 'a' })).toHaveAttribute('tabindex', '0');
+      });
+
+      it('moves the tab stop to the first item that stops being disabled when all were', async () => {
+        function App(props: { disabled: boolean }) {
+          return (
+            <Listbox.Root>
+              <Listbox.List>
+                <Listbox.Item value="a" disabled>
+                  a
+                </Listbox.Item>
+                <Listbox.Item value="b" disabled={props.disabled}>
+                  b
+                </Listbox.Item>
+              </Listbox.List>
+            </Listbox.Root>
+          );
+        }
+        const { setProps } = await render(<App disabled />);
+        expect(screen.getByRole('option', { name: 'a' })).toHaveAttribute('tabindex', '0');
+
+        await setProps({ disabled: false });
+
+        expect(screen.getByRole('option', { name: 'b' })).toHaveAttribute('tabindex', '0');
+      });
+    });
   });
 
   describe('hover highlight', () => {
@@ -3347,6 +3469,42 @@ describe('<Listbox.Root />', () => {
         await flushMicrotasks();
         return view;
       }
+
+      it('returns to the item when the window loses focus and gets it back', async () => {
+        const handleItemHighlighted = vi.fn();
+        await moveToUnrenderedItem({ onItemHighlighted: handleItemHighlighted });
+        const list = screen.getByRole('listbox');
+        expect(list).toHaveFocus();
+
+        // The document keeps its focused element while the window doesn't have focus.
+        fireEvent.blur(list);
+        await flushMicrotasks();
+        expect(handleItemHighlighted).toHaveBeenLastCalledWith(
+          undefined,
+          expect.objectContaining({ index: -1 }),
+        );
+
+        fireEvent.focus(list);
+        await flushMicrotasks();
+
+        expect(handleItemHighlighted).toHaveBeenLastCalledWith(
+          'Item 5',
+          expect.objectContaining({ index: 5 }),
+        );
+      });
+
+      it('returns to the selected item when focus leaves the list and comes back', async () => {
+        const { user } = await moveToUnrenderedItem({ defaultValue: 'Item 1' });
+        expect(screen.getByRole('listbox')).toHaveFocus();
+
+        await user.keyboard('{Shift>}{Tab}{/Shift}');
+        expect(screen.getByRole('button', { name: 'Before' })).toHaveFocus();
+
+        await user.keyboard('{Tab}');
+        await flushMicrotasks();
+
+        expect(screen.getByRole('option', { name: 'Item 1' })).toHaveFocus();
+      });
 
       it('holds focus in the list, which takes the tab stop', async () => {
         const handleItemHighlighted = vi.fn();
