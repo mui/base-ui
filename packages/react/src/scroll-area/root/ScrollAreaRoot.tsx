@@ -23,6 +23,7 @@ const DEFAULT_HIDDEN_STATE = { x: true, y: true, corner: true };
 export type HiddenState = typeof DEFAULT_HIDDEN_STATE;
 export type OverflowEdges = typeof DEFAULT_OVERFLOW_EDGES;
 export type Size = typeof DEFAULT_SIZE;
+export type Coords = typeof DEFAULT_COORDS;
 
 /**
  * Groups all parts of the scroll area.

@@ -143,8 +143,12 @@ export const ScrollAreaViewport = React.forwardRef(function ScrollAreaViewport(
     // Once sized, the layout will already account for it.
     const cornerNotYetSized = cornerSize.width === 0 && cornerSize.height === 0;
 
+    // Read both offsets before the first call writes its thumb styles; reading one afterwards
+    // would force a style recalculation on every scroll event.
+    const { scrollTop, scrollLeft } = viewportEl;
+
     const [thumbHeight, scrollTopFromStart, scrollTopFromEnd] = computeAxis(
-      viewportEl,
+      scrollTop,
       viewportHeight,
       contentHeight,
       scrollbarYEl,
@@ -155,7 +159,7 @@ export const ScrollAreaViewport = React.forwardRef(function ScrollAreaViewport(
       cornerNotYetSized ? nextCornerHeight : 0,
     );
     const [thumbWidth, scrollLeftFromStart, scrollLeftFromEnd] = computeAxis(
-      viewportEl,
+      scrollLeft,
       viewportWidth,
       contentWidth,
       scrollbarXEl,
@@ -381,7 +385,7 @@ function pickState<T extends object>(prev: T, next: T): T {
  * distances from the start and end edges, which are 0 while the axis is hidden.
  */
 function computeAxis(
-  viewportEl: HTMLElement,
+  scroll: number,
   viewportSize: number,
   contentSize: number,
   scrollbarEl: HTMLElement | null,
@@ -392,7 +396,6 @@ function computeAxis(
   cornerOffset: number,
 ): [thumbSize: number, scrollFromStart: number, scrollFromEnd: number] {
   const axis = vertical ? 'y' : 'x';
-  const scroll = vertical ? viewportEl.scrollTop : viewportEl.scrollLeft;
   const trackSize = (vertical ? scrollbarEl?.offsetHeight : scrollbarEl?.offsetWidth) || 0;
   const ratio = viewportSize / contentSize;
   const maxScroll = Math.max(0, contentSize - viewportSize);
