@@ -835,7 +835,27 @@ describe('<Listbox.Root />', () => {
       const focusSpy = vi.spyOn(itemB, 'focus');
       fireEvent.mouseMove(itemB);
 
-      expect(focusSpy).toHaveBeenCalledWith({ preventScroll: true });
+      expect(focusSpy).toHaveBeenCalledWith({ preventScroll: true, focusVisible: false });
+    });
+
+    it.skipIf(isJSDOM)('does not show a focus ring on the hovered item', async () => {
+      await render(
+        <Listbox.Root>
+          <Listbox.List>
+            <Listbox.Item value="a">a</Listbox.Item>
+            <Listbox.Item value="b">b</Listbox.Item>
+          </Listbox.List>
+        </Listbox.Root>,
+      );
+      const itemA = screen.getByRole('option', { name: 'a' });
+      const itemB = screen.getByRole('option', { name: 'b' });
+      await act(async () => itemA.focus({ focusVisible: true }));
+      expect(itemA.matches(':focus-visible')).toBe(true);
+
+      fireEvent.mouseMove(itemB);
+
+      expect(itemB).toHaveFocus();
+      expect(itemB.matches(':focus-visible')).toBe(false);
     });
 
     function renderListWithOutsideButton(highlightItemOnHover?: boolean) {

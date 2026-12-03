@@ -250,8 +250,9 @@ export const ListboxItem = React.memo(
           contains(store.state.listElement, focusedElement)
         ) {
           store.highlightItem(index, event.nativeEvent);
-          // The pointer is already over the item, so the list doesn't scroll to it.
-          element.focus({ preventScroll: true });
+          // The pointer is already over the item, so the list doesn't scroll to it. Focus moved by
+          // the pointer doesn't show a focus ring, even after the keyboard was used.
+          element.focus({ preventScroll: true, focusVisible: false });
         } else {
           store.hoverItem(index, event.nativeEvent);
         }
@@ -285,7 +286,7 @@ export const ListboxItem = React.memo(
           (event.shiftKey || event.ctrlKey || event.metaKey)
         ) {
           event.preventDefault();
-          itemRef.current?.focus({ preventScroll: true });
+          itemRef.current?.focus({ preventScroll: true, focusVisible: false });
         }
       },
       onClick(event) {
