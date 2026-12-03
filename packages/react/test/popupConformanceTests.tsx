@@ -23,6 +23,7 @@ export function popupConformanceTests(config: PopupTestConfig) {
   const {
     createComponent,
     triggerMouseAction,
+    hoverTriggerProps,
     render,
     expectedPopupRole,
     expectedAriaHasPopupValue = expectedPopupRole,
@@ -517,6 +518,31 @@ export function popupConformanceTests(config: PopupTestConfig) {
       );
     });
 
+    if (triggerMouseAction === 'hover' || hoverTriggerProps) {
+      describe('hover', () => {
+        it('opens on hover after the trigger renders a new element', async () => {
+          const trigger = { ...hoverTriggerProps, delay: 0 };
+          const { rerender } = await render(prepareComponent({ trigger }));
+          const initialTrigger = getTrigger();
+
+          // A new key makes React replace the trigger's DOM node.
+          await rerender(
+            prepareComponent({
+              trigger: { ...trigger, render: <button type="button" key="new-element" /> },
+            }),
+          );
+          const newTrigger = getTrigger();
+          expect(newTrigger).not.toBe(initialTrigger);
+          expect(getPopup()).toBe(null);
+
+          enterWithMouse(newTrigger);
+          await flushMicrotasks();
+
+          expect(getPopup()).not.toBe(null);
+        });
+      });
+    }
+
     if (expectedPopupRole || triggerMouseAction === 'click') {
       describe('ARIA attributes', () => {
         if (expectedPopupRole) {
@@ -871,6 +897,11 @@ export interface PopupTestConfig {
    */
   triggerMouseAction: 'click' | 'hover';
   /**
+   * Trigger props that make a click trigger also open the popup on hover, such as
+   * `{ openOnHover: true }`. Runs the hover tests for that trigger.
+   */
+  hoverTriggerProps?: TriggerProps;
+  /**
    * Render function returned from `createRenderer`.
    */
   render: ReturnType<typeof createRenderer>['render'];
@@ -919,6 +950,8 @@ interface RootProps {
 interface TriggerProps {
   'data-testid'?: string;
   delay?: number;
+  openOnHover?: boolean;
+  render?: React.ReactElement;
 }
 
 interface PopupProps {
