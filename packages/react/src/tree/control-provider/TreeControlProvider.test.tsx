@@ -1641,42 +1641,54 @@ describe('<Tree.ControlProvider />', () => {
         },
       );
 
+      /** Rows whose control opens a popup portaled at the end of the page, after the tree. */
+      function PortalTree() {
+        const [openItemId, setOpenItemId] = React.useState<string | null>(null);
+        return (
+          <React.Fragment>
+            <button type="button">Before</button>
+            <Tree.ControlProvider>
+              <Tree.Root items={FLAT_ITEMS}>
+                <Tree.List aria-label="Files">
+                  {(item: Item) => (
+                    <Tree.Item itemId={item.id} data-testid={`row-${item.id}`}>
+                      <Tree.Summary>{item.label}</Tree.Summary>
+                      <Tree.Control>
+                        <button type="button" onClick={() => setOpenItemId(item.id)}>
+                          Open {item.label}
+                        </button>
+                      </Tree.Control>
+                      <Tree.Control>
+                        {/* Opens the popup without taking focus. */}
+                        <button
+                          type="button"
+                          onMouseDown={(event) => event.preventDefault()}
+                          onClick={() => setOpenItemId(item.id)}
+                        >
+                          Peek {item.label}
+                        </button>
+                        {openItemId === item.id
+                          ? ReactDOM.createPortal(
+                              <div>
+                                <input aria-label="First field" />
+                                <input aria-label="Second field" />
+                              </div>,
+                              document.body,
+                            )
+                          : null}
+                      </Tree.Control>
+                    </Tree.Item>
+                  )}
+                </Tree.List>
+              </Tree.Root>
+            </Tree.ControlProvider>
+          </React.Fragment>
+        );
+      }
+
       it.skipIf(isJSDOM)(
         'moves Shift+Tab from a popup portaled after the tree back into the tree',
         async () => {
-          function PortalTree() {
-            const [open, setOpen] = React.useState(false);
-            return (
-              <React.Fragment>
-                <button type="button">Before</button>
-                <Tree.ControlProvider>
-                  <Tree.Root items={FLAT_ITEMS}>
-                    <Tree.List aria-label="Files">
-                      {(item: Item) => (
-                        <Tree.Item itemId={item.id} data-testid={`row-${item.id}`}>
-                          <Tree.Summary>{item.label}</Tree.Summary>
-                          <Tree.Control>
-                            <button type="button" onClick={() => setOpen(true)}>
-                              Open {item.label}
-                            </button>
-                            {open && item.id === 'documents'
-                              ? ReactDOM.createPortal(
-                                  <div>
-                                    <input aria-label="First field" />
-                                    <input aria-label="Second field" />
-                                  </div>,
-                                  document.body,
-                                )
-                              : null}
-                          </Tree.Control>
-                        </Tree.Item>
-                      )}
-                    </Tree.List>
-                  </Tree.Root>
-                </Tree.ControlProvider>
-              </React.Fragment>
-            );
-          }
           const { user } = await render(<PortalTree />);
           await user.click(screen.getByRole('button', { name: 'Open Documents' }));
           const first = screen.getByRole('textbox', { name: 'First field' });
@@ -1687,6 +1699,24 @@ describe('<Tree.ControlProvider />', () => {
 
           await waitFor(() => {
             expect(screen.getByTestId('row-documents')).toHaveFocus();
+          });
+        },
+      );
+
+      it.skipIf(isJSDOM)(
+        'moves Shift+Tab from a popup portaled after the tree to the row that opened it',
+        async () => {
+          const { user } = await render(<PortalTree />);
+          act(() => screen.getByTestId('row-documents').focus());
+          await user.click(screen.getByRole('button', { name: 'Peek Music' }));
+          expect(screen.getByTestId('row-documents')).toHaveAttribute('tabindex', '0');
+          const first = screen.getByRole('textbox', { name: 'First field' });
+          act(() => first.focus());
+
+          await browserTab(true);
+
+          await waitFor(() => {
+            expect(screen.getByTestId('row-music')).toHaveFocus();
           });
         },
       );

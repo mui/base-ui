@@ -787,7 +787,11 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
       this.focusPast(before, root);
       return;
     }
-    if (!this.store.interaction.focusTabStop() && root.tabIndex >= 0) {
+    // Focus coming back from a popup returns to the row that opened it.
+    const popupItemId = popupTab?.itemId;
+    if (popupItemId != null && selectors.isItemFocusTarget(this.store.state, popupItemId)) {
+      this.store.interaction.focusItem(popupItemId);
+    } else if (!this.store.interaction.focusTabStop() && root.tabIndex >= 0) {
       // The list is the tab stop while no row can take focus, such as in an empty tree.
       root.focus({ preventScroll: true });
     }
