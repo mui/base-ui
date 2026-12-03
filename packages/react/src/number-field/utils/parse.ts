@@ -9,8 +9,8 @@ const HAN_NUMERALS = '零〇一二三四五六七八九';
 // all three systems.
 const NON_ASCII_DIGIT_RE = /[٠-٩۰-۹０-９]/;
 
-export const PERCENTAGES = ['%', '٪', '％', '﹪'];
-export const PERMILLE = ['‰', '؉'];
+export const PERCENTAGES = '%٪％﹪';
+export const PERMILLE = '‰؉';
 
 // Fullwidth punctuation common in CJK inputs
 export const FULLWIDTH_DECIMAL = '．'; // U+FF0E
@@ -45,8 +45,8 @@ export const SPACE_SEPARATOR_RE = /\p{Zs}/u;
 // rather than rejecting the typed string. Non-global so it's safe for repeated `.test(char)`.
 export const FORMAT_CONTROL_DETECT_RE = /\p{Cf}/u;
 const FORMAT_CONTROL_GLOBAL_RE = /\p{Cf}/gu;
-export const PLUS_SIGNS_WITH_ASCII = ['+', '＋', '﹢'];
-export const MINUS_SIGNS_WITH_ASCII = ['-', '−', '－', '‒', '–', '—', '﹣'];
+export const PLUS_SIGNS_WITH_ASCII = '+＋﹢';
+export const MINUS_SIGNS_WITH_ASCII = '-−－‒–—﹣';
 
 function shiftDecimal(value: number, exponentDelta: number) {
   const [coefficient, exponent = '0'] = String(value).split('e');
@@ -58,68 +58,58 @@ export const ANY_PLUS_RE = /[+＋﹢]/gu;
 export const ANY_MINUS_DETECT_RE = /[-−－‒–—﹣]/;
 export const ANY_PLUS_DETECT_RE = /[+＋﹢]/;
 
-// Representative values with a grouping separator and a fractional part, so that the formatter
-// emits every locale-specific part (group, decimal, currency, unit, literal, exponent, …). Shared
-// so the locale-detail and allowed-character derivations enumerate the same parts. Some locales
-// only group from 6 digits (`11111.1` but `123,456.7` in ee), while compact notation abbreviates
-// 7 digits but can still group 5 (`1,1 Mio.` but `11.111` in de), so both sizes are needed.
-const SAMPLE_FORMAT_NUMBERS = [1111111.1, 11111.1];
+// The first two samples expose separators. Some locales only group from six digits (`ee`),
+// while compact notation can still group five digits even when it abbreviates seven (`de`).
+// The remaining samples cover plural forms of currency and unit labels, including ones for
+// 7–10 (`7 n-acra` in ga) and for the last fraction digit (`1,01 euro` but `1,02 eura` in bs).
+const FORMAT_NUMBERS = [
+  1111111.1, 11111.1, 0, 1, 2, 3, 5, 6, 7, 11, 21, 100, 0.02, 1.01, 1.5, 1.49, 1e6,
+];
 
-// Labels change with the plural form (`1 foot` but `2 feet`, `1 день`, `2 дня` and `5 дней`), so
-// these values cover each form, including ones for 7–10 (`7 n-acra` in ga) and for the last
-// fraction digit (`1,01 euro` but `1,02 eura` in bs).
-const PLURAL_FORM_NUMBERS = [0, 1, 2, 3, 5, 6, 7, 11, 21, 100, 0.02, 1.01, 1.5, 1.49, 1e6];
-
-function formatPartsOf(
-  values: number[],
-  locale?: Intl.LocalesArgument,
-  options?: Intl.NumberFormatOptions,
+export function forEachFormatPart(
+  locale: Intl.LocalesArgument,
+  options: Intl.NumberFormatOptions | undefined,
+  includePlurals: boolean,
+  callback: (part: Intl.NumberFormatPart) => void,
 ) {
   const formatter = getFormatter(locale, options);
-  return values.flatMap((value) => formatter.formatToParts(value));
-}
-
-/**
- * Returns the `Intl.NumberFormat` parts of representative numbers, which surface every
- * non-numeric symbol a given locale/format renders.
- */
-export function getFormatParts(locale?: Intl.LocalesArgument, options?: Intl.NumberFormatOptions) {
-  return formatPartsOf(SAMPLE_FORMAT_NUMBERS, locale, options);
-}
-
-/**
- * Returns the parts of the representative numbers and of every plural form, so each currency and
- * unit label the format can render is included.
- */
-export function getAllFormatParts(
-  locale?: Intl.LocalesArgument,
-  options?: Intl.NumberFormatOptions,
-) {
-  return formatPartsOf([...SAMPLE_FORMAT_NUMBERS, ...PLURAL_FORM_NUMBERS], locale, options);
+  const count = includePlurals ? FORMAT_NUMBERS.length : 2;
+  for (let i = 0; i < count; i += 1) {
+    formatter.formatToParts(FORMAT_NUMBERS[i]).forEach(callback);
+  }
 }
 
 export function getNumberLocaleDetails(
   locale?: Intl.LocalesArgument,
   options?: Intl.NumberFormatOptions,
+  collectLabels = false,
 ) {
-  const parts = getFormatParts(locale, options);
   const result: Partial<Record<Intl.NumberFormatPartTypes, string | undefined>> = {};
-
-  parts.forEach((part) => {
+  const labels: string[] = [];
+  const style = options?.style;
+  const includeLabels = collectLabels && (style === 'currency' || style === 'unit');
+  forEachFormatPart(locale, options, includeLabels, (part) => {
     result[part.type] = part.value;
+    if (includeLabels && part.type === style) {
+      labels.push(part.value.replace(FORMAT_CONTROL_GLOBAL_RE, ''));
+    }
   });
 
   // The formatting options may omit the decimal separator (e.g. integer formats), so resolve it
   // separately. This overrides any options-derived decimal too, which is safe because the separator
   // doesn't depend on the format style.
-  return { ...result, decimal: getDecimalSeparator(locale, options?.numberingSystem) };
+  return { ...result, labels, decimal: getDecimalSeparator(locale, options?.numberingSystem) };
+}
+
+function getDigitFormatter(locale?: Intl.LocalesArgument, numberingSystem?: string) {
+  return getFormatter(locale, { numberingSystem, useGrouping: false });
 }
 
 // The decimal separator depends on the locale and its numbering system (ur uses `.` with Latin
 // digits but `،` with Arabic ones). Every formatter renders one for 0.1.
-function getDecimalSeparator(locale?: Intl.LocalesArgument, numberingSystem?: string) {
+export function getDecimalSeparator(locale?: Intl.LocalesArgument, numberingSystem?: string) {
   return (
-    getFormatter(locale, { numberingSystem, useGrouping: false })
+    getDigitFormatter(locale, numberingSystem)
       .formatToParts(0.1)
       .find((part) => part.type === 'decimal')?.value ?? '.'
   );
@@ -128,10 +118,7 @@ function getDecimalSeparator(locale?: Intl.LocalesArgument, numberingSystem?: st
 // The digits 0–9 of the formatter's numbering system, such as `০`–`৯` for bn-BD.
 export function getLocaleDigits(locale?: Intl.LocalesArgument, options?: Intl.NumberFormatOptions) {
   return Array.from(
-    getFormatter(locale, {
-      numberingSystem: options?.numberingSystem,
-      useGrouping: false,
-    }).format(9876543210),
+    getDigitFormatter(locale, options?.numberingSystem).format(9876543210),
   ).reverse();
 }
 
@@ -153,7 +140,11 @@ export function parseNumber(
     }
   }
 
-  const { group, decimal, exponentSeparator } = getNumberLocaleDetails(computedLocale, options);
+  const { group, decimal, exponentSeparator, labels } = getNumberLocaleDetails(
+    computedLocale,
+    options,
+    true,
+  );
   const localeDigits = getLocaleDigits(computedLocale, options);
 
   // Normalize unicode minus/plus to ASCII, handle leading/trailing signs
@@ -174,10 +165,8 @@ export function parseNumber(
 
   // Remove the formatter's own labels while they still match exactly, so a `.` inside a label
   // (`st. C`) can't be read as a separator.
-  getAllFormatParts(computedLocale, options)
-    .filter((part) => part.type === 'currency' || part.type === 'unit')
-    .map((part) => part.value.replace(FORMAT_CONTROL_GLOBAL_RE, ''))
-    // Longest first, so a short label (`g`) can't cut into a longer one (`grame` in ak)
+  // Longest first, so a short label (`g`) can't cut into a longer one (`grame` in ak)
+  labels
     .sort((a, b) => b.length - a.length)
     .forEach((label) => {
       input = input.replaceAll(label, '');
