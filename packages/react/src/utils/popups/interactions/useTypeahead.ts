@@ -14,7 +14,8 @@ export interface UseTypeaheadProps {
    */
   getLabel: (index: number) => string | null;
   /**
-   * Returns how many items there are.
+   * Returns how many items there are. Each scan calls it before `getLabel`, so it can
+   * refresh the list that `getLabel` reads.
    */
   getCount: () => number;
   /**
