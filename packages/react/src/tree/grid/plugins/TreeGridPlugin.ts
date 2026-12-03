@@ -121,8 +121,14 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
   /** Whether the grid itself moves focus to a guard, which the guard then leaves to the browser. */
   private passingGuard = false;
 
-  /** A Tab pressed in a popup opened from a row, until the browser moved focus for it. */
-  private popupTab: { backward: boolean } | null = null;
+  /**
+   * A Tab pressed in a popup opened from a row, until the browser moved focus for it, and the
+   * row whose popup it is, when known.
+   */
+  private popupTab: { backward: boolean; itemId: TreeItemId | null } | null = null;
+
+  /** A keydown from a popup, and the row that rendered the popup, which it bubbled through. */
+  private popupKeyDown: { event: Event; itemId: TreeItemId } | null = null;
 
   constructor(store: TreeStore<TreeMultiple | undefined, TItem>) {
     this.store = store;
@@ -377,8 +383,9 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
     if (tab == null || root == null) {
       return false;
     }
-    // The popup belongs to the row with the tab stop, which focus left for it.
-    const itemId = selectors.tabbableItemId(this.store.state);
+    // The popup belongs to the row that rendered it, or else to the row with the tab stop,
+    // which focus left for it.
+    const itemId = tab.itemId ?? selectors.tabbableItemId(this.store.state);
     const row = itemId == null ? null : this.store.items.getItemDOMElement(itemId);
     if (row != null && contains(row, target)) {
       return false;
@@ -687,6 +694,11 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
 
   public readonly afterGuardRef: React.RefObject<HTMLElement | null> = { current: null };
 
+  /** Called as a keydown from a popup bubbles through the row that rendered the popup. */
+  public handlePopupKeyDown(event: Event, itemId: TreeItemId) {
+    this.popupKeyDown = { event, itemId };
+  }
+
   /** Moves Tab and Shift+Tab pressed in the grid. Returns whether it handled the key. */
   public handleTabKeyDown(event: React.KeyboardEvent, target: Element): boolean {
     if (
@@ -707,7 +719,12 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
     // A popup opened from a row keeps its own tab order, but the focus it moves to another
     // row goes past the grid (see `passFocusFromPopup`).
     if (!contains(event.currentTarget, target)) {
-      this.popupTab = { backward };
+      const popupKeyDown = this.popupKeyDown;
+      this.popupKeyDown = null;
+      this.popupTab = {
+        backward,
+        itemId: popupKeyDown?.event === event.nativeEvent ? popupKeyDown.itemId : null,
+      };
       this.store.timeoutManager.start('grid-popup-tab', 0, () => {
         this.popupTab = null;
       });
@@ -762,9 +779,11 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
       return;
     }
     const before = event.currentTarget === this.beforeGuardRef.current;
-    // A popup that closes as Tab leaves it can drop focus before it moves it here.
-    if (contains(root, event.relatedTarget as Element | null) || this.popupTab != null) {
-      this.popupTab = null;
+    const popupTab = this.popupTab;
+    this.popupTab = null;
+    // A popup that closes as Tab leaves it can drop focus before it moves it here. Focus
+    // Tab moves the other way enters the tree, such as Shift+Tab from a popup after it.
+    if (contains(root, event.relatedTarget as Element | null) || popupTab?.backward === before) {
       this.focusPast(before, root);
       return;
     }

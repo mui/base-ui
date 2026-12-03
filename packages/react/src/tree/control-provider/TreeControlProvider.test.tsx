@@ -8,6 +8,7 @@ import { Combobox } from '../../combobox';
 import { Dialog } from '../../dialog';
 import { DirectionProvider } from '../../direction-provider';
 import { Menu } from '../../menu';
+import { Popover } from '../../popover';
 import { Select } from '../../select';
 import { Switch } from '../../switch';
 import { Tree } from '..';
@@ -1588,6 +1589,104 @@ describe('<Tree.ControlProvider />', () => {
 
           await waitFor(() => {
             expect(screen.getByTestId('next-documents')).toHaveFocus();
+          });
+        },
+      );
+
+      /** Presses Tab or Shift+Tab, and lets the browser move focus itself. */
+      async function browserTab(shift = false) {
+        const { userEvent: browserUser } = await import('vitest/browser');
+        await act(async () => {
+          await browserUser.keyboard(shift ? '{Shift>}{Tab}{/Shift}' : '{Tab}');
+        });
+      }
+
+      it.skipIf(isJSDOM)(
+        'moves Tab from a popup of a row without the tab stop to the next control of that row',
+        async () => {
+          const { user } = await render(
+            <PopupTree
+              nextControl
+              renderPopup={(itemId) => (
+                <Popover.Root>
+                  {/* Opens the popover without taking focus. */}
+                  <Popover.Trigger
+                    data-testid={`trigger-${itemId}`}
+                    onMouseDown={(event) => event.preventDefault()}
+                  >
+                    Note
+                  </Popover.Trigger>
+                  <Popover.Portal>
+                    <Popover.Positioner>
+                      <Popover.Popup>
+                        <input aria-label={`Note of ${itemId}`} />
+                      </Popover.Popup>
+                    </Popover.Positioner>
+                  </Popover.Portal>
+                </Popover.Root>
+              )}
+            />,
+          );
+          act(() => screen.getByTestId('row-documents').focus());
+
+          await user.click(screen.getByTestId('trigger-music'));
+          const input = await screen.findByRole('textbox', { name: 'Note of music' });
+          act(() => input.focus());
+          expect(screen.getByTestId('row-documents')).toHaveAttribute('tabindex', '0');
+          await browserTab();
+
+          await waitFor(() => {
+            expect(screen.getByTestId('next-music')).toHaveFocus();
+          });
+        },
+      );
+
+      it.skipIf(isJSDOM)(
+        'moves Shift+Tab from a popup portaled after the tree back into the tree',
+        async () => {
+          function PortalTree() {
+            const [open, setOpen] = React.useState(false);
+            return (
+              <React.Fragment>
+                <button type="button">Before</button>
+                <Tree.ControlProvider>
+                  <Tree.Root items={FLAT_ITEMS}>
+                    <Tree.List aria-label="Files">
+                      {(item: Item) => (
+                        <Tree.Item itemId={item.id} data-testid={`row-${item.id}`}>
+                          <Tree.Summary>{item.label}</Tree.Summary>
+                          <Tree.Control>
+                            <button type="button" onClick={() => setOpen(true)}>
+                              Open {item.label}
+                            </button>
+                            {open && item.id === 'documents'
+                              ? ReactDOM.createPortal(
+                                  <div>
+                                    <input aria-label="First field" />
+                                    <input aria-label="Second field" />
+                                  </div>,
+                                  document.body,
+                                )
+                              : null}
+                          </Tree.Control>
+                        </Tree.Item>
+                      )}
+                    </Tree.List>
+                  </Tree.Root>
+                </Tree.ControlProvider>
+              </React.Fragment>
+            );
+          }
+          const { user } = await render(<PortalTree />);
+          await user.click(screen.getByRole('button', { name: 'Open Documents' }));
+          const first = screen.getByRole('textbox', { name: 'First field' });
+          act(() => first.focus());
+          expect(first).toHaveFocus();
+
+          await browserTab(true);
+
+          await waitFor(() => {
+            expect(screen.getByTestId('row-documents')).toHaveFocus();
           });
         },
       );

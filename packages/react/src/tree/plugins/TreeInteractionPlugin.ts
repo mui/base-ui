@@ -1403,7 +1403,19 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     }
   };
 
+  /**
+   * Tells the grid which row rendered a popup whose keys bubble through it, as React events
+   * do through portals, so Tab in it moves on from that row.
+   */
+  private readonly handleItemKeyDown = (event: React.KeyboardEvent) => {
+    const itemId = this.getItemIdFromEvent(event);
+    if (itemId != null && this.store.grid != null && this.isEventFromOutsideItem(event)) {
+      this.store.grid.handlePopupKeyDown(event.nativeEvent, itemId);
+    }
+  };
+
   public readonly itemEventHandlers = {
+    onKeyDown: this.handleItemKeyDown,
     onMouseDown: this.handleItemMouseDown,
     onPointerDown: this.handleItemPointerDown,
     onClick: this.handleItemClick,
