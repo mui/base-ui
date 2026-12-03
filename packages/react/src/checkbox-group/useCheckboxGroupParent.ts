@@ -10,9 +10,38 @@ function hasSameValues(a: readonly string[], b: readonly string[]) {
   return a.length === b.length && a.every((v) => b.includes(v));
 }
 
-// The last change, unless `value` was set from outside since.
+// The last change, unless `value` was set from outside since: it is neither what the handler
+// stored for that change nor its proposal, which may still land.
 function getLastChange(lastChange: LastChange | null, value: string[]) {
-  return lastChange && hasSameValues(value, lastChange.values[0]) ? lastChange : null;
+  return lastChange?.stored &&
+    (hasSameValues(value, lastChange.stored) || hasSameValues(value, lastChange.proposed))
+    ? lastChange
+    : null;
+}
+
+/**
+ * The value a parent click leads to. Disabled children keep their state, and the enabled ones
+ * cycle from the last proposal: all on -> all off -> mixed selection -> all on.
+ */
+function getNextParentValue(
+  allValues: readonly string[],
+  value: readonly string[],
+  proposed: readonly string[],
+  mixed: readonly string[],
+  disabledStates: Map<string, boolean>,
+) {
+  const isProposed = (v: string) => proposed.includes(v);
+  const isMixed = (v: string) => mixed.includes(v);
+  const enabled = allValues.filter((v) => !disabledStates.get(v));
+
+  let isNextChecked = (_: string) => true;
+  if (enabled.every(isProposed)) {
+    isNextChecked = () => false;
+  } else if (!enabled.some(isProposed) && enabled.some(isMixed)) {
+    isNextChecked = isMixed;
+  }
+
+  return allValues.filter((v) => (disabledStates.get(v) ? value.includes(v) : isNextChecked(v)));
 }
 
 export function useCheckboxGroupParent(
@@ -21,8 +50,7 @@ export function useCheckboxGroupParent(
   const { allValues = EMPTY_ARRAY, value, onValueChange } = params;
 
   // The last proposed value and the mixed selection the parent returns to, which the cycle
-  // advances from. `values` holds the last value stored, then the proposals that haven't landed
-  // yet, so a `value` that doesn't match the first was set from outside.
+  // advances from.
   const lastChangeRef = React.useRef<LastChange | null>(null);
   const [changeCommit, forceRender] = React.useState({});
   const disabledStatesRef = React.useRef(new Map<string, boolean>());
@@ -39,17 +67,9 @@ export function useCheckboxGroupParent(
 
   useIsoLayoutEffect(() => {
     const lastChange = lastChangeRef.current;
-    if (!lastChange) {
-      return;
+    if (lastChange) {
+      lastChange.stored ??= value;
     }
-    const index = lastChange.values.findIndex((v) => hasSameValues(value, v));
-    if (index !== -1) {
-      lastChange.values = lastChange.values.slice(index);
-    } else if (lastChange.pending) {
-      // Stored in the commit the change renders in, but transformed by the handler.
-      lastChange.values = [value];
-    }
-    lastChange.pending = false;
   }, [value, changeCommit]);
 
   const changeValue = useStableCallback(
@@ -61,13 +81,9 @@ export function useCheckboxGroupParent(
       onValueChange?.(nextValue, eventDetails);
 
       if (!eventDetails.isCanceled) {
-        lastChangeRef.current = {
-          proposed: nextValue,
-          mixed,
-          values: [...(getLastChange(lastChangeRef.current, value)?.values ?? [value]), nextValue],
-          pending: true,
-        };
-        // Commits even when the handler ignores the change, so a later `value` isn't taken as it.
+        lastChangeRef.current = { proposed: nextValue, mixed };
+        // Commits even when the handler ignores the change, so a later `value` isn't read back
+        // as what it stored.
         forceRender({});
       }
     },
@@ -99,30 +115,23 @@ export function useCheckboxGroupParent(
         allValues.flatMap((v) => childIdsState.registry.get(v) ?? EMPTY_ARRAY).join(' ') ||
         undefined,
       onCheckedChange(_, eventDetails) {
-        const disabledStates = disabledStatesRef.current;
-        // Disabled children keep their current state.
-        const none = allValues.filter((v) => disabledStates.get(v) && value.includes(v));
-        const all = allValues.filter((v) => !disabledStates.get(v) || value.includes(v));
-
         // Restart the cycle from a value set from outside, or from a partial selection only the
         // parent's `indeterminate` prop knows about, as with a nested group.
         const lastChange =
           indeterminateProp && !indeterminate ? null : getLastChange(lastChangeRef.current, value);
-        const proposed = lastChange?.proposed ?? value;
         const mixed = lastChange?.mixed ?? value;
 
-        let nextValue = all;
-        if (hasSameValues(proposed, all)) {
-          nextValue = none;
-        } else if (
-          hasSameValues(proposed, none) &&
-          mixed.length > none.length &&
-          mixed.length < all.length
-        ) {
-          nextValue = mixed;
-        }
-
-        changeValue(nextValue, mixed, eventDetails);
+        changeValue(
+          getNextParentValue(
+            allValues,
+            value,
+            lastChange?.proposed ?? value,
+            mixed,
+            disabledStatesRef.current,
+          ),
+          mixed,
+          eventDetails,
+        );
       },
     }),
     [allValues, changeValue, checked, childIdsState, indeterminate, value],
@@ -159,8 +168,8 @@ export function useCheckboxGroupParent(
 interface LastChange {
   proposed: string[];
   mixed: string[];
-  values: string[][];
-  pending: boolean;
+  // The value in the commit the change rendered in, which the handler may have transformed.
+  stored?: string[] | undefined;
 }
 
 export interface UseCheckboxGroupParentParameters {

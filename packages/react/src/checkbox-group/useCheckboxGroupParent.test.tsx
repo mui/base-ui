@@ -545,6 +545,65 @@ describe('useCheckboxGroupParent', () => {
     );
   }
 
+  describe('child disabled after the parent was clicked', () => {
+    function App(props: { initialValue: string[]; disabledValue?: string }) {
+      const [value, setValue] = React.useState(props.initialValue);
+      return (
+        <CheckboxGroup value={value} onValueChange={setValue} allValues={allValues}>
+          <Checkbox.Root parent data-testid="parent" />
+          {allValues.map((v) => (
+            <Checkbox.Root key={v} value={v} disabled={v === props.disabledValue} data-testid={v} />
+          ))}
+        </CheckboxGroup>
+      );
+    }
+
+    it('keeps it checked when it was disabled after checking all', async () => {
+      const { rerender } = await render(<App initialValue={[]} />);
+
+      const parent = screen.getByTestId('parent');
+
+      fireEvent.click(parent);
+      expect(getCheckedValues()).toEqual(allValues);
+
+      await rerender(<App initialValue={[]} disabledValue="a" />);
+      fireEvent.click(parent);
+
+      expect(getCheckedValues()).toEqual(['a']);
+    });
+
+    it('keeps it unchecked when it was disabled after unchecking all', async () => {
+      const { rerender } = await render(<App initialValue={['a']} />);
+
+      const parent = screen.getByTestId('parent');
+
+      fireEvent.click(parent);
+      fireEvent.click(parent);
+      expect(getCheckedValues()).toEqual([]);
+
+      await rerender(<App initialValue={['a']} disabledValue="a" />);
+      fireEvent.click(parent);
+
+      expect(getCheckedValues()).toEqual(['b', 'c']);
+    });
+
+    it('returns to the mixed value around it', async () => {
+      const { rerender } = await render(<App initialValue={['a']} />);
+
+      const parent = screen.getByTestId('parent');
+
+      fireEvent.click(parent);
+      expect(getCheckedValues()).toEqual(allValues);
+
+      await rerender(<App initialValue={['a']} disabledValue="b" />);
+      fireEvent.click(parent);
+      expect(getCheckedValues()).toEqual(['b']);
+
+      fireEvent.click(parent);
+      expect(getCheckedValues()).toEqual(['a', 'b']);
+    });
+  });
+
   it('checks every child once a child is enabled after checking all from an empty group', async () => {
     function App() {
       const [value, setValue] = React.useState<string[]>([]);
