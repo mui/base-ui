@@ -59,7 +59,7 @@ export const Toggle = React.forwardRef(function Toggle<Value extends string>(
 
   const [pressed, setPressedState] = useControlled({
     controlled: groupContext
-      ? value !== undefined && groupContext.value.includes(value)
+      ? value !== undefined && groupContext.value?.includes(value)
       : pressedProp,
     default: defaultPressed,
     name: 'Toggle',
