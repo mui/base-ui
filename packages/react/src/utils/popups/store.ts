@@ -248,8 +248,7 @@ export const popupStoreSelectors = {
   /**
    * Whether the popup is open and was activated by a trigger with the given ID.
    */
-  isOpenedByTrigger: (state: S, triggerId: string | undefined) =>
-    triggerOwnsOpenPopup(state, triggerId),
+  isOpenedByTrigger: triggerOwnsOpenPopup,
   /**
    * Whether the popup is mounted and was activated by a trigger with the given ID.
    */
