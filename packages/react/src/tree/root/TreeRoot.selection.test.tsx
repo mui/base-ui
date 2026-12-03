@@ -71,9 +71,9 @@ describeTree('TreeRoot - Selection', ({ render }) => {
       expect(view.isItemSelected('1')).toBe(true);
     });
 
-    it.each(['click', 'keyboard'])(
-      'shrinks a controlled Shift-%s range after acceptance',
-      async (interaction) => {
+    it.each([{ name: 'click' }, { name: 'keyboard' }])(
+      'shrinks a controlled Shift-$name range after acceptance',
+      async ({ name: interaction }) => {
         const onSelectedItemsChange = vi.fn();
         const view = await render({
           multiple: 'opt-in',
@@ -410,6 +410,101 @@ describeTree('TreeRoot - Selection', ({ render }) => {
       expect(view.getItemCheckbox('p')).toHaveAttribute('data-checked');
     });
 
+    it.each([
+      {
+        name: 'checks a child added to a parent checked through its children',
+        defaultSelectedItems: ['c1', 'c2'],
+        expected: ['c1', 'c2', 'c3', 'p'],
+      },
+      {
+        name: 'leaves a child added to a partially checked parent unchecked',
+        defaultSelectedItems: ['c1'],
+        expected: ['c1'],
+      },
+    ])('$name', async ({ defaultSelectedItems, expected }) => {
+      const view = await render({
+        items: [{ id: 'p', children: [{ id: 'c1' }, { id: 'c2' }] }],
+        multiple: true,
+        checkboxSelection: true,
+        defaultExpandedItems: ['p'],
+        defaultSelectedItems,
+      });
+
+      await act(async () => {
+        await view.actionsRef.current!.applyTransaction((transaction) =>
+          transaction.add({ id: 'c3', label: 'c3' }, { parentId: 'p', index: 2 }),
+        );
+      });
+
+      expect([...view.actionsRef.current!.getSelectedItemIds()]).toEqual(expected);
+    });
+
+    it('checks a child added to a checked parent while the tree is disabled', async () => {
+      const view = await render({
+        items: [{ id: 'p', children: [{ id: 'c1' }] }],
+        multiple: true,
+        checkboxSelection: true,
+        defaultExpandedItems: ['p'],
+        defaultSelectedItems: ['p', 'c1'],
+        disabled: true,
+      });
+
+      await act(async () => {
+        await view.actionsRef.current!.applyTransaction((transaction) =>
+          transaction.add({ id: 'c2', label: 'c2' }, { parentId: 'p', index: 1 }),
+        );
+      });
+
+      expect([...view.actionsRef.current!.getSelectedItemIds()]).toEqual(['p', 'c1', 'c2']);
+    });
+
+    it('checks a parent without the removed children before a controlled parent applies their removal', async () => {
+      const onSelectedItemsChange = vi.fn();
+      const view = await render({
+        items: [{ id: 'p', children: [{ id: 'c1' }, { id: 'c2' }, { id: 'c3' }] }],
+        multiple: true,
+        checkboxSelection: true,
+        defaultExpandedItems: ['p'],
+        selectedItems: ['c1', 'c2'],
+        onSelectedItemsChange,
+      });
+
+      await act(async () => {
+        await view.actionsRef.current!.applyTransaction((transaction) => {
+          transaction.remove('c1');
+          transaction.remove('c3');
+        });
+      });
+
+      expect(
+        onSelectedItemsChange.mock.calls.map(([selectedItems, eventDetails]) => [
+          selectedItems,
+          eventDetails.reason,
+        ]),
+      ).toEqual([
+        [['c2'], 'missing'],
+        [['c2', 'p'], 'none'],
+      ]);
+    });
+
+    it('leaves the selection as it is when the app hides and shows a child itself', async () => {
+      const onSelectedItemsChange = vi.fn();
+      const view = await render({
+        items: [{ id: 'p', children: [{ id: 'c1' }, { id: 'c2' }] }],
+        multiple: true,
+        checkboxSelection: true,
+        defaultExpandedItems: ['p'],
+        defaultSelectedItems: ['c1'],
+        onSelectedItemsChange,
+      });
+
+      await view.setItems([{ id: 'p', children: [{ id: 'c1' }] }]);
+      await view.setItems([{ id: 'p', children: [{ id: 'c1' }, { id: 'c2' }] }]);
+
+      expect(onSelectedItemsChange).not.toHaveBeenCalled();
+      expect(view.getItemCheckbox('c2')).toHaveAttribute('data-unchecked');
+    });
+
     it('selects an item added in the same handler', async () => {
       const onSelectedItemsChange = vi.fn();
       const view = await render({
@@ -556,9 +651,31 @@ describeTree('TreeRoot - Selection', ({ render }) => {
         expect(onSelectedItemsChange.mock.calls.at(-1)![0]).toEqual(['1', '2', '3', '4', '5']);
       });
 
-      it.each(['click', 'keyboard'])(
-        'keeps the anchor of an accepted controlled Shift-%s range extended upwards',
-        async (interaction) => {
+      it('keeps the range anchor when the parent passes a new array with the same items', async () => {
+        const onSelectedItemsChange = vi.fn();
+        const view = await render({
+          multiple: 'opt-in',
+          items: [{ id: '1' }, { id: '2' }, { id: '3' }, { id: '4' }, { id: '5' }],
+          selectedItems: [],
+          onSelectedItemsChange,
+        });
+        const acceptLastChange = () =>
+          view.setProps({ selectedItems: onSelectedItemsChange.mock.calls.at(-1)![0] });
+
+        fireEvent.click(view.getItemRoot('1'));
+        await acceptLastChange();
+        fireEvent.click(view.getItemRoot('5'), { ctrlKey: true });
+        await acceptLastChange();
+        // A parent re-render that copies the selection.
+        await view.setProps({ selectedItems: ['1', '5'] });
+        fireEvent.click(view.getItemRoot('3'), { shiftKey: true });
+
+        expect(onSelectedItemsChange.mock.calls.at(-1)![0]).toEqual(['3', '4', '5']);
+      });
+
+      it.each([{ name: 'click' }, { name: 'keyboard' }])(
+        'keeps the anchor of an accepted controlled Shift-$name range extended upwards',
+        async ({ name: interaction }) => {
           const onSelectedItemsChange = vi.fn();
           const view = await render({
             multiple: 'opt-in',
@@ -1844,6 +1961,39 @@ describeTree('TreeRoot - Selection', ({ render }) => {
 
         expect(view.getSelectedTreeItems()).toEqual(['1', '1.1', '1.2']);
       });
+
+      it.each([
+        {
+          name: 'checking a parent checks its children',
+          defaultSelectedItems: [],
+          itemId: 'p',
+          selected: true,
+          expected: ['p', 'c1', 'c2'],
+        },
+        {
+          name: 'unchecking a child unchecks its parent',
+          defaultSelectedItems: ['p', 'c1', 'c2'],
+          itemId: 'c1',
+          selected: false,
+          expected: ['c2'],
+        },
+      ])(
+        'propagates while the tree is disabled: $name',
+        async ({ defaultSelectedItems, itemId, selected, expected }) => {
+          const view = await render({
+            items: [{ id: 'p', children: [{ id: 'c1' }, { id: 'c2' }] }],
+            multiple: true,
+            disabled: true,
+            defaultSelectedItems,
+          });
+
+          act(() => {
+            view.actionsRef.current!.setItemSelection(itemId, selected);
+          });
+
+          expect([...view.actionsRef.current!.getSelectedItemIds()]).toEqual(expected);
+        },
+      );
     });
 
     it("does nothing for an item that doesn't support selection", async () => {

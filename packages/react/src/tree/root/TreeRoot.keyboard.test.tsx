@@ -736,6 +736,21 @@ describeTree('TreeRoot - Keyboard', ({ render, renderElement, parts }) => {
           expect(view.isItemSelected('1')).toBe(true);
         });
 
+        it('should select the focused item without expanding it when Space is pressed (expandOnClick)', async () => {
+          const view = await render({
+            items: [{ id: '1', children: [{ id: '1.1' }] }],
+            expandOnClick: true,
+          });
+
+          act(() => {
+            view.getItemRoot('1').focus();
+          });
+          fireEvent.keyDown(view.getItemRoot('1'), { key: ' ' });
+
+          expect(view.isItemSelected('1')).toBe(true);
+          expect(view.isItemExpanded('1')).toBe(false);
+        });
+
         it('should not select the focused item when Space is pressed and the item is disabled even if itemFocusableWhenDisabled={true}', async () => {
           const view = await render({
             items: [{ id: '1', disabled: true }, { id: '2' }],

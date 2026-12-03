@@ -10,18 +10,21 @@ export const FILTER_ANNOUNCEMENT_DELAY = 500;
 
 const FILTER_ANNOUNCEMENT_TIMEOUT = 'status-filter-announcement';
 
-/** The selectable items of the tree a selection model selects. */
+/**
+ * The items a selection model selects, leaving out those that don't support selection.
+ * Ids missing from the items count, such as the ones the app filters out itself.
+ */
 function getSelectedItemIds(state: TreeState, model: SelectionModel): readonly TreeItemId[] {
-  return normalizeSelectedItems(model).filter((id) =>
-    selectors.isItemSelectionSupported(state, id),
+  return normalizeSelectedItems(model).filter(
+    (id) => selectors.itemMeta(state, id)?.selectable ?? true,
   );
 }
 
 /**
  * Describes a selection change: names the item when a single one is selected or
- * deselected, or when it is the only one left selected, and counts the selected
- * items in multiple selection, unless the change only selects the first item or
- * deselects the last one.
+ * deselected, or when a change that replaces the selection leaves it the only one
+ * selected, and counts the selected items in multiple selection, unless the change
+ * only selects the first item or deselects the last one.
  */
 function getSelectionChange(
   state: TreeState,
@@ -40,7 +43,7 @@ function getSelectionChange(
     item = { itemId: added[0], selected: true };
   } else if (removed.length === 1 && added.length === 0) {
     item = { itemId: removed[0], selected: false };
-  } else if (selected.length === 1) {
+  } else if (selected.length === 1 && added.length > 0) {
     item = { itemId: selected[0], selected: true };
   }
   const label = item == null ? '' : selectors.itemLabel(state, item.itemId);

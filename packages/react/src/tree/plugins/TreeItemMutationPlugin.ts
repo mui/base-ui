@@ -198,7 +198,7 @@ export class TreeItemMutationPlugin<TItem> {
     expansion?.dispatch();
     selection?.dispatch();
     if (changedParentKeys.size > 0) {
-      this.store.selection.reconcileSelectionAfterItemsMutation(changedParentKeys);
+      this.store.selection.reconcileSelectionAfterItemsMutation(changedParentKeys, removedIds);
     }
   }
 

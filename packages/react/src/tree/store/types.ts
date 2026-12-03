@@ -584,8 +584,8 @@ export interface TreeStoreParameters<
    *
    * The event `reason` is `'list-navigation'` when a key that moves focus, or Ctrl+A, changes
    * the selection, `'missing'` when selected items are removed by a transaction, and `'none'`
-   * when the tree re-applies checkbox propagation after its items change, such as when a
-   * checked folder loads its children. Automatic changes cannot be canceled; calling
+   * when the tree re-applies checkbox propagation after a transaction, such as one that adds
+   * children to a checked folder. Automatic changes cannot be canceled; calling
    * `eventDetails.cancel()` for `'missing'` or `'none'` has no effect.
    */
   onSelectedItemsChange?:

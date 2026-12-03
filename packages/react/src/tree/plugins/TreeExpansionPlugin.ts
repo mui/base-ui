@@ -615,10 +615,16 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
    * grows (filtering), and discarding expansion on every rebuild
    * would collapse a row the moment it was filtered out. What must not happen is
    * a *callback* reporting an id that is not in the tree — a consumer storing
-   * that payload would accumulate ids for items it removed long ago.
+   * that payload would accumulate ids for items it removed long ago. The ids a
+   * controlled parent passed stay: it would lose them otherwise.
    */
   private withoutDetachedIds(itemIds: readonly TreeItemId[]): readonly TreeItemId[] {
-    const kept = itemIds.filter((itemId) => selectors.itemMeta(this.store.state, itemId) != null);
+    const { state } = this.store;
+    const passedIds =
+      state.expandedItemsProp === undefined ? null : selectors.expandedItemsSet(state);
+    const kept = itemIds.filter(
+      (itemId) => selectors.itemMeta(state, itemId) != null || passedIds?.has(itemId),
+    );
     return kept.length === itemIds.length ? itemIds : kept;
   }
 }

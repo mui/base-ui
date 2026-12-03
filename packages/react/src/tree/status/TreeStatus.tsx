@@ -129,8 +129,8 @@ export interface TreeStatusSelectionChange {
   item: { itemId: TreeItemId; label: string; selected: boolean } | null;
   /**
    * The number of selected items, or `null` when the state of the item is enough:
-   * in single selection mode, and when the change selects the first item or
-   * deselects the last one.
+   * in single selection mode, and when the change selects the first item, deselects
+   * the last one, or replaces the only selected item with another one.
    */
   count: number | null;
 }

@@ -255,15 +255,17 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
 
   public handleControlledSelectedItemsChange(model: SelectionModel): void {
     const pending = this.pendingControlledAnchor;
-    this.pendingControlledAnchor = null;
     if (pending != null && haveSameMembers(pending.model, model)) {
+      this.pendingControlledAnchor = null;
       this.applyAnchor(pending.anchor);
-    } else {
+    } else if (!haveSameMembers(this.store.state.selectedItems, model)) {
       // The parent replaced the controlled model independently. Any anchor from
       // the previous model would make the next Shift interaction start from an
       // item that no longer anchors the selection.
+      this.pendingControlledAnchor = null;
       this.applyAnchor({ itemId: null, focus: null });
     }
+    // Otherwise, the parent passed a copy of the same selection, such as on a re-render.
   }
 
   /**
@@ -399,14 +401,6 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
       }),
   };
 
-  /**
-   * Whether the item is a checkbox, which an items change propagates around, unlike a
-   * plain item, whose press selects it only.
-   */
-  private isCheckbox(itemId: TreeItemId): boolean {
-    return this.store.items.isCheckboxItem(itemId);
-  }
-
   /** Whether a checkbox press spreads through the hierarchy. It never does with single selection. */
   public canPropagate(): boolean {
     const { descendants, parents } = selectors.checkboxSelectionPropagation(this.store.state);
@@ -416,17 +410,25 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
   /**
    * Re-establish checkbox propagation around the parents whose children an items
    * change changed. The rest of the selection may come from presses that don't
-   * propagate, so it stays as is.
+   * propagate, so it stays as is. A checkbox item propagates, unlike a plain item,
+   * whose press selects it only.
    */
   public reconcileSelectionAfterItemsMutation = (
     changedParentKeys: ReadonlySet<TreeItemLookupKey>,
+    removedIds: ReadonlySet<TreeItemId> | undefined,
   ): void => {
     const { state } = this.store;
-    const selectedSet = selectors.selectedItemsSet(state);
+    // A controlled parent may not have applied the removal yet.
+    const selectedIds = normalizeSelectedItems(
+      removedIds?.size
+        ? filterSelectionModel(state.selectedItems, (id) => !removedIds.has(id))
+        : state.selectedItems,
+    );
     // Propagation only ever adds items next to existing ones.
-    if (!this.canPropagate() || selectedSet.size === 0) {
+    if (!this.canPropagate() || selectedIds.length === 0) {
       return;
     }
+    const selectedSet = new Set(selectedIds);
 
     // A removed parent has no meta anymore.
     const changedParentIds: TreeItemId[] = [];
@@ -459,10 +461,17 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
         }
         // A parent that can't be selected follows its closest selectable ancestor.
         let ownerId: TreeItemId | null = parentId;
-        while (ownerId != null && !selectors.canItemBeSelected(state, ownerId)) {
+        while (ownerId != null && !isItemCheckable(state, ownerId)) {
           ownerId = selectors.itemParentId(state, ownerId);
         }
-        if (ownerId == null || !selection.has(ownerId) || !this.isCheckbox(ownerId)) {
+        if (
+          ownerId == null ||
+          !this.store.items.isCheckboxItem(ownerId) ||
+          !(
+            selection.has(ownerId) ||
+            (parents && this.wasCheckedThroughDescendants(ownerId, selectedSet))
+          )
+        ) {
           continue;
         }
         // Only the new children follow the parent: the user may have unchecked the others.
@@ -472,7 +481,7 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
             continue;
           }
           walkedIds.add(childId);
-          if (!selection.has(childId) && selectors.canItemBeSelected(state, childId)) {
+          if (!selection.has(childId) && isItemCheckable(state, childId)) {
             selection.add(childId);
           }
           selectDescendants(state, selection, childId);
@@ -487,7 +496,7 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
         ...collectAncestorIds(state, changedParentIds),
       ]);
       for (const parentId of parentIds) {
-        if (!this.isCheckbox(parentId)) {
+        if (!this.store.items.isCheckboxItem(parentId)) {
           parentIds.delete(parentId);
         }
       }
@@ -497,13 +506,30 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
     if (added.size === 0) {
       return;
     }
-    this.setSelectedItems(
-      [...normalizeSelectedItems(state.selectedItems), ...added],
-      REASONS.none,
-      undefined,
-      { automatic: true },
-    );
+    this.setSelectedItems([...selectedIds, ...added], REASONS.none, undefined, {
+      automatic: true,
+    });
   };
+
+  /**
+   * Whether an item showed as checked through its descendants before the items
+   * changed: the ones that stay and can be checked are all selected, and one is.
+   */
+  private wasCheckedThroughDescendants(
+    itemId: TreeItemId,
+    selectedSet: ReadonlySet<TreeItemId>,
+  ): boolean {
+    const { state } = this.store;
+    let hasSelected = false;
+    const allSelected = forEachDescendant(this.previousChildrenLookup, itemId, (descendantId) => {
+      if (selectedSet.has(descendantId)) {
+        hasSelected = true;
+        return true;
+      }
+      return !isItemCheckable(state, descendantId);
+    });
+    return allSelected && hasSelected;
+  }
 
   /**
    * @internal Drops removed items from the selection of `state`. Returns the
@@ -632,7 +658,7 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
       if (parents) {
         // Deselecting an item deselects its selectable ancestors.
         for (const ancestorId of collectAncestorIds(state, [toggledItemId])) {
-          if (selectors.canItemBeSelected(state, ancestorId) && newModelSet.delete(ancestorId)) {
+          if (isItemCheckable(state, ancestorId) && newModelSet.delete(ancestorId)) {
             changed = true;
           }
         }
@@ -640,7 +666,7 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
       if (descendants) {
         // Selected items that can't be selected, such as disabled ones, stay selected.
         forEachDescendant(state.itemOrderedChildrenIdsLookup, toggledItemId, (itemId) => {
-          if (selectors.canItemBeSelected(state, itemId) && newModelSet.delete(itemId)) {
+          if (isItemCheckable(state, itemId) && newModelSet.delete(itemId)) {
             changed = true;
           }
         });
@@ -657,6 +683,16 @@ interface SelectionDraft {
   add(itemId: TreeItemId): void;
 }
 
+/**
+ * Whether propagation can check or uncheck an item: it supports selection and isn't
+ * disabled, itself or through an ancestor. As for the checkboxes, a disabled tree only
+ * pauses interaction, so `setItemSelection()` and items changes still propagate in it.
+ */
+function isItemCheckable(state: TreeState, itemId: TreeItemId): boolean {
+  const meta = selectors.itemMeta(state, itemId);
+  return meta != null && meta.selectable && !meta.resolvedDisabled;
+}
+
 /** Selects every descendant of `itemId` that can be selected. Returns whether it selected any. */
 function selectDescendants(
   state: TreeState,
@@ -666,7 +702,7 @@ function selectDescendants(
   let changed = false;
   // A non-selectable folder is skipped but still walked, so a selectable subtree under it is not.
   forEachDescendant(state.itemOrderedChildrenIdsLookup, itemId, (descendantId) => {
-    if (!selection.has(descendantId) && selectors.canItemBeSelected(state, descendantId)) {
+    if (!selection.has(descendantId) && isItemCheckable(state, descendantId)) {
       selection.add(descendantId);
       changed = true;
     }
@@ -691,9 +727,7 @@ function selectFullySelectedParents(
   // A non-selectable item is exempt itself, but its descendants still count, so a
   // selectable subtree under a non-selectable folder isn't treated as complete.
   const isSelectedOrExempt = (itemId: TreeItemId) =>
-    fullySelectedIds.has(itemId) ||
-    selection.has(itemId) ||
-    !selectors.canItemBeSelected(state, itemId);
+    fullySelectedIds.has(itemId) || selection.has(itemId) || !isItemCheckable(state, itemId);
   // Only `true` is cached: the selection only grows, so a full subtree stays full.
   const isFullySelected = (itemId: TreeItemId): boolean => {
     if (fullySelectedIds.has(itemId)) {
@@ -723,11 +757,7 @@ function selectFullySelectedParents(
     (a, b) => selectors.itemLevel(state, b) - selectors.itemLevel(state, a),
   );
   for (const parentId of byDepth) {
-    if (
-      blockedIds.has(parentId) ||
-      selection.has(parentId) ||
-      !selectors.canItemBeSelected(state, parentId)
-    ) {
+    if (blockedIds.has(parentId) || selection.has(parentId) || !isItemCheckable(state, parentId)) {
       continue;
     }
     const children = selectors.itemOrderedChildrenIds(state, parentId);

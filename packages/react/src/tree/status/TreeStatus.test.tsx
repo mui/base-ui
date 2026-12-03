@@ -303,6 +303,34 @@ describe('<Tree.Status />', () => {
       expect(status).toHaveTextContent('4 items selected.');
     });
 
+    it('names no item when a deselection removes several items', async () => {
+      await render(<SelectionTree items={ITEMS} multiple />);
+      const status = screen.getByTestId('status');
+      fireEvent.click(screen.getByTestId('invoice-q1'));
+      fireEvent.click(screen.getByTestId('invoice-q2'));
+      expect(screen.getByTestId('documents')).toHaveAttribute('aria-selected', 'true');
+
+      // Deselects its parent too.
+      fireEvent.click(screen.getByTestId('invoice-q2'));
+
+      expect(status.textContent).toBe('1 item selected.');
+    });
+
+    it('counts the selected items left out of the items', async () => {
+      const view = await render(
+        <Tree.Root items={ITEMS} multiple defaultSelectedItems={['invoice-q1', 'invoice-q2']}>
+          <Tree.List>{renderRow}</Tree.List>
+          <NamedStatus />
+        </Tree.Root>,
+      );
+      // The app filters the items itself.
+      await view.setProps({ items: [ITEMS[1]] });
+
+      fireEvent.click(screen.getByTestId('notes'));
+
+      expect(screen.getByTestId('status').textContent).toBe('Notes selected. 3 items selected.');
+    });
+
     it('announces the changes the user makes once a controlled parent applies them', async () => {
       const actionsRef = React.createRef<Tree.Root.Actions<Item>>();
       let applySelection!: () => void;

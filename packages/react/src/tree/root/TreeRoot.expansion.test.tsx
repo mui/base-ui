@@ -203,19 +203,22 @@ describeTree('TreeRoot - Expansion', ({ render }) => {
       expect(onExpandedItemsChange.mock.calls.at(-1)![1]).toHaveProperty('reason', 'trigger-press');
     });
 
-    it('should select the item without expanding it on Space (expandOnClick)', async () => {
+    it('keeps the expanded items the parent leaves out of the items when reporting a toggle', async () => {
+      const onExpandedItemsChange = vi.fn();
       const view = await render({
-        items: [{ id: '1', children: [{ id: '1.1' }] }],
-        expandOnClick: true,
+        items: [
+          { id: 'documents', children: [{ id: 'resume' }] },
+          { id: 'notes', children: [{ id: 'todo' }] },
+        ],
+        expandedItems: ['documents', 'notes'],
+        onExpandedItemsChange,
       });
+      // The parent filters the items itself.
+      await view.setItems([{ id: 'notes', children: [{ id: 'todo' }] }]);
 
-      act(() => {
-        view.getItemRoot('1').focus();
-      });
-      fireEvent.keyDown(view.getItemRoot('1'), { key: ' ' });
+      fireEvent.click(view.getItemExpansionTrigger('notes')!);
 
-      expect(view.isItemSelected('1')).toBe(true);
-      expect(view.isItemExpanded('1')).toBe(false);
+      expect(onExpandedItemsChange.mock.calls.at(-1)![0]).toEqual(['documents']);
     });
 
     it('should report the intended toggle when clicking the item (expandOnClick) while controlled', async () => {
@@ -462,15 +465,27 @@ describeTree('TreeRoot - Expansion', ({ render }) => {
   });
 
   describe('items changes', () => {
-    it('reports only the items still in the tree when a removal collapses an item', async () => {
+    it.each([
+      {
+        // `3` isn't in the tree yet, as after `setItemExpansion()` on an item to add.
+        name: 'only the items still in the tree while uncontrolled',
+        props: { defaultExpandedItems: ['1', '2', '3'] },
+        expected: ['2'],
+      },
+      {
+        // The parent filters `3` out of the items itself.
+        name: 'the items the parent passes while controlled',
+        props: { expandedItems: ['1', '2', '3'] },
+        expected: ['2', '3'],
+      },
+    ])('reports $name when a removal collapses an item', async ({ props, expected }) => {
       const onExpandedItemsChange = vi.fn();
       const view = await render({
         items: [
           { id: '1', children: [{ id: '1.1' }] },
           { id: '2', children: [{ id: '2.1' }] },
         ],
-        // `3` isn't in the tree yet, as after `setItemExpansion()` on an item to add.
-        defaultExpandedItems: ['1', '2', '3'],
+        ...props,
         onExpandedItemsChange,
       });
 
@@ -479,7 +494,7 @@ describeTree('TreeRoot - Expansion', ({ render }) => {
       });
 
       expect(onExpandedItemsChange).toHaveBeenCalledTimes(1);
-      expect(onExpandedItemsChange.mock.calls[0][0]).toEqual(['2']);
+      expect(onExpandedItemsChange.mock.calls[0][0]).toEqual(expected);
       expect(onExpandedItemsChange.mock.calls[0][1]).toHaveProperty('reason', 'missing');
     });
   });
