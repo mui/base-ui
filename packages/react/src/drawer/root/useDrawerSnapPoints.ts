@@ -134,31 +134,16 @@ export function useDrawerSnapPoints() {
       return [];
     }
 
-    const resolved = snapPoints
-      .map((value): ResolvedDrawerSnapPoint | null => {
+    // Work backwards so the last snap point wins when heights are within a pixel.
+    return snapPoints
+      .reduceRight<ResolvedDrawerSnapPoint[]>((points, value) => {
         const height = resolveSnapPointHeight(value, viewportHeight, rootFontSize, popupHeight);
-        return height === null
-          ? null
-          : { value, height, offset: Math.max(0, popupHeight - height) };
-      })
-      .filter((point): point is ResolvedDrawerSnapPoint => Boolean(point));
-
-    const deduped: ResolvedDrawerSnapPoint[] = [];
-    const seenHeights: number[] = [];
-
-    for (let index = resolved.length - 1; index >= 0; index -= 1) {
-      const point = resolved[index];
-      const isDuplicate = seenHeights.some((height) => Math.abs(height - point.height) <= 1);
-      if (isDuplicate) {
-        continue;
-      }
-
-      seenHeights.push(point.height);
-      deduped.push(point);
-    }
-
-    deduped.reverse();
-    return deduped;
+        if (height !== null && !points.some((point) => Math.abs(point.height - height) <= 1)) {
+          points.push({ value, height, offset: Math.max(0, popupHeight - height) });
+        }
+        return points;
+      }, [])
+      .reverse();
   }, [popupHeight, rootFontSize, snapPoints, viewportHeight]);
 
   const resolvedActiveSnapPoint = React.useMemo(() => {
