@@ -109,6 +109,40 @@ it('keeps only the first summary tabbable and includes details without a summary
   ]);
 });
 
+it.skipIf(isJSDOM).each([
+  { name: 'details without tabindex', html: '<details></details>', expected: true },
+  {
+    name: 'details with an empty tabindex',
+    html: '<details tabindex=""></details>',
+    expected: true,
+  },
+  {
+    name: 'details with an invalid tabindex',
+    html: '<details tabindex="x"></details>',
+    expected: true,
+  },
+  {
+    name: 'details with tabindex="-1"',
+    html: '<details tabindex="-1"></details>',
+    expected: false,
+  },
+  {
+    name: 'an editable element with an empty tabindex',
+    html: '<div contenteditable tabindex=""></div>',
+    expected: true,
+  },
+  {
+    name: 'an editable element with tabindex="-1"',
+    html: '<div contenteditable tabindex="-1"></div>',
+    expected: false,
+  },
+])('matches the browser tab order for $name', ({ html, expected }) => {
+  document.body.innerHTML = html;
+  const element = document.body.firstElementChild as HTMLElement;
+
+  expect(isTabbable(element)).toBe(expected);
+});
+
 it('keeps aria-disabled elements in the tab order', () => {
   const element = document.createElement('div');
 
