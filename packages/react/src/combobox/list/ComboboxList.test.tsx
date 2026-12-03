@@ -5,7 +5,7 @@ import { createRenderer, describeConformance } from '#test-utils';
 import { act, screen } from '@mui/internal-test-utils';
 
 describe('<Combobox.List />', () => {
-  const { render } = createRenderer();
+  const { render, renderToString } = createRenderer();
 
   describeConformance(<Combobox.List />, () => ({
     refInstanceof: window.HTMLDivElement,
@@ -13,6 +13,67 @@ describe('<Combobox.List />', () => {
       return render(<Combobox.Root>{node}</Combobox.Root>);
     },
   }));
+
+  it('updates the empty state as JSX items mount and unmount', async () => {
+    function App({ showItem }: { showItem: boolean }) {
+      return (
+        <Combobox.Root defaultOpen>
+          <Combobox.Input />
+          <Combobox.List>
+            <Combobox.Group>
+              {showItem && <Combobox.Item value="a">a</Combobox.Item>}
+            </Combobox.Group>
+          </Combobox.List>
+        </Combobox.Root>
+      );
+    }
+
+    const { setProps } = await render(<App showItem />);
+    const list = screen.getByRole('listbox');
+    const input = screen.getByRole('combobox');
+    expect(list).not.toHaveAttribute('data-empty');
+    expect(input).not.toHaveAttribute('data-list-empty');
+
+    await setProps({ showItem: false });
+    expect(list).toHaveAttribute('data-empty');
+    expect(input).toHaveAttribute('data-list-empty');
+
+    await setProps({ showItem: true });
+    expect(list).not.toHaveAttribute('data-empty');
+    expect(input).not.toHaveAttribute('data-list-empty');
+  });
+
+  it('uses filteredItems until the root switches to JSX items', async () => {
+    const { setProps } = await render(
+      <Combobox.Root filteredItems={['a']}>
+        <Combobox.List />
+      </Combobox.Root>,
+    );
+    const list = screen.getByRole('listbox');
+    expect(list).not.toHaveAttribute('data-empty');
+
+    await setProps({ filteredItems: undefined });
+    expect(list).toHaveAttribute('data-empty');
+
+    await setProps({ filteredItems: ['b'] });
+    expect(list).not.toHaveAttribute('data-empty');
+  });
+
+  it.each([
+    { name: 'empty', showItem: false },
+    { name: 'populated', showItem: true },
+  ])('waits for registration when hydrating a $name JSX list', async ({ showItem }) => {
+    const { hydrate } = await renderToString(
+      <Combobox.Root>
+        <Combobox.List>{showItem && <Combobox.Item value="a">a</Combobox.Item>}</Combobox.List>
+      </Combobox.Root>,
+    );
+    const list = screen.getByRole('listbox');
+    expect(list).not.toHaveAttribute('data-empty');
+
+    hydrate();
+    expect(list.hasAttribute('data-empty')).toBe(!showItem);
+  });
 
   it('sets role=listbox and aria-multiselectable in multiple mode', async () => {
     await render(

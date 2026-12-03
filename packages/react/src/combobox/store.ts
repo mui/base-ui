@@ -13,6 +13,8 @@ import type {
 
 export type State = ValuePopupState & {
   items: readonly any[] | undefined;
+  /** True only after a mounted JSX list has reported zero registered items. */
+  registeredListEmpty: boolean;
 
   inline: boolean;
 
@@ -103,6 +105,8 @@ export type ComboboxStoreContext = ValuePopupContext<AriaCombobox.OpenChangeEven
 export const selectors = {
   ...valuePopupSelectors,
   items: (state: State) => state.items,
+  listEmpty: (state: State, collectionEmpty: boolean | undefined) =>
+    collectionEmpty ?? state.registeredListEmpty,
   hasNullItemLabel: (state: State, enabled: boolean) =>
     enabled ? hasNullItemLabel(state.items) : false,
 

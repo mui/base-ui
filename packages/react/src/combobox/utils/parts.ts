@@ -1,5 +1,8 @@
 'use client';
-import { useComboboxDerivedItemsContext } from '../root/ComboboxRootContext';
+import {
+  useComboboxDerivedItemsContext,
+  useComboboxRootContext,
+} from '../root/ComboboxRootContext';
 import type { ComboboxStore } from '../store';
 import type { Side } from '../../internals/useAnchorPositioning';
 
@@ -19,7 +22,9 @@ export function usePopupSide(store: ComboboxStore): Side | null {
  * Whether the filtered list has no items to show.
  */
 export function useListEmpty(): boolean {
-  return useComboboxDerivedItemsContext().filteredItems.length === 0;
+  const store = useComboboxRootContext();
+  const { collectionEmpty } = useComboboxDerivedItemsContext();
+  return store.useState('listEmpty', collectionEmpty);
 }
 
 /**

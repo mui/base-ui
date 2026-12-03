@@ -1,5 +1,7 @@
 'use client';
 import * as React from 'react';
+import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
+import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
 import {
@@ -26,7 +28,7 @@ export const ComboboxList = React.forwardRef(function ComboboxList(
 
   const store = useComboboxRootContext();
   const hasPositionerContext = Boolean(useComboboxPositionerContext(true));
-  const { filteredItems, hasItems } = useComboboxDerivedItemsContext();
+  const { collectionEmpty, hasItems } = useComboboxDerivedItemsContext();
 
   const selectionMode = store.useState('selectionMode');
   const grid = store.useState('grid');
@@ -36,7 +38,21 @@ export const ComboboxList = React.forwardRef(function ComboboxList(
   const forceMounted = store.useState('forceMounted');
 
   const multiple = selectionMode === 'multiple';
-  const empty = filteredItems.length === 0;
+  const empty = store.useState('listEmpty', collectionEmpty);
+  const trackRegisteredItems = collectionEmpty === undefined && !virtualized;
+  const syncRegisteredListEmpty = useStableCallback(() => {
+    store.set('registeredListEmpty', store.context.listRef.current.length === 0);
+  });
+
+  useIsoLayoutEffect(() => {
+    if (!trackRegisteredItems) {
+      return undefined;
+    }
+
+    // Removing the collection props can leave the same items mounted, with no new map to publish.
+    syncRegisteredListEmpty();
+    return () => store.set('registeredListEmpty', false);
+  }, [store, syncRegisteredListEmpty, trackRegisteredItems]);
 
   const setPositionerElement = store.useStateSetter('positionerElement');
   const setListElement = store.useStateSetter('listElement');
@@ -104,7 +120,11 @@ export const ComboboxList = React.forwardRef(function ComboboxList(
   const labelsRef = hasItems && !forceMounted ? undefined : store.context.labelsRef;
 
   return (
-    <CompositeList elementsRef={store.context.listRef} labelsRef={labelsRef}>
+    <CompositeList
+      elementsRef={store.context.listRef}
+      labelsRef={labelsRef}
+      onMapChange={trackRegisteredItems ? syncRegisteredListEmpty : undefined}
+    >
       {element}
     </CompositeList>
   );

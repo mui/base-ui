@@ -393,6 +393,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
             isItemEqualToValue,
           },
           listElement: null,
+          registeredListEmpty: false,
           popupElementId: undefined,
           triggerElement: null,
           inputElement: null,
@@ -1502,13 +1503,15 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
 
   const hiddenInputRef = useMergedRefs(inputRefProp, validation.inputRef, hiddenInputElementRef);
 
+  const collectionEmpty = hasItems || hasFilteredItemsProp ? filteredItems.length === 0 : undefined;
   const itemsContextValue: ComboboxDerivedItemsContext = React.useMemo(
     () => ({
       hasItems,
+      collectionEmpty,
       filteredItems,
       flatFilteredValues,
     }),
-    [hasItems, filteredItems, flatFilteredValues],
+    [hasItems, collectionEmpty, filteredItems, flatFilteredValues],
   );
 
   const serializedValue = React.useMemo(() => {

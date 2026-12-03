@@ -4,6 +4,8 @@ import type { ComboboxStore } from '../store';
 
 export interface ComboboxDerivedItemsContext {
   hasItems: boolean;
+  /** Undefined when options are supplied as JSX and must register before emptiness is known. */
+  collectionEmpty: boolean | undefined;
   filteredItems: any[];
   /**
    * `filteredItems` flattened across groups and projected to selection values. Identical to the
