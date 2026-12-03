@@ -20,10 +20,10 @@ export const ComboboxPortal = React.forwardRef(function ComboboxPortal(
 
   const store = useComboboxRootContext();
 
-  const mounted = store.useState('mounted');
+  const openOrMounted = store.useState('openOrMounted');
   const forceMounted = store.useState('forceMounted');
 
-  const shouldRender = mounted || keepMounted || forceMounted;
+  const shouldRender = openOrMounted || keepMounted || forceMounted;
   if (!shouldRender) {
     return null;
   }

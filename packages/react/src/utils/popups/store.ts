@@ -226,6 +226,7 @@ function triggerOwnsOpenPopupOrIsOnlyTrigger(state: S, triggerId: string | undef
 export const popupStoreSelectors = {
   open: openSelector,
   mounted: (state: S) => state.mounted,
+  openOrMounted: (state: S) => openSelector(state) || state.mounted,
   // `open` is written synchronously on an open change; `mounted`/`transitionStatus` sync in a
   // layout effect. Match useTransitionStatus so a retained popup does not miss its starting phase.
   transitionStatus: (state: S) =>
