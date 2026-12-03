@@ -6,6 +6,7 @@ import { AnimationFrame } from '@base-ui/utils/useAnimationFrame';
 import { inertValue } from '@base-ui/utils/inertValue';
 import { activeElement, contains } from '@base-ui/utils/shadowDom';
 import { ownerDocument } from '@base-ui/utils/owner';
+import { isHTMLElement } from '@floating-ui/utils/dom';
 import { useAnimationsFinished } from '../../internals/useAnimationsFinished';
 import { transitionStatusMapping } from '../../internals/stateAttributesMapping';
 import type { StateAttributesMapping } from '../../internals/getStateAttributesProps';
@@ -146,18 +147,30 @@ function TreeGroupTransitionInner(
 
   // Focus a press leaves in a row's control would fall back to the row once the rows
   // leave the wrapper, dropping what's typed meanwhile. Settle them now, as the
-  // keyboard does, and focus the same cell again.
+  // keyboard does, and focus the same element again.
   const handleClick = () => {
     const panel = panelRef.current;
     const itemId = store.state.focusedItemId;
-    const grid = store.grid;
     const row = itemId == null ? null : store.items.getItemDOMElement(itemId);
-    if (panel == null || itemId == null || grid == null || row == null) {
+    if (panel == null || itemId == null || row == null) {
       return;
     }
     const active = activeElement(ownerDocument(panel));
-    if (active != null && active !== row && contains(row, active) && contains(panel, row)) {
+    if (active == null || active === row || !contains(row, active) || !contains(panel, row)) {
+      return;
+    }
+    const grid = store.grid;
+    if (grid != null) {
       grid.focusCellAt(itemId, grid.getColumn(itemId, active, row));
+      return;
+    }
+    // A plain tree has no cells: find the element by its path from the row, which
+    // renders the same elements again.
+    const path = getChildPath(row, active);
+    store.expansion.settleItem(itemId);
+    const target = followChildPath(store.items.getItemDOMElement(itemId), path);
+    if (isHTMLElement(target) && target !== active) {
+      target.focus();
     }
   };
 
@@ -202,6 +215,35 @@ function TreeGroupTransitionInner(
   });
 
   return element;
+}
+
+/**
+ * The child indexes leading from `ancestor` down to `element`, or `null` when a shadow
+ * root lies between them.
+ */
+function getChildPath(ancestor: Element, element: Element): number[] | null {
+  const path: number[] = [];
+  let node: Element = element;
+  while (node !== ancestor) {
+    const parent = node.parentElement;
+    if (parent == null) {
+      return null;
+    }
+    path.unshift(Array.prototype.indexOf.call(parent.children, node));
+    node = parent;
+  }
+  return path;
+}
+
+function followChildPath(root: Element | null, path: number[] | null): Element | null {
+  if (path == null) {
+    return null;
+  }
+  let node: Element | null = root;
+  for (const index of path) {
+    node = node?.children[index] ?? null;
+  }
+  return node;
 }
 
 export interface TreeGroupTransitionState {

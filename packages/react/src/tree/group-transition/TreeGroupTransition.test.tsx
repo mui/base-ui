@@ -85,6 +85,33 @@ function ControlTree() {
   );
 }
 
+function PlainControlTree() {
+  return (
+    <Tree.Root
+      items={[{ id: 'parent', label: 'Parent', children: [{ id: 'child', label: 'Child' }] }]}
+    >
+      <Tree.List aria-label="Files">
+        {(item: Item) => (
+          <React.Fragment>
+            <Tree.Item itemId={item.id} data-testid={`row-${item.id}`}>
+              {item.label}
+              <span>
+                <button type="button">Edit</button>
+                <input
+                  aria-label={`Rename ${item.label}`}
+                  defaultValue={item.label}
+                  data-testid={`input-${item.id}`}
+                />
+              </span>
+            </Tree.Item>
+            <Tree.GroupTransition className="TestGroupTransition" data-testid={`gt-${item.id}`} />
+          </React.Fragment>
+        )}
+      </Tree.List>
+    </Tree.Root>
+  );
+}
+
 // The focus loss happens as the group-transition wrapper mounts/unmounts and
 // the focused row is re-parented between the list and the wrapper — a real CSS
 // transition and real focus tracking are only faithful in Chromium.
@@ -264,31 +291,37 @@ describe.skipIf(isJSDOM)('<Tree.GroupTransition /> focus preservation', () => {
     expect(input.value).toBe('Child X');
   });
 
-  it('keeps an input of a row pressed during the expand animation', async () => {
-    const { userEvent: browserUser } = await import('vitest/browser');
-    await render(<ControlTree />);
-    const parent = screen.getByTestId('row-parent');
-    act(() => parent.focus());
-    fireEvent.keyDown(parent, { key: 'ArrowRight' });
-    const group = screen.getByTestId('gt-parent');
-    expect(group).toContainElement(screen.getByTestId('row-child'));
-    // The press waits until the input shows in the growing group.
-    await waitFor(() => {
-      expect(group).not.toHaveAttribute('data-starting-style');
-    });
+  it.each([
+    { name: 'a data grid', TestTree: ControlTree },
+    { name: 'a plain tree', TestTree: PlainControlTree },
+  ])(
+    'keeps an input of a row pressed during the expand animation in $name',
+    async ({ TestTree }) => {
+      const { userEvent: browserUser } = await import('vitest/browser');
+      await render(<TestTree />);
+      const parent = screen.getByTestId('row-parent');
+      act(() => parent.focus());
+      fireEvent.keyDown(parent, { key: 'ArrowRight' });
+      const group = screen.getByTestId('gt-parent');
+      expect(group).toContainElement(screen.getByTestId('row-child'));
+      // The press waits until the input shows in the growing group.
+      await waitFor(() => {
+        expect(group).not.toHaveAttribute('data-starting-style');
+      });
 
-    await act(async () => {
-      await browserUser.click(screen.getByTestId('input-child'));
-    });
-    await act(async () => {
-      await browserUser.keyboard('X');
-    });
-    await waitFor(() => {
-      expect(screen.queryByTestId('gt-parent')).toBe(null);
-    });
+      await act(async () => {
+        await browserUser.click(screen.getByTestId('input-child'));
+      });
+      await act(async () => {
+        await browserUser.keyboard('X');
+      });
+      await waitFor(() => {
+        expect(screen.queryByTestId('gt-parent')).toBe(null);
+      });
 
-    const input = screen.getByTestId<HTMLInputElement>('input-child');
-    expect(input).toHaveFocus();
-    expect(input.value).toContain('X');
-  });
+      const input = screen.getByTestId<HTMLInputElement>('input-child');
+      expect(input).toHaveFocus();
+      expect(input.value).toContain('X');
+    },
+  );
 });
