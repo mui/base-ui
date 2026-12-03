@@ -17,8 +17,8 @@ import { DemoTreeHero } from './demos/hero';
 
 - **Add the control provider only when items contain controls**: A tree item is one focusable element that screen readers read as a whole, so it can't hold buttons, inputs, or links that keyboard users need to reach. For those items, wrap `<Tree.Root>` in `<Tree.ControlProvider>`, as [Controls inside items](#controls-inside-items) describes. Without controls, leave it out: screen readers read each item as a whole, and users need fewer key presses.
 - **Avoid for tabular data**: A tree has a single column, and doesn't sort, edit, or page through its items. When users compare values across rows, use a data grid instead.
-- **Avoid trees for site navigation**: Prefer links grouped under disclosure buttons, such as [Collapsible](/react/components/collapsible). The [WAI-ARIA Authoring Practices](https://www.w3.org/WAI/ARIA/apg/patterns/treeview/examples/treeview-navigation/) caution against trees for site navigation. If you use one, follow the [links](#links) example.
-- **Give the tree an accessible name**: Prefer `<Tree.Label>`, or provide an `aria-label` on `<Tree.List>` when no visible label is rendered.
+- **Avoid for site navigation**: Prefer links grouped under disclosure buttons, such as [Collapsible](/react/components/collapsible). The [WAI-ARIA Authoring Practices](https://www.w3.org/WAI/ARIA/apg/patterns/treeview/examples/treeview-navigation/) caution against trees for site navigation. If you use one, follow the [links](#links) example.
+- **Give the tree an accessible name**: Prefer `<Tree.Label>`, or provide an `aria-label` on `<Tree.List>` when no visible label is rendered. See [Labeling a tree](#labeling-a-tree).
 - **Name every control**: Give `<Tree.Input>` a visible `<label>`, since a placeholder disappears once the user types. An item is named by its `label`, so pass other visible content, such as a size, to `aria-describedby`. Give each control inside an item a name that includes the item's label, such as "Remove Wireframes". Show what an input or a switch is for with visible text, such as a unit or a "Done" label, and keep that text in its name. The expansion trigger and the clear button have English names, such as "Expand Documents" and "Clear filter": pass your own `aria-label` to translate them, based on `state.expanded` for the trigger. A clear button with text is named by that text instead.
 - **Support touch screen readers**: VoiceOver on iOS and TalkBack users can't press arrow keys. Render `<Tree.ItemExpansionTrigger>` so they can expand items by tapping. It's the only reliable way in a right-to-left tree, where TalkBack's Expand and Collapse actions are reversed on the item that has focus. With `<Tree.ControlProvider>`, render it inside `<Tree.Summary>`, so screen readers can reach it. With `multiple="opt-in"`, render `<Tree.Checkbox>` in each item so that tapping an item toggles it without clearing the others.
 
@@ -80,7 +80,7 @@ import { Tree } from '@base-ui/react/tree';
 
 ## Item models
 
-To add fields to the standard item, extend `Tree.DefaultItem` and redeclare `children` with your own type. Otherwise, nested items only need the standard fields, while callbacks type them as your model.
+By default, each item is an object with an `id`, a `label`, and optional `children` and `disabled` fields. To add fields, extend `Tree.DefaultItem` and redeclare `children` with your own type:
 
 ```tsx title="Extending the standard item"
 interface Folder extends Tree.DefaultItem {
@@ -89,7 +89,7 @@ interface Folder extends Tree.DefaultItem {
 }
 ```
 
-For any other item model, use `Tree.createItems()`. Supply `setChildren` for nested edits and managed reparenting.
+For any other item model, use `Tree.createItems()` to read each item's ID, label, and children. Add `setChildren` to add, move, or remove nested items with [`applyTransaction()`](#updating-items).
 
 ```tsx title="Custom item model"
 const items = Tree.createItems(nodes, {
@@ -147,7 +147,7 @@ import { DemoTreeControls } from './demos/controls';
 </Tree.ControlProvider>
 ```
 
-From an item, <kbd>Arrow Right</kbd> moves through its link and controls, and <kbd>Tab</kbd> walks them. <kbd>Arrow Down</kbd> and <kbd>Arrow Up</kbd> move to the same column of the next and previous items, and <kbd>Escape</kbd> returns to the item. Columns follow the order of the cells, so keep the same controls in the same order in each item, and render an empty `<Tree.Control>` where an item lacks one.
+From an item, <kbd>Arrow Right</kbd> moves through its link and controls, and <kbd>Tab</kbd> walks them. <kbd>Arrow Down</kbd> and <kbd>Arrow Up</kbd> move to the same column of the next and previous items, and <kbd>Esc</kbd> returns to the item. Columns follow the order of the cells, so keep the same controls in the same order in each item, and render an empty `<Tree.Control>` where an item lacks one.
 
 When an item has controls but no link, its summary also takes focus, so screen readers read the name of the item in its column. A control that can't take focus, such as a disabled button, leaves the focus to its cell.
 
@@ -165,7 +165,7 @@ Controls keep the keys they use:
 - A text input keeps the left and right arrows until the caret reaches the start or end of its text, and keeps the up and down arrows unless it's a single-line field.
 - A popup trigger, such as a menu or select trigger, keeps the up and down arrows.
 - A select, an editable element, and a widget that uses the arrow keys, such as a slider or a radio group, keep every key.
-- Other controls, such as buttons, links, checkboxes, and switches, leave the arrows, <kbd>Home</kbd>, <kbd>End</kbd>, and <kbd>Escape</kbd> to the tree.
+- Other controls, such as buttons, links, checkboxes, and switches, leave the arrows, <kbd>Home</kbd>, <kbd>End</kbd>, and <kbd>Esc</kbd> to the tree.
 
 Use the `controlKeys` prop of `<Tree.Control>` to change which keys its control keeps. For example, a custom rating widget that only uses the left and right arrows:
 
@@ -179,9 +179,47 @@ The control is the first element of the cell that can take focus and is in the t
 
 ## Examples
 
+### Typed wrapper component
+
+The following example shows a typed wrapper around the Tree component with correct type inference and type safety:
+
+```tsx title="Specifying generic type parameters"
+import * as React from 'react';
+import { Tree } from '@base-ui/react/tree';
+
+export function MyTree<Item, Multiple extends boolean | 'opt-in' | undefined = false>(
+  props: Tree.Root.Props<Item, Multiple>,
+): React.JSX.Element {
+  return <Tree.Root {...props}>{/* ... */}</Tree.Root>;
+}
+```
+
+### Labeling a tree
+
+Use `<Tree.Label>` to provide a visible label for the tree:
+
+```tsx title="Using Tree.Label to label a tree"
+<Tree.Root items={items}>
+  {/* @highlight */}
+  <Tree.Label>Files</Tree.Label>
+  <Tree.List>{/* ... */}</Tree.List>
+</Tree.Root>
+```
+
+`<Tree.Label>` renders a `<div>`. Clicking it moves focus to the tree.
+
+When no visible label is rendered, provide an `aria-label` on `<Tree.List>`:
+
+```tsx title="Using aria-label to label a tree"
+<Tree.Root items={items}>
+  {/* @highlight */}
+  <Tree.List aria-label="Files">{/* ... */}</Tree.List>
+</Tree.Root>
+```
+
 ### Multiple selection
 
-Set `multiple` on `<Tree.Root>` to let users select more than one item. A click or <kbd>Space</kbd> adds or removes an item, as does <kbd>Enter</kbd> on an item that can't expand, and the selected items are an array.
+Add the `multiple` prop to `<Tree.Root>` to allow multiple selections. A click adds or removes an item, and the selected items are an array of IDs.
 
 import { DemoTreeMultipleSelection } from './demos/multiple-selection';
 
@@ -189,16 +227,14 @@ import { DemoTreeMultipleSelection } from './demos/multiple-selection';
 
 ### Opt-in multiple selection
 
-Use `multiple="opt-in"` when users opt in to selecting more than one item by holding a modifier key. Without one, a click or moving focus with the keyboard moves the selection to a single item.
+Use `multiple="opt-in"` when a click or an arrow key should select a single item, and users hold a modifier key to select more, as in a file manager.
 
-- <kbd>Ctrl</kbd> or <kbd>Cmd</kbd>+click adds or removes an item.
-- <kbd>Shift</kbd>+click selects a range, as does <kbd>Shift</kbd>+<kbd>Arrow Up</kbd> or
-  <kbd>Arrow Down</kbd>.
-- <kbd>Ctrl</kbd>+<kbd>Arrow Up</kbd> or <kbd>Arrow Down</kbd> moves focus without changing the
-  selection, and <kbd>Ctrl</kbd>+<kbd>Space</kbd> adds or removes the focused item. On macOS, use
-  <kbd>Option</kbd> instead of <kbd>Ctrl</kbd>.
+- <kbd>Ctrl</kbd>+click (<kbd>Cmd</kbd>+click on macOS) adds or removes an item.
+- <kbd>Shift</kbd>+click selects a range.
 
 On touch devices, which have no modifier keys, a tap adds or removes an item, the same as `multiple`. An item with a `<Tree.Checkbox>` always selects as with `multiple`.
+
+See [Keyboard interactions](#keyboard-interactions) for the keyboard shortcuts.
 
 import { DemoTreeOptInSelection } from './demos/opt-in-selection';
 
@@ -224,11 +260,11 @@ import { DemoTreeSelectionPropagation } from './demos/selection-propagation';
 
 ### Select all
 
-With multiple selection, <kbd>Ctrl</kbd>+<kbd>A</kbd> or <kbd>Cmd</kbd>+<kbd>A</kbd> selects every item, including the ones under collapsed parents, and `onSelectedItemsChange` receives their IDs in tree order. Disabled items keep their state: a selected one stays selected, and the others stay unselected. While the tree is filtered, the shortcut adds the items the filter shows to the selection and keeps the rest of it.
+With multiple selection, <kbd>Ctrl</kbd>+<kbd>A</kbd> (<kbd>Cmd</kbd>+<kbd>A</kbd> on macOS) selects every item, including the ones under collapsed parents, and `onSelectedItemsChange` receives their IDs in tree order. Disabled items keep their state: a selected one stays selected, and the others stay unselected. While the tree is filtered, the shortcut adds the items the filter shows to the selection and keeps the rest of it.
 
 ### Rendering items
 
-To render the items, pass a function to `Tree.List`. It's called with each item whose ancestors are expanded:
+To render the items, pass a function to `<Tree.List>`. It's called with each item whose ancestors are expanded:
 
 ```jsx title="Rendering items with a function"
 <Tree.Root items={items}>
@@ -243,7 +279,7 @@ To render the items, pass a function to `Tree.List`. It's called with each item 
 </Tree.Root>
 ```
 
-A function can't be passed from a Server Component, so a tree rendered this way must be in a Client Component. You can also map over the data yourself and render an item part for each item as children, which works in either:
+You can also map over the data yourself and render an item part for each item as children:
 
 ```jsx title="Rendering items as children"
 function TreeItems({ items }) {
@@ -333,9 +369,9 @@ Changes that replace the selection, such as a press, a <kbd>Shift</kbd> range, o
 
 #### Matching items
 
-Items match their label by default and receive a `data-filter-match` attribute. Screen readers don't announce it, so describe matches with `aria-description`, as the demo does.
-
 By default, an item matches when its label contains the query, ignoring case, accents, and punctuation.
+Matching items receive a `data-filter-match` attribute. Screen readers don't announce it, so describe matches with `aria-description`, as the demo does.
+
 Use `filter` to replace the matching. It receives each item's label, the trimmed query, and the item, and keeps the item when it returns `true`.
 
 ```jsx title="Custom matching"
@@ -438,89 +474,85 @@ import { DemoTreeVirtualized } from './demos/virtualized';
 
 In every selection mode:
 
-- <kbd>Arrow Down</kbd> and <kbd>Arrow Up</kbd> move focus to the next and previous rows. Focus
-  stops at the first and last rows.
-- <kbd>Arrow Right</kbd> expands a collapsed row, and moves focus to the first child of an expanded
+- <kbd>Arrow Down</kbd> and <kbd>Arrow Up</kbd> move focus to the next and previous items. Focus
+  stops at the first and last items.
+- <kbd>Arrow Right</kbd> expands a collapsed item, and moves focus to the first child of an expanded
   one.
-- <kbd>Arrow Left</kbd> collapses an expanded row, and moves focus to the parent of any other row.
-- <kbd>Home</kbd> and <kbd>End</kbd> move focus to the first and last rows.
-- <kbd>Page Up</kbd> and <kbd>Page Down</kbd> move focus by as many rows as fit in the scroll
+- <kbd>Arrow Left</kbd> collapses an expanded item, and moves focus to the parent of any other item.
+- <kbd>Home</kbd> and <kbd>End</kbd> move focus to the first and last items.
+- <kbd>Page Up</kbd> and <kbd>Page Down</kbd> move focus by as many items as fit in the scroll
   container.
-- <kbd>\*</kbd> expands every sibling of the focused row.
-- Typing characters moves focus to the next row whose label starts with them, ignoring case. A space typed during the search is part of it, so "New folder" can match. The search ends after a pause, when a navigation key moves focus, or when focus leaves the tree. With a `<Tree.Input>`, the characters go to the input instead.
-- <kbd>Space</kbd> selects the focused row.
-- <kbd>Enter</kbd> expands or collapses a row that can expand, and selects any other row.
-- <kbd>Tab</kbd> moves focus into the tree and out of it. Focus returns to the row that had it last,
-  or else to the first selected row, the row that links to the current page, or the first row.
+- <kbd>\*</kbd> expands every sibling of the focused item.
+- Typing characters moves focus to the next item whose label starts with them. A space typed during the search is part of it, so "New folder" can match. With a `<Tree.Input>`, the characters go to the input instead.
+- <kbd>Space</kbd> selects the focused item.
+- <kbd>Enter</kbd> expands or collapses an item that can expand, and selects any other item.
+- <kbd>Tab</kbd> moves focus into the tree and out of it. Focus returns to the item that had it
+  last, or else to the first selected item, the item that links to the current page, or the first
+  item.
 
-With `multiple`, each row toggles on its own:
-
-- <kbd>Space</kbd> adds or removes the focused row, as does <kbd>Enter</kbd> on a row that can't
-  expand.
+With `multiple`, <kbd>Space</kbd> adds or removes the focused item, as does <kbd>Enter</kbd> on an item that can't expand.
 
 With `multiple="opt-in"`, the selection follows focus:
 
-- Arrow keys, <kbd>Home</kbd>, <kbd>End</kbd>, <kbd>Page Up</kbd>, <kbd>Page Down</kbd> and typing move the selection to the row they move focus to. On a disabled row or a row with a `<Tree.Checkbox>`, the selection stays where it was.
-- <kbd>Space</kbd> makes the focused row the only selected row, as does <kbd>Enter</kbd> on a row
-  that can't expand.
-- See [Opt-in multiple selection](#opt-in-multiple-selection) for the keys that move focus without the selection, and that add or remove single rows.
+- Arrow keys, <kbd>Home</kbd>, <kbd>End</kbd>, <kbd>Page Up</kbd>, <kbd>Page Down</kbd> and typing move the selection to the item they move focus to. On a disabled item or an item with a `<Tree.Checkbox>`, the selection stays where it was.
+- <kbd>Space</kbd> makes the focused item the only selected item, as does <kbd>Enter</kbd> on an
+  item that can't expand.
+- <kbd>Ctrl</kbd>+<kbd>Arrow Down</kbd> or <kbd>Arrow Up</kbd> (<kbd>Option</kbd> instead of
+  <kbd>Ctrl</kbd> on macOS) moves focus without changing the selection.
+- <kbd>Ctrl</kbd>+<kbd>Space</kbd> (<kbd>Option</kbd>+<kbd>Space</kbd> on macOS) adds or removes the
+  focused item.
 
 In both multiple modes:
 
 - <kbd>Shift</kbd>+<kbd>Arrow Down</kbd> or <kbd>Arrow Up</kbd> moves focus, and replaces the
-  selection with the rows from the focused row to the one it moves to. Right after a press with
+  selection with the items from the focused item to the one it moves to. Right after a press with
   <kbd>Shift</kbd> or another <kbd>Shift</kbd>+arrow key, it grows or shrinks that range instead.
 - <kbd>Shift</kbd>+<kbd>Space</kbd> replaces the selection with the range from the anchor to the
-  focused row. The anchor is the row that was last pressed without <kbd>Shift</kbd>, or the start of
-  the last range. With `multiple="opt-in"`, moving the selection with the keyboard moves the anchor
-  too. When there's no anchor, or it's under a collapsed parent, the range starts at the first
-  selected row, or at the first row.
-- <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Home</kbd> or <kbd>End</kbd> adds the rows from the focused
-  row to the first or last row to the selection. On macOS, use <kbd>Cmd</kbd> instead of
-  <kbd>Ctrl</kbd>.
-- <kbd>Ctrl</kbd> or <kbd>Cmd</kbd>+<kbd>A</kbd> selects every item, as [Select all](#select-all)
-  describes.
+  focused item. The anchor is the last item pressed or selected without <kbd>Shift</kbd>, or the
+  start of the last <kbd>Shift</kbd>+arrow range.
+- <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Home</kbd> or <kbd>End</kbd> (<kbd>Cmd</kbd> instead of
+  <kbd>Ctrl</kbd> on macOS) adds the items from the focused item to the first or last item to the
+  selection.
+- <kbd>Ctrl</kbd>+<kbd>A</kbd> (<kbd>Cmd</kbd>+<kbd>A</kbd> on macOS) selects every item.
 
-<kbd>Space</kbd> checks or unchecks a row with a `<Tree.Checkbox>`, as does <kbd>Enter</kbd> when it can't expand. With `multiple="opt-in"`, it behaves as with `multiple`.
+<kbd>Space</kbd> checks or unchecks an item with a `<Tree.Checkbox>`, as does <kbd>Enter</kbd> when it can't expand. With `multiple="opt-in"`, it behaves as with `multiple`.
 
-None of these keys expand, collapse, or select a disabled row. It still takes focus unless `itemFocusableWhenDisabled` is `false`, ranges and <kbd>Ctrl</kbd>+<kbd>A</kbd> skip it, and a selected one stays selected. A disabled tree leaves the tab order.
+None of these keys expand, collapse, or select a disabled item. It still takes focus unless `itemFocusableWhenDisabled` is `false`, ranges and <kbd>Ctrl</kbd>+<kbd>A</kbd> skip it, and a selected one stays selected. A disabled tree leaves the tab order.
 
 In `<Tree.Input>`:
 
 - <kbd>Arrow Down</kbd> and <kbd>Arrow Up</kbd> move focus to the first and last matches. While the
-  tree isn't filtered, they move it to the row <kbd>Tab</kbd> would reach.
+  tree isn't filtered, they move it to the item <kbd>Tab</kbd> would reach.
 - <kbd>Enter</kbd> moves focus to the first match.
 - <kbd>Esc</kbd> clears the query.
 
-In right-to-left layouts, <kbd>Arrow Right</kbd> and <kbd>Arrow Left</kbd> swap. The tree doesn't handle <kbd>Esc</kbd> on a row, so a popup or dialog around it can close.
+In right-to-left layouts, <kbd>Arrow Right</kbd> and <kbd>Arrow Left</kbd> swap. The tree doesn't handle <kbd>Esc</kbd> on an item, so a popup or dialog around it can close.
 
 ### Items with controls
 
-With [`<Tree.ControlProvider>`](#controls-inside-items), the keys work as above on a row, except:
+With [`<Tree.ControlProvider>`](#controls-inside-items), the keys work as above on an item, except:
 
-- <kbd>Arrow Right</kbd> expands a collapsed row. On any other row, it moves focus to the first
-  cell, or to the first child of an expanded row without cells to focus.
-- <kbd>Tab</kbd> moves focus from the row through its link and controls, then out of the tree.
-  <kbd>Shift</kbd>+<kbd>Tab</kbd> from the first of them moves back to the row.
-- <kbd>Enter</kbd> follows the `<Tree.Link>` of a row that can't expand or be selected.
+- <kbd>Arrow Right</kbd> expands a collapsed item. On any other item, it moves focus to the first
+  cell, or to the first child of an expanded item without cells to focus.
+- <kbd>Tab</kbd> moves focus from the item through its link and controls, then out of the tree.
+  <kbd>Shift</kbd>+<kbd>Tab</kbd> from the first of them moves back to the item.
+- <kbd>Enter</kbd> follows the `<Tree.Link>` of an item that can't expand or be selected.
 
 In a cell, for the keys its control doesn't keep:
 
 - <kbd>Arrow Right</kbd> and <kbd>Arrow Left</kbd> move focus to the next and previous cells.
-  <kbd>Arrow Left</kbd> on the first cell moves back to the row. In a text input, they move the
+  <kbd>Arrow Left</kbd> on the first cell moves back to the item. In a text input, they move the
   caret until it reaches the start or end of the text.
 - <kbd>Arrow Down</kbd> and <kbd>Arrow Up</kbd> move focus to the same cell of the next and previous
-  rows, or to the row when it has no cell there. With `multiple="opt-in"`, the selection follows.
-- <kbd>Home</kbd> and <kbd>End</kbd> move focus to the first and last cells of the row.
-- <kbd>Ctrl</kbd>+<kbd>Home</kbd> and <kbd>Ctrl</kbd>+<kbd>End</kbd> move focus to the same cell of
-  the first and last rows. On macOS, use <kbd>Cmd</kbd> instead of <kbd>Ctrl</kbd>.
-- <kbd>Esc</kbd> moves focus back to the row, and doesn't reach a popup or dialog around the tree.
-- <kbd>Space</kbd> and <kbd>Enter</kbd> act on the row from the summary, or from a cell whose
+  items, or to the item when it has no cell there. With `multiple="opt-in"`, the selection follows.
+- <kbd>Home</kbd> and <kbd>End</kbd> move focus to the first and last cells of the item.
+- <kbd>Ctrl</kbd>+<kbd>Home</kbd> and <kbd>End</kbd> (<kbd>Cmd</kbd> instead of <kbd>Ctrl</kbd> on
+  macOS) move focus to the same cell of the first and last items.
+- <kbd>Esc</kbd> moves focus back to the item, and doesn't reach a popup or dialog around the tree.
+- <kbd>Space</kbd> and <kbd>Enter</kbd> act on the item from the summary, or from a cell whose
   control can't take focus. <kbd>Space</kbd> follows a link, as <kbd>Enter</kbd> does.
 
-Typed characters, and <kbd>Space</kbd> and <kbd>Enter</kbd> on a control, always belong to the
-control. To choose which of the other keys it keeps, see [Control keys](#control-keys). In
-right-to-left layouts, <kbd>Arrow Right</kbd> and <kbd>Arrow Left</kbd> swap.
+Typed characters, and <kbd>Space</kbd> and <kbd>Enter</kbd> on a control, always belong to the control. To choose which of the other keys it keeps, see [Control keys](#control-keys). In right-to-left layouts, <kbd>Arrow Right</kbd> and <kbd>Arrow Left</kbd> swap.
 
 ## API reference
 
