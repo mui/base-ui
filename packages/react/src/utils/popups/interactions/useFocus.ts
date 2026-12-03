@@ -229,8 +229,5 @@ export function useFocus(store: PopupInteractionStore, props: UseFocusProps = {}
     };
   }, [storeContext, delay, store, timeout]);
 
-  return React.useMemo(
-    () => (enabled ? { reference, trigger: reference } : {}),
-    [enabled, reference],
-  );
+  return React.useMemo(() => (enabled ? { reference } : {}), [enabled, reference]);
 }

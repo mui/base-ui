@@ -231,12 +231,8 @@ export const SelectItemPlain = React.forwardRef(function SelectItem(
         return;
       }
 
-      const disallowSelectedMouseUp =
-        !store.context.selectionRef.current.allowSelectedMouseUp && selected;
-      const disallowUnselectedMouseUp =
-        !store.context.selectionRef.current.allowUnselectedMouseUp && !selected;
-
-      if (disallowSelectedMouseUp || disallowUnselectedMouseUp) {
+      const selection = store.context.selectionRef.current;
+      if (!(selected ? selection.allowSelectedMouseUp : selection.allowUnselectedMouseUp)) {
         return;
       }
 

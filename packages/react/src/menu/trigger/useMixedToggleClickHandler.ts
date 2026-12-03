@@ -5,12 +5,12 @@ import { EMPTY_OBJECT } from '@base-ui/utils/empty';
 import type { BaseUIEvent } from '../../internals/types';
 
 /**
- * Returns `click` and `mousedown` handlers that fix the behavior of triggers of popups that are toggled by different events.
- * For example, a button that opens a popup on mousedown and closes it on click.
+ * Returns `click` and `mousedown` handlers that fix the behavior of triggers of popups that are toggled by different events:
+ * a button that opens a popup on mousedown and closes it on click.
  * This hook prevents the popup from closing immediately after the mouse button is released.
  */
 export function useMixedToggleClickHandler(params: UseMixedToggleClickHandlerParameters) {
-  const { enabled = true, mouseDownAction, open } = params;
+  const { enabled, open } = params;
   const ignoreClickRef = React.useRef(false);
 
   return React.useMemo(() => {
@@ -20,7 +20,7 @@ export function useMixedToggleClickHandler(params: UseMixedToggleClickHandlerPar
 
     return {
       onMouseDown: (event: React.MouseEvent) => {
-        if ((mouseDownAction === 'open' && !open) || (mouseDownAction === 'close' && open)) {
+        if (!open) {
           ignoreClickRef.current = true;
 
           ownerDocument(event.currentTarget as Element).addEventListener(
@@ -39,19 +39,14 @@ export function useMixedToggleClickHandler(params: UseMixedToggleClickHandlerPar
         }
       },
     };
-  }, [enabled, mouseDownAction, open]);
+  }, [enabled, open]);
 }
 
 export interface UseMixedToggleClickHandlerParameters {
   /**
    * Whether the mixed toggle click handler is enabled.
-   * @default true
    */
-  enabled?: boolean | undefined;
-  /**
-   * Determines what action is performed on mousedown.
-   */
-  mouseDownAction: 'open' | 'close';
+  enabled: boolean;
   /**
    * The current open state of the popup.
    */

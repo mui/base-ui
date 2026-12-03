@@ -7,7 +7,6 @@ import { mergeCleanups } from '@base-ui/utils/mergeCleanups';
 import { useId } from '@base-ui/utils/useId';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
-import { EMPTY_OBJECT } from '@base-ui/utils/empty';
 import { FocusGuard } from '../focus/FocusGuard';
 import {
   enableFocusInside,
@@ -57,7 +56,7 @@ export interface UseFloatingPortalNodeProps {
   ref?: React.Ref<HTMLDivElement> | undefined;
   container?:
     HTMLElement | ShadowRoot | null | React.RefObject<HTMLElement | ShadowRoot | null> | undefined;
-  componentProps?: UseRenderElementComponentProps<any> | undefined;
+  componentProps: UseRenderElementComponentProps<any>;
   elementProps?: React.HTMLAttributes<HTMLDivElement> | undefined;
 }
 
@@ -72,9 +71,9 @@ export interface UseFloatingPortalNodeResult {
 }
 
 export function useFloatingPortalNode(
-  props: UseFloatingPortalNodeProps = {},
+  props: UseFloatingPortalNodeProps,
 ): UseFloatingPortalNodeResult {
-  const { ref, container: containerProp, componentProps = EMPTY_OBJECT, elementProps } = props;
+  const { ref, container: containerProp, componentProps, elementProps } = props;
 
   const uniqueId = useId();
   const portalContext = usePortalContext();
@@ -128,15 +127,6 @@ export function useFloatingPortalNode(
         (containerProp && (isNode(containerProp) ? containerProp : containerProp.current)) ??
         parentPortalNode ??
         document.body;
-
-      if (resolvedContainer == null) {
-        if (containerRef.current) {
-          containerRef.current = null;
-          setPortalNode(null);
-          setContainerElement(null);
-        }
-        return;
-      }
 
       if (containerRef.current !== resolvedContainer) {
         containerRef.current = resolvedContainer;
@@ -294,7 +284,7 @@ export const FloatingPortal = React.forwardRef(function FloatingPortal(
     <React.Fragment>
       {portalSubtree}
       <PortalContext.Provider value={portalContextValue}>
-        {shouldRenderGuards && portalNode && (
+        {shouldRenderGuards && (
           <FocusGuard
             data-type="outside"
             ref={beforeOutsideRef}
@@ -302,18 +292,18 @@ export const FloatingPortal = React.forwardRef(function FloatingPortal(
               if (isOutsideEvent(event, portalNode)) {
                 beforeInsideRef.current?.focus();
               } else {
-                const domReference = focusManagerState ? focusManagerState.domReference : null;
+                const domReference = focusManagerState.domReference;
                 const prevTabbable = getPreviousTabbable(domReference);
                 prevTabbable?.focus();
               }
             }}
           />
         )}
-        {shouldRenderGuards && portalNode && (
+        {shouldRenderGuards && (
           <span role={portalOwnerRole} aria-owns={portalNodeId} style={ownerVisuallyHidden} />
         )}
         {portalNode && ReactDOM.createPortal(children, portalNode)}
-        {shouldRenderGuards && portalNode && (
+        {shouldRenderGuards && (
           <FocusGuard
             data-type="outside"
             ref={afterOutsideRef}
@@ -321,12 +311,12 @@ export const FloatingPortal = React.forwardRef(function FloatingPortal(
               if (isOutsideEvent(event, portalNode)) {
                 afterInsideRef.current?.focus();
               } else {
-                const domReference = focusManagerState ? focusManagerState.domReference : null;
+                const domReference = focusManagerState.domReference;
                 const nextTabbable = getNextTabbable(domReference);
                 nextTabbable?.focus();
 
-                if (focusManagerState?.closeOnFocusOut) {
-                  focusManagerState?.onOpenChange(
+                if (focusManagerState.closeOnFocusOut) {
+                  focusManagerState.onOpenChange(
                     false,
                     createChangeEventDetails(REASONS.focusOut, event.nativeEvent),
                   );

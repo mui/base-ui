@@ -98,7 +98,7 @@ export const Menubar = React.forwardRef(function Menubar(
 function MenubarContent(props: React.PropsWithChildren<{}>) {
   const nodeId = usePopupNodeId();
   const menuEvents = getMenuTreeEvents(usePopupTree()!);
-  const rootContext = useMenubarContext();
+  const { setHasSubmenuOpen } = useMenubarContext();
 
   React.useEffect(() => {
     function onSubmenuOpenChange(details: MenuNodeOpenChangeDetails) {
@@ -107,14 +107,12 @@ function MenubarContent(props: React.PropsWithChildren<{}>) {
       }
 
       if (details.open) {
-        if (!rootContext.hasSubmenuOpen) {
-          rootContext.setHasSubmenuOpen(true);
-        }
+        setHasSubmenuOpen(true);
       } else if (
         details.reason !== REASONS.siblingOpen &&
         details.reason !== REASONS.listNavigation
       ) {
-        rootContext.setHasSubmenuOpen(false);
+        setHasSubmenuOpen(false);
       }
     }
 
@@ -123,7 +121,7 @@ function MenubarContent(props: React.PropsWithChildren<{}>) {
     return () => {
       menuEvents.off('nodeOpenChange', onSubmenuOpenChange);
     };
-  }, [menuEvents, nodeId, rootContext]);
+  }, [menuEvents, nodeId, setHasSubmenuOpen]);
 
   return <PopupTreeNode id={nodeId}>{props.children}</PopupTreeNode>;
 }

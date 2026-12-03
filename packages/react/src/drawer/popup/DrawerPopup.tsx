@@ -46,39 +46,14 @@ function removeCSSVariableInheritance() {
   // (unlike ScrollArea), so we keep the performance optimization enabled.
   if (typeof CSS !== 'undefined' && 'registerProperty' in CSS) {
     [
-      DrawerPopupCssVars.swipeMovementX,
-      DrawerPopupCssVars.swipeMovementY,
-      DrawerPopupCssVars.snapPointOffset,
-    ].forEach((name) => {
+      [DrawerPopupCssVars.swipeMovementX, '<length>', '0px'],
+      [DrawerPopupCssVars.swipeMovementY, '<length>', '0px'],
+      [DrawerPopupCssVars.snapPointOffset, '<length>', '0px'],
+      [DrawerBackdropCssVars.swipeProgress, '<number>', '0'],
+      [DrawerPopupCssVars.swipeStrength, '<number>', '1'],
+    ].forEach(([name, syntax, initialValue]) => {
       try {
-        CSS.registerProperty({
-          name,
-          syntax: '<length>',
-          inherits: false,
-          initialValue: '0px',
-        });
-      } catch {
-        /* ignore already-registered */
-      }
-    });
-
-    [
-      {
-        name: DrawerBackdropCssVars.swipeProgress,
-        initialValue: '0',
-      },
-      {
-        name: DrawerPopupCssVars.swipeStrength,
-        initialValue: '1',
-      },
-    ].forEach(({ name, initialValue }) => {
-      try {
-        CSS.registerProperty({
-          name,
-          syntax: '<number>',
-          inherits: false,
-          initialValue,
-        });
+        CSS.registerProperty({ name, syntax, inherits: false, initialValue });
       } catch {
         /* ignore already-registered */
       }
@@ -163,7 +138,7 @@ export const DrawerPopup = React.forwardRef(function DrawerPopup(
 
   const nestedDrawerOpen = nestedOpenDrawerCount > 0;
   const swiping = swipe?.swiping ?? false;
-  const swipeStrength = swipe?.swipeStrength ?? null;
+  const swipeStrength = swipe?.swipeStrength;
 
   const [popupHeight, setPopupHeight] = React.useState(0);
   const popupHeightRef = React.useRef(0);
@@ -202,22 +177,17 @@ export const DrawerPopup = React.forwardRef(function DrawerPopup(
       return;
     }
 
-    const keepHeightWhileNested = popupHeightRef.current > 0 && hasNestedDrawer;
-    if (keepHeightWhileNested) {
-      const oldHeight = popupHeightRef.current;
-      setPopupHeight(oldHeight);
-      onPopupHeightChange(oldHeight);
-      return;
+    // Keep the last measured height while a nested drawer is present.
+    if (!(popupHeightRef.current > 0 && hasNestedDrawer)) {
+      if (offsetHeight === popupHeightRef.current) {
+        return;
+      }
+
+      popupHeightRef.current = offsetHeight;
     }
 
-    const nextHeight = offsetHeight;
-    if (nextHeight === popupHeightRef.current) {
-      return;
-    }
-
-    popupHeightRef.current = nextHeight;
-    setPopupHeight(nextHeight);
-    onPopupHeightChange(nextHeight);
+    setPopupHeight(popupHeightRef.current);
+    onPopupHeightChange(popupHeightRef.current);
   });
 
   useIsoLayoutEffect(() => {
@@ -256,11 +226,10 @@ export const DrawerPopup = React.forwardRef(function DrawerPopup(
       }
 
       const progress = nestedSwipeProgressStore.getSnapshot();
-      if (progress > 0) {
-        popupElement.style.setProperty(DrawerBackdropCssVars.swipeProgress, `${progress}`);
-      } else {
-        popupElement.style.setProperty(DrawerBackdropCssVars.swipeProgress, '0');
-      }
+      popupElement.style.setProperty(
+        DrawerBackdropCssVars.swipeProgress,
+        progress > 0 ? `${progress}` : '0',
+      );
     };
 
     syncNestedSwipeProgress();
@@ -325,41 +294,35 @@ export const DrawerPopup = React.forwardRef(function DrawerPopup(
     swiping,
   };
 
-  let popupHeightCssVarValue: string | undefined;
-  const shouldUseAutoHeight = !hasNestedDrawer && transitionStatus !== 'ending';
-  if (popupHeight && !shouldUseAutoHeight) {
-    popupHeightCssVarValue = `${popupHeight}px`;
-  }
+  // The measured height only applies while a nested drawer is present or the popup is closing.
+  const usesMeasuredHeight = hasNestedDrawer || transitionStatus === 'ending';
 
   const shouldApplySnapPoints =
     snapPoints && snapPoints.length > 0 && (swipeDirection === 'down' || swipeDirection === 'up');
-  let snapPointOffsetValue: number | null = null;
+  let snapPointOffsetValue = 0;
   if (shouldApplySnapPoints && activeSnapPointOffset !== null) {
     snapPointOffsetValue = swipeDirection === 'up' ? -activeSnapPointOffset : activeSnapPointOffset;
   }
 
   let dragStyles = swipe ? swipe.getDragStyles() : EMPTY_OBJECT;
   if (shouldApplySnapPoints && swipeDirection === 'down') {
-    const baseOffset = activeSnapPointOffset ?? 0;
     const movementValue = Number.parseFloat(
       String((dragStyles as Record<string, string>)[DrawerPopupCssVars.swipeMovementY]),
     );
 
-    if (swiping && Number.isFinite(movementValue)) {
-      dragStyles = {
-        ...dragStyles,
-        transform: undefined,
-        [DrawerPopupCssVars.swipeMovementY]: `${getSnapPointSwipeMovement(
-          baseOffset,
-          movementValue,
-        )}px`,
-      } as React.CSSProperties;
-    } else {
-      dragStyles = {
-        ...dragStyles,
-        transform: undefined,
-      };
-    }
+    // The movement variable is always present when its value parses, so overriding it keeps the
+    // style order.
+    dragStyles = {
+      ...dragStyles,
+      transform: undefined,
+      ...(swiping &&
+        Number.isFinite(movementValue) && {
+          [DrawerPopupCssVars.swipeMovementY]: `${getSnapPointSwipeMovement(
+            activeSnapPointOffset ?? 0,
+            movementValue,
+          )}px`,
+        }),
+    };
   }
 
   const element = useRenderElement('div', componentProps, {
@@ -382,14 +345,14 @@ export const DrawerPopup = React.forwardRef(function DrawerPopup(
           ...dragStyles,
           [DrawerBackdropCssVars.swipeProgress]: '0',
           [DrawerPopupCssVars.nestedDrawers]: nestedOpenDrawerCount,
-          [DrawerPopupCssVars.height]: popupHeightCssVarValue,
-          [DrawerPopupCssVars.snapPointOffset]:
-            typeof snapPointOffsetValue === 'number' ? `${snapPointOffsetValue}px` : '0px',
+          [DrawerPopupCssVars.height]:
+            popupHeight && usesMeasuredHeight ? `${popupHeight}px` : undefined,
+          [DrawerPopupCssVars.snapPointOffset]: `${snapPointOffsetValue}px`,
           [DrawerPopupCssVars.frontmostHeight]: frontmostHeight
             ? `${frontmostHeight}px`
             : undefined,
           [DrawerPopupCssVars.swipeStrength]:
-            typeof swipeStrength === 'number' && Number.isFinite(swipeStrength) && swipeStrength > 0
+            swipeStrength && Number.isFinite(swipeStrength) && swipeStrength > 0
               ? `${swipeStrength}`
               : '1',
         } as React.CSSProperties,
