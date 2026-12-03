@@ -16,7 +16,7 @@ import type {
   FilterDropdownFilter,
   FilterDropdownRoot as FilterDropdownRootNamespace,
 } from './FilterDropdownRootContext';
-import { FilterDropdownStore } from '../store';
+import { createFilterDropdownStore } from '../store';
 
 /**
  * Holds the filter query, matches it against the registered items, and publishes the result. The
@@ -72,7 +72,7 @@ export function FilterDropdownRoot(props: FilterDropdownRoot.Props): React.JSX.E
   } = useItemRegistry<symbol, FilterDropdownItemRegistration>();
 
   const defaultId = useBaseUiId();
-  const store = useRefWithInit(() => new FilterDropdownStore()).current;
+  const store = useRefWithInit(createFilterDropdownStore).current;
 
   // The count is published as items register, not with the next registry snapshot, so a
   // `Menu.Empty` mounting alongside the items never reads a stale zero.
