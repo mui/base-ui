@@ -20,6 +20,39 @@ describe('<Dialog.Title />', () => {
     },
   }));
 
+  describe('prop: id', () => {
+    it('labels the popup with a custom id', async () => {
+      await render(
+        <Dialog.Root open modal={false}>
+          <Dialog.Portal>
+            <Dialog.Popup>
+              <Dialog.Title id="custom-title">Title</Dialog.Title>
+            </Dialog.Popup>
+          </Dialog.Portal>
+        </Dialog.Root>,
+      );
+
+      expect(screen.getByRole('heading')).toHaveAttribute('id', 'custom-title');
+      expect(screen.getByRole('dialog')).toHaveAttribute('aria-labelledby', 'custom-title');
+    });
+
+    it('keeps the generated id when undefined', async () => {
+      await render(
+        <Dialog.Root open modal={false}>
+          <Dialog.Portal>
+            <Dialog.Popup>
+              <Dialog.Title id={undefined}>Title</Dialog.Title>
+            </Dialog.Popup>
+          </Dialog.Portal>
+        </Dialog.Root>,
+      );
+
+      const title = screen.getByRole('heading');
+      expect(title.id).not.toBe('');
+      expect(screen.getByRole('dialog')).toHaveAttribute('aria-labelledby', title.id);
+    });
+  });
+
   describe('prop: render', () => {
     it('labels the popup with the id of the render element', async () => {
       await render(

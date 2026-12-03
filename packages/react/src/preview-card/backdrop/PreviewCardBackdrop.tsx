@@ -2,9 +2,8 @@
 import * as React from 'react';
 import { usePreviewCardRootContext } from '../root/PreviewCardContext';
 import type { BaseUIComponentProps } from '../../internals/types';
-import { popupTransitionStateMapping } from '../../utils/popups/popupStateMapping';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
-import { useRenderElement } from '../../internals/useRenderElement';
+import { usePopupBackdrop } from '../../utils/popups/popupParts';
 
 /**
  * A presentational overlay displayed beneath the popup.
@@ -16,37 +15,11 @@ export const PreviewCardBackdrop = React.forwardRef(function PreviewCardBackdrop
   componentProps: PreviewCardBackdrop.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, ...elementProps } = componentProps;
-
   const store = usePreviewCardRootContext();
-  const open = store.useState('open');
-  const mounted = store.useState('mounted');
-  const transitionStatus = store.useState('transitionStatus');
 
-  const state: PreviewCardBackdropState = {
-    open,
-    transitionStatus,
-  };
-
-  const element = useRenderElement('div', componentProps, {
-    state,
-    ref: [forwardedRef],
-    props: [
-      {
-        role: 'presentation',
-        hidden: !mounted,
-        style: {
-          pointerEvents: 'none',
-          userSelect: 'none',
-          WebkitUserSelect: 'none',
-        },
-      },
-      elementProps,
-    ],
-    stateAttributesMapping: popupTransitionStateMapping,
+  return usePopupBackdrop(componentProps, forwardedRef, store, {
+    style: { pointerEvents: 'none' },
   });
-
-  return element;
 });
 
 export interface PreviewCardBackdropState {
