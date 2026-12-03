@@ -85,10 +85,9 @@ export const ComboboxTrigger = React.forwardRef(function ComboboxTrigger(
 
   useLabelableId({ id: inputInsidePopup ? idProp : undefined });
   const id = inputInsidePopup ? (idProp ?? rootId) : idProp;
-  const ariaLabelledBy =
-    fieldLabelId && resolveRenderedAriaLabel(componentProps)?.trim()
-      ? undefined
-      : resolveAriaLabelledBy(fieldLabelId, comboboxLabelId);
+  const ariaLabelledBy = resolveRenderedAriaLabel(componentProps)?.trim()
+    ? undefined
+    : resolveAriaLabelledBy(fieldLabelId, comboboxLabelId);
 
   let ariaControls: string | undefined;
 
