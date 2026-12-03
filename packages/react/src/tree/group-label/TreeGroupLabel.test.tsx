@@ -7,7 +7,7 @@ import { FLAT_ITEMS, ITEMS } from '../grid/utils/test-utils';
 describe('<Tree.GroupLabel />', () => {
   const { render } = createRenderer();
 
-  it('is presentational and hidden from assistive technology, since it names the group', async () => {
+  it('names the group, and keeps its text readable', async () => {
     await render(
       <Tree.Root items={[]}>
         <Tree.List aria-label="Groceries">
@@ -18,7 +18,7 @@ describe('<Tree.GroupLabel />', () => {
       </Tree.Root>,
     );
 
-    expect(screen.getByText('Bakery')).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.getByText('Bakery')).not.toHaveAttribute('aria-hidden');
     // Safari exposes a tree holding an element without a role as a generic element.
     expect(screen.getByText('Bakery')).toHaveAttribute('role', 'presentation');
     expect(screen.getByRole('group')).toHaveAttribute(

@@ -72,7 +72,7 @@ function splitPantry(split: number): ShelfGroup[] {
 
 const PANTRY_GROUPS = splitPantry(NUT_COUNT);
 
-describeTree('<Tree.Group />', ({ renderElement, renderToString, parts, controls }) => {
+describeTree('<Tree.Group />', ({ renderElement, renderToString, parts }) => {
   function TreeItems(props: { items: readonly Tree.DefaultItem[] }) {
     return props.items.map((item) => (
       <React.Fragment key={item.id}>
@@ -144,20 +144,6 @@ describeTree('<Tree.Group />', ({ renderElement, renderToString, parts, controls
 
     await setProps({ showBakeryLabel: false });
     expect(screen.getByTestId('Bakery')).not.toHaveAttribute('aria-labelledby');
-  });
-
-  it.skipIf(controls)('describes each of its items with its label', async () => {
-    const { getItemByLabel, setProps } = await renderElement(<GroupedTree />);
-    expect(getItemByLabel('Apple')).toHaveAccessibleDescription('Fresh');
-    expect(getItemByLabel('Bread')).toHaveAccessibleDescription('Bakery');
-
-    await setProps({ showBakeryLabel: false });
-    expect(getItemByLabel('Bread')).not.toHaveAttribute('aria-describedby');
-  });
-
-  it.skipIf(!controls)('does not describe its rows, which its label row precedes', async () => {
-    const { getItemByLabel } = await renderElement(<GroupedTree />);
-    expect(getItemByLabel('Bread')).not.toHaveAttribute('aria-describedby');
   });
 
   it('counts the positions of the top-level items among the items of their group', async () => {

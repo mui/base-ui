@@ -35,8 +35,9 @@ export const TreeGroupLabel = React.forwardRef(function TreeGroupLabel(
     props: [
       store.grid === undefined
         ? // Safari only exposes a tree whose elements are all tree items, groups or presentational,
-          // so the label is presentational too, and its content should be text.
-          { id, role: 'presentation', 'aria-hidden': true, children }
+          // so the label is presentational too, and its content should be text. Its text stays
+          // readable: Safari hides the group, so screen reader users read the label instead.
+          { id, role: 'presentation', children }
         : {
             // With `Tree.ActionProvider`, the tree holds rows, so the label is a row whose header
             // names the group.
