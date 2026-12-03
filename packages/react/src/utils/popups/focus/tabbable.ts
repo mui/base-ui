@@ -106,7 +106,8 @@ function isVisibleInTabbableTree(element: Element, isAncestor: boolean) {
  */
 export function getTabIndex(element: FocusableElement) {
   const tabIndex = element.tabIndex;
-  if (tabIndex < 0 && !element.hasAttribute('tabindex')) {
+  // Browsers ignore an invalid `tabindex`, as if it were missing.
+  if (tabIndex < 0 && Number.isNaN(parseInt(element.getAttribute('tabindex') ?? '', 10))) {
     const nodeName = getNodeName(element);
     if (
       nodeName === 'details' ||
