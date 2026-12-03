@@ -5,6 +5,7 @@ import { AlertDialog } from '@base-ui/react/alert-dialog';
 import { Menu } from '@base-ui/react/menu';
 import { Popover } from '@base-ui/react/popover';
 import { Select } from '@base-ui/react/select';
+import { Toolbar } from '@base-ui/react/toolbar';
 import { act, fireEvent, flushMicrotasks, waitFor, screen } from '@mui/internal-test-utils';
 import { describeConformance, createRenderer, isJSDOM, popupFocusPropsTests } from '#test-utils';
 
@@ -700,6 +701,68 @@ describe('<Dialog.Popup />', () => {
 
       expect(parentDialog).toHaveAttribute('data-nested-dialog-open');
       expect(nestedDialog).not.toHaveAttribute('data-nested-dialog-open');
+    });
+  });
+
+  describe('composite key propagation', () => {
+    it('lets Arrow, Home, and End keys reach document listeners when not inside a composite', async () => {
+      const receivedKeys: string[] = [];
+      const handleDocumentKeyDown = (event: KeyboardEvent) => {
+        receivedKeys.push(event.key);
+      };
+      document.addEventListener('keydown', handleDocumentKeyDown);
+
+      try {
+        const { user } = await render(
+          <Dialog.Root open>
+            <Dialog.Portal>
+              <Dialog.Popup>
+                <button type="button">Inside</button>
+              </Dialog.Popup>
+            </Dialog.Portal>
+          </Dialog.Root>,
+        );
+
+        const button = screen.getByRole('button', { name: 'Inside' });
+        await act(async () => {
+          button.focus();
+        });
+
+        await user.keyboard('[ArrowDown][ArrowUp][Home][End]');
+        expect(receivedKeys).toEqual(['ArrowDown', 'ArrowUp', 'Home', 'End']);
+      } finally {
+        document.removeEventListener('keydown', handleDocumentKeyDown);
+      }
+    });
+
+    it('does not relay composite keys from the popup to a wrapping toolbar', async () => {
+      const { user } = await render(
+        <Toolbar.Root>
+          <Toolbar.Button>First</Toolbar.Button>
+          <Dialog.Root modal={false}>
+            <Toolbar.Button render={<Dialog.Trigger />}>Open</Toolbar.Button>
+            <Dialog.Portal>
+              <Dialog.Popup>
+                <button type="button">Inside</button>
+              </Dialog.Popup>
+            </Dialog.Portal>
+          </Dialog.Root>
+          <Toolbar.Button>Last</Toolbar.Button>
+        </Toolbar.Root>,
+      );
+
+      await user.click(screen.getByRole('button', { name: 'Open' }));
+      const insideButton = await screen.findByRole('button', { name: 'Inside' });
+      await act(async () => {
+        insideButton.focus();
+      });
+      expect(insideButton).toHaveFocus();
+
+      await user.keyboard('[ArrowRight]');
+      await flushMicrotasks();
+
+      expect(insideButton).toHaveFocus();
+      expect(screen.getByRole('button', { name: 'Last' })).not.toHaveFocus();
     });
   });
 });
