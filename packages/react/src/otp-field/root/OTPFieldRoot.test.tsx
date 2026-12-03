@@ -141,13 +141,22 @@ describe('<OTPField.Root />', () => {
           expect(getValues()).toBe('A1B2c3');
         });
 
-        it('applies single-character validation to each visible slot', async () => {
-          await render(<OTPField validationType="alphanumeric" />);
+        it.each([
+          { validationType: 'numeric', pattern: '\\d{1}' },
+          { validationType: 'alpha', pattern: '[a-zA-Z]{1}' },
+          { validationType: 'alphanumeric', pattern: '[a-zA-Z0-9]{1}' },
+          { validationType: 'none', pattern: null },
+        ] as const)(
+          'sets the visible slot patterns for $validationType validation',
+          async ({ validationType, pattern }) => {
+            await render(<OTPField validationType={validationType} />);
 
-          const [firstInput] = screen.getAllByRole<HTMLInputElement>('textbox');
-
-          expect(firstInput).toHaveAttribute('pattern', '[a-zA-Z0-9]{1}');
-        });
+            const inputs = screen.getAllByRole<HTMLInputElement>('textbox');
+            expect(inputs.map((input) => input.getAttribute('pattern'))).toEqual(
+              Array(OTP_LENGTH).fill(pattern),
+            );
+          },
+        );
       });
 
       describe('hidden validation input', () => {
