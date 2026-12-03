@@ -416,8 +416,6 @@ export class TreeItemMutationPlugin<TItem> {
         removedIds,
         changedParentKeys,
       });
-      // `focusItem()` called next waits for the parent to pass the change back.
-      this.store.interaction.handleControlledChangeReported();
       // A `flushSync` parent already answered from `onItemsChange`.
       if (this.store.state.items !== itemsBeforeNotify) {
         this.acceptControlledItems(this.store.state.items);

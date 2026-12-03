@@ -99,6 +99,9 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
 
   private controlRecoveryFrame = AnimationFrame.create();
 
+  /** Ends the wait of a `focusItem` call for its parent. */
+  private awaitingParentFrame = AnimationFrame.create();
+
   /** The pointer type of the last press on a row, so a touch tap can be told apart from a click. */
   private lastPointerType: string | null = null;
 
@@ -107,12 +110,6 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
 
   /** Whether the list is taking focus to hold it for a row, which its focus handler ignores. */
   private holdingFocus = false;
-
-  /**
-   * Whether the tree reported a change to a controlled `items` or `expandedItems` in the
-   * current task, which `focusItem` then waits for the parent to pass back.
-   */
-  private reportedControlledChange = false;
 
   constructor(store: TreeStore<TreeMultiple | undefined, TItem>) {
     this.store = store;
@@ -175,7 +172,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     if (!isTarget) {
       return null;
     }
-    this.pendingFocus = null;
+    this.pendingFocus = pending.previous ?? null;
     // A change the tree made after the call doesn't count, as without a controlled prop.
     const rootElement = this.store.context.rootRef.current;
     return pending.parentAnswered &&
@@ -544,6 +541,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     this.pendingHighlight = null;
     this.focusRecoveryFrame.cancel();
     this.controlRecoveryFrame.cancel();
+    this.awaitingParentFrame.cancel();
   };
 
   /**
@@ -708,29 +706,22 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     }
   }
 
-  /** Called as the tree reports a change to a controlled `items` or `expandedItems`. */
-  public handleControlledChangeReported(): void {
-    if (this.reportedControlledChange) {
-      return;
-    }
-    this.reportedControlledChange = true;
-    queueMicrotask(() => {
-      this.reportedControlledChange = false;
-    });
-  }
-
   public actions = {
     focusItem: (itemId: TreeItemId) => {
-      // Only a call that follows a controlled change in the same task waits: a call for an
-      // item hidden otherwise does nothing, rather than taking focus on some later change.
-      if (selectors.isItemFocusTarget(this.store.state, itemId) || !this.reportedControlledChange) {
+      const state = this.store.state;
+      if (
+        selectors.isItemFocusTarget(state, itemId) ||
+        (state.itemsProp === undefined && state.expandedItemsProp === undefined)
+      ) {
         this.focusItem(itemId);
         return;
       }
       // A controlled change, such as adding the item or expanding its parent, reaches the
-      // tree once the parent passes it back.
+      // tree once the parent passes it back. The parent renders before the next frame, so
+      // the wait ends there: a call for an item that stays hidden does nothing, rather than
+      // taking focus on some later change.
       const rootElement = this.store.context.rootRef.current;
-      this.pendingFocus = {
+      const pending: PendingFocus = {
         itemId,
         activeElement: rootElement == null ? null : activeElement(ownerDocument(rootElement)),
         awaitingParent: true,
@@ -738,6 +729,12 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
           ? this.pendingFocus.previous
           : this.pendingFocus,
       };
+      this.pendingFocus = pending;
+      this.awaitingParentFrame.request(() => {
+        if (this.pendingFocus === pending) {
+          this.pendingFocus = pending.previous ?? null;
+        }
+      });
     },
     getFocusedItemId: (): TreeItemId | null => selectors.focusedItemId(this.store.state),
   };
