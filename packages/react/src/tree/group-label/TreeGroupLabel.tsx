@@ -2,7 +2,6 @@
 import * as React from 'react';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
-import { resolveRenderedId } from '../../internals/resolveRenderedId';
 import { useRegisteredLabelId } from '../../utils/useRegisteredLabelId';
 import { useTreeRootContext } from '../root/TreeRootContext';
 import { useTreeGroupContext } from '../group/TreeGroupContext';
@@ -27,7 +26,7 @@ export const TreeGroupLabel = React.forwardRef(function TreeGroupLabel(
   const id = useRegisteredLabelId(
     // In a tree, the `render` element's id wins, so the group references the id it renders.
     // With `Tree.ControlProvider`, the id goes on the inner row header instead.
-    store.grid === undefined ? resolveRenderedId({ render, id: idProp }, undefined) : idProp,
+    store.grid === undefined ? { render, id: idProp } : { id: idProp },
     group.setLabelId,
   );
 

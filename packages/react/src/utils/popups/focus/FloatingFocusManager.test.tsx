@@ -20,12 +20,7 @@ import * as React from 'react';
 import * as ReactDOMClient from 'react-dom/client';
 import { isJSDOM, useTestInteractions } from '#test-utils';
 import { FloatingFocusManager } from './FloatingFocusManager';
-import {
-  FloatingNode,
-  FloatingTree,
-  useFloatingNodeId,
-  useFloatingParentNodeId,
-} from '../tree/FloatingTree';
+import { PopupTreeNode, PopupTree, usePopupNodeId, usePopupParentNodeId } from '../tree/PopupTree';
 import { FloatingPortal } from '../portal/FloatingPortal';
 import { useClick } from '../interactions/useClick';
 import { useDismiss } from '../interactions/useDismiss';
@@ -173,7 +168,7 @@ interface DialogProps {
 
 function Dialog({ render, open: passedOpen = false, children }: DialogProps) {
   const [open, setOpen] = React.useState(passedOpen);
-  const nodeId = useFloatingNodeId();
+  const nodeId = usePopupNodeId();
 
   const { refs, context } = useFloating({
     open,
@@ -187,7 +182,7 @@ function Dialog({ render, open: passedOpen = false, children }: DialogProps) {
   ]);
 
   return (
-    <FloatingNode id={nodeId}>
+    <PopupTreeNode id={nodeId}>
       {React.cloneElement(
         children,
         getReferenceProps({ ref: refs.setReference, ...children.props }),
@@ -203,7 +198,7 @@ function Dialog({ render, open: passedOpen = false, children }: DialogProps) {
           </FloatingFocusManager>
         )}
       </FloatingPortal>
-    </FloatingNode>
+    </PopupTreeNode>
   );
 }
 
@@ -329,13 +324,13 @@ describe('FloatingFocusManager', () => {
 
       test('always returns to the reference for nested elements', async () => {
         const NestedDialog: React.FC<DialogProps> = (props) => {
-          const parentId = useFloatingParentNodeId();
+          const parentId = usePopupParentNodeId();
 
           if (parentId == null) {
             return (
-              <FloatingTree>
+              <PopupTree>
                 <Dialog {...props} />
-              </FloatingTree>
+              </PopupTree>
             );
           }
 
@@ -1172,7 +1167,7 @@ describe('FloatingFocusManager', () => {
           sideChildren,
         }: Props) => {
           const [internalOpen, setOpen] = React.useState(false);
-          const nodeId = useFloatingNodeId();
+          const nodeId = usePopupNodeId();
           const open = controlledOpen !== undefined ? controlledOpen : internalOpen;
 
           const { refs, context } = useFloating({
@@ -1187,7 +1182,7 @@ describe('FloatingFocusManager', () => {
           ]);
 
           return (
-            <FloatingNode id={nodeId}>
+            <PopupTreeNode id={nodeId}>
               {children &&
                 React.cloneElement(
                   children,
@@ -1205,18 +1200,18 @@ describe('FloatingFocusManager', () => {
                 )}
               </FloatingPortal>
               {sideChildren}
-            </FloatingNode>
+            </PopupTreeNode>
           );
         };
 
         const NestedDialog: React.FC<Props> = (props) => {
-          const parentId = useFloatingParentNodeId();
+          const parentId = usePopupParentNodeId();
 
           if (parentId == null) {
             return (
-              <FloatingTree>
+              <PopupTree>
                 <Dialog {...props} />
-              </FloatingTree>
+              </PopupTree>
             );
           }
 
@@ -2037,6 +2032,60 @@ describe('FloatingFocusManager', () => {
         expect(screen.queryByTestId('floating')).not.toBeInTheDocument();
         expect(screen.getByTestId('last')).toHaveFocus();
       });
+
+      test.each([
+        { name: 'nextFocusableElement', shift: false, expected: 'last' },
+        { name: 'previousFocusableElement', shift: true, expected: 'reference' },
+      ])(
+        'falls back to the outside focus guard when $name is an empty ref',
+        async ({ name, shift, expected }) => {
+          const emptyRef = { current: null };
+
+          function App() {
+            const [open, setOpen] = React.useState(false);
+            const { refs, context } = useFloating({
+              open,
+              onOpenChange: setOpen,
+            });
+
+            return (
+              <>
+                <span tabIndex={0} data-testid="first" />
+                <button
+                  data-testid="reference"
+                  ref={refs.setReference}
+                  onClick={() => setOpen(true)}
+                />
+                <FloatingPortal>
+                  {open && (
+                    <FloatingFocusManager
+                      store={context.rootStore}
+                      modal={false}
+                      {...{ [name]: emptyRef }}
+                    >
+                      <div data-testid="floating" ref={refs.setFloating}>
+                        <span tabIndex={0} data-testid="inside" />
+                      </div>
+                    </FloatingFocusManager>
+                  )}
+                </FloatingPortal>
+                <span tabIndex={0} data-testid="last" />
+              </>
+            );
+          }
+
+          render(<App />);
+
+          await userEvent.click(screen.getByTestId('reference'));
+          await flushMicrotasks();
+
+          expect(screen.getByTestId('inside')).toHaveFocus();
+
+          await userEvent.tab({ shift });
+
+          expect(screen.getByTestId(expected)).toHaveFocus();
+        },
+      );
 
       test('does not mark reference siblings due to outside focus guards', async () => {
         function App() {
