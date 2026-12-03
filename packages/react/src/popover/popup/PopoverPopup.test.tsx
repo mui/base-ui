@@ -1,5 +1,6 @@
 import { expect, vi, describe, it } from 'vitest';
 import * as React from 'react';
+import type { UserEvent } from '@testing-library/user-event';
 import { Popover } from '@base-ui/react/popover';
 import { Toolbar } from '@base-ui/react/toolbar';
 import { act, fireEvent, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
@@ -109,7 +110,17 @@ describe('<Popover.Popup />', () => {
   });
 
   describe('prop: finalFocus', () => {
-    it('focuses the element after an earlier focus-out close was canceled', async () => {
+    it.each([
+      {
+        name: 'pressing outside',
+        moveFocusOut: (user: UserEvent) =>
+          user.click(screen.getByRole('button', { name: 'Outside' })),
+      },
+      {
+        name: 'tabbing out',
+        moveFocusOut: (user: UserEvent) => user.tab(),
+      },
+    ])('focuses the element after a close from $name was canceled', async ({ moveFocusOut }) => {
       function App() {
         const [open, setOpen] = React.useState(true);
         const finalFocusRef = React.useRef<HTMLButtonElement>(null);
@@ -142,13 +153,17 @@ describe('<Popover.Popup />', () => {
 
       const { user } = await render(<App />);
 
-      const outside = screen.getByRole('button', { name: 'Outside' });
-      await user.click(outside);
+      const close = screen.getByRole('button', { name: 'Close' });
+      await waitFor(() => {
+        expect(close).toHaveFocus();
+      });
 
-      expect(outside).toHaveFocus();
-      expect(screen.getByRole('button', { name: 'Close' })).not.toBe(null);
+      await moveFocusOut(user);
 
-      await user.click(screen.getByRole('button', { name: 'Close' }));
+      expect(close).not.toHaveFocus();
+      expect(screen.getByRole('dialog')).toHaveAttribute('data-open');
+
+      await user.click(close);
 
       await waitFor(() => {
         expect(screen.getByRole('button', { name: 'Final focus' })).toHaveFocus();

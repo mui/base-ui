@@ -1008,7 +1008,12 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
       modal,
       closeOnFocusOut,
       open,
-      onOpenChange: store.setOpen,
+      onOpenChange(nextOpen, details) {
+        store.setOpen(nextOpen, details);
+        if (details.isCanceled) {
+          preventReturnFocusRef.current = false;
+        }
+      },
       domReference,
     });
 

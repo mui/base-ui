@@ -17,6 +17,7 @@ import {
   isOutsideEvent,
 } from '../focus/tabbable';
 import { createChangeEventDetails } from '../../../internals/createBaseUIEventDetails';
+import type { BaseUIChangeEventDetails } from '../../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../../internals/reasons';
 import { createAttribute } from '../createAttribute';
 import { useRenderElement } from '../../../internals/useRenderElement';
@@ -30,7 +31,7 @@ type FocusManagerState = null | {
   open: boolean;
   onOpenChange(
     open: boolean,
-    data?: { reason?: string | undefined; event?: Event | undefined },
+    eventDetails: BaseUIChangeEventDetails<typeof REASONS.focusOut>,
   ): void;
   domReference: Element | null;
   closeOnFocusOut: boolean;
