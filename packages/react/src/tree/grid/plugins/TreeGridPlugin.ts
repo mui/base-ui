@@ -2,7 +2,7 @@ import type * as React from 'react';
 import { addEventListener } from '@base-ui/utils/addEventListener';
 import { EMPTY_ARRAY, EMPTY_OBJECT } from '@base-ui/utils/empty';
 import { ownerDocument, ownerWindow } from '@base-ui/utils/owner';
-import { activeElement, contains, getTarget } from '@base-ui/utils/shadowDom';
+import { activeElement, closest, contains, getTarget } from '@base-ui/utils/shadowDom';
 import { AnimationFrame } from '@base-ui/utils/useAnimationFrame';
 import { warn } from '@base-ui/utils/warn';
 import { isElement, isHTMLElement, isShadowRoot } from '@floating-ui/utils/dom';
@@ -551,6 +551,11 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
         syncDisabled();
         const observer = new (ownerWindow(element).MutationObserver)(syncDisabled);
         observer.observe(element, DISABLED_OBSERVER_OPTIONS);
+        // A disabled fieldset disables the controls inside it too.
+        for (let fieldset = closest(element, 'fieldset'); fieldset;) {
+          observer.observe(fieldset, { attributeFilter: ['disabled'] });
+          fieldset = closest(fieldset.parentNode, 'fieldset');
+        }
         cleanups.push(() => {
           observer.disconnect();
           element.removeAttribute('aria-disabled');

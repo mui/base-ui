@@ -116,6 +116,36 @@ describe('<Tree.Action />', () => {
     expect(cell).toHaveAttribute('aria-disabled', 'true');
   });
 
+  it('updates the disabled announcement when an enclosing fieldset changes', async () => {
+    function Retry({ disabled }: { disabled: boolean }) {
+      return (
+        <fieldset disabled={disabled}>
+          <SingleRowTree>
+            <Tree.Action data-testid="cell">
+              <button type="button">Retry</button>
+            </Tree.Action>
+          </SingleRowTree>
+        </fieldset>
+      );
+    }
+    const { setProps } = await render(<Retry disabled />);
+
+    const cell = screen.getByTestId('cell');
+    act(() => screen.getByTestId('row-documents').focus());
+    press(screen.getByTestId('row-documents'), 'ArrowRight');
+    press(screen.getByTestId('summary-documents'), 'ArrowRight');
+    expect(cell).toHaveFocus();
+    expect(cell).toHaveAttribute('aria-disabled', 'true');
+
+    await setProps({ disabled: false });
+    await waitSingleFrame();
+    expect(cell).not.toHaveAttribute('aria-disabled');
+
+    await setProps({ disabled: true });
+    await waitSingleFrame();
+    expect(cell).toHaveAttribute('aria-disabled', 'true');
+  });
+
   it('keeps clicks away from the item', async () => {
     await render(
       <Tree.ActionProvider>
