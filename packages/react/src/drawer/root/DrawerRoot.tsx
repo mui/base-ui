@@ -326,21 +326,22 @@ export interface DrawerRootProps<Payload = unknown> {
    */
   snapPoints?: DrawerSnapPoint[] | undefined;
   /**
-   * Whether to keep fast swipes from skipping snap points, so the drag distance alone decides which snap point the drawer settles on.
+   * Whether a quick swipe stops at the next snap point instead of skipping past it.
+   * A long drag can still move past several snap points.
    * @default false
    */
   snapToSequentialPoints?: boolean | undefined;
   /**
-   * The controlled snap point of the drawer.
+   * The controlled value of the snap point that should be active.
    *
-   * To render an uncontrolled snap point, use the `defaultSnapPoint` prop instead.
+   * To use an uncontrolled snap point, use the `defaultSnapPoint` prop instead.
    */
   snapPoint?: DrawerSnapPoint | null | undefined;
   /**
-   * The uncontrolled snap point of the drawer when it's initially rendered.
+   * The uncontrolled value of the snap point that should be active when the drawer opens.
    * Defaults to the first snap point.
    *
-   * To render a controlled snap point, use the `snapPoint` prop instead.
+   * To control the snap point, use the `snapPoint` prop instead.
    */
   defaultSnapPoint?: DrawerSnapPoint | null | undefined;
   /**

@@ -5,6 +5,7 @@
 export const nestedDrawers = '--nested-drawers';
 /**
  * The height of the drawer popup.
+ * Set while a nested drawer is open and while the drawer is animating out, so read it with a fallback such as `var(--drawer-height, auto)`.
  * @type {CSS length}
  */
 export const height = '--drawer-height';

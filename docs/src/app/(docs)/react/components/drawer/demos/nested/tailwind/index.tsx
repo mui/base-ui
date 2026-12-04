@@ -15,7 +15,8 @@ export default function ExampleDrawerNested() {
             <Drawer.Content className={contentClassName}>
               <Drawer.Title className="mb-1 text-base font-bold text-center">Account</Drawer.Title>
               <Drawer.Description className="mb-6 text-sm text-neutral-600 text-center dark:text-neutral-400">
-                Manage your profile, security, and connected devices.
+                Nested drawers can be styled to stack, while each drawer remains independently focus
+                managed.
               </Drawer.Description>
 
               <div className="flex items-center justify-end gap-4">
@@ -57,7 +58,7 @@ export default function ExampleDrawerNested() {
                                             Advanced
                                           </Drawer.Title>
                                           <Drawer.Description className="mb-6 text-sm text-neutral-600 text-center dark:text-neutral-400">
-                                            Rename this device and add notes for your records.
+                                            Rename this device and keep notes about it.
                                           </Drawer.Description>
 
                                           <div className="grid gap-2 mb-4">

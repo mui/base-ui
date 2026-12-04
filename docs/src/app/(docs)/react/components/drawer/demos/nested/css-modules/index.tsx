@@ -14,7 +14,8 @@ export default function ExampleDrawerNested() {
             <Drawer.Content className={styles.Content}>
               <Drawer.Title className={styles.Title}>Account</Drawer.Title>
               <Drawer.Description className={styles.Description}>
-                Manage your profile, security, and connected devices.
+                Nested drawers can be styled to stack, while each drawer remains independently focus
+                managed.
               </Drawer.Description>
 
               <div className={styles.Actions}>
@@ -52,7 +53,7 @@ export default function ExampleDrawerNested() {
                                             Advanced
                                           </Drawer.Title>
                                           <Drawer.Description className={styles.Description}>
-                                            Rename this device and add notes for your records.
+                                            Rename this device and keep notes about it.
                                           </Drawer.Description>
 
                                           <div className={styles.Field}>

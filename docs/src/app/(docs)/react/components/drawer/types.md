@@ -17,8 +17,8 @@ Doesn't render its own HTML element.
 | open                    | `boolean`                                                                                               | -        | Whether the drawer is currently open.                                                                                                                                                                                                                                                                                                                                                                                                             |
 | onOpenChange            | `((open: boolean, eventDetails: Drawer.Root.ChangeEventDetails) => void)`                               | -        | Event handler called when the drawer is opened or closed.                                                                                                                                                                                                                                                                                                                                                                                         |
 | snapPoints              | `DrawerSnapPoint[]`                                                                                     | -        | Snap points used to position the drawer.&#xA;Use numbers between 0 and 1 to represent fractions of the viewport height,&#xA;numbers greater than 1 as pixel values, or strings in `px`/`rem` units&#xA;(for example, `'148px'` or `'30rem'`).                                                                                                                                                                                                     |
-| defaultSnapPoint        | `DrawerSnapPoint \| null`                                                                               | -        | The uncontrolled snap point of the drawer when it's initially rendered.&#xA;Defaults to the first snap point. To render a controlled snap point, use the `snapPoint` prop instead.                                                                                                                                                                                                                                                                |
-| snapPoint               | `DrawerSnapPoint \| null`                                                                               | -        | The controlled snap point of the drawer. To render an uncontrolled snap point, use the `defaultSnapPoint` prop instead.                                                                                                                                                                                                                                                                                                                           |
+| defaultSnapPoint        | `DrawerSnapPoint \| null`                                                                               | -        | The uncontrolled value of the snap point that should be active when the drawer opens.&#xA;Defaults to the first snap point. To control the snap point, use the `snapPoint` prop instead.                                                                                                                                                                                                                                                          |
+| snapPoint               | `DrawerSnapPoint \| null`                                                                               | -        | The controlled value of the snap point that should be active. To use an uncontrolled snap point, use the `defaultSnapPoint` prop instead.                                                                                                                                                                                                                                                                                                         |
 | onSnapPointChange       | `((snapPoint: DrawerSnapPoint \| null, eventDetails: Drawer.Root.SnapPointChangeEventDetails) => void)` | -        | Event handler called when the snap point changes.                                                                                                                                                                                                                                                                                                                                                                                                 |
 | actionsRef              | `React.RefObject<Drawer.Root.Actions \| null>`                                                          | -        | A ref to imperative actions. `unmount`: Ends the closing phase of the drawer after an externally controlled closing animation finishes.&#xA;Call `preventUnmountOnClose()` in `onOpenChange` first, otherwise the drawer completes closing on its own.&#xA;Whether it leaves the DOM is decided by `keepMounted` on the portal.`close`: Closes the drawer imperatively when called.                                                               |
 | defaultTriggerId        | `string \| null`                                                                                        | -        | ID of the trigger that the drawer is associated with.&#xA;This is useful in conjunction with the `defaultOpen` prop to create an initially open drawer.                                                                                                                                                                                                                                                                                           |
@@ -26,7 +26,7 @@ Doesn't render its own HTML element.
 | handle                  | `Drawer.Handle<Payload>`                                                                                | -        | A handle to associate the drawer with a trigger.&#xA;If specified, allows detached triggers to control the drawer's open state.&#xA;Can be created with the Drawer.createHandle() method.                                                                                                                                                                                                                                                         |
 | modal                   | `boolean \| 'trap-focus'`                                                                               | `true`   | Determines if the drawer enters a modal state when open. `true`: user interaction is limited to just the drawer: focus is trapped, document page scroll is locked, and pointer interactions on outside elements are disabled.`false`: user interaction with the rest of the document is allowed.`'trap-focus'`: focus is trapped inside the drawer, but document page scroll is not locked and pointer interactions outside of it remain enabled. |
 | onOpenChangeComplete    | `((open: boolean) => void)`                                                                             | -        | Event handler called after any animations complete when the drawer is opened or closed.                                                                                                                                                                                                                                                                                                                                                           |
-| snapToSequentialPoints  | `boolean`                                                                                               | `false`  | Whether to keep fast swipes from skipping snap points, so the drag distance alone decides which snap point the drawer settles on.                                                                                                                                                                                                                                                                                                                 |
+| snapToSequentialPoints  | `boolean`                                                                                               | `false`  | Whether a quick swipe stops at the next snap point instead of skipping past it.&#xA;A long drag can still move past several snap points.                                                                                                                                                                                                                                                                                                          |
 | swipeDirection          | `DrawerSwipeDirection`                                                                                  | `'down'` | The swipe direction used to dismiss the drawer.                                                                                                                                                                                                                                                                                                                                                                                                   |
 | triggerId               | `string \| null`                                                                                        | -        | ID of the trigger that the drawer is associated with.&#xA;This is useful in conjunction with the `open` prop to create a controlled drawer.&#xA;There's no need to specify this prop when the drawer is uncontrolled (that is, when the `open` prop is not set).                                                                                                                                                                                  |
 | children                | `React.ReactNode \| PayloadChildRenderFunction<Payload>`                                                | -        | The content of the drawer.&#xA;This can be a regular React node or a render function that receives the `payload` of the active trigger.                                                                                                                                                                                                                                                                                                           |
@@ -151,7 +151,7 @@ type DrawerRootSnapPointChangeEventReason =
 
 ### Provider
 
-Tracks whether any drawer inside it is open, so `<Drawer.Indent>` and `<Drawer.IndentBackground>` can respond to it.
+Activates `<Drawer.Indent>` and `<Drawer.IndentBackground>` while any drawer inside it is open.
 Doesn't render its own HTML element.
 
 **Provider Props:**
@@ -311,15 +311,15 @@ Renders a `<div>` element.
 
 **Popup CSS Variables:**
 
-| Variable                     | Type     | Description                                                                  |
-| :--------------------------- | :------- | :--------------------------------------------------------------------------- |
-| `--drawer-frontmost-height`  | `CSS`    | The height of the frontmost open drawer in the current nested drawer stack.  |
-| `--drawer-height`            | `CSS`    | The height of the drawer popup.                                              |
-| `--drawer-snap-point-offset` | `CSS`    | The snap point offset used for translating the drawer.                       |
-| `--drawer-swipe-movement-x`  | `CSS`    | The swipe movement on the X axis.                                            |
-| `--drawer-swipe-movement-y`  | `CSS`    | The swipe movement on the Y axis.                                            |
-| `--drawer-swipe-strength`    | `number` | A scalar (0.1-1) used to scale the swipe release transition duration in CSS. |
-| `--nested-drawers`           | `number` | The number of nested drawers that are currently open.                        |
+| Variable                     | Type     | Description                                                                                                                                                                   |
+| :--------------------------- | :------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--drawer-frontmost-height`  | `CSS`    | The height of the frontmost open drawer in the current nested drawer stack.                                                                                                   |
+| `--drawer-height`            | `CSS`    | The height of the drawer popup.&#xA;Set while a nested drawer is open and while the drawer is animating out, so read it with a fallback such as `var(--drawer-height, auto)`. |
+| `--drawer-snap-point-offset` | `CSS`    | The snap point offset used for translating the drawer.                                                                                                                        |
+| `--drawer-swipe-movement-x`  | `CSS`    | The swipe movement on the X axis.                                                                                                                                             |
+| `--drawer-swipe-movement-y`  | `CSS`    | The swipe movement on the Y axis.                                                                                                                                             |
+| `--drawer-swipe-strength`    | `number` | A scalar (0.1-1) used to scale the swipe release transition duration in CSS.                                                                                                  |
+| `--nested-drawers`           | `number` | The number of nested drawers that are currently open.                                                                                                                         |
 
 ### Popup.Props
 
@@ -351,7 +351,7 @@ type DrawerPopupState = {
 ### Content
 
 A container for the drawer contents.
-Dragging inside it with a mouse or pen selects text instead of swiping the drawer.
+With a mouse or pen, dragging inside it selects text instead of swiping the drawer.
 Renders a `<div>` element.
 
 **Content Props:**
@@ -454,7 +454,7 @@ type DrawerCloseState = {
 ### Viewport
 
 A positioning container for the drawer popup that can be made scrollable.
-Render `<Drawer.Popup>` inside it to enable swipe gestures.
+Always render `<Drawer.Popup>` inside it, since swipe gestures depend on it.
 Renders a `<div>` element.
 
 **Viewport Props:**
@@ -477,9 +477,9 @@ Renders a `<div>` element.
 
 **Viewport CSS Variables:**
 
-| Variable                  | Type  | Description                                                                                                                                                                                                                                     |
-| :------------------------ | :---- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--drawer-keyboard-inset` | `CSS` | The software keyboard inset, measured from the bottom edge of the layout viewport.&#xA;Set by `<Drawer.VirtualKeyboardProvider>` once a field in the drawer takes focus, so use it with a fallback such as `var(--drawer-keyboard-inset, 0px)`. |
+| Variable                  | Type  | Description                                                                                                                                                                                                                                        |
+| :------------------------ | :---- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--drawer-keyboard-inset` | `CSS` | The virtual keyboard inset, measured from the bottom edge of the layout viewport.&#xA;Set by `<Drawer.VirtualKeyboardProvider>` once a field in the drawer receives focus, so read it with a fallback such as `var(--drawer-keyboard-inset, 0px)`. |
 
 ### Viewport.Props
 
@@ -607,7 +607,7 @@ type DrawerIndentBackgroundState = {
 ### SwipeArea
 
 An invisible area that listens for swipe gestures to open the drawer.
-It's hidden from assistive technology.
+It's hidden from assistive technology, so also render a `<Drawer.Trigger>`.
 Renders a `<div>` element.
 
 **SwipeArea Props:**
@@ -651,7 +651,7 @@ type DrawerSwipeAreaState = {
 
 ### VirtualKeyboardProvider
 
-Keeps the focused field visible when a software keyboard opens over a bottom sheet with form fields.
+Keeps the focused field in a bottom sheet visible above the virtual keyboard, and sets the `--drawer-keyboard-inset` CSS variable on `<Drawer.Viewport>`.
 Doesn't render its own HTML element.
 
 **VirtualKeyboardProvider Props:**
@@ -727,6 +727,7 @@ declare namespace DrawerPopupCssVariables {
   const nestedDrawers: '--nested-drawers';
   /**
    * The height of the drawer popup.
+   * Set while a nested drawer is open and while the drawer is animating out, so read it with a fallback such as `var(--drawer-height, auto)`.
    * @type CSS
    */
   const height: '--drawer-height';
@@ -832,8 +833,8 @@ CSS variables of [Viewport](#viewport).
 ```typescript
 declare namespace DrawerViewportCssVariables {
   /**
-   * The software keyboard inset, measured from the bottom edge of the layout viewport.
-   * Set by `<Drawer.VirtualKeyboardProvider>` once a field in the drawer takes focus, so use it with a fallback such as `var(--drawer-keyboard-inset, 0px)`.
+   * The virtual keyboard inset, measured from the bottom edge of the layout viewport.
+   * Set by `<Drawer.VirtualKeyboardProvider>` once a field in the drawer receives focus, so read it with a fallback such as `var(--drawer-keyboard-inset, 0px)`.
    * @type CSS
    */
   const keyboardInset: '--drawer-keyboard-inset';

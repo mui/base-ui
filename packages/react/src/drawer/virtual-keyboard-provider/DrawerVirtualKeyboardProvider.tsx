@@ -75,7 +75,7 @@ interface KeyboardTouchTarget {
 const KEYBOARD_TAP_BLOCKED = Symbol('KeyboardTapBlocked');
 
 /**
- * Keeps the focused field visible when a software keyboard opens over a bottom sheet with form fields.
+ * Keeps the focused field in a bottom sheet visible above the virtual keyboard, and sets the `--drawer-keyboard-inset` CSS variable on `<Drawer.Viewport>`.
  * Doesn't render its own HTML element.
  *
  * Documentation: [Base UI Drawer](https://base-ui.com/react/components/drawer)

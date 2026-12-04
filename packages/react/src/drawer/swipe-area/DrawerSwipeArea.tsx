@@ -74,7 +74,7 @@ function resolveTouchAction(direction: DrawerSwipeDirection) {
 
 /**
  * An invisible area that listens for swipe gestures to open the drawer.
- * It's hidden from assistive technology.
+ * It's hidden from assistive technology, so also render a `<Drawer.Trigger>`.
  * Renders a `<div>` element.
  *
  * Documentation: [Base UI Drawer](https://base-ui.com/react/components/drawer)

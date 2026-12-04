@@ -25,12 +25,12 @@ export default function ExampleDrawerSnapPoints() {
           >
             <div className={styles.DragArea}>
               <div className={styles.Handle} />
-              <Drawer.Title className={styles.Title}>Recent activity</Drawer.Title>
+              <Drawer.Title className={styles.Title}>Snap points</Drawer.Title>
             </div>
             <Drawer.Content className={styles.Scroll}>
               <div className={styles.Content}>
                 <Drawer.Description className={styles.Description}>
-                  Your latest account activity.
+                  Drag the sheet to snap between a compact peek and a near full-height view.
                 </Drawer.Description>
                 <div className={styles.Cards} aria-hidden>
                   {Array.from({ length: 20 }, (_, index) => (
