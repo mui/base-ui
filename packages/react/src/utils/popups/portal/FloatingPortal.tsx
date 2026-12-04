@@ -51,6 +51,14 @@ const attr = createAttribute('portal');
 // before this read commits.
 const flushContainerUpdates = createFlushBeforePaint();
 
+function PortalContent(props: { node: HTMLElement | null; children: React.ReactNode }) {
+  const { node } = props;
+  // This mounts with a portal element, before its ref is set: a `node` that is already set
+  // belongs to the element being replaced.
+  const [staleNode] = React.useState(node);
+  return node && node !== staleNode ? ReactDOM.createPortal(props.children, node) : null;
+}
+
 export interface UseFloatingPortalNodeProps {
   ref?: React.Ref<HTMLDivElement> | undefined;
   container?:
@@ -67,7 +75,7 @@ export interface UseFloatingPortalNodeResult {
    * polyfill assigns it in an effect after the node has been created.
    */
   nodeId: string | undefined;
-  subtree: React.ReactPortal | null;
+  subtree: React.ReactElement | null;
 }
 
 export function useFloatingPortalNode(
@@ -161,26 +169,41 @@ export function useFloatingPortalNode(
         [attr]: '',
       },
       elementProps,
-      {
-        // As a sibling of `portalElement`, React would dispatch bubbling events twice.
-        children: portalNode ? ReactDOM.createPortal(children, portalNode) : null,
-      },
     ],
   });
 
-  // This `createPortal` call injects `portalElement` into the `container`.
-  const portalSubtree =
-    containerElement && portalElement
-      ? ReactDOM.createPortal(portalElement, containerElement)
-      : null;
+  const portalProps = React.isValidElement<React.HTMLAttributes<HTMLElement>>(portalElement)
+    ? portalElement.props
+    : null;
+
+  const content = <PortalContent node={portalNode}>{children}</PortalContent>;
+
+  let portalSubtree: React.ReactElement | null = null;
+  if (containerElement && portalProps) {
+    // This `createPortal` call injects `portalElement` into the `container`.
+    portalSubtree =
+      typeof portalElement.type === 'string' ? (
+        ReactDOM.createPortal(
+          // The content is portaled from inside `portalElement`: from outside, React dispatches
+          // bubbling events to the ancestors twice. It is appended, as a `render` element's own
+          // children replace a `children` prop.
+          React.cloneElement(portalElement, undefined, portalProps.children, content),
+          containerElement,
+        )
+      ) : (
+        // A component may not render the children it is given, so the content stays outside.
+        <React.Fragment>
+          {ReactDOM.createPortal(portalElement, containerElement)}
+          {content}
+        </React.Fragment>
+      );
+  }
 
   return {
     node: portalNode,
     // `id` and `render` props can override or remove the generated ID. Use the exact
     // rendered value so `aria-owns` never points at an ID absent from the DOM.
-    nodeId: React.isValidElement<{ id?: string | undefined }>(portalElement)
-      ? portalElement.props.id
-      : undefined,
+    nodeId: portalProps?.id,
     subtree: portalSubtree,
   };
 }

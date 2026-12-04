@@ -739,3 +739,183 @@ describe.each([
     expect(handleClick).toHaveBeenCalledTimes(1);
   });
 });
+
+type WrapperProps = React.ComponentProps<'div'>;
+
+// Spreads everything, as most custom elements do.
+const PassThrough = React.forwardRef(function PassThrough(
+  props: WrapperProps,
+  ref: React.ForwardedRef<HTMLDivElement>,
+) {
+  return <div {...props} ref={ref} />;
+});
+
+const OnlyChild = React.forwardRef(function OnlyChild(
+  props: WrapperProps,
+  ref: React.ForwardedRef<HTMLDivElement>,
+) {
+  const { children, ...other } = props;
+  return (
+    <div {...other} ref={ref}>
+      {React.Children.only(children)}
+    </div>
+  );
+});
+
+const Slot = React.forwardRef(function Slot(
+  props: WrapperProps,
+  ref: React.ForwardedRef<HTMLDivElement>,
+) {
+  const { children, ...other } = props;
+  return React.cloneElement(
+    React.Children.only(children) as React.ReactElement<React.RefAttributes<HTMLDivElement>>,
+    { ...other, ref },
+  );
+});
+
+const FixedMarkup = React.forwardRef(function FixedMarkup(
+  props: WrapperProps,
+  ref: React.ForwardedRef<HTMLDivElement>,
+) {
+  const { children, ...other } = props;
+  return (
+    <div {...other} ref={ref}>
+      <span data-testid="own-child" />
+    </div>
+  );
+});
+
+const ownChild = <span data-testid="own-child" />;
+
+const renderProps: {
+  name: string;
+  render: NonNullable<FloatingPortal.Props<any>['render']>;
+  hasOwnChild: boolean;
+  isComponent: boolean;
+}[] = [
+  { name: 'an element', render: <div />, hasOwnChild: false, isComponent: false },
+  {
+    name: 'an element with its own children',
+    render: <div>{ownChild}</div>,
+    hasOwnChild: true,
+    isComponent: false,
+  },
+  {
+    name: 'a function that adds its own children',
+    render: (props) => <div {...props}>{ownChild}</div>,
+    hasOwnChild: true,
+    isComponent: false,
+  },
+  {
+    name: 'a component that spreads its props',
+    render: <PassThrough />,
+    hasOwnChild: false,
+    isComponent: true,
+  },
+  {
+    name: 'a component that requires a single child',
+    render: <OnlyChild>{ownChild}</OnlyChild>,
+    hasOwnChild: true,
+    isComponent: true,
+  },
+  {
+    name: 'a component that clones its only child',
+    render: (
+      <Slot>
+        <div />
+      </Slot>
+    ),
+    hasOwnChild: false,
+    isComponent: true,
+  },
+  {
+    name: 'a component that does not render its children',
+    render: <FixedMarkup />,
+    hasOwnChild: true,
+    isComponent: true,
+  },
+];
+
+describe.each([
+  { name: 'FloatingPortal', Portal: FloatingPortal },
+  { name: 'FloatingPortalLite', Portal: FloatingPortalLite },
+])('$name prop: render', ({ Portal }) => {
+  const { render: renderPortal } = createRenderer();
+
+  describe.each(renderProps)('$name', ({ render: renderProp, hasOwnChild, isComponent }) => {
+    test('renders the content after the own children of the portal element', async () => {
+      await renderPortal(
+        <Portal data-testid="portal" render={renderProp}>
+          <div data-testid="content" />
+        </Portal>,
+      );
+
+      const portal = screen.getByTestId('portal');
+      expect(portal).toHaveAttribute('data-base-ui-portal');
+      expect(Array.from(portal.children)).toEqual([
+        ...(hasOwnChild ? [screen.getByTestId('own-child')] : []),
+        screen.getByTestId('content'),
+      ]);
+    });
+
+    // A component may not render the content as its child, which a single dispatch needs.
+    test.skipIf(isComponent)(
+      'dispatches a bubbling event from the content to React ancestors once',
+      async () => {
+        const handleClick = vi.fn();
+        const { user } = await renderPortal(
+          <div onClick={handleClick}>
+            <Portal render={renderProp}>
+              <button data-testid="content" />
+            </Portal>
+          </div>,
+        );
+
+        await user.click(screen.getByTestId('content'));
+
+        expect(handleClick).toHaveBeenCalledTimes(1);
+      },
+    );
+
+    test('dispatches a bubbling event from the content to the portal element once', async () => {
+      const handleClick = vi.fn();
+      const { user } = await renderPortal(
+        <Portal render={renderProp} onClick={handleClick}>
+          <button data-testid="content" />
+        </Portal>,
+      );
+
+      await user.click(screen.getByTestId('content'));
+
+      expect(handleClick).toHaveBeenCalledTimes(1);
+    });
+
+    test('mounts the content once when the portal element is replaced', async () => {
+      const mounts: boolean[] = [];
+
+      function Child() {
+        const node = React.useRef<HTMLDivElement>(null);
+        useIsoLayoutEffect(() => {
+          mounts.push(node.current?.isConnected ?? false);
+        }, []);
+        return <div ref={node} data-testid="content" />;
+      }
+
+      const { setProps } = await renderPortal(
+        <Portal data-testid="portal" render={<section />}>
+          <Child />
+        </Portal>,
+        { strict: false },
+      );
+
+      const section = screen.getByTestId('portal');
+      expect(mounts).toEqual([true]);
+
+      await setProps({ render: renderProp });
+
+      expect(section).not.toBeInTheDocument();
+      expect(screen.getByTestId('content').parentElement).toBe(screen.getByTestId('portal'));
+      expect(mounts).toEqual([true, true]);
+    });
+  });
+});
