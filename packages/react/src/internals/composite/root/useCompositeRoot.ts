@@ -112,6 +112,13 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
   // item, otherwise the highlighted one.
   const syncTabStop = useStableCallback(() => {
     const elements = elementsRef.current;
+
+    // An item removed in this commit stays listed until the list flushes. When it held the tab
+    // stop, the flush decides where the tab stop goes.
+    if (elements[highlightedIndex]?.isConnected === false) {
+      return null;
+    }
+
     const focusedElement = activeElement(ownerDocument(rootRef.current));
     const activeItem =
       elements.find((compositeElement) => compositeElement === focusedElement) ??
