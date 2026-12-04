@@ -91,14 +91,8 @@ Every section except Anatomy and API reference is optional. Add the preview note
 - When sending readers to a sibling, say what they'd lose with this component, and link the sibling by name.
 - Accessibility guidance lives here. There's no separate Accessibility section. Explain a trade-off in plain words with what to do; labels such as "progressive enhancement" read as excuses.
 - Guidance about a single part goes in that part's JSDoc, not here.
-- Form controls open with a "Form controls must have an accessible name" bullet. Copy it from a page with the same labeling mechanism, and name the label part and the part that takes `aria-label`. The generic wording fits controls that a native `<label>` or `Field` can name; Select and Slider show the label-part form:
-
-  ```mdx
-  - **Form controls must have an accessible name**: It can be created using a `<label>` element or the `Field` component. See [Labeling a switch](#labeling-a-switch) and the [forms guide](/react/handbook/forms).
-  - **Form controls must have an accessible name**: Prefer `<Select.Label>`, or provide an `aria-label` on `<Select.Trigger>` when no visible label is rendered. See [Labeling a select](#labeling-a-select) and the [forms guide](/react/handbook/forms).
-  ```
-
-- Whether a popup page has a "Closing animations" bullet follows its closest sibling: Select, Combobox and Autocomplete have it, while Dialog, Popover and Menu don't. When you add it, use these words:
+- Form controls open with a "Form controls must have an accessible name" bullet. Copy it from a sibling page with the same labeling mechanism, and name the label part and the part that takes `aria-label`.
+- Add a "Closing animations" bullet only when the closest sibling page has one, with these words:
 
   ```mdx
   - **Closing animations**: The popup stays rendered until its closing animation finishes. See [JavaScript animations](/react/handbook/animation#javascript-animations) for animating it with Motion and for manual control.
@@ -110,15 +104,15 @@ Every section except Anatomy and API reference is optional. Add the preview note
 
 - Intro: "Import the component and assemble its parts:", or "Import the component and use it as a single part:" for single-part components.
 - One ` ```jsx title="Anatomy" ` block: the import, a blank line, then the part tree from the outermost part inward, ending with `;`.
-- Include every exported part and the providers every use shares, such as `<Tooltip.Provider>`. Providers and parts that serve only one feature stay out, and that feature's example shows them: `<Drawer.VirtualKeyboardProvider>`, or `<Drawer.Provider>` with `<Drawer.Indent>` and `<Drawer.IndentBackground>`. Parts are empty and self-closing where they can be. Show groups nested the way they're used.
+- Include every exported part and the providers every use of the component shares. Providers and parts that serve only one feature stay out, and that feature's example shows them. When unsure, follow the sibling page's anatomy. Parts are empty and self-closing where they can be. Show groups nested the way they're used.
 - No props, no render functions, no native elements or labels. Demos show those.
 - When a provider changes the tree, a second block such as "Anatomy with controls" can follow, with one sentence before it.
 - Where to render a provider the component needs, such as `<Toast.Provider>` near the root of the app, goes in one sentence after the block.
-- New and reworked pages have no `## General usage` section. When reworking a page that has one, move its content to where it belongs: setup after the anatomy block, keys to Keyboard interactions, the rest to the concept or example it affects.
+- New and reworked pages have no `## General usage` section, and no prose after the anatomy block other than that sentence. When reworking a page that has either, move the content to where it belongs: setup after the anatomy block, keys to Keyboard interactions, the rest to the example it affects. A feature with no example yet becomes the first example.
 
 ## Concept sections
 
-A concept that every example relies on gets its own h2 between Anatomy and Examples, with an explicit name: `## Item values`, `## Positioning`, `## Rendering items`. Never a vague heading such as "Concepts". Introduce each concept before the first example that needs it.
+A concept section explains a model the API is built on, one the reader needs before any example makes sense, such as how items are identified or how the popup is positioned. It's an h2 between Anatomy and Examples with an explicit name: `## Item values`, `## Positioning`. Never a vague heading such as "Concepts". A feature is an example, even when every demo uses it. Few pages have a concept section, so add one only when a sibling page has the same one.
 
 ## Examples
 
@@ -129,11 +123,7 @@ A concept that every example relies on gets its own h2 between Anatomy and Examp
 - Then a demo or a snippet. Import the demo right before rendering it, with a blank line on each side. Use a snippet instead of a demo for a single prop or a pattern with no visible UI.
 - Order: foundational examples first ("Labeling a X", "Typed wrapper component"), then related examples next to each other, simple before advanced. Examples where combining with another component is the point, such as opening a dialog from a menu, go last.
 - An example that would only be a shortcut or a one-line variant joins its parent example.
-- Standard examples, worded like the sibling page:
-  - "Labeling a <name>" for anything that needs an accessible name. Opens with "Use `<X.Label>` to provide a visible label for the <name>:" or, for form controls, "An enclosing `<label>` is the simplest labeling pattern:".
-  - "Typed wrapper component" for generic components: "The following example shows a typed wrapper around the X component with correct type inference and type safety:".
-  - "Rendering as a native button" for button-like form controls.
-  - On popups: "Detached triggers", "Multiple triggers", "Controlled mode with multiple triggers", "Animating the X".
+- When a sibling page has the same example (labeling, a typed wrapper, detached triggers, animating), copy its heading and its opening sentence, changing only the component name.
 - Examples describe pointer and touch behavior. Keys go in Keyboard interactions, linked with "See [Keyboard interactions](#keyboard-interactions) for the keyboard shortcuts."
 - Refer to the hero as "the example at the top of this page".
 

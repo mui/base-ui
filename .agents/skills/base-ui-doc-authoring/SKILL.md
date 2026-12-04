@@ -12,10 +12,11 @@ The docs are read by developers wiring a component into their app, and by agents
 Pick a mode before you start, and name it in the PR description.
 
 - **Add content** (the default): the PR adds or changes a feature, or fixes something specific in the docs. Write what the change needs (its example, sentences, demo and JSDoc) and update the text it makes stale. Match the page around it, even where the page doesn't follow this skill yet. Don't move, merge or add sections, don't rewrite text the change doesn't touch, and don't restyle existing demos. List what else you noticed in the PR description instead of fixing it.
-- **Rework the page**: only when you're asked to rework, align or clean up a page. Apply the whole skill to the page, its demos and the component's JSDoc: section order, example order, merges and cuts, and the standard sections the page lacks (Usage guidelines, Keyboard interactions, a concept section). List each restructure under "To discuss" in the PR description, so reviewers can revert one without the others.
+- **Rework the page**: only when you're asked to rework, align or clean up a page. Apply the whole skill to the page, its demos and the component's JSDoc, and add the standard sections the page lacks (Usage guidelines, Keyboard interactions). Keep the page's sections and examples unless one breaks a rule, and fix it with the smallest move: a paragraph goes to the closest existing section or example, and an example that uses something explained later gets a link to it. Don't create a section to collect moved content, and don't split one section across several. List each restructure under "To discuss" in the PR description, so reviewers can revert one without the others.
 
   Ask before adding anything the page doesn't document yet, and do it only once the user agrees:
-  - **New examples or demos** for a use the page doesn't cover, such as a "Multiple triggers" example. Fixing an existing demo is part of the rework.
+  - **New sections** other than the standard ones, concept sections included.
+  - **New examples or demos**, including ones a sibling page has and this page lacks. Fixing an existing demo is part of the rework.
   - **New public API**: a data attribute or CSS variable that isn't declared yet, a new export, or any change to `packages/` beyond rewording JSDoc. Ask whether it belongs in this PR or a separate one.
 
   When you can't ask, list them as proposals in your report and the PR description instead.
@@ -24,27 +25,19 @@ When the request doesn't say, add content.
 
 ## Workflow
 
-1. **Open the reference pages first.** Before writing, read the closest existing pages and copy their structure, wording, level of detail, and what they leave out. Sibling components must read the same. If a section, sentence shape or demo has no equivalent on any other page, assume it doesn't belong.
+1. **Read the sibling pages first** (see [Sibling pages](#sibling-pages)), and copy their structure, wording, level of detail, and what they leave out. If a section, sentence shape or demo has no equivalent on any other page, assume it doesn't belong.
 2. **Write**, following the rules below and the reference file for what you're touching:
    - [references/pages.md](references/pages.md): page skeleton and each section, Keyboard interactions, preview status, what MDX the export accepts.
    - [references/writing.md](references/writing.md): voice, terms, how to write parts, props, keys and links, lint rules.
    - [references/demos.md](references/demos.md): demos and code snippets.
    - [references/jsdoc.md](references/jsdoc.md): public JSDoc and the generated API reference.
-3. **Cut.** Go through each sentence and each clause in it: every sentence on the page when reworking, the sentences you wrote and the ones they now repeat when adding content. Ask whether a developer would do something differently after reading it, and whether it covers a common use. If not, delete it, or move it to a code comment when it records a decision. Where the page names a prop or attribute, open its rendered API reference and delete what the page repeats: value formats, defaults, edge cases. Keep what the reference doesn't show (a type alias doesn't list its values), and the condition or meaning a reader needs to follow the sentence or the snippet next to it (see core rule 10). Then read the page top to bottom as a newcomer: each concept should be introduced before the first example that relies on it.
+3. **Cut.** Go through each sentence and each clause in it: every sentence on the page when reworking, the sentences you wrote and the ones they now repeat when adding content. Ask whether a developer would do something differently after reading it, and whether it covers a common use. If not, delete it, or move it to a code comment when it records a decision. Rewrite a sentence that says what the component doesn't do into what the developer should do (core rule 9). Where the page names a prop or attribute, open its rendered API reference and delete what the page repeats: value formats, defaults, edge cases. Keep what the reference doesn't show, such as the values behind a type alias, and the condition or meaning a reader needs to follow the sentence or the snippet next to it (core rule 10). Then read the page top to bottom as a newcomer: each concept should be introduced before the first example that relies on it. When one isn't, link to where it's explained.
 4. **Run the checks** below and look at the rendered page.
 5. **Report** what you couldn't settle (see [Not settled yet](#not-settled-yet), or a conflict between sibling pages) instead of inventing a convention. When adding content, also list the problems you saw and left alone. When reworking, list the restructures you made.
 
-## Reference pages
+## Sibling pages
 
-| For                                                                                    | Copy from                          |
-| -------------------------------------------------------------------------------------- | ---------------------------------- |
-| Anatomy with groups, a concept h2 before Examples, introducing demos, `useFilter`      | Combobox                           |
-| Usage guidelines that send readers to a sibling component                              | Select, Combobox, Autocomplete     |
-| Accessibility guidance                                                                 | Tooltip, Combobox, Preview Card    |
-| Popup examples (detached triggers, handles, animating)                                 | Dialog, Popover, Menu              |
-| Form controls (labeling, native button, forms guide)                                   | Checkbox, Switch, Slider           |
-| List components: items, groups, selection modes, virtualization, Keyboard interactions | Listbox (on #5115 until it merges) |
-| Additional types                                                                       | Toast, Avatar                      |
+The rules below hold for every page. For everything else, follow the component's siblings: the components that share a pattern with it, such as Dialog, Alert Dialog and Drawer, or Select, Combobox and Autocomplete. Before you document something (a section, a guideline, an example, a JSDoc sentence), find how the closest sibling documents the same thing and do the same. When no sibling covers it, look at the most recently reworked pages. When siblings disagree, follow the closest one and flag the difference in the PR. Don't turn what you find into a new rule in this skill.
 
 ## Core rules
 
