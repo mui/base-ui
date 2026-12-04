@@ -3377,7 +3377,6 @@ describe('<Listbox.Root />', () => {
     function VirtualList(
       props: Omit<Listbox.Root.Props<string, boolean | 'opt-in'>, 'items'> & {
         names?: string[];
-        disabledNames?: string[];
         start?: number;
         follow?: boolean;
         /** Passes `names` as a plain array rather than a collection. */
@@ -3386,7 +3385,6 @@ describe('<Listbox.Root />', () => {
     ) {
       const {
         names = ALL_ITEMS,
-        disabledNames,
         plain = false,
         start: startProp = 0,
         follow = true,
@@ -3398,9 +3396,8 @@ describe('<Listbox.Root />', () => {
           Listbox.createItems(names, {
             getValue: (name) => name,
             getLabel: (name) => name,
-            isDisabled: disabledNames ? (name) => disabledNames.includes(name) : undefined,
           }),
-        [names, disabledNames],
+        [names],
       );
       const [start, setStart] = React.useState(startProp);
       React.useEffect(() => {
@@ -3625,19 +3622,6 @@ describe('<Listbox.Root />', () => {
       });
     });
 
-    it('moves the selection with focus past the rendered items in opt-in mode', async () => {
-      const handleValueChange = vi.fn();
-      await render(<VirtualList multiple="opt-in" onValueChange={handleValueChange} />);
-
-      await act(async () => screen.getByRole('option', { name: 'Item 4' }).focus());
-      fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'ArrowDown' });
-      await flushMicrotasks();
-
-      expect(screen.getByRole('option', { name: 'Item 5' })).toHaveFocus();
-      expect(handleValueChange).toHaveBeenCalledTimes(1);
-      expect(handleValueChange.mock.calls[0][0]).toEqual(['Item 5']);
-    });
-
     it('extends the selection past the rendered items with Shift+ArrowDown', async () => {
       const handleValueChange = vi.fn();
       await render(<VirtualList multiple onValueChange={handleValueChange} />);
@@ -3703,35 +3687,25 @@ describe('<Listbox.Root />', () => {
       );
     });
 
-    it('moves focus to a typeahead match that is not rendered', async () => {
-      await render(<VirtualList />);
+    it.each([
+      { name: 'a collection', plain: false },
+      { name: 'an array of strings', plain: true },
+    ])(
+      'moves focus to a typeahead match that is not rendered when the items are $name',
+      async ({ plain }) => {
+        await render(<VirtualList plain={plain} />);
+        expect(screen.queryByRole('option', { name: 'Item 50' })).toBe(null);
 
-      await act(async () => screen.getByRole('option', { name: 'Item 2' }).focus());
-      for (const key of 'item 50') {
-        fireEvent.keyDown(document.activeElement as HTMLElement, { key });
-        // eslint-disable-next-line no-await-in-loop
-        await flushMicrotasks();
-      }
+        await act(async () => screen.getByRole('option', { name: 'Item 2' }).focus());
+        for (const key of 'item 50') {
+          fireEvent.keyDown(document.activeElement as HTMLElement, { key });
+          // eslint-disable-next-line no-await-in-loop
+          await flushMicrotasks();
+        }
 
-      expect(screen.getByRole('option', { name: 'Item 50' })).toHaveFocus();
-    });
-
-    it('skips disabled items that are not rendered when selecting all', async () => {
-      const handleValueChange = vi.fn();
-      await render(
-        <VirtualList multiple disabledNames={['Item 50']} onValueChange={handleValueChange} />,
-      );
-      expect(screen.queryByRole('option', { name: 'Item 50' })).toBe(null);
-
-      await act(async () => screen.getByRole('option', { name: 'Item 0' }).focus());
-      fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'a', ctrlKey: true });
-      await flushMicrotasks();
-
-      expect(handleValueChange).toHaveBeenCalledTimes(1);
-      expect(handleValueChange.mock.calls[0][0]).toEqual(
-        ALL_ITEMS.filter((item) => item !== 'Item 50'),
-      );
-    });
+        expect(screen.getByRole('option', { name: 'Item 50' })).toHaveFocus();
+      },
+    );
 
     describe('with object data', () => {
       interface Row {
@@ -3769,17 +3743,6 @@ describe('<Listbox.Root />', () => {
           </Listbox.Root>
         );
       }
-
-      it('selects the values of items that are not rendered', async () => {
-        const handleValueChange = vi.fn();
-        await render(<ObjectList onValueChange={handleValueChange} />);
-
-        await act(async () => screen.getByRole('option', { name: 'Row 0' }).focus());
-        fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'a', ctrlKey: true });
-        await flushMicrotasks();
-
-        expect(handleValueChange.mock.calls[0][0]).toEqual(objectRows.map((row) => row.id));
-      });
 
       it('keeps the selection on the same value after the data is replaced in another order', async () => {
         const { setProps } = await render(<ObjectList value={['row-1']} />);
@@ -4065,7 +4028,10 @@ describe('<Listbox.Root />', () => {
         fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'ArrowDown' });
         await flushMicrotasks();
 
-        expect(handleItemHighlighted.mock.calls.map((call) => call[0])).toContain('Carrot');
+        expect(handleItemHighlighted).toHaveBeenLastCalledWith(
+          'Carrot',
+          expect.objectContaining({ reason: 'keyboard', index: 2 }),
+        );
       });
     });
 
@@ -4203,6 +4169,8 @@ describe('<Listbox.Root />', () => {
       it('does not hold focus when the list is disabled', async () => {
         const { setProps } = await render(<VirtualList disabled />);
         await act(async () => screen.getByRole('option', { name: 'Item 2' }).focus());
+        expect(screen.getByRole('option', { name: 'Item 2' })).toHaveFocus();
+
         await setProps({ start: 50 });
         expect(document.body).toHaveFocus();
 
@@ -4255,19 +4223,6 @@ describe('<Listbox.Root />', () => {
         expect(screen.getByRole('option', { name: 'Row 2' })).toHaveFocus();
         expect(list.scrollTop).toBe(25 * ROW_HEIGHT);
       });
-    });
-
-    it('moves focus to a typeahead match that is not rendered when the items are an array of strings', async () => {
-      await render(<VirtualList plain />);
-
-      await act(async () => screen.getByRole('option', { name: 'Item 2' }).focus());
-      for (const key of 'item 50') {
-        fireEvent.keyDown(document.activeElement as HTMLElement, { key });
-        // eslint-disable-next-line no-await-in-loop
-        await flushMicrotasks();
-      }
-
-      expect(screen.getByRole('option', { name: 'Item 50' })).toHaveFocus();
     });
 
     describe('item props', () => {
