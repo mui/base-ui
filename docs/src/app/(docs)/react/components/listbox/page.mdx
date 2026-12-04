@@ -105,13 +105,9 @@ import { DemoListboxOptInSelection } from './demos/opt-in-selection';
 
 ### Items
 
-Pass `items` to `<Listbox.Root>` to describe every item, including those that aren't rendered, as in a [virtualized](#virtualized) list. Without it, the rendered `<Listbox.Item>` parts are the whole list. `items` accepts an array of strings or numbers, each of which is an item's value and label, or a collection created with [`Listbox.createItems()`](#custom-data) for objects and [groups](#grouped).
+Pass `items` to `<Listbox.Root>` when the rendered `<Listbox.Item>` parts don't represent every item in the list, such as in a [virtualized](#virtualized) or filtered list.
 
-Define `items` outside the component, or memoize it on its data, so it's rebuilt only when the data changes.
-
-Render the items by mapping over your data, or pass a function to `<Listbox.List>`, which calls it with each item and its index. Keyboard navigation and selection work the same either way.
-
-```jsx title="Rendering items with a function"
+```jsx title="Passing items"
 const fonts = ['Sans-serif', 'Serif', 'Monospace'];
 
 <Listbox.Root items={fonts}>
@@ -125,29 +121,7 @@ const fonts = ['Sans-serif', 'Serif', 'Monospace'];
 </Listbox.Root>;
 ```
 
-`<Listbox.Collection>` is the part that iterates over `items`. It takes the same function and renders no element of its own. A function passed to `<Listbox.List>` is a shorthand for a list whose only child is a `<Listbox.Collection>`, so use the part directly when the function can't be the list's only child:
-
-- To render other content in the list next to the items.
-- Inside a [group](#grouped), to render that group's items.
-
-```jsx title="Rendering items next to other content"
-<Listbox.List>
-  <div role="presentation">Fonts</div>
-  <Listbox.Collection>
-    {(font) => (
-      <Listbox.Item key={font} value={font}>
-        {font}
-      </Listbox.Item>
-    )}
-  </Listbox.Collection>
-</Listbox.List>
-```
-
-When `items` is set, typeahead labels and disabled states come from the data, and the `label` and `disabled` props of `<Listbox.Item>` are ignored.
-
-Filter the data before you pass it to `items`. Selecting everything with <kbd>Ctrl</kbd>+<kbd>A</kbd> (<kbd>Cmd</kbd>+<kbd>A</kbd> on macOS), or a range with <kbd>Shift</kbd>, replaces the selection with items from the current `items`, so selected items that a filter has removed are deselected.
-
-When rendering items directly in JSX, omit filtered options from the rendered list. Keyboard navigation skips hidden options, but range selection and Select All still include them.
+The listbox reads each item's value, label, and disabled state from `items` instead of the rendered `<Listbox.Item>` parts. Items passed as strings and numbers are used as both value and label. Object items require [`Listbox.createItems()`](#custom-data) to define their value, label, and disabled state.
 
 ### Custom data
 
