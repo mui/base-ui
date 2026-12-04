@@ -231,11 +231,10 @@ type ListboxPreviewLabelState = {};
 
 ### Collection
 
-Renders the items passed to the root's `items` prop, or the items of the group it's in.
+Renders list items.
 Doesn't render its own HTML element.
 
-To render nothing but the items in the list, pass a function child to the `List` component
-instead, which implicitly wraps it.
+If rendering a flat list, pass a function child to the `List` component instead, which implicitly wraps it.
 
 **Collection Props:**
 
