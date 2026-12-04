@@ -64,7 +64,7 @@ export function useFieldControlRegistration(params: UseFieldControlRegistrationP
 
   function refreshRegistration() {
     const registration = registrationRef.current;
-    if (!registration || !registration.id) {
+    if (!registration?.id) {
       return;
     }
 
@@ -102,22 +102,14 @@ export function useFieldControlRegistration(params: UseFieldControlRegistrationP
     );
   }
 
-  useIsoLayoutEffect(() => {
-    const registration = registrationRef.current;
-    if (!registration || !registration.id) {
-      return;
-    }
-
-    setRegisteredFieldName(name ? undefined : registration.name);
-
-    formRef.current.fields.set(registration.id, {
-      getValue: getValueForForm,
-      name: name ?? registration.name,
-      controlRef: registration.controlRef,
-      validityData: getCombinedFieldValidityData(validityData, invalid),
-      validate,
-    });
-  }, [formRef, getValueForForm, invalid, name, setRegisteredFieldName, validate, validityData]);
+  useIsoLayoutEffect(refreshRegistration, [
+    formRef,
+    getValueForForm,
+    invalid,
+    name,
+    validate,
+    validityData,
+  ]);
 
   useIsoLayoutEffect(() => {
     const fields = formRef.current.fields;
@@ -144,7 +136,7 @@ export function useFieldControlRegistration(params: UseFieldControlRegistrationP
         return;
       }
 
-      const previousId = registrationRef.current?.id;
+      const previousRegistration = registrationRef.current;
       const previousSource = activeFieldControlSourceRef.current;
 
       // Drop work owned by a replaced control, but not on first registration.
@@ -154,13 +146,14 @@ export function useFieldControlRegistration(params: UseFieldControlRegistrationP
 
       activeFieldControlSourceRef.current = source;
       registrationRef.current = registration;
-      if (!name) {
+      // Field.Root already gives its own name precedence over this control's fallback.
+      if (previousRegistration?.name !== registration.name) {
         setRegisteredFieldName(registration.name);
       }
       registeredFieldIdRef.current = registration.id;
 
-      if (previousId && previousId !== registration.id) {
-        deleteRegistration(previousId);
+      if (previousRegistration?.id && previousRegistration.id !== registration.id) {
+        deleteRegistration(previousRegistration.id);
       }
 
       captureInitialValue(registration);
