@@ -55,7 +55,7 @@ A part that renders nothing says "Doesn't render its own HTML element." The `Doc
 - Declare every attribute the part renders and export the enum, including those another part sets on it from code (search for `setAttribute`, `toggleAttribute` and `style.setProperty`). Declaring one that isn't declared yet adds public API, so outside a PR that adds the attribute, ask first (see Modes in SKILL.md). When several things set an attribute, name them all: a `data-highlighted` set by both focus and the pointer says so. Remove attributes the part no longer renders.
 - Reuse the existing sentences: `data-open`, `data-closed`, `data-disabled`, `data-starting-style` ("begins animating in"), `data-ending-style` ("is animating out"), `data-side`.
 
-**CSS variables**, in `<Part>CssVars.ts`: a noun phrase plus `@type {number}` (or `{string}`), with how to use it in a second sentence. A missing `@type` renders an empty cell.
+**CSS variables**, in `<Part>CssVars.ts`: a noun phrase plus an `@type`. A missing `@type` renders an empty cell. Keep an existing `@type` as it is, even `{CSS length}`, which renders as "CSS": that's a generator issue to report, not to work around.
 
 **State fields:** documented like props. The reference prints them in a code block, tags included.
 

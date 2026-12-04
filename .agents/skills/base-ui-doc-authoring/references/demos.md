@@ -71,6 +71,6 @@
 - `tsx` when the snippet has types, `jsx` otherwise, `css` for styles, `bash` for commands.
 - Show only what matters. Elide the rest with `{/* ... */}` or `...`, and leave out `className` and attributes that aren't the point, such as `aria-hidden`.
 - Mark the key lines: `{/* @highlight */}` or `// @highlight` for the next line (inside JSX props, use `// @highlight`), `// @highlight-start` and `// @highlight-end` for a range, `// @highlight-text "a"` for part of a line. Check that the markers still highlight after an edit.
-- Don't repeat in a snippet what the demo's code already shows. A snippet next to a demo must match it: same formulas, same guards.
+- Don't repeat a whole demo in a snippet. A snippet can excerpt the few lines of a long demo that the section is about. A snippet next to a demo must match it: same formulas, same guards.
 - Snippets aren't typechecked. Check them against the current API by hand.
 - Prettier formats code inside fences. Add `{/* prettier-ignore */}` to keep a layout you need.

@@ -104,11 +104,11 @@ Every section except Anatomy and API reference is optional. Add the preview note
 
 - Intro: "Import the component and assemble its parts:", or "Import the component and use it as a single part:" for single-part components.
 - One ` ```jsx title="Anatomy" ` block: the import, a blank line, then the part tree from the outermost part inward, ending with `;`.
-- Include every exported part, optional ones too. On an existing page, keep the providers the anatomy already shows. On a new page, show the ones the closest sibling's anatomy shows. Parts are empty and self-closing where they can be. Show groups nested the way they're used.
+- Include every exported part, optional ones too. Providers don't count as parts here: on an existing page, keep the providers the anatomy already shows and don't add others. On a new page, show the ones the closest sibling's anatomy shows. Parts are empty and self-closing where they can be. Show groups nested the way they're used.
 - No props, no render functions, no native elements or labels. Demos show those.
 - When a provider changes the tree, a second block such as "Anatomy with controls" can follow, with one sentence before it.
 - Where to render a provider the component needs, such as `<Toast.Provider>` near the root of the app, goes in one sentence after the block.
-- New and reworked pages have no `## General usage` section, and no prose after the anatomy block other than that sentence. When reworking a page that has either, move the content to where it belongs: setup after the anatomy block, keys to Keyboard interactions, the rest to the example it affects. A feature with no example yet becomes the first example.
+- New and reworked pages have no `## General usage` section, and no prose after the anatomy block other than that sentence. When reworking a page that has either, move the content to where it belongs: setup after the anatomy block, keys to Keyboard interactions, the rest to the closest related example. When no example fits, propose a new one instead of creating it (see Modes in SKILL.md).
 
 ## Concept sections
 
@@ -129,7 +129,7 @@ A concept section explains a model the API is built on, one the reader needs bef
 
 ## Keyboard interactions
 
-Every component with keyboard behavior gets this section, in the format below. The format is complete on its own, so don't wait for the Listbox page (#5115) to merge. New pages have it. When you rework a page that doesn't have it yet, add it, covering every key the component handles. When you add content to such a page, describe the new keys where the page describes keys today.
+Every component with keyboard behavior gets this section, in the format below. The format is complete on its own, so don't wait for the Listbox page (#5115) to merge. New pages have it. When you rework a page that doesn't have it yet, add it, covering the keys the component handles itself, not what native elements already do. When you add content to such a page, describe the new keys where the page describes keys today.
 
 - `## Keyboard interactions` after Examples, before API reference.
 - Group keys by mode with a short lead line ending in a colon: "In every selection mode:", "With `multiple="opt-in"`, the selection follows focus:", "In `<Tree.Input>`:". A sub-case of the whole component, such as items with controls, can be an h3.
