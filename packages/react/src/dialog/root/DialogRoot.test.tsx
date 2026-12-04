@@ -2187,6 +2187,70 @@ describe('<Dialog.Root />', () => {
     },
   );
 
+  it.skipIf(isJSDOM).each([
+    { name: 'an autofocused element', autoFocus: true },
+    { name: 'an element that does not take focus', autoFocus: false },
+  ])(
+    'does not return focus when the popup unmounts together with an unrelated popover that has focus, mounting $name',
+    async ({ autoFocus }) => {
+      function App() {
+        const [editing, setEditing] = React.useState(false);
+        const [actionsOpen, setActionsOpen] = React.useState(false);
+
+        return (
+          <React.Fragment>
+            <div>
+              <Dialog.Root modal={false} disablePointerDismissal>
+                <Dialog.Trigger>Open dialog</Dialog.Trigger>
+                {!editing && (
+                  <Dialog.Portal>
+                    <Dialog.Popup>Dialog content</Dialog.Popup>
+                  </Dialog.Portal>
+                )}
+              </Dialog.Root>
+            </div>
+            <div>
+              <Popover.Root open={actionsOpen && !editing} onOpenChange={setActionsOpen}>
+                <Popover.Trigger>Actions</Popover.Trigger>
+                <Popover.Portal>
+                  <Popover.Positioner>
+                    <Popover.Popup initialFocus={false} finalFocus={false}>
+                      <button onClick={() => setEditing(true)}>Edit</button>
+                    </Popover.Popup>
+                  </Popover.Positioner>
+                </Popover.Portal>
+              </Popover.Root>
+            </div>
+            {editing && <input autoFocus={autoFocus} aria-label="Editor" />}
+          </React.Fragment>
+        );
+      }
+
+      const { user } = await render(<App />);
+
+      await user.click(screen.getByRole('button', { name: 'Open dialog' }));
+      const dialog = await screen.findByRole('dialog');
+      await waitFor(() => {
+        expect(dialog).toContainElement(document.activeElement as HTMLElement);
+      });
+
+      await user.click(screen.getByRole('button', { name: 'Actions' }));
+      const edit = await screen.findByRole('button', { name: 'Edit' });
+      await act(async () => edit.focus());
+      expect(edit).toHaveFocus();
+      expect(dialog).toBeInTheDocument();
+
+      await user.keyboard('[Enter]');
+
+      const editor = await screen.findByRole('textbox', { name: 'Editor' });
+      await waitFor(() => {
+        expect(edit.isConnected).toBe(false);
+      });
+      await flushMicrotasks();
+      expect(autoFocus ? editor : document.body).toHaveFocus();
+    },
+  );
+
   describe.skipIf(isJSDOM).each([
     { name: 'a controlled dialog opened from a menu item', detached: false },
     { name: 'a dialog opened by a detached trigger in a menu', detached: true },
