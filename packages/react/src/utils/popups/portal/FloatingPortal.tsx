@@ -179,10 +179,10 @@ export function useFloatingPortalNode(
   const content = <PortalContent node={portalNode}>{children}</PortalContent>;
 
   let portalSubtree: React.ReactElement | null = null;
-  if (containerElement && portalProps) {
+  if (containerElement && portalElement) {
     // This `createPortal` call injects `portalElement` into the `container`.
     portalSubtree =
-      typeof portalElement.type === 'string' ? (
+      portalProps && typeof portalElement.type === 'string' && attr in portalProps ? (
         ReactDOM.createPortal(
           // The content is portaled from inside `portalElement`: from outside, React dispatches
           // bubbling events to the ancestors twice. It is appended, as a `render` element's own
@@ -191,7 +191,8 @@ export function useFloatingPortalNode(
           containerElement,
         )
       ) : (
-        // A component may not render the children it is given, so the content stays outside.
+        // Only a host element that received the portal props is known to render the content as
+        // its child, so the content stays outside anything else.
         <React.Fragment>
           {ReactDOM.createPortal(portalElement, containerElement)}
           {content}

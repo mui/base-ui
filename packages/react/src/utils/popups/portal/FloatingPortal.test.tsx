@@ -738,6 +738,25 @@ describe.each([
 
     expect(handleClick).toHaveBeenCalledTimes(1);
   });
+
+  test('dispatches a bubbling event from a nested portal to each ancestor once', async () => {
+    const handleClick = vi.fn();
+    const handlePortalClick = vi.fn();
+    const { user } = await renderPortal(
+      <div onClick={handleClick}>
+        <Portal onClick={handlePortalClick}>
+          <Portal>
+            <button data-testid="inside" />
+          </Portal>
+        </Portal>
+      </div>,
+    );
+
+    await user.click(screen.getByTestId('inside'));
+
+    expect(handleClick).toHaveBeenCalledTimes(1);
+    expect(handlePortalClick).toHaveBeenCalledTimes(1);
+  });
 });
 
 type WrapperProps = React.ComponentProps<'div'>;
@@ -791,32 +810,52 @@ const renderProps: {
   name: string;
   render: NonNullable<FloatingPortal.Props<any>['render']>;
   hasOwnChild: boolean;
-  isComponent: boolean;
+  /**
+   * Whether the content can be nested in the portal element, which a single dispatch to the
+   * React ancestors needs: only a host element that receives the portal props qualifies.
+   */
+  nested: boolean;
 }[] = [
-  { name: 'an element', render: <div />, hasOwnChild: false, isComponent: false },
+  { name: 'an element', render: <div />, hasOwnChild: false, nested: true },
   {
     name: 'an element with its own children',
     render: <div>{ownChild}</div>,
     hasOwnChild: true,
-    isComponent: false,
+    nested: true,
   },
   {
     name: 'a function that adds its own children',
     render: (props) => <div {...props}>{ownChild}</div>,
     hasOwnChild: true,
-    isComponent: false,
+    nested: true,
+  },
+  {
+    name: 'a function that wraps the portal element',
+    render: (props) => (
+      <section>
+        <div {...props} />
+      </section>
+    ),
+    hasOwnChild: false,
+    nested: false,
+  },
+  {
+    name: 'a function that returns a portal',
+    render: (props) => ReactDOM.createPortal(<div {...props} />, document.body),
+    hasOwnChild: false,
+    nested: false,
   },
   {
     name: 'a component that spreads its props',
     render: <PassThrough />,
     hasOwnChild: false,
-    isComponent: true,
+    nested: false,
   },
   {
     name: 'a component that requires a single child',
     render: <OnlyChild>{ownChild}</OnlyChild>,
     hasOwnChild: true,
-    isComponent: true,
+    nested: false,
   },
   {
     name: 'a component that clones its only child',
@@ -826,13 +865,13 @@ const renderProps: {
       </Slot>
     ),
     hasOwnChild: false,
-    isComponent: true,
+    nested: false,
   },
   {
     name: 'a component that does not render its children',
     render: <FixedMarkup />,
     hasOwnChild: true,
-    isComponent: true,
+    nested: false,
   },
 ];
 
@@ -842,7 +881,7 @@ describe.each([
 ])('$name prop: render', ({ Portal }) => {
   const { render: renderPortal } = createRenderer();
 
-  describe.each(renderProps)('$name', ({ render: renderProp, hasOwnChild, isComponent }) => {
+  describe.each(renderProps)('$name', ({ render: renderProp, hasOwnChild, nested }) => {
     test('renders the content after the own children of the portal element', async () => {
       await renderPortal(
         <Portal data-testid="portal" render={renderProp}>
@@ -858,8 +897,7 @@ describe.each([
       ]);
     });
 
-    // A component may not render the content as its child, which a single dispatch needs.
-    test.skipIf(isComponent)(
+    test.skipIf(!nested)(
       'dispatches a bubbling event from the content to React ancestors once',
       async () => {
         const handleClick = vi.fn();
@@ -902,18 +940,18 @@ describe.each([
       }
 
       const { setProps } = await renderPortal(
-        <Portal data-testid="portal" render={<section />}>
+        <Portal data-testid="portal" render={<article />}>
           <Child />
         </Portal>,
         { strict: false },
       );
 
-      const section = screen.getByTestId('portal');
+      const article = screen.getByTestId('portal');
       expect(mounts).toEqual([true]);
 
       await setProps({ render: renderProp });
 
-      expect(section).not.toBeInTheDocument();
+      expect(article).not.toBeInTheDocument();
       expect(screen.getByTestId('content').parentElement).toBe(screen.getByTestId('portal'));
       expect(mounts).toEqual([true, true]);
     });

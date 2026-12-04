@@ -889,6 +889,8 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
           : returnFocusValueOrFn;
       const explicitReturnElement =
         typeof returnFocusValue === 'object' && resolveRef(returnFocusValue);
+      const defaultReturnElement = getDefaultReturnElement();
+      const defaultReturnPortal = closest(defaultReturnElement, `[${createAttribute('portal')}]`);
 
       const job = { cancelled: false };
       pendingReturnFocusRef.current = job;
@@ -898,12 +900,15 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
           pendingReturnFocusRef.current = null;
         }
         // `true`, and `null` in case of an empty ref, fall back to the default element. That is
-        // resolved here: a closing popup's elements are still connected while its effects clean
-        // up, and must not be candidates.
+        // resolved again if it was removed with a popup's portal: a closing popup's elements are
+        // still connected while its effects clean up, and must not be candidates.
         const returnElement =
           returnFocusValue === undefined || returnFocusValue === false
             ? null
-            : explicitReturnElement || getDefaultReturnElement();
+            : explicitReturnElement ||
+              (defaultReturnPortal?.isConnected === false
+                ? getDefaultReturnElement()
+                : defaultReturnElement);
         // `returnElement` if it is tabbable, otherwise its first tabbable child,
         // otherwise `returnElement` itself (which may not be tabbable at all).
         let tabbableReturnElement = getFirstTabbableElement(returnElement);
@@ -931,8 +936,8 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
           (hasExplicitReturnFocus ||
             tabbableReturnElement === activeEl ||
             activeEl === doc.body ||
-            // Removed with the popup.
-            !activeEl?.isConnected ||
+            // The focused element was removed with the popup.
+            activeElement(doc) === doc.body ||
             isFocusInsideFloatingTree)
         ) {
           const focusOptions: FocusOptions = { preventScroll: true };

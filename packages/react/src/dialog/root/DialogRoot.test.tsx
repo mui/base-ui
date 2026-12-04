@@ -2122,6 +2122,63 @@ describe('<Dialog.Root />', () => {
     },
   );
 
+  it.skipIf(isJSDOM)(
+    'does not return focus when unmounting the popup also replaces a focused outside element',
+    async () => {
+      function App() {
+        const [editing, setEditing] = React.useState(false);
+
+        return (
+          <React.Fragment>
+            <div>
+              <Dialog.Root
+                modal={false}
+                onOpenChange={(nextOpen, eventDetails) => {
+                  // Keeps the dialog open while focus is outside.
+                  if (!nextOpen) {
+                    eventDetails.cancel();
+                  }
+                }}
+              >
+                <Dialog.Trigger>Open dialog</Dialog.Trigger>
+                {!editing && (
+                  <Dialog.Portal>
+                    <Dialog.Popup>Dialog content</Dialog.Popup>
+                  </Dialog.Portal>
+                )}
+              </Dialog.Root>
+            </div>
+            <div>
+              {editing ? (
+                <input autoFocus aria-label="Editor" />
+              ) : (
+                <button onKeyDown={() => setEditing(true)}>Edit</button>
+              )}
+            </div>
+          </React.Fragment>
+        );
+      }
+
+      const { user } = await render(<App />);
+
+      await user.click(screen.getByRole('button', { name: 'Open dialog' }));
+      await screen.findByRole('dialog');
+
+      const edit = screen.getByRole('button', { name: 'Edit' });
+      await act(async () => edit.focus());
+      expect(edit).toHaveFocus();
+      expect(screen.queryByRole('dialog')).not.toBe(null);
+
+      await user.keyboard('[Enter]');
+
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).toBe(null);
+      });
+      await flushMicrotasks();
+      expect(screen.getByRole('textbox', { name: 'Editor' })).toHaveFocus();
+    },
+  );
+
   describe.skipIf(isJSDOM).each([
     { name: 'a controlled dialog opened from a menu item', detached: false },
     { name: 'a dialog opened by a detached trigger in a menu', detached: true },
