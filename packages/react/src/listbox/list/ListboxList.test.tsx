@@ -1,9 +1,9 @@
 import { expect, vi, describe, it } from 'vitest';
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
-import { act, screen } from '@mui/internal-test-utils';
+import { act, fireEvent, screen } from '@mui/internal-test-utils';
 import { ListboxPreview as Listbox } from '@base-ui/react/listbox';
-import { createRenderer, describeConformance } from '#test-utils';
+import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
 
 describe('<Listbox.List />', () => {
   const { render } = createRenderer();
@@ -73,7 +73,7 @@ describe('<Listbox.List />', () => {
     });
   });
 
-  describe('content rendered in a portal', () => {
+  describe('key presses from content inside the list', () => {
     function renderList(input: React.ReactNode) {
       return render(
         <Listbox.Root>
@@ -106,6 +106,99 @@ describe('<Listbox.List />', () => {
 
       expect(textbox).toHaveFocus();
       expect(textbox).toHaveValue('b');
+    });
+  });
+
+  describe('focus on the list element', () => {
+    // JSDOM has no `scrollIntoView`, so the item gets one to record the calls.
+    function spyOnScrollIntoView(element: HTMLElement) {
+      const scrollIntoView = vi.fn();
+      element.scrollIntoView = scrollIntoView;
+      return scrollIntoView;
+    }
+
+    function renderList(rootProps: Listbox.Root.Props<string> = {}) {
+      return render(
+        <Listbox.Root {...rootProps}>
+          <Listbox.List>
+            <Listbox.Item value="a">a</Listbox.Item>
+            <Listbox.Item value="b">b</Listbox.Item>
+            <Listbox.Item value="c">c</Listbox.Item>
+          </Listbox.List>
+        </Listbox.Root>,
+      );
+    }
+
+    it.each([
+      { name: 'the selected item', rootProps: { defaultValue: 'c' }, expected: 'c' },
+      { name: 'the first item when nothing is selected', rootProps: {}, expected: 'a' },
+    ])(
+      'passes focus to $name and scrolls to it when focus comes from elsewhere',
+      async ({ rootProps, expected }) => {
+        await renderList(rootProps);
+        const list = screen.getByRole('listbox');
+        const item = screen.getByRole('option', { name: expected });
+        const scrollSpy = spyOnScrollIntoView(item);
+
+        await act(async () => list.focus());
+
+        expect(item).toHaveFocus();
+        expect(scrollSpy).toHaveBeenCalledWith({ block: 'nearest', inline: 'nearest' });
+      },
+    );
+
+    it.each([
+      { name: 'the pointer was released', end: (list: HTMLElement) => fireEvent.pointerUp(list) },
+      {
+        name: 'the press was canceled',
+        end: (list: HTMLElement) => fireEvent.pointerCancel(list),
+      },
+      {
+        name: 'a key was pressed',
+        end: () => fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'Shift' }),
+      },
+      { name: 'focus left the list', end: (list: HTMLElement) => fireEvent.blur(list) },
+    ])(
+      'scrolls to the tab stop when the list receives focus after a press and $name',
+      async ({ end }) => {
+        await renderList({ defaultValue: 'a' });
+        const list = screen.getByRole('listbox');
+        const itemA = screen.getByRole('option', { name: 'a' });
+        await act(async () => itemA.focus());
+        const scrollSpy = spyOnScrollIntoView(itemA);
+
+        fireEvent.pointerDown(list);
+        end(list);
+        await act(async () => list.focus());
+
+        expect(scrollSpy).toHaveBeenCalledWith({ block: 'nearest', inline: 'nearest' });
+      },
+    );
+
+    it.skipIf(isJSDOM)('passes focus to the tab stop without scrolling after a press', async () => {
+      const names = Array.from({ length: 40 }, (_, index) => `item ${index}`);
+      await render(
+        <Listbox.Root defaultValue="item 0">
+          <Listbox.List style={{ height: 100, overflow: 'auto' }}>
+            {names.map((name) => (
+              <Listbox.Item key={name} value={name} style={{ height: 20 }}>
+                {name}
+              </Listbox.Item>
+            ))}
+          </Listbox.List>
+        </Listbox.Root>,
+      );
+
+      const list = screen.getByRole('listbox');
+      list.scrollTop = 400;
+      expect(list.scrollTop).toBe(400);
+
+      // A press on a gap between items or on a group label focuses the list.
+      fireEvent.pointerDown(list);
+      await act(async () => list.focus());
+
+      expect(screen.getByRole('option', { name: 'item 0' })).toHaveFocus();
+      expect(list.scrollTop).toBe(400);
     });
   });
 });

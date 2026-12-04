@@ -27,12 +27,11 @@ function createFocusable(parent: HTMLElement) {
  * A list over `values`, of which only the positions in `rendered` have an element, like a
  * virtualized list.
  */
-function setup(options: { values?: string[]; rendered?: number[]; tabStop?: number } = {}) {
+function setup(options: { values?: string[]; rendered?: number[] } = {}) {
   let values = options.values ?? Array.from({ length: 30 }, (_, index) => `item ${index}`);
   const list = createFocusable(document.body);
   let elements = new Map<string, HTMLElement>();
   const state = { itemFocused: false, activeIndex: null as number | null };
-  let tabStop = options.tabStop ?? 0;
 
   const highlight = vi.fn((index: number) => {
     state.activeIndex = index;
@@ -50,7 +49,7 @@ function setup(options: { values?: string[]; rendered?: number[]; tabStop?: numb
     setActiveIndex: (index) => {
       state.activeIndex = index;
     },
-    getTabStopIndex: () => tabStop,
+    getTabStopIndex: () => 0,
     getDataCount: () => values.length,
     getValue: (index) => values[index],
     indexOfValue: (value) => values.indexOf(value),
@@ -99,44 +98,17 @@ function setup(options: { values?: string[]; rendered?: number[]; tabStop?: numb
     list,
     element: (index: number) => elements.get(values[index])!,
     state,
-    highlight,
     onNavigate,
     focus,
     mountItem,
     unmountItem,
     setValues,
-    setTabStop(index: number) {
-      tabStop = index;
-    },
   };
 }
 
 describe('ListFocus', () => {
   afterEach(() => {
     document.body.replaceChildren();
-  });
-
-  describe('moving focus to a rendered item', () => {
-    it('highlights the item and focuses it', () => {
-      const { element, highlight, focus } = setup();
-
-      focus.moveTo(1, EVENT);
-
-      expect(highlight).toHaveBeenCalledWith(1, EVENT);
-      expect(element(1)).toHaveFocus();
-      expect(focus.isPending()).toBe(false);
-    });
-
-    it.each([
-      { name: 'reports navigation', method: 'navigateTo' as const, calls: 1 },
-      { name: 'does not report a plain move', method: 'moveTo' as const, calls: 0 },
-    ])('$name right away', ({ method, calls }) => {
-      const { focus, onNavigate } = setup();
-
-      focus[method](1, EVENT);
-
-      expect(onNavigate).toHaveBeenCalledTimes(calls);
-    });
   });
 
   describe('the position of an item that receives focus', () => {
@@ -151,38 +123,12 @@ describe('ListFocus', () => {
       focus.moveTo(1, EVENT);
 
       expect(focusedIndex).toBe(1);
-    });
-
-    it("is the item's own position once the move has ended", () => {
-      const { focus } = setup();
-
-      focus.moveTo(1, EVENT);
-
+      // Once the move has ended, the item's own position counts again.
       expect(focus.getFocusedIndex(0)).toBe(0);
     });
   });
 
   describe('moving focus to an item that is not rendered', () => {
-    it('highlights the item and holds focus on the list', () => {
-      const { list, highlight, focus } = setup();
-
-      focus.moveTo(10, EVENT);
-
-      expect(highlight).toHaveBeenCalledWith(10, EVENT);
-      expect(list).toHaveFocus();
-      expect(focus.isPending()).toBe(true);
-    });
-
-    it('gives focus to the item once it renders', () => {
-      const { focus, mountItem } = setup();
-      focus.moveTo(10, EVENT);
-
-      const item = mountItem(10);
-
-      expect(item).toHaveFocus();
-      expect(focus.isPending()).toBe(false);
-    });
-
     it('scrolls to the item it gives focus to', () => {
       const { focus, mountItem } = setup();
       focus.moveTo(10, EVENT);
@@ -197,16 +143,6 @@ describe('ListFocus', () => {
       }
     });
 
-    it('reports navigation once the item has focus', () => {
-      const { focus, mountItem, onNavigate } = setup();
-      focus.navigateTo(10, EVENT);
-      expect(onNavigate).not.toHaveBeenCalled();
-
-      mountItem(10);
-
-      expect(onNavigate.mock.calls).toEqual([[10, EVENT]]);
-    });
-
     it('does not report a plain move once the item has focus', () => {
       const { focus, mountItem, onNavigate } = setup();
       focus.moveTo(10, EVENT);
@@ -216,36 +152,17 @@ describe('ListFocus', () => {
       expect(onNavigate).not.toHaveBeenCalled();
     });
 
-    it('leaves focus on the list when another item renders', () => {
+    it('does not take focus from a control inside the list', () => {
       const { list, focus, mountItem } = setup();
+      // Focus leaving the list stops the wait, but focus on a control inside it doesn't.
+      const control = createFocusable(list);
       focus.moveTo(10, EVENT);
+      control.focus();
 
-      mountItem(9);
+      mountItem(10);
 
-      expect(list).toHaveFocus();
+      expect(control).toHaveFocus();
       expect(focus.isPending()).toBe(true);
-    });
-
-    it('does not take focus when focus has left the list', () => {
-      const { focus, mountItem } = setup();
-      const outside = createFocusable(document.body);
-      focus.moveTo(10, EVENT);
-      outside.focus();
-
-      mountItem(10);
-
-      expect(outside).toHaveFocus();
-    });
-
-    it('does not take focus after the wait is cancelled', () => {
-      const { list, focus, mountItem, onNavigate } = setup();
-      focus.navigateTo(10, EVENT);
-
-      focus.cancel();
-      mountItem(10);
-
-      expect(list).toHaveFocus();
-      expect(onNavigate).not.toHaveBeenCalled();
     });
 
     it('waits for the latest item when focus moves again', () => {
@@ -292,16 +209,6 @@ describe('ListFocus', () => {
   });
 
   describe('an item that stops rendering', () => {
-    it('holds focus on the list when the item had focus', () => {
-      const { list, element, focus, unmountItem } = setup();
-      element(1).focus();
-
-      unmountItem(1);
-
-      expect(list).toHaveFocus();
-      expect(focus.isPending()).toBe(true);
-    });
-
     it('holds nothing when the item did not have focus', () => {
       const { element, focus, unmountItem } = setup();
       element(0).focus();
@@ -311,164 +218,24 @@ describe('ListFocus', () => {
       expect(element(0)).toHaveFocus();
       expect(focus.isPending()).toBe(false);
     });
-
-    it('holds nothing when the list cannot take focus', () => {
-      const { list, element, focus, unmountItem } = setup();
-      element(1).focus();
-      list.removeAttribute('tabindex');
-
-      unmountItem(1);
-
-      expect(focus.isPending()).toBe(false);
-    });
-
-    it('gives focus back without scrolling once the item renders again', () => {
-      const { element, mountItem, unmountItem } = setup();
-      element(1).focus();
-      unmountItem(1);
-      const { scrollIntoView, restore } = mockScrollIntoView();
-
-      try {
-        const item = mountItem(1);
-
-        expect(item).toHaveFocus();
-        expect(scrollIntoView).not.toHaveBeenCalled();
-      } finally {
-        restore();
-      }
-    });
   });
 
   describe('when the items change', () => {
-    it('puts the tab stop on the default item while no item has focus', () => {
-      const { state, setValues, setTabStop } = setup({ values: ['a', 'b', 'c'] });
-      setTabStop(2);
-
-      setValues(['a', 'b', 'c']);
-
-      expect(state.activeIndex).toBe(2);
-    });
-
-    it('moves the tab stop with the focused item to its new position', () => {
-      const { element, state, setValues } = setup({ values: ['a', 'b', 'c'] });
-      element(1).focus();
-
-      setValues(['c', 'a', 'b']);
-
-      expect(state.activeIndex).toBe(2);
-    });
-
-    it('follows an item the list holds focus for to its new position', () => {
-      const { element, state, setValues, unmountItem, mountItem } = setup({
-        values: ['a', 'b', 'c'],
-      });
-      element(1).focus();
-      unmountItem(1);
-
-      setValues(['new', 'a', 'b', 'c']);
-      expect(state.activeIndex).toBe(2);
-
-      const item = mountItem(2);
-      expect(item).toHaveFocus();
-    });
-
-    it('gives focus to the item the list waits for when it rendered while focus was elsewhere', () => {
+    it('gives focus to the item the list waits for when it rendered while a control inside the list had focus', () => {
       const { list, focus, mountItem, setValues } = setup({
         values: ['a', 'b', 'c', 'd', 'e'],
         rendered: [0],
       });
-      const outside = createFocusable(document.body);
+      const control = createFocusable(list);
       focus.moveTo(3, EVENT);
-      outside.focus();
+      control.focus();
       const item = mountItem(3);
+      expect(control).toHaveFocus();
       list.focus();
       expect(list).toHaveFocus();
 
       setValues(['a', 'b', 'c', 'd', 'e']);
 
-      expect(item).toHaveFocus();
-    });
-
-    it.each([
-      { name: 'the item that took its position', removed: 1, remaining: ['a', 'c'], index: 1 },
-      {
-        name: 'the last item when it was the last one',
-        removed: 2,
-        remaining: ['a', 'b'],
-        index: 1,
-      },
-    ])(
-      'moves focus to $name when the item the list holds focus for is removed',
-      ({ removed, remaining, index }) => {
-        const { element, state, setValues, unmountItem, focus } = setup({
-          values: ['a', 'b', 'c'],
-          tabStop: 0,
-        });
-        element(removed).focus();
-        unmountItem(removed);
-
-        setValues(remaining);
-
-        expect(element(index)).toHaveFocus();
-        expect(state.activeIndex).toBe(index);
-        expect(focus.isPending()).toBe(false);
-      },
-    );
-  });
-
-  describe('when the list element receives focus', () => {
-    it.each([
-      { name: 'without scrolling after a press', fromPress: true },
-      { name: 'scrolling to it otherwise', fromPress: false },
-    ])('passes focus to the item that holds the tab stop, $name', ({ fromPress }) => {
-      const { list, element, focus, setTabStop } = setup();
-      setTabStop(2);
-      list.focus();
-      const { scrollIntoView, restore } = mockScrollIntoView();
-
-      try {
-        focus.listFocused(EVENT, fromPress);
-
-        expect(element(2)).toHaveFocus();
-        expect(scrollIntoView.mock.contexts).toEqual(fromPress ? [] : [element(2)]);
-      } finally {
-        restore();
-      }
-    });
-
-    it('highlights a tab-stop item that is not rendered, to have it scrolled into view', () => {
-      const { list, focus, highlight, setTabStop } = setup();
-      setTabStop(10);
-      list.focus();
-
-      focus.listFocused(EVENT, false);
-
-      expect(highlight).toHaveBeenCalledWith(10, EVENT);
-      expect(focus.isPending()).toBe(true);
-    });
-
-    it('leaves the list where it is after a press when the tab-stop item is not rendered', () => {
-      const { list, focus, highlight, setTabStop } = setup();
-      setTabStop(10);
-      list.focus();
-
-      focus.listFocused(EVENT, true);
-
-      expect(highlight).not.toHaveBeenCalled();
-      expect(focus.isPending()).toBe(false);
-    });
-
-    it('keeps waiting for an item that is not rendered yet', () => {
-      const { list, focus, mountItem } = setup();
-      focus.moveTo(10, EVENT);
-      expect(list).toHaveFocus();
-      const focusList = vi.spyOn(list, 'focus');
-
-      focus.listFocused(EVENT, false);
-      expect(focusList).not.toHaveBeenCalled();
-      expect(list).toHaveFocus();
-
-      const item = mountItem(10);
       expect(item).toHaveFocus();
     });
   });

@@ -687,18 +687,6 @@ describe('<Listbox.Root />', () => {
       expect(screen.getByRole('option', { name: expected })).toHaveFocus();
     });
 
-    it.each([
-      { name: 'the selected item', rootProps: { defaultValue: 'c' }, expected: 'c' },
-      { name: 'the first item when nothing is selected', rootProps: {}, expected: 'a' },
-    ])('moves focus from the list to $name', async ({ rootProps, expected }) => {
-      await renderList(rootProps);
-      const list = screen.getByRole('listbox');
-
-      await act(async () => list.focus());
-
-      expect(screen.getByRole('option', { name: expected })).toHaveFocus();
-    });
-
     it('leaves the list with Shift+Tab from an item', async () => {
       const { user } = await renderList();
       const itemB = screen.getByRole('option', { name: 'b' });
@@ -751,37 +739,6 @@ describe('<Listbox.Root />', () => {
 
       expect(screen.getByRole('option', { name: 'c' })).toHaveAttribute('tabindex', '0');
       expect(screen.getByRole('option', { name: 'b' })).toHaveAttribute('tabindex', '-1');
-    });
-
-    it('moves the tab stop to the last item when the focused last item is removed', async () => {
-      function RemovableList(props: { names: string[] }) {
-        return (
-          <Listbox.Root>
-            <Listbox.List>
-              {props.names.map((name) => (
-                <Listbox.Item key={name} value={name}>
-                  {name}
-                </Listbox.Item>
-              ))}
-            </Listbox.List>
-          </Listbox.Root>
-        );
-      }
-
-      const { setProps } = await render(<RemovableList names={['a', 'b', 'c']} />);
-      const itemC = screen.getByRole('option', { name: 'c' });
-      await act(async () => itemC.focus());
-      expect(itemC).toHaveAttribute('tabindex', '0');
-
-      await setProps({ names: ['a', 'b'] });
-
-      const options = screen.getAllByRole('option');
-      expect(options.map((option) => option.getAttribute('tabindex'))).toEqual(['-1', '0']);
-      expect(options[1]).toHaveFocus();
-
-      fireEvent.keyDown(options[1], { key: 'ArrowUp' });
-
-      expect(options[0]).toHaveFocus();
     });
 
     it('moves the tab stop to a newly selected item while the list does not have focus', async () => {
@@ -956,27 +913,6 @@ describe('<Listbox.Root />', () => {
           '0',
         );
       });
-
-      it('moves past a hidden item with the arrow keys, without selecting it', async () => {
-        const handleValueChange = vi.fn();
-        const { user } = await render(
-          <Listbox.Root multiple="opt-in" onValueChange={handleValueChange}>
-            <Listbox.List>
-              <Listbox.Item value="a">a</Listbox.Item>
-              <Listbox.Item value="b" hidden>
-                b
-              </Listbox.Item>
-              <Listbox.Item value="c">c</Listbox.Item>
-            </Listbox.List>
-          </Listbox.Root>,
-        );
-        await act(async () => screen.getByRole('option', { name: 'a' }).focus());
-
-        await user.keyboard('{ArrowDown}');
-
-        expect(screen.getByRole('option', { name: 'c' })).toHaveFocus();
-        expect(handleValueChange.mock.calls.map((call) => call[0])).toEqual([['c']]);
-      });
     });
 
     describe('disabled items', () => {
@@ -1105,43 +1041,36 @@ describe('<Listbox.Root />', () => {
   });
 
   describe('hover highlight', () => {
-    it('moves focus to the hovered item without scrolling the list', async () => {
-      await render(
-        <Listbox.Root>
-          <Listbox.List>
-            <Listbox.Item value="a">a</Listbox.Item>
-            <Listbox.Item value="b">b</Listbox.Item>
-          </Listbox.List>
-        </Listbox.Root>,
-      );
+    it.skipIf(isJSDOM)(
+      'moves focus to the hovered item without scrolling the list or showing a focus ring',
+      async () => {
+        await render(
+          <Listbox.Root>
+            <Listbox.List style={{ height: 100, overflow: 'auto' }}>
+              <Listbox.Item value="a" style={{ height: 60 }}>
+                a
+              </Listbox.Item>
+              <Listbox.Item value="b" style={{ height: 60 }}>
+                b
+              </Listbox.Item>
+            </Listbox.List>
+          </Listbox.Root>,
+        );
+        const list = screen.getByRole('listbox');
+        const itemA = screen.getByRole('option', { name: 'a' });
+        const itemB = screen.getByRole('option', { name: 'b' });
+        await act(async () => itemA.focus({ focusVisible: true }));
+        expect(itemA.matches(':focus-visible')).toBe(true);
+        expect(list.scrollTop).toBe(0);
 
-      const itemB = screen.getByRole('option', { name: 'b' });
-      await act(async () => screen.getByRole('option', { name: 'a' }).focus());
-      const focusSpy = vi.spyOn(itemB, 'focus');
-      fireEvent.mouseMove(itemB);
+        // Item b is only partly visible.
+        fireEvent.mouseMove(itemB);
 
-      expect(focusSpy).toHaveBeenCalledWith({ preventScroll: true, focusVisible: false });
-    });
-
-    it.skipIf(isJSDOM)('does not show a focus ring on the hovered item', async () => {
-      await render(
-        <Listbox.Root>
-          <Listbox.List>
-            <Listbox.Item value="a">a</Listbox.Item>
-            <Listbox.Item value="b">b</Listbox.Item>
-          </Listbox.List>
-        </Listbox.Root>,
-      );
-      const itemA = screen.getByRole('option', { name: 'a' });
-      const itemB = screen.getByRole('option', { name: 'b' });
-      await act(async () => itemA.focus({ focusVisible: true }));
-      expect(itemA.matches(':focus-visible')).toBe(true);
-
-      fireEvent.mouseMove(itemB);
-
-      expect(itemB).toHaveFocus();
-      expect(itemB.matches(':focus-visible')).toBe(false);
-    });
+        expect(itemB).toHaveFocus();
+        expect(list.scrollTop).toBe(0);
+        expect(itemB.matches(':focus-visible')).toBe(false);
+      },
+    );
 
     function renderListWithOutsideButton(highlightItemOnHover?: boolean) {
       return render(
@@ -1926,36 +1855,66 @@ describe('<Listbox.Root />', () => {
 
         expect(notPrevented).toBe(!prevented);
         expect(itemB).toHaveFocus();
+        expect(itemB).toHaveAttribute('data-highlighted');
       },
     );
 
-    it('should move highlight with arrow keys', async () => {
-      await render(
+    it.each([
+      { name: 'ArrowDown', key: '{ArrowDown}', expected: 'd' },
+      { name: 'ArrowUp', key: '{ArrowUp}', expected: 'b' },
+      { name: 'Home', key: '{Home}', expected: 'a' },
+      { name: 'End', key: '{End}', expected: 'e' },
+    ])('moves focus and the highlight to item $expected with $name', async ({ key, expected }) => {
+      const { user } = await render(
         <Listbox.Root>
           <Listbox.List>
             <Listbox.Item value="a">a</Listbox.Item>
             <Listbox.Item value="b">b</Listbox.Item>
             <Listbox.Item value="c">c</Listbox.Item>
+            <Listbox.Item value="d">d</Listbox.Item>
+            <Listbox.Item value="e">e</Listbox.Item>
           </Listbox.List>
         </Listbox.Root>,
       );
+      const itemC = screen.getByRole('option', { name: 'c' });
+      await act(async () => itemC.focus());
+      expect(itemC).toHaveAttribute('data-highlighted');
 
-      const list = screen.getByRole('listbox');
+      await user.keyboard(key);
 
-      await act(async () => list.focus());
-
-      fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'ArrowDown' });
-
-      await flushMicrotasks();
-
-      const itemB = screen.getByRole('option', { name: 'b' });
-      expect(itemB).toHaveAttribute('data-highlighted', '');
+      const target = screen.getByRole('option', { name: expected });
+      expect(target).toHaveFocus();
+      expect(target).toHaveAttribute('data-highlighted');
+      expect(itemC).not.toHaveAttribute('data-highlighted');
     });
 
-    it('should select item with Enter key', async () => {
+    it('moves past a hidden item with the arrow keys, without selecting it', async () => {
       const handleValueChange = vi.fn();
+      const { user } = await render(
+        <Listbox.Root multiple="opt-in" onValueChange={handleValueChange}>
+          <Listbox.List>
+            <Listbox.Item value="a">a</Listbox.Item>
+            <Listbox.Item value="b" hidden>
+              b
+            </Listbox.Item>
+            <Listbox.Item value="c">c</Listbox.Item>
+          </Listbox.List>
+        </Listbox.Root>,
+      );
+      await act(async () => screen.getByRole('option', { name: 'a' }).focus());
 
-      await render(
+      await user.keyboard('{ArrowDown}');
+
+      expect(screen.getByRole('option', { name: 'c' })).toHaveFocus();
+      expect(handleValueChange.mock.calls.map((call) => call[0])).toEqual([['c']]);
+    });
+
+    it.each([
+      { name: 'Enter', key: '{Enter}' },
+      { name: 'Space', key: '[Space]' },
+    ])('selects the focused item with $name', async ({ key }) => {
+      const handleValueChange = vi.fn();
+      const { user } = await render(
         <Listbox.Root onValueChange={handleValueChange}>
           <Listbox.List>
             <Listbox.Item value="a">a</Listbox.Item>
@@ -1963,49 +1922,13 @@ describe('<Listbox.Root />', () => {
           </Listbox.List>
         </Listbox.Root>,
       );
+      await act(async () => screen.getByRole('option', { name: 'b' }).focus());
+      expect(handleValueChange).not.toHaveBeenCalled();
 
-      const list = screen.getByRole('listbox');
-      await act(async () => list.focus());
+      await user.keyboard(key);
 
-      // Navigate to item b
-      fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'ArrowDown' });
-
-      await flushMicrotasks();
-
-      const itemB = screen.getByRole('option', { name: 'b' });
-      fireEvent.keyDown(itemB, { key: 'Enter' });
-
-      await flushMicrotasks();
-
-      expect(handleValueChange).toHaveBeenCalledWith('b', expect.anything());
-    });
-
-    it('should select item with Space key', async () => {
-      const handleValueChange = vi.fn();
-
-      await render(
-        <Listbox.Root onValueChange={handleValueChange}>
-          <Listbox.List>
-            <Listbox.Item value="a">a</Listbox.Item>
-            <Listbox.Item value="b">b</Listbox.Item>
-          </Listbox.List>
-        </Listbox.Root>,
-      );
-
-      const list = screen.getByRole('listbox');
-      await act(async () => list.focus());
-
-      // Navigate to item b
-      fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'ArrowDown' });
-
-      await flushMicrotasks();
-
-      const itemB = screen.getByRole('option', { name: 'b' });
-      fireEvent.keyDown(itemB, { key: ' ' });
-
-      await flushMicrotasks();
-
-      expect(handleValueChange).toHaveBeenCalledWith('b', expect.anything());
+      expect(handleValueChange).toHaveBeenCalledTimes(1);
+      expect(handleValueChange.mock.calls[0][0]).toBe('b');
     });
   });
 
@@ -3221,32 +3144,6 @@ describe('<Listbox.Root />', () => {
     });
   });
 
-  describe('focus at the ends of the list', () => {
-    it('stays on the last item when pressing ArrowDown', async () => {
-      await render(
-        <Listbox.Root>
-          <Listbox.List>
-            <Listbox.Item value="a">a</Listbox.Item>
-            <Listbox.Item value="b">b</Listbox.Item>
-          </Listbox.List>
-        </Listbox.Root>,
-      );
-
-      const list = screen.getByRole('listbox');
-      await act(async () => list.focus());
-
-      fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'End' });
-      await flushMicrotasks();
-
-      expect(screen.getByRole('option', { name: 'b' })).toHaveAttribute('data-highlighted', '');
-
-      fireEvent.keyDown(screen.getByRole('option', { name: 'b' }), { key: 'ArrowDown' });
-      await flushMicrotasks();
-
-      expect(screen.getByRole('option', { name: 'b' })).toHaveAttribute('data-highlighted', '');
-    });
-  });
-
   describe('an item with a null value', () => {
     function NoneList(props: Listbox.Root.Props<string | null>) {
       return (
@@ -3338,106 +3235,7 @@ describe('<Listbox.Root />', () => {
     });
   });
 
-  describe('focus on the list element', () => {
-    // JSDOM has no `scrollIntoView`, so the item gets one to record the calls.
-    function spyOnScrollIntoView(element: HTMLElement) {
-      const scrollIntoView = vi.fn();
-      element.scrollIntoView = scrollIntoView;
-      return scrollIntoView;
-    }
-
-    function renderList() {
-      return render(
-        <Listbox.Root defaultValue="a">
-          <Listbox.List>
-            <Listbox.Item value="a">a</Listbox.Item>
-            <Listbox.Item value="b">b</Listbox.Item>
-          </Listbox.List>
-        </Listbox.Root>,
-      );
-    }
-
-    it('passes focus to the tab stop without scrolling when it comes from a press', async () => {
-      await renderList();
-      const list = screen.getByRole('listbox');
-      const itemA = screen.getByRole('option', { name: 'a' });
-      const scrollSpy = spyOnScrollIntoView(itemA);
-
-      // A press on a gap between items or on a group label focuses the list.
-      fireEvent.pointerDown(list);
-      await act(async () => list.focus());
-
-      expect(itemA).toHaveFocus();
-      expect(scrollSpy).not.toHaveBeenCalled();
-    });
-
-    it('passes focus to the tab stop and scrolls to it when it comes from elsewhere', async () => {
-      await renderList();
-      const list = screen.getByRole('listbox');
-      const itemA = screen.getByRole('option', { name: 'a' });
-      const scrollSpy = spyOnScrollIntoView(itemA);
-
-      await act(async () => list.focus());
-
-      expect(itemA).toHaveFocus();
-      expect(scrollSpy).toHaveBeenCalledWith({ block: 'nearest', inline: 'nearest' });
-    });
-
-    it.each([
-      { name: 'the pointer was released', end: (list: HTMLElement) => fireEvent.pointerUp(list) },
-      {
-        name: 'the press was canceled',
-        end: (list: HTMLElement) => fireEvent.pointerCancel(list),
-      },
-      {
-        name: 'a key was pressed',
-        end: () => fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'Shift' }),
-      },
-      { name: 'focus left the list', end: (list: HTMLElement) => fireEvent.blur(list) },
-    ])(
-      'scrolls to the tab stop when the list receives focus after a press and $name',
-      async ({ end }) => {
-        await renderList();
-        const list = screen.getByRole('listbox');
-        const itemA = screen.getByRole('option', { name: 'a' });
-        await act(async () => itemA.focus());
-        const scrollSpy = spyOnScrollIntoView(itemA);
-
-        fireEvent.pointerDown(list);
-        end(list);
-        await act(async () => list.focus());
-
-        expect(scrollSpy).toHaveBeenCalledWith({ block: 'nearest', inline: 'nearest' });
-      },
-    );
-  });
-
   describe.skipIf(isJSDOM)('scroll position', () => {
-    it('stays where it was when a press focuses the list element', async () => {
-      const names = Array.from({ length: 40 }, (_, index) => `item ${index}`);
-      await render(
-        <Listbox.Root defaultValue="item 0">
-          <Listbox.List style={{ height: 100, overflow: 'auto' }}>
-            {names.map((name) => (
-              <Listbox.Item key={name} value={name} style={{ height: 20 }}>
-                {name}
-              </Listbox.Item>
-            ))}
-          </Listbox.List>
-        </Listbox.Root>,
-      );
-
-      const list = screen.getByRole('listbox');
-      list.scrollTop = 400;
-      expect(list.scrollTop).toBe(400);
-
-      fireEvent.pointerDown(list);
-      await act(async () => list.focus());
-
-      expect(screen.getByRole('option', { name: 'item 0' })).toHaveFocus();
-      expect(list.scrollTop).toBe(400);
-    });
-
     it('scrolls by one item when an arrow key moves past the visible items', async () => {
       const names = Array.from({ length: 40 }, (_, index) => `item ${index}`);
       const { user } = await render(
@@ -3497,12 +3295,37 @@ describe('<Listbox.Root />', () => {
 
   describe('removing the focused item', () => {
     it.each([
-      { name: 'before the removed item', selected: 'a' },
-      { name: 'right after the removed item', selected: 'c' },
-      { name: 'further after the removed item', selected: 'e' },
+      {
+        name: 'the item that took its position, with the selected item before it',
+        selected: 'a',
+        removed: 'b',
+        expected: 'c',
+        previous: 'a',
+      },
+      {
+        name: 'the item that took its position, with the selected item right after it',
+        selected: 'c',
+        removed: 'b',
+        expected: 'c',
+        previous: 'a',
+      },
+      {
+        name: 'the item that took its position, with the selected item further after it',
+        selected: 'e',
+        removed: 'b',
+        expected: 'c',
+        previous: 'a',
+      },
+      {
+        name: 'the last item when the focused item was the last one',
+        selected: undefined,
+        removed: 'e',
+        expected: 'd',
+        previous: 'c',
+      },
     ])(
-      'moves focus to the item that took its position when the selected item is $name and the list has no `items`',
-      async ({ selected }) => {
+      'moves focus to $name when the list has no `items`',
+      async ({ selected, removed, expected, previous }) => {
         function App(props: { names: string[] }) {
           return (
             <Listbox.Root defaultValue={selected}>
@@ -3517,15 +3340,22 @@ describe('<Listbox.Root />', () => {
           );
         }
 
-        const { setProps } = await render(<App names={['a', 'b', 'c', 'd', 'e']} />);
-        await act(async () => screen.getByRole('option', { name: 'b' }).focus());
-        expect(screen.getByRole('option', { name: 'b' })).toHaveFocus();
+        const names = ['a', 'b', 'c', 'd', 'e'];
+        const { setProps, user } = await render(<App names={names} />);
+        await act(async () => screen.getByRole('option', { name: removed }).focus());
+        expect(screen.getByRole('option', { name: removed })).toHaveFocus();
 
-        await setProps({ names: ['a', 'c', 'd', 'e'] });
+        await setProps({ names: names.filter((name) => name !== removed) });
 
-        const nextItem = screen.getByRole('option', { name: 'c' });
+        const nextItem = screen.getByRole('option', { name: expected });
         expect(nextItem).toHaveFocus();
-        expect(nextItem).toHaveAttribute('tabindex', '0');
+        expect(
+          screen.getAllByRole('option').filter((option) => option.getAttribute('tabindex') === '0'),
+        ).toEqual([nextItem]);
+
+        await user.keyboard('{ArrowUp}');
+
+        expect(screen.getByRole('option', { name: previous })).toHaveFocus();
       },
     );
   });
@@ -3649,6 +3479,10 @@ describe('<Listbox.Root />', () => {
       fireEvent.pointerDown(list);
       await act(async () => list.focus());
       expect(list).toHaveFocus();
+      // The press leaves the list where it is, so the tab-stop item isn't highlighted either.
+      expect(
+        screen.getAllByRole('option').filter((option) => option.hasAttribute('data-highlighted')),
+      ).toEqual([]);
 
       fireEvent.keyDown(list, { key: ' ' });
 
