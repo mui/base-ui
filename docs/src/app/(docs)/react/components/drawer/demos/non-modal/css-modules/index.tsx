@@ -9,9 +9,9 @@ export default function ExampleDrawer() {
         <Drawer.Viewport className={styles.Viewport}>
           <Drawer.Popup className={styles.Popup}>
             <Drawer.Content className={styles.Content}>
-              <Drawer.Title className={styles.Title}>Notifications</Drawer.Title>
+              <Drawer.Title className={styles.Title}>Filters</Drawer.Title>
               <Drawer.Description className={styles.Description}>
-                You are all caught up. Good job!
+                No filters applied.
               </Drawer.Description>
               <div className={styles.Actions}>
                 <Drawer.Close className={styles.Button}>Close</Drawer.Close>

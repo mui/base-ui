@@ -33,7 +33,7 @@ export default function ExampleDrawerSnapPoints() {
             <Drawer.Content className="min-h-0 flex-1 overflow-y-auto overscroll-contain touch-auto px-6 pt-4 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))]">
               <div className="mx-auto w-full max-w-90">
                 <Drawer.Description className="mb-4 text-sm text-neutral-600 text-center dark:text-neutral-400">
-                  Your activity from the past week.
+                  Your latest account activity.
                 </Drawer.Description>
                 <div className="grid gap-3 mb-6" aria-hidden>
                   {Array.from({ length: 20 }, (_, index) => (

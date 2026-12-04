@@ -30,7 +30,7 @@ export default function ExampleDrawerSnapPoints() {
             <Drawer.Content className={styles.Scroll}>
               <div className={styles.Content}>
                 <Drawer.Description className={styles.Description}>
-                  Your activity from the past week.
+                  Your latest account activity.
                 </Drawer.Description>
                 <div className={styles.Cards} aria-hidden>
                   {Array.from({ length: 20 }, (_, index) => (

@@ -266,9 +266,6 @@ export interface DrawerRootProps<Payload = unknown> {
    * - `true`: user interaction is limited to just the drawer: focus is trapped, document page scroll is locked, and pointer interactions on outside elements are disabled.
    * - `false`: user interaction with the rest of the document is allowed.
    * - `'trap-focus'`: focus is trapped inside the drawer, but document page scroll is not locked and pointer interactions outside of it remain enabled.
-   *
-   * When `modal` is `true` or `'trap-focus'`, render `<Drawer.Close>` inside `<Drawer.Popup>` so
-   * touch screen readers can escape the popup.
    * @default true
    */
   modal?: boolean | 'trap-focus' | undefined;
@@ -317,7 +314,7 @@ export interface DrawerRootProps<Payload = unknown> {
    */
   children?: React.ReactNode | PayloadChildRenderFunction<Payload>;
   /**
-   * The swipe direction used to dismiss the drawer: `'up'`, `'down'`, `'left'`, or `'right'`.
+   * The swipe direction used to dismiss the drawer.
    * @default 'down'
    */
   swipeDirection?: DrawerSwipeDirection | undefined;
@@ -329,7 +326,7 @@ export interface DrawerRootProps<Payload = unknown> {
    */
   snapPoints?: DrawerSnapPoint[] | undefined;
   /**
-   * Whether to stop quick swipes from skipping snap points, so the drag distance alone picks the next snap point.
+   * Whether to keep fast swipes from skipping snap points, so the drag distance alone decides which snap point the drawer settles on.
    * @default false
    */
   snapToSequentialPoints?: boolean | undefined;
@@ -340,8 +337,8 @@ export interface DrawerRootProps<Payload = unknown> {
    */
   snapPoint?: DrawerSnapPoint | null | undefined;
   /**
-   * The uncontrolled snap point the drawer opens at.
-   * Defaults to the first of the `snapPoints`.
+   * The uncontrolled snap point of the drawer when it's initially rendered.
+   * Defaults to the first snap point.
    *
    * To render a controlled snap point, use the `snapPoint` prop instead.
    */

@@ -76,7 +76,7 @@ interface TouchScrollState {
 
 /**
  * A positioning container for the drawer popup that can be made scrollable.
- * Swipe gestures only work when `<Drawer.Popup>` is inside it.
+ * Render `<Drawer.Popup>` inside it to enable swipe gestures.
  * Renders a `<div>` element.
  *
  * Documentation: [Base UI Drawer](https://base-ui.com/react/components/drawer)

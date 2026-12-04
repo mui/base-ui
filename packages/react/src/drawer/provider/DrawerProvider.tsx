@@ -6,7 +6,7 @@ import { DrawerProviderContext } from './DrawerProviderContext';
 import type { DrawerVisualState, DrawerVisualStateStore } from './DrawerProviderContext';
 
 /**
- * Lets `<Drawer.Indent>` and `<Drawer.IndentBackground>` respond when any drawer inside it is open.
+ * Tracks whether any drawer inside it is open, so `<Drawer.Indent>` and `<Drawer.IndentBackground>` can respond to it.
  * Doesn't render its own HTML element.
  *
  * Documentation: [Base UI Drawer](https://base-ui.com/react/components/drawer)
