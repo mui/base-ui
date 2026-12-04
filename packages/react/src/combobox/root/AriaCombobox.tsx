@@ -268,7 +268,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     // Only a keyboard or pointer choice follows refreshed results for this query.
     navigationQuery: string | null;
     // The selection when that choice was made.
-    navigationSelection: unknown;
+    navigationSelection: typeof selectedValue;
     // An arrow key opened the popup, so its eventless initial highlight is a keyboard choice.
     openedByKey: boolean;
   }>(() => ({
@@ -1456,11 +1456,15 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
       lastHighlight.openedByKey = false;
 
       // Re-registering the same selection can propose its new index after the user navigated.
+      const previousSelection = lastHighlight.navigationSelection;
       if (
         !event &&
         nextActiveIndex !== null &&
         lastHighlight.navigationQuery !== null &&
-        lastHighlight.navigationSelection === selectedValue
+        (Object.is(previousSelection, selectedValue) ||
+          (multiple
+            ? !isSelectedValueDirty(selectedValue, previousSelection, isItemEqualToValue)
+            : compareItemEquality(selectedValue, previousSelection, isItemEqualToValue)))
       ) {
         return;
       }
