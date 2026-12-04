@@ -1,5 +1,6 @@
-import { contains, getTarget } from '@base-ui/utils/shadowDom';
+import { getTarget } from '@base-ui/utils/shadowDom';
 import { platform } from '@base-ui/utils/platform';
+import { isEventTargetWithin } from './element';
 
 export function stopEvent(event: Event | React.SyntheticEvent) {
   event.preventDefault();
@@ -8,30 +9,30 @@ export function stopEvent(event: Event | React.SyntheticEvent) {
 
 // Enter activates on keydown, and Space can activate on keydown or keyup. Only the element
 // where the press started should act on its repeats or release.
-export function createPopupKeyHandler(element: Element | null) {
-  const origins: Record<string, EventTarget | null | undefined> = {};
+export function guardPopupKey(
+  event: KeyboardEvent,
+  element: Node | null,
+  origins: Partial<Record<'Enter' | ' ', EventTarget | null>>,
+) {
+  const { key, repeat } = event;
+  if (key !== 'Enter' && key !== ' ') {
+    return;
+  }
 
-  return (event: KeyboardEvent) => {
-    const { key } = event;
-    if (key !== 'Enter' && key !== ' ') {
-      return;
-    }
-
-    const target = getTarget(event);
-    const released = event.type === 'keyup';
-    if (!released && !event.repeat) {
-      origins[key] = target;
-    } else if (
-      origins[key] !== target &&
-      (event.repeat || key === ' ') &&
-      contains(element, target as Element | null)
-    ) {
-      stopEvent(event);
-    }
-    if (released) {
-      origins[key] = null;
-    }
-  };
+  const target = getTarget(event);
+  const released = event.type === 'keyup';
+  if (
+    (repeat || (released && key === ' ')) &&
+    origins[key] !== target &&
+    isEventTargetWithin(event, element)
+  ) {
+    stopEvent(event);
+  }
+  if (released) {
+    origins[key] = null;
+  } else if (!repeat) {
+    origins[key] = target;
+  }
 }
 
 export function isReactEvent(event: any): event is React.SyntheticEvent {
@@ -79,14 +80,18 @@ export function isVirtualPointerEvent(event: PointerEvent) {
 export function isMouseLikePointerType(pointerType: string | undefined, strict?: boolean) {
   // On some Linux machines with Chromium, mouse inputs return a `pointerType`
   // of "pen": https://github.com/floating-ui/floating-ui/issues/2015
-  const values: Array<string | undefined> = ['mouse', 'pen'];
-  if (!strict) {
-    values.push('', undefined);
-  }
-  return values.includes(pointerType);
+  return (
+    pointerType === 'mouse' ||
+    pointerType === 'pen' ||
+    (!strict && (pointerType === '' || pointerType === undefined))
+  );
 }
 
-export function isClickLikeEvent(event: Event | React.SyntheticEvent) {
+export function isClickLikeEvent(event: Event | React.SyntheticEvent, includeKeyboard = true) {
   const type = event.type;
-  return type === 'click' || type === 'mousedown' || type === 'keydown' || type === 'keyup';
+  return (
+    type === 'click' ||
+    type === 'mousedown' ||
+    (includeKeyboard && (type === 'keydown' || type === 'keyup'))
+  );
 }
