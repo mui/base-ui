@@ -8635,6 +8635,86 @@ describe('<Combobox.Root />', () => {
     });
   });
 
+  describe('highlight when results reorder', () => {
+    const apple = { id: 1, label: 'Apple' };
+    const apricot = { id: 2, label: 'Apricot' };
+    const avocado = { id: 3, label: 'Avocado' };
+    function collection(rows: (typeof apple)[]) {
+      return Combobox.createItems(rows, {
+        getValue: (item) => item.id,
+        getLabel: (item) => item.label,
+      });
+    }
+
+    it.each([
+      {
+        name: 'keeps the item when the selected label disappears',
+        query: 'Apple',
+        rows: [apricot, avocado],
+        selection: apple,
+        expected: apricot,
+      },
+      {
+        name: 'releases the item when the input is cleared',
+        query: '',
+        rows: [apricot, avocado, apple],
+        selection: apple,
+        expected: avocado,
+      },
+      {
+        name: 'releases the item when the input adopts a new selection’s label',
+        query: undefined,
+        rows: [apricot, avocado, apple],
+        selection: avocado,
+        expected: avocado,
+      },
+    ])('$name', async ({ query, rows, selection, expected }) => {
+      const onValueChange = vi.fn();
+      const { user, setProps } = await render(
+        <Combobox.Root
+          items={collection([apple, apricot, avocado])}
+          value={apple.id}
+          inputValue={query === undefined ? undefined : apple.label}
+          filter={null}
+          onValueChange={onValueChange}
+        >
+          <Combobox.Input />
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  {(item: typeof apple) => (
+                    <Combobox.Item key={item.id} value={item.id}>
+                      {item.label}
+                    </Combobox.Item>
+                  )}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>,
+      );
+      const input = screen.getByRole('combobox');
+      await user.click(input);
+      expect(input).toHaveValue('Apple');
+      await user.keyboard('{ArrowDown}');
+      expect(screen.getByRole('option', { name: 'Apricot' })).toHaveAttribute('data-highlighted');
+
+      await setProps({
+        inputValue: query,
+        items: collection(rows),
+        value: selection.id,
+      });
+
+      expect(input).toHaveValue(query ?? selection.label);
+      expect(screen.getByRole('option', { name: expected.label })).toHaveAttribute(
+        'data-highlighted',
+      );
+      await user.keyboard('{Enter}');
+      expect(onValueChange.mock.lastCall?.[0]).toBe(expected.id);
+    });
+  });
+
   it.each([
     { name: 'JSX', withFilteredItems: false },
     { name: 'filteredItems', withFilteredItems: true },
