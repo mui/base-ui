@@ -262,10 +262,13 @@ export interface DrawerRootProps<Payload = unknown> {
    */
   defaultOpen?: boolean | undefined;
   /**
-   * Determines if the drawer enters a modal state when open.
+   * Whether the drawer enters a modal state when open.
    * - `true`: user interaction is limited to just the drawer: focus is trapped, document page scroll is locked, and pointer interactions on outside elements are disabled.
    * - `false`: user interaction with the rest of the document is allowed.
    * - `'trap-focus'`: focus is trapped inside the drawer, but document page scroll is not locked and pointer interactions outside of it remain enabled.
+   *
+   * When `modal` is `true` or `'trap-focus'`, render `<Drawer.Close>` inside `<Drawer.Popup>` so
+   * touch screen readers can escape the popup.
    * @default true
    */
   modal?: boolean | 'trap-focus' | undefined;
@@ -294,7 +297,7 @@ export interface DrawerRootProps<Payload = unknown> {
   /**
    * A handle to associate the drawer with a trigger.
    * If specified, allows detached triggers to control the drawer's open state.
-   * Can be created with the Drawer.createHandle() method.
+   * Can be created with the `Drawer.createHandle()` method.
    */
   handle?: DrawerHandle<Payload> | undefined;
   /**
@@ -323,23 +326,24 @@ export interface DrawerRootProps<Payload = unknown> {
    * Use numbers between 0 and 1 to represent fractions of the viewport height,
    * numbers greater than 1 as pixel values, or strings in `px`/`rem` units
    * (for example, `'148px'` or `'30rem'`).
+   * Applies when `swipeDirection` is `'down'` or `'up'`.
    */
   snapPoints?: DrawerSnapPoint[] | undefined;
   /**
-   * Whether a quick swipe stops at the next snap point instead of skipping past it.
-   * A long drag can still move past several snap points.
+   * Whether to stop fast swipes from skipping snap points.
+   * The drawer settles on the snap point closest to where it was dragged, or on the next one after a fast swipe.
    * @default false
    */
   snapToSequentialPoints?: boolean | undefined;
   /**
-   * The controlled value of the snap point that should be active.
+   * The controlled snap point of the drawer.
    *
-   * To use an uncontrolled snap point, use the `defaultSnapPoint` prop instead.
+   * To leave the snap point uncontrolled, use the `defaultSnapPoint` prop instead.
    */
   snapPoint?: DrawerSnapPoint | null | undefined;
   /**
-   * The uncontrolled value of the snap point that should be active when the drawer opens.
-   * Defaults to the first snap point.
+   * The snap point the drawer opens at.
+   * Defaults to the first value in `snapPoints`.
    *
    * To control the snap point, use the `snapPoint` prop instead.
    */

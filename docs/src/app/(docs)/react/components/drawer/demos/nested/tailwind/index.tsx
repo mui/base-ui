@@ -58,7 +58,7 @@ export default function ExampleDrawerNested() {
                                             Advanced
                                           </Drawer.Title>
                                           <Drawer.Description className="mb-6 text-sm text-neutral-600 text-center dark:text-neutral-400">
-                                            Rename this device and keep notes about it.
+                                            Update the name and notes for this device.
                                           </Drawer.Description>
 
                                           <div className="grid gap-2 mb-4">
