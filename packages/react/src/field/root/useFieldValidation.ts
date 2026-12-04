@@ -196,7 +196,7 @@ export function useFieldValidation(
 
       // Only make `valueMissing` mark the field invalid if it's been changed
       // to reduce error noise.
-      if (validity.valueMissing && !markedDirtyRef.current && !hasOtherError(validity)) {
+      if (computedState.valueMissing && !markedDirtyRef.current && !hasOtherError(computedState)) {
         computedState.valid = true;
         computedState.valueMissing = false;
       }
