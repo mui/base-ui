@@ -3,8 +3,7 @@ import * as React from 'react';
 import type { BaseUIComponentProps, HTMLProps } from '../../internals/types';
 import { useFocusableWhenDisabled } from '../../utils/useFocusableWhenDisabled';
 import type { ToolbarRootState } from '../root/ToolbarRoot';
-import { useToolbarRootContext } from '../root/ToolbarRootContext';
-import { useToolbarGroupContext } from '../group/ToolbarGroupContext';
+import { useToolbarItem } from '../useToolbarItem';
 import { CompositeItem } from '../../internals/composite/item/CompositeItem';
 
 /**
@@ -26,16 +25,8 @@ export const ToolbarInput = React.forwardRef(function ToolbarInput(
     ...elementProps
   } = componentProps;
 
-  const { disabled: toolbarDisabled, orientation } = useToolbarRootContext();
-
-  const groupContext = useToolbarGroupContext();
-
-  const disabled = toolbarDisabled || (groupContext?.disabled ?? false) || disabledProp;
-
-  const itemMetadata = React.useMemo(
-    () => ({ disabled, focusableWhenDisabled }),
-    [disabled, focusableWhenDisabled],
-  );
+  const itemProps = useToolbarItem(disabledProp, focusableWhenDisabled);
+  const { disabled } = itemProps.state;
 
   const { props: focusableWhenDisabledProps } = useFocusableWhenDisabled({
     composite: true,
@@ -43,12 +34,6 @@ export const ToolbarInput = React.forwardRef(function ToolbarInput(
     focusableWhenDisabled,
     isNativeButton: false,
   });
-
-  const state: ToolbarInputState = {
-    disabled,
-    orientation,
-    focusable: focusableWhenDisabled,
-  };
 
   const preventWhenDisabled = (event: React.SyntheticEvent) => {
     if (disabled) {
@@ -67,8 +52,7 @@ export const ToolbarInput = React.forwardRef(function ToolbarInput(
       render={render}
       className={className}
       style={style}
-      metadata={itemMetadata}
-      state={state}
+      {...itemProps}
       refs={[forwardedRef]}
       props={[defaultProps, elementProps, focusableWhenDisabledProps]}
     />

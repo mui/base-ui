@@ -4,8 +4,7 @@ import { EMPTY_OBJECT } from '@base-ui/utils/empty';
 import type { BaseUIComponentProps, NativeButtonProps } from '../../internals/types';
 import { useButton } from '../../internals/use-button';
 import type { ToolbarRootState } from '../root/ToolbarRoot';
-import { useToolbarRootContext } from '../root/ToolbarRootContext';
-import { useToolbarGroupContext } from '../group/ToolbarGroupContext';
+import { useToolbarItem } from '../useToolbarItem';
 import { CompositeItem } from '../../internals/composite/item/CompositeItem';
 
 /**
@@ -28,16 +27,8 @@ export const ToolbarButton = React.forwardRef(function ToolbarButton(
     ...elementProps
   } = componentProps;
 
-  const { disabled: toolbarDisabled, orientation } = useToolbarRootContext();
-
-  const groupContext = useToolbarGroupContext();
-
-  const disabled = toolbarDisabled || (groupContext?.disabled ?? false) || disabledProp;
-
-  const itemMetadata = React.useMemo(
-    () => ({ disabled, focusableWhenDisabled }),
-    [disabled, focusableWhenDisabled],
-  );
+  const itemProps = useToolbarItem(disabledProp, focusableWhenDisabled);
+  const { disabled } = itemProps.state;
 
   const { getButtonProps, buttonRef } = useButton({
     disabled,
@@ -45,20 +36,13 @@ export const ToolbarButton = React.forwardRef(function ToolbarButton(
     native: nativeButton,
   });
 
-  const state: ToolbarButtonState = {
-    disabled,
-    orientation,
-    focusable: focusableWhenDisabled,
-  };
-
   return (
     <CompositeItem
       tag="button"
       render={render}
       className={className}
       style={style}
-      metadata={itemMetadata}
-      state={state}
+      {...itemProps}
       refs={[forwardedRef, buttonRef]}
       props={[
         elementProps,
