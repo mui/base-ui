@@ -79,6 +79,7 @@ function ignoreTouchPointer(handler: ((event: React.PointerEvent) => void) | und
 
 /**
  * An invisible area that listens for swipe gestures to open the drawer.
+ * Also render a `<Drawer.Trigger>`, since the swipe area is hidden from assistive technology and can't be focused.
  * Renders a `<div>` element.
  *
  * Documentation: [Base UI Drawer](https://base-ui.com/react/components/drawer)
@@ -454,13 +455,13 @@ export const DrawerSwipeArea = React.forwardRef(function DrawerSwipeArea(
 
 export interface DrawerSwipeAreaProps extends BaseUIComponentProps<'div', DrawerSwipeAreaState> {
   /**
-   * Whether the swipe area is disabled.
+   * Whether the component should ignore user interaction.
    * @default false
    */
   disabled?: boolean | undefined;
   /**
    * The swipe direction that opens the drawer.
-   * Defaults to the opposite of `Drawer.Root` `swipeDirection`.
+   * Defaults to the opposite of the `swipeDirection` prop on `<Drawer.Root>`.
    */
   swipeDirection?: DrawerSwipeDirection | undefined;
 }

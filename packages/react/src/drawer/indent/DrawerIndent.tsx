@@ -88,7 +88,7 @@ export const DrawerIndent = React.forwardRef(function DrawerIndent(
 
 export interface DrawerIndentState {
   /**
-   * Whether any drawer within the nearest <Drawer.Provider> is open.
+   * Whether any drawer within the nearest `<Drawer.Provider>` is open.
    */
   active: boolean;
 }

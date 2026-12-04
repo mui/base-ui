@@ -248,10 +248,13 @@ export interface DrawerRootProps<Payload = unknown> {
    */
   defaultOpen?: boolean | undefined;
   /**
-   * Determines if the drawer enters a modal state when open.
+   * Whether the drawer enters a modal state when open.
    * - `true`: user interaction is limited to just the drawer: focus is trapped, document page scroll is locked, and pointer interactions on outside elements are disabled.
    * - `false`: user interaction with the rest of the document is allowed.
    * - `'trap-focus'`: focus is trapped inside the drawer, but document page scroll is not locked and pointer interactions outside of it remain enabled.
+   *
+   * When `modal` is `true` or `'trap-focus'`, render `<Drawer.Close>` inside `<Drawer.Popup>` so
+   * touch screen readers can escape the popup.
    * @default true
    */
   modal?: boolean | 'trap-focus' | undefined;
@@ -280,7 +283,7 @@ export interface DrawerRootProps<Payload = unknown> {
   /**
    * A handle to associate the drawer with a trigger.
    * If specified, allows detached triggers to control the drawer's open state.
-   * Can be created with the Drawer.createHandle() method.
+   * Can be created with the `Drawer.createHandle()` function.
    */
   handle?: DrawerHandle<Payload> | undefined;
   /**
@@ -296,6 +299,7 @@ export interface DrawerRootProps<Payload = unknown> {
   defaultTriggerId?: string | null | undefined;
   /**
    * The content of the drawer.
+   * This can be a regular React node or a render function that receives the `payload` of the active trigger.
    */
   children?: React.ReactNode | PayloadChildRenderFunction<Payload>;
   /**
@@ -311,20 +315,25 @@ export interface DrawerRootProps<Payload = unknown> {
    */
   snapPoints?: DrawerSnapPoint[] | undefined;
   /**
-   * Disables velocity-based snap skipping so drag distance determines the next snap point.
+   * Whether to pick the next snap point by drag distance, so a fast swipe can't skip snap points.
    * @default false
    */
   snapToSequentialPoints?: boolean | undefined;
   /**
-   * The currently active snap point. Use with `onSnapPointChange` to control the snap point.
+   * The controlled active snap point.
+   *
+   * To render an uncontrolled snap point, use the `defaultSnapPoint` prop instead.
    */
   snapPoint?: DrawerSnapPoint | null | undefined;
   /**
-   * The initial snap point value when uncontrolled.
+   * The uncontrolled snap point when the drawer opens.
+   * Defaults to the first snap point.
+   *
+   * To render a controlled snap point, use the `snapPoint` prop instead.
    */
   defaultSnapPoint?: DrawerSnapPoint | null | undefined;
   /**
-   * Callback fired when the snap point changes.
+   * Event handler called when the snap point changes.
    */
   onSnapPointChange?:
     | ((

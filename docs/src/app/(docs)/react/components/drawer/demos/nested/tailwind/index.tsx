@@ -58,8 +58,7 @@ export default function ExampleDrawerNested() {
                                             Advanced
                                           </Drawer.Title>
                                           <Drawer.Description className="mb-6 text-sm text-neutral-600 text-center dark:text-neutral-400">
-                                            This drawer is taller to demonstrate variable-height
-                                            stacking.
+                                            Rename this device and add notes for your records.
                                           </Drawer.Description>
 
                                           <div className="grid gap-2 mb-4">

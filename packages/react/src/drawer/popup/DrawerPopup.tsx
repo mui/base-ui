@@ -382,12 +382,13 @@ export const DrawerPopup = React.forwardRef(function DrawerPopup(
 export interface DrawerPopupProps extends BaseUIComponentProps<'div', DrawerPopupState> {
   /**
    * Determines the element to focus when the drawer is opened.
+   * By default, focus moves to the popup itself.
    *
    * - `false`: Do not move focus.
-   * - `true`: Move focus based on the default behavior (first tabbable element or popup).
+   * - `true`: Move focus to the first tabbable element, or to the popup if there is none.
    * - `RefObject`: Move focus to the ref element.
    * - `function`: Called with the interaction type (`mouse`, `touch`, `pen`, or `keyboard`).
-   *   Return an element to focus, `true` to use the default behavior, or `false`/`undefined` to do nothing.
+   *   Return an element to focus, `true` or `null` to focus the first tabbable element, or `false`/`undefined` to do nothing.
    */
   initialFocus?:
     | boolean
@@ -401,7 +402,7 @@ export interface DrawerPopupProps extends BaseUIComponentProps<'div', DrawerPopu
    * - `true`: Move focus based on the default behavior (trigger or previously focused element).
    * - `RefObject`: Move focus to the ref element.
    * - `function`: Called with the interaction type (`mouse`, `touch`, `pen`, or `keyboard`).
-   *   Return an element to focus, `true` to use the default behavior, or `false`/`undefined` to do nothing.
+   *   Return an element to focus, `true` to use the default behavior, `null` to fall back to the default behavior, or `false`/`undefined` to do nothing.
    */
   finalFocus?:
     | boolean
