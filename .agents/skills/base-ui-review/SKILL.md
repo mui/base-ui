@@ -177,6 +177,11 @@ for:
 Name the smaller form doing same job. Measure real bundle effect when material;
 source-line count proves nothing.
 
+When the PR adds more than about 100 B gzip (its CI bundle-size comment, or
+measured), look for a way to ship the same behavior smaller — moving logic out
+of shared code into its one caller, reusing an existing helper, dropping a
+branch for a realism 1-2 case — and report it, or say why there is none.
+
 ### Area 4 - Docs
 
 Flag documentation and comments the diff makes wrong or leaves stale:
@@ -353,11 +358,13 @@ Evidence is **ran** (failing test or repro executed on both sides) or **traced**
 and `medium` may trace; `medium` runs when a trace can't settle it (timing,
 effect order, browser behavior). `high` and above run every 🟣 / 🔴 when the
 environment can execute tests; otherwise trace and name the limit in the
-summary. Run master in a throwaway worktree at `<base ref>` with only the repro
-copied in, so it uses master's source and config. Reusing an existing
+**Checked** line. Run master in a throwaway worktree at `<base ref>` with only
+the repro copied in, so it uses master's source and config. Reusing an existing
 checkout's `node_modules` is fine when installing is slow or fails; say so in
-the summary if the lockfiles differ. Never edit, stash, or reset the user's
-tree.
+the **Checked** line if the lockfiles differ. In a worktree whose
+`node_modules` is a symlink, never run `pnpm` (its dependency check re-links
+the other checkout's packages into the worktree); call `node_modules/.bin/vitest`
+directly. Never edit, stash, or reset the user's tree.
 
 ## Phase 3 - Sweep for gaps (xhigh / max effort)
 
@@ -402,7 +409,7 @@ final message? Keep `## Also found` as a plain heading and collapse each group
 in a `<details>` block with `<summary>{Group} ({count})</summary>` in place of
 its `###` heading. Locations in a GitHub comment link to the file at the
 reviewed head SHA (`[file.ext:123](https://github.com/{owner}/{repo}/blob/{head sha}/{path}#L123)`);
-in the terminal, plain `path/to/file.ext:123`.
+in the terminal, the path in a code span: `` `path/to/file.ext:123` ``.
 
 ### Severity rubric
 
@@ -463,8 +470,9 @@ Answer `yes`, `yes, if trimmed` (name the trim), `doubtful`, or `no`, with both
 sides in one clause: `yes - keyboard focus loss in a common menu setup, for
 +38 B gzip`, or `doubtful - +420 B gzip and a layout read per frame for a
 realism 2 case`. A perf-only change that wins about 10% runtime is not worth
-more than about 100 B gzip. The line never changes the verdict above; a
-`doubtful` or `no` is the maintainer's call.
+more than about 100 B gzip. When a Simplifications finding cuts bytes, answer
+at most `yes, if trimmed` and name it. The line never changes the verdict
+above; a `doubtful` or `no` is the maintainer's call.
 
 ### Finding format
 
@@ -473,13 +481,15 @@ Use this structure. Omit any category block whose count is zero:
 ````md
 # PR review
 
-One to three sentences on what the PR fixes or adds, told as a realistic user
-scenario: who hits it, doing what, and what goes wrong without the PR — for a
+{One to three sentences: what the PR fixes or adds, told as a realistic user
+scenario — who hits it, doing what, and what goes wrong without the PR; for a
 feature or new component, what users can now build that they couldn't. Then
-one sentence on the concrete risk and any meaningful verification limit,
-stating whether anything is merge-blocking; if there are no actionable
-findings, say that clearly. `Also found` entries are not this PR's risk. When
-any finding has a master result, name `<base ref>` once by short SHA.
+one sentence: whether anything blocks merge and the main risk, or that nothing
+is actionable. `Also found` entries are not this PR's risk.}
+
+**Checked:** {one line, semicolon-separated: what ran and where (suites, test
+counts, jsdom or Chromium, mutation checks), what was traced, what wasn't run
+and why; `base <base ref short SHA>` when any finding has a master result}
 
 ## Regressions ({count})
 
@@ -531,6 +541,10 @@ someone would see.}
 🤖 Review generated with {Claude Code | Codex}
 ````
 
+The summary is at most four sentences, with no lists. Verification detail —
+suite names, test counts, traces, CI flakes, environment limits — goes only in
+the **Checked** line, never in the summary.
+
 Same per-finding shape for Bugs, Performance, Tests, Simplifications, Docs. For
 Performance, make failure scenario the workload where the cost shows. For Tests,
 make failure scenario the missing case or weak assertion. For Simplifications,
@@ -564,10 +578,11 @@ regression test for a Regressions or Bugs finding goes in that finding's
 
 ### No findings
 
-If nothing survives verification, omit all section headings and counts. Return
-`# PR review`, the scenario sentences from the summary, `No findings.`, a brief
-note of residual test gaps or risk, `## Verdict` with **Approve** and its
-**Worth it** line, and the `🤖 Review generated with ...` footer.
+If nothing survives verification, omit all section headings and counts. Return,
+in order: `# PR review`; the summary; the **Checked** line; `No findings.`
+followed by at most one sentence of residual risk; `## Verdict` with
+**Approve** and its **Worth it** line; and the `🤖 Review generated with ...`
+footer.
 When only `Also found` has entries, print it after the summary instead of
 `No findings.`; verdict stays **Approve**.
 
@@ -583,7 +598,11 @@ Treat the output format as a hard contract. Before sending:
 - Every finding has the evidence line its section asks for; Regressions holds
   only `regression` results with base-and-PR evidence; no 🟣 / 🔴 above its
   realism or master cap; no severity markers under `Also found`.
-- Summary names `<base ref>` by short SHA when any finding has a master result.
+- Summary is at most four sentences with no lists; a **Checked** line follows
+  it and names `<base ref>` by short SHA when any finding has a master result.
+- PR adds over ~100 B gzip? Simplifications names a way to shrink it, or the
+  **Checked** line says why there is none. Any Simplifications finding that
+  cuts bytes makes **Worth it** at most `yes, if trimmed`.
 - Use a separate `## Verdict` heading with a **Worth it** line naming both value
   and cost, and the required closing footer.
 
