@@ -7,8 +7,8 @@
     {
       "name": "base-ui",
       "source": {
-        "source": "local",
-        "path": "./packages/react/skills"
+        "source": "npm",
+        "package": "@base-ui/react"
       },
       "policy": {
         "installation": "AVAILABLE",

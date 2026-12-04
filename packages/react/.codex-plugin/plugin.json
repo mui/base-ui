@@ -9,14 +9,14 @@
   "repository": "https://github.com/mui/base-ui",
   "license": "MIT",
   "keywords": ["base-ui", "mui", "react", "headless", "components", "accessibility"],
-  "skills": ["./base-ui"],
+  "skills": "./skills/",
   "interface": {
     "displayName": "Base UI",
     "shortDescription": "Build with Base UI headless React components",
     "developerName": "MUI",
     "category": "Developer Tools",
     "websiteURL": "https://base-ui.com",
-    "composerIcon": "./assets/logo.svg",
-    "logo": "./assets/logo.svg"
+    "composerIcon": "./skills/assets/logo.svg",
+    "logo": "./skills/assets/logo.svg"
   }
 }
