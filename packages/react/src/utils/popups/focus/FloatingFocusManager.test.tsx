@@ -18,7 +18,7 @@ import {
 } from '@mui/internal-test-utils';
 import * as React from 'react';
 import * as ReactDOMClient from 'react-dom/client';
-import { isJSDOM, useTestInteractions } from '#test-utils';
+import { createRenderer, isJSDOM, useTestInteractions } from '#test-utils';
 import { FloatingFocusManager } from './FloatingFocusManager';
 import { PopupTreeNode, PopupTree, usePopupNodeId, usePopupParentNodeId } from '../tree/PopupTree';
 import { FloatingPortal } from '../portal/FloatingPortal';
@@ -203,6 +203,119 @@ function Dialog({ render, open: passedOpen = false, children }: DialogProps) {
 }
 
 describe('FloatingFocusManager', () => {
+  describe('Shift+Tab from the floating element', () => {
+    const { render: renderFocusManager } = createRenderer();
+
+    function RootFocusApp({
+      modal = true,
+      disabled = false,
+      typeable = false,
+      initialFocus = true,
+      empty = false,
+    }: {
+      modal?: boolean;
+      disabled?: boolean;
+      typeable?: boolean;
+      initialFocus?: boolean;
+      empty?: boolean;
+    }) {
+      const { refs, context } = useFloating({ open: true });
+
+      return (
+        <>
+          {typeable ? (
+            <input ref={refs.setReference} role="combobox" aria-expanded="true" />
+          ) : (
+            <button ref={refs.setReference}>Reference</button>
+          )}
+          <FloatingFocusManager
+            store={context.rootStore}
+            modal={modal}
+            disabled={disabled}
+            initialFocus={initialFocus}
+          >
+            <div ref={refs.setFloating} role="dialog" tabIndex={-1}>
+              {!empty && (
+                <>
+                  <button>First</button>
+                  <button>Last</button>
+                  <button disabled>Disabled</button>
+                  <button hidden>Hidden</button>
+                  <button tabIndex={-1}>Not tabbable</button>
+                </>
+              )}
+            </div>
+          </FloatingFocusManager>
+        </>
+      );
+    }
+
+    test('wraps to the last tabbable descendant and prevents the native backward step', async () => {
+      await renderFocusManager(<RootFocusApp />);
+      const popup = screen.getByRole('dialog');
+      await act(async () => popup.focus());
+      expect(popup).toHaveFocus();
+
+      expect(fireEvent.keyDown(popup, { key: 'Tab', shiftKey: true })).toBe(false);
+      expect(screen.getByRole('button', { name: 'Last' })).toHaveFocus();
+    });
+
+    test.each([
+      { name: 'non-modal', props: { modal: false } },
+      { name: 'disabled', props: { disabled: true } },
+      { name: 'untrapped typeable combobox', props: { typeable: true, initialFocus: false } },
+    ])('does not redirect a backward step when $name', async ({ props }) => {
+      await renderFocusManager(<RootFocusApp {...props} />);
+      const popup = screen.getByRole('dialog');
+      await act(async () => popup.focus());
+      expect(popup).toHaveFocus();
+
+      fireEvent.keyDown(popup, { key: 'Tab', shiftKey: true });
+      expect(popup).toHaveFocus();
+    });
+
+    test('respects a backward step prevented by the consumer', async () => {
+      await renderFocusManager(<RootFocusApp />);
+      const popup = screen.getByRole('dialog');
+      await act(async () => popup.focus());
+      expect(popup).toHaveFocus();
+      popup.addEventListener('keydown', (event) => event.preventDefault(), { once: true });
+
+      expect(fireEvent.keyDown(popup, { key: 'Tab', shiftKey: true })).toBe(false);
+      expect(popup).toHaveFocus();
+    });
+
+    test('leaves forward Tab from the floating element to the browser', async () => {
+      await renderFocusManager(<RootFocusApp />);
+      const popup = screen.getByRole('dialog');
+      await act(async () => popup.focus());
+      expect(popup).toHaveFocus();
+
+      expect(fireEvent.keyDown(popup, { key: 'Tab' })).toBe(true);
+      expect(popup).toHaveFocus();
+    });
+
+    test('leaves backward Tab from a descendant to the browser', async () => {
+      await renderFocusManager(<RootFocusApp />);
+      const first = screen.getByRole('button', { name: 'First' });
+      await act(async () => first.focus());
+      expect(first).toHaveFocus();
+
+      expect(fireEvent.keyDown(first, { key: 'Tab', shiftKey: true })).toBe(true);
+      expect(first).toHaveFocus();
+    });
+
+    test('keeps focus in an empty modal', async () => {
+      await renderFocusManager(<RootFocusApp empty />);
+      const popup = screen.getByRole('dialog');
+      await act(async () => popup.focus());
+      expect(popup).toHaveFocus();
+
+      expect(fireEvent.keyDown(popup, { key: 'Tab', shiftKey: true })).toBe(false);
+      expect(popup).toHaveFocus();
+    });
+  });
+
   describe.skipIf(!isJSDOM)('JSDOM-only coverage', () => {
     describe('prop: initialFocus', () => {
       test('default behavior focuses first tabbable element', async () => {
