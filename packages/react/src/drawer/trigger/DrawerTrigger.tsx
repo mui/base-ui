@@ -22,7 +22,7 @@ export interface DrawerTriggerProps<Payload = unknown>
   extends NativeButtonProps, BaseUIComponentProps<'button', DrawerTriggerState> {
   /**
    * A handle to associate the trigger with a drawer.
-   * Can be created with the `Drawer.createHandle()` method.
+   * Can be created with the `Drawer.createHandle()` function.
    */
   handle?: DrawerHandle<Payload> | undefined;
   /**

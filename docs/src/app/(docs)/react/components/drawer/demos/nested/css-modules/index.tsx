@@ -53,7 +53,7 @@ export default function ExampleDrawerNested() {
                                             Advanced
                                           </Drawer.Title>
                                           <Drawer.Description className={styles.Description}>
-                                            Update the name and notes for this device.
+                                            Rename this device and add notes for your records.
                                           </Drawer.Description>
 
                                           <div className={styles.Field}>
