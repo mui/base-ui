@@ -165,7 +165,10 @@ export class ToastStore extends ReactStore<State, {}, typeof selectors> {
     this.setToasts(this.state.toasts.filter((_, toastIndex) => toastIndex !== index));
   }
 
-  addToast = <Data extends object>(toast: ToastManagerAddOptions<Data>): string => {
+  addToast = <Data extends object>(
+    // Toasts forwarded by `createToastManager` carry `transitionStatus`, which upserts must ignore.
+    toast: ToastManagerAddOptions<Data> & Pick<ToastObject<Data>, 'transitionStatus'>,
+  ): string => {
     const { timeout, limit } = this.state;
     const id = toast.id || generateId('toast');
 
