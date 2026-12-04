@@ -77,47 +77,6 @@ type ToggleRootChangeEventDetails = {
 };
 ```
 
-### Toggle.Indicator
-
-Indicates whether the toggle is pressed.
-Renders a `<span>` element that is hidden from assistive technology, so label the toggle on
-`Toggle.Root` with text children or `aria-label`.
-
-**Toggle.Indicator Props:**
-
-| Prop      | Type                                                                                           | Default | Description                                                                                                                                                                                            |
-| :-------- | :--------------------------------------------------------------------------------------------- | :------ | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| match     | `'on' \| 'off'`                                                                                | -       | The state the indicator renders in.&#xA;Use `'on'` for the icon shown while the toggle is pressed, and `'off'` for the icon shown&#xA;while it is not.&#xA;When omitted, the indicator always renders. |
-| className | `string \| ((state: Toggle.Indicator.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                               |
-| style     | `React.CSSProperties \| ((state: Toggle.Indicator.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                            |
-| render    | `ReactElement \| ((props: HTMLProps, state: Toggle.Indicator.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render.          |
-
-**Toggle.Indicator Data Attributes:**
-
-| Attribute           | Type | Description                                  |
-| :------------------ | :--- | :------------------------------------------- |
-| data-pressed        | -    | Present when the toggle button is pressed.   |
-| data-disabled       | -    | Present when the toggle button is disabled.  |
-| data-starting-style | -    | Present when the indicator is animating in.  |
-| data-ending-style   | -    | Present when the indicator is animating out. |
-
-### Toggle.Indicator.Props
-
-Re-export of [Indicator](#indicator) props.
-
-### Toggle.Indicator.State
-
-```typescript
-type ToggleIndicatorState = {
-  /** Whether the toggle is currently pressed. */
-  pressed: boolean;
-  /** Whether the toggle should ignore user interaction. */
-  disabled: boolean;
-  /** The transition status of the component. */
-  transitionStatus: TransitionStatus;
-};
-```
-
 ### Toggle
 
 A two-state button that can be on or off.
@@ -190,6 +149,47 @@ type ToggleChangeEventDetails = {
    * Navigation Menu leaves it unset.
    */
   trigger: Element | undefined;
+};
+```
+
+### Toggle.Indicator
+
+Indicates whether the toggle is pressed.
+Renders a `<span>` element that is hidden from assistive technology, so label the toggle on
+`Toggle.Root` with text children or `aria-label`.
+
+**Toggle.Indicator Props:**
+
+| Prop      | Type                                                                                           | Default | Description                                                                                                                                                                                            |
+| :-------- | :--------------------------------------------------------------------------------------------- | :------ | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| match     | `'on' \| 'off'`                                                                                | -       | The state the indicator renders in.&#xA;Use `'on'` for the icon shown while the toggle is pressed, and `'off'` for the icon shown&#xA;while it is not.&#xA;When omitted, the indicator always renders. |
+| className | `string \| ((state: Toggle.Indicator.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                               |
+| style     | `React.CSSProperties \| ((state: Toggle.Indicator.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                            |
+| render    | `ReactElement \| ((props: HTMLProps, state: Toggle.Indicator.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render.          |
+
+**Toggle.Indicator Data Attributes:**
+
+| Attribute           | Type | Description                                  |
+| :------------------ | :--- | :------------------------------------------- |
+| data-pressed        | -    | Present when the toggle button is pressed.   |
+| data-disabled       | -    | Present when the toggle button is disabled.  |
+| data-starting-style | -    | Present when the indicator is animating in.  |
+| data-ending-style   | -    | Present when the indicator is animating out. |
+
+### Toggle.Indicator.Props
+
+Re-export of [Indicator](#indicator) props.
+
+### Toggle.Indicator.State
+
+```typescript
+type ToggleIndicatorState = {
+  /** Whether the toggle is currently pressed. */
+  pressed: boolean;
+  /** Whether the toggle should ignore user interaction. */
+  disabled: boolean;
+  /** The transition status of the component. */
+  transitionStatus: TransitionStatus;
 };
 ```
 
