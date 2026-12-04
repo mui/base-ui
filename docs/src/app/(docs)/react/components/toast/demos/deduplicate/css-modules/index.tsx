@@ -7,7 +7,7 @@ export default function PulseToast() {
     <Toast.Provider>
       <PulseToastButton />
       <Toast.Portal>
-        <Toast.Viewport className={styles.Viewport}>
+        <Toast.Viewport aria-label="Notifications" className={styles.Viewport}>
           <ToastList />
         </Toast.Viewport>
       </Toast.Portal>
@@ -22,7 +22,7 @@ function PulseToastButton() {
     toastManager.add({
       id: 'save-status',
       title: 'Draft saved',
-      description: 'Click again while it is visible to replay the pulse.',
+      description: 'Your changes are stored in your drafts.',
     });
   }
 

@@ -16,6 +16,7 @@ import * as ToastViewportCssVars from './ToastViewportCssVars';
 
 /**
  * A container viewport for toasts.
+ * Its accessible name is "Notifications" unless you pass an `aria-label`.
  * Renders a `<div>` element.
  *
  * Documentation: [Base UI Toast](https://base-ui.com/react/components/toast)

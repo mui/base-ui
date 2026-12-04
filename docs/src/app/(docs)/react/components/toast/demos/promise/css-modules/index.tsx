@@ -8,7 +8,7 @@ export default function PromiseToastExample() {
     <Toast.Provider>
       <PromiseDemo />
       <Toast.Portal>
-        <Toast.Viewport className={styles.Viewport}>
+        <Toast.Viewport aria-label="Notifications" className={styles.Viewport}>
           <ToastList />
         </Toast.Viewport>
       </Toast.Portal>
@@ -20,24 +20,28 @@ function PromiseDemo() {
   const toastManager = Toast.useToastManager();
 
   function runPromise() {
-    toastManager.promise(
-      // Simulate an API request with a promise that resolves after 2 seconds
-      new Promise<string>((resolve, reject) => {
-        const shouldSucceed = Math.random() > 0.3; // 70% success rate
-        setTimeout(() => {
-          if (shouldSucceed) {
-            resolve('operation completed');
-          } else {
-            reject(new Error('operation failed'));
-          }
-        }, 2000);
-      }),
-      {
-        loading: 'Loading data…',
-        success: (data: string) => `Success: ${data}`,
-        error: (err: Error) => `Error: ${err.message}`,
-      },
-    );
+    toastManager
+      .promise(
+        // Simulate an API request with a promise that resolves after 2 seconds
+        new Promise<string>((resolve, reject) => {
+          const shouldSucceed = Math.random() > 0.3; // 70% success rate
+          setTimeout(() => {
+            if (shouldSucceed) {
+              resolve('operation completed');
+            } else {
+              reject(new Error('operation failed'));
+            }
+          }, 2000);
+        }),
+        {
+          loading: 'Loading data…',
+          success: (data: string) => `Success: ${data}`,
+          error: (err: Error) => `Error: ${err.message}`,
+        },
+      )
+      .catch(() => {
+        // The error toast already tells the user that the request failed
+      });
   }
 
   return (

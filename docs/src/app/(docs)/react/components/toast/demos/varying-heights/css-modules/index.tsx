@@ -8,7 +8,7 @@ export default function VaryingHeightsToast() {
     <Toast.Provider>
       <ToastButton />
       <Toast.Portal>
-        <Toast.Viewport className={styles.Viewport}>
+        <Toast.Viewport aria-label="Notifications" className={styles.Viewport}>
           <ToastList />
         </Toast.Viewport>
       </Toast.Portal>
@@ -52,8 +52,8 @@ function ToastList() {
 }
 
 const TEXTS = [
-  'Short message.',
-  'A bit longer message that spans two lines.',
-  'This is a longer description that intentionally takes more vertical space to demonstrate stacking with varying heights.',
-  'An even longer description that should span multiple lines so we can verify the clamped collapsed height and smooth expansion animation when hovering or focusing the viewport.',
+  'Your changes are saved.',
+  'Your message was sent to the whole team.',
+  'The export is ready. Find the file in your downloads folder, or share the link with anyone on your team.',
+  'You are offline. Changes you make now stay on this device, and they are uploaded as soon as your connection comes back.',
 ];

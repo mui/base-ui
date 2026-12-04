@@ -13,7 +13,7 @@ Renders a `<div>` element.
 
 | Prop           | Type                                                                                     | Default             | Description                                                                                                                                                                                   |
 | :------------- | :--------------------------------------------------------------------------------------- | :------------------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| swipeDirection | `'up' \| 'down' \| 'left' \| 'right' \| ('left' \| 'right' \| 'up' \| 'down')[]`         | `['down', 'right']` | Direction(s) in which the toast can be swiped to dismiss.                                                                                                                                     |
+| swipeDirection | `'up' \| 'down' \| 'left' \| 'right' \| ('left' \| 'right' \| 'up' \| 'down')[]`         | `['down', 'right']` | Direction(s) in which the toast can be swiped to dismiss.&#xA;Anchored toasts can't be swiped.                                                                                                |
 | toast\*        | `Toast.Root.ToastObject`                                                                 | -                   | The toast to render.                                                                                                                                                                          |
 | className      | `string \| ((state: Toast.Root.State) => string \| undefined)`                           | -                   | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                      |
 | style          | `React.CSSProperties \| ((state: Toast.Root.State) => React.CSSProperties \| undefined)` | -                   | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
@@ -23,23 +23,23 @@ Renders a `<div>` element.
 
 | Attribute            | Type                                  | Description                                                              |
 | :------------------- | :------------------------------------ | :----------------------------------------------------------------------- |
-| data-expanded        | `boolean`                             | Present when the toast is expanded in the viewport.                      |
-| data-limited         | `boolean`                             | Present when the toast was limited because the toast limit was exceeded. |
-| data-swipe-direction | `'up' \| 'down' \| 'left' \| 'right'` | The direction the toast was swiped.                                      |
-| data-swiping         | `boolean`                             | Present when the toast is being swiped.                                  |
-| data-type            | `string`                              | The type of the toast.                                                   |
+| data-expanded        | -                                     | Present when the toast is expanded in the viewport.                      |
+| data-limited         | -                                     | Present when the toast was limited because the toast limit was exceeded. |
+| data-swipe-direction | `'up' \| 'down' \| 'left' \| 'right'` | Indicates the direction the toast was swiped.                            |
+| data-swiping         | -                                     | Present when the toast is being swiped.                                  |
+| data-type            | `string`                              | Indicates the type of the toast.                                         |
 | data-starting-style  | -                                     | Present when the toast begins animating in.                              |
 | data-ending-style    | -                                     | Present when the toast is animating out.                                 |
 
 **Root CSS Variables:**
 
-| Variable                   | Type     | Description                                                                  |
-| :------------------------- | :------- | :--------------------------------------------------------------------------- |
-| `--toast-height`           | `number` | Indicates the measured natural height of the toast in pixels.                |
-| `--toast-index`            | `number` | Indicates the index of the toast in the list.                                |
-| `--toast-offset-y`         | `number` | Indicates the vertical pixels offset of the toast in the list when expanded. |
-| `--toast-swipe-movement-x` | `number` | Indicates the horizontal swipe movement of the toast.                        |
-| `--toast-swipe-movement-y` | `number` | Indicates the vertical swipe movement of the toast.                          |
+| Variable                   | Type     | Description                                                                                                                   |
+| :------------------------- | :------- | :---------------------------------------------------------------------------------------------------------------------------- |
+| `--toast-height`           | `number` | The measured natural height of the toast, in pixels.                                                                          |
+| `--toast-index`            | `number` | The index of the toast in the stack, starting at `0` for the frontmost toast.                                                 |
+| `--toast-offset-y`         | `number` | The combined height of the toasts in front of this one, in pixels.&#xA;Use it to offset the toast when the stack is expanded. |
+| `--toast-swipe-movement-x` | `number` | The swipe movement on the X axis.                                                                                             |
+| `--toast-swipe-movement-y` | `number` | The swipe movement on the Y axis.                                                                                             |
 
 ### Root.Props
 
@@ -96,22 +96,22 @@ type ToastRootToastObject<Data extends {} = any> = {
   priority?: 'low' | 'high';
   /** The transition status of the toast. */
   transitionStatus?: 'starting' | 'ending';
-  /** A counter that increments whenever the toast is updated or upserted. */
+  /** A counter that increments each time the toast is updated, including when a toast is added with its `id`. */
   updateKey?: number;
   /** Whether the toast was limited because the toast limit was exceeded. */
   limited?: boolean;
   /** The height of the toast. */
   height?: number;
-  /** Callback function to be called when the toast is closed. */
+  /** Event handler called when the toast is closed. */
   onClose?: () => void;
-  /** Callback function to be called when the toast is removed from the list after any animations are complete when closed. */
+  /** Event handler called after any animations complete when the toast is closed. */
   onRemove?: () => void;
-  /** The props for the action button. */
+  /** The props for `<Toast.Action>`. */
   actionProps?: Omit<
     React.DetailedHTMLProps<React.ButtonHTMLAttributes<HTMLButtonElement>, HTMLButtonElement>,
     'ref'
   >;
-  /** The props forwarded to the toast positioner element when rendering anchored toasts. */
+  /** The props forwarded to `<Toast.Positioner>` when rendering anchored toasts. */
   positionerProps?: ToastManagerPositionerProps;
   /** Custom data for the toast. */
   data?: Data;
@@ -121,6 +121,7 @@ type ToastRootToastObject<Data extends {} = any> = {
 ### Provider
 
 Provides a context for creating and managing toasts.
+Doesn't render its own HTML element.
 
 **Provider Props:**
 
@@ -226,11 +227,11 @@ Renders a `<div>` element.
 
 **Positioner Data Attributes:**
 
-| Attribute          | Type                                                                       | Description                                                           |
-| :----------------- | :------------------------------------------------------------------------- | :-------------------------------------------------------------------- |
-| data-anchor-hidden | -                                                                          | Present when the anchor is hidden.                                    |
-| data-align         | `'start' \| 'center' \| 'end'`                                             | Indicates how the toast is aligned relative to specified side.        |
-| data-side          | `'top' \| 'bottom' \| 'left' \| 'right' \| 'inline-end' \| 'inline-start'` | Indicates which side the toast is positioned relative to the trigger. |
+| Attribute          | Type                                                                       | Description                                                          |
+| :----------------- | :------------------------------------------------------------------------- | :------------------------------------------------------------------- |
+| data-anchor-hidden | -                                                                          | Present when the anchor is hidden.                                   |
+| data-align         | `'start' \| 'center' \| 'end'`                                             | Indicates how the toast is aligned relative to specified side.       |
+| data-side          | `'top' \| 'bottom' \| 'left' \| 'right' \| 'inline-end' \| 'inline-start'` | Indicates which side the toast is positioned relative to the anchor. |
 
 **Positioner CSS Variables:**
 
@@ -312,10 +313,10 @@ Renders a `<div>` element.
 
 **Content Data Attributes:**
 
-| Attribute     | Type      | Description                                                        |
-| :------------ | :-------- | :----------------------------------------------------------------- |
-| data-behind   | `boolean` | Present when the toast is behind the frontmost toast in the stack. |
-| data-expanded | `boolean` | Present when the toast viewport is expanded.                       |
+| Attribute     | Type | Description                                                        |
+| :------------ | :--- | :----------------------------------------------------------------- |
+| data-behind   | -    | Present when the toast is behind the frontmost toast in the stack. |
+| data-expanded | -    | Present when the toast viewport is expanded.                       |
 
 ### Content.Props
 
@@ -334,7 +335,8 @@ type ToastContentState = {
 
 ### Title
 
-A title that labels the toast.
+A heading that labels the toast.
+Displays the toast's `title` unless you pass children.
 Renders an `<h2>` element.
 
 **Title Props:**
@@ -347,9 +349,9 @@ Renders an `<h2>` element.
 
 **Title Data Attributes:**
 
-| Attribute | Type     | Description            |
-| :-------- | :------- | :--------------------- |
-| data-type | `string` | The type of the toast. |
+| Attribute | Type     | Description                      |
+| :-------- | :------- | :------------------------------- |
+| data-type | `string` | Indicates the type of the toast. |
 
 ### Title.Props
 
@@ -366,8 +368,8 @@ type ToastTitleState = {
 
 ### Description
 
-A description that describes the toast.
-Can be used as the default message for the toast when no title is provided.
+A paragraph with additional information about the toast.
+Displays the toast's `description` unless you pass children.
 Renders a `<p>` element.
 
 **Description Props:**
@@ -380,9 +382,9 @@ Renders a `<p>` element.
 
 **Description Data Attributes:**
 
-| Attribute | Type     | Description            |
-| :-------- | :------- | :--------------------- |
-| data-type | `string` | The type of the toast. |
+| Attribute | Type     | Description                      |
+| :-------- | :------- | :------------------------------- |
+| data-type | `string` | Indicates the type of the toast. |
 
 ### Description.Props
 
@@ -413,9 +415,9 @@ Renders a `<button>` element.
 
 **Close Data Attributes:**
 
-| Attribute | Type     | Description            |
-| :-------- | :------- | :--------------------- |
-| data-type | `string` | The type of the toast. |
+| Attribute | Type     | Description                      |
+| :-------- | :------- | :------------------------------- |
+| data-type | `string` | Indicates the type of the toast. |
 
 ### Close.Props
 
@@ -446,9 +448,9 @@ Renders a `<button>` element.
 
 **Action Data Attributes:**
 
-| Attribute | Type     | Description            |
-| :-------- | :------- | :--------------------- |
-| data-type | `string` | The type of the toast. |
+| Attribute | Type     | Description                      |
+| :-------- | :------- | :------------------------------- |
+| data-type | `string` | Indicates the type of the toast. |
 
 ### Action.Props
 
@@ -466,6 +468,7 @@ type ToastActionState = {
 ### Viewport
 
 A container viewport for toasts.
+Its accessible name is "Notifications" unless you pass an `aria-label`.
 Renders a `<div>` element.
 
 **Viewport Props:**
@@ -478,15 +481,15 @@ Renders a `<div>` element.
 
 **Viewport Data Attributes:**
 
-| Attribute     | Type      | Description                                    |
-| :------------ | :-------- | :--------------------------------------------- |
-| data-expanded | `boolean` | Indicates toasts are expanded in the viewport. |
+| Attribute     | Type | Description                           |
+| :------------ | :--- | :------------------------------------ |
+| data-expanded | -    | Present when the toasts are expanded. |
 
 **Viewport CSS Variables:**
 
-| Variable                   | Type     | Description                                  |
-| :------------------------- | :------- | :------------------------------------------- |
-| `--toast-frontmost-height` | `number` | Indicates the height of the frontmost toast. |
+| Variable                   | Type     | Description                                     |
+| :------------------------- | :------- | :---------------------------------------------- |
+| `--toast-frontmost-height` | `number` | The height of the frontmost toast in the stack. |
 
 ### Viewport.Props
 
@@ -555,22 +558,22 @@ type ToastObject<Data extends {}> = {
   priority?: 'low' | 'high';
   /** The transition status of the toast. */
   transitionStatus?: 'starting' | 'ending';
-  /** A counter that increments whenever the toast is updated or upserted. */
+  /** A counter that increments each time the toast is updated, including when a toast is added with its `id`. */
   updateKey?: number;
   /** Whether the toast was limited because the toast limit was exceeded. */
   limited?: boolean;
   /** The height of the toast. */
   height?: number;
-  /** Callback function to be called when the toast is closed. */
+  /** Event handler called when the toast is closed. */
   onClose?: () => void;
-  /** Callback function to be called when the toast is removed from the list after any animations are complete when closed. */
+  /** Event handler called after any animations complete when the toast is closed. */
   onRemove?: () => void;
-  /** The props for the action button. */
+  /** The props for `<Toast.Action>`. */
   actionProps?: Omit<
     React.DetailedHTMLProps<React.ButtonHTMLAttributes<HTMLButtonElement>, HTMLButtonElement>,
     'ref'
   >;
-  /** The props forwarded to the toast positioner element when rendering anchored toasts. */
+  /** The props forwarded to `<Toast.Positioner>` when rendering anchored toasts. */
   positionerProps?: ToastManagerPositionerProps;
   /** Custom data for the toast. */
   data?: Data;
@@ -584,7 +587,7 @@ Data attributes of [Action](#action).
 ```typescript
 declare namespace ToastActionDataAttributes {
   /**
-   * The type of the toast.
+   * Indicates the type of the toast.
    * @type string
    */
   const type: 'data-type';
@@ -619,7 +622,7 @@ Data attributes of [Close](#close).
 ```typescript
 declare namespace ToastCloseDataAttributes {
   /**
-   * The type of the toast.
+   * Indicates the type of the toast.
    * @type string
    */
   const type: 'data-type';
@@ -632,15 +635,9 @@ Data attributes of [Content](#content).
 
 ```typescript
 declare namespace ToastContentDataAttributes {
-  /**
-   * Present when the toast viewport is expanded.
-   * @type boolean
-   */
+  /** Present when the toast viewport is expanded. */
   const expanded: 'data-expanded';
-  /**
-   * Present when the toast is behind the frontmost toast in the stack.
-   * @type boolean
-   */
+  /** Present when the toast is behind the frontmost toast in the stack. */
   const behind: 'data-behind';
 }
 ```
@@ -652,7 +649,7 @@ Data attributes of [Description](#description).
 ```typescript
 declare namespace ToastDescriptionDataAttributes {
   /**
-   * The type of the toast.
+   * Indicates the type of the toast.
    * @type string
    */
   const type: 'data-type';
@@ -711,16 +708,16 @@ type ToastManagerAddOptions<Data extends {}> = {
   priority?: 'low' | 'high';
   /** The transition status of the toast. */
   transitionStatus?: 'starting' | 'ending';
-  /** Callback function to be called when the toast is closed. */
+  /** Event handler called when the toast is closed. */
   onClose?: () => void;
-  /** Callback function to be called when the toast is removed from the list after any animations are complete when closed. */
+  /** Event handler called after any animations complete when the toast is closed. */
   onRemove?: () => void;
-  /** The props for the action button. */
+  /** The props for `<Toast.Action>`. */
   actionProps?: Omit<
     React.DetailedHTMLProps<React.ButtonHTMLAttributes<HTMLButtonElement>, HTMLButtonElement>,
     'ref'
   >;
-  /** The props forwarded to the toast positioner element when rendering anchored toasts. */
+  /** The props forwarded to `<Toast.Positioner>` when rendering anchored toasts. */
   positionerProps?: ToastManagerPositionerProps;
   /** Custom data for the toast. */
   data?: Data;
@@ -930,16 +927,16 @@ type ToastManagerUpdateOptions<Data extends {}> = {
    * @default 'low'
    */
   priority?: 'low' | 'high';
-  /** Callback function to be called when the toast is closed. */
+  /** Event handler called when the toast is closed. */
   onClose?: () => void;
-  /** Callback function to be called when the toast is removed from the list after any animations are complete when closed. */
+  /** Event handler called after any animations complete when the toast is closed. */
   onRemove?: () => void;
-  /** The props for the action button. */
+  /** The props for `<Toast.Action>`. */
   actionProps?: Omit<
     React.DetailedHTMLProps<React.ButtonHTMLAttributes<HTMLButtonElement>, HTMLButtonElement>,
     'ref'
   >;
-  /** The props forwarded to the toast positioner element when rendering anchored toasts. */
+  /** The props forwarded to `<Toast.Positioner>` when rendering anchored toasts. */
   positionerProps?: ToastManagerPositionerProps;
   /** Custom data for the toast. */
   data?: Data;
@@ -989,7 +986,7 @@ declare namespace ToastPositionerDataAttributes {
   /** Present when the anchor is hidden. */
   const anchorHidden: 'data-anchor-hidden';
   /**
-   * Indicates which side the toast is positioned relative to the trigger.
+   * Indicates which side the toast is positioned relative to the anchor.
    * @type 'top' | 'bottom' | 'left' | 'right' | 'inline-end' | 'inline-start'
    */
   const side: 'data-side';
@@ -1008,27 +1005,28 @@ CSS variables of [Root](#root).
 ```typescript
 declare namespace ToastRootCssVariables {
   /**
-   * Indicates the index of the toast in the list.
+   * The index of the toast in the stack, starting at `0` for the frontmost toast.
    * @type number
    */
   const index: '--toast-index';
   /**
-   * Indicates the vertical pixels offset of the toast in the list when expanded.
+   * The combined height of the toasts in front of this one, in pixels.
+   * Use it to offset the toast when the stack is expanded.
    * @type number
    */
   const offsetY: '--toast-offset-y';
   /**
-   * Indicates the measured natural height of the toast in pixels.
+   * The measured natural height of the toast, in pixels.
    * @type number
    */
   const height: '--toast-height';
   /**
-   * Indicates the horizontal swipe movement of the toast.
+   * The swipe movement on the X axis.
    * @type number
    */
   const swipeMovementX: '--toast-swipe-movement-x';
   /**
-   * Indicates the vertical swipe movement of the toast.
+   * The swipe movement on the Y axis.
    * @type number
    */
   const swipeMovementY: '--toast-swipe-movement-y';
@@ -1041,28 +1039,19 @@ Data attributes of [Root](#root).
 
 ```typescript
 declare namespace ToastRootDataAttributes {
-  /**
-   * Present when the toast is expanded in the viewport.
-   * @type boolean
-   */
+  /** Present when the toast is expanded in the viewport. */
   const expanded: 'data-expanded';
-  /**
-   * Present when the toast was limited because the toast limit was exceeded.
-   * @type boolean
-   */
+  /** Present when the toast was limited because the toast limit was exceeded. */
   const limited: 'data-limited';
   /**
-   * The type of the toast.
+   * Indicates the type of the toast.
    * @type string
    */
   const type: 'data-type';
-  /**
-   * Present when the toast is being swiped.
-   * @type boolean
-   */
+  /** Present when the toast is being swiped. */
   const swiping: 'data-swiping';
   /**
-   * The direction the toast was swiped.
+   * Indicates the direction the toast was swiped.
    * @type 'up' | 'down' | 'left' | 'right'
    */
   const swipeDirection: 'data-swipe-direction';
@@ -1080,7 +1069,7 @@ Data attributes of [Title](#title).
 ```typescript
 declare namespace ToastTitleDataAttributes {
   /**
-   * The type of the toast.
+   * Indicates the type of the toast.
    * @type string
    */
   const type: 'data-type';
@@ -1094,7 +1083,7 @@ CSS variables of [Viewport](#viewport).
 ```typescript
 declare namespace ToastViewportCssVariables {
   /**
-   * Indicates the height of the frontmost toast.
+   * The height of the frontmost toast in the stack.
    * @type number
    */
   const frontmostHeight: '--toast-frontmost-height';
@@ -1107,10 +1096,7 @@ Data attributes of [Viewport](#viewport).
 
 ```typescript
 declare namespace ToastViewportDataAttributes {
-  /**
-   * Indicates toasts are expanded in the viewport.
-   * @type boolean
-   */
+  /** Present when the toasts are expanded. */
   const expanded: 'data-expanded';
 }
 ```

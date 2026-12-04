@@ -9,6 +9,7 @@ import { ToastStore } from '../store';
 
 /**
  * Provides a context for creating and managing toasts.
+ * Doesn't render its own HTML element.
  *
  * Documentation: [Base UI Toast](https://base-ui.com/react/components/toast)
  */

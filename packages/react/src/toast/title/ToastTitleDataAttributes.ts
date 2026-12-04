@@ -1,5 +1,5 @@
 /**
- * The type of the toast.
+ * Indicates the type of the toast.
  * @type {string}
  */
 export const type = 'data-type';

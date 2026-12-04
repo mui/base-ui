@@ -1,25 +1,26 @@
 /**
- * Indicates the index of the toast in the list.
+ * The index of the toast in the stack, starting at `0` for the frontmost toast.
  * @type {number}
  */
 export const index = '--toast-index';
 /**
- * Indicates the vertical pixels offset of the toast in the list when expanded.
+ * The combined height of the toasts in front of this one, in pixels.
+ * Use it to offset the toast when the stack is expanded.
  * @type {number}
  */
 export const offsetY = '--toast-offset-y';
 /**
- * Indicates the measured natural height of the toast in pixels.
+ * The measured natural height of the toast, in pixels.
  * @type {number}
  */
 export const height = '--toast-height';
 /**
- * Indicates the horizontal swipe movement of the toast.
+ * The swipe movement on the X axis.
  * @type {number}
  */
 export const swipeMovementX = '--toast-swipe-movement-x';
 /**
- * Indicates the vertical swipe movement of the toast.
+ * The swipe movement on the Y axis.
  * @type {number}
  */
 export const swipeMovementY = '--toast-swipe-movement-y';

@@ -43,7 +43,7 @@ function CopyButton() {
       disabled={copied}
       focusableWhenDisabled
     >
-      {copied ? <CheckIcon /> : <ClipboardIcon />}
+      {copied ? <CheckIcon aria-hidden="true" /> : <ClipboardIcon aria-hidden="true" />}
     </Button>
   );
 }
@@ -52,7 +52,7 @@ function AnchoredToasts() {
   const { toasts } = Toast.useToastManager();
   return (
     <Toast.Portal>
-      <Toast.Viewport className="outline-0">
+      <Toast.Viewport aria-label="Notifications" className="outline-0">
         {toasts.map((toast) => (
           <Toast.Positioner
             key={toast.id}

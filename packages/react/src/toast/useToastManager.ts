@@ -63,7 +63,7 @@ export interface ToastObject<Data extends object> {
    */
   transitionStatus?: 'starting' | 'ending' | undefined;
   /**
-   * A counter that increments whenever the toast is updated or upserted.
+   * A counter that increments each time the toast is updated, including when a toast is added with its `id`.
    */
   updateKey?: number | undefined;
   /**
@@ -75,19 +75,19 @@ export interface ToastObject<Data extends object> {
    */
   height?: number | undefined;
   /**
-   * Callback function to be called when the toast is closed.
+   * Event handler called when the toast is closed.
    */
   onClose?: (() => void) | undefined;
   /**
-   * Callback function to be called when the toast is removed from the list after any animations are complete when closed.
+   * Event handler called after any animations complete when the toast is closed.
    */
   onRemove?: (() => void) | undefined;
   /**
-   * The props for the action button.
+   * The props for `<Toast.Action>`.
    */
   actionProps?: React.ComponentPropsWithoutRef<'button'> | undefined;
   /**
-   * The props forwarded to the toast positioner element when rendering anchored toasts.
+   * The props forwarded to `<Toast.Positioner>` when rendering anchored toasts.
    */
   positionerProps?: ToastManagerPositionerProps | undefined;
   /**
