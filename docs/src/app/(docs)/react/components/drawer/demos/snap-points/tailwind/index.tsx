@@ -27,13 +27,13 @@ export default function ExampleDrawerSnapPoints() {
             <div className="shrink-0 border-b border-neutral-300 px-6 pt-3.5 pb-4 touch-none select-none dark:border-neutral-700">
               <div className="mx-auto mb-2.5 h-1 w-12 shrink-0 bg-neutral-300 dark:bg-neutral-700" />
               <Drawer.Title className="cursor-default text-center text-base font-bold">
-                Snap points
+                Nearby places
               </Drawer.Title>
             </div>
             <Drawer.Content className="min-h-0 flex-1 overflow-y-auto overscroll-contain touch-auto px-6 pt-4 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))]">
               <div className="mx-auto w-full max-w-90">
                 <Drawer.Description className="mb-4 text-sm text-neutral-600 text-center dark:text-neutral-400">
-                  Drag the sheet to snap between a compact peek and a near full-height view.
+                  Restaurants and shops within walking distance.
                 </Drawer.Description>
                 <div className="grid gap-3 mb-6" aria-hidden>
                   {Array.from({ length: 20 }, (_, index) => (

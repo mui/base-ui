@@ -76,7 +76,7 @@ interface TouchScrollState {
 
 /**
  * A positioning container for the drawer popup that can be made scrollable.
- * Swipe to dismiss only works when the popup is inside it.
+ * Render `<Drawer.Popup>` inside it so users can swipe to dismiss the drawer.
  * Renders a `<div>` element.
  *
  * Documentation: [Base UI Drawer](https://base-ui.com/react/components/drawer)

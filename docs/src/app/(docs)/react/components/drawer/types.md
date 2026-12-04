@@ -260,9 +260,9 @@ Renders a `<div>` element.
 
 **Backdrop CSS Variables:**
 
-| Variable                  | Type     | Description                               |
-| :------------------------ | :------- | :---------------------------------------- |
-| `--drawer-swipe-progress` | `number` | The swipe progress of the drawer gesture. |
+| Variable                  | Type     | Description                                                |
+| :------------------------ | :------- | :--------------------------------------------------------- |
+| `--drawer-swipe-progress` | `number` | The swipe progress of the drawer gesture, from `0` to `1`. |
 
 ### Backdrop.Props
 
@@ -303,7 +303,7 @@ Renders a `<div>` element.
 | data-expanded              | -                                     | Present when the drawer is at the expanded (full-height) snap point. |
 | data-nested-drawer-open    | -                                     | Present when a nested drawer is open.                                |
 | data-nested-drawer-swiping | -                                     | Present when a nested drawer is being swiped.                        |
-| data-swipe-direction       | `'up' \| 'down' \| 'left' \| 'right'` | Indicates the swipe direction.                                       |
+| data-swipe-direction       | `'up' \| 'down' \| 'left' \| 'right'` | Indicates the swipe direction that dismisses the drawer.             |
 | data-swipe-dismiss         | -                                     | Present when the drawer is dismissed by swiping.                     |
 | data-swiping               | -                                     | Present when the drawer is being swiped.                             |
 | data-starting-style        | -                                     | Present when the drawer begins animating in.                         |
@@ -454,7 +454,7 @@ type DrawerCloseState = {
 ### Viewport
 
 A positioning container for the drawer popup that can be made scrollable.
-Swipe to dismiss only works when the popup is inside it.
+Render `<Drawer.Popup>` inside it so users can swipe to dismiss the drawer.
 Renders a `<div>` element.
 
 **Viewport Props:**
@@ -479,7 +479,7 @@ Renders a `<div>` element.
 
 | Variable                  | Type  | Description                                                                                                                                                                                                                           |
 | :------------------------ | :---- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `--drawer-keyboard-inset` | `CSS` | The software keyboard inset, measured from the bottom edge of the layout viewport.&#xA;Set only inside `<Drawer.VirtualKeyboardProvider>`, and not at all times, so read it with a fallback:&#xA;`var(--drawer-keyboard-inset, 0px)`. |
+| `--drawer-keyboard-inset` | `CSS` | The software keyboard inset, measured from the bottom edge of the layout viewport.&#xA;It's set only inside `<Drawer.VirtualKeyboardProvider>` and can be unset, so read it with a fallback:&#xA;`var(--drawer-keyboard-inset, 0px)`. |
 
 ### Viewport.Props
 
@@ -635,13 +635,13 @@ Renders a `<div>` element.
 
 **SwipeArea Data Attributes:**
 
-| Attribute            | Type                                  | Description                              |
-| :------------------- | :------------------------------------ | :--------------------------------------- |
-| data-open            | -                                     | Present when the drawer is open.         |
-| data-closed          | -                                     | Present when the drawer is closed.       |
-| data-disabled        | -                                     | Present when the swipe area is disabled. |
-| data-swipe-direction | `'up' \| 'down' \| 'left' \| 'right'` | Indicates the swipe direction.           |
-| data-swiping         | -                                     | Present when the drawer is being swiped. |
+| Attribute            | Type                                  | Description                                          |
+| :------------------- | :------------------------------------ | :--------------------------------------------------- |
+| data-open            | -                                     | Present when the drawer is open.                     |
+| data-closed          | -                                     | Present when the drawer is closed.                   |
+| data-disabled        | -                                     | Present when the swipe area is disabled.             |
+| data-swipe-direction | `'up' \| 'down' \| 'left' \| 'right'` | Indicates the swipe direction that opens the drawer. |
+| data-swiping         | -                                     | Present when the drawer is being swiped.             |
 
 ### SwipeArea.Props
 
@@ -692,7 +692,7 @@ CSS variables of [Backdrop](#backdrop).
 ```typescript
 declare namespace DrawerBackdropCssVariables {
   /**
-   * The swipe progress of the drawer gesture.
+   * The swipe progress of the drawer gesture, from `0` to `1`.
    * @type number
    */
   const swipeProgress: '--drawer-swipe-progress';
@@ -820,7 +820,7 @@ declare namespace DrawerPopupDataAttributes {
   /** Present when the drawer is dismissed by swiping. */
   const swipeDismiss: 'data-swipe-dismiss';
   /**
-   * Indicates the swipe direction.
+   * Indicates the swipe direction that dismisses the drawer.
    * @type 'up' | 'down' | 'left' | 'right'
    */
   const swipeDirection: 'data-swipe-direction';
@@ -842,7 +842,7 @@ declare namespace DrawerSwipeAreaDataAttributes {
   /** Present when the swipe area is disabled. */
   const disabled: 'data-disabled';
   /**
-   * Indicates the swipe direction.
+   * Indicates the swipe direction that opens the drawer.
    * @type 'up' | 'down' | 'left' | 'right'
    */
   const swipeDirection: 'data-swipe-direction';
@@ -872,7 +872,7 @@ CSS variables of [Viewport](#viewport).
 declare namespace DrawerViewportCssVariables {
   /**
    * The software keyboard inset, measured from the bottom edge of the layout viewport.
-   * Set only inside `<Drawer.VirtualKeyboardProvider>`, and not at all times, so read it with a fallback:
+   * It's set only inside `<Drawer.VirtualKeyboardProvider>` and can be unset, so read it with a fallback:
    * `var(--drawer-keyboard-inset, 0px)`.
    * @type CSS
    */

@@ -10,9 +10,9 @@ export default function ExampleDrawer() {
         <Drawer.Viewport className={styles.Viewport}>
           <Drawer.Popup className={styles.Popup}>
             <Drawer.Content className={styles.Content}>
-              <Drawer.Title className={styles.Title}>Drawer</Drawer.Title>
+              <Drawer.Title className={styles.Title}>Notifications</Drawer.Title>
               <Drawer.Description className={styles.Description}>
-                This is a drawer that slides in from the side. You can swipe to dismiss it.
+                You are all caught up. Good job!
               </Drawer.Description>
               <div className={styles.Actions}>
                 <Drawer.Close className={styles.Button}>Close</Drawer.Close>

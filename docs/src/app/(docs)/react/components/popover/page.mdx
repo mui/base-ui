@@ -49,14 +49,10 @@ import { DemoPopoverOpenOnHover } from './demos/open-on-hover';
 
 ### Detached triggers
 
-A popover can be controlled by a trigger located either inside or outside the `<Popover.Root>` component.
-For simple, one-off interactions, place the `<Popover.Trigger>` inside `<Popover.Root>`, as shown in the example at the top of this page.
+Place the `<Popover.Trigger>` inside `<Popover.Root>` for simple, one-off interactions, as shown in the example at the top of this page.
 
-However, if defining the popover's content next to its trigger is not practical, you can use a detached trigger.
-This involves placing the `<Popover.Trigger>` outside of `<Popover.Root>` and linking them with a `handle` created by the `Popover.createHandle()` function.
-
-The imperative methods on the handle, such as `open()` and `close()`, require a `<Popover.Root>` using the same handle to be mounted.
-Calls made while no root is mounted are ignored, and aren't replayed when one mounts.
+When defining the popover's content next to its trigger isn't practical, use a detached trigger.
+Place the `<Popover.Trigger>` outside `<Popover.Root>`, create a handle with `Popover.createHandle()`, and pass it to the `handle` prop of both.
 
 ```jsx title="Detached triggers"
 const demoPopover = Popover.createHandle();
@@ -107,10 +103,9 @@ const demoPopover = Popover.createHandle();
 </Popover.Root>
 ```
 
-The popover can render different content depending on which trigger opened it.
-This is achieved by passing a `payload` to the `<Popover.Trigger>` and using the function-as-a-child pattern in `<Popover.Root>`.
+To render different content depending on which trigger opened the popover, set the `payload` prop on each `<Popover.Trigger>` and render a function as the child of `<Popover.Root>`.
 
-The payload can be strongly typed by providing a type argument to the `createHandle()` function:
+Pass a type argument to `Popover.createHandle()` to type the payload:
 
 ```jsx title="Detached triggers with payload"
 // @highlight

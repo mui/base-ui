@@ -143,14 +143,10 @@ import { DemoDialogUncontained } from './demos/uncontained';
 
 ### Detached triggers
 
-A dialog can be controlled by a trigger located either inside or outside the `<Dialog.Root>` component.
-For simple, one-off interactions, place the `<Dialog.Trigger>` inside `<Dialog.Root>`, as shown in the example at the top of this page.
+Place the `<Dialog.Trigger>` inside `<Dialog.Root>` for simple, one-off interactions, as shown in the example at the top of this page.
 
-However, if defining the dialog's content next to its trigger is not practical, you can use a detached trigger.
-This involves placing the `<Dialog.Trigger>` outside of `<Dialog.Root>` and linking them with a `handle` created by the `Dialog.createHandle()` function.
-
-The imperative methods on the handle, such as `open()` and `openWithPayload()`, require a `<Dialog.Root>` using the same handle to be mounted.
-Calls made while no root is mounted are ignored, and aren't replayed when one mounts.
+When defining the dialog's content next to its trigger isn't practical, use a detached trigger.
+Place the `<Dialog.Trigger>` outside `<Dialog.Root>`, create a handle with `Dialog.createHandle()`, and pass it to the `handle` prop of both.
 
 ```jsx title="Detached triggers"
 const demoDialog = Dialog.createHandle();
@@ -193,10 +189,9 @@ const demoDialog = Dialog.createHandle();
 </Dialog.Root>
 ```
 
-The dialog can render different content depending on which trigger opened it.
-This is achieved by passing a `payload` to the `<Dialog.Trigger>` and using the function-as-a-child pattern in `<Dialog.Root>`.
+To render different content depending on which trigger opened the dialog, set the `payload` prop on each `<Dialog.Trigger>` and render a function as the child of `<Dialog.Root>`.
 
-The payload can be strongly typed by providing a type argument to the `createHandle()` function:
+Pass a type argument to `Dialog.createHandle()` to type the payload:
 
 ```jsx title="Detached triggers with payload"
 // @highlight

@@ -22,7 +22,7 @@ export default function ExampleDrawerSwipeArea() {
               <Drawer.Content className={styles.Content}>
                 <Drawer.Title className={styles.Title}>Library</Drawer.Title>
                 <Drawer.Description className={styles.Description}>
-                  Swipe from the edge whenever you want to jump back into your playlists.
+                  Jump back into your playlists and saved albums.
                 </Drawer.Description>
                 <div className={styles.Actions}>
                   <Drawer.Close className={styles.Button}>Close</Drawer.Close>
