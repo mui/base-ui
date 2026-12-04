@@ -558,6 +558,13 @@ export abstract class BasePopupStore<
     const changed = openProp !== this.appliedOpenProp;
     this.appliedOpenProp = openProp;
 
+    if (changed && openProp === false) {
+      // A close through the prop skips `dispatchOpenChange`, which normally cancels hover timers
+      // and the safe polygon on a close. Emit even when `state.open` is already false so a
+      // prop-only open (`open={true}` -> `open={false}`) cancels them too.
+      this.context.events.emit('openPropClose', undefined);
+    }
+
     if (openProp === undefined || openProp === this.state.open) {
       return;
     }
