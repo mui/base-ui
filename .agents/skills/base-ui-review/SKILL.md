@@ -190,6 +190,9 @@ subagent gets this instruction in its prompt. Flag:
   focus algorithms, handler order, ARIA attributes the component manages itself,
   why the API has its shape. It makes pages intimidating, and users come to rely
   on whatever is documented.
+- Behavior described through the options or data a part displays instead of the
+  part itself, and exclusions or mechanisms (what isn't announced, how it's
+  computed) where stating the guarantee is enough.
 - Sections, sentence shapes or level of detail no sibling page has, and wording
   that drifts from the sibling component's for the same concept.
 - Prose a developer wouldn't act on, explanations the page already gives, and
