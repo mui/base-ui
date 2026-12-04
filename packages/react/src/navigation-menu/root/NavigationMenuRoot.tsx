@@ -60,8 +60,9 @@ export const NavigationMenuRoot = React.forwardRef(function NavigationMenuRoot<V
     ...elementProps
   } = componentProps;
 
-  const nested = usePopupParentNodeId() != null;
   const parentRootContext = useNavigationMenuRootContext(true);
+  const nested = parentRootContext != null;
+  const popupParentNodeId = usePopupParentNodeId();
 
   const [value, setValueUnwrapped] = useControlled({
     controlled: valueParam,
@@ -212,12 +213,7 @@ export const NavigationMenuRoot = React.forwardRef(function NavigationMenuRoot<V
 
       setValueUnwrapped(nextValue);
 
-      if (
-        nested &&
-        nextValue == null &&
-        eventDetails.reason === REASONS.linkPress &&
-        parentRootContext
-      ) {
+      if (parentRootContext && nextValue == null && eventDetails.reason === REASONS.linkPress) {
         parentRootContext.setValue(null, eventDetails);
       }
     },
@@ -298,8 +294,8 @@ export const NavigationMenuRoot = React.forwardRef(function NavigationMenuRoot<V
     </NavigationMenuRootContext.Provider>
   );
 
-  // PopupTree provides context to nested menus
-  return nested ? jsx : <PopupTree>{jsx}</PopupTree>;
+  // Reuse the popup tree for nested menus and menus inside other popups.
+  return nested || popupParentNodeId != null ? jsx : <PopupTree>{jsx}</PopupTree>;
 }) as {
   <Value = any>(props: NavigationMenuRoot.Props<Value>): React.JSX.Element;
 };
