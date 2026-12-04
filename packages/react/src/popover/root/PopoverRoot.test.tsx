@@ -20,6 +20,7 @@ import {
 import {
   createRenderer,
   enterWithMouse,
+  holdEnter,
   isJSDOM,
   isScrollLocked,
   popupConformanceTests,
@@ -3020,6 +3021,29 @@ describe('<Popover.Root />', () => {
       expect(onPopoverOpenChange.mock.calls[0][1].reason).toBe(REASONS.outsidePress);
       expect(screen.queryByTestId('dialog')).not.toBe(null);
     });
+  });
+
+  it('does not activate the focused button while Enter auto-repeats from the trigger', async () => {
+    const { user } = await render(
+      <Popover.Root>
+        <Popover.Trigger>Open</Popover.Trigger>
+        <Popover.Portal>
+          <Popover.Positioner>
+            <Popover.Popup>
+              <button type="button">Delete</button>
+            </Popover.Popup>
+          </Popover.Positioner>
+        </Popover.Portal>
+      </Popover.Root>,
+    );
+
+    const trigger = screen.getByRole('button', { name: 'Open' });
+    await act(async () => trigger.focus());
+    const allowed = await holdEnter(user);
+
+    expect(screen.getByRole('button', { name: 'Delete' })).toHaveFocus();
+    expect(allowed).toEqual([false, false, false]);
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
   });
 
   describe('preventUnmountOnClose()', () => {

@@ -9,6 +9,7 @@ import {
   waitFor,
 } from '@mui/internal-test-utils';
 import { Menu } from '@base-ui/react/menu';
+import { Toolbar } from '@base-ui/react/toolbar';
 import { Popover } from '@base-ui/react/popover';
 import { describeConformance, createRenderer, isJSDOM } from '#test-utils';
 import { PATIENT_CLICK_THRESHOLD } from '../../internals/constants';
@@ -24,6 +25,47 @@ describe('<Menu.Trigger />', () => {
       return render(<Menu.Root open>{node}</Menu.Root>);
     },
   }));
+
+  it.each([
+    {
+      name: 'toolbar',
+      trigger: (
+        <Toolbar.Root>
+          <Toolbar.Button render={<Menu.Trigger />} />
+        </Toolbar.Root>
+      ),
+    },
+    { name: 'non-native', trigger: <Menu.Trigger nativeButton={false} render={<div />} /> },
+  ])('keeps the menu closed when Space returns to a $name trigger', async ({ trigger }) => {
+    const { user } = await render(
+      <Menu.Root>
+        {trigger}
+        <Menu.Portal>
+          <Menu.Positioner>
+            <Menu.Popup>
+              <Menu.Item>Choose</Menu.Item>
+            </Menu.Popup>
+          </Menu.Positioner>
+        </Menu.Portal>
+      </Menu.Root>,
+    );
+    const button = screen.getByRole('button');
+    await act(async () => button.focus());
+    await user.keyboard('{ArrowDown}');
+    const item = screen.getByRole('menuitem');
+    await waitFor(() => expect(item).toHaveFocus());
+
+    await user.keyboard('[Space>]');
+    await waitFor(() => expect(button).toHaveFocus());
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+
+    expect(fireEvent.keyDown(button, { key: ' ', repeat: true })).toBe(false);
+    await user.keyboard('[/Space]');
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+
+    await user.keyboard('[Space]');
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+  });
 
   it('throws without Menu.Root or a handle', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});

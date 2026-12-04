@@ -15,7 +15,7 @@ import { ownerDocument, ownerWindow } from '@base-ui/utils/owner';
 import { activeElement, closest, contains, getTarget } from '@base-ui/utils/shadowDom';
 import { FocusGuard } from './FocusGuard';
 import { isTypeableCombobox, getFloatingFocusElement, isTypeableElement } from '../element';
-import { isVirtualClick, isVirtualPointerEvent, stopEvent } from '../event';
+import { guardPopupKey, isVirtualClick, isVirtualPointerEvent, stopEvent } from '../event';
 import {
   tabbable,
   focusable,
@@ -95,6 +95,27 @@ function getPreviouslyFocusedElement(skipHidden?: boolean) {
     }
   }
   return undefined;
+}
+
+function listenForPopupKeys(
+  target: Document | HTMLElement,
+  element: Node | null = target,
+  onKeyDown?: () => void,
+) {
+  const origins = {};
+  function handleKey(event: KeyboardEvent) {
+    if (event.type === 'keydown') {
+      onKeyDown?.();
+    }
+    guardPopupKey(event, element, origins);
+  }
+  const cleanup = mergeCleanups(
+    addEventListener(target, 'keydown', handleKey, true),
+    addEventListener(target, 'keyup', handleKey, true),
+    // Explicit return targets keep the guard until focus leaves them.
+    target === element && addEventListener(target, 'blur', () => cleanup()),
+  );
+  return cleanup;
 }
 
 function getFirstTabbableElement(container: Element | null) {
@@ -400,15 +421,13 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
       }
     }
 
-    function onKeyDown() {
-      lastInteractionTypeRef.current = 'keyboard';
-    }
-
     return mergeCleanups(
       addEventListener(doc, 'pointerdown', onPointerDown, true),
       addEventListener(doc, 'pointerup', clearPointerDownOutside, true),
       addEventListener(doc, 'pointercancel', clearPointerDownOutside, true),
-      addEventListener(doc, 'keydown', onKeyDown, true),
+      listenForPopupKeys(doc, floating, () => {
+        lastInteractionTypeRef.current = 'keyboard';
+      }),
       // Avoid a stale `true` leaking into the next open (e.g. keep-mounted popups)
       // if the popup dismissed between pointerdown and pointerup.
       clearPointerDownOutside,
@@ -942,11 +961,16 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
             (isFocusInsidePortal && !floatingPortal?.isConnected) ||
             isFocusInsideFloatingTree)
         ) {
-          const focusOptions: FocusOptions = { preventScroll: true };
-          if (closeType === 'keyboard') {
-            focusOptions.focusVisible = true;
+          const keyboard = closeType === 'keyboard';
+          tabbableReturnElement.focus({ preventScroll: true, focusVisible: keyboard || undefined });
+          if (
+            keyboard &&
+            explicitReturnElement &&
+            tabbableReturnElement !== activeEl &&
+            tabbableReturnElement === activeElement(doc)
+          ) {
+            void listenForPopupKeys(tabbableReturnElement);
           }
-          tabbableReturnElement.focus(focusOptions);
         }
 
         // A cancelled return must also clear suppression before the next close.

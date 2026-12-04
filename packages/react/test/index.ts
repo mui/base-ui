@@ -4,6 +4,7 @@ export { pasteText } from './clipboard';
 export { createFormDataSpy } from './formData';
 export { createRenderer } from './createRenderer';
 export { mergeRefs } from './mergeRefs';
+export { holdEnter } from './holdEnter';
 export { mockRuntimeLocale } from './mockRuntimeLocale';
 export {
   enterWithMouse,
