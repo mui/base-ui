@@ -125,13 +125,7 @@ The listbox reads each item's value, label, and disabled state from `items` inst
 
 ### Custom data
 
-For data that isn't an array of strings or numbers, create a collection with `Listbox.createItems()` and pass it to the `items` prop. The function takes your data and an object of callbacks that tell the listbox how to read each item:
-
-- **`getValue`** returns the value that identifies an item. It must be a unique string or number for each item, such as its ID. The selection holds these values, so give each `<Listbox.Item>` the same one as its `value`.
-- **`getLabel`** returns an item's text as a string. It's used for typeahead. It doesn't change what an item renders, which is still up to you.
-- **`isDisabled`** is optional and returns whether an item is disabled. Without it, no item is.
-
-The selection holds values, not your objects. `items.get()` returns the object for a value.
+Use `Listbox.createItems()` with `getValue` and `getLabel` to derive each item's value, such as an ID, and typeahead label from your objects. Add `isDisabled` to disable items. Pass the derived value to the `value` prop of `<Listbox.Item>`:
 
 ```tsx title="Custom data"
 interface User {
@@ -172,7 +166,7 @@ function UserList({ users }: { users: User[] }) {
 }
 ```
 
-`items.map()` calls a function with each item in order, and its argument is typed from your data.
+Selection uses the derived values, and `items.get()` returns the object for a value.
 
 ### Grouped
 
