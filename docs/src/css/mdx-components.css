@@ -92,8 +92,15 @@
 
   .MdTable {
     margin-block: 1.25rem;
-    white-space: normal;
+  }
+
+  /* Keyboard interactions tables: a column of keys and a column of descriptions */
+  .MdKeyboardTable {
     container-type: inline-size;
+
+    & .MdTable {
+      white-space: normal;
+    }
 
     & .TableRootTable {
       table-layout: auto;

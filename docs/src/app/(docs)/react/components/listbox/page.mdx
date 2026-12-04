@@ -223,6 +223,8 @@ import { DemoListboxVirtualized } from './demos/virtualized';
 
 ## Keyboard interactions
 
+<KeyboardTable>
+
 | Key                                                                                                              | Description                                                                                               |
 | ---------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
 | <kbd>↓</kbd> <kbd>↑</kbd>                                                                                        | Moves focus to the next or previous item. With `orientation="horizontal"`, use <kbd>→</kbd> <kbd>←</kbd>. |
@@ -236,6 +238,8 @@ import { DemoListboxVirtualized } from './demos/virtualized';
 | <kbd platform="windows">Ctrl</kbd> <kbd platform="mac">Cmd</kbd>+<kbd>A</kbd>                                    | With `multiple`, selects every item.                                                                      |
 | <kbd platform="windows">Ctrl</kbd> <kbd platform="mac">Option</kbd>+<kbd>↓</kbd> <kbd>↑</kbd>                    | With `multiple="opt-in"`, moves focus without changing the selection.                                     |
 | <kbd platform="windows">Ctrl</kbd> <kbd platform="mac">Option</kbd>+<kbd>Space</kbd>                             | With `multiple="opt-in"`, toggles the focused item.                                                       |
+
+</KeyboardTable>
 
 With `multiple="opt-in"`, moving focus also moves the selection. Disabled items are skipped by selection.
 
