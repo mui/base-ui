@@ -1594,30 +1594,6 @@ describe('<Listbox.Root />', () => {
   });
 
   describe('ARIA attributes', () => {
-    it('should render role="listbox" on the list', async () => {
-      await render(
-        <Listbox.Root>
-          <Listbox.List>
-            <Listbox.Item value="a">a</Listbox.Item>
-          </Listbox.List>
-        </Listbox.Root>,
-      );
-
-      expect(screen.getByRole('listbox')).toBeInTheDocument();
-    });
-
-    it('should render role="option" on items', async () => {
-      await render(
-        <Listbox.Root>
-          <Listbox.List>
-            <Listbox.Item value="a">a</Listbox.Item>
-          </Listbox.List>
-        </Listbox.Root>,
-      );
-
-      expect(screen.getByRole('option', { name: 'a' })).toBeInTheDocument();
-    });
-
     it.each([
       { name: 'multiple', multiple: true },
       { name: 'opt-in mode', multiple: 'opt-in' as const },
@@ -2362,7 +2338,7 @@ describe('<Listbox.Root />', () => {
       const handleValueChange = vi.fn();
 
       await render(
-        <Listbox.Root multiple defaultValue={['c']} onValueChange={handleValueChange}>
+        <Listbox.Root multiple value={['c']} onValueChange={handleValueChange}>
           <Listbox.List>
             <Listbox.Item value="a" disabled>
               a
@@ -2376,12 +2352,20 @@ describe('<Listbox.Root />', () => {
       );
 
       const option = (name: string) => screen.getByRole('option', { name });
-      await act(async () => option('a').focus());
-      fireEvent.keyDown(option('a'), { key: 'ArrowDown', shiftKey: true });
-      await flushMicrotasks();
+      // The controlled selection stays on c so each empty range emits a change.
+      async function selectDisabledRange() {
+        await act(async () => option('a').focus());
+        fireEvent.keyDown(option('a'), { key: 'ArrowDown', shiftKey: true });
+        await flushMicrotasks();
+      }
 
-      expect(handleValueChange.mock.lastCall?.[0]).toEqual([]);
-      expect(Object.isFrozen(handleValueChange.mock.lastCall?.[0])).toBe(false);
+      await selectDisabledRange();
+      await selectDisabledRange();
+
+      const values = handleValueChange.mock.calls.map(([value]) => value);
+      expect(values).toEqual([[], []]);
+      expect(values[1]).not.toBe(values[0]);
+      expect(Object.isFrozen(values[0])).toBe(false);
     });
 
     it.each([
@@ -4178,7 +4162,7 @@ describe('<Listbox.Root />', () => {
         [
           { id: 'apple', name: 'Apple' },
           { id: 'banana', name: 'Banana', unavailable: true },
-          { id: 'cherry', name: 'Cherry' },
+          { id: 'fruit-3', name: 'Cherry' },
         ],
         {
           getValue: (fruit) => fruit.id,
@@ -4205,7 +4189,7 @@ describe('<Listbox.Root />', () => {
         await act(async () => screen.getByRole('option', { name: 'Apple' }).focus());
         fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'a', ctrlKey: true });
 
-        expect(handleValueChange.mock.calls[0][0]).toEqual(['apple', 'cherry']);
+        expect(handleValueChange.mock.calls[0][0]).toEqual(['apple', 'fruit-3']);
       });
 
       it('finds an item that is not rendered by its label', async () => {
@@ -4217,7 +4201,10 @@ describe('<Listbox.Root />', () => {
         fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'c' });
         await flushMicrotasks();
 
-        expect(handleItemHighlighted.mock.calls.map((call) => call[0])).toContain('cherry');
+        expect(handleItemHighlighted).toHaveBeenLastCalledWith(
+          'fruit-3',
+          expect.objectContaining({ reason: 'keyboard', index: 2 }),
+        );
       });
     });
 
@@ -4543,23 +4530,33 @@ describe('<Listbox.Root />', () => {
       it('takes the typeahead label from `getLabel`, ignoring the `label` prop', async () => {
         const consoleWarnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
+        const items = Listbox.createItems(
+          [
+            { id: 'first', name: 'Apple' },
+            { id: 'second', name: 'Cherry' },
+          ],
+          { getValue: (item) => item.id, getLabel: (item) => item.name },
+        );
+
         try {
-          await render(
-            <Listbox.Root items={names}>
+          const { user } = await render(
+            <Listbox.Root items={items}>
               <Listbox.List>
-                <Listbox.Item value="Item 0">Item 0</Listbox.Item>
-                <Listbox.Item value="Item 1" label="Other">
-                  Item 1
+                <Listbox.Item value="first">First</Listbox.Item>
+                <Listbox.Item value="second" label="Other">
+                  Second
                 </Listbox.Item>
               </Listbox.List>
             </Listbox.Root>,
           );
 
-          await act(async () => screen.getByRole('option', { name: 'Item 0' }).focus());
-          fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'o' });
-          await flushMicrotasks();
+          const first = screen.getByRole('option', { name: 'First' });
+          await act(async () => first.focus());
+          await user.keyboard('o');
+          expect(first).toHaveFocus();
 
-          expect(screen.getByRole('option', { name: 'Item 0' })).toHaveFocus();
+          await user.keyboard('c');
+          expect(screen.getByRole('option', { name: 'Second' })).toHaveFocus();
           expect(consoleWarnSpy).toHaveBeenCalledWith(
             expect.stringContaining('ignores the `disabled` and `label` props'),
           );

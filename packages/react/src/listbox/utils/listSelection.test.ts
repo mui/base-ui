@@ -125,10 +125,12 @@ describe('ListSelection', () => {
     });
 
     it('keeps the default anchor for the next Shift+press', () => {
-      const { selection, getValue } = setup({ multiple: true });
-      selection.press(2, { shiftKey: true }, EVENT);
+      const { selection, getValue } = setup({ multiple: true, value: ['d'] });
+      selection.press(1, { shiftKey: true }, EVENT);
+      expect(getValue()).toEqual(['b', 'c', 'd']);
+
       selection.press(4, { shiftKey: true }, EVENT);
-      expect(getValue()).toEqual(['a', 'b', 'c', 'd', 'e']);
+      expect(getValue()).toEqual(['d', 'e']);
     });
 
     it('does not keep the default anchor of a rejected Shift+press', () => {
@@ -187,7 +189,8 @@ describe('ListSelection', () => {
 
   describe('keyboard commands', () => {
     it('moveTo moves the selection and the anchor', () => {
-      const { selection, getValue, commit } = setup({ multiple: 'opt-in', value: ['a'] });
+      const { selection, getValue, commit } = setup({ multiple: 'opt-in' });
+      selection.press(0, {}, EVENT);
       selection.moveTo(2, EVENT);
       expect(commit).toHaveBeenLastCalledWith(['c'], REASONS.listNavigation, EVENT);
       selection.press(4, { shiftKey: true }, EVENT);

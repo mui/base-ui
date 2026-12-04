@@ -459,18 +459,17 @@ describe('ListFocus', () => {
     });
 
     it('keeps waiting for an item that is not rendered yet', () => {
-      const { list, focus } = setup();
+      const { list, focus, mountItem } = setup();
       focus.moveTo(10, EVENT);
-      const focusSpy = vi.spyOn(HTMLElement.prototype, 'focus');
+      expect(list).toHaveFocus();
+      const focusList = vi.spyOn(list, 'focus');
 
-      try {
-        focus.listFocused(EVENT, false);
+      focus.listFocused(EVENT, false);
+      expect(focusList).not.toHaveBeenCalled();
+      expect(list).toHaveFocus();
 
-        expect(focusSpy).not.toHaveBeenCalled();
-        expect(list).toHaveFocus();
-      } finally {
-        focusSpy.mockRestore();
-      }
+      const item = mountItem(10);
+      expect(item).toHaveFocus();
     });
   });
 });
