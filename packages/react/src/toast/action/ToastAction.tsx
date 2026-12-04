@@ -7,7 +7,7 @@ import { useRenderElement } from '../../internals/useRenderElement';
 import { hasRenderableChildren } from '../utils/isRenderableNode';
 
 /**
- * Performs an action when clicked.
+ * A button that performs an action when clicked.
  * Renders a `<button>` element.
  *
  * Documentation: [Base UI Toast](https://base-ui.com/react/components/toast)

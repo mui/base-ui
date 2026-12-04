@@ -52,8 +52,8 @@ function ToastList() {
 }
 
 const TEXTS = [
-  'Message sent.',
-  'Your profile photo was updated on all your devices.',
-  'Your export is ready. Large exports can take a few minutes to appear in your downloads folder.',
-  'You joined the Design team. You can now view and edit its shared files, and you get a notification when someone mentions you or comments on a file you own.',
+  'Settings saved.',
+  'Your profile photo was updated.',
+  'The report is ready. It includes sales and returns for the last 30 days.',
+  'The import finished with warnings. Some rows had missing dates and were skipped. Review the import log to see which rows were affected before you try again.',
 ];

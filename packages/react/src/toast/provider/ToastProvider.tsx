@@ -93,8 +93,8 @@ export interface ToastProviderProps {
   timeout?: number | undefined;
   /**
    * The maximum number of toasts that can be displayed at once.
-   * When the limit is exceeded, the oldest toasts are marked as `limited` (via the `data-limited`
-   * attribute) rather than removed, so they can be hidden or animated out.
+   * The oldest toasts beyond the limit stay mounted with the `data-limited` attribute,
+   * so hide them or animate them out.
    * @default 3
    */
   limit?: number | undefined;

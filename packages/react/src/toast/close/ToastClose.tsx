@@ -7,7 +7,7 @@ import { useButton } from '../../internals/use-button/useButton';
 import { useRenderElement } from '../../internals/useRenderElement';
 
 /**
- * Closes the toast when clicked.
+ * A button that closes the toast.
  * Renders a `<button>` element.
  *
  * Documentation: [Base UI Toast](https://base-ui.com/react/components/toast)

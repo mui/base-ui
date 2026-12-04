@@ -54,7 +54,8 @@ export interface ToastObject<Data extends object> {
   /**
    * The priority of the toast.
    * - `'low'`: screen readers announce the toast politely.
-   * - `'high'`: screen readers announce the toast urgently, using its `title` and `description` only.
+   * - `'high'`: screen readers announce the toast's `title` and `description` urgently.
+   *   The rest of `<Toast.Root>` is hidden from assistive technology until focus moves into the viewport.
    * @default 'low'
    */
   priority?: 'low' | 'high' | undefined;
@@ -83,11 +84,11 @@ export interface ToastObject<Data extends object> {
    */
   onRemove?: (() => void) | undefined;
   /**
-   * The props for `<Toast.Action>`.
+   * Props for the `<Toast.Action>` button.
    */
   actionProps?: React.ComponentPropsWithoutRef<'button'> | undefined;
   /**
-   * The props for `<Toast.Positioner>` when rendering anchored toasts.
+   * Props for `<Toast.Positioner>` when rendering an anchored toast.
    */
   positionerProps?: ToastManagerPositionerProps | undefined;
   /**

@@ -1,17 +1,15 @@
 /**
- * The position of the toast in the stack, starting at `0` for the frontmost toast.
- * Use it to stack the toasts and to scale or offset the ones behind.
+ * The index of the toast in the list.
  * @type {number}
  */
 export const index = '--toast-index';
 /**
- * The total height of the toasts in front of this one, in pixels.
- * Use it to spread the toasts out while the stack is expanded.
+ * The vertical offset of the toast in the list when expanded, in pixels.
  * @type {number}
  */
 export const offsetY = '--toast-offset-y';
 /**
- * The natural height of the toast, in pixels.
+ * The measured natural height of the toast in pixels.
  * @type {number}
  */
 export const height = '--toast-height';

@@ -1,4 +1,4 @@
 /**
- * Present when the toasts are expanded.
+ * Present when the viewport is expanded.
  */
 export const expanded = 'data-expanded';

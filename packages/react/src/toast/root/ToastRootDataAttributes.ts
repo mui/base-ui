@@ -18,7 +18,7 @@ export const type = 'data-type';
  */
 export const swiping = 'data-swiping';
 /**
- * Indicates the direction the toast was swiped.
+ * Indicates the swipe direction.
  * @type {'up' | 'down' | 'left' | 'right'}
  */
 export const swipeDirection = 'data-swipe-direction';
