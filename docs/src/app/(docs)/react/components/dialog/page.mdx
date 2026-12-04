@@ -12,7 +12,7 @@ import { DemoDialogHero } from './demos/hero';
 
 ## Usage guidelines
 
-- **Dialog doesn't support gestures:** Use [Drawer](/react/components/drawer) when you need gesture support or snap points. A panel that slides in from the edge of the screen and doesn't need gesture support is a positioned Dialog.
+- **Prefer Drawer for gestures**: Dialog doesn't support swipe gestures, snap points, or indent effects, so use [Drawer](/react/components/drawer) when you need them. A panel that slides in from the edge of the screen without them is a positioned Dialog.
 
 ## Anatomy
 
@@ -54,7 +54,7 @@ By default, Dialog is an uncontrolled component that manages its own state.
 </Dialog.Root>
 ```
 
-Use `open` and `onOpenChange` props if you need to access or control the state of the dialog.
+Use the `open` and `onOpenChange` props on `<Dialog.Root>` to control the dialog's state.
 For example, you can control the dialog state in order to open it imperatively from another place in your app.
 
 ```tsx title="Controlled dialog"

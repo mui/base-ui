@@ -1,7 +1,11 @@
 'use client';
+import * as React from 'react';
 import { Drawer } from '@base-ui/react/drawer';
 
 export default function ExampleDrawerNested() {
+  const deviceNameId = React.useId();
+  const notesId = React.useId();
+
   return (
     <Drawer.Root>
       <Drawer.Trigger className="flex h-8 items-center justify-center gap-2 border border-neutral-950 bg-white px-3 text-sm leading-none whitespace-nowrap font-normal text-neutral-950 select-none hover:not-data-disabled:bg-neutral-100 active:not-data-disabled:bg-neutral-200 data-disabled:border-neutral-500 data-disabled:text-neutral-500 disabled:border-neutral-500 disabled:text-neutral-500 dark:border-white dark:bg-neutral-950 dark:text-white dark:hover:not-data-disabled:bg-neutral-800 dark:active:not-data-disabled:bg-neutral-700 dark:data-disabled:border-neutral-400 dark:data-disabled:text-neutral-400 focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-neutral-950 dark:focus-visible:outline-white">
@@ -15,8 +19,7 @@ export default function ExampleDrawerNested() {
             <Drawer.Content className={contentClassName}>
               <Drawer.Title className="mb-1 text-base font-bold text-center">Account</Drawer.Title>
               <Drawer.Description className="mb-6 text-sm text-neutral-600 text-center dark:text-neutral-400">
-                Nested drawers can be styled to stack, while each drawer remains independently focus
-                managed.
+                Manage your profile, security, and signed-in devices.
               </Drawer.Description>
 
               <div className="flex items-center justify-end gap-4">
@@ -58,19 +61,18 @@ export default function ExampleDrawerNested() {
                                             Advanced
                                           </Drawer.Title>
                                           <Drawer.Description className="mb-6 text-sm text-neutral-600 text-center dark:text-neutral-400">
-                                            This drawer is taller to demonstrate variable-height
-                                            stacking.
+                                            Rename this device and keep notes for your next review.
                                           </Drawer.Description>
 
                                           <div className="grid gap-2 mb-4">
                                             <label
                                               className="text-sm font-bold text-neutral-700 dark:text-neutral-300"
-                                              htmlFor="device-name-tw"
+                                              htmlFor={deviceNameId}
                                             >
                                               Device name
                                             </label>
                                             <input
-                                              id="device-name-tw"
+                                              id={deviceNameId}
                                               className="h-8 w-full border border-neutral-950 bg-white px-2 text-sm any-pointer-coarse:text-base font-normal text-neutral-950 dark:border-white dark:bg-neutral-950 dark:text-white focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-neutral-950 dark:focus-visible:outline-white"
                                               defaultValue="Personal laptop"
                                             />
@@ -79,12 +81,12 @@ export default function ExampleDrawerNested() {
                                           <div className="grid gap-2 mb-4">
                                             <label
                                               className="text-sm font-bold text-neutral-700 dark:text-neutral-300"
-                                              htmlFor="notes-tw"
+                                              htmlFor={notesId}
                                             >
                                               Notes
                                             </label>
                                             <textarea
-                                              id="notes-tw"
+                                              id={notesId}
                                               className="min-h-32 w-full resize-y border border-neutral-950 bg-white p-2 text-sm any-pointer-coarse:text-base font-normal text-neutral-950 dark:border-white dark:bg-neutral-950 dark:text-white focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-neutral-950 dark:focus-visible:outline-white"
                                               defaultValue="Rotate recovery codes and revoke older sessions."
                                               rows={3}

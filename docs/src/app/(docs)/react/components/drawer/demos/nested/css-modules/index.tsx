@@ -1,8 +1,12 @@
 'use client';
+import * as React from 'react';
 import { Drawer } from '@base-ui/react/drawer';
 import styles from './index.module.css';
 
 export default function ExampleDrawerNested() {
+  const deviceNameId = React.useId();
+  const notesId = React.useId();
+
   return (
     <Drawer.Root>
       <Drawer.Trigger className={styles.Button}>Open drawer stack</Drawer.Trigger>
@@ -14,8 +18,7 @@ export default function ExampleDrawerNested() {
             <Drawer.Content className={styles.Content}>
               <Drawer.Title className={styles.Title}>Account</Drawer.Title>
               <Drawer.Description className={styles.Description}>
-                Nested drawers can be styled to stack, while each drawer remains independently focus
-                managed.
+                Manage your profile, security, and signed-in devices.
               </Drawer.Description>
 
               <div className={styles.Actions}>
@@ -53,27 +56,26 @@ export default function ExampleDrawerNested() {
                                             Advanced
                                           </Drawer.Title>
                                           <Drawer.Description className={styles.Description}>
-                                            This drawer is taller to demonstrate variable-height
-                                            stacking.
+                                            Rename this device and keep notes for your next review.
                                           </Drawer.Description>
 
                                           <div className={styles.Field}>
-                                            <label className={styles.Label} htmlFor="device-name">
+                                            <label className={styles.Label} htmlFor={deviceNameId}>
                                               Device name
                                             </label>
                                             <input
-                                              id="device-name"
+                                              id={deviceNameId}
                                               className={styles.Input}
                                               defaultValue="Personal laptop"
                                             />
                                           </div>
 
                                           <div className={styles.Field}>
-                                            <label className={styles.Label} htmlFor="notes">
+                                            <label className={styles.Label} htmlFor={notesId}>
                                               Notes
                                             </label>
                                             <textarea
-                                              id="notes"
+                                              id={notesId}
                                               className={styles.Textarea}
                                               defaultValue="Rotate recovery codes and revoke older sessions."
                                               rows={3}

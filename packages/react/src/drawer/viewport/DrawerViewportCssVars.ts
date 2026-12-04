@@ -1,6 +1,7 @@
 /**
  * The software keyboard inset, measured from the bottom edge of the layout viewport.
- * Present only when the drawer is wrapped in `Drawer.VirtualKeyboardProvider`.
+ * Set only inside `<Drawer.VirtualKeyboardProvider>`, and not at all times, so read it with a fallback:
+ * `var(--drawer-keyboard-inset, 0px)`.
  * @type {CSS length}
  */
 export const keyboardInset = '--drawer-keyboard-inset';

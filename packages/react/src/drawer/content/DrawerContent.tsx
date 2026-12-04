@@ -7,6 +7,7 @@ import { DRAWER_CONTENT_ATTRIBUTE } from './drawerContentAttribute';
 
 /**
  * A container for the drawer contents.
+ * Dragging the mouse inside it selects text instead of swiping the drawer.
  * Renders a `<div>` element.
  *
  * Documentation: [Base UI Drawer](https://base-ui.com/react/components/drawer)
