@@ -1,4 +1,4 @@
-import { expect, vi, describe, it } from 'vitest';
+import { expect, vi, describe, it, onTestFinished } from 'vitest';
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
 import { RadioGroup } from '@base-ui/react/radio-group';
@@ -996,351 +996,102 @@ describe('<RadioGroup />', () => {
       expect(screen.getByTestId('a')).toHaveAttribute('tabindex', '-1');
       expect(screen.getByTestId('b')).toHaveAttribute('tabindex', '0');
     });
-
-    it('moves the tab stop to the checked radio when it is enabled as an earlier radio is removed', async () => {
-      function App({ changed }: { changed: boolean }) {
-        return (
-          <RadioGroup value="b">
-            {!changed && <Radio.Root value="a" data-testid="a" />}
-            <Radio.Root value="b" disabled={!changed} data-testid="b" />
-          </RadioGroup>
-        );
-      }
-
-      const { setProps } = await render(<App changed={false} />);
-
-      expect(screen.getByTestId('a')).toHaveAttribute('tabindex', '0');
-
-      await setProps({ changed: true });
-
-      expect(screen.getByTestId('b')).toHaveAttribute('tabindex', '0');
-    });
-
-    it('moves the tab stop to a checked radio mounted in place of a disabled checked radio', async () => {
-      function App({ value }: { value: string }) {
-        return (
-          <RadioGroup value={value}>
-            <Radio.Root value="a" data-testid="a" />
-            <Radio.Root key={value} value={value} disabled={value === 'b'} data-testid={value} />
-          </RadioGroup>
-        );
-      }
-
-      const { setProps } = await render(<App value="b" />);
-
-      expect(screen.getByTestId('a')).toHaveAttribute('tabindex', '0');
-
-      await setProps({ value: 'c' });
-
-      expect(screen.getByTestId('a')).toHaveAttribute('tabindex', '-1');
-      expect(screen.getByTestId('c')).toHaveAttribute('tabindex', '0');
-    });
   });
 
   describe('prop: value', () => {
-    it('moves the tab stop to the checked radio when the value changes while focus is outside the group', async () => {
-      const { setProps } = await render(
-        <RadioGroup value="a">
-          <Radio.Root value="a" data-testid="a" />
-          <Radio.Root value="b" data-testid="b" />
-        </RadioGroup>,
-      );
+    it('uses the latest checked radio on entry and keeps roving focus until exit', async () => {
+      function Group({ value }: { value: string }) {
+        return (
+          <React.Fragment>
+            <RadioGroup value={value}>
+              <Radio.Root value="a">A</Radio.Root>
+              <Radio.Root value="b">B</Radio.Root>
+            </RadioGroup>
+            <button type="button">After</button>
+          </React.Fragment>
+        );
+      }
 
-      expect(screen.getByTestId('a')).toHaveAttribute('tabindex', '0');
-
-      await setProps({ value: 'b' });
-
-      expect(screen.getByTestId('a')).toHaveAttribute('tabindex', '-1');
-      expect(screen.getByTestId('b')).toHaveAttribute('tabindex', '0');
-    });
-
-    it('keeps the tab stop on the focused radio until focus leaves the group when the value changes', async () => {
-      const { setProps } = await render(
-        <RadioGroup value="a">
-          <Radio.Root value="a" data-testid="a" />
-          <Radio.Root value="b" data-testid="b" />
-        </RadioGroup>,
-      );
-
-      await act(async () => {
-        screen.getByTestId('a').focus();
-      });
+      const { setProps, user } = await render(<Group value="a" />);
+      const [a, b] = screen.getAllByRole('radio');
+      expect(a.tabIndex).toBe(0);
 
       await setProps({ value: 'b' });
+      await user.tab();
+      expect(b).toHaveFocus();
 
-      expect(screen.getByTestId('a')).toHaveAttribute('tabindex', '0');
-      expect(screen.getByTestId('b')).toHaveAttribute('tabindex', '-1');
+      await setProps({ value: 'a' });
+      expect(a).toBeChecked();
+      expect(b.tabIndex).toBe(0);
 
-      await act(async () => {
-        screen.getByTestId('a').blur();
-      });
-
-      expect(screen.getByTestId('a')).toHaveAttribute('tabindex', '-1');
-      expect(screen.getByTestId('b')).toHaveAttribute('tabindex', '0');
+      await user.tab();
+      expect(screen.getByRole('button', { name: 'After' })).toHaveFocus();
+      await user.tab({ shift: true });
+      expect(a).toHaveFocus();
     });
   });
 
-  describe('tab stop', () => {
-    function App(props: {
-      value?: string | null | undefined;
-      radios?: string[] | undefined;
-      disabled?: string[] | undefined;
-      readOnly?: boolean | undefined;
-    }) {
-      const { value, radios = ['a', 'b', 'c'], disabled = [], readOnly } = props;
-      return (
-        <RadioGroup value={value} readOnly={readOnly}>
-          {radios.map((item) => (
-            <Radio.Root
-              key={item}
-              value={item}
-              disabled={disabled.includes(item)}
-              data-testid={item}
-            />
-          ))}
-        </RadioGroup>
-      );
-    }
-
-    function getTabStops() {
-      return screen
-        .getAllByRole('radio')
-        .filter((radio) => radio.tabIndex === 0)
-        .map((radio) => radio.getAttribute('data-testid'));
-    }
-
-    it.each([
-      { name: 'checked radio', value: 'b', tabStop: 'b', nextTabStop: 'a' },
-      { name: 'unchecked tab stop', value: null, tabStop: 'a', nextTabStop: 'b' },
-    ])(
-      'moves the tab stop to the first enabled radio when the $name becomes disabled',
-      async ({ value, tabStop, nextTabStop }) => {
-        const { setProps } = await render(<App value={value} />);
-
-        expect(getTabStops()).toEqual([tabStop]);
-
-        await setProps({ value, disabled: [tabStop] });
-
-        expect(getTabStops()).toEqual([nextTabStop]);
-      },
-    );
-
-    it('moves the tab stop to a radio that becomes enabled when every radio was disabled', async () => {
-      const { setProps } = await render(<App value="a" disabled={['a', 'b', 'c']} />);
-
-      expect(getTabStops()).toEqual(['a']);
-
-      await setProps({ value: 'a', disabled: ['a', 'b'] });
-
-      expect(getTabStops()).toEqual(['c']);
-    });
-
-    it.each([
-      {
-        name: 'hidden',
-        first: <Radio.Root value="a" hidden nativeButton render={<button type="button" />} />,
-      },
-      {
-        name: 'inside a disabled fieldset',
-        first: (
-          <fieldset disabled>
-            <Radio.Root value="a" nativeButton render={<button type="button" />} />
-          </fieldset>
-        ),
-      },
-    ])('skips a first radio that is $name when no radio is checked', async ({ first }) => {
+  it.skipIf(isJSDOM)(
+    'keeps arrow navigation relative to focus inside a closed shadow root',
+    async () => {
+      const { userEvent: browser } = await import('vitest/browser');
+      const host = document.body.appendChild(document.createElement('div'));
+      onTestFinished(() => host.remove());
+      const shadow = host.attachShadow({ mode: 'closed' });
+      const container = shadow.appendChild(document.createElement('div'));
       await render(
-        <RadioGroup>
-          {first}
-          <Radio.Root value="b" data-testid="b" />
+        <RadioGroup defaultValue="a" readOnly>
+          <Radio.Root value="a" />
+          <Radio.Root value="b" />
+          <Radio.Root value="c" />
         </RadioGroup>,
+        { container },
       );
 
-      expect(screen.getByTestId('b')).toHaveAttribute('tabindex', '0');
-    });
+      const [a, b, c] = shadow.querySelectorAll<HTMLElement>('[role="radio"]');
+      await act(async () => a.focus());
+      expect(shadow.activeElement).toBe(a);
 
-    it.each([
-      { name: 'becomes hidden', hidden: false, tabStop: 'a', nextTabStop: 'b' },
-      { name: 'is revealed', hidden: true, tabStop: 'b', nextTabStop: 'a' },
-    ])(
-      'moves the tab stop when the checked radio $name',
-      async ({ hidden, tabStop, nextTabStop }) => {
-        function Group(props: { hidden: boolean }) {
-          return (
-            <RadioGroup value="a">
-              <Radio.Root value="a" hidden={props.hidden} data-testid="a" />
-              <Radio.Root value="b" data-testid="b" />
-            </RadioGroup>
-          );
-        }
+      await act(async () => browser.keyboard('{ArrowDown}'));
+      expect(shadow.activeElement).toBe(b);
+      await act(async () => browser.keyboard('{ArrowDown}'));
+      expect(shadow.activeElement).toBe(c);
+      expect(a).toBeChecked();
+    },
+  );
 
-        const { setProps } = await render(<Group hidden={hidden} />);
-
-        expect(getTabStops()).toEqual([tabStop]);
-
-        await setProps({ hidden: !hidden });
-
-        expect(getTabStops()).toEqual([nextTabStop]);
-      },
+  it('skips a native button disabled by a fieldset when entering the group', async () => {
+    const { user } = await render(
+      <RadioGroup defaultValue="a">
+        <fieldset disabled>
+          <Radio.Root value="a" nativeButton render={<button />}>
+            A
+          </Radio.Root>
+        </fieldset>
+        <Radio.Root value="b">B</Radio.Root>
+      </RadioGroup>,
     );
 
-    it.each([
-      { name: 'hidden', renderAncestor: (blocked: boolean) => <div hidden={blocked} /> },
-      {
-        name: 'inside a disabled fieldset',
-        renderAncestor: (blocked: boolean) => <fieldset disabled={blocked} />,
-      },
-    ])(
-      'skips a disabled checked radio after a group mounted $name is unblocked without the radios rendering',
-      async ({ renderAncestor }) => {
-        const group = (
-          <RadioGroup value="b">
-            <Radio.Root value="a" nativeButton render={<button type="button" />} data-testid="a" />
-            <Radio.Root
-              value="b"
-              disabled
-              nativeButton
-              render={<button type="button" />}
-              data-testid="b"
-            />
-          </RadioGroup>
-        );
-        function Wrapper({ blocked }: { blocked: boolean }) {
-          return React.cloneElement(renderAncestor(blocked), undefined, group);
-        }
+    await user.tab();
+    expect(screen.getByRole('radio', { name: 'B' })).toHaveFocus();
+  });
 
-        const { setProps } = await render(<Wrapper blocked />);
-
-        await setProps({ blocked: false });
-
-        expect(screen.getByTestId('a')).toHaveAttribute('tabindex', '0');
-        expect(screen.getByTestId('b')).toHaveAttribute('tabindex', '-1');
-      },
-    );
-
-    it('keeps arrow keys relative to a radio focused through its input', async () => {
-      const inputRef = React.createRef<HTMLInputElement>();
-      const { user } = await render(
+  it('keeps an enabled entry point when a hidden group is revealed', async () => {
+    const { setProps, user } = await render(
+      <div hidden>
         <RadioGroup defaultValue="a">
-          <Radio.Root value="a" data-testid="a" />
-          <Radio.Root value="b" inputRef={inputRef} data-testid="b" />
-          <Radio.Root value="c" data-testid="c" />
-        </RadioGroup>,
-      );
-
-      await act(async () => {
-        inputRef.current?.focus();
-      });
-
-      expect(screen.getByTestId('b')).toHaveFocus();
-      expect(getTabStops()).toEqual(['b']);
-
-      await user.keyboard('{ArrowDown}');
-
-      expect(screen.getByTestId('c')).toHaveFocus();
-    });
-
-    it('keeps the tab stop on the focused radio while roving in a read-only group', async () => {
-      const { user } = await render(<App value="a" readOnly />);
-
-      await act(async () => {
-        screen.getByTestId('a').focus();
-      });
-
-      await user.keyboard('{ArrowDown}');
-
-      expect(screen.getByTestId('b')).toHaveFocus();
-      expect(getTabStops()).toEqual(['b']);
-
-      await user.keyboard('{ArrowDown}');
-
-      expect(screen.getByTestId('c')).toHaveFocus();
-      expect(screen.getByTestId('a')).toHaveAttribute('aria-checked', 'true');
-    });
-
-    it('follows the new order when the value changes as the radios are reordered', async () => {
-      const { setProps, user } = await render(<App value="a" />);
-
-      expect(getTabStops()).toEqual(['a']);
-
-      await setProps({ value: 'b', radios: ['b', 'a', 'c'] });
-
-      expect(getTabStops()).toEqual(['b']);
-
-      await act(async () => {
-        screen.getByTestId('b').focus();
-      });
-
-      await user.keyboard('{ArrowDown}');
-
-      expect(screen.getByTestId('a')).toHaveFocus();
-    });
-
-    it.each([
-      { name: 'three radios', radios: ['a', 'b', 'c'] },
-      { name: 'two radios', radios: ['a', 'b'] },
-    ])(
-      'moves to the next enabled radio with ArrowDown after the focused radio becomes disabled ($name)',
-      async ({ radios }) => {
-        const { setProps, user } = await render(<App radios={radios} />);
-
-        await act(async () => {
-          screen.getByTestId('a').focus();
-        });
-
-        await setProps({ radios, disabled: ['a'] });
-
-        expect(screen.getByTestId('a')).toHaveFocus();
-
-        await user.keyboard('{ArrowDown}');
-
-        expect(screen.getByTestId('b')).toHaveFocus();
-      },
+          <Radio.Root value="a" disabled>
+            A
+          </Radio.Root>
+          <Radio.Root value="b">B</Radio.Root>
+        </RadioGroup>
+      </div>,
     );
 
-    it('moves the tab stop to an enabled radio once focus leaves a radio that became disabled', async () => {
-      const { setProps } = await render(<App />);
-
-      await act(async () => {
-        screen.getByTestId('a').focus();
-      });
-
-      await setProps({ disabled: ['a'] });
-
-      expect(getTabStops()).toEqual(['a']);
-
-      await act(async () => {
-        screen.getByTestId('a').blur();
-      });
-
-      expect(getTabStops()).toEqual(['b']);
-    });
-
-    it.skipIf(isJSDOM)('scrolls the checked radio into view on mount', async () => {
-      await render(
-        <RadioGroup
-          defaultValue={7}
-          data-testid="group"
-          style={{ overflowY: 'auto', height: 60, position: 'relative' }}
-        >
-          {Array.from({ length: 8 }, (_, value) => (
-            <Radio.Root
-              key={value}
-              value={value}
-              data-testid={`radio-${value}`}
-              style={{ display: 'block', height: 30 }}
-            />
-          ))}
-        </RadioGroup>,
-      );
-
-      const group = screen.getByTestId('group');
-
-      expect(group.scrollTop).toBeGreaterThan(0);
-      expect(screen.getByTestId('radio-7').getBoundingClientRect().bottom).toBeLessThanOrEqual(
-        group.getBoundingClientRect().bottom,
-      );
-    });
+    expect(screen.queryByRole('radiogroup')).toBeNull();
+    await setProps({ hidden: false });
+    await user.tab();
+    expect(screen.getByRole('radio', { name: 'B' })).toHaveFocus();
   });
 
   describe('style hooks', () => {

@@ -234,6 +234,8 @@ export const RadioRoot = React.forwardRef(function RadioRoot<Value>(
 
   const isRadioGroup = groupContext !== undefined;
 
+  const unavailable = disabled || Boolean(elementProps.hidden);
+  const itemMetadata = React.useMemo(() => ({ checked, unavailable }), [checked, unavailable]);
   const refs = [forwardedRef, radioRef, buttonRef];
   const props = [
     rootProps,
@@ -261,9 +263,7 @@ export const RadioRoot = React.forwardRef(function RadioRoot<Value>(
           render={render}
           className={className}
           style={style}
-          // Republishes the list when `disabled` or `hidden` changes, so the group resolves its tab
-          // stop again.
-          metadata={(disabled ? 1 : 0) + (elementProps.hidden ? 2 : 0)}
+          metadata={itemMetadata}
           state={state}
           refs={refs}
           props={props}
