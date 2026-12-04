@@ -25,3 +25,7 @@ const triggerWithInvalidPayload = (
   // @ts-expect-error The handle requires a number payload, not a string.
   <Popover.Trigger handle={numberPayloadHandle} payload={'invalid'} />
 );
+
+() => numberPayloadHandle.open('id');
+// @ts-expect-error Anchored popovers require a non-null trigger id.
+() => numberPayloadHandle.open(null);

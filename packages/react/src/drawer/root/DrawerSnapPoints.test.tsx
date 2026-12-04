@@ -94,6 +94,17 @@ describe('Drawer snap point composition', () => {
     }
   });
 
+  it('compares a height only with the later snap points that were kept', async () => {
+    await render(<SnapPointsCase snapPoints={[102, '101px', '100px']} />);
+
+    await waitFor(() => {
+      expect(readProbe().resolvedSnapPoints).toEqual([
+        { value: 102, height: 102, offset: 198 },
+        { value: '100px', height: 100, offset: 200 },
+      ]);
+    });
+  });
+
   it('uses fractional and pixel snap points and resolves null or invalid active values as closed', async () => {
     const { setProps } = await render(
       <SnapPointsCase snapPoints={[0.5, 200, '2rem']} snapPoint={200} />,
