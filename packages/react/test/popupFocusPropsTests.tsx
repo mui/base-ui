@@ -224,6 +224,21 @@ export function popupFocusPropsTests(config: PopupFocusPropsTestsConfig) {
   }
 
   describe('prop: finalFocus', () => {
+    it('ignores held Enter repeats after focus returns to an explicit target', async () => {
+      const { user } = await render(<Test popupProps={{ finalFocus: ({ outside }) => outside }} />);
+      await user.click(getTrigger());
+      const close = await findClickableClose();
+      await act(async () => close.focus());
+      expect(close).toHaveFocus();
+      await user.keyboard('{Enter>}');
+
+      const target = screen.getByTestId('outside-target');
+      await waitFor(() => expect(target).toHaveFocus());
+      expect(fireEvent.keyDown(target, { key: 'Enter', repeat: true })).toBe(false);
+      await user.keyboard('{/Enter}');
+      expect(fireEvent.keyDown(target, { key: 'Enter' })).toBe(true);
+    });
+
     it('focuses the trigger by default', async () => {
       const { user } = await render(<Test />);
 

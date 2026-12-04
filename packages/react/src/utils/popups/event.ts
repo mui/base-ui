@@ -1,8 +1,37 @@
+import { contains, getTarget } from '@base-ui/utils/shadowDom';
 import { platform } from '@base-ui/utils/platform';
 
 export function stopEvent(event: Event | React.SyntheticEvent) {
   event.preventDefault();
   event.stopPropagation();
+}
+
+// Enter activates on keydown, and Space can activate on keydown or keyup. Only the element
+// where the press started should act on its repeats or release.
+export function createPopupKeyHandler(element: Element | null) {
+  const origins: Record<string, EventTarget | null | undefined> = {};
+
+  return (event: KeyboardEvent) => {
+    const { key } = event;
+    if (key !== 'Enter' && key !== ' ') {
+      return;
+    }
+
+    const target = getTarget(event);
+    const released = event.type === 'keyup';
+    if (!released && !event.repeat) {
+      origins[key] = target;
+    } else if (
+      origins[key] !== target &&
+      (event.repeat || key === ' ') &&
+      contains(element, target as Element | null)
+    ) {
+      stopEvent(event);
+    }
+    if (released) {
+      origins[key] = null;
+    }
+  };
 }
 
 export function isReactEvent(event: any): event is React.SyntheticEvent {

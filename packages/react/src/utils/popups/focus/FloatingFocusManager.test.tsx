@@ -2469,6 +2469,37 @@ describe('FloatingFocusManager', () => {
       },
     );
 
+    test('ignores Enter repeats after focus moves within a shadow root', async () => {
+      render(<App />);
+      fireEvent.click(screen.getByTestId('reference'));
+      await flushMicrotasks();
+
+      const host = document.createElement('div');
+      screen.getByTestId('floating').appendChild(host);
+      const root = host.attachShadow({ mode: 'open' });
+      const first = root.appendChild(document.createElement('button'));
+      const second = root.appendChild(document.createElement('button'));
+
+      function press(button: HTMLElement, repeat = false) {
+        return button.dispatchEvent(
+          new KeyboardEvent('keydown', {
+            key: 'Enter',
+            repeat,
+            bubbles: true,
+            composed: true,
+            cancelable: true,
+          }),
+        );
+      }
+
+      await act(async () => first.focus());
+      expect(press(first)).toBe(true);
+      expect(press(first, true)).toBe(true);
+      await act(async () => second.focus());
+      expect(root.activeElement).toBe(second);
+      expect(press(second, true)).toBe(false);
+    });
+
     test('keeps a held key repeating after another key is pressed', async () => {
       render(<HeldKeyApp onAction={() => {}} />);
 

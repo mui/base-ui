@@ -6,7 +6,7 @@ import { EMPTY_OBJECT } from '@base-ui/utils/empty';
 import { getTarget } from '@base-ui/utils/shadowDom';
 import type { ElementProps, PopupInteractionStore } from '../types';
 import { isTypeableElement } from '../element';
-import { isMouseLikePointerType, isVirtualPointerEvent } from '../event';
+import { createPopupKeyHandler, isMouseLikePointerType, isVirtualPointerEvent } from '../event';
 import { createChangeEventDetails } from '../../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../../internals/reasons';
 
@@ -71,7 +71,7 @@ export function useClick(store: PopupInteractionStore, props: UseClickProps = {}
   const storeContext = store.context;
 
   const pointerTypeRef = React.useRef<'mouse' | 'pen' | 'touch' | 'virtual'>(undefined);
-  const pressedKeyRef = React.useRef<string | null>(null);
+  const keyHandlerRef = React.useRef<((event: KeyboardEvent) => void) | undefined>(undefined);
   const frame = useAnimationFrame();
   const touchOpenTimeout = useTimeout();
 
@@ -123,6 +123,11 @@ export function useClick(store: PopupInteractionStore, props: UseClickProps = {}
 
       // Otherwise, a repeated click toggles the popup closed.
       return false;
+    }
+
+    function handleKeyCapture(event: React.KeyboardEvent) {
+      keyHandlerRef.current ??= createPopupKeyHandler(event.currentTarget);
+      keyHandlerRef.current(event.nativeEvent);
     }
 
     return {
@@ -223,21 +228,13 @@ export function useClick(store: PopupInteractionStore, props: UseClickProps = {}
           pointerType,
         );
       },
-      onKeyDown(event) {
+      onKeyDown() {
         pointerTypeRef.current = undefined;
-        // A held key auto-repeats into whatever has focus. Ignore Enter/Space repeats of a key
-        // that went down before the trigger was focused, e.g. when a held Enter committed a popup
-        // item and focus returned here.
-        if (event.key === 'Enter' || event.key === ' ') {
-          if (!event.repeat) {
-            pressedKeyRef.current = event.key;
-          } else if (event.key !== pressedKeyRef.current) {
-            event.preventDefault();
-          }
-        }
       },
+      onKeyDownCapture: handleKeyCapture,
+      onKeyUpCapture: handleKeyCapture,
       onFocus() {
-        pressedKeyRef.current = null;
+        keyHandlerRef.current = undefined;
       },
     };
   }, [
