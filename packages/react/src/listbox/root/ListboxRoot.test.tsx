@@ -1775,63 +1775,6 @@ describe('<Listbox.Root />', () => {
     });
   });
 
-  describe('ARIA attributes', () => {
-    it.each([
-      { name: 'multiple', multiple: true },
-      { name: 'opt-in mode', multiple: 'opt-in' as const },
-    ])('should set aria-multiselectable with $name', async ({ multiple }) => {
-      await render(
-        <Listbox.Root multiple={multiple}>
-          <Listbox.List>
-            <Listbox.Item value="a">a</Listbox.Item>
-          </Listbox.List>
-        </Listbox.Root>,
-      );
-
-      expect(screen.getByRole('listbox')).toHaveAttribute('aria-multiselectable', 'true');
-    });
-
-    it('does not set aria-multiselectable or aria-disabled on an enabled single-selection list', async () => {
-      await render(
-        <Listbox.Root>
-          <Listbox.List>
-            <Listbox.Item value="a">a</Listbox.Item>
-          </Listbox.List>
-        </Listbox.Root>,
-      );
-
-      const list = screen.getByRole('listbox');
-      expect(list).not.toHaveAttribute('aria-multiselectable');
-      expect(list).not.toHaveAttribute('aria-disabled');
-    });
-
-    it('should set aria-selected on selected items', async () => {
-      await render(
-        <Listbox.Root defaultValue="a">
-          <Listbox.List>
-            <Listbox.Item value="a">a</Listbox.Item>
-            <Listbox.Item value="b">b</Listbox.Item>
-          </Listbox.List>
-        </Listbox.Root>,
-      );
-
-      expect(screen.getByRole('option', { name: 'a' })).toHaveAttribute('aria-selected', 'true');
-      expect(screen.getByRole('option', { name: 'b' })).toHaveAttribute('aria-selected', 'false');
-    });
-
-    it('should set aria-orientation', async () => {
-      await render(
-        <Listbox.Root orientation="horizontal">
-          <Listbox.List>
-            <Listbox.Item value="a">a</Listbox.Item>
-          </Listbox.List>
-        </Listbox.Root>,
-      );
-
-      expect(screen.getByRole('listbox')).toHaveAttribute('aria-orientation', 'horizontal');
-    });
-  });
-
   describe('keyboard navigation', () => {
     it.each([
       { name: 'ArrowDown', init: { key: 'ArrowDown' }, prevented: true },
@@ -2954,6 +2897,9 @@ describe('<Listbox.Root />', () => {
         },
       );
 
+      // A list handler that prevents skips the list's whole key handler (mergeProps), so this
+      // fails if the list merges its own handler before the user's. The item handler test above
+      // is the one that reaches the `prevented` check before typeahead.
       it.each([
         { name: 'does not match', prevent: true, focused: 'Apple' },
         { name: 'matches', prevent: false, focused: 'Banana' },

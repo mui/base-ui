@@ -13,13 +13,39 @@ describe('<Listbox.Item /> on macOS', () => {
   const { render } = createRenderer();
 
   it.each([
-    { name: 'a space', key: ' ' },
-    { name: 'a non-breaking space', key: ' ' },
-  ])('toggles the focused item on Option+Space reported as $name', async ({ key }) => {
+    {
+      name: 'toggles the focused item on Option+Space reported as a space with opt-in selection',
+      multiple: 'opt-in' as const,
+      key: ' ',
+      expected: [['a', 'b']],
+    },
+    {
+      name: 'toggles the focused item on Option+Space reported as a non-breaking space with opt-in selection',
+      multiple: 'opt-in' as const,
+      key: ' ',
+      expected: [['a', 'b']],
+    },
+    {
+      name: 'toggles the focused item on Option+Space with multiple selection',
+      multiple: true as const,
+      key: ' ',
+      expected: [['a', 'b']],
+    },
+    {
+      name: 'does nothing on Option+Space with single selection',
+      multiple: false as const,
+      key: ' ',
+      expected: [],
+    },
+  ])('$name', async ({ multiple, key, expected }) => {
     const handleValueChange = vi.fn();
 
     await render(
-      <Listbox.Root multiple="opt-in" defaultValue={['a']} onValueChange={handleValueChange}>
+      <Listbox.Root
+        multiple={multiple}
+        defaultValue={multiple ? ['a'] : 'a'}
+        onValueChange={handleValueChange}
+      >
         <Listbox.List>
           <Listbox.Item value="a">a</Listbox.Item>
           <Listbox.Item value="b">b</Listbox.Item>
@@ -34,8 +60,7 @@ describe('<Listbox.Item /> on macOS', () => {
     fireEvent.keyUp(itemB, { key, code: 'Space', altKey: true });
     await flushMicrotasks();
 
-    expect(handleValueChange).toHaveBeenCalledTimes(1);
-    expect(handleValueChange.mock.calls[0][0]).toEqual(['a', 'b']);
+    expect(handleValueChange.mock.calls.map((call) => call[0])).toEqual(expected);
   });
 
   it('toggles the item once while Option+Space is held', async () => {
@@ -89,34 +114,6 @@ describe('<Listbox.Item /> on macOS', () => {
     fireEvent.click(option('d'), { shiftKey: true });
 
     expect(handleValueChange.mock.lastCall?.[0]).toEqual(['c', 'd']);
-  });
-
-  it.each([
-    { name: 'toggles the item with multiple', multiple: true as const, expected: ['a', 'b'] },
-    { name: 'does nothing with single selection', multiple: false as const, expected: undefined },
-  ])('Option+Space $name', async ({ multiple, expected }) => {
-    const handleValueChange = vi.fn();
-
-    await render(
-      <Listbox.Root
-        multiple={multiple}
-        defaultValue={multiple ? ['a'] : 'a'}
-        onValueChange={handleValueChange}
-      >
-        <Listbox.List>
-          <Listbox.Item value="a">a</Listbox.Item>
-          <Listbox.Item value="b">b</Listbox.Item>
-        </Listbox.List>
-      </Listbox.Root>,
-    );
-
-    const itemB = screen.getByRole('option', { name: 'b' });
-    await act(async () => itemB.focus());
-    fireEvent.keyDown(itemB, { key: '\u00a0', code: 'Space', altKey: true });
-    fireEvent.keyUp(itemB, { key: '\u00a0', code: 'Space', altKey: true });
-    await flushMicrotasks();
-
-    expect(handleValueChange.mock.lastCall?.[0]).toEqual(expected);
   });
 
   it('moves focus without changing the selection on Option+arrow keys, then toggles with Option+Space', async () => {

@@ -52,7 +52,7 @@ describe('<Listbox.Label />', () => {
     expect(screen.getByRole('listbox')).not.toHaveAttribute('aria-labelledby');
   });
 
-  it('keeps the label linked when the list has its own id', async () => {
+  it('labels and focuses a list that has its own id', async () => {
     await render(
       <Listbox.Root>
         <Listbox.Label>Artists</Listbox.Label>
@@ -102,6 +102,5 @@ describe('<Listbox.Label />', () => {
 
     expect(screen.getByRole('textbox')).toHaveAccessibleName('Name');
     expect(screen.getByRole('listbox')).toHaveAccessibleName('Fonts');
-    expect(screen.getByText('Fonts').id).not.toBe(screen.getByText('Name').id);
   });
 });

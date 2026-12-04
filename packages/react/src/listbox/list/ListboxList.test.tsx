@@ -15,6 +15,57 @@ describe('<Listbox.List />', () => {
     },
   }));
 
+  describe('ARIA attributes', () => {
+    it.each([
+      { name: 'multiple selection', multiple: true, expected: 'true' },
+      { name: 'opt-in selection', multiple: 'opt-in' as const, expected: 'true' },
+      { name: 'single selection', multiple: false, expected: null },
+    ])('sets aria-multiselectable to $expected with $name', async ({ multiple, expected }) => {
+      await render(
+        <Listbox.Root multiple={multiple}>
+          <Listbox.List>
+            <Listbox.Item value="a">a</Listbox.Item>
+          </Listbox.List>
+        </Listbox.Root>,
+      );
+
+      expect(screen.getByRole('listbox').getAttribute('aria-multiselectable')).toBe(expected);
+    });
+
+    it.each([
+      { name: 'enabled', disabled: false, expected: null },
+      { name: 'disabled', disabled: true, expected: 'true' },
+    ])(
+      'sets aria-disabled to $expected when the listbox is $name',
+      async ({ disabled, expected }) => {
+        await render(
+          <Listbox.Root disabled={disabled}>
+            <Listbox.List>
+              <Listbox.Item value="a">a</Listbox.Item>
+            </Listbox.List>
+          </Listbox.Root>,
+        );
+
+        expect(screen.getByRole('listbox').getAttribute('aria-disabled')).toBe(expected);
+      },
+    );
+
+    it.each([
+      { name: 'vertical by default', orientation: undefined, expected: 'vertical' },
+      { name: 'horizontal', orientation: 'horizontal' as const, expected: 'horizontal' },
+    ])('sets aria-orientation to $name', async ({ orientation, expected }) => {
+      await render(
+        <Listbox.Root orientation={orientation}>
+          <Listbox.List>
+            <Listbox.Item value="a">a</Listbox.Item>
+          </Listbox.List>
+        </Listbox.Root>,
+      );
+
+      expect(screen.getByRole('listbox')).toHaveAttribute('aria-orientation', expected);
+    });
+  });
+
   describe('prop: children', () => {
     it('renders each of the root items with a function child', async () => {
       await render(

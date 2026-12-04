@@ -52,10 +52,12 @@ describe('<Listbox.ItemIndicator />', () => {
     expect(screen.getByTestId('indicator-b')).toHaveAttribute('data-selected');
   });
 
-  it('prop: keepMounted keeps the indicator of unselected items in the DOM', async () => {
-    await render(<TestListbox keepMounted />);
+  describe('prop: keepMounted', () => {
+    it('keeps the indicator of unselected items in the DOM', async () => {
+      await render(<TestListbox keepMounted />);
 
-    expect(screen.getByTestId('indicator-a')).toHaveAttribute('data-selected');
-    expect(screen.getByTestId('indicator-b')).not.toHaveAttribute('data-selected');
+      expect(screen.getByTestId('indicator-a')).toHaveAttribute('data-selected');
+      expect(screen.getByTestId('indicator-b')).not.toHaveAttribute('data-selected');
+    });
   });
 });

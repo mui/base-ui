@@ -18,6 +18,20 @@ describe('<Listbox.Item />', () => {
     },
   }));
 
+  it('sets aria-selected to true on selected items and false on the others', async () => {
+    await render(
+      <Listbox.Root defaultValue="a">
+        <Listbox.List>
+          <Listbox.Item value="a">a</Listbox.Item>
+          <Listbox.Item value="b">b</Listbox.Item>
+        </Listbox.List>
+      </Listbox.Root>,
+    );
+
+    expect(screen.getByRole('option', { name: 'a' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('option', { name: 'b' })).toHaveAttribute('aria-selected', 'false');
+  });
+
   it('leaves a portaled action to its button and still handles clicks on item descendants', async () => {
     const handleSave = vi.fn();
     const handleValueChange = vi.fn();
