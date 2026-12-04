@@ -218,42 +218,25 @@ import { DemoListboxVirtualized } from './demos/virtualized';
 
 ## Keyboard interactions
 
-In every selection mode:
+<KeyboardTable>
 
-- Arrow keys move focus to the next or previous item. Focus stops at the first and last items. With `orientation="horizontal"`, use the left and right arrow keys.
-- <kbd>Home</kbd> and <kbd>End</kbd> move focus to the first and last items.
-- Typing characters moves focus to the next item whose label starts with them.
-- <kbd>Space</kbd> or <kbd>Enter</kbd> selects the focused item.
-- <kbd>Tab</kbd> moves focus into the listbox, to the first selected item, or the first item that
-  isn't disabled when nothing is selected, and out of it.
+| Key                                                                                                              | Description                                                                                               |
+| :--------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------- |
+| <kbd>↓</kbd> <kbd>↑</kbd>                                                                                        | Moves focus to the next or previous item. With `orientation="horizontal"`, use <kbd>→</kbd> <kbd>←</kbd>. |
+| <kbd>Home</kbd> <kbd>End</kbd>                                                                                   | Moves focus to the first or last item.                                                                    |
+| Characters                                                                                                       | Moves focus to the next item that starts with the typed characters.                                       |
+| <kbd>Space</kbd> <kbd>Enter</kbd>                                                                                | Selects the focused item. With `multiple`, toggles it.                                                    |
+| <kbd>Tab</kbd>                                                                                                   | Moves focus into the listbox, to the selected item or the first item.                                     |
+| <kbd>Shift</kbd>+<kbd>↓</kbd> <kbd>↑</kbd>                                                                       | With `multiple`, selects a range.                                                                         |
+| <kbd>Shift</kbd>+<kbd>Space</kbd>                                                                                | With `multiple`, selects a range up to the focused item.                                                  |
+| <kbd platform="windows">Ctrl</kbd> <kbd platform="mac">Cmd</kbd>+<kbd>Shift</kbd>+<kbd>Home</kbd> <kbd>End</kbd> | With `multiple`, selects up to the first or last item.                                                    |
+| <kbd platform="windows">Ctrl</kbd> <kbd platform="mac">Cmd</kbd>+<kbd>A</kbd>                                    | With `multiple`, selects every item.                                                                      |
+| <kbd platform="windows">Ctrl</kbd> <kbd platform="mac">Option</kbd>+<kbd>↓</kbd> <kbd>↑</kbd>                    | With `multiple="opt-in"`, moves focus without changing the selection.                                     |
+| <kbd platform="windows">Ctrl</kbd> <kbd platform="mac">Option</kbd>+<kbd>Space</kbd>                             | With `multiple="opt-in"`, toggles the focused item.                                                       |
 
-With `multiple`, <kbd>Space</kbd> or <kbd>Enter</kbd> adds or removes the focused item.
+</KeyboardTable>
 
-With `multiple="opt-in"`, the selection follows focus:
-
-- Arrow keys, <kbd>Home</kbd>, <kbd>End</kbd> and typing move the selection to the item they move focus to. Disabled items can receive focus, and the selection stays where it was while focus is on one.
-- <kbd>Space</kbd> or <kbd>Enter</kbd> makes the focused item the only selected item.
-- <kbd>Ctrl</kbd>+arrow keys (<kbd>Option</kbd>+arrow keys on macOS) move focus without changing the
-  selection.
-- <kbd>Ctrl</kbd>+<kbd>Space</kbd> (<kbd>Option</kbd>+<kbd>Space</kbd> on macOS) adds or removes the
-  focused item.
-
-In both multiple modes:
-
-- <kbd>Shift</kbd>+arrow keys replace the selection with a range that starts at the focused item.
-  Right after a <kbd>Shift</kbd>+press or another <kbd>Shift</kbd>+arrow key, they grow or shrink
-  that range instead.
-- <kbd>Shift</kbd>+<kbd>Space</kbd> replaces the selection with the range from the anchor to the
-  focused item. The anchor is the last item pressed or selected without <kbd>Shift</kbd>, or the
-  start of the last <kbd>Shift</kbd>+arrow range.
-- <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Home</kbd> or <kbd>End</kbd> (<kbd>Cmd</kbd> instead of
-  <kbd>Ctrl</kbd> on macOS) adds the items from the focused item to the first or last item to the
-  selection.
-- <kbd>Ctrl</kbd>+<kbd>A</kbd> (<kbd>Cmd</kbd>+<kbd>A</kbd> on macOS) selects every item.
-
-None of these change a disabled item: a selected one stays selected, and the others are skipped.
-
-The listbox doesn't handle <kbd>Esc</kbd>, so a popup or dialog around it can close.
+With `multiple="opt-in"`, moving focus also moves the selection. Disabled items are skipped by selection.
 
 ## API reference
 

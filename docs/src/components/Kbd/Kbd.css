@@ -38,6 +38,14 @@
       0 0 0 round(0.05em, 1px) var(--gray-c3),
       0 round(0.08em, 1px) round(0.17em, 1px) var(--gray-c3);
 
+    & .KbdIcon {
+      flex-shrink: 0;
+      width: 0.85em;
+      height: 0.85em;
+      margin-inline-end: 0.35em;
+      opacity: 0.75;
+    }
+
     @media (prefers-color-scheme: dark) {
       text-shadow: #fff8 0 0 1px;
       background-color: var(--color-content);

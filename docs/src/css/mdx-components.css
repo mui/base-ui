@@ -94,6 +94,64 @@
     margin-block: 1.25rem;
   }
 
+  /* Keyboard interactions tables: a column of keys and a column of descriptions */
+  .MdKeyboardTable {
+    container-type: inline-size;
+
+    & .MdTable {
+      white-space: normal;
+    }
+
+    & .TableRootTable {
+      table-layout: auto;
+    }
+
+    & .TableCellInner {
+      display: block;
+      min-height: 0;
+      padding-block: 0.75rem;
+    }
+
+    /* Keep key caps within the text line, so single-line rows stay vertically centered */
+    & tr > :first-child .Kbd {
+      vertical-align: top;
+    }
+
+    & tr > :first-child {
+      white-space: nowrap;
+    }
+
+    /* Stack each row when the table is too narrow for both columns: keys above their description */
+    @container (width < 40rem) {
+      & thead {
+        display: none;
+      }
+
+      & tr,
+      & td,
+      & th {
+        display: block;
+      }
+
+      & tr > :first-child {
+        white-space: normal;
+        border-bottom: none;
+      }
+
+      & tr > :first-child .TableCellInner {
+        min-height: 0;
+        padding-top: 0.75rem;
+        padding-bottom: 0.25rem;
+      }
+
+      & tr > :last-child .TableCellInner {
+        min-height: 0;
+        padding-top: 0.25rem;
+        padding-bottom: 0.75rem;
+      }
+    }
+  }
+
   .MdReferenceBlock {
     margin-top: 1.25rem;
     margin-bottom: 1.5rem;
