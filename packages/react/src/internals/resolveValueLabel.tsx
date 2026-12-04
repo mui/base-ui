@@ -36,25 +36,10 @@ export function flattenLeafItems<Item>(
     : (items as readonly Item[]);
 }
 
-function findLabeledItem(
-  items: ItemArray,
-  predicate: (item: LabeledItem) => boolean,
-): LabeledItem | undefined {
-  if (isGroupedItems(items)) {
-    for (const group of items) {
-      const item = group.items.find(predicate);
-      if (item !== undefined) {
-        return item;
-      }
-    }
-    return undefined;
-  }
-
-  return items.find(predicate);
-}
-
-function isLabeledNullItem(item: LabeledItem) {
-  return item != null && item.value == null && item.label != null;
+function someLabeledItem(items: ItemArray, predicate: (item: LabeledItem) => boolean): boolean {
+  return isGroupedItems(items)
+    ? items.some((group) => group.items.some(predicate))
+    : items.some(predicate);
 }
 
 /**
@@ -65,7 +50,7 @@ export function hasNullItemLabel(items: ItemsInput): boolean {
     return items != null && 'null' in items;
   }
 
-  return findLabeledItem(items, isLabeledNullItem) != null;
+  return someLabeledItem(items, (item) => item != null && item.value == null && item.label != null);
 }
 
 export function stringifyAsLabel(item: any, itemToStringLabel?: (item: any) => string) {
@@ -112,13 +97,19 @@ export function resolveSelectedLabel(
   if (Array.isArray(items)) {
     if (!isObjectValue || 'value' in value) {
       const itemValue = isObjectValue ? value.value : value;
-      label = findLabeledItem(items, (item) => item != null && item.value === itemValue)?.label;
+      someLabeledItem(items, (item) => {
+        if (item != null && item.value === itemValue) {
+          label = item.label;
+          return true;
+        }
+        return false;
+      });
     }
   } else if (items && Object.hasOwn(items, value)) {
     label = (items as ItemRecord)[value];
   }
 
-  return label ?? stringifyAsLabel(value, itemToStringLabel);
+  return label ?? stringifyAsLabel(value);
 }
 
 export function resolveMultipleLabels(
@@ -126,15 +117,16 @@ export function resolveMultipleLabels(
   items: ItemsInput,
   itemToStringLabel?: (item: any) => string,
 ): React.ReactNode {
-  return values.reduce((acc, value, index) => {
+  const labels: React.ReactNode[] = [];
+  values.forEach((value, index) => {
     if (index > 0) {
-      acc.push(', ');
+      labels.push(', ');
     }
-    acc.push(
+    labels.push(
       <React.Fragment key={index}>
         {resolveSelectedLabel(value, items, itemToStringLabel)}
       </React.Fragment>,
     );
-    return acc;
-  }, []);
+  });
+  return labels;
 }
