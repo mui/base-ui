@@ -71,11 +71,10 @@ export const ScrollAreaRoot = React.forwardRef(function ScrollAreaRoot(
   const cornerRef = React.useRef<HTMLDivElement | null>(null);
 
   const activePointerIdRef = React.useRef<number | null>(null);
-  const startYRef = React.useRef(0);
-  const startXRef = React.useRef(0);
-  const startScrollTopRef = React.useRef(0);
-  const startScrollLeftRef = React.useRef(0);
-  const currentOrientationRef = React.useRef<'vertical' | 'horizontal'>('vertical');
+  // The drag's axis, with its pointer coordinate and scroll offset at the press.
+  const draggingVerticalRef = React.useRef(true);
+  const startPointerRef = React.useRef(0);
+  const startScrollRef = React.useRef(0);
   const scrollPositionRef = React.useRef(DEFAULT_COORDS);
   const savedSnapTypeRef = React.useRef<string | null>(null);
 
@@ -89,17 +88,21 @@ export const ScrollAreaRoot = React.forwardRef(function ScrollAreaRoot(
     });
   }
 
-  const handleScroll = useStableCallback((scrollPosition: Coords) => {
-    const offsetX = scrollPosition.x - scrollPositionRef.current.x;
-    const offsetY = scrollPosition.y - scrollPositionRef.current.y;
+  function getDraggedThumb() {
+    return (draggingVerticalRef.current ? thumbYRef : thumbXRef).current;
+  }
 
-    scrollPositionRef.current = scrollPosition;
+  const handleScroll = useStableCallback((viewportEl: HTMLElement) => {
+    const { x, y } = scrollPositionRef.current;
+    const { scrollLeft, scrollTop } = viewportEl;
 
-    if (offsetY !== 0) {
+    scrollPositionRef.current = { x: scrollLeft, y: scrollTop };
+
+    if (scrollTop !== y) {
       startScrolling(true);
     }
 
-    if (offsetX !== 0) {
+    if (scrollLeft !== x) {
       startScrolling(false);
     }
   });
@@ -123,35 +126,32 @@ export const ScrollAreaRoot = React.forwardRef(function ScrollAreaRoot(
       return;
     }
 
-    if (activePointerIdRef.current !== null) {
-      const activeThumb =
-        currentOrientationRef.current === 'vertical' ? thumbYRef.current : thumbXRef.current;
-      // A live drag holds capture for the active pointer — ignore other pointers.
-      // No capture means the release went missing entirely (silent capture drop
-      // with an id that never reappears, e.g. a lost touch contact), so let the
-      // new pointer take over the latch instead of leaving dragging dead.
-      if (activeThumb?.hasPointerCapture(activePointerIdRef.current)) {
-        return;
-      }
+    // A live drag holds capture for the active pointer — ignore other pointers.
+    // No capture means the release went missing entirely (silent capture drop
+    // with an id that never reappears, e.g. a lost touch contact), so let the
+    // new pointer take over the latch instead of leaving dragging dead.
+    if (
+      activePointerIdRef.current !== null &&
+      getDraggedThumb()?.hasPointerCapture(activePointerIdRef.current)
+    ) {
+      return;
     }
 
+    const vertical =
+      event.currentTarget.getAttribute(ScrollAreaScrollbarDataAttributes.orientation) ===
+      'vertical';
+
     activePointerIdRef.current = event.pointerId;
-    startYRef.current = event.clientY;
-    startXRef.current = event.clientX;
-    currentOrientationRef.current = event.currentTarget.getAttribute(
-      ScrollAreaScrollbarDataAttributes.orientation,
-    ) as 'vertical' | 'horizontal';
+    draggingVerticalRef.current = vertical;
+    startPointerRef.current = vertical ? event.clientY : event.clientX;
 
     const viewportEl = viewportRef.current;
     if (viewportEl) {
-      startScrollTopRef.current = viewportEl.scrollTop;
-      startScrollLeftRef.current = viewportEl.scrollLeft;
+      startScrollRef.current = vertical ? viewportEl.scrollTop : viewportEl.scrollLeft;
       disableViewportSnap();
     }
 
-    const thumb =
-      currentOrientationRef.current === 'vertical' ? thumbYRef.current : thumbXRef.current;
-    thumb?.setPointerCapture(event.pointerId);
+    getDraggedThumb()?.setPointerCapture(event.pointerId);
   });
 
   const handlePointerUp = useStableCallback((event: React.PointerEvent) => {
@@ -163,7 +163,7 @@ export const ScrollAreaRoot = React.forwardRef(function ScrollAreaRoot(
     // Clear the drag's scrolling state immediately rather than waiting for the
     // `SCROLL_TIMEOUT` timer armed by the last drag move, so every release path
     // (real, `pointercancel`, or the missed-release fallback) behaves the same.
-    (currentOrientationRef.current === 'vertical' ? setScrollingY : setScrollingX)(false);
+    (draggingVerticalRef.current ? setScrollingY : setScrollingX)(false);
 
     if (savedSnapTypeRef.current !== null) {
       if (viewportRef.current) {
@@ -172,8 +172,7 @@ export const ScrollAreaRoot = React.forwardRef(function ScrollAreaRoot(
       savedSnapTypeRef.current = null;
     }
 
-    const thumb =
-      currentOrientationRef.current === 'vertical' ? thumbYRef.current : thumbXRef.current;
+    const thumb = getDraggedThumb();
     // `pointercancel` releases capture implicitly, so guard against releasing a
     // capture we no longer hold (which would throw).
     if (thumb?.hasPointerCapture(event.pointerId)) {
@@ -196,15 +195,11 @@ export const ScrollAreaRoot = React.forwardRef(function ScrollAreaRoot(
       return;
     }
 
+    const vertical = draggingVerticalRef.current;
     const viewportEl = viewportRef.current;
-    if (!viewportEl) {
-      return;
-    }
-
-    const vertical = currentOrientationRef.current === 'vertical';
-    const thumbEl = vertical ? thumbYRef.current : thumbXRef.current;
-    const scrollbarEl = vertical ? scrollbarYRef.current : scrollbarXRef.current;
-    if (!thumbEl || !scrollbarEl) {
+    const thumbEl = getDraggedThumb();
+    const scrollbarEl = (vertical ? scrollbarYRef : scrollbarXRef).current;
+    if (!viewportEl || !thumbEl || !scrollbarEl) {
       return;
     }
 
@@ -217,13 +212,12 @@ export const ScrollAreaRoot = React.forwardRef(function ScrollAreaRoot(
     // A short or heavily padded track can drive `maxThumbOffset` to zero or
     // negative once the thumb hits its `MIN_THUMB_SIZE` floor. Dividing by it
     // would yield a non-finite (`Infinity`/`NaN`) or inverted scroll position.
-    const delta = vertical ? event.clientY - startYRef.current : event.clientX - startXRef.current;
+    const delta = (vertical ? event.clientY : event.clientX) - startPointerRef.current;
     const scrollRatio = maxThumbOffset <= 0 ? 0 : delta / maxThumbOffset;
 
     const scrollableSize = vertical ? viewportEl.scrollHeight : viewportEl.scrollWidth;
     const viewportSize = vertical ? viewportEl.clientHeight : viewportEl.clientWidth;
-    const startScroll = vertical ? startScrollTopRef.current : startScrollLeftRef.current;
-    const nextScroll = startScroll + scrollRatio * (scrollableSize - viewportSize);
+    const nextScroll = startScrollRef.current + scrollRatio * (scrollableSize - viewportSize);
 
     if (vertical) {
       viewportEl.scrollTop = nextScroll;
@@ -311,7 +305,6 @@ export const ScrollAreaRoot = React.forwardRef(function ScrollAreaRoot(
       rootId,
       hiddenState,
       setHiddenState,
-      overflowEdges,
       setOverflowEdges,
       viewportState: state,
       overflowEdgeThreshold: { xStart, xEnd, yStart, yEnd },
@@ -331,7 +324,6 @@ export const ScrollAreaRoot = React.forwardRef(function ScrollAreaRoot(
       hovering,
       rootId,
       hiddenState,
-      overflowEdges,
       state,
       xStart,
       xEnd,

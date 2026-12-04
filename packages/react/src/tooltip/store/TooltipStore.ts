@@ -77,7 +77,7 @@ export class TooltipStore<Payload> extends BasePopupStore<
   constructor(initialState: Partial<State<Payload>>, defaultPopupId: string | undefined) {
     super(
       createInitialState<Payload>(initialState, defaultPopupId),
-      createInitialContext(),
+      createPopupStoreContext(),
       selectors,
     );
   }
@@ -118,7 +118,7 @@ export class TooltipStore<Payload> extends BasePopupStore<
 export function createNullTooltipStore<Payload>(): TooltipHandleStore<Payload> {
   const store = new NullStore<Readonly<State<Payload>>, Context, Selectors>(
     Object.freeze(createInitialState<Payload>(undefined)),
-    Object.freeze(createInitialContext()),
+    Object.freeze(createPopupStoreContext()),
     selectors,
   );
   return Object.assign(store, { setOpen: NOOP, cancelPendingOpen: NOOP, closeForSibling: NOOP });
@@ -143,10 +143,4 @@ function createInitialState<Payload>(
   };
 
   return state;
-}
-
-function createInitialContext(): Context {
-  return {
-    ...createPopupStoreContext(),
-  };
 }

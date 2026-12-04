@@ -1,6 +1,5 @@
 'use client';
 import * as React from 'react';
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { warn } from '@base-ui/utils/warn';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { resolveStyle } from '../../utils/resolveStyle';
@@ -44,29 +43,7 @@ export const CollapsiblePanel = React.forwardRef(function CollapsiblePanel(
     }, [hiddenUntilFoundProp, keepMountedProp]);
   }
 
-  const {
-    defaultPanelId,
-    mounted,
-    onOpenChange,
-    open,
-    setMounted,
-    setPanelIdState,
-    setOpen,
-    state,
-    transitionStatus,
-  } = useCollapsibleRootContext();
-
-  const hiddenUntilFound = hiddenUntilFoundProp ?? false;
-  const keepMounted = keepMountedProp ?? false;
-  const registeredId = idProp || undefined;
-  const id = registeredId ?? defaultPanelId;
-
-  useIsoLayoutEffect(() => {
-    setPanelIdState((currentId) => registeredId ?? (currentId === null ? undefined : currentId));
-    return () => {
-      setPanelIdState((currentId) => (currentId === registeredId ? null : currentId));
-    };
-  }, [registeredId, setPanelIdState]);
+  const { state } = useCollapsibleRootContext();
 
   const {
     height,
@@ -78,15 +55,9 @@ export const CollapsiblePanel = React.forwardRef(function CollapsiblePanel(
     width,
   } = useCollapsiblePanel({
     externalRef: forwardedRef,
-    hiddenUntilFound,
-    id,
-    keepMounted,
-    mounted,
-    onOpenChange,
-    open,
-    setMounted,
-    setOpen,
-    transitionStatus,
+    hiddenUntilFound: hiddenUntilFoundProp ?? false,
+    id: idProp || undefined,
+    keepMounted: keepMountedProp ?? false,
   });
 
   const panelState: CollapsiblePanelState = {
@@ -125,11 +96,7 @@ export const CollapsiblePanel = React.forwardRef(function CollapsiblePanel(
     },
   );
 
-  if (!shouldRender) {
-    return null;
-  }
-
-  return element;
+  return shouldRender ? element : null;
 });
 
 export interface CollapsiblePanelState extends CollapsibleRootState {

@@ -59,7 +59,7 @@ export const RadioRoot = React.forwardRef(function RadioRoot<Value>(
     disabled: disabledGroup,
     readOnly: readOnlyGroup,
     required: requiredGroup,
-    form: formGroup,
+    form,
     checkedValue,
     touched = false,
     validation,
@@ -81,7 +81,6 @@ export const RadioRoot = React.forwardRef(function RadioRoot<Value>(
   const disabled = fieldDisabled || fieldItemContext.disabled || disabledGroup || disabledProp;
   const readOnly = readOnlyGroup || readOnlyProp;
   const required = requiredGroup || requiredProp;
-  const form = formGroup;
 
   const checked = groupContext ? checkedValue === value : value === '';
 
@@ -104,16 +103,9 @@ export const RadioRoot = React.forwardRef(function RadioRoot<Value>(
   }, [setFilled]);
 
   useIsoLayoutEffect(() => {
-    if (!inputRef.current) {
-      return;
+    if (inputRef.current) {
+      registerInputRef(disabled && checked ? null : inputRef.current);
     }
-
-    if (disabled && checked) {
-      registerInputRef(null);
-      return;
-    }
-
-    registerInputRef(inputRef.current);
   }, [checked, disabled, registerInputRef]);
 
   const id = useBaseUiId();
@@ -240,8 +232,6 @@ export const RadioRoot = React.forwardRef(function RadioRoot<Value>(
     [fieldState, disabled, readOnly, checked, required],
   );
 
-  const contextValue: RadioRootContext = state;
-
   const isRadioGroup = groupContext !== undefined;
 
   const refs = [forwardedRef, radioRef, buttonRef];
@@ -264,7 +254,7 @@ export const RadioRoot = React.forwardRef(function RadioRoot<Value>(
   });
 
   return (
-    <RadioRootContext.Provider value={contextValue}>
+    <RadioRootContext.Provider value={state}>
       {isRadioGroup ? (
         <CompositeItem
           tag="span"

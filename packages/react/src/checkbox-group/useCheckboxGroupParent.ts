@@ -22,7 +22,7 @@ export function useCheckboxGroupParent(
   }));
 
   const checked = value.length === allValues.length;
-  const indeterminate = value.length !== allValues.length && value.length > 0;
+  const indeterminate = !checked && value.length > 0;
 
   const onValueChange = useStableCallback(onValueChangeProp);
 
@@ -69,11 +69,7 @@ export function useCheckboxGroupParent(
           uncontrolledState.length === all.length || uncontrolledState.length === 0;
 
         if (allOnOrOff) {
-          if (value.length === all.length) {
-            onValueChange(none, eventDetails);
-          } else {
-            onValueChange(all, eventDetails);
-          }
+          onValueChange(value.length === all.length ? none : all, eventDetails);
           return;
         }
 
