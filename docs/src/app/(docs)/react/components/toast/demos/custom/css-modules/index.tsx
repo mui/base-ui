@@ -4,13 +4,13 @@ import { Toast } from '@base-ui/react/toast';
 import styles from './index.module.css';
 
 interface CustomToastData {
-  userId: string;
+  email: string;
 }
 
 function isCustomToast(
   toast: Toast.Root.ToastObject,
 ): toast is Toast.Root.ToastObject<CustomToastData> {
-  return toast.data?.userId !== undefined;
+  return toast.data?.email !== undefined;
 }
 
 export default function CustomToastExample() {
@@ -18,7 +18,7 @@ export default function CustomToastExample() {
     <Toast.Provider>
       <CustomToast />
       <Toast.Portal>
-        <Toast.Viewport aria-label="Notifications" className={styles.Viewport}>
+        <Toast.Viewport className={styles.Viewport}>
           <ToastList />
         </Toast.Viewport>
       </Toast.Portal>
@@ -31,18 +31,18 @@ function CustomToast() {
 
   function action() {
     const data: CustomToastData = {
-      userId: '123',
+      email: 'ada@example.com',
     };
 
     toastManager.add({
-      title: 'Toast with custom data',
+      title: 'Invitation sent',
       data,
     });
   }
 
   return (
     <button type="button" onClick={action} className={styles.Button}>
-      Create custom toast
+      Send invitation
     </button>
   );
 }
@@ -53,10 +53,10 @@ function ToastList() {
     <Toast.Root key={toast.id} toast={toast} className={styles.Toast}>
       <Toast.Content className={styles.Content}>
         <div className={styles.Text}>
-          <Toast.Title className={styles.Title}>{toast.title}</Toast.Title>
+          <Toast.Title className={styles.Title} />
           {isCustomToast(toast) && toast.data ? (
             <Toast.Description className={styles.Description}>
-              data.userId is {toast.data.userId}
+              Sent to {toast.data.email}
             </Toast.Description>
           ) : (
             <Toast.Description className={styles.Description} />

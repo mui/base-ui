@@ -7,7 +7,7 @@ export default function PulseToast() {
     <Toast.Provider>
       <PulseToastButton />
       <Toast.Portal>
-        <Toast.Viewport aria-label="Notifications" className={styles.Viewport}>
+        <Toast.Viewport className={styles.Viewport}>
           <ToastList />
         </Toast.Viewport>
       </Toast.Portal>

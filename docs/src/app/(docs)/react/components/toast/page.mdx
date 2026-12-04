@@ -12,7 +12,7 @@ import { DemoToastHero } from './demos/hero';
 
 ## Usage guidelines
 
-- **Set `title` and `description` on high priority toasts**: Screen readers announce a high priority toast from the `title` and `description` options. Other content rendered inside `<Toast.Root>` isn't announced until users navigate to the toast viewport.
+- **Set `title` and `description` on high priority toasts**: Screen readers announce a high priority toast from its `title` and `description` options, so put everything users need to hear in them.
 
 ## Anatomy
 
@@ -24,7 +24,6 @@ import { Toast } from '@base-ui/react/toast';
 <Toast.Provider>
   <Toast.Portal>
     <Toast.Viewport>
-      {/* Stacked toasts */}
       <Toast.Root>
         <Toast.Content>
           <Toast.Title />
@@ -33,19 +32,6 @@ import { Toast } from '@base-ui/react/toast';
           <Toast.Close />
         </Toast.Content>
       </Toast.Root>
-
-      {/* Anchored toasts */}
-      <Toast.Positioner>
-        <Toast.Root>
-          <Toast.Arrow />
-          <Toast.Content>
-            <Toast.Title />
-            <Toast.Description />
-            <Toast.Action />
-            <Toast.Close />
-          </Toast.Content>
-        </Toast.Root>
-      </Toast.Positioner>
     </Toast.Viewport>
   </Toast.Portal>
 </Toast.Provider>;
@@ -65,7 +51,8 @@ Use the `--toast-index` CSS variable of `<Toast.Root>` to stack the toasts. The 
 }
 ```
 
-Use the `--toast-offset-y` CSS variable to offset absolutely positioned toasts vertically, usually with the `data-expanded` attribute, which is present while the viewport is hovered or focused.
+Use the `--toast-offset-y` CSS variable to spread absolutely positioned toasts apart when the stack expands.
+The `[data-expanded]` selector matches while the viewport is hovered or focused.
 
 ```css title="Expanded offset"
 .Toast[data-expanded] {
@@ -74,11 +61,15 @@ Use the `--toast-offset-y` CSS variable to offset absolutely positioned toasts v
 ```
 
 While the stack is collapsed, use the `--toast-frontmost-height` CSS variable to clamp each toast to the height of the frontmost toast.
-Hide the content behind it with the `data-behind` attribute of `<Toast.Content>`, and fade it back in with `data-expanded`:
+Hide the content behind it with the `[data-behind]` selector on `<Toast.Content>`, and fade it back in with `[data-expanded]`:
 
 ```css title="Collapsed content"
 .Toast {
   height: var(--toast-frontmost-height, var(--toast-height));
+}
+
+.Toast[data-expanded] {
+  height: var(--toast-height);
 }
 
 .ToastContent {
@@ -107,7 +98,7 @@ Use the `--toast-swipe-movement-x` and `--toast-swipe-movement-y` CSS variables 
 }
 ```
 
-Use the `data-swipe-direction` attribute to move a dismissed toast out in the direction it was swiped.
+Use the `[data-swipe-direction]` selector to move a dismissed toast out in the direction it was swiped.
 
 ```css title="Swipe direction"
 &[data-ending-style] {
@@ -134,9 +125,10 @@ Use the `data-swipe-direction` attribute to move a dismissed toast out in the di
 }
 ```
 
-Pressing an interactive element inside a toast doesn't start a swipe. Add the `data-base-ui-swipe-ignore` attribute to other elements that shouldn't start one.
+Add the `data-base-ui-swipe-ignore` attribute to elements inside a toast that shouldn't start a swipe.
+Buttons, links, inputs, and text areas don't need it.
 
-Toasts beyond the `limit` prop of `<Toast.Provider>` stay mounted. Hide them with the `data-limited` attribute.
+Toasts beyond the `limit` prop of `<Toast.Provider>` stay mounted. Hide them with the `[data-limited]` selector.
 
 ## Examples
 
@@ -160,7 +152,7 @@ import { DemoToastUndo } from './demos/undo';
 ### Promise
 
 Use the `promise()` method to show a toast that follows a promise through three states: `loading`, `success`, and `error`.
-The toast's `type` matches the current state, so you can style each one.
+The toast's `type` matches the current state. Style each state with the `[data-type]` selector on `<Toast.Root>`.
 
 import { DemoToastPromise } from './demos/promise';
 
@@ -189,7 +181,7 @@ import { DemoToastDeduplicate } from './demos/deduplicate';
 
 ### Varying heights
 
-The styles from [Stacking and animations](#stacking-and-animations) also stack toasts of different heights: while the stack is collapsed, each toast takes the height of the frontmost toast.
+The styles from [Stacking and animations](#stacking-and-animations) also stack toasts of different heights.
 Don't size `<Toast.Content>` to the root's height, such as with `height: 100%`: resizing it with the root cancels the root's height transition.
 
 import { DemoToastVaryingHeights } from './demos/varying-heights';
@@ -200,7 +192,8 @@ import { DemoToastVaryingHeights } from './demos/varying-heights';
 
 Create a toast manager with `Toast.createToastManager()` and pass it to the `toastManager` prop of `<Toast.Provider>` to add toasts from anywhere, including code outside React components.
 
-The manager has the same `add`, `close`, `update`, and `promise` methods as [`useToastManager()`](#usetoastmanager), but no `toasts` array.
+The manager has the same `add`, `close`, `update`, and `promise` methods as [`useToastManager()`](#usetoastmanager).
+To render the toasts, read the `toasts` array from `useToastManager()` inside the provider.
 
 ```tsx title="Creating a manager instance"
 const toastManager = Toast.createToastManager();
@@ -213,6 +206,16 @@ const toastManager = Toast.createToastManager();
 ### Anchored toasts
 
 Use `<Toast.Positioner>` and the `positionerProps` option of `add()` to anchor a toast to an element, such as a "Copied" toast next to a copy button.
+Render `<Toast.Positioner>` around `<Toast.Root>`, and add a `<Toast.Arrow>` to point at the anchor:
+
+```jsx title="Anchored toast parts"
+<Toast.Positioner>
+  <Toast.Root>
+    <Toast.Arrow />
+    <Toast.Content>{/* ... */}</Toast.Content>
+  </Toast.Root>
+</Toast.Positioner>
+```
 
 import { DemoToastAnchored } from './demos/anchored';
 

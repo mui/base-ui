@@ -1,7 +1,7 @@
 import { TransitionStatusDataAttributes } from '../../internals/stateAttributesMapping';
 
 /**
- * Present when the toast is expanded in the viewport.
+ * Present while the viewport is hovered or focused, which expands the stack.
  */
 export const expanded = 'data-expanded';
 /**

@@ -52,7 +52,7 @@ function AnchoredToasts() {
   const { toasts } = Toast.useToastManager();
   return (
     <Toast.Portal>
-      <Toast.Viewport aria-label="Notifications" className="outline-0">
+      <Toast.Viewport className="outline-0">
         {toasts.map((toast) => (
           <Toast.Positioner
             key={toast.id}

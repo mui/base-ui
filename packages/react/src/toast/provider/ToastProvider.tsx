@@ -99,7 +99,8 @@ export interface ToastProviderProps {
    */
   limit?: number | undefined;
   /**
-   * A global manager for toasts to use outside of a React component.
+   * A toast manager created with `Toast.createToastManager()`.
+   * Use it to add toasts from anywhere, including code outside React components.
    */
   toastManager?: ToastManager | undefined;
 }

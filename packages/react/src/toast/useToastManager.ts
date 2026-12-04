@@ -48,6 +48,7 @@ export interface ToastObject<Data extends object> {
   /**
    * How long the toast stays open before it's dismissed automatically.
    * Specified in milliseconds. A value of `0` prevents automatic dismissal.
+   * Toasts with the `'loading'` type stay open until their type changes.
    * @default 5000
    */
   timeout?: number | undefined;

@@ -21,15 +21,15 @@ Renders a `<div>` element.
 
 **Root Data Attributes:**
 
-| Attribute            | Type                                  | Description                                                              |
-| :------------------- | :------------------------------------ | :----------------------------------------------------------------------- |
-| data-expanded        | -                                     | Present when the toast is expanded in the viewport.                      |
-| data-limited         | -                                     | Present when the toast was limited because the toast limit was exceeded. |
-| data-swipe-direction | `'up' \| 'down' \| 'left' \| 'right'` | Indicates the direction the toast was swiped.                            |
-| data-swiping         | -                                     | Present when the toast is being swiped.                                  |
-| data-type            | `string`                              | Indicates the type of the toast.                                         |
-| data-starting-style  | -                                     | Present when the toast begins animating in.                              |
-| data-ending-style    | -                                     | Present when the toast is animating out.                                 |
+| Attribute            | Type                                  | Description                                                                |
+| :------------------- | :------------------------------------ | :------------------------------------------------------------------------- |
+| data-expanded        | -                                     | Present while the viewport is hovered or focused, which expands the stack. |
+| data-limited         | -                                     | Present when the toast was limited because the toast limit was exceeded.   |
+| data-swipe-direction | `'up' \| 'down' \| 'left' \| 'right'` | Indicates the direction the toast was swiped.                              |
+| data-swiping         | -                                     | Present when the toast is being swiped.                                    |
+| data-type            | `string`                              | Indicates the type of the toast.                                           |
+| data-starting-style  | -                                     | Present when the toast begins animating in.                                |
+| data-ending-style    | -                                     | Present when the toast is animating out.                                   |
 
 **Root CSS Variables:**
 
@@ -84,6 +84,7 @@ type ToastRootToastObject<Data extends {} = any> = {
   /**
    * How long the toast stays open before it's dismissed automatically.
    * Specified in milliseconds. A value of `0` prevents automatic dismissal.
+   * Toasts with the `'loading'` type stay open until their type changes.
    * @default 5000
    */
   timeout?: number;
@@ -128,7 +129,7 @@ Doesn't render its own HTML element.
 | Prop         | Type              | Default | Description                                                                                                                                                                                                                              |
 | :----------- | :---------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | limit        | `number`          | `3`     | The maximum number of toasts that can be displayed at once.&#xA;When the limit is exceeded, the oldest toasts are marked as `limited` (via the `data-limited`&#xA;attribute) rather than removed, so they can be hidden or animated out. |
-| toastManager | `ToastManager`    | -       | A global manager for toasts to use outside of a React component.                                                                                                                                                                         |
+| toastManager | `ToastManager`    | -       | A toast manager created with `Toast.createToastManager()`.&#xA;Use it to add toasts from anywhere, including code outside React components.                                                                                              |
 | timeout      | `number`          | `5000`  | How long toasts stay open before they're dismissed automatically, unless a toast sets its own `timeout`.&#xA;Specified in milliseconds. A value of `0` prevents automatic dismissal.                                                     |
 | children     | `React.ReactNode` | -       | -                                                                                                                                                                                                                                        |
 
@@ -313,10 +314,10 @@ Renders a `<div>` element.
 
 **Content Data Attributes:**
 
-| Attribute     | Type | Description                                                        |
-| :------------ | :--- | :----------------------------------------------------------------- |
-| data-behind   | -    | Present when the toast is behind the frontmost toast in the stack. |
-| data-expanded | -    | Present when the toast viewport is expanded.                       |
+| Attribute     | Type | Description                                                                |
+| :------------ | :--- | :------------------------------------------------------------------------- |
+| data-behind   | -    | Present when the toast is behind the frontmost toast in the stack.         |
+| data-expanded | -    | Present while the viewport is hovered or focused, which expands the stack. |
 
 ### Content.Props
 
@@ -481,9 +482,9 @@ Renders a `<div>` element.
 
 **Viewport Data Attributes:**
 
-| Attribute     | Type | Description                           |
-| :------------ | :--- | :------------------------------------ |
-| data-expanded | -    | Present when the toasts are expanded. |
+| Attribute     | Type | Description                                                                |
+| :------------ | :--- | :------------------------------------------------------------------------- |
+| data-expanded | -    | Present while the viewport is hovered or focused, which expands the stack. |
 
 **Viewport CSS Variables:**
 
@@ -546,6 +547,7 @@ type ToastObject<Data extends {}> = {
   /**
    * How long the toast stays open before it's dismissed automatically.
    * Specified in milliseconds. A value of `0` prevents automatic dismissal.
+   * Toasts with the `'loading'` type stay open until their type changes.
    * @default 5000
    */
   timeout?: number;
@@ -635,7 +637,7 @@ Data attributes of [Content](#content).
 
 ```typescript
 declare namespace ToastContentDataAttributes {
-  /** Present when the toast viewport is expanded. */
+  /** Present while the viewport is hovered or focused, which expands the stack. */
   const expanded: 'data-expanded';
   /** Present when the toast is behind the frontmost toast in the stack. */
   const behind: 'data-behind';
@@ -696,6 +698,7 @@ type ToastManagerAddOptions<Data extends {}> = {
   /**
    * How long the toast stays open before it's dismissed automatically.
    * Specified in milliseconds. A value of `0` prevents automatic dismissal.
+   * Toasts with the `'loading'` type stay open until their type changes.
    * @default 5000
    */
   timeout?: number;
@@ -917,6 +920,7 @@ type ToastManagerUpdateOptions<Data extends {}> = {
   /**
    * How long the toast stays open before it's dismissed automatically.
    * Specified in milliseconds. A value of `0` prevents automatic dismissal.
+   * Toasts with the `'loading'` type stay open until their type changes.
    * @default 5000
    */
   timeout?: number;
@@ -1039,7 +1043,7 @@ Data attributes of [Root](#root).
 
 ```typescript
 declare namespace ToastRootDataAttributes {
-  /** Present when the toast is expanded in the viewport. */
+  /** Present while the viewport is hovered or focused, which expands the stack. */
   const expanded: 'data-expanded';
   /** Present when the toast was limited because the toast limit was exceeded. */
   const limited: 'data-limited';
@@ -1096,7 +1100,7 @@ Data attributes of [Viewport](#viewport).
 
 ```typescript
 declare namespace ToastViewportDataAttributes {
-  /** Present when the toasts are expanded. */
+  /** Present while the viewport is hovered or focused, which expands the stack. */
   const expanded: 'data-expanded';
 }
 ```
