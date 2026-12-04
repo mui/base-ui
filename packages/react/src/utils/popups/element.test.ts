@@ -44,11 +44,10 @@ describe('isInteractiveElement', () => {
     expect(isInteractiveElement(document.createElement('div'))).toBe(false);
   });
 
-  it('ignores interactive ancestors at or outside the boundary', () => {
+  it('ignores interactive ancestors outside the boundary', () => {
     const outer = document.createElement('div');
     outer.tabIndex = 0;
     const boundary = document.createElement('div');
-    boundary.tabIndex = 0;
     const nonInteractiveChild = document.createElement('span');
     const innerButton = document.createElement('button');
     const innerButtonIcon = document.createElement('span');
@@ -59,9 +58,19 @@ describe('isInteractiveElement', () => {
 
     expect(isInteractiveElement(nonInteractiveChild)).toBe(true);
     expect(isInteractiveElement(nonInteractiveChild, boundary)).toBe(false);
-    expect(isInteractiveElement(boundary, boundary)).toBe(false);
     expect(isInteractiveElement(innerButton, boundary)).toBe(true);
     expect(isInteractiveElement(innerButtonIcon, boundary)).toBe(true);
     expect(isInteractiveElement(outer, boundary)).toBe(false);
+  });
+
+  it('ignores an interactive boundary itself', () => {
+    const boundary = document.createElement('div');
+    boundary.tabIndex = 0;
+    const nonInteractiveChild = document.createElement('span');
+    boundary.appendChild(nonInteractiveChild);
+
+    expect(isInteractiveElement(nonInteractiveChild)).toBe(true);
+    expect(isInteractiveElement(nonInteractiveChild, boundary)).toBe(false);
+    expect(isInteractiveElement(boundary, boundary)).toBe(false);
   });
 });

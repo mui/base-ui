@@ -492,9 +492,7 @@ class HoverIntent {
     }
 
     const nestedTrigger = closest(target, '[aria-haspopup]');
-    this.interactedInside =
-      nestedTrigger != null &&
-      (!boundary || (nestedTrigger !== boundary && contains(boundary, nestedTrigger)));
+    this.interactedInside = nestedTrigger !== boundary && contains(boundary, nestedTrigger);
   }
 
   private closeWithDelay(event: MouseEvent, delay: Delay | (() => Delay) | undefined) {
