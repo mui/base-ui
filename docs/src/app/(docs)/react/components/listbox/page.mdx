@@ -147,6 +147,8 @@ When `items` is set, typeahead labels and disabled states come from the data, an
 
 Filter the data before you pass it to `items`. Selecting everything with <kbd>Ctrl</kbd>+<kbd>A</kbd> (<kbd>Cmd</kbd>+<kbd>A</kbd> on macOS), or a range with <kbd>Shift</kbd>, replaces the selection with items from the current `items`, so selected items that a filter has removed are deselected.
 
+When rendering items directly in JSX, omit filtered options from the rendered list. Keyboard navigation skips hidden options, but range selection and Select All still include them.
+
 ### Custom data
 
 For data that isn't an array of strings or numbers, create a collection with `Listbox.createItems()` and pass it to the `items` prop. The function takes your data and an object of callbacks that tell the listbox how to read each item:

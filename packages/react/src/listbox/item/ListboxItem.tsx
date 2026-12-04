@@ -120,7 +120,7 @@ export const ListboxItem = React.memo(
       if (!items) {
         store.rendered.set(index, props);
       }
-      store.itemChanged();
+      store.itemChanged(index);
     }, [hasRegistered, index, itemValue, ownDisabled, label, hidden, items, metadata, store]);
 
     // In a virtualized list, the list tracks whether the item holding the tab stop is rendered,

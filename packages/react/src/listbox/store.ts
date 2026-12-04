@@ -4,6 +4,7 @@ import { ownerWindow } from '@base-ui/utils/owner';
 import type { ListboxRoot } from './root/ListboxRoot';
 import type { ListboxItems } from './items/createItems';
 import { createChangeEventDetails } from '../internals/createBaseUIEventDetails';
+import { isElementVisible } from '../internals/composite/listIndex';
 import { ListFocus } from './utils/listFocus';
 import { ListSelection } from './utils/listSelection';
 import { RenderedItems } from './utils/renderedItems';
@@ -232,14 +233,23 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
   }
 
   /**
-   * Whether the item at a position is rendered but hidden on its own, such as with the `hidden`
-   * attribute, so it can't receive focus. An item that isn't rendered isn't hidden: it renders
-   * once focus moves to it. Neither is an item in a list that is hidden as a whole, which keeps
-   * its tab stop for when it's shown.
+   * Whether a mounted item is hidden from keyboard navigation. An unmounted virtual item
+   * remains a navigation target so it can render when focus moves to it.
    */
   isItemHidden(index: number): boolean {
     const element = this.context.elementsRef.current[index];
-    return element != null && ownerWindow(element).getComputedStyle(element).display === 'none';
+    if (!element) {
+      return false;
+    }
+
+    const styles = ownerWindow(element).getComputedStyle(element);
+    if (isElementVisible(element, styles)) {
+      return false;
+    }
+
+    // A hidden list keeps its tab stop for when it is shown. An item with its own
+    // display: none still cannot take focus once the list is visible.
+    return styles.display === 'none' || isElementVisible(this.state.listElement);
   }
 
   /**
@@ -247,7 +257,10 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
    * back to the item that should hold it, unless an item has focus, and the highlighted item is
    * reported when it has another value now.
    */
-  itemChanged() {
+  itemChanged(index: number) {
+    if (this.state.itemFocused && this.state.activeIndex === index && this.isItemHidden(index)) {
+      this.unhighlightItem();
+    }
     if (!this.state.itemFocused) {
       this.setActiveIndex(this.getTabStopIndex());
     }

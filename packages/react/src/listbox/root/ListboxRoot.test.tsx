@@ -741,6 +741,32 @@ describe('<Listbox.Root />', () => {
     });
 
     describe('hidden items', () => {
+      it.skipIf(isJSDOM)('skips a hidden group on Tab and arrow navigation', async () => {
+        const { user } = await render(
+          <div>
+            <button>Before</button>
+            <Listbox.Root multiple="opt-in" defaultValue={['b']}>
+              <Listbox.List>
+                <Listbox.Item value="a">a</Listbox.Item>
+                <Listbox.Group hidden>
+                  <Listbox.Item value="b">b</Listbox.Item>
+                </Listbox.Group>
+                <Listbox.Item value="c">c</Listbox.Item>
+              </Listbox.List>
+            </Listbox.Root>
+          </div>,
+        );
+        await act(async () => screen.getByRole('button', { name: 'Before' }).focus());
+        await user.keyboard('{Tab}');
+        expect(screen.getByRole('option', { name: 'a' })).toHaveFocus();
+
+        await user.keyboard('{ArrowDown}');
+
+        const itemC = screen.getByRole('option', { name: 'c' });
+        expect(itemC).toHaveFocus();
+        expect(itemC).toHaveAttribute('aria-selected', 'true');
+      });
+
       it('skips a hidden first item when tabbing into the list', async () => {
         const { user } = await render(
           <div>
@@ -762,26 +788,37 @@ describe('<Listbox.Root />', () => {
         expect(screen.getByRole('option', { name: 'b' })).toHaveFocus();
       });
 
-      it('moves the tab stop off an item that becomes hidden', async () => {
-        function App(props: { firstHidden: boolean }) {
-          return (
-            <Listbox.Root>
-              <Listbox.List>
-                <Listbox.Item value="a" hidden={props.firstHidden}>
-                  a
-                </Listbox.Item>
-                <Listbox.Item value="b">b</Listbox.Item>
-              </Listbox.List>
-            </Listbox.Root>
-          );
-        }
-        const { setProps } = await render(<App firstHidden={false} />);
-        expect(screen.getByRole('option', { name: 'a' })).toHaveAttribute('tabindex', '0');
+      it.each([
+        { name: 'focus is outside the list', focusItem: false },
+        { name: 'the item has focus', focusItem: true },
+      ])(
+        'moves the tab stop off an item that becomes hidden while $name',
+        async ({ focusItem }) => {
+          function App(props: { firstHidden: boolean }) {
+            return (
+              <Listbox.Root>
+                <Listbox.List>
+                  <Listbox.Item value="a" hidden={props.firstHidden}>
+                    a
+                  </Listbox.Item>
+                  <Listbox.Item value="b">b</Listbox.Item>
+                </Listbox.List>
+              </Listbox.Root>
+            );
+          }
+          const { setProps } = await render(<App firstHidden={false} />);
+          const itemA = screen.getByRole('option', { name: 'a' });
+          if (focusItem) {
+            await act(async () => itemA.focus());
+          }
+          expect(itemA).toHaveAttribute('tabindex', '0');
+          expect(document.activeElement === itemA).toBe(focusItem);
 
-        await setProps({ firstHidden: true });
+          await setProps({ firstHidden: true });
 
-        expect(screen.getByRole('option', { name: 'b' })).toHaveAttribute('tabindex', '0');
-      });
+          expect(screen.getByRole('option', { name: 'b' })).toHaveAttribute('tabindex', '0');
+        },
+      );
 
       it('keeps the tab stop on the selected item while the whole list is hidden', async () => {
         await render(
