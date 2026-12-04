@@ -2,10 +2,11 @@
 import * as React from 'react';
 import { isElement } from '@floating-ui/utils/dom';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
+import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
 import { useScrollLock } from '@base-ui/utils/useScrollLock';
 import { contains, getTarget } from '@base-ui/utils/shadowDom';
 import { useDismiss } from '../../utils/popups/interactions/useDismiss';
-import type { DialogStore } from '../store/DialogStore';
+import type { DialogStore, NestedDialogCounts } from '../store/DialogStore';
 import { usePopupInteractionProps } from '../../utils/popups/popupStoreUtils';
 
 export function DialogInteractions({
@@ -88,24 +89,46 @@ export function DialogInteractions({
 
   useScrollLock(open && modal === true, popupElement);
 
-  // Listen for nested open/close events on this store to maintain the counts.
-  // A close notification is an open notification with zeroed counts.
-  store.useContextCallback('onNestedDialogOpen', (dialogCount, drawerCount) => {
-    // A handle-backed root keeps these interactions mounted while closed. Ignore nested roots that
-    // open meanwhile so their counts don't carry into the next open session.
-    if (!store.select('open') && !store.select('mounted')) {
-      return;
-    }
+  // Each open nested root registers its own counts, keyed by its store, so sibling nested
+  // roots don't overwrite each other: closing one must not clear the others.
+  const nestedDialogs = useRefWithInit(() => new Map<object, NestedDialogCounts>()).current;
+
+  // The counts are the depth of the deepest open nested stack (not a sum over siblings), so
+  // `--nested-dialogs` and `--nested-drawers` keep meaning stack depth.
+  function syncNestedCounts() {
+    let dialogCount = 0;
+    let drawerCount = 0;
+    nestedDialogs.forEach((counts) => {
+      dialogCount = Math.max(dialogCount, counts.dialogCount);
+      drawerCount = Math.max(drawerCount, counts.drawerCount);
+    });
     setOwnNestedOpenDialogs(dialogCount);
     setOwnNestedOpenDrawers(drawerCount);
+  }
+
+  // Listen for nested open/close events on this store to maintain the counts.
+  // A close notification passes `null` counts.
+  store.useContextCallback('onNestedDialogOpen', (child, counts) => {
+    if (counts === null) {
+      nestedDialogs.delete(child);
+    } else {
+      // A handle-backed root keeps these interactions mounted while closed. Ignore nested roots
+      // that open meanwhile so their counts don't carry into the next open session.
+      if (!store.select('open') && !store.select('mounted')) {
+        return;
+      }
+      nestedDialogs.set(child, counts);
+    }
+    syncNestedCounts();
   });
 
   useIsoLayoutEffect(() => {
     if (!open && !mounted) {
+      nestedDialogs.clear();
       setOwnNestedOpenDialogs(0);
       setOwnNestedOpenDrawers(0);
     }
-  }, [open, mounted]);
+  }, [open, mounted, nestedDialogs]);
 
   // Notify parent of our open/close state using parent callbacks, if any
   useIsoLayoutEffect(() => {
@@ -113,12 +136,13 @@ export function DialogInteractions({
       return undefined;
     }
 
-    parentContext?.onNestedDialogOpen?.(
-      ownNestedOpenDialogs + 1,
-      ownNestedOpenDrawers + (isDrawer ? 1 : 0),
-    );
-    return () => parentContext?.onNestedDialogOpen?.(0, 0);
-  }, [isDrawer, open, ownNestedOpenDialogs, ownNestedOpenDrawers, parentContext]);
+    parentContext?.onNestedDialogOpen?.(store, {
+      dialogCount: ownNestedOpenDialogs + 1,
+      drawerCount: ownNestedOpenDrawers + (isDrawer ? 1 : 0),
+    });
+    // Read the callback again on cleanup so it reaches the parent's current interactions.
+    return () => parentContext?.onNestedDialogOpen?.(store, null);
+  }, [isDrawer, open, ownNestedOpenDialogs, ownNestedOpenDrawers, parentContext, store]);
 
   usePopupInteractionProps(store, {
     // `enabled` is not passed to `useDismiss`, so its props are always defined,

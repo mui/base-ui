@@ -698,6 +698,56 @@ describe('<Drawer.Popup />', () => {
     expect(parentPopup).not.toHaveAttribute('data-nested-drawer-open');
   });
 
+  it('keeps parent nested drawer state while a sibling nested drawer is still open', async () => {
+    function TestCase({ firstOpen, secondOpen }: { firstOpen: boolean; secondOpen: boolean }) {
+      return (
+        <Drawer.Root open modal={false}>
+          <Drawer.Portal>
+            <Drawer.Viewport>
+              <Drawer.Popup data-testid="parent-popup">
+                <Drawer.Root open={firstOpen} modal={false}>
+                  <Drawer.Portal>
+                    <Drawer.Viewport>
+                      <Drawer.Popup>First nested drawer</Drawer.Popup>
+                    </Drawer.Viewport>
+                  </Drawer.Portal>
+                </Drawer.Root>
+                <Drawer.Root open={secondOpen} modal={false}>
+                  <Drawer.Portal>
+                    <Drawer.Viewport>
+                      <Drawer.Popup>Second nested drawer</Drawer.Popup>
+                    </Drawer.Viewport>
+                  </Drawer.Portal>
+                </Drawer.Root>
+              </Drawer.Popup>
+            </Drawer.Viewport>
+          </Drawer.Portal>
+        </Drawer.Root>
+      );
+    }
+
+    const { setProps } = await render(<TestCase firstOpen secondOpen />);
+    const parentPopup = screen.getByTestId('parent-popup');
+
+    // Two sibling nested drawers are one layer deep, so the stack depth is 1.
+    await waitFor(() => {
+      expect(parentPopup.style.getPropertyValue('--nested-drawers')).toBe('1');
+    });
+    expect(parentPopup).toHaveAttribute('data-nested-drawer-open', '');
+
+    await setProps({ firstOpen: false, secondOpen: true });
+
+    expect(parentPopup.style.getPropertyValue('--nested-drawers')).toBe('1');
+    expect(parentPopup).toHaveAttribute('data-nested-drawer-open', '');
+
+    await setProps({ firstOpen: false, secondOpen: false });
+
+    await waitFor(() => {
+      expect(parentPopup.style.getPropertyValue('--nested-drawers')).toBe('0');
+    });
+    expect(parentPopup).not.toHaveAttribute('data-nested-drawer-open');
+  });
+
   it.skipIf(isJSDOM)(
     'clears parent nested drawer state when a nested drawer starts closing before unmount',
     async () => {
