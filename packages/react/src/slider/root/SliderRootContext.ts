@@ -1,6 +1,5 @@
 'use client';
 import * as React from 'react';
-import type { Orientation } from '../../internals/types';
 import type { CompositeMetadata } from '../../internals/composite/list/CompositeList';
 import type { UseFieldValidationReturnValue } from '../../field/root/useFieldValidation';
 import type { ThumbMetadata } from '../thumb/SliderThumb';
@@ -8,16 +7,10 @@ import type { SliderRoot, SliderRootState } from './SliderRoot';
 
 export interface SliderRootContext {
   /**
-   * The index of the active thumb.
-   */
-  active: number;
-  /**
    * The index of the most recently interacted thumb.
    */
   lastUsedThumbIndex: number;
   controlRef: React.RefObject<HTMLElement | null>;
-  dragging: boolean;
-  disabled: boolean;
   validation: UseFieldValidationReturnValue;
   /**
    * Options to format the value.
@@ -48,18 +41,6 @@ export interface SliderRootContext {
    * Defaults to the user's runtime locale.
    */
   locale?: Intl.LocalesArgument | undefined;
-  /**
-   * The maximum allowed value of the slider.
-   */
-  max: number;
-  /**
-   * The minimum allowed value of the slider.
-   */
-  min: number;
-  /**
-   * The minimum steps between values in a range slider.
-   */
-  minStepsBetweenValues: number;
   form: string | undefined;
   name: string | undefined;
   /**
@@ -69,14 +50,8 @@ export interface SliderRootContext {
     newValue: number | readonly number[],
     data: SliderRoot.CommitEventDetails,
   ) => void;
-  /**
-   * The component orientation.
-   * @default 'horizontal'
-   */
-  orientation: Orientation;
   pressedThumbCenterOffsetRef: React.RefObject<number | null>;
   pressedThumbIndexRef: React.RefObject<number>;
-  pressedValuesRef: React.RefObject<readonly number[] | null>;
   renderBeforeHydration: boolean;
   registerFieldControlRef: React.RefCallback<Element> | null;
   setActive: (index: number) => void;
@@ -89,20 +64,14 @@ export interface SliderRootContext {
    * when it was invalid (NaN), unchanged, or the change was canceled.
    */
   setValue: (newValue: number | number[], details: SliderRoot.ChangeEventDetails) => boolean;
-  state: SliderRootState;
   /**
-   * The step increment of the slider when incrementing or decrementing. It will snap
-   * to multiples of this value. Decimal values are supported.
-   * @default 1
+   * The root state. Parts read `disabled`, `dragging`, `max`, `min`, `minStepsBetweenValues`,
+   * `orientation`, `step`, `values` and `activeThumbIndex` from here.
    */
-  step: number;
+  state: SliderRootState;
   thumbCollisionBehavior: 'push' | 'swap' | 'none';
   thumbMap: Map<Node, CompositeMetadata<ThumbMetadata>>;
   thumbRefs: React.RefObject<(HTMLElement | null)[]>;
-  /**
-   * The value(s) of the slider
-   */
-  values: readonly number[];
 }
 
 export const SliderRootContext = React.createContext<SliderRootContext | undefined>(undefined);
