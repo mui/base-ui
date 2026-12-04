@@ -1,7 +1,7 @@
 import { expect, vi, describe, it } from 'vitest';
 import { reactMajor, screen, waitFor } from '@mui/internal-test-utils';
 import * as React from 'react';
-import { Accordion } from '@base-ui/react/accordion';
+import { Accordion, AccordionPanelCssVariables } from '@base-ui/react/accordion';
 import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
 
 const PANEL_CONTENT = 'This is panel content';
@@ -110,27 +110,138 @@ describe('<Accordion.Panel />', () => {
   });
 
   it('passes root hiddenUntilFound to closed panels and allows panel overrides', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    try {
+      await render(
+        <Accordion.Root hiddenUntilFound keepMounted>
+          <Accordion.Item value={0}>
+            <Accordion.Header>
+              <Accordion.Trigger>Trigger 1</Accordion.Trigger>
+            </Accordion.Header>
+            <Accordion.Panel>{PANEL_CONTENT}</Accordion.Panel>
+          </Accordion.Item>
+          <Accordion.Item value={1}>
+            <Accordion.Header>
+              <Accordion.Trigger>Trigger 2</Accordion.Trigger>
+            </Accordion.Header>
+            <Accordion.Panel hiddenUntilFound={false} keepMounted={false}>
+              Overridden panel
+            </Accordion.Panel>
+          </Accordion.Item>
+        </Accordion.Root>,
+      );
+
+      expect(screen.getByText(PANEL_CONTENT).getAttribute('hidden')).toBe('until-found');
+      expect(screen.queryByText('Overridden panel')).toBe(null);
+      expect(warnSpy).not.toHaveBeenCalled();
+    } finally {
+      warnSpy.mockRestore();
+    }
+  });
+
+  it('warns when hiddenUntilFound on the root overrides keepMounted={false} on the panel', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    try {
+      await render(
+        <Accordion.Root hiddenUntilFound>
+          <Accordion.Item value={0}>
+            <Accordion.Header>
+              <Accordion.Trigger>Trigger 1</Accordion.Trigger>
+            </Accordion.Header>
+            <Accordion.Panel keepMounted={false}>{PANEL_CONTENT}</Accordion.Panel>
+          </Accordion.Item>
+        </Accordion.Root>,
+      );
+
+      expect(warnSpy).toHaveBeenCalledWith(
+        'Base UI: The `keepMounted={false}` prop on an `Accordion.Panel` is ignored when `hiddenUntilFound` is enabled on the panel or root, since the panel must remain mounted while closed.',
+      );
+      expect(screen.getByText(PANEL_CONTENT).getAttribute('hidden')).toBe('until-found');
+    } finally {
+      warnSpy.mockRestore();
+    }
+  });
+
+  it('passes item and transition state to className and style callbacks', async () => {
+    const panel0ClassNameSpy = vi.fn((state: Accordion.Panel.State) => `panel-${state.index}`);
+    const panel0StyleSpy = vi.fn((state: Accordion.Panel.State) => ({
+      opacity: state.open ? 1 : 0.5,
+    }));
+    const panel1ClassNameSpy = vi.fn((state: Accordion.Panel.State) => `panel-${state.index}`);
+    const panel1StyleSpy = vi.fn((state: Accordion.Panel.State) => ({
+      opacity: state.open ? 1 : 0.5,
+    }));
+
     await render(
-      <Accordion.Root hiddenUntilFound keepMounted>
-        <Accordion.Item value={0}>
+      <Accordion.Root defaultValue={['b']}>
+        <Accordion.Item value="a" disabled>
           <Accordion.Header>
             <Accordion.Trigger>Trigger 1</Accordion.Trigger>
           </Accordion.Header>
-          <Accordion.Panel>{PANEL_CONTENT}</Accordion.Panel>
+          <Accordion.Panel
+            keepMounted
+            data-testid="panel-0"
+            className={panel0ClassNameSpy}
+            style={panel0StyleSpy}
+          >
+            First panel
+          </Accordion.Panel>
         </Accordion.Item>
-        <Accordion.Item value={1}>
+        <Accordion.Item value="b">
           <Accordion.Header>
             <Accordion.Trigger>Trigger 2</Accordion.Trigger>
           </Accordion.Header>
-          <Accordion.Panel hiddenUntilFound={false} keepMounted={false}>
-            Overridden panel
+          <Accordion.Panel
+            keepMounted
+            data-testid="panel-1"
+            className={panel1ClassNameSpy}
+            style={panel1StyleSpy}
+          >
+            Second panel
           </Accordion.Panel>
         </Accordion.Item>
       </Accordion.Root>,
     );
 
-    expect(screen.getByText(PANEL_CONTENT).getAttribute('hidden')).toBe('until-found');
-    expect(screen.queryByText('Overridden panel')).toBe(null);
+    const panel0 = screen.getByTestId('panel-0');
+    const panel1 = screen.getByTestId('panel-1');
+
+    expect(panel0).toHaveClass('panel-0');
+    expect(panel0).toHaveStyle({ opacity: '0.5' });
+    expect(panel0.style.getPropertyValue(AccordionPanelCssVariables.accordionPanelHeight)).toBe(
+      'auto',
+    );
+    expect(panel0.style.getPropertyValue(AccordionPanelCssVariables.accordionPanelWidth)).toBe(
+      'auto',
+    );
+    expect(panel1).toHaveClass('panel-1');
+    expect(panel1).toHaveStyle({ opacity: '1' });
+
+    const expectedPanel0State: Accordion.Panel.State = {
+      value: ['b'],
+      disabled: true,
+      orientation: 'vertical',
+      hidden: true,
+      index: 0,
+      open: false,
+      transitionStatus: undefined,
+    };
+    const expectedPanel1State: Accordion.Panel.State = {
+      value: ['b'],
+      disabled: false,
+      orientation: 'vertical',
+      hidden: false,
+      index: 1,
+      open: true,
+      transitionStatus: 'idle',
+    };
+
+    expect(panel0ClassNameSpy).toHaveBeenLastCalledWith(expectedPanel0State);
+    expect(panel0StyleSpy).toHaveBeenLastCalledWith(expectedPanel0State);
+    expect(panel1ClassNameSpy).toHaveBeenLastCalledWith(expectedPanel1State);
+    expect(panel1StyleSpy).toHaveBeenLastCalledWith(expectedPanel1State);
   });
 
   describe.skipIf(isJSDOM)('CSS transitions', () => {
