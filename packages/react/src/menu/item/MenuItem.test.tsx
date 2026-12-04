@@ -2,6 +2,7 @@ import { expect, vi, describe, it, onTestFinished } from 'vitest';
 import * as React from 'react';
 import { act, fireEvent, ignoreActWarnings, screen, waitFor } from '@mui/internal-test-utils';
 import { Menu } from '@base-ui/react/menu';
+import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { describeConformance, createRenderer, isJSDOM, resetBrowserPointer } from '#test-utils';
 
 describe('<Menu.Item />', () => {
@@ -262,6 +263,68 @@ describe('<Menu.Item />', () => {
   });
 
   describe('prop: closeOnClick', () => {
+    it.skipIf(isJSDOM)(
+      'returns focus to the item when a dialog opened in Strict Mode closes',
+      async () => {
+        function ModalDialog() {
+          const dialogRef = React.useRef<HTMLDialogElement>(null);
+
+          useIsoLayoutEffect(() => {
+            const dialog = dialogRef.current!;
+            dialog.showModal();
+            return () => dialog.close();
+          }, []);
+
+          return (
+            <dialog ref={dialogRef}>
+              <form method="dialog">
+                <button type="submit">Close</button>
+              </form>
+            </dialog>
+          );
+        }
+
+        function App() {
+          const [dialogOpen, setDialogOpen] = React.useState(false);
+          return (
+            <React.Fragment>
+              <Menu.Root>
+                <Menu.Trigger>Options</Menu.Trigger>
+                <Menu.Portal>
+                  <Menu.Positioner>
+                    <Menu.Popup>
+                      <Menu.Item closeOnClick={false} onClick={() => setDialogOpen(true)}>
+                        Properties
+                      </Menu.Item>
+                    </Menu.Popup>
+                  </Menu.Positioner>
+                </Menu.Portal>
+              </Menu.Root>
+              {dialogOpen && <ModalDialog />}
+            </React.Fragment>
+          );
+        }
+
+        const { user } = await render(<App />, { strict: true });
+        const trigger = screen.getByRole('button', { name: 'Options' });
+        await user.tab();
+        await user.keyboard('{ArrowDown}');
+        const item = screen.getByRole('menuitem');
+        expect(item).toHaveFocus();
+
+        await user.keyboard('{Enter}');
+        expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus();
+        expect(item).toBeInTheDocument();
+
+        await user.keyboard('{Enter}');
+        expect(item).toHaveFocus();
+
+        await user.keyboard('{Escape}');
+        expect(screen.queryByRole('menu')).toBeNull();
+        expect(trigger).toHaveFocus();
+      },
+    );
+
     it('closes the menu when the item is clicked by default', async () => {
       const { user } = await render(
         <Menu.Root>
