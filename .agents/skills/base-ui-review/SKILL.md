@@ -22,8 +22,8 @@ workflow unless the user names it.
 label them clearly.
 
 Recall widens what gets found, not what blocks. At every level a bug blocks only
-when realistic ([realism grade](#realism-grade)) and caused by this diff
-([master check](#master-check)); the rest prints under `Also found`.
+when the [realism grade](#realism-grade) allows it and the
+[master check](#master-check) finds new harm or an incomplete claimed fix.
 
 ## Scope
 
@@ -88,11 +88,10 @@ A subagent not given this block is mis-scoped — discard its result and re-disp
 
 Prompts that can return bug or test candidates (finders, adversarial bug
 hunters, specialists, verifiers, sweep) also carry the
-[realism scale](#realism-grade) and [master results](#master-check), copied in,
-plus this instruction: grade every candidate with `trigger`, `realism`, and
-`master` (traced through the base version, base line quoted); report contrived
-and fails-on-master candidates with their grades — never drop them, never call
-them blockers.
+[realism scale](#realism-grade) and [master results](#master-check), copied in.
+Pass along the stated fix when relevant. Ask for `trigger`, `realism`, and
+`master` with the base evidence. Return all candidates with their grades,
+including unchanged failures, worsened failures, and incomplete claimed fixes.
 
 ## Phase 1 - Find candidates
 
@@ -248,7 +247,7 @@ default.
 Each candidate answers three questions, in order: mechanism real? (no →
 refuted, not printed); realistic? ([realism grade](#realism-grade) 1-2 with no
 exception → `Unlikely scenarios`, skip the master check; a scenario the PR
-claims to fix is never rejected); caused by this diff?
+claims to fix is never rejected); what changed from base, or remains unfixed?
 ([master check](#master-check) `pre-existing` → `Pre-existing on master`).
 Survivors go to their output section ([where findings go](#output)) with severity from the
 [rubric](#severity-rubric), within the caps below. Demote to ℹ️ note
@@ -295,8 +294,8 @@ unless it has major impact:
 Realism 3 is capped at 🟠 unless impact is major. Realism 4-5 uses the rubric.
 
 **A claimed fix that doesn't fix skips the caps.** When the
-[master check](#master-check) result is `claimed fix incomplete`, the issue
-report already proves the usage: grade it 4 or higher and use the rubric.
+[master check](#master-check) result is `claimed fix incomplete`, grade the
+scenario 4 or higher and use the rubric.
 
 **Runtime performance findings skip this gate**: extra renders, effects,
 listeners, layout reads, superlinear work, and leaks are reported at any score,
@@ -305,31 +304,36 @@ the realism of their untested scenario. Simplifications and Docs are not graded.
 
 ### Master check
 
-For bug candidates past the realism gate: does the same scenario work at
-`<base ref>` ("master") and fail on the PR head?
+Compare the observed outcome of the same scenario at `<base ref>` ("master")
+and on the reviewed change. Two failing assertions can expose different behavior.
 
-- `regression` — works on master, fails on the PR. Can block.
-- `pre-existing` — fails on master too, never blocks.
-- `claimed fix incomplete` — fails on master too, but it is a scenario the PR
-  claims to fix: described in the PR body, or a repro step in an issue the PR
-  says it fixes or closes. Goes to Bugs, realism 4 or higher. Can block.
+- `regression` — the change introduces or worsens a failure. Grade the added
+  impact. For example, if a callback fired twice on master and now fires once
+  per mounted item, report the additional calls. Can block.
+- `claimed fix incomplete` — the scenario still fails and the review request,
+  PR title or body, or a repro step in an issue the PR fixes or closes
+  identifies it as the intended fix. Goes to Bugs, realism 4 or higher. Can block.
+- `pre-existing` — the failure is unchanged and outside the stated fix. Never blocks.
 - `new code` — scenario needs API absent on master; judge as bug in new code.
   Can block.
 - `unverified` — could not establish. Max 🟠. Say what would confirm it; never
   assert a regression you didn't check.
 
-Evidence is **ran** (failing test or repro executed on both sides) or **traced**
-(quote the master line that makes it work and the PR line that breaks it). `low`
-and `medium` may trace; `medium` runs when a trace can't settle it (timing,
-effect order, browser behavior). `high` and above run every 🟣 / 🔴 when the
-environment can execute tests; otherwise trace and name the limit in the
-**Not checked** line. Run master in a throwaway worktree at `<base ref>` with only
-the repro copied in, so it uses master's source and config. Reusing an existing
-checkout's `node_modules` is fine when installing is slow or fails; say so in
-the **Not checked** line if the lockfiles differ. In a worktree whose
-`node_modules` is a symlink, never run `pnpm` (its dependency check re-links
-the other checkout's packages into the worktree); call `node_modules/.bin/vitest`
-directly. Never edit, stash, or reset the user's tree.
+Evidence is **ran** (the named repro executed on both sides) or **traced**
+(quote the lines that explain each revision's outcome). In read-only CI, trace
+from the supplied merge base and PR head. Record execution limits in **Not checked**.
+
+Where tests can run, `medium` runs a repro when tracing cannot settle timing,
+effect order, or browser behavior. `high` and above run every 🟣 / 🔴.
+Run master in a throwaway worktree at `<base ref>` with only
+the repro copied in. Use each revision's own dependencies and test config.
+If borrowing `node_modules`, verify that workspace source and config resolve
+to the intended revision. Invoke Vitest directly because pnpm can relink the
+lending checkout. Match the test script's `VITEST_ENV`, `TZ`, projects, and
+filters on both sides, and confirm the named test ran in each. If isolation or
+execution cannot be verified, use trace evidence or mark the result `unverified`.
+Note differing lockfiles in **Not checked** when borrowing dependencies.
+Never edit, stash, or reset the user's tree.
 
 ## Output
 
@@ -350,8 +354,7 @@ the [No findings](#no-findings) format.
 Where findings go:
 
 - **Regressions** — bug findings whose [master check](#master-check) result is
-  `regression`, reproduced or traced on both sides. Nothing else: the heading
-  means "worked on base".
+  `regression`, with the new or worsened behavior reproduced or traced on both sides.
 - **Bugs** — other bug findings: `claimed fix incomplete`, `new code`,
   `unverified`.
 - **Performance** — every runtime performance finding, blocking or not.
@@ -495,7 +498,7 @@ shared popup props helper removes the copy.
 
 **Request changes** - keys from a dialog opened in a menu move focus out of the dialog.
 
-**Worth it:** yes - toolbars that open dialogs are common (realism 4), for +60 B gzip.
+**Worth it:** yes, if trimmed - sharing the Dialog and Drawer keydown handler saves an estimated 30 B of the 60 B gzip increase for this common toolbar interaction.
 
 ---
 

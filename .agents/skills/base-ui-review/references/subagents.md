@@ -13,8 +13,8 @@ names — verify against code. Attack changed invariants directly: construct
 concrete input, state, timing, or platform that makes new code wrong, starting
 from usage real apps have — stacking unusual conditions until something breaks
 yields a long list, not a useful one. Report every candidate with a nameable
-failure scenario, graded; contrived or broken-on-master ones still come back,
-never framed as blockers. When none survive, report empty — never pad with weak
+failure scenario, graded using the realism and master-check rules, including
+any additional harm when both revisions fail. When none survive, report empty — never pad with weak
 findings to justify the hunt.
 
 ## Verifiers (`max`)
