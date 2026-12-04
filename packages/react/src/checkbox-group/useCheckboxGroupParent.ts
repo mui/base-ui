@@ -132,16 +132,14 @@ export function useCheckboxGroupParent(
         const lastChange =
           indeterminateProp && !indeterminate ? null : getLastChange(lastChangeRef.current, value);
         const mixed = lastChange?.mixed ?? value;
+        // Retry a parent change if the handler kept the same selection, even in a new array.
+        const proposed =
+          lastChange && (!lastChange.from || !hasSameValues(value, lastChange.from))
+            ? lastChange.proposed
+            : value;
 
         changeValue(
-          getNextParentValue(
-            allValues,
-            value,
-            // A parent change the handler didn't store is requested again, as when a save failed.
-            lastChange && lastChange.stored !== lastChange.from ? lastChange.proposed : value,
-            mixed,
-            disabledStatesRef.current,
-          ),
+          getNextParentValue(allValues, value, proposed, mixed, disabledStatesRef.current),
           mixed,
           eventDetails,
           value,

@@ -1211,26 +1211,40 @@ describe('useCheckboxGroupParent', () => {
       { name: 'a full', value: allValues, requested: [] },
       { name: 'a mixed', value: ['a'], requested: allValues },
     ])(
-      'requests the same value again when the handler stored nothing for $name group',
+      'retries a parent change when $name group keeps the same selection in a new array',
       async ({ value, requested }) => {
         const onValueChange = vi.fn();
-        await render(
-          <CheckboxGroup value={value} onValueChange={onValueChange} allValues={allValues}>
-            <Checkbox.Root parent data-testid="parent" />
-            <Checkbox.Root value="a" />
-            <Checkbox.Root value="b" />
-            <Checkbox.Root value="c" />
-          </CheckboxGroup>,
-        );
+        function Group() {
+          const [selection, setSelection] = React.useState(value);
+          return (
+            <CheckboxGroup
+              value={selection}
+              allValues={allValues}
+              onValueChange={(nextValue) => {
+                onValueChange(nextValue);
+                setSelection(onValueChange.mock.calls.length === 1 ? [...selection] : nextValue);
+              }}
+            >
+              <Checkbox.Root parent data-testid="parent" />
+              {allValues.map((v) => (
+                <Checkbox.Root key={v} value={v} data-testid={v} />
+              ))}
+            </CheckboxGroup>
+          );
+        }
 
+        const { user } = await render(<Group />);
         const parent = screen.getByTestId('parent');
 
-        fireEvent.click(parent);
+        expect(getCheckedValues()).toEqual(value);
+        await user.click(parent);
         expect(onValueChange.mock.lastCall?.[0]).toEqual(requested);
+        expect(getCheckedValues()).toEqual(value);
 
-        fireEvent.click(parent);
-        expect(onValueChange.mock.calls.length).toBe(2);
+        await user.click(parent);
+        expect(onValueChange).toHaveBeenCalledTimes(2);
         expect(onValueChange.mock.lastCall?.[0]).toEqual(requested);
+        expect(getCheckedValues()).toEqual(requested);
       },
     );
 
