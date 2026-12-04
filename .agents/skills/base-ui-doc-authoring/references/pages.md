@@ -104,7 +104,7 @@ Every section except Anatomy and API reference is optional. Add the preview note
 
 - Intro: "Import the component and assemble its parts:", or "Import the component and use it as a single part:" for single-part components.
 - One ` ```jsx title="Anatomy" ` block: the import, a blank line, then the part tree from the outermost part inward, ending with `;`.
-- Include every exported part and the providers every use of the component shares. Providers and parts that serve only one feature stay out, and that feature's example shows them. When unsure, follow the sibling page's anatomy. Parts are empty and self-closing where they can be. Show groups nested the way they're used.
+- Include every exported part, optional ones too. For providers, follow the closest sibling page's anatomy. A provider that only one feature needs goes in that feature's example instead. Parts are empty and self-closing where they can be. Show groups nested the way they're used.
 - No props, no render functions, no native elements or labels. Demos show those.
 - When a provider changes the tree, a second block such as "Anatomy with controls" can follow, with one sentence before it.
 - Where to render a provider the component needs, such as `<Toast.Provider>` near the root of the app, goes in one sentence after the block.
