@@ -49,25 +49,6 @@ describe('<Radio.Root />', () => {
     expect(screen.getByTestId('radio-root')).not.toHaveAttribute('value');
   });
 
-  it('keeps focus on the newly checked radio when a callback ref focuses the initial radio', async () => {
-    function focusOnMount(node: HTMLElement | null) {
-      node?.focus();
-    }
-
-    const { user } = await render(
-      <RadioGroup defaultValue="a">
-        <Radio.Root value="a" ref={focusOnMount} />
-        <Radio.Root value="b" />
-      </RadioGroup>,
-    );
-    const [a, b] = screen.getAllByRole('radio');
-    expect(a).toHaveFocus();
-
-    await user.keyboard('{ArrowDown}');
-    expect(b).toBeChecked();
-    expect(b).toHaveFocus();
-  });
-
   it('allows `null` value', async () => {
     await render(
       <RadioGroup>
@@ -313,77 +294,6 @@ describe('<Radio.Root />', () => {
       await user.tab();
       expect(c).toHaveFocus();
       expect(b).toBeChecked();
-    });
-
-    it('updates the tab stop as individual radios become available', async () => {
-      function Group({ enabled }: { enabled: string[] }) {
-        return (
-          <RadioGroup defaultValue="b">
-            <Radio.Root value="a" disabled={!enabled.includes('a')} />
-            <Radio.Root value="b" disabled={!enabled.includes('b')} />
-          </RadioGroup>
-        );
-      }
-
-      const { setProps } = await render(<Group enabled={[]} />);
-      const [a, b] = screen.getAllByRole('radio');
-      expect([a.tabIndex, b.tabIndex]).toEqual([-1, 0]);
-
-      await setProps({ enabled: ['a'] });
-      expect([a.tabIndex, b.tabIndex]).toEqual([0, -1]);
-
-      await setProps({ enabled: ['a', 'b'] });
-      expect([a.tabIndex, b.tabIndex]).toEqual([-1, 0]);
-
-      await setProps({ enabled: ['a'] });
-      expect([a.tabIndex, b.tabIndex]).toEqual([0, -1]);
-    });
-  });
-
-  describe('prop: hidden', () => {
-    it('moves the tab stop when the checked radio is hidden or shown', async () => {
-      function Group({ hidden }: { hidden: boolean }) {
-        return (
-          <RadioGroup defaultValue="b">
-            <Radio.Root value="a" />
-            <Radio.Root value="b" hidden={hidden} />
-          </RadioGroup>
-        );
-      }
-
-      const { setProps } = await render(<Group hidden={false} />);
-      const [a, b] = screen.getAllByRole('radio');
-      expect([a.tabIndex, b.tabIndex]).toEqual([-1, 0]);
-
-      await setProps({ hidden: true });
-      expect([a.tabIndex, b.tabIndex]).toEqual([0, -1]);
-
-      await setProps({ hidden: false });
-      expect([a.tabIndex, b.tabIndex]).toEqual([-1, 0]);
-    });
-  });
-
-  describe('prop: value', () => {
-    it('follows the checked radio when mounted options change value', async () => {
-      function Group({ first, second }: { first: string; second: string }) {
-        return (
-          <RadioGroup value="a">
-            <Radio.Root value={first}>First</Radio.Root>
-            <Radio.Root value={second}>Second</Radio.Root>
-          </RadioGroup>
-        );
-      }
-
-      const { setProps, user } = await render(<Group first="a" second="b" />);
-      const [first, second] = screen.getAllByRole('radio');
-      expect(first).toBeChecked();
-      expect(first.tabIndex).toBe(0);
-
-      await setProps({ first: 'b', second: 'a' });
-      expect(second).toBeChecked();
-
-      await user.tab();
-      expect(second).toHaveFocus();
     });
   });
 

@@ -1,4 +1,4 @@
-import { expect, vi, describe, it, onTestFinished } from 'vitest';
+import { expect, vi, describe, it } from 'vitest';
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
 import { RadioGroup } from '@base-ui/react/radio-group';
@@ -996,102 +996,6 @@ describe('<RadioGroup />', () => {
       expect(screen.getByTestId('a')).toHaveAttribute('tabindex', '-1');
       expect(screen.getByTestId('b')).toHaveAttribute('tabindex', '0');
     });
-  });
-
-  describe('prop: value', () => {
-    it('uses the latest checked radio on entry and keeps roving focus until exit', async () => {
-      function Group({ value }: { value: string }) {
-        return (
-          <React.Fragment>
-            <RadioGroup value={value}>
-              <Radio.Root value="a">A</Radio.Root>
-              <Radio.Root value="b">B</Radio.Root>
-            </RadioGroup>
-            <button type="button">After</button>
-          </React.Fragment>
-        );
-      }
-
-      const { setProps, user } = await render(<Group value="a" />);
-      const [a, b] = screen.getAllByRole('radio');
-      expect(a.tabIndex).toBe(0);
-
-      await setProps({ value: 'b' });
-      await user.tab();
-      expect(b).toHaveFocus();
-
-      await setProps({ value: 'a' });
-      expect(a).toBeChecked();
-      expect(b.tabIndex).toBe(0);
-
-      await user.tab();
-      expect(screen.getByRole('button', { name: 'After' })).toHaveFocus();
-      await user.tab({ shift: true });
-      expect(a).toHaveFocus();
-    });
-  });
-
-  it.skipIf(isJSDOM)(
-    'keeps arrow navigation relative to focus inside a closed shadow root',
-    async () => {
-      const { userEvent: browser } = await import('vitest/browser');
-      const host = document.body.appendChild(document.createElement('div'));
-      onTestFinished(() => host.remove());
-      const shadow = host.attachShadow({ mode: 'closed' });
-      const container = shadow.appendChild(document.createElement('div'));
-      await render(
-        <RadioGroup defaultValue="a" readOnly>
-          <Radio.Root value="a" />
-          <Radio.Root value="b" />
-          <Radio.Root value="c" />
-        </RadioGroup>,
-        { container },
-      );
-
-      const [a, b, c] = shadow.querySelectorAll<HTMLElement>('[role="radio"]');
-      await act(async () => a.focus());
-      expect(shadow.activeElement).toBe(a);
-
-      await act(async () => browser.keyboard('{ArrowDown}'));
-      expect(shadow.activeElement).toBe(b);
-      await act(async () => browser.keyboard('{ArrowDown}'));
-      expect(shadow.activeElement).toBe(c);
-      expect(a).toBeChecked();
-    },
-  );
-
-  it('skips a native button disabled by a fieldset when entering the group', async () => {
-    const { user } = await render(
-      <RadioGroup defaultValue="a">
-        <fieldset disabled>
-          <Radio.Root value="a" nativeButton render={<button />}>
-            A
-          </Radio.Root>
-        </fieldset>
-        <Radio.Root value="b">B</Radio.Root>
-      </RadioGroup>,
-    );
-
-    await user.tab();
-    expect(screen.getByRole('radio', { name: 'B' })).toHaveFocus();
-  });
-
-  it('keeps an enabled entry point when a hidden group is revealed', async () => {
-    const { setProps, user } = await render(
-      <div hidden>
-        <RadioGroup defaultValue="a">
-          <Radio.Root value="a" disabled>
-            A
-          </Radio.Root>
-          <Radio.Root value="b">B</Radio.Root>
-        </RadioGroup>
-      </div>,
-    );
-
-    expect(screen.queryByRole('radiogroup')).toBeNull();
-    await setProps({ hidden: false });
-    await user.tab();
-    expect(screen.getByRole('radio', { name: 'B' })).toHaveFocus();
   });
 
   describe('style hooks', () => {

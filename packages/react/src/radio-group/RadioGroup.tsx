@@ -1,20 +1,14 @@
 'use client';
 import * as React from 'react';
 import { useControlled } from '@base-ui/utils/useControlled';
-import { isElementDisabled } from '@base-ui/utils/isElementDisabled';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useMergedRefs } from '@base-ui/utils/useMergedRefs';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { contains } from '@base-ui/utils/shadowDom';
 import type { BaseUIComponentProps, HTMLProps } from '../internals/types';
 import { useBaseUiId } from '../internals/useBaseUiId';
-import {
-  SHIFT,
-  findNonDisabledListIndex,
-  isListIndexDisabled,
-} from '../internals/composite/composite';
+import { SHIFT } from '../internals/composite/composite';
 import { CompositeRoot } from '../internals/composite/root/CompositeRoot';
-import { ACTIVE_COMPOSITE_ITEM } from '../internals/composite/constants';
 import { useFieldRootContext } from '../internals/field-root-context/FieldRootContext';
 import { useRegisterFieldControl } from '../internals/field-register-control/useRegisterFieldControl';
 import { fieldValidityMapping } from '../internals/field-constants/constants';
@@ -84,16 +78,6 @@ export const RadioGroup = React.forwardRef(function RadioGroup<Value>(
     state: 'value',
   });
   const [touched, setTouched] = React.useState(false);
-  const [tabStop, setTabStop] = React.useState(0);
-  const radiosRef = React.useRef<HTMLElement[]>([]);
-  const [revision, updateTabStop] = React.useReducer((n: number) => n + 1, 0);
-
-  // Resolve once per commit even when several radios change availability together.
-  useIsoLayoutEffect(() => {
-    const radios = radiosRef.current;
-    const focused = radios.findIndex((radio) => radio.matches(':focus'));
-    setTabStop(focused >= 0 ? focused : getEntryIndex(radios));
-  }, [revision]);
 
   const setCheckedValue = useStableCallback(
     (value: Value, eventDetails: RadioGroup.ChangeEventDetails) => {
@@ -216,7 +200,6 @@ export const RadioGroup = React.forwardRef(function RadioGroup<Value>(
       name,
       readOnly,
       registerInputRef,
-      updateTabStop,
       required,
       setCheckedValue,
       setTouched,
@@ -230,7 +213,6 @@ export const RadioGroup = React.forwardRef(function RadioGroup<Value>(
       name,
       readOnly,
       registerInputRef,
-      updateTabStop,
       required,
       setCheckedValue,
       setTouched,
@@ -247,7 +229,6 @@ export const RadioGroup = React.forwardRef(function RadioGroup<Value>(
     'aria-labelledby': ariaLabelledby,
     onBlur(event) {
       if (!contains(event.currentTarget, event.relatedTarget)) {
-        setTabStop(getEntryIndex(radiosRef.current));
         setTouched(false);
         setFieldTouched(true);
         setFocused(false);
@@ -278,12 +259,6 @@ export const RadioGroup = React.forwardRef(function RadioGroup<Value>(
         ]}
         refs={[forwardedRef]}
         stateAttributesMapping={fieldValidityMapping}
-        highlightedIndex={tabStop}
-        onHighlightedIndexChange={setTabStop}
-        onMapChange={(map) => {
-          radiosRef.current = Array.from(map.keys()) as HTMLElement[];
-          updateTabStop();
-        }}
         enableHomeAndEndKeys={false}
         modifierKeys={MODIFIER_KEYS}
       />
@@ -292,21 +267,6 @@ export const RadioGroup = React.forwardRef(function RadioGroup<Value>(
 }) as {
   <Value>(props: RadioGroup.Props<Value>): React.JSX.Element;
 };
-
-function getEntryIndex(radios: HTMLElement[]) {
-  const checked = radios.findIndex((radio) => radio.hasAttribute(ACTIVE_COMPOSITE_ITEM));
-  const available = (radio: HTMLElement) => !radio.hidden && !isElementDisabled(radio);
-  const preferred =
-    checked >= 0 && available(radios[checked]) ? checked : radios.findIndex(available);
-  const index = preferred >= 0 ? preferred : Math.max(checked, 0);
-
-  if (!isListIndexDisabled(radios, index)) {
-    return index;
-  }
-  // If an ancestor hides the whole group, keep its entry point for when it is shown.
-  const first = findNonDisabledListIndex(radios);
-  return first < radios.length ? first : index;
-}
 
 export interface RadioGroupState extends FieldRootState {
   /**

@@ -26,6 +26,7 @@ import {
   scrollIntoViewIfNeeded,
 } from '../composite';
 import type { ModifierKey } from '../composite';
+import { isElementVisible } from '../listIndex';
 import { ACTIVE_COMPOSITE_ITEM } from '../constants';
 import type { CompositeMetadata } from '../list/CompositeList';
 import type { HTMLProps } from '../../types';
@@ -143,30 +144,43 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
 
     hasSetDefaultIndexRef.current = true;
 
-    const sortedElements = Array.from(map.keys()) as Array<HTMLElement | null>;
+    const elements = elementsRef.current;
     const activeItem =
-      sortedElements.find((compositeElement) => compositeElement === focusedElement) ??
-      sortedElements.find((compositeElement) =>
-        compositeElement?.hasAttribute(ACTIVE_COMPOSITE_ITEM),
-      ) ??
+      elements.find((compositeElement) => compositeElement === focusedElement) ??
+      elements.find((compositeElement) => compositeElement?.hasAttribute(ACTIVE_COMPOSITE_ITEM)) ??
       null;
     // Set the default highlighted index of an arbitrary composite item. The map value carries
     // the item's own index, which is not its position among the keys once a list mixes explicit
     // and automatic indexes and leaves gaps.
     const activeIndex = activeItem ? (map.get(activeItem)?.index ?? -1) : -1;
 
-    if (activeIndex !== -1) {
-      onHighlightedIndexChange(activeIndex);
-    } else if (isListIndexDisabled(sortedElements, highlightedIndex, disabledIndices)) {
-      // The default highlighted item is disabled, so it should not hold the single
-      // roving tab stop: a natively disabled element is removed from the tab order,
-      // and an aria-disabled one should not be the entry point. Move the tab stop
-      // to the first enabled item. If every item is disabled, keep the current
-      // highlighted index.
-      const firstEnabledIndex = findNonDisabledListIndex(sortedElements, { disabledIndices });
-      if (!isIndexOutOfListBounds(sortedElements, firstEnabledIndex)) {
-        onHighlightedIndexChange(firstEnabledIndex);
+    let defaultIndex = activeIndex;
+
+    // The default highlighted item is disabled, so it should not hold the single
+    // roving tab stop: a natively disabled element is removed from the tab order,
+    // and an aria-disabled one should not be the entry point. Move the tab stop
+    // to an enabled item. If every item is disabled, keep the default. A focused
+    // item keeps the tab stop either way.
+    if (
+      (!activeItem || activeItem !== focusedElement) &&
+      isListIndexDisabled(
+        elements,
+        activeIndex === -1 ? highlightedIndex : activeIndex,
+        disabledIndices,
+      )
+    ) {
+      defaultIndex = getFallbackIndex(elements, disabledIndices, -1);
+      // No item can take focus while an ancestor hides the composite, so choose the tab stop
+      // it needs once shown.
+      if (defaultIndex === -1) {
+        defaultIndex = isElementVisible(rootRef.current)
+          ? activeIndex
+          : getFallbackIndex(elements, disabledIndices, activeIndex, true);
       }
+    }
+
+    if (defaultIndex !== -1) {
+      onHighlightedIndexChange(defaultIndex);
     }
 
     scrollIntoViewIfNeeded(rootRef.current, activeItem, direction, orientation);
@@ -352,15 +366,23 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
 }
 
 // Resolves the item that should hold the tab stop: the active item when it can take focus,
-// otherwise the first item that can. Falls back to index 0 so an all-disabled composite keeps the
-// index in range and regains a tab stop as soon as one of its items becomes focusable.
-function getFallbackIndex(elements: Array<HTMLElement | null>, disabledIndices?: number[]) {
+// otherwise the first item that can. Falls back to index 0 by default so an all-disabled composite
+// keeps the index in range and regains a tab stop as soon as one of its items becomes focusable.
+function getFallbackIndex(
+  elements: Array<HTMLElement | null>,
+  disabledIndices?: number[],
+  defaultIndex = 0,
+  ignoreAncestorVisibility = false,
+) {
   let fallbackIndex = -1;
 
   for (let index = 0; index < elements.length; index += 1) {
     const element = elements[index];
 
-    if (!element || isListIndexDisabled(elements, index, disabledIndices)) {
+    if (
+      !element ||
+      isListIndexDisabled(elements, index, disabledIndices, ignoreAncestorVisibility)
+    ) {
       continue;
     }
 
@@ -373,7 +395,7 @@ function getFallbackIndex(elements: Array<HTMLElement | null>, disabledIndices?:
     }
   }
 
-  return Math.max(fallbackIndex, 0);
+  return fallbackIndex === -1 ? defaultIndex : fallbackIndex;
 }
 
 function isModifierKeySet(event: React.KeyboardEvent, ignoredModifierKeys: ModifierKey[]) {

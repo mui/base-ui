@@ -19,7 +19,6 @@ export interface RadioGroupContext<Value> {
   setTouched: React.Dispatch<React.SetStateAction<boolean>>;
   validation?: UseFieldValidationReturnValue | undefined;
   registerInputRef: (element: HTMLInputElement | null) => void;
-  updateTabStop: () => void;
 }
 
 export const RadioGroupContext = React.createContext<RadioGroupContext<any> | undefined>(undefined);
