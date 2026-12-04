@@ -22,9 +22,9 @@ import type { BaseUIComponentProps } from '../../internals/types';
 import { stateAttributesMapping } from '../utils/stateAttributesMapping';
 import { useRenderElement } from '../../internals/useRenderElement';
 import {
-  getAllFormatParts,
+  forEachFormatPart,
+  getDecimalSeparator,
   getLocaleDigits,
-  getNumberLocaleDetails,
   PERMILLE,
   PERCENTAGES,
   SPACE_SEPARATOR_RE,
@@ -152,17 +152,14 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
   const [inputMode, setInputMode] = React.useState<InputMode>('numeric');
 
   const getAllowedNonNumericKeys = useStableCallback(() => {
-    const parts = getAllFormatParts(locale, format);
-
     const keys = new Set<string>(BASE_NON_NUMERIC_SYMBOLS);
-    const addAll = (chars: readonly string[]) => chars.forEach((char) => keys.add(char));
+    const addAll = (chars: Iterable<string>) => {
+      for (const char of chars) {
+        keys.add(char);
+      }
+    };
 
-    // Integer formats omit the decimal from `parts`, so fall back to the locale's separator in that
-    // case; it must stay typeable regardless of whether the format renders a fraction.
-    const decimal =
-      parts.find((part) => part.type === 'decimal')?.value ??
-      getNumberLocaleDetails(locale, format).decimal;
-    keys.add(decimal);
+    let decimal: string | undefined;
 
     // Allow every non-digit character the formatter renders — separators, currency symbols, units
     // (e.g. `km/h`, `°C`), exponent separators, and locale literals — decomposed per character
@@ -170,7 +167,10 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
     // the formatter covers multi-character and locale-specific symbols of every part type
     // uniformly. `compact` suffixes (e.g. `K`/`M`) are excluded because `parseNumber` can't reverse
     // them, so allowing them would yield a silently incorrect value.
-    parts.forEach((part) => {
+    forEachFormatPart(locale, format, true, (part) => {
+      if (part.type === 'decimal') {
+        decimal ??= part.value;
+      }
       if (
         part.type === 'integer' ||
         part.type === 'fraction' ||
@@ -179,11 +179,13 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
       ) {
         return;
       }
-      addAll(Array.from(part.value));
+      addAll(part.value);
       if (SPACE_SEPARATOR_RE.test(part.value)) {
         keys.add(' ');
       }
     });
+    // Integer formats omit the decimal, but the locale's separator must stay typeable.
+    keys.add(decimal ?? getDecimalSeparator(locale, format?.numberingSystem));
     // Digits follow the locale's numbering system, such as `১২` in bn-BD
     addAll(getLocaleDigits(locale, format));
 
@@ -208,7 +210,7 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
       addAll(MINUS_SIGNS_WITH_ASCII);
       // Accounting formats show negatives in parentheses, such as `($1.00)`
       if (format?.currencySign === 'accounting') {
-        addAll(['(', ')']);
+        addAll('()');
       }
     }
 
