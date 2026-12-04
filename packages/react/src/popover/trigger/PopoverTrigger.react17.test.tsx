@@ -47,19 +47,21 @@ describe('<Popover.Trigger /> with the React 17 id fallback', () => {
     });
   });
 
-  it('opens on hover after hydration', async () => {
+  it('keeps the server-rendered trigger and opens the popup on hover after hydration', async () => {
     const { hydrate } = renderToString(<TestPopover />);
 
-    expect(screen.getByRole('button', { name: 'Actions' })).not.toHaveAttribute('id');
+    const trigger = screen.getByRole('button', { name: 'Actions' });
+    expect(trigger).not.toHaveAttribute('id');
 
     const { user } = hydrate();
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Actions' }).id).toMatch(/^base-ui-\d+$/);
+      expect(trigger.id).toMatch(/^base-ui-\d+$/);
     });
+    expect(screen.getByRole('button', { name: 'Actions' })).toBe(trigger);
     expect(screen.queryByRole('dialog')).toBe(null);
 
-    await user.hover(screen.getByRole('button', { name: 'Actions' }));
+    await user.hover(trigger);
 
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBe(null);
