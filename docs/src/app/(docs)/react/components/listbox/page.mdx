@@ -16,7 +16,7 @@ import { DemoListboxHero } from './demos/hero';
 
 - **Prefer Select for forms**: Listbox doesn't submit its value with a form or integrate with Field. Use [Select](/react/components/select) for selection in forms.
 - **Provide an accessible name**: Prefer `<Listbox.Label>`, or provide an `aria-label` on `<Listbox.List>` when no visible label is rendered. See [Labeling a listbox](#labeling-a-listbox).
-- **Avoid interactive content in items**: Assistive technology reads an option's content as plain text, and the listbox handles key presses on its items, so buttons, links, and inputs inside `<Listbox.Item>` can't be reached or typed into. Put actions next to the listbox instead.
+- **Avoid interactive content in items**: Assistive technology reads an item's content as plain text, so buttons, links, and inputs inside `<Listbox.Item>` aren't accessible.
 
 ## Anatomy
 
@@ -210,12 +210,7 @@ import { DemoListboxGrouped } from './demos/grouped';
 
 ### Virtualized
 
-Render large lists with a virtualization library such as `@tanstack/react-virtual`. Because only some of the items are rendered, a virtualized listbox needs the following:
-
-- **Pass every item to `items`**: The listbox can then reach items that aren't rendered with keyboard navigation, typeahead, and selection. Without it, arrow keys stop at the last rendered item.
-- **Scroll the highlighted item into view**: In `onItemHighlighted`, scroll to `eventDetails.index` unless the reason is `'pointer'`, or the index is `-1`, which means that no item is highlighted. The item receives focus once it renders.
-- **Set `aria-setsize` and `aria-posinset` on each item**: Assistive technology then announces an item's position in the whole list, not among the rendered items.
-- **Keep a focus indicator on the list**: `<Listbox.List>` holds focus while the highlighted item isn't rendered, so don't remove its focus style without showing one elsewhere.
+Render large lists with a virtualization library such as `@tanstack/react-virtual`. Pass every item to `items` so that keyboard navigation, typeahead, and selection reach the items that aren't rendered, and scroll the highlighted item into view in `onItemHighlighted`.
 
 import { DemoListboxVirtualized } from './demos/virtualized';
 
