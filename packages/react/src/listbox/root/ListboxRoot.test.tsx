@@ -398,11 +398,17 @@ describe('<Listbox.Root />', () => {
       expect(handleItemHighlighted.mock.lastCall?.[0]).toBe('c');
     });
 
-    it('reports the new position once when the highlighted item moves', async () => {
+    it.each([
+      { name: 'reordering JSX items', withItems: false, next: ['c', 'a', 'b'] },
+      { name: 'prepending to the items prop', withItems: true, next: ['x', 'a', 'b', 'c'] },
+    ])('reports only the new highlighted position after $name', async ({ withItems, next }) => {
       const handleItemHighlighted = vi.fn();
       function App(props: { names: string[] }) {
         return (
-          <Listbox.Root onItemHighlighted={handleItemHighlighted}>
+          <Listbox.Root
+            items={withItems ? props.names : undefined}
+            onItemHighlighted={handleItemHighlighted}
+          >
             <Listbox.List>
               {props.names.map((name) => (
                 <Listbox.Item key={name} value={name}>
@@ -416,10 +422,13 @@ describe('<Listbox.Root />', () => {
 
       const { setProps } = await render(<App names={['a', 'b', 'c']} />);
       await act(async () => screen.getByRole('option', { name: 'b' }).focus());
-      expect(handleItemHighlighted.mock.lastCall?.[1].index).toBe(1);
+      expect(handleItemHighlighted.mock.lastCall).toEqual([
+        'b',
+        expect.objectContaining({ index: 1 }),
+      ]);
       handleItemHighlighted.mockClear();
 
-      await setProps({ names: ['c', 'a', 'b'] });
+      await setProps({ names: next });
 
       expect(screen.getByRole('option', { name: 'b' })).toHaveFocus();
       expect(handleItemHighlighted.mock.calls.map((call) => [call[0], call[1].index])).toEqual([

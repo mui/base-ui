@@ -52,6 +52,12 @@ export function useHighlightChangeNotifier<Value>(params: {
     // can briefly have no item.
     function report(settled: boolean) {
       let index = getHighlightedIndex(store.state) ?? -1;
+      const last = lastReportedRef.current;
+      // The collection can change before focus follows the item to its new index.
+      // Wait for registration to settle before reporting a new value at the same index.
+      if (!settled && index === last.index) {
+        return;
+      }
       if (index !== -1 && !store.hasItemAt(index)) {
         if (!settled) {
           return;
@@ -60,7 +66,6 @@ export function useHighlightChangeNotifier<Value>(params: {
         index = -1;
       }
       const value = store.getValueAt(index);
-      const last = lastReportedRef.current;
       // The item at a position can change without the position changing, so the value is compared
       // too.
       if (index === last.index && Object.is(value, last.value)) {
