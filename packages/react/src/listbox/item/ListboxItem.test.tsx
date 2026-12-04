@@ -1,0 +1,312 @@
+import { expect, vi, describe, it } from 'vitest';
+import * as ReactDOM from 'react-dom';
+import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils';
+import { ListboxPreview as Listbox } from '@base-ui/react/listbox';
+import { createRenderer, describeConformance, isJSDOM, resetBrowserPointer } from '#test-utils';
+
+describe('<Listbox.Item />', () => {
+  const { render } = createRenderer();
+
+  describeConformance(<Listbox.Item value="a" />, () => ({
+    refInstanceof: window.HTMLDivElement,
+    render(node) {
+      return render(
+        <Listbox.Root>
+          <Listbox.List>{node}</Listbox.List>
+        </Listbox.Root>,
+      );
+    },
+  }));
+
+  it('sets aria-selected to true on selected items and false on the others', async () => {
+    await render(
+      <Listbox.Root defaultValue="a">
+        <Listbox.List>
+          <Listbox.Item value="a">a</Listbox.Item>
+          <Listbox.Item value="b">b</Listbox.Item>
+        </Listbox.List>
+      </Listbox.Root>,
+    );
+
+    expect(screen.getByRole('option', { name: 'a' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('option', { name: 'b' })).toHaveAttribute('aria-selected', 'false');
+  });
+
+  it('leaves a portaled action to its button and still handles clicks on item descendants', async () => {
+    const handleSave = vi.fn();
+    const handleValueChange = vi.fn();
+    const { user } = await render(
+      <Listbox.Root multiple defaultValue={['a']} onValueChange={handleValueChange}>
+        <Listbox.List>
+          <Listbox.Item value="a">
+            <span>Apple</span>
+            {ReactDOM.createPortal(<button onClick={handleSave}>Save</button>, document.body)}
+          </Listbox.Item>
+        </Listbox.List>
+      </Listbox.Root>,
+    );
+
+    const item = screen.getByRole('option', { name: 'Apple' });
+    const save = screen.getByRole('button', { name: 'Save' });
+    expect(item).toHaveAttribute('aria-selected', 'true');
+    await user.click(save);
+    expect(handleSave).toHaveBeenCalledOnce();
+    expect(handleValueChange).not.toHaveBeenCalled();
+    expect(item).toHaveAttribute('aria-selected', 'true');
+    expect(item).not.toHaveAttribute('data-highlighted');
+    expect(save).toHaveFocus();
+
+    expect(fireEvent.mouseDown(save, { shiftKey: true })).toBe(true);
+    expect(save).toHaveFocus();
+
+    await user.click(screen.getByText('Apple'));
+    expect(handleValueChange.mock.calls.map(([value]) => value)).toEqual([[]]);
+  });
+
+  describe('prop: value', () => {
+    it('selects the new value after the value of a rendered item changes', async () => {
+      const handleValueChange = vi.fn();
+      function App(props: { value: string }) {
+        return (
+          <Listbox.Root onValueChange={handleValueChange}>
+            <Listbox.List>
+              <Listbox.Item value="a">a</Listbox.Item>
+              <Listbox.Item value={props.value}>b</Listbox.Item>
+            </Listbox.List>
+          </Listbox.Root>
+        );
+      }
+      const { setProps, user } = await render(<App value="b" />);
+
+      await setProps({ value: 'b2' });
+      await user.click(screen.getByRole('option', { name: 'b' }));
+
+      expect(handleValueChange.mock.calls.map((call) => call[0])).toEqual(['b2']);
+    });
+
+    it.each([
+      { name: 'logs an error when two items share a value', secondValue: 'a', expected: 1 },
+      { name: 'does not log an error when every value is unique', secondValue: 'b', expected: 0 },
+    ])('$name', async ({ secondValue, expected }) => {
+      const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+      await render(
+        <Listbox.Root>
+          <Listbox.List>
+            <Listbox.Item value="a">one</Listbox.Item>
+            <Listbox.Item value={secondValue}>two</Listbox.Item>
+          </Listbox.List>
+        </Listbox.Root>,
+      );
+
+      const duplicateErrors = consoleErrorSpy.mock.calls.filter((call) =>
+        String(call[0]).includes('have the value a'),
+      );
+      consoleErrorSpy.mockRestore();
+      expect(duplicateErrors).toHaveLength(expected);
+    });
+  });
+
+  describe('prop: disabled', () => {
+    it('allows the default action of a control portaled from a disabled option', async () => {
+      const { user } = await render(
+        <Listbox.Root>
+          <Listbox.List>
+            <Listbox.Item value="a" disabled>
+              Apple
+              {ReactDOM.createPortal(
+                <input type="checkbox" aria-label="Save a copy" />,
+                document.body,
+              )}
+            </Listbox.Item>
+          </Listbox.List>
+        </Listbox.Root>,
+      );
+      const checkbox = screen.getByRole('checkbox', { name: 'Save a copy' });
+      expect(checkbox).not.toBeChecked();
+      expect(fireEvent.pointerDown(checkbox)).toBe(true);
+      await user.click(checkbox);
+      expect(checkbox).toBeChecked();
+    });
+
+    it.each([
+      { name: 'leaves the item out of', disabled: true, expected: ['a', 'c'] },
+      { name: 'includes the item in', disabled: false, expected: ['a', 'b', 'c'] },
+    ])('$name select all after it rendered enabled: $disabled', async ({ disabled, expected }) => {
+      const handleValueChange = vi.fn();
+      function App(props: { disabled: boolean }) {
+        return (
+          <Listbox.Root multiple onValueChange={handleValueChange}>
+            <Listbox.List>
+              <Listbox.Item value="a">a</Listbox.Item>
+              <Listbox.Item value="b" disabled={props.disabled}>
+                b
+              </Listbox.Item>
+              <Listbox.Item value="c">c</Listbox.Item>
+            </Listbox.List>
+          </Listbox.Root>
+        );
+      }
+      const { setProps } = await render(<App disabled={false} />);
+
+      await setProps({ disabled });
+      const itemA = screen.getByRole('option', { name: 'a' });
+      await act(async () => itemA.focus());
+      fireEvent.keyDown(itemA, { key: 'a', ctrlKey: true });
+
+      expect(handleValueChange.mock.calls.map((call) => call[0])).toEqual([expected]);
+    });
+  });
+
+  describe('prop: nativeButton', () => {
+    it.each([
+      { name: 'a div', nativeButton: false, tagName: 'DIV' },
+      { name: 'a button', nativeButton: true, tagName: 'BUTTON' },
+    ])('selects the item rendered as $name when pressed', async ({ nativeButton, tagName }) => {
+      const handleValueChange = vi.fn();
+      const { user } = await render(
+        <Listbox.Root onValueChange={handleValueChange}>
+          <Listbox.List>
+            <Listbox.Item
+              value="a"
+              nativeButton={nativeButton}
+              render={nativeButton ? <button type="button" /> : undefined}
+            >
+              a
+            </Listbox.Item>
+          </Listbox.List>
+        </Listbox.Root>,
+      );
+
+      const item = screen.getByRole('option', { name: 'a' });
+      expect(item.tagName).toBe(tagName);
+
+      await user.click(item);
+
+      expect(handleValueChange.mock.lastCall?.[0]).toBe('a');
+    });
+  });
+
+  describe('press with a modifier', () => {
+    it.each([
+      { name: 'an item', disabled: false },
+      { name: 'a disabled item', disabled: true },
+    ])('keeps the browser from selecting text and focuses $name', async ({ disabled }) => {
+      await render(
+        <Listbox.Root multiple>
+          <Listbox.List>
+            <Listbox.Item value="a">a</Listbox.Item>
+            <Listbox.Item value="b" disabled={disabled}>
+              b
+            </Listbox.Item>
+          </Listbox.List>
+        </Listbox.Root>,
+      );
+      const item = screen.getByRole('option', { name: 'b' });
+
+      // `fireEvent` returns `false` when the default action was prevented.
+      expect(fireEvent.mouseDown(item)).toBe(true);
+      expect(item).not.toHaveFocus();
+
+      expect(fireEvent.mouseDown(item, { shiftKey: true })).toBe(false);
+      expect(item).toHaveFocus();
+    });
+
+    it('leaves a press with a modifier to the browser in single selection', async () => {
+      await render(
+        <Listbox.Root>
+          <Listbox.List>
+            <Listbox.Item value="a">a</Listbox.Item>
+          </Listbox.List>
+        </Listbox.Root>,
+      );
+
+      expect(
+        fireEvent.mouseDown(screen.getByRole('option', { name: 'a' }), { shiftKey: true }),
+      ).toBe(true);
+    });
+  });
+
+  describe('held key', () => {
+    it.each([
+      { name: 'Space', key: ' ' },
+      { name: 'Enter', key: 'Enter' },
+    ])('toggles an item once while $name is held', async ({ key }) => {
+      const handleValueChange = vi.fn();
+
+      await render(
+        <Listbox.Root multiple onValueChange={handleValueChange}>
+          <Listbox.List>
+            <Listbox.Item value="a">a</Listbox.Item>
+          </Listbox.List>
+        </Listbox.Root>,
+      );
+
+      const itemA = screen.getByRole('option', { name: 'a' });
+      await act(async () => itemA.focus());
+      fireEvent.keyDown(itemA, { key });
+      fireEvent.keyDown(itemA, { key, repeat: true });
+      fireEvent.keyDown(itemA, { key, repeat: true });
+      fireEvent.keyUp(itemA, { key });
+
+      expect(handleValueChange.mock.calls.map((call) => call[0])).toEqual([['a']]);
+    });
+
+    it('presses an item with a click after a held Space is released', async () => {
+      const handleValueChange = vi.fn();
+
+      await render(
+        <Listbox.Root multiple onValueChange={handleValueChange}>
+          <Listbox.List>
+            <Listbox.Item value="a">a</Listbox.Item>
+          </Listbox.List>
+        </Listbox.Root>,
+      );
+
+      const itemA = screen.getByRole('option', { name: 'a' });
+      await act(async () => itemA.focus());
+      fireEvent.keyDown(itemA, { key: ' ' });
+      fireEvent.keyDown(itemA, { key: ' ', repeat: true });
+      fireEvent.keyUp(itemA, { key: ' ' });
+      expect(handleValueChange.mock.calls.map((call) => call[0])).toEqual([['a']]);
+
+      fireEvent.click(itemA, { detail: 1 });
+
+      expect(handleValueChange.mock.calls.map((call) => call[0])).toEqual([['a'], []]);
+    });
+  });
+
+  describe.skipIf(isJSDOM)('text selection', () => {
+    it('selects a range of items without selecting their text on a Shift+press', async ({
+      onTestFinished,
+    }) => {
+      const { userEvent } = await import('vitest/browser');
+      onTestFinished(resetBrowserPointer);
+      const handleValueChange = vi.fn();
+      await render(
+        <Listbox.Root multiple onValueChange={handleValueChange}>
+          <Listbox.List>
+            <Listbox.Item value="a">Apple</Listbox.Item>
+            <Listbox.Item value="b">Banana</Listbox.Item>
+            <Listbox.Item value="c">Cherry</Listbox.Item>
+          </Listbox.List>
+        </Listbox.Root>,
+      );
+
+      // Real browser input (vitest/browser) updates React state outside Testing Library's act.
+      // eslint-disable-next-line testing-library/no-unnecessary-act
+      await act(async () => {
+        await userEvent.click(screen.getByRole('option', { name: 'Apple' }));
+        await userEvent.click(screen.getByRole('option', { name: 'Cherry' }), {
+          modifiers: ['Shift'],
+        });
+      });
+
+      await waitFor(() => {
+        expect(handleValueChange.mock.lastCall?.[0]).toEqual(['a', 'b', 'c']);
+      });
+      expect(screen.getByRole('option', { name: 'Cherry' })).toHaveFocus();
+      expect(window.getSelection()?.toString()).toBe('');
+    });
+  });
+});
