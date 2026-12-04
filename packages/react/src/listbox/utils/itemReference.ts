@@ -1,7 +1,7 @@
 /**
- * An item remembered across changes to the list. It's remembered by its value, so it's found again
- * after items are added or removed around it, and by its position, which tells items that share a
- * value apart.
+ * An item remembered across changes to the list. Its value identifies it, so it's found again
+ * after items are added or removed around it. Its position is where it was last seen, which is
+ * checked first to avoid searching the list while the item hasn't moved.
  */
 export interface ItemReference {
   index: number;

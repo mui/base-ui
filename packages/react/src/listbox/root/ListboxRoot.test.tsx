@@ -1588,21 +1588,26 @@ describe('<Listbox.Root />', () => {
   });
 
   describe('items that share a value', () => {
-    it('moves focus from the focused item, not from the first item with its value', async () => {
+    it.each([
+      { name: 'logs an error when two items share a value', secondValue: 'a', expected: 1 },
+      { name: 'does not log an error when every value is unique', secondValue: 'b', expected: 0 },
+    ])('$name', async ({ secondValue, expected }) => {
+      const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
       await render(
         <Listbox.Root>
           <Listbox.List>
-            <Listbox.Item value="same">one</Listbox.Item>
-            <Listbox.Item value="same">two</Listbox.Item>
-            <Listbox.Item value="same">three</Listbox.Item>
+            <Listbox.Item value="a">one</Listbox.Item>
+            <Listbox.Item value={secondValue}>two</Listbox.Item>
           </Listbox.List>
         </Listbox.Root>,
       );
 
-      await act(async () => screen.getByRole('option', { name: 'three' }).focus());
-      fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'ArrowUp' });
-
-      expect(screen.getByRole('option', { name: 'two' })).toHaveFocus();
+      const duplicateErrors = consoleErrorSpy.mock.calls.filter((call) =>
+        String(call[0]).includes('have the value a'),
+      );
+      consoleErrorSpy.mockRestore();
+      expect(duplicateErrors).toHaveLength(expected);
     });
   });
 

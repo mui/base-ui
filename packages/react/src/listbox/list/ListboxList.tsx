@@ -4,6 +4,7 @@ import { platform } from '@base-ui/utils/platform';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { ownerDocument } from '@base-ui/utils/owner';
+import { error } from '@base-ui/utils/error';
 import { activeElement, contains } from '@base-ui/utils/shadowDom';
 import type { BaseUIComponentProps, BaseUIEvent, HTMLProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
@@ -247,6 +248,19 @@ export const ListboxList = React.forwardRef(function ListboxList(
         values[item.index] = item.value;
         disabledItems[item.index] = item.disabled;
       });
+      if (process.env.NODE_ENV !== 'production') {
+        const seenValues = new Set();
+        for (const itemValue of values) {
+          if (seenValues.has(itemValue)) {
+            error(
+              `Two <Listbox.Item> parts have the value ${String(itemValue)}, so selection and ` +
+                'keyboard navigation cannot tell them apart. Give each item a unique value.',
+            );
+            break;
+          }
+          seenValues.add(itemValue);
+        }
+      }
     }
     store.focus.itemsChanged((element) => map?.get(element)?.index);
     store.context.reportHighlightedItem?.();
