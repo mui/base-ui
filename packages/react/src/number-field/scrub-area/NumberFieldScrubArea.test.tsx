@@ -184,6 +184,29 @@ describe('<NumberField.ScrubArea />', () => {
     expect(input).toHaveValue('-7');
   });
 
+  it('cleans cancellation noise when one move scrubs several steps', async () => {
+    const onValueChange = vi.fn();
+
+    await render(
+      <NumberField.Root defaultValue={0.3} step={0.1} onValueChange={onValueChange}>
+        <NumberField.Input />
+        <NumberField.ScrubArea data-testid="scrub-area">
+          <NumberField.ScrubAreaCursor />
+        </NumberField.ScrubArea>
+      </NumberField.Root>,
+    );
+
+    const scrubArea = screen.getByTestId('scrub-area');
+
+    await act(async () => {
+      scrubArea.dispatchEvent(createPointerDownEvent(scrubArea));
+      scrubArea.dispatchEvent(createPointerMoveEvent({ movementX: -3 }));
+    });
+
+    // 0.3 - 3 * 0.1 === -5.551115123125783e-17 in binary floating point.
+    expect(onValueChange.mock.lastCall?.[0]).toBe(0);
+  });
+
   it('tracks visual viewport scale and removes scrub listeners after pointer lock exits', async () => {
     const visualViewport = window.visualViewport;
     if (!visualViewport) {

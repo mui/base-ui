@@ -1270,6 +1270,96 @@ describe('<NumberField />', () => {
       expect(onValueChange.mock.lastCall?.[0]).toBe(0.8);
     });
 
+    it('cleans cancellation noise when a step leaves a much smaller value', async () => {
+      const onValueChange = vi.fn();
+
+      await render(<NumberField defaultValue={10.1} step={10} onValueChange={onValueChange} />);
+
+      fireEvent.click(screen.getByLabelText('Decrease'));
+
+      // 10.1 - 10 === 0.09999999999999964 in binary floating point.
+      expect(onValueChange.mock.lastCall?.[0]).toBe(0.1);
+    });
+
+    it('keeps a small difference when the previous value has more than 15 significant digits', async () => {
+      const onValueChange = vi.fn();
+
+      await render(
+        <NumberField
+          defaultValue={100000.00000000006}
+          step={100000}
+          onValueChange={onValueChange}
+        />,
+      );
+
+      fireEvent.click(screen.getByLabelText('Decrease'));
+
+      expect(onValueChange.mock.lastCall?.[0]).toBe(5.82076609134674e-11);
+    });
+
+    it('cleans cancellation noise when snapping to a step grid based at `min`', async () => {
+      const onValueChange = vi.fn();
+
+      await render(
+        <NumberField
+          defaultValue={-0.1}
+          min={-0.3}
+          step={0.1}
+          snapOnStep
+          onValueChange={onValueChange}
+        />,
+      );
+
+      fireEvent.click(screen.getByLabelText('Increase'));
+
+      // -0.3 + 3 * 0.1 === 5.551115123125783e-17 in binary floating point.
+      expect(onValueChange.mock.lastCall?.[0]).toBe(0);
+    });
+
+    it('advances on consecutive steps when snapping to a grid based at a distant `min`', async () => {
+      const onValueChange = vi.fn();
+
+      await render(
+        <NumberField
+          name="amount"
+          defaultValue={0}
+          min={-10_000_000}
+          step={0.01}
+          snapOnStep
+          onValueChange={onValueChange}
+        />,
+      );
+
+      const increase = screen.getByLabelText('Increase');
+      fireEvent.click(increase);
+      fireEvent.click(increase);
+
+      // (0.02 + 10000000) / 0.01 === 1000000001.9999999 in binary floating point, and
+      // -10000000 + 1000000001 * 0.01 === 0.009999999776482582.
+      expect(onValueChange.mock.calls.map((call) => call[0])).toEqual([0.01, 0.02]);
+      expect(
+        document.querySelector<HTMLInputElement>('input[type="number"][name="amount"]')?.value,
+      ).toBe('0.02');
+    });
+
+    it('advances when dividing by the step lands just short of a tick', async () => {
+      const onValueChange = vi.fn();
+
+      await render(
+        <NumberField
+          defaultValue={16384}
+          min={0}
+          step={0.01}
+          snapOnStep
+          onValueChange={onValueChange}
+        />,
+      );
+
+      fireEvent.click(screen.getByLabelText('Increase'));
+
+      expect(onValueChange.mock.lastCall?.[0]).toBe(16384.01);
+    });
+
     it('preserves large fractional values when stepping cleanup would be too coarse', async () => {
       const onValueChange = vi.fn();
 
@@ -1291,7 +1381,8 @@ describe('<NumberField />', () => {
 
       await user.click(screen.getByLabelText('Increase'));
 
-      expect(onValueChange.mock.lastCall?.[0]).toBe(100000000000000.1 + 0.1);
+      // 100000000000000.1 + 0.1 === 100000000000000.19 in binary floating point.
+      expect(onValueChange.mock.lastCall?.[0]).toBe(100000000000000.2);
     });
   });
 
