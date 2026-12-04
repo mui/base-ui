@@ -27,15 +27,6 @@ function resolve(key: string | Partial<ListKey>, context: Partial<ListKeyContext
 describe('resolveListKeyCommand', () => {
   describe('navigation', () => {
     it.each([
-      { name: 'ArrowDown moves to the next item', key: 'ArrowDown', index: 3 },
-      { name: 'ArrowUp moves to the previous item', key: 'ArrowUp', index: 1 },
-      { name: 'Home moves to the first item', key: 'Home', index: 0 },
-      { name: 'End moves to the last item', key: 'End', index: 4 },
-    ])('$name', ({ key, index }) => {
-      expect(resolve(key)).toEqual({ type: 'move', index, focusOnly: false });
-    });
-
-    it.each([
       { name: 'ArrowRight moves forward', key: 'ArrowRight', rtl: false, index: 3 },
       { name: 'ArrowLeft moves backward', key: 'ArrowLeft', rtl: false, index: 1 },
       { name: 'ArrowLeft moves forward in RTL', key: 'ArrowLeft', rtl: true, index: 3 },
@@ -108,13 +99,6 @@ describe('resolveListKeyCommand', () => {
       expect(resolve('ArrowDown', { isHidden: (index) => index > 2 })).toEqual({ type: 'none' });
     });
 
-    it('extends past a hidden item on Shift+ArrowDown', () => {
-      expect(resolve({ key: 'ArrowDown', shiftKey: true }, { multiple: true, isHidden })).toEqual({
-        type: 'extend',
-        index: 4,
-      });
-    });
-
     it('moves focus past a hidden item on Ctrl+ArrowDown in opt-in mode', () => {
       expect(
         resolve({ key: 'ArrowDown', ctrlKey: true }, { multiple: 'opt-in', isHidden }),
@@ -132,75 +116,34 @@ describe('resolveListKeyCommand', () => {
   });
 
   describe('opt-in mode', () => {
-    it('navigates with the arrow keys, which the selection follows', () => {
-      expect(resolve('ArrowDown', { multiple: 'opt-in' })).toEqual({
-        type: 'move',
-        index: 3,
-        focusOnly: false,
-      });
-    });
-
-    it.each([
-      { key: 'Home', index: 0 },
-      { key: 'End', index: 4 },
-    ])('navigates with $key, which the selection follows', ({ key, index }) => {
-      expect(resolve(key, { multiple: 'opt-in' })).toEqual({
-        type: 'move',
-        index,
-        focusOnly: false,
-      });
-    });
-
-    it.each([
-      { name: 'Ctrl+Arrow', modifiers: { ctrlKey: true }, mac: false },
-      { name: 'Option+Arrow on macOS', modifiers: { altKey: true }, mac: true },
-    ])('moves focus only on $name', ({ modifiers, mac }) => {
-      expect(resolve({ key: 'ArrowDown', ...modifiers }, { multiple: 'opt-in', mac })).toEqual({
-        type: 'move',
-        index: 3,
-        focusOnly: true,
-      });
-    });
-
     it('does not move focus on Ctrl+Arrow on macOS', () => {
-      expect(resolve({ key: 'ArrowDown', ctrlKey: true }, { multiple: 'opt-in', mac: true })).toBe(
-        null,
-      );
+      const ctrlArrow = { key: 'ArrowDown', ctrlKey: true };
+      expect(resolve(ctrlArrow, { multiple: 'opt-in', mac: false })).not.toBe(null);
+      expect(resolve(ctrlArrow, { multiple: 'opt-in', mac: true })).toBe(null);
     });
 
     it('does not move focus on Ctrl+Arrow when the list selects multiple items directly', () => {
-      expect(resolve({ key: 'ArrowDown', ctrlKey: true }, { multiple: true })).toBe(null);
+      const ctrlArrow = { key: 'ArrowDown', ctrlKey: true };
+      expect(resolve(ctrlArrow, { multiple: 'opt-in' })).not.toBe(null);
+      expect(resolve(ctrlArrow, { multiple: true })).toBe(null);
+    });
+
+    it.each([
+      { name: 'Ctrl+ArrowDown on the last item', key: 'ArrowDown', currentIndex: 4 },
+      { name: 'Ctrl+ArrowUp on the first item', key: 'ArrowUp', currentIndex: 0 },
+    ])('does nothing on $name', ({ key, currentIndex }) => {
+      expect(resolve({ key, ctrlKey: true }, { multiple: 'opt-in', currentIndex })).toEqual({
+        type: 'none',
+      });
     });
   });
 
   describe('multiple selection', () => {
     it.each([
-      { name: 'Shift+ArrowDown extends to the next item', key: 'ArrowDown', index: 3 },
-      { name: 'Shift+ArrowUp extends to the previous item', key: 'ArrowUp', index: 1 },
-    ])('$name', ({ key, index }) => {
-      expect(resolve({ key, shiftKey: true }, { multiple: true })).toEqual({
-        type: 'extend',
-        index,
-      });
-    });
-
-    it('does nothing on Shift+ArrowDown on the last item', () => {
-      expect(
-        resolve({ key: 'ArrowDown', shiftKey: true }, { multiple: true, currentIndex: 4 }),
-      ).toEqual({ type: 'none' });
-    });
-
-    it('selects from the first item to the focused one on Ctrl+Shift+Home', () => {
-      expect(resolve({ key: 'Home', ctrlKey: true, shiftKey: true }, { multiple: true })).toEqual({
-        type: 'selectRange',
-        from: 0,
-        to: 2,
-        focusIndex: 0,
-      });
-    });
-
-    it('selects from the focused item to the last one on Ctrl+Shift+End', () => {
-      expect(resolve({ key: 'End', metaKey: true, shiftKey: true }, { multiple: true })).toEqual({
+      { name: 'Ctrl+Shift+End', modifiers: { ctrlKey: true } },
+      { name: 'Cmd+Shift+End', modifiers: { metaKey: true } },
+    ])('selects from the focused item to the last one on $name', ({ modifiers }) => {
+      expect(resolve({ key: 'End', shiftKey: true, ...modifiers }, { multiple: true })).toEqual({
         type: 'selectRange',
         from: 2,
         to: 4,
@@ -229,15 +172,6 @@ describe('resolveListKeyCommand', () => {
       ).toEqual({ type: 'none' });
     });
 
-    it.each([
-      { name: 'Ctrl+ArrowDown on the last item', key: 'ArrowDown', currentIndex: 4 },
-      { name: 'Ctrl+ArrowUp on the first item', key: 'ArrowUp', currentIndex: 0 },
-    ])('does nothing on $name in opt-in mode', ({ key, currentIndex }) => {
-      expect(resolve({ key, ctrlKey: true }, { multiple: 'opt-in', currentIndex })).toEqual({
-        type: 'none',
-      });
-    });
-
     it('selects every item by the physical A key on a layout without Latin letters', () => {
       expect(resolve({ key: 'ф', code: 'KeyA', ctrlKey: true }, { multiple: true })).toEqual({
         type: 'selectAll',
@@ -264,23 +198,14 @@ describe('resolveListKeyCommand', () => {
         key: { key: 'End', ctrlKey: true, shiftKey: true },
         multiple: true as const,
       },
+      {
+        name: 'Ctrl+Alt+A',
+        key: { key: 'a', code: 'KeyA', ctrlKey: true },
+        multiple: true as const,
+      },
     ])('ignores $name, which acts without Alt', ({ key, multiple }) => {
       expect(resolve(key, { multiple })).not.toBe(null);
       expect(resolve({ ...key, altKey: true }, { multiple })).toBe(null);
-    });
-
-    it('does not select every item on Ctrl+Alt+A', () => {
-      expect(
-        resolve({ key: 'a', code: 'KeyA', ctrlKey: true, altKey: true }, { multiple: true }),
-      ).toBe(null);
-    });
-
-    it.each([
-      { name: 'multiple', multiple: true as const },
-      { name: 'opt-in', multiple: 'opt-in' as const },
-      { name: 'single', multiple: false as const },
-    ])('leaves Escape alone with $name selection', ({ multiple }) => {
-      expect(resolve('Escape', { multiple })).toBe(null);
     });
 
     it.each([

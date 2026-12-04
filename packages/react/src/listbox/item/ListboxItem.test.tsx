@@ -213,6 +213,55 @@ describe('<Listbox.Item />', () => {
     });
   });
 
+  describe('held key', () => {
+    it.each([
+      { name: 'Space', key: ' ' },
+      { name: 'Enter', key: 'Enter' },
+    ])('toggles an item once while $name is held', async ({ key }) => {
+      const handleValueChange = vi.fn();
+
+      await render(
+        <Listbox.Root multiple onValueChange={handleValueChange}>
+          <Listbox.List>
+            <Listbox.Item value="a">a</Listbox.Item>
+          </Listbox.List>
+        </Listbox.Root>,
+      );
+
+      const itemA = screen.getByRole('option', { name: 'a' });
+      await act(async () => itemA.focus());
+      fireEvent.keyDown(itemA, { key });
+      fireEvent.keyDown(itemA, { key, repeat: true });
+      fireEvent.keyDown(itemA, { key, repeat: true });
+      fireEvent.keyUp(itemA, { key });
+
+      expect(handleValueChange.mock.calls.map((call) => call[0])).toEqual([['a']]);
+    });
+
+    it('presses an item with a click after a held Space is released', async () => {
+      const handleValueChange = vi.fn();
+
+      await render(
+        <Listbox.Root multiple onValueChange={handleValueChange}>
+          <Listbox.List>
+            <Listbox.Item value="a">a</Listbox.Item>
+          </Listbox.List>
+        </Listbox.Root>,
+      );
+
+      const itemA = screen.getByRole('option', { name: 'a' });
+      await act(async () => itemA.focus());
+      fireEvent.keyDown(itemA, { key: ' ' });
+      fireEvent.keyDown(itemA, { key: ' ', repeat: true });
+      fireEvent.keyUp(itemA, { key: ' ' });
+      expect(handleValueChange.mock.calls.map((call) => call[0])).toEqual([['a']]);
+
+      fireEvent.click(itemA, { detail: 1 });
+
+      expect(handleValueChange.mock.calls.map((call) => call[0])).toEqual([['a'], []]);
+    });
+  });
+
   describe.skipIf(isJSDOM)('text selection', () => {
     it('selects a range of items without selecting their text on a Shift+press', async ({
       onTestFinished,
