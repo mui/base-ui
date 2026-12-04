@@ -9,6 +9,11 @@ export interface SelectionItems {
   indexOfValue: (value: any) => number;
   isDisabled: (index: number) => boolean;
   /**
+   * Whether the item at a position is rendered but hidden, so it can't be selected, as keyboard
+   * navigation skips it. It can read computed styles, so it's checked last.
+   */
+  isHidden: (index: number) => boolean;
+  /**
    * Whether replacing the selection keeps the selected disabled items, which users can't
    * deselect. Set with multiple selection, where other items can be selected alongside them.
    */
@@ -187,14 +192,20 @@ export class ListSelection<E = Event> {
     this.anchorFocus = this.createAnchor(anchorIndex);
   }
 
-  /** Disabled items keep their state: the selected ones stay selected, and the others aren't. */
+  /**
+   * Disabled items keep their state: the selected ones stay selected, and the others aren't.
+   * Hidden items aren't selected.
+   */
   selectAll(event: E) {
     const { value, items } = this.read();
     const selected = new Set(value);
     const nextValue: any[] = [];
     for (let i = 0; i < items.count; i += 1) {
       const itemValue = items.getValue(i);
-      if (itemValue !== undefined && (!items.isDisabled(i) || selected.has(itemValue))) {
+      if (itemValue === undefined) {
+        continue;
+      }
+      if (items.isDisabled(i) ? selected.has(itemValue) : !items.isHidden(i)) {
         nextValue.push(itemValue);
       }
     }
@@ -206,10 +217,15 @@ export class ListSelection<E = Event> {
   }
 }
 
-/** The value of an item that can be selected, or `undefined` when it's disabled or missing. */
+/**
+ * The value of an item that can be selected, or `undefined` when it's disabled, hidden or
+ * missing.
+ */
 function enabledValueAt(items: SelectionItems, index: number): any {
   const itemValue = items.getValue(index);
-  return itemValue === undefined || items.isDisabled(index) ? undefined : itemValue;
+  return itemValue === undefined || items.isDisabled(index) || items.isHidden(index)
+    ? undefined
+    : itemValue;
 }
 
 /** The values of the items between two positions that can be selected. */

@@ -413,6 +413,7 @@ function createSelectionItems(store: ListboxStore): SelectionItems {
     getValue: (index) => store.getValueAt(index),
     indexOfValue: (value) => store.indexOfValue(value),
     isDisabled: (index) => store.isItemDisabled(index),
+    isHidden: (index) => store.isItemHidden(index),
     get keepsDisabled() {
       return store.state.multiple !== false;
     },

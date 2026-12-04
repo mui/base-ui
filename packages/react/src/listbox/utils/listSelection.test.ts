@@ -10,9 +10,10 @@ function setup(options: {
   multiple: boolean | 'opt-in';
   value?: string[];
   disabled?: string[];
+  hidden?: string[];
   indexed?: boolean;
 }) {
-  const { multiple, disabled = [], indexed = false } = options;
+  const { multiple, disabled = [], hidden = [], indexed = false } = options;
   let value = options.value ?? [];
 
   const items: SelectionItems = {
@@ -20,6 +21,7 @@ function setup(options: {
     getValue: (index) => VALUES[index],
     indexOfValue: (itemValue) => VALUES.indexOf(itemValue),
     isDisabled: (index) => disabled.includes(VALUES[index]),
+    isHidden: (index) => hidden.includes(VALUES[index]),
     keepsDisabled: multiple !== false,
     indexed,
   };
@@ -307,6 +309,55 @@ describe('ListSelection', () => {
       });
       selection.selectAll(EVENT);
       expect(getValue()).toEqual(['a', 'b', 'd', 'e']);
+    });
+  });
+
+  describe('hidden items', () => {
+    it.each([
+      {
+        name: 'selectAll',
+        run: (selection: ListSelection<string>) => selection.selectAll(EVENT),
+        expected: ['a', 'b', 'd', 'e'],
+      },
+      {
+        name: 'extendTo',
+        run: (selection: ListSelection<string>) => selection.extendTo(3, 1, EVENT),
+        expected: ['b', 'd'],
+      },
+      {
+        name: 'selectRange',
+        run: (selection: ListSelection<string>) => selection.selectRange(1, 3, 3, EVENT),
+        expected: ['b', 'd'],
+      },
+      {
+        name: 'press with Shift',
+        run: (selection: ListSelection<string>) => {
+          selection.press(1, {}, EVENT);
+          selection.press(3, { shiftKey: true }, EVENT);
+        },
+        expected: ['b', 'd'],
+      },
+    ])('$name skips a hidden item', ({ run, expected }) => {
+      const { selection, getValue } = setup({ multiple: true, hidden: ['c'] });
+      run(selection);
+      expect(getValue()).toEqual(expected);
+    });
+
+    it('selectAll deselects a selected hidden item', () => {
+      const { selection, getValue } = setup({ multiple: true, value: ['c'], hidden: ['c'] });
+      selection.selectAll(EVENT);
+      expect(getValue()).toEqual(['a', 'b', 'd', 'e']);
+    });
+
+    it('selectAll keeps a selected item that is both disabled and hidden', () => {
+      const { selection, getValue } = setup({
+        multiple: true,
+        value: ['c'],
+        disabled: ['c'],
+        hidden: ['c'],
+      });
+      selection.selectAll(EVENT);
+      expect(getValue()).toEqual(['a', 'b', 'c', 'd', 'e']);
     });
   });
 });
