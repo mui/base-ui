@@ -184,6 +184,16 @@ export class ListFocus<E = Event> {
     }
   }
 
+  /**
+   * The user navigated to an item that the list is still waiting for, then changed the selection
+   * another way, so the item takes focus without it counting as navigation.
+   */
+  forgetNavigation() {
+    if (this.pending) {
+      this.pending.event = undefined;
+    }
+  }
+
   /** Stops waiting for an item, such as when focus leaves the list. */
   cancel() {
     this.pending = null;

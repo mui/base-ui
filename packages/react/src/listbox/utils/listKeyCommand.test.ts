@@ -81,6 +81,56 @@ describe('resolveListKeyCommand', () => {
     });
   });
 
+  describe('hidden items', () => {
+    // Items 1 and 3 are rendered but hidden, around the item at 2 that holds the tab stop.
+    const isHidden = (index: number) => index === 1 || index === 3;
+
+    it.each([
+      { name: 'ArrowDown', key: 'ArrowDown', index: 4 },
+      { name: 'ArrowUp', key: 'ArrowUp', index: 0 },
+    ])('$name skips a hidden item', ({ key, index }) => {
+      expect(resolve(key, { isHidden })).toEqual({ type: 'move', index, focusOnly: false });
+    });
+
+    it.each([
+      { name: 'Home moves to the first item that is not hidden', key: 'Home', index: 1 },
+      { name: 'End moves to the last item that is not hidden', key: 'End', index: 3 },
+    ])('$name', ({ key, index }) => {
+      const endsHidden = (position: number) => position === 0 || position === 4;
+      expect(resolve(key, { isHidden: endsHidden })).toEqual({
+        type: 'move',
+        index,
+        focusOnly: false,
+      });
+    });
+
+    it('does nothing on ArrowDown when every following item is hidden', () => {
+      expect(resolve('ArrowDown', { isHidden: (index) => index > 2 })).toEqual({ type: 'none' });
+    });
+
+    it('extends past a hidden item on Shift+ArrowDown', () => {
+      expect(resolve({ key: 'ArrowDown', shiftKey: true }, { multiple: true, isHidden })).toEqual({
+        type: 'extend',
+        index: 4,
+      });
+    });
+
+    it('moves focus past a hidden item on Ctrl+ArrowDown in opt-in mode', () => {
+      expect(
+        resolve({ key: 'ArrowDown', ctrlKey: true }, { multiple: 'opt-in', isHidden }),
+      ).toEqual({ type: 'move', index: 4, focusOnly: true });
+    });
+
+    it('moves focus to the last item that is not hidden on Ctrl+Shift+End', () => {
+      expect(
+        resolve(
+          { key: 'End', ctrlKey: true, shiftKey: true },
+          { multiple: true, isHidden: (index) => index === 4 },
+        ),
+      ).toEqual({ type: 'selectRange', from: 2, to: 4, focusIndex: 3 });
+    });
+  });
+
   describe('opt-in mode', () => {
     it('navigates with the arrow keys, which the selection follows', () => {
       expect(resolve('ArrowDown', { multiple: 'opt-in' })).toEqual({

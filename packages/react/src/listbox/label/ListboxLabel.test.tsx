@@ -72,6 +72,20 @@ describe('<Listbox.Label />', () => {
     expect(item).toHaveFocus();
   });
 
+  it('labels the list with the id of a custom rendered element', async () => {
+    await render(
+      <Listbox.Root>
+        <Listbox.Label render={<h2 id="tracks-heading" />}>Tracks</Listbox.Label>
+        <Listbox.List>
+          <Listbox.Item value="a">a</Listbox.Item>
+        </Listbox.List>
+      </Listbox.Root>,
+    );
+
+    expect(screen.getByRole('listbox')).toHaveAttribute('aria-labelledby', 'tracks-heading');
+    expect(screen.getByRole('listbox')).toHaveAccessibleName('Tracks');
+  });
+
   it('leaves the label of an enclosing Field to the Field control', async () => {
     await render(
       <Field.Root>

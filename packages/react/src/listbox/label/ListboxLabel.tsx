@@ -4,6 +4,7 @@ import type { BaseUIComponentProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { focusElementWithVisible, useLabel } from '../../internals/labelable-provider/useLabel';
 import { getDefaultLabelId } from '../../utils/resolveAriaLabelledBy';
+import { useStoreIdSetter } from '../../utils/useStoreIdSetter';
 import { useListboxRootContext } from '../root/ListboxRootContext';
 
 /**
@@ -27,12 +28,7 @@ export const ListboxLabel = React.forwardRef(function ListboxLabel(
 
   const defaultLabelId = getDefaultLabelId(rootId);
 
-  function setLabelId(nextLabelId: React.SetStateAction<string | undefined>) {
-    const currentLabelId = store.state.labelId;
-    const resolvedLabelId =
-      typeof nextLabelId === 'function' ? nextLabelId(currentLabelId) : nextLabelId;
-    store.set('labelId', resolvedLabelId);
-  }
+  const setLabelId = useStoreIdSetter(store, 'labelId');
 
   // Focus the list element directly, so a custom or changed `id` on the list can't break it.
   function focusList() {
@@ -44,6 +40,7 @@ export const ListboxLabel = React.forwardRef(function ListboxLabel(
 
   const labelProps = useLabel({
     id: defaultLabelId,
+    render,
     setLabelId,
     focusControl: focusList,
     labelsFieldControl: false,

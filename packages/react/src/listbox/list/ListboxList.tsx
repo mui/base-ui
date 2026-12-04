@@ -5,7 +5,7 @@ import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { ownerDocument } from '@base-ui/utils/owner';
 import { error } from '@base-ui/utils/error';
-import { activeElement, contains } from '@base-ui/utils/shadowDom';
+import { activeElement, contains, getTarget } from '@base-ui/utils/shadowDom';
 import type { BaseUIComponentProps, BaseUIEvent, HTMLProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useDirection } from '../../internals/direction-context';
@@ -22,6 +22,7 @@ interface RegisteredItem {
   index: number;
   value: any;
   disabled: boolean;
+  label: string | undefined;
 }
 
 /**
@@ -48,7 +49,7 @@ export const ListboxList = React.forwardRef(function ListboxList(
   const itemCount = items?.size;
   const activeItemRendered = store.useState('activeItemRendered');
   const direction = useDirection();
-  const { elementsRef, labelsRef } = store.context;
+  const { elementsRef } = store.context;
   // Whether a typeahead search is in progress, in which Space continues it.
   const typingRef = React.useRef(false);
 
@@ -183,6 +184,11 @@ export const ListboxList = React.forwardRef(function ListboxList(
       if (disabled) {
         return;
       }
+      // React also delivers the key presses of elements rendered in a portal, such as an input in
+      // a popup, which aren't inside the list in the DOM.
+      if (!contains(event.currentTarget, getTarget(event.nativeEvent) as Element | null)) {
+        return;
+      }
 
       pointerPressedRef.current = false;
 
@@ -220,6 +226,7 @@ export const ListboxList = React.forwardRef(function ListboxList(
         count: store.getCount(),
         multiple,
         mac: platform.os.mac,
+        isHidden: (index) => store.isItemHidden(index),
       });
       if (command && !prevented) {
         runKeyCommand(command, event);
@@ -242,11 +249,14 @@ export const ListboxList = React.forwardRef(function ListboxList(
     if (map && map.size > 0 && !items) {
       const values = store.context.valuesRef.current;
       const disabledItems = store.context.disabledItemsRef.current;
+      const labels = store.context.labelsRef.current;
       values.length = map.size;
       disabledItems.length = map.size;
+      labels.length = map.size;
       map.forEach((item) => {
         values[item.index] = item.value;
         disabledItems[item.index] = item.disabled;
+        labels[item.index] = item.label;
       });
       if (process.env.NODE_ENV !== 'production') {
         const seenValues = new Set();
@@ -283,12 +293,7 @@ export const ListboxList = React.forwardRef(function ListboxList(
   });
 
   return (
-    <CompositeList
-      elementsRef={elementsRef}
-      // With `items`, the labels come from the items rather than the rendered text.
-      labelsRef={items ? undefined : labelsRef}
-      onMapChange={syncActiveItem}
-    >
+    <CompositeList elementsRef={elementsRef} onMapChange={syncActiveItem}>
       {element}
     </CompositeList>
   );

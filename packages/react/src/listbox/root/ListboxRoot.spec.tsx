@@ -190,3 +190,13 @@ const interfaceGroups = Listbox.createItems(fruitGroups, {
 // @ts-expect-error -- `value` is required
 <Listbox.Item />;
 <Listbox.Item value={null} />;
+
+// A collection with more values than the listbox's value type doesn't fit, since the listbox
+// would emit values outside that type.
+const statuses = Listbox.createItems(['draft', 'published'] as const, {
+  getValue: (status) => status,
+  getLabel: (status) => status,
+});
+<Listbox.Root<'draft' | 'published'> items={statuses} />;
+// @ts-expect-error -- the collection also holds 'published'
+<Listbox.Root<'draft'> items={statuses} />;

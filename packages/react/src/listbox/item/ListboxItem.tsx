@@ -50,14 +50,19 @@ export const ListboxItem = React.memo(
     // only some of the items and their order in the DOM doesn't match their position.
     const indexFromItems = items ? items.indexOf(itemValue) : undefined;
 
-    // Registered along with the item's position, so that the list reads the value and disabled
-    // state of every rendered item at the moment their positions change.
+    // Registered along with the item's position, so that the list reads the value, label and
+    // disabled state of every rendered item at the moment their positions change.
     const ownDisabled = disabledProp ?? false;
-    const metadata = useRefWithInit(() => ({ value: itemValue, disabled: ownDisabled })).current;
+    const hidden = Boolean(elementProps.hidden);
+    const metadata = useRefWithInit(() => ({
+      value: itemValue,
+      disabled: ownDisabled,
+      label,
+      hidden,
+    })).current;
 
     const listItem = useCompositeListItem({
       guess: true,
-      label,
       index: indexFromItems,
       metadata,
     });
@@ -102,30 +107,65 @@ export const ListboxItem = React.memo(
     // With `items`, the root already knows every value and disabled state.
     useIsoLayoutEffect(() => {
       const disabledChanged = metadata.disabled !== ownDisabled;
+      const valueChanged = !Object.is(metadata.value, itemValue);
+      const hiddenChanged = metadata.hidden !== hidden;
       metadata.value = itemValue;
       metadata.disabled = ownDisabled;
+      metadata.label = label;
+      metadata.hidden = hidden;
 
-      if (!hasRegistered || items) {
+      if (!hasRegistered) {
+        return undefined;
+      }
+      if (items) {
+        // A hidden item can't hold the tab stop.
+        if (hiddenChanged) {
+          store.syncTabStop();
+        }
         return undefined;
       }
 
       const values = store.context.valuesRef.current;
       const disabledItems = store.context.disabledItemsRef.current;
+      const labels = store.context.labelsRef.current;
       values[index] = itemValue;
       disabledItems[index] = itemDisabled;
+      labels[index] = label;
 
       // A selected item holds the tab stop, which was placed before this position was known when
       // the item mounted out of order. Without a selection, the first item that isn't disabled
-      // holds it, so it moves when an item's disabled state changes.
-      if (store.select('isSelected', itemValue) || disabledChanged) {
+      // holds it, so it moves when an item is disabled, enabled, hidden or shown. An item whose
+      // value changed may have become selected or stopped being selected.
+      if (
+        store.select('isSelected', itemValue) ||
+        disabledChanged ||
+        valueChanged ||
+        hiddenChanged
+      ) {
         store.syncTabStop();
+      }
+      if (valueChanged) {
+        // The highlighted item has another value now.
+        store.context.reportHighlightedItem?.();
       }
 
       return () => {
         delete values[index];
         delete disabledItems[index];
+        delete labels[index];
       };
-    }, [hasRegistered, index, itemValue, itemDisabled, ownDisabled, items, metadata, store]);
+    }, [
+      hasRegistered,
+      index,
+      itemValue,
+      itemDisabled,
+      ownDisabled,
+      label,
+      hidden,
+      items,
+      metadata,
+      store,
+    ]);
 
     // In a virtualized list, the list tracks whether the item holding the tab stop is rendered,
     // and takes its place in the tab order while it isn't.

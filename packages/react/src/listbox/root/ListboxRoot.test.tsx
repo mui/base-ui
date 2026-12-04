@@ -376,6 +376,27 @@ describe('<Listbox.Root />', () => {
       expect(handleItemHighlighted.mock.calls.map((call) => call[0])).toEqual(['b']);
     });
 
+    it('reports the new value when the value of the highlighted item changes', async () => {
+      const handleItemHighlighted = vi.fn();
+      function App(props: { second: string }) {
+        return (
+          <Listbox.Root onItemHighlighted={handleItemHighlighted}>
+            <Listbox.List>
+              <Listbox.Item value="a">a</Listbox.Item>
+              <Listbox.Item value={props.second}>second</Listbox.Item>
+            </Listbox.List>
+          </Listbox.Root>
+        );
+      }
+      const { setProps } = await render(<App second="b" />);
+      await act(async () => screen.getByRole('option', { name: 'second' }).focus());
+      expect(handleItemHighlighted.mock.lastCall?.[0]).toBe('b');
+
+      await setProps({ second: 'c' });
+
+      expect(handleItemHighlighted.mock.lastCall?.[0]).toBe('c');
+    });
+
     it('reports the new position once when the highlighted item moves', async () => {
       const handleItemHighlighted = vi.fn();
       function App(props: { names: string[] }) {
@@ -692,6 +713,113 @@ describe('<Listbox.Root />', () => {
 
       await user.keyboard('{Shift>}{Tab}{/Shift}');
       expect(screen.getByRole('option', { name: expected })).toHaveFocus();
+    });
+
+    it('moves to the first item when the value of the selected item changes', async () => {
+      function App(props: { second: string }) {
+        return (
+          <div>
+            <button>Before</button>
+            <Listbox.Root defaultValue="b">
+              <Listbox.List>
+                <Listbox.Item value="a">a</Listbox.Item>
+                <Listbox.Item value={props.second}>{props.second}</Listbox.Item>
+              </Listbox.List>
+            </Listbox.Root>
+          </div>
+        );
+      }
+      const { user, setProps } = await render(<App second="b" />);
+      expect(screen.getByRole('option', { name: 'b' })).toHaveAttribute('tabindex', '0');
+
+      await setProps({ second: 'c' });
+      await act(async () => screen.getByRole('button', { name: 'Before' }).focus());
+      await user.keyboard('{Tab}');
+
+      expect(screen.getByRole('option', { name: 'a' })).toHaveFocus();
+    });
+
+    describe('hidden items', () => {
+      it('skips a hidden first item when tabbing into the list', async () => {
+        const { user } = await render(
+          <div>
+            <button>Before</button>
+            <Listbox.Root>
+              <Listbox.List>
+                <Listbox.Item value="a" hidden>
+                  a
+                </Listbox.Item>
+                <Listbox.Item value="b">b</Listbox.Item>
+              </Listbox.List>
+            </Listbox.Root>
+          </div>,
+        );
+        await act(async () => screen.getByRole('button', { name: 'Before' }).focus());
+
+        await user.keyboard('{Tab}');
+
+        expect(screen.getByRole('option', { name: 'b' })).toHaveFocus();
+      });
+
+      it('moves the tab stop off an item that becomes hidden', async () => {
+        function App(props: { firstHidden: boolean }) {
+          return (
+            <Listbox.Root>
+              <Listbox.List>
+                <Listbox.Item value="a" hidden={props.firstHidden}>
+                  a
+                </Listbox.Item>
+                <Listbox.Item value="b">b</Listbox.Item>
+              </Listbox.List>
+            </Listbox.Root>
+          );
+        }
+        const { setProps } = await render(<App firstHidden={false} />);
+        expect(screen.getByRole('option', { name: 'a' })).toHaveAttribute('tabindex', '0');
+
+        await setProps({ firstHidden: true });
+
+        expect(screen.getByRole('option', { name: 'b' })).toHaveAttribute('tabindex', '0');
+      });
+
+      it('keeps the tab stop on the selected item while the whole list is hidden', async () => {
+        await render(
+          <div hidden>
+            <Listbox.Root defaultValue="b">
+              <Listbox.List>
+                <Listbox.Item value="a">a</Listbox.Item>
+                <Listbox.Item value="b">b</Listbox.Item>
+              </Listbox.List>
+            </Listbox.Root>
+          </div>,
+        );
+
+        expect(screen.getByRole('option', { name: 'b', hidden: true })).toHaveAttribute(
+          'tabindex',
+          '0',
+        );
+      });
+
+      it('moves past a hidden item with the arrow keys, without selecting it', async () => {
+        const handleValueChange = vi.fn();
+        const { user } = await render(
+          <Listbox.Root multiple="opt-in" onValueChange={handleValueChange}>
+            <Listbox.List>
+              <Listbox.Item value="a">a</Listbox.Item>
+              <Listbox.Item value="b" hidden>
+                b
+              </Listbox.Item>
+              <Listbox.Item value="c">c</Listbox.Item>
+            </Listbox.List>
+          </Listbox.Root>,
+        );
+        await act(async () => screen.getByRole('option', { name: 'a' }).focus());
+
+        await user.keyboard('{ArrowDown}');
+
+        expect(screen.getByRole('option', { name: 'c' })).toHaveFocus();
+        expect(handleValueChange.mock.calls.map((call) => call[0])).toEqual([['c']]);
+      });
     });
 
     describe('disabled items', () => {
@@ -2788,6 +2916,67 @@ describe('<Listbox.Root />', () => {
       );
     });
 
+    it('matches a selected item by its text without the indicator', async () => {
+      const { user } = await render(
+        <Listbox.Root defaultValue="banana">
+          <Listbox.List>
+            <Listbox.Item value="apple">Apple</Listbox.Item>
+            <Listbox.Item value="banana">
+              <Listbox.ItemIndicator>✔️</Listbox.ItemIndicator>
+              Banana
+            </Listbox.Item>
+          </Listbox.List>
+        </Listbox.Root>,
+      );
+      await act(async () => screen.getByRole('option', { name: 'Apple' }).focus());
+
+      await user.keyboard('b');
+
+      expect(screen.getByRole('option', { name: 'Banana' })).toHaveFocus();
+    });
+
+    it('matches the current label prop of an item', async () => {
+      function App(props: { label: string }) {
+        return (
+          <Listbox.Root>
+            <Listbox.List>
+              <Listbox.Item value="apple">Apple</Listbox.Item>
+              <Listbox.Item value="status" label={props.label}>
+                Status
+              </Listbox.Item>
+            </Listbox.List>
+          </Listbox.Root>
+        );
+      }
+      const { user, setProps } = await render(<App label="Draft" />);
+      await setProps({ label: 'Published' });
+      await act(async () => screen.getByRole('option', { name: 'Apple' }).focus());
+
+      await user.keyboard('p');
+
+      expect(screen.getByRole('option', { name: 'Status' })).toHaveFocus();
+    });
+
+    it('matches the current text of an item whose content changed', async () => {
+      function App(props: { status: string }) {
+        return (
+          <Listbox.Root>
+            <Listbox.List>
+              <Listbox.Item value="archived">Archived</Listbox.Item>
+              <Listbox.Item value="status">{props.status}</Listbox.Item>
+            </Listbox.List>
+          </Listbox.Root>
+        );
+      }
+      const { user, setProps } = await render(<App status="Draft" />);
+      await setProps({ status: 'Published' });
+      await act(async () => screen.getByRole('option', { name: 'Archived' }).focus());
+
+      await user.keyboard('p');
+
+      expect(screen.getByRole('option', { name: 'Published' })).toHaveFocus();
+    });
+
     describe('other key handlers', () => {
       function renderList(props: {
         onListKeyDown?: React.KeyboardEventHandler;
@@ -3827,6 +4016,37 @@ describe('<Listbox.Root />', () => {
         expect(notPrevented).toBe(false);
         expect(handleValueChange.mock.lastCall?.[0]).toBe('b');
       });
+    });
+
+    it('keeps a selection made while the list holds focus when the item renders', async () => {
+      const letters = ['a', 'b', 'c'];
+      const handleValueChange = vi.fn();
+      function App(props: { rendered: string[] }) {
+        return (
+          <Listbox.Root multiple="opt-in" items={letters} onValueChange={handleValueChange}>
+            <Listbox.List>
+              {props.rendered.map((letter) => (
+                <Listbox.Item key={letter} value={letter}>
+                  {letter}
+                </Listbox.Item>
+              ))}
+            </Listbox.List>
+          </Listbox.Root>
+        );
+      }
+      const { setProps } = await render(<App rendered={['a']} />);
+      await act(async () => screen.getByRole('option', { name: 'a' }).focus());
+      fireEvent.keyDown(screen.getByRole('option', { name: 'a' }), { key: 'ArrowDown' });
+      await flushMicrotasks();
+      const list = screen.getByRole('listbox');
+      expect(list).toHaveFocus();
+
+      fireEvent.keyDown(list, { key: 'a', ctrlKey: true });
+      expect(handleValueChange.mock.lastCall?.[0]).toEqual(letters);
+      await setProps({ rendered: letters });
+
+      expect(screen.getByRole('option', { name: 'b' })).toHaveFocus();
+      expect(handleValueChange.mock.lastCall?.[0]).toEqual(letters);
     });
 
     describe('key presses while the list holds focus for an item that is not rendered', () => {

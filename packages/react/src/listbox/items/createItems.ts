@@ -44,9 +44,11 @@ export interface CreateListboxItemsOptions<Item, Key extends ListboxPrimitiveVal
  *
  * `Value` is the type `getValue` returns, which is what an item's `value` is.
  */
-export declare class ListboxItemCollection<in out Item, in Value> {
+export declare class ListboxItemCollection<in out Item, in out Value> {
   private constructor();
-  private readonly __listboxItemCollectionBrand: (item: Item, value: Value) => void;
+  // The list emits the collection's values and looks items up by them, so a collection fits only
+  // a listbox with the same value type.
+  private readonly __listboxItemCollectionBrand: (item: Item, value: Value) => Value;
   /**
    * Returns the item with a value, or `undefined` when there's none.
    */

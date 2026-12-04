@@ -1,5 +1,6 @@
 import type * as React from 'react';
 import { ReactStore, createSelector } from '@base-ui/utils/store';
+import { ownerWindow } from '@base-ui/utils/owner';
 import type { ListboxRoot } from './root/ListboxRoot';
 import type { ListboxItems } from './items/createItems';
 import { createChangeEventDetails } from '../internals/createBaseUIEventDetails';
@@ -45,7 +46,11 @@ type RootState = Pick<
 
 export type Context = {
   valuesRef: React.RefObject<Array<any>>;
-  labelsRef: React.RefObject<Array<string | null>>;
+  /**
+   * The rendered items' `label` props. An item without one is matched by its text when the user
+   * types. Not used with `items`, where the data has the labels.
+   */
+  labelsRef: React.RefObject<Array<string | undefined>>;
   /**
    * The rendered items' own disabled states, without the root's. Not used with `items`, where the
    * data decides.
@@ -135,8 +140,14 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
     getItems: () => this.selectionItems,
     getMultiple: () => this.state.multiple,
     getDefaultAnchor: () => this.getTabStopIndex(),
-    commit: (nextValue, reason, event) =>
-      this.context.setValue(nextValue, createChangeEventDetails(reason, event)),
+    commit: (nextValue, reason, event) => {
+      const accepted = this.context.setValue(nextValue, createChangeEventDetails(reason, event));
+      if (accepted) {
+        // The selection no longer follows focus to an item the list is still waiting for.
+        this.focus.forgetNavigation();
+      }
+      return accepted;
+    },
   });
 
   /** Moves focus to items, waiting for those that aren't rendered yet. */
@@ -170,14 +181,18 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
     if (items) {
       for (const selectedValue of value) {
         const index = items.indexOf(selectedValue);
-        if (index !== -1 && (tabStopIndex === -1 || index < tabStopIndex)) {
+        if (
+          index !== -1 &&
+          (tabStopIndex === -1 || index < tabStopIndex) &&
+          !this.isItemHidden(index)
+        ) {
           tabStopIndex = index;
         }
       }
     } else if (value.length > 0) {
       const selectedValues = getSelectedValueSet(value);
-      tabStopIndex = this.context.valuesRef.current.findIndex((itemValue) =>
-        selectedValues.has(itemValue),
+      tabStopIndex = this.context.valuesRef.current.findIndex(
+        (itemValue, index) => selectedValues.has(itemValue) && !this.isItemHidden(index),
       );
     }
     if (tabStopIndex !== -1) {
@@ -187,11 +202,23 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
     const count = items ? items.size : this.context.valuesRef.current.length;
     for (let index = 0; index < count; index += 1) {
       // A position without a rendered item isn't one that can hold the tab stop.
-      if (items ? !items.isDisabled(index) : disabledItems[index] === false) {
+      const enabled = items ? !items.isDisabled(index) : disabledItems[index] === false;
+      if (enabled && !this.isItemHidden(index)) {
         return index;
       }
     }
     return 0;
+  }
+
+  /**
+   * Whether the item at a position is rendered but hidden on its own, such as with the `hidden`
+   * attribute, so it can't receive focus. An item that isn't rendered isn't hidden: it renders
+   * once focus moves to it. Neither is an item in a list that is hidden as a whole, which keeps
+   * its tab stop for when it's shown.
+   */
+  isItemHidden(index: number): boolean {
+    const element = this.context.elementsRef.current[index];
+    return element != null && ownerWindow(element).getComputedStyle(element).display === 'none';
   }
 
   /** Puts the tab stop back on the item that should hold it, unless an item has focus. */
@@ -252,13 +279,21 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
   /** How many items the list has, including those that aren't rendered. */
   getCount(): number {
     const { items } = this.state;
-    return items ? items.size : this.context.labelsRef.current.length;
+    return items ? items.size : this.context.valuesRef.current.length;
   }
 
-  /** The label of the item at a position, used by typeahead. */
+  /**
+   * The label of the item at a position, used by typeahead. Without `items`, it's the item's
+   * `label`, or else its current text, which changes as the item renders other content.
+   */
   getLabelAt(index: number): string | null {
     const { items } = this.state;
-    return items ? items.getLabel(index) : (this.context.labelsRef.current[index] ?? null);
+    if (items) {
+      return items.getLabel(index);
+    }
+    return (
+      this.context.labelsRef.current[index] ?? getItemText(this.context.elementsRef.current[index])
+    );
   }
 
   /**
@@ -315,6 +350,32 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
     this.update(values);
     this.context.highlightEvent = undefined;
   }
+}
+
+/**
+ * The text of an item as assistive technology reads it: without the content hidden from it, such
+ * as a `Listbox.ItemIndicator`.
+ */
+function getItemText(element: HTMLElement | null | undefined): string | null {
+  if (!element) {
+    return null;
+  }
+  const text = element.querySelector('[aria-hidden="true"]')
+    ? collectVisibleText(element)
+    : element.textContent;
+  return text.trim();
+}
+
+function collectVisibleText(node: Node): string {
+  let text = '';
+  node.childNodes.forEach((child) => {
+    if (child.nodeType === 3) {
+      text += child.nodeValue;
+    } else if (child.nodeType === 1 && (child as Element).getAttribute('aria-hidden') !== 'true') {
+      text += collectVisibleText(child);
+    }
+  });
+  return text;
 }
 
 function createSelectionItems(store: ListboxStore): SelectionItems {

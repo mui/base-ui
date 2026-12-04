@@ -1,5 +1,7 @@
 import { expect, vi, describe, it } from 'vitest';
-import { screen } from '@mui/internal-test-utils';
+import * as React from 'react';
+import * as ReactDOM from 'react-dom';
+import { act, screen } from '@mui/internal-test-utils';
 import { ListboxPreview as Listbox } from '@base-ui/react/listbox';
 import { createRenderer, describeConformance } from '#test-utils';
 
@@ -68,6 +70,42 @@ describe('<Listbox.List />', () => {
       expect(consoleErrorSpy).toHaveBeenCalledWith(
         expect.stringContaining('Pass `items` to <Listbox.Root>'),
       );
+    });
+  });
+
+  describe('content rendered in a portal', () => {
+    function renderList(input: React.ReactNode) {
+      return render(
+        <Listbox.Root>
+          <Listbox.List>
+            <Listbox.Item value="apple">Apple</Listbox.Item>
+            <Listbox.Item value="banana">Banana</Listbox.Item>
+            {input}
+          </Listbox.List>
+        </Listbox.Root>,
+      );
+    }
+
+    it('moves focus to the matching item when typing in an input inside the list', async () => {
+      const { user } = await renderList(<input aria-label="Rename" />);
+      await act(async () => screen.getByRole('textbox', { name: 'Rename' }).focus());
+
+      await user.keyboard('b');
+
+      expect(screen.getByRole('option', { name: 'Banana' })).toHaveFocus();
+    });
+
+    it('leaves typing in a portaled input to the input', async () => {
+      const { user } = await renderList(
+        ReactDOM.createPortal(<input aria-label="Rename" />, document.body),
+      );
+      const textbox = screen.getByRole('textbox', { name: 'Rename' });
+      await act(async () => textbox.focus());
+
+      await user.keyboard('b');
+
+      expect(textbox).toHaveFocus();
+      expect(textbox).toHaveValue('b');
     });
   });
 });
