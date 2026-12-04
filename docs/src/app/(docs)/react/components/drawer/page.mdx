@@ -23,6 +23,7 @@ import { Drawer } from '@base-ui/react/drawer';
 
 <Drawer.Root>
   <Drawer.Trigger />
+  <Drawer.SwipeArea />
   <Drawer.Portal>
     <Drawer.Backdrop />
     <Drawer.Viewport>
@@ -83,7 +84,7 @@ return (
 
 ### Position
 
-Your styles position the drawer. Set the `swipeDirection` prop on `<Drawer.Root>` to match the edge it sits on.
+Your styles position the drawer. Set the `swipeDirection` prop on `<Drawer.Root>` to match the edge it sits on, or leave it out for a bottom sheet.
 
 ```tsx title="Drawer on the right edge"
 <Drawer.Root swipeDirection="right">
@@ -129,7 +130,7 @@ Use the `[data-swipe-direction]` and `[data-ending-style]` selectors to slide th
 }
 ```
 
-Use the `--drawer-swipe-progress` CSS variable to fade `<Drawer.Backdrop>` as the drawer is swiped. Use `--drawer-swipe-strength` to shorten the closing transition after a fast swipe, and the `[data-swiping]` selector to turn transitions off during the drag:
+Use the `--drawer-swipe-progress` CSS variable to fade `<Drawer.Backdrop>` as the drawer is swiped. Use the `--drawer-swipe-strength` CSS variable to shorten the closing transition after a fast swipe, and the `[data-swiping]` selector to turn transitions off during the drag:
 
 ```css title="Backdrop and release timing"
 .DrawerBackdrop {
@@ -150,11 +151,11 @@ Use the `--drawer-swipe-progress` CSS variable to fade `<Drawer.Backdrop>` as th
 
 ### Swipe to open
 
-Place `<Drawer.SwipeArea>` along the edge of the viewport to enable swipe-to-open gestures. Also render a `<Drawer.Trigger>`, since keyboard and screen reader users can't swipe.
+Place `<Drawer.SwipeArea>` along the edge of the viewport so users can swipe the drawer open from that edge. Also render a `<Drawer.Trigger>`, since keyboard and screen reader users can't swipe.
 
-import { DemoDrawerSwipeArea } from './demos/swipe-area';
+import { DemoDrawerSwipeToOpen } from './demos/swipe-to-open';
 
-<DemoDrawerSwipeArea />
+<DemoDrawerSwipeToOpen />
 
 ### Non-modal
 
@@ -242,21 +243,21 @@ When stacked drawers have varying heights, use the `--drawer-height` and `--draw
 }
 ```
 
-import { DemoDrawerNested } from './demos/nested';
+import { DemoDrawerNestedDrawers } from './demos/nested-drawers';
 
-<DemoDrawerNested />
+<DemoDrawerNestedDrawers />
 
 ### Indent effect
 
 To scale the page down while a drawer is open, wrap your app in `<Drawer.Provider>` and its UI in `<Drawer.Indent>`, with `<Drawer.IndentBackground>` before it. Style them with the `[data-active]` selector, which matches while any drawer inside the provider is open.
 
-import { DemoDrawerIndentProvider } from './demos/indent-provider';
+import { DemoDrawerIndentEffect } from './demos/indent-effect';
 
-<DemoDrawerIndentProvider />
+<DemoDrawerIndentEffect />
 
 ### Virtual keyboard aware
 
-Render `<Drawer.VirtualKeyboardProvider>` inside the `<Drawer.Root>` of a bottom sheet that contains form controls. When a software keyboard opens, the focused field stays visible above it.
+Render `<Drawer.VirtualKeyboardProvider>` inside the `<Drawer.Root>` of a bottom sheet that contains form controls. When a virtual keyboard opens, the focused field stays visible above it.
 
 ```tsx title="Virtual keyboard aware drawer"
 <Drawer.Root>

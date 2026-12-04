@@ -41,27 +41,6 @@
   }
 }
 
-.SwipeLabel {
-  position: absolute;
-  right: 0;
-  top: 50%;
-  margin-right: 0.5rem;
-  transform: translateY(-50%) rotate(-90deg);
-  transform-origin: center;
-  z-index: 0;
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: oklch(42.4% 0.199 265.638deg);
-  white-space: nowrap;
-  pointer-events: none;
-
-  @media (prefers-color-scheme: dark) {
-    color: oklch(62.3% 0.214 259.815deg);
-  }
-}
-
 .Button {
   box-sizing: border-box;
   display: flex;

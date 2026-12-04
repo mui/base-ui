@@ -311,15 +311,15 @@ Renders a `<div>` element.
 
 **Popup CSS Variables:**
 
-| Variable                     | Type     | Description                                                                  |
-| :--------------------------- | :------- | :--------------------------------------------------------------------------- |
-| `--drawer-frontmost-height`  | `CSS`    | The height of the frontmost open drawer in the current nested drawer stack.  |
-| `--drawer-height`            | `CSS`    | The height of the drawer popup.                                              |
-| `--drawer-snap-point-offset` | `CSS`    | The snap point offset used for translating the drawer.                       |
-| `--drawer-swipe-movement-x`  | `CSS`    | The swipe movement on the X axis.                                            |
-| `--drawer-swipe-movement-y`  | `CSS`    | The swipe movement on the Y axis.                                            |
-| `--drawer-swipe-strength`    | `number` | A scalar (0.1-1) used to scale the swipe release transition duration in CSS. |
-| `--nested-drawers`           | `number` | The number of nested drawers that are currently open.                        |
+| Variable                     | Type     | Description                                                                                                                                                                    |
+| :--------------------------- | :------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--drawer-frontmost-height`  | `CSS`    | The height of the frontmost open drawer in the current nested drawer stack.                                                                                                    |
+| `--drawer-height`            | `CSS`    | The height of the drawer popup.                                                                                                                                                |
+| `--drawer-snap-point-offset` | `CSS`    | The snap point offset used for translating the drawer.                                                                                                                         |
+| `--drawer-swipe-movement-x`  | `CSS`    | The swipe movement on the X axis.                                                                                                                                              |
+| `--drawer-swipe-movement-y`  | `CSS`    | The swipe movement on the Y axis.                                                                                                                                              |
+| `--drawer-swipe-strength`    | `number` | A multiplier from `0.1` to `1`, lower when a faster swipe dismisses the drawer.&#xA;Multiply the closing transition duration by it so the drawer keeps the speed of the swipe. |
+| `--nested-drawers`           | `number` | The number of nested drawers that are currently open.                                                                                                                          |
 
 ### Popup.Props
 
@@ -477,9 +477,9 @@ Renders a `<div>` element.
 
 **Viewport CSS Variables:**
 
-| Variable                  | Type  | Description                                                                                                                                                                                                                           |
-| :------------------------ | :---- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `--drawer-keyboard-inset` | `CSS` | The software keyboard inset, measured from the bottom edge of the layout viewport.&#xA;It's set only inside `<Drawer.VirtualKeyboardProvider>` and can be unset, so read it with a fallback:&#xA;`var(--drawer-keyboard-inset, 0px)`. |
+| Variable                  | Type  | Description                                                                                                                                                                                                                          |
+| :------------------------ | :---- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--drawer-keyboard-inset` | `CSS` | The virtual keyboard inset, measured from the bottom edge of the layout viewport.&#xA;It's set only inside `<Drawer.VirtualKeyboardProvider>` and can be unset, so read it with a fallback:&#xA;`var(--drawer-keyboard-inset, 0px)`. |
 
 ### Viewport.Props
 
@@ -664,7 +664,7 @@ type DrawerSwipeAreaState = {
 
 ### VirtualKeyboardProvider
 
-Keeps the focused field of a bottom sheet visible when a software keyboard opens.
+Keeps the focused field of a bottom sheet visible when a virtual keyboard opens.
 Doesn't render its own HTML element.
 
 **VirtualKeyboardProvider Props:**
@@ -790,7 +790,8 @@ declare namespace DrawerPopupCssVariables {
    */
   const snapPointOffset: '--drawer-snap-point-offset';
   /**
-   * A scalar (0.1-1) used to scale the swipe release transition duration in CSS.
+   * A multiplier from `0.1` to `1`, lower when a faster swipe dismisses the drawer.
+   * Multiply the closing transition duration by it so the drawer keeps the speed of the swipe.
    * @type number
    */
   const swipeStrength: '--drawer-swipe-strength';
@@ -871,7 +872,7 @@ CSS variables of [Viewport](#viewport).
 ```typescript
 declare namespace DrawerViewportCssVariables {
   /**
-   * The software keyboard inset, measured from the bottom edge of the layout viewport.
+   * The virtual keyboard inset, measured from the bottom edge of the layout viewport.
    * It's set only inside `<Drawer.VirtualKeyboardProvider>` and can be unset, so read it with a fallback:
    * `var(--drawer-keyboard-inset, 0px)`.
    * @type CSS

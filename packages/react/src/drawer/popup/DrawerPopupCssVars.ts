@@ -29,7 +29,8 @@ export const swipeMovementY = '--drawer-swipe-movement-y';
  */
 export const snapPointOffset = '--drawer-snap-point-offset';
 /**
- * A scalar (0.1-1) used to scale the swipe release transition duration in CSS.
+ * A multiplier from `0.1` to `1`, lower when a faster swipe dismisses the drawer.
+ * Multiply the closing transition duration by it so the drawer keeps the speed of the swipe.
  * @type {number}
  */
 export const swipeStrength = '--drawer-swipe-strength';
