@@ -16,7 +16,8 @@ import type {
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useButton } from '../../internals/use-button';
 import { useCompositeListItem } from '../../internals/composite/list/useCompositeListItem';
-import { isStationaryWebKitPointer } from '../../utils/popups/event';
+import { isStationaryWebKitPointer, isVirtualPointerEvent } from '../../utils/popups/event';
+import { isEventFromCurrentTarget } from '../../utils/popups/element';
 import { isMacToggleKey } from '../utils/listKeyCommand';
 import { useListboxRootContext } from '../root/ListboxRootContext';
 import { ListboxItemContext } from './ListboxItemContext';
@@ -160,8 +161,8 @@ export const ListboxItem = React.memo(
       highlighted,
     };
 
-    // The pointer type of the last press, so a touch tap can be told apart from a click.
-    const lastPointerTypeRef = React.useRef<string | null>(null);
+    // Mobile screen readers can dispatch a mouse-like press followed by a zero-detail click.
+    const touchPressRef = React.useRef<'touch' | 'virtual' | null>(null);
     // Whether the key being held is a repeat of Space or Enter.
     const repeatedPressRef = React.useRef(false);
 
@@ -191,7 +192,7 @@ export const ListboxItem = React.memo(
       'aria-selected': selected,
       tabIndex: active && !rootDisabled ? 0 : -1,
       onFocus(event) {
-        if (rootDisabled) {
+        if (rootDisabled || !isEventFromCurrentTarget(event)) {
           return;
         }
         const focusedIndex = store.focus.getFocusedIndex(store.getItemIndex(index, itemValue));
@@ -199,6 +200,9 @@ export const ListboxItem = React.memo(
         store.focus.itemFocused(focusedIndex);
       },
       onBlur(event) {
+        if (!isEventFromCurrentTarget(event)) {
+          return;
+        }
         // Moving focus to another item keeps the highlight; it moves with focus instead. So does
         // the list holding focus for an item that isn't rendered yet.
         const listElement = store.state.listElement;
@@ -216,7 +220,8 @@ export const ListboxItem = React.memo(
           !store.state.highlightItemOnHover ||
           rootDisabled ||
           // The list scrolled under a resting pointer, such as during keyboard navigation.
-          isStationaryWebKitPointer(event)
+          isStationaryWebKitPointer(event) ||
+          !isEventFromCurrentTarget(event)
         ) {
           return;
         }
@@ -250,6 +255,10 @@ export const ListboxItem = React.memo(
         }
       },
       onKeyDownCapture(event: BaseUIEvent<React.KeyboardEvent>) {
+        if (!isEventFromCurrentTarget(event)) {
+          return;
+        }
+        touchPressRef.current = null;
         // Holding Space or Enter presses the item once, not on every repeat of the key.
         repeatedPressRef.current =
           event.repeat && (event.key === ' ' || event.code === 'Space' || event.key === 'Enter');
@@ -259,13 +268,29 @@ export const ListboxItem = React.memo(
         }
       },
       onKeyDown(event: BaseUIEvent<React.KeyboardEvent>) {
-        handleItemKeyDown(event);
+        if (isEventFromCurrentTarget(event)) {
+          handleItemKeyDown(event);
+        }
       },
-      onKeyUp() {
-        repeatedPressRef.current = false;
+      onKeyUp(event) {
+        if (isEventFromCurrentTarget(event)) {
+          repeatedPressRef.current = false;
+        }
       },
       onPointerDown(event) {
-        lastPointerTypeRef.current = event.pointerType;
+        if (!isEventFromCurrentTarget(event)) {
+          return;
+        }
+        if ((platform.os.android || platform.os.ios) && isVirtualPointerEvent(event.nativeEvent)) {
+          touchPressRef.current = 'virtual';
+        } else {
+          touchPressRef.current = event.pointerType === 'touch' ? 'touch' : null;
+        }
+      },
+      onPointerCancel(event) {
+        if (isEventFromCurrentTarget(event)) {
+          touchPressRef.current = null;
+        }
       },
       // Handled while capturing, since a disabled item's button ignores presses.
       onMouseDownCapture(event) {
@@ -275,18 +300,21 @@ export const ListboxItem = React.memo(
           !rootDisabled &&
           event.button === 0 &&
           store.state.multiple !== false &&
-          (event.shiftKey || event.ctrlKey || event.metaKey)
+          (event.shiftKey || event.ctrlKey || event.metaKey) &&
+          isEventFromCurrentTarget(event)
         ) {
           event.preventDefault();
           itemRef.current?.focus({ preventScroll: true, focusVisible: false });
         }
       },
       onClick(event) {
-        // A touch tap is a click made by a pointer (`detail` counts its presses) after a touch
-        // press. A click from the keyboard or assistive technology isn't one, even when an earlier
-        // touch ended without a click, such as in a scroll.
-        const touch = lastPointerTypeRef.current === 'touch' && event.detail > 0;
-        lastPointerTypeRef.current = null;
+        if (!isEventFromCurrentTarget(event)) {
+          return;
+        }
+        const touch =
+          touchPressRef.current === 'virtual' ||
+          (touchPressRef.current === 'touch' && event.detail > 0);
+        touchPressRef.current = null;
 
         if (repeatedPressRef.current) {
           return;

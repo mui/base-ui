@@ -4,7 +4,7 @@ import { platform } from '@base-ui/utils/platform';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { ownerDocument } from '@base-ui/utils/owner';
-import { activeElement, contains, getTarget } from '@base-ui/utils/shadowDom';
+import { activeElement, contains } from '@base-ui/utils/shadowDom';
 import type { BaseUIComponentProps, BaseUIEvent, HTMLProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useDirection } from '../../internals/direction-context';
@@ -14,6 +14,7 @@ import { stopEvent } from '../../utils/popups/event';
 import { useTypeahead } from '../../utils/popups/interactions/useTypeahead';
 import { useListboxRootContext } from '../root/ListboxRootContext';
 import { ListboxCollection } from '../collection/ListboxCollection';
+import { isEventFromCurrentTarget } from '../../utils/popups/element';
 import { resolveItemKeyPress, resolveListKeyCommand } from '../utils/listKeyCommand';
 import type { ListKeyCommand } from '../utils/listKeyCommand';
 import type { RenderedItem } from '../utils/renderedItems';
@@ -135,7 +136,7 @@ export const ListboxList = React.forwardRef(function ListboxList(
       }
     },
     onBlur(event) {
-      if (contains(event.currentTarget, event.relatedTarget)) {
+      if (!isEventFromCurrentTarget(event) || contains(event.currentTarget, event.relatedTarget)) {
         return;
       }
       pointerPressedRef.current = false;
@@ -152,16 +153,24 @@ export const ListboxList = React.forwardRef(function ListboxList(
       }
     },
     onMouseLeave(event) {
-      store.hoverItem(null, event.nativeEvent);
+      if (isEventFromCurrentTarget(event)) {
+        store.hoverItem(null, event.nativeEvent);
+      }
     },
-    onPointerDown() {
-      pointerPressedRef.current = true;
+    onPointerDown(event) {
+      if (isEventFromCurrentTarget(event)) {
+        pointerPressedRef.current = true;
+      }
     },
-    onPointerUp() {
-      pointerPressedRef.current = false;
+    onPointerUp(event) {
+      if (isEventFromCurrentTarget(event)) {
+        pointerPressedRef.current = false;
+      }
     },
-    onPointerCancel() {
-      pointerPressedRef.current = false;
+    onPointerCancel(event) {
+      if (isEventFromCurrentTarget(event)) {
+        pointerPressedRef.current = false;
+      }
     },
     onKeyDownCapture(event: React.KeyboardEvent) {
       // While a search is in progress, Space continues it instead of selecting the focused item,
@@ -169,17 +178,18 @@ export const ListboxList = React.forwardRef(function ListboxList(
       // selection, select items, so they never type.
       const modifiedSpace =
         event.ctrlKey || event.metaKey || (event.shiftKey && multiple !== false);
-      if (event.key === ' ' && typingRef.current && !disabled && !modifiedSpace) {
+      if (
+        event.key === ' ' &&
+        typingRef.current &&
+        !disabled &&
+        !modifiedSpace &&
+        isEventFromCurrentTarget(event)
+      ) {
         typeahead.onKeyDown(event);
       }
     },
     onKeyDown(event: React.KeyboardEvent) {
-      if (disabled) {
-        return;
-      }
-      // React also delivers the key presses of elements rendered in a portal, such as an input in
-      // a popup, which aren't inside the list in the DOM.
-      if (!contains(event.currentTarget, getTarget(event.nativeEvent) as Element | null)) {
+      if (disabled || !isEventFromCurrentTarget(event)) {
         return;
       }
 

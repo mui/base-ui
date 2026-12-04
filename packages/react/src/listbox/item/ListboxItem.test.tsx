@@ -1,4 +1,5 @@
 import { expect, vi, describe, it } from 'vitest';
+import * as ReactDOM from 'react-dom';
 import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils';
 import { ListboxPreview as Listbox } from '@base-ui/react/listbox';
 import { createRenderer, describeConformance, isJSDOM, resetBrowserPointer } from '#test-utils';
@@ -16,6 +17,37 @@ describe('<Listbox.Item />', () => {
       );
     },
   }));
+
+  it('leaves a portaled action to its button and still handles clicks on item descendants', async () => {
+    const handleSave = vi.fn();
+    const handleValueChange = vi.fn();
+    const { user } = await render(
+      <Listbox.Root multiple defaultValue={['a']} onValueChange={handleValueChange}>
+        <Listbox.List>
+          <Listbox.Item value="a">
+            <span>Apple</span>
+            {ReactDOM.createPortal(<button onClick={handleSave}>Save</button>, document.body)}
+          </Listbox.Item>
+        </Listbox.List>
+      </Listbox.Root>,
+    );
+
+    const item = screen.getByRole('option', { name: 'Apple' });
+    const save = screen.getByRole('button', { name: 'Save' });
+    expect(item).toHaveAttribute('aria-selected', 'true');
+    await user.click(save);
+    expect(handleSave).toHaveBeenCalledOnce();
+    expect(handleValueChange).not.toHaveBeenCalled();
+    expect(item).toHaveAttribute('aria-selected', 'true');
+    expect(item).not.toHaveAttribute('data-highlighted');
+    expect(save).toHaveFocus();
+
+    expect(fireEvent.mouseDown(save, { shiftKey: true })).toBe(true);
+    expect(save).toHaveFocus();
+
+    await user.click(screen.getByText('Apple'));
+    expect(handleValueChange.mock.calls.map(([value]) => value)).toEqual([[]]);
+  });
 
   describe('prop: value', () => {
     it('selects the new value after the value of a rendered item changes', async () => {
@@ -40,6 +72,27 @@ describe('<Listbox.Item />', () => {
   });
 
   describe('prop: disabled', () => {
+    it('allows the default action of a control portaled from a disabled option', async () => {
+      const { user } = await render(
+        <Listbox.Root>
+          <Listbox.List>
+            <Listbox.Item value="a" disabled>
+              Apple
+              {ReactDOM.createPortal(
+                <input type="checkbox" aria-label="Save a copy" />,
+                document.body,
+              )}
+            </Listbox.Item>
+          </Listbox.List>
+        </Listbox.Root>,
+      );
+      const checkbox = screen.getByRole('checkbox', { name: 'Save a copy' });
+      expect(checkbox).not.toBeChecked();
+      expect(fireEvent.pointerDown(checkbox)).toBe(true);
+      await user.click(checkbox);
+      expect(checkbox).toBeChecked();
+    });
+
     it.each([
       { name: 'leaves the item out of', disabled: true, expected: ['a', 'c'] },
       { name: 'includes the item in', disabled: false, expected: ['a', 'b', 'c'] },
