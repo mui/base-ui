@@ -170,9 +170,7 @@ Selection uses the derived values, and `items.get()` returns the object for a va
 
 ### Grouped
 
-Organize related items with `<Listbox.Group>` and `<Listbox.GroupLabel>` to add section headings to the list.
-
-To describe groups with the `items` prop, pass an array of objects with an `items` property to [`Listbox.createItems()`](#custom-data). The function passed to `<Listbox.List>` then receives each group: pass its items to `<Listbox.Group>` and render them with `<Listbox.Collection>`.
+Organize related items with `<Listbox.Group>` and `<Listbox.GroupLabel>` to add section headings to the list. Use [`Listbox.createItems()`](#custom-data) to pass an array of objects holding each group's items.
 
 import { DemoListboxGrouped } from './demos/grouped';
 
