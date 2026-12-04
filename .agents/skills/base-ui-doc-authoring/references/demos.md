@@ -13,7 +13,7 @@
 - **Production-correct code.**
   - Label every control. Dialogs, drawers and popovers get a visible close control, not just <kbd>Esc</kbd>. Other popups follow their hero demo: a tooltip holds no controls, and a menu closes when an item is chosen.
   - Mark decorative icons `aria-hidden`. Don't name an element that assistive technology can't reach, and only label an element while it has the role the label describes.
-  - Pass the strings users read or hear (`aria-label`, status text) from the demo, so readers see where to translate them.
+  - Write the labels and status text a demo needs in the demo itself, so readers see what to translate. Don't restate a part's default string, such as the `aria-label` of `<Toast.Viewport>`.
   - No hard-coded `id`s; use `React.useId()`.
   - Don't call components as functions; render a component instead. Keep object and array props stable by hoisting or memoizing them.
   - Use the dedicated Base UI part (`Autocomplete.InputGroup`, `Select.Label`) rather than a plain element.

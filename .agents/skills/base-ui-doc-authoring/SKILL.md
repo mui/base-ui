@@ -56,7 +56,7 @@ When the request doesn't say, add content.
 6. **Self-contained.** A reader shouldn't need another component's page to use this one. When two components share a feature, document it on both, with a demo adapted to each. Linking a sibling as an alternative is fine.
 7. **Shipped features only.** Don't document, demo or hint at features cut from the release or planned as follow-ups. Don't name unreleased products. Say "a data grid", not a product name.
 8. **Accurate today.** Describe what the code does now, including odd behavior that isn't changing yet. Don't describe history ("previously", "no longer", "now also"). When behavior changes, update the page, the demos, the JSDoc and the generated `types.md` in the same PR, and delete examples that only existed as workarounds.
-9. **Limitations.** When a limitation changes what the developer must do (an accessibility obligation, unsupported input, a pointer-only feature), state it plainly with what to do instead. Internal trade-offs and known gaps go in a code comment and the PR's "Known issues", not on the page.
+9. **Limitations.** When a limitation changes what the developer must do (an accessibility obligation, unsupported input, a pointer-only feature), lead with what to do: "Also render a `<Drawer.Trigger>`, since keyboard and screen reader users can't swipe." Name what fails only when the instruction doesn't make sense without it, and don't list everything the component leaves out. Internal trade-offs and known gaps go in a code comment and the PR's "Known issues", not on the page.
 10. **One place per detail.** The page says what to do, names the part or prop, and keeps the condition or meaning the instruction depends on: "Style the trigger with the `[data-popup-open]` selector, which matches while its popup is open." The full contract of a prop (every value, defaults, edge cases, when a part is hidden from assistive technology) goes in its JSDoc, which the API reference renders. Keys go in `## Keyboard interactions`.
 
 ## Quick reference
@@ -64,7 +64,7 @@ When the request doesn't say, add content.
 **Page**
 
 - Order: `# Title`, `<Subtitle>`, `<Meta>`, preview note, hero demo, `## Usage guidelines`, `## Anatomy`, concept h2s, `## Examples`, `## Keyboard interactions`, `## API reference`, hook and function h2s, `## Additional types`, `export const metadata`.
-- Anatomy lists every part, nested as used, with no props and no render functions. Optional providers that wrap the tree stay out of the main block.
+- Anatomy lists every part, nested as used, with no props and no render functions. Providers and parts that serve only one feature stay out of the main block.
 - An example is an h3 named after the task or prop, one or two sentences that name the prop and the part, then a demo or a snippet.
 - API reference parts follow the anatomy order. Hooks and functions get their own h2 after it, never an h3.
 - Use only the MDX components the markdown export accepts. Anything else breaks `docs:build`.
