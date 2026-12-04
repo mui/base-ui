@@ -69,6 +69,28 @@ describe('<Listbox.Item />', () => {
 
       expect(handleValueChange.mock.calls.map((call) => call[0])).toEqual(['b2']);
     });
+
+    it.each([
+      { name: 'logs an error when two items share a value', secondValue: 'a', expected: 1 },
+      { name: 'does not log an error when every value is unique', secondValue: 'b', expected: 0 },
+    ])('$name', async ({ secondValue, expected }) => {
+      const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+      await render(
+        <Listbox.Root>
+          <Listbox.List>
+            <Listbox.Item value="a">one</Listbox.Item>
+            <Listbox.Item value={secondValue}>two</Listbox.Item>
+          </Listbox.List>
+        </Listbox.Root>,
+      );
+
+      const duplicateErrors = consoleErrorSpy.mock.calls.filter((call) =>
+        String(call[0]).includes('have the value a'),
+      );
+      consoleErrorSpy.mockRestore();
+      expect(duplicateErrors).toHaveLength(expected);
+    });
   });
 
   describe('prop: disabled', () => {

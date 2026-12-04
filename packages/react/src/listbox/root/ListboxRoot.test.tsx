@@ -34,17 +34,33 @@ describe('<Listbox.Root />', () => {
   });
 
   describe('prop: value (controlled)', () => {
-    it('should select the item matching the value', async () => {
-      await render(
-        <Listbox.Root value="a">
-          <Listbox.List>
-            <Listbox.Item value="a">a</Listbox.Item>
-            <Listbox.Item value="b">b</Listbox.Item>
-          </Listbox.List>
-        </Listbox.Root>,
-      );
+    it('updates the selection when the value changes externally', async () => {
+      function TestComponent() {
+        const [value, setValue] = React.useState<string | null>('a');
+        return (
+          <div>
+            <button type="button" onClick={() => setValue('b')}>
+              switch
+            </button>
+            <Listbox.Root value={value} onValueChange={(v) => setValue(v)}>
+              <Listbox.List>
+                <Listbox.Item value="a">a</Listbox.Item>
+                <Listbox.Item value="b">b</Listbox.Item>
+              </Listbox.List>
+            </Listbox.Root>
+          </div>
+        );
+      }
+
+      const { user } = await render(<TestComponent />);
 
       expect(screen.getByRole('option', { name: 'a' })).toHaveAttribute('data-selected', '');
+      expect(screen.getByRole('option', { name: 'b' })).not.toHaveAttribute('data-selected');
+
+      await user.click(screen.getByRole('button', { name: 'switch' }));
+
+      expect(screen.getByRole('option', { name: 'b' })).toHaveAttribute('data-selected', '');
+      expect(screen.getByRole('option', { name: 'a' })).not.toHaveAttribute('data-selected');
     });
 
     it('keeps the selection when the value is not updated', async () => {
@@ -64,6 +80,40 @@ describe('<Listbox.Root />', () => {
       expect(
         screen.getAllByRole('option', { selected: true }).map((option) => option.textContent),
       ).toEqual(['a']);
+    });
+
+    it('selects only the clicked item in single selection, even with Shift or Ctrl held', async () => {
+      function TestComponent() {
+        const [value, setValue] = React.useState<string | null>('a');
+        return (
+          <Listbox.Root value={value} onValueChange={(v) => setValue(v)}>
+            <Listbox.List>
+              <Listbox.Item value="a">a</Listbox.Item>
+              <Listbox.Item value="b">b</Listbox.Item>
+              <Listbox.Item value="c">c</Listbox.Item>
+            </Listbox.List>
+          </Listbox.Root>
+        );
+      }
+
+      const { user } = await render(<TestComponent />);
+      const selected = () =>
+        screen.getAllByRole('option', { selected: true }).map((option) => option.textContent);
+
+      expect(selected()).toEqual(['a']);
+
+      await user.click(screen.getByRole('option', { name: 'b' }));
+      expect(selected()).toEqual(['b']);
+
+      await user.keyboard('{Shift>}');
+      await user.click(screen.getByRole('option', { name: 'c' }));
+      await user.keyboard('{/Shift}');
+      expect(selected()).toEqual(['c']);
+
+      await user.keyboard('{Control>}');
+      await user.click(screen.getByRole('option', { name: 'a' }));
+      await user.keyboard('{/Control}');
+      expect(selected()).toEqual(['a']);
     });
   });
 
@@ -87,25 +137,7 @@ describe('<Listbox.Root />', () => {
       expect(handleValueChange).toHaveBeenCalledTimes(1);
     });
 
-    it('should call onValueChange when an item is clicked', async () => {
-      const handleValueChange = vi.fn();
-
-      await render(
-        <Listbox.Root onValueChange={handleValueChange}>
-          <Listbox.List>
-            <Listbox.Item value="a">a</Listbox.Item>
-            <Listbox.Item value="b">b</Listbox.Item>
-          </Listbox.List>
-        </Listbox.Root>,
-      );
-
-      fireEvent.click(screen.getByRole('option', { name: 'b' }));
-
-      expect(handleValueChange).toHaveBeenCalledTimes(1);
-      expect(handleValueChange.mock.calls[0][0]).toBe('b');
-    });
-
-    it('reports a click with the item-press reason', async () => {
+    it('is called with the clicked value and the item-press reason', async () => {
       const handleValueChange = vi.fn();
       const { user } = await render(
         <Listbox.Root onValueChange={handleValueChange}>
@@ -118,6 +150,8 @@ describe('<Listbox.Root />', () => {
 
       await user.click(screen.getByRole('option', { name: 'b' }));
 
+      expect(handleValueChange).toHaveBeenCalledTimes(1);
+      expect(handleValueChange.mock.calls[0][0]).toBe('b');
       expect(handleValueChange.mock.calls[0][1].reason).toBe('item-press');
     });
 
@@ -148,22 +182,66 @@ describe('<Listbox.Root />', () => {
       ).toEqual([selected]);
     });
 
-    it('is not called when Ctrl+A selects a list that is already fully selected', async () => {
-      const handleValueChange = vi.fn();
-      await render(
-        <Listbox.Root multiple defaultValue={['a', 'b']} onValueChange={handleValueChange}>
-          <Listbox.List>
-            <Listbox.Item value="a">a</Listbox.Item>
-            <Listbox.Item value="b">b</Listbox.Item>
-          </Listbox.List>
-        </Listbox.Root>,
-      );
+    it.each([
+      {
+        name: 'an arrow key in opt-in mode',
+        multiple: 'opt-in' as const,
+        focus: 'a',
+        key: { key: 'ArrowDown' },
+      },
+      {
+        name: 'Shift+ArrowDown',
+        multiple: true as const,
+        focus: 'c',
+        key: { key: 'ArrowDown', shiftKey: true },
+      },
+      {
+        name: 'Ctrl+Shift+End',
+        multiple: true as const,
+        focus: 'd',
+        key: { key: 'End', ctrlKey: true, shiftKey: true },
+      },
+    ])(
+      'keeps the range anchor where it was when the change from $name is canceled',
+      async ({ multiple, focus, key }) => {
+        const handleValueChange = vi.fn(
+          (_value: string[], eventDetails: Listbox.Root.ChangeEventDetails) => {
+            if (eventDetails.reason !== 'item-press') {
+              eventDetails.cancel();
+            }
+          },
+        );
+        const { user } = await render(
+          <Listbox.Root multiple={multiple} onValueChange={handleValueChange}>
+            <Listbox.List>
+              <Listbox.Item value="a">a</Listbox.Item>
+              <Listbox.Item value="b">b</Listbox.Item>
+              <Listbox.Item value="c">c</Listbox.Item>
+              <Listbox.Item value="d">d</Listbox.Item>
+              <Listbox.Item value="e">e</Listbox.Item>
+            </Listbox.List>
+          </Listbox.Root>,
+        );
 
-      await act(async () => screen.getByRole('option', { name: 'a' }).focus());
-      fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'a', ctrlKey: true });
+        const option = (name: string) => screen.getByRole('option', { name });
+        const selected = () =>
+          screen.getAllByRole('option', { selected: true }).map((item) => item.textContent);
 
-      expect(handleValueChange).not.toHaveBeenCalled();
-    });
+        await user.click(option('a'));
+        await act(async () => option(focus).focus());
+        fireEvent.keyDown(option(focus), key);
+        await flushMicrotasks();
+
+        expect(handleValueChange).toHaveBeenCalledTimes(2);
+        expect(selected()).toEqual(['a']);
+
+        await user.keyboard('{Shift>}');
+        await user.click(option('b'));
+        await user.keyboard('{/Shift}');
+
+        expect(selected()).toEqual(['a', 'b']);
+      },
+    );
 
     it('is not called when Ctrl+A selects a fully selected list held in a different order', async () => {
       const handleValueChange = vi.fn();
@@ -1171,33 +1249,6 @@ describe('<Listbox.Root />', () => {
     });
   });
 
-  describe('single selection', () => {
-    it('should select an item on click and deselect previous', async () => {
-      function TestComponent() {
-        const [value, setValue] = React.useState<string | null>('a');
-        return (
-          <Listbox.Root value={value} onValueChange={(v) => setValue(v)}>
-            <Listbox.List>
-              <Listbox.Item value="a">a</Listbox.Item>
-              <Listbox.Item value="b">b</Listbox.Item>
-            </Listbox.List>
-          </Listbox.Root>
-        );
-      }
-
-      await render(<TestComponent />);
-
-      expect(screen.getByRole('option', { name: 'a' })).toHaveAttribute('data-selected', '');
-
-      fireEvent.click(screen.getByRole('option', { name: 'b' }));
-
-      await flushMicrotasks();
-
-      expect(screen.getByRole('option', { name: 'b' })).toHaveAttribute('data-selected', '');
-      expect(screen.getByRole('option', { name: 'a' })).not.toHaveAttribute('data-selected');
-    });
-  });
-
   describe('multiple selection', () => {
     it('should toggle items on click', async () => {
       const handleValueChange = vi.fn();
@@ -1454,20 +1505,26 @@ describe('<Listbox.Root />', () => {
       );
     }
 
-    it('moves the selection with focus on plain arrow keys', async () => {
+    it('moves the selection and the range anchor with focus on plain arrow keys', async () => {
       const handleValueChange = vi.fn();
-      await renderOptIn({ defaultValue: ['a', 'b'] }, handleValueChange);
+      const { user } = await renderOptIn({ defaultValue: ['a', 'b'] }, handleValueChange);
 
       const itemB = screen.getByRole('option', { name: 'b' });
-      await act(async () => itemB.focus());
+      await user.click(itemB);
       expect(itemB).toHaveAttribute('data-highlighted');
 
       fireEvent.keyDown(itemB, { key: 'ArrowDown' });
       await flushMicrotasks();
 
       expect(screen.getByRole('option', { name: 'c' })).toHaveAttribute('data-highlighted');
-      expect(handleValueChange).toHaveBeenCalledTimes(1);
-      expect(handleValueChange.mock.calls[0][0]).toEqual(['c']);
+      expect(handleValueChange.mock.calls.map((call) => call[0])).toEqual([['b'], ['c']]);
+
+      // A Shift+press extends from the item the selection moved to, not the pressed one.
+      await user.keyboard('{Shift>}');
+      await user.click(screen.getByRole('option', { name: 'a' }));
+      await user.keyboard('{/Shift}');
+
+      expect(handleValueChange.mock.lastCall?.[0]).toEqual(['a', 'b', 'c']);
     });
 
     it.each([
@@ -1511,10 +1568,47 @@ describe('<Listbox.Root />', () => {
       expect(handleValueChange.mock.calls.map((call) => call[0])).toEqual([['c'], ['a']]);
     });
 
-    it('keeps the selection while focus passes over a disabled item', async () => {
+    it('keeps the selection while focus passes over a disabled item, which becomes the range anchor', async () => {
       const handleValueChange = vi.fn();
       await render(
         <Listbox.Root multiple="opt-in" defaultValue={['a']} onValueChange={handleValueChange}>
+          <Listbox.List>
+            <Listbox.Item value="a">a</Listbox.Item>
+            <Listbox.Item value="b" disabled>
+              b
+            </Listbox.Item>
+            <Listbox.Item value="c">c</Listbox.Item>
+            <Listbox.Item value="d">d</Listbox.Item>
+          </Listbox.List>
+        </Listbox.Root>,
+      );
+
+      const option = (name: string) => screen.getByRole('option', { name });
+      await act(async () => option('a').focus());
+      fireEvent.keyDown(option('a'), { key: 'ArrowDown' });
+      await flushMicrotasks();
+
+      expect(option('b')).toHaveFocus();
+      expect(handleValueChange).not.toHaveBeenCalled();
+
+      fireEvent.click(option('d'), { shiftKey: true });
+      expect(handleValueChange.mock.calls.map((call) => call[0])).toEqual([['c', 'd']]);
+
+      await act(async () => option('b').focus());
+      fireEvent.keyDown(option('b'), { key: 'ArrowDown' });
+      await flushMicrotasks();
+
+      expect(handleValueChange.mock.lastCall?.[0]).toEqual(['c']);
+    });
+
+    it('keeps a selected disabled item selected when the selection moves with focus', async () => {
+      const handleValueChange = vi.fn();
+      await render(
+        <Listbox.Root
+          multiple="opt-in"
+          defaultValue={['a', 'b', 'c']}
+          onValueChange={handleValueChange}
+        >
           <Listbox.List>
             <Listbox.Item value="a">a</Listbox.Item>
             <Listbox.Item value="b" disabled>
@@ -1526,16 +1620,10 @@ describe('<Listbox.Root />', () => {
       );
 
       await act(async () => screen.getByRole('option', { name: 'a' }).focus());
-      fireEvent.keyDown(screen.getByRole('option', { name: 'a' }), { key: 'ArrowDown' });
+      fireEvent.keyDown(screen.getByRole('option', { name: 'a' }), { key: 'End' });
       await flushMicrotasks();
 
-      expect(screen.getByRole('option', { name: 'b' })).toHaveFocus();
-      expect(handleValueChange).not.toHaveBeenCalled();
-
-      fireEvent.keyDown(screen.getByRole('option', { name: 'b' }), { key: 'ArrowDown' });
-      await flushMicrotasks();
-
-      expect(handleValueChange.mock.calls.map((call) => call[0])).toEqual([['c']]);
+      expect(handleValueChange.mock.calls.map((call) => call[0])).toEqual([['c', 'b']]);
     });
 
     it('moves the selection to the item a typed character moves focus to', async () => {
@@ -1829,32 +1917,8 @@ describe('<Listbox.Root />', () => {
     });
   });
 
-  describe('items that share a value', () => {
-    it.each([
-      { name: 'logs an error when two items share a value', secondValue: 'a', expected: 1 },
-      { name: 'does not log an error when every value is unique', secondValue: 'b', expected: 0 },
-    ])('$name', async ({ secondValue, expected }) => {
-      const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-
-      await render(
-        <Listbox.Root>
-          <Listbox.List>
-            <Listbox.Item value="a">one</Listbox.Item>
-            <Listbox.Item value={secondValue}>two</Listbox.Item>
-          </Listbox.List>
-        </Listbox.Root>,
-      );
-
-      const duplicateErrors = consoleErrorSpy.mock.calls.filter((call) =>
-        String(call[0]).includes('have the value a'),
-      );
-      consoleErrorSpy.mockRestore();
-      expect(duplicateErrors).toHaveLength(expected);
-    });
-  });
-
   describe('Shift+press before any other press', () => {
-    it('extends the range from the first selected item', async () => {
+    it('extends the range from the first selected item, and keeps extending from it', async () => {
       const handleValueChange = vi.fn();
       await render(
         <Listbox.Root multiple defaultValue={['b', 'c']} onValueChange={handleValueChange}>
@@ -1869,8 +1933,11 @@ describe('<Listbox.Root />', () => {
       );
 
       fireEvent.click(screen.getByRole('option', { name: 'e' }), { shiftKey: true });
-
       expect(handleValueChange.mock.calls[0][0]).toEqual(['b', 'c', 'd', 'e']);
+
+      // The next Shift+press extends from the same item.
+      fireEvent.click(screen.getByRole('option', { name: 'a' }), { shiftKey: true });
+      expect(handleValueChange.mock.calls[1][0]).toEqual(['a', 'b']);
     });
   });
 
@@ -2001,6 +2068,10 @@ describe('<Listbox.Root />', () => {
       // Shift+Click "d" — should select range c→d only, dropping "a" and "e"
       fireEvent.click(screen.getByRole('option', { name: 'd' }), { shiftKey: true });
       expect(handleValueChange.mock.calls[3][0]).toEqual(['c', 'd']);
+
+      // Shift+Click "a" — the range flips to the other side of the anchor
+      fireEvent.click(screen.getByRole('option', { name: 'a' }), { shiftKey: true });
+      expect(handleValueChange.mock.calls[4][0]).toEqual(['a', 'b', 'c']);
     });
 
     it('Ctrl+Shift+Home selects focused option and all options up to the first', async () => {
@@ -2197,11 +2268,11 @@ describe('<Listbox.Root />', () => {
       expect(screen.getByRole('option', { name: 'b' })).toHaveFocus();
     });
 
-    it('Shift+Arrow grows and shrinks a range from the focused item', async () => {
+    it('Shift+Arrow grows, shrinks and flips a range around the focused item', async () => {
       const handleValueChange = vi.fn();
 
       await render(
-        <Listbox.Root multiple defaultValue={['a']} onValueChange={handleValueChange}>
+        <Listbox.Root multiple defaultValue={['b']} onValueChange={handleValueChange}>
           <Listbox.List>
             <Listbox.Item value="a">a</Listbox.Item>
             <Listbox.Item value="b">b</Listbox.Item>
@@ -2212,11 +2283,13 @@ describe('<Listbox.Root />', () => {
       );
 
       const option = (name: string) => screen.getByRole('option', { name });
-      await act(async () => option('a').focus());
+      await act(async () => option('b').focus());
 
-      fireEvent.keyDown(option('a'), { key: 'ArrowDown', shiftKey: true });
-      await flushMicrotasks();
       fireEvent.keyDown(option('b'), { key: 'ArrowDown', shiftKey: true });
+      await flushMicrotasks();
+      fireEvent.keyDown(option('c'), { key: 'ArrowDown', shiftKey: true });
+      await flushMicrotasks();
+      fireEvent.keyDown(option('d'), { key: 'ArrowUp', shiftKey: true });
       await flushMicrotasks();
       fireEvent.keyDown(option('c'), { key: 'ArrowUp', shiftKey: true });
       await flushMicrotasks();
@@ -2225,10 +2298,11 @@ describe('<Listbox.Root />', () => {
 
       expect(option('a')).toHaveAttribute('data-highlighted');
       expect(handleValueChange.mock.calls.map((call) => call[0])).toEqual([
+        ['b', 'c'],
+        ['b', 'c', 'd'],
+        ['b', 'c'],
+        ['b'],
         ['a', 'b'],
-        ['a', 'b', 'c'],
-        ['a', 'b'],
-        ['a'],
       ]);
     });
 
@@ -2321,6 +2395,35 @@ describe('<Listbox.Root />', () => {
         ['a', 'b', 'c'],
         ['a', 'b', 'c', 'd'],
         ['a', 'b', 'c'],
+      ]);
+    });
+
+    it('Shift+Click extends from the anchor of a range made with Shift+Arrow', async () => {
+      const handleValueChange = vi.fn();
+
+      await render(
+        <Listbox.Root multiple defaultValue={[]} onValueChange={handleValueChange}>
+          <Listbox.List>
+            <Listbox.Item value="a">a</Listbox.Item>
+            <Listbox.Item value="b">b</Listbox.Item>
+            <Listbox.Item value="c">c</Listbox.Item>
+            <Listbox.Item value="d">d</Listbox.Item>
+            <Listbox.Item value="e">e</Listbox.Item>
+          </Listbox.List>
+        </Listbox.Root>,
+      );
+
+      const option = (name: string) => screen.getByRole('option', { name });
+      fireEvent.click(option('a'));
+      await act(async () => option('d').focus());
+      fireEvent.keyDown(option('d'), { key: 'ArrowDown', shiftKey: true });
+      await flushMicrotasks();
+      fireEvent.click(option('b'), { shiftKey: true });
+
+      expect(handleValueChange.mock.calls.map((call) => call[0])).toEqual([
+        ['a'],
+        ['d', 'e'],
+        ['b', 'c', 'd'],
       ]);
     });
 
@@ -2536,11 +2639,11 @@ describe('<Listbox.Root />', () => {
       expect(handleValueChange.mock.calls[0][0]).toEqual(['a', 'b', 'c']);
     });
 
-    it('Ctrl+Shift+Home preserves existing selections outside the range', async () => {
+    it('Ctrl+Shift+Home preserves existing selections outside the range and moves the range anchor', async () => {
       const handleValueChange = vi.fn();
 
       await render(
-        <Listbox.Root multiple defaultValue={['d']} onValueChange={handleValueChange}>
+        <Listbox.Root multiple defaultValue={[]} onValueChange={handleValueChange}>
           <Listbox.List>
             <Listbox.Item value="a">a</Listbox.Item>
             <Listbox.Item value="b">b</Listbox.Item>
@@ -2550,6 +2653,7 @@ describe('<Listbox.Root />', () => {
         </Listbox.Root>,
       );
 
+      fireEvent.click(screen.getByRole('option', { name: 'd' }));
       await act(async () => screen.getByRole('option', { name: 'c' }).focus());
 
       // Ctrl+Shift+Home: select a, b, c; d should remain selected
@@ -2558,11 +2662,14 @@ describe('<Listbox.Root />', () => {
         ctrlKey: true,
         shiftKey: true,
       });
-
       await flushMicrotasks();
 
-      expect(handleValueChange).toHaveBeenCalledTimes(1);
-      expect(handleValueChange.mock.calls[0][0]).toEqual(['d', 'a', 'b', 'c']);
+      expect(handleValueChange.mock.calls[1][0]).toEqual(['d', 'a', 'b', 'c']);
+
+      // The next Shift+Click extends from the first item, where focus moved
+      fireEvent.click(screen.getByRole('option', { name: 'b' }), { shiftKey: true });
+
+      expect(handleValueChange.mock.calls[2][0]).toEqual(['a', 'b']);
     });
 
     describe('horizontal orientation', () => {
@@ -2704,6 +2811,54 @@ describe('<Listbox.Root />', () => {
       expect(handleValueChange).toHaveBeenLastCalledWith(['c', 'd', 'b'], expect.anything());
     });
 
+    it('keeps a selected disabled item selected when Shift+Click replaces the selection, with `items` that mark it disabled', async () => {
+      const handleValueChange = vi.fn();
+      const items = Listbox.createItems(['a', 'b', 'c', 'd'], {
+        getValue: (name) => name,
+        getLabel: (name) => name,
+        isDisabled: (name) => name === 'b',
+      });
+      const { user } = await render(
+        <Listbox.Root multiple items={items} defaultValue={['b']} onValueChange={handleValueChange}>
+          <Listbox.List>
+            {['a', 'b', 'c', 'd'].map((name) => (
+              <Listbox.Item key={name} value={name}>
+                {name}
+              </Listbox.Item>
+            ))}
+          </Listbox.List>
+        </Listbox.Root>,
+      );
+
+      await user.click(screen.getByRole('option', { name: 'c' }));
+      await user.keyboard('{Shift>}');
+      await user.click(screen.getByRole('option', { name: 'd' }));
+      await user.keyboard('{/Shift}');
+
+      expect(handleValueChange).toHaveBeenLastCalledWith(['c', 'd', 'b'], expect.anything());
+    });
+
+    it('moves a single selection off a selected disabled item when another item is clicked', async () => {
+      const handleValueChange = vi.fn();
+      const { user } = await render(
+        <Listbox.Root defaultValue="c" onValueChange={handleValueChange}>
+          <Listbox.List>
+            <Listbox.Item value="a">a</Listbox.Item>
+            <Listbox.Item value="b">b</Listbox.Item>
+            <Listbox.Item value="c" disabled>
+              c
+            </Listbox.Item>
+          </Listbox.List>
+        </Listbox.Root>,
+      );
+
+      expect(screen.getByRole('option', { name: 'c' })).toHaveAttribute('aria-selected', 'true');
+
+      await user.click(screen.getByRole('option', { name: 'a' }));
+
+      expect(handleValueChange.mock.calls.map((call) => call[0])).toEqual(['a']);
+    });
+
     it('keeps a selected disabled item selected when Ctrl+A selects all', async () => {
       const handleValueChange = vi.fn();
       await render(
@@ -2729,9 +2884,10 @@ describe('<Listbox.Root />', () => {
     it.each([
       { name: 'Enter', key: 'Enter' },
       { name: 'Space', key: ' ' },
+      { name: 'click', key: null },
     ])('does not select a focused disabled item on $name', async ({ key }) => {
       const handleValueChange = vi.fn();
-      await render(
+      const { user } = await render(
         <Listbox.Root onValueChange={handleValueChange}>
           <Listbox.List>
             <Listbox.Item value="a">a</Listbox.Item>
@@ -2746,28 +2902,13 @@ describe('<Listbox.Root />', () => {
       await act(async () => itemB.focus());
       expect(itemB).toHaveAttribute('data-highlighted');
 
-      fireEvent.keyDown(itemB, { key });
-      fireEvent.keyUp(itemB, { key });
+      if (key === null) {
+        await user.click(itemB);
+      } else {
+        fireEvent.keyDown(itemB, { key });
+        fireEvent.keyUp(itemB, { key });
+      }
       await flushMicrotasks();
-
-      expect(handleValueChange).not.toHaveBeenCalled();
-    });
-
-    it('should not allow selection on disabled items', async () => {
-      const handleValueChange = vi.fn();
-
-      await render(
-        <Listbox.Root onValueChange={handleValueChange}>
-          <Listbox.List>
-            <Listbox.Item value="a" disabled>
-              a
-            </Listbox.Item>
-            <Listbox.Item value="b">b</Listbox.Item>
-          </Listbox.List>
-        </Listbox.Root>,
-      );
-
-      fireEvent.click(screen.getByRole('option', { name: 'a' }));
 
       expect(handleValueChange).not.toHaveBeenCalled();
     });
@@ -3327,39 +3468,6 @@ describe('<Listbox.Root />', () => {
     });
   });
 
-  describe('controlled value', () => {
-    it('should update selection when value prop changes externally', async () => {
-      function TestComponent() {
-        const [value, setValue] = React.useState<string | null>('a');
-        return (
-          <div>
-            <button type="button" onClick={() => setValue('b')}>
-              switch
-            </button>
-            <Listbox.Root value={value} onValueChange={(v) => setValue(v)}>
-              <Listbox.List>
-                <Listbox.Item value="a">a</Listbox.Item>
-                <Listbox.Item value="b">b</Listbox.Item>
-              </Listbox.List>
-            </Listbox.Root>
-          </div>
-        );
-      }
-
-      await render(<TestComponent />);
-
-      expect(screen.getByRole('option', { name: 'a' })).toHaveAttribute('data-selected', '');
-      expect(screen.getByRole('option', { name: 'b' })).not.toHaveAttribute('data-selected');
-
-      fireEvent.click(screen.getByRole('button', { name: 'switch' }));
-
-      await flushMicrotasks();
-
-      expect(screen.getByRole('option', { name: 'b' })).toHaveAttribute('data-selected', '');
-      expect(screen.getByRole('option', { name: 'a' })).not.toHaveAttribute('data-selected');
-    });
-  });
-
   describe('an item with a null value', () => {
     function NoneList(props: Listbox.Root.Props<string | null>) {
       return (
@@ -3372,17 +3480,18 @@ describe('<Listbox.Root />', () => {
       );
     }
 
-    it('is selected while the value is null', async () => {
-      await render(<NoneList defaultValue="a" />);
+    it.each([
+      {
+        name: 'not selected while the value is another item',
+        props: { defaultValue: 'a' },
+        expected: 'false',
+      },
+      { name: 'selected while the value is null', props: { value: null }, expected: 'true' },
+    ])('is $name', async ({ props, expected }) => {
+      await render(<NoneList {...props} />);
       expect(screen.getByRole('option', { name: 'None' })).toHaveAttribute(
         'aria-selected',
-        'false',
-      );
-
-      await render(<NoneList value={null} />);
-      expect(screen.getAllByRole('option', { name: 'None' })[1]).toHaveAttribute(
-        'aria-selected',
-        'true',
+        expected,
       );
     });
 
