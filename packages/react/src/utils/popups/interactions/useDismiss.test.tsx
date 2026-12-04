@@ -6,14 +6,9 @@ import * as React from 'react';
 
 import { createRenderer, isJSDOM, useTestInteractions, firePointer } from '#test-utils';
 import { FloatingFocusManager } from '../focus/FloatingFocusManager';
-import {
-  FloatingNode,
-  FloatingTree,
-  useFloatingNodeId,
-  useFloatingParentNodeId,
-} from '../tree/FloatingTree';
+import { PopupTreeNode, PopupTree, usePopupNodeId, usePopupParentNodeId } from '../tree/PopupTree';
 import { FloatingPortal } from '../portal/FloatingPortal';
-import { useDismiss, normalizeProp } from './useDismiss';
+import { useDismiss } from './useDismiss';
 import { useFocus } from './useFocus';
 import { useClick } from './useClick';
 import { useFloating } from '../../../../test/floating-ui-tests/useFloating';
@@ -345,60 +340,41 @@ describe.skipIf(!isJSDOM)('useDismiss', () => {
       (strict) => {
         function DismissInteraction({
           context,
-          outsidePress,
         }: {
           context: ReturnType<typeof useFloating>['context'];
-          outsidePress: boolean;
         }) {
           const { getFloatingProps } = useTestInteractions([
-            useDismiss(context.rootStore, { outsidePress, outsidePressEvent: 'sloppy' }),
+            useDismiss(context.rootStore, { outsidePressEvent: 'sloppy' }),
           ]);
 
           return <button type="button" {...getFloatingProps()} />;
         }
 
-        function PersistentRootApp({
-          interactionMounted,
-          outsidePress,
-        }: {
-          interactionMounted: boolean;
-          outsidePress: boolean;
-        }) {
+        function PersistentRootApp({ interactionMounted }: { interactionMounted: boolean }) {
           const [open, setOpen] = React.useState(true);
           const { context, refs } = useFloating({ open, onOpenChange: setOpen });
 
           return (
             open && (
               <div role="tooltip" ref={refs.setFloating}>
-                {interactionMounted && (
-                  <DismissInteraction context={context} outsidePress={outsidePress} />
-                )}
+                {interactionMounted && <DismissInteraction context={context} />}
               </div>
             )
           );
         }
 
-        function App({
-          interactionMounted,
-          outsidePress,
-        }: {
-          interactionMounted: boolean;
-          outsidePress: boolean;
-        }) {
-          const app = (
-            <PersistentRootApp
-              interactionMounted={interactionMounted}
-              outsidePress={outsidePress}
-            />
-          );
+        function App({ interactionMounted }: { interactionMounted: boolean }) {
+          const app = <PersistentRootApp interactionMounted={interactionMounted} />;
           return strict ? <React.StrictMode>{app}</React.StrictMode> : app;
         }
 
-        const { rerender } = render(<App interactionMounted outsidePress={false} />);
+        const { rerender } = render(<App interactionMounted />);
 
-        fireEvent.click(screen.getByRole('button'));
-        rerender(<App interactionMounted={false} outsidePress />);
-        rerender(<App interactionMounted outsidePress />);
+        // A `mouseup` inside marks the press as inside, and nothing else clears the marker
+        // before the owner unmounts.
+        fireEvent.mouseUp(screen.getByRole('button'));
+        rerender(<App interactionMounted={false} />);
+        rerender(<App interactionMounted />);
         fireEvent.pointerDown(document.body, { pointerType: 'mouse' });
 
         expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
@@ -658,12 +634,6 @@ describe.skipIf(!isJSDOM)('useDismiss', () => {
       await flushMicrotasks();
     });
 
-    test('does not dismiss with outside press', async () => {
-      render(<App outsidePress={false} />);
-      await userEvent.click(document.body);
-      expect(screen.getByRole('tooltip')).toBeInTheDocument();
-    });
-
     test('does not dismiss with reference pointer down', async () => {
       render(<App referencePress={() => false} />);
       await userEvent.click(screen.getByRole('button'));
@@ -720,7 +690,7 @@ describe.skipIf(!isJSDOM)('useDismiss', () => {
       ...props
     }: UseDismissProps & { testId: string; children: React.ReactNode }) {
       const [open, setOpen] = React.useState(true);
-      const nodeId = useFloatingNodeId();
+      const nodeId = usePopupNodeId();
 
       const { refs, context } = useFloating({
         open,
@@ -733,7 +703,7 @@ describe.skipIf(!isJSDOM)('useDismiss', () => {
       ]);
 
       return (
-        <FloatingNode id={nodeId}>
+        <PopupTreeNode id={nodeId}>
           <button {...getReferenceProps({ ref: refs.setReference })} />
           {open && (
             <FloatingFocusManager store={context.rootStore}>
@@ -742,69 +712,25 @@ describe.skipIf(!isJSDOM)('useDismiss', () => {
               </div>
             </FloatingFocusManager>
           )}
-        </FloatingNode>
+        </PopupTreeNode>
       );
     }
 
     function NestedDialog(props: UseDismissProps & { testId: string; children: React.ReactNode }) {
-      const parentId = useFloatingParentNodeId();
+      const parentId = usePopupParentNodeId();
 
       if (parentId == null) {
         return (
-          <FloatingTree>
+          <PopupTree>
             <Dialog {...props} />
-          </FloatingTree>
+          </PopupTree>
         );
       }
 
       return <Dialog {...props} />;
     }
 
-    describe('normalizeProp', () => {
-      test('undefined', () => {
-        const { escapeKey: escapeKeyBubbles, outsidePress: outsidePressBubbles } = normalizeProp();
-
-        expect(escapeKeyBubbles).toBe(false);
-        expect(outsidePressBubbles).toBe(true);
-      });
-
-      test('when false', () => {
-        const { escapeKey: escapeKeyBubbles, outsidePress: outsidePressBubbles } =
-          normalizeProp(false);
-
-        expect(escapeKeyBubbles).toBe(false);
-        expect(outsidePressBubbles).toBe(false);
-      });
-
-      test('{}', () => {
-        const { escapeKey: escapeKeyBubbles, outsidePress: outsidePressBubbles } = normalizeProp(
-          {},
-        );
-
-        expect(escapeKeyBubbles).toBe(false);
-        expect(outsidePressBubbles).toBe(true);
-      });
-
-      test('{ escapeKey: false }', () => {
-        const { escapeKey: escapeKeyBubbles, outsidePress: outsidePressBubbles } = normalizeProp({
-          escapeKey: false,
-        });
-
-        expect(escapeKeyBubbles).toBe(false);
-        expect(outsidePressBubbles).toBe(true);
-      });
-
-      test('{ outsidePress: false }', () => {
-        const { escapeKey: escapeKeyBubbles, outsidePress: outsidePressBubbles } = normalizeProp({
-          outsidePress: false,
-        });
-
-        expect(escapeKeyBubbles).toBe(false);
-        expect(outsidePressBubbles).toBe(false);
-      });
-    });
-
-    describe('prop: bubbles.outsidePress', () => {
+    describe('prop: bubbles (outside press)', () => {
       test('when true', async () => {
         render(
           <NestedDialog testId="outer">
@@ -825,8 +751,8 @@ describe.skipIf(!isJSDOM)('useDismiss', () => {
 
       test('when false', async () => {
         render(
-          <NestedDialog testId="outer" bubbles={{ outsidePress: false }}>
-            <NestedDialog testId="inner" bubbles={{ outsidePress: false }}>
+          <NestedDialog testId="outer" bubbles={false}>
+            <NestedDialog testId="inner" bubbles={false}>
               <button>test button</button>
             </NestedDialog>
           </NestedDialog>,
@@ -848,8 +774,8 @@ describe.skipIf(!isJSDOM)('useDismiss', () => {
 
       test('mixed', async () => {
         render(
-          <NestedDialog testId="outer" bubbles={{ outsidePress: true }}>
-            <NestedDialog testId="inner" bubbles={{ outsidePress: false }}>
+          <NestedDialog testId="outer" bubbles>
+            <NestedDialog testId="inner" bubbles={false}>
               <button>test button</button>
             </NestedDialog>
           </NestedDialog>,
@@ -871,7 +797,7 @@ describe.skipIf(!isJSDOM)('useDismiss', () => {
     });
 
     describe('prop: bubbles.escapeKey', () => {
-      test('without FloatingTree', async () => {
+      test('without PopupTree', async () => {
         function App() {
           const [popoverOpen, setPopoverOpen] = React.useState(true);
           const [tooltipOpen, setTooltipOpen] = React.useState(false);
@@ -1005,7 +931,7 @@ describe.skipIf(!isJSDOM)('useDismiss', () => {
       });
 
       describe('when Escape reaches the document', () => {
-        // Layers that share no FloatingTree, like a Dialog opened from a Popover.
+        // Layers that share no PopupTree, like a Dialog opened from a Popover.
         function Layer({
           testId,
           defaultOpen = false,
@@ -1085,7 +1011,7 @@ describe.skipIf(!isJSDOM)('useDismiss', () => {
         test('handles the Escape again once the layer above closed', async () => {
           render(
             <React.Fragment>
-              <Layer testId="outer" defaultOpen outsidePress={false} />
+              <Layer testId="outer" defaultOpen outsidePress={() => false} />
               <Layer testId="inner" />
             </React.Fragment>,
           );
@@ -1120,58 +1046,6 @@ describe.skipIf(!isJSDOM)('useDismiss', () => {
   describe('prop: capture', () => {
     const { render: renderWithUser } = createRenderer({ strict: false });
 
-    describe('normalizeProp', () => {
-      test('undefined', () => {
-        const { escapeKey: escapeKeyCapture, outsidePress: outsidePressCapture } = normalizeProp();
-
-        expect(escapeKeyCapture).toBe(false);
-        expect(outsidePressCapture).toBe(true);
-      });
-
-      test('{}', () => {
-        const { escapeKey: escapeKeyCapture, outsidePress: outsidePressCapture } = normalizeProp(
-          {},
-        );
-
-        expect(escapeKeyCapture).toBe(false);
-        expect(outsidePressCapture).toBe(true);
-      });
-
-      test('when true', () => {
-        const { escapeKey: escapeKeyCapture, outsidePress: outsidePressCapture } =
-          normalizeProp(true);
-
-        expect(escapeKeyCapture).toBe(true);
-        expect(outsidePressCapture).toBe(true);
-      });
-
-      test('when false', () => {
-        const { escapeKey: escapeKeyCapture, outsidePress: outsidePressCapture } =
-          normalizeProp(false);
-
-        expect(escapeKeyCapture).toBe(false);
-        expect(outsidePressCapture).toBe(false);
-      });
-
-      test('{ escapeKey: true }', () => {
-        const { escapeKey: escapeKeyCapture, outsidePress: outsidePressCapture } = normalizeProp({
-          escapeKey: true,
-        });
-
-        expect(escapeKeyCapture).toBe(true);
-        expect(outsidePressCapture).toBe(true);
-      });
-
-      test('{ outsidePress: false }', () => {
-        const { escapeKey: escapeKeyCapture, outsidePress: outsidePressCapture } = normalizeProp({
-          outsidePress: false,
-        });
-
-        expect(escapeKeyCapture).toBe(false);
-        expect(outsidePressCapture).toBe(false);
-      });
-    });
-
     function Overlay({ children }: { children: React.ReactNode }) {
       return (
         <div
@@ -1195,7 +1069,7 @@ describe.skipIf(!isJSDOM)('useDismiss', () => {
       ...props
     }: UseDismissProps & { id: string; children: React.ReactNode }) {
       const [open, setOpen] = React.useState(true);
-      const nodeId = useFloatingNodeId();
+      const nodeId = usePopupNodeId();
 
       const { refs, context } = useFloating({
         open,
@@ -1208,7 +1082,7 @@ describe.skipIf(!isJSDOM)('useDismiss', () => {
       ]);
 
       return (
-        <FloatingNode id={nodeId}>
+        <PopupTreeNode id={nodeId}>
           <button {...getReferenceProps({ ref: refs.setReference })} />
           {open && (
             <FloatingPortal>
@@ -1220,18 +1094,18 @@ describe.skipIf(!isJSDOM)('useDismiss', () => {
               </FloatingFocusManager>
             </FloatingPortal>
           )}
-        </FloatingNode>
+        </PopupTreeNode>
       );
     }
 
     function NestedDialog(props: UseDismissProps & { id: string; children: React.ReactNode }) {
-      const parentId = useFloatingParentNodeId();
+      const parentId = usePopupParentNodeId();
 
       if (parentId == null) {
         return (
-          <FloatingTree>
+          <PopupTree>
             <Dialog {...props} />
-          </FloatingTree>
+          </PopupTree>
         );
       }
 

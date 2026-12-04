@@ -328,6 +328,29 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     state: 'inputValue',
   });
 
+  // Root values the store holds as they are, both in its initial state and on every sync.
+  const rootValues = {
+    id,
+    selectedValue,
+    items: storeItems,
+    inline: inlineProp,
+    selectionMode,
+    name,
+    form,
+    disabled,
+    readOnly,
+    required,
+    grid,
+    virtualized,
+    openOnInputClick,
+    itemToStringLabel,
+    modal,
+    autoHighlight: autoHighlightMode,
+    isItemEqualToValue,
+    submitOnItemClick,
+    hasInputValue,
+  };
+
   // Support composing the Dialog component around an inline combobox: its transitions wait for
   // the dialog's animations. The Root hook runs before `resolvedPopupRef` below can be computed, so
   // the transitions read the element through this ref, which a layout effect points at it.
@@ -354,27 +377,9 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
         {
           ...createInitialPopupStoreState(defaultPopupId),
           ...initialState,
-          id,
+          ...rootValues,
           labelId: undefined,
-          selectedValue,
-          items: storeItems,
-          selectionMode,
-          name,
-          form,
-          disabled,
-          readOnly,
-          required,
-          grid,
-          virtualized,
-          openOnInputClick,
-          itemToStringLabel,
-          isItemEqualToValue,
-          modal,
-          autoHighlight: autoHighlightMode,
-          submitOnItemClick,
-          hasInputValue,
           forceMounted: false,
-          inline: inlineProp,
           activeIndex: null,
           selectedIndex: null,
           listProps: {},
@@ -652,13 +657,12 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
         return;
       }
 
-      const type: AriaCombobox.HighlightEventReason = options.type || REASONS.none;
-
-      if (activeIndexOption === null) {
-        emitHighlight(undefined, -1, type, options.event);
-      } else {
-        emitHighlight(valuesRef.current[activeIndexOption], activeIndexOption, type, options.event);
-      }
+      emitHighlight(
+        activeIndexOption === null ? undefined : valuesRef.current[activeIndexOption],
+        activeIndexOption ?? -1,
+        options.type || REASONS.none,
+        options.event,
+      );
     },
   );
 
@@ -962,30 +966,16 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     // Multiple selection mode:
     // If the user typed a filter and didn't select in multiple mode, clear the input
     // after close completes to avoid mid-exit flicker and start fresh on next open.
-    if (
-      multiple &&
-      inputRef.current &&
-      inputRef.current.value !== '' &&
-      !hadInputClearRef.current
-    ) {
-      setInputValue('', createChangeEventDetails(REASONS.inputClear));
-    }
-
     // Single selection mode:
     // - If input is rendered inside the popup, clear it so the next open is blank
     // - If input is outside the popup, sync it to the selected value
-    if (single) {
-      if (store.state.inputInsidePopup) {
-        if (inputRef.current && inputRef.current.value !== '') {
-          setInputValue('', createChangeEventDetails(REASONS.inputClear));
-        }
-      } else {
-        const stringVal = stringifyValueLabel(selectedValue);
-        if (inputRef.current && inputRef.current.value !== stringVal) {
-          // If no selection was made, treat this as clearing the typed filter.
-          const reason = stringVal === '' ? REASONS.inputClear : REASONS.none;
-          setInputValue(stringVal, createChangeEventDetails(reason));
-        }
+    if (single || (multiple && !hadInputClearRef.current)) {
+      const stringVal =
+        single && !store.state.inputInsidePopup ? stringifyValueLabel(selectedValue) : '';
+      if (inputRef.current && inputRef.current.value !== stringVal) {
+        // If no selection was made, treat this as clearing the typed filter.
+        const reason = stringVal === '' ? REASONS.inputClear : REASONS.none;
+        setInputValue(stringVal, createChangeEventDetails(reason));
       }
     }
   });
@@ -1481,46 +1471,21 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
   store.useContextCallback('forceMount', forceMount);
   store.useContextCallback('requestSubmit', requestSubmit);
 
-  // The prop bags must be in the store before the parts render: they read them with `useStore`
-  // during render, and a layout effect commits only after all children have rendered.
-  useOnFirstRender(() => {
-    store.update({
-      inline: inlineProp,
-      popupProps,
-      listProps,
-      inputProps,
-      activeTriggerProps: triggerProps,
-      itemRoot,
-    });
-  });
-
-  const syncedValues = {
-    id,
-    selectedValue,
-    items: storeItems,
-    inline: inlineProp,
+  const propBags = {
     popupProps,
     listProps,
     inputProps,
     activeTriggerProps: triggerProps,
     itemRoot,
-    openMethod,
-    selectionMode,
-    name,
-    form,
-    disabled,
-    readOnly,
-    required,
-    grid,
-    virtualized,
-    openOnInputClick,
-    itemToStringLabel,
-    modal,
-    autoHighlight: autoHighlightMode,
-    isItemEqualToValue,
-    submitOnItemClick,
-    hasInputValue,
   };
+
+  // The prop bags must be in the store before the parts render: they read them with `useStore`
+  // during render, and a layout effect commits only after all children have rendered.
+  useOnFirstRender(() => {
+    store.update(propBags);
+  });
+
+  const syncedValues = { ...rootValues, ...propBags, openMethod };
 
   useIsoLayoutEffect(() => {
     // `inputOwnsFormValue` is derived here rather than during render because `ComboboxInput`
@@ -1631,13 +1596,13 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
                 });
               }
 
-              const matchingValue =
-                matchingIndex === -1 ? undefined : valuesRef.current[matchingIndex];
+              // A miss (`-1`) reads `undefined`.
+              const matchingValue = valuesRef.current[matchingIndex];
               if (matchingValue != null) {
                 // `setSelectedValue` may be canceled by `onValueChange`; rely on
                 // `useValueChanged` to mark the field dirty and run validation only
                 // when the value actually changes.
-                setSelectedValue?.(matchingValue, details);
+                setSelectedValue(matchingValue, details);
               }
             }
 

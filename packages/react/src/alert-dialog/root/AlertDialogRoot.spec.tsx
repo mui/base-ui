@@ -6,6 +6,9 @@ import { Dialog } from '@base-ui/react/dialog';
 const numberPayloadHandle = AlertDialog.createHandle<number>();
 const dialogHandle = Dialog.createHandle<number>();
 
+() => numberPayloadHandle.open('id');
+() => numberPayloadHandle.open(null);
+
 const rootWithDirectChildren = (
   <AlertDialog.Root handle={numberPayloadHandle}>
     <AlertDialog.Portal />

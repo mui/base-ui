@@ -89,8 +89,7 @@ export const NavigationMenuPositioner = React.forwardRef(function NavigationMenu
     // element outside or using the mouse.
     function onFocus(event: FocusEvent) {
       if (positionerElement && isOutsideEvent(event)) {
-        const focusing = event.type === 'focusin';
-        const manageFocus = focusing ? enableFocusInside : disableFocusInside;
+        const manageFocus = event.type === 'focusin' ? enableFocusInside : disableFocusInside;
         manageFocus(positionerElement);
       }
     }
@@ -106,6 +105,7 @@ export const NavigationMenuPositioner = React.forwardRef(function NavigationMenu
   // The active trigger supplies the root store after the positioner has already rendered.
   const fallbackRootStore = useFloatingRootStore({
     open: keepMounted ? mounted : undefined,
+    nodeId,
   });
   const interactionStore = floatingRootStore || fallbackRootStore;
 
@@ -128,7 +128,6 @@ export const NavigationMenuPositioner = React.forwardRef(function NavigationMenu
     interactionStore,
     collisionAvoidance,
     shift: { rootBoundary: 'layoutViewport' },
-    nodeId,
     // Allows the menu to remain anchored without wobbling while its size
     // and position transition simultaneously when side=top or side=left.
     adaptiveOrigin,

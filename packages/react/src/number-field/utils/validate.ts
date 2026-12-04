@@ -67,11 +67,9 @@ export function removeFloatingPointErrors(value: number, format?: NumberFormatOp
   const roundedText = formatter.format(value);
   const roundedValue = parseNumber(roundedText, 'en-US', format);
 
-  if (roundedValue === null) {
-    return value;
-  }
-
-  return formatter.format(roundedValue) === roundedText ? roundedValue : value;
+  return roundedValue !== null && formatter.format(roundedValue) === roundedText
+    ? roundedValue
+    : value;
 }
 
 function snapToStep(value: number, base: number, step: number, nearest: boolean) {

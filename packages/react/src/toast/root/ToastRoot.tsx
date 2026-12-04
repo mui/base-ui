@@ -364,14 +364,11 @@ export const ToastRoot = React.forwardRef(function ToastRoot(
   }
 
   function handleKeyDown(event: React.KeyboardEvent) {
-    if (event.key === 'Escape') {
-      if (
-        !rootRef.current ||
-        !contains(rootRef.current, activeElement(ownerDocument(rootRef.current)))
-      ) {
-        return;
-      }
-
+    // `contains` is `false` while the root is detached.
+    if (
+      event.key === 'Escape' &&
+      contains(rootRef.current, activeElement(ownerDocument(rootRef.current)))
+    ) {
       store.closeToast(toast.id);
     }
   }
@@ -398,22 +395,6 @@ export const ToastRoot = React.forwardRef(function ToastRoot(
     return addEventListener(element, 'touchmove', preventDefaultTouchStart, { passive: false });
   }, [swipeEnabled]);
 
-  function getDragStyles() {
-    const deltaX = dragOffset.x - initialTransform.x;
-    const deltaY = dragOffset.y - initialTransform.y;
-
-    return {
-      transition: isSwiping ? 'none' : undefined,
-      // While swiping, freeze the element at its current visual transform so it doesn't snap to the
-      // end position.
-      transform: isSwiping
-        ? `translateX(${dragOffset.x}px) translateY(${dragOffset.y}px) scale(${initialTransform.scale})`
-        : undefined,
-      [ToastRootCssVars.swipeMovementX]: `${deltaX}px`,
-      [ToastRootCssVars.swipeMovementY]: `${deltaY}px`,
-    };
-  }
-
   const isHighPriority = toast.priority === 'high';
 
   const defaultProps: HTMLProps = {
@@ -430,7 +411,14 @@ export const ToastRoot = React.forwardRef(function ToastRoot(
     onKeyDown: handleKeyDown,
     inert: inertValue(toast.limited),
     style: {
-      ...getDragStyles(),
+      transition: isSwiping ? 'none' : undefined,
+      // While swiping, freeze the element at its current visual transform so it doesn't snap to the
+      // end position.
+      transform: isSwiping
+        ? `translateX(${dragOffset.x}px) translateY(${dragOffset.y}px) scale(${initialTransform.scale})`
+        : undefined,
+      [ToastRootCssVars.swipeMovementX as string]: `${dragOffset.x - initialTransform.x}px`,
+      [ToastRootCssVars.swipeMovementY as string]: `${dragOffset.y - initialTransform.y}px`,
       [ToastRootCssVars.index as string]:
         toast.transitionStatus === 'ending' ? domIndex : visibleIndex,
       [ToastRootCssVars.offsetY as string]: `${offsetY}px`,
@@ -447,7 +435,7 @@ export const ToastRoot = React.forwardRef(function ToastRoot(
       visibleIndex,
       expanded,
     }),
-    [toast, setTitleId, setDescriptionId, recalculateHeight, visibleIndex, expanded],
+    [toast, recalculateHeight, visibleIndex, expanded],
   );
 
   const state: ToastRootState = {
