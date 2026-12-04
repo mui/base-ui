@@ -16,7 +16,7 @@ import type {
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useButton } from '../../internals/use-button';
 import { useCompositeListItem } from '../../internals/composite/list/useCompositeListItem';
-import { isStationaryWebKitPointer } from '../../utils/popups/interactions/useListNavigation';
+import { isStationaryWebKitPointer } from '../../utils/popups/event';
 import { isMacToggleKey } from '../utils/listKeyCommand';
 import { useListboxRootContext } from '../root/ListboxRootContext';
 import { ListboxItemContext } from './ListboxItemContext';

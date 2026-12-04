@@ -5,7 +5,6 @@ import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { ownerDocument } from '@base-ui/utils/owner';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useValueAsRef } from '@base-ui/utils/useValueAsRef';
-import { platform } from '@base-ui/utils/platform';
 import { activeElement, contains, getTarget } from '@base-ui/utils/shadowDom';
 import { isElement, isHTMLElement } from '@floating-ui/utils/dom';
 import { createChangeEventDetails } from '../../../internals/createBaseUIEventDetails';
@@ -21,14 +20,12 @@ import type { gridNavigation } from './gridNavigation';
 import { ARROW_DOWN, ARROW_LEFT, ARROW_RIGHT, ARROW_UP } from '../constants';
 import { getFloatingFocusElement, isTypeableCombobox, isTypeableElement } from '../element';
 import { enqueueFocus } from '../focus/enqueueFocus';
-import { isVirtualClick, isVirtualPointerEvent, stopEvent } from '../event';
-
-// WebKit fires zero-delta `mousemove`/`pointermove` events when the list scrolls
-// beneath a stationary pointer, moving the highlight during keyboard navigation.
-// https://github.com/mui/base-ui/issues/4002
-export function isStationaryWebKitPointer(event: React.MouseEvent | React.PointerEvent) {
-  return platform.engine.webkit && event.movementX === 0 && event.movementY === 0;
-}
+import {
+  isStationaryWebKitPointer,
+  isVirtualClick,
+  isVirtualPointerEvent,
+  stopEvent,
+} from '../event';
 
 function doSwitch(
   orientation: UseListNavigationProps['orientation'],

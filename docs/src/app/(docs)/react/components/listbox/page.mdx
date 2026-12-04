@@ -165,7 +165,7 @@ interface User {
 }
 
 function UserList({ users }: { users: User[] }) {
-  const [value, setValue] = React.useState<string | null>(users[0].id);
+  const [value, setValue] = React.useState<string | null>(null);
   // @highlight-start
   const items = React.useMemo(
     () =>
@@ -177,7 +177,7 @@ function UserList({ users }: { users: User[] }) {
     [users],
   );
   // @highlight-end
-  const selectedUser = items.get(value);
+  const selectedUser = value === null ? undefined : items.get(value);
 
   return (
     <div>

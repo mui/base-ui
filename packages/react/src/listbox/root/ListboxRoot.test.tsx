@@ -2819,29 +2819,6 @@ describe('<Listbox.Root />', () => {
     });
   });
 
-  describe('groups', () => {
-    it('should render groups with correct ARIA', async () => {
-      await render(
-        <Listbox.Root>
-          <Listbox.List>
-            <Listbox.Group>
-              <Listbox.GroupLabel>Fruits</Listbox.GroupLabel>
-              <Listbox.Item value="apple">Apple</Listbox.Item>
-            </Listbox.Group>
-          </Listbox.List>
-        </Listbox.Root>,
-      );
-
-      const group = screen.getByRole('group');
-      expect(group).toBeInTheDocument();
-      expect(group).toHaveAttribute('aria-labelledby');
-
-      const labelId = group.getAttribute('aria-labelledby');
-      const label = document.getElementById(labelId!);
-      expect(label).toHaveTextContent('Fruits');
-    });
-  });
-
   describe('typeahead', () => {
     it('matches the label prop instead of the rendered text', async () => {
       await render(
@@ -2891,30 +2868,23 @@ describe('<Listbox.Root />', () => {
       );
     });
 
-    it('should match multi-character typeahead', async () => {
-      await render(
+    it('narrows the match as more characters are typed', async () => {
+      const { user } = await render(
         <Listbox.Root>
           <Listbox.List>
+            <Listbox.Item value="apple">Apple</Listbox.Item>
             <Listbox.Item value="cherry">Cherry</Listbox.Item>
             <Listbox.Item value="chocolate">Chocolate</Listbox.Item>
           </Listbox.List>
         </Listbox.Root>,
       );
+      await act(async () => screen.getByRole('option', { name: 'Apple' }).focus());
 
-      const list = screen.getByRole('listbox');
-      await act(async () => list.focus());
+      await user.keyboard('c');
+      expect(screen.getByRole('option', { name: 'Cherry' })).toHaveFocus();
 
-      // Each typed character may move focus to a new item, so type into whichever item has focus.
-      for (const key of ['c', 'h', 'o']) {
-        fireEvent.keyDown(document.activeElement as HTMLElement, { key });
-        // eslint-disable-next-line no-await-in-loop
-        await flushMicrotasks();
-      }
-
-      expect(screen.getByRole('option', { name: 'Chocolate' })).toHaveAttribute(
-        'data-highlighted',
-        '',
-      );
+      await user.keyboard('ho');
+      expect(screen.getByRole('option', { name: 'Chocolate' })).toHaveFocus();
     });
 
     it('matches a selected item by its text without the indicator', async () => {

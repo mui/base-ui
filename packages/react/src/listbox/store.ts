@@ -89,7 +89,6 @@ export const selectors = {
 
   value: createSelector((state: State) => state.value),
 
-  activeIndex: createSelector((state: State) => state.activeIndex),
   isActive: createSelector((state: State, index: number) => state.activeIndex === index),
   isHighlighted: createSelector(
     (state: State, index: number) => getHighlightedIndex(state) === index,

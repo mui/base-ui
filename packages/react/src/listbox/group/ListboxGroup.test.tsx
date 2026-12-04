@@ -33,6 +33,7 @@ describe('<Listbox.Group />', () => {
       'aria-labelledby',
       screen.getByText('Fruits').id,
     );
+    expect(screen.getByRole('group')).toHaveAccessibleName('Fruits');
   });
 
   it('removes the association when the label unmounts', async () => {
