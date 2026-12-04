@@ -32,6 +32,8 @@ docs/public/llms-full.txt
 docs/public/index.md
 docs/public/react
 packages/react/published-docs/
+packages/react/published-claude-plugin/
+packages/react/published-codex-plugin/
 .cursor/rules/nx-rules.mdc
 .github/instructions/nx.instructions.md
 
