@@ -24,6 +24,7 @@ import { useTimeout } from '@base-ui/utils/useTimeout';
 import { REASONS } from '../../internals/reasons';
 import { useDialogRootContext } from './DialogRootContext';
 import { DialogStore } from '../store/DialogStore';
+import type { NestedDialogCounts } from '../store/DialogStore';
 import { DialogInteractions } from './useDialogRoot';
 
 describe('<Dialog.Root />', () => {
@@ -195,16 +196,11 @@ describe('<Dialog.Root />', () => {
     let phase: 'mount' | 'teardown' = 'mount';
 
     Object.assign(parentStore.context, {
-      onNestedDialogOpen(dialogCount: number, drawerCount: number) {
-        if (drawerCount > 0 && mountedBeforePassiveEffect === null) {
+      onNestedDialogOpen(_child: object, counts: NestedDialogCounts | null) {
+        if (counts && counts.drawerCount > 0 && mountedBeforePassiveEffect === null) {
           mountedBeforePassiveEffect = !mountPassiveEffectFlushed;
         }
-        if (
-          phase === 'teardown' &&
-          dialogCount === 0 &&
-          drawerCount === 0 &&
-          unmountedBeforePassiveEffect === null
-        ) {
+        if (phase === 'teardown' && counts === null && unmountedBeforePassiveEffect === null) {
           unmountedBeforePassiveEffect = !teardownPassiveEffectFlushed;
         }
       },

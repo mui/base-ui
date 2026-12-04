@@ -27,11 +27,21 @@ export type State<Payload> = PopupStoreState<Payload> & {
   role: 'dialog' | 'alertdialog';
 };
 
+export interface NestedDialogCounts {
+  dialogCount: number;
+  drawerCount: number;
+}
+
 type Context = PopupStoreContext<DialogRoot.ChangeEventDetails> & {
   readonly backdropRef: React.RefObject<HTMLDivElement | null>;
   readonly internalBackdropRef: React.RefObject<HTMLDivElement | null>;
   readonly outsidePressEnabledRef: React.MutableRefObject<boolean>;
-  readonly onNestedDialogOpen?: ((dialogCount: number, drawerCount: number) => void) | undefined;
+  /**
+   * Called by an open nested root with its counts, and with `null` when it closes.
+   * `child` identifies the nested root so sibling nested roots are tracked separately.
+   */
+  readonly onNestedDialogOpen?:
+    ((child: object, counts: NestedDialogCounts | null) => void) | undefined;
 };
 
 const selectors = {
