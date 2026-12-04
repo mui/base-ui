@@ -40,6 +40,99 @@ describe('<Combobox.Trigger />', () => {
     expect(trigger).toHaveAttribute('tabindex', '-1');
   });
 
+  it.each([
+    {
+      name: 'aria-label',
+      props: { 'aria-label': 'Show options' },
+      expectedName: 'Show options',
+    },
+    {
+      name: 'aria-label on a render element',
+      props: { render: <button aria-label="Show options" /> },
+      expectedName: 'Show options',
+    },
+    {
+      name: 'aria-labelledby',
+      props: { 'aria-label': 'Show options', 'aria-labelledby': 'trigger-label' },
+      expectedName: 'Open list',
+    },
+    {
+      name: 'blank aria-label',
+      props: { 'aria-label': ' ' },
+      expectedName: 'Return code',
+    },
+  ])('names the trigger inside a field with $name', async ({ props, expectedName }) => {
+    await render(
+      <Field.Root>
+        <Field.Label>Return code</Field.Label>
+        <span id="trigger-label">Open list</span>
+        <Combobox.Root>
+          <Combobox.Input />
+          <Combobox.Trigger {...props}>▾</Combobox.Trigger>
+        </Combobox.Root>
+      </Field.Root>,
+    );
+
+    expect(screen.getByRole('combobox')).toHaveAccessibleName('Return code');
+    expect(screen.getByRole('button')).toHaveAccessibleName(expectedName);
+  });
+
+  it.each([
+    {
+      name: 'aria-label and a field label',
+      field: true,
+      ariaLabel: 'Pick code',
+      expectedName: 'Pick code',
+    },
+    {
+      name: 'a field label alone',
+      field: true,
+      ariaLabel: undefined,
+      expectedName: 'Return code',
+    },
+    {
+      name: 'aria-label and a combobox label',
+      field: false,
+      ariaLabel: 'Pick code',
+      expectedName: 'Pick code',
+    },
+  ])(
+    'names the combobox trigger with $name when the input is in the popup',
+    async ({ field, ariaLabel, expectedName }) => {
+      const combobox = (
+        <Combobox.Root>
+          {!field && <Combobox.Label>Return code</Combobox.Label>}
+          <Combobox.Trigger aria-label={ariaLabel}>▾</Combobox.Trigger>
+          <Combobox.Portal keepMounted>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.Input />
+                <Combobox.List />
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+      );
+
+      await render(
+        field ? (
+          <Field.Root>
+            <Field.Label>Return code</Field.Label>
+            {combobox}
+          </Field.Root>
+        ) : (
+          combobox
+        ),
+      );
+
+      const trigger = screen.getByRole('combobox');
+      expect(trigger).toHaveAccessibleName(expectedName);
+      expect(trigger.getAttribute('aria-labelledby')).toBe(
+        ariaLabel === undefined ? screen.getByText(expectedName).id : null,
+      );
+    },
+  );
+
   describe('prop: disabled', () => {
     it('should render aria-disabled attribute when disabled', async () => {
       await render(
