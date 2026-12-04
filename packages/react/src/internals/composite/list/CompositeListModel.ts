@@ -403,7 +403,10 @@ function getCompositeListSnapshot<Metadata>(
   return [items, automaticNodes] as const;
 }
 
-function isSameNodeOrder(a: readonly HTMLElement[], b: readonly HTMLElement[]) {
+export function isSameNodeOrder(
+  a: readonly (HTMLElement | null)[],
+  b: readonly (HTMLElement | null)[],
+) {
   return a.length === b.length && a.every((node, index) => node === b[index]);
 }
 

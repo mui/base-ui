@@ -4,15 +4,13 @@ import { ownerDocument } from '@base-ui/utils/owner';
 import { activeElement, contains, getTarget } from '@base-ui/utils/shadowDom';
 import { useMergedRefs } from '@base-ui/utils/useMergedRefs';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { FilterDropdownList } from '../../filter-dropdown/list/FilterDropdownList';
+import { useFilterListItems } from '../../filter-dropdown/list/useFilterListItems';
 import {
-  useFilterDropdownItemContext,
   useFilterDropdownRootContext,
   useFilterDropdownValueContext,
 } from '../../filter-dropdown/root/FilterDropdownRootContext';
 import { refocusOwner } from '../../filter-dropdown/utils/refocusOwner';
-import { useCompositeListContext } from '../../internals/composite/list/CompositeListContext';
 import { useLabelableContext } from '../../internals/labelable-provider/LabelableContext';
 import { resolveAriaLabelledBy } from '../../utils/resolveAriaLabelledBy';
 import { resolvePopupLabel } from '../../internals/resolvePopupLabel';
@@ -35,8 +33,6 @@ export const SelectFilterList = React.forwardRef(function SelectFilterList(
   const store = useSelectRootContext();
   const { labelId: fieldLabelId } = useLabelableContext();
   const { onItemsChange, focusOwnerRef } = useFilterDropdownRootContext();
-  const { listRef } = useFilterDropdownItemContext();
-  const { subscribeMapChange } = useCompositeListContext();
 
   const id = store.useState('id');
   const labelId = store.useState('labelId');
@@ -93,21 +89,7 @@ export const SelectFilterList = React.forwardRef(function SelectFilterList(
     handleInputKeyDown(event);
   });
 
-  // `null` distinguishes the initial registration from a list emptied by filtering.
-  const previousItemsRef = React.useRef<readonly (HTMLElement | null)[] | null>(null);
-
-  const handleItemMapChange = useStableCallback(() => {
-    const items = [...listRef.current];
-    const previousItems = previousItemsRef.current;
-    const changed =
-      previousItems === null ||
-      previousItems.length !== items.length ||
-      items.some((item, index) => item !== previousItems[index]);
-    if (!changed) {
-      return;
-    }
-    previousItemsRef.current = items;
-
+  useFilterListItems(store.context.listRef, (previousItems) => {
     if (previousItems !== null) {
       // A positional highlight must not silently move to another option when live items are
       // inserted, removed, or reordered.
@@ -120,10 +102,6 @@ export const SelectFilterList = React.forwardRef(function SelectFilterList(
     }
     store.context.syncHighlight();
   });
-
-  useIsoLayoutEffect(() => {
-    return subscribeMapChange(handleItemMapChange);
-  }, [subscribeMapChange, handleItemMapChange]);
 
   const ariaLabelledBy = resolvePopupLabel(
     componentProps,
