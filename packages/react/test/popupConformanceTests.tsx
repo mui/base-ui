@@ -8,6 +8,7 @@ import {
   fireEvent,
   flushMicrotasks,
   randomStringValue,
+  reactMajor,
   screen,
   waitFor,
 } from '@mui/internal-test-utils';
@@ -772,6 +773,140 @@ export function popupConformanceTests(config: PopupTestConfig) {
           expect(onOpenChangeComplete.mock.calls).toEqual([[false]]);
         });
       }
+    });
+
+    describe.skipIf(!exitAnimation)('controlled open request during the exit animation', () => {
+      type Response = 'commit after the exit' | 'ignore' | 'ignore and unmount the root';
+
+      // Opens the popup, closes it through the `open` prop while its exit animation runs, and
+      // requests an open from the trigger during the exit without answering it. Once the exit
+      // completes, 'commit after the exit' reopens the popup, the way React 18 can commit a
+      // parent's response after the exit completion, and 'ignore and unmount the root' removes the
+      // Root. `pendingAction` keeps an unrelated async transition pending while the exit completes.
+      async function requestOpenDuringExit(response: Response, pendingAction?: Promise<void>) {
+        globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
+
+        let finishExit!: () => void;
+        const exitFinished = new Promise<void>((resolve) => {
+          finishExit = resolve;
+        });
+        let setOpenExternal!: (open: boolean) => void;
+        let setShowRootExternal!: (show: boolean) => void;
+        let exiting = false;
+        const calls: string[] = [];
+
+        function App() {
+          const [open, setOpen] = React.useState(false);
+          const [showRoot, setShowRoot] = React.useState(true);
+          setOpenExternal = setOpen;
+          setShowRootExternal = setShowRoot;
+
+          if (!showRoot) {
+            return null;
+          }
+
+          return prepareComponent({
+            root: {
+              open,
+              onOpenChange: (nextOpen) => {
+                calls.push(`change:${nextOpen}`);
+                if (!exiting) {
+                  setOpen(nextOpen);
+                }
+              },
+              onOpenChangeComplete: (nextOpen) => calls.push(`complete:${nextOpen}`),
+            },
+            // Popups that stay mounted after opening don't accept `keepMounted`.
+            portal: alwaysMounted ? {} : { keepMounted: true },
+          });
+        }
+
+        const { user } = await render(<App />);
+
+        await openWithTrigger(user);
+        await waitFor(() => {
+          expect(calls).toContain('complete:true');
+        });
+        const popup = getPopup()!;
+
+        Object.defineProperty(popup, 'getAnimations', {
+          value: () => [{ finished: exitFinished }],
+          configurable: true,
+        });
+
+        await act(async () => setOpenExternal(false));
+        expect(popup).toHaveAttribute('data-ending-style');
+
+        exiting = true;
+        const requestIndex = calls.length;
+        await openWithTrigger(user);
+        await waitFor(() => {
+          expect(calls.slice(requestIndex)).toContain('change:true');
+        });
+
+        await act(async () => {
+          if (pendingAction) {
+            React.startTransition(async () => {
+              await pendingAction;
+            });
+          }
+          finishExit();
+          while (popup.isConnected && popup.closest('[hidden]') === null) {
+            // eslint-disable-next-line no-await-in-loop
+            await new Promise((resolve) => {
+              setTimeout(resolve);
+            });
+          }
+          // An app queues its answer in `onOpenChange`, before the exit completes. This queues it
+          // after the exit completion has queued its own check, and relies on `act` rendering both
+          // in one batch, so the check still renders together with the answer.
+          if (response === 'commit after the exit') {
+            setOpenExternal(true);
+          }
+          if (response === 'ignore and unmount the root') {
+            setShowRootExternal(false);
+          }
+        });
+
+        return { calls, requestIndex };
+      }
+
+      it('keeps the popup open and reports no completed close when the reopen commits after the exit', async () => {
+        const { calls, requestIndex } = await requestOpenDuringExit('commit after the exit');
+
+        await waitFor(() => {
+          expect(getPopup()).toHaveAttribute('data-open');
+        });
+        expect(calls.slice(requestIndex)).not.toContain('complete:false');
+      });
+
+      it('reports the completed close when the open request is ignored', async () => {
+        const { calls } = await requestOpenDuringExit('ignore');
+
+        expect(calls.at(-1)).toBe('complete:false');
+      });
+
+      it('reports the completed close when the open request is ignored and the root unmounts', async () => {
+        const { calls } = await requestOpenDuringExit('ignore and unmount the root');
+
+        expect(getPopup()).toBe(null);
+        expect(calls.at(-1)).toBe('complete:false');
+      });
+
+      it.skipIf(reactMajor < 19)(
+        'reports the completed close when the open request is ignored while an async transition is pending',
+        async () => {
+          let finishAction!: () => void;
+          const pendingAction = new Promise<void>((resolve) => {
+            finishAction = resolve;
+          });
+
+          const { calls } = await requestOpenDuringExit('ignore', pendingAction);
+
+          expect(calls.at(-1)).toBe('complete:false');
+          await act(async () => finishAction());
+        },
+      );
     });
 
     describe('animations', () => {

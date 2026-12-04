@@ -3022,6 +3022,96 @@ describe('<Popover.Root />', () => {
     });
   });
 
+  describe('controlled open request during the exit animation', () => {
+    // Presses the trigger while a controlled close is animating out, and queues the reopen only
+    // after the exit animation's completion callback has run, the way React 18 can commit a
+    // parent's response after it.
+    async function reopenAfterExit(): Promise<HTMLElement> {
+      globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
+
+      let finishExit!: () => void;
+      const exitFinished = new Promise<void>((resolve) => {
+        finishExit = resolve;
+      });
+      let setOpenExternal!: (open: boolean) => void;
+      let exiting = false;
+      let requestedOpen: boolean | null = null;
+
+      function App() {
+        const [open, setOpen] = React.useState(false);
+        setOpenExternal = setOpen;
+
+        return (
+          <Popover.Root
+            open={open}
+            onOpenChange={(nextOpen) => {
+              if (exiting) {
+                requestedOpen = nextOpen;
+                return;
+              }
+              setOpen(nextOpen);
+            }}
+          >
+            <Popover.Trigger>Trigger</Popover.Trigger>
+            <Popover.Portal keepMounted>
+              <Popover.Positioner data-testid="positioner">
+                <Popover.Popup data-testid="popup">Content</Popover.Popup>
+              </Popover.Positioner>
+            </Popover.Portal>
+          </Popover.Root>
+        );
+      }
+
+      const { user } = await render(<App />);
+      const trigger = screen.getByRole('button', { name: 'Trigger' });
+      const popup = screen.getByTestId('popup');
+
+      await user.click(trigger);
+      await waitFor(() => {
+        expect(trigger).toHaveAttribute('data-popup-open');
+      });
+
+      Object.defineProperty(popup, 'getAnimations', {
+        value: () => [{ finished: exitFinished }],
+        configurable: true,
+      });
+
+      await act(async () => setOpenExternal(false));
+      expect(popup).toHaveAttribute('data-ending-style');
+
+      exiting = true;
+      await user.click(trigger);
+      await waitFor(() => {
+        expect(requestedOpen).toBe(true);
+      });
+
+      const positioner = screen.getByTestId('positioner');
+      await act(async () => {
+        finishExit();
+        // Let the exit complete and unmount the popup before the parent's response is queued.
+        while (!positioner.hasAttribute('hidden')) {
+          // eslint-disable-next-line no-await-in-loop
+          await new Promise((resolve) => {
+            setTimeout(resolve);
+          });
+        }
+        // An app queues its answer in `onOpenChange`, before the exit completes. This queues it
+        // after the exit completion has queued its own check, and relies on `act` rendering both in
+        // one batch, so the check still renders together with the answer.
+        setOpenExternal(true);
+      });
+
+      return trigger;
+    }
+
+    it('keeps the pressed state of the trigger that reopened the popover', async () => {
+      const trigger = await reopenAfterExit();
+
+      expect(trigger).toHaveAttribute('data-popup-open');
+      expect(trigger).toHaveAttribute('data-pressed');
+    });
+  });
+
   describe('preventUnmountOnClose()', () => {
     it('does not leak from a canceled close into a synchronous second close', async () => {
       const popover = Popover.createHandle();
