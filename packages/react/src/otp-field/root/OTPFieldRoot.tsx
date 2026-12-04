@@ -158,19 +158,23 @@ export const OTPFieldRoot = React.forwardRef(function OTPFieldRoot(
   if (process.env.NODE_ENV !== 'production') {
     // eslint-disable-next-line react-hooks/rules-of-hooks
     React.useEffect(() => {
-      let message: string | undefined;
-
       if (!hasValidLength) {
-        message = `<OTPField.Root> \`length\` must be a positive integer. Received \`length={${String(length)}}\`.`;
-      } else if (inputCount !== 0 && inputCount !== length) {
-        message =
-          '<OTPField.Root> `length` must match the number of rendered ' +
-          `<OTPField.Input /> parts. Received \`length={${length}}\` but rendered ` +
-          `${inputCount} input${inputCount === 1 ? '' : 's'}.`;
+        warn(
+          `<OTPField.Root> \`length\` must be a positive integer. Received \`length={${String(length)}}\`.`,
+          SafeReact.captureOwnerStack?.() || '',
+        );
       }
+    }, [hasValidLength, length]);
 
-      if (message) {
-        warn(message, SafeReact.captureOwnerStack?.() || '');
+    // eslint-disable-next-line react-hooks/rules-of-hooks
+    React.useEffect(() => {
+      if (hasValidLength && inputCount !== 0 && inputCount !== length) {
+        warn(
+          '<OTPField.Root> `length` must match the number of rendered ' +
+            `<OTPField.Input /> parts. Received \`length={${length}}\` but rendered ` +
+            `${inputCount} input${inputCount === 1 ? '' : 's'}.`,
+          SafeReact.captureOwnerStack?.() || '',
+        );
       }
     }, [hasValidLength, inputCount, length]);
   }
