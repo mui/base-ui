@@ -7,7 +7,7 @@ import type { BaseUIChangeEventDetails } from '../internals/createBaseUIEventDet
 import type { BaseUIEventReasons } from '../internals/reasons';
 
 function hasSameValues(a: readonly string[], b: readonly string[]) {
-  return a.length === b.length && a.every((v) => b.includes(v));
+  return a === b || (a.length === b.length && a.every((v) => b.includes(v)));
 }
 
 // The last change, unless `value` was set from outside since: it is neither what the handler
@@ -27,11 +27,13 @@ function getNextParentValue(
   allValues: readonly string[],
   value: readonly string[],
   proposed: readonly string[],
-  mixed: readonly string[],
+  mixed: string[],
   disabledStates: Map<string, boolean>,
 ) {
-  const isProposed = (v: string) => proposed.includes(v);
-  const isMixed = (v: string) => mixed.includes(v);
+  const proposedSet = new Set(proposed);
+  const mixedSet = new Set(mixed);
+  const isProposed = (v: string) => proposedSet.has(v);
+  const isMixed = (v: string) => mixedSet.has(v);
   const enabled = allValues.filter((v) => !disabledStates.get(v));
 
   let isNextChecked = (_: string) => true;
@@ -41,7 +43,11 @@ function getNextParentValue(
     isNextChecked = isMixed;
   }
 
-  return allValues.filter((v) => (disabledStates.get(v) ? value.includes(v) : isNextChecked(v)));
+  const next = allValues.filter((v) =>
+    disabledStates.get(v) ? value.includes(v) : isNextChecked(v),
+  );
+  // The mixed selection keeps its own order, which a form may compare with the initial value.
+  return next.length === mixed.length && next.every(isMixed) ? mixed : next;
 }
 
 export function useCheckboxGroupParent(
@@ -81,7 +87,11 @@ export function useCheckboxGroupParent(
       onValueChange?.(nextValue, eventDetails);
 
       if (!eventDetails.isCanceled) {
-        lastChangeRef.current = { proposed: nextValue, mixed };
+        lastChangeRef.current = {
+          proposed: nextValue,
+          // A full selection isn't a mixed one to return to, even once `allValues` grows.
+          mixed: mixed.length < allValues.length ? mixed : [],
+        };
         // Commits even when the handler ignores the change, so a later `value` isn't read back
         // as what it stored.
         forceRender({});

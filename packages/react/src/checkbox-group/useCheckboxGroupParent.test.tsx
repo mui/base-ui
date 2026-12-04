@@ -385,6 +385,29 @@ describe('useCheckboxGroupParent', () => {
     });
   });
 
+  it('returns to the mixed value in its original order', async () => {
+    const onValueChange = vi.fn();
+    await render(
+      <CheckboxGroup defaultValue={['c', 'a']} onValueChange={onValueChange} allValues={allValues}>
+        <Checkbox.Root parent data-testid="parent" />
+        <Checkbox.Root value="a" />
+        <Checkbox.Root value="b" />
+        <Checkbox.Root value="c" />
+      </CheckboxGroup>,
+    );
+
+    const parent = screen.getByTestId('parent');
+
+    fireEvent.click(parent);
+    expect(onValueChange.mock.lastCall?.[0]).toEqual(allValues);
+
+    fireEvent.click(parent);
+    expect(onValueChange.mock.lastCall?.[0]).toEqual([]);
+
+    fireEvent.click(parent);
+    expect(onValueChange.mock.lastCall?.[0]).toEqual(['c', 'a']);
+  });
+
   it('lets a parent checkbox cancel a parent-enabled group change', async () => {
     const handleValueChange = vi.fn();
     const handleParentChange = vi.fn((_, eventDetails: Checkbox.Root.ChangeEventDetails) => {
@@ -665,6 +688,37 @@ describe('useCheckboxGroupParent', () => {
     await user.click(parent);
     expect(parent).toHaveAttribute('aria-checked', 'true');
     expect(getCheckedValues(['a', 'b'])).toEqual(['a', 'b']);
+  });
+
+  it('checks every child after unchecking all and the list grows', async () => {
+    function App() {
+      const [value, setValue] = React.useState(['a', 'b']);
+      const [values, setValues] = React.useState(['a', 'b']);
+      return (
+        <div>
+          <button onClick={() => setValues(allValues)}>grow</button>
+          <CheckboxGroup value={value} onValueChange={setValue} allValues={values}>
+            <Checkbox.Root parent data-testid="parent" />
+            {values.map((v) => (
+              <Checkbox.Root key={v} value={v} data-testid={v} />
+            ))}
+          </CheckboxGroup>
+        </div>
+      );
+    }
+
+    const { user } = await render(<App />);
+
+    const parent = screen.getByTestId('parent');
+
+    await user.click(parent);
+    expect(getCheckedValues(['a', 'b'])).toEqual([]);
+
+    await user.click(screen.getByRole('button', { name: 'grow' }));
+    expect(getCheckedValues()).toEqual([]);
+
+    await user.click(parent);
+    expect(getCheckedValues()).toEqual(allValues);
   });
 
   it('unchecks every child once a disabled checked child is enabled after checking all', async () => {
