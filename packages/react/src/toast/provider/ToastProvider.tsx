@@ -9,6 +9,7 @@ import { ToastStore } from '../store';
 
 /**
  * Provides a context for creating and managing toasts.
+ * Doesn't render its own HTML element.
  *
  * Documentation: [Base UI Toast](https://base-ui.com/react/components/toast)
  */
@@ -85,15 +86,15 @@ export interface ToastProviderState {}
 export interface ToastProviderProps {
   children?: React.ReactNode;
   /**
-   * The default amount of time (in ms) before a toast is auto dismissed.
-   * A value of `0` will prevent the toast from being dismissed automatically.
+   * How long to wait before closing a toast automatically, for toasts that don't set their own
+   * `timeout`. Specified in milliseconds. Use `0` to keep toasts open until they're closed.
    * @default 5000
    */
   timeout?: number | undefined;
   /**
    * The maximum number of toasts that can be displayed at once.
-   * When the limit is exceeded, the oldest toasts are marked as `limited` (via the `data-limited`
-   * attribute) rather than removed, so they can be hidden or animated out.
+   * The oldest toasts beyond the limit stay mounted with the `data-limited` attribute,
+   * so hide them or animate them out with CSS.
    * @default 3
    */
   limit?: number | undefined;

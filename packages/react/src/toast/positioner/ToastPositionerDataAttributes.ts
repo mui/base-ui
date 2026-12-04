@@ -5,7 +5,7 @@ import { CommonPopupDataAttributes } from '../../utils/popups/popupStateMapping'
  */
 export const anchorHidden = CommonPopupDataAttributes.anchorHidden;
 /**
- * Indicates which side the toast is positioned relative to the trigger.
+ * Indicates which side the toast is positioned relative to the anchor.
  * @type {'top' | 'bottom' | 'left' | 'right' | 'inline-end' | 'inline-start'}
  */
 export const side = CommonPopupDataAttributes.side;

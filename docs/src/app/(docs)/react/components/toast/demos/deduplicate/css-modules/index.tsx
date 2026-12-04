@@ -22,7 +22,6 @@ function PulseToastButton() {
     toastManager.add({
       id: 'save-status',
       title: 'Draft saved',
-      description: 'Click again while it is visible to replay the pulse.',
     });
   }
 

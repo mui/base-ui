@@ -46,15 +46,16 @@ export interface ToastObject<Data extends object> {
    */
   description?: React.ReactNode;
   /**
-   * The amount of time (in ms) before the toast is auto dismissed.
-   * A value of `0` will prevent the toast from being dismissed automatically.
-   * @default 5000
+   * How long to wait before closing the toast automatically. Specified in milliseconds.
+   * Use `0` to keep the toast open until it's closed.
+   * Defaults to the `timeout` prop of `<Toast.Provider>`.
    */
   timeout?: number | undefined;
   /**
    * The priority of the toast.
-   * - `low` - The toast will be announced politely.
-   * - `high` - The toast will be announced urgently.
+   * - `'low'`: screen readers announce the toast politely.
+   * - `'high'`: screen readers announce the toast's `title` and `description` urgently.
+   *   The rendered toast is hidden from assistive technology until focus moves into the viewport.
    * @default 'low'
    */
   priority?: 'low' | 'high' | undefined;
@@ -63,11 +64,12 @@ export interface ToastObject<Data extends object> {
    */
   transitionStatus?: 'starting' | 'ending' | undefined;
   /**
-   * A counter that increments whenever the toast is updated or upserted.
+   * A counter that increments each time the toast is updated,
+   * including when a toast with the same `id` is added.
    */
   updateKey?: number | undefined;
   /**
-   * Determines if the toast was limited because the toast limit was exceeded.
+   * Whether the toast was limited because the toast limit was exceeded.
    */
   limited?: boolean | undefined;
   /**
@@ -75,19 +77,19 @@ export interface ToastObject<Data extends object> {
    */
   height?: number | undefined;
   /**
-   * Callback function to be called when the toast is closed.
+   * Event handler called when the toast is closed.
    */
   onClose?: (() => void) | undefined;
   /**
-   * Callback function to be called when the toast is removed from the list after any animations are complete when closed.
+   * Event handler called after any animations complete when the toast is closed.
    */
   onRemove?: (() => void) | undefined;
   /**
-   * The props for the action button.
+   * The props for `<Toast.Action>`.
    */
   actionProps?: React.ComponentPropsWithoutRef<'button'> | undefined;
   /**
-   * The props forwarded to the toast positioner element when rendering anchored toasts.
+   * The props for `<Toast.Positioner>` when the toast is anchored.
    */
   positionerProps?: ToastManagerPositionerProps | undefined;
   /**

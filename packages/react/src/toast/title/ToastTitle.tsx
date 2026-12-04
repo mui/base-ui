@@ -4,7 +4,7 @@ import type { BaseUIComponentProps } from '../../internals/types';
 import { useToastLabelPart } from '../utils/useToastLabelPart';
 
 /**
- * A title that labels the toast.
+ * A heading that labels the toast.
  * Renders an `<h2>` element.
  *
  * Documentation: [Base UI Toast](https://base-ui.com/react/components/toast)

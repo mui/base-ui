@@ -11,7 +11,7 @@ export const expanded = 'data-expanded';
  */
 export const limited = 'data-limited';
 /**
- * The type of the toast.
+ * Indicates the type of the toast.
  * @type {string}
  */
 export const type = 'data-type';
@@ -21,7 +21,7 @@ export const type = 'data-type';
  */
 export const swiping = 'data-swiping';
 /**
- * The direction the toast was swiped.
+ * Indicates the direction the toast was swiped.
  * @type {'up' | 'down' | 'left' | 'right'}
  */
 export const swipeDirection = 'data-swipe-direction';
