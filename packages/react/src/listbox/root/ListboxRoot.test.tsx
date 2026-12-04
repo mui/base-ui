@@ -867,49 +867,6 @@ describe('<Listbox.Root />', () => {
         expect(screen.getByRole('option', { name: 'c' })).toHaveFocus();
         expect(handleValueChange.mock.calls.map((call) => call[0])).toEqual([['c']]);
       });
-
-      it.each([
-        { name: 'Shift+ArrowDown', init: { key: 'ArrowDown', shiftKey: true } },
-        { name: 'Ctrl+A', init: { key: 'a', ctrlKey: true } },
-      ])('does not select a hidden item with $name', async ({ init }) => {
-        const handleValueChange = vi.fn();
-        await render(
-          <Listbox.Root multiple onValueChange={handleValueChange}>
-            <Listbox.List>
-              <Listbox.Item value="a">a</Listbox.Item>
-              <Listbox.Item value="b" hidden>
-                b
-              </Listbox.Item>
-              <Listbox.Item value="c">c</Listbox.Item>
-            </Listbox.List>
-          </Listbox.Root>,
-        );
-        const itemA = screen.getByRole('option', { name: 'a' });
-        await act(async () => itemA.focus());
-
-        fireEvent.keyDown(itemA, init);
-
-        expect(handleValueChange.mock.calls.map((call) => call[0])).toEqual([['a', 'c']]);
-      });
-
-      it('does not select a hidden item in a Shift+click range', async () => {
-        const handleValueChange = vi.fn();
-        await render(
-          <Listbox.Root multiple defaultValue={['a']} onValueChange={handleValueChange}>
-            <Listbox.List>
-              <Listbox.Item value="a">a</Listbox.Item>
-              <Listbox.Item value="b" hidden>
-                b
-              </Listbox.Item>
-              <Listbox.Item value="c">c</Listbox.Item>
-            </Listbox.List>
-          </Listbox.Root>,
-        );
-
-        fireEvent.click(screen.getByRole('option', { name: 'c' }), { shiftKey: true });
-
-        expect(handleValueChange.mock.calls.map((call) => call[0])).toEqual([['a', 'c']]);
-      });
     });
 
     describe('disabled items', () => {
@@ -1270,6 +1227,79 @@ describe('<Listbox.Root />', () => {
       expect(handleValueChange).toHaveBeenCalledTimes(2);
       const secondCallValue = handleValueChange.mock.calls[1][0];
       expect(secondCallValue).toEqual(['b']);
+    });
+
+    describe('hidden items', () => {
+      it.each([
+        {
+          name: 'Shift+ArrowDown',
+          run: (itemA: HTMLElement) =>
+            fireEvent.keyDown(itemA, { key: 'ArrowDown', shiftKey: true }),
+        },
+        {
+          name: 'Ctrl+Shift+End',
+          run: (itemA: HTMLElement) =>
+            fireEvent.keyDown(itemA, { key: 'End', ctrlKey: true, shiftKey: true }),
+        },
+        {
+          name: 'Ctrl+A',
+          run: (itemA: HTMLElement) => fireEvent.keyDown(itemA, { key: 'a', ctrlKey: true }),
+        },
+        {
+          name: 'Shift+click',
+          run: (itemA: HTMLElement, itemC: HTMLElement) => {
+            fireEvent.click(itemA);
+            fireEvent.click(itemC, { shiftKey: true });
+          },
+        },
+      ])('does not select a hidden item in a range made with $name', async ({ run }) => {
+        const handleValueChange = vi.fn();
+        await render(
+          <Listbox.Root multiple onValueChange={handleValueChange}>
+            <Listbox.List>
+              <Listbox.Item value="a">a</Listbox.Item>
+              <Listbox.Item value="b" hidden>
+                b
+              </Listbox.Item>
+              <Listbox.Item value="c">c</Listbox.Item>
+            </Listbox.List>
+          </Listbox.Root>,
+        );
+        const itemA = screen.getByRole('option', { name: 'a' });
+        await act(async () => itemA.focus());
+
+        run(itemA, screen.getByRole('option', { name: 'c' }));
+
+        expect(handleValueChange.mock.lastCall?.[0]).toEqual(['a', 'c']);
+      });
+
+      it.each([
+        { name: 'deselects a selected hidden item', disabled: false, expected: ['a', 'c'] },
+        {
+          name: 'keeps a selected hidden item that is also disabled',
+          disabled: true,
+          expected: ['a', 'b', 'c'],
+        },
+      ])('$name on Ctrl+A', async ({ disabled, expected }) => {
+        const handleValueChange = vi.fn();
+        await render(
+          <Listbox.Root multiple defaultValue={['b']} onValueChange={handleValueChange}>
+            <Listbox.List>
+              <Listbox.Item value="a">a</Listbox.Item>
+              <Listbox.Item value="b" hidden disabled={disabled}>
+                b
+              </Listbox.Item>
+              <Listbox.Item value="c">c</Listbox.Item>
+            </Listbox.List>
+          </Listbox.Root>,
+        );
+        const itemA = screen.getByRole('option', { name: 'a' });
+        await act(async () => itemA.focus());
+
+        fireEvent.keyDown(itemA, { key: 'a', ctrlKey: true });
+
+        expect(handleValueChange.mock.lastCall?.[0]).toEqual(expected);
+      });
     });
   });
 
