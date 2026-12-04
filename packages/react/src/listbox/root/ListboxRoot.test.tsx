@@ -5,6 +5,7 @@ import { DirectionProvider } from '@base-ui/react/direction-provider';
 import { act, fireEvent, flushMicrotasks, screen } from '@mui/internal-test-utils';
 import { createRenderer, isJSDOM } from '#test-utils';
 import type { BaseUIEvent } from '../../internals/types';
+import type { ListboxItems } from '../items/createItems';
 
 // The shortcuts differ on macOS, which `ListboxItem.mac.test.tsx` covers.
 vi.mock('@base-ui/utils/platform', async () => {
@@ -3691,6 +3692,36 @@ describe('<Listbox.Root />', () => {
       fireEvent.keyDown(list, { key: ' ' });
 
       expect(handleValueChange).not.toHaveBeenCalled();
+    });
+
+    it('does not look the selection up again when other items render', async () => {
+      const numbers = Array.from({ length: 1000 }, (_, index) => index);
+      const items = Listbox.createItems(numbers, {
+        getValue: (number) => number,
+        getLabel: (number) => String(number),
+      });
+      const indexOf = vi.spyOn(items as unknown as ListboxItems, 'indexOf');
+      function App(props: { start: number }) {
+        return (
+          <Listbox.Root multiple items={items} defaultValue={numbers}>
+            <Listbox.List>
+              {numbers.slice(props.start, props.start + 10).map((number) => (
+                <Listbox.Item key={number} value={number}>
+                  {number}
+                </Listbox.Item>
+              ))}
+            </Listbox.List>
+          </Listbox.Root>
+        );
+      }
+      const { setProps } = await render(<App start={100} />);
+      expect(indexOf.mock.calls.length).toBeGreaterThanOrEqual(numbers.length);
+      indexOf.mockClear();
+
+      await setProps({ start: 101 });
+
+      expect(screen.getByRole('option', { name: '110' })).toBeVisible();
+      expect(indexOf.mock.calls.length).toBeLessThan(numbers.length);
     });
 
     describe('while the item that receives focus is not rendered', () => {

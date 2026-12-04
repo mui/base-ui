@@ -177,15 +177,9 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
     const { items, value } = this.state;
     let tabStopIndex = -1;
     if (items) {
-      for (const selectedValue of value) {
-        const index = items.indexOf(selectedValue);
-        if (
-          index !== -1 &&
-          (tabStopIndex === -1 || index < tabStopIndex) &&
-          !this.isItemHidden(index)
-        ) {
-          tabStopIndex = index;
-        }
+      tabStopIndex = this.getFirstSelectedIndex(items, value);
+      if (tabStopIndex !== -1 && this.isItemHidden(tabStopIndex)) {
+        tabStopIndex = this.findFirstSelectedIndex(items, value, true);
       }
     } else if (value.length > 0) {
       const selectedValues = getSelectedValueSet(value);
@@ -204,6 +198,38 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
       }
     }
     return 0;
+  }
+
+  private firstSelected: { items: ListboxItems; value: any[]; index: number } | undefined;
+
+  /**
+   * The position in `items` of the first selected item, or `-1`. It's kept for the same items and
+   * selection, since a virtualized list asks for it whenever the rendered items change, and
+   * finding it looks up every selected value.
+   */
+  private getFirstSelectedIndex(items: ListboxItems, value: any[]): number {
+    const cached = this.firstSelected;
+    if (cached?.items === items && cached.value === value) {
+      return cached.index;
+    }
+    const index = this.findFirstSelectedIndex(items, value, false);
+    this.firstSelected = { items, value, index };
+    return index;
+  }
+
+  private findFirstSelectedIndex(items: ListboxItems, value: any[], skipHidden: boolean): number {
+    let firstIndex = -1;
+    for (const selectedValue of value) {
+      const index = items.indexOf(selectedValue);
+      if (
+        index !== -1 &&
+        (firstIndex === -1 || index < firstIndex) &&
+        !(skipHidden && this.isItemHidden(index))
+      ) {
+        firstIndex = index;
+      }
+    }
+    return firstIndex;
   }
 
   /**
