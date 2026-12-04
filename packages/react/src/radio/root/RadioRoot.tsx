@@ -64,6 +64,7 @@ export const RadioRoot = React.forwardRef(function RadioRoot<Value>(
     setCheckedValue = NOOP,
     setTouched = NOOP,
     registerInputRef = NOOP,
+    claimInitialTabStop,
   } = groupContext ?? {};
 
   const {
@@ -81,6 +82,14 @@ export const RadioRoot = React.forwardRef(function RadioRoot<Value>(
   const form = formGroup;
 
   const checked = groupContext ? checkedValue === value : value === '';
+
+  const [initialTabStop] = React.useState(() => {
+    if (disabled || !claimInitialTabStop) {
+      return false;
+    }
+
+    return checkedValue == null ? claimInitialTabStop(value) : checked;
+  });
 
   const radioRef = React.useRef<HTMLElement>(null);
   const inputRef = React.useRef<HTMLInputElement>(null);
@@ -257,10 +266,7 @@ export const RadioRoot = React.forwardRef(function RadioRoot<Value>(
           refs={refs}
           props={props}
           stateAttributesMapping={stateAttributesMapping}
-          // Disabled radios sit out the guess so the tab stop the server renders lands on the
-          // first enabled one, matching the index the group settles on once the list commits.
-          // A fully disabled group guesses nothing and stays out of the tab order.
-          guess={!disabled}
+          initialTabStop={initialTabStop}
         />
       ) : (
         element

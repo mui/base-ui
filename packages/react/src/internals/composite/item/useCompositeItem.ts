@@ -10,8 +10,10 @@ import { HTMLProps } from '../../types';
 
 export interface UseCompositeItemParameters<Metadata> extends Pick<
   UseCompositeListItemParameters<Metadata>,
-  'metadata' | 'guess'
-> {}
+  'metadata'
+> {
+  initialTabStop?: boolean | undefined;
+}
 
 export function useCompositeItem<Metadata>(params: UseCompositeItemParameters<Metadata> = {}) {
   const { highlightItemOnHover, highlightedIndex, onHighlightedIndexChange } =
@@ -19,12 +21,14 @@ export function useCompositeItem<Metadata>(params: UseCompositeItemParameters<Me
   const { ref, index } = useCompositeListItem(params);
 
   const isHighlighted = highlightedIndex === index;
+  const isTabStop =
+    index === -1 && params.initialTabStop !== undefined ? params.initialTabStop : isHighlighted;
 
   const itemRef = React.useRef<HTMLElement | null>(null);
   const mergedRef = useMergedRefs(ref, itemRef);
 
   const compositeProps: HTMLProps = {
-    tabIndex: isHighlighted ? 0 : -1,
+    tabIndex: isTabStop ? 0 : -1,
     onFocus() {
       onHighlightedIndexChange(index);
     },
