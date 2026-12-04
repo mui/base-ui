@@ -23,7 +23,7 @@ label them clearly.
 
 Recall widens what gets found, not what blocks. At every level a bug blocks only
 when realistic ([realism grade](#realism-grade)) and caused by this diff
-([master check](#master-check)); the rest prints in non-blocking sections.
+([master check](#master-check)); the rest prints under `Also found`.
 
 ## Scope
 
@@ -251,10 +251,11 @@ default.
 
 Each candidate answers three questions, in order: mechanism real? (no →
 refuted, not printed); realistic? ([realism grade](#realism-grade) 1-2 with no
-exception → `Rejected as unrealistic`, skip the master check; a scenario the PR
+exception → `Unlikely scenarios`, skip the master check; a scenario the PR
 claims to fix is never rejected); caused by this diff?
-([master check](#master-check) `pre-existing` → `Pre-existing on master`). Survivors go to their category section with severity
-from the [rubric](#severity-rubric), within the caps below. Demote to ℹ️ note
+([master check](#master-check) `pre-existing` → `Pre-existing on master`).
+Survivors go to their category section with severity from the
+[rubric](#severity-rubric), within the caps below. Demote to ℹ️ note
 when finding has no meaningful user impact or is optional improvement rather
 than correctness defect. Only refuted candidates disappear; the rest print.
 
@@ -377,16 +378,20 @@ not open with generic target/base filler like "Reviewed `owner/repo#123` against
 finding or limitation.
 
 Print only non-empty sections, in this order: `Bugs`, `Tests`,
-`Simplifications`, `Docs`, `Pre-existing on master`, `Rejected as unrealistic`.
-A section with 0 findings gets nothing — no heading, no count, no
-`No findings.` placeholder. Always end with `Verdict`. A finding prints exactly
-once; one that is both contrived and pre-existing goes under
-`Rejected as unrealistic`. When no findings exist anywhere, use the
-[No findings](#no-findings) format.
+`Simplifications`, `Docs`, then `Also found` holding the two non-blocking
+groups, `Pre-existing on master` and `Unlikely scenarios`. A section or group
+with 0 findings gets nothing — no heading, no count, no `No findings.`
+placeholder; omit `Also found` when both groups are empty. Always end with
+`Verdict`. A finding prints exactly once; one that is both contrived and
+pre-existing goes under `Unlikely scenarios`. When no findings exist anywhere,
+use the [No findings](#no-findings) format.
 
 Report headed for a GitHub comment — `--comment`, or a CI job publishing your
-final message? Collapse each of the two non-blocking sections in a `<details>`
-block with `<summary>{Section} ({count})</summary>` in place of its heading.
+final message? Keep `## Also found` as a plain heading and collapse each group
+in a `<details>` block with `<summary>{Group} ({count})</summary>` in place of
+its `###` heading. Locations in a GitHub comment link to the file at the
+reviewed head SHA (`[file.ext:123](https://github.com/{owner}/{repo}/blob/{head sha}/{path}#L123)`);
+in the terminal, plain `path/to/file.ext:123`.
 
 ### Severity rubric
 
@@ -426,8 +431,7 @@ Within each section, order findings 🟣 -> 🔴 -> 🟠 -> 🟡 -> ℹ️.
 ### Verdict
 
 End review with `## Verdict` line derived from severity markers.
-`Pre-existing on master` and `Rejected as unrealistic` carry none and never
-change it:
+`Also found` entries carry none and never change it:
 
 - **Request changes** — at least one 🟣 or 🔴 finding.
 - **Approve after nits** — no 🟣 or 🔴, but one or more 🟠 or 🟡 findings worth
@@ -445,17 +449,15 @@ Use this structure. Omit any category block whose count is zero:
 
 One to three sentences summarizing the concrete risk, most important theme, and
 any meaningful verification limit. State up front whether anything is merge-blocking.
-If there are no actionable findings, say that clearly. Pre-existing and rejected
-findings are not this PR's risk. When any finding has a master result, name
-`<base ref>` once by short SHA.
+If there are no actionable findings, say that clearly. `Also found` entries are
+not this PR's risk. When any finding has a master result, name `<base ref>` once
+by short SHA.
 
 ## Bugs ({count})
 
 ### 1. {severity marker} {Sentence-case title}
 
-**Location:** `path/to/file.ext:123`
-
-**Realism:** {1-5}/5 - {trigger}. **Cause:** {regression | claimed fix incomplete | new code | unverified} ({ran | traced}).
+{location} · {Cause}, {reproduced | traced} on base and PR · Realism {n}/5
 
 ```tsx
 // Small relevant code excerpt from the reviewed file.
@@ -463,8 +465,8 @@ findings are not this PR's risk. When any finding has a master result, name
 
 {Description of what is wrong and why it matters.}
 
-**Failure scenario:** {Simple, obvious user-facing or example issue someone would
-see.}
+**Failure scenario:** {The trigger, then the simple, obvious user-facing issue
+someone would see.}
 
 **Fix:** {Specific recommended change.}
 
@@ -474,15 +476,17 @@ see.}
 
 ## Docs ({count})
 
-## Pre-existing on master ({count})
+## Also found
 
-- **{Title}** - `path/to/file.ext:123` - realism {n}/5, {ran | traced}. {Trigger
-  and what goes wrong.}
+### Pre-existing on master ({count})
 
-## Rejected as unrealistic ({count})
+- {What goes wrong, in one sentence.} {The trigger.}
+  {location} · {Reproduced | Traced} on base and PR · Realism {n}/5
 
-- **{Title}** - `path/to/file.ext:123` - realism {n}/5. {Trigger and what goes
-  wrong.}
+### Unlikely scenarios ({count})
+
+- {What goes wrong, in one sentence.} {The trigger.}
+  {location} · Realism {n}/5
 
 ## Verdict
 
@@ -496,10 +500,14 @@ see.}
 Same per-finding shape for Tests, Simplifications, Docs. For Tests,
 make failure scenario the missing case or weak assertion. For Simplifications,
 make it concrete duplicated, heavier, or harder-to-maintain code path. For Docs,
-make it stale or missing public/developer-facing information. Tests keep only
-the `Realism` half of the grade line; Simplifications and Docs drop the line.
-The two non-blocking sections are one bullet per finding: no severity marker, no
-fix.
+make it stale or missing public/developer-facing information.
+
+The line under each title is the evidence line. `{Cause}` is the
+[master check](#master-check) result: `Regression`, `Claimed fix incomplete`,
+`New code` (write `reproduced | traced on PR`), or `Unverified` (no evidence
+phrase). Tests use `{location} · Realism {n}/5`; Simplifications and Docs use
+`{location}` alone. `Also found` entries are one bullet per finding, behavior
+first and evidence on its own line: no severity marker, no fix.
 
 ### Finding quality
 
@@ -514,19 +522,19 @@ regression test for a Bugs finding goes in that finding's **Fix**, not in Tests.
 If nothing survives verification, omit all section headings and counts. Return
 `# PR review`, `No findings.`, a brief note of residual test gaps or risk,
 `## Verdict` with **Approve**, and the `🤖 Review generated with ...` footer.
-When only the two non-blocking sections have entries, print them after the
-summary instead of `No findings.`; verdict stays **Approve**.
+When only `Also found` has entries, print it after the summary instead of
+`No findings.`; verdict stays **Approve**.
 
 ### Final output preflight
 
 Treat the output format as a hard contract. Before sending:
 
 - Use `# PR review`; start the summary with concrete risk, not target/base filler.
-- Use exact `## {Section} ({count})` headings for non-empty sections only
-  (`<summary>` for collapsed ones).
+- Use exact `## {Section} ({count})` headings for non-empty sections only, and
+  `### {Group} ({count})` under `## Also found` (`<summary>` for collapsed ones).
 - Print each finding exactly once and verify every section count.
-- Every Bugs finding shows realism and cause; no 🟣 / 🔴 above its realism or
-  master cap; no severity markers in the two non-blocking sections.
+- Every Bugs finding has an evidence line with cause and realism; no 🟣 / 🔴
+  above its realism or master cap; no severity markers under `Also found`.
 - Summary names `<base ref>` by short SHA when any finding has a master result.
 - Use a separate `## Verdict` heading and the required closing footer.
 
@@ -560,8 +568,8 @@ fallback comment via `gh pr comment`; do not drop them or stop posting rest of
 review because one inline comment not commentable. If target not
 PR, print findings to terminal and note `--comment` was ignored.
 
-In both modes, `Pre-existing on master` and `Rejected as unrealistic` post only
-in the top-level comment, collapsed — never inline.
+In both modes, `Also found` posts only in the top-level comment, collapsed —
+never inline.
 
 ## Applying fixes (--fix)
 
@@ -570,8 +578,8 @@ list, apply findings to working tree instead of stopping at report: fix
 each one directly — correctness bugs and reuse/simplification/efficiency cleanups
 alike. Skip any finding whose fix would change intended behavior, require changes
 well outside reviewed diff, or you judge false positive — note
-skip rather than arguing with it. Never patch `Pre-existing on master` or
-`Rejected as unrealistic` findings; list them as skipped. Finish with brief
+skip rather than arguing with it. Never patch `Also found` entries; list them
+as skipped. Finish with brief
 summary of what fixed and what skipped.
 
 If neither `--comment` nor `--fix` passed, stop at Markdown review report.
