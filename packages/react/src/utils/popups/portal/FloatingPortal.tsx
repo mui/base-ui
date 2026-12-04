@@ -53,8 +53,11 @@ const flushContainerUpdates = createFlushBeforePaint();
 
 function PortalContent(props: { node: HTMLElement | null; children: React.ReactNode }) {
   const { node } = props;
-  // This mounts with a portal element, before its ref is set: a `node` that is already set
-  // belongs to the element being replaced.
+  // This mounts together with its portal element, whose ref sets `node` only after the commit.
+  // When the portal element is replaced (a new `render` element or container), this remounts
+  // while `node` still holds the old element, which is removed in the same commit. Portaling
+  // into it would mount `children` there and remount them once the new ref is set, so a
+  // `node` present at mount is skipped.
   const [staleNode] = React.useState(node);
   return node && node !== staleNode ? ReactDOM.createPortal(props.children, node) : null;
 }
