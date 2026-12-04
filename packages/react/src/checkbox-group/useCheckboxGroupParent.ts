@@ -83,6 +83,7 @@ export function useCheckboxGroupParent(
       nextValue: string[],
       mixed: string[],
       eventDetails: BaseUIChangeEventDetails<BaseUIEventReasons['none']>,
+      from?: string[],
     ) => {
       onValueChange?.(nextValue, eventDetails);
 
@@ -91,6 +92,7 @@ export function useCheckboxGroupParent(
           proposed: nextValue,
           // A full selection isn't a mixed one to return to, even once `allValues` grows.
           mixed: mixed.length < allValues.length ? mixed : [],
+          from,
         };
         // Commits even when the handler ignores the change, so a later `value` isn't read back
         // as what it stored.
@@ -135,12 +137,14 @@ export function useCheckboxGroupParent(
           getNextParentValue(
             allValues,
             value,
-            lastChange?.proposed ?? value,
+            // A parent change the handler didn't store is requested again, as when a save failed.
+            lastChange && lastChange.stored !== lastChange.from ? lastChange.proposed : value,
             mixed,
             disabledStatesRef.current,
           ),
           mixed,
           eventDetails,
+          value,
         );
       },
     }),
@@ -178,6 +182,8 @@ export function useCheckboxGroupParent(
 interface LastChange {
   proposed: string[];
   mixed: string[];
+  // The value a parent change was made from.
+  from?: string[] | undefined;
   // The value in the commit the change rendered in, which the handler may have transformed.
   stored?: string[] | undefined;
 }

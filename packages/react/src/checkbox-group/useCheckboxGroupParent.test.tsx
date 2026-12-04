@@ -1206,6 +1206,34 @@ describe('useCheckboxGroupParent', () => {
       expect(getCheckedValues()).toEqual(['a']);
     });
 
+    it.each([
+      { name: 'an empty', value: [], requested: allValues },
+      { name: 'a full', value: allValues, requested: [] },
+      { name: 'a mixed', value: ['a'], requested: allValues },
+    ])(
+      'requests the same value again when the handler stored nothing for $name group',
+      async ({ value, requested }) => {
+        const onValueChange = vi.fn();
+        await render(
+          <CheckboxGroup value={value} onValueChange={onValueChange} allValues={allValues}>
+            <Checkbox.Root parent data-testid="parent" />
+            <Checkbox.Root value="a" />
+            <Checkbox.Root value="b" />
+            <Checkbox.Root value="c" />
+          </CheckboxGroup>,
+        );
+
+        const parent = screen.getByTestId('parent');
+
+        fireEvent.click(parent);
+        expect(onValueChange.mock.lastCall?.[0]).toEqual(requested);
+
+        fireEvent.click(parent);
+        expect(onValueChange.mock.calls.length).toBe(2);
+        expect(onValueChange.mock.lastCall?.[0]).toEqual(requested);
+      },
+    );
+
     it('keeps a child change that lands after the parent was clicked', async () => {
       const { user } = await render(<App deferred />);
 
