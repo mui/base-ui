@@ -7,6 +7,8 @@ import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { createRenderer, isJSDOM } from '#test-utils';
 import { useAnimationsFinished } from './useAnimationsFinished';
 
+vi.mock('react-dom', { spy: true });
+
 const mockedAnimations = new Map<Element, () => Animation[]>();
 
 afterEach(() => {
@@ -75,8 +77,194 @@ function Test({ getAnimations, onFinished, signal, batch }: TestProps) {
   return <div ref={ref} />;
 }
 
+/**
+ * Sets a preparing `document.activeViewTransition` whose `ready` promise the test resolves.
+ */
+function mockActiveViewTransition() {
+  let resolveReady!: () => void;
+  const ready = new Promise<void>((resolve) => {
+    resolveReady = resolve;
+  });
+  Object.defineProperty(document, 'activeViewTransition', {
+    configurable: true,
+    value: { ready },
+  });
+  onTestFinished(() => {
+    Reflect.deleteProperty(document, 'activeViewTransition');
+  });
+  return { resolveReady };
+}
+
+/**
+ * Makes `document.activeViewTransition` absent, as in browsers that don't support it, or `null`, as
+ * in browsers that support it without an active view transition.
+ */
+function mockViewTransitionSupport(supported: boolean) {
+  const descriptor = Object.getOwnPropertyDescriptor(Document.prototype, 'activeViewTransition');
+  if (descriptor) {
+    Reflect.deleteProperty(Document.prototype, 'activeViewTransition');
+    onTestFinished(() => {
+      Object.defineProperty(Document.prototype, 'activeViewTransition', descriptor);
+    });
+  }
+  if (supported) {
+    Object.defineProperty(document, 'activeViewTransition', { configurable: true, value: null });
+    onTestFinished(() => {
+      Reflect.deleteProperty(document, 'activeViewTransition');
+    });
+  }
+}
+
+interface AbortingPairProps {
+  getFirstAnimations: () => Animation[];
+  getSecondAnimations: () => Animation[];
+  onSecondFinished: () => void;
+}
+
+/**
+ * The first completion commits a state update whose effect cleanup aborts the second completion,
+ * like a popup whose close completion reopens another closing popup.
+ */
+function AbortingPair({
+  getFirstAnimations,
+  getSecondAnimations,
+  onSecondFinished,
+}: AbortingPairProps) {
+  const firstRef = React.useRef<HTMLDivElement>(null);
+  const secondRef = React.useRef<HTMLDivElement>(null);
+  const [firstFinished, setFirstFinished] = React.useState(false);
+  const runFirstOnceFinished = useAnimationsFinished(firstRef);
+  const runSecondOnceFinished = useAnimationsFinished(secondRef);
+
+  useIsoLayoutEffect(() => {
+    mockAnimations(firstRef.current!, getFirstAnimations);
+    mockAnimations(secondRef.current!, getSecondAnimations);
+  }, [getFirstAnimations, getSecondAnimations]);
+
+  React.useEffect(() => {
+    runFirstOnceFinished(() => setFirstFinished(true));
+  }, [runFirstOnceFinished]);
+
+  React.useEffect(() => {
+    if (firstFinished) {
+      return undefined;
+    }
+    const abortController = new AbortController();
+    runSecondOnceFinished(onSecondFinished, abortController.signal);
+    return () => {
+      abortController.abort();
+    };
+  }, [firstFinished, onSecondFinished, runSecondOnceFinished]);
+
+  return (
+    <div data-testid="pair" data-first-finished={firstFinished ? '' : undefined}>
+      <div ref={firstRef} />
+      <div ref={secondRef} />
+    </div>
+  );
+}
+
 describe('useAnimationsFinished', () => {
   const { render } = createRenderer();
+
+  describe('view transitions', () => {
+    it.each([
+      { name: 'unsupported', supported: false, batch: false },
+      { name: 'unsupported', supported: false, batch: true },
+      { name: 'inactive', supported: true, batch: false },
+      { name: 'inactive', supported: true, batch: true },
+    ])(
+      'flushes the completion synchronously when document.activeViewTransition is $name (batch: $batch)',
+      async ({ supported, batch }) => {
+        globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
+        mockViewTransitionSupport(supported);
+        expect('activeViewTransition' in document).toBe(supported);
+        const finite = createAnimation();
+        const getAnimations = vi.fn(() => [finite.animation]);
+        const completed = vi.fn();
+
+        await render(<Test batch={batch} getAnimations={getAnimations} onFinished={completed} />);
+        await waitFor(() => expect(getAnimations).toHaveBeenCalled());
+        expect(completed).not.toHaveBeenCalled();
+
+        vi.mocked(ReactDOM.flushSync).mockClear();
+        await act(async () => {
+          finite.finish();
+          await flushMicrotasks();
+        });
+
+        expect(completed).toHaveBeenCalledTimes(1);
+        expect(ReactDOM.flushSync).toHaveBeenCalledTimes(1);
+      },
+    );
+
+    it.each([{ batch: false }, { batch: true }])(
+      'waits until a preparing view transition is ready before flushing the completion (batch: $batch)',
+      async ({ batch }) => {
+        globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
+        const transition = mockActiveViewTransition();
+        const finite = createAnimation();
+        const getAnimations = vi.fn(() => [finite.animation]);
+        const completed = vi.fn();
+
+        await render(<Test batch={batch} getAnimations={getAnimations} onFinished={completed} />);
+        await waitFor(() => expect(getAnimations).toHaveBeenCalled());
+
+        vi.mocked(ReactDOM.flushSync).mockClear();
+        await act(async () => {
+          finite.finish();
+          await flushMicrotasks();
+        });
+
+        expect(completed).not.toHaveBeenCalled();
+        expect(ReactDOM.flushSync).not.toHaveBeenCalled();
+
+        await act(async () => {
+          transition.resolveReady();
+          await flushMicrotasks();
+        });
+
+        expect(completed).toHaveBeenCalledTimes(1);
+        expect(ReactDOM.flushSync).toHaveBeenCalledTimes(1);
+      },
+    );
+
+    it.each([{ transition: false }, { transition: true }])(
+      'skips a completion that an earlier completion aborts in its commit (view transition: $transition)',
+      async ({ transition }) => {
+        globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
+        const viewTransition = transition ? mockActiveViewTransition() : null;
+        const first = createAnimation();
+        const second = createAnimation();
+        const getFirstAnimations = vi.fn(() => [first.animation]);
+        const getSecondAnimations = vi.fn(() => [second.animation]);
+        const secondCompleted = vi.fn();
+
+        await render(
+          <AbortingPair
+            getFirstAnimations={getFirstAnimations}
+            getSecondAnimations={getSecondAnimations}
+            onSecondFinished={secondCompleted}
+          />,
+        );
+        await waitFor(() => expect(getFirstAnimations).toHaveBeenCalled());
+        await waitFor(() => expect(getSecondAnimations).toHaveBeenCalled());
+        expect(screen.getByTestId('pair')).not.toHaveAttribute('data-first-finished');
+
+        // Both exit animations end in the same frame.
+        await act(async () => {
+          first.finish();
+          second.finish();
+          await flushMicrotasks();
+          viewTransition?.resolveReady();
+          await flushMicrotasks();
+        });
+
+        expect(screen.getByTestId('pair')).toHaveAttribute('data-first-finished', '');
+        expect(secondCompleted).not.toHaveBeenCalled();
+      },
+    );
+  });
 
   it.each(['finish', 'cancel'] as const)(
     'ignores infinite animations when a finite animation completes via %s',
