@@ -1081,7 +1081,7 @@ describe('<Listbox.Root />', () => {
     describe('when it changes with an uncontrolled value', () => {
       function TestListbox(props: {
         multiple: boolean;
-        defaultValue: string | string[];
+        defaultValue?: string | string[];
         onValueChange: (value: any) => void;
       }) {
         return (
@@ -1109,6 +1109,24 @@ describe('<Listbox.Root />', () => {
         await user.click(screen.getByRole('option', { name: 'b' }));
 
         expect(handleValueChange.mock.lastCall?.[0]).toEqual(['a', 'b']);
+      });
+
+      it('keeps the selection empty without logging an error when set to true', async () => {
+        const handleValueChange = vi.fn();
+        const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const { setProps, user } = await render(
+          <TestListbox multiple={false} onValueChange={handleValueChange} />,
+        );
+
+        await setProps({ multiple: true });
+        const errors = consoleErrorSpy.mock.calls.length;
+        consoleErrorSpy.mockRestore();
+
+        expect(errors).toBe(0);
+
+        await user.click(screen.getByRole('option', { name: 'b' }));
+
+        expect(handleValueChange.mock.lastCall?.[0]).toEqual(['b']);
       });
 
       it('keeps the first selected item selected when set to false', async () => {

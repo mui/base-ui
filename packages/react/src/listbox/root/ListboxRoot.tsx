@@ -78,10 +78,14 @@ export function ListboxRoot<Value, Multiple extends boolean | 'opt-in' | undefin
 
   const multiple = multipleProp !== false;
 
+  // The value of an empty selection. An uncontrolled listbox keeps the one it started with as its
+  // default, since the default must not change with `multiple`.
+  const initialEmptyValue = useRefWithInit(() => (multiple ? EMPTY_ARRAY : null)).current;
+
   // `value` keeps the public shape: a single value, or an array when `multiple` is set.
   const [value, setValueUnwrapped] = useControlled<any>({
     controlled: valueProp,
-    default: defaultValue ?? (multiple ? EMPTY_ARRAY : null),
+    default: defaultValue ?? initialEmptyValue,
     name: 'Listbox',
     state: 'value',
   });
