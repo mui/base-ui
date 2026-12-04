@@ -108,6 +108,48 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
     }
   });
 
+  // Moves the tab stop to the item that should hold it: the focused item, otherwise the active
+  // item, otherwise the highlighted one.
+  const syncTabStop = useStableCallback(() => {
+    const elements = elementsRef.current;
+    const focusedElement = activeElement(ownerDocument(rootRef.current));
+    const activeItem =
+      elements.find((compositeElement) => compositeElement === focusedElement) ??
+      elements.find((compositeElement) => compositeElement?.hasAttribute(ACTIVE_COMPOSITE_ITEM)) ??
+      null;
+    const activeIndex = activeItem ? elements.indexOf(activeItem) : -1;
+
+    let nextIndex = activeIndex;
+
+    // A disabled item should not hold the single roving tab stop: a natively disabled
+    // element is removed from the tab order, and an aria-disabled one should not be the
+    // entry point. Move the tab stop to an enabled item. If every item is disabled, keep
+    // it where it is. A focused item keeps the tab stop either way.
+    if (
+      (!activeItem || activeItem !== focusedElement) &&
+      isListIndexDisabled(
+        elements,
+        activeIndex === -1 ? highlightedIndex : activeIndex,
+        disabledIndices,
+      )
+    ) {
+      nextIndex = getFallbackIndex(elements, disabledIndices, -1);
+      // No item can take focus while an ancestor hides the composite, so choose the tab stop
+      // it needs once shown.
+      if (nextIndex === -1) {
+        nextIndex = isElementVisible(rootRef.current)
+          ? activeIndex
+          : getFallbackIndex(elements, disabledIndices, activeIndex, true);
+      }
+    }
+
+    if (nextIndex !== -1) {
+      onHighlightedIndexChange(nextIndex);
+    }
+
+    return activeItem;
+  });
+
   const onMapChange = useStableCallback((map: Map<Element, CompositeMetadata<any>>) => {
     if (map.size === 0) {
       return;
@@ -144,46 +186,7 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
 
     hasSetDefaultIndexRef.current = true;
 
-    const elements = elementsRef.current;
-    const activeItem =
-      elements.find((compositeElement) => compositeElement === focusedElement) ??
-      elements.find((compositeElement) => compositeElement?.hasAttribute(ACTIVE_COMPOSITE_ITEM)) ??
-      null;
-    // Set the default highlighted index of an arbitrary composite item. The map value carries
-    // the item's own index, which is not its position among the keys once a list mixes explicit
-    // and automatic indexes and leaves gaps.
-    const activeIndex = activeItem ? (map.get(activeItem)?.index ?? -1) : -1;
-
-    let defaultIndex = activeIndex;
-
-    // The default highlighted item is disabled, so it should not hold the single
-    // roving tab stop: a natively disabled element is removed from the tab order,
-    // and an aria-disabled one should not be the entry point. Move the tab stop
-    // to an enabled item. If every item is disabled, keep the default. A focused
-    // item keeps the tab stop either way.
-    if (
-      (!activeItem || activeItem !== focusedElement) &&
-      isListIndexDisabled(
-        elements,
-        activeIndex === -1 ? highlightedIndex : activeIndex,
-        disabledIndices,
-      )
-    ) {
-      defaultIndex = getFallbackIndex(elements, disabledIndices, -1);
-      // No item can take focus while an ancestor hides the composite, so choose the tab stop
-      // it needs once shown.
-      if (defaultIndex === -1) {
-        defaultIndex = isElementVisible(rootRef.current)
-          ? activeIndex
-          : getFallbackIndex(elements, disabledIndices, activeIndex, true);
-      }
-    }
-
-    if (defaultIndex !== -1) {
-      onHighlightedIndexChange(defaultIndex);
-    }
-
-    scrollIntoViewIfNeeded(rootRef.current, activeItem, direction, orientation);
+    scrollIntoViewIfNeeded(rootRef.current, syncTabStop(), direction, orientation);
   });
 
   useIsoLayoutEffect(() => {
@@ -362,6 +365,7 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
     elementsRef,
     onMapChange,
     relayKeyboardEvent: onKeyDown,
+    syncTabStop,
   };
 }
 

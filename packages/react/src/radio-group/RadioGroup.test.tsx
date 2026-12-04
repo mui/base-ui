@@ -998,6 +998,38 @@ describe('<RadioGroup />', () => {
     });
   });
 
+  describe('prop: value', () => {
+    function Group({ value }: { value: string }) {
+      return (
+        <RadioGroup value={value}>
+          <Radio.Root value="a">A</Radio.Root>
+          <Radio.Root value="b">B</Radio.Root>
+        </RadioGroup>
+      );
+    }
+
+    it('moves the tab stop to the checked radio when the value changes from outside the group', async () => {
+      const { setProps, user } = await render(<Group value="a" />);
+      const [a, b] = screen.getAllByRole('radio');
+      expect(a.tabIndex).toBe(0);
+
+      await setProps({ value: 'b' });
+      await user.tab();
+      expect(b).toHaveFocus();
+    });
+
+    it('keeps the tab stop on the focused radio when the value changes', async () => {
+      const { setProps, user } = await render(<Group value="b" />);
+      const [a, b] = screen.getAllByRole('radio');
+      await user.tab();
+      expect(b).toHaveFocus();
+
+      await setProps({ value: 'a' });
+      expect(a).toBeChecked();
+      expect(b.tabIndex).toBe(0);
+    });
+  });
+
   describe('style hooks', () => {
     it('should apply data-checked and data-unchecked to radio root and indicator', async () => {
       await render(

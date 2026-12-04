@@ -295,6 +295,30 @@ describe('<Radio.Root />', () => {
       expect(c).toHaveFocus();
       expect(b).toBeChecked();
     });
+
+    it('moves the tab stop as radios become available or unavailable', async () => {
+      function Group({ enabled }: { enabled: string[] }) {
+        return (
+          <RadioGroup defaultValue="b">
+            <Radio.Root value="a" disabled={!enabled.includes('a')} />
+            <Radio.Root value="b" disabled={!enabled.includes('b')} />
+          </RadioGroup>
+        );
+      }
+
+      const { setProps } = await render(<Group enabled={[]} />);
+      const [a, b] = screen.getAllByRole('radio');
+      expect([a.tabIndex, b.tabIndex]).toEqual([-1, 0]);
+
+      await setProps({ enabled: ['a'] });
+      expect([a.tabIndex, b.tabIndex]).toEqual([0, -1]);
+
+      await setProps({ enabled: ['a', 'b'] });
+      expect([a.tabIndex, b.tabIndex]).toEqual([-1, 0]);
+
+      await setProps({ enabled: ['a'] });
+      expect([a.tabIndex, b.tabIndex]).toEqual([0, -1]);
+    });
   });
 
   describe('prop: readOnly', () => {
