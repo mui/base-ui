@@ -31,3 +31,10 @@ import { expectType } from '#test-utils';
     }
   }}
 />;
+
+const menuHandle = Menu.createHandle();
+() => menuHandle.open('id');
+// @ts-expect-error Anchored popups require a non-null trigger id.
+() => menuHandle.open(null);
+// @ts-expect-error Anchored popups require a trigger id.
+() => menuHandle.open(undefined);

@@ -15,6 +15,7 @@ import { useRenderElement } from '../../internals/useRenderElement';
 import { useButton } from '../../internals/use-button';
 import { ACTIVE_COMPOSITE_ITEM } from '../../internals/composite/constants';
 import { CompositeItem } from '../../internals/composite/item/CompositeItem';
+import { useCompositeRootContext } from '../../internals/composite/root/CompositeRootContext';
 import type { FieldRootState } from '../../field/root/FieldRoot';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';
 import { useSetFieldFocused } from '../../internals/field-root-context/useSetFieldFocused';
@@ -54,6 +55,8 @@ export const RadioRoot = React.forwardRef(function RadioRoot<Value>(
   } = componentProps;
 
   const groupContext = useRadioGroupContext();
+  const compositeRootContext = useCompositeRootContext(true);
+  const syncTabStop = groupContext ? compositeRootContext?.syncTabStop : undefined;
 
   const {
     disabled: disabledGroup,
@@ -107,6 +110,11 @@ export const RadioRoot = React.forwardRef(function RadioRoot<Value>(
       registerInputRef(disabled && checked ? null : inputRef.current);
     }
   }, [checked, disabled, registerInputRef]);
+
+  // The group's tab stop is chosen on mount, so it has to follow later changes.
+  useIsoLayoutEffect(() => {
+    syncTabStop?.();
+  }, [syncTabStop, checked, disabled]);
 
   const id = useBaseUiId();
   const inputId = useLabelableId({ id: idProp });

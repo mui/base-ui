@@ -111,17 +111,18 @@ export class TooltipStore<Payload> extends BasePopupStore<
 /**
  * Creates the inert fallback store used by detached handle-backed triggers while no `Tooltip.Root`
  * is attached. It preserves a tooltip-specific trigger registry in context so detached triggers can
- * register before migrating to the live root store. `setOpen`, `cancelPendingOpen` and
- * `closeForSibling` are no-ops (matching the inert reads/writes of `NullStore`), so a trigger can call
- * them from hover/click handlers while detached without any effect.
+ * register before migrating to the live root store. `NullStore` supplies the no-op `setOpen`
+ * alongside inert reads/writes, and this factory attaches no-op `cancelPendingOpen` and
+ * `closeForSibling` methods so a trigger can call them from hover/click handlers while detached
+ * without any effect.
  */
 export function createNullTooltipStore<Payload>(): TooltipHandleStore<Payload> {
   const store = new NullStore<Readonly<State<Payload>>, Context, Selectors>(
-    Object.freeze(createInitialState<Payload>(undefined)),
-    Object.freeze(createPopupStoreContext()),
+    createInitialState<Payload>(undefined),
+    createPopupStoreContext(),
     selectors,
   );
-  return Object.assign(store, { setOpen: NOOP, cancelPendingOpen: NOOP, closeForSibling: NOOP });
+  return Object.assign(store, { cancelPendingOpen: NOOP, closeForSibling: NOOP });
 }
 
 function createInitialState<Payload>(

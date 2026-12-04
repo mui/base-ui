@@ -1,7 +1,6 @@
 'use client';
 import * as React from 'react';
 import { Timeout } from '@base-ui/utils/useTimeout';
-import { NOOP } from '@base-ui/utils/empty';
 import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
 import type { PopoverRoot } from '../root/PopoverRoot';
 import { REASONS } from '../../internals/reasons';
@@ -141,17 +140,16 @@ export class PopoverStore<Payload> extends BasePopupStore<
 /**
  * Creates the inert fallback store used by detached handle-backed triggers while no
  * `Popover.Root` is attached. It preserves a popover-specific trigger registry in context so
- * detached triggers can register before migrating to the live root store. `setOpen` is a no-op
- * (matching the inert reads/writes of `NullStore`), so a trigger can hand the store to focus-guard
+ * detached triggers can register before migrating to the live root store. `NullStore` supplies
+ * the no-op `setOpen` alongside inert reads/writes, so a trigger can hand the store to focus-guard
  * helpers that expect `setOpen` without it ever taking effect while detached.
  */
 export function createNullPopoverStore<Payload>(): PopoverHandleStore<Payload> {
-  const store = new NullStore<Readonly<State<Payload>>, Context, Selectors>(
-    Object.freeze(createInitialState<Payload>(undefined)),
-    Object.freeze(createInitialContext()),
+  return new NullStore<Readonly<State<Payload>>, Context, Selectors>(
+    createInitialState<Payload>(undefined),
+    createInitialContext(),
     selectors,
   );
-  return Object.assign(store, { setOpen: NOOP });
 }
 
 function createInitialState<Payload>(
