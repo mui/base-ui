@@ -72,6 +72,49 @@ export function removeFloatingPointErrors(value: number, format?: NumberFormatOp
     : value;
 }
 
+// Steps in integers scaled by a power of ten, which is exact where binary floating point leaves
+// noise (`10.1 - 10`) or lands just short of a tick (`16384.01 / 0.01`). Returns `undefined` to
+// fall back to floating point when the value is not a whole number of steps away (a scrub can move
+// a fraction of one), or the operands are too precise to scale exactly (past 15 significant digits).
+function stepExactly(
+  value: number,
+  previousValue: number,
+  step: number,
+  base: number,
+  snap: boolean,
+  nearest: boolean,
+) {
+  let scale = 1;
+  // `NaN` unless the operand is exactly the scaled integer over the scale.
+  const toScaled = (operand: number) => {
+    const scaled = Math.round(operand * scale);
+    return Math.abs(scaled) > 2 ** 51 || scaled / scale !== operand ? NaN : scaled;
+  };
+  const steps = Math.round((value - previousValue) / step);
+
+  // Powers of ten are exact up to `1e22`.
+  while (
+    scale < 1e22 &&
+    Number.isNaN(toScaled(previousValue) + toScaled(step) + toScaled(snap ? base : 0))
+  ) {
+    scale *= 10;
+  }
+
+  const scaledStep = toScaled(step);
+  let result = toScaled(previousValue) + steps * scaledStep;
+
+  if (snap) {
+    const scaledBase = toScaled(base);
+    result =
+      scaledBase +
+      (nearest ? Math.round : Math.floor)((result - scaledBase) / scaledStep) * scaledStep;
+  }
+
+  return Math.abs(result) <= 2 ** 51 && previousValue + steps * step === value
+    ? result / scale
+    : undefined;
+}
+
 function snapToStep(value: number, base: number, step: number, nearest: boolean) {
   const stepSize = Math.abs(step);
   const direction = Math.sign(step);
@@ -97,6 +140,7 @@ export function toValidatedNumber(
   snapOnStep: boolean,
   small: boolean,
   shouldClamp: boolean,
+  previousValue = NaN,
 ) {
   if (value === null) {
     return value;
@@ -104,13 +148,15 @@ export function toValidatedNumber(
 
   let nextValue = value;
 
-  if (step != null && snapOnStep && step !== 0) {
+  if (step) {
+    // Snap before clamping so non-step-aligned boundaries stay reachable. Small (alt-key) steps
+    // snap to the nearest multiple; regular steps snap directionally.
     const base =
       small || minWithDefault === Number.MIN_SAFE_INTEGER ? minWithZeroDefault : minWithDefault;
 
-    // Snap before clamping so non-step-aligned boundaries stay reachable. Small (alt-key) steps
-    // snap to the nearest multiple; regular steps snap directionally.
-    nextValue = snapToStep(nextValue, base, step, small);
+    nextValue =
+      stepExactly(value, previousValue, step, base, snapOnStep, small) ??
+      (snapOnStep ? snapToStep(value, base, step, small) : value);
   }
 
   // Clamp before rounding so a value just outside a fractional boundary (e.g. `0.4` with
