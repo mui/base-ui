@@ -166,7 +166,6 @@ export class ToastStore extends ReactStore<State, {}, typeof selectors> {
   }
 
   addToast = <Data extends object>(
-    // Toasts forwarded by `createToastManager` carry `transitionStatus`, which upserts must ignore.
     toast: ToastManagerAddOptions<Data> & Pick<ToastObject<Data>, 'transitionStatus'>,
   ): string => {
     const { timeout, limit } = this.state;
