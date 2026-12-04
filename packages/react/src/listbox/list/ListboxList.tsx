@@ -4,7 +4,6 @@ import { platform } from '@base-ui/utils/platform';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { ownerDocument } from '@base-ui/utils/owner';
-import { error } from '@base-ui/utils/error';
 import { activeElement, contains, getTarget } from '@base-ui/utils/shadowDom';
 import type { BaseUIComponentProps, BaseUIEvent, HTMLProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
@@ -17,13 +16,7 @@ import { useListboxRootContext } from '../root/ListboxRootContext';
 import { ListboxCollection } from '../collection/ListboxCollection';
 import { resolveItemKeyPress, resolveListKeyCommand } from '../utils/listKeyCommand';
 import type { ListKeyCommand } from '../utils/listKeyCommand';
-
-interface RegisteredItem {
-  index: number;
-  value: any;
-  disabled: boolean;
-  label: string | undefined;
-}
+import type { RenderedItem } from '../utils/renderedItems';
 
 /**
  * A container for the listbox items.
@@ -243,38 +236,16 @@ export const ListboxList = React.forwardRef(function ListboxList(
   // Keeps the tab stop on an item that exists. Runs when the selection, the rendered items or
   // `items` change.
   const value = store.useState('value');
-  const syncActiveItem = useStableCallback((map?: Map<Element, RegisteredItem>) => {
-    // Without `items`, the rendered items are the data. They record their own value once they
-    // render with their new position, which is after the tab stop is placed below.
-    if (map && map.size > 0 && !items) {
-      const values = store.context.valuesRef.current;
-      const disabledItems = store.context.disabledItemsRef.current;
-      const labels = store.context.labelsRef.current;
-      values.length = map.size;
-      disabledItems.length = map.size;
-      labels.length = map.size;
-      map.forEach((item) => {
-        values[item.index] = item.value;
-        disabledItems[item.index] = item.disabled;
-        labels[item.index] = item.label;
-      });
-      if (process.env.NODE_ENV !== 'production') {
-        const seenValues = new Set();
-        for (const itemValue of values) {
-          if (seenValues.has(itemValue)) {
-            error(
-              `Two <Listbox.Item> parts have the value ${String(itemValue)}, so selection and ` +
-                'keyboard navigation cannot tell them apart. Give each item a unique value.',
-            );
-            break;
-          }
-          seenValues.add(itemValue);
-        }
+  const syncActiveItem = useStableCallback(
+    (map?: Map<Element, RenderedItem & { index: number }>) => {
+      // Without `items`, the rendered items are the data.
+      if (map && !items) {
+        store.rendered.replaceAll(map.values());
       }
-    }
-    store.focus.itemsChanged((element) => map?.get(element)?.index);
-    store.context.reportHighlightedItem?.();
-  });
+      store.focus.itemsChanged((element) => map?.get(element)?.index);
+      store.context.reportHighlightedItem?.();
+    },
+  );
   useIsoLayoutEffect(() => {
     syncActiveItem();
   }, [value, items, syncActiveItem]);

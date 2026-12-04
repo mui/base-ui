@@ -6,6 +6,7 @@ import type { ListboxItems } from './items/createItems';
 import { createChangeEventDetails } from '../internals/createBaseUIEventDetails';
 import { ListFocus } from './utils/listFocus';
 import { ListSelection } from './utils/listSelection';
+import { RenderedItems } from './utils/renderedItems';
 import type { PressModifiers, SelectionItems } from './utils/listSelection';
 
 export type State = {
@@ -45,17 +46,6 @@ type RootState = Pick<
 >;
 
 export type Context = {
-  valuesRef: React.RefObject<Array<any>>;
-  /**
-   * The rendered items' `label` props. An item without one is matched by its text when the user
-   * types. Not used with `items`, where the data has the labels.
-   */
-  labelsRef: React.RefObject<Array<string | undefined>>;
-  /**
-   * The rendered items' own disabled states, without the root's. Not used with `items`, where the
-   * data decides.
-   */
-  disabledItemsRef: React.RefObject<Array<boolean | undefined>>;
   /** Returns `false` when the change was canceled. */
   setValue: (nextValue: any, eventDetails: ListboxRoot.ChangeEventDetails) => boolean;
   /** The event that caused the current `activeIndex` update, read by `onItemHighlighted`. */
@@ -134,6 +124,14 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
     );
   }
 
+  /** The rendered items, which are the list's data when the root has no `items`. */
+  rendered = new RenderedItems();
+
+  /** Every item's value and disabled state, from `items` or else from the rendered items. */
+  private get data() {
+    return this.state.items ?? this.rendered;
+  }
+
   /** The selection gestures. They commit the next selected values through `setValue`. */
   selection = new ListSelection<MouseEvent | KeyboardEvent>({
     getValue: () => this.state.value,
@@ -191,19 +189,17 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
       }
     } else if (value.length > 0) {
       const selectedValues = getSelectedValueSet(value);
-      tabStopIndex = this.context.valuesRef.current.findIndex(
+      tabStopIndex = this.rendered.findIndex(
         (itemValue, index) => selectedValues.has(itemValue) && !this.isItemHidden(index),
       );
     }
     if (tabStopIndex !== -1) {
       return tabStopIndex;
     }
-    const disabledItems = this.context.disabledItemsRef.current;
-    const count = items ? items.size : this.context.valuesRef.current.length;
+    const count = this.getCount();
     for (let index = 0; index < count; index += 1) {
-      // A position without a rendered item isn't one that can hold the tab stop.
-      const enabled = items ? !items.isDisabled(index) : disabledItems[index] === false;
-      if (enabled && !this.isItemHidden(index)) {
+      // A position without an item isn't one that can hold the tab stop.
+      if (this.hasItemAt(index) && !this.data.isDisabled(index) && !this.isItemHidden(index)) {
         return index;
       }
     }
@@ -221,11 +217,16 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
     return element != null && ownerWindow(element).getComputedStyle(element).display === 'none';
   }
 
-  /** Puts the tab stop back on the item that should hold it, unless an item has focus. */
-  syncTabStop() {
+  /**
+   * A rendered item's value, disabled state, label or `hidden` prop changed. The tab stop goes
+   * back to the item that should hold it, unless an item has focus, and the highlighted item is
+   * reported when it has another value now.
+   */
+  itemChanged() {
     if (!this.state.itemFocused) {
       this.setActiveIndex(this.getTabStopIndex());
     }
+    this.context.reportHighlightedItem?.();
   }
 
   /**
@@ -247,11 +248,7 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
    * decides, so the answer is the same whether or not the item is rendered.
    */
   isItemDisabled(index: number): boolean {
-    const { items, disabled } = this.state;
-    return (
-      disabled ||
-      (items ? items.isDisabled(index) : (this.context.disabledItemsRef.current[index] ?? false))
-    );
+    return this.state.disabled || this.data.isDisabled(index);
   }
 
   /**
@@ -266,20 +263,18 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
 
   /** The value of the item at a position. */
   getValueAt(index: number): any {
-    const { items } = this.state;
-    return items ? items.valueAt(index) : this.context.valuesRef.current[index];
+    return this.data.valueAt(index);
   }
 
   /** Whether there's an item at a position, rendered or not. */
   hasItemAt(index: number): boolean {
     const { items } = this.state;
-    return items ? index >= 0 && index < items.size : index in this.context.valuesRef.current;
+    return items ? index >= 0 && index < items.size : this.rendered.has(index);
   }
 
   /** How many items the list has, including those that aren't rendered. */
   getCount(): number {
-    const { items } = this.state;
-    return items ? items.size : this.context.valuesRef.current.length;
+    return this.data.size;
   }
 
   /**
@@ -291,9 +286,7 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
     if (items) {
       return items.getLabel(index);
     }
-    return (
-      this.context.labelsRef.current[index] ?? getItemText(this.context.elementsRef.current[index])
-    );
+    return this.rendered.getLabel(index) ?? getItemText(this.context.elementsRef.current[index]);
   }
 
   /**
@@ -311,11 +304,7 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
 
   /** The position of the item with a value, or `-1`. */
   indexOfValue(value: any): number {
-    const { items } = this.state;
-    if (items) {
-      return items.indexOf(value);
-    }
-    return this.context.valuesRef.current.findIndex((itemValue) => Object.is(itemValue, value));
+    return this.data.indexOf(value);
   }
 
   /**
@@ -397,9 +386,6 @@ function createSelectionItems(store: ListboxStore): SelectionItems {
 
 function createInitialContext(): Context {
   return {
-    valuesRef: { current: [] },
-    labelsRef: { current: [] },
-    disabledItemsRef: { current: [] },
     setValue: () => true,
     highlightEvent: undefined,
     reportHighlightedItem: undefined,
