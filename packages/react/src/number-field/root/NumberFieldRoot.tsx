@@ -222,7 +222,11 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
   });
 
   const setValue = useStableCallback(
-    (unvalidatedValue: number | null, details: NumberFieldRoot.ChangeEventDetails): boolean => {
+    (
+      unvalidatedValue: number | null,
+      details: NumberFieldRoot.ChangeEventDetails,
+      previousValue?: number,
+    ): boolean => {
       const eventWithOptionalKeyState = details.event as EventWithOptionalKeyState;
       const dir = details.direction;
 
@@ -244,6 +248,7 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
         snapOnStep,
         eventWithOptionalKeyState?.altKey ?? false,
         shouldClampValue,
+        previousValue,
       );
 
       // Notify about a change even when the numeric value is unchanged for input reasons: the
@@ -298,6 +303,7 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
       return setValue(
         prevValue + (amount ?? getStepAmount(event as EventWithOptionalKeyState)) * direction,
         createChangeEventDetails(reason, nativeEvent, undefined, { direction }),
+        prevValue,
       );
     },
   );

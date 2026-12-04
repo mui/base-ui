@@ -25,6 +25,7 @@ type ValidateOptions = {
   snapOnStep: boolean;
   small: boolean;
   clamp: boolean;
+  previousValue?: number;
 };
 
 const toValidatedNumber = (value: number | null, options: ValidateOptions) =>
@@ -38,6 +39,7 @@ const toValidatedNumber = (value: number | null, options: ValidateOptions) =>
     options.snapOnStep,
     options.small,
     options.clamp,
+    options.previousValue,
   );
 
 describe('NumberField validate', () => {
@@ -460,6 +462,215 @@ describe('NumberField validate', () => {
       expect(
         toValidatedNumber(0.1 + 0.7, { ...defaultOptions, step: 0.1, snapOnStep: false }),
       ).toBe(0.8);
+    });
+
+    it('cleans cancellation noise when stepping to a much smaller value', () => {
+      // 10.1 - 10 === 0.09999999999999964 in binary floating point.
+      expect(
+        toValidatedNumber(10.1 - 10, {
+          ...defaultOptions,
+          step: -10,
+          snapOnStep: false,
+          previousValue: 10.1,
+        }),
+      ).toBe(0.1);
+    });
+
+    it('cleans cancellation noise when the value moved by several steps', () => {
+      // 0.3 - 3 * 0.1 === -5.551115123125783e-17 in binary floating point.
+      expect(
+        toValidatedNumber(0.3 - 3 * 0.1, {
+          ...defaultOptions,
+          step: -0.1,
+          snapOnStep: false,
+          previousValue: 0.3,
+        }),
+      ).toBe(0);
+    });
+
+    it('snaps to a grid whose base has more decimal places than the step', () => {
+      // -0.95 + 9 * 0.1 === -0.04999999999999993 in binary floating point.
+      expect(
+        toValidatedNumber(-0.1 + 0.1, {
+          ...defaultOptions,
+          step: 0.1,
+          minWithDefault: -0.95,
+          minWithZeroDefault: -0.95,
+          previousValue: -0.1,
+        }),
+      ).toBe(-0.05);
+    });
+
+    it('ignores the decimal places of `min` when not snapping', () => {
+      expect(
+        toValidatedNumber(10.1 - 10, {
+          ...defaultOptions,
+          step: -10,
+          snapOnStep: false,
+          minWithDefault: -1 / 3,
+          previousValue: 10.1,
+        }),
+      ).toBe(0.1);
+    });
+
+    // The expected values are the floating-point results.
+    it.each([
+      {
+        name: 'the previous value',
+        previousValue: 100000.00000000007,
+        step: -10,
+        steps: 10000,
+        base: undefined,
+        expected: 7.27595761418343e-11,
+      },
+      {
+        name: 'the result',
+        previousValue: 6.1,
+        step: 900000.000000003,
+        steps: 10000,
+        base: undefined,
+        expected: 9000000006.10003,
+      },
+    ])(
+      'leaves a step to floating point when $name needs more than 15 significant digits',
+      ({ previousValue, step, steps, base, expected }) => {
+        expect(
+          toValidatedNumber(previousValue + steps * step, {
+            ...defaultOptions,
+            step,
+            snapOnStep: base != null,
+            minWithDefault: base ?? min,
+            minWithZeroDefault: base ?? 0,
+            previousValue,
+          }),
+        ).toBe(expected);
+      },
+    );
+
+    it('leaves a step to floating point when the value is not a whole number of steps away', () => {
+      expect(
+        toValidatedNumber(1 + 0.25, {
+          ...defaultOptions,
+          snapOnStep: false,
+          previousValue: 1,
+        }),
+      ).toBe(1.25);
+    });
+
+    it('cleans cancellation noise before explicit rounding', () => {
+      // 10.1 - 10 === 0.09999999999999964 in binary floating point, which floors to 0.09.
+      expect(
+        toValidatedNumber(10.1 - 10, {
+          ...defaultOptions,
+          step: -10,
+          snapOnStep: false,
+          format: { maximumFractionDigits: 2, roundingMode: 'floor' } as ValidateOptions['format'],
+          previousValue: 10.1,
+        }),
+      ).toBe(0.1);
+    });
+
+    it.each([
+      { name: 'incrementing', step: 0.1, expected: 0.4 },
+      { name: 'decrementing', step: -0.1, expected: 0.1 },
+    ])(
+      'rounds a small step halfway between ticks in its direction when $name',
+      ({ step, expected }) => {
+        expect(
+          toValidatedNumber(0.25 + step, {
+            ...defaultOptions,
+            step,
+            small: true,
+            previousValue: 0.25,
+          }),
+        ).toBe(expected);
+      },
+    );
+
+    it.each([
+      {
+        name: 'a microsecond step up',
+        value: 1_700_000_000,
+        step: 0.000001,
+        min,
+        expected: 1700000000.000001,
+      },
+      {
+        name: 'a microsecond step down',
+        value: 1_700_000_000,
+        step: -0.000001,
+        min,
+        expected: 1699999999.999999,
+      },
+      { name: 'a step up from a distant `min`', value: 0, step: 1, min: -(2 ** 50), expected: 1 },
+      {
+        name: 'a large integer',
+        value: 1_700_000_000_000_000,
+        step: 1,
+        min,
+        expected: 1_700_000_000_000_001,
+      },
+    ])('moves exactly one tick for $name', ({ value, step, min: minWithDefault, expected }) => {
+      expect(
+        toValidatedNumber(value + step, {
+          ...defaultOptions,
+          step,
+          minWithDefault,
+          minWithZeroDefault: minWithDefault === min ? 0 : minWithDefault,
+          previousValue: value,
+        }),
+      ).toBe(expected);
+    });
+
+    it('cleans cancellation noise larger than the cleanup cap when snapping', () => {
+      // -10000000 + 1000000001 * 0.01 === 0.009999999776482582 in binary floating point.
+      expect(
+        toValidatedNumber(0 + 0.01, {
+          ...defaultOptions,
+          step: 0.01,
+          minWithDefault: -10_000_000,
+          minWithZeroDefault: -10_000_000,
+          previousValue: 0,
+        }),
+      ).toBe(0.01);
+    });
+
+    it('cleans cancellation noise when snapping to a step grid based at `min`', () => {
+      // -5.3 + 53 * 0.1 === 8.881784197001252e-16 in binary floating point.
+      expect(
+        toValidatedNumber(-0.1 + 0.1, {
+          ...defaultOptions,
+          step: 0.1,
+          minWithDefault: -5.3,
+          minWithZeroDefault: -5.3,
+          previousValue: -0.1,
+        }),
+      ).toBe(0);
+    });
+
+    it('advances when dividing by the step lands just short of a tick', () => {
+      // 16384.01 / 0.01 === 1638400.9999999998 in binary floating point.
+      expect(
+        toValidatedNumber(16384 + 0.01, {
+          ...defaultOptions,
+          step: 0.01,
+          minWithDefault: 0,
+          previousValue: 16384,
+        }),
+      ).toBe(16384.01);
+    });
+
+    it('advances to the next tick when the snap base is far from the value', () => {
+      // (0.02 + 40000) / 0.01 === 4000001.9999999995 in binary floating point.
+      expect(
+        toValidatedNumber(0.01 + 0.01, {
+          ...defaultOptions,
+          step: 0.01,
+          minWithDefault: -40000,
+          minWithZeroDefault: -40000,
+          previousValue: 0.01,
+        }),
+      ).toBe(0.02);
     });
 
     it('preserves large fractional values when stepping cleanup would be too coarse', () => {
