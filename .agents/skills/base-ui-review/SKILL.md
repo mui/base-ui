@@ -203,7 +203,7 @@ Heavily critique API taste: naming, mental model, consistency with
 nearby APIs in same codebase, controlled/uncontrolled ergonomics, composition,
 escape hatches, type shape, default behavior, future extensibility, migration risk,
 likely user footguns. Prefer findings preventing awkward public contracts before they ship.
-Report API design findings under Bugs when they create likely user-visible footguns
+Report API design findings under Bugs (or Regressions) when they create likely user-visible footguns
 or regressions, otherwise under Simplifications.
 
 ### Conditional specialist - Runtime performance
@@ -218,10 +218,10 @@ independent runtime performance subagent when triggered.
 
 Prefer concrete measurement when feasible: existing perf tests, targeted benchmark
 scripts, small reproducible measurement. If measuring not practical, state
-expected complexity or browser work and what would confirm it. Report runtime
-performance findings under Bugs when users can see lag, jank, hangs, excessive
-work, otherwise under Simplifications. Performance findings are never rejected
-for low realism — see [Realism grade](#realism-grade).
+expected complexity or browser work and what would confirm it. Report every
+runtime performance finding under Performance; severity says whether it blocks
+(🔴 or higher when users can see lag, jank, hangs, excessive work). Performance
+findings are never rejected for low realism — see [Realism grade](#realism-grade).
 
 ### Adversarial bug hunter
 
@@ -254,7 +254,7 @@ refuted, not printed); realistic? ([realism grade](#realism-grade) 1-2 with no
 exception → `Unlikely scenarios`, skip the master check; a scenario the PR
 claims to fix is never rejected); caused by this diff?
 ([master check](#master-check) `pre-existing` → `Pre-existing on master`).
-Survivors go to their category section with severity from the
+Survivors go to their output section ([where findings go](#output)) with severity from the
 [rubric](#severity-rubric), within the caps below. Demote to ℹ️ note
 when finding has no meaningful user impact or is optional improvement rather
 than correctness defect. Only refuted candidates disappear; the rest print.
@@ -377,14 +377,25 @@ not open with generic target/base filler like "Reviewed `owner/repo#123` against
 `branch`." Only mention target or base branch when explaining specific
 finding or limitation.
 
-Print only non-empty sections, in this order: `Bugs`, `Tests`,
-`Simplifications`, `Docs`, then `Also found` holding the two non-blocking
-groups, `Pre-existing on master` and `Unlikely scenarios`. A section or group
+Print only non-empty sections, in this order: `Regressions`, `Bugs`,
+`Performance`, `Tests`, `Simplifications`, `Docs`, then `Also found` holding the
+two non-blocking groups, `Pre-existing on master` and `Unlikely scenarios`. A section or group
 with 0 findings gets nothing — no heading, no count, no `No findings.`
 placeholder; omit `Also found` when both groups are empty. Always end with
 `Verdict`. A finding prints exactly once; one that is both contrived and
 pre-existing goes under `Unlikely scenarios`. When no findings exist anywhere,
 use the [No findings](#no-findings) format.
+
+Where findings go:
+
+- **Regressions** — bug findings whose [master check](#master-check) result is
+  `regression`, reproduced or traced on both sides. Nothing else: the heading
+  means "worked on base".
+- **Bugs** — other bug findings: `claimed fix incomplete`, `new code`,
+  `unverified`.
+- **Performance** — every runtime performance finding, blocking or not.
+- **Simplifications** — bundle size, duplication, dead or derivable state,
+  special cases on shared code, and API design that isn't a footgun.
 
 Report headed for a GitHub comment — `--comment`, or a CI job publishing your
 final message? Keep `## Also found` as a plain heading and collapse each group
@@ -440,6 +451,21 @@ End review with `## Verdict` line derived from severity markers.
 
 Follow verdict with one clause naming deciding factor.
 
+Then a **Worth it** line: is the change worth its cost, whatever its defects?
+
+- **Value** — the [realism](#realism-grade) of the scenario the PR fixes or
+  enables, and how bad it is without the PR.
+- **Cost** — bundle size (the PR's CI bundle-size comment when it has one,
+  otherwise measured or estimated gzip), runtime performance, and new state,
+  effects, listeners, or special cases in shared code.
+
+Answer `yes`, `yes, if trimmed` (name the trim), `doubtful`, or `no`, with both
+sides in one clause: `yes - keyboard focus loss in a common menu setup, for
++38 B gzip`, or `doubtful - +420 B gzip and a layout read per frame for a
+realism 2 case`. A perf-only change that wins about 10% runtime is not worth
+more than about 100 B gzip. The line never changes the verdict above; a
+`doubtful` or `no` is the maintainer's call.
+
 ### Finding format
 
 Use this structure. Omit any category block whose count is zero:
@@ -447,17 +473,19 @@ Use this structure. Omit any category block whose count is zero:
 ````md
 # PR review
 
-One to three sentences summarizing the concrete risk, most important theme, and
-any meaningful verification limit. State up front whether anything is merge-blocking.
-If there are no actionable findings, say that clearly. `Also found` entries are
-not this PR's risk. When any finding has a master result, name `<base ref>` once
-by short SHA.
+One to three sentences on what the PR fixes or adds, told as a realistic user
+scenario: who hits it, doing what, and what goes wrong without the PR — for a
+feature or new component, what users can now build that they couldn't. Then
+one sentence on the concrete risk and any meaningful verification limit,
+stating whether anything is merge-blocking; if there are no actionable
+findings, say that clearly. `Also found` entries are not this PR's risk. When
+any finding has a master result, name `<base ref>` once by short SHA.
 
-## Bugs ({count})
+## Regressions ({count})
 
 ### 1. {severity marker} {Sentence-case title}
 
-{location} · {Cause}, {reproduced | traced} on base and PR · Realism {n}/5
+{location} · {Reproduced | Traced} on base and PR · Realism {n}/5
 
 ```tsx
 // Small relevant code excerpt from the reviewed file.
@@ -469,6 +497,10 @@ by short SHA.
 someone would see.}
 
 **Fix:** {Specific recommended change.}
+
+## Bugs ({count})
+
+## Performance ({count})
 
 ## Tests ({count})
 
@@ -492,22 +524,34 @@ someone would see.}
 
 **{Request changes | Approve after nits | Approve}** - {one clause on the deciding factor}.
 
+**Worth it:** {yes | yes, if trimmed | doubtful | no} - {what it buys vs what it costs, in one clause}.
+
 ---
 
 🤖 Review generated with {Claude Code | Codex}
 ````
 
-Same per-finding shape for Tests, Simplifications, Docs. For Tests,
+Same per-finding shape for Bugs, Performance, Tests, Simplifications, Docs. For
+Performance, make failure scenario the workload where the cost shows. For Tests,
 make failure scenario the missing case or weak assertion. For Simplifications,
 make it concrete duplicated, heavier, or harder-to-maintain code path. For Docs,
 make it stale or missing public/developer-facing information.
 
-The line under each title is the evidence line. `{Cause}` is the
-[master check](#master-check) result: `Regression`, `Claimed fix incomplete`,
-`New code` (write `reproduced | traced on PR`), or `Unverified` (no evidence
-phrase). Tests use `{location} · Realism {n}/5`; Simplifications and Docs use
-`{location}` alone. `Also found` entries are one bullet per finding, behavior
-first and evidence on its own line: no severity marker, no fix.
+The line under each title is the evidence line:
+
+- **Regressions:** `{location} · {Reproduced | Traced} on base and PR · Realism {n}/5`
+- **Bugs:** `{location} · {Cause} · Realism {n}/5`, where `{Cause}` is
+  `Claimed fix incomplete, reproduced | traced on base and PR`,
+  `New code, reproduced | traced on PR`, or `Unverified`
+- **Performance:** `{location} · {Measured | Estimated}: {cost}`, for example
+  `+1 render per keystroke` or `O(n²) on open`
+- **Tests:** `{location} · Realism {n}/5`
+- **Simplifications:** `{location} · {−40 B | +12 B} gzip ({measured | estimated})`,
+  or `no size change` for code-shape cleanups
+- **Docs:** `{location}`
+
+`Also found` entries are one bullet per finding, behavior first and evidence on
+its own line: no severity marker, no fix.
 
 ### Finding quality
 
@@ -515,13 +559,15 @@ Do not cap findings by count. Report every verified, actionable finding
 maintainer would reasonably fix before merging. Do not pad review with weak,
 stylistic, speculative, low-importance notes. If many findings survive, group
 related issues under one finding when they share same root cause. A missing
-regression test for a Bugs finding goes in that finding's **Fix**, not in Tests.
+regression test for a Regressions or Bugs finding goes in that finding's
+**Fix**, not in Tests.
 
 ### No findings
 
 If nothing survives verification, omit all section headings and counts. Return
-`# PR review`, `No findings.`, a brief note of residual test gaps or risk,
-`## Verdict` with **Approve**, and the `🤖 Review generated with ...` footer.
+`# PR review`, the scenario sentences from the summary, `No findings.`, a brief
+note of residual test gaps or risk, `## Verdict` with **Approve** and its
+**Worth it** line, and the `🤖 Review generated with ...` footer.
 When only `Also found` has entries, print it after the summary instead of
 `No findings.`; verdict stays **Approve**.
 
@@ -529,14 +575,17 @@ When only `Also found` has entries, print it after the summary instead of
 
 Treat the output format as a hard contract. Before sending:
 
-- Use `# PR review`; start the summary with concrete risk, not target/base filler.
+- Use `# PR review`; start the summary with the user scenario the PR fixes or
+  enables, not target/base filler.
 - Use exact `## {Section} ({count})` headings for non-empty sections only, and
   `### {Group} ({count})` under `## Also found` (`<summary>` for collapsed ones).
 - Print each finding exactly once and verify every section count.
-- Every Bugs finding has an evidence line with cause and realism; no 🟣 / 🔴
-  above its realism or master cap; no severity markers under `Also found`.
+- Every finding has the evidence line its section asks for; Regressions holds
+  only `regression` results with base-and-PR evidence; no 🟣 / 🔴 above its
+  realism or master cap; no severity markers under `Also found`.
 - Summary names `<base ref>` by short SHA when any finding has a master result.
-- Use a separate `## Verdict` heading and the required closing footer.
+- Use a separate `## Verdict` heading with a **Worth it** line naming both value
+  and cost, and the required closing footer.
 
 If any check fails, rewrite the output before sending.
 
