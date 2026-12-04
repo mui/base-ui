@@ -267,10 +267,11 @@ what an app developer or end user must do to hit it. No plain trigger → 1.
 - **4 - common configuration.** Documented props and compositions many apps
   ship: controlled, `disabled`, `Field` + `Form`, `render`, `keepMounted`,
   nested popups (a popup opened from inside another popup, wherever its JSX
-  sits), SSR, Strict Mode, RTL.
+  sits), a popup action that removes its own trigger (a row menu's "Delete"),
+  SSR, Strict Mode, RTL.
 - **3 - uncommon but plausible.** One unusual condition: items changing while
-  popup is open, trigger removed or replaced while its popup closes, shadow DOM
-  or iframe host, detached triggers, virtualized list, IME input.
+  popup is open, shadow DOM or iframe host, detached triggers, virtualized list,
+  IME input.
 - **2 - contrived.** Two or more unusual conditions at once, or usage no docs or
   issue shows: radio group split across two separately disabled fieldsets;
   object `value` re-created inside a `render` callback; focus landing before
