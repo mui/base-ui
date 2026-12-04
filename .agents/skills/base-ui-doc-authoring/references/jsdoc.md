@@ -49,7 +49,7 @@ A part that renders nothing says "Doesn't render its own HTML element." The `Doc
 
 **Data attributes**, in `<Part>DataAttributes.ts`:
 
-- A presence attribute: "Present when the item is selected."
+- A presence attribute: "Present when the item is selected.", with no `@type`.
 - A value attribute: "Indicates …" plus `@type {'top' | 'bottom'}`. Without `@type`, the table prints `-`.
 - Field states end with "(when wrapped in Field.Root)".
 - Declare every attribute the part renders for styling and export the enum, including those another part sets on it from code (search for `setAttribute`, `toggleAttribute` and `style.setProperty`). Markers the component only queries internally stay undeclared. Declaring one that isn't declared yet adds public API, so outside a PR that adds the attribute, ask first (see Modes in SKILL.md). When several things set an attribute, name them all: a `data-highlighted` set by both focus and the pointer says so. Remove attributes the part no longer renders.

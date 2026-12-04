@@ -11,7 +11,7 @@
 - **Supported patterns only.** No workarounds presented as the official approach.
 - **Follows the page.** A demo applies the page's own usage guidelines. Readers and LLMs copy demos as starting points, so a demo that breaks the advice teaches the wrong thing.
 - **Production-correct code.**
-  - Label every control. Dialogs, drawers and popovers get a visible close control, not just <kbd>Esc</kbd>. Other popups follow their hero demo: a tooltip holds no controls, and a menu closes when an item is chosen.
+  - Label every control. Dialogs, drawers and popovers get a visible close control, not just <kbd>Esc</kbd>. Other popups follow their hero demo: a tooltip holds no controls, and a menu closes when an item is chosen. A popup that closes on its own after a moment, such as a short confirmation, needs no close control.
   - Mark decorative icons `aria-hidden`. Don't name an element that assistive technology can't reach, and only label an element while it has the role the label describes.
   - Write the labels and status text a demo needs in the demo itself, so readers see what to translate. Don't pass a prop at its default value, strings included.
   - Don't call components as functions; render a component instead. Keep object and array props stable by hoisting or memoizing them.

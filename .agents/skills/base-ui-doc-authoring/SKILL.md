@@ -94,7 +94,7 @@ The rules below hold for every page. For everything else, follow the component's
 | Demo changes                                                 | `pnpm typescript`, `pnpm stylelint`                                          |
 | Shared JSDoc wording (Accordion, DirectionProvider tables)   | `pnpm test:jsdom mdxToMarkdown --no-watch`, then `-u` to update the snapshot |
 
-After rewriting a page, check two things the tools don't catch: no prose line outside code fences has `Base UI` with a normal space, and prettier didn't split a key combination (no line ends with `+`). Code inside MDX fences isn't typechecked or linted, so check snippets against the current API by hand. Then look at the page in `pnpm docs:dev` (port 3005) or the deploy preview, in light and dark mode, and open "View as Markdown" when you changed structure.
+After rewriting a page, check three things the tools don't catch: no prose line outside code fences has `Base UI` with a normal space, prettier didn't split a key combination (no line ends with `+`), and every sentence you wrote or moved that contains "only", "not" or "doesn't" still leads with what the developer should do and needs the exclusion to make sense (core rule 9). Code inside MDX fences isn't typechecked or linted, so check snippets against the current API by hand. Then look at the page in `pnpm docs:dev` (port 3005) or the deploy preview, in light and dark mode, and open "View as Markdown" when you changed structure.
 
 ## Not settled yet
 

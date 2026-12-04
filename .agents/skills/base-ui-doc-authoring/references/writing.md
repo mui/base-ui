@@ -26,6 +26,8 @@
 | ------------------------------ | -------------------------------- | --------------------------------------------------------- |
 | A part                         | Tag in code                      | "on `<Slider.Root>`"                                      |
 | A function on the namespace    | Call form in code                | "`Listbox.createItems()`"                                 |
+| A method                       | Call form in code                | "the `add()` method"                                      |
+| An option of a function        | Code plus "option"               | "the `priority` option of `add()`"                        |
 | A prop                         | Code plus "prop"                 | "the `multiple` prop"                                     |
 | A prop with a value            | Code                             | "`nativeButton={false}`", "`multiple="opt-in"`"           |
 | A literal value                | Code                             | "`true`", "`null`", "`'none'`"                            |
