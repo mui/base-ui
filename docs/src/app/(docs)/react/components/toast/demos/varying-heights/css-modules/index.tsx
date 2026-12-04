@@ -52,8 +52,8 @@ function ToastList() {
 }
 
 const TEXTS = [
-  'Settings saved.',
-  'Your profile photo was updated.',
-  'The report is ready. It includes sales and returns for the last 30 days.',
-  'The import finished with warnings. Some rows had missing dates and were skipped. Review the import log to see which rows were affected before you try again.',
+  'Short message.',
+  'A bit longer message that spans two lines.',
+  'This is a longer description that takes more vertical space than the short messages.',
+  'An even longer description that spans multiple lines, making this the tallest toast in the stack.',
 ];

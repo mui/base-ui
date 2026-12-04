@@ -481,7 +481,7 @@ export interface ToastRootState {
    */
   expanded: boolean;
   /**
-   * Whether the toast was limited because the toast limit was exceeded.
+   * Whether the toast exceeds the `limit` prop of `<Toast.Provider>`.
    */
   limited: boolean;
   /**
@@ -504,7 +504,8 @@ export interface ToastRootProps extends BaseUIComponentProps<'div', ToastRootSta
    */
   toast: ToastRootToastObject<any>;
   /**
-   * Direction(s) in which the toast can be swiped to dismiss.
+   * The directions in which the toast can be swiped to dismiss it.
+   * Anchored toasts can't be swiped.
    * @default ['down', 'right']
    */
   swipeDirection?:

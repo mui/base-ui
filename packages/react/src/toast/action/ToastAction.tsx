@@ -7,8 +7,9 @@ import { useRenderElement } from '../../internals/useRenderElement';
 import { hasRenderableChildren } from '../utils/isRenderableNode';
 
 /**
- * A button that performs an action when clicked.
- * Renders a `<button>` element.
+ * Performs an action when clicked.
+ * Takes its props, including its label, from the toast's `actionProps` option.
+ * Renders a `<button>` element when it has a label.
  *
  * Documentation: [Base UI Toast](https://base-ui.com/react/components/toast)
  */

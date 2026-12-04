@@ -86,20 +86,21 @@ export interface ToastProviderState {}
 export interface ToastProviderProps {
   children?: React.ReactNode;
   /**
-   * How long to wait before closing a toast automatically, unless the toast sets its own `timeout`.
-   * Specified in milliseconds. A value of `0` keeps toasts open until they're closed.
+   * How long to wait before closing a toast that doesn't set its own `timeout`.
+   * Specified in milliseconds. `0` keeps toasts open until they're closed.
    * @default 5000
    */
   timeout?: number | undefined;
   /**
    * The maximum number of toasts that can be displayed at once.
-   * The oldest toasts beyond the limit stay mounted with the `data-limited` attribute,
-   * so hide them or animate them out.
+   * Older toasts beyond the limit stay rendered with the `data-limited` attribute,
+   * so you can hide them or animate them out.
    * @default 3
    */
   limit?: number | undefined;
   /**
-   * A toast manager created with `Toast.createToastManager()`, to add toasts from outside React components.
+   * A toast manager created with `Toast.createToastManager()`,
+   * for adding toasts from outside React components.
    */
   toastManager?: ToastManager | undefined;
 }

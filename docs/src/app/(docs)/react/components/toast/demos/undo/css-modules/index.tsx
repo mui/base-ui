@@ -23,6 +23,7 @@ function Form() {
     const id = toastManager.add({
       title: 'Action performed',
       description: 'You can undo this action.',
+      type: 'success',
       timeout: 10000,
       actionProps: {
         children: 'Undo',
@@ -55,6 +56,7 @@ function ToastList() {
           </div>
           <Toast.Action className={styles.UndoButton} />
         </div>
+        <Toast.Close className={styles.Close}>Dismiss</Toast.Close>
       </Toast.Content>
     </Toast.Root>
   ));

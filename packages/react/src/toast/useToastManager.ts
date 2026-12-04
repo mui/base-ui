@@ -37,8 +37,8 @@ export interface ToastObject<Data extends object> {
    */
   title?: React.ReactNode;
   /**
-   * The type of the toast. Used to conditionally style the toast,
-   * including conditionally rendering elements based on the type.
+   * The type of the toast, set as the `data-type` attribute for styling.
+   * A `'loading'` toast stays open until it's updated or closed.
    */
   type?: string | undefined;
   /**
@@ -47,15 +47,14 @@ export interface ToastObject<Data extends object> {
   description?: React.ReactNode;
   /**
    * How long to wait before closing the toast automatically. Specified in milliseconds.
-   * A value of `0` keeps the toast open until it's closed.
+   * `0` keeps the toast open until it's closed.
    * Defaults to the `timeout` prop of `<Toast.Provider>`.
    */
   timeout?: number | undefined;
   /**
    * The priority of the toast.
-   * - `'low'`: screen readers announce the toast politely.
-   * - `'high'`: screen readers announce the toast's `title` and `description` urgently.
-   *   The rest of `<Toast.Root>` is hidden from assistive technology until focus moves into the viewport.
+   * - `'low'`: screen readers announce the toast without interrupting the user.
+   * - `'high'`: screen readers interrupt the user to announce its `title` and `description`.
    * @default 'low'
    */
   priority?: 'low' | 'high' | undefined;
@@ -68,7 +67,7 @@ export interface ToastObject<Data extends object> {
    */
   updateKey?: number | undefined;
   /**
-   * Whether the toast was limited because the toast limit was exceeded.
+   * Whether the toast exceeds the `limit` prop of `<Toast.Provider>`.
    */
   limited?: boolean | undefined;
   /**
@@ -80,15 +79,16 @@ export interface ToastObject<Data extends object> {
    */
   onClose?: (() => void) | undefined;
   /**
-   * Event handler called after any animations complete when the toast is closed and removed from the list.
+   * Event handler called after any animations complete when the toast is closed.
    */
   onRemove?: (() => void) | undefined;
   /**
-   * Props for the `<Toast.Action>` button.
+   * The props for `<Toast.Action>`, including its label as `children`.
    */
   actionProps?: React.ComponentPropsWithoutRef<'button'> | undefined;
   /**
-   * Props for `<Toast.Positioner>` when rendering an anchored toast.
+   * The props for `<Toast.Positioner>`,
+   * including the `anchor` to position an anchored toast against.
    */
   positionerProps?: ToastManagerPositionerProps | undefined;
   /**

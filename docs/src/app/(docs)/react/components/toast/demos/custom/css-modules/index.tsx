@@ -4,13 +4,13 @@ import { Toast } from '@base-ui/react/toast';
 import styles from './index.module.css';
 
 interface CustomToastData {
-  userName: string;
+  userId: string;
 }
 
 function isCustomToast(
   toast: Toast.Root.ToastObject,
 ): toast is Toast.Root.ToastObject<CustomToastData> {
-  return toast.data?.userName !== undefined;
+  return toast.data?.userId !== undefined;
 }
 
 export default function CustomToastExample() {
@@ -31,11 +31,11 @@ function CustomToast() {
 
   function action() {
     const data: CustomToastData = {
-      userName: 'Ada Lovelace',
+      userId: '123',
     };
 
     toastManager.add({
-      title: 'New follower',
+      title: 'Toast with custom data',
       data,
     });
   }
@@ -56,7 +56,7 @@ function ToastList() {
           <Toast.Title className={styles.Title} />
           {isCustomToast(toast) && toast.data ? (
             <Toast.Description className={styles.Description}>
-              {toast.data.userName} started following you.
+              data.userId is {toast.data.userId}
             </Toast.Description>
           ) : (
             <Toast.Description className={styles.Description} />
