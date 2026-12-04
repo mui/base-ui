@@ -31,7 +31,7 @@ function ToastButton() {
 
   return (
     <button type="button" className={styles.Button} onClick={createToast}>
-      Create varying height toast
+      Create toast
     </button>
   );
 }

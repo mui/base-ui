@@ -6,7 +6,7 @@ import { useToastRootContext } from '../root/ToastRootContext';
 import { useRenderElement } from '../../internals/useRenderElement';
 
 /**
- * A container for the contents of a toast.
+ * A container for the toast contents.
  * Renders a `<div>` element.
  *
  * Documentation: [Base UI Toast](https://base-ui.com/react/components/toast)

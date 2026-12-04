@@ -37,10 +37,34 @@ import { Toast } from '@base-ui/react/toast';
 </Toast.Provider>;
 ```
 
+[Anchored toasts](#anchored-toasts) add `<Toast.Positioner>` and `<Toast.Arrow>`:
+
+```jsx title="Anatomy of anchored toasts"
+<Toast.Provider>
+  <Toast.Portal>
+    <Toast.Viewport>
+      <Toast.Positioner>
+        <Toast.Root>
+          <Toast.Arrow />
+          <Toast.Content>
+            <Toast.Title />
+            <Toast.Description />
+            <Toast.Action />
+            <Toast.Close />
+          </Toast.Content>
+        </Toast.Root>
+      </Toast.Positioner>
+    </Toast.Viewport>
+  </Toast.Portal>
+</Toast.Provider>
+```
+
 Render `<Toast.Provider>` near the root of your app.
 Inside it, add toasts with the `add()` method of [`Toast.useToastManager()`](#usetoastmanager), and render each toast of its `toasts` array in a `<Toast.Root>`.
 
-## Stacking and animations
+## Examples
+
+### Stacking and animations
 
 Use the `--toast-index` CSS variable of `<Toast.Root>` to stack the toasts. The frontmost toast has an index of `0`.
 
@@ -130,7 +154,14 @@ Buttons, links, inputs, and text areas don't need it.
 
 Toasts beyond the `limit` prop of `<Toast.Provider>` stay mounted. Hide them with the `[data-limited]` selector.
 
-## Examples
+### Varying heights
+
+The styles from [Stacking and animations](#stacking-and-animations) also stack toasts of different heights.
+Don't size `<Toast.Content>` to the root's height, such as with `height: 100%`: resizing it with the root cancels the root's height transition.
+
+import { DemoToastVaryingHeights } from './demos/varying-heights';
+
+<DemoToastVaryingHeights />
 
 ### Custom position
 
@@ -152,7 +183,7 @@ import { DemoToastUndo } from './demos/undo';
 ### Promise
 
 Use the `promise()` method to show a toast that follows a promise through three states: `loading`, `success`, and `error`.
-The toast's `type` matches the current state. Style each state with the `[data-type]` selector on `<Toast.Root>`.
+Style each state with the `[data-type]` selector on `<Toast.Root>`, which is set to the current state.
 
 import { DemoToastPromise } from './demos/promise';
 
@@ -179,15 +210,6 @@ import { DemoToastDeduplicate } from './demos/deduplicate';
 
 <DemoToastDeduplicate />
 
-### Varying heights
-
-The styles from [Stacking and animations](#stacking-and-animations) also stack toasts of different heights.
-Don't size `<Toast.Content>` to the root's height, such as with `height: 100%`: resizing it with the root cancels the root's height transition.
-
-import { DemoToastVaryingHeights } from './demos/varying-heights';
-
-<DemoToastVaryingHeights />
-
 ### Global manager
 
 Create a toast manager with `Toast.createToastManager()` and pass it to the `toastManager` prop of `<Toast.Provider>` to add toasts from anywhere, including code outside React components.
@@ -206,16 +228,6 @@ const toastManager = Toast.createToastManager();
 ### Anchored toasts
 
 Use `<Toast.Positioner>` and the `positionerProps` option of `add()` to anchor a toast to an element, such as a "Copied" toast next to a copy button.
-Render `<Toast.Positioner>` around `<Toast.Root>`, and add a `<Toast.Arrow>` to point at the anchor:
-
-```jsx title="Anchored toast parts"
-<Toast.Positioner>
-  <Toast.Root>
-    <Toast.Arrow />
-    <Toast.Content>{/* ... */}</Toast.Content>
-  </Toast.Root>
-</Toast.Positioner>
-```
 
 import { DemoToastAnchored } from './demos/anchored';
 

@@ -301,7 +301,7 @@ type ToastArrowState = {
 
 ### Content
 
-A container for the contents of a toast.
+A container for the toast contents.
 Renders a `<div>` element.
 
 **Content Props:**
@@ -402,7 +402,8 @@ type ToastDescriptionState = {
 
 ### Close
 
-Closes the toast when clicked.
+A button that closes the toast.
+Hidden from screen readers until the viewport is hovered or focused.
 Renders a `<button>` element.
 
 **Close Props:**
@@ -436,6 +437,7 @@ type ToastCloseState = {
 ### Action
 
 Performs an action when clicked.
+Takes its props from the toast's `actionProps`, and renders only when it has children.
 Renders a `<button>` element.
 
 **Action Props:**
