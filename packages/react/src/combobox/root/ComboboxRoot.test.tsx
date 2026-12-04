@@ -9076,13 +9076,22 @@ describe('<Combobox.Root />', () => {
       expect(highlightedValue).toBe('Zucchini');
     });
 
-    it('keeps the keyboard highlight when the selected item moves between filtered indexes', async () => {
-      const groups = ['A', 'B', 'C'].map((name) => ({ name, items: [name] }));
+    it.each([
+      { name: 'single', multiple: false },
+      { name: 'multiple', multiple: true },
+    ])('keeps the navigated item for an equivalent $name selection', async ({ multiple }) => {
+      const groups = ['A', 'B', 'C'].map((name) => ({ name, items: [{ name }] }));
       const onItemHighlighted = vi.fn();
+      const onValueChange = vi.fn();
+      const selection = () => (multiple ? [{ name: 'A' }] : { name: 'A' });
       const { user, setProps } = await render(
         <Combobox.Root
           filteredItems={groups}
-          defaultValue="A"
+          multiple={multiple}
+          value={selection()}
+          isItemEqualToValue={(a, b) => a.name === b.name}
+          itemToStringLabel={(item) => item.name}
+          onValueChange={onValueChange}
           onItemHighlighted={onItemHighlighted}
         >
           <Combobox.Input />
@@ -9093,9 +9102,9 @@ describe('<Combobox.Root />', () => {
                   {(group: (typeof groups)[number]) => (
                     <Combobox.Group key={group.name} items={group.items}>
                       <Combobox.Collection>
-                        {(item: string) => (
-                          <Combobox.Item key={item} value={item}>
-                            {item}
+                        {(item: { name: string }) => (
+                          <Combobox.Item key={item.name} value={item}>
+                            {item.name}
                           </Combobox.Item>
                         )}
                       </Combobox.Collection>
@@ -9116,18 +9125,20 @@ describe('<Combobox.Root />', () => {
       expect(b).toHaveAttribute('data-highlighted');
       onItemHighlighted.mockClear();
 
-      await setProps({ filteredItems: [groups[1], groups[2], groups[0]] });
+      await setProps({ value: selection(), filteredItems: [groups[1], groups[2], groups[0]] });
       expect(b).toHaveAttribute('data-highlighted');
-      await setProps({ filteredItems: [groups[2], groups[1], groups[0]] });
+      await setProps({ value: selection(), filteredItems: [groups[2], groups[1], groups[0]] });
       expect(b).toHaveAttribute('data-highlighted');
       expect(
-        onItemHighlighted.mock.calls.map(([value, details]) => [value, details.index]),
+        onItemHighlighted.mock.calls.map(([value, details]) => [value.name, details.index]),
       ).toEqual([
         ['B', 0],
         ['B', 1],
       ]);
       await user.keyboard('{Enter}');
-      expect(input).toHaveValue('B');
+      expect(onValueChange.mock.lastCall?.[0]).toEqual(
+        multiple ? [{ name: 'A' }, { name: 'B' }] : { name: 'B' },
+      );
     });
 
     it('opens a reordered external list at the selected value in rendered-list coordinates', async () => {
