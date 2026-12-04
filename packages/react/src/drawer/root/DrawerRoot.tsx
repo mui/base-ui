@@ -317,7 +317,7 @@ export interface DrawerRootProps<Payload = unknown> {
    */
   children?: React.ReactNode | PayloadChildRenderFunction<Payload>;
   /**
-   * The swipe direction used to dismiss the drawer.
+   * The swipe direction used to dismiss the drawer: `'up'`, `'down'`, `'left'`, or `'right'`.
    * @default 'down'
    */
   swipeDirection?: DrawerSwipeDirection | undefined;
@@ -326,25 +326,24 @@ export interface DrawerRootProps<Payload = unknown> {
    * Use numbers between 0 and 1 to represent fractions of the viewport height,
    * numbers greater than 1 as pixel values, or strings in `px`/`rem` units
    * (for example, `'148px'` or `'30rem'`).
-   * Snap points apply only when `swipeDirection` is `'down'` or `'up'`.
    */
   snapPoints?: DrawerSnapPoint[] | undefined;
   /**
-   * Whether to pick the next snap point by drag distance only, so a quick swipe can't skip snap points.
+   * Whether to stop quick swipes from skipping snap points, so the drag distance alone picks the next snap point.
    * @default false
    */
   snapToSequentialPoints?: boolean | undefined;
   /**
    * The controlled snap point of the drawer.
    *
-   * To leave the snap point uncontrolled, use the `defaultSnapPoint` prop instead.
+   * To render an uncontrolled snap point, use the `defaultSnapPoint` prop instead.
    */
   snapPoint?: DrawerSnapPoint | null | undefined;
   /**
-   * The uncontrolled snap point of the drawer when it's initially rendered.
-   * Defaults to the first snap point.
+   * The uncontrolled snap point the drawer opens at.
+   * Defaults to the first of the `snapPoints`.
    *
-   * To control the snap point, use the `snapPoint` prop instead.
+   * To render a controlled snap point, use the `snapPoint` prop instead.
    */
   defaultSnapPoint?: DrawerSnapPoint | null | undefined;
   /**

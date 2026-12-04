@@ -7,19 +7,19 @@ import { useRenderElement } from '../../internals/useRenderElement';
 import { useDrawerProviderContext } from '../provider/DrawerProviderContext';
 import * as DrawerBackdropCssVars from '../backdrop/DrawerBackdropCssVars';
 import * as DrawerPopupCssVars from '../popup/DrawerPopupCssVars';
-import * as DrawerIndentDataAttributes from './DrawerIndentDataAttributes';
 
 const stateAttributesMapping: StateAttributesMapping<DrawerIndentState> = {
   active(value): Record<string, string> | null {
     if (value) {
-      return { [DrawerIndentDataAttributes.active]: '' };
+      return { 'data-active': '' };
     }
-    return { [DrawerIndentDataAttributes.inactive]: '' };
+    return { 'data-inactive': '' };
   },
 };
 
 /**
  * A wrapper element intended to contain your app's main UI.
+ * Applies `data-active` when any drawer within the nearest `<Drawer.Provider>` is open.
  * Renders a `<div>` element.
  *
  * Documentation: [Base UI Drawer](https://base-ui.com/react/components/drawer)

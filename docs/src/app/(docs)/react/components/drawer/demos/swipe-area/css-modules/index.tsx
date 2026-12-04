@@ -9,7 +9,9 @@ export default function ExampleDrawerSwipeArea() {
   return (
     <div className={styles.Root} ref={setPortalContainer}>
       <Drawer.Root swipeDirection="right" modal={false}>
-        <Drawer.SwipeArea className={styles.SwipeArea} />
+        <Drawer.SwipeArea className={styles.SwipeArea}>
+          <span className={styles.SwipeLabel}>Swipe here</span>
+        </Drawer.SwipeArea>
         <div className={styles.Center}>
           <Drawer.Trigger className={styles.Button}>Open library</Drawer.Trigger>
         </div>

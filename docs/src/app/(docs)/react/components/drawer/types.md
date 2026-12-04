@@ -16,9 +16,9 @@ Doesn't render its own HTML element.
 | defaultOpen             | `boolean`                                                                                               | `false`  | Whether the drawer is initially open. To render a controlled drawer, use the `open` prop instead.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | open                    | `boolean`                                                                                               | -        | Whether the drawer is currently open.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | onOpenChange            | `((open: boolean, eventDetails: Drawer.Root.ChangeEventDetails) => void)`                               | -        | Event handler called when the drawer is opened or closed.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| snapPoints              | `DrawerSnapPoint[]`                                                                                     | -        | Snap points used to position the drawer.&#xA;Use numbers between 0 and 1 to represent fractions of the viewport height,&#xA;numbers greater than 1 as pixel values, or strings in `px`/`rem` units&#xA;(for example, `'148px'` or `'30rem'`).&#xA;Snap points apply only when `swipeDirection` is `'down'` or `'up'`.                                                                                                                                                                                                                                                                         |
-| defaultSnapPoint        | `DrawerSnapPoint \| null`                                                                               | -        | The uncontrolled snap point of the drawer when it's initially rendered.&#xA;Defaults to the first snap point. To control the snap point, use the `snapPoint` prop instead.                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| snapPoint               | `DrawerSnapPoint \| null`                                                                               | -        | The controlled snap point of the drawer. To leave the snap point uncontrolled, use the `defaultSnapPoint` prop instead.                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| snapPoints              | `DrawerSnapPoint[]`                                                                                     | -        | Snap points used to position the drawer.&#xA;Use numbers between 0 and 1 to represent fractions of the viewport height,&#xA;numbers greater than 1 as pixel values, or strings in `px`/`rem` units&#xA;(for example, `'148px'` or `'30rem'`).                                                                                                                                                                                                                                                                                                                                                 |
+| defaultSnapPoint        | `DrawerSnapPoint \| null`                                                                               | -        | The uncontrolled snap point the drawer opens at.&#xA;Defaults to the first of the `snapPoints`. To render a controlled snap point, use the `snapPoint` prop instead.                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| snapPoint               | `DrawerSnapPoint \| null`                                                                               | -        | The controlled snap point of the drawer. To render an uncontrolled snap point, use the `defaultSnapPoint` prop instead.                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | onSnapPointChange       | `((snapPoint: DrawerSnapPoint \| null, eventDetails: Drawer.Root.SnapPointChangeEventDetails) => void)` | -        | Event handler called when the snap point changes.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | actionsRef              | `React.RefObject<Drawer.Root.Actions \| null>`                                                          | -        | A ref to imperative actions. `unmount`: Ends the closing phase of the drawer after an externally controlled closing animation finishes.&#xA;Call `preventUnmountOnClose()` in `onOpenChange` first, otherwise the drawer completes closing on its own.&#xA;Whether it leaves the DOM is decided by `keepMounted` on the portal.`close`: Closes the drawer imperatively when called.                                                                                                                                                                                                           |
 | defaultTriggerId        | `string \| null`                                                                                        | -        | ID of the trigger that the drawer is associated with.&#xA;This is useful in conjunction with the `defaultOpen` prop to create an initially open drawer.                                                                                                                                                                                                                                                                                                                                                                                                                                       |
@@ -26,8 +26,8 @@ Doesn't render its own HTML element.
 | handle                  | `Drawer.Handle<Payload>`                                                                                | -        | A handle to associate the drawer with a trigger.&#xA;If specified, allows detached triggers to control the drawer's open state.&#xA;Can be created with the Drawer.createHandle() method.                                                                                                                                                                                                                                                                                                                                                                                                     |
 | modal                   | `boolean \| 'trap-focus'`                                                                               | `true`   | Determines if the drawer enters a modal state when open. `true`: user interaction is limited to just the drawer: focus is trapped, document page scroll is locked, and pointer interactions on outside elements are disabled.`false`: user interaction with the rest of the document is allowed.`'trap-focus'`: focus is trapped inside the drawer, but document page scroll is not locked and pointer interactions outside of it remain enabled. When `modal` is `true` or `'trap-focus'`, render `<Drawer.Close>` inside `<Drawer.Popup>` so&#xA;touch screen readers can escape the popup. |
 | onOpenChangeComplete    | `((open: boolean) => void)`                                                                             | -        | Event handler called after any animations complete when the drawer is opened or closed.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| snapToSequentialPoints  | `boolean`                                                                                               | `false`  | Whether to pick the next snap point by drag distance only, so a quick swipe can't skip snap points.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| swipeDirection          | `DrawerSwipeDirection`                                                                                  | `'down'` | The swipe direction used to dismiss the drawer.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| snapToSequentialPoints  | `boolean`                                                                                               | `false`  | Whether to stop quick swipes from skipping snap points, so the drag distance alone picks the next snap point.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| swipeDirection          | `DrawerSwipeDirection`                                                                                  | `'down'` | The swipe direction used to dismiss the drawer: `'up'`, `'down'`, `'left'`, or `'right'`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | triggerId               | `string \| null`                                                                                        | -        | ID of the trigger that the drawer is associated with.&#xA;This is useful in conjunction with the `open` prop to create a controlled drawer.&#xA;There's no need to specify this prop when the drawer is uncontrolled (that is, when the `open` prop is not set).                                                                                                                                                                                                                                                                                                                              |
 | children                | `React.ReactNode \| PayloadChildRenderFunction<Payload>`                                                | -        | The content of the drawer.&#xA;This can be a regular React node or a render function that receives the `payload` of the active trigger.                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 
@@ -151,7 +151,7 @@ type DrawerRootSnapPointChangeEventReason =
 
 ### Provider
 
-Tells `<Drawer.Indent>` and `<Drawer.IndentBackground>` whether any drawer inside it is open.
+Lets `<Drawer.Indent>` and `<Drawer.IndentBackground>` respond when any drawer inside it is open.
 Doesn't render its own HTML element.
 
 **Provider Props:**
@@ -260,9 +260,9 @@ Renders a `<div>` element.
 
 **Backdrop CSS Variables:**
 
-| Variable                  | Type     | Description                                                |
-| :------------------------ | :------- | :--------------------------------------------------------- |
-| `--drawer-swipe-progress` | `number` | The swipe progress of the drawer gesture, from `0` to `1`. |
+| Variable                  | Type     | Description                               |
+| :------------------------ | :------- | :---------------------------------------- |
+| `--drawer-swipe-progress` | `number` | The swipe progress of the drawer gesture. |
 
 ### Backdrop.Props
 
@@ -286,13 +286,13 @@ Renders a `<div>` element.
 
 **Popup Props:**
 
-| Prop         | Type                                                                                                                          | Default | Description                                                                                                                                                                                                                                                                                                                                                                                                                |
-| :----------- | :---------------------------------------------------------------------------------------------------------------------------- | :------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| initialFocus | `boolean \| React.RefObject<HTMLElement \| null> \| ((openType: InteractionType) => boolean \| void \| HTMLElement \| null)`  | -       | Determines the element to focus when the drawer is opened. `false`: Do not move focus.`true`: Move focus based on the default behavior (first tabbable element or popup).`RefObject`: Move focus to the ref element.`function`: Called with the interaction type (`mouse`, `touch`, `pen`, or `keyboard`).&#xA;Return an element to focus, `true` to use the default behavior, or `false`/`undefined` to do nothing.       |
-| finalFocus   | `boolean \| React.RefObject<HTMLElement \| null> \| ((closeType: InteractionType) => boolean \| void \| HTMLElement \| null)` | -       | Determines the element to focus when the drawer is closed. `false`: Do not move focus.`true`: Move focus based on the default behavior (trigger or previously focused element).`RefObject`: Move focus to the ref element.`function`: Called with the interaction type (`mouse`, `touch`, `pen`, or `keyboard`).&#xA;Return an element to focus, `true` to use the default behavior, or `false`/`undefined` to do nothing. |
-| className    | `string \| ((state: Drawer.Popup.State) => string \| undefined)`                                                              | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                                                                                                                                                                                                                                                   |
-| style        | `React.CSSProperties \| ((state: Drawer.Popup.State) => React.CSSProperties \| undefined)`                                    | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                                                                                                                                                                                                                                                |
-| render       | `ReactElement \| ((props: HTMLProps, state: Drawer.Popup.State) => ReactElement)`                                             | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render.                                                                                                                                                                                                                              |
+| Prop         | Type                                                                                                                          | Default | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| :----------- | :---------------------------------------------------------------------------------------------------------------------------- | :------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| initialFocus | `boolean \| React.RefObject<HTMLElement \| null> \| ((openType: InteractionType) => boolean \| void \| HTMLElement \| null)`  | -       | Determines the element to focus when the drawer is opened.&#xA;By default, focus moves to the popup itself. `false`: Do not move focus.`true`: Move focus to the first tabbable element inside the popup, or to the popup if it has none.`RefObject`: Move focus to the ref element.`function`: Called with the interaction type (`mouse`, `touch`, `pen`, or `keyboard`).&#xA;Return an element to focus, `true` to focus the first tabbable element, or `false`/`undefined` to do nothing. |
+| finalFocus   | `boolean \| React.RefObject<HTMLElement \| null> \| ((closeType: InteractionType) => boolean \| void \| HTMLElement \| null)` | -       | Determines the element to focus when the drawer is closed. `false`: Do not move focus.`true`: Move focus based on the default behavior (trigger or previously focused element).`RefObject`: Move focus to the ref element.`function`: Called with the interaction type (`mouse`, `touch`, `pen`, or `keyboard`).&#xA;Return an element to focus, `true` to use the default behavior, or `false`/`undefined` to do nothing.                                                                   |
+| className    | `string \| ((state: Drawer.Popup.State) => string \| undefined)`                                                              | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                                                                                                                                                                                                                                                                                                                     |
+| style        | `React.CSSProperties \| ((state: Drawer.Popup.State) => React.CSSProperties \| undefined)`                                    | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                                                                                                                                                                                                                                                                                                                  |
+| render       | `ReactElement \| ((props: HTMLProps, state: Drawer.Popup.State) => ReactElement)`                                             | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render.                                                                                                                                                                                                                                                                                                |
 
 **Popup Data Attributes:**
 
@@ -303,7 +303,7 @@ Renders a `<div>` element.
 | data-expanded              | -                                     | Present when the drawer is at the expanded (full-height) snap point. |
 | data-nested-drawer-open    | -                                     | Present when a nested drawer is open.                                |
 | data-nested-drawer-swiping | -                                     | Present when a nested drawer is being swiped.                        |
-| data-swipe-direction       | `'up' \| 'down' \| 'left' \| 'right'` | Indicates the swipe direction that dismisses the drawer.             |
+| data-swipe-direction       | `'up' \| 'down' \| 'left' \| 'right'` | Indicates the swipe direction.                                       |
 | data-swipe-dismiss         | -                                     | Present when the drawer is dismissed by swiping.                     |
 | data-swiping               | -                                     | Present when the drawer is being swiped.                             |
 | data-starting-style        | -                                     | Present when the drawer begins animating in.                         |
@@ -311,15 +311,15 @@ Renders a `<div>` element.
 
 **Popup CSS Variables:**
 
-| Variable                     | Type     | Description                                                                                                                                                                    |
-| :--------------------------- | :------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--drawer-frontmost-height`  | `CSS`    | The height of the frontmost open drawer in the current nested drawer stack.                                                                                                    |
-| `--drawer-height`            | `CSS`    | The height of the drawer popup.                                                                                                                                                |
-| `--drawer-snap-point-offset` | `CSS`    | The snap point offset used for translating the drawer.                                                                                                                         |
-| `--drawer-swipe-movement-x`  | `CSS`    | The swipe movement on the X axis.                                                                                                                                              |
-| `--drawer-swipe-movement-y`  | `CSS`    | The swipe movement on the Y axis.                                                                                                                                              |
-| `--drawer-swipe-strength`    | `number` | A multiplier from `0.1` to `1`, lower when a faster swipe dismisses the drawer.&#xA;Multiply the closing transition duration by it so the drawer keeps the speed of the swipe. |
-| `--nested-drawers`           | `number` | The number of nested drawers that are currently open.                                                                                                                          |
+| Variable                     | Type     | Description                                                                  |
+| :--------------------------- | :------- | :--------------------------------------------------------------------------- |
+| `--drawer-frontmost-height`  | `number` | The height of the frontmost open drawer in the current nested drawer stack.  |
+| `--drawer-height`            | `number` | The height of the drawer popup.                                              |
+| `--drawer-snap-point-offset` | `number` | The snap point offset used for translating the drawer.                       |
+| `--drawer-swipe-movement-x`  | `number` | The swipe movement on the X axis.                                            |
+| `--drawer-swipe-movement-y`  | `number` | The swipe movement on the Y axis.                                            |
+| `--drawer-swipe-strength`    | `number` | A scalar (0.1-1) used to scale the swipe release transition duration in CSS. |
+| `--nested-drawers`           | `number` | The number of nested drawers that are currently open.                        |
 
 ### Popup.Props
 
@@ -351,7 +351,7 @@ type DrawerPopupState = {
 ### Content
 
 A container for the drawer contents.
-Dragging the mouse inside it selects text instead of swiping the drawer.
+Dragging inside it with a mouse or pen selects text instead of swiping the drawer. Touch drags still swipe it.
 Renders a `<div>` element.
 
 **Content Props:**
@@ -454,7 +454,7 @@ type DrawerCloseState = {
 ### Viewport
 
 A positioning container for the drawer popup that can be made scrollable.
-Render `<Drawer.Popup>` inside it so users can swipe to dismiss the drawer.
+Swipe gestures only work when `<Drawer.Popup>` is inside it.
 Renders a `<div>` element.
 
 **Viewport Props:**
@@ -477,9 +477,9 @@ Renders a `<div>` element.
 
 **Viewport CSS Variables:**
 
-| Variable                  | Type  | Description                                                                                                                                                                                                                          |
-| :------------------------ | :---- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--drawer-keyboard-inset` | `CSS` | The virtual keyboard inset, measured from the bottom edge of the layout viewport.&#xA;It's set only inside `<Drawer.VirtualKeyboardProvider>` and can be unset, so read it with a fallback:&#xA;`var(--drawer-keyboard-inset, 0px)`. |
+| Variable                  | Type     | Description                                                                                                                                                                                                                      |
+| :------------------------ | :------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--drawer-keyboard-inset` | `number` | The software keyboard inset, measured from the bottom edge of the layout viewport.&#xA;Set only inside `<Drawer.VirtualKeyboardProvider>`, and not at all times, so use it with a fallback: `var(--drawer-keyboard-inset, 0px)`. |
 
 ### Viewport.Props
 
@@ -554,6 +554,7 @@ This method should only be called in an event handler or an effect (not during r
 ### Indent
 
 A wrapper element intended to contain your app's main UI.
+Applies `data-active` when any drawer within the nearest `<Drawer.Provider>` is open.
 Renders a `<div>` element.
 
 **Indent Props:**
@@ -563,13 +564,6 @@ Renders a `<div>` element.
 | className | `string \| ((state: Drawer.Indent.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                      |
 | style     | `React.CSSProperties \| ((state: Drawer.Indent.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
 | render    | `ReactElement \| ((props: HTMLProps, state: Drawer.Indent.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
-
-**Indent Data Attributes:**
-
-| Attribute     | Type | Description                                                             |
-| :------------ | :--- | :---------------------------------------------------------------------- |
-| data-active   | -    | Present when any drawer within the nearest `<Drawer.Provider>` is open. |
-| data-inactive | -    | Present when no drawer within the nearest `<Drawer.Provider>` is open.  |
 
 ### Indent.Props
 
@@ -597,13 +591,6 @@ Renders a `<div>` element.
 | style     | `React.CSSProperties \| ((state: Drawer.IndentBackground.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
 | render    | `ReactElement \| ((props: HTMLProps, state: Drawer.IndentBackground.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
 
-**IndentBackground Data Attributes:**
-
-| Attribute     | Type | Description                                                             |
-| :------------ | :--- | :---------------------------------------------------------------------- |
-| data-active   | -    | Present when any drawer within the nearest `<Drawer.Provider>` is open. |
-| data-inactive | -    | Present when no drawer within the nearest `<Drawer.Provider>` is open.  |
-
 ### IndentBackground.Props
 
 Re-export of [IndentBackground](#indentbackground) props.
@@ -620,14 +607,14 @@ type DrawerIndentBackgroundState = {
 ### SwipeArea
 
 An invisible area that listens for swipe gestures to open the drawer.
-It's hidden from assistive technology.
+Hidden from assistive technology.
 Renders a `<div>` element.
 
 **SwipeArea Props:**
 
 | Prop           | Type                                                                                           | Default | Description                                                                                                                                                                                   |
 | :------------- | :--------------------------------------------------------------------------------------------- | :------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| swipeDirection | `DrawerSwipeDirection`                                                                         | -       | The swipe direction that opens the drawer.&#xA;Defaults to the opposite of the `swipeDirection` prop on `<Drawer.Root>`.                                                                      |
+| swipeDirection | `DrawerSwipeDirection`                                                                         | -       | The swipe direction that opens the drawer: `'up'`, `'down'`, `'left'`, or `'right'`.&#xA;Defaults to the opposite of the `swipeDirection` prop on `<Drawer.Root>`.                            |
 | disabled       | `boolean`                                                                                      | `false` | Whether the swipe area should ignore user interaction.                                                                                                                                        |
 | className      | `string \| ((state: Drawer.SwipeArea.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                      |
 | style          | `React.CSSProperties \| ((state: Drawer.SwipeArea.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
@@ -635,13 +622,13 @@ Renders a `<div>` element.
 
 **SwipeArea Data Attributes:**
 
-| Attribute            | Type                                  | Description                                          |
-| :------------------- | :------------------------------------ | :--------------------------------------------------- |
-| data-open            | -                                     | Present when the drawer is open.                     |
-| data-closed          | -                                     | Present when the drawer is closed.                   |
-| data-disabled        | -                                     | Present when the swipe area is disabled.             |
-| data-swipe-direction | `'up' \| 'down' \| 'left' \| 'right'` | Indicates the swipe direction that opens the drawer. |
-| data-swiping         | -                                     | Present when the drawer is being swiped.             |
+| Attribute            | Type                                  | Description                              |
+| :------------------- | :------------------------------------ | :--------------------------------------- |
+| data-open            | -                                     | Present when the drawer is open.         |
+| data-closed          | -                                     | Present when the drawer is closed.       |
+| data-disabled        | -                                     | Present when the swipe area is disabled. |
+| data-swipe-direction | `'up' \| 'down' \| 'left' \| 'right'` | Indicates the swipe direction.           |
+| data-swiping         | -                                     | Present when the drawer is being swiped. |
 
 ### SwipeArea.Props
 
@@ -664,7 +651,7 @@ type DrawerSwipeAreaState = {
 
 ### VirtualKeyboardProvider
 
-Keeps the focused field of a bottom sheet visible when a virtual keyboard opens.
+Keeps the focused field visible when a software keyboard opens over a bottom sheet with form fields.
 Doesn't render its own HTML element.
 
 **VirtualKeyboardProvider Props:**
@@ -692,7 +679,7 @@ CSS variables of [Backdrop](#backdrop).
 ```typescript
 declare namespace DrawerBackdropCssVariables {
   /**
-   * The swipe progress of the drawer gesture, from `0` to `1`.
+   * The swipe progress of the drawer gesture.
    * @type number
    */
   const swipeProgress: '--drawer-swipe-progress';
@@ -727,32 +714,6 @@ declare namespace DrawerCloseDataAttributes {
 }
 ```
 
-### DrawerIndentBackgroundDataAttributes
-
-Data attributes of [IndentBackground](#indentbackground).
-
-```typescript
-declare namespace DrawerIndentBackgroundDataAttributes {
-  /** Present when any drawer within the nearest `<Drawer.Provider>` is open. */
-  const active: 'data-active';
-  /** Present when no drawer within the nearest `<Drawer.Provider>` is open. */
-  const inactive: 'data-inactive';
-}
-```
-
-### DrawerIndentDataAttributes
-
-Data attributes of [Indent](#indent).
-
-```typescript
-declare namespace DrawerIndentDataAttributes {
-  /** Present when any drawer within the nearest `<Drawer.Provider>` is open. */
-  const active: 'data-active';
-  /** Present when no drawer within the nearest `<Drawer.Provider>` is open. */
-  const inactive: 'data-inactive';
-}
-```
-
 ### DrawerPopupCssVariables
 
 CSS variables of [Popup](#popup).
@@ -766,32 +727,31 @@ declare namespace DrawerPopupCssVariables {
   const nestedDrawers: '--nested-drawers';
   /**
    * The height of the drawer popup.
-   * @type CSS
+   * @type number
    */
   const height: '--drawer-height';
   /**
    * The height of the frontmost open drawer in the current nested drawer stack.
-   * @type CSS
+   * @type number
    */
   const frontmostHeight: '--drawer-frontmost-height';
   /**
    * The swipe movement on the X axis.
-   * @type CSS
+   * @type number
    */
   const swipeMovementX: '--drawer-swipe-movement-x';
   /**
    * The swipe movement on the Y axis.
-   * @type CSS
+   * @type number
    */
   const swipeMovementY: '--drawer-swipe-movement-y';
   /**
    * The snap point offset used for translating the drawer.
-   * @type CSS
+   * @type number
    */
   const snapPointOffset: '--drawer-snap-point-offset';
   /**
-   * A multiplier from `0.1` to `1`, lower when a faster swipe dismisses the drawer.
-   * Multiply the closing transition duration by it so the drawer keeps the speed of the swipe.
+   * A scalar (0.1-1) used to scale the swipe release transition duration in CSS.
    * @type number
    */
   const swipeStrength: '--drawer-swipe-strength';
@@ -821,7 +781,7 @@ declare namespace DrawerPopupDataAttributes {
   /** Present when the drawer is dismissed by swiping. */
   const swipeDismiss: 'data-swipe-dismiss';
   /**
-   * Indicates the swipe direction that dismisses the drawer.
+   * Indicates the swipe direction.
    * @type 'up' | 'down' | 'left' | 'right'
    */
   const swipeDirection: 'data-swipe-direction';
@@ -843,7 +803,7 @@ declare namespace DrawerSwipeAreaDataAttributes {
   /** Present when the swipe area is disabled. */
   const disabled: 'data-disabled';
   /**
-   * Indicates the swipe direction that opens the drawer.
+   * Indicates the swipe direction.
    * @type 'up' | 'down' | 'left' | 'right'
    */
   const swipeDirection: 'data-swipe-direction';
@@ -872,10 +832,9 @@ CSS variables of [Viewport](#viewport).
 ```typescript
 declare namespace DrawerViewportCssVariables {
   /**
-   * The virtual keyboard inset, measured from the bottom edge of the layout viewport.
-   * It's set only inside `<Drawer.VirtualKeyboardProvider>` and can be unset, so read it with a fallback:
-   * `var(--drawer-keyboard-inset, 0px)`.
-   * @type CSS
+   * The software keyboard inset, measured from the bottom edge of the layout viewport.
+   * Set only inside `<Drawer.VirtualKeyboardProvider>`, and not at all times, so use it with a fallback: `var(--drawer-keyboard-inset, 0px)`.
+   * @type number
    */
   const keyboardInset: '--drawer-keyboard-inset';
 }
@@ -951,7 +910,7 @@ type SwipeDirection = 'up' | 'down' | 'left' | 'right';
 - `Drawer.VirtualKeyboardProvider`: `Drawer.VirtualKeyboardProvider`, `Drawer.VirtualKeyboardProvider.State`, `Drawer.VirtualKeyboardProvider.Props`
 - `Drawer.createHandle`
 - `Drawer.Handle`
-- `Default`: `DrawerBackdropCssVariables`, `DrawerBackdropDataAttributes`, `DrawerIndentDataAttributes`, `DrawerIndentBackgroundDataAttributes`, `DrawerPopupCssVariables`, `DrawerPopupDataAttributes`, `DrawerSwipeAreaDataAttributes`, `DrawerViewportCssVariables`, `DrawerViewportDataAttributes`, `DrawerTriggerDataAttributes`, `DrawerCloseDataAttributes`, `DrawerRootState`, `DrawerRootProps`, `DrawerRootActions`, `DrawerRootChangeEventReason`, `DrawerRootChangeEventDetails`, `DrawerRootSnapPointChangeEventReason`, `DrawerRootSnapPointChangeEventDetails`, `DrawerProviderState`, `DrawerProviderProps`, `DrawerIndentState`, `DrawerIndentProps`, `DrawerIndentBackgroundState`, `DrawerIndentBackgroundProps`, `DrawerTriggerProps`, `DrawerTriggerState`, `DrawerPortalState`, `DrawerPortalProps`, `DrawerPopupProps`, `DrawerPopupState`, `DrawerSwipeAreaProps`, `DrawerSwipeAreaState`, `DrawerContentProps`, `DrawerContentState`, `DrawerBackdropProps`, `DrawerBackdropState`, `DrawerViewportState`, `DrawerViewportProps`, `DrawerTitleProps`, `DrawerTitleState`, `DrawerDescriptionProps`, `DrawerDescriptionState`, `DrawerCloseProps`, `DrawerCloseState`, `DrawerVirtualKeyboardProviderState`, `DrawerVirtualKeyboardProviderProps`
+- `Default`: `DrawerBackdropCssVariables`, `DrawerBackdropDataAttributes`, `DrawerPopupCssVariables`, `DrawerPopupDataAttributes`, `DrawerSwipeAreaDataAttributes`, `DrawerViewportCssVariables`, `DrawerViewportDataAttributes`, `DrawerTriggerDataAttributes`, `DrawerCloseDataAttributes`, `DrawerRootState`, `DrawerRootProps`, `DrawerRootActions`, `DrawerRootChangeEventReason`, `DrawerRootChangeEventDetails`, `DrawerRootSnapPointChangeEventReason`, `DrawerRootSnapPointChangeEventDetails`, `DrawerProviderState`, `DrawerProviderProps`, `DrawerIndentState`, `DrawerIndentProps`, `DrawerIndentBackgroundState`, `DrawerIndentBackgroundProps`, `DrawerTriggerProps`, `DrawerTriggerState`, `DrawerPortalState`, `DrawerPortalProps`, `DrawerPopupProps`, `DrawerPopupState`, `DrawerSwipeAreaProps`, `DrawerSwipeAreaState`, `DrawerContentProps`, `DrawerContentState`, `DrawerBackdropProps`, `DrawerBackdropState`, `DrawerViewportState`, `DrawerViewportProps`, `DrawerTitleProps`, `DrawerTitleState`, `DrawerDescriptionProps`, `DrawerDescriptionState`, `DrawerCloseProps`, `DrawerCloseState`, `DrawerVirtualKeyboardProviderState`, `DrawerVirtualKeyboardProviderProps`
 
 ## Canonical Types
 

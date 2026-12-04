@@ -25,12 +25,12 @@ export default function ExampleDrawerSnapPoints() {
           >
             <div className={styles.DragArea}>
               <div className={styles.Handle} />
-              <Drawer.Title className={styles.Title}>Nearby places</Drawer.Title>
+              <Drawer.Title className={styles.Title}>Recent activity</Drawer.Title>
             </div>
             <Drawer.Content className={styles.Scroll}>
               <div className={styles.Content}>
                 <Drawer.Description className={styles.Description}>
-                  Restaurants and shops within walking distance.
+                  Your activity from the past week.
                 </Drawer.Description>
                 <div className={styles.Cards} aria-hidden>
                   {Array.from({ length: 20 }, (_, index) => (
