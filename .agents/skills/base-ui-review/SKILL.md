@@ -323,10 +323,10 @@ Evidence is **ran** (failing test or repro executed on both sides) or **traced**
 and `medium` may trace; `medium` runs when a trace can't settle it (timing,
 effect order, browser behavior). `high` and above run every 🟣 / 🔴 when the
 environment can execute tests; otherwise trace and name the limit in the
-**Checked** line. Run master in a throwaway worktree at `<base ref>` with only
+**Not checked** line. Run master in a throwaway worktree at `<base ref>` with only
 the repro copied in, so it uses master's source and config. Reusing an existing
 checkout's `node_modules` is fine when installing is slow or fails; say so in
-the **Checked** line if the lockfiles differ. In a worktree whose
+the **Not checked** line if the lockfiles differ. In a worktree whose
 `node_modules` is a symlink, never run `pnpm` (its dependency check re-links
 the other checkout's packages into the worktree); call `node_modules/.bin/vitest`
 directly. Never edit, stash, or reset the user's tree.
@@ -441,9 +441,7 @@ toolbar can't move focus while the dialog is open and non-modal. This PR stops
 those keys only inside composite widgets, but a dialog opened from a menu now
 leaks them to the menu behind it. One regression blocks merge.
 
-**Checked:** ran a Menu > Dialog repro in jsdom on base and PR; reverted each
-new guard and both toolbar tests failed; Select and Combobox traced, not run;
-base `47af3741b7`
+**Not checked:** Select and Combobox traced, not run; Chromium not run
 
 ## Regressions (1)
 
@@ -509,9 +507,12 @@ Rules the example doesn't spell out:
 - **Summary:** one to three sentences of user scenario — who hits it, doing
   what, what goes wrong without the PR (for a feature or new component, what
   users can now build) — then one sentence on whether anything blocks. No
-  lists. Every verification detail (suites, test counts, traces, CI flakes,
-  environment limits, the base SHA) goes in the **Checked** line: short
-  semicolon-separated clauses, about 40 words at most.
+  lists and no verification details; evidence lines say what was reproduced.
+- **Not checked:** only when something that bears on a finding or the
+  verdict was traced but not run, or skipped (a browser not run, tests that
+  couldn't execute, differing lockfiles). Short semicolon-separated clauses.
+  Never list passing suites, test counts or SHAs. Omit the line when
+  everything relevant ran.
 - **Evidence line** under each title, by section:
   - Regressions: `` `path:line` · Reproduced | Traced on base and PR · Realism n/5 ``
   - Bugs: `` `path:line` · Claimed fix incomplete, reproduced on base and PR · Realism n/5 ``,
@@ -542,8 +543,9 @@ regression test for a Regressions or Bugs finding goes in that finding's
 ### No findings
 
 If nothing survives verification, print `# PR review`, the summary, the
-**Checked** line, `No findings.` plus at most one sentence of residual risk,
-`## Verdict` with **Approve** and its **Worth it** line, and the footer. When
+**Not checked** line if any, `No findings.` plus at most one sentence of
+residual risk, `## Verdict` with **Approve** and its **Worth it** line, and the
+footer. When
 only `Also found` has entries, print it in place of `No findings.`; the verdict
 stays **Approve**.
 
@@ -552,8 +554,8 @@ stays **Approve**.
 Treat the output format as a hard contract. Before sending, compare the review
 with the example: section order and counts; each finding printed once with its
 evidence line; no 🟣 / 🔴 above its realism or master cap; a summary of at most
-four sentences followed by **Checked**; a `## Verdict` with a **Worth it** line
-naming value and cost; the footer. If anything is off, rewrite it.
+four sentences, then **Not checked** only if something was skipped; a
+`## Verdict` with a **Worth it** line naming value and cost; the footer. If anything is off, rewrite it.
 
 ## Posting and fixing
 
