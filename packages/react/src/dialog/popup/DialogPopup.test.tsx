@@ -764,5 +764,47 @@ describe('<Dialog.Popup />', () => {
       expect(insideButton).toHaveFocus();
       expect(screen.getByRole('button', { name: 'Last' })).not.toHaveFocus();
     });
+
+    it('does not close a submenu that renders the popup when ArrowLeft is pressed inside it', async () => {
+      const { user } = await render(
+        <Menu.Root open>
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup>
+                <Menu.SubmenuRoot defaultOpen>
+                  <Menu.SubmenuTrigger>More</Menu.SubmenuTrigger>
+                  <Menu.Portal>
+                    <Menu.Positioner>
+                      <Menu.Popup>
+                        <Menu.Item>Item</Menu.Item>
+                        <Dialog.Root open modal={false}>
+                          <Dialog.Portal>
+                            <Dialog.Popup>
+                              <textarea aria-label="Editor" />
+                            </Dialog.Popup>
+                          </Dialog.Portal>
+                        </Dialog.Root>
+                      </Menu.Popup>
+                    </Menu.Positioner>
+                  </Menu.Portal>
+                </Menu.SubmenuRoot>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>,
+      );
+
+      const editor = screen.getByRole('textbox', { name: 'Editor' });
+      await act(async () => {
+        editor.focus();
+      });
+      expect(editor).toHaveFocus();
+
+      await user.keyboard('[ArrowLeft]');
+      await flushMicrotasks();
+
+      expect(screen.getByRole('menuitem', { name: 'Item' })).toBeInTheDocument();
+      expect(editor).toHaveFocus();
+    });
   });
 });

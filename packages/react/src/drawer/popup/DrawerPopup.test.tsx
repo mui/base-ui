@@ -3,6 +3,7 @@ import * as React from 'react';
 import { AlertDialog } from '@base-ui/react/alert-dialog';
 import { Dialog } from '@base-ui/react/dialog';
 import { Drawer } from '@base-ui/react/drawer';
+import { Menu } from '@base-ui/react/menu';
 import { Toolbar } from '@base-ui/react/toolbar';
 import { SafeReact } from '@base-ui/utils/safeReact';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
@@ -1033,6 +1034,50 @@ describe('<Drawer.Popup />', () => {
 
       expect(insideButton).toHaveFocus();
       expect(screen.getByRole('button', { name: 'Last' })).not.toHaveFocus();
+    });
+
+    it('does not close a submenu that renders the popup when ArrowLeft is pressed inside it', async () => {
+      const { user } = await render(
+        <Menu.Root open>
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup>
+                <Menu.SubmenuRoot defaultOpen>
+                  <Menu.SubmenuTrigger>More</Menu.SubmenuTrigger>
+                  <Menu.Portal>
+                    <Menu.Positioner>
+                      <Menu.Popup>
+                        <Menu.Item>Item</Menu.Item>
+                        <Drawer.Root open modal={false}>
+                          <Drawer.Portal>
+                            <Drawer.Viewport>
+                              <Drawer.Popup>
+                                <textarea aria-label="Editor" />
+                              </Drawer.Popup>
+                            </Drawer.Viewport>
+                          </Drawer.Portal>
+                        </Drawer.Root>
+                      </Menu.Popup>
+                    </Menu.Positioner>
+                  </Menu.Portal>
+                </Menu.SubmenuRoot>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>,
+      );
+
+      const editor = screen.getByRole('textbox', { name: 'Editor' });
+      await act(async () => {
+        editor.focus();
+      });
+      expect(editor).toHaveFocus();
+
+      await user.keyboard('[ArrowLeft]');
+      await flushMicrotasks();
+
+      expect(screen.getByRole('menuitem', { name: 'Item' })).toBeInTheDocument();
+      expect(editor).toHaveFocus();
     });
   });
 });
