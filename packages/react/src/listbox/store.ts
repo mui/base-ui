@@ -186,7 +186,8 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
     const disabledItems = this.context.disabledItemsRef.current;
     const count = items ? items.size : this.context.valuesRef.current.length;
     for (let index = 0; index < count; index += 1) {
-      if (!(items ? items.isDisabled(index) : disabledItems[index])) {
+      // A position without a rendered item isn't one that can hold the tab stop.
+      if (items ? !items.isDisabled(index) : disabledItems[index] === false) {
         return index;
       }
     }

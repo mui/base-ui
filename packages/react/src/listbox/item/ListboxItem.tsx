@@ -101,6 +101,7 @@ export const ListboxItem = React.memo(
     const itemRef = React.useRef<HTMLDivElement | null>(null);
     // With `items`, the root already knows every value and disabled state.
     useIsoLayoutEffect(() => {
+      const disabledChanged = metadata.disabled !== ownDisabled;
       metadata.value = itemValue;
       metadata.disabled = ownDisabled;
 
@@ -115,13 +116,8 @@ export const ListboxItem = React.memo(
 
       // A selected item holds the tab stop, which was placed before this position was known when
       // the item mounted out of order. Without a selection, the first item that isn't disabled
-      // holds it, which changes with the disabled state of that item and of those before it.
-      const tabStopIndex = store.state.activeIndex ?? 0;
-      if (
-        store.select('isSelected', itemValue) ||
-        index <= tabStopIndex ||
-        disabledItems[tabStopIndex]
-      ) {
+      // holds it, so it moves when an item's disabled state changes.
+      if (store.select('isSelected', itemValue) || disabledChanged) {
         store.syncTabStop();
       }
 
