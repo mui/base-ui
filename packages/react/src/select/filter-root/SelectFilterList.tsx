@@ -20,7 +20,7 @@ import { styleDisableScrollbar } from '../../utils/styles';
 import { dispatchClickWithModifiers } from '../../utils/dispatchClickWithModifiers';
 import type { HTMLProps } from '../../internals/types';
 import { useSelectRootContext } from '../root/SelectRootContext';
-import type { SelectListProps } from '../list/SelectList';
+import type { SelectListProps, SelectListState } from '../list/SelectList';
 import { useSelectFilterKeyDown } from './useSelectFilterKeyDown';
 
 /**
@@ -157,6 +157,8 @@ export const SelectFilterList = React.forwardRef(function SelectFilterList(
 
   const ref = useMergedRefs(forwardedRef, setListElement);
 
+  const state: SelectListState = { readOnly };
+
   return (
     <FilterDropdownList
       // The list's id is resolved with the rendered element's, which the input's
@@ -164,6 +166,7 @@ export const SelectFilterList = React.forwardRef(function SelectFilterList(
       id={id === undefined ? undefined : `${id}-list`}
       {...componentProps}
       internalProps={internalProps}
+      state={state}
       ref={ref}
     />
   );

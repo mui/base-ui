@@ -396,6 +396,12 @@ Renders a `<div>` element.
 | style     | `React.CSSProperties \| ((state: Select.List.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
 | render    | `ReactElement \| ((props: HTMLProps, state: Select.List.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
 
+**List Data Attributes:**
+
+| Attribute     | Type | Description                          |
+| :------------ | :--- | :----------------------------------- |
+| data-readonly | -    | Present when the select is readonly. |
+
 ### List.Props
 
 Re-export of [List](#list) props.
@@ -403,7 +409,10 @@ Re-export of [List](#list) props.
 ### List.State
 
 ```typescript
-type SelectListState = {};
+type SelectListState = {
+  /** Whether the user should be unable to choose a different option from the select popup. */
+  readOnly: boolean;
+};
 ```
 
 ### Portal
@@ -589,6 +598,7 @@ Renders a `<div>` element.
 | :------------------ | :----------------------------------------------------------------------------------- | :-------------------------------------------------------------------- |
 | data-open           | -                                                                                    | Present when the select is open.                                      |
 | data-closed         | -                                                                                    | Present when the select is closed.                                    |
+| data-readonly       | -                                                                                    | Present when the select is readonly.                                  |
 | data-align          | `'start' \| 'center' \| 'end'`                                                       | Indicates how the popup is aligned relative to specified side.        |
 | data-instant        | `'click' \| 'dismiss'`                                                               | Present if animations should be instant.                              |
 | data-side           | `'none' \| 'top' \| 'bottom' \| 'left' \| 'right' \| 'inline-end' \| 'inline-start'` | Indicates which side the popup is positioned relative to the trigger. |
@@ -613,6 +623,8 @@ type SelectPopupState = {
   transitionStatus: TransitionStatus;
   /** Whether transitions should be skipped. */
   instant: 'click' | 'dismiss' | undefined;
+  /** Whether the user should be unable to choose a different option from the select popup. */
+  readOnly: boolean;
 };
 ```
 
@@ -683,6 +695,7 @@ Renders a `<div>` element.
 | data-selected    | -    | Present when the select item is selected.    |
 | data-highlighted | -    | Present when the select item is highlighted. |
 | data-disabled    | -    | Present when the select item is disabled.    |
+| data-readonly    | -    | Present when the select is readonly.         |
 
 ### Item.Props
 
@@ -694,6 +707,8 @@ Re-export of [Item](#item) props.
 type SelectItemState = {
   /** Whether the item should ignore user interaction. */
   disabled: boolean;
+  /** Whether the user should be unable to choose a different option from the select popup. */
+  readOnly: boolean;
   /** Whether the item is selected. */
   selected: boolean;
   /** Whether the item is highlighted. */
@@ -1166,6 +1181,8 @@ declare namespace SelectItemDataAttributes {
   const highlighted: 'data-highlighted';
   /** Present when the select item is disabled. */
   const disabled: 'data-disabled';
+  /** Present when the select is readonly. */
+  const readonly: 'data-readonly';
 }
 ```
 
@@ -1179,6 +1196,17 @@ declare namespace SelectItemIndicatorDataAttributes {
   const startingStyle: 'data-starting-style';
   /** Present when the indicator is animating out. */
   const endingStyle: 'data-ending-style';
+}
+```
+
+### SelectListDataAttributes
+
+Data attributes of [List](#list).
+
+```typescript
+declare namespace SelectListDataAttributes {
+  /** Present when the select is readonly. */
+  const readonly: 'data-readonly';
 }
 ```
 
@@ -1211,6 +1239,8 @@ declare namespace SelectPopupDataAttributes {
    * @type 'click' | 'dismiss'
    */
   const instant: 'data-instant';
+  /** Present when the select is readonly. */
+  const readonly: 'data-readonly';
 }
 ```
 
@@ -1454,7 +1484,7 @@ type Orientation = 'horizontal' | 'vertical';
 - `Select.Clear`: `Select.Clear`, `Select.Clear.State`, `Select.Clear.Props`
 - `Select.Empty`: `Select.Empty`, `Select.Empty.State`, `Select.Empty.Props`
 - `Select.useFilter`
-- `Default`: `SelectFilter`, `SelectFilterOptions`, `SelectTriggerDataAttributes`, `SelectValueDataAttributes`, `SelectIconDataAttributes`, `SelectBackdropDataAttributes`, `SelectPositionerCssVariables`, `SelectPositionerDataAttributes`, `SelectPopupDataAttributes`, `SelectItemDataAttributes`, `SelectItemIndicatorDataAttributes`, `SelectArrowDataAttributes`, `SelectScrollDownArrowDataAttributes`, `SelectScrollUpArrowDataAttributes`, `SelectInputDataAttributes`, `SelectClearDataAttributes`, `SelectSeparatorDataAttributes`, `SelectRootProps`, `SelectRootState`, `SelectRootActions`, `SelectRootChangeEventReason`, `SelectRootOpenChangeEventDetails`, `SelectRootChangeEventDetails`, `SelectRootHighlightEventReason`, `SelectRootHighlightEventDetails`, `SelectLabelState`, `SelectLabelProps`, `SelectTriggerState`, `SelectTriggerProps`, `SelectValueState`, `SelectValueProps`, `SelectIconState`, `SelectIconProps`, `SelectPortalState`, `SelectPortalProps`, `SelectBackdropState`, `SelectBackdropProps`, `SelectPositionerState`, `SelectPositionerProps`, `SelectPopupProps`, `SelectPopupState`, `SelectListProps`, `SelectListState`, `SelectItemState`, `SelectItemProps`, `SelectItemIndicatorState`, `SelectItemIndicatorProps`, `SelectItemTextState`, `SelectItemTextProps`, `SelectArrowState`, `SelectArrowProps`, `SelectScrollDownArrowState`, `SelectScrollDownArrowProps`, `SelectScrollUpArrowState`, `SelectScrollUpArrowProps`, `SelectGroupState`, `SelectGroupProps`, `SelectGroupLabelState`, `SelectGroupLabelProps`, `SelectSeparatorProps`, `SelectSeparatorState`, `SelectFilterProviderState`, `SelectFilterProviderProps`, `SelectFilterProviderChangeEventReason`, `SelectFilterProviderChangeEventDetails`, `SelectInputState`, `SelectInputProps`, `SelectClearState`, `SelectClearProps`, `SelectEmptyState`, `SelectEmptyProps`
+- `Default`: `SelectFilter`, `SelectFilterOptions`, `SelectTriggerDataAttributes`, `SelectValueDataAttributes`, `SelectIconDataAttributes`, `SelectBackdropDataAttributes`, `SelectPositionerCssVariables`, `SelectPositionerDataAttributes`, `SelectPopupDataAttributes`, `SelectListDataAttributes`, `SelectItemDataAttributes`, `SelectItemIndicatorDataAttributes`, `SelectArrowDataAttributes`, `SelectScrollDownArrowDataAttributes`, `SelectScrollUpArrowDataAttributes`, `SelectInputDataAttributes`, `SelectClearDataAttributes`, `SelectSeparatorDataAttributes`, `SelectRootProps`, `SelectRootState`, `SelectRootActions`, `SelectRootChangeEventReason`, `SelectRootOpenChangeEventDetails`, `SelectRootChangeEventDetails`, `SelectRootHighlightEventReason`, `SelectRootHighlightEventDetails`, `SelectLabelState`, `SelectLabelProps`, `SelectTriggerState`, `SelectTriggerProps`, `SelectValueState`, `SelectValueProps`, `SelectIconState`, `SelectIconProps`, `SelectPortalState`, `SelectPortalProps`, `SelectBackdropState`, `SelectBackdropProps`, `SelectPositionerState`, `SelectPositionerProps`, `SelectPopupProps`, `SelectPopupState`, `SelectListProps`, `SelectListState`, `SelectItemState`, `SelectItemProps`, `SelectItemIndicatorState`, `SelectItemIndicatorProps`, `SelectItemTextState`, `SelectItemTextProps`, `SelectArrowState`, `SelectArrowProps`, `SelectScrollDownArrowState`, `SelectScrollDownArrowProps`, `SelectScrollUpArrowState`, `SelectScrollUpArrowProps`, `SelectGroupState`, `SelectGroupProps`, `SelectGroupLabelState`, `SelectGroupLabelProps`, `SelectSeparatorProps`, `SelectSeparatorState`, `SelectFilterProviderState`, `SelectFilterProviderProps`, `SelectFilterProviderChangeEventReason`, `SelectFilterProviderChangeEventDetails`, `SelectInputState`, `SelectInputProps`, `SelectClearState`, `SelectClearProps`, `SelectEmptyState`, `SelectEmptyProps`
 
 ## Canonical Types
 

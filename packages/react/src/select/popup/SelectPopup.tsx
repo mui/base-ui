@@ -178,6 +178,7 @@ export const SelectPopupPlain = React.forwardRef(function SelectPopup(
 
   const state: SelectPopupState = {
     open,
+    readOnly,
     transitionStatus,
     side,
     align,
@@ -536,6 +537,10 @@ export interface SelectPopupState {
    * Whether transitions should be skipped.
    */
   instant: 'click' | 'dismiss' | undefined;
+  /**
+   * Whether the user should be unable to choose a different option from the select popup.
+   */
+  readOnly: boolean;
 }
 
 export namespace SelectPopup {

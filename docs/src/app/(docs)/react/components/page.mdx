@@ -208,9 +208,10 @@ An input that suggests options as you type.
     - Props: className, render, style
   - Autocomplete - Clear
     - Props: className, disabled, keepMounted, nativeButton, render, style
-    - Data Attributes: data-disabled, data-ending-style, data-popup-open, data-starting-style, data-visible
+    - Data Attributes: data-disabled, data-ending-style, data-popup-open, data-readonly, data-starting-style, data-visible
   - Autocomplete - List
     - Props: children, className, render, style
+    - Data Attributes: data-empty, data-readonly
   - Autocomplete - Portal
     - Props: className, container, keepMounted, render, style
   - Autocomplete - Backdrop
@@ -222,13 +223,13 @@ An input that suggests options as you type.
     - CSS Variables: --anchor-height, --anchor-width, --available-height, --available-width, --transform-origin
   - Autocomplete - Popup
     - Props: className, finalFocus, initialFocus, render, style
-    - Data Attributes: data-align, data-anchor-hidden, data-closed, data-empty, data-ending-style, data-instant, data-open, data-side, data-starting-style
+    - Data Attributes: data-align, data-anchor-hidden, data-closed, data-empty, data-ending-style, data-instant, data-open, data-readonly, data-side, data-starting-style
   - Autocomplete - Arrow
     - Props: className, render, style
     - Data Attributes: data-align, data-closed, data-open, data-side, data-uncentered
   - Autocomplete - Item
     - Props: children, className, disabled, index, nativeButton, onClick, render, style, value
-    - Data Attributes: data-disabled, data-highlighted
+    - Data Attributes: data-disabled, data-highlighted, data-readonly
   - Autocomplete - Group
     - Props: className, items, render, style
   - Autocomplete - GroupLabel
@@ -476,9 +477,10 @@ An input combined with a list of predefined items to select.
     - Props: className, render, style
   - Combobox - Clear
     - Props: className, disabled, keepMounted, nativeButton, render, style
-    - Data Attributes: data-disabled, data-ending-style, data-popup-open, data-starting-style, data-visible
+    - Data Attributes: data-disabled, data-ending-style, data-popup-open, data-readonly, data-starting-style, data-visible
   - Combobox - List
     - Props: children, className, render, style
+    - Data Attributes: data-empty, data-readonly
   - Combobox - Portal
     - Props: className, container, keepMounted, render, style
   - Combobox - Backdrop
@@ -490,13 +492,13 @@ An input combined with a list of predefined items to select.
     - CSS Variables: --anchor-height, --anchor-width, --available-height, --available-width, --transform-origin
   - Combobox - Popup
     - Props: className, finalFocus, initialFocus, render, style
-    - Data Attributes: data-align, data-anchor-hidden, data-closed, data-empty, data-ending-style, data-instant, data-open, data-side, data-starting-style
+    - Data Attributes: data-align, data-anchor-hidden, data-closed, data-empty, data-ending-style, data-instant, data-open, data-readonly, data-side, data-starting-style
   - Combobox - Arrow
     - Props: className, render, style
     - Data Attributes: data-align, data-closed, data-open, data-side, data-uncentered
   - Combobox - Item
     - Props: children, className, disabled, index, nativeButton, onClick, render, style, value
-    - Data Attributes: data-disabled, data-highlighted, data-selected
+    - Data Attributes: data-disabled, data-highlighted, data-readonly, data-selected
   - Combobox - Group
     - Props: className, items, render, style
   - Combobox - GroupLabel
@@ -518,8 +520,10 @@ An input combined with a list of predefined items to select.
     - Props: className, render, style
   - Combobox - Chip
     - Props: className, render, style
+    - Data Attributes: data-disabled, data-readonly
   - Combobox - ChipRemove
     - Props: className, nativeButton, render, style
+    - Data Attributes: data-disabled, data-readonly
   - Combobox - ItemIndicator
     - Props: children, className, keepMounted, render, style
     - Data Attributes: data-ending-style, data-starting-style
@@ -1513,7 +1517,7 @@ Provides shared state to a series of radio buttons.
     - Data Attributes: data-checked, data-dirty, data-disabled, data-ending-style, data-filled, data-focused, data-invalid, data-readonly, data-required, data-starting-style, data-touched, data-unchecked, data-valid
   - RadioGroup
     - Props: className, defaultValue, disabled, form, inputRef, name, onValueChange, readOnly, render, required, style, value
-    - Data Attributes: data-disabled
+    - Data Attributes: data-disabled, data-readonly
 - Types: Radio.Indicator.Props, Radio.Indicator.State, Radio.Root.Props, Radio.Root.State, RadioGroup.ChangeEventDetails, RadioGroup.ChangeEventReason, RadioGroup.Props, RadioGroup.State, RadioGroupDataAttributes
 
 </details>
@@ -1641,6 +1645,7 @@ A common form component for choosing a predefined value in a dropdown menu.
     - Data Attributes: data-disabled
   - Select - List
     - Props: className, render, style
+    - Data Attributes: data-readonly
   - Select - Portal
     - Props: className, container, render, style
   - Select - Backdrop
@@ -1652,13 +1657,13 @@ A common form component for choosing a predefined value in a dropdown menu.
     - CSS Variables: --anchor-height, --anchor-width, --available-height, --available-width, --transform-origin
   - Select - Popup
     - Props: children, className, finalFocus, render, style
-    - Data Attributes: data-align, data-closed, data-ending-style, data-instant, data-open, data-side, data-starting-style
+    - Data Attributes: data-align, data-closed, data-ending-style, data-instant, data-open, data-readonly, data-side, data-starting-style
   - Select - Arrow
     - Props: className, render, style
     - Data Attributes: data-align, data-closed, data-open, data-side, data-uncentered
   - Select - Item
     - Props: children, className, disabled, label, nativeButton, render, style, value
-    - Data Attributes: data-disabled, data-highlighted, data-selected
+    - Data Attributes: data-disabled, data-highlighted, data-readonly, data-selected
   - Select - Group
     - Props: className, render, style
   - Select - GroupLabel

@@ -31,3 +31,7 @@ export const align = CommonPopupDataAttributes.align;
  * @type {'click' | 'dismiss'}
  */
 export const instant = 'data-instant';
+/**
+ * Present when the select is readonly.
+ */
+export const readonly = 'data-readonly';
