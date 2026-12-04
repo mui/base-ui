@@ -1,5 +1,7 @@
 # Demos and snippets
 
+"What a demo shows" applies to every demo on a page you rework: a reader copies a wrong pattern whether it's new or old. "Code style" and "Styling" apply to the demo code you write or change. Don't rewrite existing demos only to match them.
+
 ## What a demo shows
 
 - **One concept.** A demo uses only the feature its section is about, and makes that feature's effect visible compared with the default. Split a demo that teaches two things.
@@ -11,7 +13,7 @@
 - **Production-correct code.**
   - Label every control. Dialogs, drawers and popovers get a visible close control, not just <kbd>Esc</kbd>. Other popups follow their hero demo: a tooltip holds no controls, and a menu closes when an item is chosen.
   - Mark decorative icons `aria-hidden`. Don't name an element that assistive technology can't reach, and only label an element while it has the role the label describes.
-  - Pass translatable strings (`aria-label`, status text) from the demo. Base UI doesn't ship strings.
+  - Pass the strings users read or hear (`aria-label`, status text) from the demo, so readers see where to translate them.
   - No hard-coded `id`s; use `React.useId()`.
   - Don't call components as functions; render a component instead. Keep object and array props stable by hoisting or memoizing them.
   - Use the dedicated Base UI part (`Autocomplete.InputGroup`, `Select.Label`) rather than a plain element.

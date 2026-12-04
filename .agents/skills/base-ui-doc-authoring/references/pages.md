@@ -72,7 +72,7 @@ Every section except Anatomy and API reference is optional. Add the preview note
 
 - **h1**: the component name in Title Case with spaces, as in the components index: `# Alert Dialog`, `# OTP Field`. Utils pages use the code name: `# mergeProps`. One h1 per page.
 - **Subtitle**: one noun phrase saying what the component is, starting with "A" or "An" and ending with a period: `A two-state button that can be on or off.` Around 60 characters. It's the description on the page, in the docs search and in the section index, so make it specific.
-- **Meta**: `A high-quality, unstyled React <name> component that <does X>.` Under 170 characters, which the build enforces.
+- **Meta**: on a new page, `A high-quality, unstyled React <name> component that <does X>.` Under 170 characters, which the build enforces. On an existing page, keep it (see "Not settled yet" in SKILL.md).
 - **`export const metadata`** is the last thing in the file. It holds `keywords`, which only feed the docs search. See "Not settled yet" in SKILL.md for keyword and Meta guidelines.
 
 ## Hero demo
@@ -98,7 +98,7 @@ Every section except Anatomy and API reference is optional. Add the preview note
   - **Form controls must have an accessible name**: Prefer `<Select.Label>`, or provide an `aria-label` on `<Select.Trigger>` when no visible label is rendered. See [Labeling a select](#labeling-a-select) and the [forms guide](/react/handbook/forms).
   ```
 
-- Popups with closing animations reuse this bullet word for word:
+- Whether a popup page has a "Closing animations" bullet follows its closest sibling: Select, Combobox and Autocomplete have it, while Dialog, Popover and Menu don't. When you add it, use these words:
 
   ```mdx
   - **Closing animations**: The popup stays rendered until its closing animation finishes. See [JavaScript animations](/react/handbook/animation#javascript-animations) for animating it with Motion and for manual control.
@@ -110,11 +110,11 @@ Every section except Anatomy and API reference is optional. Add the preview note
 
 - Intro: "Import the component and assemble its parts:", or "Import the component and use it as a single part:" for single-part components.
 - One ` ```jsx title="Anatomy" ` block: the import, a blank line, then the part tree from the outermost part inward, ending with `;`.
-- Include every exported part, providers too. Parts are empty and self-closing where they can be. Show groups nested the way they're used.
+- Include every exported part, and the providers the component requires. Optional providers that wrap the tree (`<Drawer.VirtualKeyboardProvider>`) and app-level providers with their parts (`<Drawer.Provider>`, `<Drawer.Indent>`, `<Drawer.IndentBackground>`) stay out: the example for their feature shows them. Parts are empty and self-closing where they can be. Show groups nested the way they're used.
 - No props, no render functions, no native elements or labels. Demos show those.
 - When a provider changes the tree, a second block such as "Anatomy with controls" can follow, with one sentence before it.
 - Where to render a provider the component needs, such as `<Toast.Provider>` near the root of the app, goes in one sentence after the block.
-- There's no `## General usage` section. Move its content to where it belongs: setup after the anatomy block, keys to Keyboard interactions, the rest to the concept or example it affects.
+- New and reworked pages have no `## General usage` section. When reworking a page that has one, move its content to where it belongs: setup after the anatomy block, keys to Keyboard interactions, the rest to the concept or example it affects.
 
 ## Concept sections
 
@@ -139,7 +139,7 @@ A concept that every example relies on gets its own h2 between Anatomy and Examp
 
 ## Keyboard interactions
 
-Every component with keyboard behavior gets this section, in the Listbox page's format. When you edit a page that doesn't have it yet, add it.
+Every component with keyboard behavior gets this section, in the format below. The format is complete on its own, so don't wait for the Listbox page (#5115) to merge. New pages have it. When you rework a page that doesn't have it yet, add it, covering every key the component handles. When you add content to such a page, describe the new keys where the page describes keys today.
 
 - `## Keyboard interactions` after Examples, before API reference.
 - Group keys by mode with a short lead line ending in a colon: "In every selection mode:", "With `multiple="opt-in"`, the selection follows focus:", "In `<Tree.Input>`:". A sub-case of the whole component, such as items with controls, can be an h3.
