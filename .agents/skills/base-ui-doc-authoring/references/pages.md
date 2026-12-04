@@ -141,7 +141,7 @@ Every component with keyboard behavior gets this section, in the format below. T
 ## API reference
 
 - `## API reference`, then the types import on the next line.
-- Multi-part components: one `### Part` with `<TypesX.Part />` per part, in anatomy order. Single-part components: `<TypesX />` with no h3.
+- Multi-part components: one `### Part` with `<TypesX.Part />` per part, in anatomy order. Parts the anatomy doesn't show keep their current place. Single-part components: `<TypesX />` with no h3.
 - No prose per part. The JSDoc renders.
 - Hooks, functions and `createHandle` each get an h2 after the API reference, never an h3: the markdown export drops every h3 between the types import and the next h2. A hook or function h2 can open with one sentence, then `<TypesX.useFilter hideDescription />` so the JSDoc isn't repeated.
 - `createHandle` pattern: `## createHandle`, `<TypesX.createHandle />`, `[//]: # '@exclude-table-of-contents'`, `### Handle`, `<TypesX.Handle />`.
