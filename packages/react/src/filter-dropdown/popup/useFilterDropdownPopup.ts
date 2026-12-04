@@ -5,6 +5,7 @@ import { ownerDocument } from '@base-ui/utils/owner';
 import { warn } from '@base-ui/utils/warn';
 import { activeElement, contains, getTarget } from '@base-ui/utils/shadowDom';
 import { isTypeableElement } from '../../utils/popups/element';
+import { getNavigationKey } from '../../utils/popups/event';
 import { useFilterDropdownRootContext } from '../root/FilterDropdownRootContext';
 import { refocusOwner, isRefocusingOwner } from '../utils/refocusOwner';
 import type { Orientation } from '../../internals/types';
@@ -153,7 +154,9 @@ export function useFilterDropdownPopup(
         return;
       }
 
-      if (isCrossOrientationCloseKey(event.key, orientation, direction === 'rtl', false)) {
+      if (
+        isCrossOrientationCloseKey(getNavigationKey(event), orientation, direction === 'rtl', false)
+      ) {
         focusOwnerRef.current?.focus({ preventScroll: true });
         // Nested popups bubble through this React tree, so keep the key from the parent.
         event.stopPropagation();

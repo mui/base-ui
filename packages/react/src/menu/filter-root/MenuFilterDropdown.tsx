@@ -4,7 +4,7 @@ import { useControlled } from '@base-ui/utils/useControlled';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
 import { useMenubarContext } from '../../menubar/MenubarContext';
-import { isVirtualPointerEvent } from '../../utils/popups/event';
+import { getNavigationKey, isVirtualPointerEvent } from '../../utils/popups/event';
 import { FilterDropdownRoot } from '../../filter-dropdown/root/FilterDropdownRoot';
 import { useKeyboardOpenReset } from '../../filter-dropdown/root/useKeyboardOpenReset';
 import { useFilterDropdownCloseQuery } from '../../filter-dropdown/root/useFilterDropdownCloseQuery';
@@ -131,7 +131,8 @@ function useFilterTriggerProps(hasValue: boolean) {
           return;
         }
 
-        if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+        const key = getNavigationKey(event);
+        if (key === 'ArrowUp' || key === 'ArrowDown') {
           focusOwner.focus({ preventScroll: true });
           handleInputKeyDown(event);
           event.preventDefault();
