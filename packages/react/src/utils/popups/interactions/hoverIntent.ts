@@ -384,8 +384,15 @@ class HoverIntent {
       }
 
       const latestOpen = store.select('open');
+      // The popup may have opened on this trigger while the rest delay was pending,
+      // so the trigger must be checked again instead of reusing the value from scheduling time.
+      const latestIsOverInactive = this.isOverInactiveTrigger(
+        store.select('anchorElement'),
+        trigger,
+        event.target,
+      );
 
-      if (!this.blockMouseMove && (!latestOpen || isOverInactive) && options.shouldOpen()) {
+      if (!this.blockMouseMove && (!latestOpen || latestIsOverInactive) && options.shouldOpen()) {
         store.setOpen(true, createChangeEventDetails(REASONS.triggerHover, nativeEvent, trigger));
       }
     };
