@@ -12,10 +12,6 @@ const NON_ASCII_DIGIT_RE = /[٠-٩۰-۹０-９]/;
 export const PERCENTAGES = ['%', '٪', '％', '﹪'];
 export const PERMILLE = ['‰', '؉'];
 
-// Fullwidth punctuation common in CJK inputs
-export const FULLWIDTH_DECIMAL = '．'; // U+FF0E
-export const FULLWIDTH_GROUP = '，'; // U+FF0C
-
 export const PERCENT_RE = /[%٪％﹪]/;
 export const PERMILLE_RE = /[‰؉]/;
 
@@ -31,14 +27,8 @@ export function isNumeralChar(char: string) {
   return ANY_NUMERAL_DETECT_RE.test(char);
 }
 
-export const BASE_NON_NUMERIC_SYMBOLS = [
-  '.',
-  ',',
-  FULLWIDTH_DECIMAL,
-  FULLWIDTH_GROUP,
-  '٫',
-  '٬',
-] as const;
+// Includes the fullwidth decimal (U+FF0E) and group (U+FF0C) punctuation common in CJK inputs
+export const BASE_NON_NUMERIC_SYMBOLS = ['.', ',', '．', '，', '٫', '٬'] as const;
 export const SPACE_SEPARATOR_RE = /\p{Zs}/u;
 // Format/bidi control characters (e.g. the LRM/ALM marks RTL locales insert around exponent and
 // currency signs). `parseNumber` strips these, so input validation must treat them as ignorable
@@ -80,14 +70,6 @@ function formatPartsOf(
 }
 
 /**
- * Returns the `Intl.NumberFormat` parts of representative numbers, which surface every
- * non-numeric symbol a given locale/format renders.
- */
-export function getFormatParts(locale?: Intl.LocalesArgument, options?: Intl.NumberFormatOptions) {
-  return formatPartsOf(SAMPLE_FORMAT_NUMBERS, locale, options);
-}
-
-/**
  * Returns the parts of the representative numbers and of every plural form, so each currency and
  * unit label the format can render is included.
  */
@@ -102,7 +84,8 @@ export function getNumberLocaleDetails(
   locale?: Intl.LocalesArgument,
   options?: Intl.NumberFormatOptions,
 ) {
-  const parts = getFormatParts(locale, options);
+  // The representative numbers surface every non-numeric symbol the locale/format renders.
+  const parts = formatPartsOf(SAMPLE_FORMAT_NUMBERS, locale, options);
   const result: Partial<Record<Intl.NumberFormatPartTypes, string | undefined>> = {};
 
   parts.forEach((part) => {
@@ -260,9 +243,5 @@ export function parseNumber(
     num = shiftDecimal(num, -2);
   }
 
-  if (!Number.isFinite(num)) {
-    return null;
-  }
-
-  return num;
+  return Number.isFinite(num) ? num : null;
 }

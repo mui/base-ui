@@ -18,6 +18,10 @@ export interface IncrementValueParameters {
   event?: Event | React.SyntheticEvent | undefined;
   reason: DirectionalChangeReason;
   currentValue?: number | null | undefined;
+  /**
+   * The unsigned amount to step by. Defaults to the step for the event's modifier keys.
+   */
+  amount?: number | undefined;
 }
 
 export interface EventWithOptionalKeyState {
