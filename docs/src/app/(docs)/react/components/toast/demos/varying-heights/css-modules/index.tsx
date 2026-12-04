@@ -54,6 +54,6 @@ function ToastList() {
 const TEXTS = [
   'Short message.',
   'A bit longer message that spans two lines.',
-  'This is a longer description that takes more vertical space than the short messages.',
-  'An even longer description that spans multiple lines, making this the tallest toast in the stack.',
+  'This is a longer description that intentionally takes more vertical space to demonstrate stacking with varying heights.',
+  'An even longer description that spans several lines, so this toast takes up even more vertical space than the others.',
 ];

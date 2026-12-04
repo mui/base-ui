@@ -1,6 +1,6 @@
 # Toast
 
-<Subtitle>A notification that appears briefly on top of the page.</Subtitle>
+<Subtitle>A notification that appears briefly without interrupting the user.</Subtitle>
 
 <Meta
   name="description"
@@ -13,7 +13,7 @@ import { DemoToastHero } from './demos/hero';
 
 ## Usage guidelines
 
-- **Put urgent messages in `title` and `description`**: Screen readers announce a toast added with `priority: 'high'` by reading its `title` and `description` options. Users hear the rest of the toast when they move focus to the viewport.
+- **Keep high-priority messages in `title` and `description`**: Pass the whole message of a high-priority toast as its `title` and `description` options. Screen readers announce only those, not other content rendered inside `<Toast.Root>`.
 
 ## Anatomy
 
@@ -52,12 +52,27 @@ import { Toast } from '@base-ui/react/toast';
 </Toast.Provider>;
 ```
 
-Render `<Toast.Provider>` near the root of your app so all toasts render in the same viewport.
+Render `<Toast.Provider>` near the root of your app, so every component can add toasts to the same viewport.
 
-## Stacking and animations
+## Examples
 
-Use the `--toast-index` CSS variable on `<Toast.Root>` to stack the toasts.
-The frontmost toast has an index of `0`.
+### Global manager
+
+Pass a manager created with `Toast.createToastManager()` to the `toastManager` prop of `<Toast.Provider>` to add toasts from anywhere in your app, including code outside React components.
+
+```jsx title="Creating a manager instance"
+const toastManager = Toast.createToastManager();
+```
+
+```jsx title="Using the instance"
+<Toast.Provider toastManager={toastManager}>
+```
+
+The manager has the same `add`, `close`, `update`, and `promise` methods as [`Toast.useToastManager()`](#usetoastmanager). To render the toasts, read the `toasts` array from `Toast.useToastManager()` inside the provider.
+
+### Stacking and animations
+
+Use the `--toast-index` CSS variable on `<Toast.Root>` to stack the toasts. The frontmost toast has index `0`.
 
 ```css title="z-index stacking"
 .Toast {
@@ -66,8 +81,7 @@ The frontmost toast has an index of `0`.
 }
 ```
 
-When the stack expands, offset each toast by the `--toast-offset-y` CSS variable.
-Style the expanded stack with the `[data-expanded]` selector, which matches while the viewport is hovered or has keyboard focus.
+Use the `--toast-offset-y` CSS variable to move each toast into place when the stack expands. Combine it with the `[data-expanded]` selector, which matches while the viewport is hovered or focused.
 
 ```css title="Expanded offset"
 .Toast[data-expanded] {
@@ -75,7 +89,7 @@ Style the expanded stack with the `[data-expanded]` selector, which matches whil
 }
 ```
 
-Use the `--toast-swipe-movement-x` and `--toast-swipe-movement-y` CSS variables to offset the toast by the distance it has been swiped.
+Use the `--toast-swipe-movement-x` and `--toast-swipe-movement-y` CSS variables to make the toast follow the pointer while it's swiped.
 
 ```css title="Swipe offset"
 .Toast {
@@ -86,7 +100,7 @@ Use the `--toast-swipe-movement-x` and `--toast-swipe-movement-y` CSS variables 
 }
 ```
 
-Use the `[data-swipe-direction]` selector to animate a swiped toast out in the direction of the swipe.
+Use the `[data-swipe-direction]` selector with `[data-ending-style]` to animate the toast out in the direction it was swiped.
 
 ```css title="Swipe direction"
 &[data-ending-style] {
@@ -113,113 +127,13 @@ Use the `[data-swipe-direction]` selector to animate a swiped toast out in the d
 }
 ```
 
-Add the `data-base-ui-swipe-ignore` attribute to an element inside a toast to keep swipes that start on it from dismissing the toast.
-Buttons, links, and inputs already behave this way.
+Add the `data-base-ui-swipe-ignore` attribute to an element inside the toast so swipes that start on it don't dismiss the toast. Buttons, links, and text fields don't need it.
 
-Toasts beyond the `limit` prop of `<Toast.Provider>` stay rendered.
-Hide them with the `[data-limited]` selector.
-
-## Examples
-
-### Global manager
-
-Create a manager with `Toast.createToastManager()` and pass it to the `toastManager` prop of `<Toast.Provider>`.
-You can then add toasts from anywhere in your app, including code outside React components.
-
-The manager has the same `add`, `close`, `update`, and `promise` methods as `Toast.useToastManager()`.
-To render the toasts, read the `toasts` array from `Toast.useToastManager()` inside the provider.
-
-```tsx title="Creating a manager instance"
-const toastManager = Toast.createToastManager();
-```
-
-```jsx title="Using the instance"
-<Toast.Provider toastManager={toastManager}>
-```
-
-### Anchored toasts
-
-Wrap `<Toast.Root>` in `<Toast.Positioner>`, and pass the element to show the toast next to in the `positionerProps.anchor` option of `add()`.
-Anchored toasts suit feedback about a specific control, such as a "Copied" toast next to a copy button.
-
-import { DemoToastAnchored } from './demos/anchored';
-
-<DemoToastAnchored />
-
-Render anchored toasts in a separate `<Toast.Provider>` from stacked toasts, with a [global manager](#global-manager) for each:
-
-```tsx title="Mixing stacked and anchored toasts"
-const anchoredToastManager = Toast.createToastManager();
-const stackedToastManager = Toast.createToastManager();
-
-function App() {
-  return (
-    <React.Fragment>
-      <Toast.Provider toastManager={anchoredToastManager}>
-        <AnchoredToasts />
-      </Toast.Provider>
-      <Toast.Provider toastManager={stackedToastManager}>
-        <StackedToasts />
-      </Toast.Provider>
-
-      {/* App content */}
-    </React.Fragment>
-  );
-}
-```
-
-### Custom position
-
-Position `<Toast.Viewport>` and the toasts with your own CSS, as this top-center demo does.
-For toasts at the top of the screen, set `swipeDirection="up"` on `<Toast.Root>`.
-
-import { DemoToastPosition } from './demos/position';
-
-<DemoToastPosition />
-
-### Undo action
-
-Use the `actionProps` option of `add()` to set the label and click handler of `<Toast.Action>`, such as an undo button.
-
-import { DemoToastUndo } from './demos/undo';
-
-<DemoToastUndo />
-
-### Promise
-
-Use the [`promise` method](#promise-method) to show a toast that follows a promise.
-The toast's `type` matches the promise's state (`loading`, `success`, or `error`), so style each state with the `[data-type]` selector.
-
-import { DemoToastPromise } from './demos/promise';
-
-<DemoToastPromise />
-
-### Custom data
-
-Pass your own data to a toast with the `data` option of `add()`, and read it from `toast.data` when rendering the toast.
-It can hold any object, including functions.
-
-import { DemoToastCustom } from './demos/custom';
-
-<DemoToastCustom />
-
-### Deduplicated toast
-
-Pass an `id` to `add()` to update the toast with that ID instead of adding another one.
-Each update increments the toast's `updateKey`.
-
-To replay an animation on each update, alternate between two CSS animation names based on `updateKey`, or include it in a React `key` when remounting the toast is acceptable.
-
-Click "Save draft" again while the toast is visible to replay the pulse.
-
-import { DemoToastDeduplicate } from './demos/deduplicate';
-
-<DemoToastDeduplicate />
+Use the `[data-limited]` selector to hide the toasts beyond the `limit` prop of `<Toast.Provider>`, which stay mounted.
 
 ### Varying heights
 
-While the stack is collapsed, clamp each toast's height to the frontmost toast's with the `--toast-frontmost-height` CSS variable.
-Hide the content behind the frontmost toast with the `[data-behind]` selector on `<Toast.Content>`, and show it again with `[data-expanded]` when the stack expands:
+Set the height of `<Toast.Root>` to the `--toast-frontmost-height` CSS variable to clamp every toast to the height of the frontmost one while the stack is collapsed. Use the `[data-behind]` selector on `<Toast.Content>` to hide the content of the toasts behind it, and the `[data-expanded]` selector to show it again when the stack expands:
 
 ```css title="Collapsed content"
 .Toast {
@@ -241,18 +155,88 @@ Hide the content behind the frontmost toast with the `[data-behind]` selector on
 }
 ```
 
-Avoid sizing `<Toast.Content>` to the root's height, such as with `height: 100%`: resizing it alongside the root cancels the root's height transition.
-
 import { DemoToastVaryingHeights } from './demos/varying-heights';
 
 <DemoToastVaryingHeights />
 
+Avoid sizing `<Toast.Content>` to the root's height (such as `height: 100%`), as resizing it alongside the root cancels the root's height transition.
+
+### Anchored toasts
+
+Wrap `<Toast.Root>` in `<Toast.Positioner>` and pass an `anchor` in the `positionerProps` option when adding a toast to show it next to that element, such as a "Copied" message next to a copy button.
+
+import { DemoToastAnchored } from './demos/anchored';
+
+<DemoToastAnchored />
+
+Render anchored toasts in their own `<Toast.Provider>`, separate from stacked toasts. Create a manager for each provider to add toasts to either one from anywhere in your app:
+
+```jsx title="Mixing stacked and anchored toasts"
+const anchoredToastManager = Toast.createToastManager();
+const stackedToastManager = Toast.createToastManager();
+
+function App() {
+  return (
+    <React.Fragment>
+      <Toast.Provider toastManager={anchoredToastManager}>
+        <AnchoredToasts />
+      </Toast.Provider>
+      <Toast.Provider toastManager={stackedToastManager}>
+        <StackedToasts />
+      </Toast.Provider>
+
+      {/* App content */}
+    </React.Fragment>
+  );
+}
+```
+
+### Custom position
+
+Position the toasts with your own styles on `<Toast.Viewport>` and `<Toast.Root>`. The demo below places them at the top center and sets `swipeDirection="up"` on `<Toast.Root>`.
+
+import { DemoToastPosition } from './demos/position';
+
+<DemoToastPosition />
+
+### Undo action
+
+Pass the `actionProps` option when adding a toast to set the props of its `<Toast.Action>`, such as the label and click handler of an undo button.
+
+import { DemoToastUndo } from './demos/undo';
+
+<DemoToastUndo />
+
+### Promise
+
+Call the `promise` method with a promise to show a toast that follows it through the `loading`, `success`, and `error` states. Style each state with the `[data-type]` selector on `<Toast.Root>`. See the [`promise` method](#promise-method) for the options each state accepts.
+
+import { DemoToastPromise } from './demos/promise';
+
+<DemoToastPromise />
+
+### Custom data
+
+Pass any object to the `data` option when adding a toast, and read it from `toast.data` when you render the toast.
+
+import { DemoToastCustom } from './demos/custom';
+
+<DemoToastCustom />
+
+### Deduplicated toast
+
+Add a toast with the `id` of an open toast to update it instead of adding a duplicate. Each update increments the toast's `updateKey` property, so switching between two animation names on it replays an animation without remounting the toast. Click the button again while the toast is open to replay its pulse.
+
+import { DemoToastDeduplicate } from './demos/deduplicate';
+
+<DemoToastDeduplicate />
+
 ## Keyboard interactions
 
-- <kbd>F6</kbd> moves focus to the viewport while it has toasts. Pressing <kbd>F6</kbd> again
-  returns focus to where it was.
+- <kbd>F6</kbd> moves focus into the toast viewport. Pressing <kbd>F6</kbd> again returns focus to
+  where it was.
 - <kbd>Tab</kbd> and <kbd>Shift</kbd>+<kbd>Tab</kbd> move focus through the toasts and their
-  buttons. After <kbd>F6</kbd>, moving focus out of the viewport returns it to where it was.
+  buttons. Moving focus out of the viewport returns it to where it was before <kbd>F6</kbd>.
 - <kbd>Esc</kbd> closes the toast that has focus.
 
 ## API reference
@@ -305,9 +289,9 @@ import { TypesToast, TypesToastAdditional } from './types';
 
 ## useToastManager
 
-Returns the toasts of the surrounding `<Toast.Provider>` and the methods to manage them.
+Manages the toasts of the closest `<Toast.Provider>`.
 
-```tsx title="Usage"
+```jsx title="Usage"
 const toastManager = Toast.useToastManager();
 ```
 
@@ -315,7 +299,7 @@ const toastManager = Toast.useToastManager();
 
 ### `add` method
 
-Adds a toast and returns its ID, which you can pass to `update` and `close`.
+Adds a toast and returns its ID, which you pass to the `update` and `close` methods.
 
 ```jsx title="Usage"
 const toastId = toastManager.add({
@@ -323,9 +307,30 @@ const toastId = toastManager.add({
 });
 ```
 
+```jsx title="Example"
+function App() {
+  // @highlight
+  const toastManager = Toast.useToastManager();
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        // @highlight-start
+        toastManager.add({
+          description: 'Hello, world!',
+        });
+        // @highlight-end
+      }}
+    >
+      Add toast
+    </button>
+  );
+}
+```
+
 ### `update` method
 
-Changes the options of a toast.
+Updates the toast with new options.
 
 ```jsx title="Usage"
 toastManager.update(toastId, {
@@ -333,9 +338,7 @@ toastManager.update(toastId, {
 });
 ```
 
-Each option replaces the toast's current value, and `data` is replaced as a whole.
-To build on the current toast, pass a function that receives it and returns the options.
-Check `data` first, since it's `undefined` on a toast added without it:
+Each option replaces the toast's current value, including `data`, which is replaced as a whole. To derive the update from the current toast, pass a function that receives the toast and returns the options. The toast's `data` is `undefined` when it has none yet:
 
 ```jsx title="Deriving the update from the current toast"
 toastManager.update(toastId, (prevToast) => ({
@@ -359,9 +362,9 @@ toastManager.close();
 
 ### `promise` method
 
-Adds a toast in the `loading` state, and updates it to `success` or `error` when the promise settles.
+Creates a toast that follows a promise through three states: `loading`, `success`, and `error`.
 
-```tsx title="Description configuration"
+```jsx title="Description configuration"
 const promise = toastManager.promise(
   new Promise((resolve) => {
     setTimeout(() => resolve('world!'), 1000);
@@ -377,7 +380,7 @@ const promise = toastManager.promise(
 
 The `loading` state accepts the [`add` method options](#toastmanageraddoptions). The `success` and `error` states accept the [`update` method options](#toastmanagerupdateoptions):
 
-```tsx title="Method options configuration"
+```jsx title="Method options configuration"
 const promise = toastManager.promise(
   new Promise((resolve) => {
     setTimeout(() => resolve('world!'), 1000);

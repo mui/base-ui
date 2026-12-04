@@ -5,8 +5,8 @@ import { useRenderElement } from '../../internals/useRenderElement';
 import { useToastLabelElement, useToastLabelPart } from '../utils/useToastLabelPart';
 
 /**
- * A description that describes the toast.
- * Shows the toast's `description` unless you pass children.
+ * A paragraph with additional information about the toast,
+ * or its whole message when it has no title.
  * Renders a `<p>` element.
  *
  * Documentation: [Base UI Toast](https://base-ui.com/react/components/toast)

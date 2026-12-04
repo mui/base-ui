@@ -1,6 +1,5 @@
 /**
- * Present when the toasts are expanded,
- * which happens while the viewport is hovered or has keyboard focus.
+ * Present when the toast viewport is expanded.
  * @type {boolean}
  */
 export const expanded = 'data-expanded';

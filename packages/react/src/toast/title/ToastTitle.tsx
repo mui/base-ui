@@ -5,8 +5,7 @@ import { useRenderElement } from '../../internals/useRenderElement';
 import { useToastLabelElement, useToastLabelPart } from '../utils/useToastLabelPart';
 
 /**
- * A title that labels the toast.
- * Shows the toast's `title` unless you pass children.
+ * A heading that labels the toast.
  * Renders an `<h2>` element.
  *
  * Documentation: [Base UI Toast](https://base-ui.com/react/components/toast)

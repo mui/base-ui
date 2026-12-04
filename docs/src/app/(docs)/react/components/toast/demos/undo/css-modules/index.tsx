@@ -56,7 +56,6 @@ function ToastList() {
           </div>
           <Toast.Action className={styles.UndoButton} />
         </div>
-        <Toast.Close className={styles.Close}>Dismiss</Toast.Close>
       </Toast.Content>
     </Toast.Root>
   ));

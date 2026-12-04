@@ -53,7 +53,7 @@ function ToastList() {
     <Toast.Root key={toast.id} toast={toast} className={styles.Toast}>
       <Toast.Content className={styles.Content}>
         <div className={styles.Text}>
-          <Toast.Title className={styles.Title} />
+          <Toast.Title className={styles.Title}>{toast.title}</Toast.Title>
           {isCustomToast(toast) && toast.data ? (
             <Toast.Description className={styles.Description}>
               data.userId is {toast.data.userId}

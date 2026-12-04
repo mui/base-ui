@@ -8,7 +8,7 @@ import { useRenderElement } from '../../internals/useRenderElement';
 
 /**
  * Closes the toast when clicked.
- * Hidden from assistive technology while the toasts are collapsed, unless it has focus.
+ * Hidden from assistive technology until the stack expands or the button receives focus.
  * Renders a `<button>` element.
  *
  * Documentation: [Base UI Toast](https://base-ui.com/react/components/toast)

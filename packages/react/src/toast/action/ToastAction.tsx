@@ -8,8 +8,7 @@ import { hasRenderableChildren } from '../utils/isRenderableNode';
 
 /**
  * Performs an action when clicked.
- * Takes its props, including its label, from the toast's `actionProps` option.
- * Renders a `<button>` element when it has a label.
+ * Renders a `<button>` element.
  *
  * Documentation: [Base UI Toast](https://base-ui.com/react/components/toast)
  */
