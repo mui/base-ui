@@ -4330,6 +4330,41 @@ describe('<Combobox.Root />', () => {
 
       expect(onOuterKeyDown.mock.calls.length).toBe(0);
     });
+
+    it('selects the item highlighted by opening with ArrowUp after it moves', async () => {
+      const onValueChange = vi.fn();
+      const { setProps, user } = await render(
+        <Combobox.Root items={['Apple', 'Banana', 'Cherry']} onValueChange={onValueChange}>
+          <Combobox.Input />
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  {(item: string) => (
+                    <Combobox.Item key={item} value={item}>
+                      {item}
+                    </Combobox.Item>
+                  )}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>,
+      );
+
+      await act(() => screen.getByRole('combobox').focus());
+      expect(screen.queryByRole('listbox')).toBe(null);
+      await user.keyboard('{ArrowUp}');
+      await waitFor(() =>
+        expect(screen.getByRole('option', { name: 'Cherry' })).toHaveAttribute('data-highlighted'),
+      );
+
+      await setProps({ items: ['Cherry', 'Apple', 'Banana'] });
+
+      expect(screen.getByRole('option', { name: 'Cherry' })).toHaveAttribute('data-highlighted');
+      await user.keyboard('{Enter}');
+      expect(onValueChange.mock.lastCall?.[0]).toBe('Cherry');
+    });
   });
 
   describe('aria attributes', () => {
@@ -8600,6 +8635,134 @@ describe('<Combobox.Root />', () => {
     });
   });
 
+  describe('highlight when results reorder', () => {
+    const apple = { id: 1, label: 'Apple' };
+    const apricot = { id: 2, label: 'Apricot' };
+    const avocado = { id: 3, label: 'Avocado' };
+    function collection(rows: (typeof apple)[]) {
+      return Combobox.createItems(rows, {
+        getValue: (item) => item.id,
+        getLabel: (item) => item.label,
+      });
+    }
+
+    it.each([
+      {
+        name: 'keeps the item when the selected label disappears',
+        query: 'Apple',
+        rows: [apricot, avocado],
+        selection: apple,
+        expected: apricot,
+      },
+      {
+        name: 'releases the item when the input is cleared',
+        query: '',
+        rows: [apricot, avocado, apple],
+        selection: apple,
+        expected: avocado,
+      },
+      {
+        name: 'releases the item when the input adopts a new selection’s label',
+        query: undefined,
+        rows: [apricot, avocado, apple],
+        selection: avocado,
+        expected: avocado,
+      },
+    ])('$name', async ({ query, rows, selection, expected }) => {
+      const onValueChange = vi.fn();
+      const { user, setProps } = await render(
+        <Combobox.Root
+          items={collection([apple, apricot, avocado])}
+          value={apple.id}
+          inputValue={query === undefined ? undefined : apple.label}
+          filter={null}
+          onValueChange={onValueChange}
+        >
+          <Combobox.Input />
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  {(item: typeof apple) => (
+                    <Combobox.Item key={item.id} value={item.id}>
+                      {item.label}
+                    </Combobox.Item>
+                  )}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>,
+      );
+      const input = screen.getByRole('combobox');
+      await user.click(input);
+      expect(input).toHaveValue('Apple');
+      await user.keyboard('{ArrowDown}');
+      expect(screen.getByRole('option', { name: 'Apricot' })).toHaveAttribute('data-highlighted');
+
+      await setProps({
+        inputValue: query,
+        items: collection(rows),
+        value: selection.id,
+      });
+
+      expect(input).toHaveValue(query ?? selection.label);
+      expect(screen.getByRole('option', { name: expected.label })).toHaveAttribute(
+        'data-highlighted',
+      );
+      await user.keyboard('{Enter}');
+      expect(onValueChange.mock.lastCall?.[0]).toBe(expected.id);
+    });
+  });
+
+  it.each([
+    { name: 'JSX', withFilteredItems: false },
+    { name: 'filteredItems', withFilteredItems: true },
+  ])(
+    'highlights a newly registered $name option for a controlled selection',
+    async ({ withFilteredItems }) => {
+      const onValueChange = vi.fn();
+
+      function Results({ value, labels }: { value: string; labels: string[] }) {
+        return (
+          <Combobox.Root
+            open
+            value={value}
+            onValueChange={onValueChange}
+            inputValue=""
+            filteredItems={withFilteredItems ? labels : undefined}
+          >
+            <Combobox.Input />
+            <Combobox.List>
+              {labels.map((label) => (
+                <Combobox.Item key={label} value={label}>
+                  {label}
+                </Combobox.Item>
+              ))}
+            </Combobox.List>
+          </Combobox.Root>
+        );
+      }
+
+      const { user, setProps } = await render(<Results value="A" labels={['A', 'B']} />);
+      const input = screen.getByRole('combobox');
+      await user.click(input);
+      expect(screen.getByRole('option', { name: 'A' })).toHaveAttribute('data-highlighted');
+      await user.keyboard('{ArrowDown}');
+      expect(screen.getByRole('option', { name: 'B' })).toHaveAttribute('data-highlighted');
+
+      await setProps({ value: 'C' });
+      await setProps({ value: 'C', labels: ['A', 'B', 'C'] });
+
+      const selected = screen.getByRole('option', { name: 'C' });
+      expect(selected).toHaveAttribute('aria-selected', 'true');
+      expect(selected).toHaveAttribute('data-highlighted');
+
+      await user.keyboard('{Enter}');
+      expect(onValueChange.mock.lastCall?.[0]).toBe('C');
+    },
+  );
+
   describe('prop: filteredItems', () => {
     it('resets external filteredItems when reopening after a selection', async () => {
       interface TestItem {
@@ -8805,6 +8968,71 @@ describe('<Combobox.Root />', () => {
 
       const [highlightedValue] = onItemHighlighted.mock.lastCall ?? [];
       expect(highlightedValue).toBe('Zucchini');
+    });
+
+    it.each([
+      { name: 'single', multiple: false },
+      { name: 'multiple', multiple: true },
+    ])('keeps the navigated item for an equivalent $name selection', async ({ multiple }) => {
+      const groups = ['A', 'B', 'C'].map((name) => ({ name, items: [{ name }] }));
+      const onItemHighlighted = vi.fn();
+      const onValueChange = vi.fn();
+      const selection = () => (multiple ? [{ name: 'A' }] : { name: 'A' });
+      const { user, setProps } = await render(
+        <Combobox.Root
+          filteredItems={groups}
+          multiple={multiple}
+          value={selection()}
+          isItemEqualToValue={(a, b) => a.name === b.name}
+          itemToStringLabel={(item) => item.name}
+          onValueChange={onValueChange}
+          onItemHighlighted={onItemHighlighted}
+        >
+          <Combobox.Input />
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  {(group: (typeof groups)[number]) => (
+                    <Combobox.Group key={group.name} items={group.items}>
+                      <Combobox.Collection>
+                        {(item: { name: string }) => (
+                          <Combobox.Item key={item.name} value={item}>
+                            {item.name}
+                          </Combobox.Item>
+                        )}
+                      </Combobox.Collection>
+                    </Combobox.Group>
+                  )}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>,
+      );
+
+      const input = screen.getByRole('combobox');
+      await user.click(input);
+      expect(screen.getByRole('option', { name: 'A' })).toHaveAttribute('data-highlighted');
+      await user.keyboard('{ArrowDown}');
+      const b = screen.getByRole('option', { name: 'B' });
+      expect(b).toHaveAttribute('data-highlighted');
+      onItemHighlighted.mockClear();
+
+      await setProps({ value: selection(), filteredItems: [groups[1], groups[2], groups[0]] });
+      expect(b).toHaveAttribute('data-highlighted');
+      await setProps({ value: selection(), filteredItems: [groups[2], groups[1], groups[0]] });
+      expect(b).toHaveAttribute('data-highlighted');
+      expect(
+        onItemHighlighted.mock.calls.map(([value, details]) => [value.name, details.index]),
+      ).toEqual([
+        ['B', 0],
+        ['B', 1],
+      ]);
+      await user.keyboard('{Enter}');
+      expect(onValueChange.mock.lastCall?.[0]).toEqual(
+        multiple ? [{ name: 'A' }, { name: 'B' }] : { name: 'B' },
+      );
     });
 
     it('opens a reordered external list at the selected value in rendered-list coordinates', async () => {
@@ -13585,6 +13813,56 @@ describe('<Combobox.Root />', () => {
 
       expect(screen.getByTestId('value')).toHaveTextContent('Bob');
       expect(screen.getByRole('option', { name: 'Bob' })).toHaveAttribute('aria-selected', 'true');
+    });
+
+    it.each([
+      { name: 'another item takes its index', labels: ['Lime', 'Pear', 'Plum'] },
+      { name: 'its index is out of range', labels: ['Lime'] },
+    ])('selects the highlighted item after a refresh when $name', async ({ labels }) => {
+      function fruit(label: string, rank: number) {
+        return { label, rank };
+      }
+
+      const onValueChange = vi.fn();
+      const { setProps, user } = await render(
+        <Combobox.Root
+          items={['Pear', 'Plum', 'Lime'].map(fruit)}
+          isItemEqualToValue={(item, value) => item.rank === value.rank}
+          onValueChange={onValueChange}
+        >
+          <Combobox.Input />
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  {(item) => (
+                    <Combobox.Item key={item.label} value={item}>
+                      {item.label}
+                    </Combobox.Item>
+                  )}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>,
+      );
+
+      await user.click(screen.getByRole('combobox'));
+      await screen.findByRole('listbox');
+      await user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}');
+      expect(screen.getByRole('option', { name: 'Lime' })).toHaveAttribute('data-highlighted');
+
+      const items = labels.map(fruit);
+      // The refreshed ranks can now belong to a different fruit.
+      type Fruit = (typeof items)[number];
+      await setProps({
+        items,
+        isItemEqualToValue: (item: Fruit, value: Fruit) => item.label === value.label,
+      });
+
+      expect(screen.getByRole('option', { name: 'Lime' })).toHaveAttribute('data-highlighted');
+      await user.keyboard('{Enter}');
+      expect(onValueChange.mock.lastCall?.[0]).toBe(items[0]);
     });
 
     it('properly deselects object values using the provided comparator', async () => {
