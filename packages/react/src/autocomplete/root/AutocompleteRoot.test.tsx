@@ -801,7 +801,7 @@ describe('<Autocomplete.Root />', () => {
                 <Autocomplete.List>
                   {(item: string) => (
                     <Autocomplete.Item key={item} value={item}>
-                      {item}
+                      {props.itemToStringValue?.(item) ?? item}
                     </Autocomplete.Item>
                   )}
                 </Autocomplete.List>
@@ -812,15 +812,21 @@ describe('<Autocomplete.Root />', () => {
       );
     }
 
-    it.each([{ mode: 'inline' as const }, { mode: 'both' as const }])(
-      'preserves the typed input when a hovered item moves in $mode mode',
-      async ({ mode }) => {
+    it.each([
+      { mode: 'inline', keepHighlight: false },
+      { mode: 'both', keepHighlight: false },
+      { mode: 'inline', keepHighlight: true },
+      { mode: 'both', keepHighlight: true },
+    ] as const)(
+      'preserves the typed input when a hovered item moves in $mode mode (keepHighlight=$keepHighlight)',
+      async ({ mode, keepHighlight }) => {
         const onItemHighlighted = vi.fn();
         const { user, setProps } = await render(
           <TestAutocomplete
             open
             items={['Apple', 'Apricot', 'Avocado']}
             mode={mode}
+            keepHighlight={keepHighlight}
             onItemHighlighted={onItemHighlighted}
           />,
         );
@@ -832,7 +838,11 @@ describe('<Autocomplete.Root />', () => {
         expect(input).toHaveValue('a');
         onItemHighlighted.mockClear();
 
-        await setProps({ items: ['Avocado'] });
+        await setProps({ items: keepHighlight ? ['Avocado'] : ['Avocado', 'Apple', 'Apricot'] });
+        if (keepHighlight) {
+          // Shrinking the list leaves the stationary pointer outside it.
+          await user.unhover(avocado);
+        }
 
         expect(avocado).toHaveAttribute('data-highlighted');
         expect(input).toHaveValue('a');
@@ -842,6 +852,30 @@ describe('<Autocomplete.Root />', () => {
 
         await user.keyboard('{Enter}');
         expect(input).toHaveValue('Avocado');
+      },
+    );
+
+    it.each([{ mode: 'inline' as const }, { mode: 'both' as const }])(
+      'updates the $mode keyboard completion when a moved item changes its label',
+      async ({ mode }) => {
+        const { user, setProps } = await render(
+          <TestAutocomplete open mode={mode} items={['Apple', 'Apricot']} />,
+        );
+        const input = screen.getByRole('combobox');
+        await user.type(input, 'a');
+        await user.keyboard('{ArrowDown}{ArrowDown}');
+        expect(screen.getByRole('option', { name: 'Apricot' })).toHaveAttribute('data-highlighted');
+        expect(input).toHaveValue('Apricot');
+
+        await setProps({
+          items: ['Apricot', 'Apple'],
+          itemToStringValue: (item: string) => (item === 'Apricot' ? 'Ripe apricot' : item),
+        });
+
+        expect(screen.getByRole('option', { name: 'Ripe apricot' })).toHaveAttribute(
+          'data-highlighted',
+        );
+        expect(input).toHaveValue('Ripe apricot');
       },
     );
 

@@ -269,6 +269,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     navigationQuery: string | null;
     // The selection when that choice was made.
     navigationSelection: typeof selectedValue;
+    fromPointer: boolean;
     // An arrow key opened the popup, so its eventless initial highlight is a keyboard choice.
     openedByKey: boolean;
   }>(() => ({
@@ -276,6 +277,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     index: -1,
     navigationQuery: null,
     navigationSelection: undefined,
+    fromPointer: false,
     openedByKey: false,
   })).current;
   const pendingQueryHighlightRef = React.useRef<null | {
@@ -467,7 +469,8 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     query !== '' &&
     matchesSelectedLabel(collatorFilter, selectedLabelString, query);
 
-  const filterQuery = shouldBypassFiltering ? '' : (filterQueryProp ?? query);
+  const inputQuery = filterQueryProp ?? query;
+  const filterQuery = shouldBypassFiltering ? '' : inputQuery;
   const shouldIgnoreExternalFiltering =
     hasItems &&
     hasFilteredItemsProp &&
@@ -606,11 +609,16 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
   const inline = store.useState('inline');
   const inputInsidePopup = store.useState('inputInsidePopup');
   const inputOwnsFormValue = store.useState('inputOwnsFormValue');
-  const listQuery = hasItemData && (open || inline) ? filterQuery : null;
+  const inputTracksSelection = single && !hasInputValue && !inputInsidePopup;
+  const syncLabelOnItemsChange = inputTracksSelection && !queryChangedAfterOpen;
+  // An items refresh can also replace an uncontrolled input's text with the new selected label.
+  const navigationQuery = syncLabelOnItemsChange ? selectedLabelString : inputQuery;
+  const listQuery = hasItemData && (open || inline) ? navigationQuery : null;
   const inputMatchesSelectedValue =
     single && !inputInsidePopup && inputValue === selectedLabelString;
 
   const triggerRef = useValueAsRef(triggerElement);
+  const itemEqualityRef = useValueAsRef(isItemEqualToValue);
 
   const { openMethod, triggerProps } = useOpenInteractionType(open);
 
@@ -646,18 +654,16 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
 
       lastHighlight.value = value;
       lastHighlight.index = index;
-      if (index === -1 || type === REASONS.none) {
-        lastHighlight.navigationQuery = null;
-      } else if (type !== 'reindex') {
-        lastHighlight.navigationQuery = listQuery;
+      if (type !== 'reindex') {
+        lastHighlight.fromPointer = type === REASONS.pointer;
+        lastHighlight.navigationQuery = index === -1 || type === REASONS.none ? null : listQuery;
         lastHighlight.navigationSelection = selectedValue;
       }
 
       const reason = type === 'reindex' || type === 'arrowOpen' ? REASONS.none : type;
+      const onInlineHighlight = lastHighlight.fromPointer ? undefined : props.onInlineHighlight;
       props.onItemHighlighted?.(value, createGenericEventDetails(reason, event, { index }));
-      if (type !== REASONS.pointer && type !== 'reindex') {
-        props.onInlineHighlight?.(value);
-      }
+      onInlineHighlight?.(value);
     },
   );
 
@@ -1213,10 +1219,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
 
     const itemValue = candidateItems[storeActiveIndex];
     const previousValue = lastHighlight.value;
-    const isSameItem =
-      previousValue === undefined
-        ? itemValue === undefined
-        : compareItemEquality(itemValue, previousValue, isItemEqualToValue);
+    const isSameItem = compareItemEquality(itemValue, previousValue, itemEqualityRef.current);
 
     // On a refresh, the item can survive even when its old index is out of bounds.
     if (
@@ -1225,7 +1228,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
       lastHighlight.index === storeActiveIndex &&
       !isSameItem
     ) {
-      const newIndex = findItemIndex(flatFilteredValues, previousValue, isItemEqualToValue);
+      const newIndex = findItemIndex(flatFilteredValues, previousValue, itemEqualityRef.current);
       if (newIndex !== -1) {
         store.set('activeIndex', newIndex);
         emitHighlight(flatFilteredValues[newIndex], newIndex, 'reindex');
@@ -1248,7 +1251,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     emitHighlight,
     lastHighlight,
     listQuery,
-    isItemEqualToValue,
+    itemEqualityRef,
     hasItemData,
     flatFilteredValues,
     inline,
@@ -1317,7 +1320,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
 
     validation.change(selectedValue);
 
-    if (single && !hasInputValue && !inputInsidePopup) {
+    if (inputTracksSelection) {
       syncInputToSelectedLabel();
     }
   }
@@ -1326,7 +1329,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
   // a one-step input clear followed by a data reload. The shared sync prevents duplicate writes
   // when both change in the same commit.
   function syncInputAfterItemsOrLabelChange() {
-    if (single && !hasInputValue && !inputInsidePopup && !queryChangedAfterOpen) {
+    if (syncLabelOnItemsChange) {
       syncInputToSelectedLabel();
     }
   }
