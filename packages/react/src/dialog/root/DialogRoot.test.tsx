@@ -2122,9 +2122,12 @@ describe('<Dialog.Root />', () => {
     },
   );
 
-  it.skipIf(isJSDOM)(
-    'does not return focus when unmounting the popup also replaces a focused outside element',
-    async () => {
+  it.skipIf(isJSDOM).each([
+    { name: 'an autofocused element', autoFocus: true },
+    { name: 'an element that does not take focus', autoFocus: false },
+  ])(
+    'does not return focus when unmounting the popup also replaces a focused outside element with $name',
+    async ({ autoFocus }) => {
       function App() {
         const [editing, setEditing] = React.useState(false);
 
@@ -2150,7 +2153,7 @@ describe('<Dialog.Root />', () => {
             </div>
             <div>
               {editing ? (
-                <input autoFocus aria-label="Editor" />
+                <input autoFocus={autoFocus} aria-label="Editor" />
               ) : (
                 <button onKeyDown={() => setEditing(true)}>Edit</button>
               )}
@@ -2162,7 +2165,10 @@ describe('<Dialog.Root />', () => {
       const { user } = await render(<App />);
 
       await user.click(screen.getByRole('button', { name: 'Open dialog' }));
-      await screen.findByRole('dialog');
+      const dialog = await screen.findByRole('dialog');
+      await waitFor(() => {
+        expect(dialog).toContainElement(document.activeElement as HTMLElement);
+      });
 
       const edit = screen.getByRole('button', { name: 'Edit' });
       await act(async () => edit.focus());
@@ -2175,7 +2181,9 @@ describe('<Dialog.Root />', () => {
         expect(screen.queryByRole('dialog')).toBe(null);
       });
       await flushMicrotasks();
-      expect(screen.getByRole('textbox', { name: 'Editor' })).toHaveFocus();
+      expect(
+        autoFocus ? screen.getByRole('textbox', { name: 'Editor' }) : document.body,
+      ).toHaveFocus();
     },
   );
 

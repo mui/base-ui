@@ -891,6 +891,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
         typeof returnFocusValue === 'object' && resolveRef(returnFocusValue);
       const defaultReturnElement = getDefaultReturnElement();
       const defaultReturnPortal = closest(defaultReturnElement, `[${createAttribute('portal')}]`);
+      const activePortal = closest(activeEl, `[${createAttribute('portal')}]`);
 
       const job = { cancelled: false };
       pendingReturnFocusRef.current = job;
@@ -936,8 +937,8 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
           (hasExplicitReturnFocus ||
             tabbableReturnElement === activeEl ||
             activeEl === doc.body ||
-            // The focused element was removed with the popup.
-            activeElement(doc) === doc.body ||
+            // The focused element was removed with a popup's portal.
+            activePortal?.isConnected === false ||
             isFocusInsideFloatingTree)
         ) {
           const focusOptions: FocusOptions = { preventScroll: true };
