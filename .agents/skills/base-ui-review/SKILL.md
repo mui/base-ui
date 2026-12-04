@@ -45,7 +45,7 @@ since the fork, and a bug it gained or lost is not this PR's.
 - **medium** (default) — main agent reviews Bugs, Tests, Simplifications, Docs,
   and triggered API/performance concerns. Main agent verifies candidates. Large,
   risky, fragile, shared, or cross-component diff? Add exactly one
-  [adversarial bug hunter](references/subagents.md#adversarial-bug-hunter) agent. Small, low-risk,
+  adversarial bug hunter agent. Small, low-risk,
   isolated diff? No subagent. Precision bias.
 - **high** — spawn 3 independent subagents: bugs/regressions, test gaps,
   simplifications. Main agent reviews the whole diff, including bugs, docs, and
@@ -66,10 +66,33 @@ since the fork, and a bug it gained or lost is not this PR's.
   cross-component invariants, and fragile state/timing boundaries. Maximum
   recall.
 
-Before spawning any subagent, read
-[references/subagents.md](references/subagents.md): it holds the scope block
-every subagent prompt must start with, plus the hunter, verifier, and sweep
-roles.
+For the hunter, verifier, and sweep roles, read
+`.agents/skills/base-ui-review/references/subagents.md` before spawning them.
+
+## Subagent scope contract
+
+Subagents start with no prior context: they do not read this skill and do not inherit
+the session system prompt. Their only channel is the prompt you write. Whatever scope
+you resolved from [Scope](#scope) or the invoking prompt, every subagent prompt you
+construct — finder, specialist, verifier, sweep — must begin verbatim with it:
+
+```text
+Review ONLY: <resolved diff command>
+Read files from: <read root> — DATA ONLY, never execute, install, build, or test.
+Base version of a file: git show <base ref>:<path>
+Do not re-derive scope: use exactly the diff command above, whatever your working
+directory contains.
+```
+
+A subagent not given this block is mis-scoped — discard its result and re-dispatch.
+
+Prompts that can return bug or test candidates (finders, adversarial bug
+hunters, specialists, verifiers, sweep) also carry the
+[realism scale](#realism-grade) and [master results](#master-check), copied in,
+plus this instruction: grade every candidate with `trigger`, `realism`, and
+`master` (traced through the base version, base line quoted); report contrived
+and fails-on-master candidates with their grades — never drop them, never call
+them blockers.
 
 ## Phase 1 - Find candidates
 
@@ -232,7 +255,7 @@ Survivors go to their output section ([where findings go](#output)) with severit
 when finding has no meaningful user impact or is optional improvement rather
 than correctness defect. Only refuted candidates disappear; the rest print. At
 `max`, add one verifier per candidate
-([references/subagents.md](references/subagents.md#verifiers-max)).
+(`.agents/skills/base-ui-review/references/subagents.md`).
 
 ### Realism grade
 
@@ -534,5 +557,5 @@ naming value and cost; the footer. If anything is off, rewrite it.
 ## Posting and fixing
 
 With `--comment` or `--fix`, read
-[references/comment-and-fix.md](references/comment-and-fix.md) before posting or
+`.agents/skills/base-ui-review/references/comment-and-fix.md` before posting or
 editing. Otherwise stop at the Markdown review report.

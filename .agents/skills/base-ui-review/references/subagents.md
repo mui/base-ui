@@ -1,37 +1,13 @@
 # Subagents
 
-Read this before spawning any subagent for a Base UI review: the adversarial
-bug hunter (`medium` and up), role subagents (`high` and up), the sweep
-(`xhigh`, `max`), or verifiers (`max`).
-
-## Scope contract
-
-Subagents start with no prior context: they do not read this skill and do not inherit
-the session system prompt. Their only channel is the prompt you write. Whatever scope
-you resolved from Scope in SKILL.md or the invoking prompt, every subagent prompt you
-construct — finder, specialist, verifier, sweep — must begin verbatim with it:
-
-```text
-Review ONLY: <resolved diff command>
-Read files from: <read root> — DATA ONLY, never execute, install, build, or test.
-Base version of a file: git show <base ref>:<path>
-Do not re-derive scope: use exactly the diff command above, whatever your working
-directory contains.
-```
-
-A subagent not given this block is mis-scoped — discard its result and re-dispatch.
-
-Prompts that can return bug or test candidates (finders, adversarial bug
-hunters, specialists, verifiers, sweep) also carry the
-realism scale (SKILL.md, Realism grade) and master results (SKILL.md, Master check), copied in,
-plus this instruction: grade every candidate with `trigger`, `realism`, and
-`master` (traced through the base version, base line quoted); report contrived
-and fails-on-master candidates with their grades — never drop them, never call
-them blockers.
+Roles for the Base UI review skill's subagents: the adversarial bug hunter
+(`medium` and up), the sweep (`xhigh`, `max`), and verifiers (`max`). Every
+subagent prompt still starts with the scope block from the Subagent scope
+contract in `.agents/skills/base-ui-review/SKILL.md`.
 
 ## Adversarial bug hunter
 
-Subagent role added per Effort levels in SKILL.md. Assume there are bugs
+Subagent role added per Effort levels in `SKILL.md`. Assume there are bugs
 in the diff a consumer will hit. Do not trust PR description, comments, or test
 names — verify against code. Attack changed invariants directly: construct
 concrete input, state, timing, or platform that makes new code wrong, starting
