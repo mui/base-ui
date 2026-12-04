@@ -104,7 +104,7 @@ Every section except Anatomy and API reference is optional. Add the preview note
 
 - Intro: "Import the component and assemble its parts:", or "Import the component and use it as a single part:" for single-part components.
 - One ` ```jsx title="Anatomy" ` block: the import, a blank line, then the part tree from the outermost part inward, ending with `;`.
-- Include every exported part, optional ones too. For providers, follow the closest sibling page's anatomy. A provider that only one feature needs goes in that feature's example instead. Parts are empty and self-closing where they can be. Show groups nested the way they're used.
+- Include every exported part, optional ones too. On an existing page, keep the providers the anatomy already shows. On a new page, show the ones the closest sibling's anatomy shows. Parts are empty and self-closing where they can be. Show groups nested the way they're used.
 - No props, no render functions, no native elements or labels. Demos show those.
 - When a provider changes the tree, a second block such as "Anatomy with controls" can follow, with one sentence before it.
 - Where to render a provider the component needs, such as `<Toast.Provider>` near the root of the app, goes in one sentence after the block.
@@ -116,7 +116,7 @@ A concept section explains a model the API is built on, one the reader needs bef
 
 ## Examples
 
-- One h3 per example, in sentence case, named after the task, feature or prop: "Labeling a checkbox", "Multiple selection", "Hidden until found". Name the demo folder the same way.
+- One h3 per example, in sentence case, named after the task, feature or prop: "Labeling a checkbox", "Multiple selection", "Hidden until found". Name a new demo's folder after its heading. Don't rename existing folders.
 - Keep the feature's name in related headings: "Auto-scroll direction" and "Auto-scroll speed", not "Direction" and "Speed".
 - h4 only splits a long example. h4s don't show in the sidebar or the quick nav.
 - Open with one or two sentences in the imperative that name the prop and the part: "Add the `multiple` prop to `<Listbox.Root>` to allow multiple selections." "Use the `step` prop to …". Avoid "You can …".

@@ -18,7 +18,7 @@
   - Use the dedicated Base UI part (`Autocomplete.InputGroup`, `Select.Label`) rather than a plain element.
   - Style highlighted items with `[data-highlighted]`, not `:focus`.
   - Only style data attributes the part renders. Don't invent `data-*` attributes that look like Base UI's.
-- **No hint text inside the demo.** Explain with a sentence or a snippet above it.
+- **No hint text inside the demo.** Text that narrates the demo or tells the reader what to try goes in a sentence above it. A label that makes an otherwise invisible control findable is part of the UI, so it stays.
 - **No extra UI to explain the demo.** Prefer a keyboard shortcut or a smaller scenario over buttons that exist only for the demo.
 - **Edge cases, stress tests and combinations go in experiments**, at the same level of polish, not on the page.
 

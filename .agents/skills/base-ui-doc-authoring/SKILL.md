@@ -16,6 +16,7 @@ Pick a mode before you start, and name it in the PR description.
 
   Ask before adding anything the page doesn't document yet, and do it only once the user agrees:
   - **New sections** other than the standard ones, concept sections included.
+  - **New advice** the page doesn't give yet, such as a new usage guideline. Moving existing advice into Usage guidelines is part of the rework.
   - **New examples or demos**, including ones a sibling page has and this page lacks. Fixing an existing demo is part of the rework.
   - **New public API**: a data attribute or CSS variable that isn't declared yet, a new export, or any change to `packages/` beyond rewording JSDoc. Ask whether it belongs in this PR or a separate one.
 
@@ -25,13 +26,13 @@ When the request doesn't say, add content.
 
 ## Workflow
 
-1. **Read the sibling pages first** (see [Sibling pages](#sibling-pages)), and copy their structure, wording, level of detail, and what they leave out. If a section, sentence shape or demo has no equivalent on any other page, assume it doesn't belong.
+1. **Read the sibling pages first** (see [Sibling pages](#sibling-pages)), and copy their structure, wording, level of detail, and what they leave out. If a section, sentence shape or demo has no equivalent on any other page, assume it doesn't belong. The standard sections are the exception: they're being added to every page.
 2. **Write**, following the rules below and the reference file for what you're touching:
    - [references/pages.md](references/pages.md): page skeleton and each section, Keyboard interactions, preview status, what MDX the export accepts.
    - [references/writing.md](references/writing.md): voice, terms, how to write parts, props, keys and links, lint rules.
    - [references/demos.md](references/demos.md): demos and code snippets.
    - [references/jsdoc.md](references/jsdoc.md): public JSDoc and the generated API reference.
-3. **Cut.** Go through each sentence and each clause in it: every sentence on the page when reworking, the sentences you wrote and the ones they now repeat when adding content. Ask whether a developer would do something differently after reading it, and whether it covers a common use. If not, delete it, or move it to a code comment when it records a decision. Rewrite a sentence that says what the component doesn't do into what the developer should do (core rule 9). Where the page names a prop or attribute, open its rendered API reference and delete what the page repeats: value formats, defaults, edge cases. Keep what the reference doesn't show, such as the values behind a type alias, and the condition or meaning a reader needs to follow the sentence or the snippet next to it (core rule 10). Then read the page top to bottom as a newcomer: each concept should be introduced before the first example that relies on it. When one isn't, link to where it's explained.
+3. **Cut.** Go through each sentence and each clause in it: every sentence on the page when reworking, the sentences you wrote and the ones they now repeat when adding content. Ask whether a developer would do something differently after reading it, and whether it covers a common use. If not, delete it, or move it to a code comment when it records a decision. Rewrite a sentence that says what the component doesn't do into what the developer should do (core rule 9). Where the page names a prop or attribute, first find what the reader needs to follow the sentence or the snippet next to it: the condition, the meaning, the default a demo relies on (core rule 10). Keep that, and what the rendered API reference doesn't show, such as the values behind a type alias. Then delete the rest of what the reference already says: value formats, defaults, edge cases. Then read the page top to bottom as a newcomer: each concept should be introduced before the first example that relies on it. When one isn't, link to where it's explained.
 4. **Run the checks** below and look at the rendered page.
 5. **Report** what you couldn't settle (see [Not settled yet](#not-settled-yet), or a conflict between sibling pages) instead of inventing a convention. When adding content, also list the problems you saw and left alone. When reworking, list the restructures you made.
 
@@ -41,7 +42,7 @@ The rules below hold for every page. For everything else, follow the component's
 
 ## Core rules
 
-1. **Users, not internals.** Document what a developer needs to wire the component in: which part to render, which prop to set, what their users get. Leave out how it works inside: stores, effects, focus algorithms, the order handlers run in, ARIA and HTML attributes the component manages on its own (`aria-hidden`, `inert`), why the API has its shape. Documented internals become something people rely on, and they make pages intimidating. Rationale goes in a code comment, or a blog post when it's worth telling.
+1. **Users, not internals.** Document what a developer needs to wire the component in: which part to render, which prop to set, what their users get. Leave out how it works inside: stores, effects, focus algorithms, the order handlers run in, ARIA and HTML attributes the component manages on its own (`aria-hidden`, `inert`), why the API has its shape. When it matters to the developer that a part is hidden from assistive technology, its JSDoc says so in those words, without naming the attribute. Documented internals become something people rely on, and they make pages intimidating. Rationale goes in a code comment, or a blog post when it's worth telling.
 2. **Parts and guarantees.** Describe behavior through the parts the developer renders, not the options or data those parts display. State what the component guarantees and what the developer should do about it, not what it leaves out or how it gets there. Write "Screen readers announce `<Dialog.Title>` and `<Dialog.Description>` when the dialog opens", not "The popup's `aria-labelledby` and `aria-describedby` point at the title and description". A guarantee can cover less than the code does today, as long as it holds for the common use. A guarantee survives a change of implementation. An exclusion or a mechanism doesn't, and users come to rely on it.
 3. **Same as the other pages.** Use the sections, headings, sentence shapes and level of detail the other pages use. Don't add a section type no other component page has (testing, error behavior, native form mechanics, framework notes) unless the component needs different treatment, and say why in the PR. Sibling pages describe a shared feature with the same sentences, adapted only where the behavior differs: the popup handle paragraph, the Dialog and Drawer guidelines that point at each other. When you change one copy, change every copy. When adding content, leave a shared paragraph alone unless the change needs it. When reworking, change a shared paragraph only when it's wrong or stale, then change every copy and list the pages in the PR. Propose a rewrite for style alone in the PR instead of editing the other pages.
 4. **Short.** One idea per sentence, one or two sentences per paragraph. When something has to be added, prefer one sentence in an existing paragraph over a new section. If the page already says it, add nothing.
@@ -57,7 +58,7 @@ The rules below hold for every page. For everything else, follow the component's
 **Page**
 
 - Order: `# Title`, `<Subtitle>`, `<Meta>`, preview note, hero demo, `## Usage guidelines`, `## Anatomy`, concept h2s, `## Examples`, `## Keyboard interactions`, `## API reference`, hook and function h2s, `## Additional types`, `export const metadata`.
-- Anatomy lists every exported part, optional ones too, nested as used, with no props and no render functions. A provider that only one feature needs stays out of it.
+- Anatomy lists every exported part, optional ones too, nested as used, with no props and no render functions. On an existing page, keep the providers it already shows.
 - An example is an h3 named after the task or prop, one or two sentences that name the prop and the part, then a demo or a snippet.
 - API reference parts follow the anatomy order. Hooks and functions get their own h2 after it, never an h3.
 - Use only the MDX components the markdown export accepts. Anything else breaks `docs:build`.
