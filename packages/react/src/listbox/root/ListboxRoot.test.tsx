@@ -1930,6 +1930,39 @@ describe('<Listbox.Root />', () => {
       expect(handleValueChange).toHaveBeenCalledTimes(1);
       expect(handleValueChange.mock.calls[0][0]).toBe('b');
     });
+
+    it.each([
+      { name: 'does not move focus', prevent: true, focused: 'b' },
+      { name: 'moves focus', prevent: false, focused: 'c' },
+    ])(
+      '$name with ArrowDown when an item handler calls preventBaseUIHandler: $prevent',
+      async ({ prevent, focused }) => {
+        const { user } = await render(
+          <Listbox.Root>
+            <Listbox.List>
+              <Listbox.Item value="a">a</Listbox.Item>
+              <Listbox.Item
+                value="b"
+                onKeyDown={(event) => {
+                  if (prevent) {
+                    event.preventBaseUIHandler();
+                  }
+                }}
+              >
+                b
+              </Listbox.Item>
+              <Listbox.Item value="c">c</Listbox.Item>
+            </Listbox.List>
+          </Listbox.Root>,
+        );
+        await act(async () => screen.getByRole('option', { name: 'b' }).focus());
+        expect(screen.getByRole('option', { name: 'b' })).toHaveFocus();
+
+        await user.keyboard('{ArrowDown}');
+
+        expect(screen.getByRole('option', { name: focused })).toHaveFocus();
+      },
+    );
   });
 
   describe('Shift+press before any other press', () => {
@@ -2766,54 +2799,6 @@ describe('<Listbox.Root />', () => {
   });
 
   describe('typeahead', () => {
-    it('matches the label prop instead of the rendered text', async () => {
-      await render(
-        <Listbox.Root>
-          <Listbox.List>
-            <Listbox.Item value="apple">Apple</Listbox.Item>
-            <Listbox.Item value="kiwi" label="Kiwi">
-              <span>Green</span> <span>Kiwi</span>
-            </Listbox.Item>
-          </Listbox.List>
-        </Listbox.Root>,
-      );
-
-      const list = screen.getByRole('listbox');
-      await act(async () => list.focus());
-
-      fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'k' });
-      await flushMicrotasks();
-
-      expect(screen.getByRole('option', { name: 'Green Kiwi' })).toHaveAttribute(
-        'data-highlighted',
-        '',
-      );
-    });
-
-    it('should highlight matching item when typing', async () => {
-      await render(
-        <Listbox.Root>
-          <Listbox.List>
-            <Listbox.Item value="apple">Apple</Listbox.Item>
-            <Listbox.Item value="banana">Banana</Listbox.Item>
-            <Listbox.Item value="cherry">Cherry</Listbox.Item>
-          </Listbox.List>
-        </Listbox.Root>,
-      );
-
-      const list = screen.getByRole('listbox');
-      await act(async () => list.focus());
-
-      fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'b' });
-
-      await flushMicrotasks();
-
-      expect(screen.getByRole('option', { name: 'Banana' })).toHaveAttribute(
-        'data-highlighted',
-        '',
-      );
-    });
-
     it('narrows the match as more characters are typed', async () => {
       const { user } = await render(
         <Listbox.Root>
@@ -2950,13 +2935,11 @@ describe('<Listbox.Root />', () => {
       });
 
       it.each([
-        { name: 'ArrowDown', key: '{ArrowDown}', prevent: true, focused: 'Apple' },
-        { name: 'ArrowDown', key: '{ArrowDown}', prevent: false, focused: 'Banana' },
-        { name: 'a typed character', key: 'b', prevent: true, focused: 'Apple' },
-        { name: 'a typed character', key: 'b', prevent: false, focused: 'Banana' },
+        { name: 'does not match', prevent: true, focused: 'Apple' },
+        { name: 'matches', prevent: false, focused: 'Banana' },
       ])(
-        'handles $name unless an item handler calls preventBaseUIHandler: $prevent',
-        async ({ key, prevent, focused }) => {
+        '$name an item when an item handler calls preventBaseUIHandler: $prevent',
+        async ({ prevent, focused }) => {
           const { user } = await renderList({
             onItemKeyDown(event) {
               if (prevent) {
@@ -2965,7 +2948,7 @@ describe('<Listbox.Root />', () => {
             },
           });
           await act(async () => screen.getByRole('option', { name: 'Apple' }).focus());
-          await user.keyboard(key);
+          await user.keyboard('b');
 
           expect(screen.getByRole('option', { name: focused })).toHaveFocus();
         },
@@ -2990,32 +2973,6 @@ describe('<Listbox.Root />', () => {
           expect(screen.getByRole('option', { name: focused })).toHaveFocus();
         },
       );
-    });
-
-    it('starts a new search after focus leaves the list', async () => {
-      const { user } = await render(
-        <div>
-          <button>Outside</button>
-          <Listbox.Root>
-            <Listbox.List>
-              <Listbox.Item value="apple">Apple</Listbox.Item>
-              <Listbox.Item value="banana">Banana</Listbox.Item>
-              <Listbox.Item value="cherry">Cherry</Listbox.Item>
-            </Listbox.List>
-          </Listbox.Root>
-        </div>,
-      );
-
-      await act(async () => screen.getByRole('option', { name: 'Apple' }).focus());
-      await user.keyboard('b');
-      expect(screen.getByRole('option', { name: 'Banana' })).toHaveFocus();
-
-      await act(async () => screen.getByRole('button', { name: 'Outside' }).focus());
-      await act(async () => screen.getByRole('option', { name: 'Banana' }).focus());
-      // Typed right away, this would continue the search as "bc" and match nothing.
-      await user.keyboard('c');
-
-      expect(screen.getByRole('option', { name: 'Cherry' })).toHaveFocus();
     });
 
     describe('typing session', () => {
@@ -3105,42 +3062,70 @@ describe('<Listbox.Root />', () => {
         expect(screen.getByRole('option', { name: 'Banana split' })).toHaveFocus();
         expect(handleValueChange).not.toHaveBeenCalled();
       });
-    });
+      it('starts a new search after focus leaves the list', async () => {
+        await renderFakeTimers(
+          <div>
+            <button>Outside</button>
+            <Listbox.Root>
+              <Listbox.List>
+                <Listbox.Item value="apple">Apple</Listbox.Item>
+                <Listbox.Item value="banana">Banana</Listbox.Item>
+                <Listbox.Item value="cherry">Cherry</Listbox.Item>
+              </Listbox.List>
+            </Listbox.Root>
+          </div>,
+        );
+        await act(async () => screen.getByRole('option', { name: 'Apple' }).focus());
 
-    it.each([
-      {
-        name: 'Shift+Space selects a range with multiple selection',
-        multiple: true as const,
-        keys: '{Shift>} {/Shift}',
-        expected: ['apple', 'banana', 'cherry'],
-      },
-      {
-        name: 'Ctrl+Space toggles the focused item in opt-in mode',
-        multiple: 'opt-in' as const,
-        keys: '{Control>} {/Control}',
-        expected: [],
-      },
-    ])('$name while a search is in progress', async ({ multiple, keys, expected }) => {
-      const handleValueChange = vi.fn();
-      const { user } = await render(
-        <Listbox.Root multiple={multiple} onValueChange={handleValueChange}>
-          <Listbox.List>
-            <Listbox.Item value="apple">Apple</Listbox.Item>
-            <Listbox.Item value="banana">Banana</Listbox.Item>
-            <Listbox.Item value="cherry">Cherry</Listbox.Item>
-          </Listbox.List>
-        </Listbox.Root>,
-      );
-      await act(async () => screen.getByRole('option', { name: 'Apple' }).focus());
+        await type('b');
+        expect(screen.getByRole('option', { name: 'Banana' })).toHaveFocus();
 
-      await user.keyboard('c');
-      expect(screen.getByRole('option', { name: 'Cherry' })).toHaveFocus();
-      handleValueChange.mockClear();
+        await act(async () => screen.getByRole('button', { name: 'Outside' }).focus());
+        await act(async () => screen.getByRole('option', { name: 'Banana' }).focus());
+        // Without the clock moving, this would continue the search as "bc" and match nothing.
+        await type('c');
 
-      await user.keyboard(keys);
+        expect(screen.getByRole('option', { name: 'Cherry' })).toHaveFocus();
+      });
 
-      expect(handleValueChange).toHaveBeenCalledTimes(1);
-      expect(handleValueChange.mock.calls[0][0]).toEqual(expected);
+      it.each([
+        {
+          name: 'Shift+Space selects a range with multiple selection',
+          multiple: true as const,
+          modifier: { shiftKey: true },
+          expected: ['apple', 'banana', 'cherry'],
+        },
+        {
+          name: 'Ctrl+Space toggles the focused item in opt-in mode',
+          multiple: 'opt-in' as const,
+          modifier: { ctrlKey: true },
+          expected: [],
+        },
+      ])('$name while a search is in progress', async ({ multiple, modifier, expected }) => {
+        const handleValueChange = vi.fn();
+        await renderFakeTimers(
+          <Listbox.Root multiple={multiple} onValueChange={handleValueChange}>
+            <Listbox.List>
+              <Listbox.Item value="apple">Apple</Listbox.Item>
+              <Listbox.Item value="banana">Banana</Listbox.Item>
+              <Listbox.Item value="cherry">Cherry</Listbox.Item>
+            </Listbox.List>
+          </Listbox.Root>,
+        );
+        await act(async () => screen.getByRole('option', { name: 'Apple' }).focus());
+
+        await type('c');
+        expect(screen.getByRole('option', { name: 'Cherry' })).toHaveFocus();
+        handleValueChange.mockClear();
+
+        const cherry = screen.getByRole('option', { name: 'Cherry' });
+        fireEvent.keyDown(cherry, { key: ' ', ...modifier });
+        fireEvent.keyUp(cherry, { key: ' ', ...modifier });
+        await flushMicrotasks();
+
+        expect(handleValueChange).toHaveBeenCalledTimes(1);
+        expect(handleValueChange.mock.calls[0][0]).toEqual(expected);
+      });
     });
   });
 

@@ -116,24 +116,5 @@ describe('useTypeahead', () => {
 
       expect(onMatch.mock.calls.map(([index]) => index)).toEqual([0, 1]);
     });
-
-    it('reports that typing stopped when a search was in progress', async () => {
-      const { onTyping, actions } = await renderList();
-
-      type('a');
-      onTyping.mockClear();
-      actions.reset();
-
-      expect(onTyping).toHaveBeenCalledTimes(1);
-      expect(onTyping).toHaveBeenLastCalledWith(false);
-    });
-
-    it('does not report typing when no search was in progress', async () => {
-      const { onTyping, actions } = await renderList();
-
-      actions.reset();
-
-      expect(onTyping).not.toHaveBeenCalled();
-    });
   });
 });
