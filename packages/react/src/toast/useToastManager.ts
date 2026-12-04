@@ -37,8 +37,9 @@ export interface ToastObject<Data extends object> {
    */
   title?: React.ReactNode;
   /**
-   * The type of the toast. Used to conditionally style the toast,
-   * including conditionally rendering elements based on the type.
+   * The type of the toast, set as the `data-type` attribute on its parts.
+   * Use it to style the toast or render different content per type.
+   * The `promise()` method sets it to `'loading'`, `'success'`, or `'error'`.
    */
   type?: string | undefined;
   /**
@@ -46,16 +47,16 @@ export interface ToastObject<Data extends object> {
    */
   description?: React.ReactNode;
   /**
-   * How long to wait before closing the toast automatically. Specified in milliseconds.
-   * Use `0` to keep the toast open until it's closed.
-   * Defaults to the `timeout` prop of `<Toast.Provider>`.
+   * How long to wait before the toast closes automatically.
+   * Specified in milliseconds.
+   * `0` keeps the toast open until it's closed, as does the `'loading'` type.
+   * Defaults to the `timeout` of `<Toast.Provider>`.
    */
   timeout?: number | undefined;
   /**
    * The priority of the toast.
-   * - `'low'`: screen readers announce the toast politely.
-   * - `'high'`: screen readers announce the toast's `title` and `description` urgently.
-   *   The rendered toast is hidden from assistive technology until focus moves into the viewport.
+   * - `'low'`: screen readers announce the toast when the user is idle.
+   * - `'high'`: screen readers announce the toast's `title` and `description` right away, interrupting the user.
    * @default 'low'
    */
   priority?: 'low' | 'high' | undefined;
@@ -64,12 +65,11 @@ export interface ToastObject<Data extends object> {
    */
   transitionStatus?: 'starting' | 'ending' | undefined;
   /**
-   * A counter that increments each time the toast is updated,
-   * including when a toast with the same `id` is added.
+   * A counter that increments each time the toast is updated, including when `add()` is called again with its `id`.
    */
   updateKey?: number | undefined;
   /**
-   * Whether the toast was limited because the toast limit was exceeded.
+   * Whether the toast exceeds the `limit` of `<Toast.Provider>`.
    */
   limited?: boolean | undefined;
   /**
@@ -81,15 +81,15 @@ export interface ToastObject<Data extends object> {
    */
   onClose?: (() => void) | undefined;
   /**
-   * Event handler called after any animations complete when the toast is closed.
+   * Event handler called when the toast is removed from the list, after any animations complete.
    */
   onRemove?: (() => void) | undefined;
   /**
-   * The props for `<Toast.Action>`.
+   * The props for `<Toast.Action>`, such as its `children` and `onClick` handler.
    */
   actionProps?: React.ComponentPropsWithoutRef<'button'> | undefined;
   /**
-   * The props for `<Toast.Positioner>` when the toast is anchored.
+   * The props for `<Toast.Positioner>` when the toast is anchored, including the `anchor` element.
    */
   positionerProps?: ToastManagerPositionerProps | undefined;
   /**

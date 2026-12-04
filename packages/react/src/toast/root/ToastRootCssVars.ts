@@ -1,16 +1,15 @@
 /**
- * The index of the toast in the stack. The frontmost toast has index `0`.
+ * The position of the toast in the stack, from `0` for the frontmost toast.
  * @type {number}
  */
 export const index = '--toast-index';
 /**
- * The vertical offset of the toast when the stack is expanded:
- * the total height of the toasts in front of it.
+ * The vertical offset of the toast when the stack is expanded.
  * @type {number}
  */
 export const offsetY = '--toast-offset-y';
 /**
- * The measured natural height of the toast.
+ * The natural height of the toast.
  * @type {number}
  */
 export const height = '--toast-height';

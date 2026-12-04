@@ -1,5 +1,5 @@
 /**
- * The height of the frontmost toast in the stack.
+ * The height of the frontmost toast.
  * @type {number}
  */
 export const frontmostHeight = '--toast-frontmost-height';
