@@ -109,10 +109,7 @@ Pass `items` to `<Listbox.Root>` to describe every item, including those that ar
 
 Define `items` outside the component, or memoize it on its data, so it's rebuilt only when the data changes.
 
-The `items` prop describes the list, and rendering the items is a separate step. There are two ways to do it, and keyboard navigation and selection work the same with either:
-
-- **Map over the data yourself** and render `<Listbox.Item>` parts as children of `<Listbox.List>`. This works in Server Components.
-- **Let the listbox iterate over `items`** by passing a function to `<Listbox.List>`. It's called with each item and its index. A function can't be passed from a Server Component, so a list rendered this way must be in a Client Component.
+Render the items by mapping over your data, or pass a function to `<Listbox.List>`, which calls it with each item and its index. Keyboard navigation and selection work the same either way.
 
 ```jsx title="Rendering items with a function"
 const fonts = ['Sans-serif', 'Serif', 'Monospace'];
