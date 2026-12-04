@@ -2446,6 +2446,29 @@ describe('FloatingFocusManager', () => {
       expect(onOther).not.toHaveBeenCalled();
     });
 
+    test.each([
+      { name: 'Enter', key: 'Enter' },
+      { name: 'Space', key: ' ' },
+    ])(
+      'cancels $name auto-repeats that land on an element focused after the press',
+      async ({ key }) => {
+        render(<HeldKeyApp onAction={() => {}} />);
+
+        fireEvent.click(screen.getByTestId('reference'));
+        await flushMicrotasks();
+        const action = screen.getByTestId('action');
+        const other = screen.getByTestId('other');
+        await act(async () => other.focus());
+
+        fireEvent.keyDown(other, { key });
+        expect(fireEvent.keyDown(other, { key, repeat: true })).toBe(true);
+
+        await act(async () => action.focus());
+
+        expect(fireEvent.keyDown(action, { key, repeat: true })).toBe(false);
+      },
+    );
+
     test('keeps a held key repeating after another key is pressed', async () => {
       render(<HeldKeyApp onAction={() => {}} />);
 

@@ -149,6 +149,30 @@ describe.skipIf(!isJSDOM)('useClick', () => {
     expect(onOpenChange).not.toHaveBeenCalled();
   });
 
+  test.each([
+    { name: 'Enter', key: 'Enter' },
+    { name: 'Space', key: ' ' },
+  ])('cancels $name auto-repeats on the reference after focus moved to it', async ({ key }) => {
+    render(
+      <React.Fragment>
+        <button type="button">before</button>
+        <App />
+      </React.Fragment>,
+    );
+    const before = screen.getByRole('button', { name: 'before' });
+    const reference = screen.getByTestId('reference');
+    await act(async () => reference.focus());
+
+    fireEvent.keyDown(reference, { key });
+    expect(fireEvent.keyDown(reference, { key, repeat: true })).toBe(true);
+
+    await act(async () => before.focus());
+    fireEvent.keyDown(before, { key });
+    await act(async () => reference.focus());
+
+    expect(fireEvent.keyDown(reference, { key, repeat: true })).toBe(false);
+  });
+
   test('keeps open on repeated clicks when toggle is false', async () => {
     render(<App toggle={false} />);
 

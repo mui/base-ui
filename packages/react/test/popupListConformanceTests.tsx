@@ -10,6 +10,11 @@ import { wait, waitSingleFrame } from './wait';
 const ITEMS = Array.from({ length: 12 }, (_, index) => `Item ${index}`);
 const ITEM_HEIGHT = 30;
 const SCROLLER_HEIGHT = 100;
+// Presses the key, auto-repeats it 4 times, then releases it.
+const HELD_KEYS = [
+  { name: 'Enter', hold: '{Enter>5/}' },
+  { name: 'Space', hold: '[Space>5/]' },
+];
 
 type User = Awaited<ReturnType<PopupListTestConfig['render']>>['user'];
 type RenderedElement = Parameters<PopupListTestConfig['render']>[0];
@@ -661,18 +666,22 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
         });
       });
 
-      it('activates the highlighted item once while Enter auto-repeats', async () => {
-        const spies = createSpies();
-        const { user } = await renderList(spies.options);
-        const start = await openWithKeyboard(user);
+      // A held Space in a combobox input types into the field it was pressed in.
+      it.each(focusModel === 'dom' ? HELD_KEYS : HELD_KEYS.slice(0, 1))(
+        'activates the highlighted item once while $name auto-repeats',
+        async ({ hold }) => {
+          const spies = createSpies();
+          const { user } = await renderList(spies.options);
+          const start = await openWithKeyboard(user);
 
-        await user.keyboard('{Enter>5}');
-        await settle();
+          await user.keyboard(hold);
+          await settle();
 
-        expect(getTrigger()).toHaveAttribute('aria-expanded', 'false');
-        expect(spies.activated).toEqual([ITEMS[start]]);
-        expect(spies.onValueChange).toHaveBeenCalledTimes(selectable ? 1 : 0);
-      });
+          expect(getTrigger()).toHaveAttribute('aria-expanded', 'false');
+          expect(spies.activated).toEqual([ITEMS[start]]);
+          expect(spies.onValueChange).toHaveBeenCalledTimes(selectable ? 1 : 0);
+        },
+      );
 
       it('does not submit a surrounding form', async () => {
         const onSubmit = vi.fn();
