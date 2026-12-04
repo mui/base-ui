@@ -16,7 +16,7 @@ Pick a mode before you start, and name it in the PR description.
 
   Ask before adding anything the page doesn't document yet, and do it only once the user agrees:
   - **New sections** other than the standard ones, concept sections included.
-  - **New advice** the page doesn't give yet, such as a new usage guideline. Moving existing advice into Usage guidelines is part of the rework.
+  - **New advice** the page doesn't give yet, such as a new usage guideline about when to use the component. Moving existing advice into Usage guidelines is part of the rework. An obligation the code puts on the developer isn't advice: state it (core rule 9).
   - **New examples or demos**, including ones a sibling page has and this page lacks, and a missing CSS Modules or Tailwind variant. Fixing an existing demo is part of the rework.
   - **New public API**: a data attribute or CSS variable that isn't declared yet, a new export, or any change to `packages/` other than JSDoc that describes existing behavior. Ask whether it belongs in this PR or a separate one.
 

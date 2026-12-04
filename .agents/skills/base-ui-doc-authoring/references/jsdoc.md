@@ -74,7 +74,7 @@ Reuse these when the prop has the same purpose, changing only the noun:
 | portal `keepMounted` | "Whether to keep the portal mounted in the DOM while the popup is hidden."                        |
 | `delay`              | "How long to wait before … Specified in milliseconds."                                            |
 
-For anything else, find the sibling component's prop with the same goal and copy its wording.
+For anything else, find the sibling component's prop with the same goal and copy its wording. When that wording breaks a rule here ("Determines if", a function name outside code), write the fixed sentence and propose the same fix for the sibling in the PR.
 
 ## Tags
 

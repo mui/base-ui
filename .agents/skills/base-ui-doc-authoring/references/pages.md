@@ -112,7 +112,7 @@ Every section except Anatomy and API reference is optional. Add the preview note
 
 ## Concept sections
 
-A concept section explains a model the API is built on, one the reader needs before any example makes sense, such as how items are identified or how the popup is positioned. It's an h2 between Anatomy and Examples with an explicit name: `## Item values`, `## Positioning`. Never a vague heading such as "Concepts". A feature is an example, even when every demo uses it. Few pages have a concept section, so add one only when a sibling page has the same one.
+A concept section explains a model the API is built on, one the reader needs before any example makes sense, such as how items are identified or how the popup is positioned. It's an h2 between Anatomy and Examples with an explicit name: `## Item values`, `## Positioning`. Never a vague heading such as "Concepts". A feature is an example, even when every demo uses it. Few pages have a concept section, so add one only when a sibling page has the same one. When reworking a page whose sections before Examples document features, make them the first examples by moving the `## Examples` heading above them.
 
 ## Examples
 
