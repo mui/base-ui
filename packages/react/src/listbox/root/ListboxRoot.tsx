@@ -111,7 +111,7 @@ export function ListboxRoot<Value, Multiple extends boolean | 'opt-in' | undefin
     }
     // `null` is a value an item can have, as in Select, so it's selected while the value is
     // `null`. It's also the value when nothing is selected.
-    return value === undefined ? EMPTY_ARRAY : [value];
+    return [value];
   }, [value, multiple]);
 
   const rootState = {
