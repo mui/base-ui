@@ -251,9 +251,9 @@ default.
 
 Each candidate answers three questions, in order: mechanism real? (no →
 refuted, not printed); realistic? ([realism grade](#realism-grade) 1-2 with no
-exception → `Rejected as unrealistic`, skip the master check); caused by this
-diff? ([master check](#master-check) fails on master too →
-`Pre-existing on master`). Survivors go to their category section with severity
+exception → `Rejected as unrealistic`, skip the master check; a scenario the PR
+claims to fix is never rejected); caused by this diff?
+([master check](#master-check) `pre-existing` → `Pre-existing on master`). Survivors go to their category section with severity
 from the [rubric](#severity-rubric), within the caps below. Demote to ℹ️ note
 when finding has no meaningful user impact or is optional improvement rather
 than correctness defect. Only refuted candidates disappear; the rest print.
@@ -293,19 +293,23 @@ what an app developer or end user must do to hit it. No plain trigger → 1.
   input method, or screen reader.
 - **4 - common configuration.** Documented props and compositions many apps
   ship: controlled, `disabled`, `Field` + `Form`, `render`, `keepMounted`,
-  nested popups, SSR, Strict Mode, RTL.
+  nested popups (a popup opened from inside another popup, wherever its JSX
+  sits), SSR, Strict Mode, RTL.
 - **3 - uncommon but plausible.** One unusual condition: items changing while
-  popup is open, shadow DOM or iframe host, detached triggers, virtualized list,
-  IME input.
+  popup is open, trigger removed or replaced while its popup closes, shadow DOM
+  or iframe host, detached triggers, virtualized list, IME input.
 - **2 - contrived.** Two or more unusual conditions at once, or usage no docs or
-  issue shows: radio group split across two separately disabled fieldsets; one
-  radio in an `inert` container; object `value` re-created inside a `render`
-  callback; focus landing before hydration.
+  issue shows: radio group split across two separately disabled fieldsets;
+  object `value` re-created inside a `render` callback; focus landing before
+  hydration; popup content swapped while a close animation runs and the trigger
+  unmounts.
 - **1 - theoretical.** API misuse, unsupported environment, setup no real app
-  has: radio rendered as a custom element with `delegatesFocus`.
+  has: a `render` callback that spreads props onto a nested element instead of
+  its root, or returns a React portal; `dangerouslySetInnerHTML` on a part that
+  renders children; radio rendered as a custom element with `delegatesFocus`.
 
 Score the trigger, not the impact. Between two scores, pick the lower unless a
-docs demo or issue report shows the usage.
+docs demo, an existing test, or an issue report shows the usage.
 
 **Cut-off: realism 1-2 is rejected** — no verdict effect, no recommended patch —
 unless:
@@ -318,6 +322,10 @@ unless:
 
 Realism 3 is capped at 🟠 unless impact is major. Realism 4-5 uses the rubric.
 
+**A claimed fix that doesn't fix skips the caps.** When the
+[master check](#master-check) result is `claimed fix incomplete`, the issue
+report already proves the usage: grade it 4 or higher and use the rubric.
+
 **Runtime performance findings skip this gate**: extra renders, effects,
 listeners, layout reads, superlinear work, and leaks are reported at any score,
 uncapped, with severity from measured or expected cost. Test candidates inherit
@@ -328,10 +336,12 @@ the realism of their untested scenario. Simplifications and Docs are not graded.
 For bug candidates past the realism gate: does the same scenario work at
 `<base ref>` ("master") and fail on the PR head?
 
-- `works` — regression. Can block.
-- `fails too` — pre-existing, never blocks. Milder on master? Report only the
-  difference. Exception: the exact scenario the PR claims to fix still fails →
-  Bugs.
+- `regression` — works on master, fails on the PR. Can block.
+- `pre-existing` — fails on master too, never blocks. Milder on master? Report
+  only the difference.
+- `claimed fix incomplete` — fails on master too, but it is a scenario the PR
+  claims to fix: described in the PR body, or a repro step in an issue the PR
+  says it fixes or closes. Goes to Bugs, realism 4 or higher. Can block.
 - `new code` — scenario needs API absent on master; judge as bug in new code.
   Can block.
 - `unverified` — could not establish. Max 🟠. Say what would confirm it; never
@@ -343,8 +353,10 @@ and `medium` may trace; `medium` runs when a trace can't settle it (timing,
 effect order, browser behavior). `high` and above run every 🟣 / 🔴 when the
 environment can execute tests; otherwise trace and name the limit in the
 summary. Run master in a throwaway worktree at `<base ref>` with only the repro
-copied in, so it uses master's dependencies and config. Never edit, stash, or
-reset the user's tree.
+copied in, so it uses master's source and config. Reusing an existing
+checkout's `node_modules` is fine when installing is slow or fails; say so in
+the summary if the lockfiles differ. Never edit, stash, or reset the user's
+tree.
 
 ## Phase 3 - Sweep for gaps (xhigh / max effort)
 
@@ -434,7 +446,8 @@ Use this structure. Omit any category block whose count is zero:
 One to three sentences summarizing the concrete risk, most important theme, and
 any meaningful verification limit. State up front whether anything is merge-blocking.
 If there are no actionable findings, say that clearly. Pre-existing and rejected
-findings are not this PR's risk.
+findings are not this PR's risk. When any finding has a master result, name
+`<base ref>` once by short SHA.
 
 ## Bugs ({count})
 
@@ -442,7 +455,7 @@ findings are not this PR's risk.
 
 **Location:** `path/to/file.ext:123`
 
-**Realism:** {1-5}/5 - {trigger}. **Master:** {result} ({ran | traced}).
+**Realism:** {1-5}/5 - {trigger}. **Cause:** {regression | claimed fix incomplete | new code | unverified} ({ran | traced}).
 
 ```tsx
 // Small relevant code excerpt from the reviewed file.
@@ -493,7 +506,8 @@ fix.
 Do not cap findings by count. Report every verified, actionable finding
 maintainer would reasonably fix before merging. Do not pad review with weak,
 stylistic, speculative, low-importance notes. If many findings survive, group
-related issues under one finding when they share same root cause.
+related issues under one finding when they share same root cause. A missing
+regression test for a Bugs finding goes in that finding's **Fix**, not in Tests.
 
 ### No findings
 
@@ -511,8 +525,9 @@ Treat the output format as a hard contract. Before sending:
 - Use exact `## {Section} ({count})` headings for non-empty sections only
   (`<summary>` for collapsed ones).
 - Print each finding exactly once and verify every section count.
-- Every Bugs finding shows realism and master result; no 🟣 / 🔴 above its
-  realism or master cap; no severity markers in the two non-blocking sections.
+- Every Bugs finding shows realism and cause; no 🟣 / 🔴 above its realism or
+  master cap; no severity markers in the two non-blocking sections.
+- Summary names `<base ref>` by short SHA when any finding has a master result.
 - Use a separate `## Verdict` heading and the required closing footer.
 
 If any check fails, rewrite the output before sending.
