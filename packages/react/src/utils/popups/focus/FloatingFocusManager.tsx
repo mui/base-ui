@@ -431,6 +431,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
     }
 
     const doc = ownerDocument(floatingFocusElement);
+    const ignoredFocusOuts = new Map<HTMLElement | null, HTMLElement | null>();
 
     // In Safari, buttons lose focus when pressing them.
     function handlePointerDown() {
@@ -550,6 +551,14 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
         // https://github.com/floating-ui/floating-ui/issues/3060
         if (storeContext.insideReactTree) {
           storeContext.insideReactTree = false;
+          // A dialog can replay the same focus transfer before either microtask runs.
+          // Ignore that transfer again, but let a blur to a different element dismiss.
+          ignoredFocusOuts.set(target, relatedTarget);
+          queueMicrotask(() => ignoredFocusOuts.delete(target));
+          return;
+        }
+
+        if (ignoredFocusOuts.get(target) === relatedTarget) {
           return;
         }
 
