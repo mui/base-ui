@@ -73,6 +73,12 @@ import { handleHiddenInputInvalid } from '../../internals/handleHiddenInputInval
 import { findCollectionItem } from '../items/itemCollection';
 import type { ComboboxItemCollection, ItemCollection } from '../items/itemCollection';
 
+/**
+ * `reindex` reports a navigated item's new index. `arrowOpen` is the initial highlight chosen by
+ * the arrow key that opened the popup. Both are reported as `none`.
+ */
+type InternalHighlightReason = AriaCombobox.HighlightEventReason | 'reindex' | 'arrowOpen';
+
 type InternalAriaComboboxProps<Value, Mode extends SelectionMode, Item = Value> = AriaComboboxProps<
   Value,
   Mode,
@@ -261,7 +267,17 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     index: number;
     // Only a keyboard or pointer choice follows refreshed results for this query.
     navigationQuery: string | null;
-  }>(() => ({ value: undefined, index: -1, navigationQuery: null })).current;
+    // The selection when that choice was made.
+    navigationSelection: unknown;
+    // An arrow key opened the popup, so its eventless initial highlight is a keyboard choice.
+    openedByKey: boolean;
+  }>(() => ({
+    value: undefined,
+    index: -1,
+    navigationQuery: null,
+    navigationSelection: undefined,
+    openedByKey: false,
+  })).current;
   const pendingQueryHighlightRef = React.useRef<null | {
     hasQuery: boolean;
     selection?: boolean | undefined;
@@ -623,23 +639,23 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
    * (a no-op if nothing was highlighted).
    */
   const emitHighlight = useStableCallback(
-    (
-      value: Value | undefined,
-      index: number,
-      type: AriaCombobox.HighlightEventReason | 'reindex',
-      event?: Event,
-    ) => {
+    (value: Value | undefined, index: number, type: InternalHighlightReason, event?: Event) => {
       if (index === -1 && lastHighlight.index === -1) {
         return;
       }
 
       lastHighlight.value = value;
       lastHighlight.index = index;
-      lastHighlight.navigationQuery = index !== -1 && type !== REASONS.none ? listQuery : null;
+      if (index === -1 || type === REASONS.none) {
+        lastHighlight.navigationQuery = null;
+      } else if (type !== 'reindex') {
+        lastHighlight.navigationQuery = listQuery;
+        lastHighlight.navigationSelection = selectedValue;
+      }
 
-      const reason = type === 'reindex' ? REASONS.none : type;
+      const reason = type === 'reindex' || type === 'arrowOpen' ? REASONS.none : type;
       props.onItemHighlighted?.(value, createGenericEventDetails(reason, event, { index }));
-      if (type === REASONS.keyboard || type === REASONS.none) {
+      if (type !== REASONS.pointer && type !== 'reindex') {
         props.onInlineHighlight?.(value);
       }
     },
@@ -649,7 +665,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     (options: {
       activeIndex?: number | null | undefined;
       selectedIndex?: number | null | undefined;
-      type?: AriaCombobox.HighlightEventReason | undefined;
+      type?: InternalHighlightReason | undefined;
       event?: Event | undefined;
     }) => {
       const update = {} as Pick<StoreState, 'activeIndex' | 'selectedIndex'>;
@@ -810,6 +826,8 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
       if (eventDetails.isCanceled) {
         return;
       }
+
+      lastHighlight.openedByKey = nextOpen && eventDetails.reason === REASONS.listNavigation;
 
       if (nextOpen && closeQuery !== null) {
         // `ComboboxInput` calls `setInputValue` before `setOpen`, so on an input-change reopen
@@ -1434,14 +1452,22 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
         return;
       }
 
-      // Re-registering the selected option can propose its new index after the user navigated.
-      if (!event && nextActiveIndex !== null && lastHighlight.navigationQuery !== null) {
+      const openedByKey = lastHighlight.openedByKey;
+      lastHighlight.openedByKey = false;
+
+      // Re-registering the same selection can propose its new index after the user navigated.
+      if (
+        !event &&
+        nextActiveIndex !== null &&
+        lastHighlight.navigationQuery !== null &&
+        lastHighlight.navigationSelection === selectedValue
+      ) {
         return;
       }
 
       setIndices({
         activeIndex: nextActiveIndex,
-        type: getHighlightReason(event),
+        type: openedByKey && !event ? 'arrowOpen' : getHighlightReason(event),
         event: event?.nativeEvent,
       });
     },
