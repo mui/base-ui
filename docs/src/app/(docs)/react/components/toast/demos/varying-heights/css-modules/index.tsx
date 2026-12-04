@@ -31,7 +31,7 @@ function ToastButton() {
 
   return (
     <button type="button" className={styles.Button} onClick={createToast}>
-      Create toast
+      Create varying height toast
     </button>
   );
 }
@@ -52,8 +52,8 @@ function ToastList() {
 }
 
 const TEXTS = [
-  'Your changes are saved.',
-  'Your message was sent to the whole team.',
-  'The export is ready. Find the file in your downloads folder, or share the link with anyone on your team.',
-  'You are offline. Changes you make now stay on this device, and they are uploaded as soon as your connection comes back.',
+  'Message sent.',
+  'Your profile photo was updated on all your devices.',
+  'Your export is ready. Large exports can take a few minutes to appear in your downloads folder.',
+  'You joined the Design team. You can now view and edit its shared files, and you get a notification when someone mentions you or comments on a file you own.',
 ];

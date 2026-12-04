@@ -4,13 +4,13 @@ import { Toast } from '@base-ui/react/toast';
 import styles from './index.module.css';
 
 interface CustomToastData {
-  email: string;
+  userId: string;
 }
 
 function isCustomToast(
   toast: Toast.Root.ToastObject,
 ): toast is Toast.Root.ToastObject<CustomToastData> {
-  return toast.data?.email !== undefined;
+  return toast.data?.userId !== undefined;
 }
 
 export default function CustomToastExample() {
@@ -31,18 +31,18 @@ function CustomToast() {
 
   function action() {
     const data: CustomToastData = {
-      email: 'ada@example.com',
+      userId: '123',
     };
 
     toastManager.add({
-      title: 'Invitation sent',
+      title: 'Toast with custom data',
       data,
     });
   }
 
   return (
     <button type="button" onClick={action} className={styles.Button}>
-      Send invitation
+      Create custom toast
     </button>
   );
 }
@@ -56,7 +56,7 @@ function ToastList() {
           <Toast.Title className={styles.Title} />
           {isCustomToast(toast) && toast.data ? (
             <Toast.Description className={styles.Description}>
-              Sent to {toast.data.email}
+              data.userId is {toast.data.userId}
             </Toast.Description>
           ) : (
             <Toast.Description className={styles.Description} />

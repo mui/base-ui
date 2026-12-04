@@ -8,7 +8,6 @@ import { hasRenderableChildren } from '../utils/isRenderableNode';
 
 /**
  * Performs an action when clicked.
- * Takes its props from the toast's `actionProps`, and renders only when it has children.
  * Renders a `<button>` element.
  *
  * Documentation: [Base UI Toast](https://base-ui.com/react/components/toast)

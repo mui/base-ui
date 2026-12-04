@@ -22,7 +22,7 @@ function PulseToastButton() {
     toastManager.add({
       id: 'save-status',
       title: 'Draft saved',
-      description: 'Your changes are stored in your drafts.',
+      description: 'Your latest changes are saved.',
     });
   }
 

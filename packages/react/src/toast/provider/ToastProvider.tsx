@@ -86,8 +86,8 @@ export interface ToastProviderState {}
 export interface ToastProviderProps {
   children?: React.ReactNode;
   /**
-   * How long toasts stay open before they're dismissed automatically, unless a toast sets its own `timeout`.
-   * Specified in milliseconds. A value of `0` prevents automatic dismissal.
+   * How long to wait before closing a toast automatically, unless the toast sets its own `timeout`.
+   * Specified in milliseconds. A value of `0` keeps toasts open until they're closed.
    * @default 5000
    */
   timeout?: number | undefined;
@@ -99,8 +99,7 @@ export interface ToastProviderProps {
    */
   limit?: number | undefined;
   /**
-   * A toast manager created with `Toast.createToastManager()`.
-   * Use it to add toasts from anywhere, including code outside React components.
+   * A toast manager created with `Toast.createToastManager()`, to add toasts from outside React components.
    */
   toastManager?: ToastManager | undefined;
 }

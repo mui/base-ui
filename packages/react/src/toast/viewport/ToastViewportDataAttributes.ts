@@ -1,4 +1,4 @@
 /**
- * Present while the viewport is hovered or focused, which expands the stack.
+ * Present when the toasts are expanded.
  */
 export const expanded = 'data-expanded';

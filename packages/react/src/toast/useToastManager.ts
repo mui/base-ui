@@ -46,16 +46,15 @@ export interface ToastObject<Data extends object> {
    */
   description?: React.ReactNode;
   /**
-   * How long the toast stays open before it's dismissed automatically.
-   * Specified in milliseconds. A value of `0` prevents automatic dismissal.
-   * Toasts with the `'loading'` type stay open until their type changes.
-   * @default 5000
+   * How long to wait before closing the toast automatically. Specified in milliseconds.
+   * A value of `0` keeps the toast open until it's closed.
+   * Defaults to the `timeout` prop of `<Toast.Provider>`.
    */
   timeout?: number | undefined;
   /**
    * The priority of the toast.
-   * - `'low'`: the toast is announced politely.
-   * - `'high'`: the toast is announced urgently, from its `title` and `description`.
+   * - `'low'`: screen readers announce the toast politely.
+   * - `'high'`: screen readers announce the toast urgently, using its `title` and `description` only.
    * @default 'low'
    */
   priority?: 'low' | 'high' | undefined;
@@ -64,7 +63,7 @@ export interface ToastObject<Data extends object> {
    */
   transitionStatus?: 'starting' | 'ending' | undefined;
   /**
-   * A counter that increments each time the toast is updated, including when a toast is added with its `id`.
+   * A counter that increments whenever the toast is updated or upserted.
    */
   updateKey?: number | undefined;
   /**
@@ -80,7 +79,7 @@ export interface ToastObject<Data extends object> {
    */
   onClose?: (() => void) | undefined;
   /**
-   * Event handler called after any animations complete when the toast is closed.
+   * Event handler called after any animations complete when the toast is closed and removed from the list.
    */
   onRemove?: (() => void) | undefined;
   /**
@@ -88,7 +87,7 @@ export interface ToastObject<Data extends object> {
    */
   actionProps?: React.ComponentPropsWithoutRef<'button'> | undefined;
   /**
-   * The props forwarded to `<Toast.Positioner>` when rendering anchored toasts.
+   * The props for `<Toast.Positioner>` when rendering anchored toasts.
    */
   positionerProps?: ToastManagerPositionerProps | undefined;
   /**
