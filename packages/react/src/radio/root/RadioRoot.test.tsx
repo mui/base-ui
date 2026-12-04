@@ -49,6 +49,25 @@ describe('<Radio.Root />', () => {
     expect(screen.getByTestId('radio-root')).not.toHaveAttribute('value');
   });
 
+  it('keeps focus on the newly checked radio when a callback ref focuses the initial radio', async () => {
+    function focusOnMount(node: HTMLElement | null) {
+      node?.focus();
+    }
+
+    const { user } = await render(
+      <RadioGroup defaultValue="a">
+        <Radio.Root value="a" ref={focusOnMount} />
+        <Radio.Root value="b" />
+      </RadioGroup>,
+    );
+    const [a, b] = screen.getAllByRole('radio');
+    expect(a).toHaveFocus();
+
+    await user.keyboard('{ArrowDown}');
+    expect(b).toBeChecked();
+    expect(b).toHaveFocus();
+  });
+
   it('allows `null` value', async () => {
     await render(
       <RadioGroup>

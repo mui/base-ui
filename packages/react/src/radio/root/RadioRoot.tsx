@@ -67,6 +67,7 @@ export const RadioRoot = React.forwardRef(function RadioRoot<Value>(
     setCheckedValue = NOOP,
     setTouched = NOOP,
     registerInputRef = NOOP,
+    updateTabStop = NOOP,
   } = groupContext ?? {};
 
   const {
@@ -107,6 +108,8 @@ export const RadioRoot = React.forwardRef(function RadioRoot<Value>(
       registerInputRef(disabled && checked ? null : inputRef.current);
     }
   }, [checked, disabled, registerInputRef]);
+
+  useIsoLayoutEffect(updateTabStop, [updateTabStop, checked, disabled, elementProps.hidden]);
 
   const id = useBaseUiId();
   const inputId = useLabelableId({ id: idProp });
@@ -234,8 +237,6 @@ export const RadioRoot = React.forwardRef(function RadioRoot<Value>(
 
   const isRadioGroup = groupContext !== undefined;
 
-  const unavailable = disabled || Boolean(elementProps.hidden);
-  const itemMetadata = React.useMemo(() => ({ checked, unavailable }), [checked, unavailable]);
   const refs = [forwardedRef, radioRef, buttonRef];
   const props = [
     rootProps,
@@ -263,7 +264,6 @@ export const RadioRoot = React.forwardRef(function RadioRoot<Value>(
           render={render}
           className={className}
           style={style}
-          metadata={itemMetadata}
           state={state}
           refs={refs}
           props={props}
