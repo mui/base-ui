@@ -42,7 +42,7 @@ import { useFieldRootContext } from '../../internals/field-root-context/FieldRoo
 import { useRegisterFieldControl } from '../../internals/field-register-control/useRegisterFieldControl';
 import { useFormContext } from '../../internals/form-context/FormContext';
 import { useLabelableId } from '../../internals/labelable-provider/useLabelableId';
-import { createCollatorItemFilter } from './utils';
+import { createCollatorItemFilter, matchesSelectedLabel } from './utils';
 import type { FilterItemToString } from './utils';
 import { useCoreFilter } from './utils/useFilter';
 import { useOpenInteractionType } from '../../utils/popups/interactions/useOpenInteractionType';
@@ -443,8 +443,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     single &&
     !queryChangedAfterOpen &&
     query !== '' &&
-    selectedLabelString.length === query.length &&
-    collatorFilter.contains(selectedLabelString, query);
+    matchesSelectedLabel(collatorFilter, selectedLabelString, query);
 
   const filterQuery = shouldBypassFiltering ? '' : (filterQueryProp ?? query);
   const shouldIgnoreExternalFiltering =
