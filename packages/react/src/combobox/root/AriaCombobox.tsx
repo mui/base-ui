@@ -1505,10 +1505,11 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
   const itemsContextValue: ComboboxDerivedItemsContext = React.useMemo(
     () => ({
       hasItems,
+      hasFilteredItemsProp,
       filteredItems,
       flatFilteredValues,
     }),
-    [hasItems, filteredItems, flatFilteredValues],
+    [hasItems, hasFilteredItemsProp, filteredItems, flatFilteredValues],
   );
 
   const serializedValue = React.useMemo(() => {
