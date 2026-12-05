@@ -328,6 +328,10 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     state: 'inputValue',
   });
 
+  // A controlled `inputValue` clear bypasses `setInputValue`, so no pending highlight
+  // is recorded for it. The highlight effect compares against this to spot that clear.
+  const previousInputValueRef = React.useRef(inputValue);
+
   // Root values the store holds as they are, both in its initial state and on every sync.
   const rootValues = {
     id,
@@ -1057,6 +1061,11 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
   }, [open]);
 
   useIsoLayoutEffect(() => {
+    // A controlled `inputValue` clear bypasses `setInputValue`, so no pending highlight
+    // is recorded for it. Remember the previous value to spot that clear below.
+    const previousInputValue = previousInputValueRef.current;
+    previousInputValueRef.current = inputValue;
+
     // A kept-mounted dialog hides its inline list on close. Discard query-clear restoration
     // before it can overwrite the cleared highlight or report an item from the unfiltered list.
     if (!open && inline && resolvedPopupRef.current) {
@@ -1181,6 +1190,27 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     if (storeActiveIndex >= candidateItems.length) {
       emitHighlight(undefined, -1, REASONS.none);
       store.set('activeIndex', null);
+      return;
+    }
+
+    // A controlled `inputValue` clear (for example, the consumer clearing it after a
+    // pick while keeping the popup open) bypasses `setInputValue`, so no pending
+    // highlight is recorded for it. Without one, the stale index points at a
+    // different item once the full list returns. Restore the highlight to the item
+    // that was just picked, the same anchor the clear path restores to, or drop it
+    // when that item is gone from the list.
+    if (
+      pendingHighlight == null &&
+      lastHighlightRef.current.value !== NO_ACTIVE_VALUE &&
+      String(previousInputValue).trim() !== '' &&
+      String(inputValue).trim() === ''
+    ) {
+      const followedIndex = findItemIndex(
+        candidateItems,
+        lastHighlightRef.current.value,
+        store.state.isItemEqualToValue,
+      );
+      store.set('activeIndex', followedIndex === -1 ? null : followedIndex);
       return;
     }
 
