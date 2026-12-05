@@ -232,8 +232,8 @@ importers:
         specifier: 7.60.2
         version: 7.60.2(@types/node@22.20.7)
       '@mui/internal-code-infra':
-        specifier: 0.1.1-canary.44
-        version: 0.1.1-canary.44(@arethetypeswrong/core@0.18.5)(@next/eslint-plugin-next@16.4.6(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2)))(@octokit/core@7.0.8)(@types/node@22.20.7)(@typescript-eslint/eslint-plugin@8.74.0(@typescript-eslint/parser@8.74.0(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2))(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2))(@typescript-eslint/parser@8.74.0(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2))(@typescript/typescript6@6.0.2)(bluebird@3.7.2)(eslint-import-resolver-node@0.3.10(supports-color@10.2.2))(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(postcss@8.5.34)(prettier@3.10.1)(stylelint@18.1.0)(supports-color@10.2.2)(tsx@4.23.15)(typescript@7.0.2)(vitest@5.1.2)
+        specifier: 0.1.1-canary.45
+        version: 0.1.1-canary.45(@arethetypeswrong/core@0.18.5)(@next/eslint-plugin-next@16.4.6(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2)))(@octokit/core@7.0.8)(@types/node@22.20.7)(@typescript-eslint/eslint-plugin@8.74.0(@typescript-eslint/parser@8.74.0(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2))(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2))(@typescript-eslint/parser@8.74.0(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2))(@typescript/typescript6@6.0.2)(bluebird@3.7.2)(eslint-import-resolver-node@0.3.10(supports-color@10.2.2))(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(postcss@8.5.34)(prettier@3.10.1)(stylelint@18.1.0)(supports-color@10.2.2)(tsx@4.23.15)(typescript@7.0.2)(vitest@5.1.2)
       '@mui/internal-netlify-cache':
         specifier: 0.1.1-canary.3
         version: 0.1.1-canary.3
@@ -2389,8 +2389,8 @@ packages:
     resolution: {integrity: sha512-56mZ19AgfYYogKy6dN3+fD+pS6V/Dmghv36WYrrVoyzwE8XOfFlkhlc3NZt6qOHJ1JncAVFo+/Sz+rXMiPcz+A==}
     hasBin: true
 
-  '@mui/internal-code-infra@0.1.1-canary.44':
-    resolution: {integrity: sha512-mwyDwXPSgYwIPGpLhLAmvTirxdqkHAWYxuKSs+2VS/V+rvags9o1nvjJv9BiIpa+Eot8U6AMe6Sf5cLlniP9tA==}
+  '@mui/internal-code-infra@0.1.1-canary.45':
+    resolution: {integrity: sha512-uB5f6TvqcbdtVUqgl1zz3VvLg0d2TmK8fmR8760bOjYdwp5R226399z9Vl32gTtlNPyf6ncLteflT+kB7TFvtA==}
     hasBin: true
     peerDependencies:
       '@next/eslint-plugin-next': '*'
@@ -11441,7 +11441,7 @@ snapshots:
       - tsx
       - yaml
 
-  '@mui/internal-code-infra@0.1.1-canary.44(@arethetypeswrong/core@0.18.5)(@next/eslint-plugin-next@16.4.6(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2)))(@octokit/core@7.0.8)(@types/node@22.20.7)(@typescript-eslint/eslint-plugin@8.74.0(@typescript-eslint/parser@8.74.0(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2))(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2))(@typescript-eslint/parser@8.74.0(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2))(@typescript/typescript6@6.0.2)(bluebird@3.7.2)(eslint-import-resolver-node@0.3.10(supports-color@10.2.2))(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(postcss@8.5.34)(prettier@3.10.1)(stylelint@18.1.0)(supports-color@10.2.2)(tsx@4.23.15)(typescript@7.0.2)(vitest@5.1.2)':
+  '@mui/internal-code-infra@0.1.1-canary.45(@arethetypeswrong/core@0.18.5)(@next/eslint-plugin-next@16.4.6(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2)))(@octokit/core@7.0.8)(@types/node@22.20.7)(@typescript-eslint/eslint-plugin@8.74.0(@typescript-eslint/parser@8.74.0(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2))(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2))(@typescript-eslint/parser@8.74.0(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2))(@typescript/typescript6@6.0.2)(bluebird@3.7.2)(eslint-import-resolver-node@0.3.10(supports-color@10.2.2))(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(postcss@8.5.34)(prettier@3.10.1)(stylelint@18.1.0)(supports-color@10.2.2)(tsx@4.23.15)(typescript@7.0.2)(vitest@5.1.2)':
     dependencies:
       '@argos-ci/core': 6.10.0(@types/node@22.20.7)(supports-color@10.2.2)
       '@babel/cli': 8.1.4(@babel/core@8.1.4)
