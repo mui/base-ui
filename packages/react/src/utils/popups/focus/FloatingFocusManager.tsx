@@ -1,6 +1,6 @@
 'use client';
 import * as React from 'react';
-import { getNodeName, isHTMLElement } from '@floating-ui/utils/dom';
+import { getNodeName, isElement, isHTMLElement } from '@floating-ui/utils/dom';
 import { addEventListener } from '@base-ui/utils/addEventListener';
 import { mergeCleanups } from '@base-ui/utils/mergeCleanups';
 import { useMergedRefs } from '@base-ui/utils/useMergedRefs';
@@ -569,11 +569,12 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
           // Allow closing when `isUntrappedTypeableCombobox` regardless of the previously focused element.
           (isUntrappedTypeableCombobox || relatedTarget !== getPreviouslyFocusedElement())
         ) {
-          preventReturnFocusRef.current = true;
           // A popup that stays mounted after it closed (during its exit animation or after
           // `preventUnmountOnClose()`) already reported that close.
           if (store.select('open')) {
             store.setOpen(false, createChangeEventDetails(REASONS.focusOut, event));
+          } else {
+            preventReturnFocusRef.current = true;
           }
         }
       });
@@ -815,9 +816,13 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
       }
 
       // Focus guards transfer focus themselves; other close handlers may still need return focus.
+      const focusGuardAttribute = createAttribute('focus-guard');
+      const eventTarget = getTarget(details.nativeEvent);
       if (
         (details.reason === REASONS.focusOut &&
-          details.triggerElement?.hasAttribute(createAttribute('focus-guard'))) ||
+          (details.nativeEvent.type === 'focusout' ||
+            details.triggerElement?.hasAttribute(focusGuardAttribute) ||
+            (isElement(eventTarget) && eventTarget.hasAttribute(focusGuardAttribute)))) ||
         (details.reason === REASONS.triggerHover && details.nativeEvent.type === 'mouseleave')
       ) {
         preventReturnFocusRef.current = true;
@@ -1052,10 +1057,6 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
             if (modal) {
               getTabbableContent()[0]?.focus();
             } else if (portalContext?.portalNode) {
-              if (closeOnFocusOut) {
-                preventReturnFocusRef.current = true;
-              }
-
               if (isOutsideEvent(event, portalContext.portalNode)) {
                 const prevTabbable = getPreviousTabbable(domReference);
                 prevTabbable?.focus();
