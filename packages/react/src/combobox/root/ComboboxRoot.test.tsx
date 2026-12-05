@@ -3735,6 +3735,71 @@ describe('<Combobox.Root />', () => {
         expect(input).toHaveAttribute('aria-activedescendant', apple.id);
       });
 
+      it('does not select a different item on Enter after a controlled inputValue clear following a pick', async () => {
+        const onValueChange = vi.fn();
+
+        function ControlledClearCombobox() {
+          const [value, setValue] = React.useState<string[]>([]);
+          const [inputValue, setInputValue] = React.useState('');
+          return (
+            <Combobox.Root
+              items={['apple', 'banana', 'cherry']}
+              multiple
+              value={value}
+              onValueChange={(next) => {
+                setValue(next);
+                onValueChange(next);
+              }}
+              inputValue={inputValue}
+              onInputValueChange={setInputValue}
+              onOpenChange={(open, details) => {
+                if (!open && details.reason === REASONS.itemPress) {
+                  details.cancel();
+                  setInputValue('');
+                }
+              }}
+            >
+              <Combobox.Input data-testid="input" />
+              <Combobox.Portal>
+                <Combobox.Positioner>
+                  <Combobox.Popup>
+                    <Combobox.List>
+                      {(item: string) => (
+                        <Combobox.Item key={item} value={item}>
+                          {item}
+                        </Combobox.Item>
+                      )}
+                    </Combobox.List>
+                  </Combobox.Popup>
+                </Combobox.Positioner>
+              </Combobox.Portal>
+            </Combobox.Root>
+          );
+        }
+
+        const { user } = await render(<ControlledClearCombobox />);
+
+        const input = screen.getByTestId('input');
+        await user.click(input);
+        await user.type(input, 'an');
+        await waitFor(() => expect(screen.queryByRole('option', { name: 'apple' })).toBe(null));
+
+        await user.keyboard('{ArrowDown}');
+        expect(screen.getByRole('option', { name: 'banana' })).toHaveAttribute('data-highlighted');
+
+        await user.keyboard('{Enter}');
+        expect(onValueChange).toHaveBeenCalledWith(['banana']);
+        expect(input).toHaveValue('');
+
+        // The full list returns, but the stale index must not jump to apple.
+        const apple = await screen.findByRole('option', { name: 'apple' });
+        expect(apple).not.toHaveAttribute('data-highlighted');
+        expect(screen.getByRole('option', { name: 'banana' })).toHaveAttribute('data-highlighted');
+
+        await user.keyboard('{Enter}');
+        expect(onValueChange.mock.lastCall?.[0]).not.toContain('apple');
+      });
+
       it('resets selectedIndex when clearing all selections while open', async () => {
         const items = ['apple', 'banana', 'cherry'];
 
