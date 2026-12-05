@@ -15,8 +15,6 @@ import {
   getNumberLocaleDetails,
   isNumeralChar,
   parseNumber,
-  ANY_MINUS_RE,
-  ANY_PLUS_RE,
   ANY_MINUS_DETECT_RE,
   ANY_PLUS_DETECT_RE,
   FORMAT_CONTROL_DETECT_RE,
@@ -58,7 +56,6 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
     allowInputSyncRef,
     formatOptionsRef,
     getAllowedNonNumericKeys,
-    getStepAmount,
     id,
     form,
     incrementValue,
@@ -193,7 +190,6 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
       const nextEventDetails = createGenericEventDetails(REASONS.inputBlur, event.nativeEvent);
       // A `NaN` value never equals itself, so don't treat it as changed on every blur
       const shouldUpdateValue = value !== committed && !Number.isNaN(committed);
-      const shouldCommit = hadManualInput || shouldUpdateValue || hadPendingProgrammaticChange;
 
       // Use the stored value after `setValue` clamps it.
       let committedValue = committed;
@@ -215,7 +211,7 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
       if (validationMode === 'onBlur') {
         validation.commit(committedValue);
       }
-      if (shouldCommit) {
+      if (hadManualInput || shouldUpdateValue || hadPendingProgrammaticChange) {
         onValueCommitted(committedValue, nextEventDetails);
       }
 
@@ -290,8 +286,7 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
         formatOptionsRef.current,
       );
 
-      const selectionStart = event.currentTarget.selectionStart;
-      const selectionEnd = event.currentTarget.selectionEnd;
+      const { selectionStart, selectionEnd } = event.currentTarget;
       const isAllSelected = selectionStart === 0 && selectionEnd === inputValue.length;
 
       const selectionContainsIndex = (index: number) =>
@@ -303,21 +298,15 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
       // Only allow a single sign character: permit it when there is no existing sign of either
       // kind, when all text is selected, or when the selection covers the existing sign so it's
       // being replaced.
-      const signGroups = [
-        [ANY_MINUS_DETECT_RE, ANY_MINUS_RE],
-        [ANY_PLUS_DETECT_RE, ANY_PLUS_RE],
-      ] as const;
-      signGroups.forEach(([detectRe, globalRe]) => {
+      [ANY_MINUS_DETECT_RE, ANY_PLUS_DETECT_RE].forEach((signRe) => {
         if (
-          detectRe.test(event.key) &&
-          Array.from(allowedNonNumericKeys).some((k) => detectRe.test(k))
+          signRe.test(event.key) &&
+          Array.from(allowedNonNumericKeys).some((k) => signRe.test(k))
         ) {
-          const existingIndex = inputValue.search(globalRe);
-          const isReplacingExisting = existingIndex !== -1 && selectionContainsIndex(existingIndex);
           isAllowedNonNumericKey =
             !(ANY_MINUS_DETECT_RE.test(inputValue) || ANY_PLUS_DETECT_RE.test(inputValue)) ||
             isAllSelected ||
-            isReplacingExisting;
+            selectionContainsIndex(inputValue.search(signRe));
         }
       });
 
@@ -325,12 +314,11 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
       [decimal, currency, percentSign].forEach((symbol) => {
         if (event.key === symbol) {
           const symbolIndex = inputValue.indexOf(symbol);
-          const isSymbolHighlighted = selectionContainsIndex(symbolIndex);
-          isAllowedNonNumericKey = symbolIndex === -1 || isAllSelected || isSymbolHighlighted;
+          isAllowedNonNumericKey =
+            symbolIndex === -1 || isAllSelected || selectionContainsIndex(symbolIndex);
         }
       });
 
-      const isNavigateKey = NAVIGATE_KEYS.has(event.key);
       // Alt+ArrowUp/ArrowDown selects smallStep, so don't treat it as a bypass modifier.
       const isStepKey = event.key === 'ArrowUp' || event.key === 'ArrowDown';
 
@@ -344,7 +332,7 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
         event.metaKey ||
         isAllowedNonNumericKey ||
         isNumeralChar(event.key) ||
-        isNavigateKey
+        NAVIGATE_KEYS.has(event.key)
       ) {
         return;
       }
@@ -371,8 +359,6 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
         ? parseNumber(inputValue, locale, formatOptionsRef.current)
         : null;
 
-      const amount = getStepAmount(event);
-
       // Prevent insertion of text or caret from moving.
       event.preventDefault();
       event.stopPropagation();
@@ -391,7 +377,7 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
           lastChangedValueRef.current = valueRef.current;
         }
 
-        changed = incrementValue(amount, {
+        changed = incrementValue({
           direction: event.key === 'ArrowUp' ? 1 : -1,
           currentValue,
           event: nativeEvent,
@@ -454,14 +440,12 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
     },
   };
 
-  const element = useRenderElement('input', componentProps, {
+  return useRenderElement('input', componentProps, {
     ref: [forwardedRef, inputRef],
     state,
     props: [inputProps, elementProps, (props) => validation.getValidationProps(disabled, props)],
     stateAttributesMapping,
   });
-
-  return element;
 });
 
 export interface NumberFieldInputState extends NumberFieldRootState {}

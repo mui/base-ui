@@ -142,24 +142,21 @@ export const PopoverTrigger = fastComponentRef(function PopoverTrigger(
       : triggerOpenStateMapping,
   });
 
-  // A fragment with key is required to ensure that the `element` is mounted to the same DOM node
-  // regardless of whether the focus guards are rendered or not.
-  const keyedElement = <React.Fragment key={thisTriggerId}>{element}</React.Fragment>;
-
-  if (hasFocusGuards) {
-    return (
-      <React.Fragment>
+  // `element` keeps its position, so React keeps its DOM node when the focus guards mount.
+  return (
+    <React.Fragment>
+      {hasFocusGuards && (
         <FocusGuard
           ref={store.context.beforeTriggerFocusGuardRef}
           onFocus={handlePreFocusGuardFocus}
         />
-        {keyedElement}
+      )}
+      {element}
+      {hasFocusGuards && (
         <FocusGuard ref={store.context.triggerFocusTargetRef} onFocus={handleFocusTargetFocus} />
-      </React.Fragment>
-    );
-  }
-
-  return keyedElement;
+      )}
+    </React.Fragment>
+  );
 }) as PopoverTrigger;
 
 export interface PopoverTrigger {

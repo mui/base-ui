@@ -3855,6 +3855,77 @@ describe('<Menu.Root />', () => {
     });
   });
 
+  describe('when the trigger is removed together with its open popup', () => {
+    it.each([
+      { name: 'keeps focus where the app moved it', refocus: true },
+      { name: 'does not move focus to an element focused earlier', refocus: false },
+    ])('$name', async ({ refocus }) => {
+      function Rows() {
+        const [rows, setRows] = React.useState(['Row 1', 'Row 2']);
+        const listRef = React.useRef<HTMLDivElement>(null);
+
+        React.useEffect(() => {
+          if (refocus && rows.length === 1) {
+            listRef.current?.querySelector('button')?.focus();
+          }
+        }, [rows]);
+
+        return (
+          <div>
+            <Menu.Root>
+              <Menu.Trigger>Earlier</Menu.Trigger>
+              <Menu.Portal>
+                <Menu.Positioner>
+                  <Menu.Popup>
+                    <Menu.Item>Item</Menu.Item>
+                  </Menu.Popup>
+                </Menu.Positioner>
+              </Menu.Portal>
+            </Menu.Root>
+            <div ref={listRef}>
+              {rows.map((row) => (
+                <div key={row}>
+                  <Menu.Root>
+                    <Menu.Trigger>{row}</Menu.Trigger>
+                    <Menu.Portal>
+                      <Menu.Positioner>
+                        <Menu.Popup>
+                          <Menu.Item
+                            onClick={() => setRows((prev) => prev.filter((item) => item !== row))}
+                          >
+                            Delete
+                          </Menu.Item>
+                        </Menu.Popup>
+                      </Menu.Positioner>
+                    </Menu.Portal>
+                  </Menu.Root>
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+      }
+
+      const { user } = await render(<Rows />);
+
+      const earlier = screen.getByRole('button', { name: 'Earlier' });
+      await user.click(earlier);
+      await screen.findByRole('menuitem', { name: 'Item' });
+      await user.keyboard('{Escape}');
+      await waitFor(() => {
+        expect(screen.queryByRole('menu')).toBe(null);
+      });
+      expect(earlier).toHaveFocus();
+
+      await user.click(screen.getByRole('button', { name: 'Row 1' }));
+      await user.click(await screen.findByRole('menuitem', { name: 'Delete' }));
+      await flushMicrotasks();
+
+      expect(screen.queryByRole('button', { name: 'Row 1' })).toBe(null);
+      expect(refocus ? screen.getByRole('button', { name: 'Row 2' }) : document.body).toHaveFocus();
+    });
+  });
+
   describe('trigger render cost', () => {
     it('does not re-render the trigger while navigating the list', async () => {
       let triggerRenders = 0;
