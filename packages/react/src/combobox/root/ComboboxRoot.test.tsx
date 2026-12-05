@@ -4741,6 +4741,95 @@ describe('<Combobox.Root />', () => {
     expect(screen.getByRole('option', { name: 'c' })).not.toBe(null);
   });
 
+  it.each([
+    { name: 'trailing space', selectedLabel: 'Apple ' },
+    { name: 'leading space', selectedLabel: ' Apple' },
+    { name: 'leading and trailing spaces', selectedLabel: '  Apple  ' },
+  ])('shows all options on open when the selected label has $name', async ({ selectedLabel }) => {
+    const items = [selectedLabel, 'Banana', 'Cherry'];
+    const { user } = await render(
+      <Combobox.Root items={items} defaultValue={selectedLabel}>
+        <Combobox.Input />
+        <Combobox.Portal>
+          <Combobox.Positioner>
+            <Combobox.Popup>
+              <Combobox.List>
+                {(item: string) => (
+                  <Combobox.Item key={item} value={item}>
+                    {item}
+                  </Combobox.Item>
+                )}
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>,
+    );
+
+    const input = screen.getByRole('combobox');
+    expect(input).toHaveValue(selectedLabel);
+
+    await user.click(input);
+
+    await waitFor(() => {
+      expect(screen.getByRole('listbox')).not.toBe(null);
+    });
+    expect(screen.getAllByRole('option')).toHaveLength(3);
+    expect(input).toHaveValue(selectedLabel);
+
+    await user.clear(input);
+    await user.type(input, 'Ban');
+
+    await waitFor(() => {
+      expect(screen.getAllByRole('option')).toHaveLength(1);
+    });
+    expect(screen.getByRole('option', { name: 'Banana' })).not.toBe(null);
+  });
+
+  it('shows all options on reopen after selecting an object item whose label has surrounding spaces', async () => {
+    const items = [
+      { label: 'Apple ', value: 'apple' },
+      { label: 'Banana', value: 'banana' },
+      { label: 'Cherry', value: 'cherry' },
+    ];
+    const { user } = await render(
+      <Combobox.Root items={items}>
+        <Combobox.Input />
+        <Combobox.Portal>
+          <Combobox.Positioner>
+            <Combobox.Popup>
+              <Combobox.List>
+                {(item: (typeof items)[number]) => (
+                  <Combobox.Item key={item.value} value={item}>
+                    {item.label}
+                  </Combobox.Item>
+                )}
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>,
+    );
+
+    const input = screen.getByRole('combobox');
+    await user.click(input);
+    await waitFor(() => {
+      expect(screen.getByRole('listbox')).not.toBe(null);
+    });
+
+    await user.click(screen.getByRole('option', { name: /Apple/ }));
+    await waitFor(() => {
+      expect(screen.queryByRole('listbox')).toBe(null);
+    });
+    expect(input).toHaveValue('Apple ');
+
+    await user.click(input);
+    await waitFor(() => {
+      expect(screen.getByRole('listbox')).not.toBe(null);
+    });
+    expect(screen.getAllByRole('option')).toHaveLength(3);
+  });
+
   it('should handle browser autofill with object values', async () => {
     const items = [
       { country: 'United States', code: 'US' },
