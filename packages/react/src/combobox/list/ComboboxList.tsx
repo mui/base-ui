@@ -113,8 +113,9 @@ export const ComboboxList = React.forwardRef(function ComboboxList(
       elementsRef={store.context.listRef}
       labelsRef={labelsRef}
       // Items re-mounted by a query change publish their order here, after the commit that
-      // mounted them, so a pending highlight can resolve against the new order.
-      onMapChange={handleMapChange}
+      // mounted them, so a pending highlight can resolve against the new order. The `items`
+      // path resolves from the filtered values instead, so it skips building the map.
+      onMapChange={hasItems ? undefined : handleMapChange}
     >
       {element}
     </CompositeList>

@@ -1,9 +1,8 @@
 import { expect, vi, describe, it } from 'vitest';
-import * as React from 'react';
 import { Combobox } from '@base-ui/react/combobox';
 import { Autocomplete } from '@base-ui/react/autocomplete';
 import { createRenderer, describeConformance } from '#test-utils';
-import { act, screen, waitFor } from '@mui/internal-test-utils';
+import { act, screen } from '@mui/internal-test-utils';
 
 describe('<Combobox.List />', () => {
   const { render } = createRenderer();
@@ -189,60 +188,4 @@ describe('<Combobox.List />', () => {
       expect(onValueChange).not.toHaveBeenCalled();
     },
   );
-
-  it('reports the selected item once with its new index when rendered items re-mount after the clear', async () => {
-    const onItemHighlighted = vi.fn();
-    const fruits = ['apple', 'banana', 'cherry', 'apricot'];
-
-    function App() {
-      const [inputValue, setInputValue] = React.useState('');
-      const visible = fruits.filter((fruit) => fruit.includes(inputValue));
-      return (
-        <Combobox.Root
-          defaultValue="cherry"
-          inputValue={inputValue}
-          onInputValueChange={setInputValue}
-          onItemHighlighted={onItemHighlighted}
-        >
-          <Combobox.Trigger data-testid="trigger">Open</Combobox.Trigger>
-          <Combobox.Portal>
-            <Combobox.Positioner>
-              <Combobox.Popup aria-label="Select item">
-                <Combobox.Input aria-label="Search" />
-                <Combobox.List>
-                  {visible.map((fruit) => (
-                    <Combobox.Item key={fruit} value={fruit}>
-                      {fruit}
-                    </Combobox.Item>
-                  ))}
-                </Combobox.List>
-              </Combobox.Popup>
-            </Combobox.Positioner>
-          </Combobox.Portal>
-        </Combobox.Root>
-      );
-    }
-
-    const { user } = await render(<App />);
-
-    await user.click(screen.getByTestId('trigger'));
-    await waitFor(() => expect(screen.getByRole('listbox')).not.toBe(null));
-    const input = screen.getByRole<HTMLInputElement>('combobox', { name: 'Search' });
-
-    await user.type(input, 'ap');
-    await waitFor(() => expect(screen.queryByRole('option', { name: 'cherry' })).toBe(null));
-    onItemHighlighted.mockClear();
-
-    // `banana` and `cherry` re-mount between `apple` and `apricot`, so their first
-    // registration guesses the wrong index.
-    await user.clear(input);
-    const cherry = await screen.findByRole('option', { name: 'cherry' });
-
-    await waitFor(() => expect(cherry).toHaveAttribute('data-highlighted'));
-    expect(input).toHaveAttribute('aria-activedescendant', cherry.id);
-    const highlights = onItemHighlighted.mock.calls
-      .filter(([value]) => value !== undefined)
-      .map(([value, details]) => [value, details.index]);
-    expect(highlights).toEqual([['cherry', 2]]);
-  });
 });

@@ -1232,10 +1232,6 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
   useIsoLayoutEffect(() => {
     resolveHighlight();
 
-    // Report the item at the committed composite position. Re-mounted items update `valuesRef`
-    // only after they re-render with their corrected index, one commit after `onMapChange`.
-    const candidateItems = getRenderedValues() ?? valuesRef.current;
-
     // A kept-mounted dialog hides its inline list on close, so it is not navigable either.
     if (!open && (!inline || resolvedPopupRef.current)) {
       return;
@@ -1243,8 +1239,24 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
 
     const storeActiveIndex = store.state.activeIndex;
 
+    // Report the item at the committed composite position. Re-mounted items update `valuesRef`
+    // only after they re-render with their corrected index, one commit after `onMapChange`.
+    // Read the highlighted element alone, since this runs on every highlight move.
+    const elements = listRef.current;
+    const activeItemElement = storeActiveIndex == null ? undefined : elements[storeActiveIndex];
+    const usesElementOrder =
+      !hasItems &&
+      !hasFilteredItemsProp &&
+      !store.state.virtualized &&
+      elements.length === itemValues.size &&
+      (activeItemElement === undefined ||
+        (activeItemElement !== null && itemValues.has(activeItemElement)));
+    const candidateItems =
+      hasItems || hasFilteredItemsProp ? flatFilteredValues : valuesRef.current;
+    const itemCount = usesElementOrder ? elements.length : candidateItems.length;
+
     if (storeActiveIndex == null) {
-      if (autoHighlightMode === 'always' && candidateItems.length > 0) {
+      if (autoHighlightMode === 'always' && itemCount > 0) {
         store.set('activeIndex', 0);
         return;
       }
@@ -1252,13 +1264,16 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
       return;
     }
 
-    if (storeActiveIndex >= candidateItems.length) {
+    if (storeActiveIndex >= itemCount) {
       emitHighlight(undefined, -1, REASONS.none);
       store.set('activeIndex', null);
       return;
     }
 
-    const itemValue = candidateItems[storeActiveIndex];
+    const itemValue =
+      usesElementOrder && activeItemElement
+        ? itemValues.get(activeItemElement)
+        : candidateItems[storeActiveIndex];
     const previouslyHighlightedItemValue = lastHighlightRef.current.value;
     const isSameItem =
       previouslyHighlightedItemValue !== NO_ACTIVE_VALUE &&
@@ -1278,8 +1293,8 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     hasFilteredItemsProp,
     hasItems,
     flatFilteredValues,
-    getRenderedValues,
     inline,
+    itemValues,
     open,
     resolveHighlight,
     resolvedPopupRef,

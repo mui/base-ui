@@ -9627,6 +9627,16 @@ describe('<Combobox.Root />', () => {
         },
       );
 
+      it('discards the request when the user navigates before the candidates arrive', async () => {
+        const { user, setProps } = await render(<AsyncCombobox />);
+        const input = screen.getByRole('combobox');
+        await user.type(input, '32');
+        await user.keyboard('{ArrowDown}');
+        await setProps({ items: ['32', '320'] });
+        expect(screen.getByRole('option', { name: '32' })).not.toHaveAttribute('data-highlighted');
+        expect(input).not.toHaveAttribute('aria-activedescendant');
+      });
+
       it('does not reset keyboard navigation when candidates change', async () => {
         const { user, setProps } = await render(<AsyncCombobox />);
         await user.type(screen.getByRole('combobox'), '32');
@@ -10691,6 +10701,62 @@ describe('<Combobox.Root />', () => {
       await waitFor(() => expect(input).toHaveAttribute('aria-activedescendant'));
       const activeId = input.getAttribute('aria-activedescendant');
       expect(document.getElementById(activeId!)?.textContent).toBe('cherry');
+    });
+
+    it('reports the selected item once with its new index when rendered items re-mount after the clear', async () => {
+      const onItemHighlighted = vi.fn();
+      const fruits = ['apple', 'banana', 'cherry', 'apricot'];
+
+      function App() {
+        const [inputValue, setInputValue] = React.useState('');
+        const visible = fruits.filter((fruit) => fruit.includes(inputValue));
+        return (
+          <Combobox.Root
+            defaultValue="cherry"
+            inputValue={inputValue}
+            onInputValueChange={setInputValue}
+            onItemHighlighted={onItemHighlighted}
+          >
+            <Combobox.Trigger data-testid="trigger">Open</Combobox.Trigger>
+            <Combobox.Portal>
+              <Combobox.Positioner>
+                <Combobox.Popup aria-label="Select item">
+                  <Combobox.Input aria-label="Search" />
+                  <Combobox.List>
+                    {visible.map((fruit) => (
+                      <Combobox.Item key={fruit} value={fruit}>
+                        {fruit}
+                      </Combobox.Item>
+                    ))}
+                  </Combobox.List>
+                </Combobox.Popup>
+              </Combobox.Positioner>
+            </Combobox.Portal>
+          </Combobox.Root>
+        );
+      }
+
+      const { user } = await render(<App />);
+
+      await user.click(screen.getByTestId('trigger'));
+      await waitFor(() => expect(screen.getByRole('listbox')).not.toBe(null));
+      const input = screen.getByRole<HTMLInputElement>('combobox', { name: 'Search' });
+
+      await user.type(input, 'ap');
+      await waitFor(() => expect(screen.queryByRole('option', { name: 'cherry' })).toBe(null));
+      onItemHighlighted.mockClear();
+
+      // `banana` and `cherry` re-mount between `apple` and `apricot`, so their first
+      // registration guesses the wrong index.
+      await user.clear(input);
+      const cherry = await screen.findByRole('option', { name: 'cherry' });
+
+      await waitFor(() => expect(cherry).toHaveAttribute('data-highlighted'));
+      expect(input).toHaveAttribute('aria-activedescendant', cherry.id);
+      const highlights = onItemHighlighted.mock.calls
+        .filter(([value]) => value !== undefined)
+        .map(([value, details]) => [value, details.index]);
+      expect(highlights).toEqual([['cherry', 2]]);
     });
 
     it('restores an array-valued single selection when the query is cleared', async () => {
