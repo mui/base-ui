@@ -1,7 +1,7 @@
 'use client';
 import * as React from 'react';
 import { ownerDocument } from '@base-ui/utils/owner';
-import { activeElement, contains, getTarget } from '@base-ui/utils/shadowDom';
+import { activeElement, getTarget } from '@base-ui/utils/shadowDom';
 import { useMergedRefs } from '@base-ui/utils/useMergedRefs';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
@@ -18,6 +18,7 @@ import { resolveAriaLabelledBy } from '../../utils/resolveAriaLabelledBy';
 import { resolvePopupLabel } from '../../internals/resolvePopupLabel';
 import { styleDisableScrollbar } from '../../utils/styles';
 import { dispatchClickWithModifiers } from '../../utils/dispatchClickWithModifiers';
+import { isEventTargetWithin } from '../../utils/popups/element';
 import type { HTMLProps } from '../../internals/types';
 import { useSelectRootContext } from '../root/SelectRootContext';
 import type { SelectListProps } from '../list/SelectList';
@@ -57,7 +58,7 @@ export const SelectFilterList = React.forwardRef(function SelectFilterList(
     if (
       owner == null ||
       activeElement(ownerDocument(owner)) === owner ||
-      !contains(event.currentTarget, getTarget(event.nativeEvent) as Element) ||
+      !isEventTargetWithin(event.nativeEvent, event.currentTarget) ||
       // An option that already acted on the key keeps it.
       event.defaultPrevented
     ) {

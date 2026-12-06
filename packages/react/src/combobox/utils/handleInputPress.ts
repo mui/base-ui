@@ -1,9 +1,9 @@
 import { isElement } from '@floating-ui/utils/dom';
 import type * as React from 'react';
-import { contains, getTarget } from '@base-ui/utils/shadowDom';
+import { getTarget } from '@base-ui/utils/shadowDom';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
-import { isInteractiveElement } from '../../utils/popups/element';
+import { isEventTargetWithin, isInteractiveElement } from '../../utils/popups/element';
 import type { ComboboxStore } from '../store';
 
 export function handleInputPress(
@@ -16,12 +16,12 @@ export function handleInputPress(
     return;
   }
 
-  const target = getTarget(event.nativeEvent);
-  const targetElement = isElement(target) ? target : null;
-
-  if (targetElement && !contains(event.currentTarget, targetElement)) {
+  if (!isEventTargetWithin(event.nativeEvent, event.currentTarget)) {
     return;
   }
+
+  const target = getTarget(event.nativeEvent);
+  const targetElement = isElement(target) ? target : null;
 
   if (
     targetElement !== event.currentTarget &&
