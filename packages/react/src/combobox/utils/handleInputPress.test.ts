@@ -9,6 +9,7 @@ describe('handleInputPress', () => {
     const preventDefault = vi.fn();
     const currentTarget = document.createElement('div');
     const textNode = document.createTextNode('padding');
+    currentTarget.appendChild(textNode);
     const nativeEvent = { target: textNode } as unknown as MouseEvent;
     const event = {
       currentTarget,
