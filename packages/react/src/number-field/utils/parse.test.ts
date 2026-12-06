@@ -289,6 +289,14 @@ describe('NumberField parse', () => {
       expect(parseNumber('1\u00A0234,56', 'fr-FR')).toBe(1234.56); // no-break space
     });
 
+    it('reads a space between digits as grouping in a locale that does not group with spaces', () => {
+      expect(parseNumber('1 234,56', 'de-DE')).toBe(1234.56);
+      expect(parseNumber('1\u00A0234,56', 'de-DE')).toBe(1234.56); // no-break space
+      expect(parseNumber('1\u202F234,56', 'de-DE')).toBe(1234.56); // narrow no-break space
+      expect(parseNumber('1 234.56', 'en-US')).toBe(1234.56);
+      expect(parseNumber('-1 234,5', 'de-DE')).toBe(-1234.5);
+    });
+
     it('handles Swiss grouping apostrophe', () => {
       // de-CH uses RIGHT SINGLE QUOTATION MARK (U+2019) as group separator on some platforms and straight apostrophe on others
       expect(parseNumber('1’234.56', 'de-CH')).toBe(1234.56);

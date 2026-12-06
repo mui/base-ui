@@ -3322,6 +3322,31 @@ describe('<NumberField />', () => {
       expect(onValueChange).not.toHaveBeenCalled();
     });
 
+    it('reads a pasted space between digits as grouping when the locale does not group with spaces', async () => {
+      const onValueChange = vi.fn();
+      await render(<NumberField defaultValue={5} locale="de-DE" onValueChange={onValueChange} />);
+      const input = screen.getByRole('textbox') as HTMLInputElement;
+
+      await act(async () => input.focus());
+      input.select();
+      pasteText(input, '1 234,56');
+
+      expect(onValueChange.mock.lastCall?.[0]).toBe(1234.56);
+    });
+
+    it('reads a pasted space between digits as grouping when the locale groups with spaces', async () => {
+      const onValueChange = vi.fn();
+      await render(<NumberField defaultValue={5} locale="fr-FR" onValueChange={onValueChange} />);
+      const input = screen.getByRole('textbox') as HTMLInputElement;
+
+      await act(async () => input.focus());
+      input.select();
+      pasteText(input, '1 234,56');
+
+      expect(input).toHaveValue('1 234,56');
+      expect(onValueChange.mock.lastCall?.[0]).toBe(1234.56);
+    });
+
     it('does not paste into a readOnly field', async () => {
       await render(<NumberField defaultValue={1} readOnly />);
       const input = screen.getByRole('textbox') as HTMLInputElement;

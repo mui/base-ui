@@ -277,6 +277,9 @@ export function parseNumber(
     }
     input = input.replaceAll(groupPattern, '');
   }
+  // Read a space left between digits as grouping even where the locale doesn't group with spaces
+  // (`1 234,56` in de), as `parseFloat` would otherwise stop at it and keep only the leading digits.
+  input = input.replace(/(?<=\d)\p{Zs}+(?=\d)/gu, '');
 
   for (const mark of decimals) {
     input = input.replaceAll(mark, '.');
