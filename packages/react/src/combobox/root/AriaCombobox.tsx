@@ -1495,8 +1495,13 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
         return;
       }
 
-      // Direct navigation replaces whatever highlight was still pending.
-      if (event) {
+      // Direct navigation replaces whatever highlight was still pending. Hovering a blurred inline
+      // list keeps the highlight saved on blur, which only refocusing the input restores.
+      const input = inputRef.current;
+      const keepsSavedHighlight =
+        highlightIntentRef.current?.kind === 'saved' &&
+        (input == null || activeElement(input.ownerDocument) !== input);
+      if (event && !keepsSavedHighlight) {
         highlightIntentRef.current = null;
       }
 

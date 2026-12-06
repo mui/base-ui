@@ -962,6 +962,42 @@ describe('<Combobox.Input />', () => {
       expect(input).toHaveAttribute('aria-activedescendant', banana.id);
     });
 
+    it('restores the inline highlight on refocus after the blurred list is hovered', async () => {
+      const { user } = await render(
+        <div>
+          <Combobox.Root inline open items={['apple', 'banana', 'cherry']}>
+            <Combobox.Input />
+            <Combobox.List>
+              {(item: string) => (
+                <Combobox.Item key={item} value={item}>
+                  {item}
+                </Combobox.Item>
+              )}
+            </Combobox.List>
+          </Combobox.Root>
+          <button type="button">outside</button>
+        </div>,
+      );
+      const input = screen.getByRole('combobox');
+      input.focus();
+      await user.keyboard('{ArrowDown}{ArrowDown}');
+      const banana = screen.getByRole('option', { name: 'banana' });
+      expect(input).toHaveAttribute('aria-activedescendant', banana.id);
+
+      await user.click(screen.getByRole('button', { name: 'outside' }));
+      expect(input).not.toHaveAttribute('aria-activedescendant');
+
+      const cherry = screen.getByRole('option', { name: 'cherry' });
+      await user.hover(cherry);
+      expect(cherry).toHaveAttribute('data-highlighted');
+      await user.unhover(cherry);
+
+      await user.click(input);
+
+      expect(banana).toHaveAttribute('data-highlighted');
+      expect(input).toHaveAttribute('aria-activedescendant', banana.id);
+    });
+
     it('clears a closed multiple value on Escape and stops propagation', async () => {
       const onValueChange = vi.fn();
       const onOuterKeyDown = vi.fn();
