@@ -1399,7 +1399,8 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
       // highlight when an unbound inline list unmounts, e.g. in a closed dialog).
       if (
         (!event && !open && !(inline && nextActiveIndex === null)) ||
-        transitionStatus === 'ending'
+        // A reopen that interrupts the exit transition keeps this status for a frame.
+        (!open && transitionStatus === 'ending')
       ) {
         return;
       }
