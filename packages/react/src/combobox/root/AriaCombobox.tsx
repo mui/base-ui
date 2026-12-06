@@ -36,7 +36,7 @@ import {
   ComboboxInputValueContext,
 } from './ComboboxRootContext';
 import { ComboboxStore, selectors } from '../store';
-import type { State as StoreState } from '../store';
+import type { HighlightIntent, State as StoreState } from '../store';
 import { FOCUSABLE_POPUP_PROPS } from '../../utils/popups/popupStoreUtils';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';
 import { useRegisterFieldControl } from '../../internals/field-register-control/useRegisterFieldControl';
@@ -257,13 +257,12 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
   const clearRef = React.useRef<HTMLButtonElement | null>(null);
   const selectionEventRef = React.useRef<MouseEvent | PointerEvent | KeyboardEvent | null>(null);
   const lastHighlightRef = React.useRef(INITIAL_LAST_HIGHLIGHT);
-  const pendingQueryHighlightRef = React.useRef<null | {
-    hasQuery: boolean;
-    selection?: boolean | undefined;
-    // The value a selection-driven clear just added, so the restore can keep it
-    // highlighted instead of returning to the open anchor.
-    toggledValue?: any;
-  }>(null);
+  /**
+   * The highlight the user asked for that cannot be applied yet, resolved by `resolveHighlight`.
+   * See the "Highlight model" comment above `resolveHighlight` for the invariants.
+   */
+  const highlightIntentRef = React.useRef<HighlightIntent | null>(null);
+  const itemValues = useRefWithInit(() => new Map<Element, any>()).current;
 
   /**
    * Contains the currently visible list of item values post-filtering.
@@ -428,6 +427,9 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
           valuesRef,
           pointerDownItemRef,
           selectionEventRef,
+          itemValues,
+          requestHighlight: NOOP,
+          resolveHighlight: NOOP,
         },
         selectors,
       ),
@@ -699,8 +701,11 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
             setQueryChangedAfterOpen(true);
           }
           // Defer index updates until after the filtered items have been derived to ensure
-          // `onItemHighlighted` receives the latest item.
-          pendingQueryHighlightRef.current = { hasQuery };
+          // `onItemHighlighted` receives the latest item. Deleting the query returns the
+          // highlight to the selection, like a programmatic clear.
+          highlightIntentRef.current = hasQuery
+            ? { kind: 'first' }
+            : { kind: 'selected', fromSelection: false };
 
           // Virtualized lists own their scroller. Reset regular lists directly so a stale
           // composite registry cannot select a reordered item and scrolling cannot escape
@@ -723,6 +728,8 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
             }
           }
 
+          // Fast path of the `first` intent: the first index does not depend on which items
+          // the query leaves, so apply it before the filtered list commits.
           if (
             hasQuery &&
             autoHighlightMode &&
@@ -739,7 +746,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
       ) {
         // A programmatic clear of an active query (e.g. after selecting an item with the
         // input inside the popup): restore the highlight to the selected item.
-        pendingQueryHighlightRef.current = { hasQuery: false, selection: true };
+        highlightIntentRef.current = { kind: 'selected', fromSelection: true };
       }
 
       setInputValueUnwrapped(next);
@@ -789,10 +796,10 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
       // A typed request must not highlight a later open: discard it when its own open is
       // rejected, or when any other open change goes through.
       if (
-        pendingQueryHighlightRef.current?.hasQuery &&
+        highlightIntentRef.current?.kind === 'first' &&
         (eventDetails.reason === REASONS.inputChange) === eventDetails.isCanceled
       ) {
-        pendingQueryHighlightRef.current = null;
+        highlightIntentRef.current = null;
       }
 
       if (eventDetails.isCanceled) {
@@ -925,10 +932,9 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
             }),
           );
           // A newly selected item stays highlighted through the clear; a deselection
-          // falls back to the standard selection anchor.
-          const pendingHighlight = pendingQueryHighlightRef.current;
-          if (pendingHighlight && !isCurrentlySelected) {
-            pendingHighlight.toggledValue = itemValue;
+          // falls back to the selection anchor the clear recorded.
+          if (highlightIntentRef.current && !isCurrentlySelected) {
+            highlightIntentRef.current = { kind: 'value', value: itemValue };
           }
         } else {
           store.setOpen(false, eventDetails);
@@ -954,6 +960,8 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
   });
 
   const handleUnmount = useStableCallback(() => {
+    // An intent never outlives the open session that recorded it.
+    highlightIntentRef.current = null;
     setQueryChangedAfterOpen(false);
     setCloseQuery(null);
 
@@ -1049,121 +1057,187 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     }
   }, [items, flatFilteredValues]);
 
-  useIsoLayoutEffect(() => {
-    // Controlled closes can bypass `setOpen`, and their exit animation may be interrupted.
-    if (!open && pendingQueryHighlightRef.current?.hasQuery) {
-      pendingQueryHighlightRef.current = null;
+  /**
+   * Ends the intents that belong to an open session (a typed query, an inline blur) once the
+   * popup closes. Controlled closes can bypass `setOpen`, and their exit animation may be
+   * interrupted, so the close is detected from `open` itself by whichever runs first: the
+   * effect below or a resolve from `onMapChange` earlier in the same commit. A clear
+   * restoration is decided by whether the list is still navigable instead.
+   */
+  const lastOpenRef = React.useRef(open);
+  const syncOpenSession = useStableCallback(() => {
+    const kind = highlightIntentRef.current?.kind;
+    if (lastOpenRef.current && !open && (kind === 'first' || kind === 'saved')) {
+      highlightIntentRef.current = null;
     }
-  }, [open]);
+    lastOpenRef.current = open;
+  });
 
   useIsoLayoutEffect(() => {
-    // A kept-mounted dialog hides its inline list on close. Discard query-clear restoration
-    // before it can overwrite the cleared highlight or report an item from the unfiltered list.
-    if (!open && inline && resolvedPopupRef.current) {
-      pendingQueryHighlightRef.current = null;
+    syncOpenSession();
+  }, [open, syncOpenSession]);
+
+  /**
+   * Returns the item values in the order of the list that is rendered now, or `null` while
+   * individually rendered items are re-registering and their order is not known yet.
+   * `CompositeList` publishes the new order through `onMapChange`, which resolves again.
+   */
+  const getRenderedValues = useStableCallback((): readonly any[] | null => {
+    if (hasItems || hasFilteredItemsProp) {
+      return flatFilteredValues;
+    }
+
+    // Virtualized items register explicit indices themselves.
+    if (store.state.virtualized) {
+      return valuesRef.current;
+    }
+
+    const elements = listRef.current;
+    if (elements.length !== itemValues.size) {
+      return null;
+    }
+
+    const values: any[] = [];
+    for (let index = 0; index < elements.length; index += 1) {
+      const element = elements[index];
+      if (!element || !itemValues.has(element)) {
+        return null;
+      }
+      values.push(itemValues.get(element));
+    }
+    return values;
+  });
+
+  /*
+   * Highlight model
+   * - Event handlers that cannot pick an index yet record a `HighlightIntent` (an anchor such as
+   *   "the selected item") instead of an index, because the filtered list changes under it.
+   * - `resolveHighlight` is the only place that turns an intent into `activeIndex`. It runs from
+   *   the highlight layout effect below (the `items` path and every query/open change), from
+   *   `CompositeList`'s `onMapChange` once individually rendered items have re-registered, and
+   *   when an inline input regains focus (the only trigger that restores a `saved` intent). It
+   *   is idempotent: an intent that cannot resolve yet is kept, and one that resolved or became
+   *   meaningless is cleared.
+   * - Anchors are matched by value against the rendered list, never by a remembered index.
+   * - Direct user navigation writes `activeIndex` itself and discards any pending intent.
+   */
+  const resolveHighlight = useStableCallback((trigger?: 'focus') => {
+    syncOpenSession();
+
+    const intent = highlightIntentRef.current;
+    if (!intent) {
       return;
     }
 
-    const candidateItems =
-      hasItems || hasFilteredItemsProp ? flatFilteredValues : valuesRef.current;
-    const pendingHighlight = pendingQueryHighlightRef.current;
-    if (pendingHighlight) {
-      // A directly rendered list remains visible when the popup state is closed, while a
-      // kept-mounted Positioner is hidden and should stay inert.
-      const listIsNavigable = open || inline || store.state.positionerElement?.hidden === false;
-      if (pendingHighlight.hasQuery) {
-        const input = inputRef.current;
-        // Keep the request while results or a controlled popup opening are pending,
-        // but do not restore an inline highlight after focus has left the input.
-        if (
-          !autoHighlightMode ||
-          String(inputValue).trim() === '' ||
-          (inline &&
-            autoHighlightMode !== 'always' &&
-            (!input || activeElement(input.ownerDocument) !== input))
-        ) {
-          pendingQueryHighlightRef.current = null;
-        } else if (
-          listIsNavigable &&
-          // Individually rendered items register without re-running this effect, and their
-          // registry has holes mid-reindex, so resolve their request immediately.
-          (candidateItems[0] !== undefined || (!hasItems && !hasFilteredItemsProp))
-        ) {
-          store.set('activeIndex', 0);
-          pendingQueryHighlightRef.current = null;
-        }
-      } else if (String(inputValue).trim() === '') {
-        // Only handle the clear once it has committed (a controlled input may reject it),
-        // so a restore cannot fire while a query is still active.
-        pendingQueryHighlightRef.current = null;
-        if (listIsNavigable) {
-          const clearedBySelection = pendingHighlight.selection;
-          if (
-            autoHighlightMode === 'always' &&
-            !clearedBySelection &&
-            store.state.selectionMode === 'none'
-          ) {
-            // There is no selection to restore in Autocomplete. Keep the first-item reset
-            // synchronous so list navigation sees it before a directly rendered list closes.
-            store.set('activeIndex', 0);
-          }
-
-          // Items re-mounted by the clear publish their composite indices in a follow-up
-          // commit, so the item registries are mid-update here. Defer past React's cascade.
-          queueMicrotask(() => {
-            if (
-              (!store.select('open') && (!store.state.inline || resolvedPopupRef.current)) ||
-              (inputRef.current && inputRef.current.value.trim() !== '')
-            ) {
-              return;
-            }
-
-            // Return the highlight to the selected item, the same anchor the popup uses
-            // when it first opens. Read the selection through the store so consumers can
-            // pass an inline `isItemEqualToValue` or a fresh `selectedValue` array without
-            // re-running this effect on every render.
-            const currentSelectedValue = store.state.selectedValue;
-            const isMultiple = store.state.selectionMode === 'multiple';
-            const hasSelection =
-              isMultiple && Array.isArray(currentSelectedValue)
-                ? currentSelectedValue.length > 0
-                : store.state.selectionMode !== 'none' && currentSelectedValue != null;
-
-            if (hasSelection) {
-              const registry =
-                hasItems || hasFilteredItemsProp ? flatFilteredValues : valuesRef.current;
-              // A selection-driven clear keeps the just-selected item highlighted;
-              // otherwise return to the open anchor. A selection that is no longer in
-              // the list drops the highlight rather than leaving it on whichever item
-              // now occupies that index.
-              // `findItemIndex` resolves to -1 when no value was toggled.
-              const toggledIndex = findItemIndex(
-                registry,
-                pendingHighlight.toggledValue,
-                store.state.isItemEqualToValue,
-              );
-              store.set(
-                'activeIndex',
-                toggledIndex !== -1
-                  ? toggledIndex
-                  : findSelectionIndex(
-                      registry,
-                      currentSelectedValue,
-                      store.state.isItemEqualToValue,
-                      isMultiple,
-                    ),
-              );
-            } else if (clearedBySelection) {
-              store.set('activeIndex', null);
-            } else if (autoHighlightMode === 'always') {
-              store.set('activeIndex', 0);
-            }
-          });
-        }
-      }
+    // A kept-mounted dialog hides its inline list on close. Discard the intent before it can
+    // overwrite the cleared highlight or report an item from the unfiltered list.
+    if (!open && inline && resolvedPopupRef.current) {
+      highlightIntentRef.current = null;
+      return;
     }
 
-    if (!open && !inline) {
+    // A directly rendered list remains visible when the popup state is closed, while a
+    // kept-mounted Positioner is hidden and should stay inert.
+    const listIsNavigable = open || inline || store.state.positionerElement?.hidden === false;
+    const hasQuery = String(inputValue).trim() !== '';
+    const input = inputRef.current;
+    const inputFocused = input != null && activeElement(input.ownerDocument) === input;
+
+    if (intent.kind === 'first') {
+      // Keep the request while results or a controlled popup opening are pending, but do not
+      // restore an inline highlight after focus has left the input.
+      if (
+        !autoHighlightMode ||
+        !hasQuery ||
+        (inline && autoHighlightMode !== 'always' && !inputFocused)
+      ) {
+        highlightIntentRef.current = null;
+        return;
+      }
+
+      // The first index does not depend on the item values, so individually rendered items
+      // can resolve before they re-register.
+      if (!listIsNavigable || ((hasItems || hasFilteredItemsProp) && !flatFilteredValues.length)) {
+        return;
+      }
+
+      highlightIntentRef.current = null;
+      store.set('activeIndex', 0);
+      return;
+    }
+
+    if (intent.kind === 'saved') {
+      if (trigger !== 'focus') {
+        return;
+      }
+
+      const values = getRenderedValues();
+      if (values === null) {
+        return;
+      }
+
+      highlightIntentRef.current = null;
+      const index = findItemIndex(values, intent.value, isItemEqualToValue);
+      if (index !== -1) {
+        setIndices({ activeIndex: index });
+      }
+      return;
+    }
+
+    // `selected` and `value`: only handle the clear once it has committed (a controlled input
+    // may reject it), so a restore cannot fire while a query is still active.
+    if (hasQuery) {
+      return;
+    }
+
+    if (!listIsNavigable) {
+      highlightIntentRef.current = null;
+      return;
+    }
+
+    const hasSelection = multiple
+      ? Array.isArray(selectedValue) && selectedValue.length > 0
+      : single && selectedValue != null;
+
+    if (!hasSelection) {
+      highlightIntentRef.current = null;
+      if (intent.kind === 'value' || intent.fromSelection) {
+        store.set('activeIndex', null);
+      } else if (autoHighlightMode === 'always') {
+        store.set('activeIndex', 0);
+      }
+      return;
+    }
+
+    const values = getRenderedValues();
+    if (values === null) {
+      return;
+    }
+
+    highlightIntentRef.current = null;
+
+    // A selection-driven clear keeps the just-selected item highlighted; otherwise return to the
+    // open anchor. A selection that is no longer in the list drops the highlight rather than
+    // leaving it on whichever item now occupies that index.
+    const valueIndex =
+      intent.kind === 'value' ? findItemIndex(values, intent.value, isItemEqualToValue) : -1;
+    store.set(
+      'activeIndex',
+      valueIndex !== -1
+        ? valueIndex
+        : findSelectionIndex(values, selectedValue, isItemEqualToValue, multiple),
+    );
+  });
+
+  useIsoLayoutEffect(() => {
+    resolveHighlight();
+
+    // Report the item at the committed composite position. Re-mounted items update `valuesRef`
+    // only after they re-render with their corrected index, one commit after `onMapChange`.
+    const candidateItems = getRenderedValues() ?? valuesRef.current;
+
+    // A kept-mounted dialog hides its inline list on close, so it is not navigable either.
+    if (!open && (!inline || resolvedPopupRef.current)) {
       return;
     }
 
@@ -1204,8 +1278,10 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     hasFilteredItemsProp,
     hasItems,
     flatFilteredValues,
+    getRenderedValues,
     inline,
     open,
+    resolveHighlight,
     resolvedPopupRef,
     store,
     // Reruns the effect when the query changes without affecting the deps above, such as
@@ -1404,6 +1480,11 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
         return;
       }
 
+      // Direct navigation replaces whatever highlight was still pending.
+      if (event) {
+        highlightIntentRef.current = null;
+      }
+
       setIndices({
         activeIndex: nextActiveIndex,
         type: getHighlightReason(event),
@@ -1467,6 +1548,10 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
   store.useContextCallback('setInputValue', setInputValue);
   store.useContextCallback('setSelectedValue', setSelectedValue);
   store.useContextCallback('setIndices', setIndices);
+  store.useContextCallback('requestHighlight', (intent: HighlightIntent | null) => {
+    highlightIntentRef.current = intent;
+  });
+  store.useContextCallback('resolveHighlight', resolveHighlight);
   store.useContextCallback('handleSelection', handleSelection);
   store.useContextCallback('forceMount', forceMount);
   store.useContextCallback('requestSubmit', requestSubmit);

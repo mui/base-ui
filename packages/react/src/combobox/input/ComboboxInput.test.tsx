@@ -921,6 +921,47 @@ describe('<Combobox.Input />', () => {
       expect(input).not.toHaveAttribute('aria-activedescendant');
     });
 
+    it('restores the inline highlight on refocus by item value after the list is reordered', async () => {
+      function Test() {
+        const [items, setItems] = React.useState(['apple', 'banana', 'cherry']);
+        return (
+          <div>
+            <Combobox.Root inline open items={items}>
+              <Combobox.Input />
+              <Combobox.List>
+                {(item: string) => (
+                  <Combobox.Item key={item} value={item}>
+                    {item}
+                  </Combobox.Item>
+                )}
+              </Combobox.List>
+            </Combobox.Root>
+            <button type="button" onClick={() => setItems(['banana', 'cherry', 'apple'])}>
+              reorder items
+            </button>
+          </div>
+        );
+      }
+
+      const { user } = await render(<Test />);
+      const input = screen.getByRole('combobox');
+      input.focus();
+      await user.keyboard('{ArrowDown}{ArrowDown}');
+      expect(input).toHaveAttribute(
+        'aria-activedescendant',
+        screen.getByRole('option', { name: 'banana' }).id,
+      );
+
+      await user.click(screen.getByRole('button', { name: 'reorder items' }));
+      expect(input).not.toHaveAttribute('aria-activedescendant');
+
+      await user.click(input);
+
+      const banana = screen.getByRole('option', { name: 'banana' });
+      expect(banana).toHaveAttribute('data-highlighted');
+      expect(input).toHaveAttribute('aria-activedescendant', banana.id);
+    });
+
     it('clears a closed multiple value on Escape and stops propagation', async () => {
       const onValueChange = vi.fn();
       const onOuterKeyDown = vi.fn();

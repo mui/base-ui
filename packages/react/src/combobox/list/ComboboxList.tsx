@@ -1,5 +1,6 @@
 'use client';
 import * as React from 'react';
+import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
 import {
@@ -58,6 +59,10 @@ export const ComboboxList = React.forwardRef(function ComboboxList(
 
   const defaultPopupId = store.useState('defaultPopupId');
 
+  const handleMapChange = useStableCallback(() => {
+    store.context.resolveHighlight();
+  });
+
   const element = useRenderElement('div', componentProps, {
     state,
     ref: [forwardedRef, setListElement, hasPositionerContext ? null : setPositionerElement],
@@ -104,7 +109,13 @@ export const ComboboxList = React.forwardRef(function ComboboxList(
   const labelsRef = hasItems && !forceMounted ? undefined : store.context.labelsRef;
 
   return (
-    <CompositeList elementsRef={store.context.listRef} labelsRef={labelsRef}>
+    <CompositeList
+      elementsRef={store.context.listRef}
+      labelsRef={labelsRef}
+      // Items re-mounted by a query change publish their order here, after the commit that
+      // mounted them, so a pending highlight can resolve against the new order.
+      onMapChange={handleMapChange}
+    >
       {element}
     </CompositeList>
   );

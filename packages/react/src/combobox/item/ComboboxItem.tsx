@@ -94,6 +94,21 @@ function ComboboxItemInner(props: ComboboxItemInnerProps) {
   }, [hasRegistered, virtualized, index, indexProp, store]);
 
   useIsoLayoutEffect(() => {
+    const element = itemRef.current;
+    if (hasItems || !element) {
+      return undefined;
+    }
+
+    // Runs before the list's `onMapChange`, which pairs each element with this value.
+    const itemValues = store.context.itemValues;
+    itemValues.set(element, itemValue);
+
+    return () => {
+      itemValues.delete(element);
+    };
+  }, [hasItems, itemValue, store]);
+
+  useIsoLayoutEffect(() => {
     if (!hasRegistered || hasItems) {
       return undefined;
     }

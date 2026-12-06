@@ -75,6 +75,11 @@ export type ComboboxStoreContext = ValuePopupContext<AriaCombobox.OpenChangeEven
   readonly pointerDownItemRef: React.RefObject<Element | null>;
   /** Native event that triggered the in-flight selection. */
   readonly selectionEventRef: React.RefObject<MouseEvent | PointerEvent | KeyboardEvent | null>;
+  /**
+   * The value of each mounted `<Combobox.Item>` element, so a highlight can be resolved against
+   * the composite list's committed order before the items re-render with their new indices.
+   */
+  readonly itemValues: Map<Element, any>;
 
   // Commands. Seeded with `NOOP` when the store is constructed and assigned during the root's
   // first render, so they are not `readonly`.
@@ -98,7 +103,29 @@ export type ComboboxStoreContext = ValuePopupContext<AriaCombobox.OpenChangeEven
   handleSelection: (event: MouseEvent | PointerEvent | KeyboardEvent, itemValue: any) => void;
   /** Requests submission of the owning form. */
   requestSubmit: () => void;
+  /** Records what the highlight should move to once the rendered list can resolve it. */
+  requestHighlight: (intent: HighlightIntent | null) => void;
+  /**
+   * Resolves a recorded highlight intent against the list that is rendered now. `focus` marks
+   * the inline input regaining focus, which restores a `saved` highlight.
+   */
+  resolveHighlight: (trigger?: 'focus') => void;
 };
+
+/**
+ * What the user asked the highlight to do, kept as an anchor rather than an index because the
+ * index space changes under it while the filtered list re-renders.
+ * - `first`: the first item, once a typed query has results (`autoHighlight`).
+ * - `selected`: the selected item after the query is cleared. `fromSelection` marks a clear made
+ *   by the combobox itself, which drops the highlight when nothing is selected.
+ * - `value`: a specific item after a selection-driven clear, falling back to `selected`.
+ * - `saved`: the item highlighted before an inline input lost focus, restored on refocus.
+ */
+export type HighlightIntent =
+  | { kind: 'first' }
+  | { kind: 'selected'; fromSelection: boolean }
+  | { kind: 'value'; value: any }
+  | { kind: 'saved'; value: any };
 
 export const selectors = {
   ...valuePopupSelectors,
