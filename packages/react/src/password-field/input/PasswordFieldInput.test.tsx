@@ -295,6 +295,36 @@ describe('<PasswordField.Input />', () => {
     expect(screen.getByTestId('input')).toBeDisabled();
   });
 
+  it.each([
+    { name: 'read-only', readOnly: true },
+    { name: 'editable', readOnly: false },
+  ])('reflects the read-only state when the root is $name', async ({ readOnly }) => {
+    await render(
+      <PasswordField.Root readOnly={readOnly}>
+        <PasswordField.Input
+          data-testid="input"
+          className={(state) => (state.readOnly ? 'read-only' : 'editable')}
+        />
+      </PasswordField.Root>,
+    );
+
+    const input = screen.getByTestId<HTMLInputElement>('input');
+    expect(input.readOnly).toBe(readOnly);
+    expect(input.hasAttribute('data-readonly')).toBe(readOnly);
+    expect(input).toHaveClass(readOnly ? 'read-only' : 'editable');
+  });
+
+  it('keeps a readOnly spread onto the input when the root is not read-only', async () => {
+    const inputProps: React.ComponentProps<'input'> = { readOnly: true };
+    await render(
+      <PasswordField.Root>
+        <PasswordField.Input data-testid="input" {...inputProps} />
+      </PasswordField.Root>,
+    );
+
+    expect(screen.getByTestId<HTMLInputElement>('input').readOnly).toBe(true);
+  });
+
   it('uses an id passed to the input for a label and points the toggle at it', async () => {
     const props = { id: 'password', name: 'password' };
     await render(

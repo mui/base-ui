@@ -104,6 +104,29 @@ describe('<PasswordField.Toggle />', () => {
     });
   });
 
+  it.each([
+    { name: 'read-only', readOnly: true },
+    { name: 'editable', readOnly: false },
+  ])(
+    'reflects the read-only state without disabling when the root is $name',
+    async ({ readOnly }) => {
+      await render(
+        <PasswordField.Root readOnly={readOnly}>
+          <PasswordField.Input />
+          <PasswordField.Toggle
+            className={(state) => (state.readOnly ? 'read-only' : 'editable')}
+          />
+        </PasswordField.Root>,
+      );
+
+      const button = screen.getByRole('button');
+      expect(button.hasAttribute('data-readonly')).toBe(readOnly);
+      expect(button).toHaveClass(readOnly ? 'read-only' : 'editable');
+      expect(button).not.toBeDisabled();
+      expect(button).not.toHaveAttribute('data-disabled');
+    },
+  );
+
   describe('prop: nativeButton', () => {
     it('toggles the password visibility when rendered as a non-native button', async () => {
       await render(

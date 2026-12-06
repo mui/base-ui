@@ -32,7 +32,7 @@ export const PasswordFieldToggle = React.forwardRef(function PasswordFieldToggle
   } = componentProps;
 
   const {
-    state: { revealed, disabled: rootDisabled },
+    state: { revealed, disabled: rootDisabled, readOnly },
     requestRevealed,
     inputId,
     inputRef,
@@ -42,7 +42,7 @@ export const PasswordFieldToggle = React.forwardRef(function PasswordFieldToggle
 
   const { getButtonProps, buttonRef } = useButton({ disabled, native: nativeButton });
 
-  const state: PasswordFieldToggle.State = { revealed, disabled };
+  const state: PasswordFieldToggle.State = { revealed, disabled, readOnly };
 
   const element = useRenderElement('button', componentProps, {
     ref: [forwardedRef, buttonRef],
@@ -100,6 +100,10 @@ export interface PasswordFieldToggleState {
    * Whether the toggle should ignore user interaction.
    */
   disabled: boolean;
+  /**
+   * Whether the user should be unable to change the field value.
+   */
+  readOnly: boolean;
 }
 
 export interface PasswordFieldToggleProps
