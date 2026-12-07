@@ -4458,6 +4458,10 @@ describe('<Select.Root />', () => {
     });
 
     it('validates when the popup is blurred', async () => {
+      if (reactMajor <= 18) {
+        ignoreActWarnings();
+      }
+
       const validateSpy = vi.fn(() => 'error');
 
       const { user } = await render(
