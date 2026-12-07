@@ -510,6 +510,91 @@ describe('<Tree.ActionProvider />', () => {
       });
     });
 
+    describe('across a row without controls', () => {
+      const items: Item[] = [
+        { id: 'a', label: 'A' },
+        { id: 'b', label: 'B' },
+        { id: 'c', label: 'C' },
+      ];
+      // B has no controls, so its summary spans the columns of the controls of A and C.
+      function SpanningTree() {
+        return (
+          <Tree.ActionProvider>
+            <Tree.Root items={items}>
+              <Tree.List aria-label="Files">
+                {(item: Item) => (
+                  <Tree.Item itemId={item.id} data-testid={`row-${item.id}`}>
+                    <Tree.Summary data-testid={`summary-${item.id}`}>{item.label}</Tree.Summary>
+                    {item.id === 'b' ? null : (
+                      <React.Fragment>
+                        <Tree.Action>
+                          <button type="button" data-testid={`first-${item.id}`}>
+                            First
+                          </button>
+                        </Tree.Action>
+                        <Tree.Action>
+                          <button type="button" data-testid={`second-${item.id}`}>
+                            Second
+                          </button>
+                        </Tree.Action>
+                      </React.Fragment>
+                    )}
+                  </Tree.Item>
+                )}
+              </Tree.List>
+            </Tree.Root>
+          </Tree.ActionProvider>
+        );
+      }
+
+      it('enters the summary that spans the row with Arrow Right', async () => {
+        await render(<SpanningTree />);
+
+        const row = screen.getByTestId('row-b');
+        act(() => row.focus());
+        press(row, 'ArrowRight');
+
+        expect(screen.getByTestId('summary-b')).toHaveFocus();
+      });
+
+      it('moves through the summary that spans the row, then on in the column it came from', async () => {
+        await render(<SpanningTree />);
+
+        const second = screen.getByTestId('second-a');
+        const summary = screen.getByTestId('summary-b');
+        act(() => second.focus());
+        press(second, 'ArrowDown');
+        expect(summary).toHaveFocus();
+
+        press(summary, 'ArrowDown');
+        expect(screen.getByTestId('second-c')).toHaveFocus();
+
+        press(screen.getByTestId('second-c'), 'ArrowUp');
+        expect(summary).toHaveFocus();
+        press(summary, 'ArrowUp');
+        expect(second).toHaveFocus();
+      });
+
+      it('moves in the column of the summary once focus left it and came back', async () => {
+        await render(<SpanningTree />);
+
+        const second = screen.getByTestId('second-a');
+        const summary = screen.getByTestId('summary-b');
+        const row = screen.getByTestId('row-b');
+        act(() => second.focus());
+        press(second, 'ArrowDown');
+        expect(summary).toHaveFocus();
+
+        press(summary, 'ArrowLeft');
+        expect(row).toHaveFocus();
+        press(row, 'ArrowRight');
+        expect(summary).toHaveFocus();
+
+        press(summary, 'ArrowDown');
+        expect(screen.getByTestId('summary-c')).toHaveFocus();
+      });
+    });
+
     it('keeps typeahead and selection on the row from a control', async () => {
       await render(<TestTree />);
 

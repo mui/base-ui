@@ -1,8 +1,10 @@
+import * as React from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, screen } from '@mui/internal-test-utils';
 import { createRenderer } from '#test-utils';
 import { Tree } from '..';
-import { SingleRowTree, TestTree } from '../grid/utils/test-utils';
+import { FLAT_ITEMS, SingleRowTree, TestTree } from '../grid/utils/test-utils';
+import type { Item } from '../grid/utils/test-utils';
 
 const { render } = createRenderer();
 
@@ -85,6 +87,75 @@ describe('<Tree.Summary />', () => {
 
     act(() => screen.getByTestId('edit-music').focus());
     expect(summary).not.toHaveAttribute('tabindex');
+  });
+
+  describe('in a row without controls', () => {
+    function ControlsTree(props: { controlsIn: string[]; summaryKey?: string }) {
+      return (
+        <Tree.ActionProvider>
+          <Tree.Root items={FLAT_ITEMS}>
+            <Tree.List aria-label="Files">
+              {(item: Item) => (
+                <Tree.Item itemId={item.id}>
+                  <Tree.Summary key={props.summaryKey} data-testid={`summary-${item.id}`}>
+                    {item.label}
+                  </Tree.Summary>
+                  {props.controlsIn.includes(item.id) && (
+                    <React.Fragment>
+                      <Tree.Action>
+                        <button type="button">Edit</button>
+                      </Tree.Action>
+                      <Tree.Action>
+                        <button type="button">Info</button>
+                      </Tree.Action>
+                    </React.Fragment>
+                  )}
+                </Tree.Item>
+              )}
+            </Tree.List>
+          </Tree.Root>
+        </Tree.ActionProvider>
+      );
+    }
+
+    it('spans the columns of the rows that have controls', async () => {
+      await render(<ControlsTree controlsIn={['documents']} />);
+
+      const summary = screen.getByTestId('summary-music');
+      expect(summary).toHaveAttribute('aria-colspan', '3');
+      expect(summary).toHaveAttribute('data-spanning');
+      expect(screen.getByTestId('summary-documents')).not.toHaveAttribute('aria-colspan');
+      expect(screen.getByTestId('summary-documents')).not.toHaveAttribute('data-spanning');
+    });
+
+    it('does not span when no row has controls', async () => {
+      await render(<ControlsTree controlsIn={[]} />);
+
+      expect(screen.getByTestId('summary-music')).not.toHaveAttribute('aria-colspan');
+      expect(screen.getByTestId('summary-music')).not.toHaveAttribute('data-spanning');
+    });
+
+    it('follows the controls the rows add and remove', async () => {
+      const { setProps } = await render(<ControlsTree controlsIn={['documents']} />);
+      const documents = screen.getByTestId('summary-documents');
+      const music = screen.getByTestId('summary-music');
+      expect(music).toHaveAttribute('aria-colspan', '3');
+
+      await setProps({ controlsIn: ['documents', 'music'] });
+      expect(music).not.toHaveAttribute('aria-colspan');
+
+      await setProps({ controlsIn: ['music'] });
+      expect(documents).toHaveAttribute('aria-colspan', '3');
+      expect(music).not.toHaveAttribute('aria-colspan');
+    });
+
+    it('spans the row once it mounts again in a row already mounted', async () => {
+      const { setProps } = await render(<ControlsTree controlsIn={['documents']} summaryKey="a" />);
+      expect(screen.getByTestId('summary-music')).toHaveAttribute('aria-colspan', '3');
+
+      await setProps({ summaryKey: 'b' });
+      expect(screen.getByTestId('summary-music')).toHaveAttribute('aria-colspan', '3');
+    });
   });
 
   describe('warnings', () => {

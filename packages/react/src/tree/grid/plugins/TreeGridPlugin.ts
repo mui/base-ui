@@ -115,6 +115,16 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
   /** The number of rows with each number of cells. Index 0, never counted, is the floor. */
   private rowsByCellCount: number[] = [0];
 
+  /** The summaries that follow whether their row has controls, keyed by item. */
+  private rowListeners = new Map<string, Set<() => void>>();
+
+  /**
+   * The column Up and Down move in, while focus stays on the stop they moved to. A summary
+   * that spans its row covers every column, so the next move goes on in the column it
+   * started from.
+   */
+  private verticalColumn: { element: Element; column: number } | null = null;
+
   /** The control of a `Tree.Action` cell, or the link of a summary, that has focus. */
   private focusedControl: { cell: Cell; element: Element } | null = null;
 
@@ -153,6 +163,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
     this.updateCellCount(itemCells.size - 1, itemCells.size);
     let warningFrame: number | undefined;
     if (kind === 'control') {
+      this.notifyRow(key);
       if (process.env.NODE_ENV !== 'production') {
         // Once the control settled: a widget can update its elements after it mounts, such
         // as a combobox trigger that leaves the tab order once its input mounts.
@@ -170,6 +181,9 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
         this.cellsByElement.delete(element);
       }
       this.updateCellCount(count, itemCells.size);
+      if (kind === 'control') {
+        this.notifyRow(key);
+      }
       if (this.focusedControl?.cell === cell) {
         this.unwatchFocusedControl();
       }
@@ -218,6 +232,51 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
     if (this.store.state.maxCellCount !== max) {
       this.store.set('maxCellCount', max);
     }
+  }
+
+  /** Whether the row of an item renders `Tree.Action` cells. */
+  public hasControls(itemId: TreeItemId): boolean {
+    for (const cell of this.cells.get(getItemIdKey(itemId)) ?? EMPTY_ARRAY) {
+      if (cell.kind === 'control') {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Calls `listener` when the row of an item may have gained or lost its controls: as one
+   * registers or unregisters, and once the row mounted with all its cells. Returns the
+   * cleanup that unsubscribes it.
+   */
+  public subscribeToRow = (itemId: TreeItemId, listener: () => void): (() => void) => {
+    const key = getItemIdKey(itemId);
+    const listeners = addToRegistry(this.rowListeners, key, listener);
+    return () => removeFromRegistry(this.rowListeners, key, listeners, listener);
+  };
+
+  /**
+   * Called as the row of an item mounts, after its cells registered, so its summary reads
+   * them all at once.
+   */
+  public handleRowMount(itemId: TreeItemId) {
+    this.notifyRow(getItemIdKey(itemId));
+  }
+
+  private notifyRow(key: string) {
+    this.rowListeners.get(key)?.forEach((listener) => listener());
+  }
+
+  /**
+   * Whether the summary of a row spans every column: it's the only cell of its row, in a
+   * grid whose rows have several.
+   */
+  private spansRow(cells: Cell[]): boolean {
+    return (
+      this.store.state.maxCellCount > 1 &&
+      cells.length > 0 &&
+      cells.every((cell) => cell.kind === 'summary')
+    );
   }
 
   /**
@@ -312,6 +371,10 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
    */
   public handleFocus(target: Element): boolean {
     this.unwatchFocusedControl();
+    // Focus moved by other means than Up and Down starts from its own column.
+    if (this.verticalColumn?.element !== target) {
+      this.verticalColumn = null;
+    }
     if (this.passFocusFromPopup(target)) {
       return true;
     }
@@ -448,9 +511,9 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
 
   /**
    * The cells and stops of an item's row. The summary stops at its link, or, in a row that
-   * has controls, at itself, so the keyboard reads the name in its column. A control cell
-   * stops at its control, or at itself while it has none that can take focus, so the
-   * columns stay aligned. A disabled row has no stops.
+   * has controls or that it spans, at itself, so the keyboard reads the name in its column.
+   * A control cell stops at its control, or at itself while it has none that can take focus,
+   * so the columns stay aligned. A disabled row has no stops.
    */
   private getLayout(
     itemId: TreeItemId,
@@ -463,7 +526,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
     if (cells.length === 0 || selectors.isItemDisabled(this.store.state, itemId)) {
       return { cells, stops: EMPTY_ARRAY as Stop[] };
     }
-    const hasControls = cells.some((cell) => cell.kind === 'control');
+    const summaryStops = cells.some((cell) => cell.kind === 'control') || this.spansRow(cells);
     const stops: Stop[] = [];
     for (const cell of cells) {
       const element =
@@ -473,7 +536,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
       if (element != null) {
         stops.push({ element, cell });
       } else if (
-        (cell.kind === 'control' || hasControls) &&
+        (cell.kind === 'control' || summaryStops) &&
         isControlFocusable(cell.element, itemElement)
       ) {
         stops.push({ element: cell.element, cell });
@@ -598,16 +661,23 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
 
   /** Focuses the stop of the cell in `column` of an item's row. Returns whether it has one. */
   public focusCellAt(itemId: TreeItemId, column: number, event?: Event): boolean {
-    this.store.expansion.settleItem(itemId);
-    const layout = this.getLayout(itemId);
-    const cell = layout.cells[column];
-    const stop =
-      cell == null ? undefined : layout.stops.find((candidate) => candidate.cell === cell);
+    const stop = this.getStopAt(itemId, column);
     if (stop == null) {
       return false;
     }
     this.focusStop(stop, event);
     return true;
+  }
+
+  /** The stop of the cell in `column` of an item's row, which a summary spanning it covers. */
+  private getStopAt(itemId: TreeItemId, column: number): Stop | undefined {
+    this.store.expansion.settleItem(itemId);
+    const layout = this.getLayout(itemId);
+    let cell = layout.cells[column];
+    if (cell == null && column > 0 && this.spansRow(layout.cells)) {
+      cell = layout.cells[0];
+    }
+    return cell == null ? undefined : layout.stops.find((candidate) => candidate.cell === cell);
   }
 
   // ---------------------------------------------------------------------------
@@ -696,11 +766,22 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
       case 'column': {
         const targetItem = intent.row(state, itemId);
         if (targetItem != null) {
-          const column = this.getCells(itemId, itemElement).indexOf(cell);
+          const remembered = this.verticalColumn;
+          const column =
+            remembered?.element === element
+              ? remembered.column
+              : this.getCells(itemId, itemElement).indexOf(cell);
           // Moves to the cell in the same column, or to the row when it has no stop there.
-          this.store.interaction.navigateTo(targetItem, event, (cause) =>
-            this.focusCellAt(targetItem, column, cause),
-          );
+          this.store.interaction.navigateTo(targetItem, event, (cause) => {
+            const stop = this.getStopAt(targetItem, column);
+            if (stop == null) {
+              return false;
+            }
+            this.focusStop(stop, cause);
+            // After the focus, which forgets the column of the stop focus left.
+            this.verticalColumn = { element: stop.element, column };
+            return true;
+          });
         }
         break;
       }

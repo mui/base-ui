@@ -104,9 +104,15 @@ describe.skipIf(isJSDOM)('Tree demo interactions', () => {
       expect(done).toHaveFocus();
 
       await user.keyboard('{ArrowDown}');
-      // The project has no switch, so its cell in that column takes focus.
+      // The project has no controls, so its summary spans the row and takes focus.
       const project = screen.getByRole('row', { name: 'Mobile app' });
-      expect(within(project).getAllByRole('gridcell')[1]).toHaveFocus();
+      const summary = within(project).getByRole('rowheader');
+      expect(summary).toHaveFocus();
+      expect(summary).toHaveAttribute('aria-colspan', '4');
+      const remove = screen.getByRole('button', { name: 'Remove Homepage copy' });
+      expect(summary.getBoundingClientRect().right).toBeGreaterThanOrEqual(
+        remove.getBoundingClientRect().right,
+      );
 
       await user.keyboard('{ArrowDown}');
       expect(screen.getByRole('switch', { name: 'Mark Login screen as done' })).toHaveFocus();

@@ -1082,6 +1082,7 @@ type TreeLinkActionState = {
 
 The name of an item, such as its icon and label.
 With `ActionProvider`, it's the header of the item's row, and can hold the item's `LinkAction`.
+In a row without `Action` parts, it spans the columns of the controls of the other rows.
 Renders a `<div>` element, with `role="rowheader"` inside an `ActionProvider`.
 
 **Summary Props:**
@@ -1092,6 +1093,12 @@ Renders a `<div>` element, with `role="rowheader"` inside an `ActionProvider`.
 | style     | `React.CSSProperties \| ((state: Tree.Summary.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
 | render    | `ReactElement \| ((props: HTMLProps, state: Tree.Summary.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
 
+**Summary Data Attributes:**
+
+| Attribute     | Type | Description                                                                                        |
+| :------------ | :--- | :------------------------------------------------------------------------------------------------- |
+| data-spanning | -    | Present when the summary spans every column, as the only cell of its row among rows with controls. |
+
 ### Summary.Props
 
 Re-export of [Summary](#summary) props.
@@ -1099,7 +1106,13 @@ Re-export of [Summary](#summary) props.
 ### Summary.State
 
 ```typescript
-type TreeSummaryState = {};
+type TreeSummaryState = {
+  /**
+   * Whether the summary spans every column, as the only cell of its row in a tree whose
+   * other rows have controls. Style it to cover the columns of the controls.
+   */
+  spanning: boolean;
+};
 ```
 
 ### TreeFilterFunction
@@ -1607,6 +1620,17 @@ declare namespace TreeListDataAttributes {
 }
 ```
 
+### TreeSummaryDataAttributes
+
+Data attributes of [Summary](#summary).
+
+```typescript
+declare namespace TreeSummaryDataAttributes {
+  /** Present when the summary spans every column, as the only cell of its row among rows with controls. */
+  const spanning: 'data-spanning';
+}
+```
+
 ## Export Groups
 
 - `Tree.Root`: `Tree.Root`, `Tree.Root.State`, `Tree.Root.Props`, `Tree.Root.Actions`, `Tree.Root.ExpansionChangeEventReason`, `Tree.Root.ExpansionChangeEventDetails`, `Tree.Root.SelectionChangeEventReason`, `Tree.Root.SelectionChangeEventDetails`, `Tree.Root.HighlightEventReason`, `Tree.Root.HighlightEventDetails`, `Tree.Root.ItemsChangeEventReason`, `Tree.Root.ItemsChangeEventDetails`, `Tree.Root.Items`
@@ -1631,7 +1655,7 @@ declare namespace TreeListDataAttributes {
 - `Tree.Input`: `Tree.Input`, `Tree.Input.State`, `Tree.Input.Props`
 - `Tree.Clear`: `Tree.Clear`, `Tree.Clear.State`, `Tree.Clear.Props`
 - `Tree.useFilter`
-- `Default`: `Tree.Filter`, `Tree.FilterOptions`, `Tree.CreateItemsOptions`, `Tree.ItemGroup`, `Tree.DefaultItem`, `Tree.ItemId`, `Tree.CheckboxSelectionPropagation`, `Tree.FilterMode`, `Tree.ItemPosition`, `Tree.ItemDestination`, `Tree.ItemTransaction`, `Tree.ItemChange`, `TreeItemDataAttributes`, `TreeCheckboxDataAttributes`, `TreeCheckboxIndicatorDataAttributes`, `TreeItemExpansionTriggerDataAttributes`, `TreeItemGroupIndicatorDataAttributes`, `TreeGroupTransitionDataAttributes`, `TreeItemIndentGuideDataAttributes`, `TreeInputDataAttributes`, `TreeClearDataAttributes`, `TreeListDataAttributes`, `TreeItemCssVariables`, `TreeGroupTransitionCssVariables`, `TreeItemIndentGuideCssVariables`, `TreeActionDataAttributes`, `TreeLinkActionDataAttributes`, `TreeFilter`, `TreeFilterOptions`, `CreateTreeItemsOptions`, `TreeItemCollection`, `TreeItemGroup`, `TreeItemId`, `TreeFilterMode`, `TreeFilterFunction`, `TreeDefaultItem`, `TreeCheckboxSelectionPropagation`, `TreeRootActions`, `TreeRootExpansionChangeEventReason`, `TreeRootExpansionChangeEventDetails`, `TreeRootSelectionChangeEventReason`, `TreeRootSelectionChangeEventDetails`, `TreeRootHighlightEventReason`, `TreeRootHighlightEventDetails`, `TreeRootItemsChangeEventReason`, `TreeRootItemsChangeEventDetails`, `TreeItemChange`, `TreeItemDestination`, `TreeItemPosition`, `TreeItemTransaction`, `TreeRootState`, `TreeRootItems`, `TreeRootProps`, `TreeLabelState`, `TreeLabelProps`, `TreeItemState`, `TreeItemProps`, `TreeSummaryState`, `TreeSummaryProps`, `TreeCheckboxState`, `TreeCheckboxProps`, `TreeCheckboxIndicatorState`, `TreeCheckboxIndicatorProps`, `TreeItemExpansionTriggerState`, `TreeItemExpansionTriggerProps`, `TreeItemGroupIndicatorState`, `TreeItemGroupIndicatorProps`, `TreeListState`, `TreeListProps`, `TreeGroupState`, `TreeGroupProps`, `TreeGroupLabelState`, `TreeGroupLabelProps`, `TreeGroupTransitionState`, `TreeGroupTransitionProps`, `TreeEmptyState`, `TreeEmptyProps`, `TreeStatusFilterChange`, `TreeStatusSelectionChange`, `TreeStatusChange`, `TreeStatusState`, `TreeStatusProps`, `TreeItemIndentGuideState`, `TreeItemIndentGuideProps`, `TreeFilterProviderProps`, `TreeFilterProviderChangeEventReason`, `TreeFilterProviderChangeEventDetails`, `TreeFilterProviderState`, `TreeInputState`, `TreeInputProps`, `TreeClearState`, `TreeClearProps`, `TreeActionProviderProps`, `TreeActionProviderState`, `TreeActionState`, `TreeActionProps`, `TreeLinkActionState`, `TreeLinkActionProps`
+- `Default`: `Tree.Filter`, `Tree.FilterOptions`, `Tree.CreateItemsOptions`, `Tree.ItemGroup`, `Tree.DefaultItem`, `Tree.ItemId`, `Tree.CheckboxSelectionPropagation`, `Tree.FilterMode`, `Tree.ItemPosition`, `Tree.ItemDestination`, `Tree.ItemTransaction`, `Tree.ItemChange`, `TreeItemDataAttributes`, `TreeSummaryDataAttributes`, `TreeCheckboxDataAttributes`, `TreeCheckboxIndicatorDataAttributes`, `TreeItemExpansionTriggerDataAttributes`, `TreeItemGroupIndicatorDataAttributes`, `TreeGroupTransitionDataAttributes`, `TreeItemIndentGuideDataAttributes`, `TreeInputDataAttributes`, `TreeClearDataAttributes`, `TreeListDataAttributes`, `TreeItemCssVariables`, `TreeGroupTransitionCssVariables`, `TreeItemIndentGuideCssVariables`, `TreeActionDataAttributes`, `TreeLinkActionDataAttributes`, `TreeFilter`, `TreeFilterOptions`, `CreateTreeItemsOptions`, `TreeItemCollection`, `TreeItemGroup`, `TreeItemId`, `TreeFilterMode`, `TreeFilterFunction`, `TreeDefaultItem`, `TreeCheckboxSelectionPropagation`, `TreeRootActions`, `TreeRootExpansionChangeEventReason`, `TreeRootExpansionChangeEventDetails`, `TreeRootSelectionChangeEventReason`, `TreeRootSelectionChangeEventDetails`, `TreeRootHighlightEventReason`, `TreeRootHighlightEventDetails`, `TreeRootItemsChangeEventReason`, `TreeRootItemsChangeEventDetails`, `TreeItemChange`, `TreeItemDestination`, `TreeItemPosition`, `TreeItemTransaction`, `TreeRootState`, `TreeRootItems`, `TreeRootProps`, `TreeLabelState`, `TreeLabelProps`, `TreeItemState`, `TreeItemProps`, `TreeSummaryState`, `TreeSummaryProps`, `TreeCheckboxState`, `TreeCheckboxProps`, `TreeCheckboxIndicatorState`, `TreeCheckboxIndicatorProps`, `TreeItemExpansionTriggerState`, `TreeItemExpansionTriggerProps`, `TreeItemGroupIndicatorState`, `TreeItemGroupIndicatorProps`, `TreeListState`, `TreeListProps`, `TreeGroupState`, `TreeGroupProps`, `TreeGroupLabelState`, `TreeGroupLabelProps`, `TreeGroupTransitionState`, `TreeGroupTransitionProps`, `TreeEmptyState`, `TreeEmptyProps`, `TreeStatusFilterChange`, `TreeStatusSelectionChange`, `TreeStatusChange`, `TreeStatusState`, `TreeStatusProps`, `TreeItemIndentGuideState`, `TreeItemIndentGuideProps`, `TreeFilterProviderProps`, `TreeFilterProviderChangeEventReason`, `TreeFilterProviderChangeEventDetails`, `TreeFilterProviderState`, `TreeInputState`, `TreeInputProps`, `TreeClearState`, `TreeClearProps`, `TreeActionProviderProps`, `TreeActionProviderState`, `TreeActionState`, `TreeActionProps`, `TreeLinkActionState`, `TreeLinkActionProps`
 - `Tree.useVisibleItems`
 - `Tree.createItems`
 - `Tree.ItemCollection`

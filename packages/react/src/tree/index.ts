@@ -1,6 +1,7 @@
 export * as Tree from './index.parts';
 
 export * as TreeItemDataAttributes from './item/TreeItemDataAttributes';
+export * as TreeSummaryDataAttributes from './summary/TreeSummaryDataAttributes';
 export * as TreeCheckboxDataAttributes from './checkbox/TreeCheckboxDataAttributes';
 export * as TreeCheckboxIndicatorDataAttributes from './checkbox-indicator/TreeCheckboxIndicatorDataAttributes';
 export * as TreeItemExpansionTriggerDataAttributes from './item-expansion-trigger/TreeItemExpansionTriggerDataAttributes';

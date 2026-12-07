@@ -164,7 +164,7 @@ Wrap `<Tree.Root>` in `<Tree.ActionProvider>` to render links, buttons, inputs, 
 
 Each item is a row of cells:
 
-- `<Tree.Summary>` holds the name of the item. Render it once in each item, with the item's label as its text. It can hold a `<Tree.LinkAction>` to the item's page, and the `<Tree.ItemExpansionTrigger>`, which is then named "Expand" or "Collapse", without the label.
+- `<Tree.Summary>` holds the name of the item. Render it once in each item, with the item's label as its text. It can hold a `<Tree.LinkAction>` to the item's page, and the `<Tree.ItemExpansionTrigger>`, which is then named "Expand" or "Collapse", without the label. In an item without controls, it spans the columns of the other items: it gets `aria-colspan` and the `data-spanning` attribute, so style it to cover them.
 - `<Tree.Action>` holds a single control, such as a button, an input, a switch, or a select trigger. Render one for each control, after the summary.
 
 Anything else in an item, such as [`<Tree.Checkbox>`](#checkbox-selection) or `<Tree.ItemIndentGuide>`, must be hidden from assistive technology, as these parts are.
@@ -199,9 +199,9 @@ import { DemoTreeControls } from './demos/controls';
 </Tree.ActionProvider>
 ```
 
-From an item, <kbd>Arrow Right</kbd> moves through its link and controls, and <kbd>Tab</kbd> walks them. <kbd>Arrow Down</kbd> and <kbd>Arrow Up</kbd> move to the same column of the next and previous items, and <kbd>Esc</kbd> returns to the item. Columns follow the order of the cells, so keep the same controls in the same order in each item, and render an empty `<Tree.Action>` where an item lacks one.
+From an item, <kbd>Arrow Right</kbd> moves through its link and controls, and <kbd>Tab</kbd> walks them. <kbd>Arrow Down</kbd> and <kbd>Arrow Up</kbd> move to the same column of the next and previous items, and <kbd>Esc</kbd> returns to the item. Columns follow the order of the cells, so keep the same controls in the same order in each item, and render an empty `<Tree.Action>` where an item lacks one of them. An item without any control needs no empty cells: its summary spans the columns, and <kbd>Arrow Down</kbd> and <kbd>Arrow Up</kbd> go on in the column they came from after it.
 
-When an item has controls but no link, its summary also takes focus, so screen readers read the name of the item in its column. A control that can't take focus, such as a disabled button, leaves the focus to its cell, which screen readers then announce as disabled.
+When an item has no link, its summary takes focus if the item has controls or the summary spans the columns, so screen readers read the name of the item in its column. A control that can't take focus, such as a disabled button, leaves the focus to its cell, which screen readers then announce as disabled.
 
 A focused item announces its label, not its controls or the rest of its content.
 
@@ -541,7 +541,9 @@ In a cell, for the keys its control doesn't keep:
   <kbd>Arrow Left</kbd> on the first cell moves back to the item. In a text input, they move the
   caret until it reaches the start or end of the text.
 - <kbd>Arrow Down</kbd> and <kbd>Arrow Up</kbd> move focus to the same cell of the next and previous
-  items, or to the item when it has no cell there. With `multiple="opt-in"`, the selection follows.
+  items, to the summary of an item without controls, or to the item when it has no cell there. Past
+  a summary that spans the columns, they go on in the column they came from. With
+  `multiple="opt-in"`, the selection follows.
 - <kbd>Home</kbd> and <kbd>End</kbd> move focus to the first and last cells of the item.
 - <kbd>Ctrl</kbd>+<kbd>Home</kbd> and <kbd>End</kbd> (<kbd>Cmd</kbd> instead of <kbd>Ctrl</kbd> on
   macOS) move focus to the same cell of the first and last items.

@@ -1,6 +1,7 @@
 'use client';
 import * as React from 'react';
 import { fastComponentRef } from '@base-ui/utils/fastHooks';
+import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { warn } from '@base-ui/utils/warn';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
@@ -13,6 +14,7 @@ import { TreeSummaryContext } from './TreeSummaryContext';
 /**
  * The name of an item, such as its icon and label.
  * With `ActionProvider`, it's the header of the item's row, and can hold the item's `LinkAction`.
+ * In a row without `Action` parts, it spans the columns of the controls of the other rows.
  * Renders a `<div>` element, with `role="rowheader"` inside an `ActionProvider`.
  *
  * Documentation: [Base UI Tree](https://base-ui.com/react/components/tree)
@@ -39,8 +41,30 @@ export const TreeSummary = fastComponentRef(function TreeSummary(
     labelCheckRef = useLabelCheck(store, itemId);
   }
 
+  // Whether the row renders `Tree.Action` cells. Assumed until the row mounted, so a row
+  // with controls renders once.
+  const [hasControls, setHasControls] = React.useState(true);
+  useIsoLayoutEffect(() => {
+    if (grid == null) {
+      return undefined;
+    }
+    const update = () => setHasControls(grid.hasControls(itemId));
+    // A summary that mounts in a row already mounted reads its cells now. Otherwise the row
+    // notifies it once its cells registered.
+    if (store.items.getItemDOMElement(itemId) != null) {
+      update();
+    }
+    return grid.subscribeToRow(itemId, update);
+  }, [store, grid, itemId]);
+  const columns = store.useState('maxCellCount');
+  // The only cell of a row spans the columns of the others, so screen readers don't
+  // announce it as the first of several.
+  const spanning = grid != null && !hasControls && columns > 1;
+
+  const state: TreeSummary.State = { spanning };
+
   const element = useRenderElement('div', componentProps, {
-    state: {},
+    state,
     ref: [forwardedRef, registerRef, labelCheckRef],
     // Like the row, a rowheader names the item. Its name comes from its content, so it keeps
     // the visible text of the item (label in name). The expansion trigger is part of that
@@ -48,7 +72,12 @@ export const TreeSummary = fastComponentRef(function TreeSummary(
     // item's label fixes that in NVDA and JAWS, but VoiceOver then reads the label and the
     // content: "Documents Expand Documents Documents". Hiding the trigger instead would leave
     // touch screen readers no way to expand the row.
-    props: [grid == null ? undefined : { role: 'rowheader' }, elementProps],
+    props: [
+      grid == null
+        ? undefined
+        : { role: 'rowheader', 'aria-colspan': spanning ? columns : undefined },
+      elementProps,
+    ],
   });
 
   return <TreeSummaryContext.Provider value>{element}</TreeSummaryContext.Provider>;
@@ -80,7 +109,13 @@ function useLabelCheck(
   return elementRef;
 }
 
-export interface TreeSummaryState {}
+export interface TreeSummaryState {
+  /**
+   * Whether the summary spans every column, as the only cell of its row in a tree whose
+   * other rows have controls. Style it to cover the columns of the controls.
+   */
+  spanning: boolean;
+}
 
 export interface TreeSummaryProps extends BaseUIComponentProps<'div', TreeSummaryState> {}
 

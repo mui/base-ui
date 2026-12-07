@@ -285,8 +285,8 @@ describe('<Tree.Action />', () => {
       act(() => input.focus());
       press(input, 'ArrowDown');
 
-      // The next row has no cell in that column.
-      expect(screen.getByTestId('row-music')).toHaveFocus();
+      // The next row has no controls, so its summary spans that column.
+      expect(screen.getByTestId('summary-music')).toHaveFocus();
     });
 
     it.each([
@@ -428,7 +428,7 @@ describe('<Tree.Action />', () => {
       act(() => button.focus());
       expect(fireEvent.keyDown(button, { key: 'ArrowDown' })).toBe(false);
 
-      expect(screen.getByTestId('row-music')).toHaveFocus();
+      expect(screen.getByTestId('summary-music')).toHaveFocus();
     });
 
     // Its input is in its popup, so it says `dialog` too, but opens with the vertical arrows.

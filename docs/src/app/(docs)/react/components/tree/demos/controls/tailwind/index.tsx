@@ -25,7 +25,7 @@ const items: Task[] = [
   },
 ];
 
-// The rows share the columns of the list, so an empty cell spans its column.
+// The rows share the columns of the list, so their controls line up.
 const ROW_CLASS =
   'col-span-full grid grid-cols-subgrid items-center gap-2 px-2 py-1 select-none text-sm/[1.5] text-neutral-950 ' +
   '[--leaf-offset:0rem] not-data-expandable:[--leaf-offset:1.75rem] ' +
@@ -38,7 +38,7 @@ const ROW_CLASS =
 
 const SUMMARY_CLASS =
   'ms-[calc(1.5rem*(var(--tree-item-level)-1))] flex min-w-0 flex-1 items-center gap-2 ' +
-  'ps-[var(--leaf-offset)]';
+  'ps-[var(--leaf-offset)] data-spanning:col-span-full';
 
 const ICON_BUTTON_CLASS =
   'relative after:absolute after:-inset-0.5 ' +
@@ -115,14 +115,8 @@ export default function ExampleTreeControls() {
                     </Tree.LinkAction>
                   )}
                 </Tree.Summary>
-                {task.children ? (
-                  // Empty cells keep the controls of the tasks in the same columns.
-                  <React.Fragment>
-                    <Tree.Action className="self-stretch" />
-                    <Tree.Action className="self-stretch" />
-                    <Tree.Action className="self-stretch" />
-                  </React.Fragment>
-                ) : (
+                {/* A project has no controls, so its summary spans the row. */}
+                {task.children ? null : (
                   <React.Fragment>
                     <Tree.Action className="flex shrink-0 items-center gap-1">
                       <input

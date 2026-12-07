@@ -103,6 +103,8 @@ export function useTreeItem(parameters: UseTreeItemParameters): UseTreeItemRetur
       if (element != null) {
         unregisterRef.current = store.items.registerItemDOMElement(itemId, element);
         store.interaction.handleItemMount(itemId, element);
+        // The ref of the row attaches after the ones of its cells.
+        store.grid?.handleRowMount(itemId);
       } else if (previousElement != null) {
         store.interaction.handleItemUnmount(itemId, previousElement);
       }

@@ -65,14 +65,8 @@ export default function ExampleTreeControls() {
                     </Tree.LinkAction>
                   )}
                 </Tree.Summary>
-                {task.children ? (
-                  // Empty cells keep the controls of the tasks in the same columns.
-                  <React.Fragment>
-                    <Tree.Action className={controlStyles.EmptyCell} />
-                    <Tree.Action className={controlStyles.EmptyCell} />
-                    <Tree.Action className={controlStyles.EmptyCell} />
-                  </React.Fragment>
-                ) : (
+                {/* A project has no controls, so its summary spans the row. */}
+                {task.children ? null : (
                   <React.Fragment>
                     <Tree.Action className={controlStyles.Estimate}>
                       <input
