@@ -319,6 +319,52 @@ describe('<Combobox.Input />', () => {
   });
 
   describe('interaction behavior', () => {
+    it('starts arrow navigation from the first result when a typed query moves the selected item', async () => {
+      const fruits = ['apple', 'banana', 'blueberry', 'cherry'];
+
+      function FilteredCombobox() {
+        const [inputValue, setInputValue] = React.useState('');
+        const visible = fruits.filter((fruit) => fruit.includes(inputValue));
+        return (
+          <Combobox.Root
+            defaultValue="blueberry"
+            inputValue={inputValue}
+            onInputValueChange={setInputValue}
+          >
+            <Combobox.Input />
+            <Combobox.Portal>
+              <Combobox.Positioner>
+                <Combobox.Popup>
+                  <Combobox.List>
+                    {visible.map((fruit) => (
+                      <Combobox.Item key={fruit} value={fruit}>
+                        {fruit}
+                      </Combobox.Item>
+                    ))}
+                  </Combobox.List>
+                </Combobox.Popup>
+              </Combobox.Positioner>
+            </Combobox.Portal>
+          </Combobox.Root>
+        );
+      }
+
+      const { user } = await render(<FilteredCombobox />);
+      const input = screen.getByRole('combobox');
+      await user.click(input);
+      await screen.findByRole('listbox');
+      await user.clear(input);
+      await user.type(input, 'b');
+      expect(screen.queryByRole('option', { name: 'apple' })).toBe(null);
+      expect(screen.getByRole('option', { name: 'blueberry' })).not.toHaveAttribute(
+        'data-highlighted',
+      );
+
+      await user.keyboard('{ArrowDown}');
+
+      expect(screen.getByRole('option', { name: 'banana' })).toHaveAttribute('data-highlighted');
+    });
+
     it('clears selected value when input text is cleared (single selection)', async () => {
       const { user } = await render(
         <Combobox.Root items={['apple', 'banana']} defaultValue="apple">

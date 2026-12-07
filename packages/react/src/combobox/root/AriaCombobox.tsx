@@ -404,7 +404,6 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
             selectionMode,
             disabled,
             readOnly,
-            isItemEqualToValue,
           },
           listElement: null,
           popupElementId: undefined,
@@ -430,6 +429,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
           handleSelection: NOOP,
           forceMount: NOOP,
           requestSubmit: NOOP,
+          handleRenderedItemsChange: NOOP,
           listRef,
           labelsRef,
           popupRef,
@@ -1024,6 +1024,10 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     animatedPopupRef.target = resolvedPopupRef;
   }, [animatedPopupRef, resolvedPopupRef]);
 
+  const findRenderedSelectionIndex = useStableCallback((renderedValues: readonly any[]) =>
+    findSelectionIndex(renderedValues, selectedValue, isItemEqualToValue, multiple),
+  );
+
   useIsoLayoutEffect(
     function syncSelectedIndex() {
       const closeQueryReleased = previousCloseQueryRef.current !== null && closeQuery === null;
@@ -1045,18 +1049,15 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
         return;
       }
 
-      // Without `items`, look the selection up in the live registry of mounted item
-      // values (the list stays mounted while closed when closed-state features need
-      // it — trigger interaction and rendered-label autofill force-mount it). Mounted
-      // items re-assert the index themselves when their registration moves; when
-      // nothing is mounted the lookup resolves to `null` and each item re-registers
-      // the index on the next open.
+      // Without `items`, look the selection up in the values the list last rendered (the list
+      // stays mounted while closed when closed-state features need it — trigger interaction and
+      // rendered-label autofill force-mount it). The list pushes new values when its items
+      // change, which re-resolves the index.
       // Keep the selected index in the coordinates of the list that is actually rendered.
       const registry: readonly any[] = hasItems ? flatFilteredValues : valuesRef.current;
 
-      setIndices({
-        selectedIndex: findSelectionIndex(registry, selectedValue, isItemEqualToValue, multiple),
-      });
+      const selectedRenderedIndex = findRenderedSelectionIndex(registry);
+      setIndices({ selectedIndex: selectedRenderedIndex });
     },
     [
       open,
@@ -1068,6 +1069,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
       flatFilteredValues,
       isItemEqualToValue,
       setIndices,
+      findRenderedSelectionIndex,
     ],
   );
 
@@ -1256,6 +1258,35 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     // clearing the input when no items are filtered out (individually rendered items).
     inputValue,
   ]);
+
+  // Individually rendered items publish their values through the list, which pushes the rendered
+  // values with their settled indices whenever they change. With `items`, the values are known
+  // at render instead.
+  const handleRenderedItemsChange = useStableCallback(
+    (renderedItems: ReadonlyMap<Element, { index: number; value: unknown }>) => {
+      if (hasItems) {
+        return;
+      }
+
+      // Keyed by index so the slots that items with an explicit `index` leave empty stay holes.
+      const indexedValues = Array.from(
+        renderedItems.values(),
+        (item) => [item.index, item.value] as const,
+      );
+      const valuesByIndex = Object.fromEntries(indexedValues);
+      const renderedValues: unknown[] = Object.assign([], valuesByIndex);
+      valuesRef.current = renderedValues;
+
+      // Typing drops the selected index so list navigation starts from the results.
+      const isTypedQueryActive = open && queryChangedAfterOpen;
+      if (selectionMode === 'none' || isTypedQueryActive) {
+        return;
+      }
+
+      const selectedRenderedIndex = findRenderedSelectionIndex(renderedValues);
+      setIndices({ selectedIndex: selectedRenderedIndex });
+    },
+  );
 
   useIsoLayoutEffect(() => {
     if (selectionMode === 'none') {
@@ -1521,9 +1552,8 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
       selectionMode,
       disabled,
       readOnly,
-      isItemEqualToValue,
     };
-  }, [listNavigation.item, id, selectionMode, disabled, readOnly, isItemEqualToValue]);
+  }, [listNavigation.item, id, selectionMode, disabled, readOnly]);
 
   store.useContextCallback('handleUnmount', handleUnmount);
   store.useContextCallback('setInputValue', setInputValue);
@@ -1532,6 +1562,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
   store.useContextCallback('handleSelection', handleSelection);
   store.useContextCallback('forceMount', forceMount);
   store.useContextCallback('requestSubmit', requestSubmit);
+  store.useContextCallback('handleRenderedItemsChange', handleRenderedItemsChange);
 
   const propBags = {
     popupProps,

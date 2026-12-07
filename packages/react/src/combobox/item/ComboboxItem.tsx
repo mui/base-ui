@@ -13,11 +13,7 @@ import { useRenderElement } from '../../internals/useRenderElement';
 import { ComboboxItemContext } from './ComboboxItemContext';
 import { useButton } from '../../internals/use-button';
 import { useComboboxRowContext } from '../row/ComboboxRowContext';
-import {
-  compareItemEquality,
-  findItemIndex,
-  resolveSelectedIndex,
-} from '../../internals/itemEquality';
+import { findItemIndex } from '../../internals/itemEquality';
 
 interface ComboboxItemInnerProps {
   componentProps: ComboboxItem.Props;
@@ -48,9 +44,13 @@ function ComboboxItemInner(props: ComboboxItemInnerProps) {
     ...elementProps
   } = componentProps;
 
+  // The list publishes each item's value with its settled index, and the root reads those as the
+  // rendered values. The list compares metadata by identity, so it must change only with the value.
+  const metadata = React.useMemo(() => ({ value: itemValue }), [itemValue]);
   const listItem = useCompositeListItem({
     guess: true,
     index: indexProp,
+    metadata,
   });
 
   const store = useComboboxRootContext();
@@ -63,7 +63,6 @@ function ComboboxItemInner(props: ComboboxItemInnerProps) {
     selectionMode,
     disabled: rootDisabled,
     readOnly,
-    isItemEqualToValue,
   } = store.useState('itemRoot');
 
   const disabled = rootDisabled || disabledProp;
@@ -93,8 +92,9 @@ function ComboboxItemInner(props: ComboboxItemInnerProps) {
     };
   }, [hasRegistered, virtualized, index, indexProp, store]);
 
+  // Virtualized lists render no composite list, so nothing publishes their items' values.
   useIsoLayoutEffect(() => {
-    if (!hasRegistered || hasItems) {
+    if (!hasRegistered || hasItems || !virtualized) {
       return undefined;
     }
 
@@ -104,33 +104,7 @@ function ComboboxItemInner(props: ComboboxItemInnerProps) {
     return () => {
       delete visibleValues[index];
     };
-  }, [hasRegistered, hasItems, index, itemValue, store]);
-
-  useIsoLayoutEffect(() => {
-    if (!hasRegistered || hasItems) {
-      return;
-    }
-
-    // Runs while closed as well (the list can stay mounted via `keepMounted` or a
-    // force-mount) so the index tracks the item's composite position, keeping features
-    // like closed-trigger typeahead in sync when the rendered order changes.
-    const selectedValue = store.state.selectedValue;
-
-    let nextIndex = store.state.selectedIndex;
-    if (store.state.selectionMode === 'multiple' && Array.isArray(selectedValue)) {
-      nextIndex = resolveSelectedIndex(
-        index,
-        itemValue,
-        store.context.valuesRef.current,
-        selectedValue,
-        isItemEqualToValue,
-        nextIndex,
-      );
-    } else if (compareItemEquality(itemValue, selectedValue, isItemEqualToValue)) {
-      nextIndex = index;
-    }
-    store.set('selectedIndex', nextIndex);
-  }, [hasRegistered, hasItems, store, index, itemValue, isItemEqualToValue]);
+  }, [hasRegistered, hasItems, virtualized, index, itemValue, store]);
 
   const { getButtonProps, buttonRef } = useButton({
     disabled,

@@ -104,7 +104,11 @@ export const ComboboxList = React.forwardRef(function ComboboxList(
   const labelsRef = hasItems && !forceMounted ? undefined : store.context.labelsRef;
 
   return (
-    <CompositeList elementsRef={store.context.listRef} labelsRef={labelsRef}>
+    <CompositeList
+      elementsRef={store.context.listRef}
+      labelsRef={labelsRef}
+      onMapChange={store.context.handleRenderedItemsChange}
+    >
       {element}
     </CompositeList>
   );

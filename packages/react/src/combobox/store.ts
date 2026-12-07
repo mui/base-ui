@@ -25,7 +25,6 @@ export type State = ValuePopupState & {
     selectionMode: 'single' | 'multiple' | 'none';
     disabled: boolean;
     readOnly: boolean;
-    isItemEqualToValue: (itemValue: any, selectedValue: any) => boolean;
   };
 
   /**
@@ -98,6 +97,10 @@ export type ComboboxStoreContext = ValuePopupContext<AriaCombobox.OpenChangeEven
   handleSelection: (event: MouseEvent | PointerEvent | KeyboardEvent, itemValue: any) => void;
   /** Requests submission of the owning form. */
   requestSubmit: () => void;
+  /** Receives the values the list renders, keyed by item element with their settled index. */
+  handleRenderedItemsChange: (
+    renderedItems: ReadonlyMap<Element, { index: number; value: unknown }>,
+  ) => void;
 };
 
 export const selectors = {
