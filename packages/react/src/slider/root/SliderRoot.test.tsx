@@ -852,7 +852,7 @@ describe('<Slider.Root />', () => {
         const { user } = await render(
           <TestRangeSlider
             onValueChange={handleValueChange}
-            defaultValue={[0.1, 0.5]}
+            defaultValue={[0.1, 0.4]}
             min={0}
             max={1}
             step={0.1}
@@ -863,7 +863,7 @@ describe('<Slider.Root />', () => {
         await user.keyboard('[Tab]');
         await user.keyboard(`[${END}]`);
         expect(handleValueChange.mock.calls.length).toBe(1);
-        expect(handleValueChange.mock.calls[0][0]).toEqual([0.4, 0.5]);
+        expect(handleValueChange.mock.calls[0][0]).toEqual([0.3, 0.4]);
       });
 
       it('moves to the minimum distance from the previous thumb with Home', async () => {
