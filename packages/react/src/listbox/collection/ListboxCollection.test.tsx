@@ -11,6 +11,7 @@ describe('<Listbox.Collection />', () => {
     { label: 'Vegetables', items: ['Carrot'] },
   ];
   const groupedItems = Listbox.createItems(groups, {
+    groups: { getChildren: (group) => group.items },
     getValue: (item) => item,
     getLabel: (item) => item,
   });

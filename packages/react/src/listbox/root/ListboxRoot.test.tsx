@@ -3741,6 +3741,7 @@ describe('<Listbox.Root />', () => {
           { label: 'Vegetables', items: ['Carrot', 'Daikon', 'Endive'] },
         ],
         {
+          groups: { getChildren: (group) => group.items },
           getValue: (item) => item,
           getLabel: (item) => item,
           isDisabled: (item) => item === 'Daikon',

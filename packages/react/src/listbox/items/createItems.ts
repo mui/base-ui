@@ -1,22 +1,7 @@
 import { error } from '@base-ui/utils/error';
 import { warn } from '@base-ui/utils/warn';
-import { isGroupedItems } from '../../internals/resolveValueLabel';
 
 export type ListboxPrimitiveValue = string | number | bigint | boolean;
-
-/**
- * A group of items in the data passed to `Listbox.createItems()`.
- * It can carry any other fields, such as a label to render.
- */
-export interface ListboxItemGroup<Item> {
-  items: readonly Item[];
-}
-
-// Accepts a group written inline with other fields, which a type without an index signature
-// rejects as excess properties, as well as one declared as an `interface`, which a type with an
-// index signature rejects.
-export type ListboxItemGroupInput<Item> =
-  ListboxItemGroup<Item> | (ListboxItemGroup<Item> & { [key: string]: unknown });
 
 export interface CreateListboxItemsOptions<Item, Key extends ListboxPrimitiveValue> {
   /**
@@ -37,6 +22,27 @@ export interface CreateListboxItemsOptions<Item, Key extends ListboxPrimitiveVal
    * @default () => false
    */
   isDisabled?: ((item: Item) => boolean) | undefined;
+}
+
+export interface CreateListboxItemsGroupOptions<Group, Item> {
+  /**
+   * Returns the items of a group.
+   */
+  getChildren: (group: Group) => readonly Item[];
+}
+
+export interface CreateListboxGroupedItemsOptions<
+  Group,
+  Item,
+  Key extends ListboxPrimitiveValue,
+> extends CreateListboxItemsOptions<Item, Key> {
+  /**
+   * Describes data made of groups of items. Every entry of the data is then a group, and the
+   * other accessors receive the items that `getChildren` returns for it.
+   *
+   * Write it before the other accessors, so that TypeScript infers their item from it.
+   */
+  groups: CreateListboxItemsGroupOptions<Group, Item>;
 }
 
 /**
@@ -80,16 +86,15 @@ export interface ListboxItems<Item = any, Key extends ListboxPrimitiveValue = an
   /** Every item, in order, without the groups. */
   list: readonly Item[];
   /** The groups the items were passed in, or `undefined` when they weren't grouped. */
-  groups: readonly ListboxItemGroup<Item>[] | undefined;
+  groups: readonly unknown[] | undefined;
 }
 
 /**
  * Creates a collection for the root's `items` prop from data of any shape. Items are identified
  * by the value `getValue` returns, and a virtualized list reaches items that aren't rendered.
  *
- * Accepts either an array of items or an array of groups, each with an `items` array. The
- * accessors receive items, not groups. An item can't have an `items` array property, because it
- * would be read as a group.
+ * The data is an array of items, or an array of groups when the `groups` option says how to read
+ * a group's items. The other accessors receive items, not groups.
  *
  * Create static collections at module scope, and wrap dynamic ones in `React.useMemo()` keyed by
  * their data.
@@ -97,26 +102,42 @@ export interface ListboxItems<Item = any, Key extends ListboxPrimitiveValue = an
  * Documentation: [Base UI Listbox](https://base-ui.com/react/components/listbox)
  *
  * @param data The items or groups of items, or `undefined` while they are loading.
- * @param options Functions that derive each item's value, label and disabled state.
+ * @param options Accessors for an item's value, label and disabled state, and a group's items.
  */
-export function createListboxItems<Item, Key extends ListboxPrimitiveValue>(
-  /** @type readonly Item[] | readonly ListboxItemGroup<Item>[] | undefined */
-  data: readonly ListboxItemGroupInput<Item>[] | undefined,
-  options: CreateListboxItemsOptions<Item, Key>,
+export function createListboxItems<Group, Item, Key extends ListboxPrimitiveValue>(
+  /** @type readonly Item[] | readonly Group[] | undefined */
+  data: readonly Group[] | undefined,
+  /** @type CreateListboxItemsOptions<Item, Key> | CreateListboxGroupedItemsOptions<Group, Item, Key> */
+  options: CreateListboxGroupedItemsOptions<Group, Item, Key>,
 ): ListboxItemCollection<Item, Key>;
 export function createListboxItems<Item, Key extends ListboxPrimitiveValue>(
   data: readonly Item[] | undefined,
   options: CreateListboxItemsOptions<Item, Key>,
 ): ListboxItemCollection<Item, Key>;
 export function createListboxItems<Item, Key extends ListboxPrimitiveValue>(
-  data: readonly Item[] | readonly ListboxItemGroup<Item>[] | undefined,
-  options: CreateListboxItemsOptions<Item, Key>,
+  data: readonly unknown[] | undefined,
+  options: CreateListboxItemsOptions<Item, Key> & {
+    groups?: CreateListboxItemsGroupOptions<unknown, Item> | undefined;
+  },
 ): ListboxItemCollection<Item, Key> {
-  const { getValue, getLabel, isDisabled } = options;
-  const groups = isGroupedItems(data) ? (data as readonly ListboxItemGroup<Item>[]) : undefined;
+  const { getValue, getLabel, isDisabled, groups: groupOptions } = options;
+  const groups = groupOptions ? (data ?? []) : undefined;
   let source: readonly Item[] = [];
-  if (groups) {
-    source = groups.flatMap((group) => group.items);
+  if (groups && groupOptions) {
+    source = groups.flatMap((group) => {
+      const children: unknown = groupOptions.getChildren(group);
+      if (Array.isArray(children)) {
+        return children as Item[];
+      }
+      if (process.env.NODE_ENV !== 'production') {
+        error(
+          'The `groups.getChildren` option of `Listbox.createItems()` returned a value that is ' +
+            'not an array, so the group has no items. With `groups`, every entry of the data is ' +
+            "a group: return each group's items as an array.",
+        );
+      }
+      return [];
+    });
   } else if (data) {
     source = data as readonly Item[];
   }

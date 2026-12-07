@@ -37,9 +37,10 @@ export type {
   ListboxCollectionState as ListboxPreviewCollectionState,
 } from './collection/ListboxCollection';
 export type {
+  CreateListboxGroupedItemsOptions,
+  CreateListboxItemsGroupOptions,
   CreateListboxItemsOptions,
   ListboxItemCollection,
-  ListboxItemGroup,
   ListboxPrimitiveValue,
 } from './items/createItems';
 

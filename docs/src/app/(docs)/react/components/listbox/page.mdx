@@ -171,7 +171,7 @@ Selection uses the derived values, and `items.get()` returns the object for a va
 
 ### Grouped
 
-Organize related items with `<Listbox.Group>` and `<Listbox.GroupLabel>` to add section headings to the list. Use [`Listbox.createItems()`](#custom-data) to pass an array of objects holding each group's items.
+Organize related items with `<Listbox.Group>` and `<Listbox.GroupLabel>` to add section headings to the list. Pass an array of groups to [`Listbox.createItems()`](#custom-data) and return each group's items from `groups.getChildren`. Write `groups` before the other options so that TypeScript infers the item type from it.
 
 import { DemoListboxGrouped } from './demos/grouped';
 

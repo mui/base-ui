@@ -295,19 +295,18 @@ type ListboxPreviewItemIndicatorState = {
 Creates a collection for the root's `items` prop from data of any shape. Items are identified
 by the value `getValue` returns, and a virtualized list reaches items that aren't rendered.
 
-Accepts either an array of items or an array of groups, each with an `items` array. The
-accessors receive items, not groups. An item can't have an `items` array property, because it
-would be read as a group.
+The data is an array of items, or an array of groups when the `groups` option says how to read
+a group's items. The other accessors receive items, not groups.
 
 Create static collections at module scope, and wrap dynamic ones in `React.useMemo()` keyed by
 their data.
 
 **Parameters:**
 
-| Parameter | Type                                                                | Default | Description                                                          |
-| :-------- | :------------------------------------------------------------------ | :------ | :------------------------------------------------------------------- |
-| data      | `readonly Item[] \| readonly ListboxItemGroup<Item>[] \| undefined` | -       | The items or groups of items, or `undefined` while they are loading. |
-| options   | `CreateListboxItemsOptions<Item, ListboxPrimitiveValue>`            | -       | Functions that derive each item's value, label and disabled state.   |
+| Parameter | Type                                                                                         | Default | Description                                                                   |
+| :-------- | :------------------------------------------------------------------------------------------- | :------ | :---------------------------------------------------------------------------- |
+| data      | `readonly Item[] \| readonly Group[] \| undefined`                                           | -       | The items or groups of items, or `undefined` while they are loading.          |
+| options   | `CreateListboxItemsOptions<Item, Key> \| CreateListboxGroupedItemsOptions<Group, Item, Key>` | -       | Accessors for an item's value, label and disabled state, and a group's items. |
 
 **Return Value:**
 
@@ -339,6 +338,45 @@ groups.
 
 ## Additional Types
 
+### CreateListboxGroupedItemsOptions
+
+```typescript
+type CreateListboxGroupedItemsOptions<Group, Item, Key extends ListboxPrimitiveValue> = {
+  /**
+   * Describes data made of groups of items. Every entry of the data is then a group, and the
+   * other accessors receive the items that `getChildren` returns for it.
+   *
+   * Write it before the other accessors, so that TypeScript infers their item from it.
+   */
+  groups: CreateListboxItemsGroupOptions<Group, Item>;
+  /**
+   * Projects an item to the primitive value that identifies it. Each item must derive a unique
+   * value. Prefer stable IDs from your application data.
+   *
+   * Give each `Listbox.Item` this value as its `value`. The selection holds the same values.
+   */
+  getValue: (item: Item) => Key;
+  /** Projects an item to the label used for typeahead. */
+  getLabel: (item: Item) => string;
+  /**
+   * Whether an item is disabled. Users can't select a disabled item, including with Ctrl/Cmd+A or
+   * a range that reaches items that aren't rendered. With multiple selection, they can't deselect
+   * one either.
+   * @default () => false
+   */
+  isDisabled?: (item: Item) => boolean;
+};
+```
+
+### CreateListboxItemsGroupOptions
+
+```typescript
+type CreateListboxItemsGroupOptions<Group, Item> = {
+  /** Returns the items of a group. */
+  getChildren: (group: Group) => Item[];
+};
+```
+
 ### CreateListboxItemsOptions
 
 ```typescript
@@ -360,15 +398,6 @@ type CreateListboxItemsOptions<Item, Key extends ListboxPrimitiveValue> = {
    */
   isDisabled?: (item: Item) => boolean;
 };
-```
-
-### ListboxItemGroup
-
-A group of items in the data passed to `Listbox.createItems()`.
-It can carry any other fields, such as a label to render.
-
-```typescript
-type ListboxItemGroup<Item> = { items: Item[] };
 ```
 
 ### ListboxPreviewItemDataAttributes
@@ -434,7 +463,7 @@ type ListboxPrimitiveValue = string | number | bigint | boolean;
 - `ListboxPreview.GroupLabel`: `ListboxPreview.GroupLabel`, `ListboxPreview.GroupLabel.State`, `ListboxPreview.GroupLabel.Props`
 - `ListboxPreview.Collection`: `ListboxPreview.Collection`, `ListboxPreview.Collection.State`, `ListboxPreview.Collection.Props`
 - `ListboxPreview.createItems`
-- `Default`: `ListboxPreviewRootProps`, `ListboxPreviewRootState`, `ListboxPreviewRootChangeEventReason`, `ListboxPreviewRootChangeEventDetails`, `ListboxPreviewRootHighlightEventReason`, `ListboxPreviewRootHighlightEventDetails`, `ListboxPreviewLabelProps`, `ListboxPreviewLabelState`, `ListboxPreviewListProps`, `ListboxPreviewListState`, `ListboxPreviewItemProps`, `ListboxPreviewItemState`, `ListboxPreviewItemIndicatorProps`, `ListboxPreviewItemIndicatorState`, `ListboxPreviewGroupProps`, `ListboxPreviewGroupState`, `ListboxPreviewGroupLabelProps`, `ListboxPreviewGroupLabelState`, `ListboxPreviewCollectionProps`, `ListboxPreviewCollectionState`, `CreateListboxItemsOptions`, `ListboxItemCollection`, `ListboxItemGroup`, `ListboxPrimitiveValue`, `ListboxPreviewListDataAttributes`, `ListboxPreviewItemDataAttributes`, `ListboxPreviewItemIndicatorDataAttributes`
+- `Default`: `ListboxPreviewRootProps`, `ListboxPreviewRootState`, `ListboxPreviewRootChangeEventReason`, `ListboxPreviewRootChangeEventDetails`, `ListboxPreviewRootHighlightEventReason`, `ListboxPreviewRootHighlightEventDetails`, `ListboxPreviewLabelProps`, `ListboxPreviewLabelState`, `ListboxPreviewListProps`, `ListboxPreviewListState`, `ListboxPreviewItemProps`, `ListboxPreviewItemState`, `ListboxPreviewItemIndicatorProps`, `ListboxPreviewItemIndicatorState`, `ListboxPreviewGroupProps`, `ListboxPreviewGroupState`, `ListboxPreviewGroupLabelProps`, `ListboxPreviewGroupLabelState`, `ListboxPreviewCollectionProps`, `ListboxPreviewCollectionState`, `CreateListboxGroupedItemsOptions`, `CreateListboxItemsGroupOptions`, `CreateListboxItemsOptions`, `ListboxItemCollection`, `ListboxPrimitiveValue`, `ListboxPreviewListDataAttributes`, `ListboxPreviewItemDataAttributes`, `ListboxPreviewItemIndicatorDataAttributes`
 
 ## Canonical Types
 

@@ -145,10 +145,16 @@ fruits.get(1);
 // @ts-expect-error -- groups go through `Listbox.createItems()`
 <Listbox.Root items={[{ label: 'Fruits', items: ['a', 'b'] }]} />;
 
-// `createItems` takes groups, and its accessors receive the items.
+// `createItems` takes groups with the `groups` option, and its other accessors receive the items.
 const groupedFruits = Listbox.createItems(
-  [{ label: 'Fruits', items: [{ id: 'a', name: 'Apple' }] }],
+  [{ label: 'Fruits', fruits: [{ id: 'a', name: 'Apple' }] }],
   {
+    groups: {
+      getChildren: (group) => {
+        expectType<{ label: string; fruits: { id: string; name: string }[] }, typeof group>(group);
+        return group.fruits;
+      },
+    },
     getValue: (fruit) => {
       expectType<{ id: string; name: string }, typeof fruit>(fruit);
       return fruit.id;
@@ -171,17 +177,22 @@ fruits.map((fruit, index) => {
   <Listbox.Collection>{(item: string) => <Listbox.Item value={item} />}</Listbox.Collection>
 </Listbox.Group>;
 
-// A group declared as an interface fits, too.
-interface FruitGroup {
-  label: string;
-  items: string[];
-}
-declare const fruitGroups: FruitGroup[];
-const interfaceGroups = Listbox.createItems(fruitGroups, {
-  getValue: (fruit) => fruit,
-  getLabel: (fruit) => fruit,
+// An item can have an `items` field, since only the `groups` option makes the data grouped.
+const nestedItems = Listbox.createItems([{ id: 'a', items: ['x'] }], {
+  getValue: (item) => {
+    expectType<{ id: string; items: string[] }, typeof item>(item);
+    return item.id;
+  },
+  getLabel: (item) => item.id,
 });
-<Listbox.Root items={interfaceGroups} defaultValue="a" />;
+<Listbox.Root items={nestedItems} defaultValue="a" />;
+
+Listbox.createItems([{ id: 'a' }], {
+  // @ts-expect-error -- a group's children are an array of items
+  groups: { getChildren: (group) => group.id },
+  getValue: (item: { id: string }) => item.id,
+  getLabel: (item: { id: string }) => item.id,
+});
 
 // An item needs a value.
 // @ts-expect-error -- `value` is required
