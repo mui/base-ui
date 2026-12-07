@@ -10,7 +10,6 @@ import { useAnimationsFinished } from '../../internals/useAnimationsFinished';
 import { TransitionStatusDataAttributes } from '../../internals/stateAttributesMapping';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
 import { getCssDimensions } from '../../utils/getCssDimensions';
-import { useNavigationMenuRootContext } from '../root/NavigationMenuRootContext';
 import { setPopupSize, setPositionerSize, setSharedFixedSize } from '../utils/setSharedFixedSize';
 import * as NavigationMenuPopupCssVars from './NavigationMenuPopupCssVars';
 import * as NavigationMenuPositionerCssVars from '../positioner/NavigationMenuPositionerCssVars';
@@ -22,22 +21,54 @@ interface Size {
 
 const EMPTY_SIZE: Size = { width: 0, height: 0 };
 
+export interface UseNavigationMenuPopupSizeParameters {
+  /**
+   * Whether the navigation menu is open.
+   */
+  open: boolean;
+  /**
+   * The active item's value. A change starts a size transition to the new content.
+   */
+  value: unknown;
+  /**
+   * Whether the popup is mounted.
+   */
+  mounted: boolean;
+  /**
+   * The popup's transition status.
+   */
+  transitionStatus: TransitionStatus;
+  /**
+   * The active content, observed for mutations that change the popup size.
+   */
+  contentRef: React.RefObject<HTMLElement | null>;
+}
+
+export interface UseNavigationMenuPopupSizeReturnValue {
+  /**
+   * Connect to the popup. The hook writes its `--popup-width` and `--popup-height` variables.
+   */
+  popupRef: React.RefCallback<HTMLElement>;
+  /**
+   * Connect to the positioner. The hook writes its `--positioner-width` and
+   * `--positioner-height` variables.
+   */
+  positionerRef: React.RefCallback<HTMLElement>;
+}
+
 /**
  * Owns the popup and positioner size variables for the whole navigation menu.
  * The popup is shared by every item, so a single owner runs one size transition at a time:
  * starting a new transition (value switch, content mutation, window resize or close) cancels
  * the pending work of the previous one.
  */
-export function useNavigationMenuPopupSize() {
-  const {
-    open,
-    value,
-    mounted,
-    transitionStatus,
-    popupElement,
-    positionerElement,
-    currentContentRef,
-  } = useNavigationMenuRootContext<unknown>();
+export function useNavigationMenuPopupSize(
+  parameters: UseNavigationMenuPopupSizeParameters,
+): UseNavigationMenuPopupSizeReturnValue {
+  const { open, value, mounted, transitionStatus, contentRef } = parameters;
+
+  const [popupElement, setPopupElement] = React.useState<HTMLElement | null>(null);
+  const [positionerElement, setPositionerElement] = React.useState<HTMLElement | null>(null);
 
   // Typed read-only so the hook only drives the frames through `request()`/`cancel()`.
   const sizeFrame: Readonly<AnimationFrame> = useAnimationFrame();
@@ -218,7 +249,7 @@ export function useNavigationMenuPopupSize() {
   React.useEffect(() => {
     // Passive effects run after every layout effect, so the active content has
     // claimed the shared ref by now regardless of where it renders in the tree.
-    const observedElement = currentContentRef.current;
+    const observedElement = contentRef.current;
 
     if (
       !open ||
@@ -262,7 +293,7 @@ export function useNavigationMenuPopupSize() {
   }, [
     open,
     value,
-    currentContentRef,
+    contentRef,
     popupElement,
     positionerElement,
     transitionStatus,
@@ -272,6 +303,8 @@ export function useNavigationMenuPopupSize() {
   ]);
 
   React.useEffect(() => cancelPendingWork, [cancelPendingWork]);
+
+  return { popupRef: setPopupElement, positionerRef: setPositionerElement };
 }
 
 /**
