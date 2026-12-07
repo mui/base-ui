@@ -247,8 +247,13 @@ export function parseNumber(
   });
 
   // Use the last decimal when the clipboard and the field have different punctuation.
-  // A retained label disambiguates a single complete group, e.g. 12.345 € in de-DE.
-  const labeledGroup = displayPunctuation && /^\s*[1-9]\d{0,2}(\D+)\d{3}(?!\d)/u.exec(input)?.[1];
+  // With a retained label, the display's first group may be incomplete after deletion.
+  // An ungrouped display still recognizes a complete group, e.g. 12.345 € in de-DE.
+  const labeledGroup =
+    displayPunctuation &&
+    (displayGroup && /^\s*\d+(\D+)/u.exec(input)?.[1] === displayGroup
+      ? displayGroup
+      : /^\s*[1-9]\d{0,2}(\D+)\d{3}(?!\d)/u.exec(input)?.[1]);
   const textWithGroups = input;
   const lastDecimal = Math.max(...decimals.map((mark) => textWithGroups.lastIndexOf(mark)));
 

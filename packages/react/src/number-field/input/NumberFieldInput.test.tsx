@@ -1504,13 +1504,33 @@ describe('<NumberField.Input />', () => {
       amount: 1.5,
       startValue: 1234,
       paste: false,
+      replacement: '1.5',
     },
     {
-      name: 'pastes a plain grouped amount',
+      name: 'pastes a plain amount with grouping disabled',
       locale: 'en-BE',
       amount: 12345.67,
       startValue: 1234,
       paste: true,
+    },
+    {
+      name: 'pastes a plain amount with grouping enabled',
+      locale: 'en-BE',
+      amount: 12345.67,
+      startValue: 1234,
+      paste: true,
+      useGrouping: true,
+    },
+    {
+      name: 'deletes a digit from a thousands group',
+      locale: 'en-DE',
+      currency: 'JPY',
+      amount: 135,
+      startValue: 1235,
+      paste: false,
+      useGrouping: true,
+      selection: '2',
+      replacement: '',
     },
     {
       name: 'pastes inside negative accounting affixes',
@@ -1519,11 +1539,12 @@ describe('<NumberField.Input />', () => {
       startValue: -1234,
       paste: true,
     },
-  ])('$name inside the existing currency label', async ({ locale, amount, startValue, paste }) => {
+  ])('$name inside the existing currency label', async (row) => {
+    const { locale, amount, startValue, paste, useGrouping = false } = row;
     const format = {
       style: 'currency',
-      currency: 'EUR',
-      useGrouping: false,
+      currency: row.currency ?? 'EUR',
+      useGrouping,
       currencySign: 'accounting',
     } as const;
     const formatter = new Intl.NumberFormat(locale, format);
@@ -1551,20 +1572,24 @@ describe('<NumberField.Input />', () => {
 
     const number = formatter
       .formatToParts(startValue)
-      .filter(({ type }) => type === 'integer' || type === 'decimal' || type === 'fraction')
+      .filter(
+        ({ type }) =>
+          type === 'integer' || type === 'group' || type === 'decimal' || type === 'fraction',
+      )
       .map(({ value }) => value)
       .join('');
-    const start = input.value.indexOf(number);
-    input.setSelectionRange(start, start + number.length);
+    const selection = row.selection ?? number;
+    const start = input.value.indexOf(selection);
+    input.setSelectionRange(start, start + selection.length);
 
-    const text = paste ? new Intl.NumberFormat(locale).format(amount) : '1.5';
+    const text = row.replacement ?? new Intl.NumberFormat(locale).format(amount);
     if (paste) {
       pasteText(input, text);
     } else {
-      await user.keyboard(text);
+      await user.keyboard(text || '{Delete}');
     }
 
-    expect(input.value).toBe(formatter.format(startValue).replace(number, text));
+    expect(input.value).toBe(formatter.format(startValue).replace(selection, text));
     const expected = Math.sign(startValue) * amount;
     expect(onValueChange.mock.lastCall?.[0]).toBe(expected);
 
