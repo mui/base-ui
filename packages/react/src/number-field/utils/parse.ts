@@ -28,20 +28,6 @@ const SPACE_SEPARATOR_RE = /\p{Zs}/u;
 export const FORMAT_CONTROL_DETECT_RE = /\p{Cf}/u;
 const FORMAT_CONTROL_GLOBAL_RE = /\p{Cf}/gu;
 
-// Every locale that separates thousands with '.' uses groups of exactly three digits, with one to
-// three in the leading group. Digits are ASCII and signs are stripped by the time these run.
-const LEADING_GROUP_RE = /^\d{1,3}$/;
-const GROUP_RE = /^\d{3}$/;
-
-/**
- * Whether dot-separated text can be read as a grouped number — `['1', '234', '567', '89']` can,
- * `['1', '2', '3']` cannot. Only the parts before the final dot are grouping candidates; the last
- * part is the fractional digits and is left for `parseFloat` to judge.
- */
-function isPlausiblyGrouped(parts: string[]) {
-  return LEADING_GROUP_RE.test(parts[0]) && parts.slice(1, -1).every((part) => GROUP_RE.test(part));
-}
-
 export const ANY_MINUS_RE = /[-−－‒–—﹣]/gu;
 export const ANY_PLUS_RE = /[+＋﹢]/gu;
 export const ANY_MINUS_DETECT_RE = /[-−－‒–—﹣]/;
@@ -172,7 +158,13 @@ export function getNumberLocaleDetails(
   return details;
 }
 
-export function parseNumber(
+export function parseNumber(...args: Parameters<typeof parseNumberInput>) {
+  return parseNumberInput(...args) ?? null;
+}
+
+// An invalid group (undefined) must revert on blur. Other unparseable text (null), such as a lone
+// sign, can remain in the input for the user to finish.
+export function parseNumberInput(
   formattedNumber: string,
   locale?: Intl.LocalesArgument,
   options?: Intl.NumberFormatOptions,
@@ -292,11 +284,17 @@ export function parseNumber(
     input = input.replaceAll(groupPattern, '');
   }
 
+  // Preserve the comma groups of an Indian-formatted paste (12,34,567.89 in a French field)
+  // before the field's decimal normalization turns those commas into dots.
+  input = input.replace(/^\s*\d{1,2}(?:,\d{2})+,\d{3}(?=\.\d)/, (integer) =>
+    integer.replaceAll(',', ''),
+  );
+
   for (const mark of decimals) {
     input = input.replaceAll(mark, '.');
   }
 
-  let unformatted = input
+  const unformatted = input
     .replace(/[．٫]/g, '.') // FULLWIDTH_DECIMAL, ARABIC DECIMAL SEPARATOR (U+066B)
     .replace(/[，٬]/g, '') // FULLWIDTH_GROUP, ARABIC THOUSANDS SEPARATOR
     // Drop dots left by an edited label (21,5 st.) after removing intervening symbols.
@@ -305,24 +303,18 @@ export function parseNumber(
     // separate the sign from the digits
     .trim();
 
-  // Mixed-locale safety: keep only the last '.' as decimal, but only when the earlier dots sit
-  // where a group separator can sit. A European-formatted paste reaching a US-locale field
-  // arrives as `1.234.567.89`, and collapsing recovers the number the user meant. The same
-  // collapse applied to `1.2.3` invents `12.3` — a number nobody typed, committed to `value` and
-  // to the hidden input while the visible input still reads `1.2.3`. Text that is not plausibly
-  // grouped is rejected instead, which is how every other unparseable string here behaves.
-  const dotParts = unformatted.split('.');
-  if (dotParts.length > 2 && !isPlausiblyGrouped(dotParts)) {
-    return null;
+  // Keep the final decimal in 1.234.567.89, but reject 1.2.3 rather than committing 12.3.
+  const collapsed = unformatted.replace(/\.(?=[^.]*\.)/g, '');
+  if (collapsed !== unformatted && !/^\d{1,3}(?:\.\d{3})+\.[^.]*$/.test(unformatted)) {
+    return undefined;
   }
-  unformatted = unformatted.replace(/\.(?=[^.]*\.)/g, '');
 
   // parseFloat otherwise accepts a numeric prefix before the infinity symbol.
   if (input.includes('∞')) {
     return null;
   }
 
-  let num = parseFloat((isNegative ? '-' : '') + unformatted);
+  let num = parseFloat((isNegative ? '-' : '') + collapsed);
 
   if (permille) {
     num = shiftDecimal(num, -3);

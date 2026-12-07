@@ -3266,37 +3266,30 @@ describe('<NumberField />', () => {
       expect(onValueChange.mock.calls[0][0]).toBe(1234567.89);
     });
 
-    it('does not commit a value the input never showed for implausibly dotted text', async () => {
+    it('restores the submitted value on blur after implausibly dotted text', async () => {
       const onValueChange = vi.fn();
-      function App() {
-        const [value, setValue] = React.useState<number | null>(5);
-        return (
+      const { user } = await render(
+        <form aria-label="Order">
           <NumberField
-            name="n"
-            value={value}
-            onValueChange={(v) => {
-              onValueChange(v);
-              setValue(v);
-            }}
+            name="amount"
+            locale="en-US"
+            defaultValue={5}
+            onValueChange={onValueChange}
           />
-        );
-      }
-
-      await render(<App />);
-
+        </form>,
+      );
       const input = screen.getByRole('textbox');
+      const form = screen.getByRole<HTMLFormElement>('form');
+      await user.click(input);
       fireEvent.change(input, { target: { value: '1.2.3' } });
 
-      // `1.2.3` is not a number in any locale, so nothing is committed and the value the form
-      // would submit is still the one the user last saw.
-      expect(onValueChange.mock.calls.length).toBe(0);
       expect(input).toHaveValue('1.2.3');
+      expect(new FormData(form).get('amount')).toBe('5');
 
-      const hiddenInput = document.querySelector<HTMLInputElement>(
-        'input[aria-hidden][type=number]',
-      );
-      expect(hiddenInput).not.toBe(null);
-      expect(hiddenInput!.value).toBe('5');
+      await user.tab();
+      expect(input).toHaveValue('5');
+      expect(new FormData(form).get('amount')).toBe('5');
+      expect(onValueChange).not.toHaveBeenCalled();
     });
 
     it('allows composition key events (IME) without preventing default', async () => {
@@ -3342,6 +3335,24 @@ describe('<NumberField />', () => {
   });
 
   describe('pasting at the caret', () => {
+    it('accepts Indian comma grouping pasted into a comma-decimal field', async () => {
+      const { user } = await render(
+        <form aria-label="Order">
+          <NumberField name="amount" locale="fr-FR" defaultValue={5} />
+        </form>,
+      );
+      const input = screen.getByRole<HTMLInputElement>('textbox');
+      await user.click(input);
+      input.select();
+      const text = new Intl.NumberFormat('en-IN').format(1234567.89);
+      pasteText(input, text);
+
+      expect(input).toHaveValue(text);
+      expect(new FormData(screen.getByRole<HTMLFormElement>('form')).get('amount')).toBe(
+        '1234567.89',
+      );
+    });
+
     it('ignores a paste that does not parse to a number', async () => {
       const onValueChange = vi.fn();
       await render(<NumberField defaultValue={1} onValueChange={onValueChange} />);

@@ -237,10 +237,10 @@ describe('NumberField parse', () => {
 
     it('returns null when the extra dots are not in grouping positions', () => {
       // Collapsing these would return a number the user never entered.
-      expect(parseNumber('1.2.3')).toBe(null);
-      expect(parseNumber('12.34.567')).toBe(null);
-      expect(parseNumber('1234.567.89')).toBe(null);
-      expect(parseNumber('.5.5')).toBe(null);
+      expect(parseNumber('1.2.3', 'en-US')).toBe(null);
+      expect(parseNumber('12.34.567', 'en-US')).toBe(null);
+      expect(parseNumber('1234.567.89', 'en-US')).toBe(null);
+      expect(parseNumber('.5.5', 'en-US')).toBe(null);
     });
 
     it('parses number with mixed separators (FR)', () => {
