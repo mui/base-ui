@@ -4,7 +4,6 @@ import { platform } from '@base-ui/utils/platform';
 import type { HTMLProps } from '../../internals/types';
 import type { MenuStore } from '../store/MenuStore';
 import { REASONS } from '../../internals/reasons';
-import { useContextMenuRootContext } from '../../context-menu/root/ContextMenuRootContext';
 import { useMenuRootContext } from '../root/MenuRootContext';
 import { dispatchClickWithModifiers } from '../../utils/dispatchClickWithModifiers';
 import type { UseMenuItemMetadata } from './useMenuItem';
@@ -56,7 +55,7 @@ export function useMenuItemCommonProps(params: UseMenuItemCommonPropsParameters)
   const { closeOnClick, highlighted, id, nodeId, store, typingRef, itemRef, itemMetadata } = params;
 
   const rootContext = useMenuRootContext();
-  const contextMenuContext = useContextMenuRootContext(true);
+  const { contextMenu } = rootContext;
 
   // A submenu trigger is an item of the parent menu's list, so it follows that list's focus model.
   const isSubmenuTrigger = itemMetadata.type === 'submenu-trigger';
@@ -70,7 +69,6 @@ export function useMenuItemCommonProps(params: UseMenuItemCommonPropsParameters)
   const { events: menuEvents } = store.useState('floatingTreeRoot');
   const highlightedWhileOpen = store.useState('highlightedWhileOpen', highlighted);
 
-  const isContextMenu = contextMenuContext !== undefined;
   // `-1` rather than omitting it, which leaves links and buttons in the tab order.
   const tabIndex = !virtualFocus && highlightedWhileOpen ? 0 : -1;
 
@@ -105,11 +103,10 @@ export function useMenuItemCommonProps(params: UseMenuItemCommonPropsParameters)
         }
       },
       onMouseUp(event: React.MouseEvent) {
-        if (contextMenuContext) {
-          const initialCursorPoint = contextMenuContext.initialCursorPointRef.current;
-          contextMenuContext.initialCursorPointRef.current = null;
+        if (contextMenu) {
+          const initialCursorPoint = contextMenu.initialCursorPointRef.current;
+          contextMenu.initialCursorPointRef.current = null;
           if (
-            isContextMenu &&
             initialCursorPoint &&
             Math.abs(event.clientX - initialCursorPoint.x) <= 1 &&
             Math.abs(event.clientY - initialCursorPoint.y) <= 1
@@ -119,7 +116,7 @@ export function useMenuItemCommonProps(params: UseMenuItemCommonPropsParameters)
 
           // On non-macOS platforms, this mouseup belongs to the right-click gesture
           // that opened the context menu, so it must not activate an item.
-          if (isContextMenu && !platform.os.mac && event.button === 2) {
+          if (!platform.os.mac && event.button === 2) {
             return;
           }
         }
@@ -128,7 +125,7 @@ export function useMenuItemCommonProps(params: UseMenuItemCommonPropsParameters)
           itemRef.current &&
           itemMetadata.type === 'regular-item' &&
           store.context.allowMouseUpTriggerRef.current &&
-          (!isContextMenu || event.button === 2)
+          (!contextMenu || event.button === 2)
         ) {
           // Drag release has no mousedown on this item. Focus it before activation so
           // arrow navigation continues from it when the menu stays open.
@@ -155,8 +152,7 @@ export function useMenuItemCommonProps(params: UseMenuItemCommonPropsParameters)
       store.context.allowMouseUpTriggerRef,
       typingRef,
       itemRef,
-      contextMenuContext,
-      isContextMenu,
+      contextMenu,
       itemMetadata.type,
       ariaSelected,
       virtualFocus,

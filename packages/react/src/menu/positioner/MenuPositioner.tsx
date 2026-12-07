@@ -16,7 +16,6 @@ import { CompositeList } from '../../internals/composite/list/CompositeList';
 import { InternalBackdrop } from '../../utils/popups/InternalBackdrop';
 import { useMenuPortalContext } from '../portal/MenuPortalContext';
 import { DROPDOWN_COLLISION_AVOIDANCE, POPUP_COLLISION_AVOIDANCE } from '../../internals/constants';
-import { useContextMenuRootContext } from '../../context-menu/root/ContextMenuRootContext';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import type { MenuOpenEventDetails } from '../utils/types';
@@ -34,9 +33,8 @@ export const MenuPositioner = React.forwardRef(function MenuPositioner(
   componentProps: MenuPositioner.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { store, virtualFocus, syncHighlightedItem } = useMenuRootContext();
+  const { store, virtualFocus, syncHighlightedItem, contextMenu } = useMenuRootContext();
   const keepMounted = useMenuPortalContext();
-  const contextMenuContext = useContextMenuRootContext(true);
 
   const parent = store.useState('parent');
   const floatingTreeRoot = store.useState('floatingTreeRoot');
@@ -78,7 +76,7 @@ export const MenuPositioner = React.forwardRef(function MenuPositioner(
     parent.type === 'menu' ? POPUP_COLLISION_AVOIDANCE : DROPDOWN_COLLISION_AVOIDANCE;
   const collisionAvoidance = componentProps.collisionAvoidance ?? defaultCollisionAvoidance;
 
-  const contextMenu = parent.type === 'context-menu';
+  const isContextMenuRoot = parent.type === 'context-menu';
 
   const {
     element,
@@ -91,14 +89,14 @@ export const MenuPositioner = React.forwardRef(function MenuPositioner(
     positioning: {
       anchor,
       collisionAvoidance,
-      positionMethod: contextMenuContext ? 'fixed' : componentProps.positionMethod,
+      positionMethod: contextMenu ? 'fixed' : componentProps.positionMethod,
       side: computedSide,
       sideOffset,
       align: computedAlign,
       alignOffset,
-      arrowPadding: contextMenu ? 0 : componentProps.arrowPadding,
+      arrowPadding: isContextMenuRoot ? 0 : componentProps.arrowPadding,
       nodeId: floatingNodeId,
-      shift: contextMenu
+      shift: isContextMenuRoot
         ? {
             crossAxis: !('side' in collisionAvoidance && collisionAvoidance.side === 'flip'),
             rootBoundary: 'layoutViewport',

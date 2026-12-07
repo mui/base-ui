@@ -1,11 +1,13 @@
 'use client';
 import * as React from 'react';
+import type { ContextMenuRootContext } from '../../context-menu/root/ContextMenuRootContext';
 import type { MenuStore } from '../store/MenuStore';
 import type { MenuParent, MenuRoot } from './MenuRoot';
 
 export interface MenuRootContext<Payload = unknown> {
   store: MenuStore<Payload>;
   parent: MenuParent;
+  contextMenu: ContextMenuRootContext | undefined;
   orientation: MenuRoot.Orientation;
   loopFocus: boolean;
   /** Whether arrow keys can step from either end of the list back to a virtual focus owner. */

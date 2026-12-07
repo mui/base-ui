@@ -5,7 +5,6 @@ import { useRenderElement } from '../../internals/useRenderElement';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { popupTransitionStateMapping } from '../../utils/popups/popupStateMapping';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
-import { useContextMenuRootContext } from '../../context-menu/root/ContextMenuRootContext';
 import { REASONS } from '../../internals/reasons';
 
 /**
@@ -20,13 +19,11 @@ export const MenuBackdrop = React.forwardRef(function MenuBackdrop(
 ) {
   const { render, className, style, ...elementProps } = componentProps;
 
-  const { store } = useMenuRootContext();
+  const { store, contextMenu } = useMenuRootContext();
   const open = store.useState('open');
   const mounted = store.useState('mounted');
   const transitionStatus = store.useState('transitionStatus');
   const lastOpenChangeReason = store.useState('lastOpenChangeReason');
-
-  const contextMenuContext = useContextMenuRootContext();
 
   const state: MenuBackdropState = {
     open,
@@ -34,9 +31,7 @@ export const MenuBackdrop = React.forwardRef(function MenuBackdrop(
   };
 
   return useRenderElement('div', componentProps, {
-    ref: contextMenuContext?.backdropRef
-      ? [forwardedRef, contextMenuContext.backdropRef]
-      : forwardedRef,
+    ref: contextMenu ? [forwardedRef, contextMenu.backdropRef] : forwardedRef,
     state,
     stateAttributesMapping: popupTransitionStateMapping,
     props: [

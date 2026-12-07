@@ -1,7 +1,8 @@
 import { expect, describe, it } from 'vitest';
+import { ContextMenu } from '@base-ui/react/context-menu';
 import { Menu } from '@base-ui/react/menu';
 import { createRenderer, describeConformance } from '#test-utils';
-import { screen, waitFor } from '@mui/internal-test-utils';
+import { fireEvent, screen, waitFor } from '@mui/internal-test-utils';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 
 describe('<Menu.Backdrop />', () => {
@@ -41,6 +42,25 @@ describe('<Menu.Backdrop />', () => {
       expect(statuses).toEqual(new Set([undefined]));
     },
   );
+
+  it('allows the native context menu on an independent menu backdrop inside ContextMenu.Root', async () => {
+    await render(
+      <ContextMenu.Root>
+        <ContextMenu.Trigger>Row</ContextMenu.Trigger>
+        <Menu.Root defaultOpen>
+          <Menu.Trigger>Actions</Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Backdrop data-testid="backdrop" />
+            <Menu.Positioner>
+              <Menu.Popup />
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      </ContextMenu.Root>,
+    );
+
+    expect(fireEvent.contextMenu(screen.getByTestId('backdrop'))).toBe(true);
+  });
 
   it('sets `pointer-events: none` style on backdrop if opened by hover', async () => {
     const { user } = await render(

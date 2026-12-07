@@ -2,6 +2,7 @@ import { expect, vi, describe, beforeEach, it } from 'vitest';
 import * as React from 'react';
 import { act, fireEvent, flushMicrotasks, screen } from '@mui/internal-test-utils';
 import { ContextMenu } from '@base-ui/react/context-menu';
+import { Menu } from '@base-ui/react/menu';
 import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
 
 describe('<ContextMenu.Trigger />', () => {
@@ -54,6 +55,48 @@ describe('<ContextMenu.Trigger />', () => {
 
     expect(screen.queryByRole('menu')).not.toBe(null);
   });
+
+  it.each([
+    { name: 'left click', item: 'Menu action', contextClick: false },
+    { name: 'right click', item: 'Context action', contextClick: true },
+  ])(
+    'opens the corresponding menu on $name when composed with Menu.Trigger',
+    async ({ item, contextClick }) => {
+      const { user } = await render(
+        <ContextMenu.Root>
+          <Menu.Root>
+            <ContextMenu.Trigger render={<Menu.Trigger />}>Actions</ContextMenu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup>
+                  <Menu.Item>Menu action</Menu.Item>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+          <ContextMenu.Portal>
+            <ContextMenu.Positioner>
+              <ContextMenu.Popup>
+                <ContextMenu.Item>Context action</ContextMenu.Item>
+              </ContextMenu.Popup>
+            </ContextMenu.Positioner>
+          </ContextMenu.Portal>
+        </ContextMenu.Root>,
+      );
+
+      const trigger = screen.getByRole('button', { name: 'Actions' });
+      expect(screen.queryByRole('menu')).toBeNull();
+
+      if (contextClick) {
+        fireEvent.contextMenu(trigger, { button: 2 });
+      } else {
+        await user.click(trigger);
+      }
+
+      expect(await screen.findByRole('menuitem', { name: item })).toBeVisible();
+      expect(screen.getAllByRole('menu')).toHaveLength(1);
+    },
+  );
 
   it('adds open state attributes', async () => {
     const { user } = await render(

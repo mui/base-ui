@@ -27,10 +27,8 @@ import type {
 } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import { getHighlightReason } from '../../utils/getHighlightReason';
-import {
-  ContextMenuRootContext,
-  useContextMenuRootContext,
-} from '../../context-menu/root/ContextMenuRootContext';
+import type { ContextMenuRootContext } from '../../context-menu/root/ContextMenuRootContext';
+import { useContextMenuRootContext } from '../../context-menu/root/ContextMenuRootContext';
 import { mergeProps } from '../../merge-props';
 import { useAnimationsFinished } from '../../internals/useAnimationsFinished';
 import { MenuStore } from '../store/MenuStore';
@@ -69,7 +67,7 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
     resetOnPointerLeave = true,
   } = props;
 
-  const contextMenuContext = useContextMenuRootContext(true);
+  let contextMenuContext = useContextMenuRootContext(true);
   const parentMenuRootContext = useMenuRootContext(true);
   const menubarContext = useMenubarContext(true);
 
@@ -77,6 +75,12 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
   // invalidation doesn't cascade into every descendant root's context.
   const enclosingMenuStore = parentMenuRootContext?.store;
   const parentVirtualFocus = parentMenuRootContext?.virtualFocus ?? false;
+
+  // Only submenus inherit their parent menu's context-menu behavior. Keep the outer
+  // ContextMenu.Root available to explicit ContextMenu.Trigger parts in either case.
+  if (parentMenuRootContext) {
+    contextMenuContext = isSubmenu ? parentMenuRootContext.contextMenu : undefined;
+  }
 
   const parentFromContext: MenuParent = React.useMemo(() => {
     if (isSubmenu && enclosingMenuStore) {
@@ -566,6 +570,7 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
     () => ({
       store,
       parent: parentFromContext,
+      contextMenu: contextMenuContext,
       orientation,
       loopFocus,
       allowEscape,
@@ -578,6 +583,7 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
     [
       store,
       parentFromContext,
+      contextMenuContext,
       orientation,
       loopFocus,
       allowEscape,
@@ -597,13 +603,6 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
   if (parent.type === undefined || parent.type === 'context-menu') {
     // set up a FloatingTree to provide the context to nested menus
     content = <FloatingTree externalTree={floatingTreeRoot}>{content}</FloatingTree>;
-  }
-
-  // A menu nested in a context menu (e.g. in its trigger) isn't part of it.
-  if (contextMenuContext && enclosingMenuStore && !isSubmenu) {
-    content = (
-      <ContextMenuRootContext.Provider value={undefined}>{content}</ContextMenuRootContext.Provider>
-    );
   }
 
   return content;
