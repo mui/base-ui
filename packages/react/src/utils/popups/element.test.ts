@@ -31,17 +31,4 @@ describe('isEventTargetWithin', () => {
     const eventWithoutComposedPath = { target: child } as unknown as Event;
     expect(isEventTargetWithin(eventWithoutComposedPath, parent)).toBe(true);
   });
-
-  it('falls back to target containment when composedPath is empty', () => {
-    const parent = document.createElement('div');
-    const child = document.createElement('button');
-    parent.appendChild(child);
-    const outside = document.createElement('button');
-
-    const insideEvent = { target: child, composedPath: () => [] } as unknown as Event;
-    const outsideEvent = { target: outside, composedPath: () => [] } as unknown as Event;
-
-    expect(isEventTargetWithin(insideEvent, parent)).toBe(true);
-    expect(isEventTargetWithin(outsideEvent, parent)).toBe(false);
-  });
 });

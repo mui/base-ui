@@ -34,12 +34,7 @@ export function isEventTargetWithin(event: Event, node: Node | null | undefined)
   }
 
   if ('composedPath' in event) {
-    // The composed path is empty once the event is no longer being dispatched,
-    // so fall back to `contains` for handlers running after dispatch completes.
-    const path = event.composedPath();
-    if (path.length > 0) {
-      return path.includes(node);
-    }
+    return event.composedPath().includes(node);
   }
 
   // TS thinks `event` is of type never as it assumes all browsers support composedPath, but browsers without shadow dom don't
