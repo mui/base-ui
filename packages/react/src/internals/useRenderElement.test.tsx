@@ -514,7 +514,8 @@ describe('useRenderElement', () => {
     });
 
     // The Flight client hands a Client Component a `react.lazy` wrapper in place of a
-    // render element created in a Server Component. Skipped below React 19.
+    // render element created in a Server Component. Skipped below React 19, whose Children
+    // API is the first to unwrap lazy elements.
     describe.skipIf(reactMajor < 19)('lazy-wrapped render element (Flight shape)', () => {
       function wrapLazy(
         element: React.ReactElement,
