@@ -21,6 +21,7 @@ export { waitForPositioned } from './waitForPositioned';
 // Shared suites
 export { describeConformance } from './describeConformance';
 export { detachedTriggersConformanceTests } from './detachedTriggersConformanceTests';
+export { dialogPopupKeyTests } from './dialogPopupKeyTests';
 export { dialogRootSharedTests } from './dialogRootSharedTests';
 export { fieldControlConformanceTests } from './fieldControlConformanceTests';
 export { hiddenInputSizeTests } from './hiddenInputSizeTests';

@@ -3,12 +3,10 @@ import * as React from 'react';
 import { AlertDialog } from '@base-ui/react/alert-dialog';
 import { Dialog } from '@base-ui/react/dialog';
 import { Drawer } from '@base-ui/react/drawer';
-import { Menu } from '@base-ui/react/menu';
-import { Toolbar } from '@base-ui/react/toolbar';
 import { SafeReact } from '@base-ui/utils/safeReact';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
-import { act, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
-import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
+import { act, screen, waitFor } from '@mui/internal-test-utils';
+import { dialogPopupKeyTests, createRenderer, describeConformance, isJSDOM } from '#test-utils';
 import { useDialogRootContext } from '../../dialog/root/DialogRootContext';
 import { useDrawerRootContext } from '../root/DrawerRootContext';
 
@@ -31,6 +29,8 @@ function PopupHeightProbe() {
 
 describe('<Drawer.Popup />', () => {
   const { render } = createRenderer();
+
+  dialogPopupKeyTests(Drawer, render);
 
   describeConformance(<Drawer.Popup />, () => ({
     refInstanceof: window.HTMLDivElement,
@@ -970,114 +970,4 @@ describe('<Drawer.Popup />', () => {
       }
     },
   );
-
-  describe('composite key propagation', () => {
-    it('lets Arrow, Home, and End keys reach document listeners when not inside a composite', async () => {
-      const receivedKeys: string[] = [];
-      const handleDocumentKeyDown = (event: KeyboardEvent) => {
-        receivedKeys.push(event.key);
-      };
-      document.addEventListener('keydown', handleDocumentKeyDown);
-
-      try {
-        const { user } = await render(
-          <Drawer.Root open>
-            <Drawer.Portal>
-              <Drawer.Viewport>
-                <Drawer.Popup>
-                  <button type="button">Inside</button>
-                </Drawer.Popup>
-              </Drawer.Viewport>
-            </Drawer.Portal>
-          </Drawer.Root>,
-        );
-
-        const button = screen.getByRole('button', { name: 'Inside' });
-        await act(async () => {
-          button.focus();
-        });
-
-        await user.keyboard('[ArrowDown][ArrowUp][Home][End]');
-        expect(receivedKeys).toEqual(['ArrowDown', 'ArrowUp', 'Home', 'End']);
-      } finally {
-        document.removeEventListener('keydown', handleDocumentKeyDown);
-      }
-    });
-
-    it('does not relay composite keys from the popup to a wrapping toolbar', async () => {
-      const { user } = await render(
-        <Toolbar.Root>
-          <Toolbar.Button>First</Toolbar.Button>
-          <Drawer.Root modal={false}>
-            <Toolbar.Button render={<Drawer.Trigger />}>Open</Toolbar.Button>
-            <Drawer.Portal>
-              <Drawer.Viewport>
-                <Drawer.Popup>
-                  <button type="button">Inside</button>
-                </Drawer.Popup>
-              </Drawer.Viewport>
-            </Drawer.Portal>
-          </Drawer.Root>
-          <Toolbar.Button>Last</Toolbar.Button>
-        </Toolbar.Root>,
-      );
-
-      await user.click(screen.getByRole('button', { name: 'Open' }));
-      const insideButton = await screen.findByRole('button', { name: 'Inside' });
-      await act(async () => {
-        insideButton.focus();
-      });
-      expect(insideButton).toHaveFocus();
-
-      await user.keyboard('[ArrowRight]');
-      await flushMicrotasks();
-
-      expect(insideButton).toHaveFocus();
-      expect(screen.getByRole('button', { name: 'Last' })).not.toHaveFocus();
-    });
-
-    it('does not close a submenu that renders the popup when ArrowLeft is pressed inside it', async () => {
-      const { user } = await render(
-        <Menu.Root open>
-          <Menu.Portal>
-            <Menu.Positioner>
-              <Menu.Popup>
-                <Menu.SubmenuRoot defaultOpen>
-                  <Menu.SubmenuTrigger>More</Menu.SubmenuTrigger>
-                  <Menu.Portal>
-                    <Menu.Positioner>
-                      <Menu.Popup>
-                        <Menu.Item>Item</Menu.Item>
-                        <Drawer.Root open modal={false}>
-                          <Drawer.Portal>
-                            <Drawer.Viewport>
-                              <Drawer.Popup>
-                                <textarea aria-label="Editor" />
-                              </Drawer.Popup>
-                            </Drawer.Viewport>
-                          </Drawer.Portal>
-                        </Drawer.Root>
-                      </Menu.Popup>
-                    </Menu.Positioner>
-                  </Menu.Portal>
-                </Menu.SubmenuRoot>
-              </Menu.Popup>
-            </Menu.Positioner>
-          </Menu.Portal>
-        </Menu.Root>,
-      );
-
-      const editor = screen.getByRole('textbox', { name: 'Editor' });
-      await act(async () => {
-        editor.focus();
-      });
-      expect(editor).toHaveFocus();
-
-      await user.keyboard('[ArrowLeft]');
-      await flushMicrotasks();
-
-      expect(screen.getByRole('menuitem', { name: 'Item' })).toBeInTheDocument();
-      expect(editor).toHaveFocus();
-    });
-  });
 });

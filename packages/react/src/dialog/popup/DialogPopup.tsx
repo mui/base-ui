@@ -8,9 +8,7 @@ import type { BaseUIComponentProps } from '../../internals/types';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
 import { useDialogPortalContext } from '../portal/DialogPortalContext';
 import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
-import { COMPOSITE_KEYS } from '../../internals/composite/composite';
-import { useCompositeRootContext } from '../../internals/composite/root/CompositeRootContext';
-import { useMenuRootContext } from '../../menu/root/MenuRootContext';
+import { useDialogPopupKeyDown } from './useDialogPopupKeyDown';
 import {
   FOCUSABLE_POPUP_PROPS,
   createDefaultInitialFocus,
@@ -39,9 +37,7 @@ export const DialogPopup = React.forwardRef(function DialogPopup(
   } = componentProps;
 
   const store = useDialogRootContext();
-  const insideComposite = useCompositeRootContext(true) != null;
-  // A menu popup that renders this popup would otherwise navigate or close on these keys.
-  const insideMenu = useMenuRootContext(true) != null;
+  const onKeyDown = useDialogPopupKeyDown();
 
   const descriptionElementId = store.useState('descriptionElementId');
   const disablePointerDismissal = store.useState('disablePointerDismissal');
@@ -94,11 +90,7 @@ export const DialogPopup = React.forwardRef(function DialogPopup(
         role,
         ...FOCUSABLE_POPUP_PROPS,
         hidden: !mounted,
-        onKeyDown(event: React.KeyboardEvent) {
-          if ((insideComposite || insideMenu) && COMPOSITE_KEYS.has(event.key)) {
-            event.stopPropagation();
-          }
-        },
+        onKeyDown,
         style: {
           [DialogPopupCssVars.nestedDialogs]: nestedOpenDialogCount,
         } as React.CSSProperties,
