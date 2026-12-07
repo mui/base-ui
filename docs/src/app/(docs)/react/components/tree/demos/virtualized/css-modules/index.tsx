@@ -62,13 +62,15 @@ function VirtualizedList(props: { virtualizerRef: React.RefObject<Virtualizer | 
                 className={styles.Item}
                 style={{ height: ITEM_HEIGHT, transform: `translateY(${virtualItem.start}px)` }}
               >
-                <Tree.ItemExpansionTrigger className={styles.ExpansionTrigger}>
-                  <ChevronIcon />
-                </Tree.ItemExpansionTrigger>
-                <Tree.ItemGroupIndicator className={styles.GroupIndicator}>
-                  <FolderIcon />
-                </Tree.ItemGroupIndicator>
-                <span className={styles.ItemLabel}>{item.label}</span>
+                <Tree.Summary className={styles.Summary}>
+                  <Tree.ItemExpansionTrigger className={styles.ExpansionTrigger}>
+                    <ChevronIcon />
+                  </Tree.ItemExpansionTrigger>
+                  <Tree.ItemGroupIndicator className={styles.GroupIndicator}>
+                    <FolderIcon />
+                  </Tree.ItemGroupIndicator>
+                  <span className={styles.ItemLabel}>{item.label}</span>
+                </Tree.Summary>
               </Tree.Item>
             );
           })}

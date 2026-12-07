@@ -32,13 +32,15 @@ export default function ExampleTreeHero() {
         <Tree.List className={styles.Tree}>
           {(item: Tree.DefaultItem) => (
             <Tree.Item itemId={item.id} className={styles.Item}>
-              <Tree.ItemExpansionTrigger className={styles.ExpansionTrigger}>
-                <ChevronIcon />
-              </Tree.ItemExpansionTrigger>
-              <Tree.ItemGroupIndicator className={styles.GroupIndicator}>
-                <FolderIcon />
-              </Tree.ItemGroupIndicator>
-              <span className={styles.ItemLabel}>{item.label}</span>
+              <Tree.Summary className={styles.Summary}>
+                <Tree.ItemExpansionTrigger className={styles.ExpansionTrigger}>
+                  <ChevronIcon />
+                </Tree.ItemExpansionTrigger>
+                <Tree.ItemGroupIndicator className={styles.GroupIndicator}>
+                  <FolderIcon />
+                </Tree.ItemGroupIndicator>
+                <span className={styles.ItemLabel}>{item.label}</span>
+              </Tree.Summary>
             </Tree.Item>
           )}
         </Tree.List>

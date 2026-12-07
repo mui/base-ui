@@ -87,10 +87,12 @@ export default function ExampleTreeFiltering() {
                       <div {...props} aria-description={state.filterMatch ? 'Match' : undefined} />
                     )}
                   >
-                    <Tree.ItemExpansionTrigger className={styles.ExpansionTrigger}>
-                      <ChevronIcon />
-                    </Tree.ItemExpansionTrigger>
-                    <span className={styles.Label}>{item.label}</span>
+                    <Tree.Summary className={styles.Summary}>
+                      <Tree.ItemExpansionTrigger className={styles.ExpansionTrigger}>
+                        <ChevronIcon />
+                      </Tree.ItemExpansionTrigger>
+                      <span className={styles.Label}>{item.label}</span>
+                    </Tree.Summary>
                   </Tree.Item>
                 )}
               </Tree.List>

@@ -41,12 +41,14 @@ export default function ExampleTreeAnimated() {
         {(item: Tree.DefaultItem) => (
           <React.Fragment>
             <Tree.Item itemId={item.id} className={ITEM_CLASS}>
-              <Tree.ItemExpansionTrigger className={TRIGGER_CLASS}>
-                <ChevronIcon />
-              </Tree.ItemExpansionTrigger>
-              <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap">
-                {item.label}
-              </span>
+              <Tree.Summary className="flex min-w-0 flex-1 items-center gap-1">
+                <Tree.ItemExpansionTrigger className={TRIGGER_CLASS}>
+                  <ChevronIcon />
+                </Tree.ItemExpansionTrigger>
+                <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap">
+                  {item.label}
+                </span>
+              </Tree.Summary>
             </Tree.Item>
             {/* The wrapper the tree inserts around a group while it expands or collapses. */}
             {/* @highlight-start */}

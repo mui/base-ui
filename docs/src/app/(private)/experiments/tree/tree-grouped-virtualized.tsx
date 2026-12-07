@@ -101,10 +101,12 @@ function VirtualizedTreeList(props: { windowRef: React.Ref<WindowHandle> }) {
                 className={styles.Item}
                 style={{ transform: `translateY(${row.start}px)` }}
               >
-                <Tree.ItemExpansionTrigger className={styles.ExpansionTrigger}>
-                  <ChevronIcon />
-                </Tree.ItemExpansionTrigger>
-                <span className={styles.ItemLabel}>{row.item.label}</span>
+                <Tree.Summary className={styles.Summary}>
+                  <Tree.ItemExpansionTrigger className={styles.ExpansionTrigger}>
+                    <ChevronIcon />
+                  </Tree.ItemExpansionTrigger>
+                  <span className={styles.ItemLabel}>{row.item.label}</span>
+                </Tree.Summary>
               </Tree.Item>
             ))}
           </Tree.Group>

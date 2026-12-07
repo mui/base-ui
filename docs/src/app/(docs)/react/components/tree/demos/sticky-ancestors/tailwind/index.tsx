@@ -22,6 +22,8 @@ const TRIGGER_CLASS =
 
 const ICON_CLASS = 'size-4 shrink-0 text-neutral-500 dark:text-neutral-400';
 
+const SUMMARY_CLASS = 'flex min-w-0 flex-1 items-center gap-2';
+
 const LABEL_CLASS = 'min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap';
 
 // An opaque background hides the rows the pinned ones cover, and a hairline
@@ -66,13 +68,15 @@ export default function ExampleStickyAncestorsTree() {
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => actionsRef.current?.focusItem(item.id)}
               >
-                <span className={TRIGGER_CLASS} data-expanded="">
-                  <ChevronIcon />
-                </span>
-                <span className={ICON_CLASS}>
-                  <FolderIcon />
-                </span>
-                <span className={LABEL_CLASS}>{item.label}</span>
+                <div className={SUMMARY_CLASS}>
+                  <span className={TRIGGER_CLASS} data-expanded="">
+                    <ChevronIcon />
+                  </span>
+                  <span className={ICON_CLASS}>
+                    <FolderIcon />
+                  </span>
+                  <span className={LABEL_CLASS}>{item.label}</span>
+                </div>
               </div>
             ))}
           </div>
@@ -206,13 +210,15 @@ function getRowIds(
 function renderItem(item: Tree.DefaultItem) {
   return (
     <Tree.Item itemId={item.id} className={ITEM_CLASS}>
-      <Tree.ItemExpansionTrigger className={TRIGGER_CLASS}>
-        <ChevronIcon />
-      </Tree.ItemExpansionTrigger>
-      <Tree.ItemGroupIndicator className={ICON_CLASS}>
-        <FolderIcon />
-      </Tree.ItemGroupIndicator>
-      <span className={LABEL_CLASS}>{item.label}</span>
+      <Tree.Summary className={SUMMARY_CLASS}>
+        <Tree.ItemExpansionTrigger className={TRIGGER_CLASS}>
+          <ChevronIcon />
+        </Tree.ItemExpansionTrigger>
+        <Tree.ItemGroupIndicator className={ICON_CLASS}>
+          <FolderIcon />
+        </Tree.ItemGroupIndicator>
+        <span className={LABEL_CLASS}>{item.label}</span>
+      </Tree.Summary>
     </Tree.Item>
   );
 }

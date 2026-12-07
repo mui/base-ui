@@ -89,13 +89,15 @@ function ServiceItem({ item }: { item: Service }) {
       // The item is named by its label, so the rate goes in its description.
       aria-describedby={item.requests != null ? requestsId : undefined}
     >
-      <Tree.ItemExpansionTrigger className={styles.ExpansionTrigger}>
-        <ChevronIcon />
-      </Tree.ItemExpansionTrigger>
-      <Tree.ItemGroupIndicator className={styles.GroupIndicator}>
-        <FolderIcon />
-      </Tree.ItemGroupIndicator>
-      <span className={styles.Label}>{item.label}</span>
+      <Tree.Summary className={styles.Summary}>
+        <Tree.ItemExpansionTrigger className={styles.ExpansionTrigger}>
+          <ChevronIcon />
+        </Tree.ItemExpansionTrigger>
+        <Tree.ItemGroupIndicator className={styles.GroupIndicator}>
+          <FolderIcon />
+        </Tree.ItemGroupIndicator>
+        <span className={styles.Label}>{item.label}</span>
+      </Tree.Summary>
       {item.requests != null && (
         <span id={requestsId} className={styles.Requests}>
           {item.requests} req/s

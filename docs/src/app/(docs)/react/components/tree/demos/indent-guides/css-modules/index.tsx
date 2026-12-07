@@ -42,13 +42,15 @@ export default function ExampleTreeIndentGuides() {
               {/* @highlight-start */}
               <Tree.ItemIndentGuide className={styles.IndentGuide} />
               {/* @highlight-end */}
-              <Tree.ItemExpansionTrigger className={styles.ExpansionTrigger}>
-                <ChevronIcon />
-              </Tree.ItemExpansionTrigger>
-              <Tree.ItemGroupIndicator className={styles.GroupIndicator}>
-                <FolderIcon />
-              </Tree.ItemGroupIndicator>
-              <span className={styles.ItemLabel}>{item.label}</span>
+              <Tree.Summary className={styles.Summary}>
+                <Tree.ItemExpansionTrigger className={styles.ExpansionTrigger}>
+                  <ChevronIcon />
+                </Tree.ItemExpansionTrigger>
+                <Tree.ItemGroupIndicator className={styles.GroupIndicator}>
+                  <FolderIcon />
+                </Tree.ItemGroupIndicator>
+                <span className={styles.ItemLabel}>{item.label}</span>
+              </Tree.Summary>
             </Tree.Item>
             // @focus-end
           )}

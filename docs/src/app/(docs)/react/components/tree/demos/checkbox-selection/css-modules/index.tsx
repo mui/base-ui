@@ -60,12 +60,12 @@ export default function ExampleTreeCheckboxSelection() {
               </Tree.CheckboxIndicator>
             </Tree.Checkbox>
             {/* @highlight-end */}
-            <div className={styles.Hierarchy}>
+            <Tree.Summary className={styles.Summary}>
               <Tree.ItemExpansionTrigger className={styles.ExpansionTrigger}>
                 <ChevronIcon />
               </Tree.ItemExpansionTrigger>
               <span className={styles.Label}>{item.label}</span>
-            </div>
+            </Tree.Summary>
           </Tree.Item>
         )}
       </Tree.List>

@@ -57,7 +57,7 @@ const TRIGGER_CLASS =
   'hover:bg-neutral-200 hover:text-neutral-950 dark:text-neutral-400 dark:hover:bg-neutral-700 dark:hover:text-white ' +
   '[&_svg]:size-3 [&_svg]:transition-transform [&_svg]:duration-150 [&_svg]:ease-[ease] data-expanded:[&_svg]:rotate-90';
 
-const HIERARCHY_CLASS =
+const SUMMARY_CLASS =
   'ms-[calc(1.5rem*(var(--tree-item-level)-1))] flex min-w-0 flex-1 items-center gap-1 ' +
   'ps-[var(--leaf-offset)]';
 
@@ -117,14 +117,14 @@ export default function ExampleTreeSelectionPropagation() {
                   <MinusIcon className="hidden size-3 group-data-indeterminate:block" />
                 </Tree.CheckboxIndicator>
               </Tree.Checkbox>
-              <div className={HIERARCHY_CLASS}>
+              <Tree.Summary className={SUMMARY_CLASS}>
                 <Tree.ItemExpansionTrigger className={TRIGGER_CLASS}>
                   <ChevronIcon />
                 </Tree.ItemExpansionTrigger>
                 <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap">
                   {item.label}
                 </span>
-              </div>
+              </Tree.Summary>
             </Tree.Item>
           )}
         </Tree.List>

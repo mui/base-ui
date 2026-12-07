@@ -92,15 +92,17 @@ function TreeItems(props: { items: readonly Tree.DefaultItem[] }) {
   return props.items.map((item) => (
     <React.Fragment key={item.id}>
       <Tree.Item itemId={item.id} className={ITEM_CLASS}>
-        <Tree.ItemExpansionTrigger className={`${CONTROL_CLASS} data-expanded:[&_svg]:rotate-90`}>
-          <ChevronIcon />
-        </Tree.ItemExpansionTrigger>
-        <Tree.ItemGroupIndicator className="inline-flex shrink-0 text-neutral-500 dark:text-neutral-400 [&_svg]:size-4">
-          <FolderIcon />
-        </Tree.ItemGroupIndicator>
-        <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap">
-          {item.label}
-        </span>
+        <Tree.Summary className="flex min-w-0 flex-1 items-center gap-2">
+          <Tree.ItemExpansionTrigger className={`${CONTROL_CLASS} data-expanded:[&_svg]:rotate-90`}>
+            <ChevronIcon />
+          </Tree.ItemExpansionTrigger>
+          <Tree.ItemGroupIndicator className="inline-flex shrink-0 text-neutral-500 dark:text-neutral-400 [&_svg]:size-4">
+            <FolderIcon />
+          </Tree.ItemGroupIndicator>
+          <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap">
+            {item.label}
+          </span>
+        </Tree.Summary>
       </Tree.Item>
       {item.children && <TreeItems items={item.children} />}
     </React.Fragment>

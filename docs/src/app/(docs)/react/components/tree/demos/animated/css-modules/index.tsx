@@ -20,10 +20,12 @@ export default function ExampleTreeAnimated() {
         {(item: Tree.DefaultItem) => (
           <React.Fragment>
             <Tree.Item itemId={item.id} className={styles.Item}>
-              <Tree.ItemExpansionTrigger className={styles.ExpansionTrigger}>
-                <ChevronIcon />
-              </Tree.ItemExpansionTrigger>
-              <span className={styles.Label}>{item.label}</span>
+              <Tree.Summary className={styles.Summary}>
+                <Tree.ItemExpansionTrigger className={styles.ExpansionTrigger}>
+                  <ChevronIcon />
+                </Tree.ItemExpansionTrigger>
+                <span className={styles.Label}>{item.label}</span>
+              </Tree.Summary>
             </Tree.Item>
             {/* @highlight-start */}
             <Tree.GroupTransition className={styles.GroupTransition} />

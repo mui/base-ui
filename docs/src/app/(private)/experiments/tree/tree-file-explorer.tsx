@@ -247,14 +247,14 @@ function FileRow({ item }: { item: FileItem }) {
 
   return (
     <Tree.Item itemId={item.id} className={styles.Item} data-cut={cut ? '' : undefined}>
-      <div className={styles.ItemContent}>
-        <Tree.ItemIndentGuide className={styles.IndentGuide} />
+      <Tree.ItemIndentGuide className={styles.IndentGuide} />
+      <Tree.Summary className={styles.Summary}>
         <Tree.ItemExpansionTrigger className={styles.ExpansionTrigger}>
           <ChevronIcon />
         </Tree.ItemExpansionTrigger>
         {!isFolder(item) && <FileIcon label={item.label} className={styles.FileIcon} />}
         <span className={styles.Label}>{item.label}</span>
-      </div>
+      </Tree.Summary>
     </Tree.Item>
   );
 }
@@ -273,7 +273,7 @@ function StickyRow(props: { item: FileItem; level: number; onClick: () => void }
       onMouseDown={(event) => event.preventDefault()}
       onClick={onClick}
     >
-      <div className={styles.ItemContent}>
+      <div className={styles.Summary}>
         <span className={styles.ExpansionTrigger} data-expanded="">
           <ChevronIcon />
         </span>

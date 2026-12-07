@@ -202,7 +202,7 @@ function renderItem(item: Tree.DefaultItem) {
           <CheckIcon className={styles.CheckIcon} />
         </Tree.CheckboxIndicator>
       </Tree.Checkbox>
-      <span className={styles.Label}>{item.label}</span>
+      <Tree.Summary className={styles.Label}>{item.label}</Tree.Summary>
     </Tree.Item>
   );
 }

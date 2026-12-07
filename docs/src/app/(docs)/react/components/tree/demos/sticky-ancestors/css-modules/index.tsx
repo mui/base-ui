@@ -41,13 +41,15 @@ export default function ExampleStickyAncestorsTree() {
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => actionsRef.current?.focusItem(item.id)}
               >
-                <span className={styles.ExpansionTrigger} data-expanded="">
-                  <ChevronIcon />
-                </span>
-                <span className={styles.Icon}>
-                  <FolderIcon />
-                </span>
-                <span className={styles.Label}>{item.label}</span>
+                <div className={styles.Summary}>
+                  <span className={styles.ExpansionTrigger} data-expanded="">
+                    <ChevronIcon />
+                  </span>
+                  <span className={styles.Icon}>
+                    <FolderIcon />
+                  </span>
+                  <span className={styles.Label}>{item.label}</span>
+                </div>
               </div>
             ))}
           </div>
@@ -181,13 +183,15 @@ function getRowIds(
 function renderItem(item: Tree.DefaultItem) {
   return (
     <Tree.Item itemId={item.id} className={styles.Item}>
-      <Tree.ItemExpansionTrigger className={styles.ExpansionTrigger}>
-        <ChevronIcon />
-      </Tree.ItemExpansionTrigger>
-      <Tree.ItemGroupIndicator className={styles.Icon}>
-        <FolderIcon />
-      </Tree.ItemGroupIndicator>
-      <span className={styles.Label}>{item.label}</span>
+      <Tree.Summary className={styles.Summary}>
+        <Tree.ItemExpansionTrigger className={styles.ExpansionTrigger}>
+          <ChevronIcon />
+        </Tree.ItemExpansionTrigger>
+        <Tree.ItemGroupIndicator className={styles.Icon}>
+          <FolderIcon />
+        </Tree.ItemGroupIndicator>
+        <span className={styles.Label}>{item.label}</span>
+      </Tree.Summary>
     </Tree.Item>
   );
 }

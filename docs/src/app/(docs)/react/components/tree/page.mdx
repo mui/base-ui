@@ -115,8 +115,10 @@ Pass a function to `<Tree.List>` to render the items. It's called with each item
   <Tree.List>
     {(item) => (
       <Tree.Item itemId={item.id}>
-        <Tree.ItemExpansionTrigger />
-        {item.label}
+        <Tree.Summary>
+          <Tree.ItemExpansionTrigger />
+          {item.label}
+        </Tree.Summary>
       </Tree.Item>
     )}
   </Tree.List>
@@ -130,8 +132,10 @@ function TreeItems({ items }) {
   return items.map((item) => (
     <React.Fragment key={item.id}>
       <Tree.Item itemId={item.id}>
-        <Tree.ItemExpansionTrigger />
-        {item.label}
+        <Tree.Summary>
+          <Tree.ItemExpansionTrigger />
+          {item.label}
+        </Tree.Summary>
       </Tree.Item>
       {item.children && <TreeItems items={item.children} />}
     </React.Fragment>
