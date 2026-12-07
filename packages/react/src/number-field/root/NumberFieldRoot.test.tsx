@@ -3322,6 +3322,29 @@ describe('<NumberField />', () => {
       expect(onValueChange).not.toHaveBeenCalled();
     });
 
+    it.each([
+      { locale: 'de-DE', text: '1 234,56' },
+      { locale: 'fr-FR', text: '1 234,56' },
+      { locale: 'en-US', text: new Intl.NumberFormat('fr-FR').format(1234.56) },
+    ])('submits the space-grouped paste "$text" in $locale', async ({ locale, text }) => {
+      const { user } = await render(
+        <form aria-label="Order">
+          <NumberField defaultValue={5} name="amount" locale={locale} />
+        </form>,
+      );
+      const input = screen.getByRole<HTMLInputElement>('textbox');
+      const form = screen.getByRole<HTMLFormElement>('form');
+      await user.click(input);
+      input.select();
+      pasteText(input, text);
+
+      expect(input).toHaveValue(text);
+      expect(new FormData(form).get('amount')).toBe('1234.56');
+
+      await user.tab();
+      expect(input).toHaveValue(new Intl.NumberFormat(locale).format(1234.56));
+    });
+
     it('does not paste into a readOnly field', async () => {
       await render(<NumberField defaultValue={1} readOnly />);
       const input = screen.getByRole('textbox') as HTMLInputElement;
