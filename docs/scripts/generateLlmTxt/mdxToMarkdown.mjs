@@ -225,6 +225,7 @@ function transformJsx() {
           case 'kbd':
           case 'mark':
           case 's':
+          case 'small':
           case 'span':
           case 'strong':
           case 'sub':
