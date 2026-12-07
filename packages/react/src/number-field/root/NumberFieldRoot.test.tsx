@@ -1198,6 +1198,7 @@ describe('<NumberField />', () => {
       { name: 'from one quarter', start: 0.25, expected: [0.2500000000000001, 0.2500000000000002] },
     ])('preserves consecutive tiny steps $name', async ({ start, expected }) => {
       const onValueChange = vi.fn();
+
       await render(<NumberField defaultValue={start} step={1e-16} onValueChange={onValueChange} />);
 
       const increase = screen.getByLabelText('Increase');
@@ -1291,6 +1292,7 @@ describe('<NumberField />', () => {
       ])('$name', async ({ start, props, key, snapped, unsnapped }) => {
         const change = vi.fn();
         const commit = vi.fn();
+
         function Controlled() {
           const [value, setValue] = React.useState<number | null>(start);
           return (
@@ -1309,12 +1311,15 @@ describe('<NumberField />', () => {
             </form>
           );
         }
+
         const { user } = await render(<Controlled />);
         const input = screen.getByRole('textbox');
         const form = screen.getByRole<HTMLFormElement>('form');
         expect(new FormData(form).get('amount')).toBe(String(start));
+
         await user.click(input);
         await user.keyboard(key);
+
         const expected = snapOnStep ? snapped : unsnapped;
         expect(change.mock.calls).toEqual([[expected]]);
         expect(commit.mock.lastCall?.[0]).toBe(expected);
@@ -1476,6 +1481,7 @@ describe('<NumberField />', () => {
       const change = vi.fn();
       const commit = vi.fn();
       const start = 19.99 - 19.95;
+
       const { user } = await render(
         <form aria-label="Price">
           <NumberField
@@ -1488,12 +1494,15 @@ describe('<NumberField />', () => {
           />
         </form>,
       );
+
       const input = screen.getByRole('textbox');
       const form = screen.getByRole<HTMLFormElement>('form');
       expect(input).toHaveValue(new Intl.NumberFormat().format(0.04));
       expect(new FormData(form).get('price')).toBe(String(start));
+
       await user.click(input);
       await user.keyboard('{ArrowUp}');
+
       expect(change.mock.lastCall?.[0]).toBe(0.05);
       expect(commit.mock.lastCall?.[0]).toBe(0.05);
       expect(new FormData(form).get('price')).toBe('0.05');
@@ -1666,12 +1675,14 @@ describe('<NumberField />', () => {
         display: { style: 'currency', currency: 'EUR', numberingSystem: 'arab' },
       },
     ];
+
     it.each(clipboardCases)(
       'pastes and submits $name with grouping disabled',
       async ({ locale, source, display, amount = 12345.67 }) => {
         const onValueChange = vi.fn();
         const onValueCommitted = vi.fn();
         const format = { ...display, useGrouping: false };
+
         const { user } = await render(
           <form aria-label="Amount">
             <NumberField
@@ -1683,10 +1694,12 @@ describe('<NumberField />', () => {
             />
           </form>,
         );
+
         const input = screen.getByRole('textbox');
         await user.click(input);
         pasteText(input, new Intl.NumberFormat(locale, source).format(amount));
         expect(onValueChange.mock.lastCall?.[0]).toBe(amount);
+
         await user.tab();
         expect(input).toHaveValue(new Intl.NumberFormat(locale, format).format(amount));
         expect(onValueCommitted.mock.lastCall?.[0]).toBe(amount);

@@ -481,11 +481,13 @@ describe('NumberField validate', () => {
           })!;
           return previousValue;
         });
+
         expect(values).toEqual([0.9500000000000001, 0.9500000000000002]);
       },
     );
 
     const multiply = (tick: number, cents: number) => tick * (cents / 100);
+
     it.each([
       { name: 'multiplying a price', balance: multiply, snapOnStep: true },
       { name: 'multiplying a price without snapping', balance: multiply, snapOnStep: false },
@@ -507,6 +509,7 @@ describe('NumberField validate', () => {
       },
     ])('steps from balances calculated by $name', ({ balance, snapOnStep }) => {
       const failures: string[] = [];
+
       for (const cents of [1, 3, 10, 15, 25]) {
         const step = cents / 100;
         for (let tick = -60; tick <= 60; tick += 1) {
@@ -529,11 +532,13 @@ describe('NumberField validate', () => {
           }
         }
       }
+
       expect(failures).toEqual([]);
     });
 
     it('steps from calculated balances on an offset price grid', () => {
       const failures: string[] = [];
+
       for (const minCents of [-1999, 5]) {
         const minValue = minCents / 100;
         for (let tick = 0; tick <= 60; tick += 1) {
@@ -557,6 +562,7 @@ describe('NumberField validate', () => {
           }
         }
       }
+
       expect(failures).toEqual([]);
     });
 
@@ -581,6 +587,7 @@ describe('NumberField validate', () => {
       'preserves a one-unit difference $name on a coarse grid',
       ({ previousValue, direction, small, expected }) => {
         const step = direction * 1e12;
+
         expect(
           toValidatedNumber(previousValue + step, {
             ...defaultOptions,
@@ -595,6 +602,7 @@ describe('NumberField validate', () => {
     it('keeps a large fractional operand when a coarse step nearly cancels it', () => {
       const previousValue = 100_000_000_000_000.02;
       const step = -100_000_000_000_000;
+
       expect(
         toValidatedNumber(previousValue + step, {
           ...defaultOptions,

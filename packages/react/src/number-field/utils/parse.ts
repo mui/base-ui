@@ -21,11 +21,13 @@ export function isNumeralChar(char: string) {
 }
 
 const SPACE_SEPARATOR_RE = /\p{Zs}/u;
+
 // Format/bidi control characters (e.g. the LRM/ALM marks RTL locales insert around exponent and
 // currency signs). `parseNumber` strips these, so input validation must treat them as ignorable
 // rather than rejecting the typed string. Non-global so it's safe for repeated `.test(char)`.
 export const FORMAT_CONTROL_DETECT_RE = /\p{Cf}/u;
 const FORMAT_CONTROL_GLOBAL_RE = /\p{Cf}/gu;
+
 export const ANY_MINUS_RE = /[-−－‒–—﹣]/gu;
 export const ANY_PLUS_RE = /[+＋﹢]/gu;
 export const ANY_MINUS_DETECT_RE = /[-−－‒–—﹣]/;
@@ -68,10 +70,12 @@ function getLocaleDetails(
       } else if (collectDigits && type === 'integer') {
         integer += value;
       }
+
       if (type !== 'compact') {
         keys += type === 'group' && /['’]/.test(value) ? "'’" : value;
       }
     }
+
     if (collectDigits) {
       digits.unshift(...Array.from(integer).reverse());
     }
@@ -79,6 +83,7 @@ function getLocaleDetails(
 
   FORMAT_SAMPLES.forEach((sample) => readParts(formatter, sample));
   const displayGroup = symbols.group;
+
   // Even an ungrouped integer display accepts a grouped fractional amount. Currency can
   // have its own separators; try its format first, then the configured and native digits.
   const digitSample = 9876543210.1;
@@ -103,10 +108,13 @@ function getLocaleDetails(
       true,
     );
   }
+
   readParts(getFormatter(locale, { useGrouping: true }), digitSample, true);
+
   if (SPACE_SEPARATOR_RE.test(keys)) {
     keys += ' ';
   }
+
   const unit = options?.style === 'unit' ? options.unit : undefined;
   if (options?.style === 'percent' || unit === 'percent') {
     keys += '%٪％﹪';
@@ -114,10 +122,12 @@ function getLocaleDetails(
   if (options?.style === 'percent' || unit === 'permille') {
     keys += '‰؉';
   }
+
   // A minus in an exponent or label makes all supported minus variants typeable.
   if (ANY_MINUS_DETECT_RE.test(keys)) {
     keys += MINUS_SIGNS;
   }
+
   return {
     ...symbols,
     decimal: symbols.decimal ?? '.',
@@ -144,6 +154,7 @@ export function getNumberLocaleDetails(
     details = getLocaleDetails(formatter, locale, options);
     localeDetails.set(formatter, details);
   }
+
   return details;
 }
 
@@ -193,6 +204,7 @@ export function parseNumber(
   const permille = PERMILLE_RE.test(input);
   let displayPunctuation = input !== labeledInput || percent || permille;
   input = input.replace(/[%٪％﹪‰؉]/g, '');
+
   // Numeral systems to ASCII digits
   const toAsciiDigits = (text: string, readInput = false) =>
     text.replace(/[\p{Nd}零〇一二三四五六七八九]/gu, (ch) => {
@@ -205,22 +217,27 @@ export function parseNumber(
         }
         return String(localeDigit % 10);
       }
+
       if (hanDigit !== -1) {
         return String(Math.max(hanDigit - 1, 0));
       }
+
       // ASCII, Arabic-Indic, Persian and fullwidth digit ranges all start on a multiple of 16.
       return isNumeralChar(ch) ? String(ch.charCodeAt(0) % 16) : ch;
     });
 
   input = toAsciiDigits(input, true);
+
   // The exponent separator can contain digits (`×۱۰^` in fa-IR), typed in either numeral system
   if (exponentSeparator) {
     input = input.replaceAll(toAsciiDigits(exponentSeparator), 'e');
   }
+
   // The opening parenthesis is enough while the user edits an accounting amount.
   if (options?.currencySign === 'accounting') {
     input = input.replace(/^\s*\(/, '-');
   }
+
   // Read signs after stripping labels. A trailing hyphen in a partial label (US-) or an
   // unfinished exponent (1.3e-) belongs to the text.
   let isNegative = false;
@@ -234,6 +251,7 @@ export function parseNumber(
   const labeledGroup = displayPunctuation && /^\s*[1-9]\d{0,2}(\D+)\d{3}(?!\d)/u.exec(input)?.[1];
   const textWithGroups = input;
   const lastDecimal = Math.max(...decimals.map((mark) => textWithGroups.lastIndexOf(mark)));
+
   for (const separator of groups) {
     const index = textWithGroups.indexOf(separator);
     const isDecimal =
@@ -245,6 +263,7 @@ export function parseNumber(
     if (isDecimal) {
       continue;
     }
+
     let groupPattern: string | RegExp = separator;
     if (SPACE_SEPARATOR_RE.test(separator)) {
       groupPattern = /\p{Zs}/gu;
@@ -253,6 +272,7 @@ export function parseNumber(
     }
     input = input.replaceAll(groupPattern, '');
   }
+
   for (const mark of decimals) {
     input = input.replaceAll(mark, '.');
   }

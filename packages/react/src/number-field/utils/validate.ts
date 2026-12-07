@@ -82,6 +82,7 @@ function stepOperand(value: number, step: number, places: number, snap = false) 
   if (getDecimalPrecision(value) <= places) {
     return value;
   }
+
   const tolerance = Math.abs(step) * STEP_EPSILON_FACTOR;
   if (snap) {
     // A price difference can lose several significant digits to cancellation. Recover the
@@ -89,6 +90,7 @@ function stepOperand(value: number, step: number, places: number, snap = false) 
     const rounded = shiftDecimal(Math.round(shiftDecimal(value, places)), -places);
     return cleanWithinTolerance(value, tolerance, rounded);
   }
+
   return cleanWithinTolerance(value, Math.min(Number.EPSILON * Math.abs(value), tolerance));
 }
 
@@ -106,11 +108,13 @@ function stepExactly(
   const gridPlaces = Math.max(stepPlaces, getDecimalPrecision(gridBase));
   const previous = stepOperand(previousValue, step, gridPlaces, base !== undefined && !nearest);
   const places = Math.max(getDecimalPrecision(previous), gridPlaces);
+
   const start = shiftDecimal(previous, places);
   const stride = shiftDecimal(step, places);
   const origin = shiftDecimal(gridBase, places);
   const delta = steps * stride;
   let result = start + delta;
+
   if (![start, stride, origin, delta, result].every(Number.isSafeInteger)) {
     return undefined;
   }
@@ -121,6 +125,7 @@ function stepExactly(
     const offset = modulo(result, size) - modulo(origin, size);
     result += snapDistance(offset, stride, nearest) - offset;
   }
+
   return Number.isSafeInteger(result) ? shiftDecimal(result, -places) : undefined;
 }
 
@@ -147,6 +152,7 @@ export function toValidatedNumber(
   const target = step !== undefined && steps !== undefined ? value + step * steps : value;
   const wholeMove = steps !== undefined && Number.isInteger(steps);
   const exactValue = step && wholeMove ? stepExactly(value, steps, step, base, small) : undefined;
+
   // Small (alt-key) steps snap to the nearest tick; regular steps snap in the step direction.
   let nextValue =
     exactValue ??
@@ -169,6 +175,7 @@ export function toValidatedNumber(
   }
 
   nextValue = removeFloatingPointErrors(nextValue, format);
+
   // Beyond the safe integer scale, snapping or cleanup can erase or reverse a whole step.
   // Keep the representable movement in that case. Explicit rounding and bounds still win.
   if (
@@ -178,5 +185,6 @@ export function toValidatedNumber(
   ) {
     nextValue = target;
   }
+
   return shouldClamp ? clamp(nextValue, minWithDefault, maxWithDefault) : nextValue;
 }

@@ -281,12 +281,11 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
 
       const details = getNumberLocaleDetails(locale, formatOptionsRef.current);
       const allowedKeys = details[keySet];
-
       let isAllowedNonNumericKey = event.key.length === 1 && allowedKeys.includes(event.key);
 
       const { decimal, currency, percentSign } = details;
-
       const { selectionStart, selectionEnd } = event.currentTarget;
+
       // A sign or formatting symbol can replace the existing one in the selection.
       const key = event.key;
       if (

@@ -650,6 +650,7 @@ describe('NumberField parse', () => {
       { style: 'unit', unit: 'day', unitDisplay: 'long' },
       { style: 'unit', unit: 'liter', unitDisplay: 'narrow' },
     ];
+
     // Grouping and compact thresholds, plural forms, and negatives
     const VALUES = [
       0, 1, 2, 5, 1.5, 21.7, 1234.5, 10001, 123456.7, 1234567.891, 0.05, -1, -21.7, -1234.5,
@@ -721,6 +722,7 @@ describe('NumberField parse', () => {
         localeMatcher: 'lookup',
       },
     );
+
     // Bound the cost of each test on engines with different locale inventories.
     const batches = Array.from({ length: Math.ceil(supportedLocales.length / 30) }, (_, index) => {
       const locales = supportedLocales.slice(index * 30, (index + 1) * 30);
@@ -731,6 +733,7 @@ describe('NumberField parse', () => {
       'reads plain and currency amounts in every supported locale ($name)',
       ({ locales }) => {
         const failures: string[] = [];
+
         for (const locale of locales) {
           for (const currency of ['EUR', 'USD']) {
             for (const options of [
@@ -754,6 +757,7 @@ describe('NumberField parse', () => {
                 useGrouping: true,
                 minimumFractionDigits: 0,
               });
+
               // Replace only the decimal mark, as when a user edits the number inside its label.
               const edited = monetary
                 .formatToParts(1.5)
@@ -765,6 +769,7 @@ describe('NumberField parse', () => {
                   `${locale} ${JSON.stringify(display)} ${edited}: ${parsedEdit} (expected 1.5)`,
                 );
               }
+
               // Replacing the numeric selection leaves the field's currency affixes in place.
               const template = monetary.formatToParts(1.5);
               for (const clipboard of clipboards) {
@@ -785,6 +790,7 @@ describe('NumberField parse', () => {
                   }
                 }
               }
+
               for (const clipboard of [...clipboards, monetary]) {
                 for (const value of [
                   12345.67,
@@ -805,6 +811,7 @@ describe('NumberField parse', () => {
             }
           }
         }
+
         expect(failures).toEqual([]);
       },
     );
@@ -815,6 +822,7 @@ describe('NumberField parse', () => {
       'reads grouped clipboard amounts across display formats ($name)',
       ({ locale }) => {
         const failures: string[] = [];
+
         for (const format of FORMATS) {
           // A spreadsheet can supply standard notation even when the field uses compact or
           // scientific notation. Use multiple groups so an alternate decimal is unambiguous.
@@ -825,6 +833,7 @@ describe('NumberField parse', () => {
           if (format.style === 'currency') {
             clipboards.push(new Intl.NumberFormat(locale, { useGrouping: true }));
           }
+
           for (const clipboard of clipboards) {
             const values =
               format.style === 'percent'
@@ -844,6 +853,7 @@ describe('NumberField parse', () => {
             }
           }
         }
+
         expect(failures).toEqual([]);
       },
     );

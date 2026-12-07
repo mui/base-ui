@@ -1529,6 +1529,7 @@ describe('<NumberField.Input />', () => {
     const formatter = new Intl.NumberFormat(locale, format);
     const onValueChange = vi.fn();
     const onValueCommitted = vi.fn();
+
     const { user } = await render(
       <form aria-label="Price">
         <NumberField.Root
@@ -1543,9 +1544,11 @@ describe('<NumberField.Input />', () => {
         </NumberField.Root>
       </form>,
     );
+
     const input = screen.getByRole<HTMLInputElement>('textbox');
     await user.click(input);
     expect(input).toHaveValue(formatter.format(startValue));
+
     const number = formatter
       .formatToParts(startValue)
       .filter(({ type }) => type === 'integer' || type === 'decimal' || type === 'fraction')
@@ -1553,15 +1556,18 @@ describe('<NumberField.Input />', () => {
       .join('');
     const start = input.value.indexOf(number);
     input.setSelectionRange(start, start + number.length);
+
     const text = paste ? new Intl.NumberFormat(locale).format(amount) : '1.5';
     if (paste) {
       pasteText(input, text);
     } else {
       await user.keyboard(text);
     }
+
     expect(input.value).toBe(formatter.format(startValue).replace(number, text));
     const expected = Math.sign(startValue) * amount;
     expect(onValueChange.mock.lastCall?.[0]).toBe(expected);
+
     await user.tab();
     expect(input).toHaveValue(formatter.format(expected));
     expect(onValueCommitted.mock.lastCall?.[0]).toBe(expected);
