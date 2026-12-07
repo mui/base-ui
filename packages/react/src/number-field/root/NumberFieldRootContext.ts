@@ -23,7 +23,7 @@ export interface NumberFieldRootContext {
   name: string | undefined;
   nameProp: string | undefined;
   inputMode: InputMode;
-  getAllowedNonNumericKeys: () => Set<string>;
+  allowNegative: boolean;
   min: number | undefined;
   max: number | undefined;
   setInputValue: React.Dispatch<React.SetStateAction<string>>;
