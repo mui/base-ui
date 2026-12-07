@@ -40,7 +40,7 @@ const MIN_VELOCITY_SAMPLE_DISTANCE = 1;
 const DEFAULT_IGNORE_SELECTOR = 'button,a,input,select,textarea,label,[role="button"]';
 const AXIS_LOCK_SLOP = 6;
 const AXIS_LOCK_BIAS = 2;
-const AXIS_SWIPE_IGNORE_SELECTORS: Record<ScrollAxis, string> = {
+export const AXIS_SWIPE_IGNORE_SELECTORS: Record<ScrollAxis, string> = {
   horizontal: `[${BASE_UI_SWIPE_IGNORE_ATTRIBUTE}="x"]`,
   vertical: `[${BASE_UI_SWIPE_IGNORE_ATTRIBUTE}="y"]`,
 };
@@ -61,8 +61,8 @@ interface TouchGesture {
   scrollTarget: HTMLElement | null;
   // `swipe` from the start when there is no cross-axis gesture target.
   axisOwner: TouchAxisOwner;
-  // `false` while the scroll container is away from the edge the swipe can take over from.
-  allowSwipe: boolean | null;
+  // Whether the swipe has taken over from the scroll container's edge.
+  allowSwipe: boolean;
 }
 
 export function getDisplacement(direction: SwipeDirection, deltaX: number, deltaY: number) {
@@ -536,9 +536,6 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
     const hasCrossAxisGestureTarget =
       findScrollableAncestor(eventTarget, pageRoot, crossScrollAxis) != null ||
       crossAxisIgnoreTarget != null;
-    const scrolledAwayFromSwipeEdges =
-      scrollTarget != null &&
-      !scrollEdgeDirections.some((direction) => isAtSwipeStartEdge(scrollTarget, direction));
 
     return {
       startX: position.x,
@@ -547,7 +544,7 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
       lastY: position.y,
       scrollTarget,
       axisOwner: hasCrossAxisGestureTarget ? 'pending' : 'swipe',
-      allowSwipe: scrolledAwayFromSwipeEdges ? false : null,
+      allowSwipe: false,
     };
   }
 
@@ -601,7 +598,7 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
       return 'none';
     }
 
-    return gesture.allowSwipe === true ? 'swipe' : 'native';
+    return gesture.allowSwipe ? 'swipe' : 'native';
   }
 
   const handleStart = useStableCallback((event: SwipeDismissStartEvent) => {
@@ -1179,7 +1176,7 @@ function canTouchGestureStartSwipe(gesture: TouchGesture | null): boolean {
   if (!gesture) {
     return true;
   }
-  return gesture.scrollTarget ? gesture.allowSwipe === true : gesture.axisOwner === 'swipe';
+  return gesture.scrollTarget ? gesture.allowSwipe : gesture.axisOwner === 'swipe';
 }
 
 /**
@@ -1198,10 +1195,6 @@ function attributeTouchAxis(
   // re-baselined), freezing the element and dropping `preventDefault()`.
   if (gesture.axisOwner !== 'pending') {
     return gesture.axisOwner;
-  }
-
-  if (gesture.allowSwipe === true) {
-    return 'swipe';
   }
 
   // Claiming a gesture the browser has already committed to a native scroll would drag the element

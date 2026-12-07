@@ -21,7 +21,11 @@ import {
 } from '../root/useDrawerSnapPoints';
 import type { ResolvedDrawerSnapPoint } from '../root/useDrawerSnapPoints';
 import { useDrawerProviderContext } from '../provider/DrawerProviderContext';
-import { getDisplacement, useSwipeDismiss } from '../../utils/useSwipeDismiss';
+import {
+  AXIS_SWIPE_IGNORE_SELECTORS,
+  getDisplacement,
+  useSwipeDismiss,
+} from '../../utils/useSwipeDismiss';
 import type { SwipeDirection, UseSwipeDismissProgressDetails } from '../../utils/useSwipeDismiss';
 import * as DrawerPopupCssVars from '../popup/DrawerPopupCssVars';
 import * as DrawerPopupDataAttributes from '../popup/DrawerPopupDataAttributes';
@@ -32,10 +36,7 @@ import { createChangeEventDetails } from '../../internals/createBaseUIEventDetai
 import { DrawerViewportContext } from './DrawerViewportContext';
 import { TransitionStatusDataAttributes } from '../../internals/stateAttributesMapping';
 import type { ScrollAxis } from '../../utils/scrollable';
-import {
-  BASE_UI_SWIPE_IGNORE_ATTRIBUTE,
-  BASE_UI_SWIPE_IGNORE_SELECTOR,
-} from '../../internals/constants';
+import { BASE_UI_SWIPE_IGNORE_SELECTOR } from '../../internals/constants';
 import { getElementAtPoint } from '../../utils/getElementAtPoint';
 import { isEventTargetWithin } from '../../utils/popups/element';
 import type { BaseUIComponentProps } from '../../internals/types';
@@ -55,10 +56,6 @@ const MIN_SWIPE_RELEASE_SCALAR = 0.1;
 const MAX_SWIPE_RELEASE_SCALAR = 1;
 // Pointer drags are ignored on any `data-base-ui-swipe-ignore` element and on `Drawer.Content`.
 const POINTER_SWIPE_IGNORE_SELECTOR = `${BASE_UI_SWIPE_IGNORE_SELECTOR},[${DRAWER_CONTENT_ATTRIBUTE}]`;
-const AXIS_SWIPE_IGNORE_SELECTORS: Record<ScrollAxis, string> = {
-  horizontal: `[${BASE_UI_SWIPE_IGNORE_ATTRIBUTE}="x"]`,
-  vertical: `[${BASE_UI_SWIPE_IGNORE_ATTRIBUTE}="y"]`,
-};
 
 /**
  * A positioning container for the drawer popup that can be made scrollable.
