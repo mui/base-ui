@@ -1,13 +1,9 @@
 'use client';
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
-import { addEventListener } from '@base-ui/utils/addEventListener';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
-import { ownerWindow } from '@base-ui/utils/owner';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useTimeout } from '@base-ui/utils/useTimeout';
-import { useAnimationFrame } from '@base-ui/utils/useAnimationFrame';
-import { useValueAsRef } from '@base-ui/utils/useValueAsRef';
 import { EMPTY_ARRAY } from '@base-ui/utils/empty';
 import { closest, contains } from '@base-ui/utils/shadowDom';
 import { safePolygon } from '../../utils/popups/interactions/safePolygon';
@@ -34,22 +30,14 @@ import { REASONS } from '../../internals/reasons';
 import { ownerVisuallyHidden, PATIENT_CLICK_THRESHOLD } from '../../internals/constants';
 import { FocusGuard } from '../../utils/popups/focus/FocusGuard';
 import { pressableTriggerOpenStateMapping } from '../../utils/popups/popupStateMapping';
-import { TransitionStatusDataAttributes } from '../../internals/stateAttributesMapping';
 import { CompositeItem } from '../../internals/composite/item/CompositeItem';
 import { useButton } from '../../internals/use-button';
-import { useAnimationsFinished } from '../../internals/useAnimationsFinished';
-import { getCssDimensions } from '../../utils/getCssDimensions';
 import type { NavigationMenuRoot } from '../root/NavigationMenuRoot';
 import { NAVIGATION_MENU_TRIGGER_IDENTIFIER } from '../utils/constants';
-import { setPopupSize, setPositionerSize, setSharedFixedSize } from '../utils/setSharedFixedSize';
 import { useFocusOutClose } from '../utils/useFocusOutClose';
 import { useNavigationMenuDismissContext } from '../list/NavigationMenuDismissContext';
-import * as NavigationMenuPopupCssVars from '../popup/NavigationMenuPopupCssVars';
-import * as NavigationMenuPositionerCssVars from '../positioner/NavigationMenuPositionerCssVars';
 import { mergeProps } from '../../merge-props';
 import { useDirection } from '../../internals/direction-context/DirectionContext';
-
-const DEFAULT_SIZE = { width: 0, height: 0 };
 
 /**
  * Opens the navigation menu popup when hovered or clicked, revealing the
@@ -81,15 +69,12 @@ export const NavigationMenuTrigger = React.forwardRef(function NavigationMenuTri
     setFloatingRootStore,
     popupElement,
     viewportElement,
-    transitionStatus,
     rootRef,
     beforeOutsideRef,
     afterOutsideRef,
     afterInsideRef,
     beforeInsideRef,
     prevTriggerElementRef,
-    popupAutoSizeResetRef,
-    currentContentRef,
     delay,
     closeDelay,
     orientation,
@@ -103,285 +88,24 @@ export const NavigationMenuTrigger = React.forwardRef(function NavigationMenuTri
   const direction = useDirection();
 
   const stickIfOpenTimeout = useTimeout();
-  const mutationFrame = useAnimationFrame();
-  const resizeFrame = useAnimationFrame();
-  const sizeFrame = useAnimationFrame();
 
   const [triggerElement, setTriggerElement] = React.useState<HTMLElement | null>(null);
   const [stickIfOpen, setStickIfOpen] = React.useState(true);
   const [pointerType, setPointerType] = React.useState<'mouse' | 'touch' | 'pen' | ''>('');
 
   const triggerElementRef = React.useRef<HTMLElement | null>(null);
-  const prevSizeRef = React.useRef(DEFAULT_SIZE);
-  const skipAutoSizeSyncRef = React.useRef(false);
 
   const isActiveItem = open && value === itemValue;
-  const isActiveItemRef = useValueAsRef(isActiveItem);
   const interactionsEnabled = (positionerElement != null || value == null) && !disabled;
   const hoverPopupElement = positionerElement || viewportElement;
   const hoverInteractionsEnabled = (hoverPopupElement != null || value == null) && !disabled;
 
-  const runOnceAnimationsFinish = useAnimationsFinished(popupElement);
-
-  const cancelAutoSizeReset = useStableCallback((force = false) => {
-    if (!force && popupAutoSizeResetRef.current.owner !== itemValue) {
-      return;
-    }
-
-    popupAutoSizeResetRef.current.abortController?.abort();
-    popupAutoSizeResetRef.current.abortController = null;
-    popupAutoSizeResetRef.current.owner = null;
-  });
-
-  useIsoLayoutEffect(() => {
-    if (!isActiveItem) {
-      mutationFrame.cancel();
-      sizeFrame.cancel();
-      cancelAutoSizeReset();
-    }
-  }, [isActiveItem, mutationFrame, sizeFrame, cancelAutoSizeReset]);
-
-  function setAutoSizes(element: HTMLElement) {
-    element.style.setProperty(NavigationMenuPopupCssVars.popupWidth, 'auto');
-    element.style.setProperty(NavigationMenuPopupCssVars.popupHeight, 'auto');
-  }
-
-  function measureWithoutFixedSizes(popup: HTMLElement, positioner: HTMLElement) {
-    popup.style.removeProperty(NavigationMenuPopupCssVars.popupWidth);
-    popup.style.removeProperty(NavigationMenuPopupCssVars.popupHeight);
-    positioner.style.removeProperty(NavigationMenuPositionerCssVars.positionerWidth);
-    positioner.style.removeProperty(NavigationMenuPositionerCssVars.positionerHeight);
-    return getCssDimensions(popup);
-  }
-
-  function scheduleAutoSizeReset(popup: HTMLElement) {
-    cancelAutoSizeReset(true);
-
-    const abortController = new AbortController();
-    popupAutoSizeResetRef.current.abortController = abortController;
-    popupAutoSizeResetRef.current.owner = itemValue;
-
-    runOnceAnimationsFinish(() => {
-      popupAutoSizeResetRef.current.abortController = null;
-      popupAutoSizeResetRef.current.owner = null;
-      setAutoSizes(popup);
-    }, abortController.signal);
-  }
-
-  const handleValueChange = useStableCallback(
-    (popup: HTMLElement, positioner: HTMLElement, currentWidth: number, currentHeight: number) => {
-      cancelAutoSizeReset(true);
-
-      const { width, height } = measureWithoutFixedSizes(popup, positioner);
-      const measuredWidth = width || prevSizeRef.current.width;
-      const measuredHeight = height || prevSizeRef.current.height;
-
-      if (currentHeight === 0 || currentWidth === 0) {
-        currentWidth = measuredWidth;
-        currentHeight = measuredHeight;
-      }
-
-      setPopupSize(popup, currentWidth, currentHeight);
-      setPositionerSize(positioner, measuredWidth, measuredHeight);
-
-      sizeFrame.request(() => {
-        if (!isActiveItemRef.current) {
-          return;
-        }
-
-        setPopupSize(popup, measuredWidth, measuredHeight);
-        scheduleAutoSizeReset(popup);
-      });
-    },
-  );
-
-  const handleInterruptedMutationResize = useStableCallback(
-    (popup: HTMLElement, positioner: HTMLElement, currentWidth: number, currentHeight: number) => {
-      sizeFrame.cancel();
-      mutationFrame.cancel();
-      cancelAutoSizeReset(true);
-
-      if (currentWidth === 0 || currentHeight === 0) {
-        return;
-      }
-
-      setSharedFixedSize(popup, positioner, currentWidth, currentHeight);
-
-      mutationFrame.request(() => {
-        mutationFrame.request(() => {
-          const { width, height } = measureWithoutFixedSizes(popup, positioner);
-          const measuredWidth = width || currentWidth;
-          const measuredHeight = height || currentHeight;
-
-          setSharedFixedSize(popup, positioner, currentWidth, currentHeight);
-
-          sizeFrame.request(() => {
-            if (!isActiveItemRef.current) {
-              return;
-            }
-
-            setSharedFixedSize(popup, positioner, measuredWidth, measuredHeight);
-            scheduleAutoSizeReset(popup);
-          });
-        });
-      });
-    },
-  );
-
-  const syncCurrentSize = useStableCallback((popup: HTMLElement, positioner: HTMLElement) => {
-    sizeFrame.cancel();
-    cancelAutoSizeReset(true);
-
-    const { width, height } = measureWithoutFixedSizes(popup, positioner);
-
-    if (width === 0 || height === 0) {
-      return;
-    }
-
-    prevSizeRef.current = { width, height };
-    setAutoSizes(popup);
-    setPositionerSize(positioner, width, height);
-  });
-
   React.useEffect(() => {
     if (!open) {
       stickIfOpenTimeout.clear();
-      mutationFrame.cancel();
-      sizeFrame.cancel();
-      cancelAutoSizeReset(true);
-      skipAutoSizeSyncRef.current = false;
       setPointerType('');
     }
-  }, [stickIfOpenTimeout, open, mutationFrame, sizeFrame, cancelAutoSizeReset]);
-
-  React.useEffect(() => {
-    if (!mounted) {
-      prevSizeRef.current = DEFAULT_SIZE;
-    }
-  }, [mounted]);
-
-  useIsoLayoutEffect(() => {
-    if (!popupElement || typeof ResizeObserver !== 'function') {
-      return undefined;
-    }
-
-    const resizeObserver = new ResizeObserver(() => {
-      prevSizeRef.current = {
-        width: popupElement.offsetWidth,
-        height: popupElement.offsetHeight,
-      };
-    });
-
-    resizeObserver.observe(popupElement);
-
-    return () => {
-      resizeObserver.disconnect();
-    };
-  }, [popupElement]);
-
-  React.useEffect(() => {
-    if (!open || !isActiveItem || !popupElement || !positionerElement) {
-      return undefined;
-    }
-
-    const unsubscribe = addEventListener(ownerWindow(positionerElement), 'resize', () => {
-      resizeFrame.request(() => syncCurrentSize(popupElement, positionerElement));
-    });
-
-    return () => {
-      resizeFrame.cancel();
-      unsubscribe();
-    };
-  }, [open, isActiveItem, popupElement, positionerElement, resizeFrame, syncCurrentSize]);
-
-  React.useEffect(() => {
-    const observedElement = currentContentRef.current;
-
-    if (
-      !observedElement ||
-      !popupElement ||
-      !positionerElement ||
-      !isActiveItem ||
-      typeof MutationObserver !== 'function'
-    ) {
-      return undefined;
-    }
-
-    const mutationObserver = new MutationObserver(() => {
-      if (
-        transitionStatus === 'starting' ||
-        popupElement.hasAttribute(TransitionStatusDataAttributes.startingStyle)
-      ) {
-        syncCurrentSize(popupElement, positionerElement);
-        return;
-      }
-
-      const prevSize = prevSizeRef.current;
-      const popupWidth = popupElement.style.getPropertyValue(NavigationMenuPopupCssVars.popupWidth);
-      const popupHeight = popupElement.style.getPropertyValue(
-        NavigationMenuPopupCssVars.popupHeight,
-      );
-
-      const isResizing =
-        popupWidth !== '' && popupWidth !== 'auto' && popupHeight !== '' && popupHeight !== 'auto';
-
-      if (isResizing) {
-        handleInterruptedMutationResize(
-          popupElement,
-          positionerElement,
-          popupElement.offsetWidth || prevSize.width,
-          popupElement.offsetHeight || prevSize.height,
-        );
-      } else {
-        handleValueChange(popupElement, positionerElement, prevSize.width, prevSize.height);
-      }
-    });
-
-    mutationObserver.observe(observedElement, {
-      childList: true,
-      subtree: true,
-      characterData: true,
-      // `keepMounted` submenu switches update dimensions by toggling hidden
-      // content rather than inserting or removing content nodes.
-      attributes: true,
-      attributeFilter: ['hidden'],
-    });
-
-    return () => {
-      mutationObserver.disconnect();
-    };
-  }, [
-    currentContentRef,
-    popupElement,
-    positionerElement,
-    isActiveItem,
-    transitionStatus,
-    handleInterruptedMutationResize,
-    handleValueChange,
-    syncCurrentSize,
-  ]);
-
-  useIsoLayoutEffect(() => {
-    if (!isActiveItemRef.current || !open || !popupElement || !positionerElement) {
-      return;
-    }
-
-    if (skipAutoSizeSyncRef.current) {
-      skipAutoSizeSyncRef.current = false;
-      return;
-    }
-
-    const { width, height } = getCssDimensions(popupElement);
-    handleValueChange(popupElement, positionerElement, width, height);
-  }, [
-    currentContentRef,
-    handleValueChange,
-    isActiveItemRef,
-    open,
-    popupElement,
-    positionerElement,
-    transitionStatus,
-  ]);
+  }, [stickIfOpenTimeout, open]);
 
   function handleOpenChange(
     nextOpen: boolean,
@@ -501,7 +225,11 @@ export const NavigationMenuTrigger = React.forwardRef(function NavigationMenuTri
     triggerElement,
   ]);
 
-  function handleActivation(event: React.MouseEvent | React.KeyboardEvent) {
+  function handleOpenEvent(event: React.MouseEvent | React.KeyboardEvent) {
+    if (disabled) {
+      return;
+    }
+
     ReactDOM.flushSync(() => {
       const currentTarget = event.currentTarget as HTMLElement;
       const prevTriggerRect = prevTriggerElementRef.current?.getBoundingClientRect();
@@ -563,29 +291,6 @@ export const NavigationMenuTrigger = React.forwardRef(function NavigationMenuTri
       }
     });
   }
-
-  const handleOpenEvent = useStableCallback((event: React.MouseEvent | React.KeyboardEvent) => {
-    if (disabled) {
-      return;
-    }
-
-    if (!popupElement || !positionerElement) {
-      handleActivation(event);
-      return;
-    }
-
-    const { width, height } = getCssDimensions(popupElement);
-    const shouldSkipAutoSizeSync =
-      value != null && value !== itemValue && (event.type === 'click' || pointerType !== 'touch');
-
-    handleActivation(event);
-
-    if (shouldSkipAutoSizeSync) {
-      skipAutoSizeSyncRef.current = true;
-    }
-
-    handleValueChange(popupElement, positionerElement, width, height);
-  });
 
   const state: NavigationMenuTriggerState = { open: isActiveItem, disabled };
 

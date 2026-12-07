@@ -10,6 +10,7 @@ import { useDirection } from '../../internals/direction-context/DirectionContext
 import { popupTransitionStateMapping } from '../../utils/popups/popupStateMapping';
 import type { Align, Side } from '../../internals/useAnchorPositioning';
 import { getDisabledMountTransitionStyles } from '../../internals/getDisabledMountTransitionStyles';
+import { useNavigationMenuPopupSize } from './useNavigationMenuPopupSize';
 
 /**
  * A container for the navigation menu contents.
@@ -28,6 +29,8 @@ export const NavigationMenuPopup = React.forwardRef(function NavigationMenuPopup
   const direction = useDirection();
 
   const id = useBaseUiId(idProp);
+
+  useNavigationMenuPopupSize();
 
   const state: NavigationMenuPopupState = {
     open,
