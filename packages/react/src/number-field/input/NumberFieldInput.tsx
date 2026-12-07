@@ -281,18 +281,31 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
 
       const details = getNumberLocaleDetails(locale, formatOptionsRef.current);
       const allowedKeys = details[keySet];
-      let isAllowedNonNumericKey = event.key.length === 1 && allowedKeys.includes(event.key);
-
+      const key = event.key;
       const { decimal, currency, percentSign } = details;
       const { selectionStart, selectionEnd } = event.currentTarget;
 
+      // A mantissa and its exponent may each have one sign (`-1e-7`). Limit the sign check to
+      // the part being edited without treating unit/currency labels as exponents.
+      const exponentIndex = inputValue.search(/(?<=\p{N})[eE](?=[-−－‒–—﹣+＋﹢\p{N}]*$)/u);
+      const inExponent =
+        exponentIndex !== -1 && selectionStart != null && selectionStart > exponentIndex;
+      const signStart = inExponent ? exponentIndex + 1 : 0;
+      const signEnd = !inExponent && exponentIndex !== -1 ? exponentIndex : inputValue.length;
+
+      let isAllowedNonNumericKey =
+        key.length === 1 && (allowedKeys.includes(key) || (inExponent && SIGN_RE.test(key)));
+
       // A sign or formatting symbol can replace the existing one in the selection.
-      const key = event.key;
       if (
         isAllowedNonNumericKey &&
         (SIGN_RE.test(key) || [decimal, currency, percentSign].includes(key))
       ) {
-        const index = SIGN_RE.test(key) ? inputValue.search(SIGN_RE) : inputValue.indexOf(key);
+        let index = inputValue.indexOf(key);
+        if (SIGN_RE.test(key)) {
+          const partIndex = inputValue.slice(signStart, signEnd).search(SIGN_RE);
+          index = partIndex < 0 ? -1 : signStart + partIndex;
+        }
         isAllowedNonNumericKey =
           index < 0 ||
           (selectionStart != null &&
