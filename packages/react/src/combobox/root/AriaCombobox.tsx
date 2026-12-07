@@ -1128,66 +1128,34 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
         pendingQueryHighlightRef.current = null;
         if (listIsNavigable) {
           const clearedBySelection = pendingHighlight.selection;
-          if (
-            autoHighlightMode === 'always' &&
-            !clearedBySelection &&
-            store.state.selectionMode === 'none'
-          ) {
-            // There is no selection to restore in Autocomplete. Keep the first-item reset
-            // synchronous so list navigation sees it before a directly rendered list closes.
+
+          // Return the highlight to the selected item, the same anchor the popup uses when it
+          // first opens. The list settles the items the clear re-mounts in the same commit (see
+          // `ComboboxList`), so the rendered values here are the ones the clear produced.
+          // Read the selection committed with the clear, not `store.state`, which syncs a
+          // selection-driven change later in the same commit.
+          const hasSelection =
+            multiple && Array.isArray(selectedValue)
+              ? selectedValue.length > 0
+              : selectionMode !== 'none' && selectedValue != null;
+
+          if (hasSelection) {
+            // A selection-driven clear keeps the just-selected item highlighted; otherwise
+            // return to the open anchor. A selection that is no longer in the list drops the
+            // highlight rather than leaving it on whichever item now occupies that index.
+            // `findItemIndex` resolves to -1 when no value was toggled.
+            const toggledIndex = findItemIndex(
+              candidateItems,
+              pendingHighlight.toggledValue,
+              isItemEqualToValue,
+            );
+            const selectedRenderedIndex = findRenderedSelectionIndex(candidateItems);
+            store.set('activeIndex', toggledIndex !== -1 ? toggledIndex : selectedRenderedIndex);
+          } else if (clearedBySelection) {
+            store.set('activeIndex', null);
+          } else if (autoHighlightMode === 'always') {
             store.set('activeIndex', 0);
           }
-
-          // Items re-mounted by the clear publish their composite indices in a follow-up
-          // commit, so the item registries are mid-update here. Defer past React's cascade.
-          queueMicrotask(() => {
-            if (
-              (!store.select('open') && (!store.state.inline || resolvedPopupRef.current)) ||
-              (inputRef.current && inputRef.current.value.trim() !== '')
-            ) {
-              return;
-            }
-
-            // Return the highlight to the selected item, the same anchor the popup uses
-            // when it first opens. Read the selection through the store so consumers can
-            // pass an inline `isItemEqualToValue` or a fresh `selectedValue` array without
-            // re-running this effect on every render.
-            const currentSelectedValue = store.state.selectedValue;
-            const isMultiple = store.state.selectionMode === 'multiple';
-            const hasSelection =
-              isMultiple && Array.isArray(currentSelectedValue)
-                ? currentSelectedValue.length > 0
-                : store.state.selectionMode !== 'none' && currentSelectedValue != null;
-
-            if (hasSelection) {
-              const registry = hasItemData ? flatFilteredValues : valuesRef.current;
-              // A selection-driven clear keeps the just-selected item highlighted;
-              // otherwise return to the open anchor. A selection that is no longer in
-              // the list drops the highlight rather than leaving it on whichever item
-              // now occupies that index.
-              // `findItemIndex` resolves to -1 when no value was toggled.
-              const toggledIndex = findItemIndex(
-                registry,
-                pendingHighlight.toggledValue,
-                store.state.isItemEqualToValue,
-              );
-              store.set(
-                'activeIndex',
-                toggledIndex !== -1
-                  ? toggledIndex
-                  : findSelectionIndex(
-                      registry,
-                      currentSelectedValue,
-                      store.state.isItemEqualToValue,
-                      isMultiple,
-                    ),
-              );
-            } else if (clearedBySelection) {
-              store.set('activeIndex', null);
-            } else if (autoHighlightMode === 'always') {
-              store.set('activeIndex', 0);
-            }
-          });
         }
       }
     }

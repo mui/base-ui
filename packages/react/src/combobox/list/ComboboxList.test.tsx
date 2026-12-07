@@ -1,8 +1,9 @@
 import { expect, vi, describe, it } from 'vitest';
+import * as React from 'react';
 import { Combobox } from '@base-ui/react/combobox';
 import { Autocomplete } from '@base-ui/react/autocomplete';
 import { createRenderer, describeConformance } from '#test-utils';
-import { act, screen } from '@mui/internal-test-utils';
+import { act, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
 
 describe('<Combobox.List />', () => {
   const { render } = createRenderer();
@@ -188,4 +189,77 @@ describe('<Combobox.List />', () => {
       expect(onValueChange).not.toHaveBeenCalled();
     },
   );
+
+  describe('settling with the query', () => {
+    it.each([
+      { name: 'single, stale list without the selection', multiple: false, query: 'co' },
+      { name: 'single, stale list with the selection', multiple: false, query: 'd' },
+      { name: 'multiple, stale list without the selection', multiple: true, query: 'co' },
+      { name: 'multiple, stale list with the selection', multiple: true, query: 'd' },
+    ])(
+      'restores the selected item when a memoized child renders the items ($name)',
+      async ({ multiple, query }) => {
+        const fruits = ['apple', 'banana', 'cherry', 'coconut', 'date'];
+        const onItemHighlighted = vi.fn();
+        const QueryContext = React.createContext('');
+
+        const Results = React.memo(function Results() {
+          const currentQuery = React.useContext(QueryContext);
+          return fruits
+            .filter((fruit) => fruit.includes(currentQuery))
+            .map((fruit) => (
+              <Combobox.Item key={fruit} value={fruit}>
+                {fruit}
+              </Combobox.Item>
+            ));
+        });
+
+        const list = (
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.Input data-testid="input" />
+                <Combobox.List>
+                  <Results />
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        );
+
+        function MemoizedResultsCombobox() {
+          const [inputValue, setInputValue] = React.useState('');
+          return (
+            <QueryContext.Provider value={inputValue}>
+              <Combobox.Root
+                multiple={multiple}
+                defaultValue={multiple ? ['date'] : 'date'}
+                inputValue={inputValue}
+                onInputValueChange={setInputValue}
+                onItemHighlighted={onItemHighlighted}
+              >
+                <Combobox.Trigger data-testid="trigger" />
+                {list}
+              </Combobox.Root>
+            </QueryContext.Provider>
+          );
+        }
+
+        const { user } = await render(<MemoizedResultsCombobox />);
+        await user.click(screen.getByTestId('trigger'));
+        await waitFor(() => expect(screen.getByRole('listbox')).not.toBe(null));
+        const input = screen.getByTestId('input');
+        await user.type(input, query);
+        expect(screen.queryByRole('option', { name: 'apple' })).toBe(null);
+        onItemHighlighted.mockClear();
+
+        await user.clear(input);
+        await flushMicrotasks();
+
+        expect(
+          onItemHighlighted.mock.calls.map(([value, details]) => [value, details.index]),
+        ).toEqual([['date', 4]]);
+      },
+    );
+  });
 });

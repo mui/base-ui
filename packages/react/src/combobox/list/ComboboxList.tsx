@@ -4,6 +4,7 @@ import type { BaseUIComponentProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
 import {
   useComboboxDerivedItemsContext,
+  useComboboxInputValueContext,
   useComboboxRootContext,
 } from '../root/ComboboxRootContext';
 import { useComboboxPositionerContext } from '../positioner/ComboboxPositionerContext';
@@ -27,6 +28,10 @@ export const ComboboxList = React.forwardRef(function ComboboxList(
   const store = useComboboxRootContext();
   const hasPositionerContext = Boolean(useComboboxPositionerContext(true));
   const { filteredItems, hasItems } = useComboboxDerivedItemsContext();
+  // The composite list settles its items when this component commits. Re-rendering with each
+  // query settles the items a query change re-mounts in that same commit, even when they render
+  // in a memoized child, so the root reads the values the query produced instead of stale ones.
+  useComboboxInputValueContext();
 
   const selectionMode = store.useState('selectionMode');
   const grid = store.useState('grid');
