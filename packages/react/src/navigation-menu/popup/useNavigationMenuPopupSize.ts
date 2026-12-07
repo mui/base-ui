@@ -3,7 +3,6 @@ import * as React from 'react';
 import { addEventListener } from '@base-ui/utils/addEventListener';
 import { ownerWindow } from '@base-ui/utils/owner';
 import { useAnimationFrame } from '@base-ui/utils/useAnimationFrame';
-import type { AnimationFrame } from '@base-ui/utils/useAnimationFrame';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useAnimationsFinished } from '../../internals/useAnimationsFinished';
@@ -70,10 +69,9 @@ export function useNavigationMenuPopupSize(
   const [popupElement, setPopupElement] = React.useState<HTMLElement | null>(null);
   const [positionerElement, setPositionerElement] = React.useState<HTMLElement | null>(null);
 
-  // Typed read-only so the hook only drives the frames through `request()`/`cancel()`.
-  const sizeFrame: Readonly<AnimationFrame> = useAnimationFrame();
-  const mutationFrame: Readonly<AnimationFrame> = useAnimationFrame();
-  const resizeFrame: Readonly<AnimationFrame> = useAnimationFrame();
+  const sizeFrame = useAnimationFrame();
+  const mutationFrame = useAnimationFrame();
+  const resizeFrame = useAnimationFrame();
   const runOnceAnimationsFinish = useAnimationsFinished(popupElement);
 
   // Last rendered popup size, kept by the ResizeObserver. Content has already
