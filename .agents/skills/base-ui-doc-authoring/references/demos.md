@@ -1,6 +1,6 @@
 # Demos and snippets
 
-"What a demo shows" applies to every demo on a page you rework: a reader copies a wrong pattern whether it's new or old. "Code style" and "Styling" apply to the demo code you write or change. Don't rewrite existing demos only to match them.
+These rules apply to the demos and demo code you write or change. Don't rewrite existing demos only to match them.
 
 ## What a demo shows
 
@@ -18,7 +18,7 @@
   - Use the dedicated Base UI part (`Autocomplete.InputGroup`, `Select.Label`) rather than a plain element.
   - Style highlighted items with `[data-highlighted]`, not `:focus`.
   - Only style data attributes the part renders. Don't invent `data-*` attributes that look like Base UI's.
-- **No hint text inside the demo.** Text that tells the reader what to try or talks about the docs ("Click again to…", "so we can verify…") goes in a sentence above it. A label that makes an otherwise invisible control findable is part of the UI, so it stays. When reworking, leave placeholder content that only describes the component alone, and don't invent a new scenario to replace it.
+- **No hint text inside the demo.** Text that tells the reader what to try or talks about the docs ("Click again to…", "so we can verify…") goes in a sentence above it. A label that makes an otherwise invisible control findable is part of the UI, so it stays.
 - **No extra UI to explain the demo.** Prefer a keyboard shortcut or a smaller scenario over buttons that exist only for the demo.
 - **Edge cases, stress tests and combinations go in experiments**, at the same level of polish, not on the page.
 

@@ -16,6 +16,7 @@ This repository contains the source code and documentation for Base UI: a headl
 - Claude Code discovers the same shared skill through `.claude/skills/base-ui-review/SKILL.md`, which delegates to the `.agents` copy.
 - The review skill is opt-in: only run it when the user explicitly asks for it by name (`/base-ui-review`). Do not trigger it from a generic review request or after finishing a change.
 - The shared `base-ui-doc-authoring` skill lives in `.agents/skills/base-ui-doc-authoring/SKILL.md`, linked for Claude Code at `.claude/skills/base-ui-doc-authoring`. Always use it when you write or edit a docs page, a docs demo, or public JSDoc that ends up in the API reference. `/base-ui-review` also checks docs changes against it.
+- The `base-ui-doc-rework` skill lives in `.agents/skills/base-ui-doc-rework/SKILL.md`, linked for Claude Code at `.claude/skills/base-ui-doc-rework`. It reworks a whole existing page on top of `base-ui-doc-authoring`. It's opt-in: only run it when the user asks for it by name (`/base-ui-doc-rework`). When asked to rework or clean up a page without it, ask the user to run it.
 
 ## Code guidelines
 

@@ -201,10 +201,11 @@ subagent gets this instruction in its prompt. Flag:
   keys are written, MDX the markdown export rejects, JSDoc shapes and tags, CSS
   Modules and Tailwind demo parity.
 
-Review the diff in the skill's mode. A PR that adds a feature or fixes something
-specific is in "add content" mode unless it says it reworks the page: flag only
-the text, demos and JSDoc it adds or changes, and don't ask it to restructure
-the page or fix untouched text. Skip its "Not settled yet" topics. Quote the
+When the PR description says it reworks a page, also read
+`.agents/skills/base-ui-doc-rework/SKILL.md` and review the whole page against
+both skills. Otherwise the docs ship with a change: flag only the text, demos
+and JSDoc the diff adds or changes, and don't ask it to restructure the page or
+fix untouched text. Skip the "Not settled yet" topics. Quote the
 line, name the rule, and give the replacement wording or the cut. Documented
 internals and misleading prose are 🟠 medium, MDX the export rejects is 🔴 high
 (it breaks `docs:build`), and the rest is 🟡 low.
