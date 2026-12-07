@@ -229,7 +229,6 @@ export const ListboxList = React.forwardRef(function ListboxList(
         count: store.getCount(),
         multiple,
         mac: platform.os.mac,
-        isHidden: (index) => store.isItemHidden(index),
       });
       if (command && !prevented) {
         runKeyCommand(command, event);

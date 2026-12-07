@@ -22,7 +22,7 @@ import { isMacToggleKey } from '../utils/listKeyCommand';
 import { useListboxRootContext } from '../root/ListboxRootContext';
 import { ListboxItemContext } from './ListboxItemContext';
 
-const PROP_NAMES = ['value', 'disabled', 'label', 'hidden'] as const;
+const PROP_NAMES = ['value', 'disabled', 'label'] as const;
 
 /**
  * An individual option in the listbox.
@@ -56,12 +56,10 @@ export const ListboxItem = React.memo(
     // Registered along with the item's position, so that the list reads the value, label and
     // disabled state of every rendered item at the moment their positions change.
     const ownDisabled = disabledProp ?? false;
-    const hidden = Boolean(elementProps.hidden);
     const metadata = useRefWithInit(() => ({
       value: itemValue,
       disabled: ownDisabled,
       label,
-      hidden,
     })).current;
 
     const listItem = useCompositeListItem({
@@ -108,12 +106,12 @@ export const ListboxItem = React.memo(
 
     const itemRef = React.useRef<HTMLDivElement | null>(null);
     useIsoLayoutEffect(() => {
-      const props = { value: itemValue, disabled: ownDisabled, label, hidden };
+      const props = { value: itemValue, disabled: ownDisabled, label };
       const changed = PROP_NAMES.some((name) => !Object.is(metadata[name], props[name]));
       Object.assign(metadata, props);
 
       // The list records the items and places the tab stop when they register. Afterward, the tab
-      // stop moves when an item's `value`, `disabled` or `hidden` prop changes.
+      // stop moves when an item's `value` or `disabled` prop changes.
       if (!hasRegistered || !changed) {
         return;
       }
@@ -121,8 +119,8 @@ export const ListboxItem = React.memo(
       if (!items) {
         store.rendered.set(index, props);
       }
-      store.itemChanged(index);
-    }, [hasRegistered, index, itemValue, ownDisabled, label, hidden, items, metadata, store]);
+      store.itemChanged();
+    }, [hasRegistered, index, itemValue, ownDisabled, label, items, metadata, store]);
 
     // In a virtualized list, the list tracks whether the item holding the tab stop is rendered,
     // and takes its place in the tab order while it isn't.

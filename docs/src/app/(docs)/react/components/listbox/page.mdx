@@ -17,6 +17,7 @@ import { DemoListboxHero } from './demos/hero';
 - **Prefer Select for forms**: Listbox doesn't submit its value with a form or integrate with Field. Use [Select](/react/components/select) for selection in forms.
 - **Provide an accessible name**: Prefer `<Listbox.Label>`, or provide an `aria-label` on `<Listbox.List>` when no visible label is rendered. See [Labeling a listbox](#labeling-a-listbox).
 - **Avoid interactive content in items**: Assistive technology reads an item's content as plain text, so buttons, links, and inputs inside `<Listbox.Item>` aren't accessible.
+- **Remove filtered items instead of hiding them**: Hidden items aren't supported. Keyboard navigation and selection don't skip an item hidden with CSS or the `hidden` attribute, so filter a list by not rendering the items that don't match.
 
 ## Anatomy
 

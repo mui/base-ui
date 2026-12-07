@@ -18,8 +18,6 @@ export interface ListKeyContext {
   multiple: boolean | 'opt-in';
   /** Whether the platform is macOS, which reserves Ctrl+Arrow and Cmd+Arrow. */
   mac: boolean;
-  /** Whether the item at a position is rendered but hidden. Focus skips such items. */
-  isHidden?: ((index: number) => boolean) | undefined;
 }
 
 export type ListKeyCommand =
@@ -91,16 +89,16 @@ export function resolveListKeyCommand(
     const fromIndex = currentIndex ?? 0;
     let index: number;
     if (step !== 0) {
-      index = findItem(fromIndex + step, step, context);
+      index = Math.min(Math.max(fromIndex + step, 0), count - 1);
     } else if (key.key === 'Home') {
-      index = findItem(0, 1, context);
+      index = 0;
     } else if (key.key === 'End') {
-      index = findItem(count - 1, -1, context);
+      index = count - 1;
     } else {
       return null;
     }
 
-    if (index === -1 || index === fromIndex) {
+    if (index === fromIndex) {
       return { type: 'none' };
     }
     return { type: 'move', index, focusOnly: false };
@@ -118,24 +116,24 @@ export function resolveListKeyCommand(
   // Ctrl+Arrow and uses Cmd+Arrow to jump to the ends, so Option+Arrow does it there.
   const moveWithoutSelecting = mac ? altKey && !ctrlOrMeta : ctrlOrMeta && !altKey;
   if (optIn && moveWithoutSelecting && !shiftKey && step !== 0 && currentIndex != null) {
-    const index = findItem(currentIndex + step, step, context);
-    return index !== -1 ? { type: 'move', index, focusOnly: true } : { type: 'none' };
+    const index = currentIndex + step;
+    return isInList(index, count) ? { type: 'move', index, focusOnly: true } : { type: 'none' };
   }
 
   if (shiftArrow) {
-    const index = currentIndex != null ? findItem(currentIndex + step, step, context) : -1;
-    return index !== -1 ? { type: 'extend', index } : { type: 'none' };
+    const index = (currentIndex ?? -1) + step;
+    return currentIndex != null && isInList(index, count)
+      ? { type: 'extend', index }
+      : { type: 'none' };
   }
 
   if (ctrlOrMeta && shiftKey && !altKey && (key.key === 'Home' || key.key === 'End')) {
-    const focusIndex =
-      key.key === 'Home' ? findItem(0, 1, context) : findItem(count - 1, -1, context);
-    if (currentIndex == null || focusIndex === -1) {
+    if (currentIndex == null) {
       return { type: 'none' };
     }
     return key.key === 'Home'
-      ? { type: 'selectRange', from: 0, to: currentIndex, focusIndex }
-      : { type: 'selectRange', from: currentIndex, to: count - 1, focusIndex };
+      ? { type: 'selectRange', from: 0, to: currentIndex, focusIndex: 0 }
+      : { type: 'selectRange', from: currentIndex, to: count - 1, focusIndex: count - 1 };
   }
 
   // The APG makes deselecting a fully selected list optional. On a layout without Latin letters,
@@ -163,16 +161,6 @@ function getArrowStep(key: string, context: ListKeyContext): -1 | 0 | 1 {
   return key === backwardKey ? -1 : 0;
 }
 
-/**
- * The position of the first item that focus can move to, looking from `start` in the direction of
- * `step`, or `-1` when there's none.
- */
-function findItem(start: number, step: -1 | 1, context: ListKeyContext): number {
-  const { count, isHidden } = context;
-  for (let index = start; index >= 0 && index < count; index += step) {
-    if (!isHidden?.(index)) {
-      return index;
-    }
-  }
-  return -1;
+function isInList(index: number, count: number) {
+  return index >= 0 && index < count;
 }

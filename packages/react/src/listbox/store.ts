@@ -1,10 +1,8 @@
 import type * as React from 'react';
 import { ReactStore, createSelector } from '@base-ui/utils/store';
-import { ownerWindow } from '@base-ui/utils/owner';
 import type { ListboxRoot } from './root/ListboxRoot';
 import type { ListboxItems } from './items/createItems';
 import { createChangeEventDetails } from '../internals/createBaseUIEventDetails';
-import { isElementVisible } from '../internals/composite/listIndex';
 import { ListFocus } from './utils/listFocus';
 import { ListSelection } from './utils/listSelection';
 import { RenderedItems } from './utils/renderedItems';
@@ -178,14 +176,9 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
     let tabStopIndex = -1;
     if (items) {
       tabStopIndex = this.getFirstSelectedIndex(items, value);
-      if (tabStopIndex !== -1 && this.isItemHidden(tabStopIndex)) {
-        tabStopIndex = this.findFirstSelectedIndex(items, value, true);
-      }
     } else if (value.length > 0) {
       const selectedValues = getSelectedValueSet(value);
-      tabStopIndex = this.rendered.findIndex(
-        (itemValue, index) => selectedValues.has(itemValue) && !this.isItemHidden(index),
-      );
+      tabStopIndex = this.rendered.findIndex((itemValue) => selectedValues.has(itemValue));
     }
     if (tabStopIndex !== -1) {
       return tabStopIndex;
@@ -193,7 +186,7 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
     const count = this.getCount();
     for (let index = 0; index < count; index += 1) {
       // A position without an item isn't one that can hold the tab stop.
-      if (this.hasItemAt(index) && !this.data.isDisabled(index) && !this.isItemHidden(index)) {
+      if (this.hasItemAt(index) && !this.data.isDisabled(index)) {
         return index;
       }
     }
@@ -212,55 +205,23 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
     if (cached?.items === items && cached.value === value) {
       return cached.index;
     }
-    const index = this.findFirstSelectedIndex(items, value, false);
+    let index = -1;
+    for (const selectedValue of value) {
+      const selectedIndex = items.indexOf(selectedValue);
+      if (selectedIndex !== -1 && (index === -1 || selectedIndex < index)) {
+        index = selectedIndex;
+      }
+    }
     this.firstSelected = { items, value, index };
     return index;
   }
 
-  private findFirstSelectedIndex(items: ListboxItems, value: any[], skipHidden: boolean): number {
-    let firstIndex = -1;
-    for (const selectedValue of value) {
-      const index = items.indexOf(selectedValue);
-      if (
-        index !== -1 &&
-        (firstIndex === -1 || index < firstIndex) &&
-        !(skipHidden && this.isItemHidden(index))
-      ) {
-        firstIndex = index;
-      }
-    }
-    return firstIndex;
-  }
-
   /**
-   * Whether a mounted item is hidden from keyboard navigation. An unmounted virtual item
-   * remains a navigation target so it can render when focus moves to it.
-   */
-  isItemHidden(index: number): boolean {
-    const element = this.context.elementsRef.current[index];
-    if (!element) {
-      return false;
-    }
-
-    const styles = ownerWindow(element).getComputedStyle(element);
-    if (isElementVisible(element, styles)) {
-      return false;
-    }
-
-    // A hidden list keeps its tab stop for when it is shown. An item with its own
-    // display: none still cannot take focus once the list is visible.
-    return styles.display === 'none' || isElementVisible(this.state.listElement);
-  }
-
-  /**
-   * A rendered item's value, disabled state, label or `hidden` prop changed. The tab stop goes
+   * A rendered item's value, disabled state or label changed. The tab stop goes
    * back to the item that should hold it, unless an item has focus, and the highlighted item is
    * reported when it has another value now.
    */
-  itemChanged(index: number) {
-    if (this.state.itemFocused && this.state.activeIndex === index && this.isItemHidden(index)) {
-      this.unhighlightItem();
-    }
+  itemChanged() {
     if (!this.state.itemFocused) {
       this.setActiveIndex(this.getTabStopIndex());
     }
@@ -413,7 +374,6 @@ function createSelectionItems(store: ListboxStore): SelectionItems {
     getValue: (index) => store.getValueAt(index),
     indexOfValue: (value) => store.indexOfValue(value),
     isDisabled: (index) => store.isItemDisabled(index),
-    isHidden: (index) => store.isItemHidden(index),
     get keepsDisabled() {
       return store.state.multiple !== false;
     },
