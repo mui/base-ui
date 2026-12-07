@@ -246,6 +246,12 @@ export function parseNumber(
     return '';
   });
 
+  // A space-grouped paste can also use a foreign decimal mark (French 1 234,56 in a US field).
+  // Translate that mark before the locale's group removal can discard it.
+  input = input
+    .replace(/(\d\p{Zs}+\d+)[.,](?=\d+(?![\d.,]))/u, `$1${decimal}`)
+    .replace(/(?<=\d)\p{Zs}+(?=\d)/gu, '');
+
   // Use the last decimal when the clipboard and the field have different punctuation.
   // With a retained label, the display's first group may be incomplete after deletion.
   // An ungrouped display still recognizes a complete group, e.g. 12.345 € in de-DE.
@@ -277,9 +283,6 @@ export function parseNumber(
     }
     input = input.replaceAll(groupPattern, '');
   }
-  // Read a space left between digits as grouping even where the locale doesn't group with spaces
-  // (`1 234,56` in de), as `parseFloat` would otherwise stop at it and keep only the leading digits.
-  input = input.replace(/(?<=\d)\p{Zs}+(?=\d)/gu, '');
 
   for (const mark of decimals) {
     input = input.replaceAll(mark, '.');
