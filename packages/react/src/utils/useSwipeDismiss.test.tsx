@@ -1402,7 +1402,7 @@ describe('useSwipeDismiss', () => {
 
   it('allows onRelease to override dismissal', async () => {
     const onDismiss = vi.fn();
-    const onRelease = vi.fn(() => false);
+    const onRelease = vi.fn((): false => false);
 
     function SwipeBoxReleaseOverride() {
       const ref = React.useRef<HTMLDivElement>(null);
@@ -1478,6 +1478,71 @@ describe('useSwipeDismiss', () => {
 
     expect(onRelease).toHaveBeenCalled();
     expect(onDismiss).not.toHaveBeenCalled();
+  });
+
+  it('dismisses in the direction onRelease returns when the gesture has no attributed direction', async () => {
+    const onDismiss = vi.fn();
+    const onRelease = vi.fn((): 'down' => 'down');
+
+    function SwipeBoxReleaseDirection() {
+      const ref = React.useRef<HTMLDivElement>(null);
+      const swipe = useSwipeDismiss({
+        enabled: true,
+        directions: ['up', 'down'],
+        elementRef: ref,
+        movementCssVars: { x: '--x', y: '--y' },
+        onDismiss,
+        onRelease,
+      });
+
+      return (
+        <div
+          data-testid="release"
+          ref={ref}
+          style={swipe.getDragStyles()}
+          {...swipe.pointerProps}
+        />
+      );
+    }
+
+    await render(<SwipeBoxReleaseDirection />);
+    const element = screen.getByTestId('release');
+
+    fireEvent.pointerDown(element, {
+      button: 0,
+      buttons: 1,
+      pointerId: 1,
+      clientX: 0,
+      clientY: 0,
+      bubbles: true,
+      pointerType: 'mouse',
+    });
+    fireEvent.pointerMove(element, {
+      pointerId: 1,
+      buttons: 1,
+      clientX: 0,
+      clientY: 0,
+      bubbles: true,
+    });
+    // Mostly horizontal, so neither `up` nor `down` is attributed.
+    fireEvent.pointerMove(element, {
+      pointerId: 1,
+      buttons: 1,
+      clientX: 60,
+      clientY: 5,
+      bubbles: true,
+    });
+    fireEvent.pointerUp(element, {
+      pointerId: 1,
+      clientX: 60,
+      clientY: 5,
+      bubbles: true,
+    });
+
+    expect(onRelease).toHaveBeenCalledTimes(1);
+    expect(onRelease.mock.calls[0]).toEqual([expect.objectContaining({ direction: undefined })]);
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+    expect(onDismiss).toHaveBeenCalledWith(expect.anything(), { direction: 'down' });
   });
 
   it('provides swipe velocity on release', async () => {

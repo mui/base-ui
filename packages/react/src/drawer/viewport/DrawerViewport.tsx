@@ -431,18 +431,16 @@ export const DrawerViewport = React.forwardRef(function DrawerViewport(
           return false;
         }
 
-        if (getDisplacement(direction, velocityX, velocityY) >= FAST_SWIPE_VELOCITY) {
-          startSwipeRelease(direction);
-          return true;
+        const shouldClose =
+          getDisplacement(direction, velocityX, velocityY) >= FAST_SWIPE_VELOCITY ||
+          directionalDelta > getBaseSwipeThreshold(popupElement, direction);
+        if (!shouldClose) {
+          clearSwipeRelease();
+          return false;
         }
 
-        const shouldClose = directionalDelta > getBaseSwipeThreshold(popupElement, direction);
-        if (shouldClose) {
-          startSwipeRelease(direction);
-        } else {
-          clearSwipeRelease();
-        }
-        return shouldClose;
+        startSwipeRelease(direction);
+        return direction;
       }
 
       if (swipeDirection !== 'down' && swipeDirection !== 'up') {
@@ -488,7 +486,7 @@ export const DrawerViewport = React.forwardRef(function DrawerViewport(
         : clamp(dragTargetOffset + velocityOffset, 0, popupHeight);
       const snapPointEventDetails = createChangeEventDetails(REASONS.swipe, event);
 
-      const settleInPlace = () => {
+      const settleInPlace = (): false => {
         // Reset nested swipe state now: the hook's trailing progress update is deduped
         // when the drag never produced dismissal progress, so it may not fire.
         applySwipeProgress(0, true);
@@ -496,15 +494,14 @@ export const DrawerViewport = React.forwardRef(function DrawerViewport(
         return false;
       };
 
-      const settleOnSnapPoint = (snapPoint: ResolvedDrawerSnapPoint) => {
+      const settleOnSnapPoint = (snapPoint: ResolvedDrawerSnapPoint): false => {
         setActiveSnapPoint(snapPoint.value, snapPointEventDetails);
         return settleInPlace();
       };
 
       const closeFromSnapPoints = (fallbackSnapPoint: ResolvedDrawerSnapPoint) => {
         // An unattributed gesture (e.g. a mostly horizontal flick) may settle on a snap
-        // point but must not dismiss: `useSwipeDismiss` drops a directionless dismissal,
-        // stranding the popup visually closed while `open` stays `true`.
+        // point but never dismisses the drawer.
         if (!direction) {
           return settleOnSnapPoint(fallbackSnapPoint);
         }
@@ -515,7 +512,7 @@ export const DrawerViewport = React.forwardRef(function DrawerViewport(
         }
         pendingSwipeCloseSnapPointRef.current = activeSnapPoint;
         startSwipeRelease(swipeDirection);
-        return true;
+        return swipeDirection;
       };
 
       if (snapToSequentialPoints) {

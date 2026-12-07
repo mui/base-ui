@@ -826,20 +826,14 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
       releaseVelocityX,
       releaseVelocityY,
     });
-    const hasReleaseDecision = typeof releaseDecision === 'boolean';
-
-    let shouldClose = false;
     let dismissDirection: SwipeDirection | undefined;
-
-    if (hasReleaseDecision) {
-      shouldClose = releaseDecision;
-      dismissDirection = intendedSwipeDirectionRef.current ?? primaryDirection;
+    if (releaseDecision !== undefined) {
+      dismissDirection = releaseDecision === false ? undefined : releaseDecision;
     } else if (!cancelledSwipeRef.current) {
       dismissDirection = getDismissDirection(directions, deltaX, deltaY, swipeThresholdRef.current);
-      shouldClose = dismissDirection !== undefined;
     }
 
-    if (shouldClose && dismissDirection) {
+    if (dismissDirection) {
       setCurrentSwipeDirection(dismissDirection);
       setDragDismissed(true);
       syncDragStyles(false);
@@ -1113,8 +1107,9 @@ export interface UseSwipeDismissOptions {
    */
   onSwipingChange?: ((swiping: boolean) => void) | undefined;
   /**
-   * Called when the swipe interaction ends. Returning `true` or `false`
-   * overrides the default dismissal behavior.
+   * Called when the swipe interaction ends. Returning a direction dismisses in that direction and
+   * `false` settles the element back; both override the default dismissal behavior. Returning
+   * `undefined` dismisses when the swipe passes `swipeThreshold`.
    */
   onRelease?:
     | ((details: {
@@ -1126,7 +1121,7 @@ export interface UseSwipeDismissOptions {
         velocityY: number;
         releaseVelocityX: number;
         releaseVelocityY: number;
-      }) => boolean | void)
+      }) => SwipeDirection | false | undefined)
     | undefined;
   onDismiss?:
     | ((event: PointerEvent | TouchEvent, details: { direction: SwipeDirection }) => void)
