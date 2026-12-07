@@ -10,46 +10,6 @@ function hasSameValues(a: readonly string[], b: readonly string[]) {
   return a === b || (a.length === b.length && a.every((v) => b.includes(v)));
 }
 
-// The last change, unless `value` was set from outside since: it is neither what the handler
-// stored for that change nor its proposal, which may still land.
-function getLastChange(lastChange: LastChange | null, value: string[]) {
-  return lastChange?.stored &&
-    (hasSameValues(value, lastChange.stored) || hasSameValues(value, lastChange.proposed))
-    ? lastChange
-    : null;
-}
-
-/**
- * The value a parent click leads to. Disabled children keep their state, and the enabled ones
- * cycle from the last proposal: all on -> all off -> mixed selection -> all on.
- */
-function getNextParentValue(
-  allValues: readonly string[],
-  value: readonly string[],
-  proposed: readonly string[],
-  mixed: string[],
-  disabledStates: Map<string, boolean>,
-) {
-  const proposedSet = new Set(proposed);
-  const mixedSet = new Set(mixed);
-  const isProposed = (v: string) => proposedSet.has(v);
-  const isMixed = (v: string) => mixedSet.has(v);
-  const enabled = allValues.filter((v) => !disabledStates.get(v));
-
-  let isNextChecked = (_: string) => true;
-  if (enabled.every(isProposed)) {
-    isNextChecked = () => false;
-  } else if (!enabled.some(isProposed) && enabled.some(isMixed)) {
-    isNextChecked = isMixed;
-  }
-
-  const next = allValues.filter((v) =>
-    disabledStates.get(v) ? value.includes(v) : isNextChecked(v),
-  );
-  // The mixed selection keeps its own order, which a form may compare with the initial value.
-  return next.length === mixed.length && next.every(isMixed) ? mixed : next;
-}
-
 export function useCheckboxGroupParent(
   params: UseCheckboxGroupParentParameters,
 ): UseCheckboxGroupParentReturnValue {
@@ -129,8 +89,14 @@ export function useCheckboxGroupParent(
       onCheckedChange(_, eventDetails) {
         // Restart the cycle from a value set from outside, or from a partial selection only the
         // parent's `indeterminate` prop knows about, as with a nested group.
-        const lastChange =
-          indeterminateProp && !indeterminate ? null : getLastChange(lastChangeRef.current, value);
+        let lastChange = lastChangeRef.current;
+        if (
+          (indeterminateProp && !indeterminate) ||
+          !lastChange?.stored ||
+          (!hasSameValues(value, lastChange.stored) && !hasSameValues(value, lastChange.proposed))
+        ) {
+          lastChange = null;
+        }
         const mixed = lastChange?.mixed ?? value;
         // Retry a parent change if the handler kept the same selection, even in a new array.
         const proposed =
@@ -138,12 +104,25 @@ export function useCheckboxGroupParent(
             ? lastChange.proposed
             : value;
 
-        changeValue(
-          getNextParentValue(allValues, value, proposed, mixed, disabledStatesRef.current),
-          mixed,
-          eventDetails,
-          value,
+        // Disabled children keep their current state while enabled children cycle through all,
+        // none, and the remembered mixed selection.
+        const disabledStates = disabledStatesRef.current;
+        const proposedSet = new Set(proposed);
+        const mixedSet = new Set(mixed);
+        const isProposed = (v: string) => proposedSet.has(v);
+        const isMixed = (v: string) => mixedSet.has(v);
+        const enabled = allValues.filter((v) => !disabledStates.get(v));
+
+        const allChecked = enabled.every(isProposed);
+        const restoreMixed = !allChecked && !enabled.some(isProposed) && enabled.some(isMixed);
+
+        const next = allValues.filter((v) =>
+          disabledStates.get(v) ? value.includes(v) : !allChecked && (!restoreMixed || isMixed(v)),
         );
+        // The mixed selection keeps its own order, which a form may compare with the initial value.
+        const nextValue = next.length === mixed.length && next.every(isMixed) ? mixed : next;
+
+        changeValue(nextValue, mixed, eventDetails, value);
       },
     }),
     [allValues, changeValue, checked, childIdsState, indeterminate, value],
