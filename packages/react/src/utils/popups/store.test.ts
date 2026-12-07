@@ -334,6 +334,31 @@ describe('BasePopupStore', () => {
       expect(store.state.open).toBe(true);
       expect(store.state.extra).toBe(1);
     });
+
+    it.each([
+      { name: 'when open had a pending request', open: true },
+      { name: 'when the popup opened through the prop alone', open: false },
+    ])('emits openPropClose when the prop changes to false $name', ({ open }) => {
+      const onOpenPropClose = vi.fn();
+      const store = new TestPopupStore(() => {}, { open, openProp: true });
+      store.context.events.on('openPropClose', onOpenPropClose);
+
+      store.applyOpenProp(false);
+
+      expect(onOpenPropClose).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not emit openPropClose on mount or when the prop changes to true or undefined', () => {
+      const onOpenPropClose = vi.fn();
+      const store = new TestPopupStore(() => {}, { openProp: false });
+      store.context.events.on('openPropClose', onOpenPropClose);
+
+      store.applyOpenProp(false);
+      store.applyOpenProp(true);
+      store.applyOpenProp(undefined);
+
+      expect(onOpenPropClose).not.toHaveBeenCalled();
+    });
   });
 
   describe('setOpen', () => {

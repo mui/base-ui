@@ -395,6 +395,220 @@ describe('<Popover.Root />', () => {
     });
 
     describe('controlled open', () => {
+      describe('with a closeDelay', () => {
+        clock.withFakeTimers();
+
+        it.each([
+          {
+            name: 'opened by hover',
+            open: async (trigger: HTMLElement) => {
+              enterWithMouse(trigger);
+              clock.tick(100);
+              await flushMicrotasks();
+            },
+          },
+          {
+            name: 'opened through the `open` prop',
+            open: async (trigger: HTMLElement, setOpen: (nextOpen: boolean) => void) => {
+              await act(async () => setOpen(true));
+              await flushMicrotasks();
+              enterWithMouse(trigger);
+            },
+          },
+        ])(
+          'does not close a reopened popover $name from a hover close delay started before `open` was set to false',
+          async ({ open: openPopover }) => {
+            const handleChange = vi.fn();
+            let setOpen: (nextOpen: boolean) => void = () => {};
+
+            function App() {
+              const [open, setOpenState] = React.useState(false);
+              setOpen = setOpenState;
+              return (
+                <TestPopover
+                  rootProps={{
+                    open,
+                    onOpenChange: (nextOpen, details) => {
+                      handleChange(nextOpen, details.reason);
+                      setOpenState(nextOpen);
+                    },
+                  }}
+                  triggerProps={{ openOnHover: true, delay: 100, closeDelay: 500 }}
+                  // Unmounting the popup would dispose of the pending close timer with it.
+                  portalProps={{ keepMounted: true }}
+                />
+              );
+            }
+
+            await render(<App />);
+            const trigger = screen.getByRole('button', { name: 'Toggle' });
+            const popup = screen.getByRole('dialog', { hidden: true });
+
+            await openPopover(trigger, setOpen);
+            expect(popup).toHaveAttribute('data-open');
+
+            // Leaving an open popover starts its close delay.
+            fireEvent.mouseLeave(trigger);
+            await act(async () => setOpen(false));
+            await flushMicrotasks();
+            expect(popup).toHaveAttribute('data-closed');
+
+            await act(async () => setOpen(true));
+            await flushMicrotasks();
+            expect(popup).toHaveAttribute('data-open');
+            const callsBeforeExpiry = handleChange.mock.calls.length;
+
+            clock.tick(500);
+            await flushMicrotasks();
+
+            expect(popup).toHaveAttribute('data-open');
+            expect(handleChange.mock.calls.slice(callsBeforeExpiry)).toEqual([]);
+          },
+        );
+
+        it('does not start a hover close delay when leaving a retained popup after `open` was set to false', async () => {
+          const handleChange = vi.fn();
+          let setOpen: (nextOpen: boolean) => void = () => {};
+
+          function App() {
+            const [open, setOpenState] = React.useState(false);
+            setOpen = setOpenState;
+            return (
+              <TestPopover
+                rootProps={{
+                  open,
+                  onOpenChange: (nextOpen, details) => {
+                    handleChange(nextOpen, details.reason);
+                    setOpenState(nextOpen);
+                  },
+                }}
+                triggerProps={{ openOnHover: true, delay: 100, closeDelay: 500 }}
+                portalProps={{ keepMounted: true }}
+              />
+            );
+          }
+
+          await render(<App />);
+          const trigger = screen.getByRole('button', { name: 'Toggle' });
+          const popup = screen.getByRole('dialog', { hidden: true });
+
+          enterWithMouse(trigger);
+          clock.tick(100);
+          await flushMicrotasks();
+          expect(popup).toHaveAttribute('data-open');
+
+          const positioner = popup.parentElement!;
+          fireEvent.mouseEnter(positioner);
+
+          await act(async () => setOpen(false));
+          await flushMicrotasks();
+          expect(popup).toHaveAttribute('data-closed');
+
+          // Leaving the still-mounted positioner after a controlled close must not schedule a close.
+          fireEvent.mouseLeave(positioner);
+          await act(async () => setOpen(true));
+          await flushMicrotasks();
+          expect(popup).toHaveAttribute('data-open');
+          const callsBeforeExpiry = handleChange.mock.calls.length;
+
+          clock.tick(500);
+          await flushMicrotasks();
+
+          expect(popup).toHaveAttribute('data-open');
+          expect(handleChange.mock.calls.slice(callsBeforeExpiry)).toEqual([]);
+        });
+
+        it.skipIf(isJSDOM).each([
+          {
+            name: 'opened by click',
+            open: async (trigger: HTMLElement) => {
+              fireEvent.click(trigger);
+              await flushMicrotasks();
+            },
+          },
+          {
+            name: 'opened by hover',
+            open: async (trigger: HTMLElement) => {
+              enterWithMouse(trigger);
+              clock.tick(100);
+              await flushMicrotasks();
+            },
+          },
+        ])(
+          'does not schedule a hover close when leaving the trigger during an exit animation ($name)',
+          async ({ open: openPopover }) => {
+            globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
+
+            const style = `
+              @keyframes popover-exit-leave-trigger {
+                from { opacity: 1; }
+                to { opacity: 0.01; }
+              }
+              .popover-exit-leave-trigger[data-ending-style] {
+                animation: popover-exit-leave-trigger 10000ms linear forwards;
+              }
+            `;
+
+            const handleChange = vi.fn();
+            let setOpen: (nextOpen: boolean) => void = () => {};
+
+            function App() {
+              const [open, setOpenState] = React.useState(false);
+              setOpen = setOpenState;
+              return (
+                <div style={{ paddingTop: 100 }}>
+                  <style>{style}</style>
+                  <TestPopover
+                    rootProps={{
+                      open,
+                      onOpenChange: (nextOpen, details) => {
+                        handleChange(nextOpen, details.reason);
+                        setOpenState(nextOpen);
+                      },
+                    }}
+                    triggerProps={{ openOnHover: true, delay: 100, closeDelay: 500 }}
+                    positionerProps={{ side: 'bottom' }}
+                    popupProps={{ className: 'popover-exit-leave-trigger' }}
+                  />
+                </div>
+              );
+            }
+
+            await render(<App />);
+            const trigger = screen.getByRole('button', { name: 'Toggle' });
+
+            await openPopover(trigger);
+            const popup = screen.getByRole('dialog');
+            expect(popup).toHaveAttribute('data-open');
+
+            await act(async () => setOpen(false));
+            await flushMicrotasks();
+            expect(popup).toHaveAttribute('data-ending-style');
+
+            // Move the pointer off the trigger, away from the popup below, while it animates out.
+            const triggerRect = trigger.getBoundingClientRect();
+            const triggerX = triggerRect.left + triggerRect.width / 2;
+            const triggerY = triggerRect.top + triggerRect.height / 2;
+            fireEvent.mouseLeave(trigger, { clientX: triggerX, clientY: triggerY });
+            fireEvent.mouseMove(document.body, {
+              clientX: triggerX,
+              clientY: Math.max(0, triggerRect.top - 50),
+            });
+
+            await act(async () => setOpen(true));
+            await flushMicrotasks();
+            expect(popup).toHaveAttribute('data-open');
+            const callsBeforeExpiry = handleChange.mock.calls.length;
+
+            clock.tick(500);
+            await flushMicrotasks();
+
+            expect(popup).toHaveAttribute('data-open');
+            expect(handleChange.mock.calls.slice(callsBeforeExpiry)).toEqual([]);
+          },
+        );
+      });
+
       it('should call onChange when the open state changes', async () => {
         const handleChange = vi.fn();
 

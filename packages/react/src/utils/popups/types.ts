@@ -48,6 +48,11 @@ export interface PopupEventMap {
    * pending hover open is cancelled.
    */
   droppedClose: undefined;
+  /**
+   * A controlled close through the `open` prop, emitted by the popup store so in-flight hover
+   * timers and the safe polygon are cancelled even when `dispatchOpenChange` did not run.
+   */
+  openPropClose: undefined;
 }
 
 export type PopupEvents = EventEmitter<PopupEventMap>;
