@@ -5244,6 +5244,68 @@ describe('<Select.Root />', () => {
       expect(trigger).toHaveTextContent('c');
     });
 
+    it('keeps the value when item values are recreated without isItemEqualToValue', async () => {
+      if (reactMajor <= 18) {
+        ignoreActWarnings();
+      }
+
+      const onValueChange = vi.fn();
+      const createUsers = () => [{ name: 'alice' }, { name: 'bob' }];
+
+      function Test() {
+        const [users, setUsers] = React.useState(createUsers);
+        const [value, setValue] = React.useState<{ name: string } | null>(users[1]);
+
+        return (
+          <div>
+            <Select.Root
+              value={value}
+              onValueChange={(next) => {
+                setValue(next);
+                onValueChange(next);
+              }}
+              itemToStringLabel={(user: { name: string }) => user.name}
+            >
+              <Select.Trigger data-testid="trigger">
+                <Select.Value />
+              </Select.Trigger>
+              <Select.Portal>
+                <Select.Positioner>
+                  <Select.Popup>
+                    {users.map((user) => (
+                      <Select.Item key={user.name} value={user}>
+                        {user.name}
+                      </Select.Item>
+                    ))}
+                  </Select.Popup>
+                </Select.Positioner>
+              </Select.Portal>
+            </Select.Root>
+            <button data-testid="refetch" onClick={() => setUsers(createUsers())}>
+              Refetch
+            </button>
+          </div>
+        );
+      }
+
+      const { user } = await render(<Test />);
+
+      const trigger = screen.getByTestId('trigger');
+
+      await user.click(trigger);
+      await waitFor(() => {
+        expect(screen.getByRole('listbox')).toBeVisible();
+      });
+      expect(trigger).toHaveTextContent('bob');
+
+      fireEvent.click(screen.getByTestId('refetch'));
+      await flushMicrotasks();
+
+      // The same options came back as new objects; none of them was removed.
+      expect(onValueChange).not.toHaveBeenCalled();
+      expect(trigger).toHaveTextContent('bob');
+    });
+
     it('resets to default when the selected item is removed from the list', async () => {
       if (reactMajor <= 18) {
         ignoreActWarnings();

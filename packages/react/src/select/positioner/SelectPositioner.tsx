@@ -146,10 +146,19 @@ export const SelectPositioner = React.forwardRef(function SelectPositioner(
 
   const { valuesRef, itemTextRefsRef } = store.context;
   const setItemValues = store.useStateSetter('itemValues');
+  const itemElementsRef = React.useRef<Element[]>(EMPTY_ARRAY);
 
   const onMapChange = useStableCallback(
     (map: ReadonlyMap<Element, CompositeMetadata<SelectItemMetadata>>) => {
       const previousValues = store.state.itemValues;
+      const previousElements = itemElementsRef.current;
+      const elements = [...map.keys()];
+      itemElementsRef.current = elements;
+      // The list also republishes when only an item's value changes, such as a value object
+      // recreated on every render. Removal and layout depend on the item elements alone.
+      const elementsChanged =
+        previousElements.length !== elements.length ||
+        elements.some((element, index) => element !== previousElements[index]);
       // Select items are indexed automatically, so the map holds them in list order.
       const publishedItems = [...map.values()];
       const itemValues = publishedItems.map((item) => item.value);
@@ -189,7 +198,7 @@ export const SelectPositioner = React.forwardRef(function SelectPositioner(
 
       // Removing the selected items resets the value. The first publish of a mount only
       // reports the items that are there.
-      const itemsRemoved = itemsChanged && previousValues.length !== 0;
+      const itemsRemoved = elementsChanged && previousElements.length !== 0;
       if (itemsRemoved) {
         const eventDetails = createChangeEventDetails(REASONS.none);
         const hasItem = (itemValue: any) =>
@@ -212,7 +221,7 @@ export const SelectPositioner = React.forwardRef(function SelectPositioner(
         }
       }
 
-      if (open && alignItemWithTriggerActive) {
+      if (elementsChanged && open && alignItemWithTriggerActive) {
         store.update({
           scrollUpArrowVisible: false,
           scrollDownArrowVisible: false,
@@ -231,6 +240,7 @@ export const SelectPositioner = React.forwardRef(function SelectPositioner(
     () => () => {
       valuesRef.current = EMPTY_ARRAY;
       itemTextRefsRef.current = EMPTY_ARRAY;
+      itemElementsRef.current = EMPTY_ARRAY;
       setItemValues(EMPTY_ARRAY);
     },
     [valuesRef, itemTextRefsRef, setItemValues],
