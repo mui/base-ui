@@ -27,7 +27,7 @@ import {
 } from '../composite';
 import type { ModifierKey } from '../composite';
 import { isElementVisible } from '../listIndex';
-import { ACTIVE_COMPOSITE_ITEM } from '../constants';
+import { ACTIVE_COMPOSITE_ITEM, COMPOSITE_ROOT_ATTRIBUTE } from '../constants';
 import type { CompositeMetadata } from '../list/CompositeList';
 import type { HTMLProps } from '../../types';
 import type { CompositeGridNavigator } from './gridNavigation';
@@ -350,7 +350,8 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
     return !contains(rootRef.current, event.target as Element);
   }
 
-  const props: HTMLProps = {
+  const props: HTMLProps & Record<typeof COMPOSITE_ROOT_ATTRIBUTE, string> = {
+    [COMPOSITE_ROOT_ATTRIBUTE]: '',
     ref: mergedRef,
     onFocus(event) {
       if (isFromOutsideRoot(event)) {
