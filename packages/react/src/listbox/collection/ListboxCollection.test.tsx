@@ -10,9 +10,11 @@ describe('<Listbox.Collection />', () => {
     { label: 'Fruits', items: ['Apple', 'Banana'] },
     { label: 'Vegetables', items: ['Carrot'] },
   ];
-  const groupedItems = Listbox.createItems(groups, {
-    getValue: (item) => item,
-    getLabel: (item) => item,
+  type Group = (typeof groups)[number];
+  const groupedItems = Listbox.createItems<Group | string, string>(groups, {
+    getValue: (node) => (typeof node === 'string' ? node : null),
+    getLabel: (node) => (typeof node === 'string' ? node : node.label),
+    getChildren: (node) => (typeof node === 'string' ? null : node.items),
   });
 
   it('renders the root items next to other content', async () => {

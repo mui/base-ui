@@ -39,7 +39,6 @@ export type {
 export type {
   CreateListboxItemsOptions,
   ListboxItemCollection,
-  ListboxItemGroup,
   ListboxPrimitiveValue,
 } from './items/createItems';
 

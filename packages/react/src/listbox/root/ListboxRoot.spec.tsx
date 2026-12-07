@@ -145,18 +145,46 @@ fruits.get(1);
 // @ts-expect-error -- groups go through `Listbox.createItems()`
 <Listbox.Root items={[{ label: 'Fruits', items: ['a', 'b'] }]} />;
 
-// `createItems` takes groups, and its accessors receive the items.
-const groupedFruits = Listbox.createItems(
-  [{ label: 'Fruits', items: [{ id: 'a', name: 'Apple' }] }],
-  {
-    getValue: (fruit) => {
-      expectType<{ id: string; name: string }, typeof fruit>(fruit);
-      return fruit.id;
-    },
-    getLabel: (fruit) => fruit.name,
+// `createItems` takes groups, and its accessors receive both the groups and the items.
+interface Fruit {
+  id: string;
+  name: string;
+}
+interface FruitGroup {
+  label: string;
+  fruits: Fruit[];
+}
+declare const fruitGroups: FruitGroup[];
+const groupedFruits = Listbox.createItems<Fruit | FruitGroup, string>(fruitGroups, {
+  getValue: (node) => {
+    expectType<Fruit | FruitGroup, typeof node>(node);
+    return 'fruits' in node ? null : node.id;
   },
-);
+  getLabel: (node) => ('fruits' in node ? node.label : node.name),
+  getChildren: (node) => ('fruits' in node ? node.fruits : null),
+});
 <Listbox.Root items={groupedFruits} defaultValue="a" />;
+
+// Data whose groups and items have the same type needs no type arguments.
+interface TreeNode {
+  id: string | null;
+  label: string;
+  children?: TreeNode[];
+}
+declare const treeNodes: TreeNode[];
+const treeItems = Listbox.createItems(treeNodes, {
+  getValue: (node) => node.id,
+  getLabel: (node) => node.label,
+  getChildren: (node) => node.children,
+});
+<Listbox.Root items={treeItems} defaultValue="a" />;
+
+// An item can have an `items` field, since only `getValue` tells a group from an item.
+const nestedItems = Listbox.createItems([{ id: 'a', items: ['x'] }], {
+  getValue: (item) => item.id,
+  getLabel: (item) => item.id,
+});
+<Listbox.Root items={nestedItems} defaultValue="a" />;
 
 // `map` passes each item and its position.
 fruits.map((fruit, index) => {
@@ -170,18 +198,6 @@ fruits.map((fruit, index) => {
 <Listbox.Group items={['a']}>
   <Listbox.Collection>{(item: string) => <Listbox.Item value={item} />}</Listbox.Collection>
 </Listbox.Group>;
-
-// A group declared as an interface fits, too.
-interface FruitGroup {
-  label: string;
-  items: string[];
-}
-declare const fruitGroups: FruitGroup[];
-const interfaceGroups = Listbox.createItems(fruitGroups, {
-  getValue: (fruit) => fruit,
-  getLabel: (fruit) => fruit,
-});
-<Listbox.Root items={interfaceGroups} defaultValue="a" />;
 
 // An item needs a value.
 // @ts-expect-error -- `value` is required

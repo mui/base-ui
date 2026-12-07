@@ -1,42 +1,31 @@
 import { error } from '@base-ui/utils/error';
 import { warn } from '@base-ui/utils/warn';
-import { isGroupedItems } from '../../internals/resolveValueLabel';
 
 export type ListboxPrimitiveValue = string | number | bigint | boolean;
 
-/**
- * A group of items in the data passed to `Listbox.createItems()`.
- * It can carry any other fields, such as a label to render.
- */
-export interface ListboxItemGroup<Item> {
-  items: readonly Item[];
-}
-
-// Accepts a group written inline with other fields, which a type without an index signature
-// rejects as excess properties, as well as one declared as an `interface`, which a type with an
-// index signature rejects.
-export type ListboxItemGroupInput<Item> =
-  ListboxItemGroup<Item> | (ListboxItemGroup<Item> & { [key: string]: unknown });
-
-export interface CreateListboxItemsOptions<Item, Key extends ListboxPrimitiveValue> {
+export interface CreateListboxItemsOptions<Node, Key extends ListboxPrimitiveValue> {
   /**
-   * Projects an item to the primitive value that identifies it. Each item must derive a unique
-   * value. Prefer stable IDs from your application data.
+   * Projects an item to the primitive value that identifies it, and a group to `null`. Each item
+   * must derive a unique value. Prefer stable IDs from your application data.
    *
    * Give each `Listbox.Item` this value as its `value`. The selection holds the same values.
    */
-  getValue: (item: Item) => Key;
+  getValue: (node: Node) => Key | null | undefined;
   /**
-   * Projects an item to the label used for typeahead.
+   * Projects an item to the label used for typeahead. It isn't called for groups.
    */
-  getLabel: (item: Item) => string;
+  getLabel: (node: Node) => string;
   /**
    * Whether an item is disabled. Users can't select a disabled item, including with Ctrl/Cmd+A or
    * a range that reaches items that aren't rendered. With multiple selection, they can't deselect
-   * one either.
+   * one either. It isn't called for groups.
    * @default () => false
    */
-  isDisabled?: ((item: Item) => boolean) | undefined;
+  isDisabled?: ((node: Node) => boolean) | undefined;
+  /**
+   * Returns the items of a group. It's called only for groups: an item's children are ignored.
+   */
+  getChildren?: ((node: Node) => readonly Node[] | null | undefined) | undefined;
 }
 
 /**
@@ -80,16 +69,16 @@ export interface ListboxItems<Item = any, Key extends ListboxPrimitiveValue = an
   /** Every item, in order, without the groups. */
   list: readonly Item[];
   /** The groups the items were passed in, or `undefined` when they weren't grouped. */
-  groups: readonly ListboxItemGroup<Item>[] | undefined;
+  groups: readonly Item[] | undefined;
 }
 
 /**
  * Creates a collection for the root's `items` prop from data of any shape. Items are identified
  * by the value `getValue` returns, and a virtualized list reaches items that aren't rendered.
  *
- * Accepts either an array of items or an array of groups, each with an `items` array. The
- * accessors receive items, not groups. An item can't have an `items` array property, because it
- * would be read as a group.
+ * The data is an array of items or an array of groups. A group is an entry that `getValue`
+ * returns `null` for, and `getChildren` returns its items. Groups and items can't be mixed at the
+ * same level, and a group can't contain another group.
  *
  * Create static collections at module scope, and wrap dynamic ones in `React.useMemo()` keyed by
  * their data.
@@ -97,33 +86,84 @@ export interface ListboxItems<Item = any, Key extends ListboxPrimitiveValue = an
  * Documentation: [Base UI Listbox](https://base-ui.com/react/components/listbox)
  *
  * @param data The items or groups of items, or `undefined` while they are loading.
- * @param options Functions that derive each item's value, label and disabled state.
+ * @param options Accessors for an item's value, label and disabled state, and a group's items.
  */
-export function createListboxItems<Item, Key extends ListboxPrimitiveValue>(
-  /** @type readonly Item[] | readonly ListboxItemGroup<Item>[] | undefined */
-  data: readonly ListboxItemGroupInput<Item>[] | undefined,
-  options: CreateListboxItemsOptions<Item, Key>,
-): ListboxItemCollection<Item, Key>;
-export function createListboxItems<Item, Key extends ListboxPrimitiveValue>(
-  data: readonly Item[] | undefined,
-  options: CreateListboxItemsOptions<Item, Key>,
-): ListboxItemCollection<Item, Key>;
-export function createListboxItems<Item, Key extends ListboxPrimitiveValue>(
-  data: readonly Item[] | readonly ListboxItemGroup<Item>[] | undefined,
-  options: CreateListboxItemsOptions<Item, Key>,
-): ListboxItemCollection<Item, Key> {
-  const { getValue, getLabel, isDisabled } = options;
-  const groups = isGroupedItems(data) ? (data as readonly ListboxItemGroup<Item>[]) : undefined;
-  let source: readonly Item[] = [];
-  if (groups) {
-    source = groups.flatMap((group) => group.items);
-  } else if (data) {
-    source = data as readonly Item[];
+export function createListboxItems<Node, Key extends ListboxPrimitiveValue>(
+  data: readonly Node[] | undefined,
+  options: CreateListboxItemsOptions<Node, Key>,
+): ListboxItemCollection<Node, Key> {
+  const { getValue, getLabel, isDisabled, getChildren } = options;
+
+  interface Resolved {
+    /** Every item, in order, without the groups. */
+    source: readonly Node[];
+    /** The value of each item in `source`. */
+    values: readonly Key[];
+    groups: readonly Node[] | undefined;
   }
 
-  // Built on first lookup, which a list makes as soon as it renders an item, so only a collection
-  // that's never rendered skips deriving every key. It's a memo of `data`, which doesn't change,
-  // so filling it is idempotent.
+  // Resolved on first use, which a list makes as soon as it renders, so only a collection that's
+  // never rendered skips deriving every value. Telling groups from items takes the value of every
+  // entry, so the values are kept for the lookups. It's a memo of `data`, which doesn't change.
+  let resolved: Resolved | undefined;
+
+  function resolve(): Resolved {
+    if (resolved) {
+      return resolved;
+    }
+    const topLevelValues = (data ?? []).map(getValue);
+    if (!data || topLevelValues.every((value) => value != null)) {
+      resolved = { source: data ?? [], values: topLevelValues as Key[], groups: undefined };
+      return resolved;
+    }
+
+    const source: Node[] = [];
+    const values: Key[] = [];
+    const groups: Node[] = [];
+    for (let index = 0; index < data.length; index += 1) {
+      const node = data[index];
+      if (topLevelValues[index] != null) {
+        if (process.env.NODE_ENV !== 'production') {
+          error(
+            `The data passed to \`Listbox.createItems()\` has the item ${String(topLevelValues[index])} ` +
+              "next to groups, so it's left out of the list. Items and groups can't be mixed at " +
+              'the same level: move the item into a group.',
+          );
+        }
+        continue;
+      }
+      groups.push(node);
+      const children: unknown = getChildren?.(node);
+      if (!Array.isArray(children)) {
+        if (process.env.NODE_ENV !== 'production') {
+          error(
+            '`Listbox.createItems()` found a group whose items are not an array, so the group ' +
+              "is empty. An entry is a group when `getValue` returns `null` for it: return a group's " +
+              'items from `getChildren`, and a value from `getValue` for every item.',
+          );
+        }
+        continue;
+      }
+      for (const child of children as Node[]) {
+        const value = getValue(child);
+        if (value == null) {
+          if (process.env.NODE_ENV !== 'production') {
+            error(
+              'A group in the data passed to `Listbox.createItems()` contains another group, which ' +
+                "is left out of the list. Groups can't be nested: return a value from `getValue` " +
+                'for every entry of a group.',
+            );
+          }
+          continue;
+        }
+        source.push(child);
+        values.push(value);
+      }
+    }
+    resolved = { source, values, groups };
+    return resolved;
+  }
+
   let indexByKey: Map<Key, number> | undefined;
 
   function getIndexByKey() {
@@ -131,8 +171,9 @@ export function createListboxItems<Item, Key extends ListboxPrimitiveValue>(
       return indexByKey;
     }
     indexByKey = new Map();
-    for (let index = 0; index < source.length; index += 1) {
-      const key = getValue(source[index]);
+    const { values } = resolve();
+    for (let index = 0; index < values.length; index += 1) {
+      const key = values[index];
       // Keys should be unique. When they aren't, the first item with a key wins.
       if (!indexByKey.has(key)) {
         indexByKey.set(key, index);
@@ -148,26 +189,28 @@ export function createListboxItems<Item, Key extends ListboxPrimitiveValue>(
   }
 
   function isInRange(index: number) {
-    return index >= 0 && index < source.length;
+    return index >= 0 && index < resolve().source.length;
   }
 
   function indexOf(value: unknown) {
     return getIndexByKey().get(value as Key) ?? -1;
   }
 
-  const items: ListboxItems<Item, Key> = {
-    size: source.length,
+  const items: ListboxItems<Node, Key> = {
+    get size() {
+      return resolve().source.length;
+    },
     get(value) {
       const index = indexOf(value);
-      return index === -1 ? undefined : source[index];
+      return index === -1 ? undefined : resolve().source[index];
     },
-    valueAt: (index) => (isInRange(index) ? getValue(source[index]) : undefined),
+    valueAt: (index) => (isInRange(index) ? resolve().values[index] : undefined),
     indexOf,
     getLabel: (index) => {
       if (!isInRange(index)) {
         return null;
       }
-      const label: unknown = getLabel(source[index]);
+      const label: unknown = getLabel(resolve().source[index]);
       if (typeof label === 'string') {
         return label;
       }
@@ -181,11 +224,15 @@ export function createListboxItems<Item, Key extends ListboxPrimitiveValue>(
       return label == null ? null : String(label);
     },
     isDisabled: (index) =>
-      isDisabled != null && isInRange(index) ? isDisabled(source[index]) : false,
-    map: (callback) => source.map((item, index) => callback(item, index)),
-    list: source,
-    groups,
+      isDisabled != null && isInRange(index) ? isDisabled(resolve().source[index]) : false,
+    map: (callback) => resolve().source.map((item, index) => callback(item, index)),
+    get list() {
+      return resolve().source;
+    },
+    get groups() {
+      return resolve().groups;
+    },
   };
 
-  return items as unknown as ListboxItemCollection<Item, Key>;
+  return items as unknown as ListboxItemCollection<Node, Key>;
 }

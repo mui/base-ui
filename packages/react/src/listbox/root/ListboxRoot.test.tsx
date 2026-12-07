@@ -3735,14 +3735,15 @@ describe('<Listbox.Root />', () => {
     });
 
     describe('with groups', () => {
-      const groups = Listbox.createItems(
+      const groups = Listbox.createItems<string | { label: string; items: string[] }, string>(
         [
           { label: 'Fruits', items: ['Apple', 'Banana'] },
           { label: 'Vegetables', items: ['Carrot', 'Daikon', 'Endive'] },
         ],
         {
-          getValue: (item) => item,
-          getLabel: (item) => item,
+          getValue: (node) => (typeof node === 'string' ? node : null),
+          getLabel: (node) => (typeof node === 'string' ? node : node.label),
+          getChildren: (node) => (typeof node === 'string' ? null : node.items),
           isDisabled: (item) => item === 'Daikon',
         },
       );

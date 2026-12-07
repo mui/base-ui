@@ -171,7 +171,7 @@ Selection uses the derived values, and `items.get()` returns the object for a va
 
 ### Grouped
 
-Organize related items with `<Listbox.Group>` and `<Listbox.GroupLabel>` to add section headings to the list. Use [`Listbox.createItems()`](#custom-data) to pass an array of objects holding each group's items.
+Organize related items with `<Listbox.Group>` and `<Listbox.GroupLabel>` to add section headings to the list. Pass an array of groups to [`Listbox.createItems()`](#custom-data): return `null` from `getValue` for a group, and its items from `getChildren`. Groups can't be nested or mixed with items at the same level.
 
 import { DemoListboxGrouped } from './demos/grouped';
 
