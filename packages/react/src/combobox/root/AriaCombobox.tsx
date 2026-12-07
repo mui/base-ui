@@ -883,6 +883,8 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     },
   );
 
+  const pendingSelectionSyncRef = React.useRef(false);
+
   const setSelectedValue = useStableCallback(
     (nextValue: Value | Value[] | null, eventDetails: AriaCombobox.ChangeEventDetails) => {
       // Cast to `any` due to conditional value type (single vs. multiple).
@@ -900,6 +902,17 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
         (single && !store.state.inputInsidePopup);
 
       if (shouldFillInput) {
+        // A controlled `value` may decline the change without calling `cancel()`, so
+        // re-sync the derived input after commit if `selectedValue` did not update.
+        if (
+          single &&
+          !hasInputValue &&
+          !store.state.inputInsidePopup &&
+          selectedValueProp !== undefined &&
+          eventDetails.reason !== REASONS.inputClear
+        ) {
+          pendingSelectionSyncRef.current = true;
+        }
         setInputValue(
           stringifyValueLabel(nextValue),
           createChangeEventDetails(eventDetails.reason, eventDetails.event),
@@ -1343,6 +1356,15 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
   useValueChanged(open, handleOpenChanged);
   useValueChanged(selectedValue, handleSelectedValueChanged);
   useValueChanged(selectedLabelString, syncInputAfterItemsOrLabelChange);
+
+  useIsoLayoutEffect(() => {
+    if (pendingSelectionSyncRef.current) {
+      pendingSelectionSyncRef.current = false;
+      if (inputTracksSelection) {
+        syncInputToSelectedLabel();
+      }
+    }
+  });
   useValueChanged(items, syncInputAfterItemsOrLabelChange);
   useValueChanged(inputValue, handleInputValueChanged);
 
