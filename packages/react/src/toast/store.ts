@@ -12,6 +12,16 @@ import type {
 import { resolvePromiseOptions } from './utils/resolvePromiseOptions';
 import { isFocusVisible } from './utils/focusVisible';
 
+function returnFocusTo(element: HTMLElement | null) {
+  const doc = ownerDocument(element);
+  // `body` can't be focused, so return focus to it by blurring whatever has it.
+  if (element === doc.body) {
+    (activeElement(doc) as HTMLElement | null)?.blur();
+  } else {
+    element?.focus({ preventScroll: true });
+  }
+}
+
 type ToastInternalUpdateOptions<Data extends object> = Partial<
   Omit<ToastObject<Data>, 'id' | 'updateKey'>
 >;
@@ -398,15 +408,11 @@ export class ToastStore extends ReactStore<State, {}, typeof selectors> {
   }
 
   restoreFocusToPrevElement() {
-    const prevFocusElement = this.state.prevFocusElement;
-    const doc = ownerDocument(prevFocusElement);
-    // `body` can't be focused, so return focus to it by blurring whatever has it.
-    if (prevFocusElement === doc.body) {
-      (activeElement(doc) as HTMLElement | null)?.blur();
-    } else {
-      prevFocusElement?.focus({ preventScroll: true });
-    }
-    const restored = !contains(this.state.viewport, activeElement(doc));
+    returnFocusTo(this.state.prevFocusElement);
+    const restored = !contains(
+      this.state.viewport,
+      activeElement(ownerDocument(this.state.viewport)),
+    );
     // Clear the F6 origin so later visits don't restore stale focus. Keep it if focus couldn't
     // leave: clearing it unmounts the focus guards, and a focused guard would drop focus without
     // a blur, leaving the viewport `focused`.
@@ -430,27 +436,6 @@ export class ToastStore extends ReactStore<State, {}, typeof selectors> {
       // Focus is already inside through the keyboard, so an earlier pointer origin is stale.
       this.pointerFocusOrigin = null;
     }
-  }
-
-  /**
-   * Returns focus to the recorded pointer origin.
-   * @returns Whether there was an origin to return to.
-   */
-  private restorePointerFocusOrigin() {
-    const origin = this.pointerFocusOrigin;
-    this.pointerFocusOrigin = null;
-    if (!origin) {
-      return false;
-    }
-
-    const doc = ownerDocument(origin);
-    // `body` can't be focused, so return focus to it by blurring whatever has it.
-    if (origin === doc.body) {
-      (activeElement(doc) as HTMLElement | null)?.blur();
-    } else if (origin.isConnected) {
-      origin.focus({ preventScroll: true });
-    }
-    return true;
   }
 
   handleDocumentPointerDown = (event: PointerEvent) => {
@@ -526,11 +511,15 @@ export class ToastStore extends ReactStore<State, {}, typeof selectors> {
       const closingElement =
         toastId === undefined
           ? this.state.viewport
-          : selectors.toasts(this.state).find((toast) => toast.id === toastId)?.ref?.current;
+          : selectors.toast(this.state, toastId)?.ref?.current;
 
-      if (contains(closingElement, activeEl) && !this.restorePointerFocusOrigin()) {
-        // The toast was reached with F6 first, so the F6 origin is the place to return to.
-        if (this.state.prevFocusElement) {
+      if (contains(closingElement, activeEl)) {
+        const origin = this.pointerFocusOrigin;
+        this.pointerFocusOrigin = null;
+        if (origin) {
+          returnFocusTo(origin);
+        } else {
+          // The toast was reached with F6 first, so the F6 origin is the place to return to.
           this.restoreFocusToPrevElement();
         }
       }

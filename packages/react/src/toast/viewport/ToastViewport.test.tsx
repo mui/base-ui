@@ -369,6 +369,34 @@ describe('<Toast.Viewport />', () => {
       expect(origin).toHaveFocus();
     });
 
+    it('returns focus to the previously focused element when all toasts close', async ({
+      onTestFinished,
+    }) => {
+      onTestFinished(resetBrowserPointer);
+      const manager = Toast.createToastManager();
+      await render(
+        <Toast.Provider toastManager={manager} timeout={0}>
+          <Toast.Viewport>
+            <IdList />
+          </Toast.Viewport>
+          <button type="button">origin</button>
+        </Toast.Provider>,
+      );
+
+      await act(async () => {
+        manager.add({ id: 'a', title: 'a' });
+        manager.add({ id: 'b', title: 'b' });
+      });
+
+      const origin = screen.getByRole('button', { name: 'origin' });
+      await press(origin);
+      await press(screen.getByTestId('a-title'));
+      expect(screen.getByTestId('a')).toHaveFocus();
+
+      await act(async () => manager.close());
+      expect(origin).toHaveFocus();
+    });
+
     it('returns focus to the F6 origin when a toast reached with F6 is closed with the pointer', async ({
       onTestFinished,
     }) => {
