@@ -5,14 +5,6 @@ import { shiftDecimal } from '../../utils/decimal';
 // character's digit value is `max(indexOf - 1, 0)`.
 const HAN_NUMERALS = '零〇一二三四五六七八九';
 
-// Arabic-Indic (U+0660–0669), Persian (U+06F0–06F9), and fullwidth (U+FF10–FF19) digits are
-// contiguous ranges whose bases are divisible by 16, so `charCode % 16` is the digit value for
-// all three systems.
-const NON_ASCII_DIGIT_RE = /[٠-٩۰-۹０-９]/;
-
-export const PERCENTAGES = ['%', '٪', '％', '﹪'];
-export const PERMILLE = ['‰', '؉'];
-
 export const PERCENT_RE = /[%٪％﹪]/;
 export const PERMILLE_RE = /[‰؉]/;
 
@@ -28,33 +20,23 @@ export function isNumeralChar(char: string) {
   return ANY_NUMERAL_DETECT_RE.test(char);
 }
 
-// Includes the fullwidth decimal (U+FF0E) and group (U+FF0C) punctuation common in CJK inputs
-const BASE_NON_NUMERIC_SYMBOLS = ['.', ',', '．', '，', '٫', '٬'] as const;
 const SPACE_SEPARATOR_RE = /\p{Zs}/u;
 // Format/bidi control characters (e.g. the LRM/ALM marks RTL locales insert around exponent and
 // currency signs). `parseNumber` strips these, so input validation must treat them as ignorable
 // rather than rejecting the typed string. Non-global so it's safe for repeated `.test(char)`.
 export const FORMAT_CONTROL_DETECT_RE = /\p{Cf}/u;
 const FORMAT_CONTROL_GLOBAL_RE = /\p{Cf}/gu;
-export const PLUS_SIGNS_WITH_ASCII = ['+', '＋', '﹢'];
-export const MINUS_SIGNS_WITH_ASCII = ['-', '−', '－', '‒', '–', '—', '﹣'];
-
 export const ANY_MINUS_RE = /[-−－‒–—﹣]/gu;
 export const ANY_PLUS_RE = /[+＋﹢]/gu;
 export const ANY_MINUS_DETECT_RE = /[-−－‒–—﹣]/;
 export const ANY_PLUS_DETECT_RE = /[+＋﹢]/;
 
-// Representative values with a grouping separator and a fractional part, so that the formatter
-// emits every locale-specific part (group, decimal, currency, unit, literal, exponent, …). Shared
-// so the locale-detail and allowed-character derivations enumerate the same parts. Some locales
-// only group from 6 digits (`11111.1` but `123,456.7` in ee), while compact notation abbreviates
-// 7 digits but can still group 5 (`1,1 Mio.` but `11.111` in de), so both sizes are needed.
-const SAMPLE_FORMAT_NUMBERS = [1111111.1, 11111.1];
-
-// Labels change with the plural form (`1 foot` but `2 feet`, `1 день`, `2 дня` and `5 дней`), so
-// these values cover each form, including ones for 7–10 (`7 n-acra` in ga) and for the last
-// fraction digit (`1,01 euro` but `1,02 eura` in bs).
-const PLURAL_FORM_NUMBERS = [0, 1, 2, 3, 5, 6, 7, 11, 21, 100, 0.02, 1.01, 1.5, 1.49, 1e6];
+// The first two samples expose separators in locales that group only large numbers (ee)
+// or abbreviate millions (compact de). The remaining samples cover plural labels, including
+// `7 n-acra` in ga and `1,01 euro` versus `1,02 eura` in bs.
+const FORMAT_SAMPLES = [
+  1111111.1, 11111.1, 0, 1, 2, 3, 5, 6, 7, 11, 21, 100, 0.02, 1.01, 1.5, 1.49, 1e6,
+];
 
 function getLocaleDetails(
   formatter: Intl.NumberFormat,
@@ -62,59 +44,69 @@ function getLocaleDetails(
   options?: Intl.NumberFormatOptions,
 ) {
   const symbols: Partial<Record<Intl.NumberFormatPartTypes, string>> = {};
-  const keys = new Set<string>(BASE_NON_NUMERIC_SYMBOLS);
   const labels = new Set<string>();
-  const digits = Array.from(
-    getFormatter(locale, { numberingSystem: options?.numberingSystem, useGrouping: false }).format(
-      9876543210,
-    ),
-  ).reverse();
-  digits.forEach((digit) => keys.add(digit));
+  const digitFormatter = getFormatter(locale, {
+    numberingSystem: options?.numberingSystem,
+    useGrouping: false,
+  });
+  const digits = Array.from(digitFormatter.format(9876543210)).reverse();
+  // Locale digits, alternate separators, and plus signs are always typeable.
+  const keys = new Set([...digits, ...'.,．，٫٬+＋﹢']);
 
   function addSymbol(symbol: string) {
-    Array.from(symbol).forEach((char) => keys.add(char));
+    for (const char of symbol) {
+      keys.add(char);
+    }
     if (SPACE_SEPARATOR_RE.test(symbol)) {
       keys.add(' ');
     }
   }
 
-  const samples = [...SAMPLE_FORMAT_NUMBERS, ...PLURAL_FORM_NUMBERS];
-  samples.forEach((sample, index) => {
+  FORMAT_SAMPLES.forEach((sample, index) => {
     formatter.formatToParts(sample).forEach(({ type, value }) => {
-      if (index < SAMPLE_FORMAT_NUMBERS.length) {
+      if (index < 2) {
         symbols[type] = value;
       }
       if (type === 'currency' || type === 'unit') {
         labels.add(value.replace(FORMAT_CONTROL_GLOBAL_RE, ''));
       }
-      // Compact suffixes can't be reversed. The digits are already included above.
-      if (
-        type !== 'integer' &&
-        type !== 'fraction' &&
-        type !== 'exponentInteger' &&
-        type !== 'compact'
-      ) {
+      // Compact suffixes can't be reversed. Numeric parts only repeat the locale digits.
+      if (type !== 'compact') {
         addSymbol(value);
       }
     });
   });
 
-  const defaultDecimal = getDecimalSeparator(locale);
-  const decimal = options?.numberingSystem
-    ? getDecimalSeparator(locale, options.numberingSystem)
-    : defaultDecimal;
+  const decimal = getSeparator(digitFormatter, 'decimal') ?? '.';
+  const defaultDecimal = options?.numberingSystem
+    ? (getSeparator(getFormatter(locale), 'decimal') ?? '.')
+    : decimal;
   addSymbol(decimal);
 
-  // The clipboard can contain standard grouping even if the display disables it or uses
-  // scientific or compact notation. Keep currency-specific separators when probing.
+  // A grouped clipboard amount may target an ungrouped, scientific or compact display.
+  // Keep the currency and numbering system when looking up the missing separator.
   const group =
     symbols.group ??
-    getFormatter(locale, { ...options, notation: 'standard', useGrouping: true })
-      .formatToParts(SAMPLE_FORMAT_NUMBERS[0])
-      .find((part) => part.type === 'group')?.value;
+    getSeparator(
+      getFormatter(locale, { ...options, notation: 'standard', useGrouping: true }),
+      'group',
+    );
   if (group) {
     addSymbol(/['’]/.test(group) ? "'’" : group);
   }
+
+  const unit = options?.style === 'unit' ? options.unit : undefined;
+  if (options?.style === 'percent' || unit === 'percent') {
+    addSymbol('%٪％﹪');
+  }
+  if (options?.style === 'percent' || unit === 'permille') {
+    addSymbol('‰؉');
+  }
+  const signedKeys = new Set([
+    ...keys,
+    ...'-−－‒–—﹣',
+    ...(options?.currencySign === 'accounting' ? '()' : ''),
+  ]);
 
   return {
     ...symbols,
@@ -124,6 +116,7 @@ function getLocaleDetails(
     group,
     digits,
     keys,
+    signedKeys,
     // Strip longer labels first, so a short unit like `g` can't cut into `grame`.
     labels: Array.from(labels).sort((a, b) => b.length - a.length),
   };
@@ -144,14 +137,8 @@ export function getNumberLocaleDetails(
   return details;
 }
 
-// The decimal separator depends on the locale and its numbering system (ur uses `.` with Latin
-// digits but `،` with Arabic ones). Every formatter renders one for 0.1.
-function getDecimalSeparator(locale?: Intl.LocalesArgument, numberingSystem?: string) {
-  return (
-    getFormatter(locale, { numberingSystem, useGrouping: false })
-      .formatToParts(0.1)
-      .find((part) => part.type === 'decimal')?.value ?? '.'
-  );
+function getSeparator(formatter: Intl.NumberFormat, type: 'group' | 'decimal') {
+  return formatter.formatToParts(FORMAT_SAMPLES[0]).find((part) => part.type === type)?.value;
 }
 
 export function parseNumber(
@@ -215,7 +202,8 @@ export function parseNumber(
       if (hanDigit !== -1) {
         return String(Math.max(hanDigit - 1, 0));
       }
-      return NON_ASCII_DIGIT_RE.test(ch) ? String(ch.charCodeAt(0) % 16) : ch;
+      // ASCII, Arabic-Indic, Persian and fullwidth digit ranges all start on a multiple of 16.
+      return isNumeralChar(ch) ? String(ch.charCodeAt(0) % 16) : ch;
     });
 
   input = toAsciiDigits(input);
@@ -270,8 +258,8 @@ export function parseNumber(
   // Mixed-locale safety: keep only the last '.' as decimal
   unformatted = unformatted.replace(/\.(?=[^.]*\.)/g, '');
 
-  // Guard against Infinity inputs (ASCII and symbol)
-  if (/^[-+]?Infinity$/i.test(input) || input.includes('∞')) {
+  // parseFloat otherwise accepts a numeric prefix before the infinity symbol.
+  if (input.includes('∞')) {
     return null;
   }
 

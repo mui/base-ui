@@ -55,7 +55,7 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
   const {
     allowInputSyncRef,
     formatOptionsRef,
-    getAllowedNonNumericKeys,
+    allowNegative,
     id,
     form,
     incrementValue,
@@ -75,6 +75,7 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
     valueRef,
   } = useNumberFieldRootContext();
   const { disabled, readOnly, required, value, inputValue } = state;
+  const keySet = allowNegative ? 'signedKeys' : 'keys';
 
   const { clearErrors } = useFormContext();
   const { validationMode, setTouched, invalid, shouldValidateOnChange, validation } =
@@ -239,12 +240,13 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
       // Update the input text immediately and only fire onValueChange if the typed value is
       // currently parseable into a number. This preserves good UX for IME
       // composition/partial input while still providing live numeric updates when possible.
-      const allowedNonNumericKeys = getAllowedNonNumericKeys();
+      const details = getNumberLocaleDetails(locale, formatOptionsRef.current);
+      const allowedKeys = details[keySet];
       const isValidCharacterString = Array.from(targetValue).every(
         (ch) =>
           isNumeralChar(ch) ||
           ANY_MINUS_DETECT_RE.test(ch) ||
-          allowedNonNumericKeys.has(ch) ||
+          allowedKeys.has(ch) ||
           // Bidi/format controls are stripped by `parseNumber`; don't let them reject the string
           // (RTL locales insert them around exponent/currency signs, e.g. scientific notation).
           FORMAT_CONTROL_DETECT_RE.test(ch),
@@ -277,14 +279,12 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
       // mark it synced.
       const hadManualInput = !allowInputSyncRef.current;
 
-      const allowedNonNumericKeys = getAllowedNonNumericKeys();
+      const details = getNumberLocaleDetails(locale, formatOptionsRef.current);
+      const allowedKeys = details[keySet];
 
-      let isAllowedNonNumericKey = allowedNonNumericKeys.has(event.key);
+      let isAllowedNonNumericKey = allowedKeys.has(event.key);
 
-      const { decimal, currency, percentSign } = getNumberLocaleDetails(
-        locale,
-        formatOptionsRef.current,
-      );
+      const { decimal, currency, percentSign } = details;
 
       const { selectionStart, selectionEnd } = event.currentTarget;
       const isAllSelected = selectionStart === 0 && selectionEnd === inputValue.length;
@@ -299,10 +299,7 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
       // kind, when all text is selected, or when the selection covers the existing sign so it's
       // being replaced.
       [ANY_MINUS_DETECT_RE, ANY_PLUS_DETECT_RE].forEach((signRe) => {
-        if (
-          signRe.test(event.key) &&
-          Array.from(allowedNonNumericKeys).some((k) => signRe.test(k))
-        ) {
+        if (signRe.test(event.key) && Array.from(allowedKeys).some((char) => signRe.test(char))) {
           isAllowedNonNumericKey =
             !(ANY_MINUS_DETECT_RE.test(inputValue) || ANY_PLUS_DETECT_RE.test(inputValue)) ||
             isAllSelected ||
@@ -311,13 +308,10 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
       });
 
       // Only allow one of each symbol.
-      [decimal, currency, percentSign].forEach((symbol) => {
-        if (event.key === symbol) {
-          const symbolIndex = inputValue.indexOf(symbol);
-          isAllowedNonNumericKey =
-            symbolIndex === -1 || isAllSelected || selectionContainsIndex(symbolIndex);
-        }
-      });
+      if ([decimal, currency, percentSign].includes(event.key)) {
+        const symbolIndex = inputValue.indexOf(event.key);
+        isAllowedNonNumericKey = symbolIndex === -1 || selectionContainsIndex(symbolIndex);
+      }
 
       // Alt+ArrowUp/ArrowDown selects smallStep, so don't treat it as a bypass modifier.
       const isStepKey = event.key === 'ArrowUp' || event.key === 'ArrowDown';
