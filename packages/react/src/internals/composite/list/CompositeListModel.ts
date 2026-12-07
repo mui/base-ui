@@ -380,7 +380,8 @@ function getCompositeListSnapshot<Metadata>(
 
   registrations.forEach((registration, node) => {
     const { index } = registration;
-    if (!node.isConnected || (index !== null && index < 0)) {
+    // Written to skip `NaN` too.
+    if (!node.isConnected || (index !== null && !(index >= 0))) {
       return;
     }
 

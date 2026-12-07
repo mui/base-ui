@@ -81,12 +81,14 @@ export function useCompositeListItem<Metadata>(
 
   // Deliberately identity-sensitive: nested items sharing one DOM node rely on ref attachment
   // order to decide which registration wins, and republishing from an effect instead would let
-  // an inner item's later update silently take ownership from the outer one.
+  // an inner item's later update silently take ownership from the outer one. The handle is written
+  // during render, so after a discarded render changed the registration, the next render creates
+  // a ref again: the node is reattached at the cost of an extra flush, with the committed props.
   const { registration } = handle;
   if (
     registration === null ||
     registration.metadata !== metadata ||
-    registration.index !== explicitIndex ||
+    !Object.is(registration.index, explicitIndex) ||
     registration.label !== label ||
     registration.textRef !== textRef ||
     handle.list !== list

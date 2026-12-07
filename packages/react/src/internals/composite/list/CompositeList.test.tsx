@@ -353,6 +353,24 @@ describe('<CompositeList />', () => {
       expect(Object.hasOwn(elementsRef.current, '-1')).toBe(false);
     });
 
+    it('does not register NaN explicit indexes', async () => {
+      const elementsRef = {
+        current: [] as Array<HTMLElement | null>,
+      };
+      const onMapChange = vi.fn();
+
+      await render(
+        <CompositeList elementsRef={elementsRef} onMapChange={onMapChange}>
+          <Item index={NaN} />
+        </CompositeList>,
+      );
+
+      expect(elementsRef.current).toHaveLength(0);
+      expect(Object.hasOwn(elementsRef.current, 'NaN')).toBe(false);
+      const map = onMapChange.mock.lastCall?.[0] as Map<Element, unknown> | undefined;
+      expect(map?.size ?? 0).toBe(0);
+    });
+
     it('updates refs when an item mounts from a nested state update', async () => {
       const elementsRef = {
         current: [] as Array<HTMLElement | null>,
