@@ -40,7 +40,6 @@ import type { Group } from '../../internals/resolveValueLabel';
 import {
   compareItemEquality,
   defaultItemEquality,
-  findSelectionIndex,
   isSelectedValueDirty,
 } from '../../internals/itemEquality';
 import { useValueChanged } from '../../internals/useValueChanged';
@@ -138,7 +137,8 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
   const valuesRef = React.useRef<Array<any>>([]);
   const typingRef = React.useRef(false);
   const firstItemTextRef = React.useRef<HTMLElement | null>(null);
-  const selectedItemTextRef = React.useRef<HTMLElement | null>(null);
+  const itemTextRefsRef =
+    React.useRef<ReadonlyArray<React.RefObject<HTMLElement | null>>>(EMPTY_ARRAY);
   const selectionRef = React.useRef({
     allowSelectedMouseUp: false,
     allowUnselectedMouseUp: false,
@@ -213,6 +213,8 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
           navigateFromSelected: false,
           inputProps: EMPTY_OBJECT,
           highlightedItem: undefined,
+          itemValues: EMPTY_ARRAY,
+          selectionAnchor: value,
         },
         {
           ...createPopupStoreContext(),
@@ -231,7 +233,7 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
           typingRef,
           selectionRef,
           firstItemTextRef,
-          selectedItemTextRef,
+          itemTextRefsRef,
           alignItemWithTriggerActiveRef,
           initialValueRef,
           filterable,
@@ -283,23 +285,6 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
   useIsoLayoutEffect(() => {
     setFilled(hasSelectedValue);
   }, [hasSelectedValue, setFilled]);
-
-  useIsoLayoutEffect(
-    function syncSelectedIndex() {
-      const nextIndex = findSelectionIndex(valuesRef.current, value, isItemEqualToValue, multiple);
-
-      if (nextIndex === null) {
-        selectedItemTextRef.current = null;
-      }
-
-      if (open) {
-        return;
-      }
-
-      store.set('selectedIndex', nextIndex);
-    },
-    [multiple, open, value, isItemEqualToValue, store],
-  );
 
   useValueChanged(value, () => {
     clearErrors(name);

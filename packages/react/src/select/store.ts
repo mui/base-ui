@@ -1,5 +1,5 @@
 import type { HTMLProps } from '../internals/types';
-import { compareItemEquality } from '../internals/itemEquality';
+import { compareItemEquality, findSelectionIndex } from '../internals/itemEquality';
 import { hasNullItemLabel, stringifyAsValue } from '../internals/resolveValueLabel';
 import type { Group } from '../internals/resolveValueLabel';
 import { popupStoreSelectors } from '../utils/popups/store';
@@ -10,6 +10,12 @@ import type {
   ValuePopupContext,
   ValuePopupState,
 } from '../utils/popups/value-popup/ValuePopupStore';
+
+/** What each item publishes through the list, in list order. */
+export interface SelectItemMetadata {
+  value: unknown;
+  textRef: React.RefObject<HTMLElement | null>;
+}
 
 export type State = ValuePopupState & {
   items:
@@ -41,6 +47,13 @@ export type State = ValuePopupState & {
   navigateFromSelected: boolean;
   inputProps: HTMLProps;
   highlightedItem: HTMLElement | undefined;
+  /** The values of the mounted items in list order, as the list last published them. */
+  itemValues: readonly unknown[];
+  /**
+   * The value `selectedIndex` locates. It follows `selectedValue` while closed. While open it
+   * only moves when the list publishes new items, so selecting an item doesn't move navigation.
+   */
+  selectionAnchor: unknown;
 };
 
 /**
@@ -59,7 +72,8 @@ export type SelectStoreContext = ValuePopupContext<SelectRoot.OpenChangeEventDet
     dragY: number;
   }>;
   readonly firstItemTextRef: React.RefObject<HTMLElement | null>;
-  readonly selectedItemTextRef: React.RefObject<HTMLElement | null>;
+  /** The text elements of the mounted items in list order, as the list last published them. */
+  readonly itemTextRefsRef: React.RefObject<ReadonlyArray<React.RefObject<HTMLElement | null>>>;
   readonly alignItemWithTriggerActiveRef: React.RefObject<boolean>;
   readonly initialValueRef: React.RefObject<any>;
   /**
@@ -132,8 +146,6 @@ export const selectors = {
   inputProps: (state: State) => state.inputProps,
   highlightedItemId: (state: State) => state.highlightedItem?.id || undefined,
 
-  isSelectedByFocus: (state: State, index: number) => state.selectedIndex === index,
-
   itemRoot: (state: State) => state.itemRoot,
 
   scrollUpArrowVisible: (state: State) => state.scrollUpArrowVisible,
@@ -150,6 +162,32 @@ export class SelectStore extends ValuePopupStore<
 > {
   protected getAnchorElement(state: Readonly<State>) {
     return state.triggerElement;
+  }
+
+  // `selectedIndex` is derived from the published items and the selection anchor in the same
+  // update that changes them, so every reader in a commit sees one consistent index.
+  override setState(newState: Readonly<State>): void {
+    const previous = this.state;
+    const selectionAnchor: unknown = popupStoreSelectors.open(newState)
+      ? newState.selectionAnchor
+      : newState.selectedValue;
+    const selectionInputsUnchanged =
+      selectionAnchor === previous.selectionAnchor &&
+      newState.itemValues === previous.itemValues &&
+      newState.isItemEqualToValue === previous.isItemEqualToValue &&
+      newState.selectionMode === previous.selectionMode;
+    if (selectionInputsUnchanged) {
+      super.setState(newState);
+      return;
+    }
+
+    const selectedIndex = findSelectionIndex(
+      newState.itemValues,
+      selectionAnchor,
+      newState.isItemEqualToValue,
+      newState.selectionMode === 'multiple',
+    );
+    super.setState({ ...newState, selectionAnchor, selectedIndex });
   }
 
   protected prepareOpenChange(nextOpen: boolean, eventDetails: SelectRoot.OpenChangeEventDetails) {
