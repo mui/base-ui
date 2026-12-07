@@ -22,6 +22,7 @@ describe('NumberField parse', () => {
 
     it.each([
       { name: 'one alternate decimal', text: '1.5', value: 1.5 },
+      { name: 'an ambiguous three-digit fraction', text: '1.234', value: 1.234 },
       { name: 'repeated groups', text: '1.234.567', value: 1234567 },
     ])('reads $name with grouping disabled in de-DE', ({ text, value }) => {
       expect(parseNumber(text, 'de-DE', { useGrouping: false })).toBe(value);
@@ -674,82 +675,114 @@ describe('NumberField parse', () => {
       return style === 'percent' ? Number(`${number}e-2`) : number;
     }
 
-    it.each(
-      [
-        'en-US',
-        'en-IN',
-        'de-DE',
-        'de-CH',
-        'fr-FR',
-        'fr-CH',
-        'es-ES',
-        'pt-BR',
-        'it-IT',
-        'nl-NL',
-        'pl-PL',
-        'ru-RU',
-        'uk-UA',
-        'cs-CZ',
-        'sv-SE',
-        'nb-NO',
-        'fi-FI',
-        'tr-TR',
-        'el-GR',
-        'he-IL',
-        'ar-EG',
-        'ar-SA',
-        'fa-IR',
-        'ur-PK',
-        'hi-IN',
-        'bn-BD-u-nu-beng',
-        'mr-IN-u-nu-deva',
-        'th-TH-u-nu-thai',
-        'my-MM-u-nu-mymr',
-        'zh-CN',
-        'zh-CN-u-nu-hanidec',
-        'ja-JP',
-        'ko-KR',
-        'vi-VN',
-        'id-ID',
-        'sw-KE',
-        'eu-ES',
-        'ee',
-        'fy',
-        'ga',
-      ].map((locale) => ({ name: locale, locale })),
-    )('reads back formatted values with and without a typed minus sign ($name)', ({ locale }) => {
-      const failures: string[] = [];
+    const locales = [
+      'en-US',
+      'en-IN',
+      'de-DE',
+      'de-CH',
+      'fr-FR',
+      'fr-CH',
+      'es-ES',
+      'pt-BR',
+      'it-IT',
+      'nl-NL',
+      'pl-PL',
+      'ru-RU',
+      'uk-UA',
+      'cs-CZ',
+      'sv-SE',
+      'nb-NO',
+      'fi-FI',
+      'tr-TR',
+      'el-GR',
+      'he-IL',
+      'ar-EG',
+      'ar-SA',
+      'fa-IR',
+      'ur-PK',
+      'hi-IN',
+      'bn-BD-u-nu-beng',
+      'mr-IN-u-nu-deva',
+      'th-TH-u-nu-thai',
+      'my-MM-u-nu-mymr',
+      'zh-CN',
+      'zh-CN-u-nu-hanidec',
+      'ja-JP',
+      'ko-KR',
+      'vi-VN',
+      'id-ID',
+      'sw-KE',
+      'eu-ES',
+      'ee',
+      'fy',
+      'ga',
+    ].map((locale) => ({ name: locale, locale }));
 
-      FORMATS.forEach((format) => {
-        const formatter = new Intl.NumberFormat(locale, format);
-
-        VALUES.forEach((value) => {
-          const expected = getDisplayedNumber(formatter, value);
-          if (expected === undefined) {
-            return;
-          }
-
-          const text = formatter.format(value);
-          const inputs: Array<[string, number]> = [[text, expected]];
-          // A typed minus sign negates a positive value, unless the text already shows a sign
-          const hasSign = formatter.formatToParts(value).some((part) => part.type === 'plusSign');
-          if (value > 0 && !hasSign) {
-            inputs.push([`-${text}`, -expected], [`${text}-`, -expected]);
-          }
-
-          inputs.forEach(([input, number]) => {
-            const parsed = parseNumber(input, locale, format);
-            if (parsed !== number) {
-              failures.push(
-                `${JSON.stringify(format)} ${JSON.stringify(input)}: ${parsed} (expected ${number})`,
-              );
+    it.each(locales)(
+      'reads grouped clipboard amounts across display formats ($name)',
+      ({ locale }) => {
+        const failures: string[] = [];
+        for (const format of FORMATS) {
+          // A spreadsheet can supply standard notation even when the field uses compact or
+          // scientific notation. Use multiple groups so an alternate decimal is unambiguous.
+          const clipboard = new Intl.NumberFormat(locale, {
+            ...format,
+            notation: 'standard',
+            useGrouping: true,
+          });
+          for (const value of [123456789.125, -123456789.125]) {
+            const input = clipboard.format(value);
+            const expected = getDisplayedNumber(clipboard, value);
+            for (const display of [format, { ...format, useGrouping: false }]) {
+              const parsed = parseNumber(input, locale, display);
+              if (parsed !== expected) {
+                failures.push(
+                  `${JSON.stringify(display)} ${input}: ${parsed} (expected ${expected})`,
+                );
+              }
             }
+          }
+        }
+        expect(failures).toEqual([]);
+      },
+    );
+
+    it.each(locales)(
+      'reads back formatted values with and without a typed minus sign ($name)',
+      ({ locale }) => {
+        const failures: string[] = [];
+
+        FORMATS.forEach((format) => {
+          const formatter = new Intl.NumberFormat(locale, format);
+
+          VALUES.forEach((value) => {
+            const expected = getDisplayedNumber(formatter, value);
+            if (expected === undefined) {
+              return;
+            }
+
+            const text = formatter.format(value);
+            const inputs: Array<[string, number]> = [[text, expected]];
+            // A typed minus sign negates a positive value, unless the text already shows a sign
+            const hasSign = formatter.formatToParts(value).some((part) => part.type === 'plusSign');
+            if (value > 0 && !hasSign) {
+              inputs.push([`-${text}`, -expected], [`${text}-`, -expected]);
+            }
+
+            inputs.forEach(([input, number]) => {
+              const parsed = parseNumber(input, locale, format);
+              if (parsed !== number) {
+                failures.push(
+                  `${JSON.stringify(format)} ${JSON.stringify(input)}: ${parsed} (expected ${number})`,
+                );
+              }
+            });
           });
         });
-      });
 
-      expect(failures).toEqual([]);
-    });
+        expect(failures).toEqual([]);
+      },
+    );
   });
 
   describe('isNumeralChar', () => {

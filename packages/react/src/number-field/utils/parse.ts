@@ -1,4 +1,5 @@
 import { getFormatter } from '@base-ui/utils/formatNumber';
+import { shiftDecimal } from '../../utils/decimal';
 
 // Han numerals in digit order, with both zero forms first ('零' at 0, '〇' at 1), so a
 // character's digit value is `max(indexOf - 1, 0)`.
@@ -37,11 +38,6 @@ export const FORMAT_CONTROL_DETECT_RE = /\p{Cf}/u;
 const FORMAT_CONTROL_GLOBAL_RE = /\p{Cf}/gu;
 export const PLUS_SIGNS_WITH_ASCII = ['+', '＋', '﹢'];
 export const MINUS_SIGNS_WITH_ASCII = ['-', '−', '－', '‒', '–', '—', '﹣'];
-
-function shiftDecimal(value: number, exponentDelta: number) {
-  const [coefficient, exponent = '0'] = String(value).split('e');
-  return Number(`${coefficient}e${Number(exponent) + exponentDelta}`);
-}
 
 export const ANY_MINUS_RE = /[-−－‒–—﹣]/gu;
 export const ANY_PLUS_RE = /[+＋﹢]/gu;
@@ -109,22 +105,22 @@ function getLocaleDetails(
     : defaultDecimal;
   addSymbol(decimal);
 
-  // Display grouping can be disabled even when the clipboard contains a grouped number.
+  // The clipboard can contain standard grouping even if the display disables it or uses
+  // scientific or compact notation. Keep currency-specific separators when probing.
   const group =
     symbols.group ??
-    (options?.useGrouping === false
-      ? getFormatter(locale, { ...options, useGrouping: true })
-          .formatToParts(1111111.1)
-          .find((part) => part.type === 'group')?.value
-      : undefined);
+    getFormatter(locale, { ...options, notation: 'standard', useGrouping: true })
+      .formatToParts(SAMPLE_FORMAT_NUMBERS[0])
+      .find((part) => part.type === 'group')?.value;
   if (group) {
-    addSymbol(group);
+    addSymbol(/['’]/.test(group) ? "'’" : group);
   }
 
   return {
     ...symbols,
     decimal,
     defaultDecimal,
+    alternateDecimalGroup: !symbols.group && (group === '.' || group === defaultDecimal),
     group,
     digits,
     keys,
@@ -176,8 +172,15 @@ export function parseNumber(
     }
   }
 
-  const { group, decimal, defaultDecimal, exponentSeparator, labels, digits } =
-    getNumberLocaleDetails(computedLocale, options);
+  const {
+    group,
+    decimal,
+    defaultDecimal,
+    alternateDecimalGroup,
+    exponentSeparator,
+    labels,
+    digits,
+  } = getNumberLocaleDetails(computedLocale, options);
 
   // Normalize unicode minus/plus to ASCII, handle leading/trailing signs
   input = input.replace(ANY_MINUS_RE, '-').replace(ANY_PLUS_RE, '+');
@@ -233,12 +236,12 @@ export function parseNumber(
 
   // With grouping disabled, keep accepting a single alternate decimal (`1.5` in de-DE).
   // An explicit locale decimal or repeated separators disambiguate grouped input.
-  const ambiguousGroup =
-    options?.useGrouping === false &&
-    (group === '.' || group === defaultDecimal) &&
-    !input.includes(decimal) &&
-    input.indexOf(group) === input.lastIndexOf(group);
-  if (group && !ambiguousGroup) {
+  if (
+    group &&
+    (!alternateDecimalGroup ||
+      input.includes(decimal) ||
+      input.indexOf(group) !== input.lastIndexOf(group))
+  ) {
     let groupPattern: string | RegExp = group;
     if (/\p{Zs}/u.test(group)) {
       groupPattern = /\p{Zs}/gu;

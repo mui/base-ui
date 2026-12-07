@@ -29,6 +29,7 @@ import {
   PLUS_SIGNS_WITH_ASCII,
 } from '../utils/parse';
 import { toValidatedNumber } from '../utils/validate';
+import type { StepMovement } from '../utils/validate';
 import type {
   EventWithOptionalKeyState,
   ChangeEventCustomProperties,
@@ -189,7 +190,7 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
     (
       unvalidatedValue: number | null,
       details: NumberFieldRoot.ChangeEventDetails,
-      previousValue?: number,
+      movement?: StepMovement,
     ): boolean => {
       const eventWithOptionalKeyState = details.event as EventWithOptionalKeyState;
       const dir = details.direction;
@@ -212,7 +213,7 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
         snapOnStep,
         eventWithOptionalKeyState?.altKey ?? false,
         shouldClampValue,
-        previousValue,
+        movement,
       );
 
       // Notify about a change even when the numeric value is unchanged for input reasons: the
@@ -253,7 +254,7 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
   );
 
   const incrementValue = useStableCallback(
-    ({ direction, currentValue, event, reason, amount }: IncrementValueParameters) => {
+    ({ direction, currentValue, event, reason, steps = 1 }: IncrementValueParameters) => {
       const prevValue = currentValue == null ? valueRef.current : currentValue;
       const nativeEvent = event as ReasonToEvent<IncrementValueParameters['reason']> | undefined;
 
@@ -265,9 +266,9 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
       }
 
       return setValue(
-        prevValue + (amount ?? getStepAmount(event as EventWithOptionalKeyState)) * direction,
+        prevValue + getStepAmount(event as EventWithOptionalKeyState) * direction * steps,
         createChangeEventDetails(reason, nativeEvent, undefined, { direction }),
-        prevValue,
+        { previousValue: prevValue, steps },
       );
     },
   );

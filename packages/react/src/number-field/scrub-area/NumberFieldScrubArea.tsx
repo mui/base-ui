@@ -219,9 +219,10 @@ export const NumberFieldScrubArea = React.forwardRef(function NumberFieldScrubAr
 
           if (rawAmount !== 0) {
             allowInputSyncRef.current = true;
+            const stepDirection = rawAmount >= 0 ? 1 : -1;
             incrementValue({
-              amount: Math.abs(rawAmount),
-              direction: rawAmount >= 0 ? 1 : -1,
+              steps: dValue * stepDirection,
+              direction: stepDirection,
               event,
               reason: REASONS.scrub,
             });

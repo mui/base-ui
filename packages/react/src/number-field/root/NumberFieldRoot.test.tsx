@@ -1193,17 +1193,18 @@ describe('<NumberField />', () => {
   });
 
   describe('prop: step', () => {
-    it('preserves consecutive exact steps smaller than the floating-point cleanup tolerance', async () => {
+    it.each([
+      { name: 'from one tenth', start: 0.1, expected: [0.1000000000000001, 0.1000000000000002] },
+      { name: 'from one quarter', start: 0.25, expected: [0.2500000000000001, 0.2500000000000002] },
+    ])('preserves consecutive tiny steps $name', async ({ start, expected }) => {
       const onValueChange = vi.fn();
-      await render(<NumberField defaultValue={0.1} step={1e-16} onValueChange={onValueChange} />);
+      await render(<NumberField defaultValue={start} step={1e-16} onValueChange={onValueChange} />);
 
       const increase = screen.getByLabelText('Increase');
       fireEvent.click(increase);
       fireEvent.click(increase);
 
-      expect(onValueChange.mock.calls.map(([value]) => value)).toEqual([
-        0.1000000000000001, 0.1000000000000002,
-      ]);
+      expect(onValueChange.mock.calls.map(([value]) => value)).toEqual(expected);
     });
 
     it('defaults to 1', async () => {
@@ -1469,22 +1470,50 @@ describe('<NumberField />', () => {
 
   describe('prop: format', () => {
     it.each([
-      { name: 'comma', locale: 'en-US' },
-      { name: 'space', locale: 'fr-FR' },
-      { name: 'apostrophe', locale: 'de-CH' },
-    ])('pastes $name grouping when the display has grouping disabled', async ({ locale }) => {
+      { name: 'comma', locale: 'en-US', notation: 'standard' },
+      { name: 'space', locale: 'fr-FR', notation: 'standard' },
+      { name: 'apostrophe', locale: 'de-CH', notation: 'standard' },
+      { name: 'scientific display', locale: 'en-US', notation: 'scientific' },
+      { name: 'engineering display', locale: 'fr-FR', notation: 'engineering' },
+      { name: 'compact display', locale: 'de-CH', notation: 'compact' },
+    ] as const)('pastes and submits a grouped amount with $name', async ({ locale, notation }) => {
       const onValueChange = vi.fn();
-      const format = { useGrouping: false };
+      const onValueCommitted = vi.fn();
+      const format = { useGrouping: false, notation };
       const { user } = await render(
-        <NumberField locale={locale} format={format} onValueChange={onValueChange} />,
+        <form aria-label="Amount">
+          <NumberField
+            name="amount"
+            locale={locale}
+            format={format}
+            onValueChange={onValueChange}
+            onValueCommitted={onValueCommitted}
+          />
+        </form>,
       );
       const input = screen.getByRole('textbox');
       await user.click(input);
       pasteText(input, new Intl.NumberFormat(locale).format(1234.56));
-
       expect(onValueChange.mock.lastCall?.[0]).toBe(1234.56);
       await user.tab();
       expect(input).toHaveValue(new Intl.NumberFormat(locale, format).format(1234.56));
+      expect(onValueCommitted.mock.lastCall?.[0]).toBe(1234.56);
+      expect(new FormData(screen.getByRole<HTMLFormElement>('form')).get('amount')).toBe('1234.56');
+    });
+
+    it('accepts either Swiss grouping apostrophe while editing with grouping disabled', async () => {
+      const onValueChange = vi.fn();
+      const { user } = await render(
+        <NumberField
+          locale="de-CH"
+          format={{ useGrouping: false }}
+          onValueChange={onValueChange}
+        />,
+      );
+      const input = screen.getByRole('textbox');
+      await user.type(input, "1'234’567");
+      expect(input).toHaveValue("1'234’567");
+      expect(onValueChange.mock.lastCall?.[0]).toBe(1234567);
     });
 
     it('reformats the visible text when the format prop changes at the same value', async () => {

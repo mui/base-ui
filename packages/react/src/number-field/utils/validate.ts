@@ -1,5 +1,6 @@
 import { clamp } from '@base-ui/utils/clamp';
 import { getFormatter } from '@base-ui/utils/formatNumber';
+import { getDecimalPrecision, shiftDecimal } from '../../utils/decimal';
 import { parseNumber } from './parse';
 
 // A relative factor scaled by the step size when snapping (`stepSize * STEP_EPSILON_FACTOR`).
@@ -72,47 +73,55 @@ export function removeFloatingPointErrors(value: number, format?: NumberFormatOp
     : value;
 }
 
-// Steps in integers scaled by a power of ten, which is exact where binary floating point leaves
-// noise (`10.1 - 10`) or lands just short of a tick (`16384.01 / 0.01`). Returns `undefined` to
-// fall back to floating point when the value is not a whole number of steps away (a scrub can move
-// a fraction of one), or the operands are too precise to scale exactly (past 15 significant digits).
+// The positive remainder gives a point's position within a tick, even below the grid origin.
+function modulo(value: number, size: number) {
+  const remainder = value % size;
+  return remainder < 0 ? remainder + size : remainder;
+}
+
+export type StepMovement = { previousValue: number; steps: number };
+
+// Shift the decimal point before adding. A fractional scrub or an unsafe integer calculation
+// uses the floating-point fallback. Only snapping needs the grid origin.
 function stepExactly(
-  value: number,
-  previousValue: number,
+  { previousValue, steps }: StepMovement,
   step: number,
   base: number,
   snap: boolean,
   nearest: boolean,
 ) {
-  let scale = 1;
-  // `NaN` unless the operand is exactly the scaled integer over the scale.
-  const toScaled = (operand: number) => {
-    const scaled = Math.round(operand * scale);
-    return Math.abs(scaled) > 2 ** 51 || scaled / scale !== operand ? NaN : scaled;
-  };
-  const steps = Math.round((value - previousValue) / step);
-
-  // Powers of ten are exact up to `1e22`.
-  while (
-    scale < 1e22 &&
-    Number.isNaN(toScaled(previousValue) + toScaled(step) + toScaled(snap ? base : 0))
-  ) {
-    scale *= 10;
+  if (!Number.isInteger(steps)) {
+    return undefined;
   }
 
-  const scaledStep = toScaled(step);
-  let result = toScaled(previousValue) + steps * scaledStep;
+  const places = Math.max(
+    getDecimalPrecision(previousValue),
+    getDecimalPrecision(step),
+    snap ? getDecimalPrecision(base) : 0,
+  );
+  const start = shiftDecimal(previousValue, places);
+  const stride = shiftDecimal(step, places);
+  const delta = steps * stride;
+  let result = start + delta;
+  if (![start, stride, delta, result].every(Number.isSafeInteger)) {
+    return undefined;
+  }
 
   if (snap) {
-    const scaledBase = toScaled(base);
-    result =
-      scaledBase +
-      (nearest ? Math.round : Math.floor)((result - scaledBase) / scaledStep) * scaledStep;
+    const origin = shiftDecimal(base, places);
+    if (!Number.isSafeInteger(origin)) {
+      return undefined;
+    }
+    const size = Math.abs(stride);
+    // Reduce both coordinates first: the distance between two safe integers can be unsafe.
+    const down = modulo(modulo(result, size) - modulo(origin, size), size);
+    if (down !== 0) {
+      const up = size - down;
+      const roundUp = nearest ? up < down || (up === down && step > 0) : step < 0;
+      result += roundUp ? up : -down;
+    }
   }
-
-  return Math.abs(result) <= 2 ** 51 && previousValue + steps * step === value
-    ? result / scale
-    : undefined;
+  return Number.isSafeInteger(result) ? shiftDecimal(result, -places) : undefined;
 }
 
 function snapToStep(value: number, base: number, step: number, nearest: boolean) {
@@ -140,7 +149,7 @@ export function toValidatedNumber(
   snapOnStep: boolean,
   small: boolean,
   shouldClamp: boolean,
-  previousValue = NaN,
+  movement?: StepMovement,
 ) {
   if (value === null) {
     return value;
@@ -155,7 +164,7 @@ export function toValidatedNumber(
     const base =
       small || minWithDefault === Number.MIN_SAFE_INTEGER ? minWithZeroDefault : minWithDefault;
 
-    exactValue = stepExactly(value, previousValue, step, base, snapOnStep, small);
+    exactValue = movement && stepExactly(movement, step, base, snapOnStep, small);
     nextValue = exactValue ?? (snapOnStep ? snapToStep(value, base, step, small) : value);
   }
 
@@ -168,10 +177,21 @@ export function toValidatedNumber(
 
   // Only the floating-point step fallback can introduce arithmetic noise. Cleaning an exact
   // step can discard meaningful digits, for example the increment from 0.1 to 0.1000000000000001.
-  if ((step == null || exactValue !== undefined) && !hasNumberFormatRoundingOptions(format)) {
+  const explicitRounding = hasNumberFormatRoundingOptions(format);
+  if ((step == null || exactValue !== undefined) && !explicitRounding) {
     return nextValue;
   }
 
-  const roundedValue = removeFloatingPointErrors(nextValue, format);
-  return shouldClamp ? clamp(roundedValue, minWithDefault, maxWithDefault) : roundedValue;
+  nextValue = removeFloatingPointErrors(nextValue, format);
+  // Beyond the safe integer scale, snapping or cleanup can erase or reverse a whole step.
+  // Keep the representable movement in that case. Explicit rounding and bounds still win.
+  if (
+    movement &&
+    !explicitRounding &&
+    Number.isInteger(movement.steps) &&
+    Math.sign(nextValue - movement.previousValue) !== Math.sign(value - movement.previousValue)
+  ) {
+    nextValue = value;
+  }
+  return shouldClamp ? clamp(nextValue, minWithDefault, maxWithDefault) : nextValue;
 }

@@ -26,6 +26,7 @@ type ValidateOptions = {
   small: boolean;
   clamp: boolean;
   previousValue?: number;
+  steps?: number;
 };
 
 const toValidatedNumber = (value: number | null, options: ValidateOptions) =>
@@ -39,7 +40,9 @@ const toValidatedNumber = (value: number | null, options: ValidateOptions) =>
     options.snapOnStep,
     options.small,
     options.clamp,
-    options.previousValue,
+    options.previousValue == null
+      ? undefined
+      : { previousValue: options.previousValue, steps: options.steps ?? 1 },
   );
 
 describe('NumberField validate', () => {
@@ -464,6 +467,27 @@ describe('NumberField validate', () => {
       ).toBe(0.8);
     });
 
+    it.each([
+      { name: 'with snapping', snapOnStep: true },
+      { name: 'without snapping', snapOnStep: false },
+    ])(
+      'advances through representable values beyond the safe integer scale $name',
+      ({ snapOnStep }) => {
+        let previousValue = 0.95;
+        const step = 1e-16;
+        const values = Array.from({ length: 2 }, () => {
+          previousValue = toValidatedNumber(previousValue + step, {
+            ...defaultOptions,
+            previousValue,
+            step,
+            snapOnStep,
+          })!;
+          return previousValue;
+        });
+        expect(values).toEqual([0.9500000000000001, 0.9500000000000002]);
+      },
+    );
+
     it('cleans cancellation noise when stepping to a much smaller value', () => {
       // 10.1 - 10 === 0.09999999999999964 in binary floating point.
       expect(
@@ -484,6 +508,7 @@ describe('NumberField validate', () => {
           step: -0.1,
           snapOnStep: false,
           previousValue: 0.3,
+          steps: 3,
         }),
       ).toBe(0);
     });
@@ -532,7 +557,7 @@ describe('NumberField validate', () => {
         expected: 9000000006.10003,
       },
     ])(
-      'leaves a step to floating point when $name needs more than 15 significant digits',
+      'uses the floating-point fallback when the scaled integer for $name is unsafe',
       ({ previousValue, step, steps, base, expected }) => {
         expect(
           toValidatedNumber(previousValue + steps * step, {
@@ -542,6 +567,7 @@ describe('NumberField validate', () => {
             minWithDefault: base ?? min,
             minWithZeroDefault: base ?? 0,
             previousValue,
+            steps,
           }),
         ).toBe(expected);
       },
@@ -553,6 +579,7 @@ describe('NumberField validate', () => {
           ...defaultOptions,
           snapOnStep: false,
           previousValue: 1,
+          steps: 0.25,
         }),
       ).toBe(1.25);
     });
@@ -601,6 +628,20 @@ describe('NumberField validate', () => {
         step: -0.000001,
         min,
         expected: 1699999999.999999,
+      },
+      {
+        name: 'an explicit safe-integer minimum',
+        value: 2,
+        step: 1,
+        min: Number.MIN_SAFE_INTEGER + 1,
+        expected: 3,
+      },
+      {
+        name: 'a distant offset integer grid',
+        value: 1,
+        step: 3,
+        min: Number.MIN_SAFE_INTEGER + 2,
+        expected: 4,
       },
       { name: 'a step up from a distant `min`', value: 0, step: 1, min: -(2 ** 50), expected: 1 },
       {
