@@ -3196,6 +3196,45 @@ describe('<Select.Root />', () => {
         expect(handleOpenChange.mock.calls.length).toBe(1);
       });
     });
+
+    it.each([
+      { name: 'useEffect', useEffectHook: React.useEffect },
+      { name: 'useIsoLayoutEffect', useEffectHook: useIsoLayoutEffect },
+    ])('enables the trigger before a parent $name runs', async ({ useEffectHook }) => {
+      const disabledInEffect: boolean[] = [];
+
+      function App() {
+        const [disabled, setDisabled] = React.useState(true);
+        const triggerRef = React.useRef<HTMLButtonElement>(null);
+
+        useEffectHook(() => {
+          if (!disabled) {
+            disabledInEffect.push(triggerRef.current!.disabled);
+            triggerRef.current!.focus();
+          }
+        }, [disabled]);
+
+        return (
+          <React.Fragment>
+            <button onClick={() => setDisabled(false)}>enable</button>
+            <Select.Root disabled={disabled}>
+              <Select.Trigger ref={triggerRef}>
+                <Select.Value />
+              </Select.Trigger>
+            </Select.Root>
+          </React.Fragment>
+        );
+      }
+
+      const { user } = await render(<App />);
+      const trigger = screen.getByRole('combobox');
+      expect(trigger).toBeDisabled();
+
+      await user.click(screen.getByRole('button', { name: 'enable' }));
+
+      expect(disabledInEffect).toEqual([false]);
+      expect(trigger).toHaveFocus();
+    });
   });
 
   describe('prop: readOnly', () => {

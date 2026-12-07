@@ -14,7 +14,11 @@ import { useClick } from '../../utils/popups/interactions/useClick';
 import { useDismiss } from '../../utils/popups/interactions/useDismiss';
 import { useListNavigation } from '../../utils/popups/interactions/useListNavigation';
 import { useTypeahead } from '../../utils/popups/interactions/useTypeahead';
-import { SelectRootContext, SelectSelectionContext } from './SelectRootContext';
+import {
+  SelectDisabledContext,
+  SelectRootContext,
+  SelectSelectionContext,
+} from './SelectRootContext';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';
 import { useRegisterFieldControl } from '../../internals/field-register-control/useRegisterFieldControl';
 import { useLabelableId } from '../../internals/labelable-provider/useLabelableId';
@@ -554,7 +558,7 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
   return (
     <SelectRootContext.Provider value={store}>
       <SelectSelectionContext.Provider value={selection}>
-        {children}
+        <SelectDisabledContext.Provider value={disabled}>{children}</SelectDisabledContext.Provider>
       </SelectSelectionContext.Provider>
       <input
         {...validation.getValidationProps(disabled, {

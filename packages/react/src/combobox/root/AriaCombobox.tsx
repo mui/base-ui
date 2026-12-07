@@ -32,6 +32,7 @@ import { getHighlightReason } from '../../utils/getHighlightReason';
 import {
   ComboboxDerivedItemsContext,
   ComboboxHasItemsContext,
+  ComboboxDisabledContext,
   ComboboxRootContext,
   ComboboxInputValueContext,
 } from './ComboboxRootContext';
@@ -1714,7 +1715,9 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
       <ComboboxHasItemsContext.Provider value={hasItems}>
         <ComboboxDerivedItemsContext.Provider value={itemsContextValue}>
           <ComboboxInputValueContext.Provider value={inputValue}>
-            {children}
+            <ComboboxDisabledContext.Provider value={disabled}>
+              {children}
+            </ComboboxDisabledContext.Provider>
           </ComboboxInputValueContext.Provider>
         </ComboboxDerivedItemsContext.Provider>
       </ComboboxHasItemsContext.Provider>
