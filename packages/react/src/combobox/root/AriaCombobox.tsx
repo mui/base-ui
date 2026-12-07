@@ -253,6 +253,10 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
   const endDismissRef = React.useRef<HTMLSpanElement | null>(null);
   const emptyRef = React.useRef<HTMLDivElement | null>(null);
   const hadInputClearRef = React.useRef(false);
+  // The reason for the most recent accepted input value write. A clear that the
+  // controlled selected value rejects leaves the input empty, so the restore
+  // effect below uses this to tell a rejected clear apart from a typed query.
+  const lastInputChangeReasonRef = React.useRef<string | null>(null);
   const chipsContainerRef = React.useRef<HTMLDivElement | null>(null);
   const clearRef = React.useRef<HTMLButtonElement | null>(null);
   const selectionEventRef = React.useRef<MouseEvent | PointerEvent | KeyboardEvent | null>(null);
@@ -703,6 +707,8 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
 
       // A canceled selection clear must not suppress close-completion cleanup.
       hadInputClearRef.current = eventDetails.reason === REASONS.inputClear;
+
+      lastInputChangeReasonRef.current = eventDetails.reason;
 
       // If user is typing, ensure we don't auto-highlight on open due to a race
       // with the post-open effect that sets this flag.
@@ -1345,6 +1351,24 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
   useValueChanged(selectedLabelString, syncInputAfterItemsOrLabelChange);
   useValueChanged(items, syncInputAfterItemsOrLabelChange);
   useValueChanged(inputValue, handleInputValueChanged);
+
+  // A clear (Escape with the popup closed, or the Clear button) writes an empty
+  // input before clearing the selection. When the controlled selected value
+  // rejects the `null`, the value never changes, so the selection sync above
+  // does not run and the input is left empty. Restore the selected label in
+  // that case. A typed query is not restored: its reason is `input-change`.
+  useIsoLayoutEffect(() => {
+    if (
+      single &&
+      inputTracksSelection &&
+      selectedValue != null &&
+      inputValue !== selectedLabelString &&
+      (lastInputChangeReasonRef.current === REASONS.escapeKey ||
+        lastInputChangeReasonRef.current === REASONS.clearPress)
+    ) {
+      setInputValue(selectedLabelString, createChangeEventDetails(REASONS.none));
+    }
+  }, [single, inputTracksSelection, selectedValue, selectedLabelString, inputValue, setInputValue]);
 
   const ariaHasPopup = grid ? 'grid' : 'listbox';
   // An inline list is permanently expanded (see `ComboboxStore.interactions`).
