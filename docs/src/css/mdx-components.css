@@ -112,13 +112,24 @@
       padding-block: 0.75rem;
     }
 
-    /* Keep key caps within the text line, so single-line rows stay vertically centered */
-    & tr > :first-child .Kbd {
-      vertical-align: top;
-    }
-
+    /* The key column holds whole shortcuts, one line each, so they never wrap */
     & tr > :first-child {
       white-space: nowrap;
+    }
+
+    /*
+     * A taller line leaves room between stacked shortcuts. The padding shrinks by the same
+     * amount, so the first line still sits level with the description.
+     */
+    & tr > :first-child .TableCellInner {
+      line-height: 1.75rem;
+      padding-block: 0.5rem;
+    }
+
+    /* Names the platform a shortcut applies to */
+    & small {
+      margin-inline-start: 0.25rem;
+      font-size: 0.8em;
     }
 
     /* Stack each row when the table is too narrow for both columns: keys above their description */
@@ -134,14 +145,12 @@
       }
 
       & tr > :first-child {
-        white-space: normal;
         border-bottom: none;
       }
 
       & tr > :first-child .TableCellInner {
-        min-height: 0;
-        padding-top: 0.75rem;
-        padding-bottom: 0.25rem;
+        padding-top: 0.5rem;
+        padding-bottom: 0;
       }
 
       & tr > :last-child .TableCellInner {
