@@ -29,6 +29,26 @@ describe('NumberField parse', () => {
       expect(parseNumber(text, 'de-DE', { useGrouping: false })).toBe(value);
     });
 
+    describe.each([
+      { name: 'currency', label: '€', format: { style: 'currency', currency: 'EUR' } },
+      { name: 'unit', label: 'kg', format: { style: 'unit', unit: 'kilogram' } },
+    ] as const)('with a $name label and grouping disabled in de-DE', ({ label, format }) => {
+      it.each([
+        { name: 'a short fraction', text: '1.5', expected: 1.5 },
+        { name: 'a negative fraction', text: '-1.05', expected: -1.05 },
+        { name: 'a fraction below one', text: '0.125', expected: 0.125 },
+        { name: 'four fractional digits', text: '1.2345', expected: 1.2345 },
+        { name: 'an ungrouped integer part', text: '1234.567', expected: 1234.567 },
+        { name: 'a single thousands group', text: '12.345', expected: 12345 },
+        { name: 'multiple thousands groups', text: '1.234.567', expected: 1234567 },
+        { name: 'a group and native decimal', text: '12.345,67', expected: 12345.67 },
+      ])('reads $name', ({ text, expected }) => {
+        expect(parseNumber(`${text} ${label}`, 'de-DE', { ...format, useGrouping: false })).toBe(
+          expected,
+        );
+      });
+    });
+
     it('parses percentages by default', () => {
       expect(parseNumber('12%')).toBe(0.12);
     });
@@ -734,6 +754,17 @@ describe('NumberField parse', () => {
                 useGrouping: true,
                 minimumFractionDigits: 0,
               });
+              // Replace only the decimal mark, as when a user edits the number inside its label.
+              const edited = monetary
+                .formatToParts(1.5)
+                .map(({ type, value }) => (type === 'decimal' ? '.' : value))
+                .join('');
+              const parsedEdit = parseNumber(edited, locale, display);
+              if (parsedEdit !== 1.5) {
+                failures.push(
+                  `${locale} ${JSON.stringify(display)} ${edited}: ${parsedEdit} (expected 1.5)`,
+                );
+              }
               for (const clipboard of [...clipboards, monetary]) {
                 for (const value of [
                   12345.67,

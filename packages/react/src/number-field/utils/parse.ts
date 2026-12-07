@@ -231,7 +231,15 @@ export function parseNumber(
   const lastDecimal = Math.max(...decimals.map((mark) => textWithGroups.lastIndexOf(mark)));
   for (const separator of groups) {
     const index = textWithGroups.indexOf(separator);
-    const isDecimal = displayPunctuation
+    // An ungrouped display still accepts 1.5 € as a decimal edit. A complete group
+    // such as 12.345 € follows the label's punctuation.
+    const useDisplay =
+      displayPunctuation &&
+      (separator !== '.' ||
+        displayGroup ||
+        textWithGroups.includes(decimal) ||
+        /^\s*[1-9]\d{0,2}\.\d{3}(?!\d)/.test(textWithGroups));
+    const isDecimal = useDisplay
       ? separator === decimal
       : index >= 0 &&
         index === textWithGroups.lastIndexOf(separator) &&

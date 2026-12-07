@@ -1497,6 +1497,38 @@ describe('<NumberField.Input />', () => {
     expect(input.value).toBe((1234.5).toLocaleString('fr-FR'));
   });
 
+  it('keeps an alternate decimal when editing just the number in a currency field', async () => {
+    const format = { style: 'currency', currency: 'EUR', useGrouping: false } as const;
+    const formatter = new Intl.NumberFormat('de-DE', format);
+    const onValueChange = vi.fn();
+    const onValueCommitted = vi.fn();
+    const { user } = await render(
+      <form aria-label="Price">
+        <NumberField.Root
+          name="price"
+          locale="de-DE"
+          format={format}
+          defaultValue={1234}
+          onValueChange={onValueChange}
+          onValueCommitted={onValueCommitted}
+        >
+          <NumberField.Input />
+        </NumberField.Root>
+      </form>,
+    );
+    const input = screen.getByRole<HTMLInputElement>('textbox');
+    await user.click(input);
+    expect(input).toHaveValue(formatter.format(1234));
+    input.setSelectionRange(0, '1234,00'.length);
+    await user.keyboard('1.5');
+    expect(input.value).toBe(formatter.format(1234).replace('1234,00', '1.5'));
+    expect(onValueChange.mock.lastCall?.[0]).toBe(1.5);
+    await user.tab();
+    expect(input).toHaveValue(formatter.format(1.5));
+    expect(onValueCommitted.mock.lastCall?.[0]).toBe(1.5);
+    expect(new FormData(screen.getByRole<HTMLFormElement>('form')).get('price')).toBe('1.5');
+  });
+
   it('commits an edited negative pt-BR currency value on blur', async () => {
     const format = { style: 'currency', currency: 'BRL' } as const;
     const formatter = new Intl.NumberFormat('pt-BR', format);
