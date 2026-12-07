@@ -2,6 +2,8 @@ import { expect, vi, describe, it, onTestFinished } from 'vitest';
 import * as React from 'react';
 import { act, fireEvent, ignoreActWarnings, screen, waitFor } from '@mui/internal-test-utils';
 import { Menu } from '@base-ui/react/menu';
+import { ownerDocument } from '@base-ui/utils/owner';
+import { activeElement, contains } from '@base-ui/utils/shadowDom';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { describeConformance, createRenderer, isJSDOM, resetBrowserPointer } from '#test-utils';
 
@@ -263,6 +265,28 @@ describe('<Menu.Item />', () => {
   });
 
   describe('prop: closeOnClick', () => {
+    function MenuWithDialog(props: { Dialog: React.ComponentType<{ onClose: () => void }> }) {
+      const { Dialog } = props;
+      const [dialogOpen, setDialogOpen] = React.useState(false);
+      return (
+        <React.Fragment>
+          <Menu.Root>
+            <Menu.Trigger>Options</Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup>
+                  <Menu.Item closeOnClick={false} onClick={() => setDialogOpen(true)}>
+                    Properties
+                  </Menu.Item>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+          {dialogOpen && <Dialog onClose={() => setDialogOpen(false)} />}
+        </React.Fragment>
+      );
+    }
+
     it.skipIf(isJSDOM)(
       'returns focus to the item when a dialog opened in Strict Mode closes',
       async () => {
@@ -284,28 +308,7 @@ describe('<Menu.Item />', () => {
           );
         }
 
-        function App() {
-          const [dialogOpen, setDialogOpen] = React.useState(false);
-          return (
-            <React.Fragment>
-              <Menu.Root>
-                <Menu.Trigger>Options</Menu.Trigger>
-                <Menu.Portal>
-                  <Menu.Positioner>
-                    <Menu.Popup>
-                      <Menu.Item closeOnClick={false} onClick={() => setDialogOpen(true)}>
-                        Properties
-                      </Menu.Item>
-                    </Menu.Popup>
-                  </Menu.Positioner>
-                </Menu.Portal>
-              </Menu.Root>
-              {dialogOpen && <ModalDialog />}
-            </React.Fragment>
-          );
-        }
-
-        const { user } = await render(<App />, { strict: true });
+        const { user } = await render(<MenuWithDialog Dialog={ModalDialog} />, { strict: true });
         const trigger = screen.getByRole('button', { name: 'Options' });
         await user.tab();
         await user.keyboard('{ArrowDown}');
@@ -324,6 +327,56 @@ describe('<Menu.Item />', () => {
         expect(trigger).toHaveFocus();
       },
     );
+
+    it('returns focus to the item when a Strict Mode replay focuses a different dialog element', async () => {
+      // Like the Material UI focus trap: `autoFocus` focuses the button on mount. The replay
+      // focuses the root, because the cleanup returned focus to the item.
+      function FocusTrapDialog(props: { onClose: () => void }) {
+        const rootRef = React.useRef<HTMLDivElement>(null);
+        const nodeToRestoreRef = React.useRef<HTMLElement | null>(null);
+
+        React.useEffect(() => {
+          const root = rootRef.current!;
+          if (!contains(root, activeElement(ownerDocument(root)))) {
+            root.focus();
+          }
+          return () => {
+            nodeToRestoreRef.current?.focus();
+            nodeToRestoreRef.current = null;
+          };
+        }, []);
+
+        return (
+          <div
+            ref={rootRef}
+            role="dialog"
+            tabIndex={-1}
+            onFocus={(event) => {
+              nodeToRestoreRef.current ??= event.relatedTarget as HTMLElement | null;
+            }}
+          >
+            <button type="button" autoFocus onClick={props.onClose}>
+              Close
+            </button>
+          </div>
+        );
+      }
+
+      const { user } = await render(<MenuWithDialog Dialog={FocusTrapDialog} />, { strict: true });
+      await user.tab();
+      await user.keyboard('{ArrowDown}');
+      const item = screen.getByRole('menuitem');
+      expect(item).toHaveFocus();
+
+      await user.keyboard('{Enter}');
+      expect(screen.getByRole('dialog')).toHaveFocus();
+      expect(item).toBeInTheDocument();
+
+      await user.tab();
+      await user.keyboard('{Enter}');
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(item).toHaveFocus();
+    });
 
     it('closes the menu when the item is clicked by default', async () => {
       const { user } = await render(

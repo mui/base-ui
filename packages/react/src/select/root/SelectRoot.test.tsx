@@ -4460,7 +4460,7 @@ describe('<Select.Root />', () => {
     it('validates when the popup is blurred', async () => {
       const validateSpy = vi.fn(() => 'error');
 
-      await render(
+      const { user } = await render(
         <React.Fragment>
           <Field.Root validationMode="onBlur" validate={validateSpy}>
             <Select.Root>
@@ -4481,18 +4481,15 @@ describe('<Select.Root />', () => {
       const trigger = screen.getByTestId('trigger');
       const outside = screen.getByTestId('outside');
 
-      fireEvent.focus(trigger);
-      fireEvent.click(trigger);
-
-      await flushMicrotasks();
-
+      await user.click(trigger);
       const listbox = screen.getByRole('listbox');
+      await waitFor(() => {
+        expect(listbox).toHaveFocus();
+      });
+      expect(validateSpy.mock.calls.length).toBe(0);
 
-      fireEvent.blur(trigger, { relatedTarget: listbox });
-      fireEvent.focus(listbox);
-
-      fireEvent.blur(listbox, { relatedTarget: outside });
-      fireEvent.focus(outside);
+      await user.keyboard('{Tab}');
+      expect(outside).toHaveFocus();
 
       await waitFor(() => {
         expect(validateSpy.mock.calls.length).toBe(1);
