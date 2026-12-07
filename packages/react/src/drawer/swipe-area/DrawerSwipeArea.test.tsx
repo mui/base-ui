@@ -1605,6 +1605,43 @@ describe('<Drawer.SwipeArea />', () => {
     expect(swipeArea).toHaveAttribute('data-open', '');
   });
 
+  it.skipIf(isJSDOM).each([
+    { name: 'cancelable', cancelable: true },
+    { name: 'non-cancelable', cancelable: false },
+  ])(
+    'opens on a single $name touch move flick inside a cross-axis scroll container',
+    async ({ cancelable }) => {
+      await render(
+        <Drawer.Root>
+          <div data-testid="scroll" style={{ width: 200, overflowX: 'auto' }}>
+            <div style={{ width: 1000 }}>
+              <Drawer.SwipeArea data-testid="swipe-area" style={{ height: 200 }} />
+            </div>
+          </div>
+        </Drawer.Root>,
+      );
+
+      const scroll = screen.getByTestId('scroll');
+      const swipeArea = screen.getByTestId('swipe-area');
+
+      expect(scroll.scrollWidth).toBeGreaterThan(scroll.clientWidth);
+
+      fireEvent.touchStart(swipeArea, {
+        touches: [createTouch(swipeArea, { clientX: 10, clientY: 120 })],
+      });
+      fireEvent.touchMove(swipeArea, {
+        cancelable,
+        touches: [createTouch(swipeArea, { clientX: 10, clientY: 40 })],
+      });
+      fireEvent.touchEnd(swipeArea, {
+        changedTouches: [createTouch(swipeArea, { clientX: 10, clientY: 40 })],
+      });
+      await flushMicrotasks();
+
+      expect(swipeArea).toHaveAttribute('data-open', '');
+    },
+  );
+
   it('does not open on an in-place press-release without movement', async () => {
     const handleOpenChange = vi.fn();
 

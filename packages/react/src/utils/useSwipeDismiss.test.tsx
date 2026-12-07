@@ -338,7 +338,7 @@ describe('useSwipeDismiss', () => {
       expect(onSwipeStart).not.toHaveBeenCalled();
     });
 
-    it('starts the swipe from the start edge of a same-axis scroller only after moving toward it', async () => {
+    it('starts the swipe from the start edge of a same-axis scroller on a move toward it', async () => {
       const onSwipeStart = vi.fn();
       await render(<TouchSwipeBox scrollAxis="y" onSwipeStart={onSwipeStart} />);
       const scroll = screen.getByTestId('scroll');

@@ -557,9 +557,13 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
     gesture: TouchGesture,
     event: TouchEvent,
     touch: Touch,
+    claimsNativeEvent: boolean,
   ): TouchGesture {
     const isVertical = scrollAxis === 'vertical';
-    const axisOwner = attributeTouchAxis(gesture, event, touch, isVertical);
+    // Only a listener that can cancel the move learns from `cancelable` that the browser has
+    // already committed it to a native scroll. React's passive listeners never cancel moves.
+    const committedToNativeScroll = claimsNativeEvent && !event.cancelable;
+    const axisOwner = attributeTouchAxis(gesture, touch, isVertical, committedToNativeScroll);
     const nextGesture = { ...gesture, axisOwner, lastX: touch.clientX, lastY: touch.clientY };
     const scrollTarget = gesture.scrollTarget;
     const swipeAxisDelta = isVertical
@@ -577,8 +581,8 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
         getDisplacement(direction, movement.x, movement.y) > 0 &&
         isAtSwipeStartEdge(scrollTarget, direction),
     );
-    // A non-cancelable move is already a native scroll, so the swipe can't take it over.
-    return { ...nextGesture, allowSwipe: event.cancelable && canSwipeFromScrollEdge };
+    // A move committed to a native scroll can't be taken over by the swipe.
+    return { ...nextGesture, allowSwipe: !committedToNativeScroll && canSwipeFromScrollEdge };
   }
 
   // `none` blocks a move over a scroll container that can't scroll on the swipe axis, so the page
@@ -901,8 +905,10 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
       if (isAllowedToStart(currentPos, event)) {
         const pendingStartPos = pendingSwipeStartPosRef.current;
         // A swipe released by a scroll edge keeps the travel since the press so quick flicks
-        // can dismiss.
-        const startFromPress = touchGesture?.scrollTarget != null;
+        // can dismiss. Without a dragged element there is nothing to jump, so a touch swipe that
+        // starts on a move (for example after cross-axis attribution) keeps it too.
+        const startFromPress =
+          touchGesture != null && (touchGesture.scrollTarget != null || !trackDrag);
 
         if (startSwipeAtPosition(event, currentPos)) {
           pendingSwipeStartPosRef.current = null;
@@ -956,7 +962,7 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
       return;
     }
 
-    const nextGesture = arbitrateTouchGesture(gesture, nativeEvent, touch);
+    const nextGesture = arbitrateTouchGesture(gesture, nativeEvent, touch, claimsNativeEvent);
     touchGestureRef.current = nextGesture;
     const owner = getTouchMoveOwner(nextGesture);
     if (owner === 'native') {
@@ -1076,8 +1082,9 @@ export interface UseSwipeDismissOptions {
   canStart?:
     ((position: { x: number; y: number }, details: UseSwipeDismissDetails) => boolean) | undefined;
   /**
-   * If true, swiping won't start when the gesture begins within a scrollable element.
-   * This helps avoid conflicts between scrolling content and swipe-to-dismiss.
+   * If true, a mouse or pen swipe won't start when the gesture begins within a scrollable element.
+   * Touch gestures over scroll containers are always arbitrated per gesture (see
+   * `scrollEdgeDirections`).
    * @default false
    */
   ignoreScrollableAncestors?: boolean | undefined;
@@ -1182,9 +1189,9 @@ function canTouchGestureStartSwipe(gesture: TouchGesture | null): boolean {
  */
 function attributeTouchAxis(
   gesture: TouchGesture,
-  event: TouchEvent,
   touch: Touch,
   isVerticalSwipeAxis: boolean,
+  committedToNativeScroll: boolean,
 ): TouchAxisOwner {
   // Attribution happens once per gesture. Re-arbitrating after the swipe axis has won would let
   // the slop checks below fire mid-drag (the slop is measured from the touch origin, which is never
@@ -1197,9 +1204,9 @@ function attributeTouchAxis(
     return 'swipe';
   }
 
-  // A non-cancelable touchmove means the browser has already committed the gesture to a native
-  // scroll; claiming it for the swipe would drag the element alongside the scrolling content.
-  if (!event.cancelable) {
+  // Claiming a gesture the browser has already committed to a native scroll would drag the element
+  // alongside the scrolling content.
+  if (committedToNativeScroll) {
     return 'native';
   }
 
