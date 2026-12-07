@@ -73,12 +73,6 @@ import { handleHiddenInputInvalid } from '../../internals/handleHiddenInputInval
 import { findCollectionItem } from '../items/itemCollection';
 import type { ComboboxItemCollection, ItemCollection } from '../items/itemCollection';
 
-/**
- * `reindex` reports a navigated item's new index. `arrowOpen` is the initial highlight chosen by
- * the arrow key that opened the popup. Both are reported as `none`.
- */
-type InternalHighlightReason = AriaCombobox.HighlightEventReason | 'reindex' | 'arrowOpen';
-
 type InternalAriaComboboxProps<Value, Mode extends SelectionMode, Item = Value> = AriaComboboxProps<
   Value,
   Mode,
@@ -263,22 +257,18 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
   const clearRef = React.useRef<HTMLButtonElement | null>(null);
   const selectionEventRef = React.useRef<MouseEvent | PointerEvent | KeyboardEvent | null>(null);
   const lastHighlight = useRefWithInit<{
-    value: Value | undefined;
+    value?: Value | undefined;
     index: number;
     // Only a keyboard or pointer choice follows refreshed results for this query.
-    navigationQuery: string | null;
+    query: string | null;
     // The selection when that choice was made.
-    navigationSelection: typeof selectedValue;
-    fromPointer: boolean;
+    selection?: typeof selectedValue | undefined;
+    pointer?: boolean | undefined;
     // An arrow key opened the popup, so its eventless initial highlight is a keyboard choice.
-    openedByKey: boolean;
+    openedByKey?: boolean | undefined;
   }>(() => ({
-    value: undefined,
     index: -1,
-    navigationQuery: null,
-    navigationSelection: undefined,
-    fromPointer: false,
-    openedByKey: false,
+    query: null,
   })).current;
   const pendingQueryHighlightRef = React.useRef<null | {
     hasQuery: boolean;
@@ -618,7 +608,6 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     single && !inputInsidePopup && inputValue === selectedLabelString;
 
   const triggerRef = useValueAsRef(triggerElement);
-  const itemEqualityRef = useValueAsRef(isItemEqualToValue);
 
   const { openMethod, triggerProps } = useOpenInteractionType(open);
 
@@ -644,34 +633,38 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
 
   /**
    * Emits `onItemHighlighted` for the item at `index`, or clears the highlight when `index` is `-1`
-   * (a no-op if nothing was highlighted).
+   * (a no-op if nothing was highlighted). Omit `type` when reindexing to preserve the
+   * navigation choice; highlights without an event are reported as `none`.
    */
-  const emitHighlight = useStableCallback(
-    (value: Value | undefined, index: number, type: InternalHighlightReason, event?: Event) => {
-      if (index === -1 && lastHighlight.index === -1) {
-        return;
-      }
+  function emitHighlight(
+    value: Value | undefined,
+    index: number,
+    type?: AriaCombobox.HighlightEventReason,
+    event?: Event,
+  ) {
+    if (index === -1 && lastHighlight.index === -1) {
+      return;
+    }
 
-      lastHighlight.value = value;
-      lastHighlight.index = index;
-      if (type !== 'reindex') {
-        lastHighlight.fromPointer = type === REASONS.pointer;
-        lastHighlight.navigationQuery = index === -1 || type === REASONS.none ? null : listQuery;
-        lastHighlight.navigationSelection = selectedValue;
-      }
+    lastHighlight.value = value;
+    lastHighlight.index = index;
+    if (type !== undefined) {
+      lastHighlight.pointer = type === REASONS.pointer;
+      lastHighlight.query = index === -1 || type === REASONS.none ? null : listQuery;
+      lastHighlight.selection = selectedValue;
+    }
 
-      const reason = type === 'reindex' || type === 'arrowOpen' ? REASONS.none : type;
-      const onInlineHighlight = lastHighlight.fromPointer ? undefined : props.onInlineHighlight;
-      props.onItemHighlighted?.(value, createGenericEventDetails(reason, event, { index }));
-      onInlineHighlight?.(value);
-    },
-  );
+    const reason = event && type ? type : REASONS.none;
+    const onInlineHighlight = lastHighlight.pointer ? undefined : props.onInlineHighlight;
+    props.onItemHighlighted?.(value, createGenericEventDetails(reason, event, { index }));
+    onInlineHighlight?.(value);
+  }
 
   const setIndices = useStableCallback(
     (options: {
       activeIndex?: number | null | undefined;
       selectedIndex?: number | null | undefined;
-      type?: InternalHighlightReason | undefined;
+      type?: AriaCombobox.HighlightEventReason | undefined;
       event?: Event | undefined;
     }) => {
       const update = {} as Pick<StoreState, 'activeIndex' | 'selectedIndex'>;
@@ -1092,15 +1085,15 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     }
   }, [open]);
 
-  useIsoLayoutEffect(() => {
-    if (lastHighlight.navigationQuery !== listQuery || pendingQueryHighlightRef.current) {
-      lastHighlight.navigationQuery = null;
+  const syncHighlight = useStableCallback(() => {
+    if (lastHighlight.query !== listQuery || pendingQueryHighlightRef.current) {
+      lastHighlight.query = null;
     }
 
     // A kept-mounted dialog hides its inline list on close. Discard query-clear restoration
     // before it can overwrite the cleared highlight or report an item from the unfiltered list.
     if (!open && inline && resolvedPopupRef.current) {
-      lastHighlight.navigationQuery = null;
+      lastHighlight.query = null;
       pendingQueryHighlightRef.current = null;
       return;
     }
@@ -1219,19 +1212,19 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
 
     const itemValue = candidateItems[storeActiveIndex];
     const previousValue = lastHighlight.value;
-    const isSameItem = compareItemEquality(itemValue, previousValue, itemEqualityRef.current);
+    const isSameItem = compareItemEquality(itemValue, previousValue, isItemEqualToValue);
 
     // On a refresh, the item can survive even when its old index is out of bounds.
     if (
-      lastHighlight.navigationQuery !== null &&
+      lastHighlight.query !== null &&
       previousValue !== undefined &&
       lastHighlight.index === storeActiveIndex &&
       !isSameItem
     ) {
-      const newIndex = findItemIndex(flatFilteredValues, previousValue, itemEqualityRef.current);
+      const newIndex = findItemIndex(flatFilteredValues, previousValue, isItemEqualToValue);
       if (newIndex !== -1) {
         store.set('activeIndex', newIndex);
-        emitHighlight(flatFilteredValues[newIndex], newIndex, 'reindex');
+        emitHighlight(flatFilteredValues[newIndex], newIndex);
         return;
       }
     }
@@ -1245,13 +1238,14 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     if (lastHighlight.index !== storeActiveIndex || !isSameItem) {
       emitHighlight(itemValue, storeActiveIndex, REASONS.none);
     }
-  }, [
+  });
+
+  useIsoLayoutEffect(syncHighlight, [
     activeIndex,
     autoHighlightMode,
-    emitHighlight,
+    syncHighlight,
     lastHighlight,
     listQuery,
-    itemEqualityRef,
     hasItemData,
     flatFilteredValues,
     inline,
@@ -1459,11 +1453,11 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
       lastHighlight.openedByKey = false;
 
       // Re-registering the same selection can propose its new index after the user navigated.
-      const previousSelection = lastHighlight.navigationSelection;
+      const previousSelection = lastHighlight.selection;
       if (
         !event &&
         nextActiveIndex !== null &&
-        lastHighlight.navigationQuery !== null &&
+        lastHighlight.query !== null &&
         (Object.is(previousSelection, selectedValue) ||
           (multiple
             ? !isSelectedValueDirty(selectedValue, previousSelection, isItemEqualToValue)
@@ -1474,7 +1468,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
 
       setIndices({
         activeIndex: nextActiveIndex,
-        type: openedByKey && !event ? 'arrowOpen' : getHighlightReason(event),
+        type: openedByKey && !event ? REASONS.keyboard : getHighlightReason(event),
         event: event?.nativeEvent,
       });
     },

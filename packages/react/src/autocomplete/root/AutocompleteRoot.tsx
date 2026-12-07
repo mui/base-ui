@@ -84,6 +84,7 @@ export function AutocompleteRoot<ItemValue>(
 
   const collator = useCoreFilter({ locale: other.locale });
 
+  // Inline completion changes the displayed input, while filtering and navigation use the typed query.
   const resolvedQuery = String((isControlled ? value : internalValue) ?? '').trim();
   const resolvedFilter =
     staticItems || other.filter === null ? null : (other.filter ?? collator.contains);
@@ -110,10 +111,7 @@ export function AutocompleteRoot<ItemValue>(
       selectionMode="none"
       fillInputOnItemPress
       filter={resolvedFilter}
-      filterQuery={
-        // Inline completion temporarily changes the displayed input without changing this query.
-        enableInline ? resolvedQuery : undefined
-      }
+      filterQuery={resolvedQuery}
       autoComplete={mode}
       inputValue={resolvedInputValue}
       defaultInputValue={defaultValue}
