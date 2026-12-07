@@ -258,6 +258,124 @@ describe('useSwipeDismiss', () => {
     },
   );
 
+  describe.skipIf(isJSDOM)('touch arbitration over scroll containers', () => {
+    function TouchSwipeBox(props: {
+      scrollAxis: 'x' | 'y';
+      onSwipeStart: (event: PointerEvent | TouchEvent) => void;
+    }) {
+      const { scrollAxis, onSwipeStart } = props;
+      const ref = React.useRef<HTMLDivElement>(null);
+      const swipe = useSwipeDismiss({
+        enabled: true,
+        directions: ['down'],
+        elementRef: ref,
+        movementCssVars: { x: '--x', y: '--y' },
+        onSwipeStart,
+      });
+      const isHorizontal = scrollAxis === 'x';
+
+      return (
+        <div
+          ref={ref}
+          style={{ ...swipe.getDragStyles(), position: 'fixed', top: 0, left: 0 }}
+          {...swipe.touchProps}
+        >
+          <div
+            data-testid="scroll"
+            style={{
+              width: 200,
+              height: 200,
+              overflowX: isHorizontal ? 'auto' : 'hidden',
+              overflowY: isHorizontal ? 'hidden' : 'auto',
+            }}
+          >
+            <div style={{ width: isHorizontal ? 1000 : 20, height: isHorizontal ? 20 : 1000 }} />
+          </div>
+        </div>
+      );
+    }
+
+    function touchScroll(scroll: HTMLElement, points: Array<{ clientX: number; clientY: number }>) {
+      const [startPoint, ...movePoints] = points;
+      fireEvent.touchStart(scroll, { touches: [createTouch(scroll, startPoint)] });
+      movePoints.forEach((point) => {
+        fireEvent.touchMove(scroll, { touches: [createTouch(scroll, point)] });
+      });
+    }
+
+    it('starts a vertical swipe over a horizontal scroller once the swipe axis passes the slop', async () => {
+      const onSwipeStart = vi.fn();
+      await render(<TouchSwipeBox scrollAxis="x" onSwipeStart={onSwipeStart} />);
+      const scroll = screen.getByTestId('scroll');
+
+      fireEvent.touchStart(scroll, {
+        touches: [createTouch(scroll, { clientX: 100, clientY: 100 })],
+      });
+      fireEvent.touchMove(scroll, {
+        touches: [createTouch(scroll, { clientX: 101, clientY: 103 })],
+      });
+
+      expect(onSwipeStart).not.toHaveBeenCalled();
+
+      fireEvent.touchMove(scroll, {
+        touches: [createTouch(scroll, { clientX: 101, clientY: 120 })],
+      });
+
+      expect(onSwipeStart).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not start a vertical swipe when a horizontal drag over a horizontal scroller wins the gesture', async () => {
+      const onSwipeStart = vi.fn();
+      await render(<TouchSwipeBox scrollAxis="x" onSwipeStart={onSwipeStart} />);
+      const scroll = screen.getByTestId('scroll');
+
+      touchScroll(scroll, [
+        { clientX: 100, clientY: 100 },
+        { clientX: 120, clientY: 101 },
+        { clientX: 140, clientY: 130 },
+      ]);
+
+      expect(onSwipeStart).not.toHaveBeenCalled();
+    });
+
+    it('starts the swipe from the start edge of a same-axis scroller only after moving toward it', async () => {
+      const onSwipeStart = vi.fn();
+      await render(<TouchSwipeBox scrollAxis="y" onSwipeStart={onSwipeStart} />);
+      const scroll = screen.getByTestId('scroll');
+
+      expect(scroll.scrollTop).toBe(0);
+
+      fireEvent.touchStart(scroll, {
+        touches: [createTouch(scroll, { clientX: 100, clientY: 100 })],
+      });
+
+      expect(onSwipeStart).not.toHaveBeenCalled();
+
+      fireEvent.touchMove(scroll, {
+        touches: [createTouch(scroll, { clientX: 100, clientY: 130 })],
+      });
+
+      expect(onSwipeStart).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not start the swipe over a same-axis scroller away from its start edge', async () => {
+      const onSwipeStart = vi.fn();
+      await render(<TouchSwipeBox scrollAxis="y" onSwipeStart={onSwipeStart} />);
+      const scroll = screen.getByTestId('scroll');
+      scroll.scrollTop = 50;
+
+      expect(scroll.scrollTop).toBe(50);
+
+      touchScroll(scroll, [
+        { clientX: 100, clientY: 100 },
+        { clientX: 100, clientY: 130 },
+        { clientX: 100, clientY: 160 },
+      ]);
+
+      expect(onSwipeStart).not.toHaveBeenCalled();
+    });
+  });
+
   it('does not prevent touch scrolling during swipe interactions', async () => {
     await render(<SwipeBox />);
     const element = screen.getByTestId('el');
