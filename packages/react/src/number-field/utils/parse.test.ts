@@ -20,6 +20,13 @@ describe('NumberField parse', () => {
       expect(parseNumber(numberString)).toBe(1234.56);
     });
 
+    it.each([
+      { name: 'one alternate decimal', text: '1.5', value: 1.5 },
+      { name: 'repeated groups', text: '1.234.567', value: 1234567 },
+    ])('reads $name with grouping disabled in de-DE', ({ text, value }) => {
+      expect(parseNumber(text, 'de-DE', { useGrouping: false })).toBe(value);
+    });
+
     it('parses percentages by default', () => {
       expect(parseNumber('12%')).toBe(0.12);
     });

@@ -1193,6 +1193,19 @@ describe('<NumberField />', () => {
   });
 
   describe('prop: step', () => {
+    it('preserves consecutive exact steps smaller than the floating-point cleanup tolerance', async () => {
+      const onValueChange = vi.fn();
+      await render(<NumberField defaultValue={0.1} step={1e-16} onValueChange={onValueChange} />);
+
+      const increase = screen.getByLabelText('Increase');
+      fireEvent.click(increase);
+      fireEvent.click(increase);
+
+      expect(onValueChange.mock.calls.map(([value]) => value)).toEqual([
+        0.1000000000000001, 0.1000000000000002,
+      ]);
+    });
+
     it('defaults to 1', async () => {
       await render(<NumberField defaultValue={5} />);
       const input = screen.getByRole('textbox');
@@ -1455,6 +1468,25 @@ describe('<NumberField />', () => {
   });
 
   describe('prop: format', () => {
+    it.each([
+      { name: 'comma', locale: 'en-US' },
+      { name: 'space', locale: 'fr-FR' },
+      { name: 'apostrophe', locale: 'de-CH' },
+    ])('pastes $name grouping when the display has grouping disabled', async ({ locale }) => {
+      const onValueChange = vi.fn();
+      const format = { useGrouping: false };
+      const { user } = await render(
+        <NumberField locale={locale} format={format} onValueChange={onValueChange} />,
+      );
+      const input = screen.getByRole('textbox');
+      await user.click(input);
+      pasteText(input, new Intl.NumberFormat(locale).format(1234.56));
+
+      expect(onValueChange.mock.lastCall?.[0]).toBe(1234.56);
+      await user.tab();
+      expect(input).toHaveValue(new Intl.NumberFormat(locale, format).format(1234.56));
+    });
+
     it('reformats the visible text when the format prop changes at the same value', async () => {
       const { setProps } = await render(<NumberField value={1000} />);
       const input = screen.getByRole('textbox');

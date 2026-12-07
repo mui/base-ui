@@ -147,6 +147,7 @@ export function toValidatedNumber(
   }
 
   let nextValue = value;
+  let exactValue: number | undefined;
 
   if (step) {
     // Snap before clamping so non-step-aligned boundaries stay reachable. Small (alt-key) steps
@@ -154,9 +155,8 @@ export function toValidatedNumber(
     const base =
       small || minWithDefault === Number.MIN_SAFE_INTEGER ? minWithZeroDefault : minWithDefault;
 
-    nextValue =
-      stepExactly(value, previousValue, step, base, snapOnStep, small) ??
-      (snapOnStep ? snapToStep(value, base, step, small) : value);
+    exactValue = stepExactly(value, previousValue, step, base, snapOnStep, small);
+    nextValue = exactValue ?? (snapOnStep ? snapToStep(value, base, step, small) : value);
   }
 
   // Clamp before rounding so a value just outside a fractional boundary (e.g. `0.4` with
@@ -166,12 +166,9 @@ export function toValidatedNumber(
     nextValue = clamp(nextValue, minWithDefault, maxWithDefault);
   }
 
-  // Non-stepping values — parsed input (typing, paste, blur) and externally-supplied controlled
-  // values — involve no arithmetic here, so they carry no binary noise to clean and are returned
-  // verbatim to keep every digit, including values with more than 15 significant digits. Only
-  // stepping/snapping arithmetic can introduce noise (e.g. 0.7 + 0.1), which
-  // `removeFloatingPointErrors` cleans.
-  if (step == null && !hasNumberFormatRoundingOptions(format)) {
+  // Only the floating-point step fallback can introduce arithmetic noise. Cleaning an exact
+  // step can discard meaningful digits, for example the increment from 0.1 to 0.1000000000000001.
+  if ((step == null || exactValue !== undefined) && !hasNumberFormatRoundingOptions(format)) {
     return nextValue;
   }
 

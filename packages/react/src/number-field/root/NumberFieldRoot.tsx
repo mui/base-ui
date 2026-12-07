@@ -22,13 +22,9 @@ import type { BaseUIComponentProps } from '../../internals/types';
 import { stateAttributesMapping } from '../utils/stateAttributesMapping';
 import { useRenderElement } from '../../internals/useRenderElement';
 import {
-  getAllFormatParts,
-  getLocaleDigits,
   getNumberLocaleDetails,
   PERMILLE,
   PERCENTAGES,
-  SPACE_SEPARATOR_RE,
-  BASE_NON_NUMERIC_SYMBOLS,
   MINUS_SIGNS_WITH_ASCII,
   PLUS_SIGNS_WITH_ASCII,
 } from '../utils/parse';
@@ -150,40 +146,8 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
   const [inputMode, setInputMode] = React.useState<InputMode>('numeric');
 
   const getAllowedNonNumericKeys = useStableCallback(() => {
-    const parts = getAllFormatParts(locale, format);
-
-    const keys = new Set<string>(BASE_NON_NUMERIC_SYMBOLS);
+    const keys = new Set(getNumberLocaleDetails(locale, format).keys);
     const addAll = (chars: readonly string[]) => chars.forEach((char) => keys.add(char));
-
-    // Integer formats omit the decimal from `parts`, so fall back to the locale's separator in that
-    // case; it must stay typeable regardless of whether the format renders a fraction.
-    const decimal =
-      parts.find((part) => part.type === 'decimal')?.value ??
-      getNumberLocaleDetails(locale, format).decimal;
-    keys.add(decimal);
-
-    // Allow every non-digit character the formatter renders — separators, currency symbols, units
-    // (e.g. `km/h`, `°C`), exponent separators, and locale literals — decomposed per character
-    // because the input validates the typed string one character at a time. Deriving these from
-    // the formatter covers multi-character and locale-specific symbols of every part type
-    // uniformly. `compact` suffixes (e.g. `K`/`M`) are excluded because `parseNumber` can't reverse
-    // them, so allowing them would yield a silently incorrect value.
-    parts.forEach((part) => {
-      if (
-        part.type === 'integer' ||
-        part.type === 'fraction' ||
-        part.type === 'exponentInteger' ||
-        part.type === 'compact'
-      ) {
-        return;
-      }
-      addAll(Array.from(part.value));
-      if (SPACE_SEPARATOR_RE.test(part.value)) {
-        keys.add(' ');
-      }
-    });
-    // Digits follow the locale's numbering system, such as `১২` in bn-BD
-    addAll(getLocaleDigits(locale, format));
 
     const isPercentStyle = format?.style === 'percent';
     const unit = format?.style === 'unit' ? format.unit : undefined;

@@ -28,8 +28,8 @@ export function isNumeralChar(char: string) {
 }
 
 // Includes the fullwidth decimal (U+FF0E) and group (U+FF0C) punctuation common in CJK inputs
-export const BASE_NON_NUMERIC_SYMBOLS = ['.', ',', '．', '，', '٫', '٬'] as const;
-export const SPACE_SEPARATOR_RE = /\p{Zs}/u;
+const BASE_NON_NUMERIC_SYMBOLS = ['.', ',', '．', '，', '٫', '٬'] as const;
+const SPACE_SEPARATOR_RE = /\p{Zs}/u;
 // Format/bidi control characters (e.g. the LRM/ALM marks RTL locales insert around exponent and
 // currency signs). `parseNumber` strips these, so input validation must treat them as ignorable
 // rather than rejecting the typed string. Non-global so it's safe for repeated `.test(char)`.
@@ -60,42 +60,92 @@ const SAMPLE_FORMAT_NUMBERS = [1111111.1, 11111.1];
 // fraction digit (`1,01 euro` but `1,02 eura` in bs).
 const PLURAL_FORM_NUMBERS = [0, 1, 2, 3, 5, 6, 7, 11, 21, 100, 0.02, 1.01, 1.5, 1.49, 1e6];
 
-function formatPartsOf(
-  values: number[],
+function getLocaleDetails(
+  formatter: Intl.NumberFormat,
   locale?: Intl.LocalesArgument,
   options?: Intl.NumberFormatOptions,
 ) {
-  const formatter = getFormatter(locale, options);
-  return values.flatMap((value) => formatter.formatToParts(value));
+  const symbols: Partial<Record<Intl.NumberFormatPartTypes, string>> = {};
+  const keys = new Set<string>(BASE_NON_NUMERIC_SYMBOLS);
+  const labels = new Set<string>();
+  const digits = Array.from(
+    getFormatter(locale, { numberingSystem: options?.numberingSystem, useGrouping: false }).format(
+      9876543210,
+    ),
+  ).reverse();
+  digits.forEach((digit) => keys.add(digit));
+
+  function addSymbol(symbol: string) {
+    Array.from(symbol).forEach((char) => keys.add(char));
+    if (SPACE_SEPARATOR_RE.test(symbol)) {
+      keys.add(' ');
+    }
+  }
+
+  const samples = [...SAMPLE_FORMAT_NUMBERS, ...PLURAL_FORM_NUMBERS];
+  samples.forEach((sample, index) => {
+    formatter.formatToParts(sample).forEach(({ type, value }) => {
+      if (index < SAMPLE_FORMAT_NUMBERS.length) {
+        symbols[type] = value;
+      }
+      if (type === 'currency' || type === 'unit') {
+        labels.add(value.replace(FORMAT_CONTROL_GLOBAL_RE, ''));
+      }
+      // Compact suffixes can't be reversed. The digits are already included above.
+      if (
+        type !== 'integer' &&
+        type !== 'fraction' &&
+        type !== 'exponentInteger' &&
+        type !== 'compact'
+      ) {
+        addSymbol(value);
+      }
+    });
+  });
+
+  const defaultDecimal = getDecimalSeparator(locale);
+  const decimal = options?.numberingSystem
+    ? getDecimalSeparator(locale, options.numberingSystem)
+    : defaultDecimal;
+  addSymbol(decimal);
+
+  // Display grouping can be disabled even when the clipboard contains a grouped number.
+  const group =
+    symbols.group ??
+    (options?.useGrouping === false
+      ? getFormatter(locale, { ...options, useGrouping: true })
+          .formatToParts(1111111.1)
+          .find((part) => part.type === 'group')?.value
+      : undefined);
+  if (group) {
+    addSymbol(group);
+  }
+
+  return {
+    ...symbols,
+    decimal,
+    defaultDecimal,
+    group,
+    digits,
+    keys,
+    // Strip longer labels first, so a short unit like `g` can't cut into `grame`.
+    labels: Array.from(labels).sort((a, b) => b.length - a.length),
+  };
 }
 
-/**
- * Returns the parts of the representative numbers and of every plural form, so each currency and
- * unit label the format can render is included.
- */
-export function getAllFormatParts(
-  locale?: Intl.LocalesArgument,
-  options?: Intl.NumberFormatOptions,
-) {
-  return formatPartsOf([...SAMPLE_FORMAT_NUMBERS, ...PLURAL_FORM_NUMBERS], locale, options);
-}
+const localeDetails = new WeakMap<Intl.NumberFormat, ReturnType<typeof getLocaleDetails>>();
 
 export function getNumberLocaleDetails(
   locale?: Intl.LocalesArgument,
   options?: Intl.NumberFormatOptions,
 ) {
-  // The representative numbers surface every non-numeric symbol the locale/format renders.
-  const parts = formatPartsOf(SAMPLE_FORMAT_NUMBERS, locale, options);
-  const result: Partial<Record<Intl.NumberFormatPartTypes, string | undefined>> = {};
-
-  parts.forEach((part) => {
-    result[part.type] = part.value;
-  });
-
-  // The formatting options may omit the decimal separator (e.g. integer formats), so resolve it
-  // separately. This overrides any options-derived decimal too, which is safe because the separator
-  // doesn't depend on the format style.
-  return { ...result, decimal: getDecimalSeparator(locale, options?.numberingSystem) };
+  const formatter = getFormatter(locale, options);
+  let details = localeDetails.get(formatter);
+  if (!details) {
+    details = getLocaleDetails(formatter, locale, options);
+    localeDetails.set(formatter, details);
+  }
+  return details;
 }
 
 // The decimal separator depends on the locale and its numbering system (ur uses `.` with Latin
@@ -106,16 +156,6 @@ function getDecimalSeparator(locale?: Intl.LocalesArgument, numberingSystem?: st
       .formatToParts(0.1)
       .find((part) => part.type === 'decimal')?.value ?? '.'
   );
-}
-
-// The digits 0–9 of the formatter's numbering system, such as `০`–`৯` for bn-BD.
-export function getLocaleDigits(locale?: Intl.LocalesArgument, options?: Intl.NumberFormatOptions) {
-  return Array.from(
-    getFormatter(locale, {
-      numberingSystem: options?.numberingSystem,
-      useGrouping: false,
-    }).format(9876543210),
-  ).reverse();
 }
 
 export function parseNumber(
@@ -136,8 +176,8 @@ export function parseNumber(
     }
   }
 
-  const { group, decimal, exponentSeparator } = getNumberLocaleDetails(computedLocale, options);
-  const localeDigits = getLocaleDigits(computedLocale, options);
+  const { group, decimal, defaultDecimal, exponentSeparator, labels, digits } =
+    getNumberLocaleDetails(computedLocale, options);
 
   // Normalize unicode minus/plus to ASCII, handle leading/trailing signs
   input = input.replace(ANY_MINUS_RE, '-').replace(ANY_PLUS_RE, '+');
@@ -157,19 +197,14 @@ export function parseNumber(
 
   // Remove the formatter's own labels while they still match exactly, so a `.` inside a label
   // (`st. C`) can't be read as a separator.
-  getAllFormatParts(computedLocale, options)
-    .filter((part) => part.type === 'currency' || part.type === 'unit')
-    .map((part) => part.value.replace(FORMAT_CONTROL_GLOBAL_RE, ''))
-    // Longest first, so a short label (`g`) can't cut into a longer one (`grame` in ak)
-    .sort((a, b) => b.length - a.length)
-    .forEach((label) => {
-      input = input.replaceAll(label, '');
-    });
+  labels.forEach((label) => {
+    input = input.replaceAll(label, '');
+  });
 
   // Numeral systems to ASCII digits
   const toAsciiDigits = (text: string) =>
     text.replace(/[\p{Nd}零〇一二三四五六七八九]/gu, (ch) => {
-      const localeDigit = localeDigits.indexOf(ch);
+      const localeDigit = digits.indexOf(ch);
       const hanDigit = HAN_NUMERALS.indexOf(ch);
       if (localeDigit !== -1) {
         return String(localeDigit);
@@ -196,7 +231,14 @@ export function parseNumber(
     input = input.replace(/^\s*(\()/, takeSign);
   }
 
-  if (group) {
+  // With grouping disabled, keep accepting a single alternate decimal (`1.5` in de-DE).
+  // An explicit locale decimal or repeated separators disambiguate grouped input.
+  const ambiguousGroup =
+    options?.useGrouping === false &&
+    (group === '.' || group === defaultDecimal) &&
+    !input.includes(decimal) &&
+    input.indexOf(group) === input.lastIndexOf(group);
+  if (group && !ambiguousGroup) {
     let groupPattern: string | RegExp = group;
     if (/\p{Zs}/u.test(group)) {
       groupPattern = /\p{Zs}/gu;
@@ -215,7 +257,7 @@ export function parseNumber(
     .replaceAll(decimal, '.')
     // A `numberingSystem` option changes the separator, but users may still type the locale's
     // usual one (`21,7` in de with Arabic digits)
-    .replaceAll(getDecimalSeparator(computedLocale), '.')
+    .replaceAll(defaultDecimal, '.')
     .replace(/[．٫]/g, '.') // FULLWIDTH_DECIMAL, ARABIC DECIMAL SEPARATOR (U+066B)
     .replace(/[，٬%٪％﹪‰؉]/g, '') // FULLWIDTH_GROUP, ARABIC THOUSANDS SEPARATOR, percent, permille
     // Remove the space a prefix label leaves behind (`R$ 13,00` → ` 13.00`), which would otherwise
