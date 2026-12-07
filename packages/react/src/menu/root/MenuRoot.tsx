@@ -23,8 +23,10 @@ import type {
 } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import { getHighlightReason } from '../../utils/getHighlightReason';
-import type { ContextMenuRootContext } from '../../context-menu/root/ContextMenuRootContext';
-import { useContextMenuRootContext } from '../../context-menu/root/ContextMenuRootContext';
+import {
+  ContextMenuRootContext,
+  useContextMenuRootContext,
+} from '../../context-menu/root/ContextMenuRootContext';
 import { mergeProps } from '../../merge-props';
 import { useAnimationsFinished } from '../../internals/useAnimationsFinished';
 import { MenuStore } from '../store/MenuStore';
@@ -573,6 +575,13 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
   if (parent.type === undefined || parent.type === 'context-menu') {
     content = (
       <PopupTreeContext.Provider value={floatingTreeRoot}>{content}</PopupTreeContext.Provider>
+    );
+  }
+
+  // A menu nested in a context menu (e.g. in its trigger) isn't part of it.
+  if (contextMenuContext && enclosingMenuStore && !isSubmenu) {
+    content = (
+      <ContextMenuRootContext.Provider value={undefined}>{content}</ContextMenuRootContext.Provider>
     );
   }
 
