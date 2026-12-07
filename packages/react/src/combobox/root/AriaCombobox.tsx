@@ -1024,10 +1024,6 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     animatedPopupRef.target = resolvedPopupRef;
   }, [animatedPopupRef, resolvedPopupRef]);
 
-  const findRenderedSelectionIndex = useStableCallback((renderedValues: readonly any[]) =>
-    findSelectionIndex(renderedValues, selectedValue, isItemEqualToValue, multiple),
-  );
-
   useIsoLayoutEffect(
     function syncSelectedIndex() {
       const closeQueryReleased = previousCloseQueryRef.current !== null && closeQuery === null;
@@ -1056,8 +1052,9 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
       // Keep the selected index in the coordinates of the list that is actually rendered.
       const registry: readonly any[] = hasItems ? flatFilteredValues : valuesRef.current;
 
-      const selectedRenderedIndex = findRenderedSelectionIndex(registry);
-      setIndices({ selectedIndex: selectedRenderedIndex });
+      setIndices({
+        selectedIndex: findSelectionIndex(registry, selectedValue, isItemEqualToValue, multiple),
+      });
     },
     [
       open,
@@ -1069,7 +1066,6 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
       flatFilteredValues,
       isItemEqualToValue,
       setIndices,
-      findRenderedSelectionIndex,
     ],
   );
 
@@ -1149,8 +1145,12 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
               pendingHighlight.toggledValue,
               isItemEqualToValue,
             );
-            const selectedRenderedIndex = findRenderedSelectionIndex(candidateItems);
-            store.set('activeIndex', toggledIndex !== -1 ? toggledIndex : selectedRenderedIndex);
+            store.set(
+              'activeIndex',
+              toggledIndex !== -1
+                ? toggledIndex
+                : findSelectionIndex(candidateItems, selectedValue, isItemEqualToValue, multiple),
+            );
           } else if (clearedBySelection) {
             store.set('activeIndex', null);
           } else if (autoHighlightMode === 'always') {
@@ -1224,20 +1224,14 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
 
   // Individually rendered items publish their values through the list, which pushes the rendered
   // values with their settled indices whenever they change. With `items`, the values are known
-  // at render instead.
+  // at render instead, so the list doesn't push them.
   const handleRenderedItemsChange = useStableCallback(
     (renderedItems: ReadonlyMap<Element, { index: number; value: unknown }>) => {
-      if (hasItems) {
-        return;
-      }
-
       // Keyed by index so the slots that items with an explicit `index` leave empty stay holes.
-      const indexedValues = Array.from(
-        renderedItems.values(),
-        (item) => [item.index, item.value] as const,
-      );
-      const valuesByIndex = Object.fromEntries(indexedValues);
-      const renderedValues: unknown[] = Object.assign([], valuesByIndex);
+      const renderedValues: any[] = [];
+      renderedItems.forEach((item) => {
+        renderedValues[item.index] = item.value;
+      });
       valuesRef.current = renderedValues;
       // Resolve pending highlight requests against the values the list just rendered. Other
       // pushes leave the highlight alone: inline object values publish a new map on every parent
@@ -1246,14 +1240,21 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
         syncHighlight();
       }
 
-      // Typing drops the selected index so list navigation starts from the results.
+      // Typing clears the selected index (`ComboboxInput`). Don't resolve it again while a typed
+      // query is active, so list navigation starts from the results.
       const isTypedQueryActive = open && queryChangedAfterOpen;
       if (selectionMode === 'none' || isTypedQueryActive) {
         return;
       }
 
-      const selectedRenderedIndex = findRenderedSelectionIndex(renderedValues);
-      setIndices({ selectedIndex: selectedRenderedIndex });
+      setIndices({
+        selectedIndex: findSelectionIndex(
+          renderedValues,
+          selectedValue,
+          isItemEqualToValue,
+          multiple,
+        ),
+      });
     },
   );
 

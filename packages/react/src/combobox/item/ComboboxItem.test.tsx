@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { expect, vi, describe, it } from 'vitest';
 import { Combobox } from '@base-ui/react/combobox';
-import { act, fireEvent, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
+import { fireEvent, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
 import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
 import { useComboboxRootContext } from '../root/ComboboxRootContext';
 
@@ -610,48 +610,6 @@ describe('<Combobox.Item />', () => {
 
       await waitFor(() => expect(input).toHaveValue('two'));
       expect(screen.queryByRole('listbox')).toBe(null);
-    });
-  });
-
-  describe('results rendered after typing', () => {
-    it('highlights the first individually rendered result that arrives after typing', async () => {
-      let publishResults: (results: string[]) => void = () => {};
-
-      const Results = React.memo(function Results() {
-        const [results, setResults] = React.useState<string[]>([]);
-        publishResults = setResults;
-        return results.map((result) => (
-          <Combobox.Item key={result} value={result}>
-            {result}
-          </Combobox.Item>
-        ));
-      });
-
-      const { user } = await render(
-        <Combobox.Root autoHighlight>
-          <Combobox.Input />
-          <Combobox.Portal>
-            <Combobox.Positioner>
-              <Combobox.Popup>
-                <Combobox.List>
-                  <Results />
-                </Combobox.List>
-              </Combobox.Popup>
-            </Combobox.Positioner>
-          </Combobox.Portal>
-        </Combobox.Root>,
-      );
-
-      const input = screen.getByRole('combobox');
-      await user.click(input);
-      await user.type(input, 'a');
-      expect(screen.queryByRole('option')).toBe(null);
-
-      await act(async () => {
-        publishResults(['apple', 'apricot']);
-      });
-
-      expect(screen.getByRole('option', { name: 'apple' })).toHaveAttribute('data-highlighted');
     });
   });
 

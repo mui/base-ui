@@ -9899,6 +9899,46 @@ describe('<Combobox.Root />', () => {
         expect(option).toHaveAttribute('data-highlighted');
       });
 
+      it('highlights the first individually rendered result that arrives after typing', async () => {
+        let publishResults: (results: string[]) => void = () => {};
+
+        const Results = React.memo(function Results() {
+          const [results, setResults] = React.useState<string[]>([]);
+          publishResults = setResults;
+          return results.map((result) => (
+            <Combobox.Item key={result} value={result}>
+              {result}
+            </Combobox.Item>
+          ));
+        });
+
+        const { user } = await render(
+          <Combobox.Root autoHighlight>
+            <Combobox.Input />
+            <Combobox.Portal>
+              <Combobox.Positioner>
+                <Combobox.Popup>
+                  <Combobox.List>
+                    <Results />
+                  </Combobox.List>
+                </Combobox.Popup>
+              </Combobox.Positioner>
+            </Combobox.Portal>
+          </Combobox.Root>,
+        );
+
+        const input = screen.getByRole('combobox');
+        await user.click(input);
+        await user.type(input, 'a');
+        expect(screen.queryByRole('option')).toBe(null);
+
+        await act(async () => {
+          publishResults(['apple', 'apricot']);
+        });
+
+        expect(screen.getByRole('option', { name: 'apple' })).toHaveAttribute('data-highlighted');
+      });
+
       it('highlights the first result when typing filters out individually rendered items', async () => {
         function FilteredCombobox() {
           const [query, setQuery] = React.useState('');
