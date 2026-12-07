@@ -1,3 +1,4 @@
+import * as React from 'react';
 import { expect, vi, describe, it } from 'vitest';
 import { Select } from '@base-ui/react/select';
 import { createRenderer, describeConformance, isJSDOM, wait } from '#test-utils';
@@ -464,6 +465,71 @@ describe('<Select.Trigger />', () => {
 
       const trigger = screen.getByTestId('trigger');
       expect(trigger).toHaveAttribute('aria-required', 'true');
+    });
+  });
+
+  describe('prop: disabled', () => {
+    it('is enabled and focusable during useLayoutEffect and useEffect when disabled changes from true to false', async () => {
+      let disabledInLayoutEffect: boolean | undefined;
+      let tabIndexInLayoutEffect: number | undefined;
+      let disabledInEffect: boolean | undefined;
+      let tabIndexInEffect: number | undefined;
+      let focusedInEffect = false;
+
+      function TestComponent() {
+        const [disabled, setDisabled] = React.useState(true);
+        const triggerRef = React.useRef<HTMLButtonElement>(null);
+
+        React.useLayoutEffect(() => {
+          if (!disabled) {
+            disabledInLayoutEffect = triggerRef.current?.disabled;
+            tabIndexInLayoutEffect = triggerRef.current?.tabIndex;
+          }
+        }, [disabled]);
+
+        React.useEffect(() => {
+          if (!disabled) {
+            const el = triggerRef.current;
+            disabledInEffect = el?.disabled;
+            tabIndexInEffect = el?.tabIndex;
+            el?.focus();
+            focusedInEffect = document.activeElement === el;
+          }
+        }, [disabled]);
+
+        return (
+          <div>
+            <button type="button" onClick={() => setDisabled(false)}>
+              Enable
+            </button>
+            <Select.Root disabled={disabled}>
+              <Select.Trigger ref={triggerRef} data-testid="trigger">
+                <Select.Value placeholder="Choose" />
+              </Select.Trigger>
+              <Select.Portal>
+                <Select.Positioner>
+                  <Select.Popup>
+                    <Select.Item value="a">Item A</Select.Item>
+                  </Select.Popup>
+                </Select.Positioner>
+              </Select.Portal>
+            </Select.Root>
+          </div>
+        );
+      }
+
+      const { user } = await render(<TestComponent />);
+      const trigger = screen.getByTestId('trigger');
+      expect(trigger).toBeDisabled();
+
+      await user.click(screen.getByRole('button', { name: 'Enable' }));
+
+      expect(disabledInLayoutEffect).toBe(false);
+      expect(tabIndexInLayoutEffect).toBe(0);
+      expect(disabledInEffect).toBe(false);
+      expect(tabIndexInEffect).toBe(0);
+      expect(focusedInEffect).toBe(true);
+      expect(trigger).toHaveFocus();
     });
   });
 });

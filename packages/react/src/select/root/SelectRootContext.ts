@@ -10,6 +10,15 @@ export const SelectSelectionContext = React.createContext<{
   value: any;
   multiple: boolean;
 } | null>(null);
+// Root `disabled`, `readOnly`, and `required` are synced into the store in a layout effect.
+// Provide the current render's values via context so `Select.Trigger` reflects updates in the
+// same commit before `useLayoutEffect` / `useEffect` callbacks run.
+// https://github.com/mui/base-ui/issues/6464
+export const SelectTriggerPropsContext = React.createContext<{
+  disabled: boolean;
+  readOnly: boolean;
+  required: boolean;
+} | null>(null);
 
 export function useSelectRootContext() {
   const store = React.useContext(SelectRootContext);
@@ -29,4 +38,14 @@ export function useSelectSelectionContext() {
     );
   }
   return selection;
+}
+
+export function useSelectTriggerPropsContext() {
+  const props = React.useContext(SelectTriggerPropsContext);
+  if (props === null) {
+    throw new Error(
+      'Base UI: SelectRootContext is missing. Select parts must be placed within <Select.Root>.',
+    );
+  }
+  return props;
 }
