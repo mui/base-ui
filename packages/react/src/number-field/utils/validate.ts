@@ -33,30 +33,22 @@ export function hasNumberFormatRoundingOptions(
   return format != null && roundingOptions.some((option) => format[option] != null);
 }
 
+function cleanWithinTolerance(value: number, tolerance: number) {
+  const rounded = Number(value.toPrecision(15));
+  return Math.abs(rounded - value) <= Math.min(tolerance, MAX_FLOATING_POINT_CLEANUP_DELTA)
+    ? rounded
+    : value;
+}
+
 export function removeFloatingPointErrors(value: number, format?: NumberFormatOptionsWithRounding) {
   if (!Number.isFinite(value)) {
     return value;
   }
 
   if (!hasNumberFormatRoundingOptions(format)) {
-    // Clean binary floating-point noise (e.g. `0.1 + 0.2`) without discarding legitimate
-    // precision. The cleanup is delta-bounded, so it cannot tell noise apart from real digits
-    // that fall within the same epsilon: arithmetic that produces sub-epsilon precision (e.g.
-    // accumulating a high-significance `step` past the first tick) is normalized to ~15
-    // significant digits.
-    const roundedValue = parseFloat(value.toPrecision(15));
-    const cleanupDelta = Math.abs(roundedValue - value);
-    // Cap the cleanup delta so `toPrecision(15)` cannot erase meaningful fractional values
-    // at large magnitudes, where the relative epsilon alone is too permissive. The trade-off is
-    // that from the `2^19` binade (~5.2e5) up, a single ULP exceeds the absolute cap, so genuine
-    // stepping noise is left uncleaned there (e.g. `1000000.1 + 0.2` stays `1000000.2999999999`)
-    // rather than risk corrupting real precision.
-    const cleanupTolerance = Math.min(
-      Number.EPSILON * Math.max(1, Math.abs(value)),
-      MAX_FLOATING_POINT_CLEANUP_DELTA,
-    );
-
-    return cleanupDelta <= cleanupTolerance ? roundedValue : value;
+    // Cap cleanup at both the floating-point tolerance and an absolute delta, so rounding
+    // a large number to 15 significant digits cannot erase a meaningful fraction.
+    return cleanWithinTolerance(value, Number.EPSILON * Math.max(1, Math.abs(value)));
   }
 
   const formatter = getFormatter('en-US', {
@@ -83,6 +75,18 @@ function modulo(value: number, size: number) {
 
 export type StepMovement = { previousValue: number; steps: number };
 
+// An app may supply 7 * 0.1 as 0.7000000000000001. Recover the shorter decimal only if
+// the difference is within floating-point noise and negligible compared with the active step.
+function stepOperand(value: number, step: number, stepPlaces: number) {
+  if (getDecimalPrecision(value) <= stepPlaces) {
+    return value;
+  }
+  return cleanWithinTolerance(
+    value,
+    Math.min(Number.EPSILON * Math.abs(value), Math.abs(step) * STEP_EPSILON_FACTOR),
+  );
+}
+
 // Shift the decimal point before adding. A fractional scrub or an unsafe integer calculation
 // uses the floating-point fallback. Only snapping needs the grid origin.
 function stepExactly(
@@ -91,14 +95,13 @@ function stepExactly(
   base: number | undefined,
   nearest: boolean,
 ) {
-  const places = Math.max(
-    getDecimalPrecision(previousValue),
-    getDecimalPrecision(step),
-    getDecimalPrecision(base ?? 0),
-  );
-  const start = shiftDecimal(previousValue, places);
+  const stepPlaces = getDecimalPrecision(step);
+  const previous = stepOperand(previousValue, step, stepPlaces);
+  const gridBase = stepOperand(base ?? 0, step, stepPlaces);
+  const places = Math.max(getDecimalPrecision(previous), stepPlaces, getDecimalPrecision(gridBase));
+  const start = shiftDecimal(previous, places);
   const stride = shiftDecimal(step, places);
-  const origin = base ? shiftDecimal(base, places) : 0;
+  const origin = shiftDecimal(gridBase, places);
   const delta = steps * stride;
   let result = start + delta;
   if (![start, stride, origin, delta, result].every(Number.isSafeInteger)) {

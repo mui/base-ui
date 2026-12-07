@@ -45,14 +45,46 @@ function getLocaleDetails(
 ) {
   const symbols: Partial<Record<Intl.NumberFormatPartTypes, string>> = {};
   const labels = new Set<string>();
-  const digitFormatter = getFormatter(locale, {
-    numberingSystem: options?.numberingSystem,
-    useGrouping: false,
-  });
-  const digits = Array.from(digitFormatter.format(9876543210)).reverse();
-  // Locale digits, alternate separators, and plus signs are always typeable.
-  const keys = new Set([...digits, ...'.,．，٫٬+＋﹢']);
+  const digits: string[] = [];
+  const groups = new Set<string>();
+  const decimals = new Set<string>();
+  let decimal = '.';
 
+  // The integer part contains each digit once. The fractional part exposes the decimal even
+  // when the field displays whole numbers. Keep both native and configured numbering systems.
+  function readSeparators(format?: Intl.NumberFormatOptions) {
+    let integer = '';
+    for (const { type, value } of getFormatter(locale, format).formatToParts(9876543210.1)) {
+      if (type === 'integer') {
+        integer += value;
+      } else if (type === 'group') {
+        groups.add(value);
+      } else if (type === 'decimal') {
+        decimal = value;
+        decimals.add(value);
+      }
+    }
+    if (format?.style !== 'currency') {
+      digits.push(...Array.from(integer).reverse());
+    }
+  }
+
+  readSeparators();
+  if (options?.numberingSystem) {
+    readSeparators({ numberingSystem: options.numberingSystem });
+  }
+  if (options?.style === 'currency') {
+    const { style, currency, currencyDisplay, numberingSystem } = options;
+    readSeparators({
+      style,
+      currency,
+      currencyDisplay,
+      numberingSystem,
+      minimumFractionDigits: 1,
+    });
+  }
+
+  const keys = new Set([...digits, ...'.,．，٫٬+＋﹢']);
   function addSymbol(symbol: string) {
     for (const char of symbol) {
       keys.add(char);
@@ -77,23 +109,13 @@ function getLocaleDetails(
     });
   });
 
-  const decimal = getSeparator(digitFormatter, 'decimal') ?? '.';
-  const defaultDecimal = options?.numberingSystem
-    ? (getSeparator(getFormatter(locale), 'decimal') ?? '.')
-    : decimal;
-  addSymbol(decimal);
-
-  // A grouped clipboard amount may target an ungrouped, scientific or compact display.
-  // Keep the currency and numbering system when looking up the missing separator.
-  const group =
-    symbols.group ??
-    getSeparator(
-      getFormatter(locale, { ...options, notation: 'standard', useGrouping: true }),
-      'group',
-    );
-  if (group) {
-    addSymbol(/['’]/.test(group) ? "'’" : group);
+  decimal = symbols.decimal ?? decimal;
+  decimals.add(decimal);
+  if (symbols.group) {
+    groups.add(symbols.group);
   }
+  decimals.forEach(addSymbol);
+  groups.forEach((separator) => addSymbol(/['’]/.test(separator) ? "'’" : separator));
 
   const unit = options?.style === 'unit' ? options.unit : undefined;
   if (options?.style === 'percent' || unit === 'percent') {
@@ -111,9 +133,8 @@ function getLocaleDetails(
   return {
     ...symbols,
     decimal,
-    defaultDecimal,
-    alternateDecimalGroup: !symbols.group && (group === '.' || group === defaultDecimal),
-    group,
+    decimals: Array.from(decimals),
+    groups,
     digits,
     keys,
     signedKeys,
@@ -137,10 +158,6 @@ export function getNumberLocaleDetails(
   return details;
 }
 
-function getSeparator(formatter: Intl.NumberFormat, type: 'group' | 'decimal') {
-  return formatter.formatToParts(FORMAT_SAMPLES[0]).find((part) => part.type === type)?.value;
-}
-
 export function parseNumber(
   formattedNumber: string,
   locale?: Intl.LocalesArgument,
@@ -160,10 +177,10 @@ export function parseNumber(
   }
 
   const {
-    group,
+    groups,
+    decimals,
     decimal,
-    defaultDecimal,
-    alternateDecimalGroup,
+    group: displayGroup,
     exponentSeparator,
     labels,
     digits,
@@ -185,19 +202,14 @@ export function parseNumber(
 
   input = input.replace(/^\s*([+-])/, takeSign);
 
-  // Remove the formatter's own labels while they still match exactly, so a `.` inside a label
-  // (`st. C`) can't be read as a separator.
-  labels.forEach((label) => {
-    input = input.replaceAll(label, '');
-  });
-
   // Numeral systems to ASCII digits
   const toAsciiDigits = (text: string) =>
     text.replace(/[\p{Nd}零〇一二三四五六七八九]/gu, (ch) => {
       const localeDigit = digits.indexOf(ch);
       const hanDigit = HAN_NUMERALS.indexOf(ch);
       if (localeDigit !== -1) {
-        return String(localeDigit);
+        // Each accepted numbering system contributes its ten digits in order.
+        return String(localeDigit % 10);
       }
       if (hanDigit !== -1) {
         return String(Math.max(hanDigit - 1, 0));
@@ -205,6 +217,18 @@ export function parseNumber(
       // ASCII, Arabic-Indic, Persian and fullwidth digit ranges all start on a multiple of 16.
       return isNumeralChar(ch) ? String(ch.charCodeAt(0) % 16) : ch;
     });
+
+  // Remove whole labels before interpreting punctuation inside them. In pt-CV the narrow
+  // dollar sign can also be the decimal separator (12$50 $); keep it between digits.
+  labels.forEach((label) => {
+    if (label === decimal) {
+      input = toAsciiDigits(input).replaceAll(label, (symbol, index, text: string) =>
+        /\d/.test(text[index - 1]) && /\d/.test(text[index + symbol.length]) ? symbol : '',
+      );
+    } else {
+      input = input.replaceAll(label, '');
+    }
+  });
 
   input = toAsciiDigits(input);
   // The exponent separator can contain digits (`×۱۰^` in fa-IR), typed in either numeral system
@@ -224,17 +248,20 @@ export function parseNumber(
 
   // With grouping disabled, keep accepting a single alternate decimal (`1.5` in de-DE).
   // An explicit locale decimal or repeated separators disambiguate grouped input.
-  if (
-    group &&
-    (!alternateDecimalGroup ||
-      input.includes(decimal) ||
-      input.indexOf(group) !== input.lastIndexOf(group))
-  ) {
-    let groupPattern: string | RegExp = group;
-    if (/\p{Zs}/u.test(group)) {
+  const textWithGroups = input;
+  for (const separator of groups) {
+    if (
+      separator !== displayGroup &&
+      (separator === '.' || decimals.includes(separator)) &&
+      !decimals.some((mark) => mark !== separator && textWithGroups.includes(mark)) &&
+      textWithGroups.indexOf(separator) === textWithGroups.lastIndexOf(separator)
+    ) {
+      continue;
+    }
+    let groupPattern: string | RegExp = separator;
+    if (SPACE_SEPARATOR_RE.test(separator)) {
       groupPattern = /\p{Zs}/gu;
-    } else if (/['’]/.test(group)) {
-      // Some environments format numbers with ASCII apostrophe and others with a curly apostrophe.
+    } else if (/['’]/.test(separator)) {
       groupPattern = /['’]/g;
     }
     input = input.replaceAll(groupPattern, '');
@@ -244,11 +271,10 @@ export function parseNumber(
   // count (`0.，25`, `0.%25`).
   input = input.replace(/\.(?![，٬%٪％﹪‰؉]*\d)/g, '');
 
+  for (const mark of decimals) {
+    input = input.replaceAll(mark, '.');
+  }
   let unformatted = input
-    .replaceAll(decimal, '.')
-    // A `numberingSystem` option changes the separator, but users may still type the locale's
-    // usual one (`21,7` in de with Arabic digits)
-    .replaceAll(defaultDecimal, '.')
     .replace(/[．٫]/g, '.') // FULLWIDTH_DECIMAL, ARABIC DECIMAL SEPARATOR (U+066B)
     .replace(/[，٬%٪％﹪‰؉]/g, '') // FULLWIDTH_GROUP, ARABIC THOUSANDS SEPARATOR, percent, permille
     // Remove the space a prefix label leaves behind (`R$ 13,00` → ` 13.00`), which would otherwise

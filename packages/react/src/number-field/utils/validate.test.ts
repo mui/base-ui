@@ -488,6 +488,48 @@ describe('NumberField validate', () => {
       },
     );
 
+    it.each([
+      { name: 'on the grid', snapOnStep: true },
+      { name: 'without snapping', snapOnStep: false },
+    ])('steps from app-computed decimal multiples $name', ({ snapOnStep }) => {
+      const failures: string[] = [];
+      for (const cents of [1, 3, 10, 15, 25]) {
+        const step = cents / 100;
+        for (let tick = -30; tick <= 30; tick += 1) {
+          // Deliberately multiply doubles to model an app's input. Compute the oracle in cents
+          // so the expected result doesn't inherit the same floating-point error.
+          const previousValue = tick * step;
+          for (const count of [-3, -1, 1, 3]) {
+            const expected = ((tick + count) * cents) / 100;
+            const actual = toValidatedNumber(previousValue + count * step, {
+              ...defaultOptions,
+              previousValue,
+              step: Math.sign(count) * step,
+              steps: Math.abs(count),
+              snapOnStep,
+            });
+            if (actual !== expected) {
+              failures.push(`${tick} × ${step}, move ${count}: ${actual} (expected ${expected})`);
+            }
+          }
+        }
+      }
+      expect(failures).toEqual([]);
+    });
+
+    it('keeps a large fractional operand when a coarse step nearly cancels it', () => {
+      const previousValue = 100_000_000_000_000.02;
+      const step = -100_000_000_000_000;
+      expect(
+        toValidatedNumber(previousValue + step, {
+          ...defaultOptions,
+          previousValue,
+          step,
+          snapOnStep: false,
+        }),
+      ).toBe(0.015625);
+    });
+
     it('cleans cancellation noise when stepping to a much smaller value', () => {
       // 10.1 - 10 === 0.09999999999999964 in binary floating point.
       expect(

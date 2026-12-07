@@ -613,6 +613,10 @@ describe('NumberField parse', () => {
       { style: 'currency', currency: 'USD' },
       { style: 'currency', currency: 'EUR' },
       { style: 'currency', currency: 'JPY' },
+      { style: 'currency', currency: 'CVE' },
+      { style: 'currency', currency: 'CVE', maximumFractionDigits: 0 },
+      { style: 'currency', currency: 'EUR', numberingSystem: 'arab' },
+      { style: 'currency', currency: 'USD', currencyDisplay: 'narrowSymbol' },
       { style: 'currency', currency: 'BRL' },
       { style: 'currency', currency: 'CHF', currencyDisplay: 'code' },
       { style: 'currency', currency: 'USD', currencyDisplay: 'name' },
@@ -679,11 +683,13 @@ describe('NumberField parse', () => {
       'en-US',
       'en-IN',
       'de-DE',
+      'de-AT',
       'de-CH',
       'fr-FR',
       'fr-CH',
       'es-ES',
       'pt-BR',
+      'pt-CV',
       'it-IT',
       'nl-NL',
       'pl-PL',
@@ -725,20 +731,24 @@ describe('NumberField parse', () => {
         for (const format of FORMATS) {
           // A spreadsheet can supply standard notation even when the field uses compact or
           // scientific notation. Use multiple groups so an alternate decimal is unambiguous.
-          const clipboard = new Intl.NumberFormat(locale, {
-            ...format,
-            notation: 'standard',
-            useGrouping: true,
-          });
-          for (const value of [123456789.125, -123456789.125]) {
-            const input = clipboard.format(value);
-            const expected = getDisplayedNumber(clipboard, value);
-            for (const display of [format, { ...format, useGrouping: false }]) {
-              const parsed = parseNumber(input, locale, display);
-              if (parsed !== expected) {
-                failures.push(
-                  `${JSON.stringify(display)} ${input}: ${parsed} (expected ${expected})`,
-                );
+          const clipboards = [
+            new Intl.NumberFormat(locale, { ...format, notation: 'standard', useGrouping: true }),
+          ];
+          // Currency and ordinary numbers can use different punctuation in the same locale.
+          if (format.style === 'currency') {
+            clipboards.push(new Intl.NumberFormat(locale, { useGrouping: true }));
+          }
+          for (const clipboard of clipboards) {
+            for (const value of [123456789.125, -123456789.125]) {
+              const input = clipboard.format(value);
+              const expected = getDisplayedNumber(clipboard, value);
+              for (const display of [format, { ...format, useGrouping: false }]) {
+                const parsed = parseNumber(input, locale, display);
+                if (parsed !== expected) {
+                  failures.push(
+                    `${JSON.stringify(display)} ${input}: ${parsed} (expected ${expected})`,
+                  );
+                }
               }
             }
           }
