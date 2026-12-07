@@ -161,10 +161,18 @@ export function useNavigationMenuPopupSize(
   });
 
   useIsoLayoutEffect(() => {
-    if (!mounted) {
-      renderedSizeRef.current = EMPTY_SIZE;
+    if (mounted) {
+      return;
     }
-  }, [mounted]);
+
+    renderedSizeRef.current = EMPTY_SIZE;
+
+    // A kept-mounted popup still holds the size frozen for its exit transition,
+    // which the next open would otherwise animate from.
+    if (popupElement && positionerElement) {
+      clearFixedSizes(popupElement, positionerElement);
+    }
+  }, [mounted, popupElement, positionerElement]);
 
   useIsoLayoutEffect(() => {
     if (!popupElement || typeof ResizeObserver !== 'function') {
@@ -342,10 +350,14 @@ function applyAutoSize(popup: HTMLElement) {
   popup.style.setProperty(NavigationMenuPopupCssVars.popupHeight, 'auto');
 }
 
-function measureWithoutFixedSizes(popup: HTMLElement, positioner: HTMLElement) {
+function clearFixedSizes(popup: HTMLElement, positioner: HTMLElement) {
   popup.style.removeProperty(NavigationMenuPopupCssVars.popupWidth);
   popup.style.removeProperty(NavigationMenuPopupCssVars.popupHeight);
   positioner.style.removeProperty(NavigationMenuPositionerCssVars.positionerWidth);
   positioner.style.removeProperty(NavigationMenuPositionerCssVars.positionerHeight);
+}
+
+function measureWithoutFixedSizes(popup: HTMLElement, positioner: HTMLElement) {
+  clearFixedSizes(popup, positioner);
   return getCssDimensions(popup);
 }

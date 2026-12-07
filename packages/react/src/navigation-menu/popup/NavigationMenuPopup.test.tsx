@@ -12,9 +12,13 @@ const sizeTransitionStyles = `
   }
 `;
 
-function TestSizedNavigationMenu(props: NavigationMenu.Root.Props) {
+function TestSizedNavigationMenu(
+  props: NavigationMenu.Root.Props & { keepMountedPortal?: boolean },
+) {
+  const { keepMountedPortal = false, ...rootProps } = props;
+
   return (
-    <NavigationMenu.Root {...props}>
+    <NavigationMenu.Root {...rootProps}>
       {/* eslint-disable-next-line react/no-danger */}
       <style dangerouslySetInnerHTML={{ __html: sizeTransitionStyles }} />
       <NavigationMenu.List style={{ display: 'flex' }}>
@@ -31,8 +35,8 @@ function TestSizedNavigationMenu(props: NavigationMenu.Root.Props) {
           </NavigationMenu.Content>
         </NavigationMenu.Item>
       </NavigationMenu.List>
-      <NavigationMenu.Portal>
-        <NavigationMenu.Positioner>
+      <NavigationMenu.Portal keepMounted={keepMountedPortal}>
+        <NavigationMenu.Positioner data-testid="positioner">
           <NavigationMenu.Popup data-testid="popup" className="test-navigation-menu-popup">
             <NavigationMenu.Viewport />
           </NavigationMenu.Popup>
@@ -118,6 +122,36 @@ describe('<NavigationMenu.Popup />', () => {
       });
 
       expect(getPopupWidthWrites()[0]).toBe('700px');
+    });
+
+    it('does not start from the closed panel size when reopening a kept-mounted popup', async () => {
+      const { setProps } = await render(<TestSizedNavigationMenu value="wide" keepMountedPortal />);
+
+      const popup = await screen.findByTestId('popup');
+
+      await waitFor(() => {
+        expect(popup.style.getPropertyValue('--popup-width')).toBe('auto');
+      });
+      expect(popup.offsetWidth).toBe(700);
+
+      await setProps({ value: null });
+
+      await waitFor(() => {
+        expect(screen.getByTestId('positioner')).not.toBeVisible();
+      });
+
+      const getPopupWidthWrites = spyOnPopupWidthWrites(popup);
+
+      await setProps({ value: 'narrow' });
+
+      await waitFor(() => {
+        expect(screen.getByText('Narrow panel')).toBeVisible();
+      });
+      await waitFor(() => {
+        expect(getPopupWidthWrites()).toContain('auto');
+      });
+
+      expect(getPopupWidthWrites()).not.toContain('700px');
     });
   });
 });
