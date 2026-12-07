@@ -1118,12 +1118,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
             (!input || activeElement(input.ownerDocument) !== input))
         ) {
           pendingQueryHighlightRef.current = null;
-        } else if (
-          listIsNavigable &&
-          // Individually rendered items register without re-running this effect, and their
-          // registry has holes mid-reindex, so resolve their request immediately.
-          (candidateItems[0] !== undefined || !hasItemData)
-        ) {
+        } else if (listIsNavigable && candidateItems[0] !== undefined) {
           store.set('activeIndex', 0);
           pendingQueryHighlightRef.current = null;
         }
@@ -1276,6 +1271,8 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
       const valuesByIndex = Object.fromEntries(indexedValues);
       const renderedValues: unknown[] = Object.assign([], valuesByIndex);
       valuesRef.current = renderedValues;
+      // Resolve pending highlight requests against the values the list just rendered.
+      syncHighlight();
 
       // Typing drops the selected index so list navigation starts from the results.
       const isTypedQueryActive = open && queryChangedAfterOpen;
