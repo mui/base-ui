@@ -2122,6 +2122,287 @@ describe('<Dialog.Root />', () => {
     },
   );
 
+  it.skipIf(isJSDOM).each([
+    { name: 'an autofocused element', autoFocus: true },
+    { name: 'an element that does not take focus', autoFocus: false },
+  ])(
+    'does not return focus when unmounting the popup also replaces a focused outside element with $name',
+    async ({ autoFocus }) => {
+      function App() {
+        const [editing, setEditing] = React.useState(false);
+
+        return (
+          <React.Fragment>
+            <div>
+              <Dialog.Root
+                modal={false}
+                onOpenChange={(nextOpen, eventDetails) => {
+                  // Keeps the dialog open while focus is outside.
+                  if (!nextOpen) {
+                    eventDetails.cancel();
+                  }
+                }}
+              >
+                <Dialog.Trigger>Open dialog</Dialog.Trigger>
+                {!editing && (
+                  <Dialog.Portal>
+                    <Dialog.Popup>Dialog content</Dialog.Popup>
+                  </Dialog.Portal>
+                )}
+              </Dialog.Root>
+            </div>
+            <div>
+              {editing ? (
+                <input autoFocus={autoFocus} aria-label="Editor" />
+              ) : (
+                <button onKeyDown={() => setEditing(true)}>Edit</button>
+              )}
+            </div>
+          </React.Fragment>
+        );
+      }
+
+      const { user } = await render(<App />);
+
+      await user.click(screen.getByRole('button', { name: 'Open dialog' }));
+      const dialog = await screen.findByRole('dialog');
+      await waitFor(() => {
+        expect(dialog).toContainElement(document.activeElement as HTMLElement);
+      });
+
+      const edit = screen.getByRole('button', { name: 'Edit' });
+      await act(async () => edit.focus());
+      expect(edit).toHaveFocus();
+      expect(screen.queryByRole('dialog')).not.toBe(null);
+
+      await user.keyboard('[Enter]');
+
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).toBe(null);
+      });
+      await flushMicrotasks();
+      expect(
+        autoFocus ? screen.getByRole('textbox', { name: 'Editor' }) : document.body,
+      ).toHaveFocus();
+    },
+  );
+
+  it.skipIf(isJSDOM).each([
+    { name: 'an autofocused element', autoFocus: true },
+    { name: 'an element that does not take focus', autoFocus: false },
+  ])(
+    'does not return focus when the popup unmounts together with an unrelated popover that has focus, mounting $name',
+    async ({ autoFocus }) => {
+      function App() {
+        const [editing, setEditing] = React.useState(false);
+        const [actionsOpen, setActionsOpen] = React.useState(false);
+
+        return (
+          <React.Fragment>
+            <div>
+              <Dialog.Root modal={false} disablePointerDismissal>
+                <Dialog.Trigger>Open dialog</Dialog.Trigger>
+                {!editing && (
+                  <Dialog.Portal>
+                    <Dialog.Popup>Dialog content</Dialog.Popup>
+                  </Dialog.Portal>
+                )}
+              </Dialog.Root>
+            </div>
+            <div>
+              <Popover.Root open={actionsOpen && !editing} onOpenChange={setActionsOpen}>
+                <Popover.Trigger>Actions</Popover.Trigger>
+                <Popover.Portal>
+                  <Popover.Positioner>
+                    <Popover.Popup initialFocus={false} finalFocus={false}>
+                      <button onClick={() => setEditing(true)}>Edit</button>
+                    </Popover.Popup>
+                  </Popover.Positioner>
+                </Popover.Portal>
+              </Popover.Root>
+            </div>
+            {editing && <input autoFocus={autoFocus} aria-label="Editor" />}
+          </React.Fragment>
+        );
+      }
+
+      const { user } = await render(<App />);
+
+      await user.click(screen.getByRole('button', { name: 'Open dialog' }));
+      const dialog = await screen.findByRole('dialog');
+      await waitFor(() => {
+        expect(dialog).toContainElement(document.activeElement as HTMLElement);
+      });
+
+      await user.click(screen.getByRole('button', { name: 'Actions' }));
+      const edit = await screen.findByRole('button', { name: 'Edit' });
+      await act(async () => edit.focus());
+      expect(edit).toHaveFocus();
+      expect(dialog).toBeInTheDocument();
+
+      await user.keyboard('[Enter]');
+
+      const editor = await screen.findByRole('textbox', { name: 'Editor' });
+      await waitFor(() => {
+        expect(edit.isConnected).toBe(false);
+      });
+      await flushMicrotasks();
+      expect(autoFocus ? editor : document.body).toHaveFocus();
+    },
+  );
+
+  describe.skipIf(isJSDOM).each([
+    { name: 'a controlled dialog opened from a menu item', detached: false },
+    { name: 'a dialog opened by a detached trigger in a menu', detached: true },
+  ])('focus return to the menu trigger from $name', ({ detached }) => {
+    function MenuDialog(props: { popup: React.ReactNode }) {
+      const dialogHandle = useRefWithInit(() => Dialog.createHandle()).current;
+      const [open, setOpen] = React.useState(false);
+
+      return (
+        <React.Fragment>
+          <Menu.Root>
+            <Menu.Trigger>Open menu</Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup>
+                  {detached ? (
+                    <Menu.Item render={<Dialog.Trigger handle={dialogHandle} />} nativeButton>
+                      Open dialog
+                    </Menu.Item>
+                  ) : (
+                    <Menu.Item onClick={() => setOpen(true)}>Open dialog</Menu.Item>
+                  )}
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+
+          <Dialog.Root {...(detached ? { handle: dialogHandle } : { open, onOpenChange: setOpen })}>
+            <Dialog.Portal>
+              <Dialog.Popup>{props.popup}</Dialog.Popup>
+            </Dialog.Portal>
+          </Dialog.Root>
+        </React.Fragment>
+      );
+    }
+
+    async function openDialog(ui: Parameters<typeof render>[0]) {
+      const { user } = await render(ui);
+
+      const menuTrigger = screen.getByRole('button', { name: 'Open menu' });
+      await user.click(menuTrigger);
+      await user.click(await screen.findByRole('menuitem', { name: 'Open dialog' }));
+
+      await screen.findByRole('dialog');
+      await waitFor(() => {
+        expect(screen.queryByRole('menu')).toBe(null);
+      });
+
+      return { user, menuTrigger };
+    }
+
+    async function expectFocusReturn(menuTrigger: HTMLElement) {
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).toBe(null);
+      });
+      await waitFor(() => {
+        expect(menuTrigger).toHaveFocus();
+      });
+    }
+
+    function NestedPopover(props: { keepMounted?: boolean; openOnHover?: boolean }) {
+      return (
+        <Popover.Root>
+          <Popover.Trigger openOnHover={props.openOnHover} delay={0}>
+            Open popover
+          </Popover.Trigger>
+          <Popover.Portal keepMounted={props.keepMounted}>
+            <Popover.Positioner>
+              <Popover.Popup data-testid="popover">
+                <Dialog.Close>Close all</Dialog.Close>
+              </Popover.Popup>
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>
+      );
+    }
+
+    it('returns focus when an autofocused input has focus', async () => {
+      const { user, menuTrigger } = await openDialog(<MenuDialog popup={<input autoFocus />} />);
+
+      // Closing the menu moves focus to its trigger after the input is autofocused.
+      const input = screen.getByRole('textbox');
+      await user.click(input);
+      expect(input).toHaveFocus();
+
+      await user.keyboard('[Escape]');
+
+      await expectFocusReturn(menuTrigger);
+    });
+
+    it.each([
+      { name: 'a nested popover', keepMounted: false },
+      { name: 'a nested popover that stays mounted', keepMounted: true },
+    ])('returns focus when the dialog closes together with $name', async ({ keepMounted }) => {
+      const { user, menuTrigger } = await openDialog(
+        <MenuDialog popup={<NestedPopover keepMounted={keepMounted} />} />,
+      );
+
+      await user.click(screen.getByRole('button', { name: 'Open popover' }));
+      const closeAll = await screen.findByRole('button', { name: 'Close all' });
+      await waitFor(() => {
+        expect(screen.getByTestId('popover')).toContainElement(
+          document.activeElement as HTMLElement,
+        );
+      });
+
+      await user.click(closeAll);
+
+      await expectFocusReturn(menuTrigger);
+    });
+
+    it('returns focus after a nested popover that stays mounted closed first', async () => {
+      const { user, menuTrigger } = await openDialog(
+        <MenuDialog popup={<NestedPopover keepMounted />} />,
+      );
+
+      const popoverTrigger = screen.getByRole('button', { name: 'Open popover' });
+      await user.click(popoverTrigger);
+      await waitFor(() => {
+        expect(screen.getByTestId('popover')).toContainElement(
+          document.activeElement as HTMLElement,
+        );
+      });
+
+      await user.keyboard('[Escape]');
+      await waitFor(() => {
+        expect(popoverTrigger).toHaveFocus();
+      });
+      expect(screen.queryByRole('dialog')).not.toBe(null);
+
+      await user.keyboard('[Escape]');
+
+      await expectFocusReturn(menuTrigger);
+    });
+
+    it('returns focus when the dialog closes from a nested popover opened by hover', async () => {
+      const { user, menuTrigger } = await openDialog(
+        <MenuDialog popup={<NestedPopover openOnHover />} />,
+      );
+
+      await user.hover(screen.getByRole('button', { name: 'Open popover' }));
+      // A popover opened by hover does not manage focus, so nothing else returns it.
+      const closeAll = await screen.findByRole('button', { name: 'Close all' });
+      await act(async () => closeAll.focus());
+      expect(closeAll).toHaveFocus();
+
+      await user.keyboard('[Enter]');
+
+      await expectFocusReturn(menuTrigger);
+    });
+  });
+
   it.skipIf(isJSDOM)(
     'keeps focus trapped when dialog content contains a non-scrollable scroll area',
     async () => {

@@ -18,7 +18,6 @@ import { useFormatLocale } from '../../utils/useFormatLocale';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { valueToPercent } from '../../utils/valueToPercent';
 import {
-  ARROW_DOWN,
   ARROW_UP,
   ARROW_RIGHT,
   ARROW_LEFT,
@@ -117,10 +116,8 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
   const id = useBaseUiId(idProp);
 
   const {
-    active: activeIndex,
     lastUsedThumbIndex,
     controlRef,
-    disabled: contextDisabled,
     validation,
     format,
     handleInputChange,
@@ -129,22 +126,26 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
     labelId,
     largeStep,
     locale,
-    max,
-    min,
-    minStepsBetweenValues,
     form,
     name,
-    orientation,
     pressedThumbCenterOffsetRef,
     pressedThumbIndexRef,
     renderBeforeHydration,
     setActive,
     setIndicatorPosition,
     state,
-    step,
     thumbRefs,
-    values: sliderValues,
   } = useSliderRootContext();
+  const {
+    activeThumbIndex: activeIndex,
+    disabled: contextDisabled,
+    max,
+    min,
+    minStepsBetweenValues,
+    orientation,
+    step,
+    values: sliderValues,
+  } = state;
   // Resolved here rather than in Root, since this part can hydrate later, e.g. inside Suspense.
   const formatLocale = useFormatLocale(locale);
 
@@ -161,23 +162,6 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
   const inputRef = React.useRef<HTMLInputElement>(null);
   const setFocused = useSetFieldFocused(disabled, inputRef);
   const restoringFocusVisibleRef = React.useRef(false);
-
-  // Attached to the `input` (not the thumb wrapper) so `event.currentTarget` is the
-  // input, matching `onKeyDown`. The synthetic blur/focus dispatched while restoring
-  // `:focus-visible` is internal and must not be forwarded to the user's handlers.
-  const handleFocusProp = useStableCallback((event: React.FocusEvent<HTMLInputElement>) => {
-    if (restoringFocusVisibleRef.current) {
-      return;
-    }
-    onFocusProp?.(event);
-  });
-
-  const handleBlurProp = useStableCallback((event: React.FocusEvent<HTMLInputElement>) => {
-    if (restoringFocusVisibleRef.current) {
-      return;
-    }
-    onBlurProp?.(event);
-  });
 
   const defaultInputId = useBaseUiId();
   const labelableId = useLabelableId();
@@ -315,13 +299,9 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
   const crossOffsetProperty = vertical ? 'left' : 'top';
 
   let zIndex: number | undefined;
-  if (range) {
-    if (activeIndex === index) {
-      zIndex = 2;
-    } else if (safeLastUsedThumbIndex === index) {
-      zIndex = 1;
-    }
-  } else if (activeIndex === index) {
+  if (activeIndex === index) {
+    zIndex = range ? 2 : 1;
+  } else if (range && safeLastUsedThumbIndex === index) {
     zIndex = 1;
   }
 
@@ -408,80 +388,55 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
         }
       },
       onKeyDown(event: React.KeyboardEvent) {
-        if (event.defaultPrevented) {
+        const { key } = event;
+
+        if (event.defaultPrevented || !ALL_KEYS.has(key)) {
           return;
         }
 
-        if (!ALL_KEYS.has(event.key)) {
-          return;
-        }
-
-        if (COMPOSITE_KEYS.has(event.key)) {
+        if (COMPOSITE_KEYS.has(key)) {
           event.stopPropagation();
         }
 
-        let newValue = null;
-        let direction = 0;
-        let increment = event.shiftKey ? largeStep : step;
-        const roundedValue = roundValueToStep(thumbValue, step, min);
-        switch (event.key) {
-          case ARROW_UP:
-            direction = 1;
-            break;
-          case ARROW_RIGHT:
-            direction = rtl ? -1 : 1;
-            break;
-          case ARROW_DOWN:
-            direction = -1;
-            break;
-          case ARROW_LEFT:
-            direction = rtl ? 1 : -1;
-            break;
-          case PAGE_UP:
-            increment = largeStep;
-            direction = 1;
-            break;
-          case PAGE_DOWN:
-            increment = largeStep;
-            direction = -1;
-            break;
-          case END:
-            newValue =
-              range && Number.isFinite(sliderValues[index + 1])
-                ? sliderValues[index + 1] - step * minStepsBetweenValues
-                : max;
-            break;
-          case HOME:
-            newValue =
-              range && Number.isFinite(sliderValues[index - 1])
-                ? sliderValues[index - 1] + step * minStepsBetweenValues
-                : min;
-            break;
-          default:
-            break;
+        let newValue: number;
+        if (key === END) {
+          newValue =
+            range && Number.isFinite(sliderValues[index + 1])
+              ? sliderValues[index + 1] - step * minStepsBetweenValues
+              : max;
+        } else if (key === HOME) {
+          newValue =
+            range && Number.isFinite(sliderValues[index - 1])
+              ? sliderValues[index - 1] + step * minStepsBetweenValues
+              : min;
+        } else {
+          // The remaining keys are the arrow and page keys.
+          const forward =
+            key === ARROW_UP || key === PAGE_UP || key === (rtl ? ARROW_LEFT : ARROW_RIGHT);
+          newValue = getNewValue(
+            roundValueToStep(thumbValue, step, min),
+            event.shiftKey || key === PAGE_UP || key === PAGE_DOWN ? largeStep : step,
+            forward ? 1 : -1,
+            min,
+            max,
+          );
         }
 
-        if (direction !== 0) {
-          newValue = getNewValue(roundedValue, increment, direction, min, max);
+        const input = event.currentTarget as HTMLInputElement;
+
+        if (!matchesFocusVisible(input)) {
+          restoringFocusVisibleRef.current = true;
+          input.blur();
+          input.focus({
+            preventScroll: true,
+            // Show `:focus-visible` after keyboard interaction, even if the
+            // thumb was previously focused by a pointer.
+            focusVisible: true,
+          });
         }
 
-        if (newValue !== null) {
-          const input = event.currentTarget as HTMLInputElement;
-
-          if (!matchesFocusVisible(input)) {
-            restoringFocusVisibleRef.current = true;
-            input.blur();
-            input.focus({
-              preventScroll: true,
-              // Show `:focus-visible` after keyboard interaction, even if the
-              // thumb was previously focused by a pointer.
-              focusVisible: true,
-            });
-          }
-
-          handleInputChange(newValue, index, event);
-          event.preventDefault();
-        }
+        handleInputChange(newValue, index, event);
+        event.preventDefault();
       },
       step,
       style: {
@@ -496,12 +451,27 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
       value: thumbValue ?? '',
     },
     (props) => validation.getValidationProps(disabled, props),
-    { onFocus: handleFocusProp, onBlur: handleBlurProp, onKeyDown: onKeyDownProp },
+    {
+      // Attached to the `input` (not the thumb wrapper) so `event.currentTarget` is the
+      // input, matching `onKeyDown`. The synthetic blur/focus dispatched while restoring
+      // `:focus-visible` is internal and must not be forwarded to the user's handlers.
+      onFocus(event) {
+        if (!restoringFocusVisibleRef.current) {
+          onFocusProp?.(event);
+        }
+      },
+      onBlur(event) {
+        if (!restoringFocusVisibleRef.current) {
+          onBlurProp?.(event);
+        }
+      },
+      onKeyDown: onKeyDownProp,
+    },
   );
 
   const mergedInputRef = useMergedRefs(inputRef, validation.inputRef, inputRefProp);
 
-  const element = useRenderElement('div', componentProps, {
+  return useRenderElement('div', componentProps, {
     state: { ...state, disabled },
     ref: [forwardedRef, listItemRef, thumbRef],
     props: [
@@ -525,9 +495,8 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
           }
 
           pressedThumbIndexRef.current = index;
-          const midpoint = getMidpoint(event.currentTarget, vertical);
           pressedThumbCenterOffsetRef.current =
-            (vertical ? event.clientY : event.clientX) - midpoint;
+            (vertical ? event.clientY : event.clientX) - getMidpoint(event.currentTarget, vertical);
         },
         style: thumbStyle,
         suppressHydrationWarning: renderBeforeHydration || undefined,
@@ -536,8 +505,6 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
     ],
     stateAttributesMapping: sliderStateAttributesMapping,
   });
-
-  return element;
 });
 
 export interface ThumbMetadata {

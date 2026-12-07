@@ -853,26 +853,14 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
 
     events.on('openChange', onOpenChangeLocal);
 
-    function getReturnElement(closeType: InteractionType) {
-      const returnFocusValueOrFn = returnFocusRef.current;
-      const resolvedReturnFocusValue =
-        typeof returnFocusValueOrFn === 'function'
-          ? returnFocusValueOrFn(closeType)
-          : returnFocusValueOrFn;
-
-      if (resolvedReturnFocusValue === undefined || resolvedReturnFocusValue === false) {
-        return null;
-      }
-
+    function getDefaultReturnElement() {
       const referenceReturnElement = domReference?.isConnected ? domReference : null;
       const previousReturnElement =
         elementFocusedBeforeOpen?.isConnected && getNodeName(elementFocusedBeforeOpen) !== 'body'
           ? elementFocusedBeforeOpen
           : null;
 
-      // `true`, and `null` in case of an empty ref, fall back to the default element.
       return (
-        (typeof resolvedReturnFocusValue === 'object' && resolveRef(resolvedReturnFocusValue)) ||
         (preferPreviousFocus
           ? previousReturnElement || referenceReturnElement
           : referenceReturnElement || previousReturnElement) ||
@@ -894,7 +882,17 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
       // eslint-disable-next-line react-hooks/exhaustive-deps
       const returnFocusValueOrFn = returnFocusRef.current;
       const closeType = closeTypeRef.current;
-      const returnElement = getReturnElement(closeType);
+      // Resolved here: a consumer's callback or ref can depend on what unmounts with the popup.
+      const returnFocusValue =
+        typeof returnFocusValueOrFn === 'function'
+          ? returnFocusValueOrFn(closeType)
+          : returnFocusValueOrFn;
+      const explicitReturnElement =
+        typeof returnFocusValue === 'object' && resolveRef(returnFocusValue);
+      const defaultReturnElement = getDefaultReturnElement();
+      const defaultReturnPortal = closest(defaultReturnElement, `[${createAttribute('portal')}]`);
+      const floatingPortal = closest(floating, `[${createAttribute('portal')}]`);
+      const isFocusInsidePortal = contains(floatingPortal, activeEl);
 
       const job = { cancelled: false };
       pendingReturnFocusRef.current = job;
@@ -903,6 +901,16 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
         if (pendingReturnFocusRef.current === job) {
           pendingReturnFocusRef.current = null;
         }
+        // `true`, and `null` in case of an empty ref, fall back to the default element. That is
+        // resolved again if it was removed with a popup's portal: a closing popup's elements are
+        // still connected while its effects clean up, and must not be candidates.
+        const returnElement =
+          returnFocusValue === undefined || returnFocusValue === false
+            ? null
+            : explicitReturnElement ||
+              (defaultReturnPortal?.isConnected === false
+                ? getDefaultReturnElement()
+                : defaultReturnElement);
         // `returnElement` if it is tabbable, otherwise its first tabbable child,
         // otherwise `returnElement` itself (which may not be tabbable at all).
         let tabbableReturnElement = getFirstTabbableElement(returnElement);
@@ -930,6 +938,8 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
           (hasExplicitReturnFocus ||
             tabbableReturnElement === activeEl ||
             activeEl === doc.body ||
+            // The focused element was removed with the popup's portal.
+            (isFocusInsidePortal && !floatingPortal?.isConnected) ||
             isFocusInsideFloatingTree)
         ) {
           const focusOptions: FocusOptions = { preventScroll: true };

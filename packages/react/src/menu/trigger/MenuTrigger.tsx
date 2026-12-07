@@ -78,6 +78,7 @@ export const MenuTrigger = fastComponentRef(function MenuTrigger(
   const triggerElementRef = React.useRef<HTMLElement | null>(null);
 
   const parent = useMenuParent();
+  const isInMenubar = parent.type === 'menubar';
   const compositeRootContext = useCompositeRootContext(true);
   const tree = usePopupTree();
   const parentNodeId = usePopupParentNodeId();
@@ -92,11 +93,10 @@ export const MenuTrigger = fastComponentRef(function MenuTrigger(
       parent,
       triggerTree: tree,
       triggerParentNodeId: parentNodeId,
-      keyboardEventRelay: compositeRootContext?.relayKeyboardEvent,
+      // Only a Menubar navigates between menus with keys pressed inside them.
+      keyboardEventRelay: isInMenubar ? compositeRootContext?.relayKeyboardEvent : undefined,
     },
   );
-
-  const isInMenubar = parent.type === 'menubar';
 
   const rootDisabled = store.useState('disabled');
 
@@ -272,28 +272,21 @@ export const MenuTrigger = fastComponentRef(function MenuTrigger(
     );
   }
 
-  // A fragment with key is required to ensure that the `element` is mounted to the same DOM node
-  // regardless of whether the focus guards are rendered or not.
-
-  if (isOpenedByThisTrigger) {
-    return (
-      <React.Fragment>
+  // `element` keeps its position, so React keeps its DOM node when the focus guards mount.
+  return (
+    <React.Fragment>
+      {isOpenedByThisTrigger && (
         <FocusGuard
           ref={store.context.beforeTriggerFocusGuardRef}
           onFocus={handlePreFocusGuardFocus}
-          key={`${thisTriggerId}-pre-focus-guard`}
         />
-        <React.Fragment key={thisTriggerId}>{element}</React.Fragment>
-        <FocusGuard
-          ref={store.context.triggerFocusTargetRef}
-          onFocus={handleFocusTargetFocus}
-          key={`${thisTriggerId}-post-focus-guard`}
-        />
-      </React.Fragment>
-    );
-  }
-
-  return <React.Fragment key={thisTriggerId}>{element}</React.Fragment>;
+      )}
+      {element}
+      {isOpenedByThisTrigger && (
+        <FocusGuard ref={store.context.triggerFocusTargetRef} onFocus={handleFocusTargetFocus} />
+      )}
+    </React.Fragment>
+  );
 }) as MenuTrigger;
 
 export interface MenuTrigger {

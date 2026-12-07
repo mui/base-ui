@@ -107,8 +107,6 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
 
   const minWithDefault = min ?? Number.MIN_SAFE_INTEGER;
   const maxWithDefault = max ?? Number.MAX_SAFE_INTEGER;
-  const minWithZeroDefault = min ?? 0;
-  const formatStyle = format?.style;
 
   const inputRef = React.useRef<HTMLInputElement>(null);
   const hiddenInputRef = useMergedRefs(inputRefProp, validation.inputRef);
@@ -187,16 +185,14 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
     // Digits follow the locale's numbering system, such as `১২` in bn-BD
     addAll(getLocaleDigits(locale, format));
 
-    const allowPercentSymbols =
-      formatStyle === 'percent' || (formatStyle === 'unit' && format?.unit === 'percent');
-    const allowPermilleSymbols =
-      formatStyle === 'percent' || (formatStyle === 'unit' && format?.unit === 'permille');
+    const isPercentStyle = format?.style === 'percent';
+    const unit = format?.style === 'unit' ? format.unit : undefined;
 
     // Tolerate percent/permille variants the formatter doesn't emit but users may type or paste.
-    if (allowPercentSymbols) {
+    if (isPercentStyle || unit === 'percent') {
       addAll(PERCENTAGES);
     }
-    if (allowPermilleSymbols) {
+    if (isPercentStyle || unit === 'permille') {
       addAll(PERMILLE);
     }
 
@@ -243,7 +239,7 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
         dir ? getStepAmount(eventWithOptionalKeyState) * dir : undefined,
         minWithDefault,
         maxWithDefault,
-        minWithZeroDefault,
+        min ?? 0,
         formatOptionsRef.current,
         snapOnStep,
         eventWithOptionalKeyState?.altKey ?? false,
@@ -288,7 +284,7 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
   );
 
   const incrementValue = useStableCallback(
-    (amount: number, { direction, currentValue, event, reason }: IncrementValueParameters) => {
+    ({ direction, currentValue, event, reason, amount }: IncrementValueParameters) => {
       const prevValue = currentValue == null ? valueRef.current : currentValue;
       const nativeEvent = event as ReasonToEvent<IncrementValueParameters['reason']> | undefined;
 
@@ -300,10 +296,8 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
       }
 
       return setValue(
-        prevValue + amount * direction,
-        createChangeEventDetails(reason, nativeEvent, undefined, {
-          direction,
-        }),
+        prevValue + (amount ?? getStepAmount(event as EventWithOptionalKeyState)) * direction,
+        createChangeEventDetails(reason, nativeEvent, undefined, { direction }),
       );
     },
   );
@@ -339,16 +333,10 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
       }
 
       // iOS numeric software keyboard doesn't have a minus key, so we need to use the default
-      // keyboard to let the user input a negative number.
-      let computedInputMode: typeof inputMode = 'text';
-
-      if (minWithDefault >= 0) {
-        // iOS numeric software keyboard doesn't have a decimal key for "numeric" input mode, but
-        // this is better than the "text" input if possible to use.
-        computedInputMode = 'decimal';
-      }
-
-      setInputMode(computedInputMode);
+      // keyboard to let the user input a negative number. It doesn't have a decimal key for
+      // "numeric" input mode either, but "decimal" is better than the "text" input if possible
+      // to use.
+      setInputMode(minWithDefault >= 0 ? 'decimal' : 'text');
     },
     [minWithDefault],
   );
@@ -401,11 +389,9 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
         event.preventDefault();
         allowInputSyncRef.current = true;
 
-        const amount = getStepAmount(event);
-
         // Each wheel turn is a discrete, final change, so commit it immediately like keyboard
         // steps (gated on an actual change so boundary no-ops don't commit).
-        const changed = incrementValue(amount, {
+        const changed = incrementValue({
           direction: delta > 0 ? -1 : 1,
           event,
           reason: REASONS.wheel,
@@ -420,16 +406,7 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
 
       return addEventListener(element, 'wheel', handleWheel);
     },
-    [
-      allowWheelScrub,
-      incrementValue,
-      disabled,
-      readOnly,
-      getStepAmount,
-      onValueCommitted,
-      lastChangedValueRef,
-      valueRef,
-    ],
+    [allowWheelScrub, incrementValue, disabled, readOnly, onValueCommitted],
   );
 
   const state: NumberFieldRootState = React.useMemo(
@@ -474,7 +451,6 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
       onValueCommitted,
     }),
     [
-      inputRef,
       focusInput,
       minWithDefault,
       maxWithDefault,
@@ -491,7 +467,6 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
       getAllowedNonNumericKeys,
       min,
       max,
-      setInputValue,
       locale,
       state,
       onValueCommitted,
@@ -510,9 +485,7 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
       {element}
       <input
         {...validation.getValidationProps(disabled, {
-          onFocus() {
-            focusInput();
-          },
+          onFocus: focusInput,
           onChange(event: React.ChangeEvent<HTMLInputElement>) {
             // Workaround for https://github.com/react/react/issues/9023
             if (event.nativeEvent.defaultPrevented || disabled || readOnly) {
@@ -522,11 +495,10 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
             // Handle browser autofill.
             const nextValue = event.currentTarget.valueAsNumber;
             const parsedValue = Number.isNaN(nextValue) ? null : nextValue;
-            const details = createChangeEventDetails(REASONS.none, event.nativeEvent);
 
             // `setValue` updates the dirty flag from the stored (clamped) value, so validate with
             // that same value rather than the raw autofilled one.
-            setValue(parsedValue, details);
+            setValue(parsedValue, createChangeEventDetails(REASONS.none, event.nativeEvent));
             clearErrors(name);
             validation.change(lastChangedValueRef.current ?? parsedValue);
           },

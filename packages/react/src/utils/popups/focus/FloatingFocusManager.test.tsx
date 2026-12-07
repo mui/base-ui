@@ -322,6 +322,26 @@ describe('FloatingFocusManager', () => {
         expect(screen.getByTestId('focus-target')).toHaveFocus();
       });
 
+      test('calls a function while refs inside the floating element are still set', async () => {
+        function Test() {
+          const inputRef = React.useRef<HTMLInputElement | null>(null);
+          return (
+            <App returnFocus={() => screen.getByTestId(inputRef.current?.value ?? 'reference')}>
+              <input ref={inputRef} defaultValue="last" />
+            </App>
+          );
+        }
+
+        render(<Test />);
+        fireEvent.click(screen.getByTestId('reference'));
+        await flushMicrotasks();
+
+        fireEvent.click(screen.getByTestId('three'));
+        await flushMicrotasks();
+
+        expect(screen.getByTestId('last')).toHaveFocus();
+      });
+
       test('always returns to the reference for nested elements', async () => {
         const NestedDialog: React.FC<DialogProps> = (props) => {
           const parentId = usePopupParentNodeId();

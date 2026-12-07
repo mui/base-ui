@@ -55,22 +55,15 @@ export const TabsIndicator = React.forwardRef(function TabsIndicator(
     return registerIndicatorUpdateListener(rerender);
   }, [registerIndicatorUpdateListener, rerender]);
 
-  let left = 0;
-  let right = 0;
-  let top = 0;
-  let bottom = 0;
-  let width = 0;
-  let height = 0;
-
-  let isTabSelected = false;
+  let activeTabPosition: TabsTab.Position | null = null;
+  let activeTabSize: TabsTab.Size | null = null;
+  let style: React.CSSProperties | undefined;
 
   if (value != null && tabsListElement != null) {
     const activeTab = getTabElementBySelectedValue(value);
 
     if (activeTab != null) {
-      isTabSelected = true;
-
-      const { width: computedWidth, height: computedHeight } = getCssDimensions(activeTab);
+      const { width, height } = getCssDimensions(activeTab);
       const { width: tabListWidth, height: tabListHeight } = getCssDimensions(tabsListElement);
       const tabRect = activeTab.getBoundingClientRect();
       const tabsListRect = tabsListElement.getBoundingClientRect();
@@ -78,9 +71,7 @@ export const TabsIndicator = React.forwardRef(function TabsIndicator(
       const scaleY = tabListHeight > 0 ? tabsListRect.height / tabListHeight : 1;
 
       // Layout offsets are immune to transforms, but lose sub-pixel precision.
-      const layoutOffset = getLayoutOffset(activeTab, tabsListElement);
-      left = layoutOffset.left;
-      top = layoutOffset.top;
+      let { left, top } = getLayoutOffset(activeTab, tabsListElement);
 
       const rectLeft =
         (tabRect.left - tabsListRect.left) / scaleX +
@@ -112,29 +103,24 @@ export const TabsIndicator = React.forwardRef(function TabsIndicator(
         top = rectTop;
       }
 
-      width = computedWidth;
-      height = computedHeight;
-      right = tabsListElement.scrollWidth - left - width;
-      bottom = tabsListElement.scrollHeight - top - height;
-    }
-  }
+      const right = tabsListElement.scrollWidth - left - width;
+      const bottom = tabsListElement.scrollHeight - top - height;
 
-  const activeTabPosition = isTabSelected ? { left, right, top, bottom } : null;
-
-  const activeTabSize = isTabSelected ? { width, height } : null;
-
-  const style: React.CSSProperties | undefined = isTabSelected
-    ? ({
+      activeTabPosition = { left, right, top, bottom };
+      activeTabSize = { width, height };
+      style = {
         [TabsIndicatorCssVars.activeTabLeft]: `${left}px`,
         [TabsIndicatorCssVars.activeTabRight]: `${right}px`,
         [TabsIndicatorCssVars.activeTabTop]: `${top}px`,
         [TabsIndicatorCssVars.activeTabBottom]: `${bottom}px`,
         [TabsIndicatorCssVars.activeTabWidth]: `${width}px`,
         [TabsIndicatorCssVars.activeTabHeight]: `${height}px`,
-      } as React.CSSProperties)
-    : undefined;
+      } as React.CSSProperties;
+    }
+  }
 
-  const displayIndicator = isTabSelected && width > 0 && height > 0;
+  const displayIndicator =
+    activeTabSize != null && activeTabSize.width > 0 && activeTabSize.height > 0;
 
   const state: TabsIndicatorState = {
     orientation,
@@ -256,9 +242,7 @@ function getCumulativeOffset(element: HTMLElement) {
 // slot is used instead.
 function getActiveTabTranslation(element: HTMLElement) {
   const computedStyle = ownerWindow(element).getComputedStyle(element);
-  const { x, y } = getElementTransform(element, computedStyle);
-  let translateX = x;
-  let translateY = y;
+  let { x, y } = getElementTransform(element, computedStyle);
 
   // The `translate` longhand is a separate property and is not reflected in the
   // computed `transform` matrix that `getElementTransform` reads. `getComputedStyle`
@@ -267,11 +251,11 @@ function getActiveTabTranslation(element: HTMLElement) {
   const { translate } = computedStyle;
   if (translate && translate !== 'none') {
     const parts = translate.split(' ');
-    translateX += resolveTranslateLength(parts[0], element.offsetWidth);
-    translateY += resolveTranslateLength(parts[1], element.offsetHeight);
+    x += resolveTranslateLength(parts[0], element.offsetWidth);
+    y += resolveTranslateLength(parts[1], element.offsetHeight);
   }
 
-  return { x: translateX, y: translateY };
+  return { x, y };
 }
 
 // Resolves a single `translate` longhand component to pixels. Percentages resolve against

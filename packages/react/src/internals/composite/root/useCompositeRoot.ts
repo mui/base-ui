@@ -5,7 +5,7 @@ import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useMergedRefs } from '@base-ui/utils/useMergedRefs';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { EMPTY_ARRAY } from '@base-ui/utils/empty';
-import { activeElement, getTarget } from '@base-ui/utils/shadowDom';
+import { activeElement, contains, getTarget } from '@base-ui/utils/shadowDom';
 import { ownerDocument } from '@base-ui/utils/owner';
 import type { TextDirection } from '../../direction-context/DirectionContext';
 import {
@@ -26,6 +26,7 @@ import {
   scrollIntoViewIfNeeded,
 } from '../composite';
 import type { ModifierKey } from '../composite';
+import { isElementVisible } from '../listIndex';
 import { ACTIVE_COMPOSITE_ITEM } from '../constants';
 import type { CompositeMetadata } from '../list/CompositeList';
 import type { HTMLProps } from '../../types';
@@ -107,6 +108,55 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
     }
   });
 
+  // Moves the tab stop to the item that should hold it: the focused item, otherwise the active
+  // item, otherwise the highlighted one.
+  const syncTabStop = useStableCallback(() => {
+    const elements = elementsRef.current;
+
+    // An item removed in this commit stays listed until the list flushes. When it held the tab
+    // stop, the flush decides where the tab stop goes.
+    if (elements[highlightedIndex]?.isConnected === false) {
+      return null;
+    }
+
+    const focusedElement = activeElement(ownerDocument(rootRef.current));
+    const activeItem =
+      elements.find((compositeElement) => compositeElement === focusedElement) ??
+      elements.find((compositeElement) => compositeElement?.hasAttribute(ACTIVE_COMPOSITE_ITEM)) ??
+      null;
+    const activeIndex = activeItem ? elements.indexOf(activeItem) : -1;
+
+    let nextIndex = activeIndex;
+
+    // A disabled item should not hold the single roving tab stop: a natively disabled
+    // element is removed from the tab order, and an aria-disabled one should not be the
+    // entry point. Move the tab stop to an enabled item. If every item is disabled, keep
+    // it where it is. A focused item keeps the tab stop either way.
+    if (
+      (!activeItem || activeItem !== focusedElement) &&
+      isListIndexDisabled(
+        elements,
+        activeIndex === -1 ? highlightedIndex : activeIndex,
+        disabledIndices,
+      )
+    ) {
+      nextIndex = getFallbackIndex(elements, disabledIndices, -1);
+      // No item can take focus while an ancestor hides the composite, so choose the tab stop
+      // it needs once shown.
+      if (nextIndex === -1) {
+        nextIndex = isElementVisible(rootRef.current)
+          ? activeIndex
+          : getFallbackIndex(elements, disabledIndices, activeIndex, true);
+      }
+    }
+
+    if (nextIndex !== -1) {
+      onHighlightedIndexChange(nextIndex);
+    }
+
+    return activeItem;
+  });
+
   const onMapChange = useStableCallback((map: Map<Element, CompositeMetadata<any>>) => {
     if (map.size === 0) {
       return;
@@ -143,33 +193,7 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
 
     hasSetDefaultIndexRef.current = true;
 
-    const sortedElements = Array.from(map.keys()) as Array<HTMLElement | null>;
-    const activeItem =
-      sortedElements.find((compositeElement) => compositeElement === focusedElement) ??
-      sortedElements.find((compositeElement) =>
-        compositeElement?.hasAttribute(ACTIVE_COMPOSITE_ITEM),
-      ) ??
-      null;
-    // Set the default highlighted index of an arbitrary composite item. The map value carries
-    // the item's own index, which is not its position among the keys once a list mixes explicit
-    // and automatic indexes and leaves gaps.
-    const activeIndex = activeItem ? (map.get(activeItem)?.index ?? -1) : -1;
-
-    if (activeIndex !== -1) {
-      onHighlightedIndexChange(activeIndex);
-    } else if (isListIndexDisabled(sortedElements, highlightedIndex, disabledIndices)) {
-      // The default highlighted item is disabled, so it should not hold the single
-      // roving tab stop: a natively disabled element is removed from the tab order,
-      // and an aria-disabled one should not be the entry point. Move the tab stop
-      // to the first enabled item. If every item is disabled, keep the current
-      // highlighted index.
-      const firstEnabledIndex = findNonDisabledListIndex(sortedElements, { disabledIndices });
-      if (!isIndexOutOfListBounds(sortedElements, firstEnabledIndex)) {
-        onHighlightedIndexChange(firstEnabledIndex);
-      }
-    }
-
-    scrollIntoViewIfNeeded(rootRef.current, activeItem, direction, orientation);
+    scrollIntoViewIfNeeded(rootRef.current, syncTabStop(), direction, orientation);
   });
 
   useIsoLayoutEffect(() => {
@@ -320,10 +344,18 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
     }
   });
 
+  // Portaled children such as popups still bubble React events up to the root, but they aren't
+  // part of the composite. Like other React handlers, this reads React's `event.target` (#4516).
+  function isFromOutsideRoot(event: React.SyntheticEvent) {
+    return !contains(rootRef.current, event.target as Element);
+  }
+
   const props: HTMLProps = {
     ref: mergedRef,
     onFocus(event) {
-      const element = rootRef.current;
+      if (isFromOutsideRoot(event)) {
+        return;
+      }
       const target = getTarget(event.nativeEvent);
       // A focused item reports its own index, but until it re-renders with the index its list
       // delivered, that index is -1, for example when the item is focused in a mount effect. The
@@ -333,12 +365,17 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
         onHighlightedIndexChange(focusedIndex);
       }
 
-      if (!element || target == null || !isNativeInput(target)) {
+      if (target == null || !isNativeInput(target)) {
         return;
       }
       target.setSelectionRange(0, target.value.length);
     },
-    onKeyDown,
+    onKeyDown(event) {
+      if (isFromOutsideRoot(event)) {
+        return;
+      }
+      onKeyDown(event);
+    },
   };
 
   return {
@@ -348,19 +385,28 @@ export function useCompositeRoot(params: UseCompositeRootParameters) {
     elementsRef,
     onMapChange,
     relayKeyboardEvent: onKeyDown,
+    syncTabStop,
   };
 }
 
 // Resolves the item that should hold the tab stop: the active item when it can take focus,
-// otherwise the first item that can. Falls back to index 0 so an all-disabled composite keeps the
-// index in range and regains a tab stop as soon as one of its items becomes focusable.
-function getFallbackIndex(elements: Array<HTMLElement | null>, disabledIndices?: number[]) {
+// otherwise the first item that can. Falls back to index 0 by default so an all-disabled composite
+// keeps the index in range and regains a tab stop as soon as one of its items becomes focusable.
+function getFallbackIndex(
+  elements: Array<HTMLElement | null>,
+  disabledIndices?: number[],
+  defaultIndex = 0,
+  ignoreAncestorVisibility = false,
+) {
   let fallbackIndex = -1;
 
   for (let index = 0; index < elements.length; index += 1) {
     const element = elements[index];
 
-    if (!element || isListIndexDisabled(elements, index, disabledIndices)) {
+    if (
+      !element ||
+      isListIndexDisabled(elements, index, disabledIndices, ignoreAncestorVisibility)
+    ) {
       continue;
     }
 
@@ -373,7 +419,7 @@ function getFallbackIndex(elements: Array<HTMLElement | null>, disabledIndices?:
     }
   }
 
-  return Math.max(fallbackIndex, 0);
+  return fallbackIndex === -1 ? defaultIndex : fallbackIndex;
 }
 
 function isModifierKeySet(event: React.KeyboardEvent, ignoredModifierKeys: ModifierKey[]) {

@@ -38,6 +38,7 @@ import {
   BASE_UI_SWIPE_IGNORE_SELECTOR,
 } from '../../internals/constants';
 import { getElementAtPoint } from '../../utils/getElementAtPoint';
+import { isEventTargetWithin } from '../../utils/popups/element';
 import type { BaseUIComponentProps } from '../../internals/types';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
 import { useDrawerVirtualKeyboardContext } from '../virtual-keyboard-provider/DrawerVirtualKeyboardContext';
@@ -879,6 +880,10 @@ export const DrawerViewport = React.forwardRef(function DrawerViewport(
       render={render}
       {...mergeProps<'div'>(elementProps, {
         onPointerDown(event) {
+          if (!isEventTargetWithin(event.nativeEvent, event.currentTarget)) {
+            return;
+          }
+
           ignoreNextTouchStartFromPenRef.current = event.pointerType === 'pen';
 
           if (!open || !mounted || nestedDrawerOpen) {

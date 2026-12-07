@@ -337,6 +337,7 @@ describe.skipIf(!isJSDOM)('useToast', () => {
                   id: 'save',
                   title: 'Saved',
                   timeout: 0,
+                  // @ts-expect-error - transitionStatus is managed internally
                   transitionStatus: 'ending',
                 });
               }}

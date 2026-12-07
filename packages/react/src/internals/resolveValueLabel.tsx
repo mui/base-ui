@@ -3,7 +3,8 @@ import * as React from 'react';
 import { serializeValue } from './serializeValue';
 
 type ItemRecord = Record<string, React.ReactNode>;
-type ItemsInput = ItemRecord | ReadonlyArray<LabeledItem> | ReadonlyArray<Group<any>> | undefined;
+type ItemArray = ReadonlyArray<LabeledItem> | ReadonlyArray<Group<any>>;
+type ItemsInput = ItemRecord | ItemArray | undefined;
 
 interface LabeledItem {
   value: any;
@@ -35,6 +36,12 @@ export function flattenLeafItems<Item>(
     : (items as readonly Item[]);
 }
 
+function someLabeledItem(items: ItemArray, predicate: (item: LabeledItem) => boolean): boolean {
+  return isGroupedItems(items)
+    ? items.some((group) => group.items.some(predicate))
+    : items.some(predicate);
+}
+
 /**
  * Checks if the items array contains an item with a null value that has a non-null label.
  */
@@ -43,26 +50,7 @@ export function hasNullItemLabel(items: ItemsInput): boolean {
     return items != null && 'null' in items;
   }
 
-  const arrayItems = items as ReadonlyArray<LabeledItem> | ReadonlyArray<Group<any>>;
-
-  if (isGroupedItems(arrayItems)) {
-    for (const group of arrayItems) {
-      for (const item of group.items) {
-        if (item && item.value == null && item.label != null) {
-          return true;
-        }
-      }
-    }
-    return false;
-  }
-
-  for (const item of arrayItems) {
-    if (item && item.value == null && item.label != null) {
-      return true;
-    }
-  }
-
-  return false;
+  return someLabeledItem(items, (item) => item != null && item.value == null && item.label != null);
 }
 
 export function stringifyAsLabel(item: any, itemToStringLabel?: (item: any) => string) {
@@ -95,49 +83,33 @@ export function resolveSelectedLabel(
   items: ItemsInput,
   itemToStringLabel?: (item: any) => string,
 ): React.ReactNode {
-  function fallback() {
-    return stringifyAsLabel(value, itemToStringLabel);
-  }
-
   if (itemToStringLabel && value != null) {
     return itemToStringLabel(value);
   }
 
   // Custom object with explicit label takes precedence
-  if (value && typeof value === 'object' && 'label' in value && value.label != null) {
+  const isObjectValue = value != null && typeof value === 'object';
+  if (isObjectValue && 'label' in value && value.label != null) {
     return value.label;
   }
 
-  // Items provided as plain record map
-  if (items && !Array.isArray(items)) {
-    const label = Object.hasOwn(items, value) ? (items as any)[value] : undefined;
-    return label ?? fallback();
+  let label: React.ReactNode;
+  if (Array.isArray(items)) {
+    if (!isObjectValue || 'value' in value) {
+      const itemValue = isObjectValue ? value.value : value;
+      someLabeledItem(items, (item) => {
+        if (item != null && item.value === itemValue) {
+          label = item.label;
+          return true;
+        }
+        return false;
+      });
+    }
+  } else if (items && Object.hasOwn(items, value)) {
+    label = (items as ItemRecord)[value];
   }
 
-  // Items provided as array (flat or grouped)
-  if (items) {
-    const flatItems = flattenLeafItems<LabeledItem>(
-      items as ReadonlyArray<LabeledItem> | ReadonlyArray<Group<any>>,
-    );
-
-    if (value == null || typeof value !== 'object') {
-      const match = flatItems.find((item) => item.value === value);
-      if (match && match.label != null) {
-        return match.label;
-      }
-      return fallback();
-    }
-
-    // Object without explicit label: try matching by its `value` property
-    if ('value' in value) {
-      const match = flatItems.find((item) => item && item.value === value.value);
-      if (match && match.label != null) {
-        return match.label;
-      }
-    }
-  }
-
-  return fallback();
+  return label ?? stringifyAsLabel(value);
 }
 
 export function resolveMultipleLabels(
@@ -145,15 +117,16 @@ export function resolveMultipleLabels(
   items: ItemsInput,
   itemToStringLabel?: (item: any) => string,
 ): React.ReactNode {
-  return values.reduce((acc, value, index) => {
+  const labels: React.ReactNode[] = [];
+  values.forEach((value, index) => {
     if (index > 0) {
-      acc.push(', ');
+      labels.push(', ');
     }
-    acc.push(
+    labels.push(
       <React.Fragment key={index}>
         {resolveSelectedLabel(value, items, itemToStringLabel)}
       </React.Fragment>,
     );
-    return acc;
-  }, []);
+  });
+  return labels;
 }
