@@ -11034,6 +11034,45 @@ describe('<Combobox.Root />', () => {
       expect(details.reason).toBe('none');
       expect(details.event.type).toBe('click');
     });
+
+    it('settles the highlight when the handler re-renders inline object item values', async () => {
+      const onItemHighlighted = vi.fn();
+
+      function App() {
+        const [, setHighlighted] = React.useState<unknown>(undefined);
+        return (
+          <Combobox.Root
+            onItemHighlighted={(value) => {
+              onItemHighlighted(value);
+              setHighlighted(value);
+            }}
+          >
+            <Combobox.Input data-testid="input" />
+            <Combobox.Portal>
+              <Combobox.Positioner>
+                <Combobox.Popup>
+                  <Combobox.List>
+                    {['a', 'b'].map((label) => (
+                      <Combobox.Item key={label} value={{ label }}>
+                        {label}
+                      </Combobox.Item>
+                    ))}
+                  </Combobox.List>
+                </Combobox.Popup>
+              </Combobox.Positioner>
+            </Combobox.Portal>
+          </Combobox.Root>
+        );
+      }
+
+      const { user } = await render(<App />);
+
+      await user.click(screen.getByTestId('input'));
+      await user.keyboard('{ArrowDown}');
+
+      expect(screen.getByRole('option', { name: 'a' })).toHaveAttribute('data-highlighted');
+      expect(onItemHighlighted).toHaveBeenLastCalledWith({ label: 'a' });
+    });
   });
 
   describe('highlight restoration when clearing the query', () => {

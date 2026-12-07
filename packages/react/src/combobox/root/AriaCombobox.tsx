@@ -1239,8 +1239,12 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
       const valuesByIndex = Object.fromEntries(indexedValues);
       const renderedValues: unknown[] = Object.assign([], valuesByIndex);
       valuesRef.current = renderedValues;
-      // Resolve pending highlight requests against the values the list just rendered.
-      syncHighlight();
+      // Resolve pending highlight requests against the values the list just rendered. Other
+      // pushes leave the highlight alone: inline object values publish a new map on every parent
+      // render, so re-reporting the highlight from here would loop when its handler sets state.
+      if (pendingQueryHighlightRef.current) {
+        syncHighlight();
+      }
 
       // Typing drops the selected index so list navigation starts from the results.
       const isTypedQueryActive = open && queryChangedAfterOpen;
