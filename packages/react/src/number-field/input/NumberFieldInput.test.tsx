@@ -4,7 +4,7 @@ import { act, screen, fireEvent } from '@mui/internal-test-utils';
 import { NumberField } from '@base-ui/react/number-field';
 import { Field } from '@base-ui/react/field';
 import { SafeReact } from '@base-ui/utils/safeReact';
-import { createRenderer, describeConformance } from '#test-utils';
+import { createRenderer, describeConformance, pasteText } from '#test-utils';
 import { REASONS } from '../../internals/reasons';
 
 describe('<NumberField.Input />', () => {
@@ -1497,18 +1497,45 @@ describe('<NumberField.Input />', () => {
     expect(input.value).toBe((1234.5).toLocaleString('fr-FR'));
   });
 
-  it('keeps an alternate decimal when editing just the number in a currency field', async () => {
-    const format = { style: 'currency', currency: 'EUR', useGrouping: false } as const;
-    const formatter = new Intl.NumberFormat('de-DE', format);
+  it.each([
+    {
+      name: 'types an alternate decimal',
+      locale: 'de-DE',
+      amount: 1.5,
+      startValue: 1234,
+      paste: false,
+    },
+    {
+      name: 'pastes a plain grouped amount',
+      locale: 'en-BE',
+      amount: 12345.67,
+      startValue: 1234,
+      paste: true,
+    },
+    {
+      name: 'pastes inside negative accounting affixes',
+      locale: 'en-US',
+      amount: 12345.67,
+      startValue: -1234,
+      paste: true,
+    },
+  ])('$name inside the existing currency label', async ({ locale, amount, startValue, paste }) => {
+    const format = {
+      style: 'currency',
+      currency: 'EUR',
+      useGrouping: false,
+      currencySign: 'accounting',
+    } as const;
+    const formatter = new Intl.NumberFormat(locale, format);
     const onValueChange = vi.fn();
     const onValueCommitted = vi.fn();
     const { user } = await render(
       <form aria-label="Price">
         <NumberField.Root
           name="price"
-          locale="de-DE"
+          locale={locale}
           format={format}
-          defaultValue={1234}
+          defaultValue={startValue}
           onValueChange={onValueChange}
           onValueCommitted={onValueCommitted}
         >
@@ -1518,15 +1545,29 @@ describe('<NumberField.Input />', () => {
     );
     const input = screen.getByRole<HTMLInputElement>('textbox');
     await user.click(input);
-    expect(input).toHaveValue(formatter.format(1234));
-    input.setSelectionRange(0, '1234,00'.length);
-    await user.keyboard('1.5');
-    expect(input.value).toBe(formatter.format(1234).replace('1234,00', '1.5'));
-    expect(onValueChange.mock.lastCall?.[0]).toBe(1.5);
+    expect(input).toHaveValue(formatter.format(startValue));
+    const number = formatter
+      .formatToParts(startValue)
+      .filter(({ type }) => type === 'integer' || type === 'decimal' || type === 'fraction')
+      .map(({ value }) => value)
+      .join('');
+    const start = input.value.indexOf(number);
+    input.setSelectionRange(start, start + number.length);
+    const text = paste ? new Intl.NumberFormat(locale).format(amount) : '1.5';
+    if (paste) {
+      pasteText(input, text);
+    } else {
+      await user.keyboard(text);
+    }
+    expect(input.value).toBe(formatter.format(startValue).replace(number, text));
+    const expected = Math.sign(startValue) * amount;
+    expect(onValueChange.mock.lastCall?.[0]).toBe(expected);
     await user.tab();
-    expect(input).toHaveValue(formatter.format(1.5));
-    expect(onValueCommitted.mock.lastCall?.[0]).toBe(1.5);
-    expect(new FormData(screen.getByRole<HTMLFormElement>('form')).get('price')).toBe('1.5');
+    expect(input).toHaveValue(formatter.format(expected));
+    expect(onValueCommitted.mock.lastCall?.[0]).toBe(expected);
+    expect(new FormData(screen.getByRole<HTMLFormElement>('form')).get('price')).toBe(
+      String(expected),
+    );
   });
 
   it('commits an edited negative pt-BR currency value on blur', async () => {

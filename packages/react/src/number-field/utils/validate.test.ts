@@ -485,17 +485,33 @@ describe('NumberField validate', () => {
       },
     );
 
+    const multiply = (tick: number, cents: number) => tick * (cents / 100);
     it.each([
-      { name: 'on the grid', snapOnStep: true },
-      { name: 'without snapping', snapOnStep: false },
-    ])('steps from app-computed decimal multiples $name', ({ snapOnStep }) => {
+      { name: 'multiplying a price', balance: multiply, snapOnStep: true },
+      { name: 'multiplying a price without snapping', balance: multiply, snapOnStep: false },
+      {
+        name: 'adding line items',
+        balance: (tick: number, cents: number) => {
+          let sum = 0;
+          for (let i = 0; i < Math.abs(tick); i += 1) {
+            sum += Math.sign(tick) * (cents / 100);
+          }
+          return sum;
+        },
+        snapOnStep: true,
+      },
+      {
+        name: 'subtracting prices',
+        balance: (tick: number, cents: number) => (1995 + tick * cents) / 100 - 19.95,
+        snapOnStep: true,
+      },
+    ])('steps from balances calculated by $name', ({ balance, snapOnStep }) => {
       const failures: string[] = [];
       for (const cents of [1, 3, 10, 15, 25]) {
         const step = cents / 100;
-        for (let tick = -30; tick <= 30; tick += 1) {
-          // Deliberately multiply doubles to model an app's input. Compute the oracle in cents
-          // so the expected result doesn't inherit the same floating-point error.
-          const previousValue = tick * step;
+        for (let tick = -60; tick <= 60; tick += 1) {
+          // The app does arithmetic in dollars. Compute the expected result independently in cents.
+          const previousValue = balance(tick, cents);
           for (const count of [-3, -1, 1, 3]) {
             const expected = ((tick + count) * cents) / 100;
             const actual = toValidatedNumber(previousValue + count * step, {
@@ -506,13 +522,75 @@ describe('NumberField validate', () => {
               snapOnStep,
             });
             if (actual !== expected) {
-              failures.push(`${tick} × ${step}, move ${count}: ${actual} (expected ${expected})`);
+              failures.push(
+                `${previousValue} + ${count} × ${step}: ${actual} (expected ${expected})`,
+              );
             }
           }
         }
       }
       expect(failures).toEqual([]);
     });
+
+    it('steps from calculated balances on an offset price grid', () => {
+      const failures: string[] = [];
+      for (const minCents of [-1999, 5]) {
+        const minValue = minCents / 100;
+        for (let tick = 0; tick <= 60; tick += 1) {
+          const valueCents = minCents + tick * 25;
+          const previousValue = (valueCents + 1995) / 100 - 19.95;
+          for (const direction of [-1, 1]) {
+            const step = direction * 0.25;
+            const expected = Math.max(minCents, valueCents + direction * 25) / 100;
+            const actual = toValidatedNumber(previousValue + step, {
+              ...defaultOptions,
+              previousValue,
+              step,
+              minWithDefault: minValue,
+              minWithZeroDefault: minValue,
+            });
+            if (actual !== expected) {
+              failures.push(
+                `${previousValue} + ${step} from ${minValue}: ${actual} (expected ${expected})`,
+              );
+            }
+          }
+        }
+      }
+      expect(failures).toEqual([]);
+    });
+
+    it.each([
+      { name: 'below a tick', previousValue: -1, direction: 1, small: false, expected: 0 },
+      { name: 'above a tick', previousValue: 1, direction: -1, small: false, expected: 0 },
+      {
+        name: 'below a midpoint',
+        previousValue: 5e11 - 1,
+        direction: 1,
+        small: true,
+        expected: 1e12,
+      },
+      {
+        name: 'above a midpoint',
+        previousValue: -5e11 + 1,
+        direction: -1,
+        small: true,
+        expected: -1e12,
+      },
+    ])(
+      'preserves a one-unit difference $name on a coarse grid',
+      ({ previousValue, direction, small, expected }) => {
+        const step = direction * 1e12;
+        expect(
+          toValidatedNumber(previousValue + step, {
+            ...defaultOptions,
+            previousValue,
+            step,
+            small,
+          }),
+        ).toBe(expected);
+      },
+    );
 
     it('keeps a large fractional operand when a coarse step nearly cancels it', () => {
       const previousValue = 100_000_000_000_000.02;

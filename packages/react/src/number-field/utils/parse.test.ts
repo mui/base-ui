@@ -765,6 +765,26 @@ describe('NumberField parse', () => {
                   `${locale} ${JSON.stringify(display)} ${edited}: ${parsedEdit} (expected 1.5)`,
                 );
               }
+              // Replacing the numeric selection leaves the field's currency affixes in place.
+              const template = monetary.formatToParts(1.5);
+              for (const clipboard of clipboards) {
+                for (const value of [0.67, 12345.67, -12345.67, 1234567, 1234567.89]) {
+                  const text = template
+                    .map((part) => {
+                      if (part.type === 'integer') {
+                        return clipboard.format(value);
+                      }
+                      return part.type === 'fraction' || part.type === 'decimal' ? '' : part.value;
+                    })
+                    .join('');
+                  const parsed = parseNumber(text, locale, display);
+                  if (parsed !== value) {
+                    failures.push(
+                      `${locale} ${JSON.stringify(display)} ${text}: ${parsed} (expected ${value})`,
+                    );
+                  }
+                }
+              }
               for (const clipboard of [...clipboards, monetary]) {
                 for (const value of [
                   12345.67,
@@ -806,7 +826,11 @@ describe('NumberField parse', () => {
             clipboards.push(new Intl.NumberFormat(locale, { useGrouping: true }));
           }
           for (const clipboard of clipboards) {
-            for (const value of [123456789.125, -123456789.125]) {
+            const values =
+              format.style === 'percent'
+                ? [9.99, 10, 12.34, -12.34, 123456789.125, -123456789.125]
+                : [123456789.125, -123456789.125];
+            for (const value of values) {
               const input = clipboard.format(value);
               const expected = getDisplayedNumber(clipboard, value);
               for (const display of [format, { ...format, useGrouping: false }]) {

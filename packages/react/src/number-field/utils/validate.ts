@@ -33,8 +33,11 @@ export function hasNumberFormatRoundingOptions(
   return format != null && roundingOptions.some((option) => format[option] != null);
 }
 
-function cleanWithinTolerance(value: number, tolerance: number) {
-  const rounded = Number(value.toPrecision(15));
+function cleanWithinTolerance(
+  value: number,
+  tolerance: number,
+  rounded = Number(value.toPrecision(15)),
+) {
   return Math.abs(rounded - value) <= Math.min(tolerance, MAX_FLOATING_POINT_CLEANUP_DELTA)
     ? rounded
     : value;
@@ -75,14 +78,18 @@ function modulo(value: number, size: number) {
 
 // An app may supply 7 * 0.1 as 0.7000000000000001. Recover the shorter decimal only if
 // the difference is within floating-point noise and negligible compared with the active step.
-function stepOperand(value: number, step: number, stepPlaces: number) {
-  if (getDecimalPrecision(value) <= stepPlaces) {
+function stepOperand(value: number, step: number, places: number, snap = false) {
+  if (getDecimalPrecision(value) <= places) {
     return value;
   }
-  return cleanWithinTolerance(
-    value,
-    Math.min(Number.EPSILON * Math.abs(value), Math.abs(step) * STEP_EPSILON_FACTOR),
-  );
+  const tolerance = Math.abs(step) * STEP_EPSILON_FACTOR;
+  if (snap) {
+    // A price difference can lose several significant digits to cancellation. Recover the
+    // nearby decimal at grid precision before the extra places force an unsafe integer scale.
+    const rounded = shiftDecimal(Math.round(shiftDecimal(value, places)), -places);
+    return cleanWithinTolerance(value, tolerance, rounded);
+  }
+  return cleanWithinTolerance(value, Math.min(Number.EPSILON * Math.abs(value), tolerance));
 }
 
 // Shift the decimal point before adding. A fractional scrub or an unsafe integer calculation
@@ -95,9 +102,10 @@ function stepExactly(
   nearest: boolean,
 ) {
   const stepPlaces = getDecimalPrecision(step);
-  const previous = stepOperand(previousValue, step, stepPlaces);
   const gridBase = stepOperand(base ?? 0, step, stepPlaces);
-  const places = Math.max(getDecimalPrecision(previous), stepPlaces, getDecimalPrecision(gridBase));
+  const gridPlaces = Math.max(stepPlaces, getDecimalPrecision(gridBase));
+  const previous = stepOperand(previousValue, step, gridPlaces, base !== undefined && !nearest);
+  const places = Math.max(getDecimalPrecision(previous), gridPlaces);
   const start = shiftDecimal(previous, places);
   const stride = shiftDecimal(step, places);
   const origin = shiftDecimal(gridBase, places);

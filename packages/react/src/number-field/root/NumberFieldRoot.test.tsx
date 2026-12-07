@@ -1472,6 +1472,33 @@ describe('<NumberField />', () => {
       ).toBe('0.02');
     });
 
+    it('increments a price calculated by subtraction from its displayed cent', async () => {
+      const change = vi.fn();
+      const commit = vi.fn();
+      const start = 19.99 - 19.95;
+      const { user } = await render(
+        <form aria-label="Price">
+          <NumberField
+            name="price"
+            defaultValue={start}
+            step={0.01}
+            snapOnStep
+            onValueChange={change}
+            onValueCommitted={commit}
+          />
+        </form>,
+      );
+      const input = screen.getByRole('textbox');
+      const form = screen.getByRole<HTMLFormElement>('form');
+      expect(input).toHaveValue(new Intl.NumberFormat().format(0.04));
+      expect(new FormData(form).get('price')).toBe(String(start));
+      await user.click(input);
+      await user.keyboard('{ArrowUp}');
+      expect(change.mock.lastCall?.[0]).toBe(0.05);
+      expect(commit.mock.lastCall?.[0]).toBe(0.05);
+      expect(new FormData(form).get('price')).toBe('0.05');
+    });
+
     it('advances when dividing by the step lands just short of a tick', async () => {
       const onValueChange = vi.fn();
 
@@ -1590,8 +1617,16 @@ describe('<NumberField />', () => {
       locale: string;
       display?: Intl.NumberFormatOptions;
       source?: Intl.NumberFormatOptions;
+      amount?: number;
     }[] = [
       { name: 'comma grouping', locale: 'en-US' },
+      {
+        name: 'a percentage with one thousands group',
+        locale: 'de-DE',
+        display: { style: 'percent' },
+        source: { style: 'percent' },
+        amount: 12.34,
+      },
       { name: 'space grouping', locale: 'fr-FR' },
       { name: 'apostrophe grouping', locale: 'de-CH' },
       { name: 'scientific display', locale: 'en-US', display: { notation: 'scientific' } },
@@ -1633,7 +1668,7 @@ describe('<NumberField />', () => {
     ];
     it.each(clipboardCases)(
       'pastes and submits $name with grouping disabled',
-      async ({ locale, source, display }) => {
+      async ({ locale, source, display, amount = 12345.67 }) => {
         const onValueChange = vi.fn();
         const onValueCommitted = vi.fn();
         const format = { ...display, useGrouping: false };
@@ -1649,7 +1684,6 @@ describe('<NumberField />', () => {
           </form>,
         );
         const input = screen.getByRole('textbox');
-        const amount = 12345.67;
         await user.click(input);
         pasteText(input, new Intl.NumberFormat(locale, source).format(amount));
         expect(onValueChange.mock.lastCall?.[0]).toBe(amount);

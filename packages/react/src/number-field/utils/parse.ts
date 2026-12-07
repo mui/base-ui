@@ -187,7 +187,12 @@ export function parseNumber(
     }
   }
 
-  let displayPunctuation = input !== labeledInput;
+  // Read percent signs after stripping labels such as celsius-per-percent. Remove the sign
+  // before inspecting the digits, since it can be a prefix or a suffix.
+  const percent = PERCENT_RE.test(input);
+  const permille = PERMILLE_RE.test(input);
+  let displayPunctuation = input !== labeledInput || percent || permille;
+  input = input.replace(/[%٪％﹪‰؉]/g, '');
   // Numeral systems to ASCII digits
   const toAsciiDigits = (text: string, readInput = false) =>
     text.replace(/[\p{Nd}零〇一二三四五六七八九]/gu, (ch) => {
@@ -224,27 +229,19 @@ export function parseNumber(
     return '';
   });
 
-  // A label or digits exclusive to the configured numbering system identify its punctuation.
-  // Otherwise the last decimal separates the fraction when currency and ordinary numbers
-  // swap group and decimal marks. With grouping off, a lone ASCII dot can also start a fraction.
+  // Use the last decimal when the clipboard and the field have different punctuation.
+  // A retained label disambiguates a single complete group, e.g. 12.345 € in de-DE.
+  const labeledGroup = displayPunctuation && /^\s*[1-9]\d{0,2}(\D+)\d{3}(?!\d)/u.exec(input)?.[1];
   const textWithGroups = input;
   const lastDecimal = Math.max(...decimals.map((mark) => textWithGroups.lastIndexOf(mark)));
   for (const separator of groups) {
     const index = textWithGroups.indexOf(separator);
-    // An ungrouped display still accepts 1.5 € as a decimal edit. A complete group
-    // such as 12.345 € follows the label's punctuation.
-    const useDisplay =
-      displayPunctuation &&
-      (separator !== '.' ||
-        displayGroup ||
-        textWithGroups.includes(decimal) ||
-        /^\s*[1-9]\d{0,2}\.\d{3}(?!\d)/.test(textWithGroups));
-    const isDecimal = useDisplay
-      ? separator === decimal
-      : index >= 0 &&
-        index === textWithGroups.lastIndexOf(separator) &&
-        (index === lastDecimal ||
-          (lastDecimal < 0 && separator === '.' && separator !== displayGroup));
+    const isDecimal =
+      index >= 0 &&
+      index === textWithGroups.lastIndexOf(separator) &&
+      (index === lastDecimal ||
+        (lastDecimal < 0 && separator === '.' && separator !== displayGroup)) &&
+      (separator === decimal || separator !== labeledGroup);
     if (isDecimal) {
       continue;
     }
@@ -262,7 +259,7 @@ export function parseNumber(
 
   let unformatted = input
     .replace(/[．٫]/g, '.') // FULLWIDTH_DECIMAL, ARABIC DECIMAL SEPARATOR (U+066B)
-    .replace(/[，٬%٪％﹪‰؉]/g, '') // FULLWIDTH_GROUP, ARABIC THOUSANDS SEPARATOR, percent, permille
+    .replace(/[，٬]/g, '') // FULLWIDTH_GROUP, ARABIC THOUSANDS SEPARATOR
     // Drop dots left by an edited label (21,5 st.) after removing intervening symbols.
     .replace(/\.(?!\d)/g, '')
     // Remove the space a prefix label leaves behind (`R$ 13,00` → ` 13.00`), which would otherwise
@@ -279,13 +276,11 @@ export function parseNumber(
 
   let num = parseFloat((isNegative ? '-' : '') + unformatted);
 
-  // Check for a typed `%` after the labels are gone, so a unit whose label contains one
-  // (`celsius-per-percent`) isn't rescaled
-  if (PERMILLE_RE.test(input)) {
+  if (permille) {
     num = shiftDecimal(num, -3);
   } else if (
     !(options?.style === 'unit' && options.unit === 'percent') &&
-    (PERCENT_RE.test(input) || options?.style === 'percent')
+    (percent || options?.style === 'percent')
   ) {
     num = shiftDecimal(num, -2);
   }
