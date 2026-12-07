@@ -1598,6 +1598,17 @@ describe('<NumberField />', () => {
       { name: 'engineering display', locale: 'fr-FR', display: { notation: 'engineering' } },
       { name: 'compact display', locale: 'de-CH', display: { notation: 'compact' } },
       {
+        name: 'a plain Belgian amount with English currency formatting',
+        locale: 'en-BE',
+        display: { style: 'currency', currency: 'EUR' },
+      },
+      {
+        name: 'a Belgian currency amount with English formatting',
+        locale: 'en-BE',
+        display: { style: 'currency', currency: 'EUR' },
+        source: { style: 'currency', currency: 'EUR' },
+      },
+      {
         name: 'a plain Austrian amount in a currency field',
         locale: 'de-AT',
         display: { style: 'currency', currency: 'EUR' },

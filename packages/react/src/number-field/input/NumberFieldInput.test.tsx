@@ -2042,30 +2042,33 @@ describe('<NumberField.Input />', () => {
 
       return {
         input,
-        pressMinus() {
+        pressSign(key = '-') {
           return input.dispatchEvent(
-            new window.KeyboardEvent('keydown', { key: '-', bubbles: true, cancelable: true }),
+            new window.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
           );
         },
       };
     }
 
     it('blocks a second minus sign when the existing one is not selected', async () => {
-      const { input, pressMinus } = await renderSigned();
+      const { input, pressSign } = await renderSigned();
       input.setSelectionRange(2, 2);
-      expect(pressMinus()).toBe(false);
+      expect(pressSign()).toBe(false);
     });
 
-    it('allows a minus sign that replaces the selected existing sign', async () => {
-      const { input, pressMinus } = await renderSigned();
+    it.each([
+      { name: 'minus', key: '-' },
+      { name: 'plus', key: '+' },
+    ])('allows a $name sign to replace the selected minus sign', async ({ key }) => {
+      const { input, pressSign } = await renderSigned();
       input.setSelectionRange(0, 1);
-      expect(pressMinus()).toBe(true);
+      expect(pressSign(key)).toBe(true);
     });
 
     it('allows a minus sign when the whole value is selected', async () => {
-      const { input, pressMinus } = await renderSigned();
+      const { input, pressSign } = await renderSigned();
       input.setSelectionRange(0, input.value.length);
-      expect(pressMinus()).toBe(true);
+      expect(pressSign()).toBe(true);
     });
   });
 

@@ -1,5 +1,6 @@
 import { expect, describe, it } from 'vitest';
 import { isJSDOM } from '#test-utils';
+import { numberFormatLocales } from '../../../test/numberFormatLocales';
 import { getNumberLocaleDetails, isNumeralChar, parseNumber } from './parse';
 
 describe('NumberField parse', () => {
@@ -635,6 +636,8 @@ describe('NumberField parse', () => {
       -123456.7,
     ];
 
+    const digitMaps = new Map<string, Map<string, string>>();
+
     // The number the text shows, or `undefined` for text that can't be read back by design: a
     // compact suffix (`1.2K`) or a number written as words
     function getDisplayedNumber(formatter: Intl.NumberFormat, value: number) {
@@ -647,10 +650,14 @@ describe('NumberField parse', () => {
       }
 
       const { numberingSystem, style } = formatter.resolvedOptions();
-      const digitFormatter = new Intl.NumberFormat('en', { numberingSystem, useGrouping: false });
-      const digits = new Map(
-        Array.from({ length: 10 }, (_, digit) => [digitFormatter.format(digit), String(digit)]),
-      );
+      let digits = digitMaps.get(numberingSystem);
+      if (!digits) {
+        const digitFormatter = new Intl.NumberFormat('en', { numberingSystem, useGrouping: false });
+        digits = new Map(
+          Array.from({ length: 10 }, (_, digit) => [digitFormatter.format(digit), String(digit)]),
+        );
+        digitMaps.set(numberingSystem, digits);
+      }
 
       let isNegative = false;
       let text = '';
@@ -679,50 +686,79 @@ describe('NumberField parse', () => {
       return style === 'percent' ? Number(`${number}e-2`) : number;
     }
 
-    const locales = [
-      'en-US',
-      'en-IN',
-      'de-DE',
-      'de-AT',
-      'de-CH',
-      'fr-FR',
-      'fr-CH',
-      'es-ES',
-      'pt-BR',
-      'pt-CV',
-      'it-IT',
-      'nl-NL',
-      'pl-PL',
-      'ru-RU',
-      'uk-UA',
-      'cs-CZ',
-      'sv-SE',
-      'nb-NO',
-      'fi-FI',
-      'tr-TR',
-      'el-GR',
-      'he-IL',
-      'ar-EG',
-      'ar-SA',
-      'fa-IR',
-      'ur-PK',
-      'hi-IN',
-      'bn-BD-u-nu-beng',
-      'mr-IN-u-nu-deva',
-      'th-TH-u-nu-thai',
-      'my-MM-u-nu-mymr',
-      'zh-CN',
-      'zh-CN-u-nu-hanidec',
-      'ja-JP',
-      'ko-KR',
-      'vi-VN',
-      'id-ID',
-      'sw-KE',
-      'eu-ES',
-      'ee',
-      'fy',
-      'ga',
-    ].map((locale) => ({ name: locale, locale }));
+    const supportedLocales = Intl.NumberFormat.supportedLocalesOf(
+      [
+        ...numberFormatLocales,
+        ...Intl.supportedValuesOf('numberingSystem').map((system) => `en-u-nu-${system}`),
+        'bn-BD-u-nu-beng',
+        'mr-IN-u-nu-deva',
+        'th-TH-u-nu-thai',
+        'my-MM-u-nu-mymr',
+        'zh-CN',
+        'zh-CN-u-nu-hanidec',
+      ],
+      {
+        localeMatcher: 'lookup',
+      },
+    );
+    // Bound the cost of each test on engines with different locale inventories.
+    const batches = Array.from({ length: Math.ceil(supportedLocales.length / 30) }, (_, index) => {
+      const locales = supportedLocales.slice(index * 30, (index + 1) * 30);
+      return { name: locales[0], locales };
+    });
+
+    it.each(batches)(
+      'reads plain and currency amounts in every supported locale ($name)',
+      ({ locales }) => {
+        const failures: string[] = [];
+        for (const locale of locales) {
+          for (const currency of ['EUR', 'USD']) {
+            for (const options of [
+              {},
+              { numberingSystem: 'arab' },
+              { currencyDisplay: 'narrowSymbol' },
+            ] as const) {
+              const display = {
+                ...options,
+                style: 'currency',
+                currency,
+                useGrouping: false,
+              } as const;
+              const ordinary = new Intl.NumberFormat(locale, { useGrouping: true });
+              const clipboards = [ordinary];
+              if ('numberingSystem' in options) {
+                clipboards.push(new Intl.NumberFormat(locale, { ...options, useGrouping: true }));
+              }
+              const monetary = new Intl.NumberFormat(locale, {
+                ...display,
+                useGrouping: true,
+                minimumFractionDigits: 0,
+              });
+              for (const clipboard of [...clipboards, monetary]) {
+                for (const value of [
+                  12345.67,
+                  -12345.67,
+                  0.67,
+                  1234567,
+                  ...(clipboard === monetary ? [12345] : []),
+                ]) {
+                  const text = clipboard.format(value);
+                  const parsed = parseNumber(text, locale, display);
+                  if (parsed !== value) {
+                    failures.push(
+                      `${locale} ${JSON.stringify(display)} ${text}: ${parsed} (expected ${value})`,
+                    );
+                  }
+                }
+              }
+            }
+          }
+        }
+        expect(failures).toEqual([]);
+      },
+    );
+
+    const locales = supportedLocales.map((locale) => ({ name: locale, locale }));
 
     it.each(locales)(
       'reads grouped clipboard amounts across display formats ($name)',

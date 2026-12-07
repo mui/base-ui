@@ -73,8 +73,6 @@ function modulo(value: number, size: number) {
   return remainder < 0 ? remainder + size : remainder;
 }
 
-export type StepMovement = { previousValue: number; steps: number };
-
 // An app may supply 7 * 0.1 as 0.7000000000000001. Recover the shorter decimal only if
 // the difference is within floating-point noise and negligible compared with the active step.
 function stepOperand(value: number, step: number, stepPlaces: number) {
@@ -90,7 +88,8 @@ function stepOperand(value: number, step: number, stepPlaces: number) {
 // Shift the decimal point before adding. A fractional scrub or an unsafe integer calculation
 // uses the floating-point fallback. Only snapping needs the grid origin.
 function stepExactly(
-  { previousValue, steps }: StepMovement,
+  previousValue: number,
+  steps: number,
   step: number,
   base: number | undefined,
   nearest: boolean,
@@ -127,31 +126,25 @@ export function toValidatedNumber(
   step: number | undefined,
   minWithDefault: number,
   maxWithDefault: number,
-  base: number,
+  base: number | undefined,
   format: NumberFormatOptionsWithRounding | undefined,
-  snapOnStep: boolean,
   small: boolean,
   shouldClamp: boolean,
-  movement?: StepMovement,
+  steps?: number,
 ) {
   if (value === null) {
     return value;
   }
 
-  let nextValue = value;
-  let exactValue: number | undefined;
-  const wholeMove = movement && Number.isInteger(movement.steps) ? movement : undefined;
-
-  if (step) {
-    // Snap before clamping so non-step-aligned boundaries stay reachable. Small (alt-key) steps
-    // snap to the nearest multiple; regular steps snap directionally.
-    exactValue = wholeMove && stepExactly(wholeMove, step, snapOnStep ? base : undefined, small);
-    nextValue =
-      exactValue ??
-      (snapOnStep
-        ? base + snapDistance(value - base + step * STEP_EPSILON_FACTOR, step, small)
-        : value);
-  }
+  const target = step !== undefined && steps !== undefined ? value + step * steps : value;
+  const wholeMove = steps !== undefined && Number.isInteger(steps);
+  const exactValue = step && wholeMove ? stepExactly(value, steps, step, base, small) : undefined;
+  // Small (alt-key) steps snap to the nearest tick; regular steps snap in the step direction.
+  let nextValue =
+    exactValue ??
+    (step && base !== undefined
+      ? base + snapDistance(target - base + step * STEP_EPSILON_FACTOR, step, small)
+      : target);
 
   // Clamp before rounding so a value just outside a fractional boundary (e.g. `0.4` with
   // `min: 0.6`) is pulled in range first, then clamp again after rounding in case rounding
@@ -173,9 +166,9 @@ export function toValidatedNumber(
   if (
     wholeMove &&
     !explicitRounding &&
-    Math.sign(nextValue - wholeMove.previousValue) !== Math.sign(value - wholeMove.previousValue)
+    Math.sign(nextValue - value) !== Math.sign(target - value)
   ) {
-    nextValue = value;
+    nextValue = target;
   }
   return shouldClamp ? clamp(nextValue, minWithDefault, maxWithDefault) : nextValue;
 }

@@ -31,18 +31,15 @@ type ValidateOptions = {
 
 const toValidatedNumber = (value: number | null, options: ValidateOptions) =>
   toValidatedNumberImpl(
-    value,
+    options.previousValue ?? value,
     options.step,
     options.minWithDefault,
     options.maxWithDefault,
-    options.minWithZeroDefault,
+    options.snapOnStep ? options.minWithZeroDefault : undefined,
     options.format,
-    options.snapOnStep,
     options.small,
     options.clamp,
-    options.previousValue == null
-      ? undefined
-      : { previousValue: options.previousValue, steps: options.steps ?? 1 },
+    options.previousValue == null ? undefined : (options.steps ?? 1),
   );
 
 describe('NumberField validate', () => {

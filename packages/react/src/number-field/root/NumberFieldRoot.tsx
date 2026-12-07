@@ -22,7 +22,6 @@ import type { BaseUIComponentProps } from '../../internals/types';
 import { stateAttributesMapping } from '../utils/stateAttributesMapping';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { toValidatedNumber } from '../utils/validate';
-import type { StepMovement } from '../utils/validate';
 import type {
   EventWithOptionalKeyState,
   ChangeEventCustomProperties,
@@ -155,7 +154,8 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
     (
       unvalidatedValue: number | null,
       details: NumberFieldRoot.ChangeEventDetails,
-      movement?: StepMovement & { step: number },
+      signedStep?: number,
+      steps?: number,
     ): boolean => {
       const eventWithOptionalKeyState = details.event as EventWithOptionalKeyState;
 
@@ -169,15 +169,14 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
 
       const validatedValue = toValidatedNumber(
         unvalidatedValue,
-        movement?.step,
+        signedStep,
         minWithDefault,
         maxWithDefault,
-        min ?? 0,
+        snapOnStep ? (min ?? 0) : undefined,
         formatOptionsRef.current,
-        snapOnStep,
         eventWithOptionalKeyState?.altKey ?? false,
         shouldClampValue,
-        movement,
+        steps,
       );
 
       // Notify about a change even when the numeric value is unchanged for input reasons: the
@@ -229,11 +228,11 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
         return setValue(0, createChangeEventDetails(reason, nativeEvent));
       }
 
-      const signedStep = getStepAmount(event as EventWithOptionalKeyState) * direction;
       return setValue(
-        prevValue + signedStep * steps,
+        prevValue,
         createChangeEventDetails(reason, nativeEvent, undefined, { direction }),
-        { previousValue: prevValue, steps, step: signedStep },
+        getStepAmount(event as EventWithOptionalKeyState) * direction,
+        steps,
       );
     },
   );
