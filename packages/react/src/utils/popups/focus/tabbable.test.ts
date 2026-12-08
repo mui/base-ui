@@ -1,4 +1,4 @@
-import { afterEach, it, expect } from 'vitest';
+import { afterEach, it, expect, vi } from 'vitest';
 import { isJSDOM } from '#test-utils';
 import { visuallyHidden, visuallyHiddenInput } from '@base-ui/utils/visuallyHidden';
 import { getTabbableNearElement, isTabbable, tabbable } from './tabbable';
@@ -401,6 +401,17 @@ it.each(['shadow', 'slot'] as const)(
     expect(anchor.tabIndex).toBe(-1);
   },
 );
+
+it('stops checking visibility after finding the next tabbable control', () => {
+  const anchor = document.createElement('button');
+  const next = document.createElement('button');
+  const later = document.createElement('button');
+  document.body.append(anchor, next, later);
+  const readStyle = vi.spyOn(window, 'getComputedStyle');
+
+  expect(getTabbableNearElement(anchor, 1)).toBe(next);
+  expect(readStyle.mock.calls.some(([element]) => element === later)).toBe(false);
+});
 
 it('finds adjacent controls around a disabled anchor', () => {
   const before = document.createElement('button');
