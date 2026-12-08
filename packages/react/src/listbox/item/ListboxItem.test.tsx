@@ -149,7 +149,6 @@ describe('<Listbox.Item />', () => {
         const [rows, setRowsState] = React.useState(['a', 'b']);
         setRows = setRowsState;
         return rows.map((row, index) => (
-          // eslint-disable-next-line react/no-array-index-key
           <Listbox.Item key={index} value={row}>
             {row}
           </Listbox.Item>
