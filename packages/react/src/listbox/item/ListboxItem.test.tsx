@@ -105,6 +105,41 @@ describe('<Listbox.Item />', () => {
       consoleErrorSpy.mockRestore();
       expect(duplicateErrors).toHaveLength(expected);
     });
+
+    it.each([
+      {
+        name: 'logs an error when the value of a rendered item changes to the value of another item',
+        nextValues: ['a', 'a'],
+        expected: 1,
+      },
+      {
+        name: 'does not log an error when two rendered items swap values',
+        nextValues: ['b', 'a'],
+        expected: 0,
+      },
+    ])('$name', async ({ nextValues, expected }) => {
+      const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      function App(props: { values: string[] }) {
+        return (
+          <Listbox.Root>
+            <Listbox.List>
+              <Listbox.Item value={props.values[0]}>one</Listbox.Item>
+              <Listbox.Item value={props.values[1]}>two</Listbox.Item>
+            </Listbox.List>
+          </Listbox.Root>
+        );
+      }
+      const { setProps } = await render(<App values={['a', 'b']} />);
+      const getDuplicateErrors = () =>
+        consoleErrorSpy.mock.calls.filter((call) => String(call[0]).includes('have the value'));
+      expect(getDuplicateErrors()).toHaveLength(0);
+
+      await setProps({ values: nextValues });
+
+      const duplicateErrors = getDuplicateErrors();
+      consoleErrorSpy.mockRestore();
+      expect(duplicateErrors).toHaveLength(expected);
+    });
   });
 
   describe('prop: disabled', () => {

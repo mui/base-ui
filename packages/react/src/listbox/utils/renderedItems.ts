@@ -50,6 +50,24 @@ export class RenderedItems {
     this.items[index] = { value: item.value, disabled: item.disabled, label: item.label };
   }
 
+  /**
+   * Logs an error in development when another item has the value of the item at a position. Used
+   * after an item's value changed, once every item that changed with it is recorded.
+   */
+  reportDuplicateOf(index: number) {
+    if (process.env.NODE_ENV !== 'production') {
+      const item = this.items[index];
+      if (
+        item !== undefined &&
+        this.findIndex(
+          (value, otherIndex) => otherIndex !== index && Object.is(value, item.value),
+        ) !== -1
+      ) {
+        reportDuplicateValue(item.value);
+      }
+    }
+  }
+
   /** Replaces every item when items are added, removed or reordered. */
   replaceAll(items: Iterable<RenderedItem & { index: number }>) {
     this.items = [];
@@ -63,14 +81,18 @@ export class RenderedItems {
           continue;
         }
         if (seenValues.has(item.value)) {
-          error(
-            `Two <Listbox.Item> parts have the value ${String(item.value)}, so selection and ` +
-              'keyboard navigation cannot tell them apart. Give each item a unique value.',
-          );
+          reportDuplicateValue(item.value);
           break;
         }
         seenValues.add(item.value);
       }
     }
   }
+}
+
+function reportDuplicateValue(value: unknown) {
+  error(
+    `Two <Listbox.Item> parts have the value ${String(value)}, so selection and ` +
+      'keyboard navigation cannot tell them apart. Give each item a unique value.',
+  );
 }
