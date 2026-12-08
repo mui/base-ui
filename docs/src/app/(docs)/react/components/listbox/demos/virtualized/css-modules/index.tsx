@@ -1,19 +1,34 @@
 'use client';
 import * as React from 'react';
 import { ListboxPreview as Listbox } from '@base-ui/react/listbox';
-import { useVirtualizer } from '@tanstack/react-virtual';
+import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual';
+import type { Range } from '@tanstack/react-virtual';
 import styles from './index.module.css';
 
 const ITEM_HEIGHT = 32;
 
 export default function ExampleListboxVirtualized() {
   const listRef = React.useRef<HTMLDivElement>(null);
+  const [focusedIndex, setFocusedIndex] = React.useState(-1);
+
+  // Keep the focused item rendered, so it keeps focus when the list scrolls away from it.
+  const rangeExtractor = React.useCallback(
+    (range: Range) => {
+      const indexes = defaultRangeExtractor(range);
+      if (focusedIndex === -1 || indexes.includes(focusedIndex)) {
+        return indexes;
+      }
+      return [...indexes, focusedIndex].sort((a, b) => a - b);
+    },
+    [focusedIndex],
+  );
 
   const virtualizer = useVirtualizer({
     count: tracks.length,
     getScrollElement: () => listRef.current,
     estimateSize: () => ITEM_HEIGHT,
     overscan: 5,
+    rangeExtractor,
   });
 
   return (
@@ -30,7 +45,15 @@ export default function ExampleListboxVirtualized() {
         <div className={styles.Header}>
           <Listbox.Label className={styles.Label}>Tracks</Listbox.Label>
         </div>
-        <Listbox.List ref={listRef} className={styles.List}>
+        <Listbox.List
+          ref={listRef}
+          onBlur={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget)) {
+              setFocusedIndex(-1);
+            }
+          }}
+          className={styles.List}
+        >
           <div
             role="presentation"
             className={styles.Content}
@@ -42,6 +65,7 @@ export default function ExampleListboxVirtualized() {
                 <Listbox.Item
                   key={virtualItem.key}
                   value={track.id}
+                  onFocus={() => setFocusedIndex(virtualItem.index)}
                   aria-setsize={tracks.length}
                   aria-posinset={virtualItem.index + 1}
                   className={styles.Item}

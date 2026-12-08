@@ -1,18 +1,33 @@
 'use client';
 import * as React from 'react';
 import { ListboxPreview as Listbox } from '@base-ui/react/listbox';
-import { useVirtualizer } from '@tanstack/react-virtual';
+import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual';
+import type { Range } from '@tanstack/react-virtual';
 
 const ITEM_HEIGHT = 32;
 
 export default function ExampleListboxVirtualized() {
   const listRef = React.useRef<HTMLDivElement>(null);
+  const [focusedIndex, setFocusedIndex] = React.useState(-1);
+
+  // Keep the focused item rendered, so it keeps focus when the list scrolls away from it.
+  const rangeExtractor = React.useCallback(
+    (range: Range) => {
+      const indexes = defaultRangeExtractor(range);
+      if (focusedIndex === -1 || indexes.includes(focusedIndex)) {
+        return indexes;
+      }
+      return [...indexes, focusedIndex].sort((a, b) => a - b);
+    },
+    [focusedIndex],
+  );
 
   const virtualizer = useVirtualizer({
     count: tracks.length,
     getScrollElement: () => listRef.current,
     estimateSize: () => ITEM_HEIGHT,
     overscan: 5,
+    rangeExtractor,
   });
 
   return (
@@ -29,7 +44,15 @@ export default function ExampleListboxVirtualized() {
         <div className="border-b border-neutral-200 px-3.5 py-3 dark:border-neutral-800">
           <Listbox.Label className="cursor-default text-sm font-bold">Tracks</Listbox.Label>
         </div>
-        <Listbox.List ref={listRef} className="h-80 overflow-y-auto outline-hidden">
+        <Listbox.List
+          ref={listRef}
+          onBlur={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget)) {
+              setFocusedIndex(-1);
+            }
+          }}
+          className="h-80 overflow-y-auto outline-hidden"
+        >
           <div
             role="presentation"
             className="relative w-full"
@@ -41,6 +64,7 @@ export default function ExampleListboxVirtualized() {
                 <Listbox.Item
                   key={virtualItem.key}
                   value={track.id}
+                  onFocus={() => setFocusedIndex(virtualItem.index)}
                   aria-setsize={tracks.length}
                   aria-posinset={virtualItem.index + 1}
                   className="absolute top-0 left-0 grid h-8 w-full cursor-default grid-cols-[1rem_1fr] items-center gap-3 px-3.5 text-sm outline-0 select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-neutral-950 dark:focus-visible:outline-white data-highlighted:bg-neutral-100 dark:data-highlighted:bg-neutral-800 data-disabled:text-neutral-500 dark:data-disabled:text-neutral-400"
