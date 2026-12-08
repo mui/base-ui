@@ -3882,6 +3882,55 @@ describe('<Listbox.Root />', () => {
       });
     });
 
+    it.each([
+      { name: 'Space', key: ' ' },
+      { name: 'Enter', key: 'Enter' },
+    ])(
+      'brings the item it holds focus for back into view on $name, where it takes focus selected',
+      async ({ key }) => {
+        const handleItemHighlighted = vi.fn();
+        const { setProps } = await render(
+          <VirtualList onItemHighlighted={handleItemHighlighted} />,
+        );
+        await act(async () => screen.getByRole('option', { name: 'Item 2' }).focus());
+        await setProps({ start: 50 });
+        const list = screen.getByRole('listbox');
+        expect(list).toHaveFocus();
+        expect(screen.queryByRole('option', { name: 'Item 2' })).toBe(null);
+        handleItemHighlighted.mockClear();
+
+        fireEvent.keyDown(list, { key });
+        await flushMicrotasks();
+
+        expect(handleItemHighlighted).toHaveBeenCalledTimes(1);
+        expect(handleItemHighlighted.mock.calls[0][0]).toBe('Item 2');
+        expect(handleItemHighlighted.mock.calls[0][1].reason).toBe('keyboard');
+        const item = screen.getByRole('option', { name: 'Item 2' });
+        expect(item).toHaveFocus();
+        expect(item).toHaveAttribute('aria-selected', 'true');
+      },
+    );
+
+    it('reports the item the list holds focus for once on Space while another item is hovered', async () => {
+      const handleItemHighlighted = vi.fn();
+      // Hovering doesn't move focus in opt-in mode, so the list keeps holding it.
+      const { setProps } = await render(
+        <VirtualList multiple="opt-in" onItemHighlighted={handleItemHighlighted} />,
+      );
+      await act(async () => screen.getByRole('option', { name: 'Item 2' }).focus());
+      await setProps({ start: 50, follow: false });
+      const list = screen.getByRole('listbox');
+      expect(list).toHaveFocus();
+      fireEvent.mouseMove(screen.getByRole('option', { name: 'Item 52' }));
+      expect(handleItemHighlighted.mock.lastCall?.[0]).toBe('Item 52');
+      handleItemHighlighted.mockClear();
+
+      fireEvent.keyDown(list, { key: ' ' });
+      await flushMicrotasks();
+
+      expect(handleItemHighlighted.mock.calls.map((call) => call[0])).toEqual(['Item 2']);
+    });
+
     it('holds focus in the list while the focused item is not rendered', async () => {
       const { setProps } = await render(<VirtualList />);
       await act(async () => screen.getByRole('option', { name: 'Item 2' }).focus());

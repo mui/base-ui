@@ -50,10 +50,11 @@ export type Context = {
   /** The event that caused the current `activeIndex` update, read by `onItemHighlighted`. */
   highlightEvent: Event | undefined;
   /**
-   * Reports the highlighted item to `onItemHighlighted` when it changed. Called once the rendered
-   * items have registered, which a report made while they change waits for.
+   * Reports the highlighted item to `onItemHighlighted` when it changed, or even when it didn't
+   * with `again`. Called once the rendered items have registered, which a report made while they
+   * change waits for.
    */
-  reportHighlightedItem: (() => void) | undefined;
+  reportHighlightedItem: ((again?: boolean) => void) | undefined;
   /** The rendered items' elements, by position. */
   elementsRef: React.RefObject<Array<HTMLElement | null>>;
 };
@@ -327,6 +328,16 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
    */
   unhighlightItem(event?: Event) {
     this.updateWithEvent({ itemFocused: false, hoveredIndex: null }, event);
+  }
+
+  /**
+   * Reports the highlighted item to `onItemHighlighted` again though it didn't change, so that a
+   * virtualized list scrolls an item that isn't rendered into view.
+   */
+  reportHighlightedItemAgain(event: Event) {
+    this.context.highlightEvent = event;
+    this.context.reportHighlightedItem?.(true);
+    this.context.highlightEvent = undefined;
   }
 
   /** Updates the state while `onItemHighlighted` can read the event that caused the change. */

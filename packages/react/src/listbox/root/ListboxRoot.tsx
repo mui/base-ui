@@ -227,7 +227,9 @@ export interface ListboxRootProps<Value, Multiple extends boolean | 'opt-in' | u
    *   rather than a `PointerEvent`.
    * - `'none'`: the highlight changed for another reason, such as an item receiving or losing focus.
    *
-   * With `items`, the highlighted item may not be rendered yet, so scroll it into view.
+   * With `items`, the highlighted item may not be rendered yet, so scroll it into view. It's
+   * reported again when the user presses Space or Enter after it scrolled out of the rendered
+   * items.
    * `eventDetails.index` is `-1` when no item is highlighted.
    */
   onItemHighlighted?:

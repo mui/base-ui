@@ -13,6 +13,7 @@ import { CompositeList } from '../../internals/composite/list/CompositeList';
 import { stopEvent } from '../../utils/popups/event';
 import { useTypeahead } from '../../utils/popups/interactions/useTypeahead';
 import { useListboxRootContext } from '../root/ListboxRootContext';
+import { getHighlightedIndex } from '../store';
 import { ListboxCollection } from '../collection/ListboxCollection';
 import { isEventFromCurrentTarget } from '../../utils/popups/element';
 import { resolveItemKeyPress, resolveListKeyCommand } from '../utils/listKeyCommand';
@@ -207,6 +208,14 @@ export const ListboxList = React.forwardRef(function ListboxList(
           event.preventDefault();
           // Holding the key presses the item once, not on every repeat.
           if (!prevented && !event.repeat) {
+            // The item is reported as highlighted again to have it scrolled into view, where it
+            // takes focus, so that the user can tell which item the key pressed. Taking the
+            // highlight back from a hovered item reports it too.
+            if (getHighlightedIndex(store.state) === heldIndex) {
+              store.reportHighlightedItemAgain(event.nativeEvent);
+            } else {
+              store.hoverItem(null, event.nativeEvent);
+            }
             store.pressItem(heldIndex, modifiers, event.nativeEvent);
           }
           return;
