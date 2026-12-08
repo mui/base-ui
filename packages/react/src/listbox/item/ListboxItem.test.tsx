@@ -129,6 +129,33 @@ describe('<Listbox.Item />', () => {
       expect(checkbox).toBeChecked();
     });
 
+    it('lets the user keep typing in an editor portaled from an option that becomes disabled', async () => {
+      function App(props: { disabled: boolean }) {
+        return (
+          <Listbox.Root>
+            <Listbox.List>
+              <Listbox.Item value="a" disabled={props.disabled}>
+                Apple
+                {ReactDOM.createPortal(<input aria-label="Rename" />, document.body)}
+              </Listbox.Item>
+            </Listbox.List>
+          </Listbox.Root>
+        );
+      }
+      const { user, setProps } = await render(<App disabled={false} />);
+      const input = screen.getByRole('textbox', { name: 'Rename' });
+
+      await user.click(input);
+      await user.keyboard('x');
+      expect(input).toHaveValue('x');
+
+      await setProps({ disabled: true });
+      expect(input).toHaveFocus();
+      await user.keyboard('y');
+
+      expect(input).toHaveValue('xy');
+    });
+
     it.each([
       { name: 'leaves the item out of', disabled: true, expected: ['a', 'c'] },
       { name: 'includes the item in', disabled: false, expected: ['a', 'b', 'c'] },
