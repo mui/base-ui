@@ -47,6 +47,8 @@ export const ListboxList = React.forwardRef(function ListboxList(
   const { elementsRef } = store.context;
   // Whether a typeahead search is in progress, in which Space continues it.
   const typingRef = React.useRef(false);
+  // The item the search in progress matched last.
+  const matchedIndexRef = React.useRef<number | null>(null);
 
   // Whether a pointer is pressed in the list, which tells a press on the list from focus that
   // arrives another way.
@@ -96,6 +98,7 @@ export const ListboxList = React.forwardRef(function ListboxList(
     onMatch(index, event) {
       // The key did something, so it doesn't also trigger a shortcut outside the list.
       stopEvent(event);
+      matchedIndexRef.current = index;
       store.focus.navigateTo(index, event.nativeEvent);
     },
   });
@@ -174,18 +177,21 @@ export const ListboxList = React.forwardRef(function ListboxList(
       }
     },
     onKeyDownCapture(event: React.KeyboardEvent) {
+      if (!typingRef.current || disabled || !isEventFromCurrentTarget(event)) {
+        return;
+      }
+      // A search continues only while focus stays on the item it matched. Once an arrow key or
+      // the pointer moves focus to another item, keys act on that item and start a new search.
+      if (store.state.activeIndex !== matchedIndexRef.current) {
+        typeahead.endSession();
+        return;
+      }
       // While a search is in progress, Space continues it instead of selecting the focused item,
       // so it's handled before the item's own handler. Ctrl+Space, and Shift+Space with multiple
       // selection, select items, so they never type.
       const modifiedSpace =
         event.ctrlKey || event.metaKey || (event.shiftKey && multiple !== false);
-      if (
-        event.key === ' ' &&
-        typingRef.current &&
-        !disabled &&
-        !modifiedSpace &&
-        isEventFromCurrentTarget(event)
-      ) {
+      if (event.key === ' ' && !modifiedSpace) {
         typeahead.onKeyDown(event);
       }
     },

@@ -2815,6 +2815,55 @@ describe('<Listbox.Root />', () => {
         expect(screen.getByRole('option', { name: 'Banana split' })).toHaveFocus();
         expect(handleValueChange).not.toHaveBeenCalled();
       });
+
+      it.each([
+        { name: 'an arrow key', moveFocus: async () => type('ArrowDown') },
+        {
+          name: 'another way',
+          moveFocus: async () =>
+            act(async () => screen.getByRole('option', { name: 'Cherry' }).focus()),
+        },
+      ])('selects with Space once $name moved focus off the match', async ({ moveFocus }) => {
+        const handleValueChange = vi.fn();
+        await renderFakeTimers(
+          <Listbox.Root multiple onValueChange={handleValueChange}>
+            <Listbox.List>
+              <Listbox.Item value="apple">Apple</Listbox.Item>
+              <Listbox.Item value="banana">Banana</Listbox.Item>
+              <Listbox.Item value="cherry">Cherry</Listbox.Item>
+            </Listbox.List>
+          </Listbox.Root>,
+        );
+        await act(async () => screen.getByRole('option', { name: 'Apple' }).focus());
+
+        await type('b');
+        expect(screen.getByRole('option', { name: 'Banana' })).toHaveFocus();
+
+        await moveFocus();
+        const cherry = screen.getByRole('option', { name: 'Cherry' });
+        expect(cherry).toHaveFocus();
+
+        await type(' ');
+        fireEvent.keyUp(cherry, { key: ' ' });
+
+        expect(handleValueChange.mock.calls.map((call) => call[0])).toEqual([['cherry']]);
+      });
+
+      it('starts a new search after an arrow key moved focus off the match', async () => {
+        await renderFruits();
+        await act(async () => screen.getByRole('option', { name: 'Apple' }).focus());
+
+        await type('b');
+        expect(screen.getByRole('option', { name: 'Banana' })).toHaveFocus();
+
+        await type('ArrowDown');
+        expect(screen.getByRole('option', { name: 'Cherry' })).toHaveFocus();
+
+        // Continuing the search as "ba" would go back to Banana.
+        await type('a');
+        expect(screen.getByRole('option', { name: 'Apple' })).toHaveFocus();
+      });
+
       it('starts a new search after focus leaves the list', async () => {
         await renderFakeTimers(
           <div>
