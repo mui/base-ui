@@ -449,7 +449,6 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     animatedPopupRef,
   );
 
-  const isGrouped = isGroupedItems(items);
   const query = !open && closeQuery !== null ? closeQuery : String(inputValue).trim();
 
   const selectedLabelString = single ? stringifyValueLabel(selectedValue) : '';
@@ -468,11 +467,6 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     shouldBypassFiltering &&
     (!collection || collection.hasValue(selectedValue, isItemEqualToValue));
 
-  const flatItems: readonly Item[] = React.useMemo(
-    () => (items ? flattenLeafItems<Item>(items) : EMPTY_ARRAY),
-    [items],
-  );
-
   const filteredItems: Item[] | Group<Item>[] = React.useMemo(() => {
     if (filteredItemsProp && !shouldIgnoreExternalFiltering) {
       return filteredItemsProp as Item[] | Group<Item>[];
@@ -482,7 +476,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
       return EMPTY_ARRAY;
     }
 
-    if (isGrouped) {
+    if (isGroupedItems(items)) {
       const groupedItems = items;
       const resultingGroups: Group<Item>[] = [];
       let currentCount = 0;
@@ -518,18 +512,18 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
 
     if (filterQuery === '') {
       return limit > -1
-        ? flatItems.slice(0, limit)
-        : // The cast here is done as `flatItems` is readonly.
+        ? items.slice(0, limit)
+        : // The cast here is done as `items` is readonly.
           // valuesRef.current, a mutable ref, can be set to `flatFilteredValues`, which may
           // reference this exact readonly value, creating a mutation risk.
           // However, <Combobox.Item> can never mutate this value as the mutating effect
           // bails early when `items` is provided, and this is only ever returned
           // when `items` is provided due to the early return at the top of this hook.
-          (flatItems as Item[]);
+          (items as Item[]);
     }
 
     const limitedItems: Item[] = [];
-    for (const item of flatItems) {
+    for (const item of items) {
       if (limit > -1 && limitedItems.length >= limit) {
         break;
       }
@@ -543,12 +537,10 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     filteredItemsProp,
     shouldIgnoreExternalFiltering,
     items,
-    isGrouped,
     filterQuery,
     limit,
     filter,
     filterItemToString,
-    flatItems,
   ]);
 
   /**
