@@ -43,18 +43,10 @@ export class ReactStore<
 
   #getSelector(key: keyof Selectors | keyof State) {
     const selectors = this.selectors;
-    if (!selectors) {
-      return undefined;
-    }
-    const selector = selectors[key as keyof Selectors];
     // A raw state field can be named "constructor" or "toString".
-    if (
-      typeof selector === 'function' &&
-      (Object.hasOwn(selectors, key) || selector !== Reflect.get(Object.prototype, key))
-    ) {
-      return selector;
-    }
-    return undefined;
+    return selectors && Object.hasOwn(selectors, key)
+      ? selectors[key as keyof Selectors]
+      : undefined;
   }
 
   /**
