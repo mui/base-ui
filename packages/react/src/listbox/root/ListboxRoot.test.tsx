@@ -3649,7 +3649,7 @@ describe('<Listbox.Root />', () => {
 
       // Renders the first 3 rows.
       function ObjectList(
-        props: Omit<Listbox.Root.Props<string, true>, 'items' | 'multiple'> & { rows?: Row[] },
+        props: Omit<Listbox.Root.Props<string, true>, 'items'> & { rows?: Row[] },
       ) {
         const { rows = objectRows, ...rootProps } = props;
         const items = React.useMemo(
@@ -3844,7 +3844,7 @@ describe('<Listbox.Root />', () => {
       );
 
       // Renders only the first item.
-      function FruitList(props: Omit<Listbox.Root.Props<string, true>, 'items' | 'multiple'>) {
+      function FruitList(props: Omit<Listbox.Root.Props<string, true>, 'items'>) {
         return (
           <Listbox.Root {...props} items={fruits} multiple>
             <Listbox.List>
@@ -3927,7 +3927,7 @@ describe('<Listbox.Root />', () => {
       );
 
       // Renders only the first group.
-      function GroupedList(props: Omit<Listbox.Root.Props<string, true>, 'items' | 'multiple'>) {
+      function GroupedList(props: Omit<Listbox.Root.Props<string, true>, 'items'>) {
         return (
           <Listbox.Root {...props} items={groups} multiple>
             <Listbox.List>
