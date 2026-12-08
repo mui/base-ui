@@ -9,7 +9,7 @@ permissions: {}
 jobs:
   issue_cleanup:
     name: Clean issue body
-    uses: mui/mui-public/.github/workflows/issues_body-cleanup.yml@3d594247d5d59d5cc616b9278d8f2ebba2cc7a1e # master
+    uses: mui/mui-public/.github/workflows/issues_body-cleanup.yml@abb7a4212f5627f0359e2de0a3e3669ed11df62e # master
     permissions:
       contents: read
       issues: write

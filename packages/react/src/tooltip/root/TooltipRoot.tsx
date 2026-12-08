@@ -232,8 +232,7 @@ function TooltipInteractions<Payload>({
     axis: trackCursorAxis === 'none' ? undefined : trackCursorAxis,
   });
 
-  // Both hooks return `trigger: reference` (same object identity), so the active and
-  // inactive trigger props can never differ. `useClientPoint` has no floating-side props.
+  // Active and inactive triggers share the same cursor-tracking and dismiss handlers.
   const triggerProps = React.useMemo(
     () => mergeProps(clientPoint.reference, dismiss.reference),
     [clientPoint.reference, dismiss.reference],

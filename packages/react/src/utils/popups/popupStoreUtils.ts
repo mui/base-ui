@@ -30,9 +30,8 @@ export function createDefaultInitialFocus(popupRef: React.RefObject<HTMLElement 
 }
 
 function syncTriggerCount(store: PopupTriggerDataStore<PopupStoreState<unknown>>) {
-  const triggerCount = store.context.triggerElements.size;
-  if (store.select('open') && store.state.triggerCount !== triggerCount) {
-    store.set('triggerCount', triggerCount);
+  if (store.select('open')) {
+    store.set('triggerCount', store.context.triggerElements.size);
   }
 }
 

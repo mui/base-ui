@@ -3782,6 +3782,44 @@ describe('<Menu.Root />', () => {
 
       expect(screen.queryByTestId('submenu-popup')).toBe(null);
     });
+
+    // jsdom focuses disabled buttons that have a `tabindex`, so only a browser shows the bug.
+    it.skipIf(isJSDOM).each([
+      { name: 'useEffect', useEffectHook: React.useEffect },
+      { name: 'useIsoLayoutEffect', useEffectHook: useIsoLayoutEffect },
+    ])('enables the trigger before a parent $name runs', async ({ useEffectHook }) => {
+      const disabledInEffect: boolean[] = [];
+
+      function App() {
+        const [disabled, setDisabled] = React.useState(true);
+        const triggerRef = React.useRef<HTMLButtonElement>(null);
+
+        useEffectHook(() => {
+          if (!disabled) {
+            disabledInEffect.push(triggerRef.current!.disabled);
+            triggerRef.current!.focus();
+          }
+        }, [disabled]);
+
+        return (
+          <React.Fragment>
+            <button onClick={() => setDisabled(false)}>enable</button>
+            <Menu.Root disabled={disabled}>
+              <Menu.Trigger ref={triggerRef}>Actions</Menu.Trigger>
+            </Menu.Root>
+          </React.Fragment>
+        );
+      }
+
+      const { user } = await render(<App />);
+      const trigger = screen.getByRole('button', { name: 'Actions' });
+      expect(trigger).toBeDisabled();
+
+      await user.click(screen.getByRole('button', { name: 'enable' }));
+
+      expect(disabledInEffect).toEqual([false]);
+      expect(trigger).toHaveFocus();
+    });
   });
 
   describe('dynamic items', () => {
@@ -3852,6 +3890,77 @@ describe('<Menu.Root />', () => {
       await user.keyboard('{ArrowDown}'); // loops back to Add to Library
 
       expect(screen.queryByRole('menuitem', { name: 'Add to Library' })).toHaveFocus();
+    });
+  });
+
+  describe('when the trigger is removed together with its open popup', () => {
+    it.each([
+      { name: 'keeps focus where the app moved it', refocus: true },
+      { name: 'does not move focus to an element focused earlier', refocus: false },
+    ])('$name', async ({ refocus }) => {
+      function Rows() {
+        const [rows, setRows] = React.useState(['Row 1', 'Row 2']);
+        const listRef = React.useRef<HTMLDivElement>(null);
+
+        React.useEffect(() => {
+          if (refocus && rows.length === 1) {
+            listRef.current?.querySelector('button')?.focus();
+          }
+        }, [rows]);
+
+        return (
+          <div>
+            <Menu.Root>
+              <Menu.Trigger>Earlier</Menu.Trigger>
+              <Menu.Portal>
+                <Menu.Positioner>
+                  <Menu.Popup>
+                    <Menu.Item>Item</Menu.Item>
+                  </Menu.Popup>
+                </Menu.Positioner>
+              </Menu.Portal>
+            </Menu.Root>
+            <div ref={listRef}>
+              {rows.map((row) => (
+                <div key={row}>
+                  <Menu.Root>
+                    <Menu.Trigger>{row}</Menu.Trigger>
+                    <Menu.Portal>
+                      <Menu.Positioner>
+                        <Menu.Popup>
+                          <Menu.Item
+                            onClick={() => setRows((prev) => prev.filter((item) => item !== row))}
+                          >
+                            Delete
+                          </Menu.Item>
+                        </Menu.Popup>
+                      </Menu.Positioner>
+                    </Menu.Portal>
+                  </Menu.Root>
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+      }
+
+      const { user } = await render(<Rows />);
+
+      const earlier = screen.getByRole('button', { name: 'Earlier' });
+      await user.click(earlier);
+      await screen.findByRole('menuitem', { name: 'Item' });
+      await user.keyboard('{Escape}');
+      await waitFor(() => {
+        expect(screen.queryByRole('menu')).toBe(null);
+      });
+      expect(earlier).toHaveFocus();
+
+      await user.click(screen.getByRole('button', { name: 'Row 1' }));
+      await user.click(await screen.findByRole('menuitem', { name: 'Delete' }));
+      await flushMicrotasks();
+
+      expect(screen.queryByRole('button', { name: 'Row 1' })).toBe(null);
+      expect(refocus ? screen.getByRole('button', { name: 'Row 2' }) : document.body).toHaveFocus();
     });
   });
 

@@ -1024,6 +1024,20 @@ describe('getPressPopupInstantType', () => {
       expected: undefined,
     },
     {
+      name: 'a list navigation open',
+      open: true,
+      reason: REASONS.listNavigation,
+      event: new KeyboardEvent('keydown'),
+      expected: 'click',
+    },
+    {
+      name: 'a list navigation close',
+      open: false,
+      reason: REASONS.listNavigation,
+      event: new KeyboardEvent('keydown'),
+      expected: 'dismiss',
+    },
+    {
       name: 'an Escape close',
       open: false,
       reason: REASONS.escapeKey,

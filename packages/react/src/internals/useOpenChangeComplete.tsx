@@ -7,14 +7,7 @@ import { useAnimationsFinished } from './useAnimationsFinished';
  * Calls the provided function when the CSS open/close animation or transition completes.
  */
 export function useOpenChangeComplete(parameters: UseOpenChangeCompleteParameters) {
-  const {
-    enabled = true,
-    open,
-    ref,
-    batch = false,
-    restartKey,
-    onComplete: onCompleteParam,
-  } = parameters;
+  const { enabled = true, open, ref, batch, restartKey, onComplete: onCompleteParam } = parameters;
 
   const onComplete = useStableCallback(onCompleteParam);
   const runOnceAnimationsFinish = useAnimationsFinished(ref, open, batch);
@@ -47,7 +40,7 @@ export interface UseOpenChangeCompleteParameters {
   /**
    * Ref to the element being closed.
    */
-  ref: React.RefObject<HTMLElement | null>;
+  ref: React.RefObject<Element | null>;
   /**
    * Whether completions ready in the same microtask may be coalesced into a single commit.
    * Only safe when `onComplete` doesn't read state that another completion can change.

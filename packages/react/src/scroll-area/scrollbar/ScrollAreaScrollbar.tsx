@@ -111,7 +111,7 @@ export const ScrollAreaScrollbar = React.forwardRef(function ScrollAreaScrollbar
         Math.max(minScroll, scrollValue + delta),
       );
 
-      handleScroll({ x: viewportEl.scrollLeft, y: viewportEl.scrollTop });
+      handleScroll(viewportEl);
     }
 
     return addEventListener(scrollbarEl, 'wheel', handleWheel, { passive: false });
@@ -183,7 +183,7 @@ export const ScrollAreaScrollbar = React.forwardRef(function ScrollAreaScrollbar
         viewportEl.scrollLeft = scrollRatio * maxScrollDistance;
       }
 
-      handleScroll({ x: viewportEl.scrollLeft, y: viewportEl.scrollTop });
+      handleScroll(viewportEl);
 
       handlePointerDown(event);
     },

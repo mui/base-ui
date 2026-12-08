@@ -6,7 +6,6 @@ import { useCoreFilter } from '../../combobox/root/utils/useFilter';
 import type { BaseUIChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { stringifyAsLabel } from '../../internals/resolveValueLabel';
 import type { Group } from '../../internals/resolveValueLabel';
-import { REASONS } from '../../internals/reasons';
 
 /**
  * Groups all parts of the autocomplete.
@@ -85,6 +84,7 @@ export function AutocompleteRoot<ItemValue>(
 
   const collator = useCoreFilter({ locale: other.locale });
 
+  // Inline completion changes the displayed input, while filtering and navigation use the typed query.
   const resolvedQuery = String((isControlled ? value : internalValue) ?? '').trim();
   const resolvedFilter =
     staticItems || other.filter === null ? null : (other.filter ?? collator.contains);
@@ -97,20 +97,9 @@ export function AutocompleteRoot<ItemValue>(
     onValueChange?.(nextValue, eventDetails);
   }
 
-  function handleItemHighlighted(
-    highlightedValue: any,
-    eventDetails: AriaCombobox.HighlightEventDetails,
-  ) {
-    props.onItemHighlighted?.(highlightedValue, eventDetails);
-
-    if (eventDetails.reason === REASONS.pointer) {
-      return;
-    }
-
+  function handleInlineHighlight(highlightedValue: ItemValue | undefined) {
     setInlineInputValue(
-      enableInline && highlightedValue != null
-        ? stringifyAsLabel(highlightedValue, itemToStringValue)
-        : '',
+      highlightedValue != null ? stringifyAsLabel(highlightedValue, itemToStringValue) : '',
     );
   }
 
@@ -122,15 +111,12 @@ export function AutocompleteRoot<ItemValue>(
       selectionMode="none"
       fillInputOnItemPress
       filter={resolvedFilter}
-      filterQuery={
-        // Inline completion temporarily changes the displayed input without changing this query.
-        mode === 'both' ? resolvedQuery : undefined
-      }
+      filterQuery={resolvedQuery}
       autoComplete={mode}
       inputValue={resolvedInputValue}
       defaultInputValue={defaultValue}
       onInputValueChange={handleValueChange}
-      onItemHighlighted={handleItemHighlighted}
+      onInlineHighlight={enableInline ? handleInlineHighlight : undefined}
     />
   );
 }
