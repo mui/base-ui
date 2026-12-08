@@ -678,7 +678,10 @@ describe('<CompositeList />', () => {
         const [, update] = React.useReducer((count: number) => count + 1, 0);
         updateItem = update;
         const { ref } = useCompositeListItem({ ...params });
-        refs.add(ref);
+        // Only committed renders count: React 18 Strict Mode discards the first render's hooks.
+        useIsoLayoutEffect(() => {
+          refs.add(ref);
+        });
         return <div ref={ref} />;
       }
 
