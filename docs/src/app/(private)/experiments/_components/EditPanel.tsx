@@ -38,8 +38,9 @@ export async function getDependencyFiles(
     paths.map(async (path) => {
       let extension = extname(path);
 
-      if (extension === '') {
-        path = resolveExtensionlessFile(path, preferTs);
+      // An import such as `./index.parts` has an extension but still names `index.parts.ts`.
+      if (extension === '' || !existsSync(path)) {
+        path = resolveImportedFile(path, preferTs);
         extension = extname(path);
       }
 
@@ -80,12 +81,13 @@ export async function getDependencyFiles(
 }
 
 /**
- * Given a file path without an extension, resolves it to a file with one of the supported extensions.
+ * Resolves an import path to a file by adding one of the supported extensions to it, or by looking
+ * for an index file in the directory it names.
  *
- * @param filePath Path to the file without an extension.
+ * @param filePath The import path, resolved to an absolute path.
  * @param preferTs Whether to prefer TS files over JS files.
  */
-function resolveExtensionlessFile(filePath: string, preferTs: boolean): string {
+function resolveImportedFile(filePath: string, preferTs: boolean): string {
   const extensions = preferTs
     ? ['.tsx', '.ts', '.jsx', '.js', '.json']
     : ['.jsx', '.js', '.tsx', '.ts', '.json'];
@@ -102,6 +104,10 @@ function resolveExtensionlessFile(filePath: string, preferTs: boolean): string {
     if (existsSync(fullPath)) {
       return fullPath;
     }
+  }
+
+  if (extname(filePath) !== '') {
+    throw new Error(`Could not find the imported file ${filePath}.`);
   }
 
   throw new Error(

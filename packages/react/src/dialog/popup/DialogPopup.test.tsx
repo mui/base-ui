@@ -6,10 +6,18 @@ import { Menu } from '@base-ui/react/menu';
 import { Popover } from '@base-ui/react/popover';
 import { Select } from '@base-ui/react/select';
 import { act, fireEvent, flushMicrotasks, waitFor, screen } from '@mui/internal-test-utils';
-import { describeConformance, createRenderer, isJSDOM, popupFocusPropsTests } from '#test-utils';
+import {
+  dialogPopupKeyTests,
+  describeConformance,
+  createRenderer,
+  isJSDOM,
+  popupFocusPropsTests,
+} from '#test-utils';
 
 describe('<Dialog.Popup />', () => {
   const { render } = createRenderer();
+
+  dialogPopupKeyTests(Dialog, render);
 
   describeConformance(<Dialog.Popup />, () => ({
     refInstanceof: window.HTMLDivElement,
@@ -60,6 +68,44 @@ describe('<Dialog.Popup />', () => {
       );
 
       expect(screen.queryByRole('dialog', { hidden: true })).toBe(null);
+    });
+  });
+
+  describe('prop: id', () => {
+    it.each([
+      {
+        name: 'Dialog',
+        role: 'dialog',
+        element: (
+          <Dialog.Root>
+            <Dialog.Trigger>Open</Dialog.Trigger>
+            <Dialog.Portal>
+              <Dialog.Popup id={undefined} />
+            </Dialog.Portal>
+          </Dialog.Root>
+        ),
+      },
+      {
+        name: 'AlertDialog',
+        role: 'alertdialog',
+        element: (
+          <AlertDialog.Root>
+            <AlertDialog.Trigger>Open</AlertDialog.Trigger>
+            <AlertDialog.Portal>
+              <AlertDialog.Popup id={undefined} />
+            </AlertDialog.Portal>
+          </AlertDialog.Root>
+        ),
+      },
+    ])('keeps the generated id when undefined ($name)', async ({ role, element }) => {
+      const { user } = await render(element);
+
+      const trigger = screen.getByRole('button', { name: 'Open' });
+      await user.click(trigger);
+
+      const popup = await screen.findByRole(role);
+      expect(popup.id).not.toBe('');
+      expect(trigger).toHaveAttribute('aria-controls', popup.id);
     });
   });
 

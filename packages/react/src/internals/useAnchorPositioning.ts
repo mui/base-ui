@@ -29,7 +29,6 @@ import type {
   PositioningInteractionStore,
   PopupPositioningContext,
 } from '../utils/popups/types';
-import type { FloatingTreeStore } from '../utils/popups/tree/FloatingTreeStore';
 import { useBaseUIFloating } from '../utils/popups/positioning/useFloating';
 import { useDirection } from './direction-context/DirectionContext';
 import { arrow } from '../utils/popups/positioning/arrow';
@@ -151,21 +150,19 @@ export function useAnchorPositioning(
     disableAnchorTracking = false,
     inline: inlineMiddleware,
     // Private parameters
-    keepMounted = false,
+    keepMounted,
     interactionStore,
     mounted,
     collisionAvoidance,
     shift,
-    nodeId,
     adaptiveOrigin,
-    lazyFlip = false,
-    externalTree,
+    lazyFlip,
   } = params;
 
   const collisionAvoidanceSide = collisionAvoidance.side || 'flip';
   const collisionAvoidanceAlign = collisionAvoidance.align || 'flip';
   const collisionAvoidanceFallbackAxisSide = collisionAvoidance.fallbackAxisSide || 'end';
-  const shiftCrossAxis = shift?.crossAxis ?? false;
+  const shiftCrossAxis = shift?.crossAxis;
   const shiftRootBoundary = shift?.rootBoundary;
 
   const anchorFn = typeof anchor === 'function' ? anchor : undefined;
@@ -495,8 +492,6 @@ export function useAnchorPositioning(
     whileElementsMounted: keepMounted
       ? undefined
       : (...args) => autoUpdate(...args, autoUpdateOptions),
-    nodeId,
-    externalTree,
   });
 
   // An arrow that mounts or unmounts after the popup is positioned doesn't resize the positioner, so
@@ -558,9 +553,7 @@ export function useAnchorPositioning(
 
     const anchorValue = anchorValueRef.current;
     const resolvedAnchor = typeof anchorValue === 'function' ? anchorValue() : anchorValue;
-    const unwrappedElement =
-      (isRef(resolvedAnchor) ? resolvedAnchor.current : resolvedAnchor) || null;
-    const finalAnchor = unwrappedElement || null;
+    const finalAnchor = (isRef(resolvedAnchor) ? resolvedAnchor.current : resolvedAnchor) || null;
 
     if (finalAnchor !== registeredPositionReferenceRef.current) {
       refs.setPositionReference(finalAnchor);
@@ -827,7 +820,6 @@ export interface UseAnchorPositioningParameters extends UseAnchorPositioningShar
    */
   interactionStore: PositioningInteractionStore;
   mounted: boolean;
-  nodeId?: string | undefined;
   adaptiveOrigin?: Middleware | undefined;
   collisionAvoidance: CollisionAvoidance;
   shift?:
@@ -841,7 +833,6 @@ export interface UseAnchorPositioningParameters extends UseAnchorPositioningShar
    * popup. `true` locks the side only; `'placement'` also locks the alignment.
    */
   lazyFlip?: boolean | 'placement' | undefined;
-  externalTree?: FloatingTreeStore | undefined;
   /**
    * Optional middleware that can replace the measured reference rect before offsets and collision
    * middleware run. Used by Preview Card to position against a specific inline line box.

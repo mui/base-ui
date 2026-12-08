@@ -4,6 +4,7 @@ import { REASONS } from '../../internals/reasons';
 import { createAlertDialogHandle } from '../../alert-dialog/handle';
 import { createDialogHandle } from '../../dialog/store/DialogHandle';
 import type { DialogHandle } from '../../dialog/store/DialogHandle';
+import { createDrawerHandle } from '../../drawer/handle';
 import { createMenuHandle } from '../../menu/store/MenuHandle';
 import { createPopoverHandle } from '../../popover/store/PopoverHandle';
 import { createPreviewCardHandle } from '../../preview-card/store/PreviewCardHandle';
@@ -18,31 +19,30 @@ type SetOpen = (
 
 interface FakeStore {
   context: { triggerElements: PopupTriggerMap };
+  open: boolean;
+  select: (key: 'open') => boolean;
   setOpen: ReturnType<typeof vi.fn<SetOpen>>;
 }
 
 function createStore(): FakeStore {
-  return {
+  const store: FakeStore = {
     context: { triggerElements: new PopupTriggerMap() },
-    setOpen: vi.fn<SetOpen>(),
+    open: false,
+    select: (key) => (key === 'open' ? store.open : false),
+    setOpen: vi.fn<SetOpen>((nextOpen) => {
+      store.open = nextOpen;
+    }),
   };
+  return store;
 }
 
-class TestHandle extends BasePopupHandle<FakeStore, FakeStore> {
+class TestHandle extends BasePopupHandle<FakeStore, FakeStore, string | null | undefined> {
   constructor(throwOnMissingTrigger?: boolean) {
     super(createStore(), 'Test', throwOnMissingTrigger);
   }
 
   get fallback() {
     return this.fallbackStore;
-  }
-
-  open(triggerId: string | null | undefined) {
-    this.openByTrigger(triggerId);
-  }
-
-  close() {
-    this.closePopup();
   }
 }
 
@@ -356,6 +356,98 @@ describe('BasePopupHandle', () => {
       expect(details.trigger).toBe(undefined);
     });
   });
+
+  describe('isOpen', () => {
+    it('reflects the attached store open state and resets to false after detach', () => {
+      const handle = new TestHandle();
+      const rootStore = createStore();
+
+      expect(handle.isOpen).toBe(false);
+
+      const detach = handle.attachStore(rootStore);
+      expect(handle.isOpen).toBe(false);
+
+      handle.open(null);
+      expect(handle.isOpen).toBe(true);
+
+      handle.close();
+      expect(handle.isOpen).toBe(false);
+
+      handle.open(null);
+      expect(handle.isOpen).toBe(true);
+
+      detach();
+      expect(handle.isOpen).toBe(false);
+    });
+
+    it('tracks the most recently attached root when two roots are attached', () => {
+      const handle = new TestHandle();
+      const firstStore = createStore();
+      const secondStore = createStore();
+
+      const detachFirst = handle.attachStore(firstStore);
+      const detachSecond = handle.attachStore(secondStore);
+
+      expect(handle.isOpen).toBe(false);
+
+      handle.open(null);
+      expect(handle.isOpen).toBe(true);
+      expect(secondStore.open).toBe(true);
+      expect(firstStore.open).toBe(false);
+
+      detachSecond();
+      expect(handle.isOpen).toBe(false);
+
+      handle.open(null);
+      expect(handle.isOpen).toBe(true);
+      expect(firstStore.open).toBe(true);
+
+      detachFirst();
+      expect(handle.isOpen).toBe(false);
+    });
+  });
+
+  describe('subclass overrides', () => {
+    it('routes open() and close() through openByTrigger() and closePopup()', () => {
+      const events: string[] = [];
+
+      class TrackedHandle extends TestHandle {
+        override open(triggerId: string | null | undefined) {
+          events.push('open');
+          this.openByTrigger(triggerId);
+        }
+
+        override close() {
+          events.push('close');
+          this.closePopup();
+        }
+      }
+
+      class InterceptingHandle extends TestHandle {
+        protected override openByTrigger(triggerId: string | null | undefined) {
+          events.push('openByTrigger');
+          super.openByTrigger(triggerId);
+        }
+
+        protected override closePopup() {
+          events.push('closePopup');
+          super.closePopup();
+        }
+      }
+
+      const tracked = new TrackedHandle(false);
+      tracked.attachStore(createStore());
+      tracked.open(null);
+      tracked.close();
+
+      const intercepting = new InterceptingHandle(false);
+      intercepting.attachStore(createStore());
+      intercepting.open(null);
+      intercepting.close();
+
+      expect(events).toEqual(['open', 'close', 'openByTrigger', 'closePopup']);
+    });
+  });
 });
 
 describe('concrete popup handles', () => {
@@ -363,19 +455,34 @@ describe('concrete popup handles', () => {
     vi.restoreAllMocks();
   });
 
-  it.each<{
+  const concreteHandles: Array<{
     component: string;
     warningName: string;
-    createHandle: () => { open(triggerId: string): void; close(): void; readonly isOpen: boolean };
-  }>([
+    createHandle: () => {
+      store: { state: object; context: object };
+      open(triggerId: string): void;
+      close(): void;
+      readonly isOpen: boolean;
+    };
+  }> = [
     { component: 'AlertDialog', warningName: 'Dialog', createHandle: createAlertDialogHandle },
     { component: 'Dialog', warningName: 'Dialog', createHandle: createDialogHandle },
+    { component: 'Drawer', warningName: 'Dialog', createHandle: createDrawerHandle },
     { component: 'Menu', warningName: 'Menu', createHandle: createMenuHandle },
     { component: 'Popover', warningName: 'Popover', createHandle: createPopoverHandle },
     { component: 'PreviewCard', warningName: 'PreviewCard', createHandle: createPreviewCardHandle },
     { component: 'Tooltip', warningName: 'Tooltip', createHandle: createTooltipHandle },
-  ])(
-    '$component handle is closed and names itself in warnings while no root is attached',
+  ];
+
+  it.each(concreteHandles)('$component handle freezes its fallback store', ({ createHandle }) => {
+    const handle = createHandle();
+
+    expect(Object.isFrozen(handle.store.state)).toBe(true);
+    expect(Object.isFrozen(handle.store.context)).toBe(true);
+  });
+
+  it.each(concreteHandles)(
+    '$component handle stays closed and warns with its own name while no root is attached',
     ({ warningName, createHandle }) => {
       const consoleWarn = vi.spyOn(console, 'warn').mockImplementation(() => {});
       const handle = createHandle();
@@ -392,6 +499,7 @@ describe('concrete popup handles', () => {
   it.each<{ component: string; createHandle: () => DialogHandle<number> }>([
     { component: 'AlertDialog', createHandle: createAlertDialogHandle },
     { component: 'Dialog', createHandle: createDialogHandle },
+    { component: 'Drawer', createHandle: createDrawerHandle },
   ])(
     '$component handle ignores openWithPayload() with a warning while detached',
     ({ createHandle }) => {

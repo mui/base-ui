@@ -4,7 +4,7 @@ import { ownerDocument } from '@base-ui/utils/owner';
 import { useTimeout } from '@base-ui/utils/useTimeout';
 import { useValueAsRef } from '@base-ui/utils/useValueAsRef';
 import { contains, getTarget } from '@base-ui/utils/shadowDom';
-import { useSelectRootContext } from '../root/SelectRootContext';
+import { useSelectDisabledContext, useSelectRootContext } from '../root/SelectRootContext';
 import type { BaseUIComponentProps, HTMLProps, NativeButtonProps } from '../../internals/types';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';
 import { useSetFieldFocused } from '../../internals/field-root-context/useSetFieldFocused';
@@ -24,6 +24,7 @@ import { useLabelableId } from '../../internals/labelable-provider/useLabelableI
 import { resolveAriaLabelledBy } from '../../utils/resolveAriaLabelledBy';
 import type { Side } from '../../internals/useAnchorPositioning';
 import * as SelectTriggerDataAttributes from './SelectTriggerDataAttributes';
+import { useSelectFilterImpl, useUnfilteredTriggerProps } from '../filter-root/SelectFilterContext';
 
 const SELECTED_DELAY = 400;
 
@@ -66,7 +67,7 @@ export const SelectTrigger = React.forwardRef(function SelectTrigger(
   const store = useSelectRootContext();
   const readOnly = store.useState('readOnly');
   const required = store.useState('required');
-  const selectDisabled = store.useState('disabled');
+  const selectDisabled = useSelectDisabledContext();
   const disabled = fieldDisabled || selectDisabled || disabledProp;
 
   const open = store.useState('open');
@@ -112,9 +113,7 @@ export const SelectTrigger = React.forwardRef(function SelectTrigger(
         store.context.selectionRef.current.allowSelectedMouseUp = true;
       });
 
-      return () => {
-        selectedDelayTimeout.clear();
-      };
+      return selectedDelayTimeout.clear;
     }
 
     store.context.selectionRef.current = {
@@ -125,6 +124,9 @@ export const SelectTrigger = React.forwardRef(function SelectTrigger(
 
     return undefined;
   }, [open, store, selectedDelayTimeout]);
+
+  const useFilterTriggerProps = useSelectFilterImpl()?.useTriggerProps ?? useUnfilteredTriggerProps;
+  const filterTriggerProps = useFilterTriggerProps();
 
   const mergedProps: HTMLProps = mergeProps<'button'>(
     triggerProps,
@@ -201,6 +203,7 @@ export const SelectTrigger = React.forwardRef(function SelectTrigger(
         doc.addEventListener('mouseup', handleMouseUp, { once: true });
       },
     },
+    filterTriggerProps,
     elementProps,
     getButtonProps,
   );
