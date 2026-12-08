@@ -13590,7 +13590,7 @@ describe('<Combobox.Root />', () => {
     it('validates when the popup is blurred', async () => {
       const validateSpy = vi.fn(() => 'error');
 
-      await render(
+      const { user } = await render(
         <React.Fragment>
           <Field.Root validationMode="onBlur" validate={validateSpy}>
             <Combobox.Root>
@@ -13613,18 +13613,15 @@ describe('<Combobox.Root />', () => {
       const trigger = screen.getByTestId('trigger');
       const outside = screen.getByTestId('outside');
 
-      fireEvent.focus(trigger);
-      fireEvent.click(trigger);
-
-      await flushMicrotasks();
-
+      await user.click(trigger);
       const popup = screen.getByRole('dialog');
+      await waitFor(() => {
+        expect(popup).toHaveFocus();
+      });
+      expect(validateSpy.mock.calls.length).toBe(0);
 
-      fireEvent.blur(trigger, { relatedTarget: popup });
-      fireEvent.focus(popup);
-
-      fireEvent.blur(popup, { relatedTarget: outside });
-      fireEvent.focus(outside);
+      await user.keyboard('{Tab}');
+      expect(outside).toHaveFocus();
 
       await waitFor(() => {
         expect(validateSpy.mock.calls.length).toBe(1);

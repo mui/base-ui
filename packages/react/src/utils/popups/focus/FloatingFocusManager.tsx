@@ -431,6 +431,9 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
     }
 
     const doc = ownerDocument(floatingFocusElement);
+    // Strict Mode can replay a dialog's focus effect, so focus leaves the popup twice before
+    // either microtask runs. Mark each event, because the first microtask clears the shared flag.
+    const insideFocusOutEvents = new WeakSet<FocusEvent>();
 
     // In Safari, buttons lose focus when pressing them.
     function handlePointerDown() {
@@ -548,7 +551,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
         }
 
         // https://github.com/floating-ui/floating-ui/issues/3060
-        if (storeContext.insideReactTree) {
+        if (insideFocusOutEvents.has(event) || storeContext.insideReactTree) {
           storeContext.insideReactTree = false;
           return;
         }
@@ -579,10 +582,11 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
       });
     }
 
-    function markInsideReactTree() {
+    function markInsideReactTree(event: FocusEvent) {
       if (pointerDownOutsideRef.current) {
         return;
       }
+      insideFocusOutEvents.add(event);
       storeContext.insideReactTree = true;
       blurTimeout.start(0, () => {
         storeContext.insideReactTree = false;
