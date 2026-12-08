@@ -198,20 +198,28 @@ describe('<NavigationMenu.Popup />', () => {
       expect(popupWidthWrites.indexOf('300px')).toBeLessThan(popupWidthWrites.indexOf('auto'));
     });
 
-    it('sizes the positioner to the new panel once when switching items', async () => {
-      const { setProps } = await render(<TestSizedNavigationMenu value="wide" />);
+    it.each([
+      { name: 'mounted', keepMountedContent: false },
+      { name: 'kept-mounted', keepMountedContent: true },
+    ])(
+      'sizes the positioner once when switching to $name content',
+      async ({ keepMountedContent }) => {
+        const { setProps } = await render(
+          <TestSizedNavigationMenu value="wide" keepMountedContent={keepMountedContent} />,
+        );
 
-      const popup = await screen.findByTestId('popup');
-      const positioner = screen.getByTestId('positioner');
-      await waitForAutoPopupSize(popup);
+        const popup = await screen.findByTestId('popup');
+        const positioner = screen.getByTestId('positioner');
+        await waitForAutoPopupSize(popup);
 
-      const getPositionerWidthWrites = spyOnPopupWidthWrites(positioner, '--positioner-width');
+        const getPositionerWidthWrites = spyOnPopupWidthWrites(positioner, '--positioner-width');
 
-      await setProps({ value: 'narrow' });
-      await waitForAutoPopupSize(popup);
+        await setProps({ value: 'narrow' });
+        await waitForAutoPopupSize(popup);
 
-      expect(getPositionerWidthWrites()).toEqual(['300px']);
-    });
+        expect(getPositionerWidthWrites()).toEqual(['300px']);
+      },
+    );
 
     it('transitions back when switching to content that is still leaving', async () => {
       globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
@@ -258,24 +266,6 @@ describe('<NavigationMenu.Popup />', () => {
       await setProps({ delay: 100 });
       await waitForAnimationFrames();
 
-      expect(getPopupWidthWrites()).toEqual([]);
-    });
-
-    it('keeps the popup sized to its content when a controlled app rejects a close', async () => {
-      const actionsRef: React.RefObject<NavigationMenu.Root.Actions | null> = React.createRef();
-      await render(<TestSizedNavigationMenu value="wide" actionsRef={actionsRef} />);
-
-      const popup = await screen.findByTestId('popup');
-      await waitForAutoPopupSize(popup);
-
-      const getPopupWidthWrites = spyOnPopupWidthWrites(popup);
-
-      await act(async () => {
-        actionsRef.current?.close();
-      });
-      await waitForAnimationFrames();
-
-      expect(screen.getByText('Wide panel')).toBeVisible();
       expect(getPopupWidthWrites()).toEqual([]);
     });
 

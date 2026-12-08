@@ -3,11 +3,11 @@ import * as React from 'react';
 import { addEventListener } from '@base-ui/utils/addEventListener';
 import { ownerWindow } from '@base-ui/utils/owner';
 import { useAnimationFrame } from '@base-ui/utils/useAnimationFrame';
+import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useAnimationsFinished } from '../../internals/useAnimationsFinished';
-import { TransitionStatusDataAttributes } from '../../internals/stateAttributesMapping';
-import { CommonPopupDataAttributes } from '../../utils/popups/popupStateMapping';
+import type { TransitionStatus } from '../../internals/useTransitionStatus';
 import { getCssDimensions } from '../../utils/getCssDimensions';
 import * as NavigationMenuPopupCssVars from './NavigationMenuPopupCssVars';
 import * as NavigationMenuPositionerCssVars from '../positioner/NavigationMenuPositionerCssVars';
@@ -18,6 +18,17 @@ interface Size {
 }
 
 const EMPTY_SIZE: Size = { width: 0, height: 0 };
+
+export interface UseNavigationMenuPopupSizeParameters {
+  /**
+   * The active item's value, or `null` when the menu is closed.
+   */
+  value: unknown;
+  /**
+   * The popup's transition status.
+   */
+  transitionStatus: TransitionStatus;
+}
 
 export interface UseNavigationMenuPopupSizeReturnValue {
   /**
@@ -30,14 +41,10 @@ export interface UseNavigationMenuPopupSizeReturnValue {
    */
   positionerRef: React.RefCallback<HTMLElement>;
   /**
-   * Connect to every content element for as long as it is mounted. Content that attaches or
-   * changes in place resizes the popup to fit.
+   * Connect to every content element for as long as it is mounted. Content that changes in place
+   * resizes the popup to fit.
    */
   contentRef: React.RefCallback<HTMLElement>;
-  /**
-   * Call when the menu closes, so the exit transition animates from the size that was shown.
-   */
-  onClose: () => void;
 }
 
 function createWeakSet() {
@@ -48,20 +55,27 @@ function createWeakSet() {
  * Owns the popup and positioner size variables for the whole navigation menu.
  * The popup is shared by every item, so a single owner runs one size transition at a time:
  * starting a new transition cancels the pending work of the previous one.
- * New content attaching, or attached content changing, starts a transition to the popup's new
- * content size. An element that re-attaches, such as when its callback ref changes identity,
- * changes nothing, and an element detaching means only that it left the DOM. Closing is reported
- * through `onClose`, which freezes the size for the exit transition. A popup that opens again,
- * including a kept-mounted one, sizes to its content right away instead of animating from the
- * frozen size.
+ * A `value` change starts a transition to the new content's size, and closing freezes the size for
+ * the exit transition. Content changing in place resizes the popup too. An element that
+ * re-attaches, such as when its callback ref changes identity, changes nothing, and an element
+ * detaching means only that it left the DOM. A popup that opens again, including a kept-mounted
+ * one, sizes to its content right away instead of animating from the frozen size.
  */
-export function useNavigationMenuPopupSize(): UseNavigationMenuPopupSizeReturnValue {
+export function useNavigationMenuPopupSize(
+  parameters: UseNavigationMenuPopupSizeParameters,
+): UseNavigationMenuPopupSizeReturnValue {
+  const { value, transitionStatus } = parameters;
+  const open = value != null;
+  const starting = transitionStatus === 'starting';
+
   const popupElementRef = React.useRef<HTMLElement | null>(null);
   const positionerElementRef = React.useRef<HTMLElement | null>(null);
   const contentElements = useRefWithInit(createWeakSet).current;
   const resizeObserverRef = React.useRef<ResizeObserver | null>(null);
   const mutationObserverRef = React.useRef<MutationObserver | null>(null);
   const unsubscribeWindowResizeRef = React.useRef<(() => void) | null>(null);
+  // The value whose content the popup was last sized for.
+  const sizedValueRef = React.useRef<unknown>(null);
 
   const sizeFrame = useAnimationFrame();
   const mutationFrame = useAnimationFrame();
@@ -130,20 +144,26 @@ export function useNavigationMenuPopupSize(): UseNavigationMenuPopupSizeReturnVa
     setPositionerSize(positioner, measured.width, measured.height);
   }
 
-  // Runs whenever one of the elements attaches, so an open popup is sized once its popup,
-  // positioner and content are all present, whichever attaches last.
+  // Runs when the value changes and whenever one of the elements attaches, so an open popup is
+  // sized once its popup, positioner and content are all present, whichever attaches last.
   function transitionToContent() {
     const popup = popupElementRef.current;
     const positioner = positionerElementRef.current;
 
-    // A popup or positioner that unmounted stays referenced until its replacement attaches.
-    if (!popup?.isConnected || !positioner?.isConnected || !isOpen(popup)) {
+    // A popup or positioner that unmounted stays referenced until its replacement attaches. An
+    // element attaching in the same commit as a value change leaves the sizing to that change.
+    if (
+      !popup?.isConnected ||
+      !positioner?.isConnected ||
+      !open ||
+      value !== sizedValueRef.current
+    ) {
       return;
     }
 
     // An opening popup sizes to its content right away, including content that remounts while
     // it opens, such as when it moves into the viewport.
-    if (isStartingTransition(popup)) {
+    if (starting) {
       syncToContentSize(popup, positioner);
       return;
     }
@@ -163,7 +183,7 @@ export function useNavigationMenuPopupSize(): UseNavigationMenuPopupSizeReturnVa
 
     // A running transition already holds the popup at a fixed size, and an opening popup has
     // not shown a size to keep yet.
-    if (!popup || !positioner || hasFixedPopupSize(popup) || isStartingTransition(popup)) {
+    if (!popup || !positioner || hasFixedPopupSize(popup) || starting) {
       return;
     }
 
@@ -212,16 +232,17 @@ export function useNavigationMenuPopupSize(): UseNavigationMenuPopupSizeReturnVa
     });
   }
 
-  function handleContentMutation(records: MutationRecord[]) {
+  // The observer outlives renders, so it reads the latest value and transition status.
+  const handleContentMutation = useStableCallback((records: MutationRecord[]) => {
     const popup = popupElementRef.current;
     const positioner = positionerElementRef.current;
 
     // A closing popup keeps its frozen size while its content leaves.
-    if (!popup || !positioner || !isOpen(popup) || !records.some(changesContentSize)) {
+    if (!popup || !positioner || !open || !records.some(changesContentSize)) {
       return;
     }
 
-    if (isStartingTransition(popup)) {
+    if (starting) {
       syncToContentSize(popup, positioner);
       return;
     }
@@ -239,27 +260,24 @@ export function useNavigationMenuPopupSize(): UseNavigationMenuPopupSizeReturnVa
     if (!isSameSize(getCssDimensions(popup), renderedSizeRef.current)) {
       transitionToContentSize(popup, positioner, renderedSizeRef.current);
     }
-  }
+  });
 
-  // Content enters and leaves the popup's flow through its own `hidden` attribute and inline
-  // `position`, so only those attributes on the content element itself are size changes.
+  // A content element's own `hidden` toggle follows a value change, which is sized already. Changes
+  // inside content, including nested kept-mounted content toggling `hidden`, are size changes.
   function changesContentSize(record: MutationRecord) {
-    return (
-      record.type !== 'attributes' ||
-      record.attributeName === 'hidden' ||
-      contentElements.has(record.target as Element)
-    );
+    return record.type !== 'attributes' || !contentElements.has(record.target as Element);
   }
 
-  function handleWindowResize() {
+  // The window listener outlives renders, so it reads the latest value.
+  const handleWindowResize = useStableCallback(() => {
     const popup = popupElementRef.current;
     const positioner = positionerElementRef.current;
 
     // Only open content follows the window; the exit transition keeps its frozen size.
-    if (popup && positioner && isOpen(popup)) {
+    if (popup && positioner && open) {
       syncToContentSize(popup, positioner);
     }
-  }
+  });
 
   const popupRef = useStableCallback((popup: HTMLElement | null) => {
     resizeObserverRef.current?.disconnect();
@@ -310,7 +328,7 @@ export function useNavigationMenuPopupSize(): UseNavigationMenuPopupSizeReturnVa
 
   const contentRef = useStableCallback((content: HTMLElement | null) => {
     // A detach only means the element left the DOM, and re-attaching the same element changes
-    // nothing. Closing is reported through `onClose` instead.
+    // nothing.
     if (!content || contentElements.has(content)) {
       return;
     }
@@ -323,34 +341,44 @@ export function useNavigationMenuPopupSize(): UseNavigationMenuPopupSizeReturnVa
         childList: true,
         subtree: true,
         characterData: true,
-        // `keepMounted` content enters by toggling `hidden`, and content that leaves is taken out
-        // of the flow with an inline `position`.
+        // Nested `keepMounted` content switches by toggling `hidden` rather than inserting or
+        // removing nodes.
         attributes: true,
-        attributeFilter: ['hidden', 'style'],
+        attributeFilter: ['hidden'],
       });
     }
 
     transitionToContent();
-    // The new content's transition already measured this commit's other content changes, such as
-    // the previous content leaving.
-    mutationObserverRef.current?.takeRecords();
   });
 
-  return { popupRef, positionerRef, contentRef, onClose: freezeSize };
-}
+  const handleValueChange = useStableCallback(() => {
+    const previousValue = sizedValueRef.current;
+    sizedValueRef.current = value;
 
-function isOpen(popup: HTMLElement) {
-  return popup.hasAttribute(CommonPopupDataAttributes.open);
+    if (value == null) {
+      if (previousValue != null) {
+        freezeSize();
+      }
+      return;
+    }
+
+    transitionToContent();
+  });
+
+  // Measures the new content after the commit and writes the sizes before paint, whether Root or
+  // the app changed the value. It depends on `value` alone, so a transition status change never
+  // re-runs it; the handler reads the latest status.
+  useIsoLayoutEffect(() => {
+    handleValueChange();
+  }, [value, handleValueChange]);
+
+  return { popupRef, positionerRef, contentRef };
 }
 
 function isSameSize(a: Size, b: Size) {
   return (
     Math.round(a.width) === Math.round(b.width) && Math.round(a.height) === Math.round(b.height)
   );
-}
-
-function isStartingTransition(popup: HTMLElement) {
-  return popup.hasAttribute(TransitionStatusDataAttributes.startingStyle);
 }
 
 function hasFixedPopupSize(popup: HTMLElement) {
