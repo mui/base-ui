@@ -39,6 +39,8 @@ import { FOCUSABLE_POPUP_PROPS } from '../../utils/popups/popupStoreUtils';
 import { useBaseUiId } from '../../internals/useBaseUiId';
 import { MenuFilterProviderContext } from '../filter-provider/MenuFilterProviderContext';
 
+const MenuPopupInteractions = fastComponent(MenuPopupInteractionsImpl);
+
 /**
  * @internal
  */
@@ -703,7 +705,7 @@ export namespace MenuRoot {
   export type Orientation = MenuRootOrientation;
 }
 
-function MenuPopupInteractions({
+function MenuPopupInteractionsImpl({
   navigation,
   trigger,
   triggerProps,

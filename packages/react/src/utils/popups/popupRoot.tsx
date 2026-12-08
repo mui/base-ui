@@ -135,7 +135,7 @@ export function usePopupRootWithPopupId<Store extends PopupRootStore>(
     (initialPopupId) =>
       createStore(
         {
-          open: defaultOpen,
+          open: defaultOpen && openProp !== false,
           openProp,
           mounted: !disabled && !animateInitialOpen && (openProp ?? defaultOpen),
           activeTriggerId: defaultTriggerId,
@@ -180,7 +180,7 @@ export function useSingleAnchorPopupRoot<Store extends PopupRootStore>(
     (initialPopupId) =>
       createStore(
         {
-          open: defaultOpen,
+          open: defaultOpen && openProp !== false,
           openProp,
           mounted: openProp ?? defaultOpen,
           activeTriggerId: null,
@@ -240,11 +240,8 @@ function usePopupRootTransitions<Store extends PopupRootStore>(
 ) {
   const openProp = props.open;
 
-  // In controlled mode, `state.open` holds the last open-change request instead of the open state,
-  // and a change through the prop doesn't reset it. Reconcile the two in the commit that receives
-  // the prop, so `true` on unmount means a request made since the prop last closed the popup. Parts
-  // read `open` through the store, where the prop is synced in a layout effect, so none of them
-  // sees the new open state before this runs.
+  // An external close can commit in the same batch as an imperative unmount. The
+  // transition child also reconciles the prop before it clears trigger ownership.
   useIsoLayoutEffect(() => {
     store.applyOpenProp(openProp);
   }, [openProp, store]);
@@ -258,7 +255,11 @@ function usePopupRootTransitions<Store extends PopupRootStore>(
     [store],
   );
 
-  return (open || mounted) && <PopupTransitions store={store} open={open} popupRef={popupRef} />;
+  return (
+    (open || mounted) && (
+      <PopupTransitions store={store} open={open} openProp={openProp} popupRef={popupRef} />
+    )
+  );
 }
 
 /**
@@ -513,12 +514,14 @@ export function useImplicitActiveTrigger<State extends PopupStoreState<unknown>>
  */
 function PopupTransitions<State extends PopupStoreState<unknown>>(props: {
   store: ReactStore<State, PopupStoreContext<never>, typeof popupStoreSelectors> & {
+    applyOpenProp(openProp: boolean | undefined): void;
     resetOnUnmount(): void;
   };
   open: boolean;
+  openProp: boolean | undefined;
   popupRef?: React.RefObject<HTMLElement | null> | undefined;
 }) {
-  const { store, open, popupRef = store.context.popupRef } = props;
+  const { store, open, openProp, popupRef = store.context.popupRef } = props;
 
   const { mounted, transitionStatus, forceUnmount } = useUnmountAfterClose({
     open,
@@ -532,6 +535,7 @@ function PopupTransitions<State extends PopupStoreState<unknown>>(props: {
     // mounts this opens after the Root's first render, so it plays its enter transition.
     animateInitialOpen: !store.state.mounted,
     onUnmount() {
+      store.applyOpenProp(openProp);
       store.resetOnUnmount();
       store.context.onOpenChangeComplete?.(false);
     },
