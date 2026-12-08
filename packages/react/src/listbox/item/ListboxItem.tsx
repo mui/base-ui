@@ -114,7 +114,10 @@ export const ListboxItem = React.memo(
         }
         checkedValueRef.current = itemValue;
         if (!store.state.items && listItem.index !== -1) {
-          store.rendered.reportDuplicateOf(listItem.index);
+          store.rendered.reportDuplicateOf(
+            listItem.index,
+            (otherIndex) => store.context.elementsRef.current[otherIndex]?.isConnected === true,
+          );
         }
       }, [itemValue, listItem.index, store]);
     }

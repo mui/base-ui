@@ -1,4 +1,5 @@
 import { expect, vi, describe, it } from 'vitest';
+import * as React from 'react';
 import * as ReactDOM from 'react-dom';
 import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils';
 import { ListboxPreview as Listbox } from '@base-ui/react/listbox';
@@ -139,6 +140,37 @@ describe('<Listbox.Item />', () => {
       const duplicateErrors = getDuplicateErrors();
       consoleErrorSpy.mockRestore();
       expect(duplicateErrors).toHaveLength(expected);
+    });
+
+    it('does not log an error when an item takes the value of an item removed with it, without the list rendering', async () => {
+      const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      let setRows: (rows: string[]) => void = () => {};
+      function Rows() {
+        const [rows, setRowsState] = React.useState(['a', 'b']);
+        setRows = setRowsState;
+        return rows.map((row, index) => (
+          // eslint-disable-next-line react/no-array-index-key
+          <Listbox.Item key={index} value={row}>
+            {row}
+          </Listbox.Item>
+        ));
+      }
+      await render(
+        <Listbox.Root>
+          <Listbox.List>
+            <Rows />
+          </Listbox.List>
+        </Listbox.Root>,
+      );
+
+      await act(async () => setRows(['b']));
+
+      const duplicateErrors = consoleErrorSpy.mock.calls.filter((call) =>
+        String(call[0]).includes('have the value'),
+      );
+      consoleErrorSpy.mockRestore();
+      expect(screen.getAllByRole('option')).toHaveLength(1);
+      expect(duplicateErrors).toHaveLength(0);
     });
   });
 

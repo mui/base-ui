@@ -52,15 +52,18 @@ export class RenderedItems {
 
   /**
    * Logs an error in development when another item has the value of the item at a position. Used
-   * after an item's value changed, once every item that changed with it is recorded.
+   * after an item's value changed, once every item that changed with it is recorded. An item
+   * removed in the same commit stays recorded until the list registers its items again, so
+   * `isRendered` tells whether the item at a position is still in the list.
    */
-  reportDuplicateOf(index: number) {
+  reportDuplicateOf(index: number, isRendered: (index: number) => boolean) {
     if (process.env.NODE_ENV !== 'production') {
       const item = this.items[index];
       if (
         item !== undefined &&
         this.findIndex(
-          (value, otherIndex) => otherIndex !== index && Object.is(value, item.value),
+          (value, otherIndex) =>
+            otherIndex !== index && Object.is(value, item.value) && isRendered(otherIndex),
         ) !== -1
       ) {
         reportDuplicateValue(item.value);
