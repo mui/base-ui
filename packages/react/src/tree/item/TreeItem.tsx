@@ -6,7 +6,7 @@ import { useRenderElement } from '../../internals/useRenderElement';
 import type { TreeItemId } from '../store/types';
 
 import { useTreeRootContext } from '../root/TreeRootContext';
-import { TreeItemCheckedContext, TreeItemContext } from './TreeItemContext';
+import { TreeItemCheckboxCountContext, TreeItemContext } from './TreeItemContext';
 import { useTreeItem } from '../utils/useTreeItem';
 import type { TreeItemBaseState } from '../utils/useTreeItem';
 import { itemMapping } from '../utils/stateAttributesMapping';
@@ -24,10 +24,11 @@ export const TreeItem = fastComponentRef(function TreeItem(
   const { className, render, style, itemId, ...elementProps } = componentProps;
 
   const store = useTreeRootContext();
-  const sharedItemResponse = useTreeItem({ store, itemId });
-  const { selected, selectionSupported } = sharedItemResponse;
-  // Counts the `Tree.Checkbox` parts that show the item checked from its descendants.
-  const [checkedUnselectedCount, setCheckedUnselectedCount] = React.useState(0);
+  // The `Tree.Checkbox` parts the row renders. They mount after the row, so its first render,
+  // and the server's, can't know of them yet.
+  const [checkboxCount, setCheckboxCount] = React.useState(0);
+  const sharedItemResponse = useTreeItem({ store, itemId, rendersCheckbox: checkboxCount > 0 });
+  const { selected } = sharedItemResponse;
 
   const state: TreeItem.State = { ...sharedItemResponse.state, selected };
 
@@ -35,24 +36,15 @@ export const TreeItem = fastComponentRef(function TreeItem(
     state,
     enabled: !sharedItemResponse.hidden,
     ref: [forwardedRef, sharedItemResponse.ref],
-    props: [
-      sharedItemResponse.props,
-      // Per WAI-ARIA, when selection is supported, all focusable rows must have
-      // aria-selected set to true or false — a disabled row included, and a
-      // *selected* disabled row above all. Only a row that cannot be selected at all
-      // (`isItemSelectionDisabled`) omits it.
-      // A checked item is announced as selected, as a press on it would deselect it.
-      selectionSupported ? { 'aria-selected': selected || checkedUnselectedCount > 0 } : undefined,
-      elementProps,
-    ],
+    props: [sharedItemResponse.props, elementProps],
     stateAttributesMapping: itemMapping,
   });
 
   return (
     <TreeItemContext.Provider value={itemId}>
-      <TreeItemCheckedContext.Provider value={setCheckedUnselectedCount}>
+      <TreeItemCheckboxCountContext.Provider value={setCheckboxCount}>
         {element}
-      </TreeItemCheckedContext.Provider>
+      </TreeItemCheckboxCountContext.Provider>
     </TreeItemContext.Provider>
   );
 });

@@ -682,8 +682,8 @@ type TreeActionProviderState = {};
 
 Shows whether its item is checked. Checking an item selects it, and an item that
 renders a checkbox toggles on every press, like a checkbox.
-Screen readers announce the item's selection instead, so the checkbox is hidden
-from them and never takes focus.
+Screen readers announce the checked state on the item instead, so the checkbox is
+hidden from them and never takes focus.
 Renders a `<span>` element.
 
 **Checkbox Props:**

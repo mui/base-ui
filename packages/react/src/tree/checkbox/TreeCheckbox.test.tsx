@@ -23,7 +23,7 @@ const FLAT_ITEMS: Tree.DefaultItem[] = [
   { id: '4', label: 'Four' },
 ];
 
-describeTree('<Tree.Checkbox />', ({ renderElement, parts }) => {
+describeTree('<Tree.Checkbox />', ({ renderElement, parts, controls }) => {
   /** Renders each item with a checkbox, unless `checkbox` leaves it out. */
   function CheckboxTree(
     props: Omit<Tree.Root.Props<Tree.DefaultItem, boolean | 'opt-in'>, 'children'> & {
@@ -72,14 +72,69 @@ describeTree('<Tree.Checkbox />', ({ renderElement, parts }) => {
     expect(screen.getByTestId('checkbox-music')).toHaveAttribute('data-unchecked');
   });
 
-  it('reports the selection on its item with aria-selected, and a partial one only visually', async () => {
-    await renderElement(<CheckboxTree multiple defaultSelectedItems={['resume']} />);
+  it.skipIf(controls)(
+    'announces the checked state on its item, and only a checked item as selected',
+    async () => {
+      await renderElement(<CheckboxTree multiple defaultSelectedItems={['resume']} />);
+      expect(screen.getByTestId('checkbox-documents')).toHaveAttribute('data-indeterminate');
 
-    expect(screen.getByTestId('resume')).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByTestId('documents')).toHaveAttribute('aria-selected', 'false');
-    expect(screen.getByTestId('checkbox-documents')).toHaveAttribute('data-indeterminate');
-    expect(screen.getByTestId('documents')).not.toHaveAttribute('aria-checked');
-    expect(screen.getByTestId('resume')).not.toHaveAttribute('aria-checked');
+      expect(screen.getByTestId('documents')).toHaveAttribute('aria-checked', 'mixed');
+      expect(screen.getByTestId('documents')).not.toHaveAttribute('aria-selected');
+      expect(screen.getByTestId('resume')).toHaveAttribute('aria-checked', 'true');
+      expect(screen.getByTestId('resume')).toHaveAttribute('aria-selected', 'true');
+      expect(screen.getByTestId('music')).toHaveAttribute('aria-checked', 'false');
+      expect(screen.getByTestId('music')).not.toHaveAttribute('aria-selected');
+    },
+  );
+
+  it.skipIf(!controls)(
+    'announces the checked state of a row as its selection, and a partial one only visually',
+    async () => {
+      await renderElement(<CheckboxTree multiple defaultSelectedItems={['resume']} />);
+      expect(screen.getByTestId('checkbox-documents')).toHaveAttribute('data-indeterminate');
+
+      expect(screen.getByTestId('documents')).toHaveAttribute('aria-selected', 'false');
+      expect(screen.getByTestId('documents')).not.toHaveAttribute('aria-checked');
+      expect(screen.getByTestId('resume')).toHaveAttribute('aria-selected', 'true');
+      expect(screen.getByTestId('resume')).not.toHaveAttribute('aria-checked');
+    },
+  );
+
+  it.skipIf(controls)(
+    'announces a parent as mixed while only some of its children are checked',
+    async () => {
+      const { user } = await renderElement(<CheckboxTree multiple />);
+      const documents = screen.getByTestId('documents');
+      expect(documents).toHaveAttribute('aria-checked', 'false');
+
+      await user.click(screen.getByText('Resume'));
+      expect(documents).toHaveAttribute('aria-checked', 'mixed');
+      expect(documents).not.toHaveAttribute('aria-selected');
+
+      await user.click(screen.getByText('Cover Letter'));
+      expect(documents).toHaveAttribute('aria-checked', 'true');
+      expect(documents).toHaveAttribute('aria-selected', 'true');
+
+      await user.click(screen.getByText('Cover Letter'));
+      expect(documents).toHaveAttribute('aria-checked', 'mixed');
+      expect(documents).not.toHaveAttribute('aria-selected');
+
+      await user.click(screen.getByText('Resume'));
+      expect(documents).toHaveAttribute('aria-checked', 'false');
+    },
+  );
+
+  it('announces the selection of an item that renders no checkbox', async () => {
+    const { user } = await renderElement(
+      <CheckboxTree multiple checkbox={(item) => item.id !== 'music'} />,
+    );
+    const music = screen.getByTestId('music');
+    expect(music).toHaveAttribute('aria-selected', 'false');
+
+    await user.click(screen.getByText('Music'));
+
+    expect(music).toHaveAttribute('aria-selected', 'true');
+    expect(music).not.toHaveAttribute('aria-checked');
   });
 
   it('announces an item its descendants check as selected, and unchecks it on a press', async () => {
@@ -97,7 +152,7 @@ describeTree('<Tree.Checkbox />', ({ renderElement, parts }) => {
     await user.click(screen.getByText('Documents'));
 
     expect(onSelectedItemsChange.mock.lastCall?.[0]).toEqual([]);
-    expect(screen.getByTestId('documents')).toHaveAttribute('aria-selected', 'false');
+    expect(screen.getByTestId('documents')).not.toHaveAttribute('aria-selected', 'true');
   });
 
   it('keeps announcing a checked item as selected while one of its checkboxes remains', async () => {
@@ -128,6 +183,23 @@ describeTree('<Tree.Checkbox />', ({ renderElement, parts }) => {
 
     expect(screen.getByTestId('documents')).toHaveAttribute('aria-selected', 'true');
   });
+
+  it.skipIf(controls)(
+    'announces the selection of its item instead once its row renders no checkbox',
+    async () => {
+      const { setProps } = await renderElement(
+        <CheckboxTree multiple defaultSelectedItems={['resume', 'cover-letter']} />,
+      );
+      const documents = screen.getByTestId('documents');
+      expect(documents).toHaveAttribute('aria-checked', 'true');
+
+      await setProps({ checkbox: (item: Tree.DefaultItem) => item.id !== 'documents' });
+
+      expect(documents).not.toHaveAttribute('aria-checked');
+      // Its descendants checked it, but the selection doesn't hold it.
+      expect(documents).toHaveAttribute('aria-selected', 'false');
+    },
+  );
 
   it('is hidden from assistive technology and never takes focus', async () => {
     const { user } = await renderElement(<CheckboxTree multiple />);

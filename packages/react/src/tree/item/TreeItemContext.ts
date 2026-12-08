@@ -1,5 +1,6 @@
 'use client';
 import * as React from 'react';
+import { NOOP } from '@base-ui/utils/empty';
 import type { TreeItemId } from '../store/types';
 
 /** The item of the row a part renders in. */
@@ -18,10 +19,8 @@ export function useTreeItemContext(): TreeItemId {
 }
 
 /**
- * Lets a `Tree.Checkbox` report that it shows its item as checked while the selection
- * doesn't hold it, as a parent whose descendants are all selected, so the item announces it.
- * Counts the checkboxes that report it, as an item can render several.
+ * Lets a `Tree.Checkbox` tell the row it renders in that it does, so the row announces the
+ * checked state the checkbox shows. Counts the checkboxes, as a row can render several.
  */
-export const TreeItemCheckedContext = React.createContext<
-  React.Dispatch<React.SetStateAction<number>> | undefined
->(undefined);
+export const TreeItemCheckboxCountContext =
+  React.createContext<React.Dispatch<React.SetStateAction<number>>>(NOOP);

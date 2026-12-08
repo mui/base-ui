@@ -117,8 +117,8 @@ describe.skipIf(isJSDOM)('Tree axe checks', () => {
       </Tree.Root>,
     );
     expect(screen.getByRole('treeitem', { name: 'Documents' })).toHaveAttribute(
-      'aria-selected',
-      'false',
+      'aria-checked',
+      'mixed',
     );
     expect(screen.getByTestId('checkbox-documents')).toHaveAttribute('data-indeterminate');
 

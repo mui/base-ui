@@ -292,7 +292,9 @@ import { DemoTreeOptInSelection } from './demos/opt-in-selection';
 
 Render `<Tree.Checkbox>` inside `<Tree.Item>` to select items like checkboxes, and `<Tree.CheckboxIndicator>` inside it to show the check mark. Set `multiple` on `<Tree.Root>` to allow more than one item to be selected. In single selection, checking an item unchecks the others, so leave the checkbox out there.
 
-Checking an item selects it. A press on the item or on its checkbox toggles it, and screen readers announce a checked item as selected. The checkbox only shows that state: screen readers skip it, and it never takes focus. An unselected parent with checked descendants gets `data-indeterminate` on its checkbox and indicator. With [`parents` propagation](#selection-propagation), it shows as checked instead once all of its selectable descendants are.
+Checking an item selects it. A press on the item or on its checkbox toggles it. The checkbox only shows that state: screen readers skip it, and it never takes focus. An unselected parent with checked descendants gets `data-indeterminate` on its checkbox and indicator. With [`parents` propagation](#selection-propagation), it shows as checked instead once all of its selectable descendants are.
+
+Screen readers announce each item as checked, unchecked or partially checked, matching its checkbox. VoiceOver only announces a checked item, as selected. With [`<Tree.ActionProvider>`](#controls-inside-items), they announce a checked item as selected instead.
 
 import { DemoTreeCheckboxSelection } from './demos/checkbox-selection';
 
