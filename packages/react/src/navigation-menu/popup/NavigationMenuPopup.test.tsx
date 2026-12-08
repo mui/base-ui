@@ -118,11 +118,13 @@ describe('<NavigationMenu.Popup />', () => {
       await user.hover(screen.getByRole('button', { name: 'Wide' }));
 
       const popup = await screen.findByTestId('popup');
+      const positioner = screen.getByTestId('positioner');
 
       await waitFor(() => {
         expect(popup.style.getPropertyValue('--popup-width')).toBe('auto');
       });
       expect(popup.offsetWidth).toBe(700);
+      expect(positioner.style.getPropertyValue('--positioner-width')).toBe('700px');
 
       const getPopupWidthWrites = spyOnPopupWidthWrites(popup);
 
@@ -136,6 +138,7 @@ describe('<NavigationMenu.Popup />', () => {
       });
 
       expect(getPopupWidthWrites()[0]).toBe('700px');
+      expect(positioner.style.getPropertyValue('--positioner-width')).toBe('300px');
     });
 
     it('transitions from the previous panel size when the controlled value switches', async () => {
@@ -297,24 +300,6 @@ describe('<NavigationMenu.Popup />', () => {
 
       await waitFor(() => {
         expect(positioner.style.getPropertyValue('--positioner-height')).toBe('250px');
-      });
-    });
-
-    it('sizes the positioner when hover opens and switches items', async () => {
-      const { user: rendererUser } = await render(<TestSizedNavigationMenu />);
-      const user = rendererUser.setup({ pointerEventsCheck: 0 });
-
-      await user.hover(screen.getByRole('button', { name: 'Narrow' }));
-
-      const positioner = await screen.findByTestId('positioner');
-      await waitFor(() => {
-        expect(positioner.style.getPropertyValue('--positioner-width')).toBe('300px');
-      });
-
-      await user.hover(screen.getByRole('button', { name: 'Wide' }));
-
-      await waitFor(() => {
-        expect(positioner.style.getPropertyValue('--positioner-width')).toBe('700px');
       });
     });
 

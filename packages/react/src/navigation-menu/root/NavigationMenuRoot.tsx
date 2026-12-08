@@ -206,8 +206,9 @@ export const NavigationMenuRoot = React.forwardRef(function NavigationMenuRoot<V
   );
 
   // Controlled value changes made by the app outside `setValue` have no event to start the size
-  // transition from. A change requested through `setValue` also runs this effect inside its
-  // `flushSync`, and is then transitioned again from the size measured before the change.
+  // transition from. A switch requested through `setValue` also runs this effect inside its
+  // `flushSync`; `transitionToReplacedContent` skips it there because `transitionToValue`
+  // transitions that content itself.
   useIsoLayoutEffect(() => {
     if (valueParam === undefined) {
       return;

@@ -82,6 +82,9 @@ export function useNavigationMenuPopupSize(
   // before a transition could measure it (controlled changes made by the app).
   const renderedSizeRef = React.useRef<Size>(EMPTY_SIZE);
   const autoSizeResetRef = React.useRef<AbortController | null>(null);
+  // Set while `transitionToValue` commits the new value. A controlled app applies that value in
+  // the same commit, and its value-sync effect must not start a second transition.
+  const committingValueRef = React.useRef(false);
 
   const cancelPendingWork = useStableCallback(() => {
     sizeFrame.cancel();
@@ -151,14 +154,20 @@ export function useNavigationMenuPopupSize(
     // The previous content is still rendered, so the popup measures the size to animate from,
     // including an in-flight transition's size.
     const from = popupElement ? getCssDimensions(popupElement) : EMPTY_SIZE;
-    commitValue();
+    committingValueRef.current = true;
+    try {
+      commitValue();
+    } finally {
+      committingValueRef.current = false;
+    }
     // `transitionFrom` is a stable callback, so it reads the elements of the render that
     // `commitValue` committed, including a popup that mounted with it.
     transitionFrom(from);
   });
 
   const transitionToReplacedContent = useStableCallback(() => {
-    if (!popupElement) {
+    // `transitionToValue` transitions the content it commits once the commit returns.
+    if (!popupElement || committingValueRef.current) {
       return;
     }
 

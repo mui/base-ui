@@ -87,14 +87,14 @@ export const NavigationMenuContent = React.forwardRef(function NavigationMenuCon
     activationDirection,
   };
 
-  const [contentElement, setContentElement] = React.useState<HTMLDivElement | null>(null);
+  const mutationObserverRef = React.useRef<MutationObserver | null>(null);
 
   const handleContentMutation = useStableCallback((records: readonly MutationRecord[]) => {
     // Activating `keepMounted` content toggles its own `hidden` attribute in the same commit
     // as the value change, which already started the size transition. Restarting it here
     // would animate the switch twice.
     const changedInPlace = records.some(
-      (record) => record.target !== contentElement || record.attributeName !== 'hidden',
+      (record) => record.target !== ref.current || record.attributeName !== 'hidden',
     );
 
     // Inactive `keepMounted` content stays in the viewport but doesn't size the popup.
@@ -103,14 +103,17 @@ export const NavigationMenuContent = React.forwardRef(function NavigationMenuCon
     }
   });
 
-  React.useEffect(() => {
-    if (!contentElement || typeof MutationObserver !== 'function') {
-      return undefined;
+  const observeContentMutations = useStableCallback((node: HTMLDivElement | null) => {
+    mutationObserverRef.current?.disconnect();
+    mutationObserverRef.current = null;
+
+    if (!node || typeof MutationObserver !== 'function') {
+      return;
     }
 
     const mutationObserver = new MutationObserver(handleContentMutation);
 
-    mutationObserver.observe(contentElement, {
+    mutationObserver.observe(node, {
       childList: true,
       subtree: true,
       characterData: true,
@@ -120,10 +123,8 @@ export const NavigationMenuContent = React.forwardRef(function NavigationMenuCon
       attributeFilter: ['hidden'],
     });
 
-    return () => {
-      mutationObserver.disconnect();
-    };
-  }, [contentElement, handleContentMutation]);
+    mutationObserverRef.current = mutationObserver;
+  });
 
   const commonProps: HTMLProps<HTMLDivElement> = {
     onFocus(event) {
@@ -182,7 +183,7 @@ export const NavigationMenuContent = React.forwardRef(function NavigationMenuCon
         className={className}
         style={style}
         state={state}
-        refs={[forwardedRef, ref, setContentElement]}
+        refs={[forwardedRef, ref, observeContentMutations]}
         props={[defaultProps, hidden ? { hidden: true } : EMPTY_OBJECT, elementProps]}
         stateAttributesMapping={stateAttributesMapping}
       />
