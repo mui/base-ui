@@ -30,6 +30,13 @@ vi.mock('../../internals/useAnchorPositioning', async () => {
   };
 });
 
+function lastCallFor(positioner: HTMLElement) {
+  const calls = useAnchorPositioningSpy.mock.calls.filter(
+    ([params]) => params.interactionStore.select('positionerElement') === positioner,
+  );
+  return calls[calls.length - 1]?.[0];
+}
+
 const Trigger = React.forwardRef(function Trigger(
   props: Menu.Trigger.Props,
   ref: React.ForwardedRef<any>,
@@ -109,13 +116,6 @@ describe('<Menu.Positioner />', () => {
       );
     }
 
-    function lastCallFor(positioner: HTMLElement) {
-      const calls = useAnchorPositioningSpy.mock.calls.filter(
-        ([params]) => params.interactionStore.select('positionerElement') === positioner,
-      );
-      return calls[calls.length - 1]?.[0];
-    }
-
     it('uses the dropdown default for a context menu', async () => {
       await render(
         <ContextMenu.Root>
@@ -185,24 +185,104 @@ describe('<Menu.Positioner />', () => {
     expect(useAnchorPositioningSpy.mock.lastCall?.[0].lazyFlip).toBe(false);
   });
 
-  it('respects positionMethod for a menu inside ContextMenu.Trigger', async () => {
-    await render(
-      <ContextMenu.Root>
-        <ContextMenu.Trigger>
-          <Menu.Root open>
-            <Menu.Trigger>Actions</Menu.Trigger>
-            <Menu.Portal>
-              <Menu.Positioner positionMethod="absolute">
-                <Menu.Popup />
-              </Menu.Positioner>
-            </Menu.Portal>
-          </Menu.Root>
-        </ContextMenu.Trigger>
-      </ContextMenu.Root>,
-    );
+  it.each([
+    {
+      name: "a context menu's submenu",
+      expected: 'fixed',
+      tree: (
+        <ContextMenu.Root open>
+          <ContextMenu.Portal>
+            <ContextMenu.Positioner>
+              <ContextMenu.Popup>
+                <ContextMenu.SubmenuRoot open>
+                  <ContextMenu.SubmenuTrigger>More</ContextMenu.SubmenuTrigger>
+                  <ContextMenu.Portal>
+                    <ContextMenu.Positioner data-testid="positioner" positionMethod="absolute">
+                      <ContextMenu.Popup />
+                    </ContextMenu.Positioner>
+                  </ContextMenu.Portal>
+                </ContextMenu.SubmenuRoot>
+              </ContextMenu.Popup>
+            </ContextMenu.Positioner>
+          </ContextMenu.Portal>
+        </ContextMenu.Root>
+      ),
+    },
+    {
+      name: 'a menu inside ContextMenu.Trigger',
+      expected: 'absolute',
+      tree: (
+        <ContextMenu.Root>
+          <ContextMenu.Trigger>
+            <Menu.Root open>
+              <Menu.Trigger>Actions</Menu.Trigger>
+              <Menu.Portal>
+                <Menu.Positioner data-testid="positioner" positionMethod="absolute">
+                  <Menu.Popup />
+                </Menu.Positioner>
+              </Menu.Portal>
+            </Menu.Root>
+          </ContextMenu.Trigger>
+        </ContextMenu.Root>
+      ),
+    },
+    {
+      name: 'a submenu of a menu inside ContextMenu.Trigger',
+      expected: 'absolute',
+      tree: (
+        <ContextMenu.Root>
+          <ContextMenu.Trigger>
+            <Menu.Root open>
+              <Menu.Trigger>Actions</Menu.Trigger>
+              <Menu.Portal>
+                <Menu.Positioner>
+                  <Menu.Popup>
+                    <Menu.SubmenuRoot open>
+                      <Menu.SubmenuTrigger>More</Menu.SubmenuTrigger>
+                      <Menu.Portal>
+                        <Menu.Positioner data-testid="positioner" positionMethod="absolute">
+                          <Menu.Popup />
+                        </Menu.Positioner>
+                      </Menu.Portal>
+                    </Menu.SubmenuRoot>
+                  </Menu.Popup>
+                </Menu.Positioner>
+              </Menu.Portal>
+            </Menu.Root>
+          </ContextMenu.Trigger>
+        </ContextMenu.Root>
+      ),
+    },
+    {
+      name: 'a menu inside ContextMenu.Popup',
+      expected: 'absolute',
+      tree: (
+        <ContextMenu.Root open>
+          <ContextMenu.Portal>
+            <ContextMenu.Positioner>
+              <ContextMenu.Popup>
+                <Menu.Root open>
+                  <Menu.Trigger>Actions</Menu.Trigger>
+                  <Menu.Portal>
+                    <Menu.Positioner data-testid="positioner" positionMethod="absolute">
+                      <Menu.Popup />
+                    </Menu.Positioner>
+                  </Menu.Portal>
+                </Menu.Root>
+              </ContextMenu.Popup>
+            </ContextMenu.Positioner>
+          </ContextMenu.Portal>
+        </ContextMenu.Root>
+      ),
+    },
+  ])(
+    'uses $expected positioning with positionMethod="absolute" for $name',
+    async ({ tree, expected }) => {
+      await render(tree);
 
-    expect(useAnchorPositioningSpy.mock.lastCall?.[0].positionMethod).toBe('absolute');
-  });
+      expect(lastCallFor(screen.getByTestId('positioner'))?.positionMethod).toBe(expected);
+    },
+  );
 
   describeConformance(<Menu.Positioner />, () => ({
     render: (node) => {

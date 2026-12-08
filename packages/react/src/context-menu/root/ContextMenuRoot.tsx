@@ -1,9 +1,9 @@
 'use client';
 import * as React from 'react';
 import { useId } from '@base-ui/utils/useId';
-import { ContextMenuRootContext } from './ContextMenuRootContext';
+import { ContextMenuRootContext, ContextMenuStoreContext } from './ContextMenuRootContext';
 import { Menu } from '../../menu';
-import { MenuRootContext } from '../../menu/root/MenuRootContext';
+import { MenuRootContext, useMenuRootContext } from '../../menu/root/MenuRootContext';
 import type { BaseUIChangeEventDetails } from '../../types';
 import type { MenuRoot } from '../../menu/root/MenuRoot';
 
@@ -14,6 +14,8 @@ import type { MenuRoot } from '../../menu/root/MenuRoot';
  * Documentation: [Base UI Context Menu](https://base-ui.com/react/components/context-menu)
  */
 export function ContextMenuRoot(props: ContextMenuRoot.Props) {
+  const { children, ...menuRootProps } = props;
+
   const [anchor, setAnchor] = React.useState<ContextMenuRootContext['anchor']>({
     getBoundingClientRect() {
       return DOMRect.fromRect({ width: 0, height: 0, x: 0, y: 0 });
@@ -46,9 +48,20 @@ export function ContextMenuRoot(props: ContextMenuRoot.Props) {
   return (
     <ContextMenuRootContext.Provider value={contextValue}>
       <MenuRootContext.Provider value={undefined}>
-        <Menu.Root {...props} />
+        <Menu.Root {...menuRootProps}>
+          <ContextMenuStoreProvider>{children}</ContextMenuStoreProvider>
+        </Menu.Root>
       </MenuRootContext.Provider>
     </ContextMenuRootContext.Provider>
+  );
+}
+
+function ContextMenuStoreProvider(props: { children?: React.ReactNode }) {
+  const { store } = useMenuRootContext();
+  return (
+    <ContextMenuStoreContext.Provider value={store}>
+      {props.children}
+    </ContextMenuStoreContext.Provider>
   );
 }
 

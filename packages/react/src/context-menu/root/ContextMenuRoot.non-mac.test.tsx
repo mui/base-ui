@@ -1,6 +1,7 @@
 import { vi, expect, describe, beforeEach, it } from 'vitest';
 import {
   fireEvent,
+  flushMicrotasks,
   ignoreActWarnings,
   reactMajor,
   screen,
@@ -71,6 +72,51 @@ describe('<ContextMenu.Root /> (non-Mac)', () => {
       });
 
       expect(onOpenChange.mock.calls.length).toBe(1);
+    });
+
+    it('ignores a right-button mouseup on a submenu item on non-Mac platforms', async () => {
+      if (reactMajor <= 18) {
+        ignoreActWarnings();
+      }
+
+      await render(
+        <ContextMenu.Root>
+          <ContextMenu.Trigger data-testid="context-trigger">Surface</ContextMenu.Trigger>
+          <ContextMenu.Portal>
+            <ContextMenu.Positioner>
+              <ContextMenu.Popup data-testid="context-popup">
+                <ContextMenu.SubmenuRoot defaultOpen>
+                  <ContextMenu.SubmenuTrigger>More</ContextMenu.SubmenuTrigger>
+                  <ContextMenu.Portal>
+                    <ContextMenu.Positioner>
+                      <ContextMenu.Popup>
+                        <ContextMenu.Item data-testid="submenu-item">Action</ContextMenu.Item>
+                      </ContextMenu.Popup>
+                    </ContextMenu.Positioner>
+                  </ContextMenu.Portal>
+                </ContextMenu.SubmenuRoot>
+              </ContextMenu.Popup>
+            </ContextMenu.Positioner>
+          </ContextMenu.Portal>
+        </ContextMenu.Root>,
+      );
+
+      fireEvent.contextMenu(screen.getByTestId('context-trigger'), {
+        clientX: 10,
+        clientY: 10,
+        button: 2,
+      });
+
+      await flushMicrotasks();
+
+      fireEvent.mouseUp(screen.getByTestId('submenu-item'), {
+        button: 2,
+        clientX: 40,
+        clientY: 40,
+      });
+      await flushMicrotasks();
+
+      expect(screen.queryByTestId('context-popup')).not.toBe(null);
     });
   });
 });

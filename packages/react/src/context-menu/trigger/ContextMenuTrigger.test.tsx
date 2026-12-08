@@ -62,27 +62,7 @@ describe('<ContextMenu.Trigger />', () => {
   ])(
     'opens the corresponding menu on $name when composed with Menu.Trigger',
     async ({ item, contextClick }) => {
-      const { user } = await render(
-        <ContextMenu.Root>
-          <Menu.Root>
-            <ContextMenu.Trigger render={<Menu.Trigger />}>Actions</ContextMenu.Trigger>
-            <Menu.Portal>
-              <Menu.Positioner>
-                <Menu.Popup>
-                  <Menu.Item>Menu action</Menu.Item>
-                </Menu.Popup>
-              </Menu.Positioner>
-            </Menu.Portal>
-          </Menu.Root>
-          <ContextMenu.Portal>
-            <ContextMenu.Positioner>
-              <ContextMenu.Popup>
-                <ContextMenu.Item>Context action</ContextMenu.Item>
-              </ContextMenu.Popup>
-            </ContextMenu.Positioner>
-          </ContextMenu.Portal>
-        </ContextMenu.Root>,
-      );
+      const { user } = await render(<ComposedTriggerMenus />);
 
       const trigger = screen.getByRole('button', { name: 'Actions' });
       expect(screen.queryByRole('menu')).toBeNull();
@@ -95,6 +75,63 @@ describe('<ContextMenu.Trigger />', () => {
 
       expect(await screen.findByRole('menuitem', { name: item })).toBeVisible();
       expect(screen.getAllByRole('menu')).toHaveLength(1);
+    },
+  );
+
+  it("reflects the context menu's open state when composed with Menu.Trigger", async () => {
+    await render(<ComposedTriggerMenus />);
+
+    const trigger = screen.getByRole('button', { name: 'Actions' });
+    expect(trigger).not.toHaveAttribute('data-popup-open');
+
+    fireEvent.contextMenu(trigger, { button: 2 });
+
+    expect(await screen.findByRole('menuitem', { name: 'Context action' })).toBeVisible();
+    expect(trigger).toHaveAttribute('data-popup-open', '');
+  });
+
+  it.each([
+    { name: 'ContextMenu.Root is disabled', contextMenuDisabled: true, menuDisabled: false },
+    { name: 'only Menu.Root is disabled', contextMenuDisabled: false, menuDisabled: true },
+  ])(
+    'follows the context menu disabled state when composed with Menu.Trigger and $name',
+    async ({ contextMenuDisabled, menuDisabled }) => {
+      await render(
+        <ComposedTriggerMenus
+          contextMenuDisabled={contextMenuDisabled}
+          menuDisabled={menuDisabled}
+        />,
+      );
+
+      fireEvent.contextMenu(screen.getByRole('button', { name: 'Actions' }), { button: 2 });
+      await flushMicrotasks();
+
+      expect(screen.queryAllByRole('menuitem', { name: 'Context action' })).toHaveLength(
+        contextMenuDisabled ? 0 : 1,
+      );
+    },
+  );
+
+  it.each([
+    { name: 'an item', testId: 'menu-item' },
+    { name: 'the backdrop', testId: 'menu-backdrop' },
+  ])(
+    'does not open on right click on $name of a menu rendered inside the trigger',
+    async ({ testId }) => {
+      await render(<TriggerWithNestedMenu />);
+
+      expect(screen.getByTestId('menu-item')).toBeVisible();
+
+      expect(fireEvent.contextMenu(screen.getByTestId(testId), { button: 2 })).toBe(true);
+      await flushMicrotasks();
+
+      expect(screen.queryByRole('menuitem', { name: 'Context action' })).toBe(null);
+
+      fireEvent.contextMenu(screen.getByTestId('trigger'), { button: 2 });
+      clock.runToLast();
+      await flushMicrotasks();
+
+      expect(screen.getByRole('menuitem', { name: 'Context action' })).toBeVisible();
     },
   );
 
@@ -433,6 +470,28 @@ describe('<ContextMenu.Trigger />', () => {
       expect(screen.queryByRole('menu')).not.toBe(null);
     });
 
+    it('does not open on long press on an item of a menu rendered inside the trigger', async () => {
+      await render(<TriggerWithNestedMenu />);
+
+      const item = screen.getByTestId('menu-item');
+      const touch = new Touch({ identifier: 0, target: item, clientX: 100, clientY: 100 });
+
+      fireEvent.touchStart(item, { touches: [touch] });
+      clock.tick(500);
+      await flushMicrotasks();
+
+      expect(screen.queryByRole('menuitem', { name: 'Context action' })).toBe(null);
+
+      const trigger = screen.getByTestId('trigger');
+      const triggerTouch = new Touch({ identifier: 1, target: trigger, clientX: 10, clientY: 10 });
+
+      fireEvent.touchStart(trigger, { touches: [triggerTouch] });
+      clock.tick(500);
+      await flushMicrotasks();
+
+      expect(screen.queryByRole('menuitem', { name: 'Context action' })).not.toBe(null);
+    });
+
     it('should cancel long press when touch moves beyond threshold', async () => {
       const onOpenChange = vi.fn();
 
@@ -670,3 +729,55 @@ describe('<ContextMenu.Trigger />', () => {
     expect(screen.queryByTestId('inner-menu')).toBe(null);
   });
 });
+
+function ContextMenuParts() {
+  return (
+    <ContextMenu.Portal>
+      <ContextMenu.Positioner>
+        <ContextMenu.Popup>
+          <ContextMenu.Item>Context action</ContextMenu.Item>
+        </ContextMenu.Popup>
+      </ContextMenu.Positioner>
+    </ContextMenu.Portal>
+  );
+}
+
+function ComposedTriggerMenus(props: { contextMenuDisabled?: boolean; menuDisabled?: boolean }) {
+  return (
+    <ContextMenu.Root disabled={props.contextMenuDisabled}>
+      <Menu.Root disabled={props.menuDisabled}>
+        <ContextMenu.Trigger render={<Menu.Trigger />}>Actions</ContextMenu.Trigger>
+        <Menu.Portal>
+          <Menu.Positioner>
+            <Menu.Popup>
+              <Menu.Item>Menu action</Menu.Item>
+            </Menu.Popup>
+          </Menu.Positioner>
+        </Menu.Portal>
+      </Menu.Root>
+      <ContextMenuParts />
+    </ContextMenu.Root>
+  );
+}
+
+function TriggerWithNestedMenu() {
+  return (
+    <ContextMenu.Root>
+      <ContextMenu.Trigger data-testid="trigger">
+        Row
+        <Menu.Root defaultOpen>
+          <Menu.Trigger>Actions</Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Backdrop data-testid="menu-backdrop" />
+            <Menu.Positioner>
+              <Menu.Popup>
+                <Menu.Item data-testid="menu-item">Menu action</Menu.Item>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      </ContextMenu.Trigger>
+      <ContextMenuParts />
+    </ContextMenu.Root>
+  );
+}

@@ -52,7 +52,8 @@ export const MenuPositioner = React.forwardRef(function MenuPositioner(
   let sideOffset = componentProps.sideOffset;
   let alignOffset = componentProps.alignOffset;
   let align = componentProps.align;
-  if (parent.type === 'context-menu') {
+  const isContextMenuRoot = parent.type === 'context-menu';
+  if (isContextMenuRoot) {
     anchor = anchor ?? parent.context?.anchor;
     align = align ?? 'start';
     if (!side && align !== 'center') {
@@ -76,8 +77,6 @@ export const MenuPositioner = React.forwardRef(function MenuPositioner(
     parent.type === 'menu' ? POPUP_COLLISION_AVOIDANCE : DROPDOWN_COLLISION_AVOIDANCE;
   const collisionAvoidance = componentProps.collisionAvoidance ?? defaultCollisionAvoidance;
 
-  const isContextMenuRoot = parent.type === 'context-menu';
-
   const {
     element,
     positioning: positioner,
@@ -89,6 +88,8 @@ export const MenuPositioner = React.forwardRef(function MenuPositioner(
     positioning: {
       anchor,
       collisionAvoidance,
+      // The context menu's submenus stay `fixed` like its root. Only the root, anchored to the
+      // cursor, needs the arrow and shift adjustments below.
       positionMethod: contextMenu ? 'fixed' : componentProps.positionMethod,
       side: computedSide,
       sideOffset,
@@ -241,11 +242,7 @@ export const MenuPositioner = React.forwardRef(function MenuPositioner(
     <MenuPositionerContext.Provider value={positioner}>
       {shouldRenderBackdrop && (
         <InternalBackdrop
-          ref={
-            parent.type === 'context-menu' || parent.type === 'nested-context-menu'
-              ? parent.context.internalBackdropRef
-              : null
-          }
+          ref={isContextMenuRoot ? parent.context.internalBackdropRef : null}
           inert={inertValue(!open)}
           cutout={backdropCutout}
         />

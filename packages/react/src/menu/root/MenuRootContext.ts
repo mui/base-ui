@@ -7,6 +7,11 @@ import type { MenuParent, MenuRoot } from './MenuRoot';
 export interface MenuRootContext<Payload = unknown> {
   store: MenuStore<Payload>;
   parent: MenuParent;
+  /**
+   * The context menu this menu belongs to: set on the context menu's root and its submenus, and
+   * `undefined` for any other menu, even one inside `ContextMenu.Root`. Menu parts read this
+   * instead of `useContextMenuRootContext()`.
+   */
   contextMenu: ContextMenuRootContext | undefined;
   orientation: MenuRoot.Orientation;
   loopFocus: boolean;

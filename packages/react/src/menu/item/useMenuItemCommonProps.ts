@@ -121,6 +121,8 @@ export function useMenuItemCommonProps(params: UseMenuItemCommonPropsParameters)
           }
         }
 
+        // A context menu item activates only when the right-button drag that opened the menu is
+        // released over it. Any other menu accepts a drag with either button.
         if (
           itemRef.current &&
           itemMetadata.type === 'regular-item' &&

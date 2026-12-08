@@ -1,6 +1,7 @@
 'use client';
 import * as React from 'react';
 import type { ContextMenuRoot } from './ContextMenuRoot';
+import type { MenuStore } from '../../menu/store/MenuStore';
 
 export interface ContextMenuRootContext {
   anchor: { getBoundingClientRect: () => DOMRect };
@@ -17,6 +18,15 @@ export interface ContextMenuRootContext {
 }
 
 export const ContextMenuRootContext = React.createContext<ContextMenuRootContext | undefined>(
+  undefined,
+);
+
+/**
+ * The context menu's own store, provided inside its `Menu.Root`. `ContextMenu.Trigger` reads it
+ * because the nearest `MenuRootContext` belongs to another menu when the trigger is rendered
+ * inside one, as in `render={<Menu.Trigger />}`.
+ */
+export const ContextMenuStoreContext = React.createContext<MenuStore<unknown> | undefined>(
   undefined,
 );
 

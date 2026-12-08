@@ -31,7 +31,7 @@ export const MenuBackdrop = React.forwardRef(function MenuBackdrop(
   };
 
   return useRenderElement('div', componentProps, {
-    ref: contextMenu ? [forwardedRef, contextMenu.backdropRef] : forwardedRef,
+    ref: [forwardedRef, contextMenu?.backdropRef],
     state,
     stateAttributesMapping: popupTransitionStateMapping,
     props: [

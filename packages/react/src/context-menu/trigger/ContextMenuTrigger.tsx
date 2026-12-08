@@ -6,8 +6,7 @@ import { useTimeout } from '@base-ui/utils/useTimeout';
 import { contains, getTarget } from '@base-ui/utils/shadowDom';
 import { stopEvent } from '../../utils/popups/event';
 import type { BaseUIComponentProps } from '../../internals/types';
-import { useContextMenuRootContext } from '../root/ContextMenuRootContext';
-import { useMenuRootContext } from '../../menu/root/MenuRootContext';
+import { ContextMenuStoreContext, useContextMenuRootContext } from '../root/ContextMenuRootContext';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { pressableTriggerOpenStateMapping } from '../../utils/popups/popupStateMapping';
@@ -39,7 +38,8 @@ export const ContextMenuTrigger = React.forwardRef(function ContextMenuTrigger(
     rootId,
   } = useContextMenuRootContext(false);
 
-  const { store } = useMenuRootContext(false);
+  // Always provided inside ContextMenu.Root, which the context above requires.
+  const store = React.useContext(ContextMenuStoreContext)!;
   const open = store.useState('open');
   const disabled = store.useState('disabled');
 
@@ -74,8 +74,15 @@ export const ContextMenuTrigger = React.forwardRef(function ContextMenuTrigger(
     });
   }
 
+  // React events bubble through portals, so the trigger also receives events from popups
+  // rendered inside it, such as a nested menu's. Only events on the trigger's own DOM open the
+  // context menu.
+  function isEventInTrigger(event: React.SyntheticEvent) {
+    return contains(triggerRef.current, getTarget(event.nativeEvent) as Element | null);
+  }
+
   function handleContextMenu(event: React.MouseEvent) {
-    if (disabled) {
+    if (disabled || !isEventInTrigger(event)) {
       return;
     }
     allowMouseUpTriggerRef.current = true;
@@ -125,7 +132,7 @@ export const ContextMenuTrigger = React.forwardRef(function ContextMenuTrigger(
   }
 
   function handleTouchStart(event: React.TouchEvent) {
-    if (disabled) {
+    if (disabled || !isEventInTrigger(event)) {
       cancelLongPress();
       return;
     }

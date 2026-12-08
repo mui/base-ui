@@ -76,8 +76,12 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
   const enclosingMenuStore = parentMenuRootContext?.store;
   const parentVirtualFocus = parentMenuRootContext?.virtualFocus ?? false;
 
-  // Only submenus inherit their parent menu's context-menu behavior. Keep the outer
-  // ContextMenu.Root available to explicit ContextMenu.Trigger parts in either case.
+  // From here on, `contextMenuContext` is the context menu this menu belongs to. Inside
+  // ContextMenu.Root, only the context menu's own root has no parent menu, because ContextMenu.Root
+  // renders it under `<MenuRootContext.Provider value={undefined}>`. Its submenus inherit the value,
+  // and any other menu there, such as one in the trigger or popup, belongs to none.
+  // `ContextMenuRootContext` itself isn't overridden, because a ContextMenu.Trigger can be rendered
+  // inside such a menu (`render={<Menu.Trigger />}`) and still needs it.
   if (parentMenuRootContext) {
     contextMenuContext = isSubmenu ? parentMenuRootContext.contextMenu : undefined;
   }
@@ -97,10 +101,8 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
       };
     }
 
-    // Ensure this is not a Menu nested inside ContextMenu.Trigger.
-    // ContextMenu parentContext is always undefined as ContextMenu.Root is instantiated with
-    // <MenuRootContext.Provider value={undefined}>
-    if (contextMenuContext && !enclosingMenuStore) {
+    // Submenus returned above, so only the context menu's own root gets here with it set.
+    if (contextMenuContext) {
       return {
         type: 'context-menu',
         context: contextMenuContext,
@@ -817,11 +819,6 @@ export type MenuParent =
   | {
       type: 'context-menu';
       context: ContextMenuRootContext;
-    }
-  | {
-      type: 'nested-context-menu';
-      context: ContextMenuRootContext;
-      menuContext: MenuRootContext;
     }
   | {
       type: undefined;
