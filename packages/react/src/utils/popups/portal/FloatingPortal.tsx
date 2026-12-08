@@ -11,8 +11,7 @@ import { FocusGuard } from '../focus/FocusGuard';
 import {
   enableFocusInside,
   disableFocusInside,
-  getPreviousTabbable,
-  getNextTabbable,
+  getTabbableNearElement,
   isOutsideEvent,
 } from '../focus/tabbable';
 import { createChangeEventDetails } from '../../../internals/createBaseUIEventDetails';
@@ -251,8 +250,11 @@ export const FloatingPortal = React.forwardRef(function FloatingPortal(
   const modal = focusManagerState?.modal;
   const open = focusManagerState?.open;
 
-  const shouldRenderGuards =
-    !!focusManagerState && !focusManagerState.modal && focusManagerState.open && !!portalNode;
+  // The outside guards live as long as the focus manager is active, which includes a closed
+  // popup's exit animation, so the popup's own guards can always forward focus to them. They are
+  // tabbable only while open: a closed popup must not add stops to the page's tab order.
+  const shouldRenderGuards = !!focusManagerState && !focusManagerState.modal && !!portalNode;
+  const outsideGuardTabIndex = open ? 0 : -1;
 
   // https://codesandbox.io/s/tabbable-portal-f4tng?file=/src/TabbablePortal.tsx
   React.useEffect(() => {
@@ -318,33 +320,33 @@ export const FloatingPortal = React.forwardRef(function FloatingPortal(
         <FocusGuard
           data-type="outside"
           ref={beforeOutsideRef}
+          tabIndex={outsideGuardTabIndex}
           onFocus={(event) => {
             if (isOutsideEvent(event, portalNode)) {
               beforeInsideRef.current?.focus();
             } else {
-              const domReference = focusManagerState.domReference;
-              const prevTabbable = getPreviousTabbable(domReference);
-              prevTabbable?.focus();
+              // Anchor on the guard itself: it is not tabbable once the popup closed.
+              getTabbableNearElement(event.currentTarget, -1, portalNode)?.focus();
             }
           }}
         />
       )}
-      {shouldRenderGuards && (
+      {shouldRenderGuards && open && (
         <span role={portalOwnerRole} aria-owns={portalNodeId} style={ownerVisuallyHidden} />
       )}
       {shouldRenderGuards && (
         <FocusGuard
           data-type="outside"
           ref={afterOutsideRef}
+          tabIndex={outsideGuardTabIndex}
           onFocus={(event) => {
             if (isOutsideEvent(event, portalNode)) {
               afterInsideRef.current?.focus();
             } else {
-              const domReference = focusManagerState.domReference;
-              const nextTabbable = getNextTabbable(domReference);
-              nextTabbable?.focus();
+              // Anchor on the guard itself: it is not tabbable once the popup closed.
+              getTabbableNearElement(event.currentTarget, 1, portalNode)?.focus();
 
-              if (focusManagerState.closeOnFocusOut) {
+              if (open && focusManagerState.closeOnFocusOut) {
                 focusManagerState.onOpenChange(
                   false,
                   createChangeEventDetails(REASONS.focusOut, event.nativeEvent),

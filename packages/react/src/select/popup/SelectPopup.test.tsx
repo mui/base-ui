@@ -1,4 +1,4 @@
-import { expect, describe, it, afterEach, vi } from 'vitest';
+import { expect, describe, it, afterEach, beforeEach, vi } from 'vitest';
 import * as React from 'react';
 import { Select } from '@base-ui/react/select';
 import { Toolbar } from '@base-ui/react/toolbar';
@@ -1843,6 +1843,61 @@ describe('<Select.Popup />', () => {
         </Select.Portal>
       </Select.Root>
     ),
+  });
+
+  describe.skipIf(isJSDOM)('tabbing during the exit animation', () => {
+    beforeEach(() => {
+      ignoreActWarnings();
+      globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
+    });
+
+    it.each([
+      { direction: 'forward', destination: 'after' },
+      { direction: 'backward', destination: 'trigger' },
+    ] as const)(
+      'moves focus out of the closing popup when tabbing $direction',
+      async ({ direction, destination }) => {
+        // Native Tab runs the focus guards' handlers in order, which synthetic events skip.
+        const { userEvent: browserUser } = await import('vitest/browser');
+        await render(
+          <div>
+            <style>{`
+              .popup[data-ending-style] { animation: fade-out 200ms forwards; }
+              @keyframes fade-out { to { opacity: 0; } }
+            `}</style>
+            <Select.Root defaultValue="a">
+              <Select.Trigger data-testid="trigger">
+                <Select.Value />
+              </Select.Trigger>
+              <Select.Portal>
+                <Select.Positioner>
+                  <Select.Popup className="popup" data-testid="popup">
+                    <Select.Item value="a">a</Select.Item>
+                    <Select.Item value="b">b</Select.Item>
+                  </Select.Popup>
+                </Select.Positioner>
+              </Select.Portal>
+            </Select.Root>
+            <button data-testid="after">After</button>
+          </div>,
+        );
+
+        await browserUser.click(screen.getByTestId('trigger'));
+        await waitFor(() => {
+          expect(screen.getByTestId('popup')).toBeVisible();
+        });
+        const focusedInPopup = document.activeElement;
+        expect(screen.getByTestId('popup').contains(focusedInPopup)).toBe(true);
+
+        await browserUser.keyboard('{Escape}');
+        expect(screen.getByTestId('popup')).toHaveAttribute('data-ending-style');
+        expect(focusedInPopup).toHaveFocus();
+
+        await browserUser.tab({ shift: direction === 'backward' });
+
+        expect(screen.getByTestId(destination)).toHaveFocus();
+      },
+    );
   });
 
   describe('data-instant', () => {
