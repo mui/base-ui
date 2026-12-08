@@ -166,11 +166,13 @@ export class CompositeListModel<Metadata> {
   /**
    * Disconnects the observer and empties the refs. The registrations are kept and the list marked
    * dirty: React 18 Strict Mode replays effects without replaying callback refs, so a replayed
-   * mount rebuilds the refs and observation from them.
+   * mount rebuilds the refs and observation from them. The snapshot is dropped so the replayed
+   * flush publishes the map again to owners that emptied what they derived from it.
    */
   dispose() {
     this.#disconnectObserver();
     this.#clearRefs();
+    this.#items = null;
     this.dirty = true;
   }
 
@@ -343,7 +345,7 @@ function createMetadataMap<Metadata>(items: readonly CompositeListItem<Metadata>
 
   items.forEach((item) => {
     map.set(item.element, {
-      ...(item.registration.metadata ?? ({} as Metadata)),
+      ...(item.registration.metadata as Metadata),
       index: item.index,
     });
   });

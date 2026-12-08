@@ -22,6 +22,11 @@ export const ComboboxHasItemsContext = React.createContext<boolean>(false);
 export const ComboboxInputValueContext =
   React.createContext<React.ComponentProps<'input'>['value']>('');
 
+// The store syncs `disabled` in a layout effect, so the input and trigger would keep the previous
+// value for one commit and stay disabled while effects in the same commit try to focus them.
+// https://github.com/mui/base-ui/issues/6464
+export const ComboboxDisabledContext = React.createContext<boolean>(false);
+
 export function useComboboxRootContext() {
   const context = React.useContext(ComboboxRootContext) as ComboboxStore | undefined;
   if (!context) {
@@ -48,4 +53,8 @@ export function useComboboxInputValueContext() {
 
 export function useComboboxHasItemsContext() {
   return React.useContext(ComboboxHasItemsContext);
+}
+
+export function useComboboxDisabledContext() {
+  return React.useContext(ComboboxDisabledContext);
 }

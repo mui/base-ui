@@ -103,48 +103,30 @@ function update<I>(forkRef: ForkRef<I>, refs: InputRef<I>[]) {
 
       for (let i = 0; i < refs.length; i += 1) {
         const ref = refs[i];
-        if (ref == null) {
-          continue;
-        }
-        switch (typeof ref) {
-          case 'function': {
-            const refCleanup = ref(instance);
-            if (typeof refCleanup === 'function') {
-              cleanupCallbacks[i] = refCleanup;
-            }
-            break;
+        if (typeof ref === 'function') {
+          const refCleanup = ref(instance);
+          if (typeof refCleanup === 'function') {
+            cleanupCallbacks[i] = refCleanup;
           }
-          case 'object': {
-            ref.current = instance;
-            break;
-          }
-          default:
+        } else if (ref != null && typeof ref === 'object') {
+          ref.current = instance;
         }
       }
 
       forkRef.cleanup = () => {
         for (let i = 0; i < refs.length; i += 1) {
           const ref = refs[i];
-          if (ref == null) {
-            continue;
-          }
-          switch (typeof ref) {
-            case 'function': {
-              const cleanupCallback = cleanupCallbacks[i];
-              if (typeof cleanupCallback === 'function') {
-                cleanupCallback();
-              } else {
-                // Legacy ref with no attach-time cleanup: detach by calling it with `null`.
-                // It returns nothing; React 19 cleanups are handled in the branch above.
-                void ref(null);
-              }
-              break;
+          if (typeof ref === 'function') {
+            const cleanupCallback = cleanupCallbacks[i];
+            if (typeof cleanupCallback === 'function') {
+              cleanupCallback();
+            } else {
+              // Legacy ref with no attach-time cleanup: detach by calling it with `null`.
+              // It returns nothing; React 19 cleanups are handled in the branch above.
+              void ref(null);
             }
-            case 'object': {
-              ref.current = null;
-              break;
-            }
-            default:
+          } else if (ref != null && typeof ref === 'object') {
+            ref.current = null;
           }
         }
       };

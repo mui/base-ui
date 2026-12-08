@@ -1,6 +1,7 @@
 'use client';
 import * as React from 'react';
 import { isElement } from '@floating-ui/utils/dom';
+import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useBaseUIFloating } from '../../src/utils/popups/positioning/useFloating';
 import { useFloatingRootStore } from '../../src/utils/popups/floating-root/useFloatingRootStore';
 import type { FloatingRootStore } from '../../src/utils/popups/floating-root/FloatingRootStore';
@@ -11,12 +12,32 @@ import type {
   UseFloatingReturn,
 } from '../../src/utils/popups/types';
 
+type TestFloatingRefs = UseFloatingReturn['refs'] & {
+  /**
+   * The last DOM element that was the reference.
+   */
+  domReference: React.RefObject<NarrowedElement<ReferenceType> | null>;
+};
+
+type TestFloatingContext = Omit<UseFloatingReturn['context'], 'refs'> & {
+  refs: TestFloatingRefs;
+  defaultPopupId: string | undefined;
+};
+
+export type UseTestFloatingReturn = Omit<UseFloatingReturn, 'refs' | 'context'> & {
+  refs: TestFloatingRefs;
+  context: TestFloatingContext;
+};
+
 /**
  * Floating UI's public `useFloating`: `refs.setReference` and `refs.setFloating` also register the
- * elements in the root store. Base UI components hand their elements to the store directly, so
- * only the ported Floating UI tests use this.
+ * elements in the root store, and `refs.domReference` and `context.defaultPopupId` are exposed.
+ * Base UI components hand their elements to the store directly and read both from it, so only the
+ * ported Floating UI tests use this.
  */
-export function useFloating(options: UseFloatingOptions = {}): UseFloatingReturn {
+export function useFloating(
+  options: UseFloatingOptions & { nodeId?: string | undefined } = {},
+): UseTestFloatingReturn {
   const internalStore = useFloatingRootStore({
     ...options,
     elements: {
@@ -27,6 +48,8 @@ export function useFloating(options: UseFloatingOptions = {}): UseFloatingReturn
   // The ported Floating UI tests only pass stores created by `useFloatingRootStore`.
   const store = (options.rootStore as FloatingRootStore | undefined) || internalStore;
   const anchorElement = store.useState('anchorElement');
+  const defaultPopupId = store.useState('defaultPopupId');
+  const domReferenceRef = React.useRef<NarrowedElement<ReferenceType> | null>(null);
 
   const [localDomReference, setLocalDomReference] = React.useState<
     NarrowedElement<ReferenceType> | null | undefined
@@ -51,10 +74,16 @@ export function useFloating(options: UseFloatingOptions = {}): UseFloatingReturn
   const floating = useBaseUIFloating({ ...options, rootStore: store });
   const baseRefs = floating.refs;
 
+  useIsoLayoutEffect(() => {
+    if (anchorElement) {
+      domReferenceRef.current = anchorElement;
+    }
+  }, [anchorElement]);
+
   const setReference = React.useCallback(
     (node: ReferenceType | null) => {
       if (isElement(node) || node === null) {
-        (baseRefs.domReference as React.RefObject<Element | null>).current = node;
+        domReferenceRef.current = node;
         setLocalDomReference(node as NarrowedElement<ReferenceType> | null);
       }
 
@@ -83,11 +112,14 @@ export function useFloating(options: UseFloatingOptions = {}): UseFloatingReturn
   );
 
   const refs = React.useMemo(
-    () => ({ ...baseRefs, setReference, setFloating }),
+    () => ({ ...baseRefs, setReference, setFloating, domReference: domReferenceRef }),
     [baseRefs, setReference, setFloating],
   );
 
-  const context = React.useMemo(() => ({ ...floating.context, refs }), [floating.context, refs]);
+  const context = React.useMemo(
+    () => ({ ...floating.context, refs, defaultPopupId }),
+    [floating.context, refs, defaultPopupId],
+  );
 
   return React.useMemo(() => ({ ...floating, refs, context }), [floating, refs, context]);
 }

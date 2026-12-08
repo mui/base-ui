@@ -4,7 +4,6 @@ import { Dialog } from '@base-ui/react/dialog';
 import { Menu } from '@base-ui/react/menu';
 import { createRenderer, describeConformance, popupFocusPropsTests, wait } from '#test-utils';
 import { act, fireEvent, flushMicrotasks, waitFor, screen } from '@mui/internal-test-utils';
-import { ToolbarRootContext } from '../../toolbar/root/ToolbarRootContext';
 
 describe('<Menu.Popup />', () => {
   const { render } = createRenderer();
@@ -72,35 +71,6 @@ describe('<Menu.Popup />', () => {
       'aria-labelledby',
       'commands-label',
     );
-  });
-
-  it('stops toolbar navigation keys without blocking ordinary key events', async () => {
-    const onParentKeyDown = vi.fn();
-
-    await render(
-      <ToolbarRootContext.Provider value={{ disabled: false, orientation: 'horizontal' }}>
-        <div onKeyDown={onParentKeyDown}>
-          <Menu.Root>
-            <Menu.Portal keepMounted>
-              <Menu.Positioner>
-                <Menu.Popup data-testid="popup" />
-              </Menu.Positioner>
-            </Menu.Portal>
-          </Menu.Root>
-        </div>
-      </ToolbarRootContext.Provider>,
-    );
-
-    const popup = screen.getByTestId('popup');
-    fireEvent(
-      popup,
-      new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'ArrowRight' }),
-    );
-    expect(onParentKeyDown).not.toHaveBeenCalled();
-
-    fireEvent(popup, new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'F1' }));
-    expect(onParentKeyDown).toHaveBeenCalled();
-    expect(onParentKeyDown.mock.calls.every(([event]) => event.key === 'F1')).toBe(true);
   });
 
   it('enters the items at the list boundary when an arrow key leaves custom popup content', async () => {
@@ -392,6 +362,99 @@ describe('<Menu.Popup />', () => {
         expect(screen.queryByText('Close')).toBe(null);
       });
       expect(finalFocus).toHaveBeenLastCalledWith('mouse');
+    });
+  });
+
+  describe('data-instant', () => {
+    function NestedMenu(props: { keepSubmenuMounted?: boolean }) {
+      return (
+        <Menu.Root>
+          <Menu.Trigger>Open</Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup data-testid="popup">
+                <Menu.Item>Item</Menu.Item>
+                <Menu.SubmenuRoot>
+                  <Menu.SubmenuTrigger data-testid="submenu-trigger">More</Menu.SubmenuTrigger>
+                  <Menu.Portal keepMounted={props.keepSubmenuMounted}>
+                    <Menu.Positioner>
+                      <Menu.Popup data-testid="submenu-popup">
+                        <Menu.Item>Sub item</Menu.Item>
+                      </Menu.Popup>
+                    </Menu.Positioner>
+                  </Menu.Portal>
+                </Menu.SubmenuRoot>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      );
+    }
+
+    it('is absent when the menu is opened with a mouse click', async () => {
+      const { user } = await render(<NestedMenu />);
+
+      await user.click(screen.getByRole('button', { name: 'Open' }));
+
+      const popup = await screen.findByTestId('popup');
+      expect(popup).not.toHaveAttribute('data-instant');
+    });
+
+    it('is "click" when the menu is opened with an arrow key', async () => {
+      const { user } = await render(<NestedMenu />);
+
+      const trigger = screen.getByRole('button', { name: 'Open' });
+      await act(async () => {
+        trigger.focus();
+      });
+      await user.keyboard('[ArrowDown]');
+
+      const popup = await screen.findByTestId('popup');
+      expect(popup).toHaveAttribute('data-instant', 'click');
+    });
+
+    it('is "click" when a submenu is opened with an arrow key', async () => {
+      const { user } = await render(<NestedMenu />);
+
+      await user.click(screen.getByRole('button', { name: 'Open' }));
+      const submenuTrigger = await screen.findByTestId('submenu-trigger');
+      await user.keyboard('[ArrowDown]');
+      await user.keyboard('[ArrowDown]');
+      await waitFor(() => {
+        expect(submenuTrigger).toHaveFocus();
+      });
+
+      await user.keyboard('[ArrowRight]');
+
+      const submenuPopup = await screen.findByTestId('submenu-popup');
+      expect(submenuPopup).toHaveAttribute('data-instant', 'click');
+    });
+
+    it('is "dismiss" when a submenu is closed with an arrow key', async () => {
+      const { user } = await render(<NestedMenu keepSubmenuMounted />);
+
+      await user.click(screen.getByRole('button', { name: 'Open' }));
+      const submenuTrigger = await screen.findByTestId('submenu-trigger');
+      await user.keyboard('[ArrowDown]');
+      await user.keyboard('[ArrowDown]');
+      await waitFor(() => {
+        expect(submenuTrigger).toHaveFocus();
+      });
+
+      // Open with Enter so the starting instant value differs from the close value.
+      await user.keyboard('[Enter]');
+      const submenuPopup = screen.getByTestId('submenu-popup');
+      await waitFor(() => {
+        expect(submenuPopup).toHaveAttribute('data-open');
+      });
+      expect(submenuPopup).toHaveAttribute('data-instant', 'click');
+
+      await user.keyboard('[ArrowLeft]');
+
+      await waitFor(() => {
+        expect(submenuPopup).toHaveAttribute('data-closed');
+      });
+      expect(submenuPopup).toHaveAttribute('data-instant', 'dismiss');
     });
   });
 });

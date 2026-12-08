@@ -37,3 +37,7 @@ const drawerOpenChangeReasonNarrowing = (
 );
 
 void drawerOpenChangeReasonNarrowing;
+
+const drawerHandle = Drawer.createHandle();
+() => drawerHandle.open('id');
+() => drawerHandle.open(null);

@@ -1,6 +1,5 @@
 'use client';
 import * as React from 'react';
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useSelectRootContext } from '../root/SelectRootContext';
 import { useCompositeListItem } from '../../internals/composite/list/useCompositeListItem';
 import type {
@@ -14,13 +13,11 @@ import { SelectItemContext } from './SelectItemContext';
 import { useButton } from '../../internals/use-button';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
-import {
-  compareItemEquality,
-  removeItem,
-  resolveSelectedIndex,
-} from '../../internals/itemEquality';
+import { removeItem } from '../../internals/itemEquality';
 import { isVirtualClick } from '../../utils/popups/event';
+import { dispatchClickWithModifiers } from '../../utils/dispatchClickWithModifiers';
 import { useSelectFilterImpl } from '../filter-root/SelectFilterContext';
+import type { SelectItemMetadata } from '../store';
 
 interface SelectItemPlainProps extends SelectItemProps {
   /** Set by the filter, which points the input's `aria-activedescendant` at the option. */
@@ -43,10 +40,18 @@ export const SelectItemPlain = React.forwardRef(function SelectItem(
   } = componentProps;
 
   const textRef = React.useRef<HTMLElement | null>(null);
+  // The list publishes each item's value and text element in list order, from which the select
+  // derives the selected index and the element the aligned popup measures. The list republishes
+  // when the metadata object changes, so it is kept until the value changes.
+  const metadata = React.useMemo(
+    (): SelectItemMetadata => ({ value: itemValue, textRef }),
+    [itemValue],
+  );
   const listItem = useCompositeListItem({
     guess: true,
     label,
     textRef,
+    metadata,
   });
 
   const store = useSelectRootContext();
@@ -61,61 +66,10 @@ export const SelectItemPlain = React.forwardRef(function SelectItem(
   const highlighted = store.useState('isActive', listItem.index);
   const activeWhileOpen = store.useState('isActiveWhileOpen', listItem.index);
   const selected = store.useState('isSelected', itemValue);
-  const selectedByFocus = store.useState('isSelectedByFocus', listItem.index);
 
   const index = listItem.index;
 
   const itemRef = React.useRef<HTMLDivElement | null>(null);
-
-  useIsoLayoutEffect(() => {
-    const values = store.context.valuesRef.current;
-    values[index] = itemValue;
-    // Filtering can move this item into the highlighted index.
-    if (index === store.state.activeIndex) {
-      store.context.syncHighlight();
-    }
-
-    return () => {
-      delete values[index];
-    };
-  }, [index, itemValue, store]);
-
-  useIsoLayoutEffect(() => {
-    const selectedValue = store.state.selectedValue;
-
-    const currentIndex = store.state.selectedIndex;
-    let nextIndex = currentIndex;
-    let claims: boolean;
-    if (multiple && Array.isArray(selectedValue)) {
-      // The claiming item also owns the text ref that aligns the popup.
-      nextIndex = resolveSelectedIndex(
-        index,
-        itemValue,
-        store.context.valuesRef.current,
-        selectedValue,
-        isItemEqualToValue,
-        currentIndex,
-      );
-      claims = nextIndex === index;
-      if (index === currentIndex && !claims) {
-        store.context.selectedItemTextRef.current = null;
-      }
-    } else {
-      claims =
-        selectedValue !== undefined &&
-        compareItemEquality(itemValue, selectedValue, isItemEqualToValue);
-      if (claims) {
-        nextIndex = index;
-      }
-    }
-    store.set('selectedIndex', nextIndex);
-
-    // Make sure SelectPopup can measure the selected item on first open.
-    // SelectItemText can still update this ref later when focus moves.
-    if (claims && textRef.current) {
-      store.context.selectedItemTextRef.current = textRef.current;
-    }
-  }, [index, multiple, isItemEqualToValue, store, itemValue]);
 
   const pointerTypeRef = React.useRef<'mouse' | 'touch' | 'pen'>('mouse');
   const allowMouseSelectionRef = React.useRef(false);
@@ -218,7 +172,7 @@ export const SelectItemPlain = React.forwardRef(function SelectItem(
       allowMouseSelectionRef.current = true;
       resetDragMovement();
     },
-    onMouseUp() {
+    onMouseUp(event) {
       resetDragMovement();
 
       if (disabled || pointerTypeRef.current === 'touch') {
@@ -230,12 +184,8 @@ export const SelectItemPlain = React.forwardRef(function SelectItem(
         return;
       }
 
-      const disallowSelectedMouseUp =
-        !store.context.selectionRef.current.allowSelectedMouseUp && selected;
-      const disallowUnselectedMouseUp =
-        !store.context.selectionRef.current.allowUnselectedMouseUp && !selected;
-
-      if (disallowSelectedMouseUp || disallowUnselectedMouseUp) {
+      const selection = store.context.selectionRef.current;
+      if (!(selected ? selection.allowSelectedMouseUp : selection.allowUnselectedMouseUp)) {
         return;
       }
 
@@ -245,7 +195,11 @@ export const SelectItemPlain = React.forwardRef(function SelectItem(
       if (!store.context.filterable) {
         itemRef.current?.focus({ preventScroll: true });
       }
-      itemRef.current?.click();
+      // `detail: 1` and `pointerType: 'mouse'` mark this as a mouse-gesture click, so the
+      // close isn't treated as a keyboard activation.
+      if (itemRef.current) {
+        dispatchClickWithModifiers(itemRef.current, event, { detail: 1, pointerType: 'mouse' });
+      }
       allowMouseSelectionRef.current = false;
     },
   };
@@ -261,9 +215,8 @@ export const SelectItemPlain = React.forwardRef(function SelectItem(
       selected,
       index,
       textRef,
-      selectedByFocus,
     }),
-    [selected, index, textRef, selectedByFocus],
+    [selected, index, textRef],
   );
 
   return <SelectItemContext.Provider value={contextValue}>{element}</SelectItemContext.Provider>;

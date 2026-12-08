@@ -123,7 +123,6 @@ export const SelectFilterList = React.forwardRef(function SelectFilterList(
         store.context.handleScrollArrowVisibility(listElement);
       }
     }
-    store.context.syncHighlight();
   });
 
   useIsoLayoutEffect(() => {

@@ -2,7 +2,6 @@ import type * as React from 'react';
 import type { Orientation } from '../../internals/types';
 import { getNavigationKey } from '../../utils/popups/event';
 import {
-  isCrossOrientationCloseKey,
   isCrossOrientationOpenKey,
   isMainOrientationKey,
 } from '../../utils/popups/interactions/useListNavigation';
@@ -91,20 +90,19 @@ export function getFilterKeyAction(
     return orientation === 'horizontal' && !hasActiveItem && hasValue ? 'edit' : 'navigate';
   }
 
-  const isOpenKey = isCrossOrientationOpenKey(key, orientation, rtl);
+  // Only the cross-axis arrows are left, and each one either opens or closes a submenu.
   if (orientation === 'vertical' && context.caretAtStart !== undefined) {
-    if (hasValue && !(isOpenKey ? context.caretAtEnd : context.caretAtStart)) {
+    const atBoundary = isCrossOrientationOpenKey(key, orientation, rtl)
+      ? context.caretAtEnd
+      : context.caretAtStart;
+    if (hasValue && !atBoundary) {
       return 'edit';
     }
     return activeItemOpensSubmenu ? 'submenu' : 'navigate';
   }
 
   // A highlighted submenu trigger takes the cross-axis keys to open or close its submenu.
-  if (
-    activeItemOpensSubmenu &&
-    (isCrossOrientationOpenKey(key, orientation, rtl) ||
-      isCrossOrientationCloseKey(key, orientation, rtl, false))
-  ) {
+  if (activeItemOpensSubmenu) {
     return 'submenu';
   }
   if (orientation === 'horizontal' && !hasActiveItem) {

@@ -22,13 +22,13 @@ import { useSelectPositionerContext } from '../positioner/SelectPositionerContex
 import { styleDisableScrollbar } from '../../utils/styles';
 import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
 import { useRenderElement } from '../../internals/useRenderElement';
-import { clearStyles, LIST_FUNCTIONAL_STYLES } from './utils';
+import { clearStyles, getMaxScrollTop, LIST_FUNCTIONAL_STYLES } from './utils';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import { useToolbarRootContext } from '../../toolbar/root/ToolbarRootContext';
 import { COMPOSITE_KEYS } from '../../internals/composite/composite';
 import { getDisabledMountTransitionStyles } from '../../internals/getDisabledMountTransitionStyles';
-import { getMaxScrollOffset, SCROLL_EDGE_TOLERANCE_PX } from '../../utils/scrollEdges';
+import { SCROLL_EDGE_TOLERANCE_PX } from '../../utils/scrollEdges';
 import { useCSPContext } from '../../internals/csp-context/CSPContext';
 import { useDirection } from '../../internals/direction-context/DirectionContext';
 import * as SelectPositionerCssVars from '../positioner/SelectPositionerCssVars';
@@ -64,6 +64,7 @@ export const SelectPopupPlain = React.forwardRef(function SelectPopup(
   const id = store.useState('id');
   const open = store.useState('open');
   const openMethod = store.useState('openMethod');
+  const instantType = store.useState('instantType');
   const mounted = store.useState('mounted');
   const popupProps = store.useState('popupProps');
   const transitionStatus = store.useState('transitionStatus');
@@ -94,11 +95,7 @@ export const SelectPopupPlain = React.forwardRef(function SelectPopup(
     }
 
     const scale = getScale(positionerElement);
-    const currentHeight = normalizeSize(
-      positionerElement.getBoundingClientRect().height,
-      'y',
-      scale,
-    );
+    const currentHeight = positionerElement.getBoundingClientRect().height / scale.y;
     const doc = ownerDocument(positionerElement);
     const win = ownerWindow(positionerElement);
     const positionerStyles = win.getComputedStyle(positionerElement);
@@ -184,6 +181,7 @@ export const SelectPopupPlain = React.forwardRef(function SelectPopup(
     transitionStatus,
     side,
     align,
+    instant: instantType,
   };
 
   useIsoLayoutEffect(() => {
@@ -252,7 +250,11 @@ export const SelectPopupPlain = React.forwardRef(function SelectPopup(
     const restoreTransformStyles = unsetTransformStyles(popupElement);
 
     try {
-      let textElement = store.context.selectedItemTextRef.current;
+      const { selectedIndex } = store.state;
+      let textElement =
+        selectedIndex === null
+          ? null
+          : (store.context.itemTextRefsRef.current[selectedIndex]?.current ?? null);
 
       if (!textElement?.isConnected) {
         const hasSelectedValue = store.select('hasSelectedValue');
@@ -534,6 +536,10 @@ export interface SelectPopupState {
    * The transition status of the component.
    */
   transitionStatus: TransitionStatus;
+  /**
+   * Whether transitions should be skipped.
+   */
+  instant: 'click' | 'dismiss' | undefined;
 }
 
 export namespace SelectPopup {
@@ -546,17 +552,9 @@ function getMaxPopupHeight(popupStyles: CSSStyleDeclaration) {
   return maxHeightStyle.endsWith('px') ? parseFloat(maxHeightStyle) || Infinity : Infinity;
 }
 
-function getMaxScrollTop(scroller: HTMLElement) {
-  return getMaxScrollOffset(scroller.scrollHeight, scroller.clientHeight);
-}
-
 function getScale(element: HTMLElement) {
   // The platform API is async-capable, but the DOM platform returns a plain scale object.
   return floatingPlatform.getScale(element) as { x: number; y: number };
-}
-
-function normalizeSize(size: number, axis: 'x' | 'y', scale: { x: number; y: number }) {
-  return size / scale[axis];
 }
 
 function normalizeRect(
@@ -564,10 +562,10 @@ function normalizeRect(
   scale: { x: number; y: number },
 ): ClientRectObject {
   return rectToClientRect({
-    x: normalizeSize(rect.x, 'x', scale),
-    y: normalizeSize(rect.y, 'y', scale),
-    width: normalizeSize(rect.width, 'x', scale),
-    height: normalizeSize(rect.height, 'y', scale),
+    x: rect.x / scale.x,
+    y: rect.y / scale.y,
+    width: rect.width / scale.x,
+    height: rect.height / scale.y,
   });
 }
 

@@ -87,7 +87,7 @@ export function findNonDisabledListIndex(
   list: ReadonlyArray<HTMLElement | null>,
   {
     startingIndex = -1,
-    decrement = false,
+    decrement,
     disabledIndices,
     amount = 1,
   }: {
@@ -123,7 +123,7 @@ export function getGridNavigatedIndex(
     minIndex,
     maxIndex,
     prevIndex,
-    stopEvent: stop = false,
+    stopEvent: stop,
   }: {
     event: React.KeyboardEvent;
     /**
@@ -527,11 +527,12 @@ export function isListIndexDisabled(
   list: ReadonlyArray<HTMLElement | null>,
   index: number,
   disabledIndices?: DisabledIndices,
+  ignoreAncestorVisibility = false,
 ) {
   const isExplicitlyDisabled =
     typeof disabledIndices === 'function'
       ? disabledIndices(index)
-      : (disabledIndices?.includes(index) ?? false);
+      : disabledIndices?.includes(index);
 
   if (isExplicitlyDisabled) {
     return true;
@@ -542,18 +543,15 @@ export function isListIndexDisabled(
     return false;
   }
 
-  if (!isElementVisible(element)) {
-    return true;
-  }
-
   // A natively disabled element can never receive focus, so it must always be
   // skipped, even when `disabledIndices` marks it as enabled. Only
   // `aria-disabled` items can be focusable-while-disabled.
-  if (element.matches(':disabled')) {
+  if (element.matches(':disabled') || (!disabledIndices && isElementDisabled(element))) {
     return true;
   }
 
-  return !disabledIndices && isElementDisabled(element);
+  // Checked last because resolving visibility is the costly part.
+  return ignoreAncestorVisibility ? element.hidden : !isElementVisible(element);
 }
 
 export function isHiddenByStyles(styles: CSSStyleDeclaration) {

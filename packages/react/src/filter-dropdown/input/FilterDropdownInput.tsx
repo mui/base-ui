@@ -75,14 +75,15 @@ export const FilterDropdownInput = React.forwardRef(function FilterDropdownInput
     refocusOwner(input);
   }, [activeItemId, context.focusOwnerRef]);
 
-  function commitValue(nextValue: string, nativeEvent: Event) {
+  function commitValue(event: React.SyntheticEvent<HTMLInputElement>) {
     // The input keeps focus until the popup unmounts. The query is held in place while it
     // animates out, so an edit made then would change the committed value behind it.
     if (!context.open) {
       return;
     }
+    const nextValue = event.currentTarget.value;
     const reason = nextValue === '' ? REASONS.inputClear : REASONS.inputChange;
-    context.onValueChange(nextValue, createChangeEventDetails(reason, nativeEvent));
+    context.onValueChange(nextValue, createChangeEventDetails(reason, event.nativeEvent));
   }
 
   const state: FilterDropdownInputState = {
@@ -125,14 +126,14 @@ export const FilterDropdownInput = React.forwardRef(function FilterDropdownInput
           }
           isComposingRef.current = false;
           setComposingValue(null);
-          commitValue(event.currentTarget.value, event.nativeEvent);
+          commitValue(event);
         },
         onChange(event) {
           if (isComposingRef.current) {
             setComposingValue(event.currentTarget.value);
             return;
           }
-          commitValue(event.currentTarget.value, event.nativeEvent);
+          commitValue(event);
         },
         onKeyDown(event) {
           context.setKeyboardModality(true);

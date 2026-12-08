@@ -6,7 +6,7 @@ import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { inertValue } from '@base-ui/utils/inertValue';
 import { EMPTY_OBJECT } from '@base-ui/utils/empty';
 import { contains, getTarget } from '@base-ui/utils/shadowDom';
-import { FloatingNode } from '../../utils/popups/tree/FloatingTree';
+import { PopupTreeNode } from '../../utils/popups/tree/PopupTree';
 import type { BaseUIComponentProps, HTMLProps } from '../../internals/types';
 import {
   useNavigationMenuRootContext,
@@ -85,7 +85,7 @@ export const NavigationMenuContent = React.forwardRef(function NavigationMenuCon
   // When a content re-enters while still mounted (e.g. switching top-level triggers
   // back before the exit animation completes), the DOM element hasn't changed so the
   // callback ref won't fire again. Ensure the shared ref is updated so the
-  // MutationObserver in the trigger watches the correct content element.
+  // popup size MutationObserver (useNavigationMenuPopupSize) watches the correct content element.
   useIsoLayoutEffect(() => {
     if (open && ref.current) {
       currentContentRef.current = ref.current;
@@ -157,7 +157,7 @@ export const NavigationMenuContent = React.forwardRef(function NavigationMenuCon
   }
 
   return ReactDOM.createPortal(
-    <FloatingNode id={nodeId}>
+    <PopupTreeNode id={nodeId}>
       <CompositeRoot
         render={render}
         className={className}
@@ -167,7 +167,7 @@ export const NavigationMenuContent = React.forwardRef(function NavigationMenuCon
         props={[defaultProps, hidden ? { hidden: true } : EMPTY_OBJECT, elementProps]}
         stateAttributesMapping={stateAttributesMapping}
       />
-    </FloatingNode>,
+    </PopupTreeNode>,
     portalContainer,
   );
 });

@@ -11,11 +11,9 @@ export const MenuPositionerContext = React.createContext<MenuPositionerContext |
   undefined,
 );
 
-export function useMenuPositionerContext(optional?: false): MenuPositionerContext;
-export function useMenuPositionerContext(optional: true): MenuPositionerContext | undefined;
-export function useMenuPositionerContext(optional?: boolean) {
+export function useMenuPositionerContext() {
   const context = React.useContext(MenuPositionerContext);
-  if (context === undefined && !optional) {
+  if (context === undefined) {
     throw new Error(
       'Base UI: MenuPositionerContext is missing. MenuPositioner parts must be placed within <Menu.Positioner>.',
     );
