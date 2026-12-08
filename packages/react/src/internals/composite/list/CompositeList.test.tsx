@@ -667,6 +667,33 @@ describe('<CompositeList />', () => {
       expect(refCalls).toEqual([tracked]);
     });
 
+    it.each([
+      ['omitted', {}],
+      ['passed as undefined', { index: undefined, metadata: undefined, label: undefined }],
+    ])('returns the same ref when an item re-renders with parameters %s', async (_, params) => {
+      const refs = new Set<(node: HTMLElement | null) => void>();
+      let updateItem = () => {};
+
+      function TrackedItem() {
+        const [, update] = React.useReducer((count: number) => count + 1, 0);
+        updateItem = update;
+        const { ref } = useCompositeListItem({ ...params });
+        refs.add(ref);
+        return <div ref={ref} />;
+      }
+
+      await render(
+        <CompositeList elementsRef={{ current: [] }}>
+          <TrackedItem />
+        </CompositeList>,
+      );
+      await act(() => {
+        updateItem();
+      });
+
+      expect(refs.size).toBe(1);
+    });
+
     it('excludes items detached outside React from the registry', async () => {
       const elementsRef = {
         current: [] as Array<HTMLElement | null>,
@@ -816,7 +843,7 @@ describe('<CompositeList />', () => {
       ]);
     });
 
-    it('observes each shared mutation root once', async () => {
+    it('observes a root shared by consecutive items once', async () => {
       const observe = vi.spyOn(MutationObserver.prototype, 'observe');
       const elementsRef = {
         current: [] as Array<HTMLElement | null>,
@@ -1022,6 +1049,41 @@ describe('<CompositeList />', () => {
         screen.getByTestId('explicit'),
         screen.getByTestId('a'),
       ]);
+    });
+
+    it('keeps the observer when an explicit index change leaves the automatic order unchanged', async () => {
+      const observe = vi.spyOn(MutationObserver.prototype, 'observe');
+      const elementsRef = {
+        current: [] as Array<HTMLElement | null>,
+      };
+
+      function App(props: { explicitIndex: number }) {
+        return (
+          <CompositeList elementsRef={elementsRef}>
+            <div data-testid="list">
+              <Item label="a" />
+              <Item label="b" />
+            </div>
+            <Item label="explicit" index={props.explicitIndex} />
+          </CompositeList>
+        );
+      }
+
+      const { setProps } = await render(<App explicitIndex={1} />, { strict: false });
+      expect(screen.getByTestId('b')).toHaveAttribute('data-index', '2');
+      const observeCount = observe.mock.calls.length;
+
+      await setProps({ explicitIndex: 2 });
+      expect(screen.getByTestId('b')).toHaveAttribute('data-index', '1');
+      expect(observe).toHaveBeenCalledTimes(observeCount);
+
+      screen.getByTestId('list').insertBefore(screen.getByTestId('b'), screen.getByTestId('a'));
+
+      await waitFor(() => {
+        expect(screen.getByTestId('b')).toHaveAttribute('data-index', '0');
+      });
+      observe.mockRestore();
+      expect(screen.getByTestId('a')).toHaveAttribute('data-index', '1');
     });
 
     it('updates indexes when grouped items reorder alongside unrelated mutations', async () => {
@@ -1395,6 +1457,86 @@ describe('<CompositeList />', () => {
     });
   });
 
+  describe('transitions', () => {
+    it('publishes metadata changed in a transition once a suspending sibling resolves', async () => {
+      let pending = true;
+      let resolvePromise = () => {};
+      const promise = new Promise<void>((resolve) => {
+        resolvePromise = resolve;
+      });
+      const elementsRef = {
+        current: [] as Array<HTMLElement | null>,
+      };
+      const onMapChange = vi.fn();
+
+      function MetadataItem(props: { kind: string; count: number }) {
+        const metadata = React.useMemo(() => ({ kind: props.kind }), [props.kind]);
+        const { ref } = useCompositeListItem({ metadata });
+        return <div ref={ref} data-testid="item" data-count={props.count} />;
+      }
+
+      function Sibling(props: { suspend: boolean }) {
+        if (props.suspend && pending) {
+          throw promise;
+        }
+        return null;
+      }
+
+      function App() {
+        const [kind, setKind] = React.useState('alpha');
+        const [count, setCount] = React.useState(0);
+        return (
+          <React.Fragment>
+            <button type="button" onClick={() => React.startTransition(() => setKind('beta'))}>
+              Change
+            </button>
+            <button type="button" onClick={() => setCount((value) => value + 1)}>
+              Count
+            </button>
+            <React.Suspense fallback={<div>Loading</div>}>
+              <CompositeList elementsRef={elementsRef} onMapChange={onMapChange}>
+                <MetadataItem kind={kind} count={count} />
+                <Sibling suspend={kind === 'beta'} />
+              </CompositeList>
+            </React.Suspense>
+          </React.Fragment>
+        );
+      }
+
+      function publishedKind() {
+        const map = onMapChange.mock.lastCall?.[0] as Map<Element, { kind: string }>;
+        return map.get(screen.getByTestId('item'))?.kind;
+      }
+
+      await render(<App />);
+      expect(publishedKind()).toBe('alpha');
+
+      await act(async () => {
+        screen.getByRole('button', { name: 'Change' }).click();
+      });
+      // The suspended transition is not committed, and an urgent render in the meantime runs
+      // with the committed props.
+      await act(async () => {
+        screen.getByRole('button', { name: 'Count' }).click();
+      });
+      expect(screen.getByTestId('item')).toHaveAttribute('data-count', '1');
+      expect(screen.queryByText('Loading')).toBe(null);
+      expect(elementsRef.current).toEqual([screen.getByTestId('item')]);
+      expect(publishedKind()).toBe('alpha');
+
+      await act(async () => {
+        pending = false;
+        resolvePromise();
+        await promise;
+      });
+
+      await waitFor(() => {
+        expect(publishedKind()).toBe('beta');
+      });
+      expect(elementsRef.current).toEqual([screen.getByTestId('item')]);
+    });
+  });
+
   describe('server-side rendering', () => {
     function Item(props: { label: string }) {
       const { ref, index } = useCompositeListItem();
@@ -1608,6 +1750,47 @@ describe('<CompositeList />', () => {
         screen.getByTestId('beta'),
       ]);
       expect(screen.getByTestId('beta')).toHaveAttribute('data-index', '1');
+    });
+
+    it('does not re-render an item given a list when the context changes', async () => {
+      const elementsRef = {
+        current: [] as Array<HTMLElement | null>,
+      };
+      let itemCalls = 0;
+
+      const MemoItem = React.memo(function MemoItem(props: {
+        list: CompositeListContextValue<unknown>;
+      }) {
+        itemCalls += 1;
+        const { ref } = useCompositeListItem({ list: props.list });
+        return <div ref={ref} data-testid="item" />;
+      });
+
+      function App(props: { version: number }) {
+        const list = useCompositeList({ elementsRef });
+        const contextValue = React.useMemo(
+          () =>
+            new CompositeListModel<unknown>({
+              elementsRef: { current: [] },
+              requestFlush() {},
+            }),
+          // eslint-disable-next-line react-hooks/exhaustive-deps
+          [props.version],
+        );
+        return (
+          <CompositeListContext.Provider value={contextValue}>
+            <MemoItem list={list} />
+          </CompositeListContext.Provider>
+        );
+      }
+
+      const { setProps } = await render(<App version={0} />, { strict: false });
+      expect(elementsRef.current).toEqual([screen.getByTestId('item')]);
+      const callsAfterMount = itemCalls;
+
+      await setProps({ version: 1 });
+
+      expect(itemCalls).toBe(callsAfterMount);
     });
 
     it('moves an item to the list it is passed', async () => {
