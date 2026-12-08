@@ -4,7 +4,8 @@ import { addEventListener } from '@base-ui/utils/addEventListener';
 import { platform } from '@base-ui/utils/platform';
 import { mergeCleanups } from '@base-ui/utils/mergeCleanups';
 import { ownerDocument } from '@base-ui/utils/owner';
-import { useTimeout } from '@base-ui/utils/useTimeout';
+import { useOnMount } from '@base-ui/utils/useOnMount';
+import { Timeout } from '@base-ui/utils/useTimeout';
 import { activeElement, contains, getTarget } from '@base-ui/utils/shadowDom';
 import { getWindow, isElement, isHTMLElement } from '@floating-ui/utils/dom';
 import type { ElementProps, PopupInteractionStore } from '../types';
@@ -15,6 +16,61 @@ import { REASONS } from '../../../internals/reasons';
 import type { FloatingUIOpenChangeDetails } from '../../../internals/types';
 
 const isMacSafari = platform.os.mac && platform.engine.webkit;
+
+interface FocusState {
+  blockedReference: Element | null;
+  keyboardModality: boolean;
+  timeout?: Timeout | undefined;
+}
+
+const windowFocusGroups = new WeakMap<
+  Window,
+  {
+    members: Map<FocusState, PopupInteractionStore>;
+    cleanup: () => void;
+  }
+>();
+
+// Each enabled trigger keeps its own dismissal and modality state, but the native
+// window events are identical for every trigger in the same window.
+function subscribeWindowFocus(win: Window, focus: FocusState, store: PopupInteractionStore) {
+  let group = windowFocusGroups.get(win);
+  if (!group) {
+    const members = new Map<FocusState, PopupInteractionStore>();
+    function setModality(event: Event) {
+      for (const member of members.keys()) {
+        member.keyboardModality = event.type === 'keydown';
+      }
+    }
+
+    const cleanup = mergeCleanups(
+      addEventListener(win, 'blur', () => {
+        for (const [member, memberStore] of members) {
+          const anchor = memberStore.select('anchorElement');
+          if (
+            !memberStore.select('open') &&
+            isHTMLElement(anchor) &&
+            anchor === activeElement(ownerDocument(anchor))
+          ) {
+            member.blockedReference = anchor;
+          }
+        }
+      }),
+      isMacSafari && addEventListener(win, 'keydown', setModality, true),
+      isMacSafari && addEventListener(win, 'pointerdown', setModality, true),
+    );
+    group = { members, cleanup };
+    windowFocusGroups.set(win, group);
+  }
+  group.members.set(focus, store);
+  return () => {
+    group.members.delete(focus);
+    if (!group.members.size) {
+      group.cleanup();
+      windowFocusGroups.delete(win);
+    }
+  };
+}
 
 export interface UseFocusProps {
   /**
@@ -41,88 +97,55 @@ export function useFocus(store: PopupInteractionStore, props: UseFocusProps = {}
   const storeContext = store.context;
   const { events } = storeContext;
 
-  const blockFocusRef = React.useRef(false);
-  // Track which reference should be blocked from re-opening after Escape/press dismissal.
-  const blockedReferenceRef = React.useRef<Element | null>(null);
-  const keyboardModalityRef = React.useRef(true);
-
-  const timeout = useTimeout();
+  const focusRef = React.useRef<FocusState | null>(null);
+  if (enabled && !focusRef.current) {
+    focusRef.current = { blockedReference: null, keyboardModality: true };
+  }
+  const enabledFocus = enabled ? focusRef.current : null;
+  useOnMount(() => () => focusRef.current?.timeout?.clear());
 
   React.useEffect(() => {
-    const domReference = store.select('anchorElement');
-
-    if (!enabled) {
+    if (!enabledFocus) {
       return undefined;
     }
 
-    const win = getWindow(domReference);
-
-    // If the reference was focused and the user left the tab/window, and the
-    // floating element was not open, the focus should be blocked when they
-    // return to the tab/window.
-    function onBlur() {
-      const currentDomReference = store.select('anchorElement');
-      if (
-        !store.select('open') &&
-        isHTMLElement(currentDomReference) &&
-        currentDomReference === activeElement(ownerDocument(currentDomReference))
-      ) {
-        blockFocusRef.current = true;
-        blockedReferenceRef.current = currentDomReference;
-      }
-    }
-
-    function onKeyDown() {
-      keyboardModalityRef.current = true;
-    }
-
-    function onPointerDown() {
-      keyboardModalityRef.current = false;
-    }
-
-    return mergeCleanups(
-      addEventListener(win, 'blur', onBlur),
-      isMacSafari && addEventListener(win, 'keydown', onKeyDown, true),
-      isMacSafari && addEventListener(win, 'pointerdown', onPointerDown, true),
-    );
-  }, [store, enabled]);
-
-  React.useEffect(() => {
-    if (!enabled) {
-      return undefined;
-    }
+    const focus = enabledFocus;
+    const win = getWindow(store.select('anchorElement'));
 
     function onOpenChangeLocal(details: FloatingUIOpenChangeDetails) {
       if (details.reason === REASONS.triggerPress || details.reason === REASONS.escapeKey) {
         const referenceElement = store.select('anchorElement');
         if (isElement(referenceElement)) {
-          blockedReferenceRef.current = referenceElement;
-          blockFocusRef.current = true;
+          focus.blockedReference = referenceElement;
         }
       }
     }
 
     events.on('openChange', onOpenChangeLocal);
+    const unsubscribe = subscribeWindowFocus(win, focus, store);
     return () => {
+      unsubscribe();
       events.off('openChange', onOpenChangeLocal);
     };
-  }, [events, enabled, store]);
+  }, [events, enabledFocus, store]);
 
-  const reference: ElementProps['reference'] = React.useMemo(() => {
-    function resetBlockedFocus() {
-      blockFocusRef.current = false;
-      blockedReferenceRef.current = null;
+  return React.useMemo<ElementProps>(() => {
+    if (!enabledFocus) {
+      return {};
     }
 
-    return {
-      onMouseLeave() {
-        resetBlockedFocus();
-      },
+    const focus = enabledFocus;
+    function resetBlockedFocus() {
+      focus.blockedReference = null;
+    }
+
+    const reference: ElementProps['reference'] = {
+      onMouseLeave: resetBlockedFocus,
       onFocus(event) {
         const focusTarget = event.currentTarget as Element;
 
-        if (blockFocusRef.current) {
-          if (blockedReferenceRef.current === focusTarget) {
+        if (focus.blockedReference) {
+          if (focus.blockedReference === focusTarget) {
             return;
           }
 
@@ -135,7 +158,7 @@ export function useFocus(store: PopupInteractionStore, props: UseFocusProps = {}
           // Safari fails to match `:focus-visible` if focus was initially
           // outside the document.
           if (isMacSafari && !event.relatedTarget) {
-            if (!keyboardModalityRef.current && !isTypeableElement(target)) {
+            if (!focus.keyboardModality && !isTypeableElement(target)) {
               return;
             }
           } else if (!matchesFocusVisible(target)) {
@@ -162,8 +185,9 @@ export function useFocus(store: PopupInteractionStore, props: UseFocusProps = {}
           return;
         }
 
-        timeout.start(delay, () => {
-          if (blockFocusRef.current) {
+        focus.timeout ??= new Timeout();
+        focus.timeout.start(delay, () => {
+          if (focus.blockedReference) {
             return;
           }
 
@@ -191,7 +215,8 @@ export function useFocus(store: PopupInteractionStore, props: UseFocusProps = {}
           relatedTarget.getAttribute('data-type') === 'outside';
 
         // Wait for the window blur listener to fire.
-        timeout.start(0, () => {
+        focus.timeout ??= new Timeout();
+        focus.timeout.start(0, () => {
           const domReference = store.select('anchorElement');
           const activeEl = activeElement(ownerDocument(domReference));
 
@@ -227,7 +252,6 @@ export function useFocus(store: PopupInteractionStore, props: UseFocusProps = {}
         });
       },
     };
-  }, [storeContext, delay, store, timeout]);
-
-  return React.useMemo(() => (enabled ? { reference } : {}), [enabled, reference]);
+    return { reference };
+  }, [enabledFocus, storeContext, delay, store]);
 }
