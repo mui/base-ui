@@ -14,6 +14,7 @@ import {
   getTabbableNearElement,
   isOutsideEvent,
 } from '../focus/tabbable';
+import type { FocusableElement } from '../focus/tabbable';
 import { createChangeEventDetails } from '../../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../../internals/reasons';
 import { createAttribute } from '../createAttribute';
@@ -325,8 +326,12 @@ export const FloatingPortal = React.forwardRef(function FloatingPortal(
             if (isOutsideEvent(event, portalNode)) {
               beforeInsideRef.current?.focus();
             } else {
-              // Anchor on the guard itself: it is not tabbable once the popup closed.
-              getTabbableNearElement(event.currentTarget, -1, portalNode)?.focus();
+              // Anchor on the guard itself: it is not tabbable once the popup closed. Past the
+              // start of the page, focus returns to the reference instead of wrapping around.
+              (
+                getTabbableNearElement(event.currentTarget, -1, portalNode, false) ??
+                (focusManagerState.domReference as FocusableElement | null)
+              )?.focus();
             }
           }}
         />
@@ -343,8 +348,12 @@ export const FloatingPortal = React.forwardRef(function FloatingPortal(
             if (isOutsideEvent(event, portalNode)) {
               afterInsideRef.current?.focus();
             } else {
-              // Anchor on the guard itself: it is not tabbable once the popup closed.
-              getTabbableNearElement(event.currentTarget, 1, portalNode)?.focus();
+              // Anchor on the guard itself: it is not tabbable once the popup closed. Past the
+              // end of the page, focus returns to the reference instead of wrapping around.
+              (
+                getTabbableNearElement(event.currentTarget, 1, portalNode, false) ??
+                (focusManagerState.domReference as FocusableElement | null)
+              )?.focus();
 
               if (open && focusManagerState.closeOnFocusOut) {
                 focusManagerState.onOpenChange(

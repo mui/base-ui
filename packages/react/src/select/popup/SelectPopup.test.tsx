@@ -1903,6 +1903,41 @@ describe('<Select.Popup />', () => {
     );
   });
 
+  it.skipIf(isJSDOM)(
+    'returns focus to the trigger when tabbing out of the last tabbable control on the page',
+    async () => {
+      ignoreActWarnings();
+      const { userEvent: browserUser } = await import('vitest/browser');
+      await render(
+        <div>
+          <button data-testid="before">Before</button>
+          <Select.Root defaultValue="a">
+            <Select.Trigger data-testid="trigger">
+              <Select.Value />
+            </Select.Trigger>
+            <Select.Portal>
+              <Select.Positioner>
+                <Select.Popup data-testid="popup">
+                  <Select.Item value="a">a</Select.Item>
+                  <Select.Item value="b">b</Select.Item>
+                </Select.Popup>
+              </Select.Positioner>
+            </Select.Portal>
+          </Select.Root>
+        </div>,
+      );
+
+      await browserUser.click(screen.getByTestId('trigger'));
+      await waitFor(() => {
+        expect(screen.getByTestId('popup').contains(document.activeElement)).toBe(true);
+      });
+
+      await browserUser.tab();
+
+      expect(screen.getByTestId('trigger')).toHaveFocus();
+    },
+  );
+
   describe('data-instant', () => {
     // Records the `instant` state the popup renders with as it closes.
     let closingInstants: Array<string | undefined> = [];

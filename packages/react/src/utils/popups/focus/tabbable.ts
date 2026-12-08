@@ -213,6 +213,7 @@ export function getTabbableNearElement(
   referenceElement: Element | null,
   direction: 1 | -1,
   exclude?: Element | null,
+  wrap = true,
 ): FocusableElement | null {
   if (!referenceElement) {
     return null;
@@ -228,7 +229,12 @@ export function getTabbableNearElement(
 
   const candidates = list.filter(isFocusableElement);
   for (let offset = 1; offset < list.length; offset += 1) {
-    const element = list[(index + direction * offset + list.length) % list.length];
+    const position = index + direction * offset;
+    if (!wrap && (position < 0 || position >= list.length)) {
+      return null;
+    }
+
+    const element = list[(position + list.length) % list.length];
     if (
       !contains(exclude, element) &&
       isTabbable(element) &&

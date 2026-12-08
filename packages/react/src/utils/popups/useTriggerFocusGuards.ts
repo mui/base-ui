@@ -1,7 +1,7 @@
 'use client';
 import type * as React from 'react';
 import * as ReactDOM from 'react-dom';
-import { getTabbableNearElement, isOutsideEvent, isTabbable } from './focus/tabbable';
+import { getTabbableNearElement, isOutsideEvent } from './focus/tabbable';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import type { BaseUIChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
@@ -13,6 +13,7 @@ import { REASONS } from '../../internals/reasons';
 interface TriggerFocusGuardStore {
   setOpen(open: boolean, eventDetails: BaseUIChangeEventDetails<typeof REASONS.focusOut>): void;
   select(key: 'positionerElement'): HTMLElement | null;
+  select(key: 'open'): boolean;
   context: {
     /**
      * Shared with the focus manager through `getInsideElements` so that blurring the trigger
@@ -49,9 +50,9 @@ export function useTriggerFocusGuards(
 
     // The close callback may change the tab order, so resolve it after the flush. The guards are
     // tab stops only while the popup is open. After a close, the trigger anchors the lookup, even
-    // when its tabIndex is -1, and keeps focus when nothing else is tabbable. A canceled close
-    // leaves the focused guard a tab stop, so the lookup continues from it.
-    const anchor = isTabbable(guard) ? guard : triggerElementRef.current;
+    // when its tabIndex is -1, and keeps focus when nothing else is tabbable. When the popup stays
+    // open, the lookup continues from the guard.
+    const anchor = store.select('open') ? guard : triggerElementRef.current;
     getTabbableNearElement(anchor, direction, positionerElement)?.focus();
   }
 
