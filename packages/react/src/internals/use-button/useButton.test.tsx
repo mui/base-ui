@@ -236,9 +236,15 @@ describe('useButton', () => {
       return <span {...getButtonProps(props)} />;
     }
 
+    const fireKeyDown = (element: HTMLElement) => {
+      act(() => element.focus());
+      return fireEvent.keyDown(element, { key: 'a' });
+    };
+
     it.each([
       { name: 'click', fire: fireEvent.click },
       { name: 'pointerdown', fire: fireEvent.pointerDown },
+      { name: 'keydown', fire: fireKeyDown },
     ])('prevents the default action of a $name on the button', async ({ fire }) => {
       await render(<TestButton />);
 
@@ -250,12 +256,13 @@ describe('useButton', () => {
     it.each([
       { name: 'click', fire: fireEvent.click },
       { name: 'pointerdown', fire: fireEvent.pointerDown },
+      { name: 'keydown', fire: fireKeyDown },
     ])(
       'allows the default action of a $name on an element portaled out of the button, without calling the handler',
       async ({ name, fire }) => {
         const handleEvent = vi.fn();
         await render(
-          <TestButton onClick={handleEvent} onPointerDown={handleEvent}>
+          <TestButton onClick={handleEvent} onPointerDown={handleEvent} onKeyDown={handleEvent}>
             {ReactDOM.createPortal(<input type="checkbox" aria-label={name} />, document.body)}
           </TestButton>,
         );

@@ -102,6 +102,24 @@ export const ListboxItem = React.memo(
           );
         }
       }, [items, itemValue, store]);
+
+      // Items that register are checked for duplicate values together. A value that changes
+      // afterward is checked here, once every item that changed in the same commit is recorded.
+      // eslint-disable-next-line react-hooks/rules-of-hooks
+      const checkedValueRef = React.useRef(itemValue);
+      // eslint-disable-next-line react-hooks/rules-of-hooks
+      React.useEffect(() => {
+        if (Object.is(checkedValueRef.current, itemValue)) {
+          return;
+        }
+        checkedValueRef.current = itemValue;
+        if (!store.state.items && listItem.index !== -1) {
+          store.rendered.reportDuplicateOf(
+            listItem.index,
+            (otherIndex) => store.context.elementsRef.current[otherIndex]?.isConnected === true,
+          );
+        }
+      }, [itemValue, listItem.index, store]);
     }
 
     const itemRef = React.useRef<HTMLDivElement | null>(null);

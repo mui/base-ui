@@ -4,7 +4,7 @@ import { platform } from '@base-ui/utils/platform';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { ownerDocument } from '@base-ui/utils/owner';
-import { activeElement, contains } from '@base-ui/utils/shadowDom';
+import { activeElement, contains, getTarget } from '@base-ui/utils/shadowDom';
 import type { BaseUIComponentProps, BaseUIEvent, HTMLProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useDirection } from '../../internals/direction-context';
@@ -16,7 +16,11 @@ import { useListboxRootContext } from '../root/ListboxRootContext';
 import { getHighlightedIndex } from '../store';
 import { ListboxCollection } from '../collection/ListboxCollection';
 import { isEventFromCurrentTarget } from '../../utils/popups/element';
-import { resolveItemKeyPress, resolveListKeyCommand } from '../utils/listKeyCommand';
+import {
+  isMacToggleKey,
+  resolveItemKeyPress,
+  resolveListKeyCommand,
+} from '../utils/listKeyCommand';
 import type { ListKeyCommand } from '../utils/listKeyCommand';
 import type { RenderedItem } from '../utils/renderedItems';
 
@@ -47,6 +51,8 @@ export const ListboxList = React.forwardRef(function ListboxList(
   const { elementsRef } = store.context;
   // Whether a typeahead search is in progress, in which Space continues it.
   const typingRef = React.useRef(false);
+  // The item the search in progress matched last.
+  const matchedIndexRef = React.useRef<number | null>(null);
 
   // Whether a pointer is pressed in the list, which tells a press on the list from focus that
   // arrives another way.
@@ -96,6 +102,7 @@ export const ListboxList = React.forwardRef(function ListboxList(
     onMatch(index, event) {
       // The key did something, so it doesn't also trigger a shortcut outside the list.
       stopEvent(event);
+      matchedIndexRef.current = index;
       store.focus.navigateTo(index, event.nativeEvent);
     },
   });
@@ -135,6 +142,14 @@ export const ListboxList = React.forwardRef(function ListboxList(
       if (event.target === event.currentTarget) {
         store.focus.listFocused(event.nativeEvent, pointerPressedRef.current);
       }
+      // Focus that moves to another item ends the search, even when it comes back to the match.
+      if (
+        typingRef.current &&
+        isEventFromCurrentTarget(event) &&
+        store.state.activeIndex !== matchedIndexRef.current
+      ) {
+        typeahead.endSession();
+      }
     },
     onBlur(event) {
       if (!isEventFromCurrentTarget(event) || contains(event.currentTarget, event.relatedTarget)) {
@@ -151,6 +166,19 @@ export const ListboxList = React.forwardRef(function ListboxList(
       // back with the window, so the tab stop stays where it is.
       if (!contains(event.currentTarget, activeElement(ownerDocument(event.currentTarget)))) {
         store.setActiveIndex(store.getTabStopIndex(), event.nativeEvent);
+      }
+    },
+    onMouseMove(event) {
+      // The pointer moved off the hovered item onto other content of the list, such as a group
+      // label or a gap between items. Another item under the pointer has already been recorded,
+      // since its own handler runs first.
+      const { hoveredIndex } = store.state;
+      if (
+        hoveredIndex !== null &&
+        isEventFromCurrentTarget(event) &&
+        !contains(elementsRef.current[hoveredIndex], getTarget(event.nativeEvent) as Element | null)
+      ) {
+        store.hoverItem(null, event.nativeEvent);
       }
     },
     onMouseLeave(event) {
@@ -174,18 +202,24 @@ export const ListboxList = React.forwardRef(function ListboxList(
       }
     },
     onKeyDownCapture(event: React.KeyboardEvent) {
+      if (!typingRef.current || disabled || !isEventFromCurrentTarget(event)) {
+        return;
+      }
+      // A search continues only while focus stays on the item it matched. Once an arrow key or
+      // the pointer moves focus to another item, keys act on that item and start a new search.
+      if (store.state.activeIndex !== matchedIndexRef.current) {
+        typeahead.endSession();
+        return;
+      }
       // While a search is in progress, Space continues it instead of selecting the focused item,
-      // so it's handled before the item's own handler. Ctrl+Space, and Shift+Space with multiple
-      // selection, select items, so they never type.
+      // so it's handled before the item's own handler. Ctrl+Space, Shift+Space with multiple
+      // selection, and Option+Space on macOS select items, so they never type.
       const modifiedSpace =
-        event.ctrlKey || event.metaKey || (event.shiftKey && multiple !== false);
-      if (
-        event.key === ' ' &&
-        typingRef.current &&
-        !disabled &&
-        !modifiedSpace &&
-        isEventFromCurrentTarget(event)
-      ) {
+        event.ctrlKey ||
+        event.metaKey ||
+        (event.shiftKey && multiple !== false) ||
+        isMacToggleKey(event, { multiple, mac: platform.os.mac });
+      if (event.key === ' ' && !modifiedSpace) {
         typeahead.onKeyDown(event);
       }
     },

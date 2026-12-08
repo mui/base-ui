@@ -1,4 +1,5 @@
 import { expect, vi, describe, it } from 'vitest';
+import * as React from 'react';
 import * as ReactDOM from 'react-dom';
 import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils';
 import { ListboxPreview as Listbox } from '@base-ui/react/listbox';
@@ -105,6 +106,71 @@ describe('<Listbox.Item />', () => {
       consoleErrorSpy.mockRestore();
       expect(duplicateErrors).toHaveLength(expected);
     });
+
+    it.each([
+      {
+        name: 'logs an error when the value of a rendered item changes to the value of another item',
+        nextValues: ['a', 'a'],
+        expected: 1,
+      },
+      {
+        name: 'does not log an error when two rendered items swap values',
+        nextValues: ['b', 'a'],
+        expected: 0,
+      },
+    ])('$name', async ({ nextValues, expected }) => {
+      const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      function App(props: { values: string[] }) {
+        return (
+          <Listbox.Root>
+            <Listbox.List>
+              <Listbox.Item value={props.values[0]}>one</Listbox.Item>
+              <Listbox.Item value={props.values[1]}>two</Listbox.Item>
+            </Listbox.List>
+          </Listbox.Root>
+        );
+      }
+      const { setProps } = await render(<App values={['a', 'b']} />);
+      const getDuplicateErrors = () =>
+        consoleErrorSpy.mock.calls.filter((call) => String(call[0]).includes('have the value'));
+      expect(getDuplicateErrors()).toHaveLength(0);
+
+      await setProps({ values: nextValues });
+
+      const duplicateErrors = getDuplicateErrors();
+      consoleErrorSpy.mockRestore();
+      expect(duplicateErrors).toHaveLength(expected);
+    });
+
+    it('does not log an error when an item takes the value of an item removed with it, without the list rendering', async () => {
+      const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      let setRows: (rows: string[]) => void = () => {};
+      function Rows() {
+        const [rows, setRowsState] = React.useState(['a', 'b']);
+        setRows = setRowsState;
+        return rows.map((row, index) => (
+          <Listbox.Item key={index} value={row}>
+            {row}
+          </Listbox.Item>
+        ));
+      }
+      await render(
+        <Listbox.Root>
+          <Listbox.List>
+            <Rows />
+          </Listbox.List>
+        </Listbox.Root>,
+      );
+
+      await act(async () => setRows(['b']));
+
+      const duplicateErrors = consoleErrorSpy.mock.calls.filter((call) =>
+        String(call[0]).includes('have the value'),
+      );
+      consoleErrorSpy.mockRestore();
+      expect(screen.getAllByRole('option')).toHaveLength(1);
+      expect(duplicateErrors).toHaveLength(0);
+    });
   });
 
   describe('prop: disabled', () => {
@@ -127,6 +193,33 @@ describe('<Listbox.Item />', () => {
       expect(fireEvent.pointerDown(checkbox)).toBe(true);
       await user.click(checkbox);
       expect(checkbox).toBeChecked();
+    });
+
+    it('lets the user keep typing in an editor portaled from an option that becomes disabled', async () => {
+      function App(props: { disabled: boolean }) {
+        return (
+          <Listbox.Root>
+            <Listbox.List>
+              <Listbox.Item value="a" disabled={props.disabled}>
+                Apple
+                {ReactDOM.createPortal(<input aria-label="Rename" />, document.body)}
+              </Listbox.Item>
+            </Listbox.List>
+          </Listbox.Root>
+        );
+      }
+      const { user, setProps } = await render(<App disabled={false} />);
+      const input = screen.getByRole('textbox', { name: 'Rename' });
+
+      await user.click(input);
+      await user.keyboard('x');
+      expect(input).toHaveValue('x');
+
+      await setProps({ disabled: true });
+      expect(input).toHaveFocus();
+      await user.keyboard('y');
+
+      expect(input).toHaveValue('xy');
     });
 
     it.each([
