@@ -91,24 +91,34 @@ export function useBaseUIFloating(
     [position, refs, elements, store, open],
   );
 
+  const publishedContextRef = React.useRef<PopupPositioningContext | undefined>(undefined);
+
   useIsoLayoutEffect(() => {
+    publishedContextRef.current = context;
     store.context.positioning = context;
 
     const node = tree?.getNode(store.select('popupNodeId'));
     if (node) {
       node.context = context;
     }
+  });
 
-    return () => {
-      // A root and its tree can outlive the positioner or already point at its replacement.
-      if (store.context.positioning === context) {
+  // Release on unmount only: a cleanup on every commit would clear the context before the
+  // descendants' layout effects in that commit read it. A root and its tree can outlive the
+  // positioner or already point at its replacement.
+  useIsoLayoutEffect(
+    () => () => {
+      const published = publishedContextRef.current;
+      if (store.context.positioning === published) {
         store.context.positioning = undefined;
       }
-      if (node?.context === context) {
+      const node = tree?.getNode(store.select('popupNodeId'));
+      if (node && node.context === published) {
         node.context = undefined;
       }
-    };
-  });
+    },
+    [store, tree],
+  );
 
   return React.useMemo(
     () => ({

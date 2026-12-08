@@ -6,12 +6,17 @@ import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
 import { EMPTY_ARRAY, EMPTY_OBJECT } from '@base-ui/utils/empty';
 import { fastComponent } from '@base-ui/utils/fastHooks';
 import { PopupTreeContext } from '../../utils/popups/tree/PopupTree';
+import { useDismiss } from '../../utils/popups/interactions/useDismiss';
+import {
+  useListNavigationPopup,
+  useListNavigationTrigger,
+} from '../../utils/popups/interactions/useListNavigation';
 import type { UseListNavigationProps } from '../../utils/popups/interactions/useListNavigation';
-import { useListNavigationTrigger } from '../../utils/popups/interactions/useListNavigation';
-import { MenuPopupInteractions } from './MenuPopupInteractions';
+import { useTypeahead } from '../../utils/popups/interactions/useTypeahead';
 import { MenuDisabledContext, MenuRootContext, useMenuRootContext } from './MenuRootContext';
 import type { MenubarContext } from '../../menubar/MenubarContext';
 import { useMenubarContext } from '../../menubar/MenubarContext';
+import { TYPEAHEAD_RESET_MS } from '../../internals/constants';
 import { useDirection } from '../../internals/direction-context/DirectionContext';
 import { useOpenInteractionType } from '../../utils/popups/interactions/useOpenInteractionType';
 import { createGenericEventDetails } from '../../internals/createBaseUIEventDetails';
@@ -19,6 +24,7 @@ import type {
   BaseUIChangeEventDetails,
   BaseUIHighlightEventDetails,
 } from '../../internals/createBaseUIEventDetails';
+import type { HTMLProps } from '../../internals/types';
 import { REASONS } from '../../internals/reasons';
 import { getHighlightReason } from '../../utils/getHighlightReason';
 import type { ContextMenuRootContext } from '../../context-menu/root/ContextMenuRootContext';
@@ -29,6 +35,7 @@ import { MenuStore } from '../store/MenuStore';
 import type { MenuHandle } from '../store/MenuHandle';
 import type { PayloadChildRenderFunction } from '../../utils/popups/popupRoot';
 import { usePopupRootWithPopupId, renderPopupRootChildren } from '../../utils/popups/popupRoot';
+import { FOCUSABLE_POPUP_PROPS } from '../../utils/popups/popupStoreUtils';
 import { useBaseUiId } from '../../internals/useBaseUiId';
 import { MenuFilterProviderContext } from '../filter-provider/MenuFilterProviderContext';
 
@@ -390,7 +397,7 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
           'aria-expanded': false,
           // An inactive trigger can receive Escape while another trigger's menu is open.
           onKeyDown(event: React.KeyboardEvent) {
-            store.state.dismissOnKeyDown?.(event);
+            store.context.dismissOnKeyDown?.(event);
           },
         },
         interactionTypeProps,
@@ -443,9 +450,9 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
           // Submenu triggers use the active trigger props even while their own popup is closed.
           interactions: (open || mounted || positionerElement || isSubmenu) && (
             <MenuPopupInteractions
-              navigationOptions={navigationOptions}
-              triggerNavigation={triggerNavigation}
-              interactionTypeProps={interactionTypeProps}
+              navigation={navigationOptions}
+              trigger={triggerNavigation}
+              triggerProps={interactionTypeProps}
               closeParentOnEsc={closeParentOnEsc}
             />
           ),
@@ -694,4 +701,153 @@ export namespace MenuRoot {
   export type HighlightEventReason = MenuRootHighlightEventReason;
   export type HighlightEventDetails = MenuRootHighlightEventDetails;
   export type Orientation = MenuRootOrientation;
+}
+
+function MenuPopupInteractions({
+  navigation,
+  trigger,
+  triggerProps,
+  closeParentOnEsc,
+}: {
+  navigation: UseListNavigationProps;
+  trigger: ReturnType<typeof useListNavigationTrigger>;
+  triggerProps: HTMLProps;
+  closeParentOnEsc: boolean;
+}) {
+  const { store, virtualFocus } = useMenuRootContext();
+  const listNavigation = useListNavigationPopup(store, navigation, trigger);
+  const parent = store.useState('parent');
+  const { enabled, activeIndex } = navigation;
+  const { open } = trigger;
+
+  // A long press can produce a compatibility mouse event just after it opens the context menu.
+  const allowOutsidePressAt = React.useRef(0);
+  useIsoLayoutEffect(() => {
+    if (open && parent.type === 'context-menu') {
+      allowOutsidePressAt.current = performance.now() + 500;
+    }
+  }, [open, parent.type]);
+
+  const dismiss = useDismiss(store, {
+    enabled,
+    bubbles: { escapeKey: closeParentOnEsc && parent.type === 'menu' },
+    outsidePress() {
+      return (
+        parent.type !== 'context-menu' ||
+        store.context.lastOpenChangeEvent?.type === 'contextmenu' ||
+        performance.now() >= allowOutsidePressAt.current
+      );
+    },
+  });
+
+  const typeahead = useTypeahead(store, {
+    // Under virtual focus the input owns typing, so typeahead would race the filter query.
+    enabled: enabled && !virtualFocus,
+    listRef: store.context.itemLabels,
+    elementsRef: store.context.itemDomElements,
+    activeIndex,
+    resetMs: TYPEAHEAD_RESET_MS,
+    onMatch: (index, event) => {
+      if (open && index !== activeIndex) {
+        store.setActiveIndex(index, REASONS.keyboard, event.nativeEvent);
+      }
+    },
+    onTyping(nextTyping) {
+      store.context.typingRef.current = nextTyping;
+    },
+  });
+
+  // Under virtual focus an element inside the popup holds real focus, so it takes the
+  // navigation's reference props (`aria-activedescendant` and the key handling) and the trigger
+  // keeps only the props that open the menu.
+  const openTriggerProps = React.useMemo(() => {
+    if (!virtualFocus) {
+      return listNavigation.reference;
+    }
+    if (!listNavigation.trigger) {
+      return EMPTY_OBJECT;
+    }
+    // Focusing the trigger while the menu is open must not seed the virtual highlight. This can
+    // happen before a pointer press closes the menu in Safari.
+    const { onFocus, ...rest } = listNavigation.trigger;
+    return rest;
+  }, [virtualFocus, listNavigation.reference, listNavigation.trigger]);
+
+  const activeTriggerProps = React.useMemo(() => {
+    const mergedProps = mergeProps(
+      typeahead.reference,
+      openTriggerProps,
+      dismiss.reference,
+      {
+        onMouseMove() {
+          store.set('allowMouseEnter', true);
+        },
+      },
+      triggerProps,
+    );
+
+    mergedProps['aria-haspopup'] = 'menu';
+    mergedProps['aria-expanded'] = open;
+
+    return mergedProps;
+  }, [store, typeahead.reference, openTriggerProps, dismiss.reference, triggerProps, open]);
+
+  const popupProps = React.useMemo(
+    () =>
+      mergeProps(
+        FOCUSABLE_POPUP_PROPS,
+        {
+          onMouseMove() {
+            store.set('allowMouseEnter', true);
+            if (parent.type === 'menu') {
+              store.set('hoverEnabled', false);
+            }
+          },
+          onClick() {
+            if (store.select('hoverEnabled')) {
+              store.set('hoverEnabled', false);
+            }
+          },
+          onKeyDown(event: React.KeyboardEvent) {
+            // The Menubar's CompositeRoot ignores keys from its portaled menus, so forward them
+            // explicitly to move between the Menubar's menus.
+            const relay = store.select('keyboardEventRelay');
+            if (relay && !event.isPropagationStopped()) {
+              relay(event);
+            }
+          },
+        },
+        typeahead.floating,
+        listNavigation.floating,
+        dismiss.floating,
+      ),
+    [parent.type, store, typeahead.floating, listNavigation.floating, dismiss.floating],
+  );
+
+  store.useSyncedValues({
+    inputProps: virtualFocus ? (listNavigation.reference ?? EMPTY_OBJECT) : EMPTY_OBJECT,
+    itemProps: listNavigation.item ?? EMPTY_OBJECT,
+    activeTriggerProps,
+    popupProps,
+  });
+
+  useIsoLayoutEffect(() => {
+    store.context.dismissOnKeyDown = dismiss.trigger?.onKeyDown;
+  }, [store, dismiss.trigger]);
+
+  useIsoLayoutEffect(
+    () => () => {
+      store.context.dismissOnKeyDown = undefined;
+      store.context.typingRef.current = false;
+      store.update({
+        inputProps: EMPTY_OBJECT,
+        itemProps: EMPTY_OBJECT,
+        activeTriggerProps: EMPTY_OBJECT,
+        popupProps: EMPTY_OBJECT,
+      });
+    },
+    [store],
+  );
+
+  return null;
 }

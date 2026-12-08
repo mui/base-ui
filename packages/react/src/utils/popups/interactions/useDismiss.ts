@@ -311,7 +311,7 @@ export function useDismiss(
     storeContext.outsidePressBubbles = outsidePressBubbles;
 
     const preventedPressSuppressionTimeout = new Timeout();
-    const doc = ownerDocument(store.select('positionerElement'));
+    const doc = ownerDocument(openPositioner);
 
     function handleCompositionEnd() {
       // Safari fires `compositionend` before `keydown`, so we need to wait

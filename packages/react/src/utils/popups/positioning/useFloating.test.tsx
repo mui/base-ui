@@ -2,6 +2,7 @@ import { expect, test, vi } from 'vitest';
 import * as React from 'react';
 import { flushMicrotasks, render } from '@mui/internal-test-utils';
 import type { VirtualElement } from '@floating-ui/react-dom';
+import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { createRenderer } from '#test-utils';
 import { PopupTreeRegistry } from '../tree/PopupTreeRegistry';
 import { PopupTriggerMap } from '../popupTriggerMap';
@@ -14,12 +15,14 @@ const { render: renderPositioner } = createRenderer();
 function Test({
   rootStore,
   onRender,
+  children,
 }: {
   rootStore: FloatingRootStore;
   onRender(value: UseFloatingReturn): void;
+  children?: React.ReactNode;
 }) {
   onRender(useBaseUIFloating({ rootStore }));
-  return null;
+  return children;
 }
 
 test('uses the supplied root store while preserving DOM and position references', async () => {
@@ -95,4 +98,41 @@ test('releases the positioning context from the store and tree on unmount', asyn
 
   expect(store.context.positioning).toBeUndefined();
   expect(tree.getNode(node.id)?.context).toBeUndefined();
+});
+
+test('keeps the positioning context for descendant layout effects when the positioner re-renders', async () => {
+  const tree = new PopupTreeRegistry();
+  const node = { id: 'popup', parentId: null };
+  tree.addNode(node);
+  const store = new FloatingRootStore({
+    open: true,
+    anchorElement: null,
+    positionerElement: document.createElement('div'),
+    popupTree: tree,
+    popupNodeId: node.id,
+    triggerElements: new PopupTriggerMap(),
+    defaultPopupId: undefined,
+    onOpenChange: vi.fn(),
+  });
+  const readContexts: unknown[] = [];
+
+  function Descendant({ commit }: { commit: number }) {
+    useIsoLayoutEffect(() => {
+      readContexts.push(tree.getNode(node.id)?.context);
+    }, [commit]);
+    return null;
+  }
+
+  const { setProps } = await renderPositioner(
+    <Test rootStore={store} onRender={vi.fn()}>
+      <Descendant commit={0} />
+    </Test>,
+  );
+  expect(tree.getNode(node.id)?.context).toBeDefined();
+  readContexts.length = 0;
+
+  await setProps({ children: <Descendant commit={1} /> });
+
+  expect(readContexts).toHaveLength(1);
+  expect(readContexts[0]).toBeDefined();
 });
