@@ -116,8 +116,10 @@ export function useNavigationMenuPopupSize(
     setPositionerSize(positioner, target.width, target.height);
 
     // Without a previous size, such as when the popup opens, there is nothing to animate from,
-    // so the popup sizes to its content right away instead of waiting for frames.
+    // so the popup sizes to its content right away instead of waiting for frames. The size is
+    // recorded so changes before the ResizeObserver first reports are compared against it.
     if (from.width === 0 || from.height === 0) {
+      renderedSizeRef.current = target;
       applyAutoSize(popup);
       return;
     }
