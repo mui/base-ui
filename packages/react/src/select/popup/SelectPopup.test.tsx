@@ -1886,8 +1886,11 @@ describe('<Select.Popup />', () => {
         await waitFor(() => {
           expect(screen.getByTestId('popup')).toBeVisible();
         });
+        // Focus can move into the popup a frame after it becomes visible.
+        await waitFor(() => {
+          expect(screen.getByTestId('popup').contains(document.activeElement)).toBe(true);
+        });
         const focusedInPopup = document.activeElement;
-        expect(screen.getByTestId('popup').contains(focusedInPopup)).toBe(true);
 
         await browserUser.keyboard('{Escape}');
         expect(screen.getByTestId('popup')).toHaveAttribute('data-ending-style');
