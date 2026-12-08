@@ -61,7 +61,7 @@ const FOCUSED_CELL_OBSERVER_OPTIONS: MutationObserverInit = { childList: true, s
 const DISABLED_OBSERVER_OPTIONS: MutationObserverInit = {
   childList: true,
   subtree: true,
-  attributeFilter: ['disabled'],
+  attributeFilter: ['disabled', 'aria-disabled'],
 };
 
 /** The grids sending focus past their guards, so unavailable grids can't pass it in a loop. */
@@ -599,17 +599,35 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
         cleanups.push(() => element.removeAttribute('tabindex'));
       }
       // Screen readers read the focused cell's content without the state of the disabled
-      // control it stands in for. The control can be enabled or disabled while the cell keeps focus.
-      if (stop.cell.kind === 'control' && !element.hasAttribute('aria-disabled')) {
-        const syncDisabled = () => {
-          if (getCellElements(element).some((cellElement) => cellElement.matches(':disabled'))) {
-            element.setAttribute('aria-disabled', 'true');
-          } else {
+      // control it stands in for. The control can be enabled or disabled while the cell keeps
+      // focus. The cell is disabled with its item too, which its own `aria-disabled="false"`
+      // only keeps from reaching its control.
+      if (stop.cell.kind === 'control' && element.getAttribute('aria-disabled') !== 'true') {
+        // The cell's own value comes back once focus leaves. A render can change it while the
+        // cell has focus, such as when its item is disabled.
+        let own = element.getAttribute('aria-disabled');
+        let written = own;
+        const syncDisabled = (focused: boolean) => {
+          const current = element.getAttribute('aria-disabled');
+          if (current !== written) {
+            own = current;
+          }
+          const disabled =
+            focused &&
+            (selectors.isItemDisabled(this.store.state, stop.cell.itemId) ||
+              getCellElements(element).some((cellElement) => cellElement.matches(':disabled')));
+          written = disabled ? 'true' : own;
+          if (written === current) {
+            return;
+          }
+          if (written == null) {
             element.removeAttribute('aria-disabled');
+          } else {
+            element.setAttribute('aria-disabled', written);
           }
         };
-        syncDisabled();
-        const observer = new (ownerWindow(element).MutationObserver)(syncDisabled);
+        syncDisabled(true);
+        const observer = new (ownerWindow(element).MutationObserver)(() => syncDisabled(true));
         observer.observe(element, DISABLED_OBSERVER_OPTIONS);
         // A disabled fieldset disables the controls inside it too.
         for (let fieldset = closest(element, 'fieldset'); fieldset;) {
@@ -618,7 +636,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
         }
         cleanups.push(() => {
           observer.disconnect();
-          element.removeAttribute('aria-disabled');
+          syncDisabled(false);
         });
       }
       if (cleanups.length > 0) {

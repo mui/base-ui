@@ -29,6 +29,9 @@ export const TreeAction = fastComponentRef(function TreeAction(
   const itemId = useTreeItemContext();
   const grid = store.grid;
   const disabled = store.useState('isItemDisabled', itemId);
+  // The keyboard reaches the controls of a disabled item that can take focus, and they keep
+  // working. The `aria-disabled` of its row would reach them too, so the cell stops it.
+  const focusable = store.useState('canItemBeFocused', itemId);
 
   if (process.env.NODE_ENV !== 'production') {
     // eslint-disable-next-line react-hooks/rules-of-hooks
@@ -55,7 +58,10 @@ export const TreeAction = fastComponentRef(function TreeAction(
   const element = useRenderElement('div', componentProps, {
     state,
     ref: [forwardedRef, registerRef],
-    props: [{ role: 'gridcell' }, elementProps],
+    props: [
+      { role: 'gridcell', 'aria-disabled': disabled && focusable ? false : undefined },
+      elementProps,
+    ],
   });
 
   // Only the warning about nested cells reads it.

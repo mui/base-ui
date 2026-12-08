@@ -57,33 +57,99 @@ describe('<Tree.Action />', () => {
     expect(screen.getByTestId('cell-music')).not.toHaveAttribute('data-disabled');
   });
 
-  it('is announced as disabled while it takes focus in place of its disabled control', async () => {
+  it.each([
+    { name: 'an enabled item', props: {}, row: null, cell: null },
+    { name: 'a disabled item', props: { itemDisabled: true }, row: 'true', cell: 'false' },
+    {
+      name: 'a disabled item that cannot be focused',
+      props: { itemDisabled: true, root: { itemFocusableWhenDisabled: false } },
+      row: 'true',
+      cell: null,
+    },
+    { name: 'a disabled tree', props: { root: { disabled: true } }, row: 'true', cell: null },
+  ])('sets aria-disabled on the cell of $name to $cell', async ({ props, row, cell }) => {
     await render(
-      <SingleRowTree>
-        <Tree.Action data-testid="disabled-cell">
-          <button type="button" disabled>
-            Delete
-          </button>
+      <SingleRowTree {...props}>
+        <Tree.Action data-testid="cell">
+          <button type="button">Edit</button>
         </Tree.Action>
-        <Tree.Action data-testid="empty-cell" />
       </SingleRowTree>,
     );
 
-    const disabledCell = screen.getByTestId('disabled-cell');
-    const emptyCell = screen.getByTestId('empty-cell');
-    act(() => screen.getByTestId('row-documents').focus());
-    press(screen.getByTestId('row-documents'), 'ArrowRight');
-    expect(disabledCell).not.toHaveAttribute('aria-disabled');
-
-    press(screen.getByTestId('summary-documents'), 'ArrowRight');
-    expect(disabledCell).toHaveFocus();
-    expect(disabledCell).toHaveAttribute('aria-disabled', 'true');
-
-    press(disabledCell, 'ArrowRight');
-    expect(emptyCell).toHaveFocus();
-    expect(emptyCell).not.toHaveAttribute('aria-disabled');
-    expect(disabledCell).not.toHaveAttribute('aria-disabled');
+    expect(screen.getByTestId('row-documents').getAttribute('aria-disabled')).toBe(row);
+    expect(screen.getByTestId('cell').getAttribute('aria-disabled')).toBe(cell);
   });
+
+  it.each([
+    { name: 'an enabled item', itemDisabled: false, idle: null, emptyFocused: null },
+    { name: 'a disabled item', itemDisabled: true, idle: 'false', emptyFocused: 'true' },
+  ])(
+    'is announced as disabled while it takes focus in place of its disabled control in $name',
+    async ({ itemDisabled, idle, emptyFocused }) => {
+      await render(
+        <SingleRowTree itemDisabled={itemDisabled}>
+          <Tree.Action data-testid="disabled-cell">
+            <button type="button" disabled>
+              Delete
+            </button>
+          </Tree.Action>
+          <Tree.Action data-testid="empty-cell" />
+        </SingleRowTree>,
+      );
+
+      const row = screen.getByTestId('row-documents');
+      const disabledCell = screen.getByTestId('disabled-cell');
+      const emptyCell = screen.getByTestId('empty-cell');
+      act(() => row.focus());
+      press(row, 'ArrowRight');
+      expect(disabledCell.getAttribute('aria-disabled')).toBe(idle);
+
+      press(screen.getByTestId('summary-documents'), 'ArrowRight');
+      expect(disabledCell).toHaveFocus();
+      expect(disabledCell).toHaveAttribute('aria-disabled', 'true');
+
+      // A cell without a control is disabled with its item.
+      press(disabledCell, 'ArrowRight');
+      expect(emptyCell).toHaveFocus();
+      expect(emptyCell.getAttribute('aria-disabled')).toBe(emptyFocused);
+      expect(disabledCell.getAttribute('aria-disabled')).toBe(idle);
+
+      press(emptyCell, 'Escape');
+      expect(row).toHaveFocus();
+      expect(emptyCell.getAttribute('aria-disabled')).toBe(idle);
+    },
+  );
+
+  it.each([
+    { name: 'disabled', itemDisabled: false, before: null, during: 'true', after: 'false' },
+    { name: 'enabled', itemDisabled: true, before: 'true', during: null, after: null },
+  ])(
+    'follows its item being $name while it takes focus',
+    async ({ itemDisabled, before, during, after }) => {
+      const { setProps } = await render(
+        <SingleRowTree itemDisabled={itemDisabled}>
+          <Tree.Action data-testid="cell" />
+        </SingleRowTree>,
+      );
+
+      const row = screen.getByTestId('row-documents');
+      const cell = screen.getByTestId('cell');
+      act(() => row.focus());
+      press(row, 'ArrowRight');
+      press(screen.getByTestId('summary-documents'), 'ArrowRight');
+      expect(cell).toHaveFocus();
+      expect(cell.getAttribute('aria-disabled')).toBe(before);
+
+      await setProps({ itemDisabled: !itemDisabled });
+      await waitSingleFrame();
+      expect(cell).toHaveFocus();
+      expect(cell.getAttribute('aria-disabled')).toBe(during);
+
+      press(cell, 'Escape');
+      expect(row).toHaveFocus();
+      expect(cell.getAttribute('aria-disabled')).toBe(after);
+    },
+  );
 
   it('updates the disabled announcement while the cell keeps focus', async () => {
     function Retry({ disabled }: { disabled: boolean }) {
