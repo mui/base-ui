@@ -1,8 +1,10 @@
 'use client';
 import * as React from 'react';
+import * as ReactDOM from 'react-dom';
 import { isHTMLElement } from '@floating-ui/utils/dom';
 import { useControlled } from '@base-ui/utils/useControlled';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
+import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { ownerDocument } from '@base-ui/utils/owner';
 import { activeElement, contains } from '@base-ui/utils/shadowDom';
 import {
@@ -24,6 +26,7 @@ import { useUnmountAfterClose } from '../../internals/useUnmountAfterClose';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import type { BaseUIChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
+import { useNavigationMenuPopupSize } from '../popup/useNavigationMenuPopupSize';
 
 const blockedReturnFocusReasons = new Set<string | undefined>([
   REASONS.triggerHover,
@@ -87,11 +90,41 @@ export const NavigationMenuRoot = React.forwardRef(function NavigationMenuRoot<V
   const [viewportInert, setViewportInert] = React.useState(false);
 
   const prevTriggerElementRef = React.useRef<Element | null | undefined>(null);
-  const currentContentRef = React.useRef<HTMLDivElement | null>(null);
   const beforeInsideRef = React.useRef<HTMLSpanElement | null>(null);
   const afterInsideRef = React.useRef<HTMLSpanElement | null>(null);
   const beforeOutsideRef = React.useRef<HTMLSpanElement | null>(null);
   const afterOutsideRef = React.useRef<HTMLSpanElement | null>(null);
+
+  // Owns the size variables of the popup and the positioner.
+  const {
+    transitionToValue,
+    transitionToReplacedContent,
+    transitionToMutatedContent,
+    freezeForClose,
+    clearAfterUnmount,
+  } = useNavigationMenuPopupSize({ open, popupElement, positionerElement });
+
+  function finishClose() {
+    const doc = ownerDocument(rootRef.current);
+    const activeEl = activeElement(doc);
+
+    if (
+      !blockedReturnFocusReasons.has(closeReasonRef.current) &&
+      isHTMLElement(prevTriggerElementRef.current) &&
+      (activeEl === ownerDocument(popupElement).body || contains(popupElement, activeEl)) &&
+      popupElement
+    ) {
+      prevTriggerElementRef.current.focus({ preventScroll: true });
+      prevTriggerElementRef.current = undefined;
+    }
+
+    onOpenChangeComplete?.(false);
+    setActivationDirection(null);
+    setFloatingRootStore(undefined);
+    clearAfterUnmount();
+
+    closeReasonRef.current = undefined;
+  }
 
   const [preventUnmountOnClose, setPreventUnmountOnClose] = React.useState(false);
   const {
@@ -104,27 +137,7 @@ export const NavigationMenuRoot = React.forwardRef(function NavigationMenuRoot<V
     ref: { current: popupElement },
     preventUnmountOnClose,
     setPreventUnmountOnClose,
-    onUnmount() {
-      const doc = ownerDocument(rootRef.current);
-      const activeEl = activeElement(doc);
-
-      if (
-        !blockedReturnFocusReasons.has(closeReasonRef.current) &&
-        isHTMLElement(prevTriggerElementRef.current) &&
-        (activeEl === ownerDocument(popupElement).body || contains(popupElement, activeEl)) &&
-        popupElement
-      ) {
-        prevTriggerElementRef.current.focus({ preventScroll: true });
-        prevTriggerElementRef.current = undefined;
-      }
-
-      onOpenChangeComplete?.(false);
-      setActivationDirection(null);
-      setFloatingRootStore(undefined);
-
-      currentContentRef.current = null;
-      closeReasonRef.current = undefined;
-    },
+    onUnmount: finishClose,
   });
 
   // The viewport target may be the animated element instead of the popup.
@@ -175,15 +188,37 @@ export const NavigationMenuRoot = React.forwardRef(function NavigationMenuRoot<V
         }
         setActivationDirection(null);
         setFloatingRootStore(undefined);
-      }
+        freezeForClose();
+        setValueUnwrapped(nextValue);
 
-      setValueUnwrapped(nextValue);
-
-      if (parentRootContext && nextValue == null && eventDetails.reason === REASONS.linkPress) {
-        parentRootContext.setValue(null, eventDetails);
+        if (parentRootContext && eventDetails.reason === REASONS.linkPress) {
+          parentRootContext.setValue(null, eventDetails);
+        }
+      } else if (nextValue !== value) {
+        // `transitionToValue` measures the new content as soon as the commit returns.
+        transitionToValue(() => {
+          ReactDOM.flushSync(() => {
+            setValueUnwrapped(nextValue);
+          });
+        });
       }
     },
   );
+
+  // Controlled value changes made by the app outside `setValue` have no event to start the size
+  // transition from. A change requested through `setValue` also runs this effect inside its
+  // `flushSync`, and is then transitioned again from the size measured before the change.
+  useIsoLayoutEffect(() => {
+    if (valueParam === undefined) {
+      return;
+    }
+
+    if (valueParam == null) {
+      freezeForClose();
+    } else {
+      transitionToReplacedContent();
+    }
+  }, [valueParam, freezeForClose, transitionToReplacedContent]);
 
   React.useImperativeHandle(
     actionsRef,
@@ -215,7 +250,7 @@ export const NavigationMenuRoot = React.forwardRef(function NavigationMenuRoot<V
       setActivationDirection,
       floatingRootStore,
       setFloatingRootStore,
-      currentContentRef,
+      transitionToMutatedContent,
       nested,
       rootRef,
       beforeInsideRef,
@@ -241,6 +276,7 @@ export const NavigationMenuRoot = React.forwardRef(function NavigationMenuRoot<V
       viewportTargetElement,
       contextActivationDirection,
       floatingRootStore,
+      transitionToMutatedContent,
       nested,
       delay,
       closeDelay,

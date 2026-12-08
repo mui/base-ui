@@ -27,7 +27,10 @@ export interface NavigationMenuRootContext<Value = any> {
   >;
   floatingRootStore: FloatingRootStore | undefined;
   setFloatingRootStore: React.Dispatch<React.SetStateAction<FloatingRootStore | undefined>>;
-  currentContentRef: React.RefObject<HTMLDivElement | null>;
+  /**
+   * Resizes the popup after the active content changed in place.
+   */
+  transitionToMutatedContent: () => void;
   nested: boolean;
   rootRef: React.RefObject<HTMLDivElement | null>;
   beforeInsideRef: React.RefObject<HTMLSpanElement | null>;

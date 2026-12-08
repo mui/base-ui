@@ -473,8 +473,9 @@ describe('<NavigationMenu.Trigger />', () => {
         );
 
       await waitFor(() => {
-        expect(popupRoot.style.getPropertyValue('--popup-width')).toBe('700px');
+        expect(popupRoot.style.getPropertyValue('--popup-width')).toBe('auto');
       });
+      expect(popupRoot.offsetWidth).toBe(700);
 
       const callsBeforeSolutionsHover = setPropertySpy.mock.calls.length;
 
@@ -522,8 +523,9 @@ describe('<NavigationMenu.Trigger />', () => {
         );
 
       await waitFor(() => {
-        expect(popupRoot.style.getPropertyValue('--popup-width')).toBe('700px');
+        expect(popupRoot.style.getPropertyValue('--popup-width')).toBe('auto');
       });
+      expect(popupRoot.offsetWidth).toBe(700);
 
       let popupWidth = 700;
       let popupHeight = 420;

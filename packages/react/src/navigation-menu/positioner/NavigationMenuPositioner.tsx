@@ -27,7 +27,6 @@ import { NavigationMenuPositionerContext } from './NavigationMenuPositionerConte
 import { DROPDOWN_COLLISION_AVOIDANCE, POPUP_COLLISION_AVOIDANCE } from '../../internals/constants';
 import { adaptiveOrigin } from '../../utils/popups/positioning/adaptiveOriginMiddleware';
 import { usePositioner } from '../../utils/popups/positioning/usePositioner';
-import { useNavigationMenuPopupSize } from '../popup/useNavigationMenuPopupSize';
 
 /**
  * Positions the navigation menu against the currently active trigger.
@@ -47,8 +46,6 @@ export const NavigationMenuPositioner = React.forwardRef(function NavigationMenu
     floatingRootStore,
     nested,
     transitionStatus,
-    value,
-    currentContentRef,
   } = useNavigationMenuRootContext();
 
   const {
@@ -136,20 +133,6 @@ export const NavigationMenuPositioner = React.forwardRef(function NavigationMenu
     adaptiveOrigin,
   });
 
-  // Owns the size variables of the positioner and the popup inside it.
-  const popupSize = useNavigationMenuPopupSize({
-    open,
-    value,
-    mounted,
-    transitionStatus,
-    contentRef: currentContentRef,
-  });
-
-  const positionerContextValue: NavigationMenuPositionerContext = React.useMemo(
-    () => ({ ...positioning, popupSizeRef: popupSize.popupRef }),
-    [positioning, popupSize.popupRef],
-  );
-
   const state: NavigationMenuPositionerState = {
     open,
     side: positioning.side,
@@ -191,13 +174,13 @@ export const NavigationMenuPositioner = React.forwardRef(function NavigationMenu
     styles: positioning.positionerStyles,
     transitionStatus,
     props: elementProps,
-    refs: [forwardedRef, setPositionerElement, popupSize.positionerRef],
+    refs: [forwardedRef, setPositionerElement],
     hidden: !mounted,
     inert: !open,
   });
 
   return (
-    <NavigationMenuPositionerContext.Provider value={positionerContextValue}>
+    <NavigationMenuPositionerContext.Provider value={positioning}>
       {element}
     </NavigationMenuPositionerContext.Provider>
   );

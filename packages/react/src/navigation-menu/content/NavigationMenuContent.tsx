@@ -1,7 +1,6 @@
 'use client';
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { inertValue } from '@base-ui/utils/inertValue';
 import { EMPTY_OBJECT } from '@base-ui/utils/empty';
@@ -51,7 +50,7 @@ export const NavigationMenuContent = React.forwardRef(function NavigationMenuCon
     viewportElement,
     value,
     activationDirection,
-    currentContentRef,
+    transitionToMutatedContent,
     viewportTargetElement,
   } = useNavigationMenuRootContext();
   const { value: itemValue } = useNavigationMenuItemContext();
@@ -82,29 +81,49 @@ export const NavigationMenuContent = React.forwardRef(function NavigationMenuCon
     },
   });
 
-  // When a content re-enters while still mounted (e.g. switching top-level triggers
-  // back before the exit animation completes), the DOM element hasn't changed so the
-  // callback ref won't fire again. Ensure the shared ref is updated so the
-  // popup size MutationObserver (useNavigationMenuPopupSize) watches the correct content element.
-  useIsoLayoutEffect(() => {
-    if (open && ref.current) {
-      currentContentRef.current = ref.current;
-    }
-  }, [open, currentContentRef]);
-
   const state: NavigationMenuContentState = {
     open,
     transitionStatus,
     activationDirection,
   };
 
-  const handleCurrentContentRef = useStableCallback((node: HTMLDivElement | null) => {
-    // Inactive `keepMounted` content also mounts in the viewport; only the
-    // active content can own the shared sizing observer target.
-    if (node && open) {
-      currentContentRef.current = node;
+  const [contentElement, setContentElement] = React.useState<HTMLDivElement | null>(null);
+
+  const handleContentMutation = useStableCallback((records: readonly MutationRecord[]) => {
+    // Activating `keepMounted` content toggles its own `hidden` attribute in the same commit
+    // as the value change, which already started the size transition. Restarting it here
+    // would animate the switch twice.
+    const changedInPlace = records.some(
+      (record) => record.target !== contentElement || record.attributeName !== 'hidden',
+    );
+
+    // Inactive `keepMounted` content stays in the viewport but doesn't size the popup.
+    if (open && changedInPlace) {
+      transitionToMutatedContent();
     }
   });
+
+  React.useEffect(() => {
+    if (!contentElement || typeof MutationObserver !== 'function') {
+      return undefined;
+    }
+
+    const mutationObserver = new MutationObserver(handleContentMutation);
+
+    mutationObserver.observe(contentElement, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+      // `keepMounted` submenu switches update dimensions by toggling hidden
+      // content rather than inserting or removing content nodes.
+      attributes: true,
+      attributeFilter: ['hidden'],
+    });
+
+    return () => {
+      mutationObserver.disconnect();
+    };
+  }, [contentElement, handleContentMutation]);
 
   const commonProps: HTMLProps<HTMLDivElement> = {
     onFocus(event) {
@@ -163,7 +182,7 @@ export const NavigationMenuContent = React.forwardRef(function NavigationMenuCon
         className={className}
         style={style}
         state={state}
-        refs={[forwardedRef, ref, handleCurrentContentRef]}
+        refs={[forwardedRef, ref, setContentElement]}
         props={[defaultProps, hidden ? { hidden: true } : EMPTY_OBJECT, elementProps]}
         stateAttributesMapping={stateAttributesMapping}
       />

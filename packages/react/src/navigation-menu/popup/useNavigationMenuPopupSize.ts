@@ -7,7 +7,6 @@ import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useAnimationsFinished } from '../../internals/useAnimationsFinished';
 import { TransitionStatusDataAttributes } from '../../internals/stateAttributesMapping';
-import type { TransitionStatus } from '../../internals/useTransitionStatus';
 import { getCssDimensions } from '../../utils/getCssDimensions';
 import { setPopupSize, setPositionerSize, setSharedFixedSize } from '../utils/setSharedFixedSize';
 import * as NavigationMenuPopupCssVars from './NavigationMenuPopupCssVars';
@@ -22,60 +21,65 @@ const EMPTY_SIZE: Size = { width: 0, height: 0 };
 
 export interface UseNavigationMenuPopupSizeParameters {
   /**
-   * Whether the navigation menu is open.
+   * Whether the navigation menu is open. Only an open popup is sized when the elements attach
+   * or the window resizes.
    */
   open: boolean;
   /**
-   * The active item's value. A change starts a size transition to the new content.
+   * The popup. The hook writes its `--popup-width` and `--popup-height` variables.
    */
-  value: unknown;
+  popupElement: HTMLElement | null;
   /**
-   * Whether the popup is mounted.
+   * The positioner. The hook writes its `--positioner-width` and `--positioner-height` variables.
    */
-  mounted: boolean;
-  /**
-   * The popup's transition status.
-   */
-  transitionStatus: TransitionStatus;
-  /**
-   * The active content, observed for mutations that change the popup size.
-   */
-  contentRef: React.RefObject<HTMLElement | null>;
+  positionerElement: HTMLElement | null;
 }
 
 export interface UseNavigationMenuPopupSizeReturnValue {
   /**
-   * Connect to the popup. The hook writes its `--popup-width` and `--popup-height` variables.
+   * Opens or switches the popup content. Measures the popup before `commitValue`, which must
+   * commit the new content synchronously, then transitions from that size to the new content's.
    */
-  popupRef: React.RefCallback<HTMLElement>;
+  transitionToValue: (commitValue: () => void) => void;
   /**
-   * Connect to the positioner. The hook writes its `--positioner-width` and
-   * `--positioner-height` variables.
+   * Transitions to the active content after the app changed the value without calling `setValue`.
+   * The content was already replaced, so the transition starts from the last rendered size.
    */
-  positionerRef: React.RefCallback<HTMLElement>;
+  transitionToReplacedContent: () => void;
+  /**
+   * Resizes the popup after the active content changed in place.
+   */
+  transitionToMutatedContent: () => void;
+  /**
+   * Freezes the current size so the exit transition has a stable size to animate from.
+   */
+  freezeForClose: () => void;
+  /**
+   * Clears the sizes once the popup unmounts, so a kept-mounted popup does not reopen from
+   * the size frozen for its exit transition.
+   */
+  clearAfterUnmount: () => void;
 }
 
 /**
  * Owns the popup and positioner size variables for the whole navigation menu.
  * The popup is shared by every item, so a single owner runs one size transition at a time:
- * starting a new transition (value switch, content mutation, window resize or close) cancels
- * the pending work of the previous one.
+ * starting a new transition cancels the pending work of the previous one.
+ * Transitions start from the callers' events; the hook only subscribes to the elements
+ * themselves (their first attach, the popup's rendered size and window resizes).
  */
 export function useNavigationMenuPopupSize(
   parameters: UseNavigationMenuPopupSizeParameters,
 ): UseNavigationMenuPopupSizeReturnValue {
-  const { open, value, mounted, transitionStatus, contentRef } = parameters;
-
-  const [popupElement, setPopupElement] = React.useState<HTMLElement | null>(null);
-  const [positionerElement, setPositionerElement] = React.useState<HTMLElement | null>(null);
+  const { open, popupElement, positionerElement } = parameters;
 
   const sizeFrame = useAnimationFrame();
   const mutationFrame = useAnimationFrame();
   const resizeFrame = useAnimationFrame();
   const runOnceAnimationsFinish = useAnimationsFinished(popupElement);
 
-  // Last rendered popup size, kept by the ResizeObserver. Content has already
-  // changed by the time a transition starts, so this is the size to animate from.
+  // Last rendered popup size, kept by the ResizeObserver. Used when the content was replaced
+  // before a transition could measure it (controlled changes made by the app).
   const renderedSizeRef = React.useRef<Size>(EMPTY_SIZE);
   const autoSizeResetRef = React.useRef<AbortController | null>(null);
 
@@ -86,7 +90,7 @@ export function useNavigationMenuPopupSize(
     autoSizeResetRef.current = null;
   });
 
-  function scheduleAutoSizeReset(popup: HTMLElement) {
+  const scheduleAutoSizeReset = useStableCallback((popup: HTMLElement) => {
     const abortController = new AbortController();
     autoSizeResetRef.current = abortController;
 
@@ -94,85 +98,152 @@ export function useNavigationMenuPopupSize(
       autoSizeResetRef.current = null;
       applyAutoSize(popup);
     }, abortController.signal);
-  }
+  });
 
-  const transitionToContentSize = useStableCallback(
-    (popup: HTMLElement, positioner: HTMLElement, from: Size) => {
-      cancelPendingWork();
+  const transitionFrom = useStableCallback((from: Size) => {
+    if (!popupElement || !positionerElement) {
+      return;
+    }
 
-      const measured = measureWithoutFixedSizes(popup, positioner);
-      const target = {
-        width: measured.width || renderedSizeRef.current.width,
-        height: measured.height || renderedSizeRef.current.height,
-      };
-      const start = from.width === 0 || from.height === 0 ? target : from;
-
-      setPopupSize(popup, start.width, start.height);
-      setPositionerSize(positioner, target.width, target.height);
-
-      sizeFrame.request(() => {
-        setPopupSize(popup, target.width, target.height);
-        scheduleAutoSizeReset(popup);
-      });
-    },
-  );
-
-  const transitionInterruptedMutation = useStableCallback(
-    (popup: HTMLElement, positioner: HTMLElement, from: Size) => {
-      cancelPendingWork();
-
-      if (from.width === 0 || from.height === 0) {
-        return;
-      }
-
-      setSharedFixedSize(popup, positioner, from.width, from.height);
-
-      mutationFrame.request(() => {
-        mutationFrame.request(() => {
-          const measured = measureWithoutFixedSizes(popup, positioner);
-          const target = {
-            width: measured.width || from.width,
-            height: measured.height || from.height,
-          };
-
-          setSharedFixedSize(popup, positioner, from.width, from.height);
-
-          sizeFrame.request(() => {
-            setSharedFixedSize(popup, positioner, target.width, target.height);
-            scheduleAutoSizeReset(popup);
-          });
-        });
-      });
-    },
-  );
-
-  const syncToContentSize = useStableCallback((popup: HTMLElement, positioner: HTMLElement) => {
     cancelPendingWork();
 
-    const measured = measureWithoutFixedSizes(popup, positioner);
+    const measured = measureWithoutFixedSizes(popupElement, positionerElement);
+    const target = {
+      width: measured.width || renderedSizeRef.current.width,
+      height: measured.height || renderedSizeRef.current.height,
+    };
+    const start = from.width === 0 || from.height === 0 ? target : from;
+
+    setPopupSize(popupElement, start.width, start.height);
+    setPositionerSize(positionerElement, target.width, target.height);
+
+    sizeFrame.request(() => {
+      setPopupSize(popupElement, target.width, target.height);
+      scheduleAutoSizeReset(popupElement);
+    });
+  });
+
+  const syncToContentSize = useStableCallback(() => {
+    if (!popupElement || !positionerElement) {
+      return;
+    }
+
+    cancelPendingWork();
+
+    const measured = measureWithoutFixedSizes(popupElement, positionerElement);
 
     if (measured.width === 0 || measured.height === 0) {
       return;
     }
 
     renderedSizeRef.current = measured;
-    applyAutoSize(popup);
-    setPositionerSize(positioner, measured.width, measured.height);
+    applyAutoSize(popupElement);
+    setPositionerSize(positionerElement, measured.width, measured.height);
   });
 
-  useIsoLayoutEffect(() => {
-    if (mounted) {
+  const transitionToValue = useStableCallback((commitValue: () => void) => {
+    // The previous content is still rendered, so the popup measures the size to animate from,
+    // including an in-flight transition's size.
+    const from = popupElement ? getCssDimensions(popupElement) : EMPTY_SIZE;
+    commitValue();
+    // `transitionFrom` is a stable callback, so it reads the elements of the render that
+    // `commitValue` committed, including a popup that mounted with it.
+    transitionFrom(from);
+  });
+
+  const transitionToReplacedContent = useStableCallback(() => {
+    if (!popupElement) {
       return;
     }
 
+    const sizeBeforeReplacement = getSizeBeforeReplacement(popupElement, renderedSizeRef.current);
+    transitionFrom(sizeBeforeReplacement);
+  });
+
+  const transitionToMutatedContent = useStableCallback(() => {
+    if (!popupElement || !positionerElement) {
+      return;
+    }
+
+    if (popupElement.hasAttribute(TransitionStatusDataAttributes.startingStyle)) {
+      syncToContentSize();
+      return;
+    }
+
+    if (!hasFixedPopupSize(popupElement)) {
+      transitionFrom(renderedSizeRef.current);
+      return;
+    }
+
+    cancelPendingWork();
+
+    const from = {
+      width: popupElement.offsetWidth || renderedSizeRef.current.width,
+      height: popupElement.offsetHeight || renderedSizeRef.current.height,
+    };
+
+    if (from.width === 0 || from.height === 0) {
+      return;
+    }
+
+    setSharedFixedSize(popupElement, positionerElement, from.width, from.height);
+
+    mutationFrame.request(() => {
+      mutationFrame.request(() => {
+        const measured = measureWithoutFixedSizes(popupElement, positionerElement);
+        const target = {
+          width: measured.width || from.width,
+          height: measured.height || from.height,
+        };
+
+        setSharedFixedSize(popupElement, positionerElement, from.width, from.height);
+
+        sizeFrame.request(() => {
+          setSharedFixedSize(popupElement, positionerElement, target.width, target.height);
+          scheduleAutoSizeReset(popupElement);
+        });
+      });
+    });
+  });
+
+  const freezeForClose = useStableCallback(() => {
+    if (!popupElement || !positionerElement) {
+      return;
+    }
+
+    cancelPendingWork();
+
+    const { style } = positionerElement;
+    const positionerWidth = style.getPropertyValue(NavigationMenuPositionerCssVars.positionerWidth);
+    const positionerHeight = style.getPropertyValue(
+      NavigationMenuPositionerCssVars.positionerHeight,
+    );
+    const width = parseFloat(positionerWidth);
+    const height = parseFloat(positionerHeight);
+
+    if (width > 0 && height > 0) {
+      setSharedFixedSize(popupElement, positionerElement, width, height);
+    }
+  });
+
+  const clearAfterUnmount = useStableCallback(() => {
+    cancelPendingWork();
     renderedSizeRef.current = EMPTY_SIZE;
 
-    // A kept-mounted popup still holds the size frozen for its exit transition,
-    // which the next open would otherwise animate from.
     if (popupElement && positionerElement) {
       clearFixedSizes(popupElement, positionerElement);
     }
-  }, [mounted, popupElement, positionerElement]);
+  });
+
+  const isOpen = useStableCallback(() => open);
+
+  // Sizes a popup that attaches open without a value change to start from, such as one
+  // rendered open by `defaultValue`.
+  useIsoLayoutEffect(() => {
+    if (isOpen()) {
+      syncToContentSize();
+    }
+  }, [popupElement, positionerElement, isOpen, syncToContentSize]);
 
   useIsoLayoutEffect(() => {
     if (!popupElement || typeof ResizeObserver !== 'function') {
@@ -193,135 +264,33 @@ export function useNavigationMenuPopupSize(
     };
   }, [popupElement]);
 
-  // The value whose content the popup was last sized for. A value switch has already
-  // replaced the content when the layout effect runs, so the popup can no longer be
-  // measured for the size to animate from.
-  const sizedValueRef = React.useRef<unknown>(null);
-
-  useIsoLayoutEffect(() => {
-    if (!open || !popupElement || !positionerElement) {
-      sizedValueRef.current = null;
-      return;
-    }
-
-    const contentReplaced = sizedValueRef.current != null && sizedValueRef.current !== value;
-    sizedValueRef.current = value;
-
-    const currentSize = getCurrentSize(
-      popupElement,
-      contentReplaced ? renderedSizeRef.current : null,
-    );
-    transitionToContentSize(popupElement, positionerElement, currentSize);
-  }, [open, value, transitionStatus, popupElement, positionerElement, transitionToContentSize]);
-
-  // Freeze the last positioner size on close so the exit transition has a stable
-  // size to animate from, including controlled closes that skip the interaction path.
-  useIsoLayoutEffect(() => {
-    if (open || !positionerElement || !popupElement) {
-      return;
-    }
-
-    cancelPendingWork();
-
-    const { style } = positionerElement;
-    const positionerWidth = style.getPropertyValue(NavigationMenuPositionerCssVars.positionerWidth);
-    const positionerHeight = style.getPropertyValue(
-      NavigationMenuPositionerCssVars.positionerHeight,
-    );
-    const width = parseFloat(positionerWidth);
-    const height = parseFloat(positionerHeight);
-
-    if (width > 0 && height > 0) {
-      setSharedFixedSize(popupElement, positionerElement, width, height);
-    }
-  }, [open, popupElement, positionerElement, cancelPendingWork]);
-
   React.useEffect(() => {
-    if (!open || !popupElement || !positionerElement) {
+    if (!positionerElement) {
       return undefined;
     }
 
     const win = ownerWindow(positionerElement);
     const unsubscribe = addEventListener(win, 'resize', () => {
-      resizeFrame.request(() => syncToContentSize(popupElement, positionerElement));
+      if (isOpen()) {
+        resizeFrame.request(syncToContentSize);
+      }
     });
 
     return () => {
       resizeFrame.cancel();
       unsubscribe();
     };
-  }, [open, popupElement, positionerElement, resizeFrame, syncToContentSize]);
-
-  React.useEffect(() => {
-    // Passive effects run after every layout effect, so the active content has
-    // claimed the shared ref by now regardless of where it renders in the tree.
-    const observedElement = contentRef.current;
-
-    if (
-      !open ||
-      !observedElement ||
-      !popupElement ||
-      !positionerElement ||
-      typeof MutationObserver !== 'function'
-    ) {
-      return undefined;
-    }
-
-    const mutationObserver = new MutationObserver(() => {
-      if (isStartingTransition(popupElement, transitionStatus)) {
-        syncToContentSize(popupElement, positionerElement);
-        return;
-      }
-
-      if (hasFixedPopupSize(popupElement)) {
-        transitionInterruptedMutation(popupElement, positionerElement, {
-          width: popupElement.offsetWidth || renderedSizeRef.current.width,
-          height: popupElement.offsetHeight || renderedSizeRef.current.height,
-        });
-      } else {
-        transitionToContentSize(popupElement, positionerElement, renderedSizeRef.current);
-      }
-    });
-
-    mutationObserver.observe(observedElement, {
-      childList: true,
-      subtree: true,
-      characterData: true,
-      // `keepMounted` submenu switches update dimensions by toggling hidden
-      // content rather than inserting or removing content nodes.
-      attributes: true,
-      attributeFilter: ['hidden'],
-    });
-
-    return () => {
-      mutationObserver.disconnect();
-    };
-  }, [
-    open,
-    value,
-    contentRef,
-    popupElement,
-    positionerElement,
-    transitionStatus,
-    transitionInterruptedMutation,
-    transitionToContentSize,
-    syncToContentSize,
-  ]);
+  }, [positionerElement, resizeFrame, isOpen, syncToContentSize]);
 
   React.useEffect(() => cancelPendingWork, [cancelPendingWork]);
 
-  return { popupRef: setPopupElement, positionerRef: setPositionerElement };
-}
-
-/**
- * The status in the observer's closure can be stale, so the popup's starting style
- * attribute is checked as well.
- */
-function isStartingTransition(popup: Readonly<HTMLElement>, transitionStatus: TransitionStatus) {
-  return (
-    transitionStatus === 'starting' ||
-    popup.hasAttribute(TransitionStatusDataAttributes.startingStyle)
-  );
+  return {
+    transitionToValue,
+    transitionToReplacedContent,
+    transitionToMutatedContent,
+    freezeForClose,
+    clearAfterUnmount,
+  };
 }
 
 function hasFixedPopupSize(popup: HTMLElement) {
@@ -335,14 +304,11 @@ function hasFixedPopupSize(popup: HTMLElement) {
  * rendered size is the in-flight animated size. Otherwise the popup is sized by its
  * content, so after the content was replaced the last observed size is used instead.
  */
-function getCurrentSize(popup: HTMLElement, sizeBeforeContentChange: Size | null): Size {
+function getSizeBeforeReplacement(popup: HTMLElement, renderedSize: Size): Size {
   const canMeasure =
-    hasFixedPopupSize(popup) ||
-    sizeBeforeContentChange == null ||
-    sizeBeforeContentChange.width === 0 ||
-    sizeBeforeContentChange.height === 0;
+    hasFixedPopupSize(popup) || renderedSize.width === 0 || renderedSize.height === 0;
 
-  return canMeasure ? getCssDimensions(popup) : sizeBeforeContentChange;
+  return canMeasure ? getCssDimensions(popup) : renderedSize;
 }
 
 function applyAutoSize(popup: HTMLElement) {
