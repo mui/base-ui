@@ -465,18 +465,14 @@ describe('<Tree.ActionProvider />', () => {
         expect(screen.getByTestId('first-cell-d')).toHaveFocus();
       });
 
-      it('moves to the row of a disabled item that can be focused', async () => {
+      it('moves to the same column of a disabled item that can be focused', async () => {
         await render(<ColumnTree />);
 
         const first = screen.getByTestId('first-b');
         act(() => first.focus());
         press(first, 'ArrowDown');
 
-        const row = screen.getByTestId('row-c');
-        expect(row).toHaveFocus();
-        // A disabled row has no stops.
-        press(row, 'ArrowRight');
-        expect(row).toHaveFocus();
+        expect(screen.getByTestId('first-c')).toHaveFocus();
       });
 
       it('moves to the same column of the first and last rows with Ctrl+Home and Ctrl+End', async () => {
@@ -1808,19 +1804,37 @@ describe('<Tree.ActionProvider />', () => {
   });
 
   describe('disabled state', () => {
-    function DisabledTree(props: { disabled: boolean; items: TreeDefaultItem[] }) {
+    function DisabledTree(
+      props: Pick<
+        Tree.Root.Props,
+        'disabled' | 'expandOnClick' | 'onSelectedItemsChange' | 'onExpandedItemsChange'
+      > & {
+        items: TreeDefaultItem[];
+        onAction?: ((itemId: Tree.ItemId) => void) | undefined;
+      },
+    ) {
+      const { items, onAction, ...rootProps } = props;
       return (
         <React.Fragment>
           <button type="button">Before</button>
           <Tree.ActionProvider>
-            <Tree.Root items={props.items} disabled={props.disabled} itemFocusableWhenDisabled>
+            <Tree.Root items={items} itemFocusableWhenDisabled {...rootProps}>
               <Tree.List>
                 {(item: TreeDefaultItem) => (
                   <Tree.Item itemId={item.id} data-testid={`row-${item.id}`}>
-                    <Tree.Summary>{item.label}</Tree.Summary>
+                    <Tree.Summary data-testid={`summary-${item.id}`}>{item.label}</Tree.Summary>
                     <Tree.Action data-testid={`cell-${item.id}`}>
-                      <button type="button" data-testid={`action-${item.id}`}>
+                      <button
+                        type="button"
+                        data-testid={`action-${item.id}`}
+                        onClick={() => onAction?.(item.id)}
+                      >
                         Action
+                      </button>
+                    </Tree.Action>
+                    <Tree.Action data-testid={`unavailable-cell-${item.id}`}>
+                      <button type="button" disabled>
+                        Unavailable
                       </button>
                     </Tree.Action>
                   </Tree.Item>
@@ -1833,19 +1847,83 @@ describe('<Tree.ActionProvider />', () => {
       );
     }
 
-    it('leaves the controls of a disabled item out of the tab sequence', async () => {
-      const { user } = await render(
-        <DisabledTree
-          disabled={false}
-          items={[{ ...FLAT_ITEMS[0], disabled: true }, FLAT_ITEMS[1]]}
-        />,
-      );
+    const DISABLED_ITEMS: TreeDefaultItem[] = [
+      {
+        id: 'documents',
+        label: 'Documents',
+        disabled: true,
+        children: [{ id: 'resume', label: 'Resume' }],
+      },
+      { id: 'music', label: 'Music' },
+    ];
+
+    it('moves through the cells of a disabled item with the arrow keys', async () => {
+      await render(<DisabledTree items={DISABLED_ITEMS} />);
+      const row = screen.getByTestId('row-documents');
+      const summary = screen.getByTestId('summary-documents');
+      const action = screen.getByTestId('action-documents');
+      const unavailableCell = screen.getByTestId('unavailable-cell-documents');
+      act(() => row.focus());
+
+      press(row, 'ArrowRight');
+      expect(summary).toHaveFocus();
+      press(summary, 'ArrowRight');
+      expect(action).toHaveFocus();
+      // The disabled control leaves the focus to its cell.
+      press(action, 'ArrowRight');
+      expect(unavailableCell).toHaveFocus();
+      expect(unavailableCell).toHaveAttribute('aria-disabled', 'true');
+
+      press(unavailableCell, 'Home');
+      expect(summary).toHaveFocus();
+      press(summary, 'ArrowLeft');
+      expect(row).toHaveFocus();
+    });
+
+    it('lets Tab reach the controls of a disabled item, and Enter press them', async () => {
+      const onAction = vi.fn();
+      const { user } = await render(<DisabledTree items={DISABLED_ITEMS} onAction={onAction} />);
       expect(screen.getByTestId('cell-documents')).toHaveAttribute('data-disabled');
       act(() => screen.getByTestId('row-documents').focus());
 
       await user.tab();
+      const action = screen.getByTestId('action-documents');
+      expect(action).toHaveFocus();
 
+      await user.keyboard('{Enter}');
+      expect(onAction).toHaveBeenCalledWith('documents');
+
+      // The disabled control is out of the tab sequence.
+      await user.tab();
       expect(screen.getByRole('button', { name: 'After' })).toHaveFocus();
+    });
+
+    it('does not select or expand a disabled item from its row or cells', async () => {
+      const onSelectedItemsChange = vi.fn();
+      const onExpandedItemsChange = vi.fn();
+      const { user } = await render(
+        <DisabledTree
+          items={DISABLED_ITEMS}
+          expandOnClick
+          onSelectedItemsChange={onSelectedItemsChange}
+          onExpandedItemsChange={onExpandedItemsChange}
+        />,
+      );
+      const row = screen.getByTestId('row-documents');
+      const summary = screen.getByTestId('summary-documents');
+      act(() => row.focus());
+
+      press(row, ' ');
+      press(row, 'Enter');
+      // A disabled item can't expand, so the key moves to its cells.
+      press(row, 'ArrowRight');
+      expect(summary).toHaveFocus();
+      press(summary, ' ');
+      press(summary, 'Enter');
+      await user.click(summary);
+
+      expect(onSelectedItemsChange).not.toHaveBeenCalled();
+      expect(onExpandedItemsChange).not.toHaveBeenCalled();
     });
 
     it('leaves a disabled tree out of the tab sequence', async () => {
@@ -2099,6 +2177,44 @@ describe('<Tree.ActionProvider />', () => {
       expect(screen.queryByTestId('retry')).toBeNull();
       expect(screen.getByTestId('row-documents')).toHaveFocus();
     });
+
+    it.each([
+      {
+        name: 'a disabled item that cannot be focused',
+        props: { itemDisabled: true, root: { itemFocusableWhenDisabled: false } },
+      },
+      { name: 'a disabled tree', props: { root: { disabled: true } } },
+    ])(
+      'does not move focus into the cells of $name when a focused control unmounts',
+      async ({ props }) => {
+        function RetryTree() {
+          const [failed, setFailed] = React.useState(true);
+          return (
+            <SingleRowTree {...props}>
+              <Tree.Action data-testid="cell">
+                {failed ? (
+                  <button type="button" data-testid="retry" onClick={() => setFailed(false)}>
+                    Retry
+                  </button>
+                ) : null}
+              </Tree.Action>
+            </SingleRowTree>
+          );
+        }
+
+        await render(<RetryTree />);
+        // The keyboard can't reach the control, but the page can focus it.
+        const retry = screen.getByTestId('retry');
+        act(() => retry.focus());
+        expect(retry).toHaveFocus();
+        fireEvent.click(retry);
+        await flushMicrotasks();
+        await waitSingleFrame();
+
+        expect(screen.queryByTestId('retry')).toBeNull();
+        expect(screen.getByTestId('cell')).not.toHaveFocus();
+      },
+    );
 
     it.each([
       {

@@ -583,12 +583,12 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
    * Moves focus back to the item once a focused control has left the DOM,
    * unless something else took focus in the meantime. `recover` moves it
    * elsewhere in the row first, such as to what replaced the control, and
-   * returns whether it did.
+   * returns whether it did. Focus never goes back into a row that can't take it.
    */
   public recoverFocusFromRemovedControl(itemId: TreeItemId, recover?: () => boolean) {
     this.scheduleFocusRecovery((_rootElement, focusLocation) => {
       // Leave focus alone when something already took it deliberately.
-      if (focusLocation === 'lost' && selectors.itemMeta(this.store.state, itemId) != null) {
+      if (focusLocation === 'lost' && selectors.canItemBeFocused(this.store.state, itemId)) {
         if (!recover?.()) {
           this.focusItem(itemId);
         }

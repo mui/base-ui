@@ -97,11 +97,19 @@ export function SingleRowTree(props: {
   /** Renders in the summary of the first row, after its label. */
   summary?: React.ReactNode;
   direction?: 'ltr' | 'rtl' | undefined;
+  /** Disables the first row. */
+  itemDisabled?: boolean | undefined;
+  root?: Pick<Tree.Root.Props, 'disabled' | 'itemFocusableWhenDisabled'> | undefined;
 }) {
   return (
     <DirectionProvider direction={props.direction ?? 'ltr'}>
       <Tree.ActionProvider>
-        <Tree.Root items={FLAT_ITEMS}>
+        <Tree.Root
+          items={
+            props.itemDisabled ? [{ ...FLAT_ITEMS[0], disabled: true }, FLAT_ITEMS[1]] : FLAT_ITEMS
+          }
+          {...props.root}
+        >
           <Tree.List aria-label="Files">
             {(item: Item) => (
               <Tree.Item itemId={item.id} data-testid={`row-${item.id}`}>

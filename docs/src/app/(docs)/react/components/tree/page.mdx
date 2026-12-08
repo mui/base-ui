@@ -556,6 +556,8 @@ In a cell, for the keys its control doesn't keep:
 
 Typed characters, and <kbd>Space</kbd> and <kbd>Enter</kbd> on a control, always belong to the control. For the other keys it keeps, see [Control keys](#control-keys). In right-to-left layouts, <kbd>Arrow Right</kbd> and <kbd>Arrow Left</kbd> swap.
 
+A disabled item can't be selected or expanded, and its link can't be followed, but the keyboard still reaches its link and controls, as a pointer does. Its controls keep working, so disable the ones that shouldn't be used while the item is disabled. In a disabled tree, or a disabled item with `itemFocusableWhenDisabled={false}`, the keyboard reaches none of them, so disable them all.
+
 ## API reference
 
 import { TypesTree, TypesTreeAdditional } from './types';

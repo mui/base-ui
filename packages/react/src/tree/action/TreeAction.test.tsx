@@ -376,9 +376,12 @@ describe('<Tree.Action />', () => {
       expect(screen.getByTestId('row-documents')).toHaveFocus();
     });
 
-    it('lets a widget that uses the arrows keep every key', async () => {
+    it.each([
+      { name: 'an enabled item', itemDisabled: false },
+      { name: 'a disabled item', itemDisabled: true },
+    ])('lets a widget that uses the arrows keep every key in $name', async ({ itemDisabled }) => {
       await render(
-        <SingleRowTree>
+        <SingleRowTree itemDisabled={itemDisabled}>
           <Tree.Action>
             <span
               role="slider"
@@ -390,6 +393,7 @@ describe('<Tree.Action />', () => {
           </Tree.Action>
         </SingleRowTree>,
       );
+      expect(screen.getByTestId('row-documents').hasAttribute('aria-disabled')).toBe(itemDisabled);
 
       const slider = screen.getByTestId('slider');
       act(() => slider.focus());

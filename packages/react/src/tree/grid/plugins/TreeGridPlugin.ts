@@ -513,7 +513,8 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
    * The cells and stops of an item's row. The summary stops at its link, or, in a row that
    * has controls or that it spans, at itself, so the keyboard reads the name in its column.
    * A control cell stops at its control, or at itself while it has none that can take focus,
-   * so the columns stay aligned. A disabled row has no stops.
+   * so the columns stay aligned. A disabled row has stops too: it disables its own actions,
+   * not its controls, which the keyboard reaches as a pointer does.
    */
   private getLayout(
     itemId: TreeItemId,
@@ -523,7 +524,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
       return EMPTY_LAYOUT;
     }
     const cells = this.getCells(itemId, itemElement);
-    if (cells.length === 0 || selectors.isItemDisabled(this.store.state, itemId)) {
+    if (cells.length === 0) {
       return { cells, stops: EMPTY_ARRAY as Stop[] };
     }
     const summaryStops = cells.some((cell) => cell.kind === 'control') || this.spansRow(cells);
@@ -728,9 +729,8 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
     const disabledFocusable =
       focus === 'control' && element.getAttribute('aria-disabled') === 'true';
     // A disabled control can't act on any key, so the navigation keys move focus away from it,
-    // including from one that stays focusable. So do those of a disabled row.
-    const available =
-      focus === 'control' && !disabledFocusable && !selectors.isItemDisabled(state, itemId);
+    // including from one that stays focusable. An enabled control in a disabled row keeps them.
+    const available = focus === 'control' && !disabledFocusable;
     const intent = getCellKeyIntent(event, {
       isRtl: state.direction === 'rtl',
       focus,
@@ -845,13 +845,10 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
     const itemId = this.store.state.focusedItemId;
     const row = itemId == null ? null : this.store.items.getItemDOMElement(itemId);
     // Other content rendered outside the row keeps its own tab order too.
-    if (itemId == null || row == null || !contains(row, target)) {
+    if (row == null || !contains(row, target)) {
       return false;
     }
-    // The keyboard doesn't reach the controls of a disabled row.
-    const next = selectors.isItemDisabled(this.store.state, itemId)
-      ? null
-      : getAdjacentTabbable(row, target, backward);
+    const next = getAdjacentTabbable(row, target, backward);
     // Shift+Tab from the first control returns to the row.
     const destination = next ?? (backward && target !== row ? row : null);
     if (destination == null) {

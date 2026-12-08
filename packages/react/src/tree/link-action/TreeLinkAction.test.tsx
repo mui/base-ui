@@ -261,6 +261,43 @@ describe('<Tree.LinkAction />', () => {
     expect(onLinkClick).not.toHaveBeenCalled();
   });
 
+  it('lets the keyboard reach the link of a disabled item without following it', async () => {
+    const onNavigate = vi.fn();
+    const { user } = await render(
+      <Example
+        items={[
+          { id: 'docs', label: 'Docs' },
+          { id: 'about', label: 'About', disabled: true },
+        ]}
+        onNavigate={onNavigate}
+      />,
+    );
+    const row = screen.getByTestId('about');
+    const link = screen.getByRole('link', { name: 'About' });
+    // Records whether the tree prevented each click, then keeps the page from navigating.
+    const clicks: boolean[] = [];
+    const doc = link.ownerDocument;
+    function handleClick(event: MouseEvent) {
+      clicks.push(event.defaultPrevented);
+      event.preventDefault();
+    }
+    doc.addEventListener('click', handleClick);
+    try {
+      act(() => row.focus());
+      await user.keyboard('{ArrowRight}');
+      expect(link).toHaveFocus();
+
+      await user.keyboard('{Enter}');
+      await user.keyboard(' ');
+    } finally {
+      doc.removeEventListener('click', handleClick);
+    }
+
+    // Both keys click the link, which the disabled item prevents.
+    expect(clicks).toEqual([true, true]);
+    expect(onNavigate).not.toHaveBeenCalled();
+  });
+
   it.each([{ modifier: 'ctrlKey' }, { modifier: 'metaKey' }, { modifier: 'shiftKey' }] as const)(
     'leaves a press with $modifier on the link to the browser',
     async ({ modifier }) => {
