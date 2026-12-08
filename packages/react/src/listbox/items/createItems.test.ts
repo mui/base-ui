@@ -97,8 +97,10 @@ describe('Listbox.createItems', () => {
         ],
         {
           groups: { getChildren: (group) => group.items },
-          getValue: (fruit) => fruit.id,
-          getLabel: (fruit) => fruit.name,
+          items: {
+            getValue: (fruit) => fruit.id,
+            getLabel: (fruit) => fruit.name,
+          },
         },
       );
 
@@ -121,8 +123,10 @@ describe('Listbox.createItems', () => {
       const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
       const items = Listbox.createItems([{ fruits: undefined }, { fruits: [fruits[1]] }], {
         groups: { getChildren: (group) => group.fruits as typeof fruits },
-        getValue: (fruit) => fruit.id,
-        getLabel: (fruit) => fruit.name,
+        items: {
+          getValue: (fruit) => fruit.id,
+          getLabel: (fruit) => fruit.name,
+        },
       });
 
       expect(items.map((fruit) => fruit.id)).toEqual(['banana']);
@@ -138,8 +142,10 @@ describe('Listbox.createItems', () => {
         ],
         {
           groups: { getChildren: (group) => group.items },
-          getValue: (fruit) => fruit.id,
-          getLabel: (fruit) => fruit.name,
+          items: {
+            getValue: (fruit) => fruit.id,
+            getLabel: (fruit) => fruit.name,
+          },
         },
       );
 

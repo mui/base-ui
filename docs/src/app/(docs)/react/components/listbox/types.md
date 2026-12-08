@@ -295,8 +295,8 @@ type ListboxPreviewItemIndicatorState = {
 Creates a collection for the root's `items` prop from data of any shape. Items are identified
 by the value `getValue` returns, and a virtualized list reaches items that aren't rendered.
 
-The data is an array of items, or an array of groups when the `groups` option says how to read
-a group's items. The other accessors receive items, not groups.
+The data is an array of items, described by the options, or an array of groups, described by
+the `groups` and `items` options.
 
 Create static collections at module scope, and wrap dynamic ones in `React.useMemo()` keyed by
 their data.
@@ -343,28 +343,13 @@ groups.
 ```typescript
 type CreateListboxGroupedItemsOptions<Group, Item, Key extends ListboxPrimitiveValue> = {
   /**
-   * Describes data made of groups of items. Every entry of the data is then a group, and the
-   * other accessors receive the items that `getChildren` returns for it.
+   * Describes the groups. Every entry of the data is then a group.
    *
-   * Write it before the other accessors, so that TypeScript infers their item from it.
+   * Write it before `items`, so that TypeScript infers the item from it.
    */
   groups: CreateListboxItemsGroupOptions<Group, Item>;
-  /**
-   * Projects an item to the primitive value that identifies it. Each item must derive a unique
-   * value. Prefer stable IDs from your application data.
-   *
-   * Give each `Listbox.Item` this value as its `value`. The selection holds the same values.
-   */
-  getValue: (item: Item) => Key;
-  /** Projects an item to the label used for typeahead. */
-  getLabel: (item: Item) => string;
-  /**
-   * Whether an item is disabled. Users can't select a disabled item, including with Ctrl/Cmd+A or
-   * a range that reaches items that aren't rendered. With multiple selection, they can't deselect
-   * one either.
-   * @default () => false
-   */
-  isDisabled?: (item: Item) => boolean;
+  /** Describes the items that `groups.getChildren` returns. */
+  items: CreateListboxItemsOptions<Item, Key>;
 };
 ```
 

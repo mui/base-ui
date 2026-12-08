@@ -155,11 +155,13 @@ const groupedFruits = Listbox.createItems(
         return group.fruits;
       },
     },
-    getValue: (fruit) => {
-      expectType<{ id: string; name: string }, typeof fruit>(fruit);
-      return fruit.id;
+    items: {
+      getValue: (fruit) => {
+        expectType<{ id: string; name: string }, typeof fruit>(fruit);
+        return fruit.id;
+      },
+      getLabel: (fruit) => fruit.name,
     },
-    getLabel: (fruit) => fruit.name,
   },
 );
 <Listbox.Root items={groupedFruits} defaultValue="a" />;
@@ -177,6 +179,14 @@ fruits.map((fruit, index) => {
   <Listbox.Collection>{(item: string) => <Listbox.Item value={item} />}</Listbox.Collection>
 </Listbox.Group>;
 
+// With `groups`, the item options go in `items`.
+// @ts-expect-error -- item options can't sit next to `groups`
+Listbox.createItems([{ label: 'Fruits', fruits: ['a'] }], {
+  groups: { getChildren: (group: { fruits: string[] }) => group.fruits },
+  getValue: (fruit: string) => fruit,
+  getLabel: (fruit: string) => fruit,
+});
+
 // An item can have an `items` field, since only the `groups` option makes the data grouped.
 const nestedItems = Listbox.createItems([{ id: 'a', items: ['x'] }], {
   getValue: (item) => {
@@ -190,8 +200,10 @@ const nestedItems = Listbox.createItems([{ id: 'a', items: ['x'] }], {
 Listbox.createItems([{ id: 'a' }], {
   // @ts-expect-error -- a group's children are an array of items
   groups: { getChildren: (group) => group.id },
-  getValue: (item: { id: string }) => item.id,
-  getLabel: (item: { id: string }) => item.id,
+  items: {
+    getValue: (item: { id: string }) => item.id,
+    getLabel: (item: { id: string }) => item.id,
+  },
 });
 
 // An item needs a value.

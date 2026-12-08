@@ -34,8 +34,10 @@ const groups: FolderGroup[] = [
 
 const items = Listbox.createItems(groups, {
   groups: { getChildren: (group) => group.items },
-  getValue: (folder) => folder.value,
-  getLabel: (folder) => folder.label,
+  items: {
+    getValue: (folder) => folder.value,
+    getLabel: (folder) => folder.label,
+  },
 });
 
 export default function ExampleListboxGrouped() {

@@ -12,8 +12,10 @@ describe('<Listbox.Collection />', () => {
   ];
   const groupedItems = Listbox.createItems(groups, {
     groups: { getChildren: (group) => group.items },
-    getValue: (item) => item,
-    getLabel: (item) => item,
+    items: {
+      getValue: (item) => item,
+      getLabel: (item) => item,
+    },
   });
 
   it('renders the root items next to other content', async () => {

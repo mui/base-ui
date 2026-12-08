@@ -3742,9 +3742,11 @@ describe('<Listbox.Root />', () => {
         ],
         {
           groups: { getChildren: (group) => group.items },
-          getValue: (item) => item,
-          getLabel: (item) => item,
-          isDisabled: (item) => item === 'Daikon',
+          items: {
+            getValue: (item) => item,
+            getLabel: (item) => item,
+            isDisabled: (item) => item === 'Daikon',
+          },
         },
       );
 

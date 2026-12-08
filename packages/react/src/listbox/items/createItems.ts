@@ -31,18 +31,17 @@ export interface CreateListboxItemsGroupOptions<Group, Item> {
   getChildren: (group: Group) => readonly Item[];
 }
 
-export interface CreateListboxGroupedItemsOptions<
-  Group,
-  Item,
-  Key extends ListboxPrimitiveValue,
-> extends CreateListboxItemsOptions<Item, Key> {
+export interface CreateListboxGroupedItemsOptions<Group, Item, Key extends ListboxPrimitiveValue> {
   /**
-   * Describes data made of groups of items. Every entry of the data is then a group, and the
-   * other accessors receive the items that `getChildren` returns for it.
+   * Describes the groups. Every entry of the data is then a group.
    *
-   * Write it before the other accessors, so that TypeScript infers their item from it.
+   * Write it before `items`, so that TypeScript infers the item from it.
    */
   groups: CreateListboxItemsGroupOptions<Group, Item>;
+  /**
+   * Describes the items that `groups.getChildren` returns.
+   */
+  items: CreateListboxItemsOptions<Item, Key>;
 }
 
 /**
@@ -93,8 +92,8 @@ export interface ListboxItems<Item = any, Key extends ListboxPrimitiveValue = an
  * Creates a collection for the root's `items` prop from data of any shape. Items are identified
  * by the value `getValue` returns, and a virtualized list reaches items that aren't rendered.
  *
- * The data is an array of items, or an array of groups when the `groups` option says how to read
- * a group's items. The other accessors receive items, not groups.
+ * The data is an array of items, described by the options, or an array of groups, described by
+ * the `groups` and `items` options.
  *
  * Create static collections at module scope, and wrap dynamic ones in `React.useMemo()` keyed by
  * their data.
@@ -116,11 +115,11 @@ export function createListboxItems<Item, Key extends ListboxPrimitiveValue>(
 ): ListboxItemCollection<Item, Key>;
 export function createListboxItems<Item, Key extends ListboxPrimitiveValue>(
   data: readonly unknown[] | undefined,
-  options: CreateListboxItemsOptions<Item, Key> & {
-    groups?: CreateListboxItemsGroupOptions<unknown, Item> | undefined;
-  },
+  options:
+    CreateListboxItemsOptions<Item, Key> | CreateListboxGroupedItemsOptions<unknown, Item, Key>,
 ): ListboxItemCollection<Item, Key> {
-  const { getValue, getLabel, isDisabled, groups: groupOptions } = options;
+  const groupOptions = 'groups' in options ? options.groups : undefined;
+  const { getValue, getLabel, isDisabled } = 'groups' in options ? options.items : options;
   const groups = groupOptions ? (data ?? []) : undefined;
   let source: readonly Item[] = [];
   if (groups && groupOptions) {
