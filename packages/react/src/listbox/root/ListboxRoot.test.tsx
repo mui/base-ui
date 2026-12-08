@@ -2976,6 +2976,23 @@ describe('<Listbox.Root />', () => {
         expect(handleValueChange.mock.calls.map((call) => call[0])).toEqual([['cherry']]);
       });
 
+      it('selects with Space after focus left the match and came back', async () => {
+        const handleValueChange = vi.fn();
+        await renderFruits({ onValueChange: handleValueChange });
+        await act(async () => screen.getByRole('option', { name: 'Apple' }).focus());
+
+        await type('b');
+        const banana = screen.getByRole('option', { name: 'Banana' });
+        expect(banana).toHaveFocus();
+
+        await act(async () => screen.getByRole('option', { name: 'Cherry' }).focus());
+        await act(async () => banana.focus());
+        await type(' ');
+        fireEvent.keyUp(banana, { key: ' ' });
+
+        expect(handleValueChange.mock.calls.map((call) => call[0])).toEqual(['banana']);
+      });
+
       it('starts a new search after an arrow key moved focus off the match', async () => {
         await renderFruits();
         await act(async () => screen.getByRole('option', { name: 'Apple' }).focus());

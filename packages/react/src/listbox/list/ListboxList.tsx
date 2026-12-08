@@ -142,6 +142,14 @@ export const ListboxList = React.forwardRef(function ListboxList(
       if (event.target === event.currentTarget) {
         store.focus.listFocused(event.nativeEvent, pointerPressedRef.current);
       }
+      // Focus that moves to another item ends the search, even when it comes back to the match.
+      if (
+        typingRef.current &&
+        isEventFromCurrentTarget(event) &&
+        store.state.activeIndex !== matchedIndexRef.current
+      ) {
+        typeahead.endSession();
+      }
     },
     onBlur(event) {
       if (!isEventFromCurrentTarget(event) || contains(event.currentTarget, event.relatedTarget)) {
