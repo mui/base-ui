@@ -104,10 +104,8 @@ export type SelectStoreContext = ValuePopupContext<SelectRoot.OpenChangeEventDet
 
 export const selectors = {
   ...valuePopupSelectors,
-  items: (state: State) => state.items,
   hasNullItemLabel: (state: State, enabled: boolean) => enabled && hasNullItemLabel(state.items),
   multiple: (state: State) => state.selectionMode === 'multiple',
-  highlightItemOnHover: (state: State) => state.highlightItemOnHover,
 
   hasSelectedValue: (state: State) => {
     const { selectedValue, itemToStringValue } = state;
@@ -141,17 +139,7 @@ export const selectors = {
     // keep a previously selected item marked as selected.
     return compareItemEquality(itemValue, selectedValue, comparer);
   },
-  keyboardOpen: (state: State) => state.keyboardOpen,
-  navigateFromSelected: (state: State) => state.navigateFromSelected,
-  inputProps: (state: State) => state.inputProps,
   highlightedItemId: (state: State) => state.highlightedItem?.id || undefined,
-
-  itemRoot: (state: State) => state.itemRoot,
-
-  scrollUpArrowVisible: (state: State) => state.scrollUpArrowVisible,
-  scrollDownArrowVisible: (state: State) => state.scrollDownArrowVisible,
-
-  hasScrollArrows: (state: State) => state.hasScrollArrows,
 };
 
 export class SelectStore extends ValuePopupStore<

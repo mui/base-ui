@@ -31,10 +31,6 @@ export type Context = PopupStoreContext<PreviewCardRoot.ChangeEventDetails> & {
 
 const selectors = {
   ...popupStoreSelectors,
-  instantType: (state: State<unknown>) => state.instantType,
-  adaptiveOrigin: (state: State<unknown>): AdaptiveOriginMiddleware | undefined =>
-    state.adaptiveOrigin,
-  closeDelay: (state: State<unknown>) => state.closeDelay,
 };
 
 type Selectors = typeof selectors;

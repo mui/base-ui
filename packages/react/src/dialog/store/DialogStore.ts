@@ -36,16 +36,6 @@ type Context = PopupStoreContext<DialogRoot.ChangeEventDetails> & {
 
 const selectors = {
   ...popupStoreSelectors,
-  modal: (state: State<unknown>) => state.modal,
-  nested: (state: State<unknown>) => state.nested,
-  nestedOpenDialogCount: (state: State<unknown>) => state.nestedOpenDialogCount,
-  nestedOpenDrawerCount: (state: State<unknown>) => state.nestedOpenDrawerCount,
-  disablePointerDismissal: (state: State<unknown>) => state.disablePointerDismissal,
-  openMethod: (state: State<unknown>) => state.openMethod,
-  descriptionElementId: (state: State<unknown>) => state.descriptionElementId,
-  titleElementId: (state: State<unknown>) => state.titleElementId,
-  viewportElement: (state: State<unknown>) => state.viewportElement,
-  role: (state: State<unknown>) => state.role,
   // Dialogs aren't anchored, so their popup acts as their positioner.
   positionerElement: (state: State<unknown>) => state.popupElement,
 };

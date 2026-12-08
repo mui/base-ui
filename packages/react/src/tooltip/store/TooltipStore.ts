@@ -37,20 +37,11 @@ export type Context = PopupStoreContext<TooltipRoot.ChangeEventDetails> & {
 
 const selectors = {
   ...popupStoreSelectors,
-  disabled: (state: State<unknown>) => state.disabled,
-  instantType: (state: State<unknown>) => state.instantType,
-  isInstantPhase: (state: State<unknown>) => state.isInstantPhase,
-  trackCursorAxis: (state: State<unknown>) => state.trackCursorAxis,
-  disableHoverablePopup: (state: State<unknown>) => state.disableHoverablePopup,
   lastOpenChangeReason: (state: State<unknown>) => state.openChangeReason,
-  closeOnClick: (state: State<unknown>) => state.closeOnClick,
   // Active and inactive trigger props are the same object, so a constant for triggers that discard
   // them keeps those triggers from re-rendering when the props change.
   appliedTriggerProps: (state: State<unknown>, apply: boolean) =>
     apply ? state.activeTriggerProps : undefined,
-  closeDelay: (state: State<unknown>) => state.closeDelay,
-  adaptiveOrigin: (state: State<unknown>): AdaptiveOriginMiddleware | undefined =>
-    state.adaptiveOrigin,
 };
 
 type Selectors = typeof selectors;

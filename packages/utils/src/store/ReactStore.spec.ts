@@ -129,3 +129,22 @@ store.observe((state) => state.text.length, mismatchedListener);
   const degraded = ReactStore.create({ count: 0 });
   expectType<Store<{ count: number }>, typeof degraded>(degraded);
 }
+
+// A same-named selector takes precedence over a raw state field.
+{
+  const initial = { rows: ['first'], page: 1 };
+  const rowSelectors = { rows: (state: typeof initial, index: number) => state.rows[index] };
+  const rowStore = new ReactStore(initial, {}, rowSelectors);
+  const first = rowStore.select('rows', 0);
+  expectType<string, typeof first>(first);
+  for (const key of ['rows', 'page'] as const) {
+    // @ts-expect-error The key may name the rows selector, which requires an index.
+    rowStore.select(key);
+  }
+  const page = rowStore.useState('page');
+  expectType<number, typeof page>(page);
+  // @ts-expect-error The rows selector requires an index.
+  rowStore.select('rows');
+  // @ts-expect-error The rows selector requires an index even when read reactively.
+  rowStore.useState('rows');
+}

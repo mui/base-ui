@@ -45,7 +45,6 @@ type Context = PopupStoreContext<PopoverRoot.ChangeEventDetails> & {
 
 const selectors = {
   ...popupStoreSelectors,
-  disabled: (state: State<unknown>) => state.disabled,
   // `trigger-change` describes a popup moving between triggers, which only has
   // meaning while it is open. Dropping it once closed keeps a late or stale
   // restoration from marking a closing popup instant and skipping its exit
@@ -55,8 +54,6 @@ const selectors = {
     state.instantType === 'trigger-change' && !popupStoreSelectors.open(state)
       ? undefined
       : state.instantType,
-  openMethod: (state: State<unknown>) => state.openMethod,
-  openChangeReason: (state: State<unknown>) => state.openChangeReason,
   isPressOpenedByTrigger: (state: State<unknown>, triggerId: string | undefined) =>
     state.openChangeReason === REASONS.triggerPress &&
     popupStoreSelectors.isOpenedByTrigger(state, triggerId),
@@ -70,13 +67,6 @@ const selectors = {
     popupStoreSelectors.isOpenedByTrigger(state, triggerId) &&
     !state.focusManagerModal &&
     state.openChangeReason !== REASONS.triggerHover,
-  modal: (state: State<unknown>) => state.modal,
-  titleElementId: (state: State<unknown>) => state.titleElementId,
-  descriptionElementId: (state: State<unknown>) => state.descriptionElementId,
-  openOnHover: (state: State<unknown>) => state.openOnHover,
-  closeDelay: (state: State<unknown>) => state.closeDelay,
-  adaptiveOrigin: (state: State<unknown>): AdaptiveOriginMiddleware | undefined =>
-    state.adaptiveOrigin,
 };
 
 type Selectors = typeof selectors;
