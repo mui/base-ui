@@ -1036,9 +1036,105 @@ describeTree('TreeRoot - Keyboard', ({ render, renderElement, parts }) => {
           fireEvent.keyDown(view.getItemRoot('3'), { key: ' ', shiftKey: true });
           expect(view.getSelectedTreeItems()).toEqual(['1', '2', '3']);
         });
+
+        it.each([
+          {
+            name: 'adds the range from the anchor to the selection with `multiple`',
+            multiple: true as const,
+            toggle: {},
+            expected: ['1', '3', '4', '5'],
+          },
+          {
+            name: 'replaces the selection with the range from the anchor with `multiple="opt-in"`',
+            multiple: 'opt-in' as const,
+            toggle: { ctrlKey: true },
+            expected: ['3', '4', '5'],
+          },
+        ])(
+          '$name when Space is pressed while holding Shift',
+          async ({ multiple, toggle, expected }) => {
+            const view = await render({
+              items: [{ id: '1' }, { id: '2' }, { id: '3' }, { id: '4' }, { id: '5' }],
+              multiple,
+            });
+
+            act(() => view.getItemRoot('1').focus());
+            fireEvent.keyDown(view.getItemRoot('1'), { key: ' ', ...toggle });
+            act(() => view.getItemRoot('3').focus());
+            fireEvent.keyDown(view.getItemRoot('3'), { key: ' ', ...toggle });
+            act(() => view.getItemRoot('5').focus());
+            expect(view.getSelectedTreeItems()).toEqual(['1', '3']);
+
+            fireEvent.keyDown(view.getItemRoot('5'), { key: ' ', shiftKey: true });
+            expect(view.getSelectedTreeItems()).toEqual(expected);
+          },
+        );
       });
 
       describe('key: ArrowDown', () => {
+        it.each([
+          {
+            name: 'adds the range to the items selected one by one with `multiple`',
+            multiple: true as const,
+            // Ctrl+Arrow is left to the browser with `multiple`.
+            modifiers: {},
+            expected: ['1', '3', '5', '6'],
+          },
+          {
+            name: 'replaces the selection with the range with `multiple="opt-in"`',
+            multiple: 'opt-in' as const,
+            // Ctrl toggles an item, and moves focus without moving the selection.
+            modifiers: { ctrlKey: true },
+            expected: ['5', '6'],
+          },
+        ])(
+          '$name when ArrowDown is pressed while holding Shift',
+          async ({ multiple, modifiers, expected }) => {
+            const view = await render({
+              items: [{ id: '1' }, { id: '2' }, { id: '3' }, { id: '4' }, { id: '5' }, { id: '6' }],
+              multiple,
+            });
+
+            act(() => view.getItemRoot('1').focus());
+            fireEvent.keyDown(view.getItemRoot('1'), { key: ' ', ...modifiers });
+            fireEvent.keyDown(view.getItemRoot('1'), { key: 'ArrowDown', ...modifiers });
+            fireEvent.keyDown(view.getItemRoot('2'), { key: 'ArrowDown', ...modifiers });
+            fireEvent.keyDown(view.getItemRoot('3'), { key: ' ', ...modifiers });
+            fireEvent.keyDown(view.getItemRoot('3'), { key: 'ArrowDown', ...modifiers });
+            fireEvent.keyDown(view.getItemRoot('4'), { key: 'ArrowDown', ...modifiers });
+            expect(view.getFocusedItemId()).toBe('5');
+            expect(view.getSelectedTreeItems()).toEqual(['1', '3']);
+
+            fireEvent.keyDown(view.getItemRoot('5'), { key: 'ArrowDown', shiftKey: true });
+            expect(view.getSelectedTreeItems()).toEqual(expected);
+          },
+        );
+
+        it('shrinks the range back without deselecting the items selected before it when Shift+Arrow reverses with `multiple`', async () => {
+          const view = await render({
+            items: [{ id: '1' }, { id: '2' }, { id: '3' }, { id: '4' }, { id: '5' }, { id: '6' }],
+            multiple: true,
+            defaultSelectedItems: ['1', '3'],
+          });
+
+          act(() => view.getItemRoot('5').focus());
+          fireEvent.keyDown(view.getItemRoot('5'), { key: 'ArrowDown', shiftKey: true });
+          expect(view.getSelectedTreeItems()).toEqual(['1', '3', '5', '6']);
+
+          fireEvent.keyDown(view.getItemRoot('6'), { key: 'ArrowUp', shiftKey: true });
+          expect(view.getSelectedTreeItems()).toEqual(['1', '3', '5']);
+          fireEvent.keyDown(view.getItemRoot('5'), { key: 'ArrowUp', shiftKey: true });
+          fireEvent.keyDown(view.getItemRoot('4'), { key: 'ArrowUp', shiftKey: true });
+          fireEvent.keyDown(view.getItemRoot('3'), { key: 'ArrowUp', shiftKey: true });
+          expect(view.getSelectedTreeItems()).toEqual(['1', '2', '3', '4', '5']);
+
+          // The range leaves the item selected before it as it shrinks back past it.
+          fireEvent.keyDown(view.getItemRoot('2'), { key: 'ArrowDown', shiftKey: true });
+          fireEvent.keyDown(view.getItemRoot('3'), { key: 'ArrowDown', shiftKey: true });
+          fireEvent.keyDown(view.getItemRoot('4'), { key: 'ArrowDown', shiftKey: true });
+          expect(view.getSelectedTreeItems()).toEqual(['1', '3', '5']);
+        });
+
         it('should expand the selection range when ArrowDown is pressed while holding Shift from a selected item', async () => {
           const view = await render({
             items: [{ id: '1' }, { id: '2' }, { id: '3' }, { id: '4' }],
@@ -1269,6 +1365,23 @@ describeTree('TreeRoot - Keyboard', ({ render, renderElement, parts }) => {
           fireEvent.keyDown(view.getItemRoot('3'), { key: 'ArrowUp', shiftKey: true });
           expect(view.getSelectedTreeItems()).toEqual(['2']);
         });
+
+        it('keeps the last range when ArrowUp is pressed while holding Shift after a plain arrow key moved focus back to its start with `multiple`', async () => {
+          const view = await render({
+            items: [{ id: '1' }, { id: '2' }, { id: '3' }, { id: '4' }, { id: '5' }],
+            multiple: true,
+            defaultSelectedItems: ['1'],
+          });
+
+          act(() => view.getItemRoot('3').focus());
+          fireEvent.keyDown(view.getItemRoot('3'), { key: 'ArrowDown', shiftKey: true });
+          fireEvent.keyDown(view.getItemRoot('4'), { key: 'ArrowUp' });
+          expect(view.getFocusedItemId()).toBe('3');
+          expect(view.getSelectedTreeItems()).toEqual(['1', '3', '4']);
+
+          fireEvent.keyDown(view.getItemRoot('3'), { key: 'ArrowUp', shiftKey: true });
+          expect(view.getSelectedTreeItems()).toEqual(['1', '2', '3', '4']);
+        });
       });
 
       describe('key: Home', () => {
@@ -1371,6 +1484,21 @@ describeTree('TreeRoot - Keyboard', ({ render, renderElement, parts }) => {
             ctrlKey: true,
           });
           expect(view.getSelectedTreeItems()).toEqual(['2', '4']);
+        });
+
+        it('starts a range at the focused item that Shift+ArrowUp shrinks back when End is pressed while holding Shift + Ctrl with `multiple`', async () => {
+          const view = await render({
+            items: [{ id: '1' }, { id: '2' }, { id: '3' }, { id: '4' }, { id: '5' }],
+            multiple: true,
+            defaultSelectedItems: ['1'],
+          });
+
+          act(() => view.getItemRoot('3').focus());
+          fireEvent.keyDown(view.getItemRoot('3'), { key: 'End', shiftKey: true, ctrlKey: true });
+          expect(view.getSelectedTreeItems()).toEqual(['1', '3', '4', '5']);
+
+          fireEvent.keyDown(view.getItemRoot('5'), { key: 'ArrowUp', shiftKey: true });
+          expect(view.getSelectedTreeItems()).toEqual(['1', '3', '4']);
         });
       });
 

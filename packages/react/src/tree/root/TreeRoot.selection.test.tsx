@@ -843,6 +843,28 @@ describeTree('TreeRoot - Selection', ({ render }) => {
         expect(onSelectedItemsChange.mock.calls.at(-1)![0]).toEqual(['3', '4']);
       });
 
+      it('shrinks an accepted controlled Shift+Arrow range back to the items selected before it with multiple', async () => {
+        const onSelectedItemsChange = vi.fn();
+        const view = await render({
+          multiple: true,
+          items: [{ id: '1' }, { id: '2' }, { id: '3' }, { id: '4' }, { id: '5' }],
+          selectedItems: ['1'],
+          onSelectedItemsChange,
+        });
+        const acceptLastChange = () =>
+          view.setProps({ selectedItems: onSelectedItemsChange.mock.calls.at(-1)![0] });
+
+        act(() => view.getItemRoot('3').focus());
+        fireEvent.keyDown(view.getItemRoot('3'), { key: 'ArrowDown', shiftKey: true });
+        await acceptLastChange();
+        fireEvent.keyDown(view.getItemRoot('4'), { key: 'ArrowDown', shiftKey: true });
+        await acceptLastChange();
+        expect(view.getSelectedTreeItems()).toEqual(['1', '3', '4', '5']);
+
+        fireEvent.keyDown(view.getItemRoot('5'), { key: 'ArrowUp', shiftKey: true });
+        expect(onSelectedItemsChange.mock.lastCall![0]).toEqual(['1', '3', '4']);
+      });
+
       it('starts a controlled Shift+Arrow range at the focused item when the anchor is hidden', async () => {
         const onSelectedItemsChange = vi.fn();
         const view = await render({
@@ -1054,18 +1076,49 @@ describeTree('TreeRoot - Selection', ({ render }) => {
         expect(view.getSelectedTreeItems()).toEqual(['1', '3']);
       });
 
-      it('should replace the selection with the range when clicking on an item while holding Shift', async () => {
+      it.each([
+        {
+          name: 'replace the selection with the range with multiple="opt-in"',
+          multiple: 'opt-in' as const,
+          expected: ['3', '4', '5'],
+        },
+        {
+          name: 'add the range to the selection with multiple',
+          multiple: true as const,
+          expected: ['1', '3', '4', '5'],
+        },
+      ])(
+        'should $name when clicking on an item while holding Shift',
+        async ({ multiple, expected }) => {
+          const view = await render({
+            multiple,
+            items: [{ id: '1' }, { id: '2' }, { id: '3' }, { id: '4' }, { id: '5' }],
+          });
+
+          fireEvent.click(view.getItemRoot('1'));
+          fireEvent.click(view.getItemRoot('5'), { ctrlKey: true });
+          expect(view.getSelectedTreeItems()).toEqual(['1', '5']);
+
+          fireEvent.click(view.getItemRoot('3'), { shiftKey: true });
+          expect(view.getSelectedTreeItems()).toEqual(expected);
+        },
+      );
+
+      it('should keep the items a click selected again after a range when clicking on an item while holding Shift with multiple', async () => {
         const view = await render({
-          multiple: 'opt-in',
-          items: [{ id: '1' }, { id: '2' }, { id: '3' }, { id: '4' }, { id: '5' }],
+          multiple: true,
+          items: [{ id: '1' }, { id: '2' }, { id: '3' }, { id: '4' }],
         });
 
-        fireEvent.click(view.getItemRoot('1'));
-        fireEvent.click(view.getItemRoot('5'), { ctrlKey: true });
-        expect(view.getSelectedTreeItems()).toEqual(['1', '5']);
+        fireEvent.click(view.getItemRoot('3'));
+        fireEvent.click(view.getItemRoot('4'), { shiftKey: true });
+        // Deselects and selects the anchor again, which leaves the selection of the range.
+        fireEvent.click(view.getItemRoot('3'));
+        fireEvent.click(view.getItemRoot('3'));
+        expect(view.getSelectedTreeItems()).toEqual(['3', '4']);
 
-        fireEvent.click(view.getItemRoot('3'), { shiftKey: true });
-        expect(view.getSelectedTreeItems()).toEqual(['3', '4', '5']);
+        fireEvent.click(view.getItemRoot('2'), { shiftKey: true });
+        expect(view.getSelectedTreeItems()).toEqual(['2', '3', '4']);
       });
 
       it('should add the range to the selection when clicking on an item while holding Ctrl and Shift', async () => {
@@ -1209,18 +1262,24 @@ describeTree('TreeRoot - Selection', ({ render }) => {
         expect(view.getSelectedTreeItems()).toEqual(['2']);
       });
 
-      it('should not select disabled items that are part of the selected range', async () => {
-        const view = await render({
-          multiple: 'opt-in',
-          items: [{ id: '1' }, { id: '2', disabled: true }, { id: '3' }],
-        });
+      it.each([
+        { name: 'multiple="opt-in"', multiple: 'opt-in' as const },
+        { name: 'multiple', multiple: true as const },
+      ])(
+        'should not select disabled items that are part of the selected range with $name',
+        async ({ multiple }) => {
+          const view = await render({
+            multiple,
+            items: [{ id: '1' }, { id: '2', disabled: true }, { id: '3' }],
+          });
 
-        fireEvent.click(view.getItemRoot('1'));
-        expect(view.getSelectedTreeItems()).toEqual(['1']);
+          fireEvent.click(view.getItemRoot('1'));
+          expect(view.getSelectedTreeItems()).toEqual(['1']);
 
-        fireEvent.click(view.getItemRoot('3'), { shiftKey: true });
-        expect(view.getSelectedTreeItems()).toEqual(['1', '3']);
-      });
+          fireEvent.click(view.getItemRoot('3'), { shiftKey: true });
+          expect(view.getSelectedTreeItems()).toEqual(['1', '3']);
+        },
+      );
 
       it('should not crash when selecting multiple items in a deeply nested tree', async () => {
         const view = await render({
@@ -2402,31 +2461,37 @@ describeTree('TreeRoot - Selection', ({ render }) => {
   });
 
   describe('range selection with a hidden anchor (regression)', () => {
-    it('starts the range at the first row when the Shift anchor was hidden by collapsing its ancestor', async () => {
-      const onSelectedItemsChange = vi.fn();
-      const view = await render({
-        multiple: 'opt-in',
-        items: [{ id: 'A' }, { id: 'B', children: [{ id: 'B1' }] }, { id: 'C' }],
-        onSelectedItemsChange,
-      });
+    it.each([
+      { name: 'multiple="opt-in"', multiple: 'opt-in' as const, expected: ['A'] },
+      // The hidden item stays selected, as the range adds to the selection.
+      { name: 'multiple', multiple: true as const, expected: ['B1', 'A'] },
+    ])(
+      'starts the range at the first row when the Shift anchor was hidden by collapsing its ancestor with $name',
+      async ({ multiple, expected }) => {
+        const onSelectedItemsChange = vi.fn();
+        const view = await render({
+          multiple,
+          items: [{ id: 'A' }, { id: 'B', children: [{ id: 'B1' }] }, { id: 'C' }],
+          onSelectedItemsChange,
+        });
 
-      // Expand B and select its child B1 — this sets the Shift anchor to B1.
-      fireEvent.click(view.getItemExpansionTrigger('B')!);
-      fireEvent.click(view.getItemRoot('B1'));
-      expect(view.isItemSelected('B1')).toBe(true);
+        // Expand B and select its child B1 — this sets the Shift anchor to B1.
+        fireEvent.click(view.getItemExpansionTrigger('B')!);
+        fireEvent.click(view.getItemRoot('B1'));
+        expect(view.isItemSelected('B1')).toBe(true);
 
-      // Collapse B so the anchor (B1) is no longer in the visible flat list.
-      fireEvent.click(view.getItemExpansionTrigger('B')!);
-      expect(view.isItemExpanded('B')).toBe(false);
+        // Collapse B so the anchor (B1) is no longer in the visible flat list.
+        fireEvent.click(view.getItemExpansionTrigger('B')!);
+        expect(view.isItemExpanded('B')).toBe(false);
 
-      // Shift+Click a visible sibling. This previously threw an "Invalid range"
-      // error from the visible-only range walk reaching a hidden endpoint.
-      fireEvent.click(view.getItemRoot('A'), { shiftKey: true });
+        // Shift+Click a visible sibling. This previously threw an "Invalid range"
+        // error from the visible-only range walk reaching a hidden endpoint.
+        fireEvent.click(view.getItemRoot('A'), { shiftKey: true });
 
-      // Without a shown anchor or selected row, the range starts at the first row and
-      // replaces the selection.
-      expect(onSelectedItemsChange.mock.calls.at(-1)![0]).toEqual(['A']);
-    });
+        // Without a shown anchor or selected row, the range starts at the first row.
+        expect(onSelectedItemsChange.mock.calls.at(-1)![0]).toEqual(expected);
+      },
+    );
   });
 
   describe('redundant change events (regression)', () => {

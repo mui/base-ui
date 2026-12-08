@@ -263,7 +263,7 @@ When no visible label is rendered, provide an `aria-label` on `<Tree.List>`:
 
 ### Multiple selection
 
-Add the `multiple` prop to `<Tree.Root>` to allow multiple selections. A click adds or removes an item, and the selected items are an array of IDs.
+Add the `multiple` prop to `<Tree.Root>` to allow multiple selections. A click adds or removes an item, and the selected items are an array of IDs. <kbd>Shift</kbd>+click selects a range, and keeps the items selected before it.
 
 import { DemoTreeMultipleSelection } from './demos/multiple-selection';
 
@@ -280,7 +280,7 @@ Use `multiple="opt-in"` when a click or an arrow key should select a single item
 - <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+click (<kbd>Cmd</kbd>+<kbd>Shift</kbd>+click on macOS) adds a
   range to the selection.
 
-On touch devices, which have no modifier keys, a tap adds or removes an item, the same as `multiple`. An item with a `<Tree.Checkbox>` always selects as with `multiple`.
+On touch devices, which have no modifier keys, a tap adds or removes an item, the same as `multiple`. A click on an item with a `<Tree.Checkbox>` always adds or removes it, as with `multiple`.
 
 See [Keyboard interactions](#keyboard-interactions) for the keyboard shortcuts.
 
@@ -501,16 +501,19 @@ With `multiple="opt-in"`, the selection follows focus:
 
 In both multiple modes:
 
-- <kbd>Shift</kbd>+<kbd>Arrow Down</kbd> or <kbd>Arrow Up</kbd> moves focus, and replaces the
-  selection with the items from the focused item to the one it moves to. Right after a press with
-  <kbd>Shift</kbd> or another <kbd>Shift</kbd>+arrow key, it grows or shrinks that range instead.
-- <kbd>Shift</kbd>+<kbd>Space</kbd> replaces the selection with the range from the anchor to the
-  focused item. The anchor is the last item pressed or selected, or the start of the last range that
-  replaced the selection.
+- <kbd>Shift</kbd>+<kbd>Arrow Down</kbd> or <kbd>Arrow Up</kbd> moves focus, and selects the items
+  from the focused item to the one it moves to. Right after a press with <kbd>Shift</kbd> or another
+  <kbd>Shift</kbd>+arrow key, it grows or shrinks that range instead.
+- <kbd>Shift</kbd>+<kbd>Space</kbd> selects the range from the anchor to the focused item. The
+  anchor is the last item pressed or selected, or the start of the last range.
 - <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Home</kbd> or <kbd>End</kbd> (<kbd>Cmd</kbd> instead of
   <kbd>Ctrl</kbd> on macOS) adds the items from the focused item to the first or last item to the
-  selection.
+  selection. With `multiple`, a <kbd>Shift</kbd>+arrow key then grows or shrinks that range.
 - <kbd>Ctrl</kbd>+<kbd>A</kbd> (<kbd>Cmd</kbd>+<kbd>A</kbd> on macOS) selects every item.
+
+With `multiple`, a range adds to the items selected before it, which stay selected as the range
+shrinks. With `multiple="opt-in"`, <kbd>Shift</kbd>+arrow keys and <kbd>Shift</kbd>+<kbd>Space</kbd>
+replace the selection with the range.
 
 <kbd>Space</kbd> checks or unchecks an item with a `<Tree.Checkbox>`, as does <kbd>Enter</kbd> when it can't expand. With `multiple="opt-in"`, it behaves as with `multiple`.
 

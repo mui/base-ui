@@ -37,16 +37,27 @@ export interface PressModifiers {
 interface SelectionAnchor {
   itemId: TreeItemId | null;
   focus: TreeItemId | null;
+  /** The range the change selects from `itemId`. */
+  range?: SelectionRange | undefined;
 }
+
+interface SelectionRange {
+  /** The selection the range adds to. */
+  baseline: readonly TreeItemId[];
+  /** The selection with the range. */
+  result: readonly TreeItemId[];
+}
+
+const NO_ANCHOR: SelectionAnchor = { itemId: null, focus: null };
 
 export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
   declare private store: TreeStore<TreeMultiple | undefined, TItem>;
 
-  /** The last pressed or selected item, which a Shift+press extends a range from. */
-  private anchor: TreeItemId | null = null;
-
-  /** The item that had focus when `anchor` was last set or kept. */
-  private anchorFocus: TreeItemId | null = null;
+  /**
+   * The last pressed or selected item, which a Shift+press extends a range from, with the
+   * item that had focus when it was last set or kept.
+   */
+  private anchor: SelectionAnchor = NO_ANCHOR;
 
   private pendingControlledAnchor: {
     anchor: SelectionAnchor;
@@ -129,8 +140,9 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
 
   /**
    * A click, tap, or Space/Enter on an item, as the APG selection models describe:
-   * - Shift+press selects the range from the anchor, replacing the selection. With
-   *   `multiple="opt-in"`, Ctrl/Cmd+Shift+press adds the range instead.
+   * - Shift+press selects the range from the anchor. With `multiple`, the range adds to the
+   *   selection, and with `multiple="opt-in"`, it replaces the selection unless Ctrl/Cmd is
+   *   held too.
    * - `multiple` toggles the item on every press, and `multiple="opt-in"` does with
    *   Ctrl/Cmd or on touch, which has no modifier keys.
    * - Otherwise, the press makes the item the selection.
@@ -156,19 +168,17 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
     const replaceOnPress = multiple === 'opt-in' && !touch;
 
     if (shiftKey && multiple) {
-      const anchor = this.resolveAnchor() ?? this.getDefaultAnchor();
-      if (anchor == null) {
+      const anchor = this.resolveAnchor();
+      const start = anchor ?? this.getDefaultAnchor();
+      if (start == null) {
         return true;
       }
       if (replaceOnPress && ctrlKey && !toggle) {
-        this.setSelectedItems(this.addRange(anchor, itemId), reason, event, {
+        this.setSelectedItems(this.addRange(start, itemId), reason, event, {
           anchor: { itemId, focus: itemId },
         });
       } else {
-        // Extending a range keeps its anchor, so the next Shift+press extends from the same item.
-        this.setSelectedItems(this.replaceWithRange(anchor, itemId), reason, event, {
-          anchor: { itemId: anchor, focus: itemId },
-        });
+        this.selectRange(start, itemId, anchor != null, reason, event);
       }
       return true;
     }
@@ -207,7 +217,7 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
 
   /**
    * Selects the range from the anchor to an item as focus moves to it from `focusedItemId`,
-   * replacing the rest of the selection, so the range grows and shrinks as focus moves.
+   * so the range grows and shrinks as focus moves.
    */
   public extendTo = (
     itemId: TreeItemId,
@@ -219,27 +229,29 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
       return;
     }
     // The anchor holds while focus is still on the item that set or kept it. Once focus
-    // moved another way, such as by typing, the range starts at the focused item.
-    const anchor =
-      this.anchorFocus === focusedItemId ? (this.resolveAnchor() ?? focusedItemId) : focusedItemId;
-    this.setSelectedItems(this.replaceWithRange(anchor, itemId), reason, event, {
-      anchor: { itemId: anchor, focus: itemId },
-    });
+    // moved another way, such as by typing, a new range starts at the focused item.
+    const anchor = this.anchor.focus === focusedItemId ? this.resolveAnchor() : null;
+    this.selectRange(anchor ?? focusedItemId, itemId, anchor != null, reason, event);
   };
 
-  /** Adds the rows from `itemId` to `edgeItemId`, such as the first or last row, to the selection. */
+  /**
+   * Adds the rows from `itemId` to `edgeItemId`, such as the first or last row, to the selection.
+   * With `multiple`, the range starts at `itemId`, so a Shift+Arrow key can shrink it back.
+   */
   public selectRangeTo = (
     itemId: TreeItemId,
     edgeItemId: TreeItemId,
     reason: TreeRootSelectionChangeEventReason,
     event?: Event,
   ) => {
-    if (!this.store.state.multiple) {
-      return;
+    const { multiple } = this.store.state;
+    if (multiple === true) {
+      this.selectRange(itemId, edgeItemId, false, reason, event);
+    } else if (multiple) {
+      this.setSelectedItems(this.addRange(itemId, edgeItemId), reason, event, {
+        anchor: { itemId: edgeItemId, focus: edgeItemId },
+      });
     }
-    this.setSelectedItems(this.addRange(itemId, edgeItemId), reason, event, {
-      anchor: { itemId: edgeItemId, focus: edgeItemId },
-    });
   };
 
   /** Converts an uncontrolled selection to the shape of a new `multiple` value. */
@@ -270,7 +282,7 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
       // the previous model would make the next Shift interaction start from an
       // item that no longer anchors the selection.
       this.pendingControlledAnchor = null;
-      this.applyAnchor({ itemId: null, focus: null });
+      this.applyAnchor(NO_ANCHOR);
     }
     // Otherwise, the parent passed a copy of the same selection, such as on a re-render.
   }
@@ -308,7 +320,8 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
 
   /** The anchor, or `null` when there's none or its row isn't shown, such as under a collapsed parent. */
   private resolveAnchor(): TreeItemId | null {
-    return this.anchor != null && this.isItemRendered(this.anchor) ? this.anchor : null;
+    const { itemId } = this.anchor;
+    return itemId != null && this.isItemRendered(itemId) ? itemId : null;
   }
 
   /**
@@ -321,8 +334,7 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
   }
 
   private applyAnchor(anchor: SelectionAnchor) {
-    this.anchor = anchor.itemId;
-    this.anchorFocus = anchor.focus;
+    this.anchor = anchor;
   }
 
   /**
@@ -331,10 +343,7 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
    */
   private keepAnchorUntilAccepted(model: SelectionModel, anchor: SelectionAnchor | undefined) {
     if (this.store.state.selectedItemsProp !== undefined) {
-      this.pendingControlledAnchor = {
-        anchor: anchor ?? { itemId: this.anchor, focus: this.anchorFocus },
-        model,
-      };
+      this.pendingControlledAnchor = { anchor: anchor ?? this.anchor, model };
     }
   }
 
@@ -375,19 +384,49 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
     return rows;
   }
 
-  /** Makes the range from an anchor to an item the selection. */
-  private replaceWithRange(anchor: TreeItemId, itemId: TreeItemId): TreeItemId[] {
-    return this.replaceWith(this.selectableRowsBetween(anchor, itemId));
+  /** Adds the rows between two rows to `baseline`, which is the selection by default. */
+  private addRange(
+    from: TreeItemId,
+    to: TreeItemId,
+    baseline: readonly TreeItemId[] = normalizeSelectedItems(this.store.state.selectedItems),
+  ): TreeItemId[] {
+    return [...new Set([...baseline, ...this.selectableRowsBetween(from, to)])];
   }
 
-  /** Adds the rows between two rows to the selection. */
-  private addRange(from: TreeItemId, to: TreeItemId): TreeItemId[] {
-    return [
-      ...new Set([
-        ...normalizeSelectedItems(this.store.state.selectedItems),
-        ...this.selectableRowsBetween(from, to),
-      ]),
-    ];
+  /**
+   * Selects the range from `anchor` to `itemId`, keeping `anchor` for the next range.
+   * `continued` tells whether `anchor` is the current anchor, whose last range this one replaces.
+   */
+  private selectRange(
+    anchor: TreeItemId,
+    itemId: TreeItemId,
+    continued: boolean,
+    reason: TreeRootSelectionChangeEventReason,
+    event?: Event,
+  ) {
+    const baseline = this.getRangeBaseline(continued);
+    const result = this.replaceWith(this.addRange(anchor, itemId, baseline));
+    this.setSelectedItems(result, reason, event, {
+      anchor: { itemId: anchor, focus: itemId, range: { baseline, result } },
+    });
+  }
+
+  /**
+   * The selection a range adds to. With `multiple="opt-in"`, ranges replace the selection. With
+   * `multiple`, a range that continues the last one starts over from its baseline while that range
+   * is still the selection, so it can grow or shrink without deselecting the items selected before
+   * it. Any other range adds to the selection, such as after a press, Ctrl+A, or once focus moved
+   * without Shift.
+   */
+  private getRangeBaseline(continued: boolean): readonly TreeItemId[] {
+    const { multiple, selectedItems } = this.store.state;
+    if (multiple !== true) {
+      return EMPTY_ARRAY;
+    }
+    const { range } = this.anchor;
+    return continued && range != null && haveSameMembers(range.result, selectedItems)
+      ? range.baseline
+      : normalizeSelectedItems(selectedItems);
   }
 
   public actions = {
