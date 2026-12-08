@@ -3869,6 +3869,11 @@ describe('<NavigationMenu.Root />', () => {
               positionerHeight: '180px',
             });
           });
+
+          // The previous content hides once its exit finishes, which updates its state.
+          await waitFor(() => {
+            expect(screen.getByText('Product panel')).not.toBeVisible();
+          });
         } finally {
           globalThis.BASE_UI_ANIMATIONS_DISABLED = previousAnimationsDisabled;
           restoreResizeObserver();
