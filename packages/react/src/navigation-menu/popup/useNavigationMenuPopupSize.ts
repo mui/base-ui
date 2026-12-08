@@ -156,13 +156,18 @@ export function useNavigationMenuPopupSize(): UseNavigationMenuPopupSizeReturnVa
       return;
     }
 
-    // The positioner holds the last size the popup was sized to.
-    const width = parseFloat(
-      positioner.style.getPropertyValue(NavigationMenuPositionerCssVars.positionerWidth),
-    );
-    const height = parseFloat(
-      positioner.style.getPropertyValue(NavigationMenuPositionerCssVars.positionerHeight),
-    );
+    // The last rendered size includes changes that weren't sized, such as an image loading.
+    // Without one, the positioner holds the last size the popup was sized to.
+    const width =
+      renderedSizeRef.current.width ||
+      parseFloat(
+        positioner.style.getPropertyValue(NavigationMenuPositionerCssVars.positionerWidth),
+      );
+    const height =
+      renderedSizeRef.current.height ||
+      parseFloat(
+        positioner.style.getPropertyValue(NavigationMenuPositionerCssVars.positionerHeight),
+      );
 
     if (width > 0 && height > 0) {
       setSharedFixedSize(popup, positioner, width, height);

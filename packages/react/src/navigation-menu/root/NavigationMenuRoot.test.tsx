@@ -4162,15 +4162,18 @@ describe('<NavigationMenu.Root />', () => {
         const popupRoot = screen.getByTestId('popup-root');
         const positioner = screen.getByTestId('positioner');
 
-        primeOpenPopupSize(popupRoot, positioner, 250, 120);
+        // jsdom has no layout, so it stands in an open size.
+        const openWidth = popupRoot.offsetWidth || 250;
+        const openHeight = popupRoot.offsetHeight || 120;
+        primeOpenPopupSize(popupRoot, positioner, openWidth, openHeight);
 
         Object.defineProperty(popupRoot, 'offsetWidth', {
           configurable: true,
-          get: () => (screen.queryByTestId('popup-1')?.hasAttribute('data-open') ? 250 : 0),
+          get: () => (screen.queryByTestId('popup-1')?.hasAttribute('data-open') ? openWidth : 0),
         });
         Object.defineProperty(popupRoot, 'offsetHeight', {
           configurable: true,
-          get: () => (screen.queryByTestId('popup-1')?.hasAttribute('data-open') ? 120 : 0),
+          get: () => (screen.queryByTestId('popup-1')?.hasAttribute('data-open') ? openHeight : 0),
         });
         Object.defineProperty(positioner, 'offsetWidth', {
           configurable: true,
@@ -4189,10 +4192,10 @@ describe('<NavigationMenu.Root />', () => {
 
         expect(trigger1).toHaveAttribute('aria-expanded', 'false');
 
-        expect(popupRoot.style.getPropertyValue('--popup-width')).toBe('250px');
-        expect(popupRoot.style.getPropertyValue('--popup-height')).toBe('120px');
-        expect(positioner.style.getPropertyValue('--positioner-width')).toBe('250px');
-        expect(positioner.style.getPropertyValue('--positioner-height')).toBe('120px');
+        expect(popupRoot.style.getPropertyValue('--popup-width')).toBe(`${openWidth}px`);
+        expect(popupRoot.style.getPropertyValue('--popup-height')).toBe(`${openHeight}px`);
+        expect(positioner.style.getPropertyValue('--positioner-width')).toBe(`${openWidth}px`);
+        expect(positioner.style.getPropertyValue('--positioner-height')).toBe(`${openHeight}px`);
 
         await act(async () => {
           exitAnimation.resolveFinished?.();

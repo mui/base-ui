@@ -63,12 +63,12 @@ function TestSizedNavigationMenu(
   );
 }
 
-function spyOnPopupWidthWrites(popup: HTMLElement) {
+function spyOnPopupWidthWrites(popup: HTMLElement, sizeProperty = '--popup-width') {
   const setPropertySpy = vi.spyOn(popup.style, 'setProperty');
 
   return () =>
     setPropertySpy.mock.calls
-      .filter(([property]) => property === '--popup-width')
+      .filter(([property]) => property === sizeProperty)
       .map(([, value]) => value);
 }
 
@@ -190,6 +190,27 @@ describe('<NavigationMenu.Popup />', () => {
       const popupWidthWrites = getPopupWidthWrites();
       expect(popupWidthWrites[0]).toBe('700px');
       expect(popupWidthWrites.indexOf('300px')).toBeLessThan(popupWidthWrites.indexOf('auto'));
+    });
+
+    it('transitions from the grown panel size when the content grew without a DOM change', async () => {
+      const { setProps } = await render(<TestSizedNavigationMenu value="wide" />);
+
+      const popup = await screen.findByTestId('popup');
+      const positioner = screen.getByTestId('positioner');
+      await waitForAutoPopupSize(popup);
+      expect(positioner.style.getPropertyValue('--positioner-height')).toBe('400px');
+
+      // Inline styles aren't observed as content changes, like an image that loads.
+      screen.getByText('Wide panel').style.height = '450px';
+      await waitForAnimationFrames();
+      expect(popup.offsetHeight).toBe(450);
+      expect(positioner.style.getPropertyValue('--positioner-height')).toBe('400px');
+
+      const getPopupHeightWrites = spyOnPopupWidthWrites(popup, '--popup-height');
+
+      await setProps({ value: 'narrow' });
+
+      expect(getPopupHeightWrites()[0]).toBe('450px');
     });
 
     it('does not start from the closed panel size when reopening a kept-mounted popup', async () => {
