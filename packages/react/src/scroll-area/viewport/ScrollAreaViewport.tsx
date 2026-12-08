@@ -118,11 +118,15 @@ export const ScrollAreaViewport = React.forwardRef(function ScrollAreaViewport(
       return;
     }
 
-    const metrics = getViewportMetrics(viewportEl);
-    const [viewportHeight, contentHeight, viewportWidth, contentWidth] = metrics;
     if (lastMeasuredViewportMetricsRef.current.length === 0) {
+      if (typeof viewportEl.checkVisibility === 'function' && !viewportEl.checkVisibility()) {
+        return;
+      }
       setHasMeasuredScrollbar(true);
     }
+
+    const metrics = getViewportMetrics(viewportEl);
+    const [viewportHeight, contentHeight, viewportWidth, contentWidth] = metrics;
     lastMeasuredViewportMetricsRef.current = metrics;
 
     if (contentHeight === 0 || contentWidth === 0) {
