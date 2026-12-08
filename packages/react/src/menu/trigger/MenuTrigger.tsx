@@ -275,18 +275,27 @@ export const MenuTrigger = fastComponentRef(function MenuTrigger(
     );
   }
 
+  // The guards live as long as the popup is mounted, so the popup's own guards can forward focus
+  // to them during the exit animation. They are tabbable only while open: a closed popup must not
+  // add stops to the page's tab order.
   // `element` keeps its position, so React keeps its DOM node when the focus guards mount.
+  const focusGuardTabIndex = isOpenedByThisTrigger ? 0 : -1;
   return (
     <React.Fragment>
-      {isOpenedByThisTrigger && (
+      {isMountedByThisTrigger && (
         <FocusGuard
           ref={store.context.beforeTriggerFocusGuardRef}
+          tabIndex={focusGuardTabIndex}
           onFocus={handlePreFocusGuardFocus}
         />
       )}
       {element}
-      {isOpenedByThisTrigger && (
-        <FocusGuard ref={store.context.triggerFocusTargetRef} onFocus={handleFocusTargetFocus} />
+      {isMountedByThisTrigger && (
+        <FocusGuard
+          ref={store.context.triggerFocusTargetRef}
+          tabIndex={focusGuardTabIndex}
+          onFocus={handleFocusTargetFocus}
+        />
       )}
     </React.Fragment>
   );

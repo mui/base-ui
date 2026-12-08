@@ -23,19 +23,15 @@ export const FocusGuard = React.forwardRef(function FocusGuard(
     }
   }, []);
 
-  const restProps = {
-    tabIndex: 0,
-    // Role is only for VoiceOver
-    role,
-  };
-
   return (
     <span
+      tabIndex={0}
       {...props}
       ref={ref}
       style={visuallyHidden}
       aria-hidden={role ? undefined : true}
-      {...restProps}
+      // Role is only for VoiceOver
+      role={role}
       data-base-ui-focus-guard=""
     />
   );

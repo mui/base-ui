@@ -18,7 +18,7 @@ describe.skipIf(isJSDOM)('useTriggerFocusGuards', () => {
 
   beforeEach(() => {
     ignoreActWarnings();
-    // The guards outlive `open` by a microtask only while exit animations run.
+    // The guards outlive `open` only while exit animations run.
     globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
   });
 
@@ -29,7 +29,7 @@ describe.skipIf(isJSDOM)('useTriggerFocusGuards', () => {
     function TestPopup(props: {
       tabIndex?: number;
       open?: boolean;
-      onOpenChange?: (open: boolean) => void;
+      onOpenChange?: (open: boolean, eventDetails: { reason: string; cancel: () => void }) => void;
       className?: string;
       finalFocus?: Popover.Popup.Props['finalFocus'];
     }) {
@@ -93,6 +93,88 @@ describe.skipIf(isJSDOM)('useTriggerFocusGuards', () => {
         expect(screen.queryByTestId('popup')).toBe(null);
       });
       expect(after).toHaveFocus();
+    });
+
+    it.each([
+      { direction: 'forward', destination: 'after' },
+      { direction: 'backward', destination: 'before' },
+    ] as const)(
+      'skips the trigger focus guards when tabbing $direction from the trigger during the exit animation',
+      async ({ direction, destination }) => {
+        await render(
+          <div>
+            <style>{`
+              .popup[data-ending-style] { animation: fade-out 200ms forwards; }
+              @keyframes fade-out { to { opacity: 0; } }
+            `}</style>
+            <button data-testid="before">Before</button>
+            <TestPopup className="popup" />
+            <button data-testid="after">After</button>
+          </div>,
+        );
+
+        const trigger = await openPopup();
+        await act(async () => trigger.focus());
+        await user.keyboard('{Escape}');
+
+        expect(screen.getByTestId('popup')).toHaveAttribute('data-ending-style');
+        expect(trigger).toHaveFocus();
+
+        await user.tab({ shift: direction === 'backward' });
+
+        expect(screen.getByTestId(destination)).toHaveFocus();
+      },
+    );
+
+    it('keeps focus off the focus guards when tabbing from the only tabbable trigger during the exit animation', async () => {
+      await render(
+        <div>
+          <style>{`
+            .popup[data-ending-style] { animation: fade-out 200ms forwards; }
+            @keyframes fade-out { to { opacity: 0; } }
+          `}</style>
+          <TestPopup className="popup" />
+        </div>,
+      );
+
+      const trigger = await openPopup();
+      await act(async () => trigger.focus());
+      await user.keyboard('{Escape}');
+
+      expect(screen.getByTestId('popup')).toHaveAttribute('data-ending-style');
+      expect(trigger).toHaveFocus();
+
+      await user.tab();
+
+      expect(document.activeElement).not.toHaveAttribute('data-base-ui-focus-guard');
+      await waitFor(() => {
+        expect(screen.queryByTestId('popup')).toBe(null);
+      });
+      expect(document.activeElement).not.toHaveAttribute('data-base-ui-focus-guard');
+    });
+
+    it('moves focus before the trigger when tabbing backward from it and the focus-out close is canceled', async () => {
+      await render(
+        <div>
+          <button data-testid="before">Before</button>
+          <TestPopup
+            onOpenChange={(open, eventDetails) => {
+              if (!open && eventDetails.reason === 'focus-out') {
+                eventDetails.cancel();
+              }
+            }}
+          />
+        </div>,
+      );
+
+      const trigger = await openPopup();
+      await act(async () => trigger.focus());
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+
+      await user.tab({ shift: true });
+
+      expect(screen.getByTestId('before')).toHaveFocus();
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
     });
 
     describe.each(['forward', 'backward'] as const)('tabbing %s', (direction) => {

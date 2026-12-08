@@ -1,7 +1,7 @@
 'use client';
 import type * as React from 'react';
 import * as ReactDOM from 'react-dom';
-import { getTabbableNearElement, isOutsideEvent } from './focus/tabbable';
+import { getTabbableNearElement, isOutsideEvent, isTabbable } from './focus/tabbable';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import type { BaseUIChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
@@ -27,9 +27,10 @@ interface TriggerFocusGuardStore {
 /**
  * Provides focus guard handlers for popup triggers (Popover, Menu).
  *
- * When the popup is open, invisible focus guard elements are placed before and after
- * the trigger. These handlers close the popup and move focus to the appropriate
- * tabbable element when the guards receive focus (i.e. when the user tabs out).
+ * While the popup is mounted, invisible focus guard elements are placed before and after
+ * the trigger, and they are tab stops only while it is open. These handlers close the popup
+ * and move focus to the appropriate tabbable element when the guards receive focus (i.e. when
+ * the user tabs out).
  */
 export function useTriggerFocusGuards(
   store: TriggerFocusGuardStore,
@@ -46,13 +47,12 @@ export function useTriggerFocusGuards(
       store.setOpen(false, createChangeEventDetails(REASONS.focusOut, event.nativeEvent, guard));
     });
 
-    // The close callback may change the tab order. Resolve it after the flush, using
-    // the trigger as the anchor if the guard unmounted, even when its tabIndex is -1.
-    getTabbableNearElement(
-      guard.isConnected ? guard : triggerElementRef.current,
-      direction,
-      positionerElement,
-    )?.focus();
+    // The close callback may change the tab order, so resolve it after the flush. The guards are
+    // tab stops only while the popup is open. After a close, the trigger anchors the lookup, even
+    // when its tabIndex is -1, and keeps focus when nothing else is tabbable. A canceled close
+    // leaves the focused guard a tab stop, so the lookup continues from it.
+    const anchor = isTabbable(guard) ? guard : triggerElementRef.current;
+    getTabbableNearElement(anchor, direction, positionerElement)?.focus();
   }
 
   function handlePreFocusGuardFocus(event: React.FocusEvent<HTMLElement>) {

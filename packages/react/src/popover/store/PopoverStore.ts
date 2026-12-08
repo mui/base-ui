@@ -67,7 +67,7 @@ const selectors = {
   // A hover-opened popover disables its focus manager, so there's nothing for the guards to
   // forward focus to; native tab order applies instead.
   hasTriggerFocusGuards: (state: State<unknown>, triggerId: string | undefined) =>
-    popupStoreSelectors.isOpenedByTrigger(state, triggerId) &&
+    popupStoreSelectors.isMountedByTrigger(state, triggerId) &&
     !state.focusManagerModal &&
     state.openChangeReason !== REASONS.triggerHover,
   modal: (state: State<unknown>) => state.modal,
