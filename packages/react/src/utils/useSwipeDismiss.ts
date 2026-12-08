@@ -3,11 +3,12 @@ import * as React from 'react';
 import { clamp } from '@base-ui/utils/clamp';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { ownerDocument } from '@base-ui/utils/owner';
-import { closest, contains, getTarget } from '@base-ui/utils/shadowDom';
-import { findScrollableAncestor, findScrollableTouchTarget } from './scrollable';
+import { closest, getTarget } from '@base-ui/utils/shadowDom';
+import { findScrollableAncestor } from './scrollable';
 import type { ScrollAxis } from './scrollable';
 import { getElementAtPoint } from './getElementAtPoint';
 import { getElementTransform } from './getElementTransform';
+import { BASE_UI_SWIPE_IGNORE_ATTRIBUTE } from '../internals/constants';
 
 export type SwipeDirection = 'up' | 'down' | 'left' | 'right';
 
@@ -37,6 +38,32 @@ const MIN_RELEASE_VELOCITY_DURATION_MS = 4;
 const MAX_RELEASE_VELOCITY_AGE_MS = 80;
 const MIN_VELOCITY_SAMPLE_DISTANCE = 1;
 const DEFAULT_IGNORE_SELECTOR = 'button,a,input,select,textarea,label,[role="button"]';
+const AXIS_LOCK_SLOP = 6;
+const AXIS_LOCK_BIAS = 2;
+export const AXIS_SWIPE_IGNORE_SELECTORS: Record<ScrollAxis, string> = {
+  horizontal: `[${BASE_UI_SWIPE_IGNORE_ATTRIBUTE}="x"]`,
+  vertical: `[${BASE_UI_SWIPE_IGNORE_ATTRIBUTE}="y"]`,
+};
+
+// Which axis won a touch that started over a cross-axis gesture target.
+type TouchAxisOwner = 'pending' | 'swipe' | 'native';
+
+/**
+ * Per-gesture record of whether the swipe or native scrolling owns a touch. A press over a scroll
+ * container waits for its scroll edge, and a press over a cross-axis gesture target waits until the
+ * swipe axis wins.
+ */
+interface TouchGesture {
+  startX: number;
+  startY: number;
+  lastX: number;
+  lastY: number;
+  scrollTarget: HTMLElement | null;
+  // `swipe` from the start when there is no cross-axis gesture target.
+  axisOwner: TouchAxisOwner;
+  // Whether the swipe has taken over from the scroll container's edge.
+  allowSwipe: boolean;
+}
 
 export function getDisplacement(direction: SwipeDirection, deltaX: number, deltaY: number) {
   switch (direction) {
@@ -149,6 +176,7 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
     onRelease,
     onSwipingChange,
     trackDrag = true,
+    scrollEdgeDirections = directions,
   } = options;
 
   const primaryDirection = directions.length === 1 ? directions[0] : undefined;
@@ -163,7 +191,6 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
 
   // Consumers only pass directions on a single axis.
   const scrollAxis: ScrollAxis = hasHorizontal ? 'horizontal' : 'vertical';
-
   const [currentSwipeDirection, setCurrentSwipeDirection] = React.useState<
     SwipeDirection | undefined
   >(undefined);
@@ -181,7 +208,7 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
   const isFirstPointerMoveRef = React.useRef(false);
   // Non-null while a press is waiting to activate the swipe on a later move.
   const pendingSwipeStartPosRef = React.useRef<{ x: number; y: number } | null>(null);
-  const swipeFromScrollableRef = React.useRef(false);
+  const touchGestureRef = React.useRef<TouchGesture | null>(null);
   const sawPrimaryButtonsOnMoveRef = React.useRef(false);
   const elementSizeRef = React.useRef({ width: 0, height: 0 });
   const swipeProgressRef = React.useRef(0);
@@ -335,7 +362,7 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
     isFirstPointerMoveRef.current = false;
     lastMovePosRef.current = null;
     pendingSwipeStartPosRef.current = null;
-    swipeFromScrollableRef.current = false;
+    touchGestureRef.current = null;
     sawPrimaryButtonsOnMoveRef.current = false;
     elementSizeRef.current = { width: 0, height: 0 };
     swipeStartTimeRef.current = null;
@@ -383,36 +410,12 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
     return target as HTMLElement | null;
   }
 
-  function findGestureScrollableTouchTarget(
-    target: EventTarget | null,
-    root: HTMLElement,
-  ): HTMLElement | null {
-    // The swiped element is positioned relative to the viewport, so the page scroller must not
-    // gate the gesture (a reset like `html, body { height: 100%; overflow: auto }` makes `body`
-    // a real scroll container). The drawer viewport's native touchmove handler already ignores it.
-    const scrollTarget = findScrollableTouchTarget(target, root, scrollAxis);
-    const doc = ownerDocument(scrollTarget);
-    return scrollTarget === doc.body || scrollTarget === doc.documentElement ? null : scrollTarget;
-  }
-
   function startSwipeAtPosition(
     event: SwipeDismissStartEvent | SwipeDismissMoveEvent,
     position: { x: number; y: number },
-    // Starts from a scroll edge: scrollable targets and ancestors no longer block the swipe.
-    ignoreScrollable = false,
   ) {
     const touchLike = isTouchLikeEvent(event);
     const target = getTargetAtPoint(position, event.nativeEvent);
-
-    const doc = ownerDocument(elementRef.current);
-    const body = doc.body;
-
-    const scrollableTarget =
-      touchLike && body ? findGestureScrollableTouchTarget(target, body) : null;
-    swipeFromScrollableRef.current = scrollableTarget != null && ignoreScrollable;
-    if (scrollableTarget && !ignoreScrollable) {
-      return false;
-    }
 
     const isInteractiveElement = closest(target, DEFAULT_IGNORE_SELECTOR);
     if (isInteractiveElement && (!touchLike || ignoreSelectorWhenTouch)) {
@@ -420,9 +423,10 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
     }
 
     const element = elementRef.current;
+    // Touch gestures over scroll containers are arbitrated by `touchGestureRef` instead.
     if (
       ignoreScrollableAncestors &&
-      !ignoreScrollable &&
+      !touchLike &&
       element &&
       target &&
       findScrollableAncestor(target, element, scrollAxis) != null
@@ -471,7 +475,7 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
 
   function resetPendingSwipeState() {
     pendingSwipeStartPosRef.current = null;
-    swipeFromScrollableRef.current = false;
+    touchGestureRef.current = null;
     lastMovePosRef.current = null;
   }
 
@@ -505,44 +509,96 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
     onCancel?.(event.nativeEvent);
   }
 
-  function canSwipeFromScrollEdgeOnPendingMove(
-    scrollTarget: HTMLElement,
-    deltaX: number,
-    deltaY: number,
-  ): boolean | null {
-    // Swiping toward the axis start edge (down/right) is allowed when scrolled to the start;
-    // toward the end edge (up/left) when scrolled to the end.
-    const canSwipeOnAxis = (
-      delta: number,
-      scrollOffset: number,
-      maxScrollOffset: number,
-      towardStart: SwipeDirection,
-      towardEnd: SwipeDirection,
-    ) =>
-      (delta > 0 && scrollOffset <= 0 && directions.includes(towardStart)) ||
-      (delta < 0 && scrollOffset >= Math.max(0, maxScrollOffset) && directions.includes(towardEnd));
-
-    if (hasVertical && deltaY !== 0) {
-      return canSwipeOnAxis(
-        deltaY,
-        scrollTarget.scrollTop,
-        scrollTarget.scrollHeight - scrollTarget.clientHeight,
-        'down',
-        'up',
-      );
+  function createTouchGesture(
+    event: SwipeDismissStartEvent,
+    position: { x: number; y: number },
+  ): TouchGesture | null {
+    if (!isTouchLikeEvent(event)) {
+      return null;
     }
 
-    if (hasHorizontal && deltaX !== 0) {
-      return canSwipeOnAxis(
-        deltaX,
-        scrollTarget.scrollLeft,
-        scrollTarget.scrollWidth - scrollTarget.clientWidth,
-        'right',
-        'left',
-      );
+    const nativeEvent = event.nativeEvent;
+    const crossScrollAxis: ScrollAxis = scrollAxis === 'vertical' ? 'horizontal' : 'vertical';
+    const pageRoot = ownerDocument(elementRef.current).documentElement;
+    // Scroll containers are found from the element the touch landed on, which the browser scrolls,
+    // rather than the element under the point. The search stops before `body`, so the page
+    // scroller never gates the gesture: the swiped element is positioned relative to the viewport,
+    // and a reset like `html, body { height: 100%; overflow: auto }` makes `body` a real scroll
+    // container.
+    const eventTarget = getTarget(nativeEvent);
+    const scrollTarget = findScrollableAncestor(eventTarget, pageRoot, scrollAxis);
+    // `x`/`y` hand touch drags along that axis to the element, so a cross-axis value is
+    // arbitrated like a native cross-axis scroller.
+    const crossAxisIgnoreTarget = closest(
+      getTargetAtPoint(position, nativeEvent),
+      AXIS_SWIPE_IGNORE_SELECTORS[crossScrollAxis],
+    );
+    const hasCrossAxisGestureTarget =
+      findScrollableAncestor(eventTarget, pageRoot, crossScrollAxis) != null ||
+      crossAxisIgnoreTarget != null;
+
+    return {
+      startX: position.x,
+      startY: position.y,
+      lastX: position.x,
+      lastY: position.y,
+      scrollTarget,
+      axisOwner: hasCrossAxisGestureTarget ? 'pending' : 'swipe',
+      allowSwipe: false,
+    };
+  }
+
+  // Returns the gesture after a touchmove: which axis won it, and whether the swipe may take over
+  // from the scroll container's edge.
+  function arbitrateTouchGesture(
+    gesture: TouchGesture,
+    event: TouchEvent,
+    touch: Touch,
+    claimsNativeEvent: boolean,
+  ): TouchGesture {
+    const isVertical = scrollAxis === 'vertical';
+    // Only a listener that can cancel the move learns from `cancelable` that the browser has
+    // already committed it to a native scroll. React's passive listeners never cancel moves.
+    const committedToNativeScroll = claimsNativeEvent && !event.cancelable;
+    const axisOwner = attributeTouchAxis(gesture, touch, isVertical, committedToNativeScroll);
+    const nextGesture = { ...gesture, axisOwner, lastX: touch.clientX, lastY: touch.clientY };
+    const scrollTarget = gesture.scrollTarget;
+    const swipeAxisDelta = isVertical
+      ? touch.clientY - gesture.lastY
+      : touch.clientX - gesture.lastX;
+    const waitsForScrollEdge =
+      axisOwner === 'swipe' && scrollTarget != null && swipeAxisDelta !== 0 && !gesture.allowSwipe;
+    if (!waitsForScrollEdge) {
+      return nextGesture;
     }
 
-    return null;
+    const movement = isVertical ? { x: 0, y: swipeAxisDelta } : { x: swipeAxisDelta, y: 0 };
+    const canSwipeFromScrollEdge = scrollEdgeDirections.some(
+      (direction) =>
+        getDisplacement(direction, movement.x, movement.y) > 0 &&
+        isAtSwipeStartEdge(scrollTarget, direction),
+    );
+    // A move committed to a native scroll can't be taken over by the swipe.
+    return { ...nextGesture, allowSwipe: !committedToNativeScroll && canSwipeFromScrollEdge };
+  }
+
+  // `none` blocks a move over a scroll container that can't scroll on the swipe axis, so the page
+  // doesn't scroll instead.
+  function getTouchMoveOwner(gesture: TouchGesture): 'swipe' | 'native' | 'none' {
+    if (gesture.axisOwner !== 'swipe') {
+      return 'native';
+    }
+
+    const scrollTarget = gesture.scrollTarget;
+    if (!scrollTarget) {
+      return 'swipe';
+    }
+
+    if (getScrollMetrics(scrollTarget, scrollAxis).max <= 0) {
+      return 'none';
+    }
+
+    return gesture.allowSwipe ? 'swipe' : 'native';
   }
 
   const handleStart = useStableCallback((event: SwipeDismissStartEvent) => {
@@ -564,10 +620,16 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
     }
 
     pendingSwipeStartPosRef.current = startPos;
-    swipeFromScrollableRef.current = false;
     sawPrimaryButtonsOnMoveRef.current = !('touches' in event);
 
-    if (isAllowedToStart(startPos, event) && startSwipeAtPosition(event, startPos)) {
+    const touchGesture = createTouchGesture(event, startPos);
+    touchGestureRef.current = touchGesture;
+
+    if (
+      canTouchGestureStartSwipe(touchGesture) &&
+      isAllowedToStart(startPos, event) &&
+      startSwipeAtPosition(event, startPos)
+    ) {
       pendingSwipeStartPosRef.current = null;
     }
   });
@@ -578,17 +640,6 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
     movement: { x: number; y: number },
   ) {
     if (!enabled || !isSwipingRef.current) {
-      return;
-    }
-
-    if (
-      isTouchLikeEvent(event) &&
-      !swipeFromScrollableRef.current &&
-      findGestureScrollableTouchTarget(
-        getTarget(event.nativeEvent),
-        event.currentTarget as HTMLElement,
-      )
-    ) {
       return;
     }
 
@@ -776,20 +827,14 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
       releaseVelocityX,
       releaseVelocityY,
     });
-    const hasReleaseDecision = typeof releaseDecision === 'boolean';
-
-    let shouldClose = false;
     let dismissDirection: SwipeDirection | undefined;
-
-    if (hasReleaseDecision) {
-      shouldClose = releaseDecision;
-      dismissDirection = intendedSwipeDirectionRef.current ?? primaryDirection;
+    if (releaseDecision !== undefined) {
+      dismissDirection = releaseDecision === false ? undefined : releaseDecision;
     } else if (!cancelledSwipeRef.current) {
       dismissDirection = getDismissDirection(directions, deltaX, deltaY, swipeThresholdRef.current);
-      shouldClose = dismissDirection !== undefined;
     }
 
-    if (shouldClose && dismissDirection) {
+    if (dismissDirection) {
       setCurrentSwipeDirection(dismissDirection);
       setDragDismissed(true);
       syncDragStyles(false);
@@ -849,39 +894,25 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
         return;
       }
 
+      const touchGesture = touchGestureRef.current;
+      if (!canTouchGestureStartSwipe(touchGesture)) {
+        return;
+      }
+
       if (isAllowedToStart(currentPos, event)) {
         const pendingStartPos = pendingSwipeStartPosRef.current;
-        const element = elementRef.current;
-        let ignoreScrollableOnStart = false;
-        if (isTouchLikeEvent(event) && pendingStartPos && element) {
-          const target = getTargetAtPoint(currentPos, event.nativeEvent);
-          const body = ownerDocument(element).body;
-          const scrollTarget = body ? findGestureScrollableTouchTarget(target, body) : null;
+        // A swipe released by a scroll edge keeps the travel since the press so quick flicks
+        // can dismiss. Without a dragged element there is nothing to jump, so a touch swipe that
+        // starts on a move (for example after cross-axis attribution) keeps it too.
+        const startFromPress =
+          touchGesture != null && (touchGesture.scrollTarget != null || !trackDrag);
 
-          if (
-            scrollTarget &&
-            (contains(element, scrollTarget) || contains(scrollTarget, element))
-          ) {
-            const canSwipeFromEdge = canSwipeFromScrollEdgeOnPendingMove(
-              scrollTarget,
-              currentPos.x - pendingStartPos.x,
-              currentPos.y - pendingStartPos.y,
-            );
-
-            if (canSwipeFromEdge === false) {
-              return;
-            }
-
-            ignoreScrollableOnStart = canSwipeFromEdge === true;
-          }
-        }
-
-        if (startSwipeAtPosition(event, currentPos, ignoreScrollableOnStart)) {
+        if (startSwipeAtPosition(event, currentPos)) {
           pendingSwipeStartPosRef.current = null;
           // By default the swipe starts from the current in-bounds position without dropping
           // follow-up move displacement; this avoids jumps when entering from outside the
           // element while keeping swipe tracking responsive on the next move.
-          if (pendingStartPos && ignoreScrollableOnStart) {
+          if (pendingStartPos && startFromPress) {
             // Preserve displacement between touchstart and the move that activates swipe from
             // a scroll-edge so quick flicks can dismiss.
             dragStartPosRef.current = pendingStartPos;
@@ -909,9 +940,45 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
     }
   });
 
-  // Feeds a native touchmove into the swipe pipeline. Used by consumers that claim the gesture
-  // in a capture-phase listener and stop it from reaching React's delegated touch handlers.
-  const moveNative = useStableCallback((nativeEvent: TouchEvent, currentTarget: HTMLElement) => {
+  // `claimsNativeEvent` is set for moves from a consumer's non-passive capture-phase listener, which
+  // can cancel the native scroll. React's delegated touch listeners are passive.
+  function feedTouchMove(
+    nativeEvent: TouchEvent,
+    currentTarget: HTMLElement,
+    claimsNativeEvent: boolean,
+  ) {
+    const gesture = touchGestureRef.current;
+    const touch = nativeEvent.touches[0];
+    if (!gesture || !touch) {
+      return;
+    }
+
+    // Leave pinch zoom and text selection adjustments on iOS Safari to the browser.
+    if (nativeEvent.touches.length === 2) {
+      touchGestureRef.current = { ...gesture, lastX: touch.clientX, lastY: touch.clientY };
+      return;
+    }
+
+    const nextGesture = arbitrateTouchGesture(gesture, nativeEvent, touch, claimsNativeEvent);
+    touchGestureRef.current = nextGesture;
+    const owner = getTouchMoveOwner(nextGesture);
+    if (owner === 'native') {
+      return;
+    }
+
+    if (claimsNativeEvent) {
+      if (nativeEvent.cancelable) {
+        nativeEvent.preventDefault();
+      }
+      // Claim the gesture before React's delegated touch handlers see it; dispatching the move
+      // through React re-rasterizes the swiped content on every frame.
+      nativeEvent.stopPropagation();
+    }
+
+    if (owner !== 'swipe') {
+      return;
+    }
+
     handleMove({
       touches: nativeEvent.touches,
       currentTarget,
@@ -919,6 +986,16 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
       defaultPrevented: nativeEvent.defaultPrevented,
       timeStamp: nativeEvent.timeStamp,
     });
+  }
+
+  // Feeds a native touchmove into the swipe pipeline. Used by consumers that claim the gesture
+  // in a capture-phase listener and stop it from reaching React's delegated touch handlers.
+  const moveNative = useStableCallback((nativeEvent: TouchEvent, currentTarget: HTMLElement) => {
+    feedTouchMove(nativeEvent, currentTarget, true);
+  });
+
+  const handleReactTouchMove = useStableCallback((event: React.TouchEvent) => {
+    feedTouchMove(event.nativeEvent, event.currentTarget as HTMLElement, false);
   });
 
   const getDragStyles = React.useCallback((): React.CSSProperties => {
@@ -963,7 +1040,7 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
     touchProps: enabled
       ? {
           onTouchStart: handleStart,
-          onTouchMove: handleMove,
+          onTouchMove: handleReactTouchMove,
           onTouchEnd: handleEnd,
           onTouchCancel: handleEnd,
         }
@@ -1002,8 +1079,9 @@ export interface UseSwipeDismissOptions {
   canStart?:
     ((position: { x: number; y: number }, details: UseSwipeDismissDetails) => boolean) | undefined;
   /**
-   * If true, swiping won't start when the gesture begins within a scrollable element.
-   * This helps avoid conflicts between scrolling content and swipe-to-dismiss.
+   * If true, a mouse or pen swipe won't start when the gesture begins within a scrollable element.
+   * Touch gestures over scroll containers are always arbitrated per gesture (see
+   * `scrollEdgeDirections`).
    * @default false
    */
   ignoreScrollableAncestors?: boolean | undefined;
@@ -1019,6 +1097,12 @@ export interface UseSwipeDismissOptions {
    * @default true
    */
   trackDrag?: boolean | undefined;
+  /**
+   * The directions a touch swipe may take over from a scroll container once it reaches the
+   * matching scroll edge. Other directions leave touches over scroll containers to native scrolling.
+   * @default directions
+   */
+  scrollEdgeDirections?: SwipeDirection[] | undefined;
   onSwipeStart?: ((event: PointerEvent | TouchEvent) => void) | undefined;
   onProgress?: ((progress: number, details?: UseSwipeDismissProgressDetails) => void) | undefined;
   onCancel?: ((event: PointerEvent | TouchEvent) => void) | undefined;
@@ -1027,8 +1111,9 @@ export interface UseSwipeDismissOptions {
    */
   onSwipingChange?: ((swiping: boolean) => void) | undefined;
   /**
-   * Called when the swipe interaction ends. Returning `true` or `false`
-   * overrides the default dismissal behavior.
+   * Called when the swipe interaction ends. Returning a direction dismisses in that direction and
+   * `false` settles the element back; both override the default dismissal behavior. Returning
+   * `undefined` dismisses when the swipe passes `swipeThreshold`.
    */
   onRelease?:
     | ((details: {
@@ -1040,7 +1125,7 @@ export interface UseSwipeDismissOptions {
         velocityY: number;
         releaseVelocityX: number;
         releaseVelocityY: number;
-      }) => boolean | void)
+      }) => SwipeDirection | false | undefined)
     | undefined;
   onDismiss?:
     | ((event: PointerEvent | TouchEvent, details: { direction: SwipeDirection }) => void)
@@ -1066,4 +1151,69 @@ export interface UseSwipeDismissReturnValue {
   moveNative: (nativeEvent: TouchEvent, currentTarget: HTMLElement) => void;
   getDragStyles: () => React.CSSProperties;
   reset: () => void;
+}
+
+function getScrollMetrics(scrollTarget: HTMLElement, axis: ScrollAxis) {
+  if (axis === 'vertical') {
+    const max = Math.max(0, scrollTarget.scrollHeight - scrollTarget.clientHeight);
+    return { offset: scrollTarget.scrollTop, max };
+  }
+
+  const max = Math.max(0, scrollTarget.scrollWidth - scrollTarget.clientWidth);
+  return { offset: scrollTarget.scrollLeft, max };
+}
+
+// A swipe toward `down`/`right` leaves a scroll container from its start edge, `up`/`left` from its
+// end edge.
+function isAtSwipeStartEdge(scrollTarget: HTMLElement, direction: SwipeDirection): boolean {
+  const axis: ScrollAxis =
+    direction === 'left' || direction === 'right' ? 'horizontal' : 'vertical';
+  const { offset, max } = getScrollMetrics(scrollTarget, axis);
+  return direction === 'down' || direction === 'right' ? offset <= 0 : offset >= max;
+}
+
+function canTouchGestureStartSwipe(gesture: TouchGesture | null): boolean {
+  if (!gesture) {
+    return true;
+  }
+  return gesture.scrollTarget ? gesture.allowSwipe : gesture.axisOwner === 'swipe';
+}
+
+/**
+ * Attributes a touch over a cross-axis gesture target (a native scroll, or an element marked with
+ * the cross-axis `data-base-ui-swipe-ignore` value) to the swipe axis or the cross axis.
+ * Stays `pending` while neither axis has passed the slop.
+ */
+function attributeTouchAxis(
+  gesture: TouchGesture,
+  touch: Touch,
+  isVerticalSwipeAxis: boolean,
+  committedToNativeScroll: boolean,
+): TouchAxisOwner {
+  // Attribution happens once per gesture. Re-arbitrating after the swipe axis has won would let
+  // the slop checks below fire mid-drag (the slop is measured from the touch origin, which is never
+  // re-baselined), freezing the element and dropping `preventDefault()`.
+  if (gesture.axisOwner !== 'pending') {
+    return gesture.axisOwner;
+  }
+
+  // Claiming a gesture the browser has already committed to a native scroll would drag the element
+  // alongside the scrolling content.
+  if (committedToNativeScroll) {
+    return 'native';
+  }
+
+  const deltaX = Math.abs(touch.clientX - gesture.startX);
+  const deltaY = Math.abs(touch.clientY - gesture.startY);
+  const swipeAxisDelta = isVerticalSwipeAxis ? deltaY : deltaX;
+  const crossAxisDelta = isVerticalSwipeAxis ? deltaX : deltaY;
+
+  if (crossAxisDelta >= AXIS_LOCK_SLOP && crossAxisDelta > swipeAxisDelta + AXIS_LOCK_BIAS) {
+    return 'native';
+  }
+
+  // Until either axis passes the slop, the move is left alone: on iOS, `preventDefault()` on the
+  // first cancelable touchmove cancels native scrolling for the entire gesture, which would lock a
+  // cross-axis scroll that only passes the slop on a later move.
+  return swipeAxisDelta >= AXIS_LOCK_SLOP ? 'swipe' : 'pending';
 }
