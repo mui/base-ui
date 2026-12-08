@@ -158,7 +158,6 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
   const floatingTreeRoot = store.useState('popupTree');
 
   const activeTriggerElement = store.useState('activeTriggerElement');
-  const positionerElement = store.useState('positionerElement');
   const hoverEnabled = store.useState('hoverEnabled');
   const disabled = store.useState('disabled');
   const parent = store.useState('parent');
@@ -307,10 +306,12 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
 
   const ctx = parent.type === 'context-menu' ? parent.context : undefined;
 
+  const positionerElement = store.useState('positionerElement');
+  const contextMenuPositioner = ctx ? positionerElement : null;
   React.useImperativeHandle<HTMLElement | null, HTMLElement | null>(
     ctx?.positionerRef,
-    () => positionerElement,
-    [positionerElement],
+    () => contextMenuPositioner,
+    [contextMenuPositioner],
   );
 
   React.useImperativeHandle(ctx?.actionsRef, () => ({ setOpen: store.setOpen }), [store]);

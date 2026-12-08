@@ -98,6 +98,16 @@ export function useBaseUIFloating(
     if (node) {
       node.context = context;
     }
+
+    return () => {
+      // A root and its tree can outlive the positioner or already point at its replacement.
+      if (store.context.positioning === context) {
+        store.context.positioning = undefined;
+      }
+      if (node?.context === context) {
+        node.context = undefined;
+      }
+    };
   });
 
   return React.useMemo(

@@ -124,6 +124,7 @@ export function useDismiss(
 
   const open = store.useState('open');
   const positionerElement = store.useState('positionerElement');
+  const openPositioner = open ? positionerElement : null;
   const storeContext = store.context;
   const { events } = storeContext;
 
@@ -310,7 +311,7 @@ export function useDismiss(
     storeContext.outsidePressBubbles = outsidePressBubbles;
 
     const preventedPressSuppressionTimeout = new Timeout();
-    const doc = ownerDocument(positionerElement);
+    const doc = ownerDocument(store.select('positionerElement'));
 
     function handleCompositionEnd() {
       // Safari fires `compositionend` before `keydown`, so we need to wait
@@ -770,7 +771,7 @@ export function useDismiss(
     };
   }, [
     storeContext,
-    positionerElement,
+    openPositioner,
     escapeKey,
     outsidePress,
     open,

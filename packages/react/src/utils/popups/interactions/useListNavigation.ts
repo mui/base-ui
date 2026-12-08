@@ -286,10 +286,9 @@ export function useListNavigation(
 
   const storeContext = store.context;
 
-  const floatingFocusElement = getFloatingFocusElement(positionerElement);
+  const hasPositioner = Boolean(positionerElement);
+  const openPositioner = open ? positionerElement : null;
   const typeableComboboxReference = isTypeableCombobox(anchorElement);
-
-  const floatingFocusElementRef = useValueAsRef(floatingFocusElement);
 
   const tree = store.useState('popupTree');
 
@@ -302,7 +301,7 @@ export function useListNavigation(
     onNavigateProp(indexRef.current === -1 ? null : indexRef.current, event);
   });
 
-  const previousMountedRef = React.useRef(!!positionerElement);
+  const previousMountedRef = React.useRef(hasPositioner);
   const previousOpenRef = React.useRef(open);
   const forceSyncFocusRef = React.useRef(false);
   const forceScrollIntoViewRef = React.useRef(false);
@@ -388,7 +387,7 @@ export function useListNavigation(
       return;
     }
 
-    if (open && positionerElement) {
+    if (open && hasPositioner) {
       indexRef.current = selectedIndex ?? -1;
       if (focusItemOnOpenRef.current && selectedIndex != null) {
         // Regardless of the pointer modality, we want to ensure the selected
@@ -403,7 +402,7 @@ export function useListNavigation(
       indexRef.current = -1;
       onNavigate();
     }
-  }, [enabled, open, positionerElement, selectedIndex, onNavigate]);
+  }, [enabled, open, hasPositioner, openPositioner, selectedIndex, onNavigate]);
 
   // Sync `activeIndex` to be the focused item while the floating element is
   // open.
@@ -415,7 +414,7 @@ export function useListNavigation(
       forceSyncFocusRef.current = false;
       return;
     }
-    if (!positionerElement) {
+    if (!hasPositioner) {
       return;
     }
 
@@ -477,7 +476,8 @@ export function useListNavigation(
   }, [
     enabled,
     open,
-    positionerElement,
+    hasPositioner,
+    openPositioner,
     activeIndex,
     selectedIndexRef,
     nested,
@@ -492,7 +492,7 @@ export function useListNavigation(
   // Ensure the parent floating element has focus when a nested child closes
   // to allow arrow key navigation to work after the pointer leaves the child.
   useIsoLayoutEffect(() => {
-    if (!enabled || positionerElement || !tree || virtual || !previousMountedRef.current) {
+    if (!enabled || hasPositioner || !tree || virtual || !previousMountedRef.current) {
       return;
     }
 
@@ -508,11 +508,11 @@ export function useListNavigation(
     if (parent && !treeContainsActiveEl && isPointerModalityRef.current) {
       parent.focus({ preventScroll: true });
     }
-  }, [enabled, positionerElement, anchorElement, tree, store, virtual]);
+  }, [enabled, hasPositioner, anchorElement, tree, store, virtual]);
 
   useIsoLayoutEffect(() => {
     previousOpenRef.current = open;
-    previousMountedRef.current = !!positionerElement;
+    previousMountedRef.current = hasPositioner;
   });
 
   const hasActiveIndex = activeIndex != null;
@@ -555,7 +555,10 @@ export function useListNavigation(
     // If the floating element is animating out, ignore navigation. Otherwise,
     // the `activeIndex` gets set to 0 despite not being open so the next time
     // the user ArrowDowns, the first item won't be focused.
-    if (!latestOpenRef.current && event.currentTarget === floatingFocusElementRef.current) {
+    if (
+      !latestOpenRef.current &&
+      event.currentTarget === getFloatingFocusElement(store.select('positionerElement'))
+    ) {
       return;
     }
 
@@ -719,7 +722,7 @@ export function useListNavigation(
         onNavigate(event);
 
         if (!virtual) {
-          const floatingFocusEl = floatingFocusElementRef.current;
+          const floatingFocusEl = getFloatingFocusElement(store.select('positionerElement'));
           const activeEl = activeElement(ownerDocument(floatingFocusEl));
           if (floatingFocusEl && contains(floatingFocusEl, activeEl)) {
             floatingFocusEl.focus({ preventScroll: true });
@@ -731,8 +734,8 @@ export function useListNavigation(
     return itemProps;
   }, [
     syncCurrentTarget,
+    store,
     latestOpenRef,
-    floatingFocusElementRef,
     focusItemOnHover,
     listRef,
     onNavigate,
@@ -760,7 +763,10 @@ export function useListNavigation(
           // within the menu), don't close the menu. The nested element has its own focus
           // management and should handle the Tab key.
           const target = getTarget(event.nativeEvent) as Element | null;
-          if (target && !contains(floatingFocusElementRef.current, target)) {
+          if (
+            target &&
+            !contains(getFloatingFocusElement(store.select('positionerElement')), target)
+          ) {
             return;
           }
 
@@ -788,7 +794,6 @@ export function useListNavigation(
   }, [
     ariaActiveDescendantProp,
     commonOnKeyDown,
-    floatingFocusElementRef,
     typeableComboboxReference,
     store,
     open,
@@ -868,7 +873,7 @@ export function useListNavigation(
               indexRef.current = getMinEnabledIndex();
               onNavigate(event);
               if (virtual) {
-                floatingFocusElementRef.current?.focus();
+                getFloatingFocusElement(store.select('positionerElement'))?.focus();
               }
             } else {
               openOnNavigationKeyDown(event);
@@ -927,7 +932,6 @@ export function useListNavigation(
     rtl,
     selectedIndexRef,
     virtual,
-    floatingFocusElementRef,
   ]);
 
   const reference: ElementProps['reference'] = React.useMemo(() => {
