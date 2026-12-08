@@ -2,15 +2,14 @@
 import * as React from 'react';
 import { addEventListener } from '@base-ui/utils/addEventListener';
 import { mergeCleanups } from '@base-ui/utils/mergeCleanups';
-import { useStableCallback } from '@base-ui/utils/useStableCallback';
-import { useValueAsRef } from '@base-ui/utils/useValueAsRef';
+import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
+import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
 import { contains } from '@base-ui/utils/shadowDom';
 import { isElement } from '@floating-ui/utils/dom';
 import { REASONS } from '../../../internals/reasons';
 import type { FloatingUIOpenChangeDetails, HTMLProps } from '../../../internals/types';
 import type { Delay, PopupInteractionStore } from '../types';
-import { getHoverIntent } from './hoverIntent';
-import type { HoverIntentTriggerOptions } from './hoverIntent';
+import { cancelTriggerHover, getHoverIntent } from './hoverIntent';
 import type { HandleClose, HandleCloseContextBase } from './useHoverShared';
 
 export interface UseHoverTriggerInteractionProps {
@@ -73,33 +72,31 @@ export function useHoverTriggerInteraction(
 
   const { events } = store.context;
 
-  const intent = getHoverIntent(store);
-  const isHoverCloseActiveRef = React.useRef(false);
+  const triggerOptions = {
+    delay,
+    restMs,
+    handleClose,
+    enabled,
+    mouseOnly,
+    shouldOpen: shouldOpenProp,
+    getHandleCloseContext,
+    triggerElementRef,
+  };
+  const options = useRefWithInit(() => ({ ...triggerOptions, isHoverCloseActive: false })).current;
 
-  const handleCloseRef = useValueAsRef(handleClose);
-  const delayRef = useValueAsRef(delay);
-  const restMsRef = useValueAsRef(restMs);
-  const enabledRef = useValueAsRef(enabled);
-  const shouldOpenRef = useValueAsRef(shouldOpenProp);
-
-  const checkShouldOpen = useStableCallback(() => {
-    return shouldOpenRef.current?.() !== false;
+  // Delayed opens and the safe polygon keep this object, so update it in place after commit.
+  useIsoLayoutEffect(() => {
+    Object.assign(options, triggerOptions);
   });
 
   if (isActiveTrigger) {
     // eslint-disable-next-line no-underscore-dangle
-    intent.handleCloseOptions = handleClose?.__options;
+    getHoverIntent(store).handleCloseOptions = handleClose?.__options;
   }
 
   // Clears the timers and the safe polygon when the trigger unmounts or moves to another store,
   // such as a detached trigger moving from its handle's fallback store to the Root's.
-  React.useEffect(
-    () => () => {
-      intent.cancelPendingOpen();
-      intent.stopSafePolygon();
-    },
-    [intent],
-  );
+  React.useEffect(() => () => cancelTriggerHover(store), [store]);
 
   // When closing before opening, clear the delay timeouts to cancel it
   // from showing.
@@ -110,10 +107,10 @@ export function useHoverTriggerInteraction(
 
     function onOpenChangeLocal(details: FloatingUIOpenChangeDetails) {
       if (!details.open) {
-        isHoverCloseActiveRef.current = details.reason === REASONS.triggerHover;
-        intent.cancel();
+        options.isHoverCloseActive = details.reason === REASONS.triggerHover;
+        getHoverIntent(store).cancel();
       } else {
-        isHoverCloseActiveRef.current = false;
+        options.isHoverCloseActive = false;
       }
     }
 
@@ -121,7 +118,7 @@ export function useHoverTriggerInteraction(
     return () => {
       events.off('openChange', onOpenChangeLocal);
     };
-  }, [enabled, events, intent]);
+  }, [enabled, events, store, options]);
 
   React.useEffect(() => {
     if (!enabled) {
@@ -136,24 +133,12 @@ export function useHoverTriggerInteraction(
       return undefined;
     }
 
-    const options: HoverIntentTriggerOptions = {
-      delay: delayRef,
-      restMs: restMsRef,
-      handleClose: handleCloseRef,
-      enabled: enabledRef,
-      isHoverCloseActive: isHoverCloseActiveRef,
-      triggerElementRef,
-      mouseOnly,
-      shouldOpen: checkShouldOpen,
-      getHandleCloseContext,
-    };
-
     function onMouseEnter(event: MouseEvent) {
-      intent.onTriggerMouseEnter(event, options);
+      getHoverIntent(store).onTriggerMouseEnter(event, options);
     }
 
     function onMouseLeave(event: MouseEvent) {
-      intent.onTriggerMouseLeave(event, options);
+      getHoverIntent(store).onTriggerMouseLeave(event, options);
     }
 
     // Backup cancellation for Chrome's dropped `mouseleave` — see `guardStaleOpen`.
@@ -161,7 +146,7 @@ export function useHoverTriggerInteraction(
       if (contains(trigger, event.relatedTarget as Element | null)) {
         return; // moved within the trigger's own subtree
       }
-      intent.cancelPendingOpen();
+      getHoverIntent(store).cancelPendingOpen();
     }
 
     return mergeCleanups(
@@ -170,22 +155,7 @@ export function useHoverTriggerInteraction(
       addEventListener(trigger, 'mouseleave', onMouseLeave),
       guardStaleOpen && addEventListener(trigger, 'mouseout', onMouseOut),
     );
-  }, [
-    delayRef,
-    store,
-    enabled,
-    handleCloseRef,
-    intent,
-    isActiveTrigger,
-    mouseOnly,
-    move,
-    restMsRef,
-    triggerElementRef,
-    enabledRef,
-    getHandleCloseContext,
-    checkShouldOpen,
-    guardStaleOpen,
-  ]);
+  }, [store, enabled, options, isActiveTrigger, move, triggerElementRef, guardStaleOpen]);
 
   return React.useMemo<HTMLProps | undefined>(() => {
     if (!enabled) {
@@ -193,19 +163,15 @@ export function useHoverTriggerInteraction(
     }
 
     function setPointerRef(event: React.PointerEvent) {
-      intent.pointerType = event.pointerType;
+      getHoverIntent(store).pointerType = event.pointerType;
     }
 
     return {
       onPointerDown: setPointerRef,
       onPointerEnter: setPointerRef,
       onMouseMove(event) {
-        intent.onTriggerMouseMove(event, {
-          restMs: restMsRef,
-          mouseOnly,
-          shouldOpen: checkShouldOpen,
-        });
+        getHoverIntent(store).onTriggerMouseMove(event, options);
       },
     };
-  }, [enabled, intent, mouseOnly, restMsRef, checkShouldOpen]);
+  }, [enabled, store, options]);
 }

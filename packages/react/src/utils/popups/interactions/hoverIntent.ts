@@ -14,25 +14,26 @@ import { isMouseLikePointerType } from '../event';
 import type { HandleClose, HandleCloseContextBase, HandleCloseOptions } from './useHoverShared';
 import { getDelay, getRestMs, isClickLikeOpenEvent, isHoverOpenEvent } from './useHoverShared';
 
-type Latest<T> = { readonly current: T };
-
 /**
  * Options of one trigger. Several triggers can share a popup, so each trigger passes its own
- * options with every call. Values behind `Latest` are read when they are needed, so a timer or
- * the safe polygon that runs later sees the trigger's latest props.
+ * options with every call. The trigger keeps them current, so a timer or the safe polygon that
+ * runs later sees the trigger's latest props.
  */
 export interface HoverIntentTriggerOptions {
-  delay: Latest<Delay | (() => Delay)>;
-  restMs: Latest<number | (() => number)>;
-  handleClose: Latest<HandleClose | null>;
-  enabled: Latest<boolean>;
+  delay: Delay | (() => Delay);
+  restMs: number | (() => number);
+  handleClose: HandleClose | null;
+  enabled: boolean;
   /**
    * Whether the last close was caused by hovering out of a trigger.
    */
-  isHoverCloseActive: Latest<boolean>;
-  triggerElementRef: Latest<Element | null>;
+  isHoverCloseActive: boolean;
+  triggerElementRef: { readonly current: Element | null };
   mouseOnly: boolean;
-  shouldOpen: () => boolean;
+  /**
+   * Return `false` to veto an open.
+   */
+  shouldOpen?: (() => boolean) | undefined;
   getHandleCloseContext?: (() => HandleCloseContextBase | null) | undefined;
 }
 
@@ -189,8 +190,8 @@ class HoverIntent {
 
     // Only rest delay is set; there's no fallback delay.
     // This will be handled by `onTriggerMouseMove`.
-    const restMsValue = getRestMs(options.restMs.current);
-    const openDelay = getDelay(options.delay.current, 'open', this.pointerType);
+    const restMsValue = getRestMs(options.restMs);
+    const openDelay = getDelay(options.delay, 'open', this.pointerType);
     const eventTarget = getTarget(event);
     const currentTarget = (event.currentTarget as HTMLElement) ?? null;
     const currentDomReference = store.select('anchorElement');
@@ -223,8 +224,7 @@ class HoverIntent {
         : this.isOverInactiveTrigger(currentDomReference, triggerNode, eventTarget);
     const isOpen = store.select('open');
     const isInClosingTransition = store.select('transitionStatus') === 'ending';
-    const isHoverCloseTransition =
-      !isOpen && isInClosingTransition && options.isHoverCloseActive.current;
+    const isHoverCloseTransition = !isOpen && isInClosingTransition && options.isHoverCloseActive;
     const isReenteringSameTriggerDuringCloseTransition =
       !isOverInactive &&
       isElement(triggerNode) &&
@@ -238,7 +238,7 @@ class HoverIntent {
 
     const shouldOpen = !isOpen || isOverInactive;
     const open = () => {
-      if (options.shouldOpen()) {
+      if (options.shouldOpen?.() !== false) {
         store.setOpen(true, createChangeEventDetails(REASONS.triggerHover, event, triggerNode));
       }
     };
@@ -286,7 +286,7 @@ class HoverIntent {
       return;
     }
 
-    const handleClose = options.handleClose.current;
+    const handleClose = options.handleClose;
 
     if (handleClose && handleCloseContextBase) {
       if (!store.select('open')) {
@@ -306,11 +306,11 @@ class HoverIntent {
           this.restoreOutsidePointerEvents();
           this.stopSafePolygon();
           if (
-            options.enabled.current &&
+            options.enabled &&
             !this.isClickLikeOpen() &&
             currentTrigger === store.select('anchorElement')
           ) {
-            this.closeWithDelay(event, options.delay.current);
+            this.closeWithDelay(event, options.delay);
           }
         },
       });
@@ -325,7 +325,7 @@ class HoverIntent {
       this.pointerType !== 'touch' ||
       !contains(store.select('positionerElement'), event.relatedTarget as Element | null)
     ) {
-      this.closeWithDelay(event, options.delay.current);
+      this.closeWithDelay(event, options.delay);
     }
   }
 
@@ -359,7 +359,7 @@ class HoverIntent {
       }
     }
 
-    const restMsValue = getRestMs(options.restMs.current);
+    const restMsValue = getRestMs(options.restMs);
     if ((currentOpen && !isOverInactive) || restMsValue === 0) {
       return;
     }
@@ -385,7 +385,11 @@ class HoverIntent {
 
       const latestOpen = store.select('open');
 
-      if (!this.blockMouseMove && (!latestOpen || isOverInactive) && options.shouldOpen()) {
+      if (
+        !this.blockMouseMove &&
+        (!latestOpen || isOverInactive) &&
+        options.shouldOpen?.() !== false
+      ) {
         store.setOpen(true, createChangeEventDetails(REASONS.triggerHover, nativeEvent, trigger));
       }
     };
@@ -547,4 +551,11 @@ export function getHoverIntent(store: PopupInteractionStore): HoverIntent {
     hoverIntents.set(store.context, intent);
   }
   return intent;
+}
+
+/** A disabled trigger can unmount without ever having used hover interactions. */
+export function cancelTriggerHover(store: PopupInteractionStore) {
+  const intent = hoverIntents.get(store.context);
+  intent?.cancelPendingOpen();
+  intent?.stopSafePolygon();
 }

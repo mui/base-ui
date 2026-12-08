@@ -376,7 +376,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     },
   })).current;
 
-  const { store, open, transitionStatus } = useSingleAnchorPopupRoot(
+  const { store, open, transitions } = useSingleAnchorPopupRoot(
     {
       open: openProp,
       defaultOpen,
@@ -1437,7 +1437,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
       if (
         (!event && !open && !(inline && nextActiveIndex === null)) ||
         // A reopen that interrupts the exit transition keeps this status for a frame.
-        (!open && transitionStatus === 'ending')
+        (!open && store.state.transitionStatus === 'ending')
       ) {
         return;
       }
@@ -1713,6 +1713,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
           </ComboboxInputValueContext.Provider>
         </ComboboxDerivedItemsContext.Provider>
       </ComboboxHasItemsContext.Provider>
+      {transitions}
     </ComboboxRootContext.Provider>
   );
 }

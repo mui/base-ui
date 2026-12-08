@@ -13,12 +13,12 @@ import {
 import type { TestPopupStore } from '../../../test/popupStoreTestUtils';
 
 function ImplicitActiveTriggerTest({ store }: { store: TestPopupStore }) {
-  useImplicitActiveTrigger(store);
+  useImplicitActiveTrigger(store, store.useState('open'));
   return null;
 }
 
 function CloseOnActiveTriggerUnmountTest({ store }: { store: TestPopupStore }) {
-  useImplicitActiveTrigger(store, { closeOnActiveTriggerUnmount: true });
+  useImplicitActiveTrigger(store, store.useState('open'), true);
   return null;
 }
 
@@ -41,7 +41,7 @@ function ImplicitTriggerUnmountTest({
   element: HTMLElement;
 }) {
   const [triggerVisible, setTriggerVisible] = React.useState(true);
-  useImplicitActiveTrigger(store, { closeOnActiveTriggerUnmount: true });
+  useImplicitActiveTrigger(store, store.useState('open'), true);
 
   if (!triggerVisible) {
     return null;

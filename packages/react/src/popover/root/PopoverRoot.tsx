@@ -23,7 +23,7 @@ const PopoverRootComponent = fastComponent(function PopoverRootComponent<Payload
 }) {
   const { children, modal = false, handle } = props;
 
-  const { store, open, mounted, payload } = usePopupRoot(
+  const { store, open, mounted, payload, transitions } = usePopupRoot(
     props,
     (initialState, defaultPopupId) =>
       new PopoverStore<Payload>({ ...initialState, modal }, defaultPopupId),
@@ -55,6 +55,7 @@ const PopoverRootComponent = fastComponent(function PopoverRootComponent<Payload
       {renderPopupRootChildren({
         store,
         handle,
+        transitions,
         interactions: shouldRenderInteractions && (
           <PopoverInteractions store={store} modal={modal} />
         ),

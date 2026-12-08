@@ -171,6 +171,10 @@ export type PopupStoreContext<ChangeEventDetails> = PopupInteractionContext & {
    */
   onOpenChangeComplete: ((open: boolean) => void) | undefined;
   /**
+   * Unmounts the popup immediately. Set while the popup is open or closing.
+   */
+  forceUnmount?: (() => void) | undefined;
+  /**
    * Internal events for the interaction hooks, such as `openchange`.
    */
   readonly events: PopupEvents;
@@ -371,7 +375,11 @@ export type PopupUnmountState<State extends PopupStoreState<unknown>> = Partial<
 >;
 
 type PopupUnmountKey =
-  'activeTriggerId' | 'activeTriggerElement' | 'mounted' | 'preventUnmountingOnClose';
+  | 'activeTriggerId'
+  | 'activeTriggerElement'
+  | 'mounted'
+  | 'transitionStatus'
+  | 'preventUnmountingOnClose';
 
 /**
  * The store of a popup Root. It holds the state every popup shares and runs every open change in
@@ -594,6 +602,7 @@ export abstract class BasePopupStore<
     // instead of clearing it.
     const unmountState: Partial<Pick<PopupStoreState<unknown>, PopupUnmountKey>> = {
       mounted: false,
+      transitionStatus: undefined,
       preventUnmountingOnClose: false,
     };
     if (!this.state.open) {

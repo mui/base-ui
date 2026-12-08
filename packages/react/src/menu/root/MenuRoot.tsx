@@ -126,7 +126,7 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
     animateInitialOpen ? parentMenuStore?.state.instantType : undefined,
   ).current;
 
-  const { store, open, mounted, payload, transitionStatus } = usePopupRootWithPopupId(
+  const { store, open, mounted, payload, transitions } = usePopupRootWithPopupId(
     props,
     (initialState, initialPopupId) => {
       const menuStore = new MenuStore<Payload>(
@@ -149,6 +149,7 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
     { animateInitialOpen, ownsTreeNode: true },
   );
 
+  const transitionStatus = store.useState('transitionStatus');
   const floatingTreeRoot = store.useState('popupTree');
 
   const activeTriggerElement = store.useState('activeTriggerElement');
@@ -438,6 +439,7 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
         {renderPopupRootChildren({
           store,
           handle,
+          transitions,
           // Submenu triggers use the active trigger props even while their own popup is closed.
           interactions: (open || mounted || positionerElement || isSubmenu) && (
             <MenuPopupInteractions

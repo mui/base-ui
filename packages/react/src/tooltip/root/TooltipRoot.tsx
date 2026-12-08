@@ -13,7 +13,6 @@ import { usePopupInteractionProps } from '../../utils/popups/popupStoreUtils';
 import type { PayloadChildRenderFunction } from '../../utils/popups/popupRoot';
 import { mergeProps } from '../../merge-props';
 import { TooltipStore } from '../store/TooltipStore';
-import type { State as TooltipStoreState } from '../store/TooltipStore';
 import type { TooltipHandle } from '../store/TooltipHandle';
 import { REASONS } from '../../internals/reasons';
 
@@ -34,7 +33,7 @@ export const TooltipRoot = fastComponent(function TooltipRoot<Payload>(
     children,
   } = props;
 
-  const { store, open, mounted, payload, transitionStatus } = usePopupRoot(
+  const { store, open, mounted, payload, transitions } = usePopupRoot(
     props,
     (initialState, defaultPopupId) => new TooltipStore<Payload>(initialState, defaultPopupId),
     { closeOnActiveTriggerUnmount: true, disabled },
@@ -49,42 +48,11 @@ export const TooltipRoot = fastComponent(function TooltipRoot<Payload>(
     disabled,
   });
 
-  const isInstantPhase = store.useState('isInstantPhase');
-  const instantType = store.useState('instantType');
-  const lastOpenChangeReason = store.useState('lastOpenChangeReason');
-
-  // Animations should be instant in two cases:
-  // 1) Opening during the provider's instant phase (adjacent tooltip opens instantly)
-  // 2) Closing because another tooltip opened (reason === 'none')
-  // Otherwise, allow the animation to play. In particular, do not disable animations
-  // during the 'ending' phase unless it's due to a sibling opening.
-  const previousInstantTypeRef = React.useRef<TooltipStoreState<Payload>['instantType'] | null>(
-    null,
-  );
-
   useIsoLayoutEffect(() => {
     if (openState && disabled) {
       store.setOpen(false, createChangeEventDetails(REASONS.disabled));
     }
   }, [openState, disabled, store]);
-
-  useIsoLayoutEffect(() => {
-    if (
-      (transitionStatus === 'ending' && lastOpenChangeReason === REASONS.none) ||
-      (transitionStatus !== 'ending' && isInstantPhase)
-    ) {
-      // Capture the current instant type so we can restore it later
-      // and set to 'delay' to disable animations while moving from one trigger to another
-      // within a delay group.
-      if (instantType !== 'delay') {
-        previousInstantTypeRef.current = instantType;
-      }
-      store.set('instantType', 'delay');
-    } else if (previousInstantTypeRef.current !== null) {
-      store.set('instantType', previousInstantTypeRef.current);
-      previousInstantTypeRef.current = null;
-    }
-  }, [transitionStatus, isInstantPhase, lastOpenChangeReason, instantType, store]);
 
   useIsoLayoutEffect(() => {
     if (open) {
@@ -101,6 +69,7 @@ export const TooltipRoot = fastComponent(function TooltipRoot<Payload>(
       {renderPopupRootChildren({
         store,
         handle,
+        transitions,
         interactions: shouldRenderInteractions && (
           <TooltipInteractions
             store={store}

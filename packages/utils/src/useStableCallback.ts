@@ -3,13 +3,15 @@ import { SafeReact } from './safeReact';
 import { useRefWithInit } from './useRefWithInit';
 
 const useInsertionEffect = SafeReact.useInsertionEffect;
-const useSafeInsertionEffect =
+
+/** Publishes callback references before descendant layout effects can dispatch events. @internal */
+export const useSafeInsertionEffect: (publish: () => void) => void =
   // React 17 doesn't have useInsertionEffect.
   useInsertionEffect &&
   // Preact replaces useInsertionEffect with useLayoutEffect and fires too late.
   useInsertionEffect !== SafeReact.useLayoutEffect
     ? useInsertionEffect
-    : (fn: any) => fn();
+    : (publish) => publish();
 
 type Callback = (...args: any[]) => any;
 

@@ -31,7 +31,7 @@ export function useRenderDialogRoot<Payload>(
   const nested = parentStore != null;
   const rootState = { modal, disablePointerDismissal, nested, role };
 
-  const { store, open, mounted, payload } = usePopupRoot(
+  const { store, open, mounted, payload, transitions } = usePopupRoot(
     props,
     (initialState, defaultPopupId) =>
       new DialogStore<Payload>({ ...initialState, ...rootState }, defaultPopupId),
@@ -51,6 +51,7 @@ export function useRenderDialogRoot<Payload>(
       {renderPopupRootChildren({
         store,
         handle,
+        transitions,
         interactions: shouldRenderInteractions && (
           <DialogInteractions
             store={store}

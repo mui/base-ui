@@ -4,6 +4,12 @@ import { useSyncExternalStore } from 'use-sync-external-store/shim';
 import { NOOP } from '@base-ui/utils/empty';
 import type { PopupHandleStoreProvider } from './popupHandle';
 
+const noHandle = {
+  subscribe: () => NOOP,
+  getSnapshot: () => undefined,
+  getServerSnapshot: () => undefined,
+};
+
 /**
  * Reads the store currently exposed by a popup handle and subscribes to store-pointer changes.
  * Detached triggers use this to follow a handle as a root attaches or detaches: while no root is
@@ -17,20 +23,16 @@ import type { PopupHandleStoreProvider } from './popupHandle';
 export function usePopupHandleStore<HandleStore>(
   handle: PopupHandleStoreProvider<HandleStore> | undefined,
 ): HandleStore | undefined {
-  const subscribe = React.useCallback(
-    (listener: () => void) => {
-      if (handle === undefined) {
-        return NOOP;
-      }
-
-      return handle.subscribeStore(listener);
-    },
+  const { subscribe, getSnapshot, getServerSnapshot } = React.useMemo(
+    () =>
+      handle
+        ? {
+            subscribe: (listener: () => void) => handle.subscribeStore(listener),
+            getSnapshot: () => handle.store,
+            getServerSnapshot: () => handle.serverStore,
+          }
+        : noHandle,
     [handle],
   );
-
-  const getSnapshot = React.useCallback(() => {
-    return handle === undefined ? undefined : handle.store;
-  }, [handle]);
-
-  return useSyncExternalStore(subscribe, getSnapshot, () => handle?.serverStore);
+  return useSyncExternalStore<HandleStore | undefined>(subscribe, getSnapshot, getServerSnapshot);
 }
