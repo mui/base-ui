@@ -617,6 +617,67 @@ describe('<Select.Popup />', () => {
     await expectItemAligned('selected-item-text');
   });
 
+  it.skipIf(isJSDOM)(
+    'keeps the aligned layout when a re-render recreates the item values',
+    async () => {
+      const options = Array.from({ length: 60 }, (_, index) => `opt-${index}`);
+
+      // The controlled value re-renders the items, which recreates their values.
+      function Test() {
+        const [value, setValue] = React.useState([{ id: 'opt-30' }]);
+        return (
+          <div style={{ paddingTop: 120, paddingLeft: 32 }}>
+            <Select.Root
+              multiple
+              value={value}
+              onValueChange={setValue}
+              isItemEqualToValue={(item, selected) => item.id === selected.id}
+              itemToStringLabel={(item: { id: string }) => item.id}
+            >
+              <Select.Trigger data-testid="trigger" style={{ width: 160, height: 36 }}>
+                <Select.Value />
+              </Select.Trigger>
+              <Select.Portal>
+                <Select.Positioner data-testid="positioner">
+                  <Select.Popup style={{ maxHeight: 'none', minHeight: 100 }}>
+                    {options.map((id) => (
+                      <Select.Item key={id} value={{ id }}>
+                        <Select.ItemText>{id}</Select.ItemText>
+                      </Select.Item>
+                    ))}
+                  </Select.Popup>
+                </Select.Positioner>
+              </Select.Portal>
+            </Select.Root>
+          </div>
+        );
+      }
+
+      const { user } = await render(<Test />);
+
+      await user.click(screen.getByTestId('trigger'));
+      const positioner = screen.getByTestId('positioner');
+      await waitFor(() => {
+        expect(positioner).toHaveAttribute('data-side', 'none');
+      });
+      await waitFor(() => {
+        expect(positioner.style.height).not.toBe('');
+      });
+      const height = positioner.style.height;
+      const option = screen.getByRole('option', { name: 'opt-30' });
+      await waitFor(() => {
+        expect(option).toHaveFocus();
+      });
+
+      await user.keyboard('{Enter}');
+      await waitFor(() => {
+        expect(option).toHaveAttribute('aria-selected', 'false');
+      });
+
+      expect(positioner.style.height).toBe(height);
+    },
+  );
+
   describe.skipIf(isJSDOM)('rtl alignment', () => {
     const RTL_FIXTURE_OPTIONS = [
       { value: 'first', label: 'الخيار الأول' },

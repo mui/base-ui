@@ -21,17 +21,6 @@ import { useLabelableId } from '../../internals/labelable-provider/useLabelableI
 import type { BaseUIComponentProps } from '../../internals/types';
 import { stateAttributesMapping } from '../utils/stateAttributesMapping';
 import { useRenderElement } from '../../internals/useRenderElement';
-import {
-  getAllFormatParts,
-  getLocaleDigits,
-  getNumberLocaleDetails,
-  PERMILLE,
-  PERCENTAGES,
-  SPACE_SEPARATOR_RE,
-  BASE_NON_NUMERIC_SYMBOLS,
-  MINUS_SIGNS_WITH_ASCII,
-  PLUS_SIGNS_WITH_ASCII,
-} from '../utils/parse';
 import { toValidatedNumber } from '../utils/validate';
 import type {
   EventWithOptionalKeyState,
@@ -149,67 +138,7 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
   const [inputValue, setInputValue] = React.useState(() => formatNumber(value, locale, format));
   const [inputMode, setInputMode] = React.useState<InputMode>('numeric');
 
-  const getAllowedNonNumericKeys = useStableCallback(() => {
-    const parts = getAllFormatParts(locale, format);
-
-    const keys = new Set<string>(BASE_NON_NUMERIC_SYMBOLS);
-    const addAll = (chars: readonly string[]) => chars.forEach((char) => keys.add(char));
-
-    // Integer formats omit the decimal from `parts`, so fall back to the locale's separator in that
-    // case; it must stay typeable regardless of whether the format renders a fraction.
-    const decimal =
-      parts.find((part) => part.type === 'decimal')?.value ??
-      getNumberLocaleDetails(locale, format).decimal;
-    keys.add(decimal);
-
-    // Allow every non-digit character the formatter renders — separators, currency symbols, units
-    // (e.g. `km/h`, `°C`), exponent separators, and locale literals — decomposed per character
-    // because the input validates the typed string one character at a time. Deriving these from
-    // the formatter covers multi-character and locale-specific symbols of every part type
-    // uniformly. `compact` suffixes (e.g. `K`/`M`) are excluded because `parseNumber` can't reverse
-    // them, so allowing them would yield a silently incorrect value.
-    parts.forEach((part) => {
-      if (
-        part.type === 'integer' ||
-        part.type === 'fraction' ||
-        part.type === 'exponentInteger' ||
-        part.type === 'compact'
-      ) {
-        return;
-      }
-      addAll(Array.from(part.value));
-      if (SPACE_SEPARATOR_RE.test(part.value)) {
-        keys.add(' ');
-      }
-    });
-    // Digits follow the locale's numbering system, such as `১২` in bn-BD
-    addAll(getLocaleDigits(locale, format));
-
-    const isPercentStyle = format?.style === 'percent';
-    const unit = format?.style === 'unit' ? format.unit : undefined;
-
-    // Tolerate percent/permille variants the formatter doesn't emit but users may type or paste.
-    if (isPercentStyle || unit === 'percent') {
-      addAll(PERCENTAGES);
-    }
-    if (isPercentStyle || unit === 'permille') {
-      addAll(PERMILLE);
-    }
-
-    // Allow plus sign in all cases; minus sign when negatives are valid, or when out-of-range
-    // entry is allowed so native underflow validation can be triggered from the keyboard.
-    // Exponent notations already allow it above for negative exponents (`2E-2`).
-    addAll(PLUS_SIGNS_WITH_ASCII);
-    if (minWithDefault < 0 || allowOutOfRange) {
-      addAll(MINUS_SIGNS_WITH_ASCII);
-      // Accounting formats show negatives in parentheses, such as `($1.00)`
-      if (format?.currencySign === 'accounting') {
-        addAll(['(', ')']);
-      }
-    }
-
-    return keys;
-  });
+  const allowNegative = minWithDefault < 0 || allowOutOfRange;
 
   const getStepAmount = useStableCallback((event?: EventWithOptionalKeyState) => {
     if (event?.altKey) {
@@ -222,9 +151,13 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
   });
 
   const setValue = useStableCallback(
-    (unvalidatedValue: number | null, details: NumberFieldRoot.ChangeEventDetails): boolean => {
+    (
+      unvalidatedValue: number | null,
+      details: NumberFieldRoot.ChangeEventDetails,
+      signedStep?: number,
+      steps?: number,
+    ): boolean => {
       const eventWithOptionalKeyState = details.event as EventWithOptionalKeyState;
-      const dir = details.direction;
 
       // Direct text entry (typing, pasting, clearing, autofill) behaves natively; step-based
       // interactions (keyboard arrows, buttons, wheel, scrub) do not. All direct-entry reasons
@@ -236,14 +169,14 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
 
       const validatedValue = toValidatedNumber(
         unvalidatedValue,
-        dir ? getStepAmount(eventWithOptionalKeyState) * dir : undefined,
+        signedStep,
         minWithDefault,
         maxWithDefault,
-        min ?? 0,
+        snapOnStep ? (min ?? 0) : undefined,
         formatOptionsRef.current,
-        snapOnStep,
         eventWithOptionalKeyState?.altKey ?? false,
         shouldClampValue,
+        steps,
       );
 
       // Notify about a change even when the numeric value is unchanged for input reasons: the
@@ -284,7 +217,7 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
   );
 
   const incrementValue = useStableCallback(
-    ({ direction, currentValue, event, reason, amount }: IncrementValueParameters) => {
+    ({ direction, currentValue, event, reason, steps = 1 }: IncrementValueParameters) => {
       const prevValue = currentValue == null ? valueRef.current : currentValue;
       const nativeEvent = event as ReasonToEvent<IncrementValueParameters['reason']> | undefined;
 
@@ -296,8 +229,10 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
       }
 
       return setValue(
-        prevValue + (amount ?? getStepAmount(event as EventWithOptionalKeyState)) * direction,
+        prevValue,
         createChangeEventDetails(reason, nativeEvent, undefined, { direction }),
+        getStepAmount(event as EventWithOptionalKeyState) * direction,
+        steps,
       );
     },
   );
@@ -441,7 +376,7 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
       name,
       nameProp,
       inputMode,
-      getAllowedNonNumericKeys,
+      allowNegative,
       min,
       max,
       setInputValue,
@@ -464,7 +399,7 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
       name,
       nameProp,
       inputMode,
-      getAllowedNonNumericKeys,
+      allowNegative,
       min,
       max,
       locale,

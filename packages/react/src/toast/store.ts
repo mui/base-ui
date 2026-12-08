@@ -12,6 +12,16 @@ import type {
 import { resolvePromiseOptions } from './utils/resolvePromiseOptions';
 import { isFocusVisible } from './utils/focusVisible';
 
+function returnFocusTo(element: HTMLElement | null) {
+  const doc = ownerDocument(element);
+  // `body` can't be focused, so return focus to it by blurring whatever has it.
+  if (element === doc.body) {
+    (activeElement(doc) as HTMLElement | null)?.blur();
+  } else {
+    element?.focus({ preventScroll: true });
+  }
+}
+
 type ToastInternalUpdateOptions<Data extends object> = Partial<
   Omit<ToastObject<Data>, 'id' | 'updateKey'>
 >;
@@ -105,6 +115,12 @@ export class ToastStore extends ReactStore<State, {}, typeof selectors> {
    * Timers don't run while suspended, independently of the hover/focus pause in `areTimersPaused`.
    */
   private areTimersSuspended = false;
+
+  /**
+   * The element that held focus before a pointer press moved it into the viewport.
+   * Kept out of `State` because `prevFocusElement` renders the F6 focus guards.
+   */
+  private pointerFocusOrigin: HTMLElement | null = null;
 
   constructor(initialState: InitialState) {
     super(
@@ -392,15 +408,11 @@ export class ToastStore extends ReactStore<State, {}, typeof selectors> {
   }
 
   restoreFocusToPrevElement() {
-    const prevFocusElement = this.state.prevFocusElement;
-    const doc = ownerDocument(prevFocusElement);
-    // `body` can't be focused, so return focus to it by blurring whatever has it.
-    if (prevFocusElement === doc.body) {
-      (activeElement(doc) as HTMLElement | null)?.blur();
-    } else {
-      prevFocusElement?.focus({ preventScroll: true });
-    }
-    const restored = !contains(this.state.viewport, activeElement(doc));
+    returnFocusTo(this.state.prevFocusElement);
+    const restored = !contains(
+      this.state.viewport,
+      activeElement(ownerDocument(this.state.viewport)),
+    );
     // Clear the F6 origin so later visits don't restore stale focus. Keep it if focus couldn't
     // leave: clearing it unmounts the focus guards, and a focused guard would drop focus without
     // a blur, leaving the viewport `focused`.
@@ -408,6 +420,22 @@ export class ToastStore extends ReactStore<State, {}, typeof selectors> {
       this.set('prevFocusElement', null);
     }
     return restored;
+  }
+
+  /**
+   * Remembers where focus was before a pointer press inside the viewport, so closing the toast
+   * that took focus can put it back. Call it before the browser moves focus (on `pointerdown`).
+   */
+  recordPointerFocusOrigin() {
+    const viewport = this.state.viewport;
+    const activeEl = activeElement(ownerDocument(viewport)) as HTMLElement | null;
+
+    if (!contains(viewport, activeEl)) {
+      this.pointerFocusOrigin = activeEl;
+    } else if (isFocusVisible(activeEl)) {
+      // Focus is already inside through the keyboard, so an earlier pointer origin is stale.
+      this.pointerFocusOrigin = null;
+    }
   }
 
   handleDocumentPointerDown = (event: PointerEvent) => {
@@ -472,7 +500,29 @@ export class ToastStore extends ReactStore<State, {}, typeof selectors> {
     const { toasts, viewport } = this.state;
     const activeEl = activeElement(ownerDocument(viewport));
     // `contains` is `false` without a viewport.
-    if (!contains(viewport, activeEl) || !isFocusVisible(activeEl)) {
+    if (!contains(viewport, activeEl)) {
+      return;
+    }
+
+    if (!isFocusVisible(activeEl)) {
+      // A pointer press focused a toast (or one of its buttons). When that toast is the one
+      // closing, return focus to where it was before the press instead of letting it fall to
+      // `<body>` on unmount. Closing another toast leaves it where it is.
+      const closingElement =
+        toastId === undefined
+          ? this.state.viewport
+          : selectors.toast(this.state, toastId)?.ref?.current;
+
+      if (contains(closingElement, activeEl)) {
+        const origin = this.pointerFocusOrigin;
+        this.pointerFocusOrigin = null;
+        if (origin) {
+          returnFocusTo(origin);
+        } else {
+          // The toast was reached with F6 first, so the F6 origin is the place to return to.
+          this.restoreFocusToPrevElement();
+        }
+      }
       return;
     }
 
