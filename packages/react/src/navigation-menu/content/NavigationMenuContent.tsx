@@ -1,7 +1,6 @@
 'use client';
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
-import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { inertValue } from '@base-ui/utils/inertValue';
 import { EMPTY_OBJECT } from '@base-ui/utils/empty';
 import { contains, getTarget } from '@base-ui/utils/shadowDom';
@@ -50,7 +49,7 @@ export const NavigationMenuContent = React.forwardRef(function NavigationMenuCon
     viewportElement,
     value,
     activationDirection,
-    transitionToMutatedContent,
+    activeContentRef,
     viewportTargetElement,
   } = useNavigationMenuRootContext();
   const { value: itemValue } = useNavigationMenuItemContext();
@@ -86,45 +85,6 @@ export const NavigationMenuContent = React.forwardRef(function NavigationMenuCon
     transitionStatus,
     activationDirection,
   };
-
-  const mutationObserverRef = React.useRef<MutationObserver | null>(null);
-
-  const handleContentMutation = useStableCallback((records: readonly MutationRecord[]) => {
-    // Activating `keepMounted` content toggles its own `hidden` attribute in the same commit
-    // as the value change, which already started the size transition. Restarting it here
-    // would animate the switch twice.
-    const changedInPlace = records.some(
-      (record) => record.target !== ref.current || record.attributeName !== 'hidden',
-    );
-
-    // Inactive `keepMounted` content stays in the viewport but doesn't size the popup.
-    if (open && changedInPlace) {
-      transitionToMutatedContent();
-    }
-  });
-
-  const observeContentMutations = useStableCallback((node: HTMLDivElement | null) => {
-    mutationObserverRef.current?.disconnect();
-    mutationObserverRef.current = null;
-
-    if (!node || typeof MutationObserver !== 'function') {
-      return;
-    }
-
-    const mutationObserver = new MutationObserver(handleContentMutation);
-
-    mutationObserver.observe(node, {
-      childList: true,
-      subtree: true,
-      characterData: true,
-      // `keepMounted` submenu switches update dimensions by toggling hidden
-      // content rather than inserting or removing content nodes.
-      attributes: true,
-      attributeFilter: ['hidden'],
-    });
-
-    mutationObserverRef.current = mutationObserver;
-  });
 
   const commonProps: HTMLProps<HTMLDivElement> = {
     onFocus(event) {
@@ -183,7 +143,7 @@ export const NavigationMenuContent = React.forwardRef(function NavigationMenuCon
         className={className}
         style={style}
         state={state}
-        refs={[forwardedRef, ref, observeContentMutations]}
+        refs={[forwardedRef, ref, open ? activeContentRef : null]}
         props={[defaultProps, hidden ? { hidden: true } : EMPTY_OBJECT, elementProps]}
         stateAttributesMapping={stateAttributesMapping}
       />

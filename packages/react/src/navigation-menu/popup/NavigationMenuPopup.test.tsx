@@ -330,7 +330,8 @@ describe('<NavigationMenu.Popup />', () => {
       });
       await waitForAnimationFrames();
 
-      expect(getPopupWidthWrites()).toEqual(['700px', '300px', 'auto']);
+      // The outgoing panel's size is frozen when it detaches, then the transition starts from it.
+      expect(getPopupWidthWrites()).toEqual(['700px', '700px', '300px', 'auto']);
     });
   });
 });

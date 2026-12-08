@@ -4152,7 +4152,6 @@ describe('<NavigationMenu.Root />', () => {
       });
 
       it('does not collapse auto-sized popup to zero on close if measurement temporarily returns 0', async () => {
-        const previousAnimationsDisabled = globalThis.BASE_UI_ANIMATIONS_DISABLED;
         globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
         await render(<TestInlineNestedNavigationMenuWithDynamicContent />);
         const trigger1 = screen.getByTestId('trigger-1');
@@ -4199,7 +4198,6 @@ describe('<NavigationMenu.Root />', () => {
           exitAnimation.resolveFinished?.();
           await flushMicrotasks();
         });
-        globalThis.BASE_UI_ANIMATIONS_DISABLED = previousAnimationsDisabled;
       });
 
       it('tabs from the last link of the last nested panel to the next top-level trigger', async () => {

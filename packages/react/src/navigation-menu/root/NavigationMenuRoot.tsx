@@ -1,10 +1,8 @@
 'use client';
 import * as React from 'react';
-import * as ReactDOM from 'react-dom';
 import { isHTMLElement } from '@floating-ui/utils/dom';
 import { useControlled } from '@base-ui/utils/useControlled';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { ownerDocument } from '@base-ui/utils/owner';
 import { activeElement, contains } from '@base-ui/utils/shadowDom';
 import {
@@ -96,13 +94,7 @@ export const NavigationMenuRoot = React.forwardRef(function NavigationMenuRoot<V
   const afterOutsideRef = React.useRef<HTMLSpanElement | null>(null);
 
   // Owns the size variables of the popup and the positioner.
-  const {
-    transitionToValue,
-    transitionToReplacedContent,
-    transitionToMutatedContent,
-    freezeForClose,
-    clearAfterUnmount,
-  } = useNavigationMenuPopupSize({ open, popupElement, positionerElement });
+  const { popupRef, positionerRef, activeContentRef } = useNavigationMenuPopupSize();
 
   function finishClose() {
     const doc = ownerDocument(rootRef.current);
@@ -121,7 +113,6 @@ export const NavigationMenuRoot = React.forwardRef(function NavigationMenuRoot<V
     onOpenChangeComplete?.(false);
     setActivationDirection(null);
     setFloatingRootStore(undefined);
-    clearAfterUnmount();
 
     closeReasonRef.current = undefined;
   }
@@ -188,38 +179,16 @@ export const NavigationMenuRoot = React.forwardRef(function NavigationMenuRoot<V
         }
         setActivationDirection(null);
         setFloatingRootStore(undefined);
-        freezeForClose();
         setValueUnwrapped(nextValue);
 
         if (parentRootContext && eventDetails.reason === REASONS.linkPress) {
           parentRootContext.setValue(null, eventDetails);
         }
       } else if (nextValue !== value) {
-        // `transitionToValue` measures the new content as soon as the commit returns.
-        transitionToValue(() => {
-          ReactDOM.flushSync(() => {
-            setValueUnwrapped(nextValue);
-          });
-        });
+        setValueUnwrapped(nextValue);
       }
     },
   );
-
-  // Controlled value changes made by the app outside `setValue` have no event to start the size
-  // transition from. A switch requested through `setValue` also runs this effect inside its
-  // `flushSync`; `transitionToReplacedContent` skips it there because `transitionToValue`
-  // transitions that content itself.
-  useIsoLayoutEffect(() => {
-    if (valueParam === undefined) {
-      return;
-    }
-
-    if (valueParam == null) {
-      freezeForClose();
-    } else {
-      transitionToReplacedContent();
-    }
-  }, [valueParam, freezeForClose, transitionToReplacedContent]);
 
   React.useImperativeHandle(
     actionsRef,
@@ -251,7 +220,9 @@ export const NavigationMenuRoot = React.forwardRef(function NavigationMenuRoot<V
       setActivationDirection,
       floatingRootStore,
       setFloatingRootStore,
-      transitionToMutatedContent,
+      popupRef,
+      positionerRef,
+      activeContentRef,
       nested,
       rootRef,
       beforeInsideRef,
@@ -277,7 +248,9 @@ export const NavigationMenuRoot = React.forwardRef(function NavigationMenuRoot<V
       viewportTargetElement,
       contextActivationDirection,
       floatingRootStore,
-      transitionToMutatedContent,
+      popupRef,
+      positionerRef,
+      activeContentRef,
       nested,
       delay,
       closeDelay,

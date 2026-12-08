@@ -43,6 +43,7 @@ export const NavigationMenuPositioner = React.forwardRef(function NavigationMenu
     mounted,
     positionerElement,
     setPositionerElement,
+    positionerRef,
     floatingRootStore,
     nested,
     transitionStatus,
@@ -174,7 +175,7 @@ export const NavigationMenuPositioner = React.forwardRef(function NavigationMenu
     styles: positioning.positionerStyles,
     transitionStatus,
     props: elementProps,
-    refs: [forwardedRef, setPositionerElement],
+    refs: [forwardedRef, setPositionerElement, positionerRef],
     hidden: !mounted,
     inert: !open,
   });
