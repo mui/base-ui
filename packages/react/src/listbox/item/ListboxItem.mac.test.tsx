@@ -89,6 +89,37 @@ describe('<Listbox.Item /> on macOS', () => {
     expect(repeatHandled).toBe(false);
   });
 
+  it.each([
+    { name: 'a space', key: ' ' },
+    { name: 'a non-breaking space', key: '\u00a0' },
+  ])(
+    'toggles the focused item on Option+Space reported as $name while a typeahead search is in progress',
+    async ({ key }) => {
+      const handleValueChange = vi.fn();
+
+      await render(
+        <Listbox.Root multiple onValueChange={handleValueChange}>
+          <Listbox.List>
+            <Listbox.Item value="apple">Apple</Listbox.Item>
+            <Listbox.Item value="banana">Banana</Listbox.Item>
+          </Listbox.List>
+        </Listbox.Root>,
+      );
+
+      await act(async () => screen.getByRole('option', { name: 'Apple' }).focus());
+      fireEvent.keyDown(screen.getByRole('option', { name: 'Apple' }), { key: 'b' });
+      await flushMicrotasks();
+      const banana = screen.getByRole('option', { name: 'Banana' });
+      expect(banana).toHaveFocus();
+
+      fireEvent.keyDown(banana, { key, code: 'Space', altKey: true });
+      fireEvent.keyUp(banana, { key, code: 'Space', altKey: true });
+      await flushMicrotasks();
+
+      expect(handleValueChange.mock.calls.map((call) => call[0])).toEqual([['banana']]);
+    },
+  );
+
   it('ignores Option+Space on a disabled item, so a range still extends from the earlier press', async () => {
     const handleValueChange = vi.fn();
 

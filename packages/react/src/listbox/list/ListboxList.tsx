@@ -16,7 +16,11 @@ import { useListboxRootContext } from '../root/ListboxRootContext';
 import { getHighlightedIndex } from '../store';
 import { ListboxCollection } from '../collection/ListboxCollection';
 import { isEventFromCurrentTarget } from '../../utils/popups/element';
-import { resolveItemKeyPress, resolveListKeyCommand } from '../utils/listKeyCommand';
+import {
+  isMacToggleKey,
+  resolveItemKeyPress,
+  resolveListKeyCommand,
+} from '../utils/listKeyCommand';
 import type { ListKeyCommand } from '../utils/listKeyCommand';
 import type { RenderedItem } from '../utils/renderedItems';
 
@@ -187,10 +191,13 @@ export const ListboxList = React.forwardRef(function ListboxList(
         return;
       }
       // While a search is in progress, Space continues it instead of selecting the focused item,
-      // so it's handled before the item's own handler. Ctrl+Space, and Shift+Space with multiple
-      // selection, select items, so they never type.
+      // so it's handled before the item's own handler. Ctrl+Space, Shift+Space with multiple
+      // selection, and Option+Space on macOS select items, so they never type.
       const modifiedSpace =
-        event.ctrlKey || event.metaKey || (event.shiftKey && multiple !== false);
+        event.ctrlKey ||
+        event.metaKey ||
+        (event.shiftKey && multiple !== false) ||
+        isMacToggleKey(event, { multiple, mac: platform.os.mac });
       if (event.key === ' ' && !modifiedSpace) {
         typeahead.onKeyDown(event);
       }
