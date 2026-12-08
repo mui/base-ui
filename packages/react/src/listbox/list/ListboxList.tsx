@@ -4,7 +4,7 @@ import { platform } from '@base-ui/utils/platform';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { ownerDocument } from '@base-ui/utils/owner';
-import { activeElement, contains } from '@base-ui/utils/shadowDom';
+import { activeElement, contains, getTarget } from '@base-ui/utils/shadowDom';
 import type { BaseUIComponentProps, BaseUIEvent, HTMLProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useDirection } from '../../internals/direction-context';
@@ -158,6 +158,19 @@ export const ListboxList = React.forwardRef(function ListboxList(
       // back with the window, so the tab stop stays where it is.
       if (!contains(event.currentTarget, activeElement(ownerDocument(event.currentTarget)))) {
         store.setActiveIndex(store.getTabStopIndex(), event.nativeEvent);
+      }
+    },
+    onMouseMove(event) {
+      // The pointer moved off the hovered item onto other content of the list, such as a group
+      // label or a gap between items. Another item under the pointer has already been recorded,
+      // since its own handler runs first.
+      const { hoveredIndex } = store.state;
+      if (
+        hoveredIndex !== null &&
+        isEventFromCurrentTarget(event) &&
+        !contains(elementsRef.current[hoveredIndex], getTarget(event.nativeEvent) as Element | null)
+      ) {
+        store.hoverItem(null, event.nativeEvent);
       }
     },
     onMouseLeave(event) {

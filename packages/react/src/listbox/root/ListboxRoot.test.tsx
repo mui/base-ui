@@ -1096,6 +1096,128 @@ describe('<Listbox.Root />', () => {
       expect(itemB).not.toHaveAttribute('data-highlighted');
     });
 
+    describe('pointer over content that is not an item', () => {
+      function renderGroupedList(rootProps: Listbox.Root.Props<string, boolean | 'opt-in'> = {}) {
+        return render(
+          <div>
+            <button>Outside</button>
+            <Listbox.Root {...rootProps}>
+              <Listbox.List>
+                <Listbox.Group>
+                  <Listbox.GroupLabel>Fruits</Listbox.GroupLabel>
+                  <Listbox.Item value="apple">
+                    <span>Apple</span>
+                  </Listbox.Item>
+                  <Listbox.Item value="banana">Banana</Listbox.Item>
+                </Listbox.Group>
+              </Listbox.List>
+            </Listbox.Root>
+          </div>,
+        );
+      }
+
+      function reports(handleItemHighlighted: ReturnType<typeof vi.fn>) {
+        return handleItemHighlighted.mock.calls.map(([itemValue, eventDetails]) => [
+          itemValue,
+          eventDetails.reason,
+          eventDetails.index,
+        ]);
+      }
+
+      it.each([
+        { name: 'a group label', getTarget: () => screen.getByText('Fruits') },
+        { name: 'a gap between items', getTarget: () => screen.getByRole('group') },
+        { name: 'the padding of the list', getTarget: () => screen.getByRole('listbox') },
+      ])('removes the hover highlight when the pointer moves onto $name', async ({ getTarget }) => {
+        const handleItemHighlighted = vi.fn();
+        await renderGroupedList({ onItemHighlighted: handleItemHighlighted });
+        const banana = screen.getByRole('option', { name: 'Banana' });
+
+        fireEvent.mouseMove(banana);
+        expect(banana).toHaveAttribute('data-highlighted');
+
+        fireEvent.mouseMove(getTarget());
+
+        expect(banana).not.toHaveAttribute('data-highlighted');
+        expect(reports(handleItemHighlighted)).toEqual([
+          ['banana', 'pointer', 1],
+          [undefined, 'pointer', -1],
+        ]);
+      });
+
+      it('returns the highlight to the focused item in opt-in mode', async () => {
+        const handleItemHighlighted = vi.fn();
+        await renderGroupedList({ multiple: 'opt-in', onItemHighlighted: handleItemHighlighted });
+        const apple = screen.getByRole('option', { name: 'Apple' });
+        const banana = screen.getByRole('option', { name: 'Banana' });
+        await act(async () => apple.focus());
+        fireEvent.mouseMove(banana);
+        expect(banana).toHaveAttribute('data-highlighted');
+        handleItemHighlighted.mockClear();
+
+        fireEvent.mouseMove(screen.getByText('Fruits'));
+
+        expect(apple).toHaveFocus();
+        expect(apple).toHaveAttribute('data-highlighted');
+        expect(banana).not.toHaveAttribute('data-highlighted');
+        expect(reports(handleItemHighlighted)).toEqual([['apple', 'pointer', 0]]);
+      });
+
+      it('keeps the highlight on the focused item that the pointer moved focus to', async () => {
+        const handleItemHighlighted = vi.fn();
+        await renderGroupedList({ onItemHighlighted: handleItemHighlighted });
+        const apple = screen.getByRole('option', { name: 'Apple' });
+        const banana = screen.getByRole('option', { name: 'Banana' });
+        await act(async () => apple.focus());
+        fireEvent.mouseMove(banana);
+        expect(banana).toHaveFocus();
+        handleItemHighlighted.mockClear();
+
+        fireEvent.mouseMove(screen.getByText('Fruits'));
+
+        expect(banana).toHaveAttribute('data-highlighted');
+        expect(handleItemHighlighted).not.toHaveBeenCalled();
+      });
+
+      it('keeps the hover highlight while the pointer moves over the content of the item', async () => {
+        const handleItemHighlighted = vi.fn();
+        await renderGroupedList({ onItemHighlighted: handleItemHighlighted });
+        const apple = screen.getByRole('option', { name: 'Apple' });
+
+        fireEvent.mouseMove(apple);
+        fireEvent.mouseMove(screen.getByText('Apple'));
+
+        expect(apple).toHaveAttribute('data-highlighted');
+        expect(reports(handleItemHighlighted)).toEqual([['apple', 'pointer', 0]]);
+      });
+
+      it('moves the hover highlight between items without reporting an unhighlight', async () => {
+        const handleItemHighlighted = vi.fn();
+        await renderGroupedList({ onItemHighlighted: handleItemHighlighted });
+
+        fireEvent.mouseMove(screen.getByRole('option', { name: 'Apple' }));
+        fireEvent.mouseMove(screen.getByRole('option', { name: 'Banana' }));
+
+        expect(reports(handleItemHighlighted)).toEqual([
+          ['apple', 'pointer', 0],
+          ['banana', 'pointer', 1],
+        ]);
+      });
+
+      it('reports nothing when items are not highlighted on hover', async () => {
+        const handleItemHighlighted = vi.fn();
+        await renderGroupedList({
+          highlightItemOnHover: false,
+          onItemHighlighted: handleItemHighlighted,
+        });
+
+        fireEvent.mouseMove(screen.getByRole('option', { name: 'Banana' }));
+        fireEvent.mouseMove(screen.getByText('Fruits'));
+
+        expect(handleItemHighlighted).not.toHaveBeenCalled();
+      });
+    });
+
     describe('prop: highlightItemOnHover', () => {
       it.each([
         { name: 'highlights', highlightItemOnHover: true },
