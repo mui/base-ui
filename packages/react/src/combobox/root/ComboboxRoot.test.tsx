@@ -5586,6 +5586,48 @@ describe('<Combobox.Root />', () => {
       const hiddenInput = screen.getByRole('textbox', { hidden: true });
       expect(hiddenInput).toHaveAttribute('disabled');
     });
+
+    it.each([
+      { name: 'useEffect', useEffectHook: React.useEffect },
+      { name: 'useIsoLayoutEffect', useEffectHook: useIsoLayoutEffect },
+    ])('enables the input and trigger before a parent $name runs', async ({ useEffectHook }) => {
+      const disabledInEffect: Array<{ input: boolean; trigger: boolean }> = [];
+
+      function App() {
+        const [disabled, setDisabled] = React.useState(true);
+        const inputRef = React.useRef<HTMLInputElement>(null);
+        const triggerRef = React.useRef<HTMLButtonElement>(null);
+
+        useEffectHook(() => {
+          if (!disabled) {
+            disabledInEffect.push({
+              input: inputRef.current!.disabled,
+              trigger: triggerRef.current!.disabled,
+            });
+            inputRef.current!.focus();
+          }
+        }, [disabled]);
+
+        return (
+          <React.Fragment>
+            <button onClick={() => setDisabled(false)}>enable</button>
+            <Combobox.Root disabled={disabled}>
+              <Combobox.Input ref={inputRef} />
+              <Combobox.Trigger ref={triggerRef}>Open</Combobox.Trigger>
+            </Combobox.Root>
+          </React.Fragment>
+        );
+      }
+
+      const { user } = await render(<App />);
+      const input = screen.getByRole('combobox');
+      expect(input).toBeDisabled();
+
+      await user.click(screen.getByRole('button', { name: 'enable' }));
+
+      expect(disabledInEffect).toEqual([{ input: false, trigger: false }]);
+      expect(input).toHaveFocus();
+    });
   });
 
   describe('prop: required', () => {

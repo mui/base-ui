@@ -3782,6 +3782,44 @@ describe('<Menu.Root />', () => {
 
       expect(screen.queryByTestId('submenu-popup')).toBe(null);
     });
+
+    // jsdom focuses disabled buttons that have a `tabindex`, so only a browser shows the bug.
+    it.skipIf(isJSDOM).each([
+      { name: 'useEffect', useEffectHook: React.useEffect },
+      { name: 'useIsoLayoutEffect', useEffectHook: useIsoLayoutEffect },
+    ])('enables the trigger before a parent $name runs', async ({ useEffectHook }) => {
+      const disabledInEffect: boolean[] = [];
+
+      function App() {
+        const [disabled, setDisabled] = React.useState(true);
+        const triggerRef = React.useRef<HTMLButtonElement>(null);
+
+        useEffectHook(() => {
+          if (!disabled) {
+            disabledInEffect.push(triggerRef.current!.disabled);
+            triggerRef.current!.focus();
+          }
+        }, [disabled]);
+
+        return (
+          <React.Fragment>
+            <button onClick={() => setDisabled(false)}>enable</button>
+            <Menu.Root disabled={disabled}>
+              <Menu.Trigger ref={triggerRef}>Actions</Menu.Trigger>
+            </Menu.Root>
+          </React.Fragment>
+        );
+      }
+
+      const { user } = await render(<App />);
+      const trigger = screen.getByRole('button', { name: 'Actions' });
+      expect(trigger).toBeDisabled();
+
+      await user.click(screen.getByRole('button', { name: 'enable' }));
+
+      expect(disabledInEffect).toEqual([false]);
+      expect(trigger).toHaveFocus();
+    });
   });
 
   describe('dynamic items', () => {

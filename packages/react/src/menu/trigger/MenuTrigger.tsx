@@ -12,7 +12,7 @@ import { useClick } from '../../utils/popups/interactions/useClick';
 import { usePopupTree, usePopupParentNodeId } from '../../utils/popups/tree/PopupTree';
 import { useFocus } from '../../utils/popups/interactions/useFocus';
 import { useHoverTriggerInteraction } from '../../utils/popups/interactions/useHoverTriggerInteraction';
-import { useMenuRootContext } from '../root/MenuRootContext';
+import { MenuDisabledContext, useMenuRootContext } from '../root/MenuRootContext';
 import { pressableTriggerOpenStateMapping } from '../../utils/popups/popupStateMapping';
 import { useRenderElement } from '../../internals/useRenderElement';
 import type { BaseUIComponentProps, NativeButtonProps } from '../../internals/types';
@@ -98,7 +98,10 @@ export const MenuTrigger = fastComponentRef(function MenuTrigger(
     },
   );
 
-  const rootDisabled = store.useState('disabled');
+  const storeDisabled = store.useState('disabled');
+  const contextDisabled = React.useContext(MenuDisabledContext);
+  // A detached trigger outside its own root can only read the store.
+  const rootDisabled = rootContext?.store === store ? contextDisabled : storeDisabled;
 
   const disabled = disabledProp || rootDisabled || (isInMenubar && parent.context.disabled);
 
