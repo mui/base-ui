@@ -61,6 +61,7 @@ export type State<Payload> = PopupStoreState<Payload> & {
   triggerTree: PopupTreeRegistry | null | undefined;
   /** The node the active trigger sits in, or `undefined` when no trigger reported one. */
   triggerParentNodeId: string | null | undefined;
+  dismissOnKeyDown: React.KeyboardEventHandler | undefined;
   itemProps: HTMLProps;
   closeDelay: number;
   keyboardEventRelay: ((event: React.KeyboardEvent<any>) => void) | undefined;
@@ -470,6 +471,7 @@ function createInitialState<Payload>(
     ownTree: new PopupTreeRegistry(),
     triggerTree: undefined,
     triggerParentNodeId: undefined,
+    dismissOnKeyDown: undefined,
     itemProps: EMPTY_OBJECT,
     keyboardEventRelay: undefined,
     closeDelay: 0,
