@@ -168,7 +168,22 @@ type ListboxOutputValue<Value, Multiple extends boolean | 'opt-in' | undefined> 
   ? Value[]
   : Value;
 
-export interface ListboxRootProps<Value, Multiple extends boolean | 'opt-in' | undefined = false> {
+/**
+ * Requires the `multiple` prop when the value is always an array, since the listbox selects a
+ * single value without it.
+ */
+type ListboxRequiredMultiple<Multiple extends boolean | 'opt-in' | undefined> = [Multiple] extends [
+  true | 'opt-in',
+]
+  ? { multiple: true | 'opt-in' }
+  : unknown;
+
+export type ListboxRootProps<
+  Value,
+  Multiple extends boolean | 'opt-in' | undefined = false,
+> = ListboxRootOwnProps<Value, Multiple> & ListboxRequiredMultiple<Multiple>;
+
+interface ListboxRootOwnProps<Value, Multiple extends boolean | 'opt-in' | undefined> {
   children?: React.ReactNode;
   /**
    * Whether the component should ignore user interaction.
