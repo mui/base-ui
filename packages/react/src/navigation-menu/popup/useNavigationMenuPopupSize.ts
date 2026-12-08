@@ -38,10 +38,11 @@ export interface UseNavigationMenuPopupSizeReturnValue {
  * Owns the popup and positioner size variables for the whole navigation menu.
  * The popup is shared by every item, so a single owner runs one size transition at a time:
  * starting a new transition cancels the pending work of the previous one.
- * The elements attaching and detaching are the events: new active content starts a transition,
- * active content detaching freezes the size for the exit transition, and the popup or positioner
- * detaching clears the sizes. A popup that opens again, including a kept-mounted one, sizes to its
- * content right away instead of animating from the frozen size.
+ * The elements attaching and detaching are the events: new active content starts a transition, and
+ * active content detaching freezes the size for the exit transition. The popup or positioner
+ * re-attaching, such as when its callback ref changes identity, changes nothing. A popup that opens
+ * again, including a kept-mounted one, sizes to its content right away instead of animating from
+ * the frozen size.
  */
 export function useNavigationMenuPopupSize(): UseNavigationMenuPopupSizeReturnValue {
   const popupElementRef = React.useRef<HTMLElement | null>(null);
@@ -67,17 +68,6 @@ export function useNavigationMenuPopupSize(): UseNavigationMenuPopupSizeReturnVa
     resizeFrame.cancel();
     autoSizeResetRef.current?.abort();
     autoSizeResetRef.current = null;
-  }
-
-  function clearSizes() {
-    cancelPendingWork();
-    renderedSizeRef.current = EMPTY_SIZE;
-
-    const popup = popupElementRef.current;
-    const positioner = positionerElementRef.current;
-    if (popup && positioner) {
-      clearFixedSizes(popup, positioner);
-    }
   }
 
   function scheduleAutoSizeReset(popup: HTMLElement) {
@@ -135,7 +125,8 @@ export function useNavigationMenuPopupSize(): UseNavigationMenuPopupSizeReturnVa
     const popup = popupElementRef.current;
     const positioner = positionerElementRef.current;
 
-    if (!popup || !positioner || !contentElementRef.current) {
+    // A popup or positioner that unmounted stays referenced until its replacement attaches.
+    if (!popup?.isConnected || !positioner?.isConnected || !contentElementRef.current) {
       return;
     }
 
@@ -243,11 +234,10 @@ export function useNavigationMenuPopupSize(): UseNavigationMenuPopupSizeReturnVa
     resizeObserverRef.current = null;
 
     if (!popup) {
-      clearSizes();
-      popupElementRef.current = null;
       return;
     }
 
+    const reattached = popup === popupElementRef.current;
     popupElementRef.current = popup;
 
     if (typeof ResizeObserver === 'function') {
@@ -261,7 +251,10 @@ export function useNavigationMenuPopupSize(): UseNavigationMenuPopupSizeReturnVa
       resizeObserverRef.current = resizeObserver;
     }
 
-    transitionToActiveContent();
+    if (!reattached) {
+      renderedSizeRef.current = EMPTY_SIZE;
+      transitionToActiveContent();
+    }
   });
 
   const positionerRef = useStableCallback((positioner: HTMLElement | null) => {
@@ -269,17 +262,18 @@ export function useNavigationMenuPopupSize(): UseNavigationMenuPopupSizeReturnVa
     unsubscribeWindowResizeRef.current = null;
 
     if (!positioner) {
-      clearSizes();
-      positionerElementRef.current = null;
       return;
     }
 
+    const reattached = positioner === positionerElementRef.current;
     positionerElementRef.current = positioner;
     unsubscribeWindowResizeRef.current = addEventListener(ownerWindow(positioner), 'resize', () => {
       resizeFrame.request(handleWindowResize);
     });
 
-    transitionToActiveContent();
+    if (!reattached) {
+      transitionToActiveContent();
+    }
   });
 
   const activeContentRef = useStableCallback((content: HTMLElement | null) => {

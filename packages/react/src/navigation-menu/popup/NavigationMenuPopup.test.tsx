@@ -17,12 +17,14 @@ function TestSizedNavigationMenu(
     keepMountedPortal?: boolean;
     keepMountedContent?: boolean;
     narrowExtra?: boolean;
+    inlinePopupRef?: boolean;
   },
 ) {
   const {
     keepMountedPortal = false,
     keepMountedContent = false,
     narrowExtra = false,
+    inlinePopupRef = false,
     ...rootProps
   } = props;
 
@@ -47,7 +49,12 @@ function TestSizedNavigationMenu(
       </NavigationMenu.List>
       <NavigationMenu.Portal keepMounted={keepMountedPortal}>
         <NavigationMenu.Positioner data-testid="positioner">
-          <NavigationMenu.Popup data-testid="popup" className="test-navigation-menu-popup">
+          <NavigationMenu.Popup
+            data-testid="popup"
+            className="test-navigation-menu-popup"
+            // A new callback ref on every render detaches and re-attaches the same popup.
+            ref={inlinePopupRef ? (node) => void node : undefined}
+          >
             <NavigationMenu.Viewport />
           </NavigationMenu.Popup>
         </NavigationMenu.Positioner>
@@ -163,6 +170,26 @@ describe('<NavigationMenu.Popup />', () => {
       });
 
       expect(getPopupWidthWrites()[0]).toBe('700px');
+    });
+
+    it('transitions from the previous panel size when the popup has an inline ref', async () => {
+      const { setProps } = await render(<TestSizedNavigationMenu value="wide" inlinePopupRef />);
+
+      const popup = await screen.findByTestId('popup');
+      await waitForAutoPopupSize(popup);
+      expect(popup.offsetWidth).toBe(700);
+
+      const getPopupWidthWrites = spyOnPopupWidthWrites(popup);
+
+      await setProps({ value: 'narrow' });
+
+      await waitFor(() => {
+        expect(getPopupWidthWrites()).toContain('auto');
+      });
+
+      const popupWidthWrites = getPopupWidthWrites();
+      expect(popupWidthWrites[0]).toBe('700px');
+      expect(popupWidthWrites.indexOf('300px')).toBeLessThan(popupWidthWrites.indexOf('auto'));
     });
 
     it('does not start from the closed panel size when reopening a kept-mounted popup', async () => {
