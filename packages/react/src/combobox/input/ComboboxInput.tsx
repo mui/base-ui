@@ -6,7 +6,11 @@ import { platform } from '@base-ui/utils/platform';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useBaseUiId } from '../../internals/useBaseUiId';
 import { useRenderElement } from '../../internals/useRenderElement';
-import { useComboboxInputValueContext, useComboboxRootContext } from '../root/ComboboxRootContext';
+import {
+  useComboboxDisabledContext,
+  useComboboxInputValueContext,
+  useComboboxRootContext,
+} from '../root/ComboboxRootContext';
 import { triggerStateAttributesMapping } from '../utils/stateAttributesMapping';
 import type { FieldRootState } from '../../field/root/FieldRoot';
 import {
@@ -70,7 +74,7 @@ export const ComboboxInput = React.forwardRef(function ComboboxInput(
   const direction = useDirection();
 
   const required = store.useState('required');
-  const comboboxDisabled = store.useState('disabled');
+  const comboboxDisabled = useComboboxDisabledContext();
   const readOnly = store.useState('readOnly');
   const name = store.useState('name');
   const form = store.useState('form');

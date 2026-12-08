@@ -485,8 +485,14 @@ class HoverIntent {
 
   onPopupPointerDown(event: PointerEvent) {
     const target = getTarget(event) as Element | null;
-    this.interactedInside =
-      isInteractiveElement(target) && closest(target, '[aria-haspopup]') != null;
+    const boundary = event.currentTarget as Element | null;
+    if (!isInteractiveElement(target, boundary)) {
+      this.interactedInside = false;
+      return;
+    }
+
+    const nestedTrigger = closest(target, '[aria-haspopup]');
+    this.interactedInside = nestedTrigger !== boundary && contains(boundary, nestedTrigger);
   }
 
   private closeWithDelay(event: MouseEvent, delay: Delay | (() => Delay) | undefined) {

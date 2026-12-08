@@ -18,7 +18,7 @@ import * as DrawerPopupCssVars from './DrawerPopupCssVars';
 import * as DrawerPopupDataAttributes from './DrawerPopupDataAttributes';
 import { useDialogPortalContext } from '../../dialog/portal/DialogPortalContext';
 import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
-import { COMPOSITE_KEYS } from '../../internals/composite/composite';
+import { useDialogPopupKeyDown } from '../../dialog/popup/useDialogPopupKeyDown';
 import { useDrawerRootContext } from '../root/DrawerRootContext';
 import type { DrawerSwipeDirection } from '../root/DrawerRootContext';
 import { getSnapPointSwipeMovement, useDrawerSnapPoints } from '../root/useDrawerSnapPoints';
@@ -103,6 +103,7 @@ export const DrawerPopup = React.forwardRef(function DrawerPopup(
   } = componentProps;
 
   const store = useDialogRootContext();
+  const onKeyDown = useDialogPopupKeyDown();
   const popupRef = store.context.popupRef;
 
   const {
@@ -336,11 +337,7 @@ export const DrawerPopup = React.forwardRef(function DrawerPopup(
         role,
         ...FOCUSABLE_POPUP_PROPS,
         hidden: !mounted,
-        onKeyDown(event: React.KeyboardEvent) {
-          if (COMPOSITE_KEYS.has(event.key)) {
-            event.stopPropagation();
-          }
-        },
+        onKeyDown,
         style: {
           ...dragStyles,
           [DrawerBackdropCssVars.swipeProgress]: '0',

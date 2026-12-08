@@ -58,13 +58,21 @@ export function isTypeableElement(element: unknown): boolean {
   return isHTMLElement(element) && element.matches(TYPEABLE_SELECTOR);
 }
 
-export function isInteractiveElement(element: Element | null) {
-  return (
-    closest(
-      element,
-      `button,a[href],[role="button"],select,[tabindex]:not([tabindex="-1"]),${TYPEABLE_SELECTOR}`,
-    ) != null
+export function isInteractiveElement(element: Element | null, boundary?: Element | null) {
+  const interactiveElement = closest(
+    element,
+    `button,a[href],[role="button"],select,[tabindex]:not([tabindex="-1"]),${TYPEABLE_SELECTOR}`,
   );
+
+  if (!interactiveElement) {
+    return false;
+  }
+
+  if (!boundary) {
+    return true;
+  }
+
+  return interactiveElement !== boundary && contains(boundary, interactiveElement);
 }
 
 export function isTypeableCombobox(element: Element | null) {

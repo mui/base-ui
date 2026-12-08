@@ -16,7 +16,7 @@ import {
   isNumeralChar,
   parseNumber,
   ANY_MINUS_DETECT_RE,
-  ANY_PLUS_DETECT_RE,
+  SIGN_RE,
   FORMAT_CONTROL_DETECT_RE,
 } from '../utils/parse';
 import type { NumberFieldRootState } from '../root/NumberFieldRoot';
@@ -55,7 +55,7 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
   const {
     allowInputSyncRef,
     formatOptionsRef,
-    getAllowedNonNumericKeys,
+    allowNegative,
     id,
     form,
     incrementValue,
@@ -75,6 +75,7 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
     valueRef,
   } = useNumberFieldRootContext();
   const { disabled, readOnly, required, value, inputValue } = state;
+  const keySet = allowNegative ? 'signedKeys' : 'keys';
 
   const { clearErrors } = useFormContext();
   const { validationMode, setTouched, invalid, shouldValidateOnChange, validation } =
@@ -239,12 +240,13 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
       // Update the input text immediately and only fire onValueChange if the typed value is
       // currently parseable into a number. This preserves good UX for IME
       // composition/partial input while still providing live numeric updates when possible.
-      const allowedNonNumericKeys = getAllowedNonNumericKeys();
+      const details = getNumberLocaleDetails(locale, formatOptionsRef.current);
+      const allowedKeys = details[keySet];
       const isValidCharacterString = Array.from(targetValue).every(
         (ch) =>
           isNumeralChar(ch) ||
           ANY_MINUS_DETECT_RE.test(ch) ||
-          allowedNonNumericKeys.has(ch) ||
+          allowedKeys.includes(ch) ||
           // Bidi/format controls are stripped by `parseNumber`; don't let them reject the string
           // (RTL locales insert them around exponent/currency signs, e.g. scientific notation).
           FORMAT_CONTROL_DETECT_RE.test(ch),
@@ -277,47 +279,27 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
       // mark it synced.
       const hadManualInput = !allowInputSyncRef.current;
 
-      const allowedNonNumericKeys = getAllowedNonNumericKeys();
+      const details = getNumberLocaleDetails(locale, formatOptionsRef.current);
+      const allowedKeys = details[keySet];
+      let isAllowedNonNumericKey = event.key.length === 1 && allowedKeys.includes(event.key);
 
-      let isAllowedNonNumericKey = allowedNonNumericKeys.has(event.key);
-
-      const { decimal, currency, percentSign } = getNumberLocaleDetails(
-        locale,
-        formatOptionsRef.current,
-      );
-
+      const { decimal, currency, percentSign } = details;
       const { selectionStart, selectionEnd } = event.currentTarget;
-      const isAllSelected = selectionStart === 0 && selectionEnd === inputValue.length;
 
-      const selectionContainsIndex = (index: number) =>
-        selectionStart != null &&
-        selectionEnd != null &&
-        index >= selectionStart &&
-        index < selectionEnd;
-
-      // Only allow a single sign character: permit it when there is no existing sign of either
-      // kind, when all text is selected, or when the selection covers the existing sign so it's
-      // being replaced.
-      [ANY_MINUS_DETECT_RE, ANY_PLUS_DETECT_RE].forEach((signRe) => {
-        if (
-          signRe.test(event.key) &&
-          Array.from(allowedNonNumericKeys).some((k) => signRe.test(k))
-        ) {
-          isAllowedNonNumericKey =
-            !(ANY_MINUS_DETECT_RE.test(inputValue) || ANY_PLUS_DETECT_RE.test(inputValue)) ||
-            isAllSelected ||
-            selectionContainsIndex(inputValue.search(signRe));
-        }
-      });
-
-      // Only allow one of each symbol.
-      [decimal, currency, percentSign].forEach((symbol) => {
-        if (event.key === symbol) {
-          const symbolIndex = inputValue.indexOf(symbol);
-          isAllowedNonNumericKey =
-            symbolIndex === -1 || isAllSelected || selectionContainsIndex(symbolIndex);
-        }
-      });
+      // A sign or formatting symbol can replace the existing one in the selection.
+      const key = event.key;
+      if (
+        isAllowedNonNumericKey &&
+        (SIGN_RE.test(key) || [decimal, currency, percentSign].includes(key))
+      ) {
+        const index = SIGN_RE.test(key) ? inputValue.search(SIGN_RE) : inputValue.indexOf(key);
+        isAllowedNonNumericKey =
+          index < 0 ||
+          (selectionStart != null &&
+            selectionEnd != null &&
+            selectionStart <= index &&
+            index < selectionEnd);
+      }
 
       // Alt+ArrowUp/ArrowDown selects smallStep, so don't treat it as a bypass modifier.
       const isStepKey = event.key === 'ArrowUp' || event.key === 'ArrowDown';

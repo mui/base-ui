@@ -19,9 +19,9 @@ export interface IncrementValueParameters {
   reason: DirectionalChangeReason;
   currentValue?: number | null | undefined;
   /**
-   * The unsigned amount to step by. Defaults to the step for the event's modifier keys.
+   * Number of multiples of the directional step to apply. Defaults to one.
    */
-  amount?: number | undefined;
+  steps?: number | undefined;
 }
 
 export interface EventWithOptionalKeyState {
