@@ -3,7 +3,8 @@ import * as React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { flushMicrotasks } from '@mui/internal-test-utils';
-import { isJSDOM, useTestInteractions } from '#test-utils';
+import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
+import { createRenderer, isJSDOM, useTestInteractions } from '#test-utils';
 import { useClick } from './useClick';
 import { useDismiss } from './useDismiss';
 import { useListNavigation } from './useListNavigation';
@@ -683,6 +684,31 @@ describe('useListNavigation', () => {
   });
 
   describe('reference focus', () => {
+    const { render: renderList } = createRenderer();
+
+    it('handles focus from a child layout effect on the first open commit', async () => {
+      const onNavigate = vi.fn();
+      function FocusTrigger(props: React.HTMLProps<Element>) {
+        const triggerRef = React.useRef<HTMLButtonElement>(null);
+        useIsoLayoutEffect(() => {
+          triggerRef.current!.focus();
+        }, []);
+        return <button onFocus={props.onFocus} ref={triggerRef} />;
+      }
+      function OpenList() {
+        const { context } = useFloating({ open: true });
+        const listRef = React.useRef<Array<HTMLElement | null>>([]);
+        const navigation = useListNavigation(context.rootStore, {
+          listRef,
+          activeIndex: 0,
+          onNavigate,
+        });
+        return <FocusTrigger {...navigation.trigger} />;
+      }
+      await renderList(<OpenList />);
+      expect(onNavigate).toHaveBeenCalledWith(null, expect.objectContaining({ type: 'focus' }));
+    });
+
     it('clears ordinary item focus when the open reference receives focus', async () => {
       render(<App />);
       const reference = screen.getByRole('button');
