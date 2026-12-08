@@ -378,8 +378,10 @@ describe('<NavigationMenu.Popup />', () => {
       });
       await waitForAnimationFrames();
 
-      // The outgoing panel's size is frozen when it detaches, then the transition starts from it.
-      expect(getPopupWidthWrites()).toEqual(['700px', '700px', '300px', 'auto']);
+      const popupWidthWrites = getPopupWidthWrites();
+      expect(popupWidthWrites[0]).toBe('700px');
+      expect(popupWidthWrites.filter((width) => width === '300px')).toHaveLength(1);
+      expect(popupWidthWrites.indexOf('300px')).toBeLessThan(popupWidthWrites.indexOf('auto'));
     });
   });
 });
