@@ -63,7 +63,10 @@ export class CompositeListModel<Metadata> implements CompositeListContextValue<M
 
   #observer: MutationObserver | null = null;
 
-  /** The snapshot whose automatically indexed nodes `#observer` watches for reorders. */
+  /** The automatically indexed items of the last flushed snapshot, in document order. */
+  #automaticItems: readonly CompositeListItem<Metadata>[] = EMPTY_ARRAY;
+
+  /** The automatically indexed items `#observer` watches for reorders. */
   #observedItems: readonly CompositeListItem<Metadata>[] = EMPTY_ARRAY;
 
   constructor(params: CompositeListModelParameters<Metadata>) {
@@ -136,15 +139,15 @@ export class CompositeListModel<Metadata> implements CompositeListContextValue<M
     }
 
     const previousItems = this.#items;
-    const items = getCompositeListSnapshot(this.#registrations);
+    const items = this.#snapshot(this.#registrations);
     this.#items = items;
 
     this.#syncRefs(items);
 
     // The observer's roots follow from the nodes' ancestry, which React only changes by
     // remounting them as new nodes, so an unchanged node order keeps the observer.
-    if (!hasSameAutomaticNodes(this.#observedItems, items)) {
-      this.#observe(items);
+    if (!hasSameNodes(this.#observedItems, this.#automaticItems)) {
+      this.#observe(this.#automaticItems);
     }
 
     if (previousItems && publishesSameMap(previousItems, items)) {
@@ -182,6 +185,7 @@ export class CompositeListModel<Metadata> implements CompositeListContextValue<M
     }
 
     this.#items = EMPTY_ARRAY;
+    this.#automaticItems = EMPTY_ARRAY;
     this.#disconnectObserver();
     this.elementsRef.current.length = 0;
     if (this.labelsRef) {
@@ -210,20 +214,63 @@ export class CompositeListModel<Metadata> implements CompositeListContextValue<M
     this.requestFlush();
   }
 
+  /**
+   * Indexes the connected registrations and sorts them by index. Automatic items take the indexes
+   * explicit ones leave free, in document order, and are kept in `#automaticItems`.
+   */
+  #snapshot(registrations: Map<Element, CompositeListRegistration<Metadata>>) {
+    // Sized up front, as appending to an empty array reserves more slots than a short list needs.
+    const items: CompositeListItem<Metadata>[] = new Array(registrations.size);
+    let count = 0;
+    let reservedIndices: Set<number> | undefined;
+
+    registrations.forEach((registration, node) => {
+      const { index } = registration;
+      // Written to skip `NaN` too.
+      if (!node.isConnected || (index !== null && !(index >= 0))) {
+        return;
+      }
+
+      if (index !== null) {
+        reservedIndices ??= new Set();
+        reservedIndices.add(index);
+      }
+      items[count] = { index: index ?? -1, element: node as HTMLElement, registration };
+      count += 1;
+    });
+    items.length = count;
+
+    const automaticItems = reservedIndices ? items.filter(isAutomatic) : items;
+    automaticItems.sort(compareByDocumentPosition);
+    let nextIndex = 0;
+    for (let i = 0; i < automaticItems.length; i += 1) {
+      while (reservedIndices?.has(nextIndex)) {
+        nextIndex += 1;
+      }
+      automaticItems[i].index = nextIndex;
+      nextIndex += 1;
+    }
+
+    if (reservedIndices) {
+      items.sort(compareByIndex);
+    }
+
+    this.#automaticItems = automaticItems;
+    return items;
+  }
+
   #syncRefs(items: readonly CompositeListItem<Metadata>[]) {
     const elements = this.elementsRef.current;
     const labels = this.labelsRef?.current;
-    // The snapshot is sorted by index. Emptying the arrays clears stale slots, and arrays without
-    // gaps are then sized up front like the snapshot. Gaps are left to the writes, as sizing across
-    // a wide one between explicit indexes would allocate every slot in it.
-    const size = items.length > 0 ? items[items.length - 1].index + 1 : 0;
-    const reservedSize = size <= items.length ? size : 0;
-
-    elements.length = 0;
-    elements.length = reservedSize;
-    if (labels) {
-      labels.length = 0;
-      labels.length = reservedSize;
+    // Indexes from 0 without gaps overwrite every slot, so the arrays are refilled in place and cut
+    // to length, which allocates nothing while the length holds and keeps them packed. Otherwise
+    // they are emptied first to clear stale slots, and the writes leave gaps sparse.
+    const inPlace = hasDenseIndexes(items);
+    if (!inPlace) {
+      elements.length = 0;
+      if (labels) {
+        labels.length = 0;
+      }
     }
 
     for (let i = 0; i < items.length; i += 1) {
@@ -232,6 +279,13 @@ export class CompositeListModel<Metadata> implements CompositeListContextValue<M
 
       if (labels) {
         labels[item.index] = getLabel(item);
+      }
+    }
+
+    if (inPlace) {
+      elements.length = items.length;
+      if (labels) {
+        labels.length = items.length;
       }
     }
 
@@ -249,33 +303,12 @@ export class CompositeListModel<Metadata> implements CompositeListContextValue<M
     this.#disconnectObserver();
     this.#observedItems = items;
 
-    if (typeof MutationObserver !== 'function') {
+    // A single item can't reorder.
+    if (typeof MutationObserver !== 'function' || items.length < 2) {
       return;
     }
 
-    // A reorder that changes item indexes must invert at least one adjacent pair
-    // from the previous sorted order. Observing each pair's common parent catches
-    // both direct item moves and ancestor wrapper moves at the boundary.
-    let observer: MutationObserver | null = null;
-    let previousRoot: Element | null = null;
-    let previous = nextAutomaticIndex(items, 0);
-    let next = nextAutomaticIndex(items, previous + 1);
-    while (next < items.length) {
-      const root = getCommonAncestor(items[previous].element, items[next].element);
-      // Observing a root again only replaces its options. Adjacent pairs mostly share their
-      // parent, so skipping consecutive repeats saves the calls without collecting a set.
-      if (root && root !== previousRoot) {
-        observer ??= this.#createObserver(items);
-        observer.observe(root, OBSERVER_OPTIONS);
-        previousRoot = root;
-      }
-      previous = next;
-      next = nextAutomaticIndex(items, next + 1);
-    }
-  }
-
-  #createObserver(items: readonly CompositeListItem<Metadata>[]) {
-    this.#observer = new MutationObserver((entries) => {
+    const observer = new MutationObserver((entries) => {
       // Only verify the order after a move: a node that was removed and later
       // re-added within the same batch. Additions and removals alone can't
       // change the relative order of the remaining items, and items that mount
@@ -285,7 +318,21 @@ export class CompositeListModel<Metadata> implements CompositeListContextValue<M
         this.#markDirty();
       }
     });
-    return this.#observer;
+    this.#observer = observer;
+
+    // A reorder that changes item indexes must invert at least one adjacent pair
+    // from the previous sorted order. Observing each pair's common parent catches
+    // both direct item moves and ancestor wrapper moves at the boundary.
+    let previousRoot: Element | null = null;
+    for (let i = 1; i < items.length; i += 1) {
+      const root = getCommonAncestor(items[i - 1].element, items[i].element);
+      // Observing a root again only replaces its options. Adjacent pairs mostly share their
+      // parent, so consecutive repeats are skipped.
+      if (root && root !== previousRoot) {
+        observer.observe(root, OBSERVER_OPTIONS);
+        previousRoot = root;
+      }
+    }
   }
 
   #disconnectObserver() {
@@ -370,100 +417,39 @@ function createMetadataMap<Metadata>(items: readonly CompositeListItem<Metadata>
   return map;
 }
 
-function getCompositeListSnapshot<Metadata>(
-  registrations: Map<Element, CompositeListRegistration<Metadata>>,
-) {
-  // Sized up front, as appending to an empty array reserves more slots than a short list needs.
-  const items: CompositeListItem<Metadata>[] = new Array(registrations.size);
-  let count = 0;
-  let hasExplicitIndex = false;
-
-  registrations.forEach((registration, node) => {
-    const { index } = registration;
-    // Written to skip `NaN` too.
-    if (!node.isConnected || (index !== null && !(index >= 0))) {
-      return;
-    }
-
-    hasExplicitIndex ||= index !== null;
-    items[count] = { index: index ?? -1, element: node as HTMLElement, registration };
-    count += 1;
-  });
-  items.length = count;
-
-  if (!hasExplicitIndex) {
-    items.sort(compareByDocumentPosition);
-    for (let i = 0; i < items.length; i += 1) {
-      items[i].index = i;
-    }
-    return items;
-  }
-
-  const automaticItems: CompositeListItem<Metadata>[] = [];
-  const reservedIndices = new Set<number>();
-  for (const item of items) {
-    if (isAutomatic(item)) {
-      automaticItems.push(item);
-    } else {
-      reservedIndices.add(item.index);
-    }
-  }
-
-  automaticItems.sort(compareByDocumentPosition);
-  let nextAutomaticIndex = 0;
-  for (const item of automaticItems) {
-    while (reservedIndices.has(nextAutomaticIndex)) {
-      nextAutomaticIndex += 1;
-    }
-
-    item.index = nextAutomaticIndex;
-    nextAutomaticIndex += 1;
-  }
-
-  items.sort((a, b) => a.index - b.index);
-
-  return items;
-}
-
 function isAutomatic<Metadata>(item: CompositeListItem<Metadata>) {
   return item.registration.index === null;
 }
 
-function nextAutomaticIndex<Metadata>(items: readonly CompositeListItem<Metadata>[], from: number) {
-  let index = from;
-  while (index < items.length && !isAutomatic(items[index])) {
-    index += 1;
+function hasDenseIndexes<Metadata>(items: readonly CompositeListItem<Metadata>[]) {
+  for (let i = 0; i < items.length; i += 1) {
+    if (items[i].index !== i) {
+      return false;
+    }
   }
-  return index;
+  return true;
 }
 
-// Automatic items take increasing indexes in document order, so a snapshot, sorted by index,
-// lists them in document order.
-function hasSameAutomaticNodes<Metadata>(
+function hasSameNodes<Metadata>(
   a: readonly CompositeListItem<Metadata>[],
   b: readonly CompositeListItem<Metadata>[],
 ) {
-  let i = nextAutomaticIndex(a, 0);
-  let j = nextAutomaticIndex(b, 0);
-  while (i < a.length && j < b.length) {
-    if (a[i].element !== b[j].element) {
+  if (a.length !== b.length) {
+    return false;
+  }
+  for (let i = 0; i < a.length; i += 1) {
+    if (a[i].element !== b[i].element) {
       return false;
     }
-    i = nextAutomaticIndex(a, i + 1);
-    j = nextAutomaticIndex(b, j + 1);
   }
-  return i === a.length && j === b.length;
+  return true;
 }
 
 // A disconnected node has no meaningful document position, so the check skips it.
 function isInDocumentOrder<Metadata>(items: readonly CompositeListItem<Metadata>[]) {
   let previousConnectedNode: Element | null = null;
 
-  for (
-    let i = nextAutomaticIndex(items, 0);
-    i < items.length;
-    i = nextAutomaticIndex(items, i + 1)
-  ) {
+  for (let i = 0; i < items.length; i += 1) {
     const node = items[i].element;
     if (!node.isConnected) {
       continue;
@@ -501,6 +487,10 @@ function hasMovedNode(entries: MutationRecord[]) {
   }
 
   return false;
+}
+
+function compareByIndex<Metadata>(a: CompositeListItem<Metadata>, b: CompositeListItem<Metadata>) {
+  return a.index - b.index;
 }
 
 function compareByDocumentPosition<Metadata>(

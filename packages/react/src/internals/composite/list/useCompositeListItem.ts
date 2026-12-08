@@ -1,6 +1,6 @@
 'use client';
 import * as React from 'react';
-import { EMPTY_OBJECT, NOOP } from '@base-ui/utils/empty';
+import { EMPTY_OBJECT } from '@base-ui/utils/empty';
 import { useCompositeListContext } from './CompositeListContext';
 import type { CompositeListContextValue, CompositeListRegistration } from './CompositeListContext';
 
@@ -41,12 +41,8 @@ interface CompositeListItemHandle<Metadata> {
   /** The registration the ref attaches, and the list it registers with. */
   registration: CompositeListRegistration<Metadata> | null;
   list: CompositeListContextValue<Metadata> | null;
-  /** The value last returned, kept while its ref and index are unchanged. */
-  result: UseCompositeListItemReturnValue;
+  ref: UseCompositeListItemReturnValue['ref'] | null;
 }
-
-/** Stands in for the result until the first render, which always replaces it. */
-const UNSET_RESULT: UseCompositeListItemReturnValue = { ref: NOOP, index: -1 };
 
 /**
  * Used to register a list item and its index (DOM position) in the `CompositeList`.
@@ -60,9 +56,9 @@ export function useCompositeListItem<Metadata>(
   // eslint-disable-next-line react-hooks/rules-of-hooks
   const list = params.list ?? useCompositeListContext();
 
-  // Items can render by the thousand, in long lists or across data grid cells, so a render
-  // allocates nothing unless the registration changes: the state lives in this handle rather than
-  // in initializer closures and `useCallback` dependency arrays.
+  // Items can render by the thousand, in long lists or across data grid cells, so the item's state
+  // lives in one handle, and a render only allocates the ref and registration when the
+  // registration changes.
   const handleRef = React.useRef<CompositeListItemHandle<Metadata> | null>(null);
 
   // Guess the index from the render order. This avoids a re-render after mount for
@@ -102,12 +98,10 @@ export function useCompositeListItem<Metadata>(
     };
     handle.registration = nextRegistration;
     handle.list = list;
-    handle.result = { ref: createRef(handle, nextRegistration, list), index };
-  } else if (handle.result.index !== index) {
-    handle.result = { ref: handle.result.ref, index };
+    handle.ref = createRef(handle, nextRegistration, list);
   }
 
-  return handle.result;
+  return { ref: handle.ref!, index };
 }
 
 function createHandle<Metadata>(
@@ -127,7 +121,7 @@ function createHandle<Metadata>(
     },
     registration: null,
     list: null,
-    result: UNSET_RESULT,
+    ref: null,
   };
   return handle;
 }
