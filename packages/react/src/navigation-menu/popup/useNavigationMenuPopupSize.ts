@@ -3,9 +3,11 @@ import * as React from 'react';
 import { addEventListener } from '@base-ui/utils/addEventListener';
 import { ownerWindow } from '@base-ui/utils/owner';
 import { useAnimationFrame } from '@base-ui/utils/useAnimationFrame';
+import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useAnimationsFinished } from '../../internals/useAnimationsFinished';
 import { TransitionStatusDataAttributes } from '../../internals/stateAttributesMapping';
+import { CommonPopupDataAttributes } from '../../utils/popups/popupStateMapping';
 import { getCssDimensions } from '../../utils/getCssDimensions';
 import * as NavigationMenuPopupCssVars from './NavigationMenuPopupCssVars';
 import * as NavigationMenuPositionerCssVars from '../positioner/NavigationMenuPositionerCssVars';
@@ -28,26 +30,35 @@ export interface UseNavigationMenuPopupSizeReturnValue {
    */
   positionerRef: React.RefCallback<HTMLElement>;
   /**
-   * Connect to the active content only. The popup is sized to the content attached here and
-   * resizes when it changes in place.
+   * Connect to every content element for as long as it is mounted. Content that attaches or
+   * changes in place resizes the popup to fit.
    */
-  activeContentRef: React.RefCallback<HTMLElement>;
+  contentRef: React.RefCallback<HTMLElement>;
+  /**
+   * Call when the menu closes, so the exit transition animates from the size that was shown.
+   */
+  onClose: () => void;
+}
+
+function createWeakSet() {
+  return new WeakSet<Element>();
 }
 
 /**
  * Owns the popup and positioner size variables for the whole navigation menu.
  * The popup is shared by every item, so a single owner runs one size transition at a time:
  * starting a new transition cancels the pending work of the previous one.
- * The elements attaching and detaching are the events: new active content starts a transition, and
- * active content detaching freezes the size for the exit transition. The popup or positioner
- * re-attaching, such as when its callback ref changes identity, changes nothing. A popup that opens
- * again, including a kept-mounted one, sizes to its content right away instead of animating from
- * the frozen size.
+ * New content attaching, or attached content changing, starts a transition to the popup's new
+ * content size. An element that re-attaches, such as when its callback ref changes identity,
+ * changes nothing, and an element detaching means only that it left the DOM. Closing is reported
+ * through `onClose`, which freezes the size for the exit transition. A popup that opens again,
+ * including a kept-mounted one, sizes to its content right away instead of animating from the
+ * frozen size.
  */
 export function useNavigationMenuPopupSize(): UseNavigationMenuPopupSizeReturnValue {
   const popupElementRef = React.useRef<HTMLElement | null>(null);
   const positionerElementRef = React.useRef<HTMLElement | null>(null);
-  const contentElementRef = React.useRef<HTMLElement | null>(null);
+  const contentElements = useRefWithInit(createWeakSet).current;
   const resizeObserverRef = React.useRef<ResizeObserver | null>(null);
   const mutationObserverRef = React.useRef<MutationObserver | null>(null);
   const unsubscribeWindowResizeRef = React.useRef<(() => void) | null>(null);
@@ -119,14 +130,14 @@ export function useNavigationMenuPopupSize(): UseNavigationMenuPopupSizeReturnVa
     setPositionerSize(positioner, measured.width, measured.height);
   }
 
-  // Runs whenever one of the elements attaches, so the popup is sized once all three are present,
-  // whichever attaches last.
-  function transitionToActiveContent() {
+  // Runs whenever one of the elements attaches, so an open popup is sized once its popup,
+  // positioner and content are all present, whichever attaches last.
+  function transitionToContent() {
     const popup = popupElementRef.current;
     const positioner = positionerElementRef.current;
 
     // A popup or positioner that unmounted stays referenced until its replacement attaches.
-    if (!popup?.isConnected || !positioner?.isConnected || !contentElementRef.current) {
+    if (!popup?.isConnected || !positioner?.isConnected || !isOpen(popup)) {
       return;
     }
 
@@ -201,11 +212,12 @@ export function useNavigationMenuPopupSize(): UseNavigationMenuPopupSizeReturnVa
     });
   }
 
-  function handleContentMutation() {
+  function handleContentMutation(records: MutationRecord[]) {
     const popup = popupElementRef.current;
     const positioner = positionerElementRef.current;
 
-    if (!popup || !positioner) {
+    // A closing popup keeps its frozen size while its content leaves.
+    if (!popup || !positioner || !isOpen(popup) || !records.some(changesContentSize)) {
       return;
     }
 
@@ -219,9 +231,24 @@ export function useNavigationMenuPopupSize(): UseNavigationMenuPopupSizeReturnVa
         width: popup.offsetWidth || renderedSizeRef.current.width,
         height: popup.offsetHeight || renderedSizeRef.current.height,
       });
-    } else {
+      return;
+    }
+
+    // Changes that don't affect the popup's size, such as in inactive kept-mounted content, have
+    // nothing to animate.
+    if (!isSameSize(getCssDimensions(popup), renderedSizeRef.current)) {
       transitionToContentSize(popup, positioner, renderedSizeRef.current);
     }
+  }
+
+  // Content enters and leaves the popup's flow through its own `hidden` attribute and inline
+  // `position`, so only those attributes on the content element itself are size changes.
+  function changesContentSize(record: MutationRecord) {
+    return (
+      record.type !== 'attributes' ||
+      record.attributeName === 'hidden' ||
+      contentElements.has(record.target as Element)
+    );
   }
 
   function handleWindowResize() {
@@ -229,7 +256,7 @@ export function useNavigationMenuPopupSize(): UseNavigationMenuPopupSizeReturnVa
     const positioner = positionerElementRef.current;
 
     // Only open content follows the window; the exit transition keeps its frozen size.
-    if (popup && positioner && contentElementRef.current) {
+    if (popup && positioner && isOpen(popup)) {
       syncToContentSize(popup, positioner);
     }
   }
@@ -258,7 +285,7 @@ export function useNavigationMenuPopupSize(): UseNavigationMenuPopupSizeReturnVa
 
     if (!reattached) {
       renderedSizeRef.current = EMPTY_SIZE;
-      transitionToActiveContent();
+      transitionToContent();
     }
   });
 
@@ -277,42 +304,49 @@ export function useNavigationMenuPopupSize(): UseNavigationMenuPopupSizeReturnVa
     });
 
     if (!reattached) {
-      transitionToActiveContent();
+      transitionToContent();
     }
   });
 
-  const activeContentRef = useStableCallback((content: HTMLElement | null) => {
-    mutationObserverRef.current?.disconnect();
-    mutationObserverRef.current = null;
-
-    if (!content) {
-      // Detaches run before the next content attaches, so this freezes the size both for an exit
-      // transition and as the size a switch animates from.
-      contentElementRef.current = null;
-      freezeSize();
+  const contentRef = useStableCallback((content: HTMLElement | null) => {
+    // A detach only means the element left the DOM, and re-attaching the same element changes
+    // nothing. Closing is reported through `onClose` instead.
+    if (!content || contentElements.has(content)) {
       return;
     }
 
-    contentElementRef.current = content;
+    contentElements.add(content);
 
     if (typeof MutationObserver === 'function') {
-      const mutationObserver = new MutationObserver(handleContentMutation);
-      mutationObserver.observe(content, {
+      mutationObserverRef.current ??= new MutationObserver(handleContentMutation);
+      mutationObserverRef.current.observe(content, {
         childList: true,
         subtree: true,
         characterData: true,
-        // `keepMounted` submenu switches update dimensions by toggling hidden
-        // content rather than inserting or removing content nodes.
+        // `keepMounted` content enters by toggling `hidden`, and content that leaves is taken out
+        // of the flow with an inline `position`.
         attributes: true,
-        attributeFilter: ['hidden'],
+        attributeFilter: ['hidden', 'style'],
       });
-      mutationObserverRef.current = mutationObserver;
     }
 
-    transitionToActiveContent();
+    transitionToContent();
+    // The new content's transition already measured this commit's other content changes, such as
+    // the previous content leaving.
+    mutationObserverRef.current?.takeRecords();
   });
 
-  return { popupRef, positionerRef, activeContentRef };
+  return { popupRef, positionerRef, contentRef, onClose: freezeSize };
+}
+
+function isOpen(popup: HTMLElement) {
+  return popup.hasAttribute(CommonPopupDataAttributes.open);
+}
+
+function isSameSize(a: Size, b: Size) {
+  return (
+    Math.round(a.width) === Math.round(b.width) && Math.round(a.height) === Math.round(b.height)
+  );
 }
 
 function isStartingTransition(popup: HTMLElement) {

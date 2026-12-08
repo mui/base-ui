@@ -36,9 +36,9 @@ export interface NavigationMenuRootContext<Value = any> {
    */
   positionerRef: React.RefCallback<HTMLElement>;
   /**
-   * Connects the active content, which the popup is sized to.
+   * Connects each mounted content element, which the popup is sized to.
    */
-  activeContentRef: React.RefCallback<HTMLElement>;
+  contentRef: React.RefCallback<HTMLElement>;
   nested: boolean;
   rootRef: React.RefObject<HTMLDivElement | null>;
   beforeInsideRef: React.RefObject<HTMLSpanElement | null>;

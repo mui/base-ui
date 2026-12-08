@@ -18,6 +18,7 @@ function TestSizedNavigationMenu(
     keepMountedContent?: boolean;
     narrowExtra?: boolean;
     inlinePopupRef?: boolean;
+    inlineContentRef?: boolean;
   },
 ) {
   const {
@@ -25,6 +26,7 @@ function TestSizedNavigationMenu(
     keepMountedContent = false,
     narrowExtra = false,
     inlinePopupRef = false,
+    inlineContentRef = false,
     ...rootProps
   } = props;
 
@@ -35,7 +37,11 @@ function TestSizedNavigationMenu(
       <NavigationMenu.List style={{ display: 'flex' }}>
         <NavigationMenu.Item value="wide">
           <NavigationMenu.Trigger>Wide</NavigationMenu.Trigger>
-          <NavigationMenu.Content keepMounted={keepMountedContent}>
+          <NavigationMenu.Content
+            keepMounted={keepMountedContent}
+            // A new callback ref on every render detaches and re-attaches the same content.
+            ref={inlineContentRef ? (node) => void node : undefined}
+          >
             <div style={{ width: 700, height: 400 }}>Wide panel</div>
           </NavigationMenu.Content>
         </NavigationMenu.Item>
@@ -190,6 +196,87 @@ describe('<NavigationMenu.Popup />', () => {
       const popupWidthWrites = getPopupWidthWrites();
       expect(popupWidthWrites[0]).toBe('700px');
       expect(popupWidthWrites.indexOf('300px')).toBeLessThan(popupWidthWrites.indexOf('auto'));
+    });
+
+    it('sizes the positioner to the new panel once when switching items', async () => {
+      const { setProps } = await render(<TestSizedNavigationMenu value="wide" />);
+
+      const popup = await screen.findByTestId('popup');
+      const positioner = screen.getByTestId('positioner');
+      await waitForAutoPopupSize(popup);
+
+      const getPositionerWidthWrites = spyOnPopupWidthWrites(positioner, '--positioner-width');
+
+      await setProps({ value: 'narrow' });
+      await waitForAutoPopupSize(popup);
+
+      expect(getPositionerWidthWrites()).toEqual(['300px']);
+    });
+
+    it('transitions back when switching to content that is still leaving', async () => {
+      globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
+
+      const { setProps } = await render(<TestSizedNavigationMenu value="wide" />);
+
+      const popup = await screen.findByTestId('popup');
+      await waitForAutoPopupSize(popup);
+
+      // Keeps the wide content mounted in its exit transition.
+      const wideContent = screen.getByText('Wide panel').parentElement!;
+      const exitAnimation = wideContent.animate([{ opacity: 1 }, { opacity: 0 }], {
+        duration: 5000,
+      });
+
+      await setProps({ value: 'narrow' });
+      await waitFor(() => {
+        expect(popup.offsetWidth).toBe(300);
+      });
+      expect(wideContent).toHaveAttribute('data-ending-style');
+
+      const getPopupWidthWrites = spyOnPopupWidthWrites(popup);
+
+      await setProps({ value: 'wide' });
+
+      await waitFor(() => {
+        expect(getPopupWidthWrites()).toContain('700px');
+      });
+      expect(getPopupWidthWrites()[0]).toBe('300px');
+
+      await act(async () => {
+        exitAnimation.finish();
+      });
+    });
+
+    it('does not resize the popup when content with an inline ref re-renders', async () => {
+      const { setProps } = await render(<TestSizedNavigationMenu value="wide" inlineContentRef />);
+
+      const popup = await screen.findByTestId('popup');
+      await waitForAutoPopupSize(popup);
+
+      const getPopupWidthWrites = spyOnPopupWidthWrites(popup);
+
+      await setProps({ delay: 100 });
+      await waitForAnimationFrames();
+
+      expect(getPopupWidthWrites()).toEqual([]);
+    });
+
+    it('keeps the popup sized to its content when a controlled app rejects a close', async () => {
+      const actionsRef: React.RefObject<NavigationMenu.Root.Actions | null> = React.createRef();
+      await render(<TestSizedNavigationMenu value="wide" actionsRef={actionsRef} />);
+
+      const popup = await screen.findByTestId('popup');
+      await waitForAutoPopupSize(popup);
+
+      const getPopupWidthWrites = spyOnPopupWidthWrites(popup);
+
+      await act(async () => {
+        actionsRef.current?.close();
+      });
+      await waitForAnimationFrames();
+
+      expect(screen.getByText('Wide panel')).toBeVisible();
+      expect(getPopupWidthWrites()).toEqual([]);
     });
 
     it('transitions from the grown panel size when the content grew without a DOM change', async () => {

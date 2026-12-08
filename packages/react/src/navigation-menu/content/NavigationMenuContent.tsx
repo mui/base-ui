@@ -49,7 +49,7 @@ export const NavigationMenuContent = React.forwardRef(function NavigationMenuCon
     viewportElement,
     value,
     activationDirection,
-    activeContentRef,
+    contentRef,
     viewportTargetElement,
   } = useNavigationMenuRootContext();
   const { value: itemValue } = useNavigationMenuItemContext();
@@ -143,7 +143,7 @@ export const NavigationMenuContent = React.forwardRef(function NavigationMenuCon
         className={className}
         style={style}
         state={state}
-        refs={[forwardedRef, ref, open ? activeContentRef : null]}
+        refs={[forwardedRef, ref, contentRef]}
         props={[defaultProps, hidden ? { hidden: true } : EMPTY_OBJECT, elementProps]}
         stateAttributesMapping={stateAttributesMapping}
       />

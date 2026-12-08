@@ -2,6 +2,7 @@
 import * as React from 'react';
 import { isHTMLElement } from '@floating-ui/utils/dom';
 import { useControlled } from '@base-ui/utils/useControlled';
+import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { ownerDocument } from '@base-ui/utils/owner';
 import { activeElement, contains } from '@base-ui/utils/shadowDom';
@@ -94,7 +95,22 @@ export const NavigationMenuRoot = React.forwardRef(function NavigationMenuRoot<V
   const afterOutsideRef = React.useRef<HTMLSpanElement | null>(null);
 
   // Owns the size variables of the popup and the positioner.
-  const { popupRef, positionerRef, activeContentRef } = useNavigationMenuPopupSize();
+  const {
+    popupRef,
+    positionerRef,
+    contentRef,
+    onClose: onPopupClose,
+  } = useNavigationMenuPopupSize();
+
+  // The app closes a controlled menu by setting `value` to `null`, which has no event here, so the
+  // popup size learns about it from this effect. `setValue` reports the closes of an uncontrolled
+  // menu, so each close reaches the popup size from exactly one of the two.
+  const handleControlledClose = useStableCallback(onPopupClose);
+  useIsoLayoutEffect(() => {
+    if (valueParam === null) {
+      handleControlledClose();
+    }
+  }, [valueParam, handleControlledClose]);
 
   const [preventUnmountOnClose, setPreventUnmountOnClose] = React.useState(false);
   const {
@@ -174,6 +190,10 @@ export const NavigationMenuRoot = React.forwardRef(function NavigationMenuRoot<V
         // `onValueChange`, so it can't opt out again and must not discard the recorded opt-out.
         if (value != null) {
           setPreventUnmountOnClose(unmountPrevented);
+
+          if (valueParam === undefined) {
+            onPopupClose();
+          }
         }
         setActivationDirection(null);
         setFloatingRootStore(undefined);
@@ -219,7 +239,7 @@ export const NavigationMenuRoot = React.forwardRef(function NavigationMenuRoot<V
       setFloatingRootStore,
       popupRef,
       positionerRef,
-      activeContentRef,
+      contentRef,
       nested,
       rootRef,
       beforeInsideRef,
@@ -247,7 +267,7 @@ export const NavigationMenuRoot = React.forwardRef(function NavigationMenuRoot<V
       floatingRootStore,
       popupRef,
       positionerRef,
-      activeContentRef,
+      contentRef,
       nested,
       delay,
       closeDelay,
