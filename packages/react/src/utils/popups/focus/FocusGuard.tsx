@@ -23,15 +23,19 @@ export const FocusGuard = React.forwardRef(function FocusGuard(
     }
   }, []);
 
+  // A guard that is not a tab stop only stays mounted so other guards can forward focus to it.
+  // Keep it out of the VoiceOver cursor's reach, or landing on it would run its handler.
+  const announcedRole = props.tabIndex === -1 ? undefined : role;
+
   return (
     <span
       tabIndex={0}
       {...props}
       ref={ref}
       style={visuallyHidden}
-      aria-hidden={role ? undefined : true}
+      aria-hidden={announcedRole ? undefined : true}
       // Role is only for VoiceOver
-      role={role}
+      role={announcedRole}
       data-base-ui-focus-guard=""
     />
   );
