@@ -351,11 +351,11 @@ export function useNavigationMenuPopupSize(
     transitionToContent();
   });
 
-  const handleValueChange = useStableCallback(() => {
+  const handleValueChange = useStableCallback((nextValue: unknown) => {
     const previousValue = sizedValueRef.current;
-    sizedValueRef.current = value;
+    sizedValueRef.current = nextValue;
 
-    if (value == null) {
+    if (nextValue == null) {
       if (previousValue != null) {
         freezeSize();
       }
@@ -369,7 +369,7 @@ export function useNavigationMenuPopupSize(
   // the app changed the value. It depends on `value` alone, so a transition status change never
   // re-runs it; the handler reads the latest status.
   useIsoLayoutEffect(() => {
-    handleValueChange();
+    handleValueChange(value);
   }, [value, handleValueChange]);
 
   return { popupRef, positionerRef, contentRef };
