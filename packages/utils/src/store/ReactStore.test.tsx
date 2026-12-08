@@ -16,6 +16,39 @@ function useStableStore<State extends object>(initial: State) {
 describe('ReactStore', () => {
   const { render } = createRenderer();
 
+  it('reads a raw state field named constructor alongside named selectors', () => {
+    const state = { value: 1, constructor: 'saved' };
+    const store = new ReactStore(state, {}, { double: (s: typeof state) => s.value * 2 });
+    expect(store.select('constructor')).toBe('saved');
+    expect(store.select('double')).toBe(2);
+  });
+
+  it('subscribes to a raw field and switches fields on rerender', async () => {
+    const store = new ReactStore({ first: 'one', second: 'two' });
+    function Value({ field }: { field: 'first' | 'second' }) {
+      return <span data-testid="value">{store.useState(field)}</span>;
+    }
+    const { rerender } = await render(<Value field="first" />);
+    expect(screen.getByTestId('value')).toHaveTextContent('one');
+    await rerender(<Value field="second" />);
+    expect(screen.getByTestId('value')).toHaveTextContent('two');
+    await act(async () => store.set('second', 'updated'));
+    expect(screen.getByTestId('value')).toHaveTextContent('updated');
+  });
+
+  it('observes raw fields alongside same-named computed selectors', () => {
+    const state = { count: 1, label: 'initial' };
+    const store = new ReactStore(state, {}, { count: (value: typeof state) => value.count + 1 });
+    expect(store.select('count')).toBe(2);
+    const listener = vi.fn();
+    const unsubscribe = store.observe('label', listener);
+    store.set('label', 'updated');
+    expect(listener).toHaveBeenLastCalledWith('updated', 'initial', store);
+    unsubscribe();
+    store.set('label', 'final');
+    expect(listener).toHaveBeenCalledTimes(2);
+  });
+
   it('create() constructs a fully wired ReactStore instance', () => {
     const store = ReactStore.create({ value: 1, label: 'a' });
 

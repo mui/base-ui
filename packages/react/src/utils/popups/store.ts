@@ -225,17 +225,10 @@ function triggerOwnsOpenPopupOrIsOnlyTrigger(state: S, triggerId: string | undef
 
 export const popupStoreSelectors = {
   open: openSelector,
-  mounted: (state: S) => state.mounted,
   // `open` is written synchronously on an open change; `mounted`/`transitionStatus` sync in a
   // layout effect. Match useTransitionStatus so a retained popup does not miss its starting phase.
   transitionStatus: (state: S) =>
     openSelector(state) && !state.mounted ? 'starting' : state.transitionStatus,
-  triggerCount: (state: S) => state.triggerCount,
-  popupTree: (state: S) => state.popupTree,
-  popupNodeId: (state: S) => state.popupNodeId,
-  popupParentNodeId: (state: S) => state.popupParentNodeId,
-  preventUnmountingOnClose: (state: S) => state.preventUnmountingOnClose,
-  payload: (state: S) => state.payload,
 
   activeTriggerId: activeTriggerIdSelector,
   activeTriggerElement: activeTriggerElementSelector,
@@ -261,18 +254,13 @@ export const popupStoreSelectors = {
    */
   triggerPopupId: (state: S, triggerId: string | undefined) =>
     triggerOwnsOpenPopupOrIsOnlyTrigger(state, triggerId) ? popupIdSelector(state) : undefined,
-  popupProps: (state: S) => state.popupProps,
 
-  popupElement: (state: S) => state.popupElement,
   // A `keepMounted` positioner is reported while the popup is closed, but not while an opening
   // popup is still hidden: the interaction hooks would otherwise try to focus or measure it before
   // it shows.
   positionerElement: (state: S) =>
     openSelector(state) && !state.mounted ? null : state.positionerElement,
 
-  // Reads of the interaction hooks' store (`PopupInteractionStore`).
-  defaultPopupId: (state: S) => state.defaultPopupId,
-  anchorElement: (state: S) => state.anchorElement,
   anchor: (state: S) => state.anchorOverride ?? activeTriggerElementSelector(state),
 };
 

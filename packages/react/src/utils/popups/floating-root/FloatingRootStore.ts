@@ -64,15 +64,7 @@ export interface FloatingRootStoreContext extends PopupInteractionContext {
 }
 
 const selectors = {
-  open: (state: FloatingRootState) => state.open,
-  transitionStatus: (state: FloatingRootState) => state.transitionStatus,
-  anchorElement: (state: FloatingRootState) => state.anchorElement,
   anchor: (state: FloatingRootState) => state.anchorOverride ?? state.anchorElement,
-  positionerElement: (state: FloatingRootState) => state.positionerElement,
-  defaultPopupId: (state: FloatingRootState) => state.defaultPopupId,
-  popupTree: (state: FloatingRootState) => state.popupTree,
-  popupNodeId: (state: FloatingRootState) => state.popupNodeId,
-  popupParentNodeId: (state: FloatingRootState) => state.popupParentNodeId,
 };
 
 interface FloatingRootStoreOptions {

@@ -12,7 +12,7 @@ type SelectorFunction<State> = (state: State, ...args: any[]) => any;
 export class NullStore<
   State extends object,
   Context = Record<string, never>,
-  Selectors extends Record<string, SelectorFunction<State>> = Record<string, never>,
+  Selectors extends Record<string, SelectorFunction<State>> = Record<never, never>,
 > extends ReactStore<State, Context, Selectors> {
   constructor(state: State, context: Context, selectors?: Selectors) {
     super(Object.freeze(state), Object.freeze(context), selectors);
