@@ -698,6 +698,7 @@ describe('closing a filtered submenu from the keyboard', () => {
   }
 
   it.each([
+    { parentFilterable: false, submenuFilterable: false },
     { parentFilterable: false, submenuFilterable: true },
     { parentFilterable: true, submenuFilterable: false },
     { parentFilterable: true, submenuFilterable: true },
@@ -975,6 +976,55 @@ describe('Ctrl+N and Ctrl+P on Apple platforms', () => {
       expect(screen.getByRole('menuitem', { name: 'Last' })).not.toHaveAttribute(
         'data-highlighted',
       );
+    },
+  );
+
+  it.each([false, true])(
+    'moves the parent highlight past a closed filterable submenu trigger with Ctrl+N (filterable parent: %s)',
+    async (parentFilterable) => {
+      const menu = (
+        <Menu.Root>
+          <Menu.Trigger>Actions</Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup>
+                {parentFilterable && <Menu.Input aria-label="Filter actions" />}
+                <Menu.List>
+                  <Menu.Item>First</Menu.Item>
+                  <Submenu filterable />
+                  <Menu.Item>Last</Menu.Item>
+                </Menu.List>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      );
+      const { user } = await render(
+        parentFilterable ? <Menu.FilterProvider>{menu}</Menu.FilterProvider> : menu,
+      );
+
+      await act(async () => screen.getByRole('button', { name: 'Actions' }).focus());
+      await user.keyboard('[Enter]');
+      const initialFocus = parentFilterable
+        ? await screen.findByRole('searchbox', { name: 'Filter actions' })
+        : await screen.findByRole('menuitem', { name: 'First' });
+      await waitFor(() => expect(initialFocus).toHaveFocus());
+      await user.keyboard('[ArrowDown]');
+      const trigger = screen.getByRole('menuitem', { name: 'More' });
+      await waitFor(() => {
+        expect(trigger).toHaveAttribute('data-highlighted');
+      });
+      expect(screen.queryByTestId('submenu')).toBe(null);
+
+      await user.keyboard('{Control>}n{/Control}');
+
+      await waitFor(() => {
+        expect(screen.getByRole('menuitem', { name: 'Last' })).toHaveAttribute('data-highlighted');
+      });
+      expect(screen.getByRole('menuitem', { name: 'First' })).not.toHaveAttribute(
+        'data-highlighted',
+      );
+      expect(screen.queryByTestId('submenu')).toBe(null);
     },
   );
 });

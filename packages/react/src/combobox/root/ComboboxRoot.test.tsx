@@ -324,6 +324,9 @@ describe('<Combobox.Root />', () => {
     modal: false,
     triggerClickCloses: false,
     listEnd: 'escape',
+    setApplePlatform: (apple) => {
+      platformOverride.apple = apple;
+    },
   });
 
   describe('IME composition', () => {
@@ -4338,43 +4341,6 @@ describe('<Combobox.Root />', () => {
       );
     }
 
-    it('opens and navigates from the input on Apple platforms', async () => {
-      platformOverride.apple = true;
-      const onItemHighlighted = vi.fn();
-      const { user } = await render(<TestCombobox onItemHighlighted={onItemHighlighted} />);
-
-      const input = screen.getByTestId('input');
-      await act(async () => input.focus());
-
-      await user.keyboard('{Control>}n{/Control}');
-      await waitFor(() => {
-        expect(input).toHaveAttribute(
-          'aria-activedescendant',
-          screen.getByRole('option', { name: 'apple' }).id,
-        );
-      });
-
-      await user.keyboard('{Control>}n{/Control}');
-      await waitFor(() => {
-        expect(input).toHaveAttribute(
-          'aria-activedescendant',
-          screen.getByRole('option', { name: 'banana' }).id,
-        );
-      });
-
-      await user.keyboard('{Control>}p{/Control}');
-      await waitFor(() => {
-        expect(input).toHaveAttribute(
-          'aria-activedescendant',
-          screen.getByRole('option', { name: 'apple' }).id,
-        );
-      });
-
-      const [value, eventDetails] = onItemHighlighted.mock.lastCall ?? [];
-      expect(value).toBe('apple');
-      expect(eventDetails.reason).toBe('keyboard');
-    });
-
     it('reports a keyboard highlight after the pointer moved over the list', async () => {
       platformOverride.apple = true;
       const onItemHighlighted = vi.fn();
@@ -4394,16 +4360,19 @@ describe('<Combobox.Root />', () => {
       expect(onItemHighlighted.mock.lastCall?.[1].reason).toBe('keyboard');
     });
 
-    it('opens from the trigger on Apple platforms', async () => {
+    it('opens from the trigger and moves focus to the input on Apple platforms', async () => {
       platformOverride.apple = true;
       const { user } = await render(<TestCombobox />);
-
+      const input = screen.getByTestId('input');
       await act(async () => screen.getByTestId('trigger').focus());
+      expect(input).toHaveAttribute('aria-expanded', 'false');
+
       await user.keyboard('{Control>}n{/Control}');
 
       await waitFor(() => {
-        expect(screen.getByRole('listbox')).not.toBe(null);
+        expect(input).toHaveAttribute('aria-expanded', 'true');
       });
+      expect(input).toHaveFocus();
     });
 
     it('moves between rows in grid mode on Apple platforms', async () => {
@@ -4441,18 +4410,6 @@ describe('<Combobox.Root />', () => {
 
       await user.keyboard('{Control>}p{/Control}');
       await waitFor(() => expect(onItemHighlighted.mock.lastCall?.[0]).toBe('1'));
-    });
-
-    it('is ignored on other platforms', async () => {
-      platformOverride.apple = false;
-      const { user } = await render(<TestCombobox />);
-
-      await act(async () => screen.getByTestId('input').focus());
-      await user.keyboard('{Control>}n{/Control}');
-      await act(async () => screen.getByTestId('trigger').focus());
-      await user.keyboard('{Control>}p{/Control}');
-
-      expect(screen.queryByRole('listbox')).toBe(null);
     });
   });
 

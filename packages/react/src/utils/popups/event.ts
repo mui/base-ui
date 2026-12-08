@@ -72,16 +72,19 @@ export function getNavigationKey(event: KeyboardEvent | React.KeyboardEvent): st
     return event.key;
   }
 
-  // Use the layout's character so Dvorak and similar layouts match the labelled key.
-  // Layouts without Latin letters fall back to the physical key.
-  const isLatinLetter = /^[a-z]$/i.test(event.key);
-  const letter = isLatinLetter ? event.key.toLowerCase() : event.code;
+  const { key, code } = event;
+  // Use the layout's character so Dvorak and similar layouts match the labelled key. Layouts
+  // without Latin letters fall back to the physical key; punctuation and special keys never do.
+  let letter = key.toLowerCase();
+  if (!/^[a-z]$/.test(letter)) {
+    letter = /^\p{L}$/u.test(key) && code.startsWith('Key') ? code.slice(3).toLowerCase() : '';
+  }
 
-  if (letter === 'n' || letter === 'KeyN') {
+  if (letter === 'n') {
     return 'ArrowDown';
   }
-  if (letter === 'p' || letter === 'KeyP') {
+  if (letter === 'p') {
     return 'ArrowUp';
   }
-  return event.key;
+  return key;
 }

@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { expect, vi, describe, beforeEach, afterEach, it, onTestFinished } from 'vitest';
+import { expect, vi, describe, beforeEach, it, onTestFinished } from 'vitest';
 import { act, fireEvent, ignoreActWarnings, screen, waitFor } from '@mui/internal-test-utils';
 import { Select } from '@base-ui/react/select';
 import { Field } from '@base-ui/react/field';
@@ -84,6 +84,9 @@ describe('<Select.FilterProvider><Select.Root/></Select.FilterProvider>', () => 
   filterablePopupConformanceTests({
     render,
     itemRole: 'option',
+    setApplePlatform: (apple) => {
+      platformOverride.apple = apple;
+    },
     createComponent: (props) => (
       <Select.FilterProvider {...props.providerProps}>
         <Select.Root {...props.rootProps}>
@@ -777,98 +780,6 @@ describe('<Select.FilterProvider><Select.Root/></Select.FilterProvider>', () => 
   });
 
   describe('keyboard', () => {
-    describe('Ctrl+N and Ctrl+P', () => {
-      afterEach(() => {
-        platformOverride.apple = undefined;
-      });
-
-      async function openWithKeyboard(user: Awaited<ReturnType<typeof render>>['user']) {
-        await act(async () => screen.getByTestId('trigger').focus());
-        await user.keyboard('[Enter]');
-        const input = await screen.findByRole('searchbox', { name: 'Filter countries' });
-        await waitFor(() => {
-          expect(input).toHaveFocus();
-        });
-        expect(input).toHaveAttribute(
-          'aria-activedescendant',
-          screen.getByRole('option', { name: 'Australia' }).id,
-        );
-        return input;
-      }
-
-      it('moves the highlight one option at a time from the input on Apple platforms', async () => {
-        platformOverride.apple = true;
-        const { user } = await render(<Test />);
-        const input = await openWithKeyboard(user);
-
-        await user.keyboard('{Control>}n{/Control}');
-        expect(input).toHaveAttribute(
-          'aria-activedescendant',
-          screen.getByRole('option', { name: 'France' }).id,
-        );
-
-        await user.keyboard('{Control>}p{/Control}');
-        expect(input).toHaveAttribute(
-          'aria-activedescendant',
-          screen.getByRole('option', { name: 'Australia' }).id,
-        );
-        expect(input).toHaveValue('');
-      });
-
-      it('relays from the trigger to the input on Apple platforms', async () => {
-        platformOverride.apple = true;
-        const { user } = await render(<Test />);
-        const input = await openWithKeyboard(user);
-        const trigger = screen.getByTestId('trigger');
-
-        await act(async () => trigger.focus());
-        expect(trigger).toHaveFocus();
-        await user.keyboard('{Control>}n{/Control}');
-
-        await waitFor(() => {
-          expect(input).toHaveFocus();
-        });
-        expect(input).toHaveAttribute(
-          'aria-activedescendant',
-          screen.getByRole('option', { name: 'France' }).id,
-        );
-      });
-
-      it('hands focus back to the input and moves the highlight from a focused list on Apple platforms', async () => {
-        platformOverride.apple = true;
-        const { user } = await render(<Test root={{ defaultOpen: true }} />);
-        const input = screen.getByRole('searchbox', { name: 'Filter countries' });
-        await waitFor(() => {
-          expect(input).toHaveFocus();
-        });
-        const list = screen.getByRole('listbox');
-        await act(async () => list.focus());
-        expect(list).toHaveFocus();
-        expect(input).not.toHaveAttribute('aria-activedescendant');
-
-        await user.keyboard('{Control>}n{/Control}');
-
-        expect(input).toHaveFocus();
-        expect(input).toHaveAttribute(
-          'aria-activedescendant',
-          screen.getByRole('option', { name: 'Australia' }).id,
-        );
-      });
-
-      it('is ignored on other platforms', async () => {
-        platformOverride.apple = false;
-        const { user } = await render(<Test />);
-        const input = await openWithKeyboard(user);
-
-        await user.keyboard('{Control>}n{/Control}');
-
-        expect(input).toHaveAttribute(
-          'aria-activedescendant',
-          screen.getByRole('option', { name: 'Australia' }).id,
-        );
-      });
-    });
-
     it.each([
       { key: 'ArrowDown', position: 'first', name: 'Australia' },
       { key: 'ArrowUp', position: 'last', name: 'Japan' },
@@ -1549,6 +1460,29 @@ describe('<Select.FilterProvider><Select.Root/></Select.FilterProvider>', () => 
       expect(list).toHaveAttribute(
         'aria-activedescendant',
         screen.getByRole('option', { name: 'France' }).id,
+      );
+    });
+
+    it('moves the highlight in place with Ctrl+N and Ctrl+P on Apple platforms', async () => {
+      platformOverride.apple = true;
+      onTestFinished(() => {
+        platformOverride.apple = undefined;
+      });
+      const { user, list } = await focusList();
+      expect(list).not.toHaveAttribute('aria-activedescendant');
+
+      await user.keyboard('{Control>}n{/Control}');
+      expect(list).toHaveFocus();
+      expect(list).toHaveAttribute(
+        'aria-activedescendant',
+        screen.getByRole('option', { name: 'Australia' }).id,
+      );
+
+      await user.keyboard('{Control>}n{/Control}{Control>}p{/Control}');
+      expect(list).toHaveFocus();
+      expect(list).toHaveAttribute(
+        'aria-activedescendant',
+        screen.getByRole('option', { name: 'Australia' }).id,
       );
     });
 

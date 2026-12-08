@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { expect, vi, describe, it } from 'vitest';
+import { afterEach, expect, vi, describe, it } from 'vitest';
 import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils';
 import { Dialog } from '@base-ui/react/dialog';
 import type { createRenderer } from '#test-utils';
@@ -32,6 +32,7 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
     modal = true,
     triggerClickCloses = true,
     listEnd,
+    setApplePlatform,
   } = config;
 
   function buildList(options: RenderListOptions): RenderedElement {
@@ -835,6 +836,60 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
       });
     });
 
+    describe.skipIf(setApplePlatform == null)('Ctrl+N and Ctrl+P', () => {
+      afterEach(() => {
+        setApplePlatform?.(undefined);
+      });
+
+      it.each([
+        { key: 'n', edge: 'first', index: 0 },
+        { key: 'p', edge: 'last', index: ITEMS.length - 1 },
+      ])('opens on the $edge item with Ctrl+$key on Apple platforms', async ({ key, index }) => {
+        setApplePlatform?.(true);
+        const { user } = await renderList();
+        await focusTrigger();
+        expect(getTrigger()).toHaveAttribute('aria-expanded', 'false');
+
+        await user.keyboard(`{Control>}${key}{/Control}`);
+        await waitForOpen();
+
+        await waitFor(() => {
+          expect(getHighlightedIndex()).toBe(index);
+        });
+        await expectFocusOnItem(index);
+      });
+
+      it('moves the highlight one item at a time with Ctrl+N and Ctrl+P on Apple platforms', async () => {
+        setApplePlatform?.(true);
+        const { user } = await renderList();
+        const start = await openWithKeyboard(user);
+
+        await user.keyboard('{Control>}n{/Control}');
+        await waitFor(() => {
+          expect(getHighlightedIndex()).toBe(start + 1);
+        });
+        await expectFocusOnItem(start + 1);
+
+        await user.keyboard('{Control>}p{/Control}');
+        await waitFor(() => {
+          expect(getHighlightedIndex()).toBe(start);
+        });
+        await expectFocusOnItem(start);
+      });
+
+      it('ignores Ctrl+N and Ctrl+P on other platforms', async () => {
+        setApplePlatform?.(false);
+        const { user } = await renderList();
+        await focusTrigger();
+
+        await user.keyboard('{Control>}n{/Control}');
+        await user.keyboard('{Control>}p{/Control}');
+        await settle();
+
+        expect(getTrigger()).toHaveAttribute('aria-expanded', 'false');
+      });
+    });
+
     describe('list boundaries', () => {
       const pastEndVerb = { wrap: 'wraps', stop: 'stops', escape: 'leaves the list' }[listEnd];
 
@@ -1154,4 +1209,9 @@ export interface PopupListTestConfig {
    * or `escape` the list, clearing the highlight.
    */
   listEnd: 'wrap' | 'stop' | 'escape';
+  /**
+   * Overrides the `platform.os.apple` flag, or restores it with `undefined`. The test file
+   * mocks `@base-ui/utils/platform` so the flag can change. Ctrl+N and Ctrl+P are tested when set.
+   */
+  setApplePlatform?: ((apple: boolean | undefined) => void) | undefined;
 }

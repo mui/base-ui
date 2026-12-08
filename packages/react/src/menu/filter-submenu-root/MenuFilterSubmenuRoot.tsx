@@ -202,7 +202,7 @@ function MenuFilterSubmenuNavigation(props: MenuFilterSubmenuNavigationProps) {
     }
   }
 
-  function close(event: React.KeyboardEvent) {
+  function close(event: React.KeyboardEvent, key: string) {
     if (!store.select('open')) {
       return;
     }
@@ -232,7 +232,7 @@ function MenuFilterSubmenuNavigation(props: MenuFilterSubmenuNavigationProps) {
     if (
       !store.select('open') &&
       isHTMLElement(trigger) &&
-      isMainOrientationKey(getNavigationKey(event), parentOrientation)
+      isMainOrientationKey(key, parentOrientation)
     ) {
       moveInParent(trigger, event);
     }
@@ -252,7 +252,7 @@ function MenuFilterSubmenuNavigation(props: MenuFilterSubmenuNavigationProps) {
     const isCloseKey = isCrossOrientationCloseKey(key, orientation, isRtl, false);
 
     if (open && isCloseKey) {
-      close(event);
+      close(event, key);
       return;
     }
 
@@ -283,14 +283,9 @@ function MenuFilterSubmenuNavigation(props: MenuFilterSubmenuNavigationProps) {
     if (event.which === 229) {
       return;
     }
-    const isCloseKey = isCrossOrientationCloseKey(
-      getNavigationKey(event),
-      orientation,
-      direction === 'rtl',
-      false,
-    );
-    if (isCloseKey) {
-      close(event);
+    const key = getNavigationKey(event);
+    if (isCrossOrientationCloseKey(key, orientation, direction === 'rtl', false)) {
+      close(event, key);
     }
   });
 

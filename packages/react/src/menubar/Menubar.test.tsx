@@ -16,6 +16,23 @@ import { Menu } from '@base-ui/react/menu';
 import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
 import { useMenubarContext } from './MenubarContext';
 
+const platformOverride = vi.hoisted(() => ({ apple: undefined as boolean | undefined }));
+
+vi.mock('@base-ui/utils/platform', async () => {
+  const actual =
+    await vi.importActual<typeof import('@base-ui/utils/platform')>('@base-ui/utils/platform');
+
+  return {
+    ...actual,
+    platform: {
+      ...actual.platform,
+      os: Object.defineProperty({ ...actual.platform.os }, 'apple', {
+        get: () => platformOverride.apple ?? actual.platform.os.apple,
+      }),
+    },
+  };
+});
+
 describe('<Menubar />', () => {
   beforeEach(async () => {
     await resetBrowserPointer();
@@ -1710,4 +1727,60 @@ describe('filterable menubar menus', () => {
       );
     },
   );
+});
+
+describe('Ctrl+N in a menubar', () => {
+  const { render } = createRenderer();
+
+  beforeEach(() => {
+    globalThis.BASE_UI_ANIMATIONS_DISABLED = true;
+  });
+
+  afterEach(() => {
+    platformOverride.apple = undefined;
+  });
+
+  async function renderAndFocusTrigger() {
+    const view = await render(
+      <Menubar>
+        <Menu.Root>
+          <Menu.Trigger>File</Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup>
+                <Menu.Item>New</Menu.Item>
+                <Menu.Item>Open</Menu.Item>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      </Menubar>,
+    );
+    await act(async () => screen.getByRole('menuitem', { name: 'File' }).focus());
+    expect(screen.queryByRole('menu')).toBe(null);
+    return view;
+  }
+
+  it('opens a menu on its first item on Apple platforms', async () => {
+    platformOverride.apple = true;
+    const { user } = await renderAndFocusTrigger();
+
+    await user.keyboard('{Control>}n{/Control}');
+
+    await waitFor(() => {
+      expect(screen.getByRole('menuitem', { name: 'New' })).toHaveFocus();
+    });
+  });
+
+  it('does not open a menu on other platforms', async () => {
+    platformOverride.apple = false;
+    const { user } = await renderAndFocusTrigger();
+
+    await user.keyboard('{Control>}n{/Control}');
+    await act(async () => {
+      await wait(50);
+    });
+
+    expect(screen.queryByRole('menu')).toBe(null);
+  });
 });

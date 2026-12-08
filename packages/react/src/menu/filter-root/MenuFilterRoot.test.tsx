@@ -95,6 +95,9 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
   filterablePopupConformanceTests({
     render,
     itemRole: 'menuitem',
+    setApplePlatform: (apple) => {
+      platformOverride.apple = apple;
+    },
     createComponent: (props) => (
       <Menu.FilterProvider {...props.providerProps}>
         <Menu.Root {...props.rootProps}>
@@ -3488,32 +3491,6 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
         platformOverride.apple = undefined;
       });
 
-      it('moves the highlight from the input on Apple platforms', async () => {
-        platformOverride.apple = true;
-        const { user } = await render(<KeyboardNavigationMenu />);
-        const input = await openWithKeyboard(user);
-        await waitFor(() => {
-          expect(screen.getByRole('menuitem', { name: 'Rename' })).toHaveAttribute(
-            'data-highlighted',
-          );
-        });
-
-        await user.keyboard('{Control>}n{/Control}');
-        await waitFor(() => {
-          expect(screen.getByRole('menuitem', { name: 'Duplicate' })).toHaveAttribute(
-            'data-highlighted',
-          );
-        });
-
-        await user.keyboard('{Control>}p{/Control}');
-        await waitFor(() => {
-          expect(screen.getByRole('menuitem', { name: 'Rename' })).toHaveAttribute(
-            'data-highlighted',
-          );
-        });
-        expect(input).toHaveFocus();
-      });
-
       it('moves the highlight while the input has a query on Apple platforms', async () => {
         platformOverride.apple = true;
         const { user } = await render(<KeyboardNavigationMenu />);
@@ -3541,46 +3518,43 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
         expect(input).toHaveValue('e');
       });
 
-      it('relays from the trigger to the input on Apple platforms', async () => {
+      it('enters a horizontal list at its first item from a query on Apple platforms', async () => {
         platformOverride.apple = true;
-        const { user } = await render(<KeyboardNavigationMenu />);
-        const trigger = screen.getByRole('button', { name: 'Actions' });
-        await user.click(trigger);
-        const input = await screen.findByRole('searchbox', { name: 'Filter actions' });
-        await waitFor(() => {
-          expect(input).toHaveFocus();
-        });
-
-        await act(async () => {
-          trigger.focus();
-        });
-        await user.keyboard('{Control>}n{/Control}');
-
-        await waitFor(() => {
-          expect(input).toHaveFocus();
-        });
-        await waitFor(() => {
-          expect(screen.getByRole('menuitem', { name: 'Rename' })).toHaveAttribute(
-            'data-highlighted',
-          );
-        });
-      });
-
-      it('is ignored on other platforms', async () => {
-        platformOverride.apple = false;
-        const { user } = await render(<KeyboardNavigationMenu />);
-        await openWithKeyboard(user);
-        await waitFor(() => {
-          expect(screen.getByRole('menuitem', { name: 'Rename' })).toHaveAttribute(
-            'data-highlighted',
-          );
-        });
-
-        await user.keyboard('{Control>}n{/Control}');
-
-        expect(screen.getByRole('menuitem', { name: 'Rename' })).toHaveAttribute(
-          'data-highlighted',
+        const { user } = await render(
+          <Menu.FilterProvider>
+            <Menu.Root orientation="horizontal">
+              <Menu.Trigger>Actions</Menu.Trigger>
+              <Menu.Portal>
+                <Menu.Positioner>
+                  <Menu.Popup>
+                    <Menu.Input aria-label="Filter actions" />
+                    <Menu.List>
+                      <Menu.Item>Rename</Menu.Item>
+                      <Menu.Item>Duplicate</Menu.Item>
+                      <Menu.Item>Delete</Menu.Item>
+                    </Menu.List>
+                  </Menu.Popup>
+                </Menu.Positioner>
+              </Menu.Portal>
+            </Menu.Root>
+          </Menu.FilterProvider>,
         );
+        const input = await openWithKeyboard(user);
+
+        await user.keyboard('e');
+        await waitFor(() => {
+          expect(input).not.toHaveAttribute('aria-activedescendant');
+        });
+
+        await user.keyboard('{Control>}n{/Control}');
+
+        await waitFor(() => {
+          expect(input).toHaveAttribute(
+            'aria-activedescendant',
+            screen.getByRole('menuitem', { name: 'Rename' }).id,
+          );
+        });
+        expect(input).toHaveValue('e');
       });
     });
 

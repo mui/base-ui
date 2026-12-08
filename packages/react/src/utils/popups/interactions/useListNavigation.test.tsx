@@ -510,43 +510,6 @@ describe('useListNavigation', () => {
           expect(screen.getByTestId('item-2')).toHaveFocus();
         });
       });
-
-      it('matches the physical key on layouts without Latin letters', async () => {
-        render(<App />);
-
-        fireEvent.keyDown(screen.getByRole('button'), { key: 'т', code: 'KeyN', ctrlKey: true });
-        expect(screen.getByRole('menu')).toBeInTheDocument();
-        await waitFor(() => {
-          expect(screen.getByTestId('item-0')).toHaveFocus();
-        });
-      });
-
-      it('matches the character on Latin layouts that move the letter', async () => {
-        render(<App />);
-
-        // Dvorak types "n" with the key in the KeyL position.
-        fireEvent.keyDown(screen.getByRole('button'), { key: 'n', code: 'KeyL', ctrlKey: true });
-        expect(screen.getByRole('menu')).toBeInTheDocument();
-        await waitFor(() => {
-          expect(screen.getByTestId('item-0')).toHaveFocus();
-        });
-      });
-
-      it.each([
-        ['Shift', { shiftKey: true }],
-        ['Alt', { altKey: true }],
-        ['Meta', { metaKey: true }],
-      ])('ignores Ctrl+%s+N', async (_, modifiers) => {
-        render(<App />);
-
-        fireEvent.keyDown(screen.getByRole('button'), {
-          key: 'n',
-          code: 'KeyN',
-          ctrlKey: true,
-          ...modifiers,
-        });
-        expect(screen.queryByRole('menu')).toBe(null);
-      });
     });
 
     it('is ignored on other platforms', async () => {

@@ -468,6 +468,9 @@ describe('<Menu.Root />', () => {
     render,
     itemRole: 'menuitem',
     listEnd: 'wrap',
+    setApplePlatform: (apple) => {
+      platformOverride.apple = apple;
+    },
   });
 
   function NestedMenuWithModalProp() {
@@ -3499,61 +3502,6 @@ describe('<Menu.Root />', () => {
       } finally {
         document.removeEventListener('click', recordClick, true);
       }
-    });
-  });
-
-  describe('Ctrl+N and Ctrl+P', () => {
-    afterEach(() => {
-      platformOverride.apple = undefined;
-    });
-
-    function TestMenu() {
-      return (
-        <Menu.Root>
-          <Menu.Trigger>Toggle</Menu.Trigger>
-          <Menu.Portal>
-            <Menu.Positioner>
-              <Menu.Popup>
-                <Menu.Item>One</Menu.Item>
-                <Menu.Item>Two</Menu.Item>
-                <Menu.Item>Three</Menu.Item>
-              </Menu.Popup>
-            </Menu.Positioner>
-          </Menu.Portal>
-        </Menu.Root>
-      );
-    }
-
-    it('opens and navigates on Apple platforms', async () => {
-      platformOverride.apple = true;
-      const { user } = await render(<TestMenu />);
-
-      await act(async () => screen.getByRole('button', { name: 'Toggle' }).focus());
-
-      await user.keyboard('{Control>}n{/Control}');
-      await waitFor(() => {
-        expect(screen.getByRole('menuitem', { name: 'One' })).toHaveFocus();
-      });
-
-      await user.keyboard('{Control>}n{/Control}');
-      await waitFor(() => {
-        expect(screen.getByRole('menuitem', { name: 'Two' })).toHaveFocus();
-      });
-
-      await user.keyboard('{Control>}p{/Control}');
-      await waitFor(() => {
-        expect(screen.getByRole('menuitem', { name: 'One' })).toHaveFocus();
-      });
-    });
-
-    it('is ignored on other platforms', async () => {
-      platformOverride.apple = false;
-      const { user } = await render(<TestMenu />);
-
-      await act(async () => screen.getByRole('button', { name: 'Toggle' }).focus());
-      await user.keyboard('{Control>}n{/Control}');
-
-      expect(screen.queryByRole('menu')).toBe(null);
     });
   });
 

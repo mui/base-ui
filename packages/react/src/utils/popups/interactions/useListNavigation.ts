@@ -553,141 +553,141 @@ export function useListNavigation(
     return getMinListIndex(listRef, disabledIndicesRef.current);
   });
 
-  const commonOnKeyDown = useStableCallback((event: React.KeyboardEvent) => {
-    const key = getNavigationKey(event);
-    isPointerModalityRef.current = false;
-    forceSyncFocusRef.current = true;
+  const commonOnKeyDown = useStableCallback(
+    (event: React.KeyboardEvent, key: string = getNavigationKey(event)) => {
+      isPointerModalityRef.current = false;
+      forceSyncFocusRef.current = true;
 
-    // When composing a character, Chrome fires ArrowDown twice. Firefox/Safari
-    // don't appear to suffer from this. `event.isComposing` is avoided due to
-    // Safari not supporting it properly (although it's not needed in the first
-    // place for Safari, just avoiding any possible issues).
-    if (event.which === 229) {
-      return;
-    }
-
-    // If the floating element is animating out, ignore navigation. Otherwise,
-    // the `activeIndex` gets set to 0 despite not being open so the next time
-    // the user ArrowDowns, the first item won't be focused.
-    if (!latestOpenRef.current && event.currentTarget === floatingFocusElementRef.current) {
-      return;
-    }
-
-    if (nested && isCrossOrientationCloseKey(key, orientation, rtl, isGrid)) {
-      // If the nested list's close key is also the parent navigation key,
-      // let the parent navigate. Otherwise, stop propagating the event.
-      if (!isMainOrientationKey(key, getParentOrientation())) {
-        stopEvent(event);
-      }
-
-      store.setOpen(false, createChangeEventDetails(REASONS.listNavigation, event.nativeEvent));
-
-      const returnElement = nestedReturnFocusRef?.current ?? anchorElement;
-      if (isHTMLElement(returnElement)) {
-        returnElement.focus();
-      }
-
-      return;
-    }
-
-    // The consumer owns `activeIndex` and may decline a navigation this hook proposed, such as a
-    // virtual list keeping its highlight when the reference is refocused. Declining produces no
-    // re-render, so reconcile here: otherwise the cursor drifts from the rendered highlight and
-    // this key moves from the wrong position.
-    if (
-      activeIndex != null &&
-      activeIndex !== indexRef.current &&
-      !isIndexOutOfListBounds(listRef.current, activeIndex)
-    ) {
-      indexRef.current = activeIndex;
-    }
-
-    const currentIndex = indexRef.current;
-    const minIndex = getMinListIndex(listRef, disabledIndices);
-    const maxIndex = getMaxListIndex(listRef, disabledIndices);
-
-    if (!typeableComboboxReference) {
-      if (key === 'Home') {
-        stopEvent(event);
-        indexRef.current = minIndex;
-        onNavigate(event);
-      }
-
-      if (key === 'End') {
-        stopEvent(event);
-        indexRef.current = maxIndex;
-        onNavigate(event);
-      }
-    }
-
-    // Grid navigation is injected by grid-capable consumers so non-grid
-    // consumers (menu, select) tree-shake the grid helpers out.
-    if (navigateGrid != null) {
-      const index = navigateGrid(
-        event,
-        key,
-        indexRef.current,
-        listRef,
-        orientation,
-        loopFocus,
-        rtl,
-        disabledIndices,
-        minIndex,
-        maxIndex,
-      );
-
-      // The grid navigator returns the unchanged index for keys it does not handle, and
-      // reporting that as a navigation would re-emit the current highlight on every keydown.
-      if (index != null && index !== indexRef.current) {
-        indexRef.current = index;
-        onNavigate(event);
-      }
-
-      if (orientation === 'both') {
+      // When composing a character, Chrome fires ArrowDown twice. Firefox/Safari
+      // don't appear to suffer from this. `event.isComposing` is avoided due to
+      // Safari not supporting it properly (although it's not needed in the first
+      // place for Safari, just avoiding any possible issues).
+      if (event.which === 229) {
         return;
       }
-    }
 
-    if (isMainOrientationKey(key, orientation)) {
-      stopEvent(event);
+      // If the floating element is animating out, ignore navigation. Otherwise,
+      // the `activeIndex` gets set to 0 despite not being open so the next time
+      // the user ArrowDowns, the first item won't be focused.
+      if (!latestOpenRef.current && event.currentTarget === floatingFocusElementRef.current) {
+        return;
+      }
 
-      // Reset the index if no item is focused. Focus can also rest on a container inside the
-      // popup, such as a list that holds the `menu` role. Keys bubbling from a portaled nested
-      // popup are not in this popup's DOM, so they navigate from the current index.
-      const focusedElement = activeElement(event.currentTarget.ownerDocument);
-      if (
-        open &&
-        !virtual &&
-        contains(event.currentTarget, focusedElement) &&
-        !listRef.current.some((item) => item != null && contains(item, focusedElement))
-      ) {
-        indexRef.current = isMainOrientationToEndKey(key, orientation, rtl) ? minIndex : maxIndex;
-        onNavigate(event);
-        // The boundary item may already be highlighted, so `activeIndex` won't change and the
-        // effect that moves focus to the highlighted item won't run.
-        if (activeIndex === indexRef.current) {
-          focusItem();
+      if (nested && isCrossOrientationCloseKey(key, orientation, rtl, isGrid)) {
+        // If the nested list's close key is also the parent navigation key,
+        // let the parent navigate. Otherwise, stop propagating the event.
+        if (!isMainOrientationKey(key, getParentOrientation())) {
+          stopEvent(event);
         }
+
+        store.setOpen(false, createChangeEventDetails(REASONS.listNavigation, event.nativeEvent));
+
+        const returnElement = nestedReturnFocusRef?.current ?? anchorElement;
+        if (isHTMLElement(returnElement)) {
+          returnElement.focus();
+        }
+
         return;
       }
 
-      const { index, wrapped } = getNextListIndex(listRef.current, currentIndex, {
-        decrement: !isMainOrientationToEndKey(key, orientation, rtl),
-        loopFocus,
-        allowEscape,
-        disabledIndices,
-        minIndex,
-        maxIndex,
-      });
-      if (wrapped) {
-        // Give time for virtualizers to update the listRef.
-        forceSyncFocusRef.current = false;
+      // The consumer owns `activeIndex` and may decline a navigation this hook proposed, such as a
+      // virtual list keeping its highlight when the reference is refocused. Declining produces no
+      // re-render, so reconcile here: otherwise the cursor drifts from the rendered highlight and
+      // this key moves from the wrong position.
+      if (
+        activeIndex != null &&
+        activeIndex !== indexRef.current &&
+        !isIndexOutOfListBounds(listRef.current, activeIndex)
+      ) {
+        indexRef.current = activeIndex;
       }
-      indexRef.current = index;
 
-      onNavigate(event);
-    }
-  });
+      const currentIndex = indexRef.current;
+      const minIndex = getMinListIndex(listRef, disabledIndices);
+      const maxIndex = getMaxListIndex(listRef, disabledIndices);
+
+      if (!typeableComboboxReference) {
+        if (key === 'Home') {
+          stopEvent(event);
+          indexRef.current = minIndex;
+          onNavigate(event);
+        }
+
+        if (key === 'End') {
+          stopEvent(event);
+          indexRef.current = maxIndex;
+          onNavigate(event);
+        }
+      }
+
+      // Grid navigation is injected by grid-capable consumers so non-grid
+      // consumers (menu, select) tree-shake the grid helpers out.
+      if (navigateGrid != null) {
+        const index = navigateGrid(
+          event,
+          indexRef.current,
+          listRef,
+          orientation,
+          loopFocus,
+          rtl,
+          disabledIndices,
+          minIndex,
+          maxIndex,
+        );
+
+        // The grid navigator returns the unchanged index for keys it does not handle, and
+        // reporting that as a navigation would re-emit the current highlight on every keydown.
+        if (index != null && index !== indexRef.current) {
+          indexRef.current = index;
+          onNavigate(event);
+        }
+
+        if (orientation === 'both') {
+          return;
+        }
+      }
+
+      if (isMainOrientationKey(key, orientation)) {
+        stopEvent(event);
+
+        // Reset the index if no item is focused. Focus can also rest on a container inside the
+        // popup, such as a list that holds the `menu` role. Keys bubbling from a portaled nested
+        // popup are not in this popup's DOM, so they navigate from the current index.
+        const focusedElement = activeElement(event.currentTarget.ownerDocument);
+        if (
+          open &&
+          !virtual &&
+          contains(event.currentTarget, focusedElement) &&
+          !listRef.current.some((item) => item != null && contains(item, focusedElement))
+        ) {
+          indexRef.current = isMainOrientationToEndKey(key, orientation, rtl) ? minIndex : maxIndex;
+          onNavigate(event);
+          // The boundary item may already be highlighted, so `activeIndex` won't change and the
+          // effect that moves focus to the highlighted item won't run.
+          if (activeIndex === indexRef.current) {
+            focusItem();
+          }
+          return;
+        }
+
+        const { index, wrapped } = getNextListIndex(listRef.current, currentIndex, {
+          decrement: !isMainOrientationToEndKey(key, orientation, rtl),
+          loopFocus,
+          allowEscape,
+          disabledIndices,
+          minIndex,
+          maxIndex,
+        });
+        if (wrapped) {
+          // Give time for virtualizers to update the listRef.
+          forceSyncFocusRef.current = false;
+        }
+        indexRef.current = index;
+
+        onNavigate(event);
+      }
+    },
+  );
 
   const item = React.useMemo(() => {
     const itemProps: ElementProps['item'] = {
@@ -851,7 +851,7 @@ export function useListNavigation(
           (nested ? isParentCrossOpenKey : isMainKey) || key === 'Enter' || key.trim() === '';
 
         if (virtual && currentOpen && (!nested || isTypeableElement(event.currentTarget))) {
-          return commonOnKeyDown(event);
+          return commonOnKeyDown(event, key);
         }
 
         // If a floating element should not open on arrow key down, avoid
@@ -893,7 +893,7 @@ export function useListNavigation(
           if (!currentOpen && openOnArrowKeyDown) {
             openOnNavigationKeyDown(event);
           } else {
-            commonOnKeyDown(event);
+            commonOnKeyDown(event, key);
           }
 
           if (currentOpen) {

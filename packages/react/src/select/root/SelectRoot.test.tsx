@@ -1,4 +1,4 @@
-import { expect, vi, describe, beforeEach, it, afterEach } from 'vitest';
+import { expect, vi, describe, beforeEach, it } from 'vitest';
 import * as React from 'react';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import * as ReactDOM from 'react-dom';
@@ -509,6 +509,9 @@ describe('<Select.Root />', () => {
       itemRole: 'option',
       selectable: true,
       listEnd: 'stop',
+      setApplePlatform: (apple) => {
+        platformOverride.apple = apple;
+      },
     });
   });
 
@@ -5514,63 +5517,6 @@ describe('<Select.Root />', () => {
       options.forEach((opt) => {
         expect(opt).not.toHaveAttribute('data-selected');
       });
-    });
-  });
-
-  describe('Ctrl+N and Ctrl+P', () => {
-    afterEach(() => {
-      platformOverride.apple = undefined;
-    });
-
-    function TestSelect() {
-      return (
-        <Select.Root>
-          <Select.Trigger data-testid="trigger">
-            <Select.Value />
-          </Select.Trigger>
-          <Select.Portal>
-            <Select.Positioner>
-              <Select.Popup>
-                <Select.Item value="one">One</Select.Item>
-                <Select.Item value="two">Two</Select.Item>
-                <Select.Item value="three">Three</Select.Item>
-              </Select.Popup>
-            </Select.Positioner>
-          </Select.Portal>
-        </Select.Root>
-      );
-    }
-
-    it('opens and navigates on Apple platforms', async () => {
-      platformOverride.apple = true;
-      const { user } = await render(<TestSelect />);
-
-      await act(async () => screen.getByTestId('trigger').focus());
-
-      await user.keyboard('{Control>}n{/Control}');
-      await waitFor(() => {
-        expect(screen.getByRole('option', { name: 'One' })).toHaveFocus();
-      });
-
-      await user.keyboard('{Control>}n{/Control}');
-      await waitFor(() => {
-        expect(screen.getByRole('option', { name: 'Two' })).toHaveFocus();
-      });
-
-      await user.keyboard('{Control>}p{/Control}');
-      await waitFor(() => {
-        expect(screen.getByRole('option', { name: 'One' })).toHaveFocus();
-      });
-    });
-
-    it('is ignored on other platforms', async () => {
-      platformOverride.apple = false;
-      const { user } = await render(<TestSelect />);
-
-      await act(async () => screen.getByTestId('trigger').focus());
-      await user.keyboard('{Control>}n{/Control}');
-
-      expect(screen.queryByRole('listbox')).toBe(null);
     });
   });
 
