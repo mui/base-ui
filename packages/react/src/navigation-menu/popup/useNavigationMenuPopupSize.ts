@@ -168,11 +168,8 @@ export function useNavigationMenuPopupSize(
       return;
     }
 
-    transitionToContentSize(
-      popup,
-      positioner,
-      getSizeBeforeReplacement(popup, renderedSizeRef.current),
-    );
+    const from = getSizeBeforeReplacement(popup, renderedSizeRef.current);
+    transitionToContentSize(popup, positioner, from);
   }
 
   function freezeSize() {
@@ -189,16 +186,14 @@ export function useNavigationMenuPopupSize(
 
     // The last rendered size includes changes that weren't sized, such as an image loading.
     // Without one, the positioner holds the last size the popup was sized to.
-    const width =
-      renderedSizeRef.current.width ||
-      parseFloat(
-        positioner.style.getPropertyValue(NavigationMenuPositionerCssVars.positionerWidth),
-      );
-    const height =
-      renderedSizeRef.current.height ||
-      parseFloat(
-        positioner.style.getPropertyValue(NavigationMenuPositionerCssVars.positionerHeight),
-      );
+    const sizedWidth = positioner.style.getPropertyValue(
+      NavigationMenuPositionerCssVars.positionerWidth,
+    );
+    const sizedHeight = positioner.style.getPropertyValue(
+      NavigationMenuPositionerCssVars.positionerHeight,
+    );
+    const width = renderedSizeRef.current.width || parseFloat(sizedWidth);
+    const height = renderedSizeRef.current.height || parseFloat(sizedHeight);
 
     if (width > 0 && height > 0) {
       setSharedFixedSize(popup, positioner, width, height);
@@ -232,8 +227,14 @@ export function useNavigationMenuPopupSize(
     });
   }
 
+  // A content element's own `hidden` toggle follows a value change, which is sized already. Changes
+  // inside content, including nested kept-mounted content toggling `hidden`, are size changes.
+  function changesContentSize(record: MutationRecord) {
+    return record.type !== 'attributes' || !contentElements.has(record.target as Element);
+  }
+
   // The observer outlives renders, so it reads the latest value and transition status.
-  const handleContentMutation = useStableCallback((records: MutationRecord[]) => {
+  const handleContentMutation = useStableCallback((records: readonly MutationRecord[]) => {
     const popup = popupElementRef.current;
     const positioner = positionerElementRef.current;
 
@@ -257,16 +258,11 @@ export function useNavigationMenuPopupSize(
 
     // Changes that don't affect the popup's size, such as in inactive kept-mounted content, have
     // nothing to animate.
-    if (!isSameSize(getCssDimensions(popup), renderedSizeRef.current)) {
+    const size = getCssDimensions(popup);
+    if (!isSameSize(size, renderedSizeRef.current)) {
       transitionToContentSize(popup, positioner, renderedSizeRef.current);
     }
   });
-
-  // A content element's own `hidden` toggle follows a value change, which is sized already. Changes
-  // inside content, including nested kept-mounted content toggling `hidden`, are size changes.
-  function changesContentSize(record: MutationRecord) {
-    return record.type !== 'attributes' || !contentElements.has(record.target as Element);
-  }
 
   // The window listener outlives renders, so it reads the latest value.
   const handleWindowResize = useStableCallback(() => {
@@ -317,7 +313,8 @@ export function useNavigationMenuPopupSize(
 
     const reattached = positioner === positionerElementRef.current;
     positionerElementRef.current = positioner;
-    unsubscribeWindowResizeRef.current = addEventListener(ownerWindow(positioner), 'resize', () => {
+    const win = ownerWindow(positioner);
+    unsubscribeWindowResizeRef.current = addEventListener(win, 'resize', () => {
       resizeFrame.request(handleWindowResize);
     });
 
