@@ -346,7 +346,8 @@ describe('<NavigationMenu.Popup />', () => {
     });
 
     it('starts a switch during a running size transition from the in-flight size', async () => {
-      await render(<TestSizedNavigationMenu defaultValue="narrow" />);
+      // A controlled value keeps a resting pointer from switching items by hover first.
+      const { setProps } = await render(<TestSizedNavigationMenu value="narrow" />);
 
       const popup = await screen.findByTestId('popup');
       const positioner = screen.getByTestId('positioner');
@@ -361,7 +362,7 @@ describe('<NavigationMenu.Popup />', () => {
 
       const getPopupWidthWrites = spyOnPopupWidthWrites(popup);
 
-      fireEvent.click(screen.getByRole('button', { name: 'Wide' }));
+      await setProps({ value: 'wide' });
 
       expect(getPopupWidthWrites()[0]).toBe('500px');
     });
