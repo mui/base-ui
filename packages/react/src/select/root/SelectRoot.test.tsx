@@ -3201,7 +3201,7 @@ describe('<Select.Root />', () => {
       { name: 'useEffect', useEffectHook: React.useEffect },
       { name: 'useIsoLayoutEffect', useEffectHook: useIsoLayoutEffect },
     ])('enables the trigger before a parent $name runs', async ({ useEffectHook }) => {
-      const disabledInEffect: boolean[] = [];
+      const disabledInEffect: Array<{ disabled: boolean; tabIndex: number }> = [];
 
       function App() {
         const [disabled, setDisabled] = React.useState(true);
@@ -3209,7 +3209,10 @@ describe('<Select.Root />', () => {
 
         useEffectHook(() => {
           if (!disabled) {
-            disabledInEffect.push(triggerRef.current!.disabled);
+            disabledInEffect.push({
+              disabled: triggerRef.current!.disabled,
+              tabIndex: triggerRef.current!.tabIndex,
+            });
             triggerRef.current!.focus();
           }
         }, [disabled]);
@@ -3232,7 +3235,7 @@ describe('<Select.Root />', () => {
 
       await user.click(screen.getByRole('button', { name: 'enable' }));
 
-      expect(disabledInEffect).toEqual([false]);
+      expect(disabledInEffect).toEqual([{ disabled: false, tabIndex: 0 }]);
       expect(trigger).toHaveFocus();
     });
   });
