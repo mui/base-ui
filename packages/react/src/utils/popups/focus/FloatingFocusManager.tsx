@@ -18,6 +18,7 @@ import { isTypeableCombobox, getFloatingFocusElement, isTypeableElement } from '
 import { isVirtualClick, isVirtualPointerEvent, stopEvent } from '../event';
 import {
   tabbable,
+  getTabIndex,
   focusable,
   isOutsideEvent,
   isTabbable,
@@ -134,17 +135,13 @@ function handleTabIndex(floatingFocusElement: HTMLElement) {
     return;
   }
 
-  const focusableElements = focusable(floatingFocusElement);
-  const tabbableContent = focusableElements.filter((element) => {
-    const dataTabIndex = element.getAttribute('data-tabindex') || '';
-    return (
-      isTabbable(element) ||
-      (element.hasAttribute('data-tabindex') && !dataTabIndex.startsWith('-'))
-    );
+  const hasTabbableContent = focusable(floatingFocusElement).some((element) => {
+    const dataTabIndex = element.getAttribute('data-tabindex');
+    return getTabIndex(element) >= 0 || (dataTabIndex !== null && !dataTabIndex.startsWith('-'));
   });
   const tabIndex = floatingFocusElement.getAttribute('tabindex');
 
-  if (tabbableContent.length === 0) {
+  if (!hasTabbableContent) {
     if (tabIndex !== '0') {
       floatingFocusElement.setAttribute('tabindex', '0');
       // Mark our own write so the externally-managed early-return above doesn't
