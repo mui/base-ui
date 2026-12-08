@@ -14,6 +14,11 @@ vi.mock('@base-ui/utils/platform', async () => {
   return { platform: { ...actual.platform, os: { ...actual.platform.os, mac: false } } };
 });
 
+// WebKit ignores a `mousemove` without movement on an item.
+function movePointerOver(element: HTMLElement) {
+  fireEvent.mouseMove(element, { movementX: 1, movementY: 0 });
+}
+
 describe('<Listbox.Root />', () => {
   const { render } = createRenderer();
 
@@ -363,7 +368,7 @@ describe('<Listbox.Root />', () => {
       await act(async () => screen.getByRole('option', { name: 'Apple' }).focus());
       handleItemHighlighted.mockClear();
 
-      fireEvent.mouseMove(screen.getByRole('option', { name: 'Banana' }));
+      movePointerOver(screen.getByRole('option', { name: 'Banana' }));
 
       expect(handleItemHighlighted).toHaveBeenCalledTimes(1);
       const [itemValue, eventDetails] = handleItemHighlighted.mock.calls[0];
@@ -965,7 +970,7 @@ describe('<Listbox.Root />', () => {
         expect(list.scrollTop).toBe(0);
 
         // Item b is only partly visible.
-        fireEvent.mouseMove(itemB);
+        movePointerOver(itemB);
 
         expect(itemB).toHaveFocus();
         expect(list.scrollTop).toBe(0);
@@ -995,7 +1000,7 @@ describe('<Listbox.Root />', () => {
       await act(async () => itemA.focus());
       expect(itemA).toHaveAttribute('data-highlighted');
 
-      fireEvent.mouseMove(itemB);
+      movePointerOver(itemB);
 
       expect(itemB).toHaveFocus();
       expect(itemB).toHaveAttribute('data-highlighted');
@@ -1009,7 +1014,7 @@ describe('<Listbox.Root />', () => {
 
       await act(async () => outside.focus());
 
-      fireEvent.mouseMove(itemB);
+      movePointerOver(itemB);
 
       expect(outside).toHaveFocus();
       expect(itemB).toHaveAttribute('data-highlighted');
@@ -1036,7 +1041,7 @@ describe('<Listbox.Root />', () => {
         await act(async () => screen.getByRole('button', { name: 'Before' }).focus());
         const itemB = screen.getByRole('option', { name: 'b' });
         const itemC = screen.getByRole('option', { name: 'c' });
-        fireEvent.mouseMove(itemB);
+        movePointerOver(itemB);
         expect(itemB).toHaveAttribute('data-highlighted');
 
         await act(async () => itemC.focus());
@@ -1063,7 +1068,7 @@ describe('<Listbox.Root />', () => {
       const itemB = screen.getByRole('option', { name: 'b' });
       await act(async () => itemA.focus());
 
-      fireEvent.mouseMove(itemB);
+      movePointerOver(itemB);
 
       expect(itemA).toHaveFocus();
       expect(itemB).toHaveAttribute('data-highlighted');
@@ -1075,7 +1080,7 @@ describe('<Listbox.Root />', () => {
       const itemA = screen.getByRole('option', { name: 'a' });
       const itemB = screen.getByRole('option', { name: 'b' });
       await act(async () => itemA.focus());
-      fireEvent.mouseMove(itemB);
+      movePointerOver(itemB);
       expect(itemB).toHaveAttribute('data-highlighted');
 
       fireEvent.keyDown(itemA, { key: 'Shift' });
@@ -1088,7 +1093,7 @@ describe('<Listbox.Root />', () => {
       await renderListWithOutsideButton();
       const itemB = screen.getByRole('option', { name: 'b' });
 
-      fireEvent.mouseMove(itemB);
+      movePointerOver(itemB);
       expect(itemB).toHaveAttribute('data-highlighted');
 
       fireEvent.mouseLeave(screen.getByRole('listbox'));
@@ -1114,11 +1119,6 @@ describe('<Listbox.Root />', () => {
             </Listbox.Root>
           </div>,
         );
-      }
-
-      // WebKit ignores a `mousemove` without movement on an item.
-      function movePointerOver(element: HTMLElement) {
-        fireEvent.mouseMove(element, { movementX: 1, movementY: 0 });
       }
 
       function reports(handleItemHighlighted: ReturnType<typeof vi.fn>) {
@@ -1231,7 +1231,7 @@ describe('<Listbox.Root />', () => {
         await renderListWithOutsideButton(highlightItemOnHover);
         const itemB = screen.getByRole('option', { name: 'b' });
 
-        fireEvent.mouseMove(itemB);
+        movePointerOver(itemB);
 
         expect(itemB.hasAttribute('data-highlighted')).toBe(highlightItemOnHover);
       });
@@ -2640,7 +2640,7 @@ describe('<Listbox.Root />', () => {
       await renderDisabledList();
       const itemB = screen.getByRole('option', { name: 'b' });
 
-      fireEvent.mouseMove(itemB);
+      movePointerOver(itemB);
 
       expect(itemB).not.toHaveAttribute('data-highlighted');
     });
@@ -4114,7 +4114,7 @@ describe('<Listbox.Root />', () => {
       await setProps({ start: 50, follow: false });
       const list = screen.getByRole('listbox');
       expect(list).toHaveFocus();
-      fireEvent.mouseMove(screen.getByRole('option', { name: 'Item 52' }));
+      movePointerOver(screen.getByRole('option', { name: 'Item 52' }));
       expect(handleItemHighlighted.mock.lastCall?.[0]).toBe('Item 52');
       handleItemHighlighted.mockClear();
 
