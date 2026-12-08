@@ -3509,8 +3509,8 @@ describe('<NavigationMenu.Root />', () => {
           expect(popupRoot.style.getPropertyValue('--popup-height')).toBe('auto');
         });
 
-        // The popup is sized after the nested default content mounted, so it never animates
-        // from a smaller height.
+        // The popup is sized after the nested default content mounted, and an opening popup
+        // sizes to its content right away, so it never animates from a smaller height.
         const openHeight = positioner.style.getPropertyValue('--positioner-height');
         expect(parseFloat(openHeight)).toBeCloseTo(popupRoot.getBoundingClientRect().height, 0);
 
@@ -3523,8 +3523,7 @@ describe('<NavigationMenu.Root />', () => {
           .map(([, value]) => value)
           .filter((value) => value !== 'auto');
 
-        expect(fixedPopupHeights.length).toBeGreaterThan(0);
-        expect(fixedPopupHeights.every((value) => value === openHeight)).toBe(true);
+        expect(fixedPopupHeights).toEqual([]);
       });
 
       it('updates popup sizing when switching kept inline nested content', async () => {
@@ -3656,6 +3655,11 @@ describe('<NavigationMenu.Root />', () => {
 
           const popupRoot = screen.getByTestId('popup-root');
           const positioner = screen.getByTestId('positioner');
+          // Content changes while the popup is still starting size it to the content directly,
+          // so the mid-transition update below must happen after the popup has opened.
+          await waitFor(() => {
+            expect(popupRoot).not.toHaveAttribute('data-starting-style');
+          });
           const animations = mockAnimations(popupRoot);
 
           const popupWidth = 250;

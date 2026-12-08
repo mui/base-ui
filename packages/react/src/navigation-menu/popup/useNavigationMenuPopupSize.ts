@@ -112,10 +112,16 @@ export function useNavigationMenuPopupSize(
       width: measured.width || renderedSizeRef.current.width,
       height: measured.height || renderedSizeRef.current.height,
     };
-    const start = from.width === 0 || from.height === 0 ? target : from;
-
-    setPopupSize(popupElement, start.width, start.height);
     setPositionerSize(positionerElement, target.width, target.height);
+
+    // Without a previous size, such as when the popup opens, there is nothing to animate from,
+    // so the popup sizes to its content right away instead of waiting for frames.
+    if (from.width === 0 || from.height === 0) {
+      applyAutoSize(popupElement);
+      return;
+    }
+
+    setPopupSize(popupElement, from.width, from.height);
 
     sizeFrame.request(() => {
       setPopupSize(popupElement, target.width, target.height);

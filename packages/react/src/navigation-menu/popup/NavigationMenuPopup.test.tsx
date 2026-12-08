@@ -207,7 +207,7 @@ describe('<NavigationMenu.Popup />', () => {
         expect(screen.getByText('Narrow panel')).toBeVisible();
       });
       await waitFor(() => {
-        expect(getPopupWidthWrites()).toContain('auto');
+        expect(getPopupWidthWrites()).toContain('300px');
       });
 
       // The narrow panel's size is applied right after the wide panel's size it animates from.
