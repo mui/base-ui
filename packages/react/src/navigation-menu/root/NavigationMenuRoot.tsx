@@ -96,27 +96,6 @@ export const NavigationMenuRoot = React.forwardRef(function NavigationMenuRoot<V
   // Owns the size variables of the popup and the positioner.
   const { popupRef, positionerRef, activeContentRef } = useNavigationMenuPopupSize();
 
-  function finishClose() {
-    const doc = ownerDocument(rootRef.current);
-    const activeEl = activeElement(doc);
-
-    if (
-      !blockedReturnFocusReasons.has(closeReasonRef.current) &&
-      isHTMLElement(prevTriggerElementRef.current) &&
-      (activeEl === ownerDocument(popupElement).body || contains(popupElement, activeEl)) &&
-      popupElement
-    ) {
-      prevTriggerElementRef.current.focus({ preventScroll: true });
-      prevTriggerElementRef.current = undefined;
-    }
-
-    onOpenChangeComplete?.(false);
-    setActivationDirection(null);
-    setFloatingRootStore(undefined);
-
-    closeReasonRef.current = undefined;
-  }
-
   const [preventUnmountOnClose, setPreventUnmountOnClose] = React.useState(false);
   const {
     mounted,
@@ -128,7 +107,26 @@ export const NavigationMenuRoot = React.forwardRef(function NavigationMenuRoot<V
     ref: { current: popupElement },
     preventUnmountOnClose,
     setPreventUnmountOnClose,
-    onUnmount: finishClose,
+    onUnmount() {
+      const doc = ownerDocument(rootRef.current);
+      const activeEl = activeElement(doc);
+
+      if (
+        !blockedReturnFocusReasons.has(closeReasonRef.current) &&
+        isHTMLElement(prevTriggerElementRef.current) &&
+        (activeEl === ownerDocument(popupElement).body || contains(popupElement, activeEl)) &&
+        popupElement
+      ) {
+        prevTriggerElementRef.current.focus({ preventScroll: true });
+        prevTriggerElementRef.current = undefined;
+      }
+
+      onOpenChangeComplete?.(false);
+      setActivationDirection(null);
+      setFloatingRootStore(undefined);
+
+      closeReasonRef.current = undefined;
+    },
   });
 
   // The viewport target may be the animated element instead of the popup.
@@ -179,13 +177,12 @@ export const NavigationMenuRoot = React.forwardRef(function NavigationMenuRoot<V
         }
         setActivationDirection(null);
         setFloatingRootStore(undefined);
-        setValueUnwrapped(nextValue);
+      }
 
-        if (parentRootContext && eventDetails.reason === REASONS.linkPress) {
-          parentRootContext.setValue(null, eventDetails);
-        }
-      } else if (nextValue !== value) {
-        setValueUnwrapped(nextValue);
+      setValueUnwrapped(nextValue);
+
+      if (parentRootContext && nextValue == null && eventDetails.reason === REASONS.linkPress) {
+        parentRootContext.setValue(null, eventDetails);
       }
     },
   );

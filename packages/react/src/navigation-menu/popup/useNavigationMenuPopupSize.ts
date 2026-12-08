@@ -7,7 +7,6 @@ import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useAnimationsFinished } from '../../internals/useAnimationsFinished';
 import { TransitionStatusDataAttributes } from '../../internals/stateAttributesMapping';
 import { getCssDimensions } from '../../utils/getCssDimensions';
-import { setPopupSize, setPositionerSize, setSharedFixedSize } from '../utils/setSharedFixedSize';
 import * as NavigationMenuPopupCssVars from './NavigationMenuPopupCssVars';
 import * as NavigationMenuPositionerCssVars from '../positioner/NavigationMenuPositionerCssVars';
 
@@ -57,20 +56,20 @@ export function useNavigationMenuPopupSize(): UseNavigationMenuPopupSizeReturnVa
   const resizeFrame = useAnimationFrame();
   const runOnceAnimationsFinish = useAnimationsFinished(popupElementRef);
 
-  // Last rendered popup size, kept by the ResizeObserver. New content has already replaced the
-  // old content when it attaches, so this is the size to animate from.
+  // Last rendered popup size, kept by the ResizeObserver. Content has already
+  // changed by the time a transition starts, so this is the size to animate from.
   const renderedSizeRef = React.useRef<Size>(EMPTY_SIZE);
   const autoSizeResetRef = React.useRef<AbortController | null>(null);
 
-  const cancelPendingWork = useStableCallback(() => {
+  function cancelPendingWork() {
     sizeFrame.cancel();
     mutationFrame.cancel();
     resizeFrame.cancel();
     autoSizeResetRef.current?.abort();
     autoSizeResetRef.current = null;
-  });
+  }
 
-  const clearSizes = useStableCallback(() => {
+  function clearSizes() {
     cancelPendingWork();
     renderedSizeRef.current = EMPTY_SIZE;
 
@@ -79,9 +78,9 @@ export function useNavigationMenuPopupSize(): UseNavigationMenuPopupSizeReturnVa
     if (popup && positioner) {
       clearFixedSizes(popup, positioner);
     }
-  });
+  }
 
-  const scheduleAutoSizeReset = useStableCallback((popup: HTMLElement) => {
+  function scheduleAutoSizeReset(popup: HTMLElement) {
     const abortController = new AbortController();
     autoSizeResetRef.current = abortController;
 
@@ -89,36 +88,34 @@ export function useNavigationMenuPopupSize(): UseNavigationMenuPopupSizeReturnVa
       autoSizeResetRef.current = null;
       applyAutoSize(popup);
     }, abortController.signal);
-  });
+  }
 
-  const transitionFrom = useStableCallback(
-    (popup: HTMLElement, positioner: HTMLElement, from: Size) => {
-      cancelPendingWork();
+  function transitionToContentSize(popup: HTMLElement, positioner: HTMLElement, from: Size) {
+    cancelPendingWork();
 
-      const measured = measureWithoutFixedSizes(popup, positioner);
-      const target = {
-        width: measured.width || renderedSizeRef.current.width,
-        height: measured.height || renderedSizeRef.current.height,
-      };
-      setPositionerSize(positioner, target.width, target.height);
+    const measured = measureWithoutFixedSizes(popup, positioner);
+    const target = {
+      width: measured.width || renderedSizeRef.current.width,
+      height: measured.height || renderedSizeRef.current.height,
+    };
+    setPositionerSize(positioner, target.width, target.height);
 
-      // Without a previous size, such as when the popup opens, there is nothing to animate from,
-      // so the popup sizes to its content right away instead of waiting for frames.
-      if (from.width === 0 || from.height === 0) {
-        applyAutoSize(popup);
-        return;
-      }
+    // Without a previous size, such as when the popup opens, there is nothing to animate from,
+    // so the popup sizes to its content right away instead of waiting for frames.
+    if (from.width === 0 || from.height === 0) {
+      applyAutoSize(popup);
+      return;
+    }
 
-      setPopupSize(popup, from.width, from.height);
+    setPopupSize(popup, from.width, from.height);
 
-      sizeFrame.request(() => {
-        setPopupSize(popup, target.width, target.height);
-        scheduleAutoSizeReset(popup);
-      });
-    },
-  );
+    sizeFrame.request(() => {
+      setPopupSize(popup, target.width, target.height);
+      scheduleAutoSizeReset(popup);
+    });
+  }
 
-  const syncToContentSize = useStableCallback((popup: HTMLElement, positioner: HTMLElement) => {
+  function syncToContentSize(popup: HTMLElement, positioner: HTMLElement) {
     cancelPendingWork();
 
     const measured = measureWithoutFixedSizes(popup, positioner);
@@ -130,11 +127,11 @@ export function useNavigationMenuPopupSize(): UseNavigationMenuPopupSizeReturnVa
     renderedSizeRef.current = measured;
     applyAutoSize(popup);
     setPositionerSize(positioner, measured.width, measured.height);
-  });
+  }
 
   // Runs whenever one of the elements attaches, so the popup is sized once all three are present,
   // whichever attaches last.
-  const transitionToActiveContent = useStableCallback(() => {
+  function transitionToActiveContent() {
     const popup = popupElementRef.current;
     const positioner = positionerElementRef.current;
 
@@ -144,15 +141,19 @@ export function useNavigationMenuPopupSize(): UseNavigationMenuPopupSizeReturnVa
 
     // An opening popup sizes to its content right away, including content that remounts while
     // it opens, such as when it moves into the viewport.
-    if (isStarting(popup)) {
+    if (isStartingTransition(popup)) {
       syncToContentSize(popup, positioner);
       return;
     }
 
-    transitionFrom(popup, positioner, getSizeBeforeReplacement(popup, renderedSizeRef.current));
-  });
+    transitionToContentSize(
+      popup,
+      positioner,
+      getSizeBeforeReplacement(popup, renderedSizeRef.current),
+    );
+  }
 
-  const freezeSize = useStableCallback(() => {
+  function freezeSize() {
     cancelPendingWork();
 
     const popup = popupElementRef.current;
@@ -160,7 +161,7 @@ export function useNavigationMenuPopupSize(): UseNavigationMenuPopupSizeReturnVa
 
     // A running transition already holds the popup at a fixed size, and an opening popup has
     // not shown a size to keep yet.
-    if (!popup || !positioner || hasFixedPopupSize(popup) || isStarting(popup)) {
+    if (!popup || !positioner || hasFixedPopupSize(popup) || isStartingTransition(popup)) {
       return;
     }
 
@@ -175,32 +176,10 @@ export function useNavigationMenuPopupSize(): UseNavigationMenuPopupSizeReturnVa
     if (width > 0 && height > 0) {
       setSharedFixedSize(popup, positioner, width, height);
     }
-  });
+  }
 
-  const handleContentMutation = useStableCallback(() => {
-    const popup = popupElementRef.current;
-    const positioner = positionerElementRef.current;
-
-    if (!popup || !positioner) {
-      return;
-    }
-
-    if (isStarting(popup)) {
-      syncToContentSize(popup, positioner);
-      return;
-    }
-
-    if (!hasFixedPopupSize(popup)) {
-      transitionFrom(popup, positioner, renderedSizeRef.current);
-      return;
-    }
-
+  function transitionInterruptedMutation(popup: HTMLElement, positioner: HTMLElement, from: Size) {
     cancelPendingWork();
-
-    const from = {
-      width: popup.offsetWidth || renderedSizeRef.current.width,
-      height: popup.offsetHeight || renderedSizeRef.current.height,
-    };
 
     if (from.width === 0 || from.height === 0) {
       return;
@@ -224,9 +203,32 @@ export function useNavigationMenuPopupSize(): UseNavigationMenuPopupSizeReturnVa
         });
       });
     });
-  });
+  }
 
-  const handleWindowResize = useStableCallback(() => {
+  function handleContentMutation() {
+    const popup = popupElementRef.current;
+    const positioner = positionerElementRef.current;
+
+    if (!popup || !positioner) {
+      return;
+    }
+
+    if (isStartingTransition(popup)) {
+      syncToContentSize(popup, positioner);
+      return;
+    }
+
+    if (hasFixedPopupSize(popup)) {
+      transitionInterruptedMutation(popup, positioner, {
+        width: popup.offsetWidth || renderedSizeRef.current.width,
+        height: popup.offsetHeight || renderedSizeRef.current.height,
+      });
+    } else {
+      transitionToContentSize(popup, positioner, renderedSizeRef.current);
+    }
+  }
+
+  function handleWindowResize() {
     const popup = popupElementRef.current;
     const positioner = positionerElementRef.current;
 
@@ -234,7 +236,7 @@ export function useNavigationMenuPopupSize(): UseNavigationMenuPopupSizeReturnVa
     if (popup && positioner && contentElementRef.current) {
       syncToContentSize(popup, positioner);
     }
-  });
+  }
 
   const popupRef = useStableCallback((popup: HTMLElement | null) => {
     resizeObserverRef.current?.disconnect();
@@ -314,7 +316,7 @@ export function useNavigationMenuPopupSize(): UseNavigationMenuPopupSizeReturnVa
   return { popupRef, positionerRef, activeContentRef };
 }
 
-function isStarting(popup: HTMLElement) {
+function isStartingTransition(popup: HTMLElement) {
   return popup.hasAttribute(TransitionStatusDataAttributes.startingStyle);
 }
 
@@ -348,4 +350,24 @@ function clearFixedSizes(popup: HTMLElement, positioner: HTMLElement) {
 function measureWithoutFixedSizes(popup: HTMLElement, positioner: HTMLElement) {
   clearFixedSizes(popup, positioner);
   return getCssDimensions(popup);
+}
+
+function setPopupSize(popup: HTMLElement, width: number, height: number) {
+  popup.style.setProperty(NavigationMenuPopupCssVars.popupWidth, `${width}px`);
+  popup.style.setProperty(NavigationMenuPopupCssVars.popupHeight, `${height}px`);
+}
+
+function setPositionerSize(positioner: HTMLElement, width: number, height: number) {
+  positioner.style.setProperty(NavigationMenuPositionerCssVars.positionerWidth, `${width}px`);
+  positioner.style.setProperty(NavigationMenuPositionerCssVars.positionerHeight, `${height}px`);
+}
+
+function setSharedFixedSize(
+  popup: HTMLElement,
+  positioner: HTMLElement,
+  width: number,
+  height: number,
+) {
+  setPopupSize(popup, width, height);
+  setPositionerSize(positioner, width, height);
 }
