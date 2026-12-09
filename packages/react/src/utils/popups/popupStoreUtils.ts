@@ -141,13 +141,14 @@ export function useTriggerDataForwarding<
       previousTriggerId != null &&
       previousTriggerId === activeTriggerId &&
       previousRegistration?.store === store &&
-      store.state.triggerIdProp == null &&
       store.state.mounted
     ) {
       // This trigger owned the popup under its previous `id`. Decide once every trigger in this
       // commit has registered, so a trigger that takes over the previous `id` keeps the popup.
       queueMicrotask(() => {
         if (
+          // The root syncs a `triggerId` from this commit after the trigger effects run.
+          store.state.triggerIdProp == null &&
           store.select('activeTriggerId') === previousTriggerId &&
           !store.context.triggerElements.getById(previousTriggerId) &&
           store.context.triggerElements.getById(triggerId) === element

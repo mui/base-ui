@@ -554,6 +554,27 @@ export function detachedTriggersConformanceTests(config: DetachedTriggersTestCon
             expectActiveTrigger(null);
           });
 
+          it('keeps the payload of a `triggerId` set in the same update that renames the active trigger', async () => {
+            const { setProps } = await render(
+              <Fixture
+                mode={mode}
+                handle={getHandle()}
+                rootProps={{ open: true, triggerId: null, defaultTriggerId: 'trigger-1' }}
+              />,
+            );
+            await waitForContent('1');
+            expectActiveTrigger(1);
+
+            await setProps({
+              rootProps: { open: true, triggerId: 'trigger-1', defaultTriggerId: 'trigger-1' },
+              triggerOverrides: [{ id: 'renamed', payload: 'renamed' }],
+            });
+            await flushMicrotasks();
+
+            expect(screen.getByTestId('content').textContent).toBe('1');
+            expectActiveTrigger(null);
+          });
+
           it.each([
             { active: 1, owner: 2 },
             { active: 2, owner: 1 },
