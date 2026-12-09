@@ -285,6 +285,9 @@ export namespace ListboxRoot {
 
 /** Whether two selections hold the same values, in any order. */
 function isSameSelection(a: any[], b: any[]) {
+  if (a === b) {
+    return true;
+  }
   if (a.length !== b.length) {
     return false;
   }
