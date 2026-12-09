@@ -24,7 +24,7 @@
     "docs:validate": "pnpm --filter docs run internal-validate --command \"pnpm docs:validate\"",
     "extract-error-codes": "code-infra extract-error-codes --errorCodesPath docs/src/error-codes.json --detection opt-out",
     "eslint": "pnpm test:lint-rules && pnpm -r --if-present lint && eslint . --cache --report-unused-disable-directives --max-warnings 0",
-    "eslint:ci": "pnpm test:lint-rules && pnpm -r --if-present lint && eslint . --report-unused-disable-directives --max-warnings 0",
+    "eslint:ci": "pnpm -r --if-present lint && eslint . --report-unused-disable-directives --max-warnings 0",
     "stylelint": "stylelint --report-invalid-scope-disables --report-needless-disables \"docs/**/*.{js,ts,tsx}\" \"**/*.css\" --ignore-path .lintignore",
     "vale:fix": "pnpm valelint --auto-fix all",
     "valelint": "pnpm code-infra vale sync --vale-version $npm_package_config_valeVersion && git ls-files | grep -E \"\\.(md|mdx)$\" | xargs pnpm code-infra vale --vale-version $npm_package_config_valeVersion --filter='.Level==\"error\"'",

@@ -91,6 +91,9 @@ jobs:
       - checkout
       - code-infra/install-deps
       - code-infra/check-static-changes
+      - run:
+          name: Test lint rules
+          command: pnpm test:lint-rules
       - code-infra/extract-error-codes
       - code-infra/check-generated:
           command: pnpm inline-scripts

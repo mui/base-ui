@@ -1,7 +1,7 @@
 /**
  * RuleTester coverage for the Base UI test lint rules.
  * Run with `pnpm test:lint-rules` (Vitest doesn't collect `scripts/`). It also runs before ESLint in
- * `pnpm eslint` and `pnpm eslint:ci`, so CI's Linting job catches rule regressions.
+ * `pnpm eslint`, and CI's static job runs it to catch rule regressions.
  */
 import { RuleTester } from 'eslint';
 import baseUiTestRules from './testRules.mjs';
