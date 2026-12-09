@@ -1,0 +1,20 @@
+/* Keep the document stationary without clipping the edge-aligned portal. */
+html:has([data-safari-edge-sheet-page]),
+body:has([data-safari-edge-sheet-page]) {
+  background-color: oklch(97% 0 0deg);
+}
+
+body:has([data-safari-edge-sheet-page]) {
+  position: relative;
+  min-height: 100dvh;
+  margin: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  html:has([data-safari-edge-sheet-page]),
+  body:has([data-safari-edge-sheet-page]) {
+    background-color: oklch(14.5% 0 0deg);
+  }
+}
