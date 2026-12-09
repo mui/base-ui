@@ -268,8 +268,8 @@ type ListboxPreviewItemIndicatorState = {
 
 ### createGroups
 
-Describes grouped data for `Listbox.createItems()`, which takes the result in place of an
-array of items.
+Describes grouped data of any shape for `Listbox.createItems()`, which takes the result in
+place of an array of items. A group's items are the array `getChildren` returns.
 
 **Parameters:**
 
