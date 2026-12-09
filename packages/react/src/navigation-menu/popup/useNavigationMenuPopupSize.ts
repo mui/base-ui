@@ -180,9 +180,8 @@ export function useNavigationMenuPopupSize(
     const popup = popupElementRef.current;
     const positioner = positionerElementRef.current;
 
-    // A running transition already holds the popup at a fixed size, and an opening popup has
-    // not shown a size to keep yet.
-    if (!popup || !positioner || hasFixedPopupSize(popup) || starting) {
+    // A running transition already holds the popup at a fixed size.
+    if (!popup || !positioner || hasFixedPopupSize(popup)) {
       return;
     }
 
