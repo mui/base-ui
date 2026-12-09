@@ -16,7 +16,6 @@ import * as ToastViewportCssVars from './ToastViewportCssVars';
 
 /**
  * A container viewport for toasts.
- * Screen readers announce it as a "Notifications" region. Set `aria-label` to change that name, for example to translate it.
  * Renders a `<div>` element.
  *
  * Documentation: [Base UI Toast](https://base-ui.com/react/components/toast)

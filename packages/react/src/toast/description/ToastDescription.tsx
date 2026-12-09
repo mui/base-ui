@@ -5,7 +5,7 @@ import { useRenderElement } from '../../internals/useRenderElement';
 import { useToastLabelElement, useToastLabelPart } from '../utils/useToastLabelPart';
 
 /**
- * A description that describes the toast.
+ * A paragraph with additional information about the toast.
  * Can be used as the default message for the toast when no title is provided.
  * Renders a `<p>` element.
  *

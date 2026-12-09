@@ -1,12 +1,11 @@
 import { TransitionStatusDataAttributes } from '../../internals/stateAttributesMapping';
 
 /**
- * Present when the toasts are expanded, such as while the viewport is hovered or has keyboard focus.
+ * Present when the toast is expanded in the viewport.
  */
 export const expanded = 'data-expanded';
 /**
- * Present when the toast exceeds the `limit` of `<Toast.Provider>`.
- * The toast stays mounted, but users and assistive technology can't interact with it.
+ * Present when the toast is beyond the `limit` prop of `<Toast.Provider>`.
  */
 export const limited = 'data-limited';
 /**
@@ -19,7 +18,7 @@ export const type = 'data-type';
  */
 export const swiping = 'data-swiping';
 /**
- * Indicates the swipe direction.
+ * Indicates the direction the toast was swiped.
  * @type {'up' | 'down' | 'left' | 'right'}
  */
 export const swipeDirection = 'data-swipe-direction';

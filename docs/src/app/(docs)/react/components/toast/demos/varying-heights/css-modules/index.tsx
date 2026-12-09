@@ -55,5 +55,5 @@ const TEXTS = [
   'Short message.',
   'A bit longer message that spans two lines.',
   'This is a longer description that intentionally takes more vertical space to demonstrate stacking with varying heights.',
-  'An even longer description that spans several lines. It makes this toast the tallest in the stack, whether it sits at the front or behind other toasts.',
+  'An even longer description that spans multiple lines, which makes this the tallest toast in the stack when it appears.',
 ];
