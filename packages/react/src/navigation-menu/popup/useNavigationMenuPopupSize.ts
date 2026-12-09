@@ -44,7 +44,7 @@ export interface UseNavigationMenuPopupSizeReturnValue {
    * Report every content element, with the value of the item it belongs to, when it attaches.
    * The active item's content that changes in place resizes the popup to fit.
    */
-  onContentElement: (element: HTMLElement | null, itemValue: unknown) => void;
+  onContentChange: (element: HTMLElement | null, itemValue: unknown) => void;
 }
 
 function createWeakMap() {
@@ -331,7 +331,7 @@ export function useNavigationMenuPopupSize(
     }
   });
 
-  const onContentElement = useStableCallback((content: HTMLElement | null, itemValue: unknown) => {
+  const onContentChange = useStableCallback((content: HTMLElement | null, itemValue: unknown) => {
     // A detach only means the element left the DOM, and re-attaching the same element changes
     // nothing beyond the item value it belongs to.
     if (!content) {
@@ -385,7 +385,7 @@ export function useNavigationMenuPopupSize(
     handleValueChange(value);
   }, [value, handleValueChange]);
 
-  return { popupRef, positionerRef, onContentElement };
+  return { popupRef, positionerRef, onContentChange };
 }
 
 function isSameSize(a: Size, b: Size) {

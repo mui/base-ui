@@ -39,7 +39,7 @@ export interface NavigationMenuRootContext<Value = any> {
    * Reports each content element, with the value of the item it belongs to, when it attaches.
    * The popup is sized to the active item's content.
    */
-  onContentElement: (element: HTMLElement | null, itemValue: unknown) => void;
+  onContentChange: (element: HTMLElement | null, itemValue: unknown) => void;
   nested: boolean;
   rootRef: React.RefObject<HTMLDivElement | null>;
   beforeInsideRef: React.RefObject<HTMLSpanElement | null>;

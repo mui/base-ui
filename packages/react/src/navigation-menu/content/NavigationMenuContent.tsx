@@ -49,7 +49,7 @@ export const NavigationMenuContent = React.forwardRef(function NavigationMenuCon
     viewportElement,
     value,
     activationDirection,
-    onContentElement,
+    onContentChange,
     viewportTargetElement,
   } = useNavigationMenuRootContext();
   const { value: itemValue } = useNavigationMenuItemContext();
@@ -59,8 +59,8 @@ export const NavigationMenuContent = React.forwardRef(function NavigationMenuCon
 
   const ref = React.useRef<HTMLDivElement | null>(null);
   const contentRef = React.useCallback(
-    (element: HTMLDivElement | null) => onContentElement(element, itemValue),
-    [onContentElement, itemValue],
+    (element: HTMLDivElement | null) => onContentChange(element, itemValue),
+    [onContentChange, itemValue],
   );
 
   const [hasMountedInPortal, setHasMountedInPortal] = React.useState(false);
