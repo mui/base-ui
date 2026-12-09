@@ -9,6 +9,11 @@ import { REASONS } from '../src/internals/reasons';
 
 type PressType = 'intentional' | 'sloppy';
 
+const OPENING_ORDERS = [
+  { order: 'declaration order', reversed: false },
+  { order: 'reverse declaration order', reversed: true },
+];
+
 /**
  * Escape and outside-press dismissal of a popup, through its public parts.
  * Accepts the same `createComponent` as `popupConformanceTests`.
@@ -23,6 +28,7 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
     ignoresElementsAddedWhileOpen = false,
     opensAlongsideOtherInstances = true,
     stacksWithOtherInstances = true,
+    triggerMouseAction,
   } = config;
   const getOutsideTarget = getCustomOutsideTarget ?? (() => screen.getByTestId('outside'));
 
@@ -50,52 +56,50 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
     return { ...view, onOpenChange };
   }
 
-  // Opens a first instance, then a second one that is above it.
-  async function renderTwoOpen(sharedContainer = false) {
-    const onFirstOpenChange = vi.fn();
-    const onSecondOpenChange = vi.fn();
-    let openSecond = () => {};
+  // Opens one instance, then another above it. `reversed` opens the later-declared one first.
+  async function renderTwoOpen({ sharedContainer = false, reversed = false } = {}) {
+    const onOpenChange = { first: vi.fn(), second: vi.fn() };
+    const [earlier, later] = reversed
+      ? (['second', 'first'] as const)
+      : (['first', 'second'] as const);
+    let openLater = () => {};
 
     function Layers() {
       const container = React.useRef<HTMLDivElement>(null);
-      const [firstOpen, setFirstOpen] = React.useState(true);
-      const [secondOpen, setSecondOpen] = React.useState(false);
-      openSecond = () => setSecondOpen(true);
+      const [open, setOpen] = React.useState({ [earlier]: true, [later]: false });
+      openLater = () => setOpen((prev) => ({ ...prev, [later]: true }));
+      const instance = (id: 'first' | 'second') =>
+        createComponent({
+          root: {
+            open: open[id],
+            onOpenChange: (nextOpen, eventDetails) => {
+              onOpenChange[id](nextOpen, eventDetails);
+              setOpen((prev) => ({ ...prev, [id]: nextOpen }));
+            },
+          },
+          portal: sharedContainer ? { container } : undefined,
+          popup: { 'data-testid': id },
+        });
       return (
         <div ref={container}>
-          {createComponent({
-            root: {
-              open: firstOpen,
-              onOpenChange: (nextOpen, eventDetails) => {
-                onFirstOpenChange(nextOpen, eventDetails);
-                setFirstOpen(nextOpen);
-              },
-            },
-            portal: sharedContainer ? { container } : undefined,
-            popup: { 'data-testid': 'first' },
-          })}
-          {createComponent({
-            root: {
-              open: secondOpen,
-              onOpenChange: (nextOpen, eventDetails) => {
-                onSecondOpenChange(nextOpen, eventDetails);
-                setSecondOpen(nextOpen);
-              },
-            },
-            portal: sharedContainer ? { container } : undefined,
-            popup: { 'data-testid': 'second' },
-          })}
+          {instance('first')}
+          {instance('second')}
         </div>
       );
     }
 
     await render(<Layers />);
-    expect(screen.getByTestId('first')).toBeVisible();
-    await act(async () => openSecond());
-    expect(screen.getByTestId('second')).toBeVisible();
+    expect(screen.getByTestId(earlier)).toBeVisible();
+    await act(async () => openLater());
+    expect(screen.getByTestId(later)).toBeVisible();
     // In browsers, its dismissal starts once the positioner has settled.
     await act(() => waitSingleFrame());
-    return { onFirstOpenChange, onSecondOpenChange };
+    return {
+      earlier,
+      later,
+      onEarlierOpenChange: onOpenChange[earlier],
+      onLaterOpenChange: onOpenChange[later],
+    };
   }
 
   const expectClosedWith = (onOpenChange: OpenChangeSpy, reason: string) => {
@@ -143,18 +147,18 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
       });
     });
 
-    it.skipIf(!opensAlongsideOtherInstances)(
-      'closes only the later of two open instances on Escape, and the earlier on the next',
-      async () => {
-        const { onFirstOpenChange, onSecondOpenChange } = await renderTwoOpen();
+    it.skipIf(!opensAlongsideOtherInstances).each(OPENING_ORDERS)(
+      'closes only the later of two instances opened in $order on Escape, and the earlier on the next',
+      async ({ reversed }) => {
+        const { onEarlierOpenChange, onLaterOpenChange } = await renderTwoOpen({ reversed });
 
         fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
-        expectClosedWith(onSecondOpenChange, REASONS.escapeKey);
-        expect(onFirstOpenChange).not.toHaveBeenCalled();
+        expectClosedWith(onLaterOpenChange, REASONS.escapeKey);
+        expect(onEarlierOpenChange).not.toHaveBeenCalled();
         await flushMicrotasks();
 
         fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
-        expectClosedWith(onFirstOpenChange, REASONS.escapeKey);
+        expectClosedWith(onEarlierOpenChange, REASONS.escapeKey);
       },
     );
 
@@ -344,20 +348,52 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
         const shadowRoot = host.attachShadow({ mode: 'open' });
         const container = shadowRoot.appendChild(document.createElement('div'));
         const onOpenChange = vi.fn();
+        // Pressing the trigger makes it the active one, which the dismissal reports.
+        const opensOnPress = triggerMouseAction === 'click';
 
         try {
           await render(
-            <Test root={{ defaultOpen: true, onOpenChange }} portal={{ container: shadowRoot }} />,
+            <Test
+              root={{ defaultOpen: !opensOnPress, onOpenChange }}
+              portal={{ container: shadowRoot }}
+            />,
             { container },
           );
+          const trigger = shadowRoot.querySelector('[data-testid="trigger"]')!;
+          if (opensOnPress) {
+            clickMouse(trigger);
+          }
+          await waitFor(() => {
+            expect(shadowRoot.querySelector('[data-testid="popup"]')).not.toBe(null);
+          });
           expect(shadowRoot.querySelector('[data-testid="popup"]')).toBeVisible();
+          onOpenChange.mockClear();
 
           clickMouse(getTarget(shadowRoot));
 
           expectClosedWith(onOpenChange, REASONS.outsidePress);
+          expect(onOpenChange.mock.calls[0][1].trigger).toBe(trigger);
         } finally {
           await act(async () => host.remove());
         }
+      });
+
+      it('registers its document touch listeners as passive', async () => {
+        const addEventListener = vi.spyOn(document, 'addEventListener');
+        await renderOpen();
+
+        const touchListeners = addEventListener.mock.calls.filter(([type]) =>
+          type.startsWith('touch'),
+        );
+        expect(new Set(touchListeners.map(([type]) => type))).toEqual(
+          new Set(['touchstart', 'touchmove', 'touchend']),
+        );
+        // A non-passive document listener makes the browser wait for it before scrolling.
+        expect(
+          touchListeners.filter(
+            ([, , options]) => !(typeof options === 'object' && options.passive),
+          ),
+        ).toEqual([]);
       });
 
       it('does not cancel the default action of an outside touchmove', async () => {
@@ -391,37 +427,80 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
         },
       );
 
-      it.skipIf(!opensAlongsideOtherInstances || !stacksWithOtherInstances).each([
-        { name: 'keeps the earlier popup open', pressed: 'second', closes: 'none' },
-        { name: 'closes the later popup', pressed: 'first', closes: 'second' },
-      ])(
-        '$name on a press inside the $pressed of two open instances',
-        async ({ pressed, closes }) => {
-          const { onFirstOpenChange, onSecondOpenChange } = await renderTwoOpen();
+      it.skipIf(!opensAlongsideOtherInstances || !stacksWithOtherInstances).each(
+        OPENING_ORDERS.flatMap(({ order, reversed }) => [
+          {
+            name: 'keeps both open',
+            pressed: 'later' as const,
+            closesLater: false,
+            order,
+            reversed,
+          },
+          {
+            name: 'closes the later',
+            pressed: 'earlier' as const,
+            closesLater: true,
+            order,
+            reversed,
+          },
+        ]),
+      )(
+        '$name on a press inside the $pressed of two instances opened in $order',
+        async ({ pressed, closesLater, reversed }) => {
+          const view = await renderTwoOpen({ reversed });
 
-          clickMouse(screen.getByTestId(pressed));
+          clickMouse(screen.getByTestId(view[pressed]));
           await flushMicrotasks();
 
-          expect(onFirstOpenChange).not.toHaveBeenCalled();
-          expect(onSecondOpenChange).toHaveBeenCalledTimes(closes === 'second' ? 1 : 0);
+          expect(view.onEarlierOpenChange).not.toHaveBeenCalled();
+          expect(view.onLaterOpenChange).toHaveBeenCalledTimes(closesLater ? 1 : 0);
         },
       );
 
       describe.skipIf(
         !opensAlongsideOtherInstances || !stacksWithOtherInstances || touch !== 'sloppy',
       )('touch ownership in a shared portal container', () => {
-        it.each([
-          { pressed: 'second', phase: 'touchmove', distance: 12, closes: false },
-          { pressed: 'first', phase: 'touchmove', distance: 12, closes: true },
-          { pressed: 'second', phase: 'touchend', distance: 6, closes: false },
-          { pressed: 'first', phase: 'touchend', distance: 6, closes: true },
-        ])(
-          'respects opening order on $phase inside the $pressed popup',
-          async ({ pressed, phase, distance, closes }) => {
-            const { onFirstOpenChange, onSecondOpenChange } = await renderTwoOpen(true);
-            expect(onFirstOpenChange).not.toHaveBeenCalled();
-            expect(onSecondOpenChange).not.toHaveBeenCalled();
-            const target = screen.getByTestId(pressed);
+        it.each(
+          OPENING_ORDERS.flatMap(({ order, reversed }) => [
+            {
+              pressed: 'later' as const,
+              phase: 'touchmove',
+              distance: 12,
+              closes: false,
+              order,
+              reversed,
+            },
+            {
+              pressed: 'earlier' as const,
+              phase: 'touchmove',
+              distance: 12,
+              closes: true,
+              order,
+              reversed,
+            },
+            {
+              pressed: 'later' as const,
+              phase: 'touchend',
+              distance: 6,
+              closes: false,
+              order,
+              reversed,
+            },
+            {
+              pressed: 'earlier' as const,
+              phase: 'touchend',
+              distance: 6,
+              closes: true,
+              order,
+              reversed,
+            },
+          ]),
+        )(
+          'closes only the later on $phase inside the $pressed of two instances opened in $order',
+          async ({ pressed, phase, distance, closes, reversed }) => {
+            const view = await renderTwoOpen({ sharedContainer: true, reversed });
+            const { onEarlierOpenChange, onLaterOpenChange } = view;
+            const target = screen.getByTestId(view[pressed]);
 
             startTouch(target);
             const moved = moveTouch(target, distance);
@@ -430,8 +509,8 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
             }
             await flushMicrotasks();
 
-            expect(onFirstOpenChange).not.toHaveBeenCalled();
-            expect(onSecondOpenChange).toHaveBeenCalledTimes(closes ? 1 : 0);
+            expect(onEarlierOpenChange).not.toHaveBeenCalled();
+            expect(onLaterOpenChange).toHaveBeenCalledTimes(closes ? 1 : 0);
           },
         );
       });
@@ -861,7 +940,7 @@ interface RootProps {
 
 export interface PopupDismissTestConfig extends Pick<
   PopupTestConfig,
-  'createComponent' | 'render' | 'alwaysMounted'
+  'createComponent' | 'render' | 'alwaysMounted' | 'triggerMouseAction'
 > {
   /**
    * How a mouse and a touch press outside the popup dismiss it, or `false` when they don't.

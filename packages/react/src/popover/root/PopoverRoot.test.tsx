@@ -344,6 +344,59 @@ describe('<Popover.Root />', () => {
     ignoresElementsAddedWhileOpen: true,
   });
 
+  describe('focus after an outside press', () => {
+    it.each([
+      { name: 'returns focus to the trigger', supported: true },
+      { name: 'leaves focus where the press put it', supported: false },
+    ])(
+      '$name when the browser supports focus({ preventScroll }): $supported',
+      async ({ supported }) => {
+        const originalFocus = HTMLElement.prototype.focus;
+        // Support is detected by whether `focus()` reads the `preventScroll` option.
+        const focus = vi
+          .spyOn(HTMLElement.prototype, 'focus')
+          .mockImplementation(function mockFocus(this: HTMLElement, options?: FocusOptions) {
+            if (supported) {
+              return originalFocus.call(this, { preventScroll: options?.preventScroll });
+            }
+            return originalFocus.call(this);
+          });
+        onTestFinished(() => focus.mockRestore());
+
+        const { user } = await render(
+          <div>
+            <Popover.Root>
+              <Popover.Trigger>Open</Popover.Trigger>
+              <Popover.Portal>
+                <Popover.Positioner>
+                  <Popover.Popup data-testid="popup">Content</Popover.Popup>
+                </Popover.Positioner>
+              </Popover.Portal>
+            </Popover.Root>
+            {/* Not focusable, so the press itself moves focus to the body. */}
+            <div data-testid="outside">Outside</div>
+          </div>,
+        );
+        const trigger = screen.getByRole('button', { name: 'Open' });
+
+        await user.click(trigger);
+        await waitFor(() => {
+          expect(screen.getByTestId('popup')).toContainElement(
+            document.activeElement as HTMLElement,
+          );
+        });
+
+        await user.click(screen.getByTestId('outside'));
+        await waitFor(() => {
+          expect(screen.queryByTestId('popup')).toBe(null);
+        });
+        await flushMicrotasks();
+
+        expect(document.activeElement === trigger).toBe(supported);
+      },
+    );
+  });
+
   describe('dismissal across open sessions', () => {
     it.each([
       { name: 'controlled updates', controlled: true, batched: false },

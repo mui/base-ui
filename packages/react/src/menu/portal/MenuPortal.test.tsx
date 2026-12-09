@@ -27,6 +27,27 @@ describe('<Menu.Portal />', () => {
     ),
   });
 
+  describe('prop: id', () => {
+    it('points the aria-owns relationship at the portal with that id', async () => {
+      await render(
+        <Menu.Root open>
+          <Menu.Trigger>Open</Menu.Trigger>
+          <Menu.Portal id="custom-portal">
+            <Menu.Positioner>
+              <Menu.Popup>
+                <Menu.Item>Item</Menu.Item>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>,
+      );
+
+      const owner = document.querySelector('[aria-owns]');
+      expect(owner).toHaveAttribute('aria-owns', 'custom-portal');
+      expect(document.getElementById('custom-portal')).toContainElement(screen.getByRole('menu'));
+    });
+  });
+
   describe('prop: container', () => {
     it.each([
       { controlled: false, keepMounted: false },
