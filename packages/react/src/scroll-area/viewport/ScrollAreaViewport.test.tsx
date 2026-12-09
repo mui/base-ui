@@ -469,6 +469,48 @@ describe('<ScrollArea.Viewport />', () => {
     });
   });
 
+  describe.skipIf(isJSDOM)('viewport hidden at mount', () => {
+    it('reads no viewport layout inside a content-visibility: hidden parent and measures once it is revealed', async () => {
+      // Reading layout inside a skipped subtree forces the browser to lay it out.
+      const scrollHeightGetter = vi.spyOn(Element.prototype, 'scrollHeight', 'get');
+      const clientHeightGetter = vi.spyOn(Element.prototype, 'clientHeight', 'get');
+
+      await render(
+        <div data-testid="container" style={{ contentVisibility: 'hidden' }}>
+          <ScrollArea.Root style={{ width: 200, height: 200 }}>
+            <ScrollArea.Viewport data-testid="viewport" style={{ width: '100%', height: '100%' }}>
+              <ScrollArea.Content>
+                <div style={{ height: 1000 }} />
+              </ScrollArea.Content>
+            </ScrollArea.Viewport>
+            <ScrollArea.Scrollbar data-testid="scrollbar">
+              <ScrollArea.Thumb />
+            </ScrollArea.Scrollbar>
+          </ScrollArea.Root>
+        </div>,
+      );
+      await waitSingleFrame();
+
+      const viewport = screen.getByTestId('viewport');
+      const viewportReads = () =>
+        [...scrollHeightGetter.mock.contexts, ...clientHeightGetter.mock.contexts].filter(
+          (element) => element === viewport,
+        ).length;
+
+      expect(viewportReads()).toBe(0);
+      expect(viewport).not.toHaveAttribute('data-has-overflow-y');
+      expect(screen.queryByTestId('scrollbar')).toBe(null);
+
+      screen.getByTestId('container').style.contentVisibility = 'visible';
+
+      await waitFor(() => {
+        expect(viewport).toHaveAttribute('data-has-overflow-y');
+      });
+      expect(viewportReads()).toBeGreaterThan(0);
+      expect(screen.getByTestId('scrollbar')).toBeVisible();
+    });
+  });
+
   // Only Safari reports an out-of-range `scrollTop`/`scrollLeft` while rubber-banding, and the
   // browser clamps the property on assignment, so the getter is mocked to emulate it against
   // real layout.
