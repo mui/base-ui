@@ -278,6 +278,41 @@ describe('<Listbox.Item />', () => {
 
       expect(handleValueChange.mock.lastCall?.[0]).toBe('a');
     });
+
+    it('renders a button that does not submit a form by default', async () => {
+      await render(
+        <Listbox.Root>
+          <Listbox.List>
+            <Listbox.Item value="a" nativeButton render={<button />}>
+              a
+            </Listbox.Item>
+          </Listbox.List>
+        </Listbox.Root>,
+      );
+
+      expect(screen.getByRole('option', { name: 'a' })).toHaveAttribute('type', 'button');
+    });
+
+    it.each([
+      { name: 'Enter', key: '{Enter}' },
+      { name: 'Space', key: ' ' },
+    ])('toggles the item rendered as a button once on $name', async ({ key }) => {
+      const handleValueChange = vi.fn();
+      const { user } = await render(
+        <Listbox.Root multiple onValueChange={handleValueChange}>
+          <Listbox.List>
+            <Listbox.Item value="a" nativeButton render={<button />}>
+              a
+            </Listbox.Item>
+          </Listbox.List>
+        </Listbox.Root>,
+      );
+
+      await act(async () => screen.getByRole('option', { name: 'a' }).focus());
+      await user.keyboard(key);
+
+      expect(handleValueChange.mock.calls.map((call) => call[0])).toEqual([['a']]);
+    });
   });
 
   describe('press with a modifier', () => {

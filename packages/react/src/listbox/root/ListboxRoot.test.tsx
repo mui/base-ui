@@ -1714,6 +1714,39 @@ describe('<Listbox.Root />', () => {
       expect(handleValueChange.mock.calls.map((call) => call[0])).toEqual([['a', 'b'], ['b']]);
     });
 
+    it.each([
+      {
+        name: 'replaces the selection on a click without a press count after a touch press that ended without a click',
+        // The first click comes from assistive technology, since the touch press never clicked.
+        clicks: [{ detail: 0 }],
+        expected: [['b']],
+      },
+      {
+        name: 'replaces the selection on a second click that has no pointer press of its own after a touch tap',
+        clicks: [{ detail: 1 }, { detail: 1 }],
+        expected: [['a', 'b'], ['b']],
+      },
+    ])('$name', async ({ clicks, expected }) => {
+      const handleValueChange = vi.fn();
+
+      await render(
+        <Listbox.Root multiple="opt-in" defaultValue={['a']} onValueChange={handleValueChange}>
+          <Listbox.List>
+            <Listbox.Item value="a">a</Listbox.Item>
+            <Listbox.Item value="b">b</Listbox.Item>
+          </Listbox.List>
+        </Listbox.Root>,
+      );
+
+      const itemB = screen.getByRole('option', { name: 'b' });
+      fireEvent.pointerDown(itemB, { pointerType: 'touch' });
+      clicks.forEach((click) => {
+        fireEvent.click(itemB, click);
+      });
+
+      expect(handleValueChange.mock.calls.map((call) => call[0])).toEqual(expected);
+    });
+
     it('should preserve existing selections outside the range on Ctrl+Shift+Click', async () => {
       const handleValueChange = vi.fn();
 
