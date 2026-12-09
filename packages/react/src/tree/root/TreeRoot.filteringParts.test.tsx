@@ -467,15 +467,6 @@ describeTree('Tree filtering parts', ({ renderElement, parts }) => {
       expect(view.getAllTreeItemIds()).toEqual(['notes']);
     });
 
-    it('moves focus back to the input when typing on a row', async () => {
-      const view = await renderElement(<FilterableTree defaultValue="notes" />);
-      const row = view.getItemRoot('notes');
-      act(() => row.focus());
-
-      fireEvent.keyDown(row, { key: 'x' });
-      expect(getInput()).toHaveFocus();
-    });
-
     it.each([
       { name: 'editable', input: {}, focused: 'input' },
       { name: 'read-only', input: { readOnly: true }, focused: 'notes' },

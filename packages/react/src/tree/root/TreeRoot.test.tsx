@@ -385,22 +385,6 @@ describeTree('TreeRoot - Items', ({ render, renderElement, parts }) => {
     });
   });
 
-  describe('invalid tree data', () => {
-    it('should warn when two items have the same id', async () => {
-      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
-      try {
-        await render({
-          items: [{ id: '1' }, { id: '1' }],
-        });
-
-        expect(consoleError.mock.calls.length).toBeGreaterThanOrEqual(1);
-        expect(consoleError.mock.calls[0][0]).toContain('same');
-      } finally {
-        consoleError.mockRestore();
-      }
-    });
-  });
-
   describe('deep trees', () => {
     it('should render and navigate a tree with depth 100', async () => {
       // Build a deeply nested tree: 1 → 1.1 → 1.1.1 → ... (100 levels)

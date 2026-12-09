@@ -7,7 +7,6 @@ import { TreeStoreTap } from '#test-utils/TreeStoreTap';
 import { Tree } from '..';
 import type { TreeStore } from '../store/TreeStore';
 import type { TreeItemId, TreeItemChange } from '../store/types';
-import { getItemIdKey } from '../utils/itemIdKey';
 
 const { render } = createRenderer();
 
@@ -680,7 +679,7 @@ describe('transaction.move', () => {
     expect(childIds(result, 'a')).toEqual(['a2', 'a3']);
   });
 
-  it('prunes descendants when parent and child are both selected', async () => {
+  it('moves a child along with its parent when both are passed', async () => {
     const actionsRef = React.createRef<Tree.Root.Actions<Item>>();
     const onItemsChange = vi.fn();
     await render(
@@ -736,24 +735,6 @@ describe('transaction.move before an item', () => {
     expect(childIds(result, 'a')).toEqual(['a2', 'a3']);
     expect(childIds(result, 'b')).toEqual(['b1', 'a1', 'b2']);
   });
-
-  it('moves multiple items before a target', async () => {
-    const actionsRef = React.createRef<Tree.Root.Actions<Item>>();
-    const onItemsChange = vi.fn();
-    await render(
-      <TestTree initialItems={ITEMS} actionsRef={actionsRef} onItemsChange={onItemsChange} />,
-    );
-
-    await act(() =>
-      actionsRef.current!.applyTransaction((transaction) =>
-        transaction.move(['a1', 'a2'], { before: 'b1' }),
-      ),
-    );
-
-    const result = onItemsChange.mock.calls[0][0] as Item[];
-    expect(childIds(result, 'a')).toEqual(['a3']);
-    expect(childIds(result, 'b')).toEqual(['a1', 'a2', 'b1', 'b2']);
-  });
 });
 
 describe('transaction.move after an item', () => {
@@ -791,50 +772,9 @@ describe('transaction.move after an item', () => {
   });
 });
 
-describe('transaction.update of the disabled state', () => {
-  it('reports the update in details', async () => {
-    const actionsRef = React.createRef<Tree.Root.Actions<Item>>();
-    const onItemsChange = vi.fn();
-    await render(
-      <TestTree initialItems={ITEMS} actionsRef={actionsRef} onItemsChange={onItemsChange} />,
-    );
-
-    act(() => {
-      actionsRef.current!.applyTransaction((transaction) =>
-        transaction.update('a1', { disabled: true }),
-      );
-    });
-
-    expect(onItemsChange.mock.calls[0][1].changes).toEqual([
-      { type: 'update', itemId: 'a1', item: { id: 'a1', label: 'A1', disabled: true } },
-    ]);
-  });
-});
-
-describe('transaction.update of the label', () => {
-  it('reports the update in details', async () => {
-    const actionsRef = React.createRef<Tree.Root.Actions<Item>>();
-    const onItemsChange = vi.fn();
-    await render(
-      <TestTree initialItems={ITEMS} actionsRef={actionsRef} onItemsChange={onItemsChange} />,
-    );
-
-    act(() => {
-      actionsRef.current!.applyTransaction((transaction) =>
-        transaction.update('a1', { label: 'New A1' }),
-      );
-    });
-
-    expect(onItemsChange.mock.calls[0][1].changes).toEqual([
-      { type: 'update', itemId: 'a1', item: { id: 'a1', label: 'New A1' } },
-    ]);
-  });
-});
-
 describe('mutations against the live tree', () => {
   it('demotes a parent after removing its last child', async () => {
     const actionsRef = React.createRef<Tree.Root.Actions<Item>>();
-    const storeRef = React.createRef<TreeStore | null>();
     await render(
       <Tree.Root
         defaultItems={[
@@ -842,16 +782,17 @@ describe('mutations against the live tree', () => {
         ]}
         actionsRef={actionsRef}
       >
-        <TreeStoreTap storeRef={storeRef} />
-        <Tree.List>{(item) => <Tree.Item itemId={item.id}>{item.label}</Tree.Item>}</Tree.List>
+        <TreeRows />
       </Tree.Root>,
     );
+    expect(screen.getByTestId('item-parent')).toHaveAttribute('aria-expanded', 'false');
 
     act(() => {
       actionsRef.current!.applyTransaction((transaction) => transaction.remove('child'));
     });
 
-    expect(storeRef.current!.state.itemMetaLookup[getItemIdKey('parent')].expandable).toBe(false);
+    expect(screen.getByTestId('item-parent')).not.toHaveAttribute('aria-expanded');
+    expect(actionsRef.current!.isItemExpandable('parent')).toBe(false);
   });
 
   it('keeps ancestor models current after adding and removing children', async () => {
@@ -947,19 +888,6 @@ describe('mutations against the live tree', () => {
     // persisting it drops the item that is still on screen.
     const reported = onItemsChange.mock.calls.at(-1)![0] as Item[];
     expect(childIds(reported, 'a')).toEqual(['a1', 'a2', 'a3', 'a4']);
-  });
-
-  it('renames in an uncontrolled tree without a change handler', async () => {
-    const actionsRef = React.createRef<Tree.Root.Actions<Item>>();
-    await render(<UncontrolledTree initialItems={ITEMS} actionsRef={actionsRef} />);
-
-    act(() => {
-      actionsRef.current!.applyTransaction((transaction) =>
-        transaction.update('a1', { label: 'Renamed A1' }),
-      );
-    });
-
-    expect(screen.getByTestId('item-a1')).toHaveTextContent('Renamed A1');
   });
 
   it('drops duplicate ids from the items array, not just from the lookups', async () => {

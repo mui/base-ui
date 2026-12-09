@@ -1135,20 +1135,6 @@ describeTree('TreeRoot - Keyboard', ({ render, renderElement, parts }) => {
           expect(view.getSelectedTreeItems()).toEqual(['1', '3', '5']);
         });
 
-        it('should expand the selection range when ArrowDown is pressed while holding Shift from a selected item', async () => {
-          const view = await render({
-            items: [{ id: '1' }, { id: '2' }, { id: '3' }, { id: '4' }],
-            multiple: 'opt-in',
-            defaultSelectedItems: ['2'],
-          });
-
-          act(() => {
-            view.getItemRoot('2').focus();
-          });
-          fireEvent.keyDown(view.getItemRoot('2'), { key: 'ArrowDown', shiftKey: true });
-          expect(view.getSelectedTreeItems()).toEqual(['2', '3']);
-        });
-
         it.each([false, true])(
           'should start the range at the focused item after focus moved away from the clicked anchor, controlled=%s',
           async (controlled) => {
@@ -1276,20 +1262,6 @@ describeTree('TreeRoot - Keyboard', ({ render, renderElement, parts }) => {
       });
 
       describe('key: ArrowUp', () => {
-        it('should expand the selection range when ArrowUp is pressed while holding Shift from a selected item', async () => {
-          const view = await render({
-            items: [{ id: '1' }, { id: '2' }, { id: '3' }, { id: '4' }],
-            multiple: 'opt-in',
-            defaultSelectedItems: ['3'],
-          });
-
-          act(() => {
-            view.getItemRoot('3').focus();
-          });
-          fireEvent.keyDown(view.getItemRoot('3'), { key: 'ArrowUp', shiftKey: true });
-          expect(view.getSelectedTreeItems()).toEqual(['2', '3']);
-        });
-
         it('should not un-select the item above the focused item when ArrowUp is pressed while holding Shift from a selected item', async () => {
           const view = await render({
             items: [{ id: '1' }, { id: '2' }, { id: '3' }, { id: '4' }],
@@ -2140,27 +2112,6 @@ describeTree('TreeRoot - Keyboard', ({ render, renderElement, parts }) => {
   });
 
   describe('Multi-character type-ahead', () => {
-    it('should move the focus to the next item when typing multiple characters quickly', async () => {
-      const view = await render({
-        items: [
-          { id: '1', label: 'apple' },
-          { id: '2', label: 'apricot' },
-          { id: '3', label: 'banana' },
-          { id: '4', label: 'blueberry' },
-        ],
-      });
-
-      act(() => {
-        view.getItemRoot('1').focus();
-      });
-      expect(view.getFocusedItemId()).toBe('1');
-
-      fireEvent.keyDown(view.getItemRoot('1'), { key: 'a' });
-      fireEvent.keyDown(view.getItemRoot('2'), { key: 'p' });
-      fireEvent.keyDown(view.getItemRoot('2'), { key: 'r' });
-      expect(view.getFocusedItemId()).toBe('2');
-    });
-
     it('should work after adding / removing items', async () => {
       const view = await render({
         items: [

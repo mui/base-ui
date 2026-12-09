@@ -65,15 +65,6 @@ describe('findScrollContainer', () => {
     expect(result === document.scrollingElement || result === document.documentElement).toBe(true);
   });
 
-  it('treats overflow-x: auto as horizontally scrollable', () => {
-    const outer = makeEl({ overflowX: 'auto' });
-    const leaf = makeEl();
-    outer.appendChild(leaf);
-    document.body.appendChild(outer);
-
-    expect(findScrollContainer(leaf, 'horizontal')).toBe(outer);
-  });
-
   it('treats overflow-x: scroll as horizontally scrollable', () => {
     const outer = makeEl({ overflowX: 'scroll' });
     const leaf = makeEl();

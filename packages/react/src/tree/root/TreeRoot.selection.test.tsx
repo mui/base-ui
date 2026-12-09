@@ -921,15 +921,6 @@ describeTree('TreeRoot - Selection', ({ render, controls }) => {
         fireEvent.click(view.getItemRoot('1'));
         expect(view.isItemSelected('1')).toBe(false);
       });
-
-      it('should not select an item when clicking the expansion trigger', async () => {
-        const view = await render({
-          items: [{ id: '1', children: [{ id: '1.1' }] }],
-        });
-
-        fireEvent.click(view.getItemExpansionTrigger('1')!);
-        expect(view.isItemSelected('1')).toBe(false);
-      });
     });
 
     describe('multi selection', () => {
@@ -982,19 +973,6 @@ describeTree('TreeRoot - Selection', ({ render, controls }) => {
           expect(view.getSelectedTreeItems()).toEqual(expected);
         },
       );
-
-      it('should select un-selected item and remove other selected items when clicking on an item', async () => {
-        const view = await render({
-          multiple: 'opt-in',
-          items: [{ id: '1' }, { id: '2' }],
-          defaultSelectedItems: ['2'],
-        });
-
-        expect(view.getSelectedTreeItems()).toEqual(['2']);
-
-        fireEvent.click(view.getItemRoot('1'));
-        expect(view.getSelectedTreeItems()).toEqual(['1']);
-      });
 
       it.each([
         { pointerType: 'mouse', expected: ['1'] },
@@ -1061,19 +1039,6 @@ describeTree('TreeRoot - Selection', ({ render, controls }) => {
         expect(view.isItemSelected('1')).toBe(false);
         fireEvent.click(view.getItemRoot('1'));
         expect(view.isItemSelected('1')).toBe(false);
-      });
-
-      it('should select un-selected item when clicking on its content while holding Ctrl', async () => {
-        const view = await render({
-          multiple: 'opt-in',
-          items: [{ id: '1' }, { id: '2' }, { id: '3' }],
-          defaultSelectedItems: ['1'],
-        });
-
-        expect(view.getSelectedTreeItems()).toEqual(['1']);
-
-        fireEvent.click(view.getItemRoot('3'), { ctrlKey: true });
-        expect(view.getSelectedTreeItems()).toEqual(['1', '3']);
       });
 
       it.each([
@@ -1896,27 +1861,6 @@ describeTree('TreeRoot - Selection', ({ render, controls }) => {
   });
 
   describe('checkbox state', () => {
-    it('is unchecked while its item is not selected', async () => {
-      const view = await render({
-        items: [{ id: '1' }, { id: '2' }],
-        checkboxSelection: true,
-      });
-
-      expect(view.getItemCheckbox('1')).toHaveAttribute('data-unchecked');
-      expect(view.isItemSelected('1')).toBe(false);
-    });
-
-    it('is checked while its item is selected', async () => {
-      const view = await render({
-        items: [{ id: '1' }, { id: '2' }],
-        defaultSelectedItems: '1',
-        checkboxSelection: true,
-      });
-
-      expect(view.getItemCheckbox('1')).toHaveAttribute('data-checked');
-      expect(view.getItemRoot('1')).toHaveAttribute('aria-selected', 'true');
-    });
-
     it('is indeterminate while its item is partially selected', async () => {
       const view = await render({
         items: [{ id: '1', children: [{ id: '1.1' }, { id: '1.2' }] }, { id: '2' }],

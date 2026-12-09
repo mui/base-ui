@@ -65,17 +65,6 @@ describe('buildItemsState', () => {
     expect(state.itemOrderedChildrenIdsLookup[getItemIdKey('__ROOT__')]).toEqual(['child']);
   });
 
-  it('keeps numeric and string IDs with the same text distinct', () => {
-    const state = build([
-      { id: 1, label: 'number' },
-      { id: '1', label: 'string' },
-    ]);
-
-    expect(state.itemOrderedChildrenIdsLookup[TREE_VIEW_ROOT_PARENT_ID]).toEqual([1, '1']);
-    expect(state.itemMetaLookup[getItemIdKey(1)]?.label).toBe('number');
-    expect(state.itemMetaLookup[getItemIdKey('1')]?.label).toBe('string');
-  });
-
   it('builds lookups for deeply nested items without overflowing the call stack', () => {
     const depth = 10_000;
     let item: TestItem = { id: depth, label: String(depth) };

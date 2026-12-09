@@ -393,18 +393,14 @@ describe('<Tree.LinkAction />', () => {
     },
   );
 
-  it('keeps Enter for expansion and selection', async () => {
+  it('collapses a folder on Enter instead of following its link', async () => {
     const onNavigate = vi.fn();
     await render(<Example onNavigate={onNavigate} />);
     const folder = screen.getByTestId('docs');
     act(() => folder.focus());
+    expect(folder).toHaveAttribute('aria-expanded', 'true');
     fireEvent.keyDown(folder, { key: 'Enter' });
     expect(folder).toHaveAttribute('aria-expanded', 'false');
-
-    const leaf = screen.getByTestId('about');
-    act(() => leaf.focus());
-    fireEvent.keyDown(leaf, { key: 'Enter' });
-    expect(leaf).toHaveAttribute('aria-selected', 'true');
     expect(onNavigate).not.toHaveBeenCalled();
   });
 

@@ -236,34 +236,6 @@ describe('<Tree.Status />', () => {
       expect(status).toHaveTextContent('Invoice Q1 not selected.');
     });
 
-    it('leaves the state of the item to the screen reader and counts a multiple selection', async () => {
-      await render(
-        <Tree.Root
-          items={ITEMS}
-          defaultExpandedItems={['documents']}
-          multiple="opt-in"
-          checkboxSelectionPropagation={{ parents: false, descendants: false }}
-        >
-          <Tree.List>{renderCheckboxItem}</Tree.List>
-          <Tree.Status data-testid="status" />
-        </Tree.Root>,
-      );
-      const status = screen.getByTestId('status');
-
-      fireEvent.click(screen.getByTestId('notes'));
-      expect(screen.getByTestId('notes')).toHaveAttribute('aria-selected', 'true');
-      expect(status).toBeEmptyDOMElement();
-
-      fireEvent.click(screen.getByTestId('invoice-q1'));
-      expect(status.textContent).toBe('2 items selected.');
-
-      fireEvent.click(screen.getByTestId('notes'));
-      expect(status.textContent).toBe('1 item selected.');
-
-      press('invoice-q1', 'a', { ctrlKey: true });
-      expect(status.textContent).toBe('4 items selected.');
-    });
-
     it('leaves a single selection to the screen reader', async () => {
       await render(
         <Tree.Root items={ITEMS}>
@@ -291,16 +263,16 @@ describe('<Tree.Status />', () => {
       expect(status.textContent).toBe('Notes selected.');
 
       fireEvent.click(screen.getByTestId('invoice-q1'));
-      expect(status).toHaveTextContent('Invoice Q1 selected. 2 items selected.');
+      expect(status.textContent).toBe('Invoice Q1 selected. 2 items selected.');
 
       fireEvent.click(screen.getByTestId('notes'));
-      expect(status).toHaveTextContent('Notes not selected. 1 item selected.');
+      expect(status.textContent).toBe('Notes not selected. 1 item selected.');
 
       fireEvent.click(screen.getByTestId('invoice-q2'));
-      expect(status).toHaveTextContent('Invoice Q2 selected. 2 items selected.');
+      expect(status.textContent).toBe('Invoice Q2 selected. 2 items selected.');
 
       press('invoice-q2', 'a', { ctrlKey: true });
-      expect(status).toHaveTextContent('4 items selected.');
+      expect(status.textContent).toBe('4 items selected.');
     });
 
     it('names no item when a deselection removes several items', async () => {

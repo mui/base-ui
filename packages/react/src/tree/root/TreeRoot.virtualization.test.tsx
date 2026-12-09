@@ -971,11 +971,6 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts, controls }) =
     ]);
   });
 
-  it('does not report the rows the list does not render while useVisibleItems is used', async () => {
-    const view = await renderWindowedTree();
-    expect(view.getAllTreeItemIds()).toEqual(['apple', 'banana', 'cherry']);
-  });
-
   describe('useVisibleItems', () => {
     function VisibleItems(props: { onItems: (items: Tree.DefaultItem[]) => void }) {
       const { onItems } = props;

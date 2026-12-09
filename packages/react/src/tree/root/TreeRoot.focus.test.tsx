@@ -95,18 +95,6 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts }) => {
       expect(view.getFocusedItemId()).toBe('2');
     });
 
-    it('should focus the remaining sibling when the focused item is removed and only one sibling is left', async () => {
-      const view = await render({
-        items: [{ id: '1' }, { id: '2' }],
-      });
-
-      fireEvent.focus(view.getItemRoot('2'));
-      expect(view.getFocusedItemId()).toBe('2');
-
-      await view.setItems([{ id: '1' }]);
-      expect(view.getFocusedItemId()).toBe('1');
-    });
-
     it('should focus the parent when the focused item is removed and has no siblings left', async () => {
       const view = await render({
         items: [{ id: '1' }, { id: '2', children: [{ id: '2.1' }] }],

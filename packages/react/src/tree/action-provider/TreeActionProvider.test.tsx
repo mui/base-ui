@@ -40,29 +40,15 @@ describe('<Tree.ActionProvider />', () => {
       </Tree.List>
     );
 
-    it.each([
-      {
-        name: 'inside',
-        tree: (
-          <Tree.ActionProvider>
-            <Tree.FilterProvider defaultValue="mus">
-              <Tree.Root items={items}>{list}</Tree.Root>
-            </Tree.FilterProvider>
-          </Tree.ActionProvider>
-        ),
-      },
-      {
-        name: 'around',
-        tree: (
+    // The shared `describeTree` suites cover a Tree.FilterProvider around Tree.ActionProvider.
+    it('filters the rows of a treegrid with Tree.FilterProvider inside it', async () => {
+      await render(
+        <Tree.ActionProvider>
           <Tree.FilterProvider defaultValue="mus">
-            <Tree.ActionProvider>
-              <Tree.Root items={items}>{list}</Tree.Root>
-            </Tree.ActionProvider>
+            <Tree.Root items={items}>{list}</Tree.Root>
           </Tree.FilterProvider>
-        ),
-      },
-    ])('filters the rows of a treegrid with Tree.FilterProvider $name it', async ({ tree }) => {
-      await render(tree);
+        </Tree.ActionProvider>,
+      );
 
       expect(screen.getByRole('treegrid', { name: 'Files' })).toBeInTheDocument();
       expect(screen.getAllByRole('row').map((row) => row.dataset.itemId)).toEqual(['music']);
@@ -624,16 +610,6 @@ describe('<Tree.ActionProvider />', () => {
       expect(row).toHaveAttribute('aria-selected', selected);
     });
 
-    it('returns to the row with Escape', async () => {
-      await render(<TestTree />);
-
-      const action = screen.getByTestId('action-music');
-      act(() => action.focus());
-      expect(fireEvent.keyDown(action, { key: 'Escape' })).toBe(false);
-
-      expect(screen.getByTestId('row-music')).toHaveFocus();
-    });
-
     it('keeps an enclosing dialog open when Escape returns to the row', async () => {
       const onOpenChange = vi.fn();
       await render(
@@ -656,7 +632,7 @@ describe('<Tree.ActionProvider />', () => {
       const action = screen.getByTestId('action');
       act(() => action.focus());
       expect(action).toHaveFocus();
-      press(action, 'Escape');
+      expect(fireEvent.keyDown(action, { key: 'Escape' })).toBe(false);
       expect(row).toHaveFocus();
       expect(onOpenChange).not.toHaveBeenCalled();
 
@@ -2082,20 +2058,6 @@ describe('<Tree.ActionProvider />', () => {
           </Tree.ActionProvider>
         );
       }
-
-      it('leaves Space to the button instead of toggling the row', async () => {
-        await render(<TreeWithButtons />);
-
-        const button = screen.getByTestId('action-1');
-        act(() => button.focus());
-
-        const event = fireEvent.keyDown(button, { key: ' ' });
-
-        // Not `preventDefault`ed, so the browser still activates the button…
-        expect(event).toBe(true);
-        // …and the row's selection is untouched.
-        expect(screen.getByTestId('item-1')).toHaveAttribute('aria-selected', 'false');
-      });
 
       it('leaves click activation to the button', async () => {
         const onAction = vi.fn();
