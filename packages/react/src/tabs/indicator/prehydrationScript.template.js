@@ -1,10 +1,11 @@
 (function prehydration() {
-  /* eslint-disable no-restricted-syntax, no-restricted-globals -- Runs before React, so the Base UI utilities aren't loaded. */
+  // eslint-disable-next-line no-restricted-syntax -- The inline script reads its own element before the owner utility is available.
   const indicator = document.currentScript.previousElementSibling;
   if (!indicator) {
     return;
   }
 
+  // eslint-disable-next-line no-restricted-syntax -- The ancestor is in the same tree and the shadow DOM utility is unavailable before hydration.
   const tabsList = indicator.closest('[role="tablist"]');
   if (!tabsList) {
     return;
@@ -157,5 +158,6 @@
   observer.observe(activeTab);
   // Bounded lifetime so the observer can't retain the subtree forever if it's
   // removed while still 0×0 (no resize fires to trigger self-disconnect).
+  // eslint-disable-next-line no-restricted-globals -- The inline script schedules cleanup before the timeout utility is available.
   timeout = setTimeout(stop, 10000);
 })();

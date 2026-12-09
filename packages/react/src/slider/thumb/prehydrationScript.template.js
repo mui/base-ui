@@ -1,10 +1,11 @@
 (function prehydration() {
-  /* eslint-disable no-restricted-syntax -- Runs before React, so the Base UI utilities aren't loaded. */
+  // eslint-disable-next-line no-restricted-syntax -- The inline script reads its own element before the owner utility is available.
   const firstThumb = document.currentScript?.parentElement;
   if (!firstThumb) {
     return;
   }
 
+  // eslint-disable-next-line no-restricted-syntax -- The ancestor is in the same tree and the shadow DOM utility is unavailable before hydration.
   const control = firstThumb.closest('[data-base-ui-slider-control]');
   if (!control) {
     return;

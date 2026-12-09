@@ -20,6 +20,7 @@ export default {
     'at-rule-empty-line-before': null,
     'function-no-unknown': true,
     'number-max-precision': 5,
+    // Keep source CSS compatible when it is used without the docs demo compiler's Autoprefixer pass.
     [requireWebkitUserSelectRuleName]: true,
 
     'no-descending-specificity': null, // Some styles depend on order
