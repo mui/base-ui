@@ -1379,6 +1379,46 @@ describe('useCheckboxGroupParent', () => {
     });
   });
 
+  describe('allValues set after mount', () => {
+    function App(props: { allValues?: string[] | undefined; showParent?: boolean | undefined }) {
+      const [value, setValue] = React.useState<string[]>(['a', 'b']);
+      return (
+        <CheckboxGroup value={value} onValueChange={setValue} allValues={props.allValues}>
+          {props.showParent !== false && <Checkbox.Root parent data-testid="parent" />}
+          <Checkbox.Root value="a" data-testid="a" />
+          <Checkbox.Root value="b" data-testid="b" />
+        </CheckboxGroup>
+      );
+    }
+
+    it('checks a mounted parent once every child is checked', async () => {
+      const { rerender } = await render(<App />);
+      const parent = screen.getByTestId('parent');
+      expect(getCheckedValues(['a', 'b'])).toEqual(['a', 'b']);
+      expect(parent).toHaveAttribute('aria-checked', 'false');
+
+      await rerender(<App allValues={['a', 'b']} />);
+
+      expect(parent).toHaveAttribute('aria-checked', 'true');
+    });
+
+    it('returns to a child selection made before the parent was added', async () => {
+      const { rerender, user } = await render(<App showParent={false} />);
+      await user.click(screen.getByTestId('b'));
+      expect(getCheckedValues(['a', 'b'])).toEqual(['a']);
+
+      await rerender(<App allValues={['a', 'b']} />);
+      const parent = screen.getByTestId('parent');
+
+      await user.click(parent);
+      expect(getCheckedValues(['a', 'b'])).toEqual(['a', 'b']);
+      await user.click(parent);
+      expect(getCheckedValues(['a', 'b'])).toEqual([]);
+      await user.click(parent);
+      expect(getCheckedValues(['a', 'b'])).toEqual(['a']);
+    });
+  });
+
   describe('nested group', () => {
     const nestedValues = ['n1', 'n2'];
     const leaves = ['x', 'y', 'n1', 'n2'];

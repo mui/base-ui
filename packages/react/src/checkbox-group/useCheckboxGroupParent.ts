@@ -48,7 +48,8 @@ export function useCheckboxGroupParent(
     ) => {
       onValueChange?.(nextValue, eventDetails);
 
-      if (!eventDetails.isCanceled) {
+      // Without `allValues` there is no parent cycle to remember a mixed selection for.
+      if (!eventDetails.isCanceled && params.allValues !== undefined) {
         lastChangeRef.current = {
           proposed: nextValue,
           // A full selection isn't a mixed one to return to, even once `allValues` grows.

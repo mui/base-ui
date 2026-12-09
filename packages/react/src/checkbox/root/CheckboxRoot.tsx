@@ -132,12 +132,15 @@ export const CheckboxRoot = React.forwardRef(function CheckboxRoot(
   const groupChecked =
     groupItemValue !== undefined ? groupValue?.includes(groupItemValue) : parentProps?.checked;
 
-  const [checked, setCheckedState] = useControlled({
-    controlled: groupChecked ?? checkedProp,
+  const [checkedState, setCheckedState] = useControlled({
+    controlled: checkedProp,
     default: defaultChecked,
     name: 'Checkbox',
     state: 'checked',
   });
+  // The group decides whenever it can: a parent only joins the group once `allValues` is set,
+  // which may be after mount.
+  const checked = groupChecked ?? checkedState;
 
   const computedIndeterminate = parentProps?.indeterminate || indeterminate;
 
