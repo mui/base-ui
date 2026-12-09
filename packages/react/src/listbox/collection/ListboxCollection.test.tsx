@@ -1,4 +1,4 @@
-import { expect, describe, it } from 'vitest';
+import { expect, describe, it, vi } from 'vitest';
 import { ListboxPreview as Listbox } from '@base-ui/react/listbox';
 import { screen, within } from '@mui/internal-test-utils';
 import { createRenderer } from '#test-utils';
@@ -72,5 +72,32 @@ describe('<Listbox.Collection />', () => {
         .getAllByRole('option')
         .map((option) => option.textContent),
     ).toEqual(['Carrot']);
+  });
+
+  it('logs an error and renders nothing in a group without items when the root items are grouped', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await render(
+      <Listbox.Root items={groupedItems}>
+        <Listbox.List>
+          {(group: (typeof groups)[number]) => (
+            <Listbox.Group key={group.label}>
+              <Listbox.GroupLabel>{group.label}</Listbox.GroupLabel>
+              <Listbox.Collection>
+                {(item: string) => (
+                  <Listbox.Item key={item} value={item}>
+                    {item}
+                  </Listbox.Item>
+                )}
+              </Listbox.Collection>
+            </Listbox.Group>
+          )}
+        </Listbox.List>
+      </Listbox.Root>,
+    );
+
+    expect(screen.getAllByRole('group')).toHaveLength(2);
+    expect(screen.queryByRole('option')).toBe(null);
+    expect(errorSpy).toHaveBeenCalledTimes(1);
+    expect(errorSpy.mock.calls[0][0]).toContain('`items` prop of <Listbox.Group>');
   });
 });

@@ -17,7 +17,12 @@ export function ListboxCollection(props: ListboxCollection.Props): React.JSX.Ele
 
   const store = useListboxRootContext();
   const items = store.useState('items');
-  const groupItems = React.useContext(ListboxGroupContext)?.items;
+  const groupContext = React.useContext(ListboxGroupContext);
+  const groupItems = groupContext?.items;
+  // Inside a group, the root's groups aren't items, so there is nothing to render until the
+  // group is given its own.
+  const groupItemsMissing =
+    groupContext !== undefined && groupItems == null && items?.groups !== undefined;
 
   if (process.env.NODE_ENV !== 'production') {
     // The build-time environment never changes during a component's lifetime.
@@ -28,11 +33,20 @@ export function ListboxCollection(props: ListboxCollection.Props): React.JSX.Ele
           '<Listbox.Collection> and a function child of <Listbox.List> render the `items` of ' +
             '<Listbox.Root>, which has none, so nothing is rendered. Pass `items` to <Listbox.Root>.',
         );
+      } else if (groupItemsMissing) {
+        error(
+          '<Listbox.Collection> inside a <Listbox.Group> renders the items of that group, which ' +
+            'has none, so nothing is rendered. Pass the items of the group to the `items` prop ' +
+            'of <Listbox.Group>.',
+        );
       }
-    }, [items, groupItems]);
+    }, [items, groupItems, groupItemsMissing]);
   }
 
-  const itemsToRender = groupItems ?? items?.groups ?? items?.list ?? [];
+  let itemsToRender: readonly any[] = groupItems ?? items?.groups ?? items?.list ?? [];
+  if (groupItemsMissing) {
+    itemsToRender = [];
+  }
 
   return <React.Fragment>{itemsToRender.map(children)}</React.Fragment>;
 }
