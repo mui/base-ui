@@ -1,6 +1,6 @@
 {
-  "1": "Unsupported number of selectors",
-  "2": "Unsupported number of arguments",
+  "1": "Base UI: Unsupported number of selectors",
+  "2": "Base UI: Unsupported number of arguments",
   "3": "Base UI: CheckboxGroupContext is missing. CheckboxGroup parts must be placed within <CheckboxGroup>.",
   "4": "Base UI: DirectionContext is missing.",
   "5": "Base UI: MenubarContext is missing. Menubar parts must be placed within <Menubar>.",
@@ -26,7 +26,7 @@
   "26": "Base UI: <Dialog.Portal> is missing.",
   "27": "Base UI: DialogRootContext is missing. Dialog parts must be placed within <Dialog.Root>.",
   "28": "Base UI: FieldRootContext is missing. Field parts must be placed within <Field.Root>.",
-  "29": "[Floating UI]: Invalid grid - item width at index %s is greater than grid columns",
+  "29": "Base UI: Invalid grid - item width at index %s is greater than grid columns",
   "30": "Base UI: MenuCheckboxItemContext is missing. MenuCheckboxItem parts must be placed within <Menu.CheckboxItem>.",
   "31": "Base UI: MenuGroupContext is missing. Menu group parts must be used within <Menu.Group> or <Menu.RadioGroup>.",
   "32": "Base UI: <Menu.Portal> is missing.",

@@ -74,7 +74,7 @@ export const createSelectorMemoizedWithOptions = <
     const argsLength = combiner.length === 0 ? 0 : combiner.length - nSelectors;
 
     if (argsLength < 0 || argsLength > 3) {
-      throw new Error('Unsupported number of arguments');
+      throw new Error('Base UI: Unsupported number of arguments');
     }
 
     const selector = (state: any, a1: any, a2: any, a3: any) => {

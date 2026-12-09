@@ -28,12 +28,15 @@ function unwrapHost(node: Node | null): Element | null {
 const correctElements = (parent: HTMLElement, targets: Element[]): Element[] =>
   targets
     .map((target) => {
+      // Native `contains` on purpose: a target inside a shadow root maps to its host below.
+      // eslint-disable-next-line no-restricted-syntax
       if (parent.contains(target)) {
         return target;
       }
 
       const correctedTarget = unwrapHost(target);
 
+      // eslint-disable-next-line no-restricted-syntax
       if (parent.contains(correctedTarget)) {
         return correctedTarget;
       }

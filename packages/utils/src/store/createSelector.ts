@@ -157,7 +157,7 @@ export const createSelector = ((
   ...other: any[]
 ) => {
   if (other.length > 0) {
-    throw new Error('Unsupported number of selectors');
+    throw new Error('Base UI: Unsupported number of selectors');
   }
 
   let selector: any;
@@ -221,7 +221,7 @@ export const createSelector = ((
   } else if (a) {
     selector = a;
   } else {
-    throw /* minify-error-disabled */ new Error('Missing arguments');
+    throw /* minify-error-disabled */ new Error('Base UI: Missing arguments');
   }
 
   return selector;

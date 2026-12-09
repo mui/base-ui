@@ -442,7 +442,7 @@ export function createGridCellMap(sizes: Dimensions[], cols: number, dense: bool
         // TODO: fix mui/no-guarded-throw
         // eslint-disable-next-line mui/no-guarded-throw
         throw new Error(
-          `[Floating UI]: Invalid grid - item width at index ${index} is greater than grid columns`,
+          `Base UI: Invalid grid - item width at index ${index} is greater than grid columns`,
         );
       }
     }

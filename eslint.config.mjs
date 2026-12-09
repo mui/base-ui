@@ -10,6 +10,7 @@ import { defineConfig, globalIgnores } from 'eslint/config';
 import * as path from 'node:path';
 import { fileURLToPath } from 'url';
 import remarkConfig from './.remarkrc.mjs';
+import baseUiSourceRules from './scripts/eslint/sourceRules.mjs';
 import baseUiTestRules from './scripts/eslint/testRules.mjs';
 
 const filename = fileURLToPath(import.meta.url);
@@ -151,7 +152,11 @@ export default defineConfig(
         tsconfigRootDir: dirname,
       },
     },
+    plugins: {
+      'base-ui': baseUiSourceRules,
+    },
     rules: {
+      'base-ui/error-message-prefix': 'error',
       'mui/add-undef-to-optional': 'error',
       'mui/disallow-react-api-in-server-components': 'error',
       'mui/no-floating-cleanup': 'error',
@@ -189,6 +194,19 @@ export default defineConfig(
           selector: "CallExpression[callee.property.name='closest']",
           message:
             'Use `closest(node, selector)` from `@base-ui/utils/shadowDom`: it crosses shadow roots.',
+        },
+        {
+          // One argument matches `Node.contains`; `classList.contains` and the collator filter differ.
+          selector:
+            "CallExpression[callee.property.name='contains'][arguments.length=1][callee.object.property.name!='classList']",
+          message:
+            'Use `contains(parent, child)` from `@base-ui/utils/shadowDom`: it crosses shadow roots.',
+        },
+        {
+          selector:
+            "BinaryExpression[operator='instanceof'][right.name=/^(Node|Element|Document|Window|ShadowRoot|(HTML|SVG)\\w*Element)$/]",
+          message:
+            'Use the `is*` checks from `@floating-ui/utils/dom`: a global constructor is from the wrong realm inside iframes.',
         },
       ],
     },

@@ -433,6 +433,7 @@ function getCommonAncestor(firstNode: Element, lastNode: Element) {
 
   // The `parentElement` walk cannot cross shadow boundaries, so the native
   // `contains` is sufficient here.
+  // eslint-disable-next-line no-restricted-syntax
   while (ancestor && !ancestor.contains(lastNode)) {
     ancestor = ancestor.parentElement;
   }

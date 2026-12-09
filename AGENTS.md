@@ -19,7 +19,7 @@ This repository contains the source code and documentation for Base UI: a headl
 ## Code guidelines
 
 - Use the `useStableCallback` utility from `@base-ui/utils/useStableCallback` instead of `React.useCallback` if the function is called within an effect or event handler. The utility cannot be used to memoize functions that are called directly in the body of a component (during render), so continue with `React.useCallback` in those scenarios.
-- Use the shadow DOM-safe `contains` and `getTarget` for DOM traversal and event targeting, and the owner utilities for realm-sensitive checks such as `instanceof`.
+- Use the shadow DOM-safe `getTarget` from `@base-ui/utils/shadowDom` instead of `event.target` on native events.
 - Avoid duplicating logic where necessary. If two components can share logic (such as event handlers), define the logic/handlers in the parent and share it through a context to the child; use the existing context if it exists.
 
 ## Linting, typechecking, and formatting
@@ -67,7 +67,6 @@ Every error message must:
 
 Format:
 
-- Prefix with `Base UI:`
 - Use string concatenation for readability
 - Include a documentation link when applicable (`https://base-ui.com/...`)
 
