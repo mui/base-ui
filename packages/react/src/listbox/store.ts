@@ -1,5 +1,5 @@
 import type * as React from 'react';
-import { ReactStore, createSelector } from '@base-ui/utils/store';
+import { ReactStore } from '@base-ui/utils/store';
 import type { ListboxRoot } from './root/ListboxRoot';
 import type { ListboxItems } from './items/createItems';
 import { createChangeEventDetails } from '../internals/createBaseUIEventDetails';
@@ -71,27 +71,23 @@ export function getHighlightedIndex(state: State) {
 }
 
 export const selectors = {
-  id: createSelector((state: State) => state.id),
-  labelId: createSelector((state: State) => state.labelId),
-  multiple: createSelector((state: State) => state.multiple),
+  id: (state: State) => state.id,
+  labelId: (state: State) => state.labelId,
+  multiple: (state: State) => state.multiple,
 
-  value: createSelector((state: State) => state.value),
+  value: (state: State) => state.value,
 
-  isActive: createSelector((state: State, index: number) => state.activeIndex === index),
-  isHighlighted: createSelector(
-    (state: State, index: number) => getHighlightedIndex(state) === index,
-  ),
+  isActive: (state: State, index: number) => state.activeIndex === index,
+  isHighlighted: (state: State, index: number) => getHighlightedIndex(state) === index,
 
-  isSelected: createSelector((state: State, itemValue: any) =>
-    getSelectedValueSet(state.value).has(itemValue),
-  ),
+  isSelected: (state: State, itemValue: any) => getSelectedValueSet(state.value).has(itemValue),
 
-  items: createSelector((state: State) => state.items),
-  activeItemRendered: createSelector((state: State) => state.activeItemRendered),
+  items: (state: State) => state.items,
+  activeItemRendered: (state: State) => state.activeItemRendered,
 
-  orientation: createSelector((state: State) => state.orientation),
+  orientation: (state: State) => state.orientation,
 
-  disabled: createSelector((state: State) => state.disabled),
+  disabled: (state: State) => state.disabled,
 };
 
 export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof selectors> {
