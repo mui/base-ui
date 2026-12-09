@@ -45,15 +45,7 @@ export default function ExampleListboxVirtualized() {
         <div className={styles.Header}>
           <Listbox.Label className={styles.Label}>Tracks</Listbox.Label>
         </div>
-        <Listbox.List
-          ref={listRef}
-          onBlur={(event) => {
-            if (!event.currentTarget.contains(event.relatedTarget)) {
-              setFocusedIndex(-1);
-            }
-          }}
-          className={styles.List}
-        >
+        <Listbox.List ref={listRef} className={styles.List}>
           <div
             role="presentation"
             className={styles.Content}

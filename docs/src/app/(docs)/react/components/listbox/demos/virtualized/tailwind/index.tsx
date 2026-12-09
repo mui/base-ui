@@ -44,15 +44,7 @@ export default function ExampleListboxVirtualized() {
         <div className="border-b border-neutral-200 px-3.5 py-3 dark:border-neutral-800">
           <Listbox.Label className="cursor-default text-sm font-bold">Tracks</Listbox.Label>
         </div>
-        <Listbox.List
-          ref={listRef}
-          onBlur={(event) => {
-            if (!event.currentTarget.contains(event.relatedTarget)) {
-              setFocusedIndex(-1);
-            }
-          }}
-          className="h-80 overflow-y-auto outline-hidden"
-        >
+        <Listbox.List ref={listRef} className="h-80 overflow-y-auto outline-hidden">
           <div
             role="presentation"
             className="relative w-full"
