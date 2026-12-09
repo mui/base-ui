@@ -13,7 +13,6 @@ import { CompositeList } from '../../internals/composite/list/CompositeList';
 import { stopEvent } from '../../utils/popups/event';
 import { useTypeahead } from '../../utils/popups/interactions/useTypeahead';
 import { useListboxRootContext } from '../root/ListboxRootContext';
-import { getHighlightedIndex } from '../store';
 import { ListboxCollection } from '../collection/ListboxCollection';
 import { isEventFromCurrentTarget } from '../../utils/popups/element';
 import {
@@ -21,7 +20,6 @@ import {
   resolveItemKeyPress,
   resolveListKeyCommand,
 } from '../utils/listKeyCommand';
-import type { ListKeyCommand } from '../utils/listKeyCommand';
 import type { RenderedItem } from '../utils/renderedItems';
 
 /**
@@ -58,36 +56,6 @@ export const ListboxList = React.forwardRef(function ListboxList(
   // arrives another way.
   const pointerPressedRef = React.useRef(false);
 
-  function runKeyCommand(command: ListKeyCommand, event: React.KeyboardEvent) {
-    const nativeEvent = event.nativeEvent;
-    event.preventDefault();
-
-    switch (command.type) {
-      case 'move':
-        if (command.focusOnly) {
-          store.focus.moveTo(command.index, nativeEvent);
-        } else {
-          store.focus.navigateTo(command.index, nativeEvent);
-        }
-        break;
-      case 'extend': {
-        // The command extends from the item that has focus, so there is one.
-        const focusedIndex = store.state.activeIndex as number;
-        store.focus.moveTo(command.index, nativeEvent);
-        store.selection.extendTo(command.index, focusedIndex, nativeEvent);
-        break;
-      }
-      case 'selectRange':
-        store.selection.selectRange(command.from, command.to, command.focusIndex, nativeEvent);
-        store.focus.moveTo(command.focusIndex, nativeEvent);
-        break;
-      case 'selectAll':
-        store.selection.selectAll(nativeEvent);
-        break;
-      default:
-    }
-  }
-
   // Typeahead, like Select and Menu: keys typed in quick succession build one search, which resets
   // after a pause, and typing the same letter again cycles through the items that start with it.
   const typeahead = useTypeahead({
@@ -103,7 +71,7 @@ export const ListboxList = React.forwardRef(function ListboxList(
       // The key did something, so it doesn't also trigger a shortcut outside the list.
       stopEvent(event);
       matchedIndexRef.current = index;
-      store.focus.navigateTo(index, event.nativeEvent);
+      store.navigateToItem(index, event.nativeEvent);
     },
   });
 
@@ -140,7 +108,7 @@ export const ListboxList = React.forwardRef(function ListboxList(
     tabIndex,
     onFocus(event) {
       if (event.target === event.currentTarget) {
-        store.focus.listFocused(event.nativeEvent, pointerPressedRef.current);
+        store.focusList(event.nativeEvent, pointerPressedRef.current);
       }
       // Focus that moves to another item ends the search, even when it comes back to the match.
       if (
@@ -156,17 +124,20 @@ export const ListboxList = React.forwardRef(function ListboxList(
         return;
       }
       pointerPressedRef.current = false;
-      store.focus.cancel();
       typeahead.endSession();
-      if (event.target === event.currentTarget) {
-        // Focus left while the list held it for an item that isn't rendered.
-        store.unhighlightItem(event.nativeEvent);
-      }
-      // When the window loses focus, the document keeps its focused element, which gets focus
-      // back with the window, so the tab stop stays where it is.
-      if (!contains(event.currentTarget, activeElement(ownerDocument(event.currentTarget)))) {
-        store.setActiveIndex(store.getTabStopIndex(), event.nativeEvent);
-      }
+      store.leaveList(
+        {
+          // Focus left while the list held it for an item that isn't rendered.
+          unhighlight: event.target === event.currentTarget,
+          // When the window loses focus, the document keeps its focused element, which gets focus
+          // back with the window, so the tab stop stays where it is.
+          resetTabStop: !contains(
+            event.currentTarget,
+            activeElement(ownerDocument(event.currentTarget)),
+          ),
+        },
+        event.nativeEvent,
+      );
     },
     onMouseMove(event) {
       // The pointer moved off the hovered item onto other content of the list, such as a group
@@ -178,12 +149,12 @@ export const ListboxList = React.forwardRef(function ListboxList(
         isEventFromCurrentTarget(event) &&
         !contains(elementsRef.current[hoveredIndex], getTarget(event.nativeEvent) as Element | null)
       ) {
-        store.hoverItem(null, event.nativeEvent);
+        store.clearHover(event.nativeEvent);
       }
     },
     onMouseLeave(event) {
       if (isEventFromCurrentTarget(event)) {
-        store.hoverItem(null, event.nativeEvent);
+        store.clearHover(event.nativeEvent);
       }
     },
     onPointerDown(event) {
@@ -235,22 +206,13 @@ export const ListboxList = React.forwardRef(function ListboxList(
       const prevented = (event as BaseUIEvent<React.KeyboardEvent>).baseUIHandlerPrevented === true;
 
       // The list holds focus for an item that isn't rendered, so it takes the item's key presses.
-      const heldIndex = store.state.activeIndex;
-      if (event.target === event.currentTarget && heldIndex !== null && store.focus.isPending()) {
+      if (event.target === event.currentTarget && store.isHoldingFocus()) {
         const modifiers = resolveItemKeyPress(event, { multiple, mac: platform.os.mac });
         if (modifiers) {
           event.preventDefault();
           // Holding the key presses the item once, not on every repeat.
           if (!prevented && !event.repeat) {
-            // The item is reported as highlighted again to have it scrolled into view, where it
-            // takes focus, so that the user can tell which item the key pressed. Taking the
-            // highlight back from a hovered item reports it too.
-            if (getHighlightedIndex(store.state) === heldIndex) {
-              store.reportHighlightedItemAgain(event.nativeEvent);
-            } else {
-              store.hoverItem(null, event.nativeEvent);
-            }
-            store.pressItem(heldIndex, modifiers, event.nativeEvent);
+            store.pressHeldItem(modifiers, event.nativeEvent);
           }
           return;
         }
@@ -274,14 +236,13 @@ export const ListboxList = React.forwardRef(function ListboxList(
         mac: platform.os.mac,
       });
       if (command && !prevented) {
-        runKeyCommand(command, event);
+        event.preventDefault();
+        store.runKeyCommand(command, event.nativeEvent);
       }
 
       // The keyboard takes over from the pointer, so the highlight returns to the focused item
       // until the pointer moves again.
-      if (store.state.hoveredIndex !== null) {
-        store.hoverItem(null, event.nativeEvent);
-      }
+      store.clearHover(event.nativeEvent);
     },
   };
 
@@ -290,12 +251,7 @@ export const ListboxList = React.forwardRef(function ListboxList(
   const value = store.useState('value');
   const syncActiveItem = useStableCallback(
     (map?: Map<Element, RenderedItem & { index: number }>) => {
-      // Without `items`, the rendered items are the data.
-      if (map && !items) {
-        store.rendered.replaceAll(map.values());
-      }
-      store.focus.itemsChanged((element) => map?.get(element)?.index);
-      store.context.reportHighlightedItem?.();
+      store.syncRenderedItems(map);
     },
   );
   useIsoLayoutEffect(() => {

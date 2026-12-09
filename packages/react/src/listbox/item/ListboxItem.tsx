@@ -113,11 +113,8 @@ export const ListboxItem = React.memo(
           return;
         }
         checkedValueRef.current = itemValue;
-        if (!store.state.items && listItem.index !== -1) {
-          store.rendered.reportDuplicateOf(
-            listItem.index,
-            (otherIndex) => store.context.elementsRef.current[otherIndex]?.isConnected === true,
-          );
+        if (listItem.index !== -1) {
+          store.reportDuplicateValue(listItem.index);
         }
       }, [itemValue, listItem.index, store]);
     }
@@ -133,30 +130,14 @@ export const ListboxItem = React.memo(
       if (!hasRegistered || !changed) {
         return;
       }
-      // With `items`, the root already knows every value, label and disabled state.
-      if (!items) {
-        store.rendered.set(index, props);
-      }
-      store.itemChanged();
-    }, [hasRegistered, index, itemValue, ownDisabled, label, items, metadata, store]);
-
-    // In a virtualized list, the list tracks whether the item holding the tab stop is rendered,
-    // and takes its place in the tab order while it isn't.
-    useIsoLayoutEffect(() => {
-      if (!active || !hasRegistered) {
-        return undefined;
-      }
-      store.set('activeItemRendered', true);
-      return () => {
-        store.set('activeItemRendered', false);
-      };
-    }, [active, hasRegistered, store]);
+      store.itemPropsChanged(index, props);
+    }, [hasRegistered, index, itemValue, ownDisabled, label, metadata, store]);
 
     // The list holds focus while it waits for this item to render, such as after an arrow key
     // moved past the rendered items of a virtualized list. Take focus from it.
     useIsoLayoutEffect(() => {
       if (hasRegistered) {
-        store.focus.itemMounted(index, itemRef.current);
+        store.itemMounted(index, itemRef.current);
       }
     }, [hasRegistered, index, store]);
 
@@ -167,7 +148,7 @@ export const ListboxItem = React.memo(
       const element = itemRef.current;
       return () => {
         // The item's value when it stops rendering, not when the effect ran.
-        store.focus.itemUnmounting(element, metadata.value);
+        store.itemUnmounting(element, metadata.value);
       };
     }, [metadata, store]);
 
@@ -190,7 +171,7 @@ export const ListboxItem = React.memo(
     });
 
     function handleItemKeyDown(event: BaseUIEvent<React.KeyboardEvent>) {
-      store.highlightItem(index, event.nativeEvent);
+      store.itemKeyDown(index, event.nativeEvent);
 
       // The item's button doesn't press it on Option+Space, so it's handled here.
       if (isMacToggleKey(event, { multiple: store.state.multiple, mac: platform.os.mac })) {
@@ -208,12 +189,9 @@ export const ListboxItem = React.memo(
       'aria-selected': selected,
       tabIndex: active && !rootDisabled ? 0 : -1,
       onFocus(event) {
-        if (rootDisabled || !isEventFromCurrentTarget(event)) {
-          return;
+        if (!rootDisabled && isEventFromCurrentTarget(event)) {
+          store.focusItem(index, itemValue, event.nativeEvent);
         }
-        const focusedIndex = store.focus.getFocusedIndex(store.getItemIndex(index, itemValue));
-        store.highlightItem(focusedIndex, event.nativeEvent);
-        store.focus.itemFocused(focusedIndex);
       },
       onBlur(event) {
         if (!isEventFromCurrentTarget(event)) {
@@ -225,7 +203,7 @@ export const ListboxItem = React.memo(
         const nextTarget = event.relatedTarget;
         if (
           contains(listElement, nextTarget) &&
-          (nextTarget !== listElement || store.focus.isPending())
+          (nextTarget !== listElement || store.isHoldingFocus())
         ) {
           return;
         }
@@ -243,31 +221,19 @@ export const ListboxItem = React.memo(
         }
         const element = itemRef.current;
         const focusedElement = element ? activeElement(ownerDocument(element)) : null;
-        // The pointer moved within the item that already has focus and the highlight.
         if (
-          focusedElement === element &&
-          store.state.multiple !== 'opt-in' &&
-          store.state.hoveredIndex === null &&
-          store.state.itemFocused &&
-          store.state.activeIndex === index
+          store.hoverItemByPointer(
+            index,
+            {
+              isFocused: focusedElement === element,
+              focusInList: Boolean(element && contains(store.state.listElement, focusedElement)),
+            },
+            event.nativeEvent,
+          )
         ) {
-          return;
-        }
-
-        // Hovering only moves focus once focus is in the list, so it never takes focus from
-        // another control. Until then, the hovered item is highlighted without focus. Opt-in mode
-        // never moves focus on hover, since arrow keys move the selection from the focused item.
-        if (
-          store.state.multiple !== 'opt-in' &&
-          element &&
-          contains(store.state.listElement, focusedElement)
-        ) {
-          store.highlightItem(index, event.nativeEvent);
           // The pointer is already over the item, so the list doesn't scroll to it. Focus moved by
           // the pointer doesn't show a focus ring, even after the keyboard was used.
-          element.focus({ preventScroll: true, focusVisible: false });
-        } else {
-          store.hoverItem(index, event.nativeEvent);
+          element?.focus({ preventScroll: true, focusVisible: false });
         }
       },
       onKeyDownCapture(event: BaseUIEvent<React.KeyboardEvent>) {
