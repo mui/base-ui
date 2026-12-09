@@ -69,6 +69,10 @@ const selectors = {
       : state.instantType,
   openMethod: (state: State<unknown>) => state.openMethod,
   openChangeReason: (state: State<unknown>) => state.openChangeReason,
+  // The popup's focus manager and the trigger's focus guards both read these two selectors, so
+  // the guards exist exactly when the focus manager runs a non-modal tab handoff.
+  isFocusManagerModal,
+  isFocusManagerSuspended,
   isPressOpenedByTrigger: (state: State<unknown>, triggerId: string | undefined) =>
     state.openChangeReason === REASONS.triggerPress &&
     popupStoreSelectors.isOpenedByTrigger(state, triggerId),
@@ -76,11 +80,8 @@ const selectors = {
   // changes don't re-render every inactive trigger.
   isTouchPressOpen: (state: State<unknown>, openOnHover: boolean) =>
     openOnHover && state.openMethod === 'touch' && state.openChangeReason === REASONS.triggerPress,
-  // The popup's focus manager and the trigger's focus guards both read the two selectors below,
-  // so the guards exist exactly when the focus manager runs a non-modal tab handoff.
-  isFocusManagerModal,
-  // A hover-opened popover doesn't manage focus; native tab order applies instead.
-  isFocusManagerSuspended,
+  // A hover-opened popover disables its focus manager, so there's nothing for the guards to
+  // forward focus to; native tab order applies instead.
   hasTriggerFocusGuards: (state: State<unknown>, triggerId: string | undefined) =>
     popupStoreSelectors.isOpenedByTrigger(state, triggerId) &&
     !isFocusManagerModal(state) &&
