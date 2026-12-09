@@ -88,7 +88,8 @@ export const CheckboxRoot = React.forwardRef(function CheckboxRoot(
   const { labelId, registerControlId, getDescriptionProps } = useLabelableContext();
 
   const groupContext = useCheckboxGroupContext();
-  // Only a group with `allValues` has a parent checkbox to cycle and children to report to it.
+  // Only a group with `allValues` has a parent checkbox to cycle and registers its children;
+  // every group member reports changes through `groupContext.parent`.
   const parentContext = groupContext?.allValues === undefined ? undefined : groupContext.parent;
 
   const disabled =
@@ -141,6 +142,8 @@ export const CheckboxRoot = React.forwardRef(function CheckboxRoot(
   const computedIndeterminate = parentProps?.indeterminate || indeterminate;
 
   useRegisterFieldControl(controlRef, id, checked, undefined, !groupContext && !disabled, nameProp);
+
+  const registerChild = parentContext?.registerChild;
 
   const inputRef = React.useRef<HTMLInputElement>(null);
   const registerFieldInput = validation.registerInput;
@@ -360,7 +363,6 @@ export const CheckboxRoot = React.forwardRef(function CheckboxRoot(
 
   // `useRenderElement` always returns an element here, so the cast only narrows `props`.
   const renderedId = (element as React.ReactElement<{ id?: string | undefined }>).props.id;
-  const registerChild = parentContext?.registerChild;
   useIsoLayoutEffect(() => {
     if (!registerChild || groupItemValue === undefined) {
       return undefined;

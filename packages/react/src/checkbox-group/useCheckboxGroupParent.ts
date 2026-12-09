@@ -64,17 +64,15 @@ export function useCheckboxGroupParent(
 
   const registerChild = useStableCallback((childValue: string, child: CheckboxGroupChild) => {
     const registry = childrenState.registry;
-    const siblings = registry.get(childValue) ?? EMPTY_ARRAY;
-    const nextSiblings = siblings.concat(child);
-    registry.set(childValue, nextSiblings);
+    registry.set(childValue, (registry.get(childValue) ?? EMPTY_ARRAY).concat(child));
     setChildrenState({ registry });
 
     return () => {
-      const remaining = (registry.get(childValue) ?? EMPTY_ARRAY).filter((c) => c !== child);
-      if (remaining.length === 0) {
+      const nextChildren = (registry.get(childValue) ?? EMPTY_ARRAY).filter((c) => c !== child);
+      if (nextChildren.length === 0) {
         registry.delete(childValue);
       } else {
-        registry.set(childValue, remaining);
+        registry.set(childValue, nextChildren);
       }
       setChildrenState({ registry });
     };

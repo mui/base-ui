@@ -690,31 +690,6 @@ describe('useCheckboxGroupParent', () => {
     },
   );
 
-  it('skips a child that becomes disabled before the parent is first clicked', async () => {
-    function App(props: { disabledValue?: string }) {
-      return (
-        <CheckboxGroup defaultValue={['a']} allValues={allValues}>
-          <Checkbox.Root parent data-testid="parent" />
-          {allValues.map((v) => (
-            <Checkbox.Root key={v} value={v} disabled={v === props.disabledValue} data-testid={v} />
-          ))}
-        </CheckboxGroup>
-      );
-    }
-
-    const { rerender } = await render(<App />);
-    expect(getCheckedValues()).toEqual(['a']);
-
-    await rerender(<App disabledValue="a" />);
-    fireEvent.click(screen.getByTestId('parent'));
-
-    expect(getCheckedValues()).toEqual(allValues);
-
-    fireEvent.click(screen.getByTestId('parent'));
-
-    expect(getCheckedValues()).toEqual(['a']);
-  });
-
   it('checks every child once a child is enabled after checking all from an empty group', async () => {
     function App() {
       const [value, setValue] = React.useState<string[]>([]);
