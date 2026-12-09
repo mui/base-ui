@@ -71,10 +71,4 @@ Format:
 - Use string concatenation for readability
 - Include a documentation link when applicable (`https://base-ui.com/...`)
 
-### Error Minifier
-
-After adding or changing an `Error` message, run `pnpm extract-error-codes`; CI fails if `docs/src/error-codes.json` is stale. Claude Code, Codex and Antigravity run it in a Stop hook.
-
-**Important:** If the update created a new error code, but the new and original message have the same number of arguments and semantics haven't changed, update the original error in `error-codes.json` instead of creating a new code.
-
 Before any changes, review [CONTRIBUTING.md](./CONTRIBUTING.md) for more detailed guidelines on contributing to this repository.
