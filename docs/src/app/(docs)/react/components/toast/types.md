@@ -466,7 +466,7 @@ type ToastActionState = {
 ### Viewport
 
 A container viewport for toasts.
-Renders a `<div>` element.
+Renders a `<div>` element, followed by two visually hidden live regions used to announce toasts.
 
 **Viewport Props:**
 
