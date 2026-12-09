@@ -128,7 +128,7 @@ export function resolveListKeyCommand(
   }
 
   if (ctrlOrMeta && shiftKey && !altKey && (key.key === 'Home' || key.key === 'End')) {
-    if (currentIndex == null) {
+    if (currentIndex == null || count === 0) {
       return { type: 'none' };
     }
     return key.key === 'Home'
@@ -140,7 +140,7 @@ export function resolveListKeyCommand(
   // the key in the position of A selects everything.
   const selectAllKey =
     key.key === 'a' || key.key === 'A' || (key.code === 'KeyA' && !/^[a-z]$/i.test(key.key));
-  if (ctrlOrMeta && !altKey && selectAllKey) {
+  if (ctrlOrMeta && !shiftKey && !altKey && selectAllKey) {
     return { type: 'selectAll' };
   }
 

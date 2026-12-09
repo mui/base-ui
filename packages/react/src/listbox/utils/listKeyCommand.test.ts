@@ -123,6 +123,25 @@ describe('resolveListKeyCommand', () => {
       });
     });
 
+    it.each([
+      { name: 'Ctrl+Shift+A', modifiers: { ctrlKey: true } },
+      { name: 'Cmd+Shift+A', modifiers: { metaKey: true } },
+    ])('does not handle $name', ({ modifiers }) => {
+      expect(resolve({ key: 'A', shiftKey: true, ...modifiers }, { multiple: true })).toBe(null);
+    });
+
+    it.each([
+      { name: 'Ctrl+Shift+Home', key: 'Home' },
+      { name: 'Ctrl+Shift+End', key: 'End' },
+    ])('does nothing on $name in an empty list', ({ key }) => {
+      expect(
+        resolve(
+          { key, shiftKey: true, ctrlKey: true },
+          { multiple: true, count: 0, currentIndex: 0 },
+        ),
+      ).toEqual({ type: 'none' });
+    });
+
     it('does nothing on Shift+ArrowDown when no item holds the tab stop', () => {
       expect(
         resolve({ key: 'ArrowDown', shiftKey: true }, { multiple: true, currentIndex: null }),
