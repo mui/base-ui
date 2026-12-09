@@ -1,5 +1,6 @@
 'use client';
 import * as React from 'react';
+import { SafeReact } from '@base-ui/utils/safeReact';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { platform } from '@base-ui/utils/platform';
@@ -27,6 +28,11 @@ const OVERFLOW_EDGE_VARS = [
   ScrollAreaViewportCssVars.scrollAreaOverflowYStart,
   ScrollAreaViewportCssVars.scrollAreaOverflowYEnd,
 ];
+
+// Registering a property restyles the whole document. Doing it before layout effects run lets
+// that restyle share the commit's first style recalculation instead of repeating it.
+// React 17 has no insertion effects.
+const useStyleRegistrationEffect = SafeReact.useInsertionEffect ?? useIsoLayoutEffect;
 
 // Module-level flag to ensure we only register the CSS properties once,
 // regardless of how many Scroll Area components are mounted.
@@ -205,7 +211,7 @@ export const ScrollAreaViewport = React.forwardRef(function ScrollAreaViewport(
     );
   });
 
-  useIsoLayoutEffect(removeCSSVariableInheritance, []);
+  useStyleRegistrationEffect(removeCSSVariableInheritance, []);
 
   useIsoLayoutEffect(() => {
     // Wait for scrollbar and thumb refs after hidden-state toggles, refresh math on direction
