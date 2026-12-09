@@ -129,7 +129,8 @@ People and agents copy demos into their apps.
 - Render components as elements instead of calling them as functions, and keep object and array props stable.
 - Comments describe the code as it is, never why it changed or how it worked before: readers never saw the earlier version.
 - A snippet shows the lines that matter and elides the rest.
-  Next to a demo, it matches the demo, with the same formulas and guards, and doesn't repeat all of it.
+  A snippet that excerpts a demo matches it, with the same formulas and guards, and doesn't repeat all of it.
+  A snippet can also show what the demo doesn't, such as the controlled form of a prop the demo leaves uncontrolled.
 - Check snippets in Markdown against the current API by hand: nothing type-checks them.
 
 ## Public JSDoc
