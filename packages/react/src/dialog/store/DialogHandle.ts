@@ -5,12 +5,12 @@ import { REASONS } from '../../internals/reasons';
 import { BasePopupHandle } from '../../utils/popups/popupHandle';
 
 /**
- * Controls a Dialog imperatively and associates detached `Dialog.Trigger` components with a
- * `Dialog.Root`. Create one with `Dialog.createHandle()` and pass it to the `handle` prop of the
+ * Controls a dialog imperatively and associates detached `<Dialog.Trigger>` parts with a
+ * `<Dialog.Root>`. Create one with `Dialog.createHandle()` and pass it to the `handle` prop of the
  * root and of any triggers rendered outside of it.
  *
- * The imperative methods take effect only while a root using this handle is mounted; calls made
- * before a root attaches (or after it unmounts) are ignored.
+ * Call its methods while a root that uses this handle is mounted: calls made before a root mounts
+ * or after it unmounts are ignored.
  */
 export class DialogHandle<Payload> extends BasePopupHandle<
   DialogHandleStore<Payload>,
@@ -21,23 +21,23 @@ export class DialogHandle<Payload> extends BasePopupHandle<
   }
 
   /**
-   * Opens the dialog, optionally associating it with a trigger.
+   * Opens the popup, optionally associating it with a trigger.
    *
-   * This method should only be called in an event handler or an effect (not during rendering).
+   * Call it in an event handler or an effect, not during rendering.
    *
-   * @param triggerId ID of the trigger to associate with the dialog. The trigger must be a matching
-   * `Dialog.Trigger` with this handle passed as a prop. Pass `null` to open without associating any trigger.
+   * @param triggerId ID of the trigger to associate with the popup. The trigger must have this handle
+   * in its `handle` prop. Pass `null` to open without associating any trigger.
    */
   open(triggerId: string | null) {
     this.openByTrigger(triggerId);
   }
 
   /**
-   * Opens the dialog with the given payload, without associating it with any trigger.
+   * Opens the popup with the given payload, without associating it with any trigger.
    *
-   * This method should only be called in an event handler or an effect (not during rendering).
+   * Call it in an event handler or an effect, not during rendering.
    *
-   * @param payload Payload to set when opening the dialog. It is exposed to the root's render-prop children.
+   * @param payload Payload to set when opening the popup. The function child of the root receives it.
    */
   openWithPayload(payload: Payload) {
     const attachedStore = this.attachedStore;
@@ -57,16 +57,16 @@ export class DialogHandle<Payload> extends BasePopupHandle<
   }
 
   /**
-   * Closes the dialog.
+   * Closes the popup.
    *
-   * This method should only be called in an event handler or an effect (not during rendering).
+   * Call it in an event handler or an effect, not during rendering.
    */
   close() {
     this.closePopup();
   }
 
   /**
-   * Whether the dialog is currently open. Returns `false` while no root is attached to the handle.
+   * Whether the popup is currently open. Returns `false` while no root is attached to the handle.
    */
   get isOpen() {
     return this.attachedStore?.select('open') ?? false;
@@ -74,7 +74,7 @@ export class DialogHandle<Payload> extends BasePopupHandle<
 }
 
 /**
- * Creates a new handle to connect a Dialog.Root with detached Dialog.Trigger components.
+ * Creates a new handle to connect `<Dialog.Root>` with detached `<Dialog.Trigger>` parts.
  */
 export function createDialogHandle<Payload>(): DialogHandle<Payload> {
   return new DialogHandle<Payload>();

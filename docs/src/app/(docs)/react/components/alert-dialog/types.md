@@ -99,7 +99,7 @@ Renders a `<button>` element.
 | id           | `string`                                                                                          | -       | ID of the trigger. In addition to being forwarded to the rendered element,&#xA;it is also used to specify the active trigger for the dialog in controlled mode (with the DialogRoot `triggerId` prop). |
 | className    | `string \| ((state: AlertDialog.Trigger.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                               |
 | style        | `React.CSSProperties \| ((state: AlertDialog.Trigger.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                            |
-| render       | `ReactElement \| ((props: HTMLProps, state: AlertDialog.Trigger.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render.          |
+| render       | `ReactElement \| ((props: HTMLProps, state: AlertDialog.Trigger.State) => ReactElement)`          | -       | Lets you replace the component's HTML element&#xA;with a different tag, or compose it with another component.                                                                                          |
 
 **Trigger Data Attributes:**
 
@@ -131,13 +131,13 @@ Renders a `<div>` element.
 
 **Portal Props:**
 
-| Prop        | Type                                                                                             | Default | Description                                                                                                                                                                                   |
-| :---------- | :----------------------------------------------------------------------------------------------- | :------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| container   | `HTMLElement \| ShadowRoot \| React.RefObject<HTMLElement \| ShadowRoot \| null> \| null`        | -       | A parent element to render the portal element into.                                                                                                                                           |
-| className   | `string \| ((state: AlertDialog.Portal.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                      |
-| style       | `React.CSSProperties \| ((state: AlertDialog.Portal.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
-| keepMounted | `boolean`                                                                                        | `false` | Whether to keep the portal mounted in the DOM while the popup is hidden.                                                                                                                      |
-| render      | `ReactElement \| ((props: HTMLProps, state: AlertDialog.Portal.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
+| Prop        | Type                                                                                             | Default | Description                                                                                                   |
+| :---------- | :----------------------------------------------------------------------------------------------- | :------ | :------------------------------------------------------------------------------------------------------------ |
+| container   | `HTMLElement \| ShadowRoot \| React.RefObject<HTMLElement \| ShadowRoot \| null> \| null`        | -       | A parent element to render the portal element into.                                                           |
+| className   | `string \| ((state: AlertDialog.Portal.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.      |
+| style       | `React.CSSProperties \| ((state: AlertDialog.Portal.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.   |
+| keepMounted | `boolean`                                                                                        | `false` | Whether to keep the portal mounted in the DOM while the popup is hidden.                                      |
+| render      | `ReactElement \| ((props: HTMLProps, state: AlertDialog.Portal.State) => ReactElement)`          | -       | Lets you replace the component's HTML element&#xA;with a different tag, or compose it with another component. |
 
 ### Portal.Props
 
@@ -156,12 +156,12 @@ Renders a `<div>` element.
 
 **Backdrop Props:**
 
-| Prop        | Type                                                                                               | Default | Description                                                                                                                                                                                   |
-| :---------- | :------------------------------------------------------------------------------------------------- | :------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| forceRender | `boolean`                                                                                          | `false` | Whether the backdrop is forced to render even when nested.                                                                                                                                    |
-| className   | `string \| ((state: AlertDialog.Backdrop.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                      |
-| style       | `React.CSSProperties \| ((state: AlertDialog.Backdrop.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
-| render      | `ReactElement \| ((props: HTMLProps, state: AlertDialog.Backdrop.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
+| Prop        | Type                                                                                               | Default | Description                                                                                                   |
+| :---------- | :------------------------------------------------------------------------------------------------- | :------ | :------------------------------------------------------------------------------------------------------------ |
+| forceRender | `boolean`                                                                                          | `false` | Whether the backdrop is forced to render even when nested.                                                    |
+| className   | `string \| ((state: AlertDialog.Backdrop.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.      |
+| style       | `React.CSSProperties \| ((state: AlertDialog.Backdrop.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.   |
+| render      | `ReactElement \| ((props: HTMLProps, state: AlertDialog.Backdrop.State) => ReactElement)`          | -       | Lets you replace the component's HTML element&#xA;with a different tag, or compose it with another component. |
 
 **Backdrop Data Attributes:**
 
@@ -200,7 +200,7 @@ Renders a `<div>` element.
 | finalFocus   | `boolean \| React.RefObject<HTMLElement \| null> \| ((closeType: InteractionType) => boolean \| void \| HTMLElement \| null)` | -       | Determines the element to focus when the dialog is closed. `false`: Do not move focus.`true`: Move focus based on the default behavior (trigger or previously focused element).`RefObject`: Move focus to the ref element.`function`: Called with the interaction type (`mouse`, `touch`, `pen`, or `keyboard`).&#xA;Return an element to focus, `true` to use the default behavior, `null` to fall back to the default behavior, or `false`/`undefined` to do nothing.                                                                                                                                                                                               |
 | className    | `string \| ((state: AlertDialog.Popup.State) => string \| undefined)`                                                         | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | style        | `React.CSSProperties \| ((state: AlertDialog.Popup.State) => React.CSSProperties \| undefined)`                               | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| render       | `ReactElement \| ((props: HTMLProps, state: AlertDialog.Popup.State) => ReactElement)`                                        | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render.                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| render       | `ReactElement \| ((props: HTMLProps, state: AlertDialog.Popup.State) => ReactElement)`                                        | -       | Lets you replace the component's HTML element&#xA;with a different tag, or compose it with another component.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 
 **Popup Data Attributes:**
 
@@ -245,11 +245,11 @@ Renders an `<h2>` element.
 
 **Title Props:**
 
-| Prop      | Type                                                                                            | Default | Description                                                                                                                                                                                   |
-| :-------- | :---------------------------------------------------------------------------------------------- | :------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| className | `string \| ((state: AlertDialog.Title.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                      |
-| style     | `React.CSSProperties \| ((state: AlertDialog.Title.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
-| render    | `ReactElement \| ((props: HTMLProps, state: AlertDialog.Title.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
+| Prop      | Type                                                                                            | Default | Description                                                                                                   |
+| :-------- | :---------------------------------------------------------------------------------------------- | :------ | :------------------------------------------------------------------------------------------------------------ |
+| className | `string \| ((state: AlertDialog.Title.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.      |
+| style     | `React.CSSProperties \| ((state: AlertDialog.Title.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.   |
+| render    | `ReactElement \| ((props: HTMLProps, state: AlertDialog.Title.State) => ReactElement)`          | -       | Lets you replace the component's HTML element&#xA;with a different tag, or compose it with another component. |
 
 ### Title.Props
 
@@ -268,11 +268,11 @@ Renders a `<p>` element.
 
 **Description Props:**
 
-| Prop      | Type                                                                                                  | Default | Description                                                                                                                                                                                   |
-| :-------- | :---------------------------------------------------------------------------------------------------- | :------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| className | `string \| ((state: AlertDialog.Description.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                      |
-| style     | `React.CSSProperties \| ((state: AlertDialog.Description.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
-| render    | `ReactElement \| ((props: HTMLProps, state: AlertDialog.Description.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
+| Prop      | Type                                                                                                  | Default | Description                                                                                                   |
+| :-------- | :---------------------------------------------------------------------------------------------------- | :------ | :------------------------------------------------------------------------------------------------------------ |
+| className | `string \| ((state: AlertDialog.Description.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.      |
+| style     | `React.CSSProperties \| ((state: AlertDialog.Description.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.   |
+| render    | `ReactElement \| ((props: HTMLProps, state: AlertDialog.Description.State) => ReactElement)`          | -       | Lets you replace the component's HTML element&#xA;with a different tag, or compose it with another component. |
 
 ### Description.Props
 
@@ -291,12 +291,12 @@ Renders a `<button>` element.
 
 **Close Props:**
 
-| Prop         | Type                                                                                            | Default | Description                                                                                                                                                                                   |
-| :----------- | :---------------------------------------------------------------------------------------------- | :------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| nativeButton | `boolean`                                                                                       | `true`  | Whether the component renders a native `<button>` element when replacing it&#xA;via the `render` prop.&#xA;Set to `false` if the rendered element is not a button (for example, `<div>`).     |
-| className    | `string \| ((state: AlertDialog.Close.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                      |
-| style        | `React.CSSProperties \| ((state: AlertDialog.Close.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
-| render       | `ReactElement \| ((props: HTMLProps, state: AlertDialog.Close.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
+| Prop         | Type                                                                                            | Default | Description                                                                                                                                                                               |
+| :----------- | :---------------------------------------------------------------------------------------------- | :------ | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| nativeButton | `boolean`                                                                                       | `true`  | Whether the component renders a native `<button>` element when replacing it&#xA;via the `render` prop.&#xA;Set to `false` if the rendered element is not a button (for example, `<div>`). |
+| className    | `string \| ((state: AlertDialog.Close.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                  |
+| style        | `React.CSSProperties \| ((state: AlertDialog.Close.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                               |
+| render       | `ReactElement \| ((props: HTMLProps, state: AlertDialog.Close.State) => ReactElement)`          | -       | Lets you replace the component's HTML element&#xA;with a different tag, or compose it with another component.                                                                             |
 
 **Close Data Attributes:**
 
@@ -324,11 +324,11 @@ Renders a `<div>` element.
 
 **Viewport Props:**
 
-| Prop      | Type                                                                                               | Default | Description                                                                                                                                                                                   |
-| :-------- | :------------------------------------------------------------------------------------------------- | :------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| className | `string \| ((state: AlertDialog.Viewport.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                      |
-| style     | `React.CSSProperties \| ((state: AlertDialog.Viewport.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
-| render    | `ReactElement \| ((props: HTMLProps, state: AlertDialog.Viewport.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
+| Prop      | Type                                                                                               | Default | Description                                                                                                   |
+| :-------- | :------------------------------------------------------------------------------------------------- | :------ | :------------------------------------------------------------------------------------------------------------ |
+| className | `string \| ((state: AlertDialog.Viewport.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.      |
+| style     | `React.CSSProperties \| ((state: AlertDialog.Viewport.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.   |
+| render    | `ReactElement \| ((props: HTMLProps, state: AlertDialog.Viewport.State) => ReactElement)`          | -       | Lets you replace the component's HTML element&#xA;with a different tag, or compose it with another component. |
 
 **Viewport Data Attributes:**
 
@@ -362,7 +362,7 @@ type AlertDialogViewportState = {
 
 ### createHandle
 
-Creates a new handle to connect an AlertDialog.Root with detached AlertDialog.Trigger components.
+Creates a new handle to connect `<AlertDialog.Root>` with detached `<AlertDialog.Trigger>` parts.
 
 **Return Value:**
 
@@ -372,18 +372,18 @@ type ReturnValue = AlertDialog.Handle<Payload>;
 
 ### Handle
 
-Controls an Alert Dialog imperatively and associates detached `AlertDialog.Trigger` components with
-an `AlertDialog.Root`. Create one with `AlertDialog.createHandle()` and pass it to the `handle`
+Controls an alert dialog imperatively and associates detached `<AlertDialog.Trigger>` parts with
+an `<AlertDialog.Root>`. Create one with `AlertDialog.createHandle()` and pass it to the `handle`
 prop of the root and of any triggers rendered outside of it.
 
-The imperative methods take effect only while a root using this handle is mounted; calls made
-before a root attaches (or after it unmounts) are ignored.
+Call its methods while a root that uses this handle is mounted: calls made before a root mounts
+or after it unmounts are ignored.
 
 **Properties:**
 
-| Property | Type      | Modifiers | Description                                                                                    |
-| :------- | :-------- | :-------- | :--------------------------------------------------------------------------------------------- |
-| isOpen   | `boolean` | readonly  | Whether the dialog is currently open. Returns `false` while no root is attached to the handle. |
+| Property | Type      | Modifiers | Description                                                                                   |
+| :------- | :-------- | :-------- | :-------------------------------------------------------------------------------------------- |
+| isOpen   | `boolean` | readonly  | Whether the popup is currently open. Returns `false` while no root is attached to the handle. |
 
 **Methods:**
 
@@ -391,25 +391,25 @@ before a root attaches (or after it unmounts) are ignored.
 function open(triggerId: string | null): void;
 ```
 
-Opens the dialog, optionally associating it with a trigger.
+Opens the popup, optionally associating it with a trigger.
 
-This method should only be called in an event handler or an effect (not during rendering).
+Call it in an event handler or an effect, not during rendering.
 
 ```typescript
 function openWithPayload(payload: Payload): void;
 ```
 
-Opens the dialog with the given payload, without associating it with any trigger.
+Opens the popup with the given payload, without associating it with any trigger.
 
-This method should only be called in an event handler or an effect (not during rendering).
+Call it in an event handler or an effect, not during rendering.
 
 ```typescript
 function close(): void;
 ```
 
-Closes the dialog.
+Closes the popup.
 
-This method should only be called in an event handler or an effect (not during rendering).
+Call it in an event handler or an effect, not during rendering.
 
 ## Additional Types
 

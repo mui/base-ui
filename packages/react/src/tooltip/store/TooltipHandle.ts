@@ -3,12 +3,12 @@ import { createNullTooltipStore } from './TooltipStore';
 import { BasePopupHandle } from '../../utils/popups/popupHandle';
 
 /**
- * Controls a Tooltip imperatively and associates detached `Tooltip.Trigger` components with a
- * `Tooltip.Root`. Create one with `Tooltip.createHandle()` and pass it to the `handle` prop of the
- * root and of any triggers rendered outside of it.
+ * Controls a tooltip imperatively and associates detached `<Tooltip.Trigger>` parts with a
+ * `<Tooltip.Root>`. Create one with `Tooltip.createHandle()` and pass it to the `handle` prop of
+ * the root and of any triggers rendered outside of it.
  *
- * The imperative methods take effect only while a root using this handle is mounted; calls made
- * before a root attaches (or after it unmounts) are ignored.
+ * Call its methods while a root that uses this handle is mounted: calls made before a root mounts
+ * or after it unmounts are ignored.
  */
 export class TooltipHandle<Payload> extends BasePopupHandle<
   TooltipHandleStore<Payload>,
@@ -21,10 +21,10 @@ export class TooltipHandle<Payload> extends BasePopupHandle<
   /**
    * Opens the tooltip and associates it with the trigger with the given id.
    *
-   * This method should only be called in an event handler or an effect (not during rendering).
+   * Call it in an event handler or an effect, not during rendering.
    *
-   * @param triggerId ID of the trigger to associate with the tooltip. The trigger must be a matching
-   * `Tooltip.Trigger` with this handle passed as a prop.
+   * @param triggerId ID of the trigger to associate with the tooltip. The trigger must be a
+   * `<Tooltip.Trigger>` with this handle in its `handle` prop.
    */
   open(triggerId: string) {
     this.openByTrigger(triggerId);
@@ -33,7 +33,7 @@ export class TooltipHandle<Payload> extends BasePopupHandle<
   /**
    * Closes the tooltip.
    *
-   * This method should only be called in an event handler or an effect (not during rendering).
+   * Call it in an event handler or an effect, not during rendering.
    */
   close() {
     this.closePopup();
@@ -48,7 +48,7 @@ export class TooltipHandle<Payload> extends BasePopupHandle<
 }
 
 /**
- * Creates a new handle to connect a Tooltip.Root with detached Tooltip.Trigger components.
+ * Creates a new handle to connect `<Tooltip.Root>` with detached `<Tooltip.Trigger>` parts.
  */
 export function createTooltipHandle<Payload>(): TooltipHandle<Payload> {
   return new TooltipHandle<Payload>();

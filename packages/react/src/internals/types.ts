@@ -46,10 +46,8 @@ export type BaseUIComponentProps<
    */
   className?: string | ((state: State) => string | undefined) | undefined;
   /**
-   * Allows you to replace the component's HTML element
+   * Lets you replace the component's HTML element
    * with a different tag, or compose it with another component.
-   *
-   * Accepts a `ReactElement` or a function that returns the element to render.
    */
   render?: React.ReactElement | ComponentRenderFn<RenderFunctionProps, State> | undefined;
   /**

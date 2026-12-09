@@ -11,14 +11,14 @@ Renders an `<input>` element.
 
 **Input Props:**
 
-| Prop          | Type                                                                                | Default | Description                                                                                                                                                                                   |
-| :------------ | :---------------------------------------------------------------------------------- | :------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| defaultValue  | `string \| number \| string[]`                                                      | -       | The default value of the input. Use when uncontrolled.                                                                                                                                        |
-| value         | `string \| string[] \| number`                                                      | -       | The value of the input. Use when controlled.                                                                                                                                                  |
-| onValueChange | `((value: string, eventDetails: Input.ChangeEventDetails) => void)`                 | -       | Callback fired when the `value` changes. Use when controlled.                                                                                                                                 |
-| className     | `string \| ((state: Input.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                      |
-| style         | `React.CSSProperties \| ((state: Input.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
-| render        | `ReactElement \| ((props: HTMLProps, state: Input.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
+| Prop          | Type                                                                                | Default | Description                                                                                                   |
+| :------------ | :---------------------------------------------------------------------------------- | :------ | :------------------------------------------------------------------------------------------------------------ |
+| defaultValue  | `string \| number \| string[]`                                                      | -       | The default value of the input. Use when uncontrolled.                                                        |
+| value         | `string \| string[] \| number`                                                      | -       | The value of the input. Use when controlled.                                                                  |
+| onValueChange | `((value: string, eventDetails: Input.ChangeEventDetails) => void)`                 | -       | Callback fired when the `value` changes. Use when controlled.                                                 |
+| className     | `string \| ((state: Input.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.      |
+| style         | `React.CSSProperties \| ((state: Input.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.   |
+| render        | `ReactElement \| ((props: HTMLProps, state: Input.State) => ReactElement)`          | -       | Lets you replace the component's HTML element&#xA;with a different tag, or compose it with another component. |
 
 **Input Data Attributes:**
 

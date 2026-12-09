@@ -75,8 +75,7 @@ interface KeyboardTouchTarget {
 const KEYBOARD_TAP_BLOCKED = Symbol('KeyboardTapBlocked');
 
 /**
- * Handles focus and scrolling in a bottom sheet with form fields, so the focused field stays
- * visible when a software keyboard opens.
+ * Keeps the focused field of a bottom drawer visible when a software keyboard opens.
  * Doesn't render its own HTML element.
  *
  * Documentation: [Base UI Drawer](https://base-ui.com/react/components/drawer)
@@ -804,6 +803,9 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
 export interface DrawerVirtualKeyboardProviderState {}
 
 export interface DrawerVirtualKeyboardProviderProps {
+  /**
+   * The part of the drawer that contains form fields, usually `<Drawer.Portal>`.
+   */
   children?: React.ReactNode;
 }
 

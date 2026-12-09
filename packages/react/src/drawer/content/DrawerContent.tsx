@@ -6,8 +6,8 @@ import { useRenderElement } from '../../internals/useRenderElement';
 import { DRAWER_CONTENT_ATTRIBUTE } from './drawerContentAttribute';
 
 /**
- * A container for the drawer contents.
- * Drags that start inside it with a mouse select text instead of swiping the drawer.
+ * A container for the text and controls of the drawer.
+ * With a mouse, dragging inside it selects text instead of swiping the drawer.
  * Renders a `<div>` element.
  *
  * Documentation: [Base UI Drawer](https://base-ui.com/react/components/drawer)

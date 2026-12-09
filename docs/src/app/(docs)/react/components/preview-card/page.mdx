@@ -47,14 +47,10 @@ import { PreviewCard } from '@base-ui/react/preview-card';
 
 ### Detached triggers
 
-A preview card can be controlled by a trigger located either inside or outside the `<PreviewCard.Root>` component.
-For simple, one-off interactions, place the `<PreviewCard.Trigger>` inside `<PreviewCard.Root>`, as shown in the example at the top of this page.
+When the preview card's content can't sit next to its trigger, render `<PreviewCard.Trigger>` outside `<PreviewCard.Root>` and link them with a handle.
+Create the handle with `PreviewCard.createHandle()`, and pass it to the `handle` prop of both `<PreviewCard.Trigger>` and `<PreviewCard.Root>`.
 
-However, if defining the preview card's content next to its trigger is not practical, you can use a detached trigger.
-This involves placing the `<PreviewCard.Trigger>` outside of `<PreviewCard.Root>` and linking them with a `handle` created by the `PreviewCard.createHandle()` function.
-
-The imperative methods on the handle, such as `open()` and `close()`, require a `<PreviewCard.Root>` using the same handle to be mounted.
-Calls made while no root is attached to the handle — before one mounts, or after it unmounts — are ignored. Each time a root mounts, it starts from fresh state: a call made while no root was attached is not replayed, and no open state carries over from a previous mount.
+Call the handle's methods, such as `open()` and `close()`, while a `<PreviewCard.Root>` with the same handle is mounted.
 
 ```jsx title="Detached triggers"
 const demoPreviewCard = PreviewCard.createHandle();
@@ -105,10 +101,10 @@ const demoPreviewCard = PreviewCard.createHandle();
 </PreviewCard.Root>
 ```
 
-The preview card can render different content depending on which trigger opened it.
-This is achieved by passing a `payload` to the `<PreviewCard.Trigger>` and using the function-as-a-child pattern in `<PreviewCard.Root>`.
+To show different content depending on which trigger opened the preview card, pass a `payload` prop to each `<PreviewCard.Trigger>`.
+Then pass a function as the child of `<PreviewCard.Root>`: it receives the payload of the active trigger.
 
-The payload can be strongly typed by providing a type argument to the `createHandle()` function:
+To type the payload, pass a type argument to `PreviewCard.createHandle()`:
 
 ```jsx title="Detached triggers with payload"
 // @highlight

@@ -91,15 +91,15 @@ Renders an `<a>` element.
 
 **Trigger Props:**
 
-| Prop       | Type                                                                                                                                                                     | Default | Description                                                                                                                                                                                   |
-| :--------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| handle     | `PreviewCard.Handle<Payload>`                                                                                                                                            | -       | A handle to associate the trigger with a preview card.                                                                                                                                        |
-| payload    | `Payload`                                                                                                                                                                | -       | A payload to pass to the preview card when it is opened.                                                                                                                                      |
-| delay      | `number`                                                                                                                                                                 | `600`   | How long to wait before the preview card opens. Specified in milliseconds.                                                                                                                    |
-| closeDelay | `number`                                                                                                                                                                 | `300`   | How long to wait before closing the preview card. Specified in milliseconds.                                                                                                                  |
-| className  | `string \| ((state: PreviewCard.Trigger.State) => string \| undefined)`                                                                                                  | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                      |
-| style      | `React.CSSProperties \| ((state: PreviewCard.Trigger.State) => React.CSSProperties \| undefined)`                                                                        | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
-| render     | `ReactElement \| ((props: React.DetailedHTMLProps<React.AnchorHTMLAttributes<HTMLAnchorElement>, HTMLAnchorElement>, state: PreviewCard.Trigger.State) => ReactElement)` | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
+| Prop       | Type                                                                                                                                                                     | Default | Description                                                                                                   |
+| :--------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------ | :------------------------------------------------------------------------------------------------------------ |
+| handle     | `PreviewCard.Handle<Payload>`                                                                                                                                            | -       | A handle to associate the trigger with a preview card.                                                        |
+| payload    | `Payload`                                                                                                                                                                | -       | A payload to pass to the preview card when it is opened.                                                      |
+| delay      | `number`                                                                                                                                                                 | `600`   | How long to wait before the preview card opens. Specified in milliseconds.                                    |
+| closeDelay | `number`                                                                                                                                                                 | `300`   | How long to wait before closing the preview card. Specified in milliseconds.                                  |
+| className  | `string \| ((state: PreviewCard.Trigger.State) => string \| undefined)`                                                                                                  | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.      |
+| style      | `React.CSSProperties \| ((state: PreviewCard.Trigger.State) => React.CSSProperties \| undefined)`                                                                        | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.   |
+| render     | `ReactElement \| ((props: React.DetailedHTMLProps<React.AnchorHTMLAttributes<HTMLAnchorElement>, HTMLAnchorElement>, state: PreviewCard.Trigger.State) => ReactElement)` | -       | Lets you replace the component's HTML element&#xA;with a different tag, or compose it with another component. |
 
 **Trigger Data Attributes:**
 
@@ -128,13 +128,13 @@ Renders a `<div>` element.
 
 **Portal Props:**
 
-| Prop        | Type                                                                                             | Default | Description                                                                                                                                                                                   |
-| :---------- | :----------------------------------------------------------------------------------------------- | :------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| container   | `HTMLElement \| ShadowRoot \| React.RefObject<HTMLElement \| ShadowRoot \| null> \| null`        | -       | A parent element to render the portal element into.                                                                                                                                           |
-| className   | `string \| ((state: PreviewCard.Portal.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                      |
-| style       | `React.CSSProperties \| ((state: PreviewCard.Portal.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
-| keepMounted | `boolean`                                                                                        | `false` | Whether to keep the portal mounted in the DOM while the popup is hidden.                                                                                                                      |
-| render      | `ReactElement \| ((props: HTMLProps, state: PreviewCard.Portal.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
+| Prop        | Type                                                                                             | Default | Description                                                                                                   |
+| :---------- | :----------------------------------------------------------------------------------------------- | :------ | :------------------------------------------------------------------------------------------------------------ |
+| container   | `HTMLElement \| ShadowRoot \| React.RefObject<HTMLElement \| ShadowRoot \| null> \| null`        | -       | A parent element to render the portal element into.                                                           |
+| className   | `string \| ((state: PreviewCard.Portal.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.      |
+| style       | `React.CSSProperties \| ((state: PreviewCard.Portal.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.   |
+| keepMounted | `boolean`                                                                                        | `false` | Whether to keep the portal mounted in the DOM while the popup is hidden.                                      |
+| render      | `ReactElement \| ((props: HTMLProps, state: PreviewCard.Portal.State) => ReactElement)`          | -       | Lets you replace the component's HTML element&#xA;with a different tag, or compose it with another component. |
 
 ### Portal.Props
 
@@ -153,11 +153,11 @@ Renders a `<div>` element.
 
 **Backdrop Props:**
 
-| Prop      | Type                                                                                               | Default | Description                                                                                                                                                                                   |
-| :-------- | :------------------------------------------------------------------------------------------------- | :------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| className | `string \| ((state: PreviewCard.Backdrop.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                      |
-| style     | `React.CSSProperties \| ((state: PreviewCard.Backdrop.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
-| render    | `ReactElement \| ((props: HTMLProps, state: PreviewCard.Backdrop.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
+| Prop      | Type                                                                                               | Default | Description                                                                                                   |
+| :-------- | :------------------------------------------------------------------------------------------------- | :------ | :------------------------------------------------------------------------------------------------------------ |
+| className | `string \| ((state: PreviewCard.Backdrop.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.      |
+| style     | `React.CSSProperties \| ((state: PreviewCard.Backdrop.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.   |
+| render    | `ReactElement \| ((props: HTMLProps, state: PreviewCard.Backdrop.State) => ReactElement)`          | -       | Lets you replace the component's HTML element&#xA;with a different tag, or compose it with another component. |
 
 **Backdrop Data Attributes:**
 
@@ -206,7 +206,7 @@ Renders a `<div>` element.
 | positionMethod        | `'absolute' \| 'fixed'`                                                                                              | `'absolute'`           | Determines which CSS `position` property to use.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | className             | `string \| ((state: PreviewCard.Positioner.State) => string \| undefined)`                                           | -                      | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | style                 | `React.CSSProperties \| ((state: PreviewCard.Positioner.State) => React.CSSProperties \| undefined)`                 | -                      | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| render                | `ReactElement \| ((props: HTMLProps, state: PreviewCard.Positioner.State) => ReactElement)`                          | -                      | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| render                | `ReactElement \| ((props: HTMLProps, state: PreviewCard.Positioner.State) => ReactElement)`                          | -                      | Lets you replace the component's HTML element&#xA;with a different tag, or compose it with another component.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 
 **`alignOffset` Prop Example:**
 
@@ -290,11 +290,11 @@ Renders a `<div>` element.
 
 **Popup Props:**
 
-| Prop      | Type                                                                                            | Default | Description                                                                                                                                                                                   |
-| :-------- | :---------------------------------------------------------------------------------------------- | :------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| className | `string \| ((state: PreviewCard.Popup.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                      |
-| style     | `React.CSSProperties \| ((state: PreviewCard.Popup.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
-| render    | `ReactElement \| ((props: HTMLProps, state: PreviewCard.Popup.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
+| Prop      | Type                                                                                            | Default | Description                                                                                                   |
+| :-------- | :---------------------------------------------------------------------------------------------- | :------ | :------------------------------------------------------------------------------------------------------------ |
+| className | `string \| ((state: PreviewCard.Popup.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.      |
+| style     | `React.CSSProperties \| ((state: PreviewCard.Popup.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.   |
+| render    | `ReactElement \| ((props: HTMLProps, state: PreviewCard.Popup.State) => ReactElement)`          | -       | Lets you replace the component's HTML element&#xA;with a different tag, or compose it with another component. |
 
 **Popup Data Attributes:**
 
@@ -335,11 +335,11 @@ Renders a `<div>` element.
 
 **Arrow Props:**
 
-| Prop      | Type                                                                                            | Default | Description                                                                                                                                                                                   |
-| :-------- | :---------------------------------------------------------------------------------------------- | :------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| className | `string \| ((state: PreviewCard.Arrow.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                      |
-| style     | `React.CSSProperties \| ((state: PreviewCard.Arrow.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
-| render    | `ReactElement \| ((props: HTMLProps, state: PreviewCard.Arrow.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
+| Prop      | Type                                                                                            | Default | Description                                                                                                   |
+| :-------- | :---------------------------------------------------------------------------------------------- | :------ | :------------------------------------------------------------------------------------------------------------ |
+| className | `string \| ((state: PreviewCard.Arrow.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.      |
+| style     | `React.CSSProperties \| ((state: PreviewCard.Arrow.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.   |
+| render    | `ReactElement \| ((props: HTMLProps, state: PreviewCard.Arrow.State) => ReactElement)`          | -       | Lets you replace the component's HTML element&#xA;with a different tag, or compose it with another component. |
 
 **Arrow Data Attributes:**
 
@@ -379,12 +379,12 @@ Renders a `<div>` element.
 
 **Viewport Props:**
 
-| Prop      | Type                                                                                               | Default | Description                                                                                                                                                                                   |
-| :-------- | :------------------------------------------------------------------------------------------------- | :------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| children  | `React.ReactNode`                                                                                  | -       | The content to render inside the transition container.                                                                                                                                        |
-| className | `string \| ((state: PreviewCard.Viewport.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                      |
-| style     | `React.CSSProperties \| ((state: PreviewCard.Viewport.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
-| render    | `ReactElement \| ((props: HTMLProps, state: PreviewCard.Viewport.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
+| Prop      | Type                                                                                               | Default | Description                                                                                                   |
+| :-------- | :------------------------------------------------------------------------------------------------- | :------ | :------------------------------------------------------------------------------------------------------------ |
+| children  | `React.ReactNode`                                                                                  | -       | The content to render inside the transition container.                                                        |
+| className | `string \| ((state: PreviewCard.Viewport.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.      |
+| style     | `React.CSSProperties \| ((state: PreviewCard.Viewport.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.   |
+| render    | `ReactElement \| ((props: HTMLProps, state: PreviewCard.Viewport.State) => ReactElement)`          | -       | Lets you replace the component's HTML element&#xA;with a different tag, or compose it with another component. |
 
 **Viewport Data Attributes:**
 
@@ -422,7 +422,7 @@ type PreviewCardViewportState = {
 
 ### createHandle
 
-Creates a new handle to connect a PreviewCard.Root with detached PreviewCard.Trigger components.
+Creates a new handle to connect `<PreviewCard.Root>` with detached `<PreviewCard.Trigger>` parts.
 
 **Return Value:**
 
@@ -432,12 +432,12 @@ type ReturnValue = PreviewCard.Handle<Payload>;
 
 ### Handle
 
-Controls a PreviewCard imperatively and associates detached `PreviewCard.Trigger` components with
-a `PreviewCard.Root`. Create one with `PreviewCard.createHandle()` and pass it to the `handle`
+Controls a preview card imperatively and associates detached `<PreviewCard.Trigger>` parts with a
+`<PreviewCard.Root>`. Create one with `PreviewCard.createHandle()` and pass it to the `handle`
 prop of the root and of any triggers rendered outside of it.
 
-The imperative methods take effect only while a root using this handle is mounted; calls made
-before a root attaches (or after it unmounts) are ignored.
+Call its methods while a root that uses this handle is mounted: calls made before a root mounts
+or after it unmounts are ignored.
 
 **Properties:**
 
@@ -453,7 +453,7 @@ function open(triggerId: string): void;
 
 Opens the preview card and associates it with the trigger with the given id.
 
-This method should only be called in an event handler or an effect (not during rendering).
+Call it in an event handler or an effect, not during rendering.
 
 ```typescript
 function close(): void;
@@ -461,7 +461,7 @@ function close(): void;
 
 Closes the preview card.
 
-This method should only be called in an event handler or an effect (not during rendering).
+Call it in an event handler or an effect, not during rendering.
 
 ## Additional Types
 

@@ -130,7 +130,7 @@ Renders a `<button>` element.
 | closeDelay   | `number`                                                                                      | `0`     | How long to wait before closing the tooltip. Specified in milliseconds.                                                                                                                                                                                                                          |
 | className    | `string \| ((state: Tooltip.Trigger.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                                                                                                                         |
 | style        | `React.CSSProperties \| ((state: Tooltip.Trigger.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                                                                                                                      |
-| render       | `ReactElement \| ((props: HTMLProps, state: Tooltip.Trigger.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render.                                                                                                    |
+| render       | `ReactElement \| ((props: HTMLProps, state: Tooltip.Trigger.State) => ReactElement)`          | -       | Lets you replace the component's HTML element&#xA;with a different tag, or compose it with another component.                                                                                                                                                                                    |
 
 **Trigger Data Attributes:**
 
@@ -160,13 +160,13 @@ Renders a `<div>` element.
 
 **Portal Props:**
 
-| Prop        | Type                                                                                         | Default | Description                                                                                                                                                                                   |
-| :---------- | :------------------------------------------------------------------------------------------- | :------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| container   | `HTMLElement \| ShadowRoot \| React.RefObject<HTMLElement \| ShadowRoot \| null> \| null`    | -       | A parent element to render the portal element into.                                                                                                                                           |
-| className   | `string \| ((state: Tooltip.Portal.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                      |
-| style       | `React.CSSProperties \| ((state: Tooltip.Portal.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
-| keepMounted | `boolean`                                                                                    | `false` | Whether to keep the portal mounted in the DOM while the popup is hidden.                                                                                                                      |
-| render      | `ReactElement \| ((props: HTMLProps, state: Tooltip.Portal.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
+| Prop        | Type                                                                                         | Default | Description                                                                                                   |
+| :---------- | :------------------------------------------------------------------------------------------- | :------ | :------------------------------------------------------------------------------------------------------------ |
+| container   | `HTMLElement \| ShadowRoot \| React.RefObject<HTMLElement \| ShadowRoot \| null> \| null`    | -       | A parent element to render the portal element into.                                                           |
+| className   | `string \| ((state: Tooltip.Portal.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.      |
+| style       | `React.CSSProperties \| ((state: Tooltip.Portal.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.   |
+| keepMounted | `boolean`                                                                                    | `false` | Whether to keep the portal mounted in the DOM while the popup is hidden.                                      |
+| render      | `ReactElement \| ((props: HTMLProps, state: Tooltip.Portal.State) => ReactElement)`          | -       | Lets you replace the component's HTML element&#xA;with a different tag, or compose it with another component. |
 
 ### Portal.Props
 
@@ -201,7 +201,7 @@ Renders a `<div>` element.
 | positionMethod        | `'absolute' \| 'fixed'`                                                                                              | `'absolute'`           | Determines which CSS `position` property to use.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | className             | `string \| ((state: Tooltip.Positioner.State) => string \| undefined)`                                               | -                      | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | style                 | `React.CSSProperties \| ((state: Tooltip.Positioner.State) => React.CSSProperties \| undefined)`                     | -                      | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| render                | `ReactElement \| ((props: HTMLProps, state: Tooltip.Positioner.State) => ReactElement)`                              | -                      | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| render                | `ReactElement \| ((props: HTMLProps, state: Tooltip.Positioner.State) => ReactElement)`                              | -                      | Lets you replace the component's HTML element&#xA;with a different tag, or compose it with another component.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 
 **`alignOffset` Prop Example:**
 
@@ -285,11 +285,11 @@ Renders a `<div>` element.
 
 **Popup Props:**
 
-| Prop      | Type                                                                                        | Default | Description                                                                                                                                                                                   |
-| :-------- | :------------------------------------------------------------------------------------------ | :------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| className | `string \| ((state: Tooltip.Popup.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                      |
-| style     | `React.CSSProperties \| ((state: Tooltip.Popup.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
-| render    | `ReactElement \| ((props: HTMLProps, state: Tooltip.Popup.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
+| Prop      | Type                                                                                        | Default | Description                                                                                                   |
+| :-------- | :------------------------------------------------------------------------------------------ | :------ | :------------------------------------------------------------------------------------------------------------ |
+| className | `string \| ((state: Tooltip.Popup.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.      |
+| style     | `React.CSSProperties \| ((state: Tooltip.Popup.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.   |
+| render    | `ReactElement \| ((props: HTMLProps, state: Tooltip.Popup.State) => ReactElement)`          | -       | Lets you replace the component's HTML element&#xA;with a different tag, or compose it with another component. |
 
 **Popup Data Attributes:**
 
@@ -331,11 +331,11 @@ Renders a `<div>` element.
 
 **Arrow Props:**
 
-| Prop      | Type                                                                                        | Default | Description                                                                                                                                                                                   |
-| :-------- | :------------------------------------------------------------------------------------------ | :------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| className | `string \| ((state: Tooltip.Arrow.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                      |
-| style     | `React.CSSProperties \| ((state: Tooltip.Arrow.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
-| render    | `ReactElement \| ((props: HTMLProps, state: Tooltip.Arrow.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
+| Prop      | Type                                                                                        | Default | Description                                                                                                   |
+| :-------- | :------------------------------------------------------------------------------------------ | :------ | :------------------------------------------------------------------------------------------------------------ |
+| className | `string \| ((state: Tooltip.Arrow.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.      |
+| style     | `React.CSSProperties \| ((state: Tooltip.Arrow.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.   |
+| render    | `ReactElement \| ((props: HTMLProps, state: Tooltip.Arrow.State) => ReactElement)`          | -       | Lets you replace the component's HTML element&#xA;with a different tag, or compose it with another component. |
 
 **Arrow Data Attributes:**
 
@@ -378,12 +378,12 @@ Renders a `<div>` element.
 
 **Viewport Props:**
 
-| Prop      | Type                                                                                           | Default | Description                                                                                                                                                                                   |
-| :-------- | :--------------------------------------------------------------------------------------------- | :------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| children  | `React.ReactNode`                                                                              | -       | The content to render inside the transition container.                                                                                                                                        |
-| className | `string \| ((state: Tooltip.Viewport.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                      |
-| style     | `React.CSSProperties \| ((state: Tooltip.Viewport.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
-| render    | `ReactElement \| ((props: HTMLProps, state: Tooltip.Viewport.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
+| Prop      | Type                                                                                           | Default | Description                                                                                                   |
+| :-------- | :--------------------------------------------------------------------------------------------- | :------ | :------------------------------------------------------------------------------------------------------------ |
+| children  | `React.ReactNode`                                                                              | -       | The content to render inside the transition container.                                                        |
+| className | `string \| ((state: Tooltip.Viewport.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.      |
+| style     | `React.CSSProperties \| ((state: Tooltip.Viewport.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.   |
+| render    | `ReactElement \| ((props: HTMLProps, state: Tooltip.Viewport.State) => ReactElement)`          | -       | Lets you replace the component's HTML element&#xA;with a different tag, or compose it with another component. |
 
 **Viewport Data Attributes:**
 
@@ -421,7 +421,7 @@ type TooltipViewportState = {
 
 ### createHandle
 
-Creates a new handle to connect a Tooltip.Root with detached Tooltip.Trigger components.
+Creates a new handle to connect `<Tooltip.Root>` with detached `<Tooltip.Trigger>` parts.
 
 **Return Value:**
 
@@ -431,12 +431,12 @@ type ReturnValue = Tooltip.Handle<Payload>;
 
 ### Handle
 
-Controls a Tooltip imperatively and associates detached `Tooltip.Trigger` components with a
-`Tooltip.Root`. Create one with `Tooltip.createHandle()` and pass it to the `handle` prop of the
-root and of any triggers rendered outside of it.
+Controls a tooltip imperatively and associates detached `<Tooltip.Trigger>` parts with a
+`<Tooltip.Root>`. Create one with `Tooltip.createHandle()` and pass it to the `handle` prop of
+the root and of any triggers rendered outside of it.
 
-The imperative methods take effect only while a root using this handle is mounted; calls made
-before a root attaches (or after it unmounts) are ignored.
+Call its methods while a root that uses this handle is mounted: calls made before a root mounts
+or after it unmounts are ignored.
 
 **Properties:**
 
@@ -452,7 +452,7 @@ function open(triggerId: string): void;
 
 Opens the tooltip and associates it with the trigger with the given id.
 
-This method should only be called in an event handler or an effect (not during rendering).
+Call it in an event handler or an effect, not during rendering.
 
 ```typescript
 function close(): void;
@@ -460,7 +460,7 @@ function close(): void;
 
 Closes the tooltip.
 
-This method should only be called in an event handler or an effect (not during rendering).
+Call it in an event handler or an effect, not during rendering.
 
 ## Additional Types
 

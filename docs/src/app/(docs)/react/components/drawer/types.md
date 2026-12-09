@@ -14,19 +14,19 @@ Doesn't render its own HTML element.
 | Prop                    | Type                                                                                                    | Default  | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | :---------------------- | :------------------------------------------------------------------------------------------------------ | :------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | defaultOpen             | `boolean`                                                                                               | `false`  | Whether the drawer is initially open. To render a controlled drawer, use the `open` prop instead.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| open                    | `boolean`                                                                                               | -        | Whether the drawer is currently open.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| open                    | `boolean`                                                                                               | -        | Whether the drawer is currently open. To render an uncontrolled drawer, use the `defaultOpen` prop instead.                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | onOpenChange            | `((open: boolean, eventDetails: Drawer.Root.ChangeEventDetails) => void)`                               | -        | Event handler called when the drawer is opened or closed.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| snapPoints              | `DrawerSnapPoint[]`                                                                                     | -        | Snap points used to position the drawer.&#xA;Use numbers between 0 and 1 to represent fractions of the viewport height,&#xA;numbers greater than 1 as pixel values, or strings in `px`/`rem` units&#xA;(for example, `'148px'` or `'30rem'`).                                                                                                                                                                                                                                                                                                                                           |
-| defaultSnapPoint        | `DrawerSnapPoint \| null`                                                                               | -        | The uncontrolled snap point of the drawer when it's initially rendered.&#xA;Defaults to the first snap point. To control the snap point, use the `snapPoint` prop instead.                                                                                                                                                                                                                                                                                                                                                                                                              |
-| snapPoint               | `DrawerSnapPoint \| null`                                                                               | -        | The controlled snap point of the drawer. To leave the snap point uncontrolled, use the `defaultSnapPoint` prop instead.                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| snapPoints              | `DrawerSnapPoint[]`                                                                                     | -        | The heights that the drawer can snap to.&#xA;Each snap point is one of: A number from 0 to 1: a fraction of the viewport height.A number greater than 1: a height in pixels.A string in `px` or `rem`, such as `'148px'` or `'30rem'`. Snap points apply when `swipeDirection` is `'up'` or `'down'`.                                                                                                                                                                                                                                                                                   |
+| defaultSnapPoint        | `DrawerSnapPoint \| null`                                                                               | -        | The snap point that the drawer opens at.&#xA;Defaults to the first snap point in `snapPoints`. To control the snap point, use the `snapPoint` prop instead.                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| snapPoint               | `DrawerSnapPoint \| null`                                                                               | -        | The controlled snap point of the drawer. To render a drawer with an uncontrolled snap point, use the `defaultSnapPoint` prop instead.                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | onSnapPointChange       | `((snapPoint: DrawerSnapPoint \| null, eventDetails: Drawer.Root.SnapPointChangeEventDetails) => void)` | -        | Event handler called when the snap point changes.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | actionsRef              | `React.RefObject<Drawer.Root.Actions \| null>`                                                          | -        | A ref to imperative actions. `unmount`: Ends the closing phase of the drawer after an externally controlled closing animation finishes.&#xA;Call `preventUnmountOnClose()` in `onOpenChange` first, otherwise the drawer completes closing on its own.&#xA;Whether it leaves the DOM is decided by `keepMounted` on the portal.`close`: Closes the drawer imperatively when called.                                                                                                                                                                                                     |
 | defaultTriggerId        | `string \| null`                                                                                        | -        | ID of the trigger that the drawer is associated with.&#xA;This is useful in conjunction with the `defaultOpen` prop to create an initially open drawer.                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | disablePointerDismissal | `boolean`                                                                                               | `false`  | Whether to prevent the drawer from closing on outside presses.&#xA;For non-modal drawers, this also prevents the drawer from closing when focus moves outside of it.                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| handle                  | `Drawer.Handle<Payload>`                                                                                | -        | A handle to associate the drawer with a trigger.&#xA;If specified, allows detached triggers to control the drawer's open state.&#xA;Create one with `Drawer.createHandle()`.                                                                                                                                                                                                                                                                                                                                                                                                            |
+| handle                  | `Drawer.Handle<Payload>`                                                                                | -        | A handle to associate the drawer with a trigger.&#xA;If specified, allows detached triggers to control the drawer's open state.&#xA;Create it with `Drawer.createHandle()`.                                                                                                                                                                                                                                                                                                                                                                                                             |
 | modal                   | `boolean \| 'trap-focus'`                                                                               | `true`   | Whether the drawer enters a modal state when open. `true`: user interaction is limited to just the drawer: focus is trapped, document page scroll is locked, and pointer interactions on outside elements are disabled.`false`: user interaction with the rest of the document is allowed.`'trap-focus'`: focus is trapped inside the drawer, but document page scroll is not locked and pointer interactions outside of it remain enabled. When `modal` is `true` or `'trap-focus'`, render `<Drawer.Close>` inside `<Drawer.Popup>` so&#xA;touch screen readers can escape the popup. |
 | onOpenChangeComplete    | `((open: boolean) => void)`                                                                             | -        | Event handler called after any animations complete when the drawer is opened or closed.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| snapToSequentialPoints  | `boolean`                                                                                               | `false`  | Whether to pick the snap point by drag distance only.&#xA;By default, a fast swipe can skip snap points.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| snapToSequentialPoints  | `boolean`                                                                                               | `false`  | Whether to pick the snap point from the drag distance alone, without letting a fast swipe skip snap points.                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | swipeDirection          | `DrawerSwipeDirection`                                                                                  | `'down'` | The swipe direction used to dismiss the drawer.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | triggerId               | `string \| null`                                                                                        | -        | ID of the trigger that the drawer is associated with.&#xA;This is useful in conjunction with the `open` prop to create a controlled drawer.&#xA;There's no need to specify this prop when the drawer is uncontrolled (that is, when the `open` prop is not set).                                                                                                                                                                                                                                                                                                                        |
 | children                | `React.ReactNode \| PayloadChildRenderFunction<Payload>`                                                | -        | The content of the drawer.&#xA;This can be a regular React node or a render function that receives the `payload` of the active trigger.                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
@@ -151,14 +151,14 @@ type DrawerRootSnapPointChangeEventReason =
 
 ### Provider
 
-Lets `<Drawer.Indent>` and `<Drawer.IndentBackground>` react when any drawer inside it opens.
+Tracks whether any drawer inside it is open, for the indent effect of `<Drawer.Indent>` and `<Drawer.IndentBackground>`.
 Doesn't render its own HTML element.
 
 **Provider Props:**
 
-| Prop     | Type              | Default | Description |
-| :------- | :---------------- | :------ | :---------- |
-| children | `React.ReactNode` | -       | -           |
+| Prop     | Type              | Default | Description                                                         |
+| :------- | :---------------- | :------ | :------------------------------------------------------------------ |
+| children | `React.ReactNode` | -       | The part of the app that contains the drawers and the indent parts. |
 
 ### Provider.Props
 
@@ -179,20 +179,20 @@ Renders a `<button>` element.
 
 | Prop         | Type                                                                                         | Default | Description                                                                                                                                                                                                 |
 | :----------- | :------------------------------------------------------------------------------------------- | :------ | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| handle       | `Drawer.Handle<Payload>`                                                                     | -       | A handle to associate the trigger with a drawer.&#xA;Create one with `Drawer.createHandle()`.                                                                                                               |
+| handle       | `Drawer.Handle<Payload>`                                                                     | -       | A handle to associate the trigger with a drawer.&#xA;Create it with `Drawer.createHandle()`.                                                                                                                |
 | nativeButton | `boolean`                                                                                    | `true`  | Whether the component renders a native `<button>` element when replacing it&#xA;via the `render` prop.&#xA;Set to `false` if the rendered element is not a button (for example, `<div>`).                   |
 | payload      | `Payload`                                                                                    | -       | A payload to pass to the drawer when it is opened.                                                                                                                                                          |
-| id           | `string`                                                                                     | -       | ID of the trigger. In addition to being forwarded to the rendered element,&#xA;it is also used to specify the active trigger for drawers in controlled mode (with the `triggerId` prop on `<Drawer.Root>`). |
+| id           | `string`                                                                                     | -       | ID of the trigger. In addition to being forwarded to the rendered element,&#xA;it is also used to specify the active trigger for drawers in controlled mode (with the `triggerId` prop of `<Drawer.Root>`). |
 | className    | `string \| ((state: Drawer.Trigger.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                                    |
 | style        | `React.CSSProperties \| ((state: Drawer.Trigger.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                                 |
-| render       | `ReactElement \| ((props: HTMLProps, state: Drawer.Trigger.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render.               |
+| render       | `ReactElement \| ((props: HTMLProps, state: Drawer.Trigger.State) => ReactElement)`          | -       | Lets you replace the component's HTML element&#xA;with a different tag, or compose it with another component.                                                                                               |
 
 **Trigger Data Attributes:**
 
-| Attribute       | Type | Description                                    |
-| :-------------- | :--- | :--------------------------------------------- |
-| data-popup-open | -    | Present when the corresponding dialog is open. |
-| data-disabled   | -    | Present when the trigger is disabled.          |
+| Attribute       | Type | Description                                   |
+| :-------------- | :--- | :-------------------------------------------- |
+| data-popup-open | -    | Present when the corresponding popup is open. |
+| data-disabled   | -    | Present when the trigger is disabled.         |
 
 ### Trigger.Props
 
@@ -217,13 +217,13 @@ Renders a `<div>` element.
 
 **Portal Props:**
 
-| Prop        | Type                                                                                        | Default | Description                                                                                                                                                                                   |
-| :---------- | :------------------------------------------------------------------------------------------ | :------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| container   | `HTMLElement \| ShadowRoot \| React.RefObject<HTMLElement \| ShadowRoot \| null> \| null`   | -       | A parent element to render the portal element into.                                                                                                                                           |
-| className   | `string \| ((state: Drawer.Portal.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                      |
-| style       | `React.CSSProperties \| ((state: Drawer.Portal.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
-| keepMounted | `boolean`                                                                                   | `false` | Whether to keep the portal mounted in the DOM while the popup is hidden.                                                                                                                      |
-| render      | `ReactElement \| ((props: HTMLProps, state: Drawer.Portal.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
+| Prop        | Type                                                                                        | Default | Description                                                                                                   |
+| :---------- | :------------------------------------------------------------------------------------------ | :------ | :------------------------------------------------------------------------------------------------------------ |
+| container   | `HTMLElement \| ShadowRoot \| React.RefObject<HTMLElement \| ShadowRoot \| null> \| null`   | -       | A parent element to render the portal element into.                                                           |
+| className   | `string \| ((state: Drawer.Portal.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.      |
+| style       | `React.CSSProperties \| ((state: Drawer.Portal.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.   |
+| keepMounted | `boolean`                                                                                   | `false` | Whether to keep the portal mounted in the DOM while the popup is hidden.                                      |
+| render      | `ReactElement \| ((props: HTMLProps, state: Drawer.Portal.State) => ReactElement)`          | -       | Lets you replace the component's HTML element&#xA;with a different tag, or compose it with another component. |
 
 ### Portal.Props
 
@@ -242,12 +242,12 @@ Renders a `<div>` element.
 
 **Backdrop Props:**
 
-| Prop        | Type                                                                                          | Default | Description                                                                                                                                                                                   |
-| :---------- | :-------------------------------------------------------------------------------------------- | :------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| forceRender | `boolean`                                                                                     | `false` | Whether the backdrop is forced to render even when nested.                                                                                                                                    |
-| className   | `string \| ((state: Drawer.Backdrop.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                      |
-| style       | `React.CSSProperties \| ((state: Drawer.Backdrop.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
-| render      | `ReactElement \| ((props: HTMLProps, state: Drawer.Backdrop.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
+| Prop        | Type                                                                                          | Default | Description                                                                                                   |
+| :---------- | :-------------------------------------------------------------------------------------------- | :------ | :------------------------------------------------------------------------------------------------------------ |
+| forceRender | `boolean`                                                                                     | `false` | Whether the backdrop is forced to render even when nested.                                                    |
+| className   | `string \| ((state: Drawer.Backdrop.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.      |
+| style       | `React.CSSProperties \| ((state: Drawer.Backdrop.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.   |
+| render      | `ReactElement \| ((props: HTMLProps, state: Drawer.Backdrop.State) => ReactElement)`          | -       | Lets you replace the component's HTML element&#xA;with a different tag, or compose it with another component. |
 
 **Backdrop Data Attributes:**
 
@@ -282,17 +282,18 @@ type DrawerBackdropState = {
 ### Popup
 
 A container for the drawer contents.
+Render it inside `<Drawer.Viewport>`, which handles swipe gestures.
 Renders a `<div>` element.
 
 **Popup Props:**
 
-| Prop         | Type                                                                                                                          | Default | Description                                                                                                                                                                                                                                                                                                                                                                                                                |
-| :----------- | :---------------------------------------------------------------------------------------------------------------------------- | :------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| initialFocus | `boolean \| React.RefObject<HTMLElement \| null> \| ((openType: InteractionType) => boolean \| void \| HTMLElement \| null)`  | -       | Determines the element to focus when the drawer is opened. `false`: Do not move focus.`true`: Move focus based on the default behavior (first tabbable element or popup).`RefObject`: Move focus to the ref element.`function`: Called with the interaction type (`mouse`, `touch`, `pen`, or `keyboard`).&#xA;Return an element to focus, `true` to use the default behavior, or `false`/`undefined` to do nothing.       |
-| finalFocus   | `boolean \| React.RefObject<HTMLElement \| null> \| ((closeType: InteractionType) => boolean \| void \| HTMLElement \| null)` | -       | Determines the element to focus when the drawer is closed. `false`: Do not move focus.`true`: Move focus based on the default behavior (trigger or previously focused element).`RefObject`: Move focus to the ref element.`function`: Called with the interaction type (`mouse`, `touch`, `pen`, or `keyboard`).&#xA;Return an element to focus, `true` to use the default behavior, or `false`/`undefined` to do nothing. |
-| className    | `string \| ((state: Drawer.Popup.State) => string \| undefined)`                                                              | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                                                                                                                                                                                                                                                   |
-| style        | `React.CSSProperties \| ((state: Drawer.Popup.State) => React.CSSProperties \| undefined)`                                    | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                                                                                                                                                                                                                                                |
-| render       | `ReactElement \| ((props: HTMLProps, state: Drawer.Popup.State) => ReactElement)`                                             | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render.                                                                                                                                                                                                                              |
+| Prop         | Type                                                                                                                          | Default | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| :----------- | :---------------------------------------------------------------------------------------------------------------------------- | :------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| initialFocus | `boolean \| React.RefObject<HTMLElement \| null> \| ((openType: InteractionType) => boolean \| void \| HTMLElement \| null)`  | -       | Determines the element to focus when the drawer is opened.&#xA;By default, focus moves to the popup. `false`: Do not move focus.`true`: Move focus to the first tabbable element inside the popup, or to the popup when it has none.`RefObject`: Move focus to the ref element.`function`: Called with the interaction type (`mouse`, `touch`, `pen`, or `keyboard`).&#xA;Return an element to focus, `true` to use the default behavior, or `false`/`undefined` to do nothing. |
+| finalFocus   | `boolean \| React.RefObject<HTMLElement \| null> \| ((closeType: InteractionType) => boolean \| void \| HTMLElement \| null)` | -       | Determines the element to focus when the drawer is closed. `false`: Do not move focus.`true`: Move focus based on the default behavior (trigger or previously focused element).`RefObject`: Move focus to the ref element.`function`: Called with the interaction type (`mouse`, `touch`, `pen`, or `keyboard`).&#xA;Return an element to focus, `true` to use the default behavior, or `false`/`undefined` to do nothing.                                                      |
+| className    | `string \| ((state: Drawer.Popup.State) => string \| undefined)`                                                              | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                                                                                                                                                                                                                                                                                                        |
+| style        | `React.CSSProperties \| ((state: Drawer.Popup.State) => React.CSSProperties \| undefined)`                                    | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                                                                                                                                                                                                                                                                                                     |
+| render       | `ReactElement \| ((props: HTMLProps, state: Drawer.Popup.State) => ReactElement)`                                             | -       | Lets you replace the component's HTML element&#xA;with a different tag, or compose it with another component.                                                                                                                                                                                                                                                                                                                                                                   |
 
 **Popup Data Attributes:**
 
@@ -303,7 +304,7 @@ Renders a `<div>` element.
 | data-expanded              | -                                     | Present when the drawer is at the expanded (full-height) snap point. |
 | data-nested-drawer-open    | -                                     | Present when a nested drawer is open.                                |
 | data-nested-drawer-swiping | -                                     | Present when a nested drawer is being swiped.                        |
-| data-swipe-direction       | `'up' \| 'down' \| 'left' \| 'right'` | Indicates the direction that dismisses the drawer.                   |
+| data-swipe-direction       | `'up' \| 'down' \| 'left' \| 'right'` | Indicates the swipe direction that dismisses the drawer.             |
 | data-swipe-dismiss         | -                                     | Present when the drawer is dismissed by swiping.                     |
 | data-swiping               | -                                     | Present when the drawer is being swiped.                             |
 | data-starting-style        | -                                     | Present when the drawer begins animating in.                         |
@@ -311,15 +312,15 @@ Renders a `<div>` element.
 
 **Popup CSS Variables:**
 
-| Variable                     | Type     | Description                                                                  |
-| :--------------------------- | :------- | :--------------------------------------------------------------------------- |
-| `--drawer-frontmost-height`  | `CSS`    | The height of the frontmost open drawer in the current nested drawer stack.  |
-| `--drawer-height`            | `CSS`    | The height of the drawer popup.                                              |
-| `--drawer-snap-point-offset` | `CSS`    | The snap point offset used for translating the drawer.                       |
-| `--drawer-swipe-movement-x`  | `CSS`    | The swipe movement on the X axis.                                            |
-| `--drawer-swipe-movement-y`  | `CSS`    | The swipe movement on the Y axis.                                            |
-| `--drawer-swipe-strength`    | `number` | A scalar (0.1-1) used to scale the swipe release transition duration in CSS. |
-| `--nested-drawers`           | `number` | The number of nested drawers that are currently open.                        |
+| Variable                     | Type     | Description                                                                                  |
+| :--------------------------- | :------- | :------------------------------------------------------------------------------------------- |
+| `--drawer-frontmost-height`  | `CSS`    | The height of the frontmost open drawer in the current nested drawer stack.                  |
+| `--drawer-height`            | `CSS`    | The height of the drawer popup.                                                              |
+| `--drawer-snap-point-offset` | `CSS`    | The snap point offset used for translating the drawer.                                       |
+| `--drawer-swipe-movement-x`  | `CSS`    | The swipe movement on the X axis.                                                            |
+| `--drawer-swipe-movement-y`  | `CSS`    | The swipe movement on the Y axis.                                                            |
+| `--drawer-swipe-strength`    | `number` | A number from 0.1 to 1 that scales the duration of the transition after a swipe is released. |
+| `--nested-drawers`           | `number` | The number of nested drawers that are currently open.                                        |
 
 ### Popup.Props
 
@@ -350,17 +351,17 @@ type DrawerPopupState = {
 
 ### Content
 
-A container for the drawer contents.
-Drags that start inside it with a mouse select text instead of swiping the drawer.
+A container for the text and controls of the drawer.
+With a mouse, dragging inside it selects text instead of swiping the drawer.
 Renders a `<div>` element.
 
 **Content Props:**
 
-| Prop      | Type                                                                                         | Default | Description                                                                                                                                                                                   |
-| :-------- | :------------------------------------------------------------------------------------------- | :------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| className | `string \| ((state: Drawer.Content.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                      |
-| style     | `React.CSSProperties \| ((state: Drawer.Content.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
-| render    | `ReactElement \| ((props: HTMLProps, state: Drawer.Content.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
+| Prop      | Type                                                                                         | Default | Description                                                                                                   |
+| :-------- | :------------------------------------------------------------------------------------------- | :------ | :------------------------------------------------------------------------------------------------------------ |
+| className | `string \| ((state: Drawer.Content.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.      |
+| style     | `React.CSSProperties \| ((state: Drawer.Content.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.   |
+| render    | `ReactElement \| ((props: HTMLProps, state: Drawer.Content.State) => ReactElement)`          | -       | Lets you replace the component's HTML element&#xA;with a different tag, or compose it with another component. |
 
 ### Content.Props
 
@@ -379,11 +380,11 @@ Renders an `<h2>` element.
 
 **Title Props:**
 
-| Prop      | Type                                                                                       | Default | Description                                                                                                                                                                                   |
-| :-------- | :----------------------------------------------------------------------------------------- | :------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| className | `string \| ((state: Drawer.Title.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                      |
-| style     | `React.CSSProperties \| ((state: Drawer.Title.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
-| render    | `ReactElement \| ((props: HTMLProps, state: Drawer.Title.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
+| Prop      | Type                                                                                       | Default | Description                                                                                                   |
+| :-------- | :----------------------------------------------------------------------------------------- | :------ | :------------------------------------------------------------------------------------------------------------ |
+| className | `string \| ((state: Drawer.Title.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.      |
+| style     | `React.CSSProperties \| ((state: Drawer.Title.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.   |
+| render    | `ReactElement \| ((props: HTMLProps, state: Drawer.Title.State) => ReactElement)`          | -       | Lets you replace the component's HTML element&#xA;with a different tag, or compose it with another component. |
 
 ### Title.Props
 
@@ -402,11 +403,11 @@ Renders a `<p>` element.
 
 **Description Props:**
 
-| Prop      | Type                                                                                             | Default | Description                                                                                                                                                                                   |
-| :-------- | :----------------------------------------------------------------------------------------------- | :------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| className | `string \| ((state: Drawer.Description.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                      |
-| style     | `React.CSSProperties \| ((state: Drawer.Description.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
-| render    | `ReactElement \| ((props: HTMLProps, state: Drawer.Description.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
+| Prop      | Type                                                                                             | Default | Description                                                                                                   |
+| :-------- | :----------------------------------------------------------------------------------------------- | :------ | :------------------------------------------------------------------------------------------------------------ |
+| className | `string \| ((state: Drawer.Description.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.      |
+| style     | `React.CSSProperties \| ((state: Drawer.Description.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.   |
+| render    | `ReactElement \| ((props: HTMLProps, state: Drawer.Description.State) => ReactElement)`          | -       | Lets you replace the component's HTML element&#xA;with a different tag, or compose it with another component. |
 
 ### Description.Props
 
@@ -425,12 +426,12 @@ Renders a `<button>` element.
 
 **Close Props:**
 
-| Prop         | Type                                                                                       | Default | Description                                                                                                                                                                                   |
-| :----------- | :----------------------------------------------------------------------------------------- | :------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| nativeButton | `boolean`                                                                                  | `true`  | Whether the component renders a native `<button>` element when replacing it&#xA;via the `render` prop.&#xA;Set to `false` if the rendered element is not a button (for example, `<div>`).     |
-| className    | `string \| ((state: Drawer.Close.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                      |
-| style        | `React.CSSProperties \| ((state: Drawer.Close.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
-| render       | `ReactElement \| ((props: HTMLProps, state: Drawer.Close.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
+| Prop         | Type                                                                                       | Default | Description                                                                                                                                                                               |
+| :----------- | :----------------------------------------------------------------------------------------- | :------ | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| nativeButton | `boolean`                                                                                  | `true`  | Whether the component renders a native `<button>` element when replacing it&#xA;via the `render` prop.&#xA;Set to `false` if the rendered element is not a button (for example, `<div>`). |
+| className    | `string \| ((state: Drawer.Close.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                  |
+| style        | `React.CSSProperties \| ((state: Drawer.Close.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                               |
+| render       | `ReactElement \| ((props: HTMLProps, state: Drawer.Close.State) => ReactElement)`          | -       | Lets you replace the component's HTML element&#xA;with a different tag, or compose it with another component.                                                                             |
 
 **Close Data Attributes:**
 
@@ -453,17 +454,16 @@ type DrawerCloseState = {
 
 ### Viewport
 
-A positioning container for the drawer popup that can be made scrollable.
-Render `<Drawer.Popup>` inside it, since swipe gestures and touch scroll locking need it.
+A positioning container for the drawer popup that handles swipe gestures.
 Renders a `<div>` element.
 
 **Viewport Props:**
 
-| Prop      | Type                                                                                          | Default | Description                                                                                                                                                                                   |
-| :-------- | :-------------------------------------------------------------------------------------------- | :------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| className | `string \| ((state: Drawer.Viewport.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                      |
-| style     | `React.CSSProperties \| ((state: Drawer.Viewport.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
-| render    | `ReactElement \| ((props: HTMLProps, state: Drawer.Viewport.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
+| Prop      | Type                                                                                          | Default | Description                                                                                                   |
+| :-------- | :-------------------------------------------------------------------------------------------- | :------ | :------------------------------------------------------------------------------------------------------------ |
+| className | `string \| ((state: Drawer.Viewport.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.      |
+| style     | `React.CSSProperties \| ((state: Drawer.Viewport.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.   |
+| render    | `ReactElement \| ((props: HTMLProps, state: Drawer.Viewport.State) => ReactElement)`          | -       | Lets you replace the component's HTML element&#xA;with a different tag, or compose it with another component. |
 
 **Viewport Data Attributes:**
 
@@ -477,9 +477,9 @@ Renders a `<div>` element.
 
 **Viewport CSS Variables:**
 
-| Variable                  | Type  | Description                                                                                                                                                                                                                                   |
-| :------------------------ | :---- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--drawer-keyboard-inset` | `CSS` | The software keyboard inset, measured from the bottom edge of the layout viewport.&#xA;Set by `<Drawer.VirtualKeyboardProvider>` once the software keyboard opens, so use it with a&#xA;fallback such as `var(--drawer-keyboard-inset, 0px)`. |
+| Variable                  | Type  | Description                                                                                                                                                       |
+| :------------------------ | :---- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--drawer-keyboard-inset` | `CSS` | The software keyboard inset, measured from the bottom edge of the layout viewport.&#xA;Set only when the drawer is wrapped in `<Drawer.VirtualKeyboardProvider>`. |
 
 ### Viewport.Props
 
@@ -502,7 +502,7 @@ type DrawerViewportState = {
 
 ### createHandle
 
-Creates a new handle to connect a `<Drawer.Root>` with detached `<Drawer.Trigger>` components.
+Creates a new handle to connect `<Drawer.Root>` with detached `<Drawer.Trigger>` parts.
 
 **Return Value:**
 
@@ -512,18 +512,18 @@ type ReturnValue = Drawer.Handle<Payload>;
 
 ### Handle
 
-Controls a drawer imperatively and associates detached `<Drawer.Trigger>` components with a
+Controls a drawer imperatively and associates detached `<Drawer.Trigger>` parts with a
 `<Drawer.Root>`. Create one with `Drawer.createHandle()` and pass it to the `handle` prop of the
 root and of any triggers rendered outside of it.
 
-Call the imperative methods while a root using this handle is mounted. Calls made before a root
-attaches or after it unmounts are ignored.
+Call its methods while a root that uses this handle is mounted: calls made before a root mounts
+or after it unmounts are ignored.
 
 **Properties:**
 
-| Property | Type      | Modifiers | Description                                                                                    |
-| :------- | :-------- | :-------- | :--------------------------------------------------------------------------------------------- |
-| isOpen   | `boolean` | readonly  | Whether the dialog is currently open. Returns `false` while no root is attached to the handle. |
+| Property | Type      | Modifiers | Description                                                                                   |
+| :------- | :-------- | :-------- | :-------------------------------------------------------------------------------------------- |
+| isOpen   | `boolean` | readonly  | Whether the popup is currently open. Returns `false` while no root is attached to the handle. |
 
 **Methods:**
 
@@ -531,25 +531,25 @@ attaches or after it unmounts are ignored.
 function open(triggerId: string | null): void;
 ```
 
-Opens the dialog, optionally associating it with a trigger.
+Opens the popup, optionally associating it with a trigger.
 
-This method should only be called in an event handler or an effect (not during rendering).
+Call it in an event handler or an effect, not during rendering.
 
 ```typescript
 function openWithPayload(payload: Payload): void;
 ```
 
-Opens the dialog with the given payload, without associating it with any trigger.
+Opens the popup with the given payload, without associating it with any trigger.
 
-This method should only be called in an event handler or an effect (not during rendering).
+Call it in an event handler or an effect, not during rendering.
 
 ```typescript
 function close(): void;
 ```
 
-Closes the dialog.
+Closes the popup.
 
-This method should only be called in an event handler or an effect (not during rendering).
+Call it in an event handler or an effect, not during rendering.
 
 ### Indent
 
@@ -559,11 +559,11 @@ Renders a `<div>` element.
 
 **Indent Props:**
 
-| Prop      | Type                                                                                        | Default | Description                                                                                                                                                                                   |
-| :-------- | :------------------------------------------------------------------------------------------ | :------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| className | `string \| ((state: Drawer.Indent.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                      |
-| style     | `React.CSSProperties \| ((state: Drawer.Indent.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
-| render    | `ReactElement \| ((props: HTMLProps, state: Drawer.Indent.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
+| Prop      | Type                                                                                        | Default | Description                                                                                                   |
+| :-------- | :------------------------------------------------------------------------------------------ | :------ | :------------------------------------------------------------------------------------------------------------ |
+| className | `string \| ((state: Drawer.Indent.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.      |
+| style     | `React.CSSProperties \| ((state: Drawer.Indent.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.   |
+| render    | `ReactElement \| ((props: HTMLProps, state: Drawer.Indent.State) => ReactElement)`          | -       | Lets you replace the component's HTML element&#xA;with a different tag, or compose it with another component. |
 
 ### Indent.Props
 
@@ -573,7 +573,7 @@ Re-export of [Indent](#indent) props.
 
 ```typescript
 type DrawerIndentState = {
-  /** Whether any drawer within the nearest <Drawer.Provider> is open. */
+  /** Whether any drawer within the nearest `<Drawer.Provider>` is open. */
   active: boolean;
 };
 ```
@@ -585,11 +585,11 @@ Renders a `<div>` element.
 
 **IndentBackground Props:**
 
-| Prop      | Type                                                                                                  | Default | Description                                                                                                                                                                                   |
-| :-------- | :---------------------------------------------------------------------------------------------------- | :------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| className | `string \| ((state: Drawer.IndentBackground.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                      |
-| style     | `React.CSSProperties \| ((state: Drawer.IndentBackground.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
-| render    | `ReactElement \| ((props: HTMLProps, state: Drawer.IndentBackground.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
+| Prop      | Type                                                                                                  | Default | Description                                                                                                   |
+| :-------- | :---------------------------------------------------------------------------------------------------- | :------ | :------------------------------------------------------------------------------------------------------------ |
+| className | `string \| ((state: Drawer.IndentBackground.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.      |
+| style     | `React.CSSProperties \| ((state: Drawer.IndentBackground.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.   |
+| render    | `ReactElement \| ((props: HTMLProps, state: Drawer.IndentBackground.State) => ReactElement)`          | -       | Lets you replace the component's HTML element&#xA;with a different tag, or compose it with another component. |
 
 ### IndentBackground.Props
 
@@ -599,7 +599,7 @@ Re-export of [IndentBackground](#indentbackground) props.
 
 ```typescript
 type DrawerIndentBackgroundState = {
-  /** Whether any drawer within the nearest <Drawer.Provider> is open. */
+  /** Whether any drawer within the nearest `<Drawer.Provider>` is open. */
   active: boolean;
 };
 ```
@@ -607,29 +607,27 @@ type DrawerIndentBackgroundState = {
 ### SwipeArea
 
 An invisible area that listens for swipe gestures to open the drawer.
-It's hidden from assistive technology, so also render a `<Drawer.Trigger>` for keyboard and
-screen reader users.
 Renders a `<div>` element.
 
 **SwipeArea Props:**
 
-| Prop           | Type                                                                                           | Default | Description                                                                                                                                                                                   |
-| :------------- | :--------------------------------------------------------------------------------------------- | :------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| swipeDirection | `DrawerSwipeDirection`                                                                         | -       | The swipe direction that opens the drawer.&#xA;Defaults to the opposite of the `swipeDirection` prop on `<Drawer.Root>`.                                                                      |
-| disabled       | `boolean`                                                                                      | `false` | Whether the component should ignore user interaction.                                                                                                                                         |
-| className      | `string \| ((state: Drawer.SwipeArea.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                      |
-| style          | `React.CSSProperties \| ((state: Drawer.SwipeArea.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
-| render         | `ReactElement \| ((props: HTMLProps, state: Drawer.SwipeArea.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
+| Prop           | Type                                                                                           | Default | Description                                                                                                              |
+| :------------- | :--------------------------------------------------------------------------------------------- | :------ | :----------------------------------------------------------------------------------------------------------------------- |
+| swipeDirection | `DrawerSwipeDirection`                                                                         | -       | The swipe direction that opens the drawer.&#xA;Defaults to the opposite of the `swipeDirection` prop of `<Drawer.Root>`. |
+| disabled       | `boolean`                                                                                      | `false` | Whether the swipe area should ignore user interaction.                                                                   |
+| className      | `string \| ((state: Drawer.SwipeArea.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                 |
+| style          | `React.CSSProperties \| ((state: Drawer.SwipeArea.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.              |
+| render         | `ReactElement \| ((props: HTMLProps, state: Drawer.SwipeArea.State) => ReactElement)`          | -       | Lets you replace the component's HTML element&#xA;with a different tag, or compose it with another component.            |
 
 **SwipeArea Data Attributes:**
 
-| Attribute            | Type                                  | Description                                    |
-| :------------------- | :------------------------------------ | :--------------------------------------------- |
-| data-open            | -                                     | Present when the drawer is open.               |
-| data-closed          | -                                     | Present when the drawer is closed.             |
-| data-disabled        | -                                     | Present when the swipe area is disabled.       |
-| data-swipe-direction | `'up' \| 'down' \| 'left' \| 'right'` | Indicates the direction that opens the drawer. |
-| data-swiping         | -                                     | Present when the drawer is being swiped.       |
+| Attribute            | Type                                  | Description                                          |
+| :------------------- | :------------------------------------ | :--------------------------------------------------- |
+| data-open            | -                                     | Present when the drawer is open.                     |
+| data-closed          | -                                     | Present when the drawer is closed.                   |
+| data-disabled        | -                                     | Present when the swipe area is disabled.             |
+| data-swipe-direction | `'up' \| 'down' \| 'left' \| 'right'` | Indicates the swipe direction that opens the drawer. |
+| data-swiping         | -                                     | Present when the drawer is being swiped.             |
 
 ### SwipeArea.Props
 
@@ -652,15 +650,14 @@ type DrawerSwipeAreaState = {
 
 ### VirtualKeyboardProvider
 
-Handles focus and scrolling in a bottom sheet with form fields, so the focused field stays
-visible when a software keyboard opens.
+Keeps the focused field of a bottom drawer visible when a software keyboard opens.
 Doesn't render its own HTML element.
 
 **VirtualKeyboardProvider Props:**
 
-| Prop     | Type              | Default | Description |
-| :------- | :---------------- | :------ | :---------- |
-| children | `React.ReactNode` | -       | -           |
+| Prop     | Type              | Default | Description                                                                  |
+| :------- | :---------------- | :------ | :--------------------------------------------------------------------------- |
+| children | `React.ReactNode` | -       | The part of the drawer that contains form fields, usually `<Drawer.Portal>`. |
 
 ### VirtualKeyboardProvider.Props
 
@@ -753,7 +750,7 @@ declare namespace DrawerPopupCssVariables {
    */
   const snapPointOffset: '--drawer-snap-point-offset';
   /**
-   * A scalar (0.1-1) used to scale the swipe release transition duration in CSS.
+   * A number from 0.1 to 1 that scales the duration of the transition after a swipe is released.
    * @type number
    */
   const swipeStrength: '--drawer-swipe-strength';
@@ -783,7 +780,7 @@ declare namespace DrawerPopupDataAttributes {
   /** Present when the drawer is dismissed by swiping. */
   const swipeDismiss: 'data-swipe-dismiss';
   /**
-   * Indicates the direction that dismisses the drawer.
+   * Indicates the swipe direction that dismisses the drawer.
    * @type 'up' | 'down' | 'left' | 'right'
    */
   const swipeDirection: 'data-swipe-direction';
@@ -805,7 +802,7 @@ declare namespace DrawerSwipeAreaDataAttributes {
   /** Present when the swipe area is disabled. */
   const disabled: 'data-disabled';
   /**
-   * Indicates the direction that opens the drawer.
+   * Indicates the swipe direction that opens the drawer.
    * @type 'up' | 'down' | 'left' | 'right'
    */
   const swipeDirection: 'data-swipe-direction';
@@ -822,7 +819,7 @@ Data attributes of [Trigger](#trigger).
 declare namespace DrawerTriggerDataAttributes {
   /** Present when the trigger is disabled. */
   const disabled: 'data-disabled';
-  /** Present when the corresponding dialog is open. */
+  /** Present when the corresponding popup is open. */
   const popupOpen: 'data-popup-open';
 }
 ```
@@ -835,8 +832,7 @@ CSS variables of [Viewport](#viewport).
 declare namespace DrawerViewportCssVariables {
   /**
    * The software keyboard inset, measured from the bottom edge of the layout viewport.
-   * Set by `<Drawer.VirtualKeyboardProvider>` once the software keyboard opens, so use it with a
-   * fallback such as `var(--drawer-keyboard-inset, 0px)`.
+   * Set only when the drawer is wrapped in `<Drawer.VirtualKeyboardProvider>`.
    * @type CSS
    */
   const keyboardInset: '--drawer-keyboard-inset';

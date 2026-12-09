@@ -6,7 +6,7 @@ import { DrawerProviderContext } from './DrawerProviderContext';
 import type { DrawerVisualState, DrawerVisualStateStore } from './DrawerProviderContext';
 
 /**
- * Lets `<Drawer.Indent>` and `<Drawer.IndentBackground>` react when any drawer inside it opens.
+ * Tracks whether any drawer inside it is open, for the indent effect of `<Drawer.Indent>` and `<Drawer.IndentBackground>`.
  * Doesn't render its own HTML element.
  *
  * Documentation: [Base UI Drawer](https://base-ui.com/react/components/drawer)
@@ -58,6 +58,9 @@ export function DrawerProvider(props: DrawerProvider.Props) {
 export interface DrawerProviderState {}
 
 export interface DrawerProviderProps {
+  /**
+   * The part of the app that contains the drawers and the indent parts.
+   */
   children?: React.ReactNode;
 }
 

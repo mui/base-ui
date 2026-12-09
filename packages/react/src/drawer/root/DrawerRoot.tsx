@@ -252,6 +252,8 @@ export interface DrawerRootState {}
 export interface DrawerRootProps<Payload = unknown> {
   /**
    * Whether the drawer is currently open.
+   *
+   * To render an uncontrolled drawer, use the `defaultOpen` prop instead.
    */
   open?: boolean | undefined;
   /**
@@ -297,7 +299,7 @@ export interface DrawerRootProps<Payload = unknown> {
   /**
    * A handle to associate the drawer with a trigger.
    * If specified, allows detached triggers to control the drawer's open state.
-   * Create one with `Drawer.createHandle()`.
+   * Create it with `Drawer.createHandle()`.
    */
   handle?: DrawerHandle<Payload> | undefined;
   /**
@@ -322,27 +324,29 @@ export interface DrawerRootProps<Payload = unknown> {
    */
   swipeDirection?: DrawerSwipeDirection | undefined;
   /**
-   * Snap points used to position the drawer.
-   * Use numbers between 0 and 1 to represent fractions of the viewport height,
-   * numbers greater than 1 as pixel values, or strings in `px`/`rem` units
-   * (for example, `'148px'` or `'30rem'`).
+   * The heights that the drawer can snap to.
+   * Each snap point is one of:
+   * - A number from 0 to 1: a fraction of the viewport height.
+   * - A number greater than 1: a height in pixels.
+   * - A string in `px` or `rem`, such as `'148px'` or `'30rem'`.
+   *
+   * Snap points apply when `swipeDirection` is `'up'` or `'down'`.
    */
   snapPoints?: DrawerSnapPoint[] | undefined;
   /**
-   * Whether to pick the snap point by drag distance only.
-   * By default, a fast swipe can skip snap points.
+   * Whether to pick the snap point from the drag distance alone, without letting a fast swipe skip snap points.
    * @default false
    */
   snapToSequentialPoints?: boolean | undefined;
   /**
    * The controlled snap point of the drawer.
    *
-   * To leave the snap point uncontrolled, use the `defaultSnapPoint` prop instead.
+   * To render a drawer with an uncontrolled snap point, use the `defaultSnapPoint` prop instead.
    */
   snapPoint?: DrawerSnapPoint | null | undefined;
   /**
-   * The uncontrolled snap point of the drawer when it's initially rendered.
-   * Defaults to the first snap point.
+   * The snap point that the drawer opens at.
+   * Defaults to the first snap point in `snapPoints`.
    *
    * To control the snap point, use the `snapPoint` prop instead.
    */

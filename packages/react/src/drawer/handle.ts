@@ -1,12 +1,12 @@
 import { DialogHandle } from '../dialog/store/DialogHandle';
 
 /**
- * Controls a drawer imperatively and associates detached `<Drawer.Trigger>` components with a
+ * Controls a drawer imperatively and associates detached `<Drawer.Trigger>` parts with a
  * `<Drawer.Root>`. Create one with `Drawer.createHandle()` and pass it to the `handle` prop of the
  * root and of any triggers rendered outside of it.
  *
- * Call the imperative methods while a root using this handle is mounted. Calls made before a root
- * attaches or after it unmounts are ignored.
+ * Call its methods while a root that uses this handle is mounted: calls made before a root mounts
+ * or after it unmounts are ignored.
  */
 export class DrawerHandle<Payload> extends DialogHandle<Payload> {
   // Nominal brand: makes this handle type distinct from `DialogHandle` and sibling handles so they
@@ -15,7 +15,7 @@ export class DrawerHandle<Payload> extends DialogHandle<Payload> {
 }
 
 /**
- * Creates a new handle to connect a `<Drawer.Root>` with detached `<Drawer.Trigger>` components.
+ * Creates a new handle to connect `<Drawer.Root>` with detached `<Drawer.Trigger>` parts.
  */
 export function createDrawerHandle<Payload>(): DrawerHandle<Payload> {
   return new DrawerHandle<Payload>();

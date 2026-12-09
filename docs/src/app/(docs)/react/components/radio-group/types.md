@@ -11,17 +11,17 @@ Renders a `<span>` element and a hidden `<input>` beside.
 
 **Root Props:**
 
-| Prop         | Type                                                                                     | Default | Description                                                                                                                                                                                   |
-| :----------- | :--------------------------------------------------------------------------------------- | :------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| value\*      | `Value`                                                                                  | -       | The unique identifying value of the radio in a group.                                                                                                                                         |
-| nativeButton | `boolean`                                                                                | `false` | Whether the component renders a native `<button>` element when replacing it&#xA;via the `render` prop.&#xA;Set to `true` if the rendered element is a native button.                          |
-| disabled     | `boolean`                                                                                | -       | Whether the component should ignore user interaction.                                                                                                                                         |
-| readOnly     | `boolean`                                                                                | -       | Whether the user should be unable to select the radio button.                                                                                                                                 |
-| required     | `boolean`                                                                                | -       | Whether the user must choose a value before submitting a form.                                                                                                                                |
-| inputRef     | `React.Ref<HTMLInputElement>`                                                            | -       | A ref to access the hidden input element.                                                                                                                                                     |
-| className    | `string \| ((state: Radio.Root.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                      |
-| style        | `React.CSSProperties \| ((state: Radio.Root.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
-| render       | `ReactElement \| ((props: HTMLProps, state: Radio.Root.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
+| Prop         | Type                                                                                     | Default | Description                                                                                                                                                          |
+| :----------- | :--------------------------------------------------------------------------------------- | :------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| value\*      | `Value`                                                                                  | -       | The unique identifying value of the radio in a group.                                                                                                                |
+| nativeButton | `boolean`                                                                                | `false` | Whether the component renders a native `<button>` element when replacing it&#xA;via the `render` prop.&#xA;Set to `true` if the rendered element is a native button. |
+| disabled     | `boolean`                                                                                | -       | Whether the component should ignore user interaction.                                                                                                                |
+| readOnly     | `boolean`                                                                                | -       | Whether the user should be unable to select the radio button.                                                                                                        |
+| required     | `boolean`                                                                                | -       | Whether the user must choose a value before submitting a form.                                                                                                       |
+| inputRef     | `React.Ref<HTMLInputElement>`                                                            | -       | A ref to access the hidden input element.                                                                                                                            |
+| className    | `string \| ((state: Radio.Root.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                             |
+| style        | `React.CSSProperties \| ((state: Radio.Root.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                          |
+| render       | `ReactElement \| ((props: HTMLProps, state: Radio.Root.State) => ReactElement)`          | -       | Lets you replace the component's HTML element&#xA;with a different tag, or compose it with another component.                                                        |
 
 **Root Data Attributes:**
 
@@ -75,12 +75,12 @@ Renders a `<span>` element.
 
 **Indicator Props:**
 
-| Prop        | Type                                                                                          | Default | Description                                                                                                                                                                                   |
-| :---------- | :-------------------------------------------------------------------------------------------- | :------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| className   | `string \| ((state: Radio.Indicator.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                      |
-| style       | `React.CSSProperties \| ((state: Radio.Indicator.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
-| keepMounted | `boolean`                                                                                     | `false` | Whether to keep the HTML element in the DOM when the radio button is inactive.                                                                                                                |
-| render      | `ReactElement \| ((props: HTMLProps, state: Radio.Indicator.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
+| Prop        | Type                                                                                          | Default | Description                                                                                                   |
+| :---------- | :-------------------------------------------------------------------------------------------- | :------ | :------------------------------------------------------------------------------------------------------------ |
+| className   | `string \| ((state: Radio.Indicator.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.      |
+| style       | `React.CSSProperties \| ((state: Radio.Indicator.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.   |
+| keepMounted | `boolean`                                                                                     | `false` | Whether to keep the HTML element in the DOM when the radio button is inactive.                                |
+| render      | `ReactElement \| ((props: HTMLProps, state: Radio.Indicator.State) => ReactElement)`          | -       | Lets you replace the component's HTML element&#xA;with a different tag, or compose it with another component. |
 
 **Indicator Data Attributes:**
 
@@ -138,20 +138,20 @@ Renders a `<div>` element.
 
 **RadioGroup Props:**
 
-| Prop          | Type                                                                                     | Default | Description                                                                                                                                                                                   |
-| :------------ | :--------------------------------------------------------------------------------------- | :------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| name          | `string`                                                                                 | -       | Identifies the field when a form is submitted.                                                                                                                                                |
-| defaultValue  | `Value`                                                                                  | -       | The uncontrolled value of the radio button that should be initially selected. To render a controlled radio group, use the `value` prop instead.                                               |
-| value         | `Value`                                                                                  | -       | The controlled value of the radio item that should be currently selected. To render an uncontrolled radio group, use the `defaultValue` prop instead.                                         |
-| onValueChange | `((value: Value, eventDetails: RadioGroup.ChangeEventDetails) => void)`                  | -       | Callback fired when the value changes.                                                                                                                                                        |
-| form          | `string`                                                                                 | -       | Identifies the form that owns the radio inputs.&#xA;Useful when the radio group is rendered outside the form.                                                                                 |
-| disabled      | `boolean`                                                                                | `false` | Whether the component should ignore user interaction.                                                                                                                                         |
-| readOnly      | `boolean`                                                                                | `false` | Whether the user should be unable to select a different radio button in the group.                                                                                                            |
-| required      | `boolean`                                                                                | `false` | Whether the user must choose a value before submitting a form.                                                                                                                                |
-| inputRef      | `React.Ref<HTMLInputElement>`                                                            | -       | A ref to access the hidden input element.                                                                                                                                                     |
-| className     | `string \| ((state: RadioGroup.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                      |
-| style         | `React.CSSProperties \| ((state: RadioGroup.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
-| render        | `ReactElement \| ((props: HTMLProps, state: RadioGroup.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
+| Prop          | Type                                                                                     | Default | Description                                                                                                                                           |
+| :------------ | :--------------------------------------------------------------------------------------- | :------ | :---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| name          | `string`                                                                                 | -       | Identifies the field when a form is submitted.                                                                                                        |
+| defaultValue  | `Value`                                                                                  | -       | The uncontrolled value of the radio button that should be initially selected. To render a controlled radio group, use the `value` prop instead.       |
+| value         | `Value`                                                                                  | -       | The controlled value of the radio item that should be currently selected. To render an uncontrolled radio group, use the `defaultValue` prop instead. |
+| onValueChange | `((value: Value, eventDetails: RadioGroup.ChangeEventDetails) => void)`                  | -       | Callback fired when the value changes.                                                                                                                |
+| form          | `string`                                                                                 | -       | Identifies the form that owns the radio inputs.&#xA;Useful when the radio group is rendered outside the form.                                         |
+| disabled      | `boolean`                                                                                | `false` | Whether the component should ignore user interaction.                                                                                                 |
+| readOnly      | `boolean`                                                                                | `false` | Whether the user should be unable to select a different radio button in the group.                                                                    |
+| required      | `boolean`                                                                                | `false` | Whether the user must choose a value before submitting a form.                                                                                        |
+| inputRef      | `React.Ref<HTMLInputElement>`                                                            | -       | A ref to access the hidden input element.                                                                                                             |
+| className     | `string \| ((state: RadioGroup.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                              |
+| style         | `React.CSSProperties \| ((state: RadioGroup.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                           |
+| render        | `ReactElement \| ((props: HTMLProps, state: RadioGroup.State) => ReactElement)`          | -       | Lets you replace the component's HTML element&#xA;with a different tag, or compose it with another component.                                         |
 
 **RadioGroup Data Attributes:**
 
@@ -281,10 +281,8 @@ type RadioIndicatorProps = {
    */
   className?: string | ((state: Radio.Indicator.State) => string | undefined);
   /**
-   * Allows you to replace the component's HTML element
+   * Lets you replace the component's HTML element
    * with a different tag, or compose it with another component.
-   *
-   * Accepts a `ReactElement` or a function that returns the element to render.
    */
   render?: ReactElement | ((props: HTMLProps, state: Radio.Indicator.State) => ReactElement);
   /**
@@ -385,10 +383,8 @@ type RadioRootProps<Value = any> = {
    */
   style?: React.CSSProperties | ((state: Radio.Root.State) => React.CSSProperties | undefined);
   /**
-   * Allows you to replace the component's HTML element
+   * Lets you replace the component's HTML element
    * with a different tag, or compose it with another component.
-   *
-   * Accepts a `ReactElement` or a function that returns the element to render.
    */
   render?: ReactElement | ((props: HTMLProps, state: Radio.Root.State) => ReactElement);
 };
