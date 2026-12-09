@@ -33,7 +33,7 @@ export const nestedDrawerSwiping = 'data-nested-drawer-swiping';
  */
 export const swipeDismiss = 'data-swipe-dismiss';
 /**
- * Indicates the swipe direction.
+ * Indicates the direction that dismisses the drawer.
  * @type {'up' | 'down' | 'left' | 'right'}
  */
 export const swipeDirection = 'data-swipe-direction';

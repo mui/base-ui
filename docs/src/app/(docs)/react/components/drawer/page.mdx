@@ -12,7 +12,7 @@ import { DemoDrawerHero } from './demos/hero';
 
 ## Usage guidelines
 
-- **Drawer extends [Dialog](/react/components/dialog):** It adds gesture support, snap points, and indent effects. If you don't need these, use Dialog instead. A panel that slides in from the edge of the screen and doesn't need gesture support is a positioned Dialog.
+- **Prefer Dialog for panels without gestures**: Drawer adds gesture support, snap points, and indent effects to [Dialog](/react/components/dialog). A panel that slides in from the edge of the screen and doesn't need gesture support is a positioned Dialog.
 
 ## Anatomy
 
@@ -43,12 +43,6 @@ import { Drawer } from '@base-ui/react/drawer';
   </Drawer.Indent>
 </Drawer.Provider>;
 ```
-
-Drawer supports swipe gestures to dismiss. Set `swipeDirection` to control which direction dismisses the drawer. `<Drawer.Content>` allows text selection of its children without swipe interference when using a mouse pointer.
-
-Add `data-base-ui-swipe-ignore` to a descendant to opt it out of swipe dismissal for all input types. If the element only handles touch drags along one axis, such as a JavaScript carousel, set the value to `x` or `y` so touch drags along the other axis still swipe the drawer.
-
-Use `<Drawer.VirtualKeyboardProvider>` when a bottom sheet contains form fields and you want Base UI to manage keyboard-aware focus and scroll handling for software keyboards. Drawers without this provider are unaffected.
 
 ## Examples
 
@@ -95,7 +89,7 @@ return (
 
 ### Position
 
-Positioning is handled by your styles. `swipeDirection` defaults to `"down"` for bottom sheets. Use `"up"`, `"left"`, or `"right"` for other drawer positions.
+Position the drawer with your own styles. Set the `swipeDirection` prop on `<Drawer.Root>` to the direction that dismisses it: `'down'` (the default) for a bottom sheet, or `'up'`, `'left'`, or `'right'` for the other edges.
 
 ```tsx title="Swipe directions"
 <Drawer.Root swipeDirection="right">
@@ -105,11 +99,13 @@ import { DemoDrawerPosition } from './demos/position';
 
 <DemoDrawerPosition />
 
+Render the drawer's content inside `<Drawer.Content>` so mouse users can select its text without swiping the drawer.
+
+Add the `data-base-ui-swipe-ignore` attribute to an element inside the drawer to keep swipes that start on it from dismissing the drawer. When the element handles touch drags along one axis, such as a carousel, set the attribute to `x` or `y` so touch drags along the other axis still swipe the drawer.
+
 ### Nested drawers
 
-Use the `[data-nested-drawer-open]` selector and the `--nested-drawers` CSS variable to style drawers when a nested drawer is open.
-
-This demo stacks nested drawers using a constant peek so the frontmost drawer stays anchored to the bottom while the ones behind it are scaled down and lifted. It also uses the `--drawer-height` and `--drawer-frontmost-height` CSS variables to handle varying drawer heights.
+Use the `[data-nested-drawer-open]` selector and the `--nested-drawers` CSS variable on `<Drawer.Popup>` to style drawers when a nested drawer is open. See [Stacking and animations](#stacking-and-animations) for stacking drawers of different heights.
 
 import { DemoDrawerNested } from './demos/nested';
 
@@ -117,7 +113,7 @@ import { DemoDrawerNested } from './demos/nested';
 
 ### Snap points
 
-Use `snapPoints` to snap a bottom sheet drawer to preset heights. Numbers between 0 and 1 represent fractions of the viewport height, and numbers greater than 1 are treated as pixel values. String values support `px` and `rem` units (for example, `'148px'` or `'30rem'`).
+Add the `snapPoints` prop to `<Drawer.Root>` to snap a bottom sheet to preset heights. Use fractions of the viewport height, such as `1` for full height, or lengths such as `'148px'`. Control the active snap point with the `snapPoint` and `onSnapPointChange` props.
 
 ```tsx title="Snap points"
 const snapPoints = ['148px', 1];
@@ -128,7 +124,7 @@ const [snapPoint, setSnapPoint] = React.useState<Drawer.Root.SnapPoint | null>(s
 </Drawer.Root>;
 ```
 
-Apply the snap point offset in your styles when using vertical drawers:
+Move the popup to the active snap point with the `--drawer-snap-point-offset` CSS variable:
 
 ```css title="Snap point offset"
 .DrawerPopup {
@@ -140,15 +136,11 @@ import { DemoDrawerSnapPoints } from './demos/snap-points';
 
 <DemoDrawerSnapPoints />
 
-By default, the drawer can skip snap points when swiping quickly. Specify the `snapToSequentialPoints` prop to disable velocity-based skipping so the snap target is determined by drag distance (you can still drag past multiple points).
+A fast swipe can skip snap points. Add the `snapToSequentialPoints` prop to `<Drawer.Root>` to pick the snap point by drag distance instead.
 
 ### Virtual keyboard aware
 
-Wrap a bottom sheet in `<Drawer.VirtualKeyboardProvider>` to make it react to software keyboards when it contains form controls. When the keyboard opens, the provider scrolls the body to keep the focused field visible.
-
-- **Keep the popup frame stable:** place header and footer content outside a plain scrollable body.
-- **Lift a pinned footer input:** if a footer contains its own input, reserve a footer slot below the scroll area and offset it by `var(--drawer-keyboard-inset, 0px)`. The demo switches the focused footer to `position: fixed` — positioned against the popup, since its `transform` contains fixed descendants — and adds the inset to its bottom padding.
-- **Always include the `0px` fallback:** the provider only sets `--drawer-keyboard-inset` while the keyboard is aligned, so a bare `var(--drawer-keyboard-inset)` is invalid before the first alignment and after cleanup.
+Wrap a bottom sheet that contains form fields in `<Drawer.VirtualKeyboardProvider>`. When a software keyboard opens, the drawer keeps the focused field visible.
 
 ```tsx title="Virtual keyboard aware drawer"
 <Drawer.Root>
@@ -156,13 +148,15 @@ Wrap a bottom sheet in `<Drawer.VirtualKeyboardProvider>` to make it react to so
 </Drawer.Root>
 ```
 
+Keep the header and footer outside the scrollable area so they stay in place. To keep a footer input above the keyboard, render the footer below the scrollable area and offset it by `var(--drawer-keyboard-inset, 0px)`.
+
 import { DemoDrawerVirtualKeyboardAware } from './demos/virtual-keyboard-aware';
 
 <DemoDrawerVirtualKeyboardAware />
 
 ### Indent effect
 
-Scale the background down when any drawer opens by wrapping your app in `<Drawer.Provider>` and use `<Drawer.IndentBackground>` + `<Drawer.Indent>` at the top of your tree. Any `<Drawer.Root>` within the provider notifies it when it mounts, which activates the indent parts (they receive `[data-active]` state attributes).
+Wrap your app in `<Drawer.Provider>` to scale it down when a drawer opens. Inside it, render `<Drawer.IndentBackground>`, then `<Drawer.Indent>` around your app's main UI. Style both with the `[data-active]` selector, which matches while any drawer inside the provider is open.
 
 import { DemoDrawerIndentProvider } from './demos/indent-provider';
 
@@ -170,7 +164,7 @@ import { DemoDrawerIndentProvider } from './demos/indent-provider';
 
 ### Non-modal
 
-Set `modal={false}` to opt out of focus trapping and `disablePointerDismissal` to keep the drawer open on outside clicks.
+Set `modal={false}` on `<Drawer.Root>` to let users interact with the rest of the page while the drawer is open. Add the `disablePointerDismissal` prop to keep the drawer open when they click outside it.
 
 import { DemoDrawerNonModal } from './demos/non-modal';
 
@@ -178,7 +172,7 @@ import { DemoDrawerNonModal } from './demos/non-modal';
 
 ### Swipe to open
 
-Place `<Drawer.SwipeArea>` along the edge of the viewport to enable swipe-to-open gestures.
+Place `<Drawer.SwipeArea>` along the edge of the screen to let users open the drawer with a swipe. Also render a `<Drawer.Trigger>`, since keyboard and screen reader users can't swipe.
 
 import { DemoDrawerSwipeArea } from './demos/swipe-area';
 
@@ -228,11 +222,13 @@ const demoDrawer = Drawer.createHandle<{ title: string }>();
 <Drawer.Root handle={demoDrawer}>
   {({ payload }) => ( // @highlight-text "payload"
     <Drawer.Portal>
-      <Drawer.Popup>
-        <Drawer.Content>
-          <Drawer.Title>{payload?.title}</Drawer.Title> {/* @highlight-text "payload" */}
-        </Drawer.Content>
-      </Drawer.Popup>
+      <Drawer.Viewport>
+        <Drawer.Popup>
+          <Drawer.Content>
+            <Drawer.Title>{payload?.title}</Drawer.Title> {/* @highlight-text "payload" */}
+          </Drawer.Content>
+        </Drawer.Popup>
+      </Drawer.Viewport>
     </Drawer.Portal>
   )}
 </Drawer.Root>
@@ -240,9 +236,9 @@ const demoDrawer = Drawer.createHandle<{ title: string }>();
 
 ### Stacking and animations
 
-Use CSS transitions or animations to animate drawer opening, closing, swipe interactions, and nested stacking. The `data-starting-style` attribute is applied when a drawer starts to open, and `data-ending-style` is applied when it starts to close.
+Animate the drawer's opening, closing, swipes, and nested stacking with CSS transitions or animations. Use the `[data-starting-style]` selector for the state a drawer opens from, and `[data-ending-style]` for the state it closes to.
 
-The `--nested-drawers` CSS variable can be used to determine stack depth. The frontmost drawer has index `0`.
+Use the `--nested-drawers` CSS variable to scale drawers by their depth in the stack. It's `0` on the frontmost drawer.
 
 ```css title="Stack depth"
 .DrawerPopup {
@@ -252,7 +248,7 @@ The `--nested-drawers` CSS variable can be used to determine stack depth. The fr
 }
 ```
 
-When stacked drawers have varying heights, use the `--drawer-height` and `--drawer-frontmost-height` variables to keep collapsed drawers aligned with the frontmost one.
+When stacked drawers have different heights, use the `--drawer-height` and `--drawer-frontmost-height` CSS variables to keep collapsed drawers aligned with the frontmost one.
 
 ```css title="Variable-height stacking"
 .DrawerPopup {
@@ -270,7 +266,7 @@ When stacked drawers have varying heights, use the `--drawer-height` and `--draw
 }
 ```
 
-The `data-nested-drawer-open` attribute marks drawers behind the frontmost drawer. Use it with `data-nested-drawer-swiping` to dim or hide parent drawer content while keeping it visible during nested swipe interactions.
+The `[data-nested-drawer-open]` selector matches drawers behind the frontmost one. Combine it with `[data-nested-drawer-swiping]` to hide their content, and show it again while the frontmost drawer is swiped.
 
 ```css title="Nested content visibility"
 .DrawerContent {
@@ -288,7 +284,7 @@ The `data-nested-drawer-open` attribute marks drawers behind the frontmost drawe
 }
 ```
 
-The `--drawer-swipe-movement-x`, `--drawer-swipe-movement-y`, and `--drawer-snap-point-offset` CSS variables can be used to create smooth drag and snap offsets:
+Use the `--drawer-swipe-movement-x` and `--drawer-swipe-movement-y` CSS variables to move the popup with a swipe, and `--drawer-snap-point-offset` to move it to the active snap point:
 
 ```css title="Swipe and snap offset"
 .DrawerPopup[data-swipe-direction='right'] {
@@ -304,7 +300,7 @@ The `--drawer-swipe-movement-x`, `--drawer-swipe-movement-y`, and `--drawer-snap
 }
 ```
 
-The `data-swipe-direction` attribute can be used with `data-ending-style` to animate directional dismissal:
+Combine the `[data-swipe-direction]` and `[data-ending-style]` selectors to slide the drawer out in the direction that dismisses it:
 
 ```css title="Swipe dismissal direction"
 /* @highlight-text "data-swipe-direction" */
@@ -318,7 +314,7 @@ The `data-swipe-direction` attribute can be used with `data-ending-style` to ani
 }
 ```
 
-Use `--drawer-swipe-progress` to fade the backdrop as the drawer is swiped, and `--drawer-swipe-strength` to scale release transition durations based on swipe velocity.
+Use the `--drawer-swipe-progress` CSS variable to fade the backdrop as the drawer is swiped, and `--drawer-swipe-strength` to shorten the closing transition after a fast swipe.
 
 ```css title="Backdrop and release timing"
 .DrawerBackdrop {
@@ -336,6 +332,17 @@ Use `--drawer-swipe-progress` to fade the backdrop as the drawer is swiped, and 
   transition-duration: 0ms;
 }
 ```
+
+## Keyboard interactions
+
+<KeyboardTable>
+
+| Key                                                | Description                                                                                                                                |
+| :------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------- |
+| <kbd>Esc</kbd>                                     | Closes the drawer.                                                                                                                         |
+| <kbd>Tab</kbd> / <kbd>Shift</kbd> + <kbd>Tab</kbd> | Moves focus to the next or previous element, keeping it inside the drawer. With `modal={false}`, moving focus out of the drawer closes it. |
+
+</KeyboardTable>
 
 ## API reference
 
