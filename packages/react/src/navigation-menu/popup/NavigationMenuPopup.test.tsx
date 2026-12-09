@@ -501,6 +501,31 @@ describe('<NavigationMenu.Popup />', () => {
       });
     });
 
+    it('sizes the positioner once when opening with kept-mounted content', async () => {
+      const setPropertySpy = vi.spyOn(CSSStyleDeclaration.prototype, 'setProperty');
+      const { setProps } = await render(
+        <TestSizedNavigationMenu value={null} keepMountedContent />,
+      );
+
+      await setProps({ value: 'wide' });
+
+      const popup = await screen.findByTestId('popup');
+      const positioner = screen.getByTestId('positioner');
+      await waitForAutoPopupSize(popup);
+
+      const positionerWidthWrites = setPropertySpy.mock.calls
+        .filter(
+          ([property], index) =>
+            property === '--positioner-width' &&
+            setPropertySpy.mock.contexts[index] === positioner.style,
+        )
+        .map(([, value]) => value);
+      // Resetting mocks after each test keeps a prototype spy installed, and later spies on
+      // `style.setProperty` would reuse it.
+      setPropertySpy.mockRestore();
+      expect(positionerWidthWrites).toEqual(['700px']);
+    });
+
     it('transitions once when switching to kept-mounted content', async () => {
       const { setProps } = await render(
         <TestSizedNavigationMenu value="wide" keepMountedContent />,

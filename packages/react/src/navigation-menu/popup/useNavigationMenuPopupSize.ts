@@ -361,7 +361,11 @@ export function useNavigationMenuPopupSize(
       });
     }
 
-    transitionToContent();
+    // Only the active item's content has a size: inactive kept-mounted content is hidden, and
+    // every kept-mounted content attaches together when the popup opens.
+    if (itemValue === value) {
+      transitionToContent();
+    }
   });
 
   const handleValueChange = useStableCallback((nextValue: unknown) => {
