@@ -389,6 +389,74 @@ describe('<NumberField.ScrubArea />', () => {
     expect(committed).toBe(lastChange);
   });
 
+  it.each([
+    { name: 'without moving', movementX: 0, cancelScrub: false },
+    { name: 'after a canceled scrub', movementX: 2, cancelScrub: true },
+  ])(
+    'commits the current value on release $name after an external controlled change',
+    async ({ movementX, cancelScrub }) => {
+      const onValueCommitted = vi.fn();
+      let shouldCancelScrub = false;
+
+      function ControlledNumberField() {
+        const [value, setValue] = React.useState<number | null>(1);
+        return (
+          <React.Fragment>
+            <NumberField.Root
+              value={value}
+              onValueChange={(nextValue, details) => {
+                if (shouldCancelScrub && details.reason === 'scrub') {
+                  details.cancel();
+                  return;
+                }
+                setValue(nextValue);
+              }}
+              onValueCommitted={onValueCommitted}
+            >
+              <NumberField.Input />
+              <NumberField.ScrubArea data-testid="scrub-area">
+                <NumberField.ScrubAreaCursor />
+              </NumberField.ScrubArea>
+            </NumberField.Root>
+            <button type="button" onClick={() => setValue(10)}>
+              Set 10
+            </button>
+          </React.Fragment>
+        );
+      }
+
+      await render(<ControlledNumberField />);
+
+      const scrubArea = screen.getByTestId('scrub-area');
+      const input = screen.getByRole('textbox');
+
+      await act(async () => {
+        scrubArea.dispatchEvent(createPointerDownEvent(scrubArea));
+        scrubArea.dispatchEvent(createPointerMoveEvent({ movementX: 2 }));
+      });
+      await act(async () => {
+        window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+      });
+      expect(onValueCommitted.mock.calls.map((call) => call[0])).toEqual([3]);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Set 10' }));
+      expect(input).toHaveValue('10');
+      onValueCommitted.mockClear();
+      shouldCancelScrub = cancelScrub;
+
+      await act(async () => {
+        scrubArea.dispatchEvent(createPointerDownEvent(scrubArea));
+        scrubArea.dispatchEvent(createPointerMoveEvent({ movementX }));
+      });
+      await act(async () => {
+        window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+      });
+
+      expect(input).toHaveValue('10');
+      expect(onValueCommitted.mock.calls.map((call) => call[0])).toEqual([10]);
+    },
+  );
+
   // Gecko defers the pointer lock release by 20ms, so the scrub is still live right after
   // `pointerup` there; that path is covered by `NumberFieldScrubArea.gecko.test.tsx`.
   it.skipIf(platform.engine.gecko)(

@@ -29,6 +29,7 @@ import {
 import { useValueChanged } from '../../internals/useValueChanged';
 import { REASONS } from '../../internals/reasons';
 import { hasNumberFormatRoundingOptions, removeFloatingPointErrors } from '../utils/validate';
+import type { ValueChangeResult } from '../utils/types';
 
 const NAVIGATE_KEYS = new Set([
   'Backspace',
@@ -70,9 +71,7 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
     locale,
     inputRef,
     onValueCommitted,
-    lastChangedValueRef,
     hasPendingCommitRef,
-    valueRef,
   } = useNumberFieldRootContext();
   const { disabled, readOnly, required, value, inputValue } = state;
   const keySet = allowNegative ? 'signedKeys' : 'keys';
@@ -197,12 +196,12 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
       if (shouldUpdateValue) {
         const changeDetails = createChangeEventDetails(REASONS.inputBlur, event.nativeEvent);
         blockRevalidationRef.current = true;
-        setValue(committed, changeDetails);
+        const result = setValue(committed, changeDetails);
         if (changeDetails.isCanceled) {
           blockRevalidationRef.current = false;
           return;
         }
-        committedValue = lastChangedValueRef.current;
+        committedValue = result.value;
         // If validation normalized back to the current value, `useValueChanged` won't fire to
         // reset the flag, so reset it here or the next external change won't revalidate.
         if (committedValue === value) {
@@ -273,12 +272,6 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
 
       const nativeEvent = event.nativeEvent;
 
-      // Snapshot the dirty state without clearing it: navigation/allowed keys (ArrowLeft, Tab,
-      // Enter, Escape, …) return early without changing the value, so marking the input synced
-      // here would wrongly discard dirty-input authority. Only the value-changing branches below
-      // mark it synced.
-      const hadManualInput = !allowInputSyncRef.current;
-
       const details = getNumberLocaleDetails(locale, formatOptionsRef.current);
       const allowedKeys = details[keySet];
       let isAllowedNonNumericKey = event.key.length === 1 && allowedKeys.includes(event.key);
@@ -333,46 +326,31 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
         return;
       }
 
-      // Step from the authoritative numeric value unless the input has unsaved manual edits.
-      // When the text is already synced, parsing the rounded display would collapse precision,
-      // so pass no `currentValue` and let `incrementValue` fall back to the numeric state
-      // (mirrors the button path).
-      const currentValue = hadManualInput
-        ? parseNumber(inputValue, locale, formatOptionsRef.current)
-        : null;
-
       // Prevent insertion of text or caret from moving.
       event.preventDefault();
       event.stopPropagation();
 
-      const commitDetails = createGenericEventDetails(REASONS.keyboard, nativeEvent);
-
-      let changed = false;
-      if (isStepKey || boundaryValue !== null) {
-        allowInputSyncRef.current = true;
+      // An invalid single character stops here: its insertion is prevented and nothing changes.
+      if (!isStepKey && boundaryValue === null) {
+        return;
       }
-      if (isStepKey) {
-        // When stepping from the synced numeric state, refresh the commit ref to the current
-        // value so a canceled step can't commit a stale `lastChangedValueRef` left over from an
-        // earlier change (mirrors the button path).
-        if (!hadManualInput) {
-          lastChangedValueRef.current = valueRef.current;
-        }
 
-        changed = incrementValue({
+      let result: ValueChangeResult;
+      if (isStepKey) {
+        result = incrementValue({
           direction: event.key === 'ArrowUp' ? 1 : -1,
-          currentValue,
           event: nativeEvent,
           reason: REASONS.keyboard,
         });
-      } else if (boundaryValue !== null) {
-        changed = setValue(boundaryValue, createChangeEventDetails(REASONS.keyboard, nativeEvent));
+      } else {
+        // The jump replaces any unsaved text with the bound.
+        allowInputSyncRef.current = true;
+        result = setValue(boundaryValue, createChangeEventDetails(REASONS.keyboard, nativeEvent));
       }
 
-      // `changed` is only true when `setValue` applied the change, which records the stored
-      // (clamped/snapped) value, so commit that rather than the pre-validation input.
-      if (changed) {
-        onValueCommitted(lastChangedValueRef.current, commitDetails);
+      if (result.changed) {
+        const commitDetails = createGenericEventDetails(REASONS.keyboard, nativeEvent);
+        onValueCommitted(result.value, commitDetails);
       }
     },
     onPaste(event) {

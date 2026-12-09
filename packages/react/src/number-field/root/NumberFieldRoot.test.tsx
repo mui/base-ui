@@ -1768,6 +1768,42 @@ describe('<NumberField />', () => {
     });
   });
 
+  describe('stepping from unsaved typed text', () => {
+    it.each([
+      {
+        name: 'wheel',
+        step: (input: HTMLElement) => fireEvent.wheel(input, { deltaY: -1 }),
+      },
+      {
+        name: 'ArrowUp',
+        step: (input: HTMLElement) => fireEvent.keyDown(input, { key: 'ArrowUp' }),
+      },
+      {
+        name: 'increment button',
+        step: () => fireEvent.click(screen.getByRole('button', { name: 'Increase' })),
+      },
+    ])('$name steps from typed text whose change was canceled', async ({ step }) => {
+      const onValueChange = vi.fn((_value, details) => {
+        if (details.reason === REASONS.inputChange) {
+          details.cancel();
+        }
+      });
+      await render(<NumberField defaultValue={1} allowWheelScrub onValueChange={onValueChange} />);
+      const input = screen.getByRole('textbox');
+      await act(async () => input.focus());
+
+      fireEvent.change(input, { target: { value: '5' } });
+      expect(onValueChange.mock.calls.map((call) => call[0])).toEqual([5]);
+      expect(input).toHaveValue('5');
+      onValueChange.mockClear();
+
+      step(input);
+
+      expect(onValueChange.mock.calls.map((call) => call[0])).toEqual([6]);
+      expect(input).toHaveValue('6');
+    });
+  });
+
   describe('prop: allowWheelScrub', () => {
     it('does not scrub on wheel when disabled', async () => {
       const onValueChange = vi.fn();

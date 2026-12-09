@@ -26,7 +26,7 @@ interface StepperCase {
    */
   boundary: { props: NumberField.Root.Props; value: number };
   /**
-   * `onValueChange` values when the dirty text `100` is synced and stepped but every change is
+   * `onValueChange` values when the dirty text `100` is typed and stepped but every change is
    * canceled.
    */
   canceledDirtyStepValues: number[];
@@ -45,7 +45,7 @@ const cases: StepperCase[] = [
     fromDirty100: '101',
     fromFractional: [2.23456, 3.23456],
     boundary: { props: { defaultValue: 9, max: 10 }, value: 10 },
-    canceledDirtyStepValues: [100, 100, 1],
+    canceledDirtyStepValues: [100, 101],
     snappedDirtyStep: 8,
   },
   {
@@ -56,7 +56,7 @@ const cases: StepperCase[] = [
     fromDirty100: '99',
     fromFractional: [0.23456, -0.76544],
     boundary: { props: { defaultValue: -9, min: -10 }, value: -10 },
-    canceledDirtyStepValues: [100, 100, -1],
+    canceledDirtyStepValues: [100, 99],
     snappedDirtyStep: 6,
   },
 ];
@@ -302,7 +302,7 @@ describe('useNumberFieldStepperButton', () => {
           expect(input).toHaveValue('100');
         });
 
-        it('does not step or commit when the dirty-input sync is canceled', async () => {
+        it('steps from the dirty text but does not commit when every change is canceled', async () => {
           const onValueChange = vi.fn((_value, details) => details.cancel());
           const onValueCommitted = vi.fn();
 
@@ -317,9 +317,8 @@ describe('useNumberFieldStepperButton', () => {
           // A keyboard/AT activation reaches `onClick` without a preceding `pointerdown`.
           fireEvent.click(screen.getByRole('button'));
 
-          // Both the dirty-text sync and the step that follows it were vetoed: the step still runs
-          // (from the unchanged stored 0, not the typed 100), the typed text is left alone, and
-          // nothing is committed.
+          // The typed change and the step were both vetoed: the step starts from the typed 100
+          // like a keyboard step, the typed text is left alone, and nothing is committed.
           expect(onValueChange.mock.calls.map((call) => call[0])).toEqual(canceledDirtyStepValues);
           expect(input).toHaveValue('100');
           expect(onValueCommitted).not.toHaveBeenCalled();
