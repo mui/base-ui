@@ -73,7 +73,7 @@ Format:
 
 ### Error Minifier
 
-After adding or changing an `Error` message, run `pnpm extract-error-codes`; CI fails if `docs/src/error-codes.json` is stale.
+After adding or changing an `Error` message, run `pnpm extract-error-codes`; CI fails if `docs/src/error-codes.json` is stale. Claude Code and Codex run it in a Stop hook.
 
 **Important:** If the update created a new error code, but the new and original message have the same number of arguments and semantics haven't changed, update the original error in `error-codes.json` instead of creating a new code.
 
