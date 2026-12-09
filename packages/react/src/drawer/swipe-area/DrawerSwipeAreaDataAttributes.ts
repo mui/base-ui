@@ -13,7 +13,7 @@ export const closed = CommonPopupDataAttributes.closed;
  */
 export const disabled = 'data-disabled';
 /**
- * Indicates the swipe direction that opens the drawer.
+ * Indicates the direction that opens the drawer.
  * @type {'up' | 'down' | 'left' | 'right'}
  */
 export const swipeDirection = 'data-swipe-direction';

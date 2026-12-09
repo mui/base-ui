@@ -5,8 +5,8 @@ import { DialogHandle } from '../dialog/store/DialogHandle';
  * `<Drawer.Root>`. Create one with `Drawer.createHandle()` and pass it to the `handle` prop of the
  * root and of any triggers rendered outside of it.
  *
- * Mount a `<Drawer.Root>` that uses this handle before calling its methods.
- * Calls made while no root is mounted are ignored.
+ * Call the imperative methods while a root using this handle is mounted. Calls made before a root
+ * attaches or after it unmounts are ignored.
  */
 export class DrawerHandle<Payload> extends DialogHandle<Payload> {
   // Nominal brand: makes this handle type distinct from `DialogHandle` and sibling handles so they

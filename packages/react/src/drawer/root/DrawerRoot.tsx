@@ -297,7 +297,7 @@ export interface DrawerRootProps<Payload = unknown> {
   /**
    * A handle to associate the drawer with a trigger.
    * If specified, allows detached triggers to control the drawer's open state.
-   * Can be created with the `Drawer.createHandle()` function.
+   * Create one with `Drawer.createHandle()`.
    */
   handle?: DrawerHandle<Payload> | undefined;
   /**
@@ -329,21 +329,22 @@ export interface DrawerRootProps<Payload = unknown> {
    */
   snapPoints?: DrawerSnapPoint[] | undefined;
   /**
-   * Whether to pick the next snap point by drag distance, so a fast swipe can't skip snap points.
+   * Whether to pick the snap point by drag distance only.
+   * By default, a fast swipe can skip snap points.
    * @default false
    */
   snapToSequentialPoints?: boolean | undefined;
   /**
-   * The controlled active snap point.
+   * The controlled snap point of the drawer.
    *
-   * To render an uncontrolled snap point, use the `defaultSnapPoint` prop instead.
+   * To leave the snap point uncontrolled, use the `defaultSnapPoint` prop instead.
    */
   snapPoint?: DrawerSnapPoint | null | undefined;
   /**
-   * The uncontrolled snap point when the drawer opens.
+   * The uncontrolled snap point of the drawer when it's initially rendered.
    * Defaults to the first snap point.
    *
-   * To render a controlled snap point, use the `snapPoint` prop instead.
+   * To control the snap point, use the `snapPoint` prop instead.
    */
   defaultSnapPoint?: DrawerSnapPoint | null | undefined;
   /**
