@@ -15,7 +15,7 @@ Before you start, read `.agents/skills/base-ui-doc-authoring/SKILL.md` completel
 
 Apply the whole authoring skill to the page, its demos and the component's JSDoc, including the text the page already has. Say in the PR description that the PR reworks the page, so reviewers and `/base-ui-review` check the whole page.
 
-- **Standard sections.** Add Usage guidelines and Keyboard interactions when the page lacks them. Keyboard interactions covers the keys the component handles itself, not what native elements already do.
+- **Standard sections.** Add Usage guidelines and Keyboard interactions when the page lacks them, and turn a Keyboard interactions list into the table in `references/pages.md`. Keyboard interactions covers the keys the component handles itself, not what native elements already do.
 - **Smallest moves.** Keep the page's sections and examples unless one breaks a rule, and fix it with the smallest move: a paragraph goes to the closest existing section or example, and an example that uses something explained later gets a link to it. Don't create a section to collect moved content, and don't split one section across several.
 - **General usage.** A reworked page has no `## General usage` section, and no prose after the anatomy block other than the sentence about where to render a provider. Move that content to where it belongs: setup after the anatomy block, keys to Keyboard interactions, the rest to the closest related example. When no example fits, propose a new one instead of creating it.
 - **Features before Examples.** When the sections before `## Examples` document features, make them the first examples by moving the `## Examples` heading above them.

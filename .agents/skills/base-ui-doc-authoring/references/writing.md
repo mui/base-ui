@@ -41,6 +41,8 @@ When a sentence names a prop, it also names the part that takes it: "add the `op
 
 ## Keys
 
+These rules cover keys in prose. The Keyboard interactions table writes them its own way, with arrow symbols and spaced `+` signs (see [pages.md](pages.md#keyboard-interactions)).
+
 - Every key in `<kbd>`: <kbd>Enter</kbd>, <kbd>Space</kbd>, <kbd>Esc</kbd> (not Escape), <kbd>Tab</kbd>, <kbd>Home</kbd>, <kbd>End</kbd>, <kbd>Arrow Down</kbd>, <kbd>Page Up</kbd>.
 - Combinations with `+` between the keys: <kbd>Shift</kbd>+<kbd>Tab</kbd>.
 - Prettier wraps lines at 100 columns and can break a combination after the `+`, which renders as "Shift+ Tab". After formatting, check that no line ends with `+`, and shorten or split the sentence if one does.

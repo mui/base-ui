@@ -47,7 +47,13 @@ import { DemoComponentNameTask } from './demos/task';
 
 ## Keyboard interactions
 
-- <kbd>Home</kbd> and <kbd>End</kbd> move focus to the first and last items.
+<KeyboardTable>
+
+| Key                              | Description                            |
+| :------------------------------- | :------------------------------------- |
+| <kbd>Home</kbd> / <kbd>End</kbd> | Moves focus to the first or last item. |
+
+</KeyboardTable>
 
 ## API reference
 
@@ -129,14 +135,41 @@ A concept section explains a model the API is built on, one the reader needs bef
 
 ## Keyboard interactions
 
-Every component with keyboard behavior gets this section, in the format below. The format is complete on its own, so don't wait for the Listbox page (#5115) to merge. New pages have it, covering the keys the component handles itself, not what native elements already do. When you add keys to a page that doesn't have it yet, describe them where the page describes keys today.
+Every component with keyboard behavior gets this section, in the format of the Listbox page (#5115). New pages have it, covering the keys the component handles itself, not what native elements already do. When you add keys to a page that doesn't have it yet, describe them where the page describes keys today.
+
+```mdx
+## Keyboard interactions
+
+<KeyboardTable>
+
+| Key                                                                                      | Description                                                         |
+| :--------------------------------------------------------------------------------------- | :------------------------------------------------------------------ |
+| <kbd>↓</kbd> / <kbd>↑</kbd>                                                              | Moves focus to the next or previous item.                           |
+| Characters                                                                               | Moves focus to the next item that starts with the typed characters. |
+| <kbd>Space</kbd> / <kbd>Enter</kbd>                                                      | Selects the focused item. With `multiple`, toggles it.              |
+| <kbd>Ctrl</kbd> + <kbd>A</kbd><br /><kbd>Cmd</kbd> + <kbd>A</kbd> <small>(macOS)</small> | With `multiple`, selects every item.                                |
+
+</KeyboardTable>
+
+With `multiple="opt-in"`, moving focus also moves the selection.
+```
 
 - `## Keyboard interactions` after Examples, before API reference.
-- Group keys by mode with a short lead line ending in a colon: "In every selection mode:", "With `multiple="opt-in"`, the selection follows focus:", "In `<Tree.Input>`:". A sub-case of the whole component, such as items with controls, can be an h3.
-- One bullet per key or key group, saying what it does in the present tense: "<kbd>Home</kbd> and <kbd>End</kbd> move focus to the first and last items."
-- Say what the component leaves alone when the app depends on it: "The listbox doesn't handle <kbd>Esc</kbd>, so a popup or dialog around it can close." Mention right-to-left swaps.
-- Leave out algorithm details: case matching, timeouts, fallbacks.
-- Use the part's word for things ("item", not "row" or "option").
+- A table with a Key column and a Description column, both left-aligned, inside `<KeyboardTable>` with a blank line on each side. The wrapper styles the table, and the markdown export drops it. Until #5115 merges, `<KeyboardTable>` only exists on its branch: copy its changes to `docs/src/mdx-components.tsx`, `docs/src/css/mdx-components.css` and `docs/scripts/generateLlmTxt/mdxToMarkdown.mjs` into your PR unchanged, so the branches merge cleanly.
+- One row per key, or per pair of keys that do the same thing in opposite directions. Order the rows: moving focus, typeahead, selecting or activating, <kbd>Tab</kbd>, then the rows that need a prop, grouped by prop.
+- **Key column:**
+  - Arrow keys as symbols: <kbd>↓</kbd>, <kbd>↑</kbd>, <kbd>→</kbd>, <kbd>←</kbd>. Other keys by name, as in prose: <kbd>Home</kbd>, <kbd>Page Up</kbd>, <kbd>Esc</kbd>.
+  - A spaced slash between the keys of a pair, and a spaced plus sign between the keys of a shortcut. Write each shortcut of a pair in full: `<kbd>Shift</kbd> + <kbd>↓</kbd> / <kbd>Shift</kbd> + <kbd>↑</kbd>`.
+  - When macOS uses another modifier, write each platform's shortcut in full on its own line, Windows and Linux first, then macOS with a label: `<kbd>Ctrl</kbd> + <kbd>A</kbd><br /><kbd>Cmd</kbd> + <kbd>A</kbd> <small>(macOS)</small>`.
+  - The column doesn't wrap. When a pair of long shortcuts makes it wide, give each shortcut its own row, as Listbox does for <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Home</kbd> and <kbd>End</kbd>.
+  - Typeahead is a row whose key is "Characters".
+- **Description column:**
+  - Starts with a verb, without a subject, in the present tense: "Moves focus to the first or last item." A pair's row covers both keys: "next or previous", "first or last".
+  - A row that only works with a prop starts with the prop: "With `multiple`, selects every item." When a prop changes what a key does, add it after the default: "Selects the focused item. With `multiple`, toggles it."
+  - One sentence, two at most. Write "toggles" for adding or removing. Leave out algorithm details: where focus stops at the ends, how a range anchor is chosen, case matching, timeouts, fallbacks.
+  - Use the part's word for things ("item", not "row" or "option").
+- After the table, one or two sentences for what applies to several rows: how a prop changes them all ("With `multiple="opt-in"`, moving focus also moves the selection."), disabled items, and right-to-left swaps ("In right-to-left layouts, <kbd>→</kbd> and <kbd>←</kbd> swap.").
+- A part with keys of its own, such as an input, gets its own table after a lead line ending in a colon: "In `<Tree.Input>`:". A sub-case of the whole component, such as items with controls, can be an h3 with its own table.
 
 ## API reference
 
@@ -158,8 +191,8 @@ Every component with keyboard behavior gets this section, in the format below. T
 
 `docs/scripts/generateLlmTxt/mdxToMarkdown.mjs` turns each page into markdown. Anything outside this list throws `Unknown component` and breaks `docs:build`, the deploy preview and the package preview:
 
-- Components: `Subtitle`, `Meta`, any `Demo*`, any `Types*`, `PropsReferenceTable`, `ReleaseTimeline`, `InstallationBlock`, `link`.
-- Inline HTML: `a`, `abbr`, `b`, `br`, `code`, `del`, `em`, `i`, `img`, `kbd`, `mark`, `s`, `span`, `strong`, `sub`, `sup`, `time`.
+- Components: `Subtitle`, `Meta`, any `Demo*`, any `Types*`, `PropsReferenceTable`, `ReleaseTimeline`, `InstallationBlock`, `KeyboardTable` (see [Keyboard interactions](#keyboard-interactions) until #5115 merges), `link`.
+- Inline HTML: `a`, `abbr`, `b`, `br`, `code`, `del`, `em`, `i`, `img`, `kbd`, `mark`, `s`, `small`, `span`, `strong`, `sub`, `sup`, `time`.
 
 There's no callout, tabs or details component. Write a caveat as a plain sentence. Blockquotes, GitHub tables and `<kbd>` survive the export. Demo source is inlined in the markdown, so it has to read well on its own.
 

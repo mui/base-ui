@@ -51,13 +51,14 @@ The rules below hold for every page. For everything else, follow the component's
 - Order: `# Title`, `<Subtitle>`, `<Meta>`, preview note, hero demo, `## Usage guidelines`, `## Anatomy`, concept h2s, `## Examples`, `## Keyboard interactions`, `## API reference`, hook and function h2s, `## Additional types`, `export const metadata`.
 - Anatomy lists every exported part, optional ones too, nested as used, with no props and no render functions. On an existing page, keep the providers it already shows.
 - An example is an h3 named after the task or prop, one or two sentences that name the prop and the part, then a demo or a snippet.
+- Keyboard interactions is a Key and Description table in `<KeyboardTable>`: arrows as symbols, a spaced `/` between paired keys, a spaced `+` in shortcuts, and the macOS shortcut on its own line.
 - API reference parts follow the anatomy order. Hooks and functions get their own h2 after it, never an h3.
 - Use only the MDX components the markdown export accepts. Anything else breaks `docs:build`.
 
 **Prose**
 
 - Parts as tags in code: `` `<Tree.Group>` ``. Props as code plus "prop": the `` `multiple` `` prop. Components in plain Title Case: "Prefer Combobox".
-- Keys: `<kbd>Ctrl</kbd>+<kbd>A</kbd> (<kbd>Cmd</kbd>+<kbd>A</kbd> on macOS)`, and `<kbd>Esc</kbd>`.
+- Keys in prose: `<kbd>Ctrl</kbd>+<kbd>A</kbd> (<kbd>Cmd</kbd>+<kbd>A</kbd> on macOS)`, and `<kbd>Esc</kbd>`.
 - "Base UI" takes a non-breaking space in page prose. Write "for example", never "e.g.". US spelling. Sentence-case headings. No "we".
 - No em dashes. Use a period or a comma.
 
