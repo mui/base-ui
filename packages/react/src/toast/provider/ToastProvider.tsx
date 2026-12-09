@@ -84,26 +84,24 @@ function ToastProviderPropsSynchronizer(props: {
 export interface ToastProviderState {}
 
 export interface ToastProviderProps {
-  /**
-   * The part of your app that adds and renders toasts.
-   */
   children?: React.ReactNode;
   /**
-   * How long to wait before closing a toast automatically. Specified in milliseconds.
-   * A value of `0` keeps toasts open until they're closed by the user or by your code.
-   * The timer pauses while the viewport is hovered or has keyboard focus, and while the window isn't focused.
+   * How long to wait before a toast closes on its own.
+   * Specified in milliseconds.
+   * Set it to `0` to keep toasts open until they're closed.
+   * The `timeout` option of a toast overrides it.
    * @default 5000
    */
   timeout?: number | undefined;
   /**
-   * The maximum number of toasts that can be displayed at once.
-   * When the limit is exceeded, the oldest toasts are marked as `limited` (via the `data-limited`
-   * attribute) rather than removed, so they can be hidden or animated out.
+   * The maximum number of toasts shown at once.
+   * Older toasts beyond the limit stay mounted with the `data-limited` attribute, and users can't interact with them.
+   * Style the attribute to hide them or animate them out.
    * @default 3
    */
   limit?: number | undefined;
   /**
-   * A toast manager created with `Toast.createToastManager()`, which adds toasts from outside React components.
+   * A toast manager created with `Toast.createToastManager()`, to add toasts from outside React components.
    */
   toastManager?: ToastManager | undefined;
 }

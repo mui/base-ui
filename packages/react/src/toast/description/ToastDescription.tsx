@@ -5,8 +5,8 @@ import { useRenderElement } from '../../internals/useRenderElement';
 import { useToastLabelElement, useToastLabelPart } from '../utils/useToastLabelPart';
 
 /**
- * A paragraph with additional information about the toast, or its message when it has no title.
- * Shows the `description` of the toast unless it has children, and isn't rendered when it has no content.
+ * A paragraph with additional information about the toast.
+ * Shows the `description` of the toast unless it has children of its own.
  * Renders a `<p>` element.
  *
  * Documentation: [Base UI Toast](https://base-ui.com/react/components/toast)
@@ -39,7 +39,8 @@ export const ToastDescription = React.forwardRef(function ToastDescription(
 
 export interface ToastDescriptionState {
   /**
-   * The type of the toast.
+   * The type of the toast, from its `type` option.
+   * It's `undefined` when the toast has no type.
    */
   type: string | undefined;
 }

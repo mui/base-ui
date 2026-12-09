@@ -477,15 +477,16 @@ export interface ToastRootState {
    */
   transitionStatus: TransitionStatus;
   /**
-   * Whether the toasts in the viewport are expanded.
+   * Whether the toasts are expanded, while the viewport is hovered or focused.
    */
   expanded: boolean;
   /**
-   * Whether the toast was limited because the toast limit was exceeded.
+   * Whether the toast is beyond the `limit` of `<Toast.Provider>`.
    */
   limited: boolean;
   /**
-   * The type of the toast.
+   * The type of the toast, from its `type` option.
+   * It's `undefined` when the toast has no type.
    */
   type: string | undefined;
   /**
@@ -493,19 +494,20 @@ export interface ToastRootState {
    */
   swiping: boolean;
   /**
-   * The direction the toast is being swiped.
+   * The swipe direction.
+   * It's `undefined` when the toast isn't being swiped or swiped away.
    */
   swipeDirection: 'up' | 'down' | 'left' | 'right' | undefined;
 }
 
 export interface ToastRootProps extends BaseUIComponentProps<'div', ToastRootState> {
   /**
-   * The toast to render.
+   * The toast to render, from the `toasts` array of `Toast.useToastManager()`.
    */
   toast: ToastRootToastObject<any>;
   /**
-   * The directions in which the toast can be swiped to dismiss it.
-   * Anchored toasts ignore it and can't be swiped.
+   * The swipe direction used to dismiss the toast.
+   * Pass an array to allow several directions.
    * @default ['down', 'right']
    */
   swipeDirection?:

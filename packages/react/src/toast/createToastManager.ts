@@ -7,7 +7,7 @@ import type {
 } from './useToastManager';
 
 /**
- * Creates a toast manager that adds, updates, and closes toasts from outside React components.
+ * Creates a toast manager that adds toasts from outside React components.
  * Pass it to the `toastManager` prop of `<Toast.Provider>`.
  */
 export function createToastManager<Data extends object = any>(): ToastManager<Data> {
@@ -84,23 +84,20 @@ export function createToastManager<Data extends object = any>(): ToastManager<Da
   };
 }
 
-/**
- * A toast manager created with `createToastManager()`.
- */
 export interface ToastManager<Data extends object = any> {
   ' subscribe': (listener: (data: ToastManagerEvent) => void) => () => void;
   /**
    * Adds a toast and returns its ID.
-   * Adding a toast with the ID of an existing toast updates that toast instead.
+   * When a toast with the same `id` exists, updates it instead.
    */
   add: <T extends Data = Data>(options: ToastManagerAddOptions<T>) => string;
   /**
-   * Closes the toast with the given ID, or every toast when no ID is passed.
+   * Closes the toast with the given ID, or every toast when called without an ID.
    */
   close: (id?: string) => void;
   /**
    * Updates the toast with the given ID.
-   * Accepts the options to change, or a function that receives the current toast and returns them.
+   * Accepts the new options, or a function that receives the current toast and returns them.
    */
   update: <T extends Data = Data>(
     id: string,
@@ -108,8 +105,8 @@ export interface ToastManager<Data extends object = any> {
       ToastManagerUpdateOptions<T> | ((prevToast: ToastObject<T>) => ToastManagerUpdateOptions<T>),
   ) => void;
   /**
-   * Adds a toast that shows the state of a promise: `loading` while it's pending, then `success` or `error`.
-   * Returns the promise.
+   * Adds a toast that follows a promise, from its `loading` state to its `success` or `error` state.
+   * Returns a promise that settles like the given one.
    */
   promise: <Value, T extends Data = Data>(
     promiseValue: Promise<Value>,
@@ -117,16 +114,7 @@ export interface ToastManager<Data extends object = any> {
   ) => Promise<Value>;
 }
 
-/**
- * A call to a toast manager method, which the manager sends to `<Toast.Provider>`.
- */
 export interface ToastManagerEvent {
-  /**
-   * The method that was called.
-   */
   action: 'add' | 'close' | 'update' | 'promise';
-  /**
-   * The arguments the method was called with.
-   */
   options: any;
 }

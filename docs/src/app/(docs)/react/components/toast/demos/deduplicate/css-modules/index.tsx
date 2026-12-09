@@ -52,6 +52,7 @@ function PulseToastItem({ toast }: { toast: Toast.Root.ToastObject }) {
       <Toast.Content className={styles.Content}>
         <div className={styles.Text}>
           <Toast.Title className={styles.Title} />
+          <Toast.Description className={styles.Description} />
         </div>
         <Toast.Close className={styles.Close}>Dismiss</Toast.Close>
       </Toast.Content>

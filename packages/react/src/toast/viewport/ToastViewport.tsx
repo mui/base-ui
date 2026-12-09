@@ -303,7 +303,7 @@ export const ToastViewport = React.forwardRef(function ToastViewport(
 
 export interface ToastViewportState {
   /**
-   * Whether toasts are expanded in the viewport.
+   * Whether the toasts are expanded, while the viewport is hovered or focused.
    */
   expanded: boolean;
 }

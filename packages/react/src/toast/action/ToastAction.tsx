@@ -8,7 +8,7 @@ import { hasRenderableChildren } from '../utils/isRenderableNode';
 
 /**
  * Performs an action when clicked.
- * Takes its props from the `actionProps` of the toast, and isn't rendered when it has no children.
+ * Takes the `actionProps` of the toast as props, and renders only when it has children.
  * Renders a `<button>` element.
  *
  * Documentation: [Base UI Toast](https://base-ui.com/react/components/toast)
@@ -57,7 +57,8 @@ export const ToastAction = React.forwardRef(function ToastAction(
 
 export interface ToastActionState {
   /**
-   * The type of the toast.
+   * The type of the toast, from its `type` option.
+   * It's `undefined` when the toast has no type.
    */
   type: string | undefined;
 }

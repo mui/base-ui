@@ -5,7 +5,6 @@ import type { ToastPositionerProps } from './positioner/ToastPositioner';
 
 /**
  * Returns the array of toasts and methods to manage them.
- * Call it inside `<Toast.Provider>`.
  */
 export function useToastManager<Data extends object = any>(): UseToastManagerReturnValue<Data> {
   const store = useToastProviderContext();
@@ -24,9 +23,6 @@ export function useToastManager<Data extends object = any>(): UseToastManagerRet
   );
 }
 
-/**
- * A toast in the list that `useToastManager()` returns, which `<Toast.Root>` renders.
- */
 export interface ToastObject<Data extends object> {
   /**
    * The unique identifier for the toast.
@@ -38,27 +34,34 @@ export interface ToastObject<Data extends object> {
   ref?: React.RefObject<HTMLElement | null> | undefined;
   /**
    * The title of the toast.
+   * `<Toast.Title>` shows it unless it has children of its own.
    */
   title?: React.ReactNode;
   /**
-   * The type of the toast. Used to conditionally style the toast,
-   * including conditionally rendering elements based on the type.
+   * The type of the toast, such as `'success'` or `'error'`.
+   * Use it to style the toast with the `[data-type]` selector, or to render different content for each type.
+   * Toasts of type `'loading'` don't close on their own.
    */
   type?: string | undefined;
   /**
    * The description of the toast.
+   * `<Toast.Description>` shows it unless it has children of its own.
    */
   description?: React.ReactNode;
   /**
-   * How long to wait before closing the toast automatically. Specified in milliseconds.
-   * A value of `0` keeps the toast open until it's closed by the user or by your code.
-   * When it isn't set, the toast uses the `timeout` prop of `<Toast.Provider>`.
+   * How long to wait before the toast closes on its own.
+   * Specified in milliseconds.
+   * Set it to `0` to keep the toast open until it's closed.
+   * Defaults to the `timeout` prop of `<Toast.Provider>`.
    */
   timeout?: number | undefined;
   /**
-   * The priority of the toast.
-   * - `'low'`: screen readers announce the toast without interrupting the user.
-   * - `'high'`: screen readers announce the toast right away, interrupting the user. They announce its `title` and `description` options, not the content that `<Toast.Root>` renders.
+   * How urgently screen readers announce the toast.
+   * - `'low'`: screen readers announce the toast once they finish what they're reading.
+   * - `'high'`: screen readers interrupt what they're reading to announce the toast.
+   *
+   * Screen readers announce a high-priority toast from its `title` and `description` only.
+   * They read the rest of the toast when users move focus into the viewport.
    * @default 'low'
    */
   priority?: 'low' | 'high' | undefined;
@@ -67,11 +70,11 @@ export interface ToastObject<Data extends object> {
    */
   transitionStatus?: 'starting' | 'ending' | undefined;
   /**
-   * A counter that increments each time the toast is updated, including when `add()` is called with its `id`.
+   * A counter that increments each time the toast is updated, including when `add()` receives its `id` again.
    */
   updateKey?: number | undefined;
   /**
-   * Whether the toast was limited because the toast limit was exceeded.
+   * Whether the toast is beyond the `limit` of `<Toast.Provider>`.
    */
   limited?: boolean | undefined;
   /**
@@ -91,7 +94,7 @@ export interface ToastObject<Data extends object> {
    */
   actionProps?: React.ComponentPropsWithoutRef<'button'> | undefined;
   /**
-   * The props of `<Toast.Positioner>`, such as the `anchor` to position the toast against.
+   * The props of `<Toast.Positioner>` for an anchored toast, such as its `anchor`.
    */
   positionerProps?: ToastManagerPositionerProps | undefined;
   /**
@@ -100,9 +103,6 @@ export interface ToastObject<Data extends object> {
   data?: Data | undefined;
 }
 
-/**
- * The props that the `positionerProps` option passes to `<Toast.Positioner>`.
- */
 export interface ToastManagerPositionerProps extends Omit<
   ToastPositionerProps,
   'anchor' | 'toast'
@@ -113,9 +113,6 @@ export interface ToastManagerPositionerProps extends Omit<
   anchor?: Element | null | undefined;
 }
 
-/**
- * The toasts and the methods that manage them, as returned by `useToastManager()`.
- */
 export interface UseToastManagerReturnValue<Data extends object = any> {
   /**
    * The toasts to render, newest first.
@@ -123,16 +120,16 @@ export interface UseToastManagerReturnValue<Data extends object = any> {
   toasts: ToastObject<Data>[];
   /**
    * Adds a toast and returns its ID.
-   * Adding a toast with the ID of an existing toast updates that toast instead.
+   * When a toast with the same `id` exists, updates it instead.
    */
   add: <T extends Data = Data>(options: ToastManagerAddOptions<T>) => string;
   /**
-   * Closes the toast with the given ID, or every toast when no ID is passed.
+   * Closes the toast with the given ID, or every toast when called without an ID.
    */
   close: (toastId?: string) => void;
   /**
    * Updates the toast with the given ID.
-   * Accepts the options to change, or a function that receives the current toast and returns them.
+   * Accepts the new options, or a function that receives the current toast and returns them.
    */
   update: <T extends Data = Data>(
     toastId: string,
@@ -140,8 +137,8 @@ export interface UseToastManagerReturnValue<Data extends object = any> {
       ToastManagerUpdateOptions<T> | ((prevToast: ToastObject<T>) => ToastManagerUpdateOptions<T>),
   ) => void;
   /**
-   * Adds a toast that shows the state of a promise: `loading` while it's pending, then `success` or `error`.
-   * Returns the promise.
+   * Adds a toast that follows a promise, from its `loading` state to its `success` or `error` state.
+   * Returns a promise that settles like the given one.
    */
   promise: <Value, T extends Data = Data>(
     promise: Promise<Value>,
@@ -149,9 +146,6 @@ export interface UseToastManagerReturnValue<Data extends object = any> {
   ) => Promise<Value>;
 }
 
-/**
- * The options of a toast added with `add()`.
- */
 export interface ToastManagerAddOptions<Data extends object> extends Omit<
   ToastObject<Data>,
   'id' | 'animation' | 'height' | 'ref' | 'limited' | 'updateKey'
@@ -163,30 +157,24 @@ export interface ToastManagerAddOptions<Data extends object> extends Omit<
   id?: string | undefined;
 }
 
-/**
- * The options of a toast changed with `update()`.
- */
 export interface ToastManagerUpdateOptions<Data extends object> extends Partial<
   Omit<ToastObject<Data>, 'id' | 'ref' | 'height' | 'transitionStatus' | 'limited' | 'updateKey'>
 > {}
 
-/**
- * The toasts that `promise()` shows while the promise is pending, after it resolves, and after it rejects.
- */
 export interface ToastManagerPromiseOptions<Value, Data extends object> {
   /**
-   * The toast to show while the promise is pending: its description, or the options of `add()`.
+   * The toast shown while the promise is pending: a `description` string, or the options of `add()`.
    */
   loading: string | ToastManagerAddOptions<Data>;
   /**
-   * The toast to show when the promise resolves: its description, the options of `update()`, or a function that receives the result and returns either.
+   * The toast shown when the promise resolves: a `description` string, the options of `update()`, or a function that receives the result and returns either.
    */
   success:
     | string
     | ToastManagerUpdateOptions<Data>
     | ((result: Value) => string | ToastManagerUpdateOptions<Data>);
   /**
-   * The toast to show when the promise rejects: its description, the options of `update()`, or a function that receives the error and returns either.
+   * The toast shown when the promise rejects: a `description` string, the options of `update()`, or a function that receives the error and returns either.
    */
   error:
     | string

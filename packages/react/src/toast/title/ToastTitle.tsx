@@ -6,7 +6,7 @@ import { useToastLabelElement, useToastLabelPart } from '../utils/useToastLabelP
 
 /**
  * A heading that labels the toast.
- * Shows the `title` of the toast unless it has children, and isn't rendered when it has no content.
+ * Shows the `title` of the toast unless it has children of its own.
  * Renders an `<h2>` element.
  *
  * Documentation: [Base UI Toast](https://base-ui.com/react/components/toast)
@@ -39,7 +39,8 @@ export const ToastTitle = React.forwardRef(function ToastTitle(
 
 export interface ToastTitleState {
   /**
-   * The type of the toast.
+   * The type of the toast, from its `type` option.
+   * It's `undefined` when the toast has no type.
    */
   type: string | undefined;
 }
