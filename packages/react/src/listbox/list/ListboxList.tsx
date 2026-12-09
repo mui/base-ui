@@ -24,6 +24,8 @@ import {
 import type { ListKeyCommand } from '../utils/listKeyCommand';
 import type { RenderedItem } from '../utils/renderedItems';
 
+const KEYS_THAT_KEEP_HOVER = new Set(['Shift', 'Control', 'Meta', 'Alt', 'AltGraph', 'Tab']);
+
 /**
  * A container for the listbox items.
  * Renders a `<div>` element.
@@ -278,8 +280,9 @@ export const ListboxList = React.forwardRef(function ListboxList(
       }
 
       // The keyboard takes over from the pointer, so the highlight returns to the focused item
-      // until the pointer moves again.
-      if (store.state.hoveredIndex !== null) {
+      // until the pointer moves again. A modifier held for a click leaves the highlight under the
+      // pointer, and so does Tab, which moves focus out of the list.
+      if (store.state.hoveredIndex !== null && !KEYS_THAT_KEEP_HOVER.has(event.key)) {
         store.hoverItem(null, event.nativeEvent);
       }
     },

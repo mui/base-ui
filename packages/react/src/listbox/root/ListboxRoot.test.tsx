@@ -1051,12 +1051,13 @@ describe('<Listbox.Root />', () => {
       },
     );
 
-    function renderOptInList() {
+    function renderOptInList(props?: Partial<Listbox.Root.Props<string, 'opt-in'>>) {
       return render(
-        <Listbox.Root multiple="opt-in">
+        <Listbox.Root multiple="opt-in" {...props}>
           <Listbox.List>
             <Listbox.Item value="a">a</Listbox.Item>
             <Listbox.Item value="b">b</Listbox.Item>
+            <Listbox.Item value="c">c</Listbox.Item>
           </Listbox.List>
         </Listbox.Root>,
       );
@@ -1083,10 +1084,47 @@ describe('<Listbox.Root />', () => {
       movePointerOver(itemB);
       expect(itemB).toHaveAttribute('data-highlighted');
 
-      fireEvent.keyDown(itemA, { key: 'Shift' });
+      fireEvent.keyDown(itemA, { key: 'Home' });
 
       expect(itemA).toHaveAttribute('data-highlighted');
       expect(itemB).not.toHaveAttribute('data-highlighted');
+    });
+
+    it.each([
+      { key: 'Shift' },
+      { key: 'Control' },
+      { key: 'Meta' },
+      { key: 'Alt' },
+      { key: 'Tab' },
+    ])('keeps the highlight on the hovered item when $key is pressed', async ({ key }) => {
+      const handleItemHighlighted = vi.fn();
+      await renderOptInList({ onItemHighlighted: handleItemHighlighted });
+      const itemA = screen.getByRole('option', { name: 'a' });
+      const itemC = screen.getByRole('option', { name: 'c' });
+      await act(async () => itemA.focus());
+      movePointerOver(itemC);
+      expect(itemC).toHaveAttribute('data-highlighted');
+      handleItemHighlighted.mockClear();
+
+      fireEvent.keyDown(itemA, { key });
+
+      expect(itemC).toHaveAttribute('data-highlighted');
+      expect(itemA).not.toHaveAttribute('data-highlighted');
+      expect(handleItemHighlighted.mock.calls.length).toBe(0);
+    });
+
+    it('reports only the item an arrow key moves to while another item is hovered', async () => {
+      const handleItemHighlighted = vi.fn();
+      await renderOptInList({ onItemHighlighted: handleItemHighlighted });
+      const itemA = screen.getByRole('option', { name: 'a' });
+      await act(async () => itemA.focus());
+      movePointerOver(screen.getByRole('option', { name: 'c' }));
+      handleItemHighlighted.mockClear();
+
+      fireEvent.keyDown(itemA, { key: 'ArrowDown' });
+
+      expect(screen.getByRole('option', { name: 'b' })).toHaveAttribute('data-highlighted');
+      expect(handleItemHighlighted.mock.calls.map(([value]) => value)).toEqual(['b']);
     });
 
     it('removes the hover highlight when the pointer leaves the list', async () => {

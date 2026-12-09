@@ -190,8 +190,6 @@ export const ListboxItem = React.memo(
     });
 
     function handleItemKeyDown(event: BaseUIEvent<React.KeyboardEvent>) {
-      store.highlightItem(index, event.nativeEvent);
-
       // The item's button doesn't press it on Option+Space, so it's handled here.
       if (isMacToggleKey(event, { multiple: store.state.multiple, mac: platform.os.mac })) {
         event.preventDefault();
