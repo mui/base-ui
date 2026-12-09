@@ -2,11 +2,11 @@ import type * as React from 'react';
 import { ReactStore, createSelector } from '@base-ui/utils/store';
 import type { ListboxRoot } from './root/ListboxRoot';
 import type { ListboxItems } from './items/createItems';
-import { createChangeEventDetails } from '../internals/createBaseUIEventDetails';
 import { ListFocus } from './utils/listFocus';
-import { ListSelection } from './utils/listSelection';
+import { ListSelection, getSelectedValueSet } from './utils/listSelection';
 import { RenderedItems } from './utils/renderedItems';
-import type { PressModifiers, SelectionItems } from './utils/listSelection';
+import type { PressModifiers } from './utils/listSelection';
+import { resolveItemReference } from './utils/itemReference';
 
 export type State = {
   id: string | undefined;
@@ -67,21 +67,6 @@ export function getHighlightedIndex(state: State) {
   return state.hoveredIndex ?? (state.itemFocused ? state.activeIndex : null);
 }
 
-const selectedValueSets = new WeakMap<any[], Set<any>>();
-
-/**
- * The selected values as a set, built once per `value` array, so that checking whether an item is
- * selected doesn't scan the selection.
- */
-export function getSelectedValueSet(value: any[]) {
-  let set = selectedValueSets.get(value);
-  if (!set) {
-    set = new Set(value);
-    selectedValueSets.set(value, set);
-  }
-  return set;
-}
-
 export const selectors = {
   id: createSelector((state: State) => state.id),
   labelId: createSelector((state: State) => state.labelId),
@@ -132,41 +117,20 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
   }
 
   /** The selection gestures. They commit the next selected values through `setValue`. */
-  selection = new ListSelection<MouseEvent | KeyboardEvent>({
-    getValue: () => this.state.value,
-    getItems: () => this.selectionItems,
-    getMultiple: () => this.state.multiple,
-    getDefaultAnchor: () => this.getTabStopIndex(),
-    commit: (nextValue, reason, event) => {
-      const accepted = this.context.setValue(nextValue, createChangeEventDetails(reason, event));
-      if (accepted) {
-        // The selection no longer follows focus to an item the list is still waiting for.
-        this.focus.forgetNavigation();
-      }
-      return accepted;
-    },
-  });
+  selection = new ListSelection(this);
 
   /** Moves focus to items, waiting for those that aren't rendered yet. */
-  focus = new ListFocus<Event>({
-    getElement: (index) => this.context.elementsRef.current[index],
-    getListElement: () => this.state.listElement,
-    highlight: (index, event) => this.highlightItem(index, event),
-    // In opt-in mode, the selection follows focus (the APG alternative multiple selection
-    // model), however the user navigated to the item.
-    onNavigate: (index, event) => {
-      if (this.state.multiple === 'opt-in') {
-        this.selection.moveTo(index, event as MouseEvent | KeyboardEvent);
-      }
-    },
-    hasFocusedItem: () => this.state.itemFocused,
-    getActiveIndex: () => this.state.activeIndex,
-    setActiveIndex: (index) => this.setActiveIndex(index),
-    getTabStopIndex: () => this.getTabStopIndex(),
-    getDataCount: () => this.state.items?.size ?? 0,
-    getValue: (index) => this.getValueAt(index),
-    indexOfValue: (value) => this.indexOfValue(value),
-  });
+  focus = new ListFocus<Event>(this);
+
+  /**
+   * An item that the user navigated to has focus. In opt-in mode, the selection follows focus (the
+   * APG alternative multiple selection model), however the user navigated to the item.
+   */
+  itemNavigated(index: number, event: Event) {
+    if (this.state.multiple === 'opt-in') {
+      this.selection.moveTo(index, event as MouseEvent | KeyboardEvent);
+    }
+  }
 
   /**
    * The item that receives focus when the list does: the first selected item, or the first item
@@ -238,12 +202,6 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
   }
 
   /**
-   * The items the selection gestures select from: the rendered items' values and disabled states,
-   * and, with `items`, those of the items that aren't rendered.
-   */
-  private selectionItems = createSelectionItems(this);
-
-  /**
    * Whether the item at a position is disabled, by the root or on its own. With `items`, the data
    * decides, so the answer is the same whether or not the item is rendered.
    */
@@ -295,11 +253,8 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
    * corrects it, so the item's value locates it meanwhile.
    */
   getItemIndex(index: number, value: any): number {
-    if (Object.is(this.getValueAt(index), value)) {
-      return index;
-    }
-    const indexOfValue = this.indexOfValue(value);
-    return indexOfValue === -1 ? index : indexOfValue;
+    const resolvedIndex = resolveItemReference(this, { index, value });
+    return resolvedIndex === -1 ? index : resolvedIndex;
   }
 
   /** The position of the item with a value, or `-1`. */
@@ -375,23 +330,6 @@ function collectVisibleText(node: Node): string {
     }
   });
   return text;
-}
-
-function createSelectionItems(store: ListboxStore): SelectionItems {
-  return {
-    get count() {
-      return store.getCount();
-    },
-    getValue: (index) => store.getValueAt(index),
-    indexOfValue: (value) => store.indexOfValue(value),
-    isDisabled: (index) => store.isItemDisabled(index),
-    get keepsDisabled() {
-      return store.state.multiple !== false;
-    },
-    get indexed() {
-      return store.state.items != null;
-    },
-  };
 }
 
 function createInitialContext(): Context {

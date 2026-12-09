@@ -17,7 +17,8 @@ import type {
   ListboxPrimitiveValue,
 } from '../items/createItems';
 import { ListboxRootContext } from './ListboxRootContext';
-import { ListboxStore, getSelectedValueSet } from '../store';
+import { ListboxStore } from '../store';
+import { getSelectedValueSet } from '../utils/listSelection';
 import { useHighlightChangeNotifier } from '../utils/useHighlightChangeNotifier';
 
 // A plain array is a collection of primitives, which are their own value and label.

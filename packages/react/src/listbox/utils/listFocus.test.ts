@@ -31,7 +31,14 @@ function setup(options: { values?: string[]; rendered?: number[] } = {}) {
   let values = options.values ?? Array.from({ length: 30 }, (_, index) => `item ${index}`);
   const list = createFocusable(document.body);
   let elements = new Map<string, HTMLElement>();
-  const state = { itemFocused: false, activeIndex: null as number | null };
+  const state = {
+    itemFocused: false,
+    activeIndex: null as number | null,
+    listElement: list,
+    get items() {
+      return { size: values.length };
+    },
+  };
 
   const highlight = vi.fn((index: number) => {
     state.activeIndex = index;
@@ -40,18 +47,21 @@ function setup(options: { values?: string[]; rendered?: number[] } = {}) {
   const onNavigate = vi.fn();
 
   const focus = new ListFocus<string>({
-    getElement: (index) => elements.get(values[index]),
-    getListElement: () => list,
-    highlight,
-    onNavigate,
-    hasFocusedItem: () => state.itemFocused,
-    getActiveIndex: () => state.activeIndex,
+    state,
+    context: {
+      elementsRef: {
+        get current() {
+          return values.map((value) => elements.get(value));
+        },
+      },
+    },
+    highlightItem: highlight,
+    itemNavigated: onNavigate,
     setActiveIndex: (index) => {
       state.activeIndex = index;
     },
     getTabStopIndex: () => 0,
-    getDataCount: () => values.length,
-    getValue: (index) => values[index],
+    getValueAt: (index) => values[index],
     indexOfValue: (value) => values.indexOf(value),
   });
 

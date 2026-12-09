@@ -3,23 +3,28 @@ import { activeElement } from '@base-ui/utils/shadowDom';
 import { createItemReference, resolveItemReference } from './itemReference';
 import type { ItemReference, ItemReferenceSource } from './itemReference';
 
-export interface ListFocusParameters<E> extends ItemReferenceSource {
-  /** The element of the item at a position, when it's rendered. */
-  getElement: (index: number) => HTMLElement | null | undefined;
-  getListElement: () => HTMLElement | null;
+/** The list that `ListFocus` moves focus in. `ListboxStore` is one. */
+export interface ListFocusHost<E> extends ItemReferenceSource {
+  readonly state: {
+    readonly listElement: HTMLElement | null;
+    /** Whether an item has focus, or the list holds focus for one. */
+    readonly itemFocused: boolean;
+    /** The position of the item that holds the tab stop. */
+    readonly activeIndex: number | null;
+    /** The list's data, which includes the items that aren't rendered. */
+    readonly items: { readonly size: number } | undefined;
+  };
+  readonly context: {
+    /** The rendered items' elements, by position. */
+    readonly elementsRef: { readonly current: ReadonlyArray<HTMLElement | null | undefined> };
+  };
   /** Highlights the item that is about to receive focus. */
-  highlight: (index: number, event: E | undefined) => void;
+  highlightItem: (index: number, event: E | undefined) => void;
   /** Called once an item that the user navigated to has focus. */
-  onNavigate: (index: number, event: E) => void;
-  /** Whether an item has focus, or the list holds focus for one. */
-  hasFocusedItem: () => boolean;
-  /** The position of the item that holds the tab stop. */
-  getActiveIndex: () => number | null;
+  itemNavigated: (index: number, event: E) => void;
   setActiveIndex: (index: number) => void;
   /** The item that receives focus when the list does. */
   getTabStopIndex: () => number;
-  /** How many items the list knows from its data, including those that aren't rendered. */
-  getDataCount: () => number;
 }
 
 interface PendingFocus<E> {
@@ -46,15 +51,25 @@ interface PendingFocus<E> {
  * falls back to the item that receives focus by default.
  */
 export class ListFocus<E = Event> {
-  declare private readonly parameters: ListFocusParameters<E>;
+  declare private readonly host: ListFocusHost<E>;
 
   private pending: PendingFocus<E> | null = null;
 
   /** The position of the item that focus is being moved to, while its element takes focus. */
   private focusingIndex: number | null = null;
 
-  constructor(parameters: ListFocusParameters<E>) {
-    this.parameters = parameters;
+  constructor(host: ListFocusHost<E>) {
+    this.host = host;
+  }
+
+  /** The element of the item at a position, when it's rendered. */
+  private getElement(index: number) {
+    return this.host.context.elementsRef.current[index];
+  }
+
+  /** How many items the list knows from its data, including those that aren't rendered. */
+  private getDataCount() {
+    return this.host.state.items?.size ?? 0;
   }
 
   /**
@@ -71,26 +86,26 @@ export class ListFocus<E = Event> {
   }
 
   private focusItem(index: number, event: E | undefined, navigation: boolean) {
-    const { getElement, getListElement, highlight, onNavigate } = this.parameters;
+    const { host } = this;
     this.pending = null;
-    highlight(index, event);
+    host.highlightItem(index, event);
 
-    const element = getElement(index);
+    const element = this.getElement(index);
     if (element) {
       this.focusElement(element, index);
       if (navigation) {
-        onNavigate(index, event as E);
+        host.itemNavigated(index, event as E);
       }
       return;
     }
 
     this.pending = {
-      item: createItemReference(this.parameters, index),
+      item: createItemReference(host, index),
       lastIndex: index,
       event: navigation ? event : undefined,
       held: false,
     };
-    getListElement()?.focus({ preventScroll: true });
+    host.state.listElement?.focus({ preventScroll: true });
   }
 
   /**
@@ -103,12 +118,11 @@ export class ListFocus<E = Event> {
     if (this.pending) {
       return;
     }
-    const { getActiveIndex, getTabStopIndex, getElement, getDataCount } = this.parameters;
-    const index = getActiveIndex() ?? getTabStopIndex();
-    const element = getElement(index);
+    const index = this.host.state.activeIndex ?? this.host.getTabStopIndex();
+    const element = this.getElement(index);
     if (element) {
       focusAndReveal(element, fromPress);
-    } else if (!fromPress && getDataCount() > 0) {
+    } else if (!fromPress && this.getDataCount() > 0) {
       // The item isn't rendered, so highlight it to have it scrolled into view.
       this.moveTo(index, event);
     }
@@ -126,7 +140,7 @@ export class ListFocus<E = Event> {
     if (!pending || this.resolvePending() !== index || !element) {
       return;
     }
-    const listElement = this.parameters.getListElement();
+    const { listElement } = this.host.state;
     if (activeElement(ownerDocument(listElement)) !== listElement) {
       return;
     }
@@ -154,22 +168,23 @@ export class ListFocus<E = Event> {
    * the item renders again, or another item takes its place.
    */
   itemUnmounting(element: HTMLElement | null, value: any) {
-    const listElement = this.parameters.getListElement();
+    const { host } = this;
+    const { listElement } = host.state;
     if (!element || !listElement || activeElement(ownerDocument(element)) !== element) {
       return;
     }
     // The window lost focus, which leaves the document's focus on the item. The list takes it
     // without holding it, and passes it on to the tab stop when the window gets focus back.
-    if (!this.parameters.hasFocusedItem()) {
+    if (!host.state.itemFocused) {
       listElement.focus({ preventScroll: true });
       return;
     }
-    const index = this.parameters.indexOfValue(value);
+    const index = host.indexOfValue(value);
     this.pending = {
       item: { index, value },
       // A rendered item that isn't in the data has already given up its position, which is the
       // tab stop's, since the item has focus.
-      lastIndex: index === -1 ? (this.parameters.getActiveIndex() ?? -1) : index,
+      lastIndex: index === -1 ? (host.state.activeIndex ?? -1) : index,
       event: undefined,
       held: true,
     };
@@ -186,7 +201,7 @@ export class ListFocus<E = Event> {
     const pendingIndex = this.resolvePending();
     this.pending = null;
     if (pending?.event !== undefined && pendingIndex === index) {
-      this.parameters.onNavigate(index, pending.event);
+      this.host.itemNavigated(index, pending.event);
     }
   }
 
@@ -211,23 +226,21 @@ export class ListFocus<E = Event> {
    * otherwise, wherever it moved to. `getIndex` returns the position of a rendered item's element.
    */
   itemsChanged(getIndex: (element: Element) => number | undefined) {
-    const { getElement, getListElement, getActiveIndex, setActiveIndex, getTabStopIndex } =
-      this.parameters;
-
-    const listElement = getListElement();
+    const { host } = this;
+    const { listElement } = host.state;
     const focusedElement = listElement ? activeElement(ownerDocument(listElement)) : null;
 
-    if (!this.parameters.hasFocusedItem()) {
+    if (!host.state.itemFocused) {
       // While the window doesn't have focus, the list keeps the document's focus for an item that
       // stopped rendering, so the tab stop stays on that item while it's still in the data.
-      const activeIndex = getActiveIndex();
+      const activeIndex = host.state.activeIndex;
       const keepsTabStop =
         focusedElement != null &&
         focusedElement === listElement &&
         activeIndex != null &&
-        activeIndex < this.parameters.getDataCount();
+        activeIndex < this.getDataCount();
       if (!keepsTabStop) {
-        setActiveIndex(getTabStopIndex());
+        host.setActiveIndex(host.getTabStopIndex());
       }
       return;
     }
@@ -236,7 +249,7 @@ export class ListFocus<E = Event> {
     // follows the focused item to its new position.
     const focusedIndex = focusedElement ? getIndex(focusedElement) : undefined;
     if (focusedIndex != null) {
-      setActiveIndex(focusedIndex);
+      host.setActiveIndex(focusedIndex);
       return;
     }
 
@@ -254,14 +267,14 @@ export class ListFocus<E = Event> {
         this.moveTo(neighborIndex, undefined);
         return;
       }
-    } else if (pendingIndex != null && pendingIndex !== getActiveIndex()) {
-      setActiveIndex(pendingIndex);
-      this.itemMounted(pendingIndex, getElement(pendingIndex) ?? null);
+    } else if (pendingIndex != null && pendingIndex !== host.state.activeIndex) {
+      host.setActiveIndex(pendingIndex);
+      this.itemMounted(pendingIndex, this.getElement(pendingIndex) ?? null);
       return;
     }
 
-    const activeIndex = pendingIndex === -1 ? -1 : (getActiveIndex() ?? -1);
-    if (getElement(activeIndex)) {
+    const activeIndex = pendingIndex === -1 ? -1 : (host.state.activeIndex ?? -1);
+    if (this.getElement(activeIndex)) {
       // The list held focus for this item, which rendered at another position.
       if (listHasFocus) {
         this.moveTo(activeIndex, undefined);
@@ -269,34 +282,33 @@ export class ListFocus<E = Event> {
       return;
     }
     // An item in the data that isn't rendered still exists.
-    const dataCount = this.parameters.getDataCount();
+    const dataCount = this.getDataCount();
     if (activeIndex >= 0 && activeIndex < dataCount) {
       return;
     }
 
     // The item that held the tab stop was removed and nothing took its position.
-    const tabStopIndex = getTabStopIndex();
-    if (listHasFocus && (dataCount > 0 || getElement(tabStopIndex))) {
+    const tabStopIndex = host.getTabStopIndex();
+    if (listHasFocus && (dataCount > 0 || this.getElement(tabStopIndex))) {
       this.moveTo(tabStopIndex, undefined);
     } else {
       this.pending = null;
-      setActiveIndex(tabStopIndex);
+      host.setActiveIndex(tabStopIndex);
     }
   }
 
   /** The position of the item at `index`, or of the closest one before it, or `null`. */
   private findItemAtOrBefore(index: number): number | null {
-    const { getDataCount, getElement } = this.parameters;
     if (index < 0) {
       return null;
     }
-    const dataCount = getDataCount();
+    const dataCount = this.getDataCount();
     if (dataCount > 0) {
       return Math.min(index, dataCount - 1);
     }
     // Without data, the rendered items are the whole list.
     for (let position = index; position >= 0; position -= 1) {
-      if (getElement(position)) {
+      if (this.getElement(position)) {
         return position;
       }
     }
@@ -312,7 +324,7 @@ export class ListFocus<E = Event> {
     if (!pending) {
       return undefined;
     }
-    pending.item.index = resolveItemReference(this.parameters, pending.item);
+    pending.item.index = resolveItemReference(this.host, pending.item);
     if (pending.item.index !== -1) {
       pending.lastIndex = pending.item.index;
     }
