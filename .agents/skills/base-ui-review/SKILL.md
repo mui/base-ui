@@ -180,11 +180,10 @@ Quote stale line and state what it should say.
 When the diff touches a docs page or demo (`docs/src/app/(docs)/**`) or public
 JSDoc that the API reference renders (parts, props, State, data attributes, CSS
 variables in `packages/react/src` or `packages/utils/src`), also review it
-against the doc authoring skill. Read
-`.agents/skills/base-ui-doc-authoring/SKILL.md` and the reference file for what
-the diff touches (`references/pages.md`, `writing.md`, `demos.md`, `jsdoc.md`).
-If the read root doesn't have them, use `git show <base ref>:<path>`. A docs
-subagent gets this instruction in its prompt. Flag:
+against the docs guides: `.github/writing-style.md`,
+`.github/docs-authoring.md` and `docs/AUTHORING.md`. If the read root doesn't
+have them, use `git show <base ref>:<path>`. A docs subagent gets this
+instruction in its prompt. Flag:
 
 - Text documenting internals instead of what a developer does: stores, effects,
   focus algorithms, handler order, ARIA attributes the component manages itself,
@@ -197,16 +196,18 @@ subagent gets this instruction in its prompt. Flag:
   that drifts from the sibling component's for the same concept.
 - Prose a developer wouldn't act on, explanations the page already gives, and
   history ("previously", "no longer").
-- Breaks of the skill's mechanical rules: section order, how parts, props and
-  keys are written, MDX the markdown export rejects, JSDoc shapes and tags, CSS
-  Modules and Tailwind demo parity.
+- Breaks of the mechanical rules in `docs/AUTHORING.md`: section order, how
+  parts, props and keys are written, MDX the markdown export rejects, JSDoc
+  shapes and tags, CSS Modules and Tailwind demo parity.
 
 When the PR description says it reworks a page, also read
 `.agents/skills/base-ui-doc-rework/SKILL.md` and review the whole page against
-both skills. Otherwise the docs ship with a change: flag only the text, demos
-and JSDoc the diff adds or changes, and don't ask it to restructure the page or
-fix untouched text. Skip the "Not settled yet" topics. Quote the
-line, name the rule, and give the replacement wording or the cut. Documented
+the guides and that skill's scope. Otherwise the docs ship with a change, as
+"Editing an existing page" in `.github/docs-authoring.md` says: flag only the
+text, demos and JSDoc the diff adds or changes, and don't ask it to restructure
+the page or fix untouched text. Skip the "Not settled yet" topics in
+`docs/AUTHORING.md`. Quote the line, name the rule, and give the replacement
+wording or the cut. Documented
 internals and misleading prose are 🟠 medium, MDX the export rejects is 🔴 high
 (it breaks `docs:build`), and the rest is 🟡 low.
 
