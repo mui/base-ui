@@ -30,6 +30,11 @@ When no sibling covers it, follow this guide and say so in the pull request.
 - No em dashes. Use a period or a comma instead.
 - One or two sentences per paragraph.
 
+### Line breaks
+
+Pages follow the writing style and start each sentence on a new line.
+Pages written before these guides put each paragraph on one line: a page rework splits all of them, and other changes split only the paragraphs they edit.
+
 ### Parts, props, and values
 
 The docs authoring guide says how to write props, values, HTML elements, data attributes, and CSS variables.
@@ -155,7 +160,8 @@ The order is fixed: Usage guidelines, Anatomy, concept sections, Examples, Keybo
   It follows the docs authoring guide's [page description](../.github/docs-authoring.md#page-description-and-keywords) rules, in fewer than 170 characters, which the build enforces.
 - `export const metadata` is the last thing in the file.
   It holds `keywords`, which only feed the docs search, and follow the same section of the docs authoring guide.
-- A pull request that isn't about them keeps a page's existing Meta and keywords, and so does a page rework: they change on every page at once, so pages don't drift apart.
+- A pull request that isn't about them keeps a page's existing Meta and keywords.
+  A page rework rewrites them with these rules, and drops the keywords that fit every page, such as `'Base UI'` and `'Headless React Components'`.
 
 ### Preview and New status
 
@@ -556,5 +562,3 @@ Follow the latest sibling page, and say in the pull request which choice you mad
 - **Server Component guidance:** no page has it, and whether it gets a section is open (#5115).
 - **CSS notes in feature examples:** whether an example explains the CSS it needs.
   Don't add CSS prose.
-- **Line breaks:** the writing style asks for one sentence per line, but Base UI pages put each paragraph on one line.
-  Don't reflow lines you don't otherwise change, and write new text like the paragraphs around it.
