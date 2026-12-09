@@ -39,6 +39,10 @@ if (baseRestrictedSyntax.length === 0) {
   );
 }
 
+const baseRestrictedGlobals = baseConfig.flatMap(
+  (entry) => entry.rules?.['no-restricted-globals']?.slice(1) ?? [],
+);
+
 const OneLevelImportMessage = [
   'Prefer one level nested imports to avoid bundling everything in dev mode or breaking CJS/ESM split.',
   'See https://github.com/mui/material-ui/pull/24147 for the kind of win it can unlock.',
@@ -151,6 +155,56 @@ export default defineConfig(
       'mui/add-undef-to-optional': 'error',
       'mui/disallow-react-api-in-server-components': 'error',
       'mui/no-floating-cleanup': 'error',
+      'no-restricted-globals': [
+        'error',
+        ...baseRestrictedGlobals,
+        {
+          name: 'setTimeout',
+          message: 'Use `useTimeout` from `@base-ui/utils/useTimeout`.',
+        },
+        {
+          name: 'requestAnimationFrame',
+          message: 'Use `useAnimationFrame` from `@base-ui/utils/useAnimationFrame`.',
+        },
+      ],
+      'no-restricted-syntax': [
+        'error',
+        ...baseRestrictedSyntax.filter((entry) => !entry.message.includes('global setTimeout')),
+        {
+          selector: "MemberExpression[object.name='React'][property.name='useLayoutEffect']",
+          message: 'Use `useIsoLayoutEffect` from `@base-ui/utils/useIsoLayoutEffect`.',
+        },
+        {
+          selector: 'MemberExpression[object.name=/^(document|window)$/]',
+          message:
+            'Use `ownerDocument(node)` or `ownerWindow(node)` from `@base-ui/utils/owner`: ' +
+            'the global points at the wrong realm inside iframes.',
+        },
+        {
+          selector: "MemberExpression[property.name='activeElement']",
+          message:
+            'Use `activeElement(doc)` from `@base-ui/utils/shadowDom`: it descends into shadow roots.',
+        },
+        {
+          selector: "CallExpression[callee.property.name='closest']",
+          message:
+            'Use `closest(node, selector)` from `@base-ui/utils/shadowDom`: it crosses shadow roots.',
+        },
+      ],
+    },
+  },
+  {
+    name: 'Implementations of the DOM and timing utilities, and scripts that run before React',
+    files: [
+      'packages/utils/src/{shadowDom,useAnimationFrame,useIdleCallback,useIsoLayoutEffect,useTimeout}.ts',
+      'packages/utils/src/testUtils.ts',
+      'packages/react/src/internals/TimeoutManager.ts',
+      'packages/react/src/*/utils/test-utils.ts',
+      'packages/react/src/**/prehydrationScript.template.js',
+    ],
+    rules: {
+      'no-restricted-globals': ['error', ...baseRestrictedGlobals],
+      'no-restricted-syntax': ['error', ...baseRestrictedSyntax],
     },
   },
   {

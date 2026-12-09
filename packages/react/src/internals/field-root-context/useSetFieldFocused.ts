@@ -36,6 +36,7 @@ export function useSetFieldFocused(
   useIsoLayoutEffect(() => {
     const el = focusTargetRef.current;
     const root = el?.getRootNode() as Document | ShadowRoot | undefined;
+    // eslint-disable-next-line no-restricted-syntax -- reads the element's own root, not the document
     if (root?.activeElement === el) {
       setFieldFocused(true);
     }

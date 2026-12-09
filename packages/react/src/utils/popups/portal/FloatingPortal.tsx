@@ -137,6 +137,7 @@ export function useFloatingPortalNode(
       const resolvedContainer =
         (containerProp && (isNode(containerProp) ? containerProp : containerProp.current)) ??
         parentPortalNode ??
+        // eslint-disable-next-line no-restricted-syntax -- no node to derive a document from yet
         document.body;
 
       if (containerRef.current !== resolvedContainer) {

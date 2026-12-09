@@ -8,12 +8,14 @@ export function useMediaQuery(query: string, options: useMediaQuery.Options): bo
   // This defensive check is here for simplicity.
   // Most of the time, the match media logic isn't central to people's tests.
   const supportMatchMedia =
+    // eslint-disable-next-line no-restricted-syntax -- not tied to a node
     typeof window !== 'undefined' && typeof window.matchMedia !== 'undefined';
 
   query = query.replace(/^@media( ?)/m, '');
 
   const {
     defaultMatches = false,
+    // eslint-disable-next-line no-restricted-syntax -- not tied to a node
     matchMedia = supportMatchMedia ? window.matchMedia : null,
     ssrMatchMedia = null,
     noSsr = false,
