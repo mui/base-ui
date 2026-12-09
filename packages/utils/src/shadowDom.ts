@@ -1,11 +1,13 @@
 import { isElement, isShadowRoot } from '@floating-ui/utils/dom';
 
 export function activeElement(doc: Document) {
+  /* eslint-disable no-restricted-syntax -- The shadow DOM-safe implementation. */
   let element = doc.activeElement;
 
   while (element?.shadowRoot?.activeElement != null) {
     element = element.shadowRoot.activeElement;
   }
+  /* eslint-enable no-restricted-syntax */
 
   return element;
 }
@@ -18,6 +20,7 @@ export function contains(parent?: Element | null, child?: Element | null) {
   const rootNode = child.getRootNode?.();
 
   // First, attempt with the faster native method.
+  // eslint-disable-next-line no-restricted-syntax
   if (parent.contains(child)) {
     return true;
   }

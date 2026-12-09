@@ -212,20 +212,6 @@ export default defineConfig(
     },
   },
   {
-    name: 'Implementations of the DOM and timing utilities, and scripts that run before React',
-    files: [
-      'packages/utils/src/{shadowDom,useAnimationFrame,useIdleCallback,useIsoLayoutEffect,useTimeout}.ts',
-      'packages/utils/src/testUtils.ts',
-      'packages/react/src/internals/TimeoutManager.ts',
-      'packages/react/src/*/utils/test-utils.ts',
-      'packages/react/src/**/prehydrationScript.template.js',
-    ],
-    rules: {
-      'no-restricted-globals': ['error', ...baseRestrictedGlobals],
-      'no-restricted-syntax': ['error', ...baseRestrictedSyntax],
-    },
-  },
-  {
     files: [
       // matching the pattern of the test runner
       `**/*${EXTENSION_TEST_FILE}`,

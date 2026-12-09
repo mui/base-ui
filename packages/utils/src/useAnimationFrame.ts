@@ -58,6 +58,7 @@ class Scheduler {
     /* In a test environment with fake timers, a fake `requestAnimationFrame` can be called
      * but there's no guarantee that the animation frame will actually run before the fake
      * timers are teared, which leaves `isScheduled` set, but won't run our `tick()`. */
+    /* eslint-disable no-restricted-globals -- The useAnimationFrame implementation. */
     const didRAFChange =
       process.env.NODE_ENV !== 'production' &&
       LAST_RAF !== requestAnimationFrame &&
@@ -67,6 +68,7 @@ class Scheduler {
       requestAnimationFrame(this.tick);
       this.isScheduled = true;
     }
+    /* eslint-enable no-restricted-globals */
     return id;
   }
 

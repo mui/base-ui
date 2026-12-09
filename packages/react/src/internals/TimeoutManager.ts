@@ -6,6 +6,7 @@ export class TimeoutManager {
 
   start = (key: string, delay: number, fn: () => void) => {
     this.clear(key);
+    // eslint-disable-next-line no-restricted-globals -- Shared timers outlive any one component.
     const id = setTimeout(() => {
       this.ids.delete(key);
       fn();

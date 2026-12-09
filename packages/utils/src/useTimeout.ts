@@ -18,6 +18,7 @@ export class Timeout {
    */
   start(delay: number, fn: Function) {
     this.clear();
+    // eslint-disable-next-line no-restricted-globals -- The useTimeout implementation.
     this.currentId = setTimeout(() => {
       this.currentId = EMPTY;
       fn();

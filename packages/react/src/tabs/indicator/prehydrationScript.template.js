@@ -1,4 +1,5 @@
 (function prehydration() {
+  /* eslint-disable no-restricted-syntax, no-restricted-globals -- Runs before React, so the Base UI utilities aren't loaded. */
   const indicator = document.currentScript.previousElementSibling;
   if (!indicator) {
     return;

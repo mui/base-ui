@@ -9,7 +9,8 @@ const supportsIdleCallback = typeof requestIdleCallback === 'function';
 // `requestIdleCallback` — is not guaranteed to run after the next paint.
 const requestCallback = supportsIdleCallback
   ? requestIdleCallback
-  : (fn: () => void) => setTimeout(fn, 0);
+  : // eslint-disable-next-line no-restricted-globals -- Module-level fallback, no component to own a useTimeout.
+    (fn: () => void) => setTimeout(fn, 0);
 const cancelCallback = supportsIdleCallback ? cancelIdleCallback : clearTimeout;
 
 export class IdleCallback {

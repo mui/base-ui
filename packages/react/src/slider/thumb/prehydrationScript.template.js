@@ -1,4 +1,5 @@
 (function prehydration() {
+  /* eslint-disable no-restricted-syntax -- Runs before React, so the Base UI utilities aren't loaded. */
   const firstThumb = document.currentScript?.parentElement;
   if (!firstThumb) {
     return;
