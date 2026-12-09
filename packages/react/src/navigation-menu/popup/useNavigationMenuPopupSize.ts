@@ -41,14 +41,14 @@ export interface UseNavigationMenuPopupSizeReturnValue {
    */
   positionerRef: React.RefCallback<HTMLElement>;
   /**
-   * Connect to every content element for as long as it is mounted. Content that changes in place
-   * resizes the popup to fit.
+   * Report every content element, with the value of the item it belongs to, when it attaches.
+   * The active item's content that changes in place resizes the popup to fit.
    */
-  contentRef: React.RefCallback<HTMLElement>;
+  onContentElement: (element: HTMLElement | null, itemValue: unknown) => void;
 }
 
-function createWeakSet() {
-  return new WeakSet<Element>();
+function createWeakMap() {
+  return new WeakMap<Element, unknown>();
 }
 
 /**
@@ -70,9 +70,9 @@ export function useNavigationMenuPopupSize(
 
   const popupElementRef = React.useRef<HTMLElement | null>(null);
   const positionerElementRef = React.useRef<HTMLElement | null>(null);
-  const contentElements = useRefWithInit(createWeakSet).current;
+  // The item value each content element belongs to.
+  const contentValues = useRefWithInit(createWeakMap).current;
   const resizeObserverRef = React.useRef<ResizeObserver | null>(null);
-  const mutationObserverRef = React.useRef<MutationObserver | null>(null);
   const unsubscribeWindowResizeRef = React.useRef<(() => void) | null>(null);
   // The value whose content the popup was last sized for.
   const sizedValueRef = React.useRef<unknown>(null);
@@ -229,42 +229,48 @@ export function useNavigationMenuPopupSize(
     });
   }
 
-  // A content element's own `hidden` toggle follows a value change, which is sized already. Changes
-  // inside content, including nested kept-mounted content toggling `hidden`, are size changes.
-  function changesContentSize(record: MutationRecord) {
-    return record.type !== 'attributes' || !contentElements.has(record.target as Element);
+  // Only the active item's content is sized: inactive kept-mounted content and content that is
+  // leaving don't change the size the popup is sized or transitioning to. A content element's own
+  // `hidden` toggle follows a value change, which is sized already. Changes inside content,
+  // including nested kept-mounted content toggling `hidden`, are size changes.
+  function changesContentSize(content: Element, records: readonly MutationRecord[]) {
+    return (
+      contentValues.get(content) === value &&
+      records.some((record) => record.type !== 'attributes' || record.target !== content)
+    );
   }
 
   // The observer outlives renders, so it reads the latest value and transition status.
-  const handleContentMutation = useStableCallback((records: readonly MutationRecord[]) => {
-    const popup = popupElementRef.current;
-    const positioner = positionerElementRef.current;
+  const handleContentMutation = useStableCallback(
+    (content: Element, records: readonly MutationRecord[]) => {
+      const popup = popupElementRef.current;
+      const positioner = positionerElementRef.current;
 
-    // A closing popup keeps its frozen size while its content leaves.
-    if (!popup || !positioner || !open || !records.some(changesContentSize)) {
-      return;
-    }
+      // A closing popup keeps its frozen size while its content leaves.
+      if (!popup || !positioner || !open || !changesContentSize(content, records)) {
+        return;
+      }
 
-    if (starting) {
-      syncToContentSize(popup, positioner);
-      return;
-    }
+      if (starting) {
+        syncToContentSize(popup, positioner);
+        return;
+      }
 
-    if (hasFixedPopupSize(popup)) {
-      transitionInterruptedMutation(popup, positioner, {
-        width: popup.offsetWidth || renderedSizeRef.current.width,
-        height: popup.offsetHeight || renderedSizeRef.current.height,
-      });
-      return;
-    }
+      if (hasFixedPopupSize(popup)) {
+        transitionInterruptedMutation(popup, positioner, {
+          width: popup.offsetWidth || renderedSizeRef.current.width,
+          height: popup.offsetHeight || renderedSizeRef.current.height,
+        });
+        return;
+      }
 
-    // Changes that don't affect the popup's size, such as in inactive kept-mounted content, have
-    // nothing to animate.
-    const size = getCssDimensions(popup);
-    if (!isSameSize(size, renderedSizeRef.current)) {
-      transitionToContentSize(popup, positioner, renderedSizeRef.current);
-    }
-  });
+      // Changes that don't affect the popup's size have nothing to animate.
+      const size = getCssDimensions(popup);
+      if (!isSameSize(size, renderedSizeRef.current)) {
+        transitionToContentSize(popup, positioner, renderedSizeRef.current);
+      }
+    },
+  );
 
   // The window listener outlives renders, so it reads the latest value.
   const handleWindowResize = useStableCallback(() => {
@@ -325,18 +331,26 @@ export function useNavigationMenuPopupSize(
     }
   });
 
-  const contentRef = useStableCallback((content: HTMLElement | null) => {
+  const onContentElement = useStableCallback((content: HTMLElement | null, itemValue: unknown) => {
     // A detach only means the element left the DOM, and re-attaching the same element changes
-    // nothing.
-    if (!content || contentElements.has(content)) {
+    // nothing beyond the item value it belongs to.
+    if (!content) {
       return;
     }
 
-    contentElements.add(content);
+    const attached = contentValues.has(content);
+    contentValues.set(content, itemValue);
+
+    if (attached) {
+      return;
+    }
 
     if (typeof MutationObserver === 'function') {
-      mutationObserverRef.current ??= new MutationObserver(handleContentMutation);
-      mutationObserverRef.current.observe(content, {
+      // One observer per element, so each change is known to come from its own item's content.
+      const mutationObserver = new MutationObserver((records) => {
+        handleContentMutation(content, records);
+      });
+      mutationObserver.observe(content, {
         childList: true,
         subtree: true,
         characterData: true,
@@ -371,7 +385,7 @@ export function useNavigationMenuPopupSize(
     handleValueChange(value);
   }, [value, handleValueChange]);
 
-  return { popupRef, positionerRef, contentRef };
+  return { popupRef, positionerRef, onContentElement };
 }
 
 function isSameSize(a: Size, b: Size) {

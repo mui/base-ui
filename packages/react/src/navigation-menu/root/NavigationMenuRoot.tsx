@@ -127,7 +127,7 @@ export const NavigationMenuRoot = React.forwardRef(function NavigationMenuRoot<V
   });
 
   // Owns the size variables of the popup and the positioner.
-  const { popupRef, positionerRef, contentRef } = useNavigationMenuPopupSize({
+  const { popupRef, positionerRef, onContentElement } = useNavigationMenuPopupSize({
     value,
     transitionStatus,
   });
@@ -222,7 +222,7 @@ export const NavigationMenuRoot = React.forwardRef(function NavigationMenuRoot<V
       setFloatingRootStore,
       popupRef,
       positionerRef,
-      contentRef,
+      onContentElement,
       nested,
       rootRef,
       beforeInsideRef,
@@ -250,7 +250,7 @@ export const NavigationMenuRoot = React.forwardRef(function NavigationMenuRoot<V
       floatingRootStore,
       popupRef,
       positionerRef,
-      contentRef,
+      onContentElement,
       nested,
       delay,
       closeDelay,

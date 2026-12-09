@@ -17,6 +17,7 @@ function TestSizedNavigationMenu(
     keepMountedPortal?: boolean;
     keepMountedContent?: boolean;
     narrowExtra?: boolean;
+    wideExtra?: boolean;
     inlinePopupRef?: boolean;
     inlineContentRef?: boolean;
   },
@@ -25,6 +26,7 @@ function TestSizedNavigationMenu(
     keepMountedPortal = false,
     keepMountedContent = false,
     narrowExtra = false,
+    wideExtra = false,
     inlinePopupRef = false,
     inlineContentRef = false,
     ...rootProps
@@ -43,6 +45,7 @@ function TestSizedNavigationMenu(
             ref={inlineContentRef ? (node) => void node : undefined}
           >
             <div style={{ width: 700, height: 400 }}>Wide panel</div>
+            {wideExtra && <div data-testid="wide-extra" style={{ width: 700, height: 50 }} />}
           </NavigationMenu.Content>
         </NavigationMenu.Item>
         <NavigationMenu.Item value="narrow">
@@ -394,6 +397,65 @@ describe('<NavigationMenu.Popup />', () => {
       await act(async () => {
         exitAnimation.finish();
       });
+    });
+
+    it('does not restart a switch transition when the inactive kept-mounted content changes', async () => {
+      globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
+
+      const { setProps } = await render(
+        <TestSizedNavigationMenu value="wide" keepMountedContent />,
+      );
+
+      const popup = await screen.findByTestId('popup');
+      await waitForAutoPopupSize(popup);
+
+      // Keeps the switch transition running until the test finishes it.
+      const sizeAnimation = popup.animate([{ opacity: 1 }, { opacity: 1 }], { duration: 5000 });
+      const getPopupWidthWrites = spyOnPopupWidthWrites(popup);
+
+      await setProps({ value: 'narrow' });
+      await waitForAnimationFrames();
+      const switchWidthWrites = getPopupWidthWrites();
+      expect(switchWidthWrites).toEqual(['700px', '300px']);
+
+      await setProps({ value: 'narrow', wideExtra: true });
+      const wideExtra = screen.getByTestId('wide-extra');
+      expect(wideExtra).not.toBe(null);
+      await waitForAnimationFrames();
+
+      sizeAnimation.finish();
+      await waitForAutoPopupSize(popup);
+
+      const popupWidthWrites = getPopupWidthWrites();
+      expect(popupWidthWrites).toEqual(['700px', '300px', 'auto']);
+    });
+
+    it('resizes a running switch transition when the active content changes', async () => {
+      globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
+
+      const { setProps } = await render(
+        <TestSizedNavigationMenu value="wide" keepMountedContent />,
+      );
+
+      const popup = await screen.findByTestId('popup');
+      await waitForAutoPopupSize(popup);
+
+      // Keeps the switch transition running until the test finishes it.
+      const sizeAnimation = popup.animate([{ opacity: 1 }, { opacity: 1 }], { duration: 5000 });
+      const getPopupHeightWrites = spyOnPopupWidthWrites(popup, '--popup-height');
+
+      await setProps({ value: 'narrow' });
+      await waitForAnimationFrames();
+      const switchHeightWrites = getPopupHeightWrites();
+      expect(switchHeightWrites).toEqual(['400px', '200px']);
+
+      await setProps({ value: 'narrow', narrowExtra: true });
+
+      await waitFor(() => {
+        const popupHeightWrites = getPopupHeightWrites();
+        expect(popupHeightWrites).toContain('250px');
+      });
+      sizeAnimation.finish();
     });
 
     it('does not resize the popup when inactive kept-mounted content changes', async () => {
