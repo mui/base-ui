@@ -2,9 +2,7 @@ import { RuleTester } from 'eslint';
 import { describe, it } from 'vitest';
 import baseUiSourceRules from './sourceRules.mjs';
 
-RuleTester.describe = describe;
-RuleTester.it = it;
-RuleTester.itOnly = it.only;
+Object.assign(RuleTester, { describe, it, itOnly: it.only });
 
 const ruleTester = new RuleTester({
   languageOptions: { ecmaVersion: 'latest', sourceType: 'module' },
