@@ -874,6 +874,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     ) {
       if (this.store.expansion.toggleItemExpansion(itemId, REASONS.itemPress, event.nativeEvent)) {
         event.preventDefault();
+        this.revealHeldItem(itemId, event);
       } else if (
         !this.activateItem(itemId, event, ctrlPressed) &&
         !selectors.isItemDisabled(this.store.state, itemId) &&
@@ -917,6 +918,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
           REASONS.listNavigation,
           event.nativeEvent,
         );
+        this.revealHeldItem(itemId, event);
       } else {
         this.actOnCells(itemId, event, () => {
           if (
@@ -942,6 +944,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
           REASONS.listNavigation,
           event.nativeEvent,
         );
+        this.revealHeldItem(itemId, event);
       } else {
         const parent = selectors.itemParentId(this.store.state, itemId);
         if (parent != null) {
@@ -985,6 +988,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
       }
     } else if (key === '*') {
       this.store.expansion.expandAllSiblings(itemId, REASONS.listNavigation, event.nativeEvent);
+      this.revealHeldItem(itemId, event);
       event.preventDefault();
     } else if (
       ctrlPressed &&
@@ -1040,6 +1044,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
         REASONS.itemPress,
         event.nativeEvent,
       );
+      this.revealHeldItem(itemId, event);
       return true;
     }
     // Otherwise the key presses the row through its click, as on a button, so the
@@ -1057,6 +1062,17 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
       this.keyboardClick = false;
     }
     return true;
+  }
+
+  /**
+   * Reports the item again after a key acted on it while the list holds focus for its row,
+   * which isn't rendered, so a virtualized list scrolls it back into view. The row then takes
+   * focus, and the user hears its new state.
+   */
+  private revealHeldItem(itemId: TreeItemId, event: React.KeyboardEvent) {
+    if (this.store.items.getItemDOMElement(itemId) == null) {
+      this.focusItem(itemId, event.nativeEvent);
+    }
   }
 
   /**

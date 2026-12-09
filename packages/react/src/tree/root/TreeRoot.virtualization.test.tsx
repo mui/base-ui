@@ -712,8 +712,9 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts, controls }) =
       name: 'scrolled out of view',
       itemId: 'banana',
       start: 0,
+      // The window doesn't follow the item, so the list keeps holding focus.
       render: (props: React.ComponentProps<typeof WindowedTree>) =>
-        renderScrolledAway('banana', props),
+        renderScrolledAway('banana', { autoScroll: false, ...props }),
     },
   ])('keys pressed while the list holds focus for an item $name', ({ itemId, start, render }) => {
     it.each([
@@ -753,6 +754,50 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts, controls }) =
       expect(onExpandedItemsChange).toHaveBeenCalledTimes(1);
       expect(onExpandedItemsChange.mock.lastCall![0]).toEqual(expanded ? [] : [itemId]);
       expect(onSelectedItemsChange).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      { name: 'Space', key: ' ' },
+      { name: 'Enter', key: 'Enter' },
+    ])('report it again once $name selected it', async ({ key }) => {
+      const view = await render({});
+
+      fireEvent.keyDown(view.getRoot(), { key });
+
+      expect(view.onItemHighlighted).toHaveBeenCalledTimes(1);
+      expect(view.onItemHighlighted.mock.lastCall).toEqual([
+        itemId,
+        expect.objectContaining({
+          reason: 'keyboard',
+          index: ITEMS.findIndex((item) => item.id === itemId),
+        }),
+      ]);
+    });
+
+    it.each([
+      { name: 'Enter', key: 'Enter', expanded: false },
+      { name: 'Arrow Right', key: 'ArrowRight', expanded: false },
+      { name: 'Arrow Left', key: 'ArrowLeft', expanded: true },
+      { name: '*', key: '*', expanded: false },
+    ])('report it again once $name expanded or collapsed it', async ({ key, expanded }) => {
+      const onExpandedItemsChange = vi.fn();
+      const view = await render({
+        defaultItems: withChild(itemId),
+        defaultExpandedItems: expanded ? [itemId] : [],
+        onExpandedItemsChange,
+      });
+
+      fireEvent.keyDown(view.getRoot(), { key });
+
+      expect(onExpandedItemsChange).toHaveBeenCalledTimes(1);
+      expect(view.onItemHighlighted).toHaveBeenCalledTimes(1);
+      expect(view.onItemHighlighted.mock.lastCall).toEqual([
+        itemId,
+        expect.objectContaining({
+          reason: 'keyboard',
+          index: ITEMS.findIndex((item) => item.id === itemId),
+        }),
+      ]);
     });
 
     it('press it once while Space is held down', async () => {
@@ -798,6 +843,43 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts, controls }) =
         expect(screen.getByRole('rowheader', { name: label })).toHaveFocus();
       },
     );
+  });
+
+  describe('a key acting on an item whose row scrolled out of view', () => {
+    it.each([
+      { name: 'Space selects', key: ' ', state: { 'aria-selected': 'true' } },
+      { name: 'Enter expands', key: 'Enter', state: { 'aria-expanded': 'true' } },
+    ])(
+      'brings its row back into view when $name it, where the row takes focus',
+      async ({ key, state }) => {
+        const view = await renderScrolledAway('banana', { defaultItems: withChild('banana') });
+
+        fireEvent.keyDown(view.getRoot(), { key });
+
+        const row = view.getItemRoot('banana');
+        expect(row).toHaveFocus();
+        const [attribute, value] = Object.entries(state)[0];
+        expect(row).toHaveAttribute(attribute, value);
+      },
+    );
+
+    it('reports the index the item moved to when * expanded an item above it', async () => {
+      const onExpandedItemsChange = vi.fn();
+      const view = await renderScrolledAway('banana', {
+        defaultItems: withChild('apple'),
+        onExpandedItemsChange,
+      });
+
+      fireEvent.keyDown(view.getRoot(), { key: '*' });
+
+      expect(onExpandedItemsChange.mock.lastCall![0]).toEqual(['apple']);
+      expect(view.onItemHighlighted).toHaveBeenCalledTimes(1);
+      expect(view.onItemHighlighted.mock.lastCall).toEqual([
+        'banana',
+        expect.objectContaining({ reason: 'keyboard', index: 2 }),
+      ]);
+      expect(view.getItemRoot('banana')).toHaveFocus();
+    });
   });
 
   describe('pressing the list outside the rows', () => {

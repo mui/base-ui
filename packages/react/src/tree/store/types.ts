@@ -615,6 +615,9 @@ export interface TreeStoreParameters<
    * `actionsRef.focusItem()`, or when focus moves away from a removed item.
    * `eventDetails.index` is the index of the item among the items in view, as
    * `useVisibleItems()` returns them, or `-1` when no item is highlighted.
+   * In a virtualized tree, the item is reported again when a key, such as Space or Enter,
+   * acts on it after its row scrolled out of the rendered items, so the list scrolls it back
+   * into view.
    */
   onItemHighlighted?:
     | ((itemId: TreeItemId | undefined, eventDetails: TreeRootHighlightEventDetails) => void)
