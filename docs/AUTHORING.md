@@ -33,6 +33,7 @@ When no sibling covers it, follow this guide and say so in the pull request.
 ### Line breaks
 
 Pages follow the writing style and start each sentence on a new line.
+A list item keeps its sentences on one line, as the usage guideline shape shows.
 Pages written before these guides put each paragraph on one line: a page rework splits all of them, and other changes split only the paragraphs they edit.
 
 ### Parts, props, and values

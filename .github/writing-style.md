@@ -131,6 +131,7 @@ Use a hyphen to join words into one modifier ("a first-time user"), an en dash f
 
 In Markdown, start each sentence on a new line.
 The rendered paragraph is the same, and a review can comment on one sentence at a time.
+A list item can keep its sentences on one line.
 
 ## Oxford comma
 
