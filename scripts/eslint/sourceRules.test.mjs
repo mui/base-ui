@@ -1,13 +1,10 @@
 import { RuleTester } from 'eslint';
+import { describe, it } from 'vitest';
 import baseUiSourceRules from './sourceRules.mjs';
 
-if (typeof globalThis.describe !== 'function') {
-  globalThis.describe = (_title, fn) => fn();
-}
-
-if (typeof globalThis.it !== 'function') {
-  globalThis.it = (_title, fn) => fn();
-}
+RuleTester.describe = describe;
+RuleTester.it = it;
+RuleTester.itOnly = it.only;
 
 const ruleTester = new RuleTester({
   languageOptions: { ecmaVersion: 'latest', sourceType: 'module' },

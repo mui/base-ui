@@ -1,18 +1,15 @@
 /**
  * RuleTester coverage for the Base UI test lint rules.
- * Run with `pnpm test:lint-rules` (Vitest doesn't collect `scripts/`). It also runs before ESLint in
+ * Run with `pnpm test:lint-rules` (the root Vitest config doesn't collect `scripts/`). It also runs before ESLint in
  * `pnpm eslint` and `pnpm eslint:ci`, so CI's Linting job catches rule regressions.
  */
 import { RuleTester } from 'eslint';
+import { describe, it } from 'vitest';
 import baseUiTestRules from './testRules.mjs';
 
-// RuleTester registers its cases through `describe`/`it` when a test framework provides them.
-if (typeof globalThis.describe !== 'function') {
-  globalThis.describe = (_title, fn) => fn();
-}
-if (typeof globalThis.it !== 'function') {
-  globalThis.it = (_title, fn) => fn();
-}
+RuleTester.describe = describe;
+RuleTester.it = it;
+RuleTester.itOnly = it.only;
 
 const ruleTester = new RuleTester({
   languageOptions: { ecmaVersion: 'latest', sourceType: 'module' },
@@ -230,5 +227,3 @@ ruleTester.run('no-standalone-user-event-setup', rules['no-standalone-user-event
     },
   ],
 });
-
-process.stdout.write('base-ui-test rules: all RuleTester cases passed.\n');
