@@ -63,6 +63,34 @@ describe('<Listbox.Item /> on macOS', () => {
     expect(handleValueChange.mock.calls.map((call) => call[0])).toEqual(expected);
   });
 
+  it('toggles the item with Space after Option+Space pressed it during a typeahead search', async () => {
+    const handleValueChange = vi.fn();
+
+    await render(
+      <Listbox.Root multiple onValueChange={handleValueChange}>
+        <Listbox.List>
+          <Listbox.Item value="a">a</Listbox.Item>
+          <Listbox.Item value="b">b</Listbox.Item>
+        </Listbox.List>
+      </Listbox.Root>,
+    );
+
+    await act(async () => screen.getByRole('option', { name: 'a' }).focus());
+    fireEvent.keyDown(screen.getByRole('option', { name: 'a' }), { key: 'b' });
+    await flushMicrotasks();
+    const itemB = screen.getByRole('option', { name: 'b' });
+    expect(itemB).toHaveFocus();
+
+    fireEvent.keyDown(itemB, { key: ' ', code: 'Space', altKey: true });
+    fireEvent.keyUp(itemB, { key: ' ', code: 'Space', altKey: true });
+    expect(handleValueChange.mock.calls.map((call) => call[0])).toEqual([['b']]);
+
+    fireEvent.keyDown(itemB, { key: ' ', code: 'Space' });
+    fireEvent.keyUp(itemB, { key: ' ', code: 'Space' });
+
+    expect(handleValueChange.mock.calls.map((call) => call[0])).toEqual([['b'], []]);
+  });
+
   it('toggles the item once while Option+Space is held', async () => {
     const handleValueChange = vi.fn();
 

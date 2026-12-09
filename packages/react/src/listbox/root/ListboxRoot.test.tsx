@@ -3014,6 +3014,96 @@ describe('<Listbox.Root />', () => {
         expect(handleValueChange).not.toHaveBeenCalled();
       });
 
+      it('starts a new search after Enter pressed the match', async () => {
+        const handleValueChange = vi.fn();
+        await renderFruits({ onValueChange: handleValueChange });
+        await act(async () => screen.getByRole('option', { name: 'Apple' }).focus());
+
+        await type('b');
+        const banana = screen.getByRole('option', { name: 'Banana' });
+        expect(banana).toHaveFocus();
+
+        await type('Enter');
+        fireEvent.keyUp(banana, { key: 'Enter' });
+        expect(handleValueChange.mock.calls.map((call) => call[0])).toEqual(['banana']);
+
+        // Without the press, "ba" would keep Banana.
+        await type('a');
+        expect(screen.getByRole('option', { name: 'Apple' })).toHaveFocus();
+      });
+
+      it('starts a new search after Enter pressed a match that is not rendered', async () => {
+        const handleValueChange = vi.fn();
+        await renderFakeTimers(
+          <Listbox.Root items={['apple', 'banana', 'cherry']} onValueChange={handleValueChange}>
+            <Listbox.List>
+              <Listbox.Item value="apple">apple</Listbox.Item>
+            </Listbox.List>
+          </Listbox.Root>,
+        );
+        await act(async () => screen.getByRole('option', { name: 'apple' }).focus());
+
+        await type('b');
+        const list = screen.getByRole('listbox');
+        expect(list).toHaveFocus();
+
+        await type('Enter');
+        expect(handleValueChange.mock.calls.map((call) => call[0])).toEqual(['banana']);
+
+        // Without the press, "bc" would match nothing and Enter would press banana again.
+        await type('c');
+        await type('Enter');
+        expect(handleValueChange.mock.calls.map((call) => call[0])).toEqual(['banana', 'cherry']);
+      });
+
+      it.each([
+        {
+          name: 'Enter',
+          press: (item: HTMLElement) => {
+            fireEvent.keyDown(item, { key: 'Enter' });
+            fireEvent.keyUp(item, { key: 'Enter' });
+          },
+        },
+        {
+          name: 'Ctrl+Space',
+          press: (item: HTMLElement) => {
+            fireEvent.keyDown(item, { key: ' ', ctrlKey: true });
+            fireEvent.keyUp(item, { key: ' ', ctrlKey: true });
+          },
+        },
+        {
+          name: 'a click',
+          press: (item: HTMLElement) => {
+            fireEvent.click(item, { detail: 1 });
+          },
+        },
+      ])('toggles the match with Space after $name pressed it', async ({ press }) => {
+        const handleValueChange = vi.fn();
+        await renderFakeTimers(
+          <Listbox.Root multiple onValueChange={handleValueChange}>
+            <Listbox.List>
+              <Listbox.Item value="apple">Apple</Listbox.Item>
+              <Listbox.Item value="banana">Banana</Listbox.Item>
+              <Listbox.Item value="cherry">Cherry</Listbox.Item>
+            </Listbox.List>
+          </Listbox.Root>,
+        );
+        await act(async () => screen.getByRole('option', { name: 'Apple' }).focus());
+
+        await type('b');
+        const banana = screen.getByRole('option', { name: 'Banana' });
+        expect(banana).toHaveFocus();
+
+        press(banana);
+        await flushMicrotasks();
+        expect(handleValueChange.mock.calls.map((call) => call[0])).toEqual([['banana']]);
+
+        await type(' ');
+        fireEvent.keyUp(banana, { key: ' ' });
+
+        expect(handleValueChange.mock.calls.map((call) => call[0])).toEqual([['banana'], []]);
+      });
+
       it.each([
         { name: 'an arrow key', moveFocus: async () => type('ArrowDown') },
         {

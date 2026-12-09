@@ -159,6 +159,13 @@ export const ListboxList = React.forwardRef(function ListboxList(
         store.clearHover(event.nativeEvent);
       }
     },
+    onClick(event) {
+      // A click in the list ends the search, so the next key starts a new one and Space presses
+      // the focused item.
+      if (isEventFromCurrentTarget(event)) {
+        typeahead.endSession();
+      }
+    },
     onPointerDown(event) {
       if (isEventFromCurrentTarget(event)) {
         pointerPressedRef.current = true;
@@ -214,6 +221,7 @@ export const ListboxList = React.forwardRef(function ListboxList(
           event.preventDefault();
           // Holding the key presses the item once, not on every repeat.
           if (!prevented && !event.repeat) {
+            typeahead.endSession();
             store.pressHeldItem(modifiers, event.nativeEvent);
           }
           return;
@@ -221,8 +229,11 @@ export const ListboxList = React.forwardRef(function ListboxList(
       }
 
       // Typeahead runs after those handlers. A key that matches no item carries on to handlers
-      // outside the list.
-      if (event.key !== ' ' && !prevented) {
+      // outside the list. A key that pressed an item, or that an item's handler used for something
+      // else, ends the search.
+      if (prevented) {
+        typeahead.endSession();
+      } else if (event.key !== ' ') {
         if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
           typingRef.current = true;
         }
