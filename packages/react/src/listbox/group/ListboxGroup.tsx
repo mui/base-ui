@@ -14,16 +14,15 @@ export const ListboxGroup = React.forwardRef(function ListboxGroup(
   componentProps: ListboxGroup.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { className, render, style, items, ...elementProps } = componentProps;
+  const { className, render, style, ...elementProps } = componentProps;
 
   const [labelId, setLabelId] = React.useState<string | undefined>();
 
   const contextValue: ListboxGroupContext = React.useMemo(
     () => ({
       setLabelId,
-      items,
     }),
-    [setLabelId, items],
+    [setLabelId],
   );
 
   const element = useRenderElement('div', componentProps, {
@@ -43,13 +42,7 @@ export const ListboxGroup = React.forwardRef(function ListboxGroup(
 });
 
 export interface ListboxGroupState {}
-export interface ListboxGroupProps extends BaseUIComponentProps<'div', ListboxGroupState> {
-  /**
-   * The items of this group.
-   * When provided, a `Listbox.Collection` inside the group renders these items.
-   */
-  items?: readonly any[] | undefined;
-}
+export interface ListboxGroupProps extends BaseUIComponentProps<'div', ListboxGroupState> {}
 
 export namespace ListboxGroup {
   export type State = ListboxGroupState;

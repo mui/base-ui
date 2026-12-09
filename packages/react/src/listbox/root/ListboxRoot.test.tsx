@@ -4089,25 +4089,25 @@ describe('<Listbox.Root />', () => {
     });
 
     describe('with groups', () => {
-      const groups = Listbox.createItems(
-        [
-          { label: 'Fruits', items: ['Apple', 'Banana'] },
-          { label: 'Vegetables', items: ['Carrot', 'Daikon', 'Endive'] },
-        ],
+      const groupedItems = Listbox.createItems(
+        Listbox.createGroups(
+          [
+            { label: 'Fruits', items: ['Apple', 'Banana'] },
+            { label: 'Vegetables', items: ['Carrot', 'Daikon', 'Endive'] },
+          ],
+          { getChildren: (group) => group.items },
+        ),
         {
-          groups: { getChildren: (group) => group.items },
-          items: {
-            getValue: (item) => item,
-            getLabel: (item) => item,
-            isDisabled: (item) => item === 'Daikon',
-          },
+          getValue: (item) => item,
+          getLabel: (item) => item,
+          isDisabled: (item) => item === 'Daikon',
         },
       );
 
       // Renders only the first group.
       function GroupedList(props: Omit<Listbox.Root.Props<string, true>, 'items'>) {
         return (
-          <Listbox.Root {...props} items={groups} multiple>
+          <Listbox.Root {...props} items={groupedItems} multiple>
             <Listbox.List>
               <Listbox.Group>
                 <Listbox.GroupLabel>Fruits</Listbox.GroupLabel>

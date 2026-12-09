@@ -91,16 +91,16 @@ describe('Listbox.createItems', () => {
 
     it('visits the items of grouped data without their groups', () => {
       const items = Listbox.createItems(
-        [
-          { label: 'First', items: [fruits[0]] },
-          { label: 'Second', items: [fruits[1]] },
-        ],
+        Listbox.createGroups(
+          [
+            { label: 'First', items: [fruits[0]] },
+            { label: 'Second', items: [fruits[1]] },
+          ],
+          { getChildren: (group) => group.items },
+        ),
         {
-          groups: { getChildren: (group) => group.items },
-          items: {
-            getValue: (fruit) => fruit.id,
-            getLabel: (fruit) => fruit.name,
-          },
+          getValue: (fruit) => fruit.id,
+          getLabel: (fruit) => fruit.name,
         },
       );
 
@@ -109,7 +109,7 @@ describe('Listbox.createItems', () => {
   });
 
   describe('grouped data', () => {
-    it('reads an entry with an `items` field as an item without the `groups` option', () => {
+    it('reads an entry with an `items` field as an item without `createGroups`', () => {
       const data = [{ id: 'a', items: ['x'] }];
       const items = Listbox.createItems(data, {
         getValue: (item) => item.id,
@@ -121,31 +121,33 @@ describe('Listbox.createItems', () => {
 
     it('logs an error and skips a group whose children are not an array', () => {
       const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-      const items = Listbox.createItems([{ fruits: undefined }, { fruits: [fruits[1]] }], {
-        groups: { getChildren: (group) => group.fruits as typeof fruits },
-        items: {
+      const items = Listbox.createItems(
+        Listbox.createGroups([{ fruits: undefined }, { fruits: [fruits[1]] }], {
+          getChildren: (group) => group.fruits as typeof fruits,
+        }),
+        {
           getValue: (fruit) => fruit.id,
           getLabel: (fruit) => fruit.name,
         },
-      });
+      );
 
       expect(items.map((fruit) => fruit.id)).toEqual(['banana']);
       expect(errorSpy).toHaveBeenCalledTimes(1);
-      expect(errorSpy.mock.calls[0][0]).toContain('`groups.getChildren`');
+      expect(errorSpy.mock.calls[0][0]).toContain('`getChildren`');
     });
 
     it('returns an item of any group by its value', () => {
       const items = Listbox.createItems(
-        [
-          { label: 'First', items: [fruits[0]] },
-          { label: 'Second', items: [fruits[1]] },
-        ],
+        Listbox.createGroups(
+          [
+            { label: 'First', items: [fruits[0]] },
+            { label: 'Second', items: [fruits[1]] },
+          ],
+          { getChildren: (group) => group.items },
+        ),
         {
-          groups: { getChildren: (group) => group.items },
-          items: {
-            getValue: (fruit) => fruit.id,
-            getLabel: (fruit) => fruit.name,
-          },
+          getValue: (fruit) => fruit.id,
+          getLabel: (fruit) => fruit.name,
         },
       );
 

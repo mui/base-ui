@@ -24,24 +24,59 @@ export interface CreateListboxItemsOptions<Item, Key extends ListboxPrimitiveVal
   isDisabled?: ((item: Item) => boolean) | undefined;
 }
 
-export interface CreateListboxItemsGroupOptions<Group, Item> {
+export interface CreateListboxGroupsOptions<Group, Item> {
   /**
    * Returns the items of a group.
    */
   getChildren: (group: Group) => readonly Item[];
 }
 
-export interface CreateListboxGroupedItemsOptions<Group, Item, Key extends ListboxPrimitiveValue> {
-  /**
-   * Describes the groups. Every entry of the data is then a group.
-   *
-   * Write it before `items`, so that TypeScript infers the item from it.
-   */
-  groups: CreateListboxItemsGroupOptions<Group, Item>;
-  /**
-   * Describes the items that `groups.getChildren` returns.
-   */
-  items: CreateListboxItemsOptions<Item, Key>;
+/**
+ * Groups of items created by `Listbox.createGroups()`. Pass them to `Listbox.createItems()`.
+ */
+export declare class ListboxItemGroups<out Group, out Item> {
+  private constructor();
+  private readonly __listboxItemGroupsBrand: () => [Group, Item];
+}
+
+/** The internal shape of the groups, read by `Listbox.createItems()`. */
+interface ListboxGroups<Group, Item> {
+  groups: readonly Group[];
+  /** Every item, in order, without the groups. */
+  list: readonly Item[];
+}
+
+/**
+ * Describes grouped data for `Listbox.createItems()`, which takes the result in place of an
+ * array of items.
+ *
+ * Documentation: [Base UI Listbox](https://base-ui.com/react/components/listbox)
+ *
+ * @param data The groups, or `undefined` while they are loading.
+ * @param options The accessor for a group's items.
+ */
+export function createListboxGroups<Group, Item>(
+  /** @type readonly Group[] | undefined */
+  data: readonly Group[] | undefined,
+  /** @type CreateListboxGroupsOptions<Group, Item> */
+  options: CreateListboxGroupsOptions<Group, Item>,
+): ListboxItemGroups<Group, Item> {
+  const groups = data ?? [];
+  const list = groups.flatMap((group) => {
+    const children: unknown = options.getChildren(group);
+    if (Array.isArray(children)) {
+      return children as Item[];
+    }
+    if (process.env.NODE_ENV !== 'production') {
+      error(
+        'The `getChildren` option of `Listbox.createGroups()` returned a value that is not an ' +
+          "array, so the group has no items. Return each group's items as an array.",
+      );
+    }
+    return [];
+  });
+  const result: ListboxGroups<Group, Item> = { groups, list };
+  return result as unknown as ListboxItemGroups<Group, Item>;
 }
 
 /**
@@ -92,53 +127,29 @@ export interface ListboxItems<Item = any, Key extends ListboxPrimitiveValue = an
  * Creates a collection for the root's `items` prop from data of any shape. Items are identified
  * by the value `getValue` returns, and a virtualized list reaches items that aren't rendered.
  *
- * The data is an array of items, described by the options, or an array of groups, described by
- * the `groups` and `items` options.
+ * The data is an array of items, or groups of items described with `Listbox.createGroups()`.
  *
  * Create static collections at module scope, and wrap dynamic ones in `React.useMemo()` keyed by
  * their data.
  *
  * Documentation: [Base UI Listbox](https://base-ui.com/react/components/listbox)
  *
- * @param data The items or groups of items, or `undefined` while they are loading.
- * @param options Accessors for an item's value, label and disabled state, and a group's items.
+ * @param data The items or the groups of items, or `undefined` while they are loading.
+ * @param options Accessors for an item's value, label and disabled state.
  */
-export function createListboxItems<Group, Item, Key extends ListboxPrimitiveValue>(
-  /** @type readonly Item[] | readonly Group[] | undefined */
-  data: readonly Group[] | undefined,
-  /** @type CreateListboxItemsOptions<Item, Key> | CreateListboxGroupedItemsOptions<Group, Item, Key> */
-  options: CreateListboxGroupedItemsOptions<Group, Item, Key>,
-): ListboxItemCollection<Item, Key>;
 export function createListboxItems<Item, Key extends ListboxPrimitiveValue>(
-  data: readonly Item[] | undefined,
+  /** @type readonly Item[] | ListboxItemGroups<any, Item> | undefined */
+  data: readonly Item[] | ListboxItemGroups<any, Item> | undefined,
+  /** @type CreateListboxItemsOptions<Item, Key> */
   options: CreateListboxItemsOptions<Item, Key>,
-): ListboxItemCollection<Item, Key>;
-export function createListboxItems<Item, Key extends ListboxPrimitiveValue>(
-  data: readonly unknown[] | undefined,
-  options:
-    CreateListboxItemsOptions<Item, Key> | CreateListboxGroupedItemsOptions<unknown, Item, Key>,
 ): ListboxItemCollection<Item, Key> {
-  const groupOptions = 'groups' in options ? options.groups : undefined;
-  const { getValue, getLabel, isDisabled } = 'groups' in options ? options.items : options;
-  const groups = groupOptions ? (data ?? []) : undefined;
+  const { getValue, getLabel, isDisabled } = options;
   let source: readonly Item[] = [];
-  if (groups && groupOptions) {
-    source = groups.flatMap((group) => {
-      const children: unknown = groupOptions.getChildren(group);
-      if (Array.isArray(children)) {
-        return children as Item[];
-      }
-      if (process.env.NODE_ENV !== 'production') {
-        error(
-          'The `groups.getChildren` option of `Listbox.createItems()` returned a value that is ' +
-            'not an array, so the group has no items. With `groups`, every entry of the data is ' +
-            "a group: return each group's items as an array.",
-        );
-      }
-      return [];
-    });
-  } else if (data) {
-    source = data as readonly Item[];
+  let groups: readonly unknown[] | undefined;
+  if (Array.isArray(data)) {
+    source = data;
+  } else if (data != null) {
+    ({ groups, list: source } = data as unknown as ListboxGroups<unknown, Item>);
   }
 
   // Built on first lookup, which a list makes as soon as it renders an item, so only a collection

@@ -3,8 +3,6 @@ import * as React from 'react';
 
 export interface ListboxGroupContext {
   setLabelId: React.Dispatch<React.SetStateAction<string | undefined>>;
-  /** The group's items, which a `Listbox.Collection` inside the group renders. */
-  items: readonly any[] | undefined;
 }
 
 export const ListboxGroupContext = React.createContext<ListboxGroupContext | undefined>(undefined);

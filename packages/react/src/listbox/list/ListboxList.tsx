@@ -1,5 +1,6 @@
 'use client';
 import * as React from 'react';
+import { error } from '@base-ui/utils/error';
 import { platform } from '@base-ui/utils/platform';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
@@ -13,7 +14,6 @@ import { CompositeList } from '../../internals/composite/list/CompositeList';
 import { stopEvent } from '../../utils/popups/event';
 import { useTypeahead } from '../../utils/popups/interactions/useTypeahead';
 import { useListboxRootContext } from '../root/ListboxRootContext';
-import { ListboxCollection } from '../collection/ListboxCollection';
 import { isEventFromCurrentTarget } from '../../utils/popups/element';
 import {
   isMacToggleKey,
@@ -274,11 +274,27 @@ export const ListboxList = React.forwardRef(function ListboxList(
     syncActiveItem();
   }, [value, items, syncActiveItem]);
 
+  const hasFunctionChild = typeof children === 'function';
+  if (process.env.NODE_ENV !== 'production') {
+    // The build-time environment never changes during a component's lifetime.
+    // eslint-disable-next-line react-hooks/rules-of-hooks
+    React.useEffect(() => {
+      if (hasFunctionChild && items == null) {
+        error(
+          'A function child of <Listbox.List> renders the `items` of <Listbox.Root>, which has ' +
+            'none, so nothing is rendered. Pass `items` to <Listbox.Root>.',
+        );
+      }
+    }, [hasFunctionChild, items]);
+  }
+
   // A function child renders each of the root's `items`.
   const resolvedChildren = React.useMemo(
     () =>
-      typeof children === 'function' ? <ListboxCollection>{children}</ListboxCollection> : children,
-    [children],
+      typeof children === 'function'
+        ? (items?.groups ?? items?.list ?? []).map(children)
+        : children,
+    [children, items],
   );
 
   const element = useRenderElement('div', componentProps, {

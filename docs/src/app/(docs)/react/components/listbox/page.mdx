@@ -36,7 +36,6 @@ import { ListboxPreview as Listbox } from '@base-ui/react/listbox';
       <Listbox.GroupLabel />
       <Listbox.Item />
     </Listbox.Group>
-    <Listbox.Collection />
   </Listbox.List>
 </Listbox.Root>;
 ```
@@ -171,7 +170,9 @@ Selection uses the derived values, and `items.get()` returns the object for a va
 
 ### Grouped
 
-Organize related items with `<Listbox.Group>` and `<Listbox.GroupLabel>` to add section headings to the list. Pass an array of groups to [`Listbox.createItems()`](#custom-data) with two options: `groups`, whose `getChildren` returns each group's items, and `items`, which holds the item options. Write `groups` before `items` so that TypeScript infers the item type from it.
+Organize related items with `<Listbox.Group>` and `<Listbox.GroupLabel>` to add section headings to the list.
+
+To pass grouped data to `items`, describe the groups with `Listbox.createGroups()`, whose `getChildren` returns the items of a group, and pass the result to [`Listbox.createItems()`](#custom-data) in place of an array of items. A function child of `<Listbox.List>` then receives each group.
 
 import { DemoListboxGrouped } from './demos/grouped';
 
@@ -240,15 +241,17 @@ import { TypesListbox } from './types';
 
 <TypesListbox.GroupLabel />
 
-### Collection
-
-<TypesListbox.Collection />
-
 ## createItems
 
 Creates a collection for the `items` prop of `<Listbox.Root>` from data of any shape.
 
 <TypesListbox.createItems hideDescription />
+
+## createGroups
+
+Describes grouped data for `Listbox.createItems()`.
+
+<TypesListbox.createGroups hideDescription />
 
 export const metadata = {
   keywords: [

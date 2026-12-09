@@ -32,13 +32,13 @@ const groups: FolderGroup[] = [
   },
 ];
 
-const items = Listbox.createItems(groups, {
-  groups: { getChildren: (group) => group.items },
-  items: {
+const items = Listbox.createItems(
+  Listbox.createGroups(groups, { getChildren: (group) => group.items }),
+  {
     getValue: (folder) => folder.value,
     getLabel: (folder) => folder.label,
   },
-});
+);
 
 export default function ExampleListboxGrouped() {
   return (
@@ -49,18 +49,16 @@ export default function ExampleListboxGrouped() {
         </div>
         <Listbox.List className={styles.List}>
           {(group: FolderGroup) => (
-            <Listbox.Group key={group.label} items={group.items} className={styles.Group}>
+            <Listbox.Group key={group.label} className={styles.Group}>
               <Listbox.GroupLabel className={styles.GroupLabel}>{group.label}</Listbox.GroupLabel>
-              <Listbox.Collection>
-                {(item: Folder) => (
-                  <Listbox.Item key={item.value} value={item.value} className={styles.Item}>
-                    <Listbox.ItemIndicator className={styles.ItemIndicator}>
-                      <CheckIcon />
-                    </Listbox.ItemIndicator>
-                    <span className={styles.ItemText}>{item.label}</span>
-                  </Listbox.Item>
-                )}
-              </Listbox.Collection>
+              {group.items.map((item) => (
+                <Listbox.Item key={item.value} value={item.value} className={styles.Item}>
+                  <Listbox.ItemIndicator className={styles.ItemIndicator}>
+                    <CheckIcon />
+                  </Listbox.ItemIndicator>
+                  <span className={styles.ItemText}>{item.label}</span>
+                </Listbox.Item>
+              ))}
             </Listbox.Group>
           )}
         </Listbox.List>

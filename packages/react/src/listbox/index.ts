@@ -33,14 +33,10 @@ export type {
   ListboxGroupLabelState as ListboxPreviewGroupLabelState,
 } from './group-label/ListboxGroupLabel';
 export type {
-  ListboxCollectionProps as ListboxPreviewCollectionProps,
-  ListboxCollectionState as ListboxPreviewCollectionState,
-} from './collection/ListboxCollection';
-export type {
-  CreateListboxGroupedItemsOptions,
-  CreateListboxItemsGroupOptions,
+  CreateListboxGroupsOptions,
   CreateListboxItemsOptions,
   ListboxItemCollection,
+  ListboxItemGroups,
   ListboxPrimitiveValue,
 } from './items/createItems';
 
