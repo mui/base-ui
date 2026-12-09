@@ -1053,6 +1053,157 @@ describe('<Drawer.Viewport />', () => {
     }
   });
 
+  it.each([{ pointerType: 'mouse' as const }, { pointerType: 'pen' as const }])(
+    'does not start a $pointerType swipe when dragging from a portaled descendant onto the drawer',
+    async ({ pointerType }) => {
+      const portalContainer = document.createElement('div');
+      document.body.append(portalContainer);
+      const handleOpenChange = vi.fn();
+
+      function PortaledPopup() {
+        return ReactDOM.createPortal(
+          <div data-testid="portaled-popup">Portaled popup</div>,
+          portalContainer,
+        );
+      }
+
+      await render(
+        <Drawer.Root open onOpenChange={handleOpenChange} swipeDirection="down">
+          <Drawer.Portal>
+            <Drawer.Backdrop data-testid="backdrop" />
+            <Drawer.Viewport data-testid="viewport">
+              <Drawer.Popup data-testid="popup">
+                <Drawer.Content>Content</Drawer.Content>
+                <PortaledPopup />
+              </Drawer.Popup>
+            </Drawer.Viewport>
+          </Drawer.Portal>
+        </Drawer.Root>,
+      );
+
+      const portaledPopup = screen.getByTestId('portaled-popup');
+      const popup = screen.getByTestId('popup');
+      const backdrop = screen.getByTestId('backdrop');
+      setHeight(popup, 200);
+
+      const originalElementFromPoint = document.elementFromPoint;
+      let currentElementAtPoint: Element = portaledPopup;
+      document.elementFromPoint = () => currentElementAtPoint;
+
+      try {
+        firePointer.down(portaledPopup, {
+          button: 0,
+          buttons: 1,
+          pointerId: 1,
+          pointerType,
+          clientX: 0,
+          clientY: 0,
+          timeStamp: 1000,
+        });
+
+        currentElementAtPoint = popup;
+
+        firePointer.move(popup, {
+          buttons: 1,
+          pointerId: 1,
+          pointerType,
+          clientX: 0,
+          clientY: 20,
+          timeStamp: 1020,
+        });
+        firePointer.move(popup, {
+          buttons: 1,
+          pointerId: 1,
+          pointerType,
+          clientX: 0,
+          clientY: 140,
+          timeStamp: 1040,
+        });
+
+        expect(backdrop).not.toHaveAttribute('data-swiping');
+
+        firePointer.up(popup, {
+          button: 0,
+          buttons: 0,
+          pointerId: 1,
+          pointerType,
+          clientX: 0,
+          clientY: 140,
+          timeStamp: 1060,
+        });
+
+        expect(handleOpenChange).not.toHaveBeenCalled();
+      } finally {
+        document.elementFromPoint = originalElementFromPoint;
+        portalContainer.remove();
+      }
+    },
+  );
+
+  it('does not ignore a touch swipe on the drawer after a pen pointerdown in a portaled descendant', async () => {
+    const portalContainer = document.createElement('div');
+    document.body.append(portalContainer);
+
+    function PortaledPopup() {
+      return ReactDOM.createPortal(
+        <div data-testid="portaled-popup">Portaled popup</div>,
+        portalContainer,
+      );
+    }
+
+    await render(
+      <Drawer.Root open swipeDirection="down">
+        <Drawer.Portal>
+          <Drawer.Backdrop data-testid="backdrop" />
+          <Drawer.Viewport data-testid="viewport">
+            <Drawer.Popup data-testid="popup">
+              <Drawer.Content>Content</Drawer.Content>
+              <PortaledPopup />
+            </Drawer.Popup>
+          </Drawer.Viewport>
+        </Drawer.Portal>
+      </Drawer.Root>,
+    );
+
+    const portaledPopup = screen.getByTestId('portaled-popup');
+    const popup = screen.getByTestId('popup');
+    const backdrop = screen.getByTestId('backdrop');
+
+    const originalElementFromPoint = document.elementFromPoint;
+    let currentElementAtPoint: Element = portaledPopup;
+    document.elementFromPoint = () => currentElementAtPoint;
+
+    try {
+      expect(backdrop).not.toHaveAttribute('data-swiping');
+
+      firePointer.down(portaledPopup, {
+        button: 0,
+        buttons: 1,
+        pointerId: 1,
+        pointerType: 'pen',
+        clientX: 0,
+        clientY: 0,
+        timeStamp: 1000,
+      });
+
+      currentElementAtPoint = popup;
+
+      fireEvent.touchStart(popup, {
+        touches: [
+          createTouch(popup, {
+            clientX: 0,
+            clientY: 0,
+          }),
+        ],
+      });
+
+      expect(backdrop).toHaveAttribute('data-swiping', '');
+    } finally {
+      document.elementFromPoint = originalElementFromPoint;
+      portalContainer.remove();
+    }
+  });
+
   it.skipIf(isJSDOM)(
     'allows touch gestures on a portaled combobox popup without starting drawer swipe',
     async () => {

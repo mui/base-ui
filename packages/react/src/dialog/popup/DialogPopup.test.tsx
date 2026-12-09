@@ -6,10 +6,18 @@ import { Menu } from '@base-ui/react/menu';
 import { Popover } from '@base-ui/react/popover';
 import { Select } from '@base-ui/react/select';
 import { act, fireEvent, flushMicrotasks, waitFor, screen } from '@mui/internal-test-utils';
-import { describeConformance, createRenderer, isJSDOM, popupFocusPropsTests } from '#test-utils';
+import {
+  dialogPopupKeyTests,
+  describeConformance,
+  createRenderer,
+  isJSDOM,
+  popupFocusPropsTests,
+} from '#test-utils';
 
 describe('<Dialog.Popup />', () => {
   const { render } = createRenderer();
+
+  dialogPopupKeyTests(Dialog, render);
 
   describeConformance(<Dialog.Popup />, () => ({
     refInstanceof: window.HTMLDivElement,

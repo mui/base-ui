@@ -30,62 +30,8 @@ export function useRenderElement<
   componentProps: UseRenderElementComponentProps<State>,
   params: UseRenderElementParameters<State, RenderedElementType, TagName, Enabled> = {},
 ): Enabled extends false ? null : React.ReactElement {
-  let renderProp = componentProps.render;
-  if (params.enabled !== false) {
-    // A pending lazy element suspends when unwrapped, so leave it wrapped while disabled.
-    renderProp = unwrapLazyRenderProp(renderProp);
-  }
-
-  const outProps = useRenderElementProps(componentProps, params, renderProp);
-
-  if (params.enabled === false) {
-    return null as Enabled extends false ? null : React.ReactElement;
-  }
-
+  const { ref, props } = params;
   const state = params.state ?? (EMPTY_OBJECT as State);
-  return evaluateRenderProp(element, renderProp, outProps, state) as Enabled extends false
-    ? null
-    : React.ReactElement;
-}
-
-/**
- * Computes render element final props.
- */
-function useRenderElementProps<
-  State extends Record<string, any>,
-  RenderedElementType extends Element,
-  TagName extends IntrinsicTagName | undefined,
-  Enabled extends boolean | undefined,
->(
-  componentProps: UseRenderElementComponentProps<State>,
-  params: UseRenderElementParameters<State, RenderedElementType, TagName, Enabled>,
-  renderProp: UseRenderElementComponentProps<State>['render'],
-): React.HTMLAttributes<any> & React.RefAttributes<any> {
-  const { className: classNameProp, style: styleProp } = componentProps;
-
-  const {
-    state = EMPTY_OBJECT as State,
-    ref,
-    props,
-    stateAttributesMapping,
-    enabled = true,
-  } = params;
-
-  const className = enabled ? resolveClassName(classNameProp, state) : undefined;
-  const style = enabled ? resolveStyle(styleProp, state) : undefined;
-
-  const stateProps = enabled
-    ? getStateAttributesProps(state, stateAttributesMapping)
-    : EMPTY_OBJECT;
-
-  const resolvedProps = enabled && props ? resolveRenderFunctionProps<TagName>(props) : undefined;
-
-  // Ensure outProps is always a new mutable object when enabled, never EMPTY_OBJECT.
-  // This prevents potential TypeError when setting ref, className, or style properties,
-  // since EMPTY_OBJECT is frozen and mutations would fail in strict mode.
-  const outProps: React.HTMLAttributes<any> & React.RefAttributes<any> = enabled
-    ? (mergeObjects(stateProps, resolvedProps) ?? {})
-    : EMPTY_OBJECT;
 
   // SAFETY: The `useMergedRefs` functions use a single hook to store the same value,
   // switching between them at runtime is safe. If this assertion fails, React will
@@ -93,19 +39,31 @@ function useRenderElementProps<
   // This also skips the `useMergedRefs` call on the server, which is fine because
   // refs are not used on the server side.
   /* eslint-disable react-hooks/rules-of-hooks */
-  if (typeof document !== 'undefined') {
-    if (!enabled) {
+  const canUseRefs = typeof document !== 'undefined';
+
+  if (params.enabled === false) {
+    if (canUseRefs) {
       // Called only to keep the hook order stable when disabled; the merged ref is unused.
       void useMergedRefs(null, null);
-    } else if (Array.isArray(ref)) {
-      outProps.ref = useMergedRefsN([outProps.ref, getReactElementRef(renderProp), ...ref]);
-    } else {
-      outProps.ref = useMergedRefs(outProps.ref, getReactElementRef(renderProp), ref);
     }
+    return null as Enabled extends false ? null : React.ReactElement;
   }
 
-  if (!enabled) {
-    return EMPTY_OBJECT;
+  // A pending lazy element suspends when unwrapped, so it is left wrapped while disabled.
+  const renderProp = unwrapLazyRenderProp(componentProps.render);
+  const className = resolveClassName(componentProps.className, state);
+  const style = resolveStyle(componentProps.style, state);
+
+  // `getStateAttributesProps` returns a new object, so `outProps` is always mutable.
+  const stateProps = getStateAttributesProps(state, params.stateAttributesMapping);
+  const outProps: React.HTMLAttributes<any> & React.RefAttributes<any> = props
+    ? { ...stateProps, ...resolveRenderFunctionProps<TagName>(props) }
+    : stateProps;
+
+  if (canUseRefs) {
+    outProps.ref = Array.isArray(ref)
+      ? useMergedRefsN([outProps.ref, getReactElementRef(renderProp), ...ref])
+      : useMergedRefs(outProps.ref, getReactElementRef(renderProp), ref);
   }
 
   if (className !== undefined) {
@@ -116,7 +74,9 @@ function useRenderElementProps<
     outProps.style = mergeObjects(outProps.style, style);
   }
 
-  return outProps;
+  return evaluateRenderProp(element, renderProp, outProps, state) as Enabled extends false
+    ? null
+    : React.ReactElement;
 }
 
 function resolveRenderFunctionProps<TagName extends IntrinsicTagName | undefined>(
@@ -140,17 +100,21 @@ const LOWERCASE_CHARACTER_PATTERN = /[a-z]/;
 // Workaround for https://github.com/react/react/issues/32392
 // The Flight client hands over a lazy wrapper in place of a render element created in a
 // Server Component. The wrapper exposes no `.props` or `.ref`, so it must be unwrapped
-// before those are read. This works because the toArray() logic unwraps the lazy
-// element type in
-// https://github.com/react/react/blob/a0566250b210499b4c5677f5ac2eedbd71d51a1b/packages/react/src/ReactChildren.js#L186
+// before those are read. Children.forEach() unwraps it and passes the element on as-is,
+// whereas toArray() also rekeys it (`null` becomes `.0`). Whether Flight defers an element
+// depends on the payload, so the same element can arrive wrapped on one render and plain
+// on the next, and a changed key remounts its subtree.
 export function unwrapLazyRenderProp<Render>(render: Render): Render {
   // `$$typeof` is a React internal, absent from the public element types.
   if ((render as { $$typeof?: symbol | undefined } | undefined)?.$$typeof !== REACT_LAZY_TYPE) {
     return render;
   }
+  let unwrapped: unknown;
+  React.Children.forEach(render as React.ReactNode, (child) => {
+    unwrapped ??= child;
+  });
   // Keep the wrapper unless it unwraps to an element, so an invalid render prop is still
   // reported as one instead of silently falling back to the default element.
-  const unwrapped = React.Children.toArray(render as React.ReactNode)[0];
   return React.isValidElement(unwrapped) ? (unwrapped as Render) : render;
 }
 

@@ -213,9 +213,8 @@ export function usePressAndHold(params: UsePressAndHoldParameters): UsePressAndH
             startAutoChange(event.nativeEvent);
             ignoreClickRef.current = true; // synthesized click after hold should be ignored
           } else {
-            // No auto-change (simple tap or scroll gesture), allow the click handler
-            // to perform a single action.
-            ignoreClickRef.current = false;
+            // No auto-change (simple tap or scroll gesture): `ignoreClickRef` is still `false`
+            // from this pointerdown, so the click handler performs a single action.
             stopAutoChange();
           }
         });

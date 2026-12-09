@@ -660,4 +660,300 @@ describe.each([
       );
     },
   );
+
+  describe('tab order of non-modal portal content', () => {
+    function Test() {
+      const { context, refs } = useFloating({ open: true });
+
+      return (
+        <React.Fragment>
+          <button data-testid="outside" />
+          <FloatingPortal>
+            <button data-testid="inside" />
+            <FloatingFocusManager store={context.rootStore} modal={false} closeOnFocusOut={false}>
+              <div ref={refs.setFloating} />
+            </FloatingFocusManager>
+          </FloatingPortal>
+        </React.Fragment>
+      );
+    }
+
+    test('restores the tab order when focus returns without a related target', async () => {
+      render(<Test />);
+      await flushMicrotasks();
+
+      const inside = screen.getByTestId('inside');
+      fireEvent.focusOut(inside, { relatedTarget: screen.getByTestId('outside') });
+      expect(inside).toHaveAttribute('tabindex', '-1');
+
+      // As when a popup in a sibling portal returns focus after its focused element was removed.
+      fireEvent.focusIn(inside, { relatedTarget: null });
+
+      expect(inside).not.toHaveAttribute('tabindex');
+      expect(inside).not.toHaveAttribute('data-tabindex');
+    });
+
+    test('keeps the tab order when focus leaves without a related target', async () => {
+      render(<Test />);
+      await flushMicrotasks();
+
+      const inside = screen.getByTestId('inside');
+      fireEvent.focusOut(inside, { relatedTarget: null });
+
+      expect(inside).not.toHaveAttribute('tabindex');
+    });
+  });
+});
+
+describe.each([
+  { name: 'FloatingPortal', Portal: FloatingPortal },
+  { name: 'FloatingPortalLite', Portal: FloatingPortalLite },
+])('$name event propagation', ({ Portal }) => {
+  const { render: renderPortal } = createRenderer();
+
+  test('dispatches a bubbling event from the portal to React ancestors once', async () => {
+    const handleClick = vi.fn();
+    const { user } = await renderPortal(
+      <div onClick={handleClick}>
+        <Portal>
+          <button data-testid="inside" />
+        </Portal>
+      </div>,
+    );
+
+    await user.click(screen.getByTestId('inside'));
+
+    expect(handleClick).toHaveBeenCalledTimes(1);
+  });
+
+  test('dispatches a bubbling event from the portal to the portal element once', async () => {
+    const handleClick = vi.fn();
+    const { user } = await renderPortal(
+      <Portal onClick={handleClick}>
+        <button data-testid="inside" />
+      </Portal>,
+    );
+
+    await user.click(screen.getByTestId('inside'));
+
+    expect(handleClick).toHaveBeenCalledTimes(1);
+  });
+
+  test('dispatches a bubbling event from a nested portal to each ancestor once', async () => {
+    const handleClick = vi.fn();
+    const handlePortalClick = vi.fn();
+    const { user } = await renderPortal(
+      <div onClick={handleClick}>
+        <Portal onClick={handlePortalClick}>
+          <Portal>
+            <button data-testid="inside" />
+          </Portal>
+        </Portal>
+      </div>,
+    );
+
+    await user.click(screen.getByTestId('inside'));
+
+    expect(handleClick).toHaveBeenCalledTimes(1);
+    expect(handlePortalClick).toHaveBeenCalledTimes(1);
+  });
+});
+
+type WrapperProps = React.ComponentProps<'div'>;
+
+// Spreads everything, as most custom elements do.
+const PassThrough = React.forwardRef(function PassThrough(
+  props: WrapperProps,
+  ref: React.ForwardedRef<HTMLDivElement>,
+) {
+  return <div {...props} ref={ref} />;
+});
+
+const OnlyChild = React.forwardRef(function OnlyChild(
+  props: WrapperProps,
+  ref: React.ForwardedRef<HTMLDivElement>,
+) {
+  const { children, ...other } = props;
+  return (
+    <div {...other} ref={ref}>
+      {React.Children.only(children)}
+    </div>
+  );
+});
+
+const Slot = React.forwardRef(function Slot(
+  props: WrapperProps,
+  ref: React.ForwardedRef<HTMLDivElement>,
+) {
+  const { children, ...other } = props;
+  return React.cloneElement(
+    React.Children.only(children) as React.ReactElement<React.RefAttributes<HTMLDivElement>>,
+    { ...other, ref },
+  );
+});
+
+const FixedMarkup = React.forwardRef(function FixedMarkup(
+  props: WrapperProps,
+  ref: React.ForwardedRef<HTMLDivElement>,
+) {
+  const { children, ...other } = props;
+  return (
+    <div {...other} ref={ref}>
+      <span data-testid="own-child" />
+    </div>
+  );
+});
+
+const ownChild = <span data-testid="own-child" />;
+
+const renderProps: {
+  name: string;
+  render: NonNullable<FloatingPortal.Props<any>['render']>;
+  hasOwnChild: boolean;
+  /**
+   * Whether the content can be nested in the portal element, which a single dispatch to the
+   * React ancestors needs: only a host element that receives the portal props qualifies.
+   */
+  nested: boolean;
+}[] = [
+  { name: 'an element', render: <div />, hasOwnChild: false, nested: true },
+  {
+    name: 'an element with its own children',
+    render: <div>{ownChild}</div>,
+    hasOwnChild: true,
+    nested: true,
+  },
+  {
+    name: 'a function that adds its own children',
+    render: (props) => <div {...props}>{ownChild}</div>,
+    hasOwnChild: true,
+    nested: true,
+  },
+  {
+    name: 'a function that wraps the portal element',
+    render: (props) => (
+      <section>
+        <div {...props} />
+      </section>
+    ),
+    hasOwnChild: false,
+    nested: false,
+  },
+  {
+    name: 'a function that returns a portal',
+    render: (props) => ReactDOM.createPortal(<div {...props} />, document.body),
+    hasOwnChild: false,
+    nested: false,
+  },
+  {
+    name: 'a component that spreads its props',
+    render: <PassThrough />,
+    hasOwnChild: false,
+    nested: false,
+  },
+  {
+    name: 'a component that requires a single child',
+    render: <OnlyChild>{ownChild}</OnlyChild>,
+    hasOwnChild: true,
+    nested: false,
+  },
+  {
+    name: 'a component that clones its only child',
+    render: (
+      <Slot>
+        <div />
+      </Slot>
+    ),
+    hasOwnChild: false,
+    nested: false,
+  },
+  {
+    name: 'a component that does not render its children',
+    render: <FixedMarkup />,
+    hasOwnChild: true,
+    nested: false,
+  },
+];
+
+describe.each([
+  { name: 'FloatingPortal', Portal: FloatingPortal },
+  { name: 'FloatingPortalLite', Portal: FloatingPortalLite },
+])('$name prop: render', ({ Portal }) => {
+  const { render: renderPortal } = createRenderer();
+
+  describe.each(renderProps)('$name', ({ render: renderProp, hasOwnChild, nested }) => {
+    test('renders the content after the own children of the portal element', async () => {
+      await renderPortal(
+        <Portal data-testid="portal" render={renderProp}>
+          <div data-testid="content" />
+        </Portal>,
+      );
+
+      const portal = screen.getByTestId('portal');
+      expect(portal).toHaveAttribute('data-base-ui-portal');
+      expect(Array.from(portal.children)).toEqual([
+        ...(hasOwnChild ? [screen.getByTestId('own-child')] : []),
+        screen.getByTestId('content'),
+      ]);
+    });
+
+    test.skipIf(!nested)(
+      'dispatches a bubbling event from the content to React ancestors once',
+      async () => {
+        const handleClick = vi.fn();
+        const { user } = await renderPortal(
+          <div onClick={handleClick}>
+            <Portal render={renderProp}>
+              <button data-testid="content" />
+            </Portal>
+          </div>,
+        );
+
+        await user.click(screen.getByTestId('content'));
+
+        expect(handleClick).toHaveBeenCalledTimes(1);
+      },
+    );
+
+    test('dispatches a bubbling event from the content to the portal element once', async () => {
+      const handleClick = vi.fn();
+      const { user } = await renderPortal(
+        <Portal render={renderProp} onClick={handleClick}>
+          <button data-testid="content" />
+        </Portal>,
+      );
+
+      await user.click(screen.getByTestId('content'));
+
+      expect(handleClick).toHaveBeenCalledTimes(1);
+    });
+
+    test('mounts the content once when the portal element is replaced', async () => {
+      const mounts: boolean[] = [];
+
+      function Child() {
+        const node = React.useRef<HTMLDivElement>(null);
+        useIsoLayoutEffect(() => {
+          mounts.push(node.current?.isConnected ?? false);
+        }, []);
+        return <div ref={node} data-testid="content" />;
+      }
+
+      const { setProps } = await renderPortal(
+        <Portal data-testid="portal" render={<article />}>
+          <Child />
+        </Portal>,
+        { strict: false },
+      );
+
+      const article = screen.getByTestId('portal');
+      expect(mounts).toEqual([true]);
+
+      await setProps({ render: renderProp });
+
+      expect(article).not.toBeInTheDocument();
+      expect(screen.getByTestId('content').parentElement).toBe(screen.getByTestId('portal'));
+      expect(mounts).toEqual([true, true]);
+    });
+  });
 });

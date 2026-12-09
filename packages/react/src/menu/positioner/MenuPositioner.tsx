@@ -49,29 +49,20 @@ export const MenuPositioner = React.forwardRef(function MenuPositioner(
   const floatingNodeId = store.useState('popupNodeId');
   const floatingParentNodeId = store.useState('popupParentNodeId');
 
-  const { side } = componentProps;
-  let anchor = componentProps.anchor;
-  let sideOffset = componentProps.sideOffset;
-  let alignOffset = componentProps.alignOffset;
-  let align = componentProps.align;
-  if (parent.type === 'context-menu') {
-    anchor = anchor ?? parent.context?.anchor;
-    align = align ?? 'start';
-    if (!side && align !== 'center') {
-      alignOffset = componentProps.alignOffset ?? 2;
-      sideOffset = componentProps.sideOffset ?? -5;
-    }
+  let { anchor, side, sideOffset, align, alignOffset } = componentProps;
+  if (parent.type !== undefined) {
+    align ??= 'start';
   }
-
-  let computedSide = side;
-  let computedAlign = align;
-  if (parent.type === 'menu') {
-    computedSide = computedSide ?? 'inline-end';
-    computedAlign = computedAlign ?? 'start';
+  if (parent.type === 'context-menu') {
+    anchor ??= parent.context?.anchor;
+    if (!side && align !== 'center') {
+      alignOffset ??= 2;
+      sideOffset ??= -5;
+    }
+  } else if (parent.type === 'menu') {
+    side ??= 'inline-end';
   } else if (parent.type === 'menubar') {
-    computedSide =
-      computedSide ?? (parent.context.orientation === 'vertical' ? 'inline-end' : 'bottom');
-    computedAlign = computedAlign ?? 'start';
+    side ??= parent.context.orientation === 'vertical' ? 'inline-end' : 'bottom';
   }
 
   const defaultCollisionAvoidance =
@@ -93,9 +84,9 @@ export const MenuPositioner = React.forwardRef(function MenuPositioner(
       anchor,
       collisionAvoidance,
       positionMethod: contextMenuContext ? 'fixed' : componentProps.positionMethod,
-      side: computedSide,
+      side,
       sideOffset,
-      align: computedAlign,
+      align,
       alignOffset,
       arrowPadding: contextMenu ? 0 : componentProps.arrowPadding,
       shift: contextMenu
@@ -207,21 +198,17 @@ export const MenuPositioner = React.forwardRef(function MenuPositioner(
     menuEvents.emit('nodeOpenChange', eventDetails);
   }, [menuEvents, open, store, floatingNodeId, floatingParentNodeId]);
 
-  const menubarModal = parent.type === 'menubar' && parent.context.modal;
-  const popupModal = modal && lastOpenChangeReason !== REASONS.triggerHover;
+  // The `modal` state is only true for a root or context menu, so the two cases don't overlap.
+  const isModal =
+    (parent.type === 'menubar' && parent.context.modal) ||
+    (modal && lastOpenChangeReason !== REASONS.triggerHover);
 
   useAnchoredPopupScrollLock(
-    open && (menubarModal || popupModal),
+    open && isModal,
     openMethod === 'touch',
     positionerElement,
     triggerElement,
   );
-
-  const shouldRenderBackdrop =
-    mounted &&
-    parent.type !== 'menu' &&
-    ((parent.type !== 'menubar' && modal && lastOpenChangeReason !== REASONS.triggerHover) ||
-      (parent.type === 'menubar' && parent.context.modal));
 
   // cuts a hole in the backdrop to allow pointer interaction with the menubar or dropdown menu trigger element
   let backdropCutout: HTMLElement | null = null;
@@ -233,13 +220,9 @@ export const MenuPositioner = React.forwardRef(function MenuPositioner(
 
   return (
     <MenuPositionerContext.Provider value={positioner}>
-      {shouldRenderBackdrop && (
+      {mounted && isModal && (
         <InternalBackdrop
-          ref={
-            parent.type === 'context-menu' || parent.type === 'nested-context-menu'
-              ? parent.context.internalBackdropRef
-              : null
-          }
+          ref={parent.type === 'context-menu' ? parent.context.internalBackdropRef : null}
           inert={inertValue(!open)}
           cutout={backdropCutout}
         />

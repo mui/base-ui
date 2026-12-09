@@ -77,6 +77,38 @@ describe('<Combobox.InputGroup />', () => {
     expect(screen.queryByRole('listbox')).not.toBe(null);
   });
 
+  it('focuses the input and opens when pressing a non-interactive child inside a tabbable ancestor', async () => {
+    const { user } = await render(
+      <div tabIndex={0}>
+        <Combobox.Root items={['a', 'b']}>
+          <Combobox.InputGroup>
+            <span data-testid="icon">icon</span>
+            <Combobox.Input data-testid="input" />
+          </Combobox.InputGroup>
+
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  <Combobox.Item value="a">a</Combobox.Item>
+                  <Combobox.Item value="b">b</Combobox.Item>
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+      </div>,
+    );
+
+    const input = screen.getByTestId('input');
+    expect(input).not.toHaveFocus();
+
+    await user.pointer({ keys: '[MouseLeft>]', target: screen.getByTestId('icon') });
+
+    expect(input).toHaveFocus();
+    expect(screen.queryByRole('listbox')).not.toBe(null);
+  });
+
   it('does not focus the input when pressing content in a nested React portal', async () => {
     const { user } = await render(
       <Combobox.Root items={['a']}>

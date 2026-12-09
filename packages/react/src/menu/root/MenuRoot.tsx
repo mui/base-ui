@@ -10,7 +10,7 @@ import { PopupTreeContext } from '../../utils/popups/tree/PopupTree';
 import { useDismiss } from '../../utils/popups/interactions/useDismiss';
 import { useListNavigation } from '../../utils/popups/interactions/useListNavigation';
 import { useTypeahead } from '../../utils/popups/interactions/useTypeahead';
-import { MenuRootContext, useMenuRootContext } from './MenuRootContext';
+import { MenuDisabledContext, MenuRootContext, useMenuRootContext } from './MenuRootContext';
 import type { MenubarContext } from '../../menubar/MenubarContext';
 import { useMenubarContext } from '../../menubar/MenubarContext';
 import { TYPEAHEAD_RESET_MS } from '../../internals/constants';
@@ -305,10 +305,7 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
     };
   }, [store, getCommittedOpenState]);
 
-  let ctx: ContextMenuRootContext | undefined;
-  if (parent.type === 'context-menu') {
-    ctx = parent.context;
-  }
+  const ctx = parent.type === 'context-menu' ? parent.context : undefined;
 
   React.useImperativeHandle<HTMLElement | null, HTMLElement | null>(
     ctx?.positionerRef,
@@ -335,12 +332,14 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
 
   const direction = useDirection();
 
+  const hasParentList = parent.type === 'menubar' || (!virtualFocus && parent.type === 'menu');
+
   const listNavigation = useListNavigation(store, {
     enabled: !disabled,
     listRef: store.context.itemDomElements,
     activeIndex,
     virtual: virtualFocus,
-    nested: parent.type === 'menubar' || (!virtualFocus && parent.type !== undefined),
+    nested: hasParentList,
     parentOrientation: parent.type === 'menubar' ? parent.context.orientation : undefined,
     loopFocus,
     // Filtered menus keep DOM focus on the input, while keyboard and virtual opens initially
@@ -514,9 +513,8 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
             }
           },
           onKeyDown(event: React.KeyboardEvent) {
-            // The Menubar's CompositeRoot captures keyboard events via
-            // event delegation. This works well when Menu.Root is nested inside Menubar,
-            // but with detached triggers we need to manually forward the event to the CompositeRoot.
+            // The Menubar's CompositeRoot ignores keys from its portaled menus, so forward them
+            // explicitly to move between the Menubar's menus.
             const relay = store.select('keyboardEventRelay');
             if (relay && !event.isPropagationStopped()) {
               relay(event);
@@ -567,7 +565,9 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
 
   let content = (
     <MenuRootContext.Provider value={context as MenuRootContext}>
-      {renderPopupRootChildren({ store, handle, children, payload })}
+      <MenuDisabledContext.Provider value={disabledProp}>
+        {renderPopupRootChildren({ store, handle, children, payload })}
+      </MenuDisabledContext.Provider>
     </MenuRootContext.Provider>
   );
 
@@ -790,6 +790,7 @@ export type MenuParent =
       type: 'context-menu';
       context: ContextMenuRootContext;
     }
+  // No longer produced. Kept because `MenuParent` is part of the exported types.
   | {
       type: 'nested-context-menu';
       context: ContextMenuRootContext;

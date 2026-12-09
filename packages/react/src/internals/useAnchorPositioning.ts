@@ -150,20 +150,20 @@ export function useAnchorPositioning(
     disableAnchorTracking = false,
     inline: inlineMiddleware,
     // Private parameters
-    keepMounted = false,
+    keepMounted,
     interactionStore,
     mounted,
     collisionAvoidance,
     shift,
     adaptiveOrigin,
     onAnchorTracking,
-    lazyFlip = false,
+    lazyFlip,
   } = params;
 
   const collisionAvoidanceSide = collisionAvoidance.side || 'flip';
   const collisionAvoidanceAlign = collisionAvoidance.align || 'flip';
   const collisionAvoidanceFallbackAxisSide = collisionAvoidance.fallbackAxisSide || 'end';
-  const shiftCrossAxis = shift?.crossAxis ?? false;
+  const shiftCrossAxis = shift?.crossAxis;
   const shiftRootBoundary = shift?.rootBoundary;
 
   const anchorFn = typeof anchor === 'function' ? anchor : undefined;
@@ -574,9 +574,7 @@ export function useAnchorPositioning(
 
     const anchorValue = anchorValueRef.current;
     const resolvedAnchor = typeof anchorValue === 'function' ? anchorValue() : anchorValue;
-    const unwrappedElement =
-      (isRef(resolvedAnchor) ? resolvedAnchor.current : resolvedAnchor) || null;
-    const finalAnchor = unwrappedElement || null;
+    const finalAnchor = (isRef(resolvedAnchor) ? resolvedAnchor.current : resolvedAnchor) || null;
 
     if (finalAnchor !== registeredPositionReferenceRef.current) {
       refs.setPositionReference(finalAnchor);

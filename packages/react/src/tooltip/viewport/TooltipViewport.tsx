@@ -34,11 +34,7 @@ export const TooltipViewport = React.forwardRef(function TooltipViewport(
     children,
   });
 
-  const state: TooltipViewportState = {
-    activationDirection: viewportState.activationDirection,
-    transitioning: viewportState.transitioning,
-    instant: instantType,
-  };
+  const state: TooltipViewportState = { ...viewportState, instant: instantType };
 
   return useRenderElement('div', componentProps, {
     state,

@@ -20,6 +20,25 @@ describe('<ScrollArea.Viewport />', () => {
     },
   }));
 
+  it('only hides scrollbars with ::-webkit-scrollbar where scrollbar-width is unsupported', async () => {
+    await render(
+      <ScrollArea.Root>
+        <ScrollArea.Viewport data-testid="viewport" />
+      </ScrollArea.Root>,
+    );
+
+    const gatedRule =
+      '@supports not (scrollbar-width:none){.base-ui-disable-scrollbar::-webkit-scrollbar{display:none}}';
+    const styles = Array.from(
+      document.querySelectorAll('style'),
+      (element) => element.textContent,
+    ).join('');
+
+    expect(screen.getByTestId('viewport')).toHaveClass('base-ui-disable-scrollbar');
+    expect(styles).toContain(`.base-ui-disable-scrollbar{scrollbar-width:none}${gatedRule}`);
+    expect(styles.split(gatedRule).join('')).not.toContain('::-webkit-scrollbar');
+  });
+
   it('does not use a presentational role on the focusable viewport', async () => {
     await render(
       <ScrollArea.Root>
@@ -447,6 +466,48 @@ describe('<ScrollArea.Viewport />', () => {
           overflowYEnd: true,
         });
       });
+    });
+  });
+
+  describe.skipIf(isJSDOM)('viewport hidden at mount', () => {
+    it('reads no viewport layout inside a content-visibility: hidden parent and measures once it is revealed', async () => {
+      // Reading layout inside a skipped subtree forces the browser to lay it out.
+      const scrollHeightGetter = vi.spyOn(Element.prototype, 'scrollHeight', 'get');
+      const clientHeightGetter = vi.spyOn(Element.prototype, 'clientHeight', 'get');
+
+      await render(
+        <div data-testid="container" style={{ contentVisibility: 'hidden' }}>
+          <ScrollArea.Root style={{ width: 200, height: 200 }}>
+            <ScrollArea.Viewport data-testid="viewport" style={{ width: '100%', height: '100%' }}>
+              <ScrollArea.Content>
+                <div style={{ height: 1000 }} />
+              </ScrollArea.Content>
+            </ScrollArea.Viewport>
+            <ScrollArea.Scrollbar data-testid="scrollbar">
+              <ScrollArea.Thumb />
+            </ScrollArea.Scrollbar>
+          </ScrollArea.Root>
+        </div>,
+      );
+      await waitSingleFrame();
+
+      const viewport = screen.getByTestId('viewport');
+      const viewportReads = () =>
+        [...scrollHeightGetter.mock.contexts, ...clientHeightGetter.mock.contexts].filter(
+          (element) => element === viewport,
+        ).length;
+
+      expect(viewportReads()).toBe(0);
+      expect(viewport).not.toHaveAttribute('data-has-overflow-y');
+      expect(screen.queryByTestId('scrollbar')).toBe(null);
+
+      screen.getByTestId('container').style.contentVisibility = 'visible';
+
+      await waitFor(() => {
+        expect(viewport).toHaveAttribute('data-has-overflow-y');
+      });
+      expect(viewportReads()).toBeGreaterThan(0);
+      expect(screen.getByTestId('scrollbar')).toBeVisible();
     });
   });
 

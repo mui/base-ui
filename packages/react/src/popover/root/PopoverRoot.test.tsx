@@ -37,6 +37,7 @@ describe('<Popover.Root />', () => {
   beforeEach(() => {
     globalThis.BASE_UI_ANIMATIONS_DISABLED = true;
   });
+  beforeEach(resetBrowserPointer);
 
   const { render, clock } = createRenderer();
 
@@ -217,6 +218,103 @@ describe('<Popover.Root />', () => {
       await flushMicrotasks();
 
       expect(screen.queryByRole('dialog')).toBe(null);
+    });
+
+    describe('with multiple triggers', () => {
+      function MultipleTriggersApp({
+        delay = 0,
+        onOpenChange,
+      }: {
+        delay?: number;
+        onOpenChange?: Popover.Root.Props<string>['onOpenChange'];
+      }) {
+        return (
+          <Popover.Root<string> onOpenChange={onOpenChange}>
+            {({ payload }) => (
+              <React.Fragment>
+                <Popover.Trigger payload="A" openOnHover delay={delay} closeDelay={0}>
+                  A
+                </Popover.Trigger>
+                <Popover.Trigger payload="B" openOnHover delay={delay} closeDelay={0}>
+                  B
+                </Popover.Trigger>
+                <Popover.Portal>
+                  <Popover.Positioner>
+                    <Popover.Popup>Details for {payload}</Popover.Popup>
+                  </Popover.Positioner>
+                </Popover.Portal>
+              </React.Fragment>
+            )}
+          </Popover.Root>
+        );
+      }
+
+      it('keeps a click-opened popup open when the pointer leaves its trigger', async () => {
+        await render(<MultipleTriggersApp />);
+        const triggerA = screen.getByRole('button', { name: 'A' });
+
+        fireEvent.pointerEnter(triggerA, { pointerType: 'mouse' });
+        fireEvent.click(triggerA);
+        await flushMicrotasks();
+        expect(screen.queryByRole('dialog')).toHaveTextContent('Details for A');
+
+        leave(triggerA);
+        clock.tick(100);
+        await flushMicrotasks();
+
+        expect(screen.queryByRole('dialog')).toHaveTextContent('Details for A');
+      });
+
+      it('closes on leave when hovering another trigger takes over a click-opened popup', async () => {
+        await render(<MultipleTriggersApp />);
+        const triggerA = screen.getByRole('button', { name: 'A' });
+        const triggerB = screen.getByRole('button', { name: 'B' });
+
+        fireEvent.pointerEnter(triggerA, { pointerType: 'mouse' });
+        fireEvent.click(triggerA);
+        await flushMicrotasks();
+        expect(screen.queryByRole('dialog')).toHaveTextContent('Details for A');
+
+        leave(triggerA);
+        hoverOpen(triggerB);
+        await flushMicrotasks();
+        expect(screen.queryByRole('dialog')).toHaveTextContent('Details for B');
+
+        leave(triggerB);
+        clock.tick(100);
+        await flushMicrotasks();
+
+        expect(screen.queryByRole('dialog')).toBe(null);
+      });
+
+      it('does not move back to a clicked trigger when its pending hover delay elapses after another trigger takes over', async () => {
+        const onOpenChange = vi.fn();
+        // Strict Mode cancels pending hover work when the popup mounts, which hides the stale timer.
+        await render(<MultipleTriggersApp delay={300} onOpenChange={onOpenChange} />, {
+          strict: false,
+        });
+        const triggerA = screen.getByRole('button', { name: 'A' });
+        const triggerB = screen.getByRole('button', { name: 'B' });
+
+        hoverOpen(triggerA);
+        clock.tick(100);
+        fireEvent.click(triggerA);
+        await flushMicrotasks();
+        expect(screen.queryByRole('dialog')).toHaveTextContent('Details for A');
+
+        leave(triggerA);
+        hoverOpen(triggerB);
+        await flushMicrotasks();
+        expect(screen.queryByRole('dialog')).toHaveTextContent('Details for B');
+        onOpenChange.mockClear();
+
+        // Past trigger A's original 300ms hover deadline, while the pointer is still over B.
+        clock.tick(300);
+        await flushMicrotasks();
+
+        expect(onOpenChange).not.toHaveBeenCalled();
+        expect(screen.queryByRole('dialog')).toHaveTextContent('Details for B');
+      });
     });
   });
 
@@ -630,6 +728,81 @@ describe('<Popover.Root />', () => {
           expect(screen.getByTestId('popover-popup')).not.toBe(null);
         });
       });
+
+      it.each([
+        { name: 'Escape', closeKey: '{Escape}' },
+        { name: 'choosing an item', closeKey: '{Enter}' },
+      ])(
+        'keeps the popover content tabbable after closing a nested menu with $name using a shared container',
+        async ({ closeKey }) => {
+          function Test() {
+            const [dialogNode, setDialogNode] = React.useState<HTMLDialogElement | null>(null);
+            const handleDialogRef = React.useCallback((node: HTMLDialogElement | null) => {
+              if (node) {
+                setDialogNode(node);
+              }
+            }, []);
+
+            return (
+              <dialog open ref={handleDialogRef}>
+                <button>Before</button>
+                <TestPopover
+                  portalProps={{ container: dialogNode ?? undefined }}
+                  afterTrigger={<button data-testid="focus-target">Save</button>}
+                  popupProps={{
+                    children: (
+                      <Menu.Root>
+                        <Menu.Trigger>Open nested</Menu.Trigger>
+                        <Menu.Portal container={dialogNode ?? undefined}>
+                          <Menu.Positioner>
+                            <Menu.Popup data-testid="menu-popup">
+                              <Menu.Item data-testid="menu-item">Item</Menu.Item>
+                            </Menu.Popup>
+                          </Menu.Positioner>
+                        </Menu.Portal>
+                      </Menu.Root>
+                    ),
+                  }}
+                />
+                <button>After</button>
+              </dialog>
+            );
+          }
+
+          const { user } = await render(<Test />);
+
+          await act(async () => {
+            screen.getByRole('button', { name: 'Toggle' }).focus();
+          });
+          await user.keyboard('{Enter}');
+          await screen.findByTestId('popover-popup');
+
+          const nestedTrigger = await screen.findByRole('button', { name: 'Open nested' });
+          await act(async () => {
+            nestedTrigger.focus();
+          });
+          await user.keyboard('{Enter}');
+
+          const item = await screen.findByTestId('menu-item');
+          await waitFor(() => {
+            expect(item).toHaveFocus();
+          });
+
+          await user.keyboard(closeKey);
+
+          await waitFor(() => {
+            expect(screen.queryByTestId('menu-popup')).toBe(null);
+          });
+          await waitFor(() => {
+            expect(nestedTrigger).toHaveFocus();
+          });
+          expect(nestedTrigger).not.toHaveAttribute('tabindex', '-1');
+
+          await user.tab();
+
+          expect(screen.getByTestId('focus-target')).toHaveFocus();
+        },
+      );
     });
 
     describe('prop: defaultOpen', () => {
@@ -1717,6 +1890,20 @@ describe('<Popover.Root />', () => {
     });
 
     describe('prop: actionsRef', () => {
+      // Its layout effect runs before the Root's in the commit that renders the popup as closed.
+      function UnmountOnClose(props: {
+        open: boolean;
+        actionsRef: React.RefObject<Popover.Root.Actions | null>;
+      }) {
+        const { open, actionsRef } = props;
+        useIsoLayoutEffect(() => {
+          if (!open) {
+            actionsRef.current!.unmount();
+          }
+        }, [open, actionsRef]);
+        return null;
+      }
+
       it('unmounts the popover when the `unmount` method is called', async () => {
         const actionsRef = {
           current: {
@@ -1985,6 +2172,88 @@ describe('<Popover.Root />', () => {
         expect(onOpenChangeComplete.mock.calls.filter(([open]) => !open)).toHaveLength(1);
       });
 
+      it('completes closing once when a popup descendant calls `unmount` on a controlled close', async () => {
+        const actionsRef = React.createRef<Popover.Root.Actions>();
+        const onOpenChangeComplete = vi.fn();
+
+        function App() {
+          const [open, setOpen] = React.useState(true);
+          return (
+            <React.Fragment>
+              <button onClick={() => setOpen(false)}>Close</button>
+              <TestPopover
+                rootProps={{ open, actionsRef, onOpenChangeComplete }}
+                popupProps={{
+                  render: (props, state) => (
+                    <div {...props}>
+                      <UnmountOnClose open={state.open} actionsRef={actionsRef} />
+                    </div>
+                  ),
+                }}
+              />
+            </React.Fragment>
+          );
+        }
+
+        const { user } = await render(<App />);
+        expect(screen.queryByRole('dialog')).not.toBe(null);
+
+        await user.click(screen.getByRole('button', { name: 'Close' }));
+        expect(screen.queryByRole('dialog')).toBe(null);
+        expect(onOpenChangeComplete.mock.calls.filter(([open]) => !open)).toHaveLength(1);
+      });
+
+      it('completes closing once when a popup descendant calls `unmount` in the commit that applies a pending `unmount`', async () => {
+        const actionsRef = React.createRef<Popover.Root.Actions>();
+        const onOpenChangeComplete = vi.fn();
+
+        await render(
+          <TestPopover
+            rootProps={{ defaultOpen: true, actionsRef, onOpenChangeComplete }}
+            popupProps={{
+              render: (props, state) => (
+                <div {...props}>
+                  <UnmountOnClose open={state.open} actionsRef={actionsRef} />
+                </div>
+              ),
+            }}
+          />,
+        );
+
+        await act(async () => {
+          actionsRef.current!.close();
+          actionsRef.current!.unmount();
+        });
+
+        expect(screen.queryByRole('dialog')).toBe(null);
+        expect(onOpenChangeComplete.mock.calls.filter(([open]) => !open)).toHaveLength(1);
+      });
+
+      it('drops `unmount` when a controlled close is declined', async () => {
+        const actionsRef = React.createRef<Popover.Root.Actions>();
+        const onOpenChangeComplete = vi.fn();
+        await render(
+          <TestPopover
+            rootProps={{
+              open: true,
+              actionsRef,
+              onOpenChangeComplete,
+              onOpenChange: (nextOpen, details) => {
+                if (!nextOpen) {
+                  details.preventUnmountOnClose();
+                  actionsRef.current!.unmount();
+                }
+              },
+            }}
+          />,
+        );
+
+        await act(async () => actionsRef.current!.close());
+
+        expect(screen.queryByRole('dialog')).not.toBe(null);
+        expect(onOpenChangeComplete).not.toHaveBeenCalledWith(false);
+      });
+
       it('closes the popover when the `close` method is called', async () => {
         const actionsRef = React.createRef<Popover.Root.Actions>();
         await render(<TestPopover rootProps={{ defaultOpen: true, actionsRef }} />);
@@ -2054,16 +2323,6 @@ describe('<Popover.Root />', () => {
         let setOpenExternal!: (open: boolean) => void;
         const actionsRef = React.createRef<Popover.Root.Actions>();
 
-        // Its layout effect runs before the Root's in the commit that renders the popup as closed.
-        function UnmountOnClose({ open }: { open: boolean }) {
-          React.useLayoutEffect(() => {
-            if (!open) {
-              actionsRef.current?.unmount();
-            }
-          }, [open]);
-          return null;
-        }
-
         function App() {
           const [open, setOpen] = React.useState(false);
           setOpenExternal = setOpen;
@@ -2078,7 +2337,7 @@ describe('<Popover.Root />', () => {
                     data-testid="popup"
                     render={(props, state) => (
                       <div {...props}>
-                        <UnmountOnClose open={state.open} />
+                        <UnmountOnClose open={state.open} actionsRef={actionsRef} />
                       </div>
                     )}
                   />
@@ -3205,8 +3464,6 @@ describe('<Popover.Root />', () => {
   });
 
   describe('nested popups from other families', () => {
-    beforeEach(resetBrowserPointer);
-
     function openPopoverOnHover() {
       const trigger = screen.getByRole('button', { name: 'Popover' });
       fireEvent.mouseEnter(trigger);

@@ -34,11 +34,7 @@ export const PopoverViewport = React.forwardRef(function PopoverViewport(
     children,
   });
 
-  const state: PopoverViewportState = {
-    activationDirection: viewportState.activationDirection,
-    transitioning: viewportState.transitioning,
-    instant: instantType,
-  };
+  const state: PopoverViewportState = { ...viewportState, instant: instantType };
 
   return useRenderElement('div', componentProps, {
     state,

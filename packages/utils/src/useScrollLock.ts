@@ -30,17 +30,13 @@ function hasInsetScrollbars(referenceElement: Element | null) {
   return win.innerWidth - doc.documentElement.clientWidth > 0;
 }
 
-function supportsStableScrollbarGutter(referenceElement: Element | null) {
+function supportsStableScrollbarGutter(html: HTMLElement, body: HTMLElement) {
   const supported =
     typeof CSS !== 'undefined' && CSS.supports && CSS.supports('scrollbar-gutter', 'stable');
 
-  if (!supported || typeof document === 'undefined') {
+  if (!supported) {
     return false;
   }
-
-  const doc = ownerDocument(referenceElement);
-  const html = doc.documentElement;
-  const body = doc.body;
 
   const scrollContainer = getViewportScroller(html, body);
 
@@ -61,11 +57,7 @@ function supportsStableScrollbarGutter(referenceElement: Element | null) {
   return before === after;
 }
 
-function preventScrollOverlayScrollbars(referenceElement: Element | null) {
-  const doc = ownerDocument(referenceElement);
-  const html = doc.documentElement;
-  const body = doc.body;
-
+function preventScrollOverlayScrollbars(html: HTMLElement, body: HTMLElement) {
   // If an `overflow` style is present on <html>, we need to lock it, because a lock on <body>
   // won't have any effect.
   // But if <body> has an `overflow` style (like `overflow-x: hidden`), we need to lock it
@@ -86,12 +78,7 @@ function preventScrollOverlayScrollbars(referenceElement: Element | null) {
   };
 }
 
-function preventScrollInsetScrollbars(referenceElement: Element | null) {
-  const doc = ownerDocument(referenceElement);
-  const html = doc.documentElement;
-  const body = doc.body;
-  const win = ownerWindow(html);
-
+function preventScrollInsetScrollbars(win: typeof window, html: HTMLElement, body: HTMLElement) {
   let scrollTop = 0;
   let scrollLeft = 0;
   let updateGutterOnly = false;
@@ -148,7 +135,7 @@ function preventScrollInsetScrollbars(referenceElement: Element | null) {
     const marginX = parseFloat(bodyStyles.marginLeft) + parseFloat(bodyStyles.marginRight);
     const elementToLock = getViewportScroller(html, body);
 
-    updateGutterOnly = supportsStableScrollbarGutter(referenceElement);
+    updateGutterOnly = supportsStableScrollbarGutter(html, body);
 
     /*
      * DOM writes:
@@ -248,7 +235,7 @@ class ScrollLocker {
 
   private unlock = () => {
     if (this.lockCount === 0 && this.restore) {
-      this.restore?.();
+      this.restore();
       this.restore = null;
     }
   };
@@ -296,8 +283,8 @@ class ScrollLocker {
     // - The navbar must not force itself into view and cause layout shift.
     // - Scroll containers must not flicker upon closing a popup when it has an exit animation.
     this.restore = hasOverlayScrollbars
-      ? preventScrollOverlayScrollbars(referenceElement)
-      : preventScrollInsetScrollbars(referenceElement);
+      ? preventScrollOverlayScrollbars(html, body)
+      : preventScrollInsetScrollbars(win, html, body);
   }
 }
 
