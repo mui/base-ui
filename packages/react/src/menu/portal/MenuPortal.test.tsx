@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as React from 'react';
 import { Menu } from '@base-ui/react/menu';
 import { screen, waitFor } from '@mui/internal-test-utils';
-import { createRenderer, describeConformance } from '#test-utils';
+import { createRenderer, describeConformance, portalConformanceTests } from '#test-utils';
 
 describe('<Menu.Portal />', () => {
   const { render } = createRenderer();
@@ -13,6 +13,19 @@ describe('<Menu.Portal />', () => {
       return render(<Menu.Root>{node}</Menu.Root>);
     },
   }));
+
+  portalConformanceTests({
+    render,
+    createComponent: (props) => (
+      <Menu.Root open>
+        <Menu.Portal {...props.portal}>
+          <Menu.Positioner>
+            <Menu.Popup data-testid="popup">{props.children}</Menu.Popup>
+          </Menu.Positioner>
+        </Menu.Portal>
+      </Menu.Root>
+    ),
+  });
 
   describe('prop: container', () => {
     it.each([

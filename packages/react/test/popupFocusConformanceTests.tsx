@@ -1,0 +1,893 @@
+import * as React from 'react';
+import { expect, vi, describe, it } from 'vitest';
+import { act, fireEvent, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
+import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
+import type { createRenderer } from '#test-utils';
+import { isJSDOM, pressWithScreenReader, waitSingleFrame } from '#test-utils';
+
+/**
+ * Focus management of a popup through its public parts:
+ * - value resolution of the `initialFocus` and `finalFocus` props: elements, refs, functions and
+ *   their `true`/`null`/`false`/`undefined` results, and the interaction type passed to functions
+ * - where focus goes on open, the Tab order while open, and focus recovery inside the popup
+ */
+export function popupFocusConformanceTests(config: PopupFocusConformanceTestsConfig) {
+  const {
+    render,
+    createComponent,
+    initialFocus: testInitialFocus = true,
+    triggerRole = 'button',
+    alwaysMounted = false,
+    mouseCloseType = 'mouse',
+    focusTrap,
+    restoreFocus,
+    immediateScreenReaderFocus = true,
+  } = config;
+
+  function Test(props: {
+    popupProps?: PopupFocusProps;
+    withPopupInputs?: boolean;
+    content?: React.ReactNode;
+    open?: boolean;
+    onOpenChange?: (open: boolean) => void;
+    keepMounted?: boolean;
+  }) {
+    const { popupProps = {}, withPopupInputs = false, content } = props;
+    const outsideRef = React.useRef<HTMLInputElement>(null);
+    const insideRef = React.useRef<HTMLInputElement>(null);
+
+    const targets: FocusTargets = { outside: outsideRef, inside: insideRef };
+    const resolve = (value: PopupFocusPropFactory) =>
+      typeof value === 'function' ? value(targets) : value;
+
+    return (
+      <div>
+        <input data-testid="outside-before" />
+        {createComponent({
+          'data-testid': 'popup',
+          open: props.open,
+          onOpenChange: props.onOpenChange,
+          keepMounted: props.keepMounted,
+          initialFocus: resolve(popupProps.initialFocus),
+          finalFocus: resolve(popupProps.finalFocus),
+          children:
+            content ??
+            (withPopupInputs ? (
+              <React.Fragment>
+                <input data-testid="inside-1" />
+                <input data-testid="inside-2" ref={insideRef} />
+              </React.Fragment>
+            ) : null),
+        })}
+        <input data-testid="outside-target" ref={outsideRef} />
+        <div aria-live="polite" data-testid="live-region" />
+      </div>
+    );
+  }
+
+  // A combobox trigger is named by its label rather than its content, so find it by role alone.
+  // It precedes any combobox inside the popup.
+  const getTrigger = () =>
+    triggerRole === 'combobox'
+      ? screen.getAllByRole('combobox')[0]
+      : screen.getByRole('button', { name: 'Open' });
+
+  const getPopup = () => screen.getByTestId('popup');
+
+  function expectClosed() {
+    if (alwaysMounted) {
+      expect(screen.getByText('Close')).toBeInaccessible();
+    } else {
+      expect(screen.queryByText('Close')).toBe(null);
+    }
+  }
+
+  async function findClickableClose() {
+    const close = await screen.findByText('Close');
+    // Positioners ignore pointer events until they have been positioned.
+    await waitFor(() => {
+      expect(getComputedStyle(close).pointerEvents).not.toBe('none');
+    });
+    return close;
+  }
+
+  async function closeWithPointer(user: Awaited<ReturnType<typeof render>>['user']) {
+    await user.click(await findClickableClose());
+  }
+
+  if (testInitialFocus) {
+    describe('prop: initialFocus', () => {
+      it('focuses the first focusable element by default', async () => {
+        const { user } = await render(<Test withPopupInputs />);
+
+        await user.click(getTrigger());
+        await waitFor(() => {
+          expect(screen.getByTestId('inside-1')).toHaveFocus();
+        });
+      });
+
+      it('focuses the checked radio of a named group by default', async () => {
+        const { user } = await render(
+          <Test
+            content={
+              <React.Fragment>
+                <input type="radio" name="group" value="one" data-testid="radio-one" />
+                <input
+                  type="radio"
+                  name="group"
+                  value="two"
+                  data-testid="radio-two"
+                  defaultChecked
+                />
+              </React.Fragment>
+            }
+          />,
+        );
+
+        await user.click(getTrigger());
+        await waitFor(() => {
+          expect(screen.getByTestId('radio-two')).toHaveFocus();
+        });
+      });
+
+      it('focuses an element with autoFocus by default', async () => {
+        const { user } = await render(
+          <Test
+            content={
+              <React.Fragment>
+                <input data-testid="inside-1" />
+                <input data-testid="auto" autoFocus />
+              </React.Fragment>
+            }
+          />,
+        );
+
+        await user.click(getTrigger());
+        await waitFor(() => {
+          expect(screen.getByTestId('auto')).toHaveFocus();
+        });
+      });
+
+      function pressTrigger() {
+        const trigger = getTrigger();
+        fireEvent.pointerDown(trigger, { pointerType: 'mouse' });
+        fireEvent.mouseDown(trigger, { detail: 1 });
+        fireEvent.pointerUp(trigger, { pointerType: 'mouse' });
+        fireEvent.mouseUp(trigger, { detail: 1 });
+        fireEvent.click(trigger, { detail: 1 });
+      }
+
+      it('moves focus into the popup one frame after a mouse press opens it', async () => {
+        await render(<Test withPopupInputs />);
+        const runFrames = holdFrames();
+
+        pressTrigger();
+        await flushMicrotasks();
+        expect(screen.getByTestId('inside-1')).toBeVisible();
+        expect(screen.getByTestId('inside-1')).not.toHaveFocus();
+
+        await runFrames();
+        expect(screen.getByTestId('inside-1')).toHaveFocus();
+      });
+
+      // Screen readers re-sync focus to their cursor right after a synthesized press, so a focus
+      // that lands a frame later gets pulled back to the trigger.
+      // Adapters can skip this known limitation of the current implementation without
+      // requiring an implementation that fixes it to fail.
+      it.skipIf(!immediateScreenReaderFocus)(
+        'moves focus into the popup right away when a screen reader press opens it',
+        async () => {
+          await render(<Test withPopupInputs />);
+          const runFrames = holdFrames();
+
+          pressWithScreenReader(getTrigger());
+          await flushMicrotasks();
+          try {
+            expect(screen.getByTestId('inside-1')).toHaveFocus();
+          } finally {
+            await runFrames();
+          }
+        },
+      );
+
+      it('focuses the element of a ref', async () => {
+        const { user } = await render(
+          <Test withPopupInputs popupProps={{ initialFocus: ({ inside }) => inside }} />,
+        );
+
+        await user.click(getTrigger());
+        await waitFor(() => {
+          expect(screen.getByTestId('inside-2')).toHaveFocus();
+        });
+      });
+
+      it.each([
+        {
+          name: 'an element',
+          returns: ({ inside }: FocusTargets) => inside.current,
+          focused: 'inside-2',
+        },
+        // `true` and `null` keep the default target, so the spy proves the function was consulted.
+        { name: 'true', returns: () => true, focused: 'inside-1' },
+        { name: 'null', returns: () => null, focused: 'inside-1' },
+      ])(
+        'focuses the right element when a function returns $name',
+        async ({ returns, focused }) => {
+          const initialFocusSpy = vi.fn();
+          const { user } = await render(
+            <Test
+              withPopupInputs
+              popupProps={{
+                initialFocus: (targets) => (openType: InteractionType) => {
+                  initialFocusSpy(openType);
+                  return returns(targets);
+                },
+              }}
+            />,
+          );
+
+          await user.click(getTrigger());
+          await waitFor(() => {
+            expect(screen.getByTestId(focused)).toHaveFocus();
+          });
+          expect(initialFocusSpy).toHaveBeenCalledTimes(1);
+        },
+      );
+
+      it('does not move focus when `false`', async () => {
+        const { user } = await render(
+          <Test withPopupInputs popupProps={{ initialFocus: false }} />,
+        );
+
+        const trigger = getTrigger();
+        await user.click(trigger);
+        await screen.findByText('Close');
+        await act(() => waitSingleFrame());
+
+        expect(trigger).toHaveFocus();
+      });
+
+      it('passes the interaction type to a function, and does nothing when it returns undefined', async () => {
+        const initialFocusSpy = vi.fn();
+
+        const { user } = await render(
+          <Test
+            withPopupInputs
+            popupProps={{
+              initialFocus:
+                ({ inside }) =>
+                (openType: InteractionType) => {
+                  initialFocusSpy(openType);
+                  return openType === 'keyboard' ? inside.current : undefined;
+                },
+            }}
+          />,
+        );
+
+        const trigger = getTrigger();
+
+        await user.click(trigger);
+        await waitFor(() => {
+          expect(initialFocusSpy).toHaveBeenLastCalledWith('mouse');
+        });
+        expect(trigger).toHaveFocus();
+
+        await user.keyboard('[Escape]');
+        await waitFor(() => {
+          expectClosed();
+        });
+
+        await act(async () => trigger.focus());
+        await user.keyboard('[Enter]');
+        await waitFor(() => {
+          expect(screen.getByTestId('inside-2')).toHaveFocus();
+        });
+        expect(initialFocusSpy).toHaveBeenLastCalledWith('keyboard');
+
+        await user.keyboard('[Escape]');
+        await waitFor(() => {
+          expectClosed();
+        });
+
+        fireEvent.pointerDown(trigger, { pointerType: 'touch' });
+        fireEvent.click(trigger, { detail: 1 });
+        await waitFor(() => {
+          expect(initialFocusSpy).toHaveBeenLastCalledWith('touch');
+        });
+        expect(initialFocusSpy).toHaveBeenCalledTimes(3);
+      });
+
+      it('is not called again when the popup closes', async () => {
+        const initialFocusSpy = vi.fn();
+
+        const { user } = await render(
+          <Test
+            withPopupInputs
+            popupProps={{
+              initialFocus:
+                ({ inside }) =>
+                () => {
+                  initialFocusSpy();
+                  return inside.current;
+                },
+            }}
+          />,
+        );
+
+        await user.click(getTrigger());
+        await waitFor(() => {
+          expect(screen.getByTestId('inside-2')).toHaveFocus();
+        });
+        expect(initialFocusSpy).toHaveBeenCalledTimes(1);
+
+        await closeWithPointer(user);
+        await waitFor(() => {
+          expect(getTrigger()).toHaveFocus();
+        });
+        expect(initialFocusSpy).toHaveBeenCalledTimes(1);
+      });
+    });
+  }
+
+  describe('prop: finalFocus', () => {
+    it('uses the latest finalFocus target without moving focus while open', async () => {
+      const { user, setProps } = await render(
+        <Test
+          withPopupInputs
+          popupProps={{ finalFocus: () => () => screen.getByTestId('outside-before') }}
+        />,
+      );
+      await user.click(getTrigger());
+      await findClickableClose();
+      const inside = screen.getByTestId('inside-1');
+      await act(async () => inside.focus());
+      expect(inside).toHaveFocus();
+
+      await setProps({ popupProps: { finalFocus: ({ outside }: FocusTargets) => outside } });
+      await act(() => waitSingleFrame());
+      expect(inside).toHaveFocus();
+
+      await closeWithPointer(user);
+
+      await waitFor(() => {
+        expect(screen.getByTestId('outside-target')).toHaveFocus();
+      });
+    });
+
+    it('clears the keyboard close type before a programmatic close in the next keepMounted session', async () => {
+      const finalFocus = vi.fn(() => true);
+      let setProgrammaticOpen = (_open: boolean) => {};
+      function ControlledTest() {
+        const [open, setOpen] = React.useState(false);
+        setProgrammaticOpen = setOpen;
+        return (
+          <Test
+            withPopupInputs
+            keepMounted
+            open={open}
+            onOpenChange={setOpen}
+            popupProps={{ finalFocus: () => finalFocus }}
+          />
+        );
+      }
+      const { user } = await render(<ControlledTest />);
+      const trigger = getTrigger();
+      await user.click(trigger);
+      await findClickableClose();
+      await act(async () => screen.getByTestId('inside-1').focus());
+      expect(screen.getByTestId('inside-1')).toHaveFocus();
+
+      await user.keyboard('[Escape]');
+      await waitFor(() => {
+        expect(trigger).toHaveFocus();
+      });
+      expect(finalFocus).toHaveBeenLastCalledWith('keyboard');
+      expect(getPopup()).toBeInaccessible();
+      finalFocus.mockClear();
+
+      await act(async () => setProgrammaticOpen(true));
+      await findClickableClose();
+      await act(async () => screen.getByTestId('inside-1').focus());
+      expect(screen.getByTestId('inside-1')).toHaveFocus();
+      await act(async () => setProgrammaticOpen(false));
+
+      await waitFor(() => {
+        expect(trigger).toHaveFocus();
+      });
+      expect(finalFocus).toHaveBeenLastCalledWith('');
+      expect(finalFocus).not.toHaveBeenCalledWith('keyboard');
+      expect(getPopup()).toBeInaccessible();
+    });
+
+    it('focuses the trigger by default', async () => {
+      const { user } = await render(<Test />);
+
+      await user.click(getTrigger());
+      await closeWithPointer(user);
+
+      await waitFor(() => {
+        expect(getTrigger()).toHaveFocus();
+      });
+    });
+
+    it('focuses the element of a ref', async () => {
+      const { user } = await render(<Test popupProps={{ finalFocus: ({ outside }) => outside }} />);
+
+      await user.click(getTrigger());
+      await closeWithPointer(user);
+
+      await waitFor(() => {
+        expect(screen.getByTestId('outside-target')).toHaveFocus();
+      });
+    });
+
+    it.each([
+      {
+        name: 'an element',
+        returns: ({ outside }: FocusTargets) => outside.current,
+        getFocused: () => screen.getByTestId('outside-target'),
+      },
+      // `true` and `null` keep the default target, so the spy proves the function was consulted.
+      { name: 'true', returns: () => true, getFocused: getTrigger },
+      { name: 'null', returns: () => null, getFocused: getTrigger },
+    ])(
+      'focuses the right element when a function returns $name',
+      async ({ returns, getFocused }) => {
+        const finalFocusSpy = vi.fn();
+        const { user } = await render(
+          <Test
+            popupProps={{
+              finalFocus: (targets) => (closeType: InteractionType) => {
+                finalFocusSpy(closeType);
+                return returns(targets);
+              },
+            }}
+          />,
+        );
+
+        await user.click(getTrigger());
+        await closeWithPointer(user);
+
+        await waitFor(() => {
+          expect(getFocused()).toHaveFocus();
+        });
+        expect(finalFocusSpy).toHaveBeenCalledTimes(1);
+      },
+    );
+
+    it('calls a function while the refs inside the popup are still set', async () => {
+      const { user } = await render(
+        <Test
+          withPopupInputs
+          popupProps={{
+            finalFocus:
+              ({ inside, outside }) =>
+              () =>
+                inside.current ? outside.current : true,
+          }}
+        />,
+      );
+
+      await user.click(getTrigger());
+      await closeWithPointer(user);
+
+      await waitFor(() => {
+        expect(screen.getByTestId('outside-target')).toHaveFocus();
+      });
+    });
+
+    it.each([
+      { name: 'shows', closeWith: 'keyboard', focusVisible: true },
+      // The browser's own heuristics decide.
+      { name: 'leaves', closeWith: 'pointer', focusVisible: undefined },
+    ])(
+      '$name the focus ring of the trigger it returns to after a $closeWith close',
+      async ({ closeWith, focusVisible }) => {
+        const { user } = await render(<Test withPopupInputs />);
+        const trigger = getTrigger();
+        await user.click(trigger);
+        await findClickableClose();
+        await act(async () => screen.getByTestId('inside-1').focus());
+        const focusSpy = vi.spyOn(trigger, 'focus');
+
+        if (closeWith === 'keyboard') {
+          await user.keyboard('[Escape]');
+        } else {
+          await closeWithPointer(user);
+        }
+
+        await waitFor(() => {
+          expect(trigger).toHaveFocus();
+        });
+        expect(focusSpy.mock.lastCall?.[0]?.focusVisible).toBe(focusVisible);
+      },
+    );
+
+    it('does not move focus when `false`', async () => {
+      const { user } = await render(<Test popupProps={{ finalFocus: false }} />);
+
+      await user.click(getTrigger());
+      // Focus must have moved into the popup before the close for the result to mean anything.
+      await waitFor(() => {
+        expect(getPopup()).toContainElement(document.activeElement as HTMLElement);
+      });
+      await closeWithPointer(user);
+      await waitFor(() => {
+        expectClosed();
+      });
+      await act(() => waitSingleFrame());
+
+      expect(getTrigger()).not.toHaveFocus();
+      if (!alwaysMounted) {
+        // The focused close control was removed, so focus falls back to the body.
+        // eslint-disable-next-line vitest/no-conditional-expect -- a kept-mounted close control is not removed, so focus doesn't fall back
+        expect(document.body).toHaveFocus();
+      }
+    });
+
+    // Some browsers and assistive technology dispatch clicks as a `PointerEvent` with an empty
+    // `pointerType`, so the close type comes from the press before it and the click count.
+    it.each([
+      {
+        name: 'no click count after a mouse press',
+        pointerType: 'mouse',
+        detail: 0,
+        closeType: 'keyboard',
+      },
+      {
+        name: 'a click count after a touch press',
+        pointerType: 'touch',
+        detail: 1,
+        closeType: 'touch',
+      },
+      { name: 'a click count after a pen press', pointerType: 'pen', detail: 1, closeType: 'pen' },
+    ])(
+      'passes the close type of a click without a pointer type and $name',
+      async ({ pointerType, detail, closeType }) => {
+        const finalFocusSpy = vi.fn();
+        const { user } = await render(<Test popupProps={{ finalFocus: () => finalFocusSpy }} />);
+        await user.click(getTrigger());
+        const close = await findClickableClose();
+
+        fireEvent.pointerDown(close, { pointerType });
+        fireEvent(
+          close,
+          new PointerEvent('click', { bubbles: true, cancelable: true, detail, pointerType: '' }),
+        );
+
+        await waitFor(() => {
+          expect(finalFocusSpy).toHaveBeenCalledTimes(1);
+        });
+        expect(finalFocusSpy).toHaveBeenCalledWith(closeType);
+      },
+    );
+
+    it('passes the close type to a function', async () => {
+      const finalFocusSpy = vi.fn();
+
+      const { user } = await render(
+        <Test
+          popupProps={{
+            finalFocus:
+              ({ outside }) =>
+              (closeType: InteractionType) => {
+                finalFocusSpy(closeType);
+                return closeType === 'keyboard' ? outside.current : true;
+              },
+          }}
+        />,
+      );
+
+      const trigger = getTrigger();
+
+      await user.click(trigger);
+      // user-event's synthetic clicks carry no pointer type, so the mouse press is dispatched
+      // directly.
+      const close = await findClickableClose();
+      fireEvent.pointerDown(close, { pointerType: 'mouse' });
+      fireEvent.click(close, { detail: 1 });
+      await waitFor(() => {
+        expectClosed();
+      });
+      await waitFor(() => {
+        expect(trigger).toHaveFocus();
+      });
+      expect(finalFocusSpy).toHaveBeenNthCalledWith(1, mouseCloseType);
+
+      await user.click(trigger);
+      await screen.findByText('Close');
+      await act(() => waitSingleFrame());
+      await user.keyboard('[Escape]');
+      await waitFor(() => {
+        expect(screen.getByTestId('outside-target')).toHaveFocus();
+      });
+      expect(finalFocusSpy).toHaveBeenNthCalledWith(2, 'keyboard');
+      expect(finalFocusSpy).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  if (focusTrap !== undefined) {
+    describe('Tab order', () => {
+      async function renderOpen() {
+        const view = await render(<Test withPopupInputs popupProps={{ initialFocus: false }} />);
+        await view.user.click(getTrigger());
+        await findClickableClose();
+        return view;
+      }
+
+      if (focusTrap) {
+        it('wraps focus within the popup on Tab and Shift+Tab', async () => {
+          const { user } = await renderOpen();
+          const close = screen.getByText('Close');
+
+          await act(async () => close.focus());
+          await user.tab();
+          expect(screen.getByTestId('inside-1')).toHaveFocus();
+
+          await user.tab({ shift: true });
+          expect(close).toHaveFocus();
+        });
+
+        it('hides the content outside the popup from assistive technology while open', async () => {
+          const { user } = await render(<Test />);
+          const outside = screen.getByTestId('outside-target');
+          expect(isHiddenFromAssistiveTechnology(outside)).toBe(false);
+
+          await user.click(getTrigger());
+          await findClickableClose();
+          expect(isHiddenFromAssistiveTechnology(outside)).toBe(true);
+
+          await user.keyboard('[Escape]');
+          await waitFor(() => {
+            expectClosed();
+          });
+          expect(isHiddenFromAssistiveTechnology(outside)).toBe(false);
+        });
+
+        it('keeps live regions outside the popup exposed to assistive technology while open', async () => {
+          await renderOpen();
+
+          expect(isHiddenFromAssistiveTechnology(screen.getByTestId('outside-target'))).toBe(true);
+          expect(isHiddenFromAssistiveTechnology(screen.getByTestId('live-region'))).toBe(false);
+        });
+      } else {
+        it('keeps the content outside the popup exposed to assistive technology while open', async () => {
+          await renderOpen();
+
+          expect(isHiddenFromAssistiveTechnology(screen.getByTestId('outside-target'))).toBe(false);
+        });
+
+        it('keeps the popup content exposed to assistive technology while open', async () => {
+          await renderOpen();
+
+          expect(isHiddenFromAssistiveTechnology(getPopup())).toBe(false);
+          expect(isHiddenFromAssistiveTechnology(screen.getByTestId('inside-1'))).toBe(false);
+          expect(isHiddenFromAssistiveTechnology(screen.getByText('Close'))).toBe(false);
+        });
+
+        it('moves focus from the trigger into the popup on Tab', async () => {
+          const { user } = await renderOpen();
+
+          await act(async () => getTrigger().focus());
+          await user.tab();
+
+          expect(screen.getByTestId('inside-1')).toHaveFocus();
+        });
+
+        it('moves focus from the start of the popup back to the trigger on Shift+Tab', async () => {
+          const { user } = await renderOpen();
+
+          await act(async () => screen.getByTestId('inside-1').focus());
+          await user.tab({ shift: true });
+
+          expect(getTrigger()).toHaveFocus();
+        });
+
+        it('moves focus from the end of the popup to the element after the trigger on Tab', async () => {
+          const { user } = await renderOpen();
+
+          // List items aren't always tabbable, so start from the last input or button.
+          const last = Array.from(getPopup().querySelectorAll('input, button')).at(
+            -1,
+          ) as HTMLElement;
+          await act(async () => last.focus());
+          expect(last).toHaveFocus();
+          await user.tab();
+
+          expect(screen.getByTestId('outside-target')).toHaveFocus();
+        });
+      }
+    });
+  }
+
+  if (restoreFocus === 'popup') {
+    describe('focus recovery', () => {
+      function RemovedOnClick() {
+        const [mounted, setMounted] = React.useState(true);
+        return mounted ? <button onClick={() => setMounted(false)}>Remove</button> : null;
+      }
+
+      async function renderWithRemovable() {
+        const view = await render(
+          <Test
+            content={
+              <React.Fragment>
+                <RemovedOnClick />
+                <input data-testid="inside-1" />
+              </React.Fragment>
+            }
+          />,
+        );
+        await view.user.click(getTrigger());
+        const remove = await screen.findByText('Remove');
+        await waitFor(() => {
+          expect(getComputedStyle(remove).pointerEvents).not.toBe('none');
+        });
+        await act(async () => remove.focus());
+        expect(remove).toHaveFocus();
+        return view;
+      }
+
+      // Focus moves to the popup right away and again on the next frame, as focus can be lost
+      // twice when the removed element was the last one focused.
+      it.skipIf(isJSDOM).each([
+        {
+          name: 'keeps focus that moved elsewhere before the next frame',
+          moveFocus: () => screen.getByTestId('inside-1').focus(),
+          getFocused: () => screen.getByTestId('inside-1'),
+        },
+        {
+          name: 'moves focus to the popup again when it is lost again before the next frame',
+          moveFocus: () => (document.activeElement as HTMLElement).blur(),
+          getFocused: () => getPopup(),
+        },
+      ])('$name', async ({ moveFocus, getFocused }) => {
+        await renderWithRemovable();
+        // Lets a frame that the shared scheduler requested earlier run first, as it would otherwise
+        // run the re-focus before the held frames do.
+        await act(() => waitSingleFrame());
+        const runFrames = holdFrames();
+        fireEvent.click(screen.getByText('Remove'));
+        await flushMicrotasks();
+        expect(getPopup()).toHaveFocus();
+
+        moveFocus();
+        await runFrames();
+
+        expect(getFocused()).toHaveFocus();
+      });
+
+      it.skipIf(isJSDOM)(
+        'moves focus to the popup when the focused element inside it is removed',
+        async () => {
+          const { user } = await render(<Test content={<RemovedOnClick />} />);
+          await user.click(getTrigger());
+          const remove = await screen.findByText('Remove');
+          await waitFor(() => {
+            expect(getComputedStyle(remove).pointerEvents).not.toBe('none');
+          });
+
+          await act(async () => remove.focus());
+          expect(remove).toHaveFocus();
+          await user.click(remove);
+
+          await findClickableClose();
+          const popup = getPopup();
+          await waitFor(() => {
+            expect(popup).toHaveFocus();
+          });
+        },
+      );
+    });
+  }
+}
+
+// Holds the animation frames requested from now on until the test runs them.
+function holdFrames() {
+  const frames = new Map<number, FrameRequestCallback>();
+  let lastId = 0;
+  vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+    lastId += 1;
+    frames.set(lastId, callback);
+    return lastId;
+  });
+  vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => {
+    frames.delete(id);
+  });
+  return () =>
+    act(async () => {
+      vi.mocked(window.requestAnimationFrame).mockRestore();
+      vi.mocked(window.cancelAnimationFrame).mockRestore();
+      frames.forEach((callback) => callback(performance.now()));
+    });
+}
+
+function isHiddenFromAssistiveTechnology(element: Element) {
+  return element.closest('[aria-hidden="true"], [inert]') !== null;
+}
+
+interface FocusTargets {
+  /**
+   * An input rendered after the popup, outside of it.
+   */
+  outside: React.RefObject<HTMLInputElement | null>;
+  /**
+   * The second of two inputs rendered inside the popup.
+   */
+  inside: React.RefObject<HTMLInputElement | null>;
+}
+
+type FocusPropValue =
+  | boolean
+  | React.RefObject<HTMLElement | null>
+  | ((interactionType: InteractionType) => boolean | HTMLElement | null | void)
+  | undefined;
+
+/**
+ * A plain value, or a factory that builds the prop value from the test's focus targets.
+ */
+type PopupFocusPropFactory = boolean | undefined | ((targets: FocusTargets) => FocusPropValue);
+
+interface PopupFocusProps {
+  initialFocus?: PopupFocusPropFactory;
+  finalFocus?: PopupFocusPropFactory;
+}
+
+export interface PopupFocusConformanceTestsConfig {
+  /**
+   * Render function returned from `createRenderer`.
+   */
+  render: ReturnType<typeof createRenderer>['render'];
+  /**
+   * Returns the popup tree. It must render a trigger labeled "Open", spread `initialFocus` and
+   * `finalFocus` and `data-testid` on the popup, forward `open` to the root and `keepMounted` to
+   * the portal, and render `children` followed by a control labeled "Close" that
+   * closes the popup when clicked.
+   */
+  createComponent: (props: {
+    'data-testid': string;
+    open?: boolean;
+    onOpenChange?: (open: boolean) => void;
+    keepMounted?: boolean;
+    initialFocus: FocusPropValue;
+    finalFocus: FocusPropValue;
+    children: React.ReactNode;
+  }) => React.JSX.Element;
+  /**
+   * Whether the popup accepts `initialFocus`.
+   * @default true
+   */
+  initialFocus?: boolean;
+  /**
+   * The role of the trigger. A `button` trigger must be labeled "Open"; a `combobox` trigger must
+   * come before any other `combobox`.
+   * @default 'button'
+   */
+  triggerRole?: 'button' | 'combobox';
+  /**
+   * Whether the popup stays mounted (inaccessible) after it closes.
+   * @default false
+   */
+  alwaysMounted?: boolean;
+  /**
+   * The close type passed to a `finalFocus` function when the "Close" control is clicked with a
+   * mouse. Only set it to document a popup whose close control doesn't report the pointer type.
+   * @default 'mouse'
+   */
+  mouseCloseType?: InteractionType;
+  /**
+   * Whether Tab is trapped inside the open popup (`true`), or moves through it in the order of
+   * the trigger (`false`). Leave it unset for popups whose content isn't in the Tab order.
+   */
+  focusTrap?: boolean;
+  /**
+   * Where focus goes when the focused element inside the popup is removed. Only `'popup'` is tested.
+   */
+  restoreFocus?: 'popup';
+  /**
+   * Whether the implementation focuses immediately after a screen reader press.
+   * Set to false only for an implementation with this known limitation.
+   * @default true
+   */
+  immediateScreenReaderFocus?: boolean;
+}

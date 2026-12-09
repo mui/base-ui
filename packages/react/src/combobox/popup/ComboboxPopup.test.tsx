@@ -1,7 +1,12 @@
 import { expect, describe, it, vi } from 'vitest';
 import * as React from 'react';
 import { Combobox } from '@base-ui/react/combobox';
-import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
+import {
+  createRenderer,
+  describeConformance,
+  isJSDOM,
+  popupFocusConformanceTests,
+} from '#test-utils';
 import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils';
 
 describe('<Combobox.Popup />', () => {
@@ -19,6 +24,46 @@ describe('<Combobox.Popup />', () => {
       );
     },
   }));
+
+  // With the input outside the popup, focus stays on the input: see `ComboboxRoot.test.tsx`.
+  describe('input inside the popup', () => {
+    popupFocusConformanceTests({
+      render,
+      triggerRole: 'combobox',
+      // The input inside the popup takes focus on open: see `ComboboxRoot.test.tsx`.
+      initialFocus: false,
+      // Focusing the trigger mounts the list so typeahead works while closed.
+      alwaysMounted: true,
+      focusTrap: false,
+      createComponent: ({
+        children,
+        open,
+        onOpenChange,
+        initialFocus,
+        finalFocus,
+        'data-testid': testId,
+      }) => (
+        <Combobox.Root open={open} onOpenChange={onOpenChange}>
+          <Combobox.Trigger>Open</Combobox.Trigger>
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup
+                data-testid={testId}
+                initialFocus={initialFocus}
+                finalFocus={finalFocus}
+              >
+                {children}
+                <Combobox.Input aria-label="Filter" />
+                <Combobox.List>
+                  <Combobox.Item value="close">Close</Combobox.Item>
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+      ),
+    });
+  });
 
   it('exposes open state via data attributes mapping', async () => {
     await render(

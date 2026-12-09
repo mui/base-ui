@@ -8,7 +8,7 @@ import {
   createRenderer,
   describeConformance,
   isJSDOM,
-  popupFocusPropsTests,
+  popupFocusConformanceTests,
   wait,
 } from '#test-utils';
 
@@ -1825,17 +1825,17 @@ describe('<Select.Popup />', () => {
     expect(finalFocus).toHaveBeenLastCalledWith('keyboard');
   });
 
-  popupFocusPropsTests({
+  popupFocusConformanceTests({
     render,
     initialFocus: false,
     triggerRole: 'combobox',
     alwaysMounted: true,
-    createComponent: ({ children, finalFocus }) => (
-      <Select.Root>
+    createComponent: ({ children, finalFocus, open, onOpenChange, 'data-testid': testId }) => (
+      <Select.Root open={open} onOpenChange={onOpenChange}>
         <Select.Trigger>Open</Select.Trigger>
         <Select.Portal>
           <Select.Positioner>
-            <Select.Popup finalFocus={finalFocus}>
+            <Select.Popup data-testid={testId} finalFocus={finalFocus}>
               {children}
               <Select.Item value="close">Close</Select.Item>
             </Select.Popup>

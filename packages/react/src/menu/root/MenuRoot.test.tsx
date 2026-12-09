@@ -30,7 +30,9 @@ import {
   resetBrowserPointer,
   wait,
   waitSingleFrame,
+  popupDismissConformanceTests,
 } from '#test-utils';
+import type { PopupTestConfig } from '#test-utils';
 import { REASONS } from '../../internals/reasons';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { PATIENT_CLICK_THRESHOLD } from '../../internals/constants';
@@ -192,7 +194,7 @@ describe('<Menu.Root />', () => {
     expect(screen.getByRole('button', { name: 'Toggle' })).toHaveAttribute('aria-expanded', 'true');
   });
 
-  popupConformanceTests({
+  const popupConfig: PopupTestConfig = {
     createComponent: (props) => (
       <Menu.Root {...props.root}>
         <Menu.Trigger {...props.trigger}>Open menu</Menu.Trigger>
@@ -208,6 +210,14 @@ describe('<Menu.Root />', () => {
     render,
     triggerMouseAction: 'click',
     expectedPopupRole: 'menu',
+  };
+
+  popupConformanceTests(popupConfig);
+
+  popupDismissConformanceTests({
+    ...popupConfig,
+    outsidePressEvent: { mouse: 'sloppy', touch: 'sloppy' },
+    ignoresElementsAddedWhileOpen: true,
   });
 
   describe.skipIf(isJSDOM)('hover opening', () => {

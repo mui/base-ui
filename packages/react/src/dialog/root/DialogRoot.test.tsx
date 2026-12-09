@@ -11,7 +11,9 @@ import {
   isJSDOM,
   popupConformanceTests,
   wait,
+  popupDismissConformanceTests,
 } from '#test-utils';
+import type { PopupTestConfig } from '#test-utils';
 import { Menu } from '@base-ui/react/menu';
 import { Popover } from '@base-ui/react/popover';
 import { Select } from '@base-ui/react/select';
@@ -33,7 +35,7 @@ describe('<Dialog.Root />', () => {
     globalThis.BASE_UI_ANIMATIONS_DISABLED = true;
   });
 
-  popupConformanceTests({
+  const popupConfig: PopupTestConfig = {
     createComponent: (props) => (
       <Dialog.Root {...props.root}>
         <Dialog.Trigger {...props.trigger}>Open dialog</Dialog.Trigger>
@@ -45,6 +47,16 @@ describe('<Dialog.Root />', () => {
     render,
     triggerMouseAction: 'click',
     expectedPopupRole: 'dialog',
+  };
+
+  popupConformanceTests(popupConfig);
+
+  popupDismissConformanceTests({
+    ...popupConfig,
+    outsidePressEvent: { mouse: 'intentional', touch: 'intentional' },
+    // A modal dialog only closes on presses that land on its backdrop.
+    getOutsideTarget: () => document.querySelector('[role="presentation"]')!,
+    stacksWithOtherInstances: false,
   });
 
   it.skipIf(isJSDOM || !platform.engine.blink)(

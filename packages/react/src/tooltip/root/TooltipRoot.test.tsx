@@ -2,7 +2,14 @@ import { expect, vi, describe, beforeEach, afterEach, it } from 'vitest';
 import * as React from 'react';
 import { Tooltip } from '@base-ui/react/tooltip';
 import { act, fireEvent, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
-import { createRenderer, isJSDOM, popupConformanceTests, resetBrowserPointer } from '#test-utils';
+import {
+  createRenderer,
+  isJSDOM,
+  popupConformanceTests,
+  resetBrowserPointer,
+  popupDismissConformanceTests,
+} from '#test-utils';
+import type { PopupTestConfig } from '#test-utils';
 import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
 import { OPEN_DELAY } from '../utils/constants';
 import { REASONS } from '../../internals/reasons';
@@ -75,7 +82,7 @@ describe('<Tooltip.Root />', () => {
     expect(payloads.at(-1)).toBe('Second');
   });
 
-  popupConformanceTests({
+  const popupConfig: PopupTestConfig = {
     createComponent: (props) => (
       <Tooltip.Root {...props.root}>
         <Tooltip.Trigger {...props.trigger}>Open menu</Tooltip.Trigger>
@@ -88,6 +95,15 @@ describe('<Tooltip.Root />', () => {
     ),
     render,
     triggerMouseAction: 'hover',
+  };
+
+  popupConformanceTests(popupConfig);
+
+  popupDismissConformanceTests({
+    ...popupConfig,
+    outsidePressEvent: { mouse: 'sloppy', touch: 'sloppy' },
+    // Opening a tooltip closes any other open tooltip.
+    opensAlongsideOtherInstances: false,
   });
 
   it('marks the popup data-instant dismiss when Escape closes it', async () => {

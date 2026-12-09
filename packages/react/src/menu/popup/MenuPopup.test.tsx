@@ -2,7 +2,7 @@ import { expect, vi, describe, it } from 'vitest';
 import * as React from 'react';
 import { Dialog } from '@base-ui/react/dialog';
 import { Menu } from '@base-ui/react/menu';
-import { createRenderer, describeConformance, popupFocusPropsTests, wait } from '#test-utils';
+import { createRenderer, describeConformance, popupFocusConformanceTests, wait } from '#test-utils';
 import { act, fireEvent, flushMicrotasks, waitFor, screen } from '@mui/internal-test-utils';
 
 describe('<Menu.Popup />', () => {
@@ -279,15 +279,22 @@ describe('<Menu.Popup />', () => {
     expect(input).toHaveFocus();
   });
 
-  popupFocusPropsTests({
+  popupFocusConformanceTests({
     render,
     initialFocus: false,
-    createComponent: ({ children, finalFocus }) => (
-      <Menu.Root>
+    createComponent: ({
+      children,
+      finalFocus,
+      open,
+      onOpenChange,
+      keepMounted,
+      'data-testid': testId,
+    }) => (
+      <Menu.Root open={open} onOpenChange={onOpenChange}>
         <Menu.Trigger>Open</Menu.Trigger>
-        <Menu.Portal>
+        <Menu.Portal keepMounted={keepMounted}>
           <Menu.Positioner>
-            <Menu.Popup finalFocus={finalFocus}>
+            <Menu.Popup data-testid={testId} finalFocus={finalFocus}>
               {children}
               <Menu.Item>Close</Menu.Item>
             </Menu.Popup>

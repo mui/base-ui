@@ -19,7 +19,9 @@ import {
   isScrollLocked,
   popupConformanceTests,
   popupListConformanceTests,
+  popupDismissConformanceTests,
 } from '#test-utils';
+import type { PopupTestConfig } from '#test-utils';
 import { Combobox, ComboboxSeparatorDataAttributes } from '@base-ui/react/combobox';
 import { Autocomplete } from '@base-ui/react/autocomplete';
 import { DirectionProvider } from '@base-ui/react/direction-provider';
@@ -248,7 +250,7 @@ describe('<Combobox.Root />', () => {
     expect(separator).toHaveAttribute(ComboboxSeparatorDataAttributes.orientation, 'vertical');
   });
 
-  popupConformanceTests({
+  const popupConfig: PopupTestConfig = {
     createComponent: (props) => (
       <Combobox.Root {...props.root}>
         <Combobox.Input {...props.trigger} />
@@ -270,6 +272,14 @@ describe('<Combobox.Root />', () => {
     openReason: REASONS.inputPress,
     // The `popup` props go to the List (it carries the listbox role), which has no exit state.
     exitAnimation: false,
+  };
+
+  popupConformanceTests(popupConfig);
+
+  popupDismissConformanceTests({
+    ...popupConfig,
+    outsidePressEvent: { mouse: 'sloppy', touch: 'intentional' },
+    ignoresElementsAddedWhileOpen: true,
   });
 
   popupListConformanceTests({
