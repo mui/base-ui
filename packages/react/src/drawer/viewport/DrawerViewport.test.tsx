@@ -37,6 +37,23 @@ describe('<Drawer.Viewport />', () => {
     return point;
   }
 
+  function fireTimedTouch(
+    target: Element,
+    type: 'touchstart' | 'touchmove' | 'touchend',
+    x: number,
+    y: number,
+    time: number,
+  ) {
+    const point = { identifier: 1, target, clientX: x, clientY: y };
+    const event = new Event(type, { bubbles: true, cancelable: true });
+    Object.defineProperties(event, {
+      touches: { value: type === 'touchend' ? [] : [point] },
+      changedTouches: { value: [point] },
+      timeStamp: { value: time },
+    });
+    fireEvent(target, event);
+  }
+
   function setHeight(element: HTMLElement | null, value: number) {
     if (element) {
       Object.defineProperty(element, 'offsetHeight', { configurable: true, value });
@@ -51,6 +68,101 @@ describe('<Drawer.Viewport />', () => {
     });
     return touchMove;
   }
+
+  describe.each(['pointer', 'touch'] as const)('%s release momentum', (input) => {
+    it.each([
+      {
+        label: 'settles a short drag after a stationary hold',
+        moves: [
+          { y: 120, time: 1010 },
+          { y: 180, time: 1020 },
+        ],
+        releaseTime: 1120,
+        closes: false,
+        scaledRelease: [],
+      },
+      {
+        label: 'dismisses on a fresh flick following a slow drag',
+        moves: [
+          { y: 120, time: 1100 },
+          { y: 130, time: 1390 },
+          { y: 160, time: 1400 },
+        ],
+        releaseTime: 1405,
+        closes: true,
+        scaledRelease: [true],
+      },
+      {
+        label: 'still dismisses beyond the distance threshold after a hold',
+        moves: [
+          { y: 120, time: 1010 },
+          { y: 280, time: 1020 },
+        ],
+        releaseTime: 1120,
+        closes: true,
+        scaledRelease: [false],
+      },
+    ])('$label without snap points', async ({ moves, releaseTime, closes, scaledRelease }) => {
+      const observedScale: boolean[] = [];
+      const onOpenChange = vi.fn(() => {
+        const popup = screen.getByTestId('popup');
+        const strength = popup.style.getPropertyValue('--drawer-swipe-strength');
+        observedScale.push(strength !== '' && Number(strength) < 1);
+      });
+      await render(
+        <Drawer.Root defaultOpen onOpenChange={onOpenChange}>
+          <Drawer.Portal keepMounted>
+            <Drawer.Viewport data-testid="viewport">
+              <Drawer.Popup data-testid="popup" ref={(element) => setHeight(element, 300)}>
+                Drawer
+              </Drawer.Popup>
+            </Drawer.Viewport>
+          </Drawer.Portal>
+        </Drawer.Root>,
+      );
+
+      const popup = screen.getByTestId('popup');
+      const viewport = screen.getByTestId('viewport');
+      const originalElementFromPoint = document.elementFromPoint;
+      document.elementFromPoint = () => popup;
+      const pointer = { pointerId: 1, pointerType: 'mouse', clientX: 100 } as const;
+
+      function sendInput(action: 'down' | 'move' | 'up', y: number, time: number) {
+        if (input === 'pointer') {
+          firePointer[action](viewport, {
+            ...pointer,
+            button: 0,
+            buttons: action === 'up' ? 0 : 1,
+            clientY: y,
+            timeStamp: time,
+          });
+          return;
+        }
+
+        const type = ({ down: 'touchstart', move: 'touchmove', up: 'touchend' } as const)[action];
+        fireTimedTouch(popup, type, 100, y, time);
+      }
+
+      try {
+        expect(popup).toHaveAttribute('data-open');
+        sendInput('down', 100, 1000);
+        for (const { y, time } of moves) {
+          sendInput('move', y, time);
+        }
+        expect(popup).toHaveAttribute('data-swiping');
+
+        sendInput('up', moves.at(-1)!.y, releaseTime);
+        await flushMicrotasks();
+
+        expect(onOpenChange).toHaveBeenCalledTimes(closes ? 1 : 0);
+        expect(observedScale).toEqual(scaledRelease);
+        expect(popup.hasAttribute('data-open')).toBe(!closes);
+        expect(popup).not.toHaveAttribute('data-swiping');
+      } finally {
+        document.elementFromPoint = originalElementFromPoint;
+      }
+    });
+  });
 
   it('registers the non-passive document touchmove listener only while open', async () => {
     const activeListeners = new Set<EventListenerOrEventListenerObject>();
@@ -1478,41 +1590,10 @@ describe('<Drawer.Viewport />', () => {
     document.elementFromPoint = (_x, y) => (y < 100 ? viewport : popup);
 
     try {
-      fireEvent.touchStart(viewport, {
-        touches: [
-          createTouch(viewport, {
-            clientX: 0,
-            clientY: 0,
-          }),
-        ],
-      });
-
-      fireEvent.touchMove(viewport, {
-        touches: [
-          createTouch(viewport, {
-            clientX: 0,
-            clientY: 120,
-          }),
-        ],
-      });
-
-      fireEvent.touchMove(viewport, {
-        touches: [
-          createTouch(viewport, {
-            clientX: 0,
-            clientY: 170,
-          }),
-        ],
-      });
-
-      fireEvent.touchEnd(viewport, {
-        changedTouches: [
-          createTouch(viewport, {
-            clientX: 0,
-            clientY: 170,
-          }),
-        ],
-      });
+      fireTimedTouch(viewport, 'touchstart', 0, 0, 1000);
+      fireTimedTouch(viewport, 'touchmove', 0, 120, 1010);
+      fireTimedTouch(viewport, 'touchmove', 0, 170, 1020);
+      fireTimedTouch(viewport, 'touchend', 0, 170, 1030);
 
       await flushMicrotasks();
     } finally {
