@@ -22,17 +22,22 @@ export interface NumberFieldRootContext {
   incrementValue: (params: IncrementValueParameters) => ValueChangeResult;
   inputRef: React.RefObject<HTMLInputElement | null>;
   focusInput: () => void;
-  allowInputSyncRef: React.RefObject<boolean | null>;
   formatOptionsRef: React.RefObject<Intl.NumberFormatOptions | undefined>;
   valueRef: React.RefObject<number | null>;
-  hasPendingCommitRef: React.RefObject<boolean>;
+  /**
+   * Reports text the user typed, pasted or cleared in the input.
+   */
+  onInputTextChange: (text: string, details: NumberFieldRoot.ChangeEventDetails) => void;
+  /**
+   * Reports that the input lost focus, which commits the text.
+   */
+  onInputBlur: (nativeEvent: FocusEvent) => void;
   name: string | undefined;
   nameProp: string | undefined;
   inputMode: InputMode;
   allowNegative: boolean;
   min: number | undefined;
   max: number | undefined;
-  setInputValue: React.Dispatch<React.SetStateAction<string>>;
   locale: Intl.LocalesArgument;
   setIsScrubbing: React.Dispatch<React.SetStateAction<boolean>>;
   state: NumberFieldRootState;

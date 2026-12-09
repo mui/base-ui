@@ -3,13 +3,11 @@ import * as React from 'react';
 import { SafeReact } from '@base-ui/utils/safeReact';
 import { warn } from '@base-ui/utils/warn';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
-import { formatNumber } from '@base-ui/utils/formatNumber';
 import { useNumberFieldRootContext } from '../root/NumberFieldRootContext';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';
 import { useSetFieldFocused } from '../../internals/field-root-context/useSetFieldFocused';
 import { useRegisterFieldControl } from '../../internals/field-register-control/useRegisterFieldControl';
-import { useFormContext } from '../../internals/form-context/FormContext';
 import { useLabelableContext } from '../../internals/labelable-provider/LabelableContext';
 import {
   getNumberLocaleDetails,
@@ -26,9 +24,7 @@ import {
   createChangeEventDetails,
   createGenericEventDetails,
 } from '../../internals/createBaseUIEventDetails';
-import { useValueChanged } from '../../internals/useValueChanged';
 import { REASONS } from '../../internals/reasons';
-import { hasNumberFormatRoundingOptions, removeFloatingPointErrors } from '../utils/validate';
 import type { ValueChangeResult } from '../utils/types';
 
 const NAVIGATE_KEYS = new Set([
@@ -54,7 +50,6 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
   const { render, className, style, ...elementProps } = componentProps;
 
   const {
-    allowInputSyncRef,
     formatOptionsRef,
     allowNegative,
     id,
@@ -63,27 +58,23 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
     inputMode,
     max,
     min,
-    name,
     nameProp,
     setValue,
     state,
-    setInputValue,
     locale,
     inputRef,
     onValueCommitted,
-    hasPendingCommitRef,
+    onInputTextChange,
+    onInputBlur,
   } = useNumberFieldRootContext();
   const { disabled, readOnly, required, value, inputValue } = state;
   const keySet = allowNegative ? 'signedKeys' : 'keys';
 
-  const { clearErrors } = useFormContext();
-  const { validationMode, setTouched, invalid, shouldValidateOnChange, validation } =
-    useFieldRootContext();
+  const { setTouched, invalid, validation } = useFieldRootContext();
   const { labelId } = useLabelableContext();
 
   const setFocused = useSetFieldFocused(disabled, inputRef);
 
-  const blockRevalidationRef = React.useRef(false);
   const pendingCaretRef = React.useRef<number | null>(null);
 
   useRegisterFieldControl(inputRef, id, value, undefined, !disabled, nameProp);
@@ -96,17 +87,6 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
       pendingCaretRef.current = null;
       inputRef.current?.setSelectionRange(caret, caret);
     }
-  });
-
-  useValueChanged(value, () => {
-    clearErrors(name);
-
-    if (blockRevalidationRef.current && !shouldValidateOnChange()) {
-      blockRevalidationRef.current = false;
-      return;
-    }
-
-    validation.change(value);
   });
 
   const inputProps: React.ComponentProps<'input'> = {
@@ -147,79 +127,7 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
         return;
       }
 
-      const hadManualInput = !allowInputSyncRef.current;
-      const hadPendingProgrammaticChange = hasPendingCommitRef.current;
-
-      allowInputSyncRef.current = true;
-
-      if (inputValue.trim() === '') {
-        const clearDetails = createChangeEventDetails(REASONS.inputClear, event.nativeEvent);
-        setValue(null, clearDetails);
-        // Respect a canceled clear, mirroring the non-empty blur path below.
-        if (clearDetails.isCanceled) {
-          return;
-        }
-        if (validationMode === 'onBlur') {
-          validation.commit(null);
-        }
-        // Don't report a commit when blurring an already-empty field that the user never
-        // interacted with: nothing was cleared and no programmatic change is pending.
-        if (hadManualInput || hadPendingProgrammaticChange || value !== null) {
-          onValueCommitted(null, createGenericEventDetails(REASONS.inputClear, event.nativeEvent));
-        }
-        return;
-      }
-
-      const formatOptions = formatOptionsRef.current;
-
-      // Without a manual edit, the visible text is purely formatted display, so keep the
-      // authoritative numeric value rather than re-parsing it: rounded text discards precision,
-      // and compact text (`1.2K`) can't be reversed (e.g. focus/blur with no edits, or blur after
-      // a programmatic change).
-      let committed = hadManualInput ? parseNumber(inputValue, locale, formatOptions) : value;
-      if (hadManualInput && committed === null) {
-        return;
-      }
-
-      // Explicit rounding options apply to the committed value, whether typed or external. Avoid
-      // applying Intl's default precision unless the format opts into rounding.
-      if (committed !== null && hasNumberFormatRoundingOptions(formatOptions)) {
-        committed = removeFloatingPointErrors(committed, formatOptions);
-      }
-
-      const nextEventDetails = createGenericEventDetails(REASONS.inputBlur, event.nativeEvent);
-      // A `NaN` value never equals itself, so don't treat it as changed on every blur
-      const shouldUpdateValue = value !== committed && !Number.isNaN(committed);
-
-      // Use the stored value after `setValue` clamps it.
-      let committedValue = committed;
-      if (shouldUpdateValue) {
-        const changeDetails = createChangeEventDetails(REASONS.inputBlur, event.nativeEvent);
-        blockRevalidationRef.current = true;
-        const result = setValue(committed, changeDetails);
-        if (changeDetails.isCanceled) {
-          blockRevalidationRef.current = false;
-          return;
-        }
-        committedValue = result.value;
-        // If validation normalized back to the current value, `useValueChanged` won't fire to
-        // reset the flag, so reset it here or the next external change won't revalidate.
-        if (committedValue === value) {
-          blockRevalidationRef.current = false;
-        }
-      }
-      if (validationMode === 'onBlur') {
-        validation.commit(committedValue);
-      }
-      if (hadManualInput || shouldUpdateValue || hadPendingProgrammaticChange) {
-        onValueCommitted(committedValue, nextEventDetails);
-      }
-
-      // Normalize only the displayed text
-      const canonicalText = formatNumber(committedValue, locale, formatOptions);
-      if (inputValue !== canonicalText) {
-        setInputValue(canonicalText);
-      }
+      onInputBlur(event.nativeEvent);
     },
     onChange(event) {
       // Workaround for https://github.com/react/react/issues/9023
@@ -230,9 +138,10 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
       const targetValue = event.currentTarget.value;
 
       if (targetValue.trim() === '') {
-        allowInputSyncRef.current = false;
-        setInputValue(targetValue);
-        setValue(null, createChangeEventDetails(REASONS.inputClear, event.nativeEvent));
+        onInputTextChange(
+          targetValue,
+          createChangeEventDetails(REASONS.inputClear, event.nativeEvent),
+        );
         return;
       }
 
@@ -256,14 +165,10 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
         return;
       }
 
-      allowInputSyncRef.current = false;
-      const parsedValue = parseNumber(targetValue, locale, formatOptionsRef.current);
-
-      setInputValue(targetValue);
-
-      if (parsedValue !== null) {
-        setValue(parsedValue, createChangeEventDetails(REASONS.inputChange, event.nativeEvent));
-      }
+      onInputTextChange(
+        targetValue,
+        createChangeEventDetails(REASONS.inputChange, event.nativeEvent),
+      );
     },
     onKeyDown(event) {
       if (event.defaultPrevented || readOnly || disabled) {
@@ -343,8 +248,6 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
           reason: REASONS.keyboard,
         });
       } else {
-        // The jump replaces any unsaved text with the bound.
-        allowInputSyncRef.current = true;
         result = setValue(boundaryValue, createChangeEventDetails(REASONS.keyboard, nativeEvent));
       }
 
@@ -389,14 +292,13 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
       const nextText =
         inputValue.slice(0, selectionStart) + pastedData + inputValue.slice(selectionEnd);
 
-      const parsedValue = parseNumber(nextText, locale, formatOptionsRef.current);
-
-      if (parsedValue !== null) {
-        allowInputSyncRef.current = false;
-        pendingCaretRef.current = selectionStart + pastedData.length;
-        setValue(parsedValue, createChangeEventDetails(REASONS.inputPaste, event.nativeEvent));
-        setInputValue(nextText);
+      // Unparseable pasted text is ignored rather than kept as a draft.
+      if (parseNumber(nextText, locale, formatOptionsRef.current) === null) {
+        return;
       }
+
+      pendingCaretRef.current = selectionStart + pastedData.length;
+      onInputTextChange(nextText, createChangeEventDetails(REASONS.inputPaste, event.nativeEvent));
     },
   };
 
