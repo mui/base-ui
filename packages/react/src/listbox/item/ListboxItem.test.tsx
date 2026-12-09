@@ -402,6 +402,34 @@ describe('<Listbox.Item />', () => {
 
       expect(handleValueChange.mock.calls.map((call) => call[0])).toEqual([['a'], []]);
     });
+
+    it('presses an item with a click after focus left it while Space was held', async () => {
+      const handleValueChange = vi.fn();
+
+      await render(
+        <div>
+          <Listbox.Root multiple onValueChange={handleValueChange}>
+            <Listbox.List>
+              <Listbox.Item value="a">a</Listbox.Item>
+            </Listbox.List>
+          </Listbox.Root>
+          <button type="button">outside</button>
+        </div>,
+      );
+
+      const itemA = screen.getByRole('option', { name: 'a' });
+      const outside = screen.getByRole('button', { name: 'outside' });
+      await act(async () => itemA.focus());
+      fireEvent.keyDown(itemA, { key: ' ' });
+      fireEvent.keyDown(itemA, { key: ' ', repeat: true });
+      await act(async () => outside.focus());
+      fireEvent.keyUp(outside, { key: ' ' });
+      expect(handleValueChange.mock.calls.map((call) => call[0])).toEqual([['a']]);
+
+      fireEvent.click(itemA, { detail: 1 });
+
+      expect(handleValueChange.mock.calls.map((call) => call[0])).toEqual([['a'], []]);
+    });
   });
 
   describe.skipIf(isJSDOM)('text selection', () => {
