@@ -516,6 +516,57 @@ describe('<Dialog.Popup />', () => {
       expect(computedStyles.getPropertyValue('--nested-dialogs')).toBe('0');
     });
 
+    it('keeps counting an open nested dialog when a sibling nested dialog closes', async () => {
+      function App() {
+        const [firstOpen, setFirstOpen] = React.useState(true);
+        const [secondOpen, setSecondOpen] = React.useState(true);
+        return (
+          <Dialog.Root open>
+            <Dialog.Portal>
+              <Dialog.Popup data-testid="parent" />
+            </Dialog.Portal>
+            <Dialog.Root open={firstOpen} onOpenChange={setFirstOpen}>
+              <Dialog.Portal>
+                <Dialog.Popup data-testid="first">
+                  <Dialog.Close>Close first</Dialog.Close>
+                </Dialog.Popup>
+              </Dialog.Portal>
+            </Dialog.Root>
+            <Dialog.Root open={secondOpen} onOpenChange={setSecondOpen}>
+              <Dialog.Portal>
+                <Dialog.Popup data-testid="second">
+                  <Dialog.Close>Close second</Dialog.Close>
+                </Dialog.Popup>
+              </Dialog.Portal>
+            </Dialog.Root>
+          </Dialog.Root>
+        );
+      }
+
+      const { user } = await render(<App />);
+
+      const parent = screen.getByTestId('parent');
+      expect(parent).toHaveAttribute('data-nested-dialog-open');
+      expect(parent.style.getPropertyValue('--nested-dialogs')).toBe('2');
+
+      await user.click(screen.getByRole('button', { name: 'Close second', hidden: true }));
+
+      await waitFor(() => {
+        expect(screen.queryByTestId('second')).toBe(null);
+      });
+      expect(screen.getByTestId('first')).not.toBe(null);
+      expect(parent).toHaveAttribute('data-nested-dialog-open');
+      expect(parent.style.getPropertyValue('--nested-dialogs')).toBe('1');
+
+      await user.click(screen.getByRole('button', { name: 'Close first', hidden: true }));
+
+      await waitFor(() => {
+        expect(screen.queryByTestId('first')).toBe(null);
+      });
+      expect(parent).not.toHaveAttribute('data-nested-dialog-open');
+      expect(parent.style.getPropertyValue('--nested-dialogs')).toBe('0');
+    });
+
     it('decrements the count when an open nested dialog is unmounted', async () => {
       function App() {
         const [showNested, setShowNested] = React.useState(true);
