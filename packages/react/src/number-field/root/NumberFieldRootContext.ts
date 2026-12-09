@@ -1,7 +1,11 @@
 'use client';
 import * as React from 'react';
 import type { NumberFieldRoot, NumberFieldRootState } from './NumberFieldRoot';
-import type { EventWithOptionalKeyState, IncrementValueParameters } from '../utils/types';
+import type {
+  EventWithOptionalKeyState,
+  IncrementValueParameters,
+  ValueChangeResult,
+} from '../utils/types';
 
 export type InputMode = 'numeric' | 'decimal' | 'text';
 
@@ -10,15 +14,17 @@ export interface NumberFieldRootContext {
   maxWithDefault: number;
   id: string | undefined;
   form: string | undefined;
-  setValue: (value: number | null, details: NumberFieldRoot.ChangeEventDetails) => boolean;
+  setValue: (
+    value: number | null,
+    details: NumberFieldRoot.ChangeEventDetails,
+  ) => ValueChangeResult;
   getStepAmount: (event?: EventWithOptionalKeyState) => number;
-  incrementValue: (params: IncrementValueParameters) => boolean;
+  incrementValue: (params: IncrementValueParameters) => ValueChangeResult;
   inputRef: React.RefObject<HTMLInputElement | null>;
   focusInput: () => void;
   allowInputSyncRef: React.RefObject<boolean | null>;
   formatOptionsRef: React.RefObject<Intl.NumberFormatOptions | undefined>;
   valueRef: React.RefObject<number | null>;
-  lastChangedValueRef: React.RefObject<number | null>;
   hasPendingCommitRef: React.RefObject<boolean>;
   name: string | undefined;
   nameProp: string | undefined;

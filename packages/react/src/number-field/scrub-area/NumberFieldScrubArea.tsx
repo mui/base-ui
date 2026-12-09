@@ -58,10 +58,8 @@ export const NumberFieldScrubArea = React.forwardRef(function NumberFieldScrubAr
     inputRef,
     focusInput,
     incrementValue,
-    allowInputSyncRef,
     getStepAmount,
     onValueCommitted,
-    lastChangedValueRef,
     valueRef,
   } = useNumberFieldRootContext();
   const { disabled, readOnly } = state;
@@ -74,6 +72,9 @@ export const NumberFieldScrubArea = React.forwardRef(function NumberFieldScrubAr
   const nativeClickReceivedRef = React.useRef(false);
   const scrubAreaCursorRef = React.useRef<HTMLSpanElement>(null);
   const virtualCursorCoords = React.useRef({ x: 0, y: 0 });
+  // The value this scrub has reached, committed on release. Only this scrub's handlers write it:
+  // pointerdown starts it from the stored value and each step stores its result.
+  const scrubbedValueRef = React.useRef<number | null>(null);
 
   const exitPointerLockTimeout = useTimeout();
   const syntheticClickTimeout = useTimeout();
@@ -155,7 +156,7 @@ export const NumberFieldScrubArea = React.forwardRef(function NumberFieldScrubAr
           isScrubbingRef.current = false;
           onScrubbingChange(false, event);
           onValueCommitted(
-            lastChangedValueRef.current ?? valueRef.current,
+            scrubbedValueRef.current,
             createGenericEventDetails(REASONS.scrub, event),
           );
 
@@ -218,14 +219,13 @@ export const NumberFieldScrubArea = React.forwardRef(function NumberFieldScrubAr
           const rawAmount = dValue * getStepAmount(event);
 
           if (rawAmount !== 0) {
-            allowInputSyncRef.current = true;
             const stepDirection = rawAmount >= 0 ? 1 : -1;
-            incrementValue({
+            scrubbedValueRef.current = incrementValue({
               steps: dValue * stepDirection,
               direction: stepDirection,
               event,
               reason: REASONS.scrub,
-            });
+            }).value;
           }
         }
       }
@@ -240,7 +240,6 @@ export const NumberFieldScrubArea = React.forwardRef(function NumberFieldScrubAr
     [
       disabled,
       readOnly,
-      allowInputSyncRef,
       incrementValue,
       isScrubbing,
       getStepAmount,
@@ -249,9 +248,7 @@ export const NumberFieldScrubArea = React.forwardRef(function NumberFieldScrubAr
       onScrub,
       direction,
       pixelSensitivity,
-      lastChangedValueRef,
       onValueCommitted,
-      valueRef,
       exitPointerLockTimeout,
       syntheticClickTimeout,
     ],
@@ -309,6 +306,7 @@ export const NumberFieldScrubArea = React.forwardRef(function NumberFieldScrubAr
       }
 
       isScrubbingRef.current = true;
+      scrubbedValueRef.current = valueRef.current;
       didMoveRef.current = false;
       nativeClickReceivedRef.current = false;
       syntheticClickTimeout.clear();
