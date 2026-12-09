@@ -1,0 +1,11 @@
+{
+  "extract-error-codes": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "node \"$(git rev-parse --show-toplevel)/scripts/agent-hooks/extractErrorCodes.mjs\"",
+        "timeout": 60
+      }
+    ]
+  }
+}

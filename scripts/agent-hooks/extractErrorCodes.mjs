@@ -9,15 +9,26 @@ function git(...args) {
   return execFileSync('git', args, { encoding: 'utf8' }).trim();
 }
 
+const input = JSON.parse(fs.readFileSync(0, 'utf8') || '{}');
+
+// Antigravity sends camelCase fields and keeps the agent running on `continue`; Claude Code and
+// Codex send snake_case and use `block`.
+const isAntigravity = 'hookEventName' in input;
+
 function block(reason) {
-  process.stdout.write(JSON.stringify({ decision: 'block', reason }));
+  const decision = isAntigravity ? 'continue' : 'block';
+  process.stdout.write(JSON.stringify({ decision, reason }));
   process.exit(0);
 }
 
-const input = JSON.parse(fs.readFileSync(0, 'utf8') || '{}');
+// Antigravity documents `continuationActive` but leaves it false on continued turns (agy 1.5.27),
+// so a block that repeats on every stop loops there. Only block on a change, which can't repeat.
+if (input.stop_hook_active || input.continuationActive) {
+  process.exit(0);
+}
 
-// Without this, a block re-enters the hook, which blocks again forever.
-if (input.stop_hook_active) {
+// Antigravity also fires Stop on errors and user cancels; only a finished turn should continue.
+if (isAntigravity && input.terminationReason !== 'NO_TOOL_CALL') {
   process.exit(0);
 }
 
@@ -36,8 +47,8 @@ const before = fs.readFileSync(path.resolve(ERROR_CODES_PATH), 'utf8');
 
 try {
   execFileSync('pnpm', ['extract-error-codes'], { stdio: 'pipe' });
-} catch (error) {
-  block(`\`pnpm extract-error-codes\` failed:\n${error.stderr?.toString() ?? error.message}`);
+} catch {
+  process.exit(0);
 }
 
 if (fs.readFileSync(path.resolve(ERROR_CODES_PATH), 'utf8') === before) {
