@@ -49,7 +49,7 @@
     "test:screen-reader:setup": "guidepup setup",
     "test:_unit": "cross-env TZ=UTC vitest --project @base-ui/react --project @base-ui/utils --project docs",
     "test:jsdom": "cross-env VITEST_ENV=jsdom pnpm test:_unit",
-    "test:lint-rules": "node scripts/eslint/testRules.test.mjs && node --test scripts/stylelint/require-webkit-user-select.test.mjs",
+    "test:lint-rules": "node scripts/eslint/testRules.test.mjs && vitest run --root scripts/stylelint",
     "test:jsdom:coverage": "pnpm test:jsdom --coverage",
     "test:chromium": "cross-env VITEST_ENV=chromium pnpm test:_unit",
     "test:chromium:ui": "pnpm test:chromium --browser.headless=false",

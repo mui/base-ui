@@ -1,6 +1,5 @@
-import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
 import stylelint from 'stylelint';
+import { describe, expect, it } from 'vitest';
 import requireWebkitUserSelect, { ruleName } from './require-webkit-user-select.mjs';
 
 const config = {
@@ -22,7 +21,7 @@ describe(`stylelint rule ${ruleName}`, () => {
       }
     `);
 
-    assert.deepEqual(warnings, [
+    expect(warnings).toEqual([
       'Add "-webkit-user-select: none" before "user-select": Safari only supports the prefixed property. (base-ui/require-webkit-user-select)',
     ]);
   });
@@ -35,7 +34,7 @@ describe(`stylelint rule ${ruleName}`, () => {
       }
     `);
 
-    assert.deepEqual(warnings, []);
+    expect(warnings).toEqual([]);
   });
 
   it('does not count a prefix from another block', async () => {
@@ -49,7 +48,7 @@ describe(`stylelint rule ${ruleName}`, () => {
       }
     `);
 
-    assert.equal(warnings.length, 1);
+    expect(warnings).toHaveLength(1);
   });
 
   it('inserts the prefixed declaration on fix', async () => {
@@ -59,8 +58,7 @@ describe(`stylelint rule ${ruleName}`, () => {
       fix: true,
     });
 
-    assert.equal(
-      result.code,
+    expect(result.code).toBe(
       '.Test {\n  color: red;\n  -webkit-user-select: none;\n  user-select: none;\n}\n',
     );
   });
