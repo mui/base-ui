@@ -4202,6 +4202,68 @@ describe('<Listbox.Root />', () => {
         expect(screen.getByRole('option', { name: 'Item 3' })).toHaveFocus();
       });
 
+      it('presses the item that stopped rendering while the window did not have focus', async () => {
+        const handleValueChange = vi.fn();
+        const handleItemHighlighted = vi.fn();
+        const { setProps } = await render(
+          <VirtualList
+            follow={false}
+            onValueChange={handleValueChange}
+            onItemHighlighted={handleItemHighlighted}
+          />,
+        );
+        const item2 = screen.getByRole('option', { name: 'Item 2' });
+        await act(async () => item2.focus());
+        // The document keeps its focused element while the window doesn't have focus.
+        fireEvent.blur(item2);
+        await flushMicrotasks();
+
+        await setProps({ follow: false, start: 50 });
+        const list = screen.getByRole('listbox');
+        expect(list).toHaveFocus();
+
+        fireEvent.focus(list);
+        await flushMicrotasks();
+        expect(handleItemHighlighted).toHaveBeenLastCalledWith(
+          'Item 2',
+          expect.objectContaining({ index: 2 }),
+        );
+
+        fireEvent.keyDown(list, { key: ' ' });
+        expect(handleValueChange.mock.calls.map(([value]) => value)).toEqual(['Item 2']);
+      });
+
+      it('moves focus to the tab stop when the focused item is removed while the window does not have focus', async () => {
+        function App(props: { names: string[] }) {
+          return (
+            <Listbox.Root>
+              <Listbox.List>
+                {props.names.map((name) => (
+                  <Listbox.Item key={name} value={name}>
+                    {name}
+                  </Listbox.Item>
+                ))}
+              </Listbox.List>
+            </Listbox.Root>
+          );
+        }
+        const { setProps } = await render(<App names={['a', 'b', 'c']} />);
+        const itemB = screen.getByRole('option', { name: 'b' });
+        await act(async () => itemB.focus());
+        fireEvent.blur(itemB);
+        await flushMicrotasks();
+        expect(itemB).toHaveFocus();
+
+        await setProps({ names: ['a', 'c'] });
+        // The window gets focus back, which the document's focused element receives.
+        fireEvent.focus(document.activeElement as HTMLElement);
+        await flushMicrotasks();
+
+        const itemA = screen.getByRole('option', { name: 'a' });
+        expect(itemA).toHaveFocus();
+        expect(itemA).toHaveAttribute('data-highlighted');
+      });
+
       it('does not hold focus when the list is disabled', async () => {
         const { setProps } = await render(<VirtualList disabled />);
         await act(async () => screen.getByRole('option', { name: 'Item 2' }).focus());

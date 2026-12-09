@@ -158,6 +158,12 @@ export class ListFocus<E = Event> {
     if (!element || !listElement || activeElement(ownerDocument(element)) !== element) {
       return;
     }
+    // The window lost focus, which leaves the document's focus on the item. The list takes it
+    // without holding it, and passes it on to the tab stop when the window gets focus back.
+    if (!this.parameters.hasFocusedItem()) {
+      listElement.focus({ preventScroll: true });
+      return;
+    }
     const index = this.parameters.indexOfValue(value);
     this.pending = {
       item: { index, value },
@@ -208,15 +214,26 @@ export class ListFocus<E = Event> {
     const { getElement, getListElement, getActiveIndex, setActiveIndex, getTabStopIndex } =
       this.parameters;
 
+    const listElement = getListElement();
+    const focusedElement = listElement ? activeElement(ownerDocument(listElement)) : null;
+
     if (!this.parameters.hasFocusedItem()) {
-      setActiveIndex(getTabStopIndex());
+      // While the window doesn't have focus, the list keeps the document's focus for an item that
+      // stopped rendering, so the tab stop stays on that item while it's still in the data.
+      const activeIndex = getActiveIndex();
+      const keepsTabStop =
+        focusedElement != null &&
+        focusedElement === listElement &&
+        activeIndex != null &&
+        activeIndex < this.parameters.getDataCount();
+      if (!keepsTabStop) {
+        setActiveIndex(getTabStopIndex());
+      }
       return;
     }
 
     // Items can move around the focused item, such as when reordering them, so the tab stop
     // follows the focused item to its new position.
-    const listElement = getListElement();
-    const focusedElement = listElement ? activeElement(ownerDocument(listElement)) : null;
     const focusedIndex = focusedElement ? getIndex(focusedElement) : undefined;
     if (focusedIndex != null) {
       setActiveIndex(focusedIndex);
