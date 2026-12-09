@@ -12,7 +12,8 @@ export default function ExampleDrawer() {
             <Drawer.Content className="mx-auto w-full max-w-[32rem]">
               <Drawer.Title className="mb-1 text-base font-bold">Non-modal drawer</Drawer.Title>
               <Drawer.Description className="mb-6 text-sm text-neutral-600 dark:text-neutral-400">
-                This drawer does not trap focus and ignores outside clicks.
+                This drawer does not trap focus and ignores outside clicks. Use the close button or
+                swipe to dismiss it.
               </Drawer.Description>
               <div className="flex justify-end gap-3">
                 <Drawer.Close className="flex h-8 items-center justify-center gap-2 border border-neutral-950 bg-white px-3 text-sm leading-none whitespace-nowrap font-normal text-neutral-950 select-none hover:not-data-disabled:bg-neutral-100 active:not-data-disabled:bg-neutral-200 data-disabled:border-neutral-500 data-disabled:text-neutral-500 disabled:border-neutral-500 disabled:text-neutral-500 dark:border-white dark:bg-neutral-950 dark:text-white dark:hover:not-data-disabled:bg-neutral-800 dark:active:not-data-disabled:bg-neutral-700 dark:data-disabled:border-neutral-400 dark:data-disabled:text-neutral-400 focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-neutral-950 dark:focus-visible:outline-white">

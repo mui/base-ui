@@ -5,12 +5,12 @@ import { REASONS } from '../../internals/reasons';
 import { BasePopupHandle } from '../../utils/popups/popupHandle';
 
 /**
- * Controls a dialog imperatively and associates detached `<Dialog.Trigger>` parts with a
+ * Controls a dialog imperatively and associates detached `<Dialog.Trigger>` components with a
  * `<Dialog.Root>`. Create one with `Dialog.createHandle()` and pass it to the `handle` prop of the
  * root and of any triggers rendered outside of it.
  *
- * Call its methods while a root that uses this handle is mounted: calls made before a root mounts
- * or after it unmounts are ignored.
+ * The imperative methods take effect only while a root using this handle is mounted; calls made
+ * before a root attaches (or after it unmounts) are ignored.
  */
 export class DialogHandle<Payload> extends BasePopupHandle<
   DialogHandleStore<Payload>,
@@ -37,7 +37,7 @@ export class DialogHandle<Payload> extends BasePopupHandle<
    *
    * Call it in an event handler or an effect, not during rendering.
    *
-   * @param payload Payload to set when opening the popup. The function child of the root receives it.
+   * @param payload Payload to set when opening the popup. It is exposed to the root's render-prop children.
    */
   openWithPayload(payload: Payload) {
     const attachedStore = this.attachedStore;
@@ -74,7 +74,7 @@ export class DialogHandle<Payload> extends BasePopupHandle<
 }
 
 /**
- * Creates a new handle to connect `<Dialog.Root>` with detached `<Dialog.Trigger>` parts.
+ * Creates a new handle to connect a `<Dialog.Root>` with detached `<Dialog.Trigger>` components.
  */
 export function createDialogHandle<Payload>(): DialogHandle<Payload> {
   return new DialogHandle<Payload>();

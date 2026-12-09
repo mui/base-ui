@@ -36,10 +36,17 @@ import { AlertDialog } from '@base-ui/react/alert-dialog';
 
 ### Detached triggers
 
-When the alert dialog's content can't sit next to its trigger, render `<AlertDialog.Trigger>` outside `<AlertDialog.Root>` and link them with a handle.
-Create the handle with `AlertDialog.createHandle()`, and pass it to the `handle` prop of both `<AlertDialog.Trigger>` and `<AlertDialog.Root>`.
+Place the `<AlertDialog.Trigger>` inside `<AlertDialog.Root>` for simple, one-off interactions, as shown in the example at the top of this page.
+A trigger can also control the alert dialog from outside `<AlertDialog.Root>`.
 
-Call the handle's methods, such as `open()` and `openWithPayload()`, while an `<AlertDialog.Root>` with the same handle is mounted.
+However, if defining the alert dialog's content next to its trigger is not practical, you can use a detached trigger.
+This involves placing the `<AlertDialog.Trigger>` outside of `<AlertDialog.Root>` and linking them with a `handle` created by the `AlertDialog.createHandle()` function.
+
+Call the handle's imperative methods, such as `open()` and `openWithPayload()`, only while an `<AlertDialog.Root>` with the same handle is mounted.
+The handle ignores calls made before a root mounts or after it unmounts.
+
+Each time a root mounts, it starts from a fresh state.
+It doesn't replay calls made while no root was attached, and it doesn't keep the open state of a previous mount.
 
 ```jsx title="Detached triggers"
 const demoAlertDialog = AlertDialog.createHandle();
@@ -82,10 +89,10 @@ const demoAlertDialog = AlertDialog.createHandle();
 </AlertDialog.Root>
 ```
 
-To show different content depending on which trigger opened the alert dialog, pass a `payload` prop to each `<AlertDialog.Trigger>`.
-Then pass a function as the child of `<AlertDialog.Root>`: it receives the payload of the active trigger.
+The alert dialog can render different content depending on which trigger opened it.
+To do this, set the `payload` prop on `<AlertDialog.Trigger>` and use the function-as-a-child pattern in `<AlertDialog.Root>`.
 
-To type the payload, pass a type argument to `AlertDialog.createHandle()`:
+The payload can be strongly typed by providing a type argument to the `createHandle()` function:
 
 ```jsx title="Detached triggers with payload"
 // @highlight

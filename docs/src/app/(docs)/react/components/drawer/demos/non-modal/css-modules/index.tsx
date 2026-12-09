@@ -11,7 +11,8 @@ export default function ExampleDrawer() {
             <Drawer.Content className={styles.Content}>
               <Drawer.Title className={styles.Title}>Non-modal drawer</Drawer.Title>
               <Drawer.Description className={styles.Description}>
-                This drawer does not trap focus and ignores outside clicks.
+                This drawer does not trap focus and ignores outside clicks. Use the close button or
+                swipe to dismiss it.
               </Drawer.Description>
               <div className={styles.Actions}>
                 <Drawer.Close className={styles.Button}>Close</Drawer.Close>

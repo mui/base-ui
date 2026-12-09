@@ -131,7 +131,6 @@
 }
 
 .Popup {
-  --top-margin: 1rem;
   box-sizing: border-box;
   position: relative;
   z-index: 1;
@@ -227,6 +226,18 @@
   font-weight: 700;
   text-align: center;
   cursor: default;
+}
+
+.Description {
+  margin: 0 0 1.5rem;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  color: oklch(43.9% 0 0deg);
+  text-align: center;
+
+  @media (prefers-color-scheme: dark) {
+    color: oklch(70.8% 0 0deg);
+  }
 }
 
 .Cards {

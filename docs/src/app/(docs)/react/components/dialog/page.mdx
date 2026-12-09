@@ -12,7 +12,7 @@ import { DemoDialogHero } from './demos/hero';
 
 ## Usage guidelines
 
-- **Prefer Drawer for gestures**: Dialog has no swipe gestures or snap points, which [Drawer](/react/components/drawer) adds. A panel that slides in from the edge of the screen without them is a positioned Dialog.
+- **Dialog doesn't support gestures:** Use [Drawer](/react/components/drawer) when you need gesture support or snap points. A panel that slides in from the edge of the screen and doesn't need gesture support is a positioned Dialog.
 
 ## Anatomy
 
@@ -54,7 +54,7 @@ By default, Dialog is an uncontrolled component that manages its own state.
 </Dialog.Root>
 ```
 
-To control the open state, use the `open` and `onOpenChange` props on `<Dialog.Root>`.
+To read or control the dialog's open state, use the `open` and `onOpenChange` props on `<Dialog.Root>`.
 For example, you can control the dialog state in order to open it imperatively from another place in your app.
 
 ```tsx title="Controlled dialog"
@@ -143,10 +143,17 @@ import { DemoDialogUncontained } from './demos/uncontained';
 
 ### Detached triggers
 
-When the dialog's content can't sit next to its trigger, render `<Dialog.Trigger>` outside `<Dialog.Root>` and link them with a handle.
-Create the handle with `Dialog.createHandle()`, and pass it to the `handle` prop of both `<Dialog.Trigger>` and `<Dialog.Root>`.
+Place the `<Dialog.Trigger>` inside `<Dialog.Root>` for simple, one-off interactions, as shown in the example at the top of this page.
+A trigger can also control the dialog from outside `<Dialog.Root>`.
 
-Call the handle's methods, such as `open()` and `openWithPayload()`, while a `<Dialog.Root>` with the same handle is mounted.
+However, if defining the dialog's content next to its trigger is not practical, you can use a detached trigger.
+This involves placing the `<Dialog.Trigger>` outside of `<Dialog.Root>` and linking them with a `handle` created by the `Dialog.createHandle()` function.
+
+Call the handle's imperative methods, such as `open()` and `openWithPayload()`, only while a `<Dialog.Root>` with the same handle is mounted.
+The handle ignores calls made before a root mounts or after it unmounts.
+
+Each time a root mounts, it starts from a fresh state.
+It doesn't replay calls made while no root was attached, and it doesn't keep the open state of a previous mount.
 
 ```jsx title="Detached triggers"
 const demoDialog = Dialog.createHandle();
@@ -189,10 +196,10 @@ const demoDialog = Dialog.createHandle();
 </Dialog.Root>
 ```
 
-To show different content depending on which trigger opened the dialog, pass a `payload` prop to each `<Dialog.Trigger>`.
-Then pass a function as the child of `<Dialog.Root>`: it receives the payload of the active trigger.
+The dialog can render different content depending on which trigger opened it.
+To do this, set the `payload` prop on `<Dialog.Trigger>` and use the function-as-a-child pattern in `<Dialog.Root>`.
 
-To type the payload, pass a type argument to `Dialog.createHandle()`:
+The payload can be strongly typed by providing a type argument to the `createHandle()` function:
 
 ```jsx title="Detached triggers with payload"
 // @highlight

@@ -95,7 +95,7 @@ history.
 | id            | `string`                                                                                        | -                    | The id of the input element.&#xA;The toggle's `aria-controls` follows it once the input mounts. To point it at the input in&#xA;server-rendered markup, set `id` on `PasswordField.Root` instead. Inside a Field, the Field's&#xA;id is used until hydration.                                                                          |
 | className     | `string \| ((state: PasswordFieldInputState) => string \| undefined)`                           | -                    | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                                                                                                                                                               |
 | style         | `React.CSSProperties \| ((state: PasswordFieldInputState) => React.CSSProperties \| undefined)` | -                    | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                                                                                                                                                            |
-| render        | `ReactElement \| ((props: HTMLProps, state: PasswordFieldInputState) => ReactElement)`          | -                    | Lets you replace the component's HTML element&#xA;with a different tag, or compose it with another component.                                                                                                                                                                                                                          |
+| render        | `ReactElement \| ((props: HTMLProps, state: PasswordFieldInputState) => ReactElement)`          | -                    | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render.                                                                                                                                          |
 
 **Input Data Attributes:**
 
@@ -177,13 +177,13 @@ Its pressed state is announced to screen readers, so don't change the label when
 
 **Toggle Props:**
 
-| Prop         | Type                                                                                             | Default | Description                                                                                                                                                                               |
-| :----------- | :----------------------------------------------------------------------------------------------- | :------ | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| nativeButton | `boolean`                                                                                        | `true`  | Whether the component renders a native `<button>` element when replacing it&#xA;via the `render` prop.&#xA;Set to `false` if the rendered element is not a button (for example, `<div>`). |
-| disabled     | `boolean`                                                                                        | `false` | Whether the toggle should ignore user interaction.&#xA;Use the `disabled` prop on `PasswordField.Root` to disable the input as well.                                                      |
-| className    | `string \| ((state: PasswordFieldToggleState) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                  |
-| style        | `React.CSSProperties \| ((state: PasswordFieldToggleState) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                               |
-| render       | `ReactElement \| ((props: HTMLProps, state: PasswordFieldToggleState) => ReactElement)`          | -       | Lets you replace the component's HTML element&#xA;with a different tag, or compose it with another component.                                                                             |
+| Prop         | Type                                                                                             | Default | Description                                                                                                                                                                                   |
+| :----------- | :----------------------------------------------------------------------------------------------- | :------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| nativeButton | `boolean`                                                                                        | `true`  | Whether the component renders a native `<button>` element when replacing it&#xA;via the `render` prop.&#xA;Set to `false` if the rendered element is not a button (for example, `<div>`).     |
+| disabled     | `boolean`                                                                                        | `false` | Whether the toggle should ignore user interaction.&#xA;Use the `disabled` prop on `PasswordField.Root` to disable the input as well.                                                          |
+| className    | `string \| ((state: PasswordFieldToggleState) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                      |
+| style        | `React.CSSProperties \| ((state: PasswordFieldToggleState) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
+| render       | `ReactElement \| ((props: HTMLProps, state: PasswordFieldToggleState) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
 
 **Toggle Data Attributes:**
 
@@ -219,7 +219,7 @@ Renders a `<span>` element that is hidden from assistive technology.
 | match     | `'on' \| 'off'`                                                                                           | -       | The password state the indicator renders in.&#xA;Use `'on'` for the icon shown while the password is revealed (the toggle is pressed), and&#xA;`'off'` for the icon shown while it is hidden.&#xA;When omitted, the indicator always renders. |
 | className | `string \| ((state: PasswordFieldToggleIndicatorState) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                                                                      |
 | style     | `React.CSSProperties \| ((state: PasswordFieldToggleIndicatorState) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                                                                   |
-| render    | `ReactElement \| ((props: HTMLProps, state: PasswordFieldToggleIndicatorState) => ReactElement)`          | -       | Lets you replace the component's HTML element&#xA;with a different tag, or compose it with another component.                                                                                                                                 |
+| render    | `ReactElement \| ((props: HTMLProps, state: PasswordFieldToggleIndicatorState) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render.                                                 |
 
 **ToggleIndicator Data Attributes:**
 
@@ -254,11 +254,11 @@ Renders a `<div>` element.
 
 **Group Props:**
 
-| Prop      | Type                                                                                            | Default | Description                                                                                                   |
-| :-------- | :---------------------------------------------------------------------------------------------- | :------ | :------------------------------------------------------------------------------------------------------------ |
-| className | `string \| ((state: PasswordFieldGroupState) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.      |
-| style     | `React.CSSProperties \| ((state: PasswordFieldGroupState) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.   |
-| render    | `ReactElement \| ((props: HTMLProps, state: PasswordFieldGroupState) => ReactElement)`          | -       | Lets you replace the component's HTML element&#xA;with a different tag, or compose it with another component. |
+| Prop      | Type                                                                                            | Default | Description                                                                                                                                                                                   |
+| :-------- | :---------------------------------------------------------------------------------------------- | :------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| className | `string \| ((state: PasswordFieldGroupState) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                      |
+| style     | `React.CSSProperties \| ((state: PasswordFieldGroupState) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
+| render    | `ReactElement \| ((props: HTMLProps, state: PasswordFieldGroupState) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
 
 **Group Data Attributes:**
 
@@ -310,8 +310,10 @@ type PasswordFieldGroupProps = {
    */
   className?: string | ((state: PasswordFieldGroupState) => string | undefined);
   /**
-   * Lets you replace the component's HTML element
+   * Allows you to replace the component's HTML element
    * with a different tag, or compose it with another component.
+   *
+   * Accepts a `ReactElement` or a function that returns the element to render.
    */
   render?: ReactElement | ((props: HTMLProps, state: PasswordFieldGroupState) => ReactElement);
   /**
@@ -414,8 +416,10 @@ type PasswordFieldInputProps = {
   style?:
     React.CSSProperties | ((state: PasswordFieldInputState) => React.CSSProperties | undefined);
   /**
-   * Lets you replace the component's HTML element
+   * Allows you to replace the component's HTML element
    * with a different tag, or compose it with another component.
+   *
+   * Accepts a `ReactElement` or a function that returns the element to render.
    */
   render?: ReactElement | ((props: HTMLProps, state: PasswordFieldInputState) => ReactElement);
 };
@@ -610,8 +614,10 @@ type PasswordFieldToggleIndicatorProps = {
    */
   className?: string | ((state: PasswordFieldToggleIndicatorState) => string | undefined);
   /**
-   * Lets you replace the component's HTML element
+   * Allows you to replace the component's HTML element
    * with a different tag, or compose it with another component.
+   *
+   * Accepts a `ReactElement` or a function that returns the element to render.
    */
   render?:
     ReactElement | ((props: HTMLProps, state: PasswordFieldToggleIndicatorState) => ReactElement);
@@ -667,8 +673,10 @@ type PasswordFieldToggleProps = {
   style?:
     React.CSSProperties | ((state: PasswordFieldToggleState) => React.CSSProperties | undefined);
   /**
-   * Lets you replace the component's HTML element
+   * Allows you to replace the component's HTML element
    * with a different tag, or compose it with another component.
+   *
+   * Accepts a `ReactElement` or a function that returns the element to render.
    */
   render?: ReactElement | ((props: HTMLProps, state: PasswordFieldToggleState) => ReactElement);
 };

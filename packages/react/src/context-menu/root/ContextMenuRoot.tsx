@@ -81,7 +81,7 @@ export interface ContextMenuRootProps extends Omit<
    * A ref to imperative actions.
    * - `unmount`: Ends the closing phase of the menu after an externally controlled closing animation finishes.
    * Call `preventUnmountOnClose()` in `onOpenChange` first, otherwise the menu completes closing on its own.
-   * Whether it leaves the DOM is decided by `keepMounted` on the portal.
+   * The `keepMounted` prop on the portal decides whether it leaves the DOM.
    * - `close`: Closes the menu imperatively when called.
    */
   actionsRef?: React.RefObject<ContextMenuRoot.Actions | null> | undefined;

@@ -30,7 +30,7 @@ Renders a `<span>` element and a hidden `<input>` beside.
 | id              | `string`                                                                                    | -           | The id of the input element.                                                                                                                                                                                                                                     |
 | className       | `string \| ((state: Checkbox.Root.State) => string \| undefined)`                           | -           | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                                                                                         |
 | style           | `React.CSSProperties \| ((state: Checkbox.Root.State) => React.CSSProperties \| undefined)` | -           | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                                                                                      |
-| render          | `ReactElement \| ((props: HTMLProps, state: Checkbox.Root.State) => ReactElement)`          | -           | Lets you replace the component's HTML element&#xA;with a different tag, or compose it with another component.                                                                                                                                                    |
+| render          | `ReactElement \| ((props: HTMLProps, state: Checkbox.Root.State) => ReactElement)`          | -           | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render.                                                                    |
 
 **Root Data Attributes:**
 
@@ -119,12 +119,12 @@ Renders a `<span>` element.
 
 **Indicator Props:**
 
-| Prop        | Type                                                                                             | Default | Description                                                                                                   |
-| :---------- | :----------------------------------------------------------------------------------------------- | :------ | :------------------------------------------------------------------------------------------------------------ |
-| className   | `string \| ((state: Checkbox.Indicator.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.      |
-| style       | `React.CSSProperties \| ((state: Checkbox.Indicator.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.   |
-| keepMounted | `boolean`                                                                                        | `false` | Whether to keep the element in the DOM when the checkbox is not checked.                                      |
-| render      | `ReactElement \| ((props: HTMLProps, state: Checkbox.Indicator.State) => ReactElement)`          | -       | Lets you replace the component's HTML element&#xA;with a different tag, or compose it with another component. |
+| Prop        | Type                                                                                             | Default | Description                                                                                                                                                                                   |
+| :---------- | :----------------------------------------------------------------------------------------------- | :------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| className   | `string \| ((state: Checkbox.Indicator.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                      |
+| style       | `React.CSSProperties \| ((state: Checkbox.Indicator.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
+| keepMounted | `boolean`                                                                                        | `false` | Whether to keep the element in the DOM when the checkbox is not checked.                                                                                                                      |
+| render      | `ReactElement \| ((props: HTMLProps, state: Checkbox.Indicator.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
 
 **Indicator Data Attributes:**
 

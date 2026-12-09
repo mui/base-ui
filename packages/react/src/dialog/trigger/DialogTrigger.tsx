@@ -111,7 +111,7 @@ export interface DialogTriggerProps<Payload = unknown>
   extends NativeButtonProps, BaseUIComponentProps<'button', DialogTriggerState> {
   /**
    * A handle to associate the trigger with a dialog.
-   * Can be created with the Dialog.createHandle() method.
+   * Create one with `Dialog.createHandle()`.
    */
   handle?: DialogHandle<Payload> | undefined;
   /**
@@ -120,7 +120,7 @@ export interface DialogTriggerProps<Payload = unknown>
   payload?: Payload | undefined;
   /**
    * ID of the trigger. In addition to being forwarded to the rendered element,
-   * it is also used to specify the active trigger for the dialog in controlled mode (with the DialogRoot `triggerId` prop).
+   * it is also used to specify the active trigger for the dialog in controlled mode (with the `triggerId` prop of `<Dialog.Root>`).
    */
   id?: string | undefined;
 }

@@ -1801,7 +1801,7 @@ interface ComboboxRootProps<ItemValue, Item = ItemValue> {
    * A ref to imperative actions.
    * - `unmount`: Ends the closing phase of the combobox after an externally controlled closing animation finishes.
    * Call `preventUnmountOnClose()` in `onOpenChange` first, otherwise the combobox completes closing on its own.
-   * Whether it leaves the DOM is decided by `keepMounted` on the portal.
+   * The `keepMounted` prop on the portal decides whether it leaves the DOM.
    * - `close`: Closes the combobox imperatively when called.
    */
   actionsRef?: React.RefObject<AriaCombobox.Actions | null> | undefined;
@@ -1892,7 +1892,7 @@ interface ComboboxRootProps<ItemValue, Item = ItemValue> {
    */
   inline?: boolean | undefined;
   /**
-   * Determines if the popup enters a modal state when open.
+   * Whether the popup enters a modal state when open.
    * - `true`: user interaction is limited to the popup: document page scroll is locked and pointer interactions on outside elements are disabled.
    * - `false`: user interaction with the rest of the document is allowed.
    *

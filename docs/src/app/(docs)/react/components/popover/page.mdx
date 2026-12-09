@@ -49,10 +49,17 @@ import { DemoPopoverOpenOnHover } from './demos/open-on-hover';
 
 ### Detached triggers
 
-When the popover's content can't sit next to its trigger, render `<Popover.Trigger>` outside `<Popover.Root>` and link them with a handle.
-Create the handle with `Popover.createHandle()`, and pass it to the `handle` prop of both `<Popover.Trigger>` and `<Popover.Root>`.
+Place the `<Popover.Trigger>` inside `<Popover.Root>` for simple, one-off interactions, as shown in the example at the top of this page.
+A trigger can also control the popover from outside `<Popover.Root>`.
 
-Call the handle's methods, such as `open()` and `close()`, while a `<Popover.Root>` with the same handle is mounted.
+However, if defining the popover's content next to its trigger is not practical, you can use a detached trigger.
+This involves placing the `<Popover.Trigger>` outside of `<Popover.Root>` and linking them with a `handle` created by the `Popover.createHandle()` function.
+
+Call the handle's imperative methods, such as `open()` and `close()`, only while a `<Popover.Root>` with the same handle is mounted.
+The handle ignores calls made before a root mounts or after it unmounts.
+
+Each time a root mounts, it starts from a fresh state.
+It doesn't replay calls made while no root was attached, and it doesn't keep the open state of a previous mount.
 
 ```jsx title="Detached triggers"
 const demoPopover = Popover.createHandle();
@@ -103,10 +110,10 @@ const demoPopover = Popover.createHandle();
 </Popover.Root>
 ```
 
-To show different content depending on which trigger opened the popover, pass a `payload` prop to each `<Popover.Trigger>`.
-Then pass a function as the child of `<Popover.Root>`: it receives the payload of the active trigger.
+The popover can render different content depending on which trigger opened it.
+To do this, set the `payload` prop on `<Popover.Trigger>` and use the function-as-a-child pattern in `<Popover.Root>`.
 
-To type the payload, pass a type argument to `Popover.createHandle()`:
+The payload can be strongly typed by providing a type argument to the `createHandle()` function:
 
 ```jsx title="Detached triggers with payload"
 // @highlight

@@ -111,14 +111,14 @@ export interface PreviewCardRootProps<Payload = unknown> {
    * A ref to imperative actions.
    * - `unmount`: Ends the closing phase of the preview card after an externally controlled closing animation finishes.
    * Call `preventUnmountOnClose()` in `onOpenChange` first, otherwise the preview card completes closing on its own.
-   * Whether it leaves the DOM is decided by `keepMounted` on the portal.
+   * The `keepMounted` prop on the portal decides whether it leaves the DOM.
    * - `close`: Closes the preview card imperatively when called.
    */
   actionsRef?: React.RefObject<PreviewCardRoot.Actions | null> | undefined;
   /**
    * A handle to associate the preview card with a trigger.
-   * If specified, allows external triggers to control the card's open state.
-   * Can be created with the PreviewCard.createHandle() method.
+   * If specified, lets detached triggers control the card's open state.
+   * Create one with `PreviewCard.createHandle()`.
    */
   handle?: PreviewCardHandle<Payload> | undefined;
   /**

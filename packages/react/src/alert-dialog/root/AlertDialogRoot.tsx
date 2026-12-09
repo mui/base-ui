@@ -30,14 +30,14 @@ export interface AlertDialogRootProps<Payload = unknown> extends Omit<
    * A ref to imperative actions.
    * - `unmount`: Ends the closing phase of the alert dialog after an externally controlled closing animation finishes.
    * Call `preventUnmountOnClose()` in `onOpenChange` first, otherwise the alert dialog completes closing on its own.
-   * Whether it leaves the DOM is decided by `keepMounted` on the portal.
+   * The `keepMounted` prop on the portal decides whether it leaves the DOM.
    * - `close`: Closes the alert dialog imperatively when called.
    */
   actionsRef?: React.RefObject<AlertDialogRoot.Actions | null> | undefined;
   /**
    * A handle to associate the alert dialog with a trigger.
-   * If specified, allows external triggers to control the alert dialog's open state.
-   * Can be created with the AlertDialog.createHandle() method.
+   * If specified, lets detached triggers control the alert dialog's open state.
+   * Create one with `AlertDialog.createHandle()`.
    */
   handle?: AlertDialogHandle<Payload> | undefined;
 }

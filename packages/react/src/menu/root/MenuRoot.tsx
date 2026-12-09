@@ -652,7 +652,7 @@ export interface MenuRootProps<Payload = unknown> {
    */
   highlightItemOnHover?: boolean | undefined;
   /**
-   * Determines if the menu enters a modal state when open.
+   * Whether the menu enters a modal state when open.
    * - `true`: user interaction is limited to the menu: document page scroll is locked and pointer interactions on outside elements are disabled.
    * - `false`: user interaction with the rest of the document is allowed.
    *
@@ -712,7 +712,7 @@ export interface MenuRootProps<Payload = unknown> {
    * A ref to imperative actions.
    * - `unmount`: Ends the closing phase of the menu after an externally controlled closing animation finishes.
    *   Call `preventUnmountOnClose()` in `onOpenChange` first, otherwise the menu completes closing on its own.
-   *   Whether it leaves the DOM is decided by `keepMounted` on the portal.
+   *   The `keepMounted` prop on the portal decides whether it leaves the DOM.
    * - `close`: Closes the menu imperatively when called.
    */
   actionsRef?: React.RefObject<MenuRoot.Actions | null> | undefined;
@@ -729,7 +729,7 @@ export interface MenuRootProps<Payload = unknown> {
   defaultTriggerId?: string | null | undefined;
   /**
    * A handle to associate the menu with a trigger.
-   * If specified, allows external triggers to control the menu's open state.
+   * If specified, lets detached triggers control the menu's open state.
    */
   handle?: MenuHandle<Payload> | undefined;
   /**

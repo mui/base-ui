@@ -388,7 +388,7 @@ export interface NavigationMenuRootProps<Value = any> extends BaseUIComponentPro
    * A ref to imperative actions.
    * - `unmount`: Ends the closing phase of the navigation menu popup after an externally controlled closing animation finishes.
    * Call `preventUnmountOnClose()` in `onValueChange` first, otherwise the navigation menu popup completes closing on its own.
-   * Whether it leaves the DOM is decided by `keepMounted` on the portal.
+   * The `keepMounted` prop on the portal decides whether it leaves the DOM.
    * - `close`: Closes the navigation menu imperatively when called.
    */
   actionsRef?: React.RefObject<NavigationMenuRoot.Actions | null> | undefined;

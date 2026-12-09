@@ -152,7 +152,7 @@ export interface TooltipRootProps<Payload = unknown> {
    * A ref to imperative actions.
    * - `unmount`: Ends the closing phase of the tooltip after an externally controlled closing animation finishes.
    * Call `preventUnmountOnClose()` in `onOpenChange` first, otherwise the tooltip completes closing on its own.
-   * Whether it leaves the DOM is decided by `keepMounted` on the portal.
+   * The `keepMounted` prop on the portal decides whether it leaves the DOM.
    * - `close`: Closes the tooltip imperatively when called.
    */
   actionsRef?: React.RefObject<TooltipRoot.Actions | null> | undefined;
@@ -163,8 +163,8 @@ export interface TooltipRootProps<Payload = unknown> {
   disabled?: boolean | undefined;
   /**
    * A handle to associate the tooltip with a trigger.
-   * If specified, allows external triggers to control the tooltip's open state.
-   * Can be created with the Tooltip.createHandle() method.
+   * If specified, lets detached triggers control the tooltip's open state.
+   * Create one with `Tooltip.createHandle()`.
    */
   handle?: TooltipHandle<Payload> | undefined;
   /**

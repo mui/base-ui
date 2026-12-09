@@ -3,12 +3,12 @@ import { createNullPopoverStore } from './PopoverStore';
 import { BasePopupHandle } from '../../utils/popups/popupHandle';
 
 /**
- * Controls a popover imperatively and associates detached `<Popover.Trigger>` parts with a
+ * Controls a popover imperatively and associates detached `<Popover.Trigger>` components with a
  * `<Popover.Root>`. Create one with `Popover.createHandle()` and pass it to the `handle` prop of
  * the root and of any triggers rendered outside of it.
  *
- * Call its methods while a root that uses this handle is mounted: calls made before a root mounts
- * or after it unmounts are ignored.
+ * The imperative methods take effect only while a root using this handle is mounted; calls made
+ * before a root attaches (or after it unmounts) are ignored.
  */
 export class PopoverHandle<Payload> extends BasePopupHandle<
   PopoverHandleStore<Payload>,
@@ -23,8 +23,8 @@ export class PopoverHandle<Payload> extends BasePopupHandle<
    *
    * Call it in an event handler or an effect, not during rendering.
    *
-   * @param triggerId ID of the trigger to associate with the popover. The trigger must be a
-   * `<Popover.Trigger>` with this handle in its `handle` prop.
+   * @param triggerId ID of the trigger to associate with the popover. The trigger must be a matching
+   * `Popover.Trigger` with this handle passed as a prop.
    */
   open(triggerId: string) {
     this.openByTrigger(triggerId);
@@ -48,7 +48,7 @@ export class PopoverHandle<Payload> extends BasePopupHandle<
 }
 
 /**
- * Creates a new handle to connect `<Popover.Root>` with detached `<Popover.Trigger>` parts.
+ * Creates a new handle to connect a `<Popover.Root>` with detached `<Popover.Trigger>` components.
  */
 export function createPopoverHandle<Payload>(): PopoverHandle<Payload> {
   return new PopoverHandle<Payload>();

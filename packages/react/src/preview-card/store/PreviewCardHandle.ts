@@ -3,12 +3,12 @@ import { createNullPreviewCardStore } from './PreviewCardStore';
 import { BasePopupHandle } from '../../utils/popups/popupHandle';
 
 /**
- * Controls a preview card imperatively and associates detached `<PreviewCard.Trigger>` parts with a
- * `<PreviewCard.Root>`. Create one with `PreviewCard.createHandle()` and pass it to the `handle`
- * prop of the root and of any triggers rendered outside of it.
+ * Controls a preview card imperatively and associates detached `<PreviewCard.Trigger>` components
+ * with a `<PreviewCard.Root>`. Create one with `PreviewCard.createHandle()` and pass it to the
+ * `handle` prop of the root and of any triggers rendered outside of it.
  *
- * Call its methods while a root that uses this handle is mounted: calls made before a root mounts
- * or after it unmounts are ignored.
+ * The imperative methods take effect only while a root using this handle is mounted; calls made
+ * before a root attaches (or after it unmounts) are ignored.
  */
 export class PreviewCardHandle<Payload> extends BasePopupHandle<
   PreviewCardHandleStore<Payload>,
@@ -24,7 +24,7 @@ export class PreviewCardHandle<Payload> extends BasePopupHandle<
    * Call it in an event handler or an effect, not during rendering.
    *
    * @param triggerId ID of the trigger to associate with the preview card. The trigger must be a
-   * `<PreviewCard.Trigger>` with this handle in its `handle` prop.
+   * matching `PreviewCard.Trigger` with this handle passed as a prop.
    */
   open(triggerId: string) {
     this.openByTrigger(triggerId);
@@ -48,7 +48,7 @@ export class PreviewCardHandle<Payload> extends BasePopupHandle<
 }
 
 /**
- * Creates a new handle to connect `<PreviewCard.Root>` with detached `<PreviewCard.Trigger>` parts.
+ * Creates a new handle to connect a `<PreviewCard.Root>` with detached `<PreviewCard.Trigger>` components.
  */
 export function createPreviewCardHandle<Payload>(): PreviewCardHandle<Payload> {
   return new PreviewCardHandle<Payload>();

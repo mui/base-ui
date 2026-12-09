@@ -759,7 +759,7 @@ export interface SelectRootProps<Value, Multiple extends boolean | undefined = f
    */
   open?: boolean | undefined;
   /**
-   * Determines if the select enters a modal state when open.
+   * Whether the select enters a modal state when open.
    * - `true`: user interaction is limited to the select: document page scroll is locked and pointer interactions on outside elements are disabled.
    * - `false`: user interaction with the rest of the document is allowed.
    *
@@ -771,7 +771,7 @@ export interface SelectRootProps<Value, Multiple extends boolean | undefined = f
    * A ref to imperative actions.
    * - `unmount`: Ends the closing phase of the select after an externally controlled closing animation finishes.
    * Call `preventUnmountOnClose()` in `onOpenChange` first, otherwise the select completes closing on its own.
-   * Whether it leaves the DOM is decided by `keepMounted` on the portal.
+   * The `keepMounted` prop on the portal decides whether it leaves the DOM.
    * - `close`: Closes the select imperatively when called.
    */
   actionsRef?: React.RefObject<SelectRootActions | null> | undefined;

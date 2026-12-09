@@ -252,8 +252,6 @@ export interface DrawerRootState {}
 export interface DrawerRootProps<Payload = unknown> {
   /**
    * Whether the drawer is currently open.
-   *
-   * To render an uncontrolled drawer, use the `defaultOpen` prop instead.
    */
   open?: boolean | undefined;
   /**
@@ -265,7 +263,7 @@ export interface DrawerRootProps<Payload = unknown> {
   defaultOpen?: boolean | undefined;
   /**
    * Whether the drawer enters a modal state when open.
-   * - `true`: user interaction is limited to just the drawer: focus is trapped, document page scroll is locked, and pointer interactions on outside elements are disabled.
+   * - `true`: user interaction is limited to the drawer: focus is trapped, document page scroll is locked, and pointer interactions on outside elements are disabled.
    * - `false`: user interaction with the rest of the document is allowed.
    * - `'trap-focus'`: focus is trapped inside the drawer, but document page scroll is not locked and pointer interactions outside of it remain enabled.
    *
@@ -292,14 +290,14 @@ export interface DrawerRootProps<Payload = unknown> {
    * A ref to imperative actions.
    * - `unmount`: Ends the closing phase of the drawer after an externally controlled closing animation finishes.
    * Call `preventUnmountOnClose()` in `onOpenChange` first, otherwise the drawer completes closing on its own.
-   * Whether it leaves the DOM is decided by `keepMounted` on the portal.
+   * The `keepMounted` prop on the portal decides whether it leaves the DOM.
    * - `close`: Closes the drawer imperatively when called.
    */
   actionsRef?: React.RefObject<DrawerRoot.Actions | null> | undefined;
   /**
    * A handle to associate the drawer with a trigger.
-   * If specified, allows detached triggers to control the drawer's open state.
-   * Create it with `Drawer.createHandle()`.
+   * If specified, lets detached triggers control the drawer's open state.
+   * Create one with `Drawer.createHandle()`.
    */
   handle?: DrawerHandle<Payload> | undefined;
   /**
@@ -324,29 +322,29 @@ export interface DrawerRootProps<Payload = unknown> {
    */
   swipeDirection?: DrawerSwipeDirection | undefined;
   /**
-   * The heights that the drawer can snap to.
+   * Snap points used to position the drawer.
    * Each snap point is one of:
-   * - A number from 0 to 1: a fraction of the viewport height.
+   * - A number between 0 and 1: a fraction of the viewport height.
    * - A number greater than 1: a height in pixels.
-   * - A string in `px` or `rem`, such as `'148px'` or `'30rem'`.
-   *
-   * Snap points apply when `swipeDirection` is `'up'` or `'down'`.
+   * - A string in `px` or `rem` units, such as `'148px'` or `'30rem'`.
    */
   snapPoints?: DrawerSnapPoint[] | undefined;
   /**
-   * Whether to pick the snap point from the drag distance alone, without letting a fast swipe skip snap points.
+   * Whether to pick the next snap point by drag distance alone.
+   * By default, a fast swipe can skip snap points.
    * @default false
    */
   snapToSequentialPoints?: boolean | undefined;
   /**
    * The controlled snap point of the drawer.
+   * Update it in `onSnapPointChange`.
    *
    * To render a drawer with an uncontrolled snap point, use the `defaultSnapPoint` prop instead.
    */
   snapPoint?: DrawerSnapPoint | null | undefined;
   /**
-   * The snap point that the drawer opens at.
-   * Defaults to the first snap point in `snapPoints`.
+   * The initial snap point of the drawer.
+   * Defaults to the first value in `snapPoints`.
    *
    * To control the snap point, use the `snapPoint` prop instead.
    */
