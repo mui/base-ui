@@ -9,6 +9,7 @@ import { getHoverIntent } from './hoverIntent';
 import { useHoverTriggerInteraction } from './useHoverTriggerInteraction';
 import type { UseHoverTriggerInteractionProps } from './useHoverTriggerInteraction';
 import type { FloatingRootStore } from '../floating-root/FloatingRootStore';
+import type { PopupInteractionStore } from '../types';
 import { REASONS } from '../../../internals/reasons';
 import { createChangeEventDetails } from '../../../internals/createBaseUIEventDetails';
 
@@ -576,6 +577,65 @@ describe.skipIf(!isJSDOM)('useHoverTriggerInteraction', () => {
       fireEvent.mouseLeave(button);
 
       expect(reasons).toEqual([REASONS.triggerHover, REASONS.triggerHover]);
+    });
+
+    it('keeps the open delay of a trigger when another trigger renders a new element', async () => {
+      function HoverTrigger({
+        store,
+        label,
+        elementKey,
+        setReference,
+      }: {
+        store: PopupInteractionStore;
+        label: string;
+        elementKey?: string;
+        setReference?: (node: Element | null) => void;
+      }) {
+        const triggerElementRef = React.useRef<Element | null>(null);
+        const hoverProps = useHoverTriggerInteraction(store, {
+          delay: { open: 100 },
+          triggerElementRef,
+        });
+
+        return (
+          <button
+            key={elementKey}
+            {...hoverProps}
+            ref={(node) => {
+              setReference?.(node);
+              triggerElementRef.current = node;
+            }}
+          >
+            {label}
+          </button>
+        );
+      }
+
+      function TwoTriggers({ secondElementKey }: { secondElementKey: string }) {
+        const [open, setOpen] = React.useState(false);
+        const { refs, context } = useFloating({ open, onOpenChange: setOpen });
+
+        return (
+          <React.Fragment>
+            <HoverTrigger store={context.rootStore} label="A" setReference={refs.setReference} />
+            <HoverTrigger store={context.rootStore} label="B" elementKey={secondElementKey} />
+            {open && <div role="tooltip" ref={refs.setFloating} />}
+          </React.Fragment>
+        );
+      }
+
+      const { rerender } = render(<TwoTriggers secondElementKey="initial" />);
+      const initialSecondTrigger = screen.getByRole('button', { name: 'B' });
+
+      fireEvent.mouseEnter(screen.getByRole('button', { name: 'A' }));
+      rerender(<TwoTriggers secondElementKey="new" />);
+      expect(screen.getByRole('button', { name: 'B' })).not.toBe(initialSecondTrigger);
+
+      await act(async () => {
+        vi.advanceTimersByTime(100);
+      });
+
+      expect(screen.getByRole('tooltip')).toBeInTheDocument();
     });
   });
 });

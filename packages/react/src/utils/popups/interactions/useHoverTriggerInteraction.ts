@@ -185,11 +185,7 @@ export function useHoverTriggerInteraction(
       if (trigger === listenerTarget) {
         return;
       }
-      if (removeListeners) {
-        removeListeners();
-        // A pending open from the replaced element would open from a detached trigger.
-        intent.cancelPendingOpen();
-      }
+      removeListeners?.();
       listenerTarget = trigger;
       removeListeners = addListeners(trigger);
     };

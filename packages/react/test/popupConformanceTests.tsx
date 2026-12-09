@@ -594,7 +594,7 @@ export function popupConformanceTests(config: PopupTestConfig) {
           expect(getPopup()).not.toBe(null);
         });
 
-        it('cancels a pending hover open when the trigger renders a new element', async () => {
+        it('does not open from a replaced trigger element when the hover delay ends', async () => {
           const handleOpenChange = vi.fn();
           const trigger = { ...hoverTriggerProps, delay: 100 };
           const { rerender } = await render(
@@ -614,6 +614,62 @@ export function popupConformanceTests(config: PopupTestConfig) {
 
           expect(handleOpenChange).not.toHaveBeenCalled();
           expect(getPopup()).toBe(null);
+        });
+
+        it('does not open from a trigger element that renders null during the hover delay', async () => {
+          const handleOpenChange = vi.fn();
+          const trigger = { ...hoverTriggerProps, delay: 100 };
+          const { rerender } = await render(
+            prepareComponent({
+              root: { onOpenChange: handleOpenChange },
+              trigger: { ...trigger, render: <OptionalButton visible /> },
+            }),
+          );
+
+          enterWithMouse(getTrigger());
+          await rerender(
+            prepareComponent({
+              root: { onOpenChange: handleOpenChange },
+              trigger: { ...trigger, render: <OptionalButton visible={false} /> },
+            }),
+          );
+          expect(screen.queryByTestId('trigger')).toBe(null);
+          await act(async () => {
+            await wait(200);
+          });
+
+          expect(handleOpenChange).not.toHaveBeenCalled();
+          expect(getPopup()).toBe(null);
+        });
+
+        it('keeps a pending hover close when the trigger renders a new element', async () => {
+          const handleOpenChange = vi.fn();
+          const trigger = { ...hoverTriggerProps, delay: 0, closeDelay: 100 };
+          const { rerender } = await render(
+            prepareComponent({ root: { onOpenChange: handleOpenChange }, trigger }),
+          );
+
+          enterWithMouse(getTrigger());
+          await flushMicrotasks();
+          expect(getPopup()).not.toBe(null);
+          handleOpenChange.mockClear();
+
+          fireEvent.mouseLeave(getTrigger());
+          await rerender(
+            prepareComponent({
+              root: { onOpenChange: handleOpenChange },
+              trigger: { ...trigger, render: <button type="button" key="new-element" /> },
+            }),
+          );
+          expect(handleOpenChange).not.toHaveBeenCalled();
+          await act(async () => {
+            await wait(200);
+          });
+
+          expect(handleOpenChange).toHaveBeenCalledWith(
+            false,
+            expect.objectContaining({ reason: REASONS.triggerHover }),
+          );
         });
       });
     }
@@ -1068,6 +1124,7 @@ interface RootProps {
 
 interface TriggerProps {
   'data-testid'?: string;
+  closeDelay?: number;
   delay?: number;
   id?: string;
   openOnHover?: boolean;
