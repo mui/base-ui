@@ -2,66 +2,67 @@
 import * as React from 'react';
 import { ListboxPreview as Listbox } from '@base-ui/react/listbox';
 
-interface Folder {
-  label: string;
-  value: string;
+interface Member {
+  id: string;
+  fullName: string;
 }
 
-interface FolderGroup {
-  label: string;
-  items: Folder[];
+interface Team {
+  name: string;
+  members: Member[];
 }
 
-const groups: FolderGroup[] = [
+const teams: Team[] = [
   {
-    label: 'Mailboxes',
-    items: [
-      { label: 'Inbox', value: 'inbox' },
-      { label: 'Archive', value: 'archive' },
-      { label: 'Drafts', value: 'drafts' },
+    name: 'Engineering',
+    members: [
+      { id: 'user-1', fullName: 'Alex Morgan' },
+      { id: 'user-2', fullName: 'Sam Taylor' },
+      { id: 'user-3', fullName: 'Jamie Wilson' },
     ],
   },
   {
-    label: 'Folders',
-    items: [
-      { label: 'Projects', value: 'projects' },
-      { label: 'Receipts', value: 'receipts' },
-      { label: 'Travel', value: 'travel' },
+    name: 'Design',
+    members: [
+      { id: 'user-4', fullName: 'Robin Chen' },
+      { id: 'user-5', fullName: 'Casey Brown' },
+      { id: 'user-6', fullName: 'Charlie Davis' },
     ],
   },
 ];
 
-const items = Listbox.createItems(
-  Listbox.createGroups(groups, { getChildren: (group) => group.items }),
-  {
-    getValue: (folder) => folder.value,
-    getLabel: (folder) => folder.label,
-  },
-);
+const groups = Listbox.createGroups(teams, {
+  getChildren: (team) => team.members,
+});
+
+const items = Listbox.createItems(groups, {
+  getValue: (member) => member.id,
+  getLabel: (member) => member.fullName,
+});
 
 export default function ExampleListboxGrouped() {
   return (
-    <Listbox.Root items={items} defaultValue="archive">
+    <Listbox.Root items={items} defaultValue="user-2">
       <div className="w-64 border border-neutral-950 bg-white text-neutral-950 dark:border-white dark:bg-neutral-950 dark:text-white has-[[role=listbox]:focus-visible]:outline-2 has-[[role=listbox]:focus-visible]:-outline-offset-1 has-[[role=listbox]:focus-visible]:outline-neutral-950 dark:has-[[role=listbox]:focus-visible]:outline-white">
         <div className="border-b border-neutral-200 px-3.5 py-3 dark:border-neutral-800">
-          <Listbox.Label className="cursor-default text-sm font-bold">Move to</Listbox.Label>
+          <Listbox.Label className="cursor-default text-sm font-bold">Assign to</Listbox.Label>
         </div>
         <Listbox.List className="max-h-80 overflow-y-auto outline-hidden">
-          {(group: FolderGroup) => (
-            <Listbox.Group key={group.label} className="pb-2 last:pb-0">
+          {(team: Team) => (
+            <Listbox.Group key={team.name} className="pb-2 last:pb-0">
               <Listbox.GroupLabel className="py-2 pr-3.5 pl-10.5 text-sm leading-4 text-neutral-500 select-none dark:text-neutral-400">
-                {group.label}
+                {team.name}
               </Listbox.GroupLabel>
-              {group.items.map((item) => (
+              {team.members.map((member) => (
                 <Listbox.Item
-                  key={item.value}
-                  value={item.value}
+                  key={member.id}
+                  value={member.id}
                   className="grid cursor-default grid-cols-[1rem_1fr] items-center gap-3 px-3.5 py-1.5 text-sm outline-0 select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-neutral-950 dark:focus-visible:outline-white data-highlighted:bg-neutral-100 dark:data-highlighted:bg-neutral-800 data-disabled:text-neutral-500 dark:data-disabled:text-neutral-400"
                 >
                   <Listbox.ItemIndicator className="col-start-1">
                     <CheckIcon />
                   </Listbox.ItemIndicator>
-                  <span className="col-start-2">{item.label}</span>
+                  <span className="col-start-2">{member.fullName}</span>
                 </Listbox.Item>
               ))}
             </Listbox.Group>

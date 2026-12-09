@@ -3,60 +3,61 @@ import * as React from 'react';
 import { ListboxPreview as Listbox } from '@base-ui/react/listbox';
 import styles from './index.module.css';
 
-interface Folder {
-  label: string;
-  value: string;
+interface Member {
+  id: string;
+  fullName: string;
 }
 
-interface FolderGroup {
-  label: string;
-  items: Folder[];
+interface Team {
+  name: string;
+  members: Member[];
 }
 
-const groups: FolderGroup[] = [
+const teams: Team[] = [
   {
-    label: 'Mailboxes',
-    items: [
-      { label: 'Inbox', value: 'inbox' },
-      { label: 'Archive', value: 'archive' },
-      { label: 'Drafts', value: 'drafts' },
+    name: 'Engineering',
+    members: [
+      { id: 'user-1', fullName: 'Alex Morgan' },
+      { id: 'user-2', fullName: 'Sam Taylor' },
+      { id: 'user-3', fullName: 'Jamie Wilson' },
     ],
   },
   {
-    label: 'Folders',
-    items: [
-      { label: 'Projects', value: 'projects' },
-      { label: 'Receipts', value: 'receipts' },
-      { label: 'Travel', value: 'travel' },
+    name: 'Design',
+    members: [
+      { id: 'user-4', fullName: 'Robin Chen' },
+      { id: 'user-5', fullName: 'Casey Brown' },
+      { id: 'user-6', fullName: 'Charlie Davis' },
     ],
   },
 ];
 
-const items = Listbox.createItems(
-  Listbox.createGroups(groups, { getChildren: (group) => group.items }),
-  {
-    getValue: (folder) => folder.value,
-    getLabel: (folder) => folder.label,
-  },
-);
+const groups = Listbox.createGroups(teams, {
+  getChildren: (team) => team.members,
+});
+
+const items = Listbox.createItems(groups, {
+  getValue: (member) => member.id,
+  getLabel: (member) => member.fullName,
+});
 
 export default function ExampleListboxGrouped() {
   return (
-    <Listbox.Root items={items} defaultValue="archive">
+    <Listbox.Root items={items} defaultValue="user-2">
       <div className={styles.Panel}>
         <div className={styles.Header}>
-          <Listbox.Label className={styles.Label}>Move to</Listbox.Label>
+          <Listbox.Label className={styles.Label}>Assign to</Listbox.Label>
         </div>
         <Listbox.List className={styles.List}>
-          {(group: FolderGroup) => (
-            <Listbox.Group key={group.label} className={styles.Group}>
-              <Listbox.GroupLabel className={styles.GroupLabel}>{group.label}</Listbox.GroupLabel>
-              {group.items.map((item) => (
-                <Listbox.Item key={item.value} value={item.value} className={styles.Item}>
+          {(team: Team) => (
+            <Listbox.Group key={team.name} className={styles.Group}>
+              <Listbox.GroupLabel className={styles.GroupLabel}>{team.name}</Listbox.GroupLabel>
+              {team.members.map((member) => (
+                <Listbox.Item key={member.id} value={member.id} className={styles.Item}>
                   <Listbox.ItemIndicator className={styles.ItemIndicator}>
                     <CheckIcon />
                   </Listbox.ItemIndicator>
-                  <span className={styles.ItemText}>{item.label}</span>
+                  <span className={styles.ItemText}>{member.fullName}</span>
                 </Listbox.Item>
               ))}
             </Listbox.Group>
