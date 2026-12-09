@@ -363,6 +363,8 @@ export const CheckboxRoot = React.forwardRef(function CheckboxRoot(
 
   // `useRenderElement` always returns an element here, so the cast only narrows `props`.
   const renderedId = (element as React.ReactElement<{ id?: string | undefined }>).props.id;
+  // Layout effect: the parent reads this registry for `aria-controls` before paint and on click.
+  // Re-registers when `disabled` changes, a prop change with no event to report it from.
   useIsoLayoutEffect(() => {
     if (!registerChild || groupItemValue === undefined) {
       return undefined;
