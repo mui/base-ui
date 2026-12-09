@@ -55,7 +55,7 @@ Use `<Listbox.Label>` to provide a visible label for the listbox:
 </Listbox.Root>
 ```
 
-`<Listbox.Label>` renders a `<div>`, so clicking it moves focus to the listbox.
+`<Listbox.Label>` renders a `<div>`. Clicking it moves focus to the listbox.
 
 When no visible label is rendered, provide an `aria-label` on `<Listbox.List>`:
 
@@ -106,7 +106,7 @@ import { DemoListboxOptInSelection } from './demos/opt-in-selection';
 
 ### Items
 
-Pass `items` to `<Listbox.Root>` when the rendered `<Listbox.Item>` parts don't represent every item in the list, such as in a [virtualized](#virtualized) or filtered list.
+Pass `items` to `<Listbox.Root>` when the rendered `<Listbox.Item>` parts don't represent every item in the list, such as in a [virtualized](#virtualized) list. In a filtered list, pass only the items that match the filter.
 
 ```jsx title="Passing items"
 const fonts = ['Sans-serif', 'Serif', 'Monospace'];
@@ -122,7 +122,7 @@ const fonts = ['Sans-serif', 'Serif', 'Monospace'];
 </Listbox.Root>;
 ```
 
-The listbox reads each item's value, label, and disabled state from `items` instead of the rendered `<Listbox.Item>` parts. Items passed as strings and numbers are used as both value and label. Object items require [`Listbox.createItems()`](#custom-data) to define their value, label, and disabled state.
+The listbox reads each item's value, label, and disabled state from `items` instead of the rendered `<Listbox.Item>` parts. Primitive items, such as strings and numbers, are used as both value and label. Object items require [`Listbox.createItems()`](#custom-data) to define their value, label, and disabled state.
 
 ### Custom data
 

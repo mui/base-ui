@@ -97,8 +97,7 @@ export const ListboxItem = React.memo(
           error(
             `A <Listbox.Item> has the value ${String(itemValue)}, which is not in the \`items\` passed to ` +
               "<Listbox.Root>, so it can't be highlighted or selected. Give each <Listbox.Item> " +
-              'the value of its item in `items`: the item itself, its `value` field, or what ' +
-              '`getValue` returns for it.',
+              'the value of its item in `items`: the item itself, or what `getValue` returns for it.',
           );
         }
       }, [items, itemValue, store]);
