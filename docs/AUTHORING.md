@@ -18,8 +18,9 @@ Paths are relative to `docs/src/app/(docs)/react/`, except paths that start at t
 ## Sibling pages
 
 Components that share a pattern are siblings, such as Dialog, Alert Dialog, and Drawer, or Select, Combobox, and Autocomplete.
-Before you document something, find how the closest sibling documents it and do the same.
-When no sibling covers it, look at the most recently reworked pages.
+The closest sibling can change from one feature to the next: Toast shares swiping and stacking with Drawer, its positioner and arrow with Popover and Tooltip, and its title and description with Dialog.
+Before you document something, find how the closest sibling for that feature documents it and do the same.
+When no sibling covers it, follow this guide and say so in the pull request.
 
 ## Prose
 
@@ -89,7 +90,7 @@ import { DemoComponentNameHero } from './demos/hero';
 
 ## Usage guidelines
 
-- **Prefer Sibling for <case>**: <what the reader loses with this component>. Use [Sibling](/react/components/sibling) instead.
+- **Prefer Sibling for <case>**: <what the reader gains or loses with this component>. Use [Sibling](/react/components/sibling) instead.
 
 ## Anatomy
 
@@ -154,7 +155,7 @@ The order is fixed: Usage guidelines, Anatomy, concept sections, Examples, Keybo
   It follows the docs authoring guide's [page description](../.github/docs-authoring.md#page-description-and-keywords) rules, in fewer than 170 characters, which the build enforces.
 - `export const metadata` is the last thing in the file.
   It holds `keywords`, which only feed the docs search, and follow the same section of the docs authoring guide.
-- A pull request that isn't about them keeps a page's existing Meta and keywords.
+- A pull request that isn't about them keeps a page's existing Meta and keywords, and so does a page rework: they change on every page at once, so pages don't drift apart.
 
 ### Preview and New status
 
@@ -181,7 +182,7 @@ The order is fixed: Usage guidelines, Anatomy, concept sections, Examples, Keybo
   They don't list features or setup steps.
 - A guideline holds for every example on the page.
   Before writing "one", "always", or "never", check that no example does otherwise.
-- When a guideline sends readers to a sibling, it says what they'd lose with this component and links the sibling by name.
+- When a guideline sends readers to a sibling, it says what they'd gain or lose with this component and links the sibling by name.
 - Accessibility guidance lives here; there's no Accessibility section.
   Explain a trade-off in plain words with what to do: labels such as "progressive enhancement" read as excuses.
 - Guidance about a single part goes in that part's JSDoc.
@@ -226,6 +227,7 @@ Few pages have a concept section, so add one only when a sibling page has the sa
   Examples where combining with another component is the point, such as opening a dialog from a menu, come last.
 - An example that would only be a shortcut or a one-line variant joins its parent example.
 - When a sibling page has the same example, such as labeling, a typed wrapper, detached triggers, or animating, copy its heading and its opening sentence, changing only the component name.
+  When that sentence breaks a rule in these guides, write the fixed sentence and propose the same fix for the sibling in the pull request.
 - Examples describe pointer and touch behavior.
   Keys go in Keyboard interactions, linked with "See [Keyboard interactions](#keyboard-interactions) for the keyboard shortcuts."
 - The hero is "the example at the top of this page".
@@ -236,6 +238,7 @@ Few pages have a concept section, so add one only when a sibling page has the sa
 
 Every component with keyboard behavior has this section, in the format of the Listbox page (#5115).
 It covers the keys the component handles itself, not what native elements already do.
+A focus trap counts: <kbd>Tab</kbd> in a modal popup is the component's behavior.
 When a change adds keys to a page that doesn't have the section yet, it describes them where the page describes keys today.
 
 ```mdx
@@ -260,7 +263,7 @@ With `multiple="opt-in"`, moving focus also moves the selection.
 - Until #5115 merges, `<KeyboardTable>` only exists on its branch.
   A pull request that adds the table copies that branch's changes to `docs/src/mdx-components.tsx`, `docs/src/css/mdx-components.css`, and `docs/scripts/generateLlmTxt/mdxToMarkdown.mjs` unchanged, so the branches merge cleanly.
 - Each row is one key, or a pair of keys that do the same thing in opposite directions.
-  Rows go in this order: moving focus, typeahead, selecting or activating, <kbd>Tab</kbd>, then the rows that need a prop, grouped by prop.
+  Rows go in this order: moving focus, typeahead, selecting or activating, closing, <kbd>Tab</kbd>, then the rows that need a prop, grouped by prop.
 - The Key column writes keys its own way:
   - Arrow keys are symbols: <kbd>↓</kbd>, <kbd>↑</kbd>, <kbd>→</kbd>, <kbd>←</kbd>.
     Other keys are named as in prose: <kbd>Home</kbd>, <kbd>Page Up</kbd>, <kbd>Esc</kbd>.
@@ -276,7 +279,7 @@ With `multiple="opt-in"`, moving focus also moves the selection.
   - Starts with the prop when the row only works with it: "With `multiple`, selects every item."
     When a prop changes what a key does, the prop follows the default: "Selects the focused item. With `multiple`, toggles it."
   - Has one sentence, two at most, and says "toggles" for adding or removing.
-  - Leaves out algorithm details: where focus stops at the ends, how a range anchor is chosen, case matching, timeouts, and fallbacks.
+  - Leaves out algorithm details: where list navigation stops at the ends, how a range anchor is chosen, case matching, timeouts, and fallbacks.
   - Uses the part's word for things: "item", not "row" or "option".
 - After the table, one or two sentences cover what applies to several rows: how a prop changes them all, disabled items, and right-to-left swaps ("In right-to-left layouts, <kbd>→</kbd> and <kbd>←</kbd> swap.").
 - A part with keys of its own, such as an input, gets its own table after a lead line ending in a colon: "In `<Tree.Input>`:".
@@ -322,7 +325,7 @@ Demo source is inlined in the Markdown, so it has to read well on its own.
 
 The docs authoring guide's [demo rules](../.github/docs-authoring.md#demos-and-snippets) apply, and Base UI adds these:
 
-- A demo uses native elements around the component, not other Base UI components, unless the combination is the point, such as opening a dialog from a menu.
+- A demo uses native elements around the component, not other Base UI components, unless the combination is the point, such as opening a dialog from a menu, or the other component provides behavior the demo needs, such as a button that stays focusable while disabled.
 - Dialogs, drawers, and popovers have a visible close control, not only <kbd>Esc</kbd>.
   Other popups follow their hero demo: a tooltip holds no controls, and a menu closes when an item is chosen.
   A popup that closes on its own after a moment, such as a short confirmation, needs no close control.
@@ -348,7 +351,7 @@ The docs authoring guide's [demo rules](../.github/docs-authoring.md#demos-and-s
   <kebab-demo-name>/     # same shape
 ```
 
-- Every demo has a CSS Modules variant and a Tailwind variant.
+- A new demo has a CSS Modules variant and a Tailwind variant.
   `createDemoWithVariants` is the only wrapper in use; `createDemo` is legacy.
 - The export is `Demo<ComponentPascal><FolderPascal>`: `DemoSliderSteps` in `slider/demos/steps`.
 - Helper files, such as `data.ts`, icons, and hooks, sit next to `index.tsx` and are imported relatively, so the demo still works when opened in CodeSandbox or StackBlitz.
@@ -424,7 +427,7 @@ The `Documentation:` line is stripped from the site but shows in editors; update
 "Whether to <verb>…" is for opt-in behavior and "Whether the <noun>…" for state: "Whether multiple items can be open at the same time."
 Not "If `true`", "When `true`", or "Determines if".
 
-**Event handler (`on…` prop):**
+**Event handler (an `on…` prop, or an `on…` option of a function):**
 
 - "Event handler called when…".
 - `onOpenChange`: "Event handler called when the dialog is opened or closed."
@@ -542,6 +545,7 @@ The tools don't catch everything:
 - No prose line outside code fences has Base UI with an ordinary space.
 - Code inside MDX fences isn't typechecked or linted, so check snippets against the current API by hand.
 - Look at the page in `pnpm docs:dev` (port 3005) or the deploy preview, in light and dark mode, and open "View as Markdown" when you changed the structure.
+- Starting `pnpm docs:dev` writes an untracked `docs/AGENTS.md`; don't commit it.
 
 ## Not settled yet
 
@@ -553,4 +557,4 @@ Follow the latest sibling page, and say in the pull request which choice you mad
 - **CSS notes in feature examples:** whether an example explains the CSS it needs.
   Don't add CSS prose.
 - **Line breaks:** the writing style asks for one sentence per line, but Base UI pages put each paragraph on one line.
-  Match the page you edit.
+  Don't reflow lines you don't otherwise change, and write new text like the paragraphs around it.

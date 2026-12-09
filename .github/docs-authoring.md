@@ -200,7 +200,7 @@ Its description says so, and reviewers then read the whole page, not only the ch
 
 - Read every sentence you wrote and ask whether a developer would do something differently after reading it.
   If not, delete it.
-- Reread each sentence with "only", "not", or "doesn't": it leads with what the developer should do, and keeps the exclusion only when the instruction needs it.
+- Reread each sentence that rules something out, with words such as "only", "not", "doesn't", "can't", or "never": it leads with what the developer should do, and keeps the exclusion only when the instruction needs it.
 - Read the page from the top as a newcomer: each concept comes before the first example that relies on it.
 - Look at the rendered page, not only the source.
 - List in the pull request what you couldn't settle, such as sibling pages that disagree, instead of inventing a convention.
