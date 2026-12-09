@@ -1,6 +1,9 @@
 import noUnknownDemoColors, {
   ruleName as noUnknownDemoColorsRuleName,
 } from './scripts/stylelint/no-unknown-demo-colors.mjs';
+import requireWebkitUserSelect, {
+  ruleName as requireWebkitUserSelectRuleName,
+} from './scripts/stylelint/require-webkit-user-select.mjs';
 
 // Note: To debug stylelint config resolution for a specific file, use
 //         pnpm exec stylelint --print-config <path-to-file>
@@ -8,7 +11,7 @@ import noUnknownDemoColors, {
 /** @type {import('stylelint').Config} */
 export default {
   extends: '@mui/internal-code-infra/stylelint',
-  plugins: [noUnknownDemoColors],
+  plugins: [noUnknownDemoColors, requireWebkitUserSelect],
   rules: {
     // empty lines help with readability
     'declaration-empty-line-before': null,
@@ -17,6 +20,7 @@ export default {
     'at-rule-empty-line-before': null,
     'function-no-unknown': true,
     'number-max-precision': 5,
+    [requireWebkitUserSelectRuleName]: true,
 
     'no-descending-specificity': null, // Some styles depend on order
   },

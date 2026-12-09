@@ -18,6 +18,7 @@
   border-radius: 0.375rem;
   color: #111827;
   font-size: 1rem;
+  -webkit-user-select: none;
   user-select: none;
   cursor: default;
 }
@@ -35,6 +36,7 @@
 .Positioner {
   z-index: 10;
   outline: none;
+  -webkit-user-select: none;
   user-select: none;
 }
 
@@ -122,6 +124,7 @@
   font-size: 0.875rem;
   line-height: 1rem;
   outline: none;
+  -webkit-user-select: none;
   user-select: none;
   cursor: default;
 }
