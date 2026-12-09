@@ -1,4 +1,0 @@
-interface:
-  display_name: 'Base UI Doc Authoring'
-  short_description: 'Write Base UI docs pages, demos and public JSDoc'
-  default_prompt: 'Use $base-ui-doc-authoring to write or update the docs for my change.'

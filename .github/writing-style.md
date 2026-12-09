@@ -32,6 +32,7 @@ Agent instruction files, such as `AGENTS.md` and skills, are exempt from every r
 Write the space inside an MUI brand name as a non-breaking space (U+00A0), so a line never breaks in the middle of the name: Material UI, MUI X, Base UI, MUI Base, MUI System, MUI Store, MUI Core, MUI Connect, and Pigment CSS.
 So do these other names: Stack Overflow, VS Code, Tailwind CSS, CSS Modules, ES modules, and Material Design.
 The character looks like a space; type it with Option+Space on macOS, Alt+0160 on Windows, or AltGr+Space on Linux.
+Tools that rewrite a whole file can turn it into an ordinary space, so check the names after such an edit.
 
 Toolpad is just "Toolpad", never "MUI Toolpad".
 
