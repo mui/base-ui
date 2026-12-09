@@ -76,10 +76,8 @@ export function useHoverTriggerInteraction(
 
   const intent = getHoverIntent(store);
   const isHoverCloseActiveRef = React.useRef(false);
-  // The element that holds the native listeners.
-  const listenerTargetRef = React.useRef<Element | null>(null);
-  // Set only when the trigger renders a new element after mount, so mount needs no extra render.
-  const [renderedTrigger, setRenderedTrigger] = React.useState<Element | null>(null);
+  // Moves the native listeners to another element. Set while the listener effect is active.
+  const moveListenersRef = React.useRef<((trigger: Element) => void) | null>(null);
 
   const handleCloseRef = useValueAsRef(handleClose);
   const delayRef = useValueAsRef(delay);
@@ -128,13 +126,12 @@ export function useHoverTriggerInteraction(
     };
   }, [enabled, events, intent]);
 
-  // A ref change does not re-render, so after each commit move the listeners to a new trigger
-  // element (for example, after a `render` change). The same element bails out, so it cannot loop.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // A ref change does not re-render, so after each commit move the listeners to the element the
+  // trigger renders now (for example, after a `render` change). This schedules no render.
   useIsoLayoutEffect(() => {
     const trigger = triggerElementRef.current;
-    if (listenerTargetRef.current && trigger && trigger !== listenerTargetRef.current) {
-      setRenderedTrigger(trigger);
+    if (trigger) {
+      moveListenersRef.current?.(trigger);
     }
   });
 
@@ -142,16 +139,6 @@ export function useHoverTriggerInteraction(
     if (!enabled) {
       return undefined;
     }
-
-    const trigger =
-      (triggerElementRef.current as HTMLElement | null) ??
-      (isActiveTrigger ? (store.select('anchorElement') as HTMLElement | null) : null);
-
-    if (!isElement(trigger)) {
-      return undefined;
-    }
-
-    listenerTargetRef.current = trigger;
 
     const options: HoverIntentTriggerOptions = {
       delay: delayRef,
@@ -173,23 +160,44 @@ export function useHoverTriggerInteraction(
       intent.onTriggerMouseLeave(event, options);
     }
 
-    // Backup cancellation for Chrome's dropped `mouseleave` — see `guardStaleOpen`.
-    function onMouseOut(event: MouseEvent) {
-      if (contains(trigger, event.relatedTarget as Element | null)) {
-        return; // moved within the trigger's own subtree
+    function addListeners(trigger: Element) {
+      // Backup cancellation for Chrome's dropped `mouseleave` — see `guardStaleOpen`.
+      function onMouseOut(event: MouseEvent) {
+        if (contains(trigger, event.relatedTarget as Element | null)) {
+          return; // moved within the trigger's own subtree
+        }
+        intent.cancelPendingOpen();
       }
-      intent.cancelPendingOpen();
+
+      return mergeCleanups(
+        move && addEventListener(trigger, 'mousemove', onMouseEnter, { once: true }),
+        addEventListener(trigger, 'mouseenter', onMouseEnter),
+        addEventListener(trigger, 'mouseleave', onMouseLeave),
+        guardStaleOpen && addEventListener(trigger, 'mouseout', onMouseOut),
+      );
     }
 
-    return mergeCleanups(
-      move && addEventListener(trigger, 'mousemove', onMouseEnter, { once: true }),
-      addEventListener(trigger, 'mouseenter', onMouseEnter),
-      addEventListener(trigger, 'mouseleave', onMouseLeave),
-      guardStaleOpen && addEventListener(trigger, 'mouseout', onMouseOut),
-      () => {
-        listenerTargetRef.current = null;
-      },
-    );
+    let listenerTarget =
+      triggerElementRef.current ?? (isActiveTrigger ? store.select('anchorElement') : null);
+    let removeListeners = isElement(listenerTarget) ? addListeners(listenerTarget) : undefined;
+
+    moveListenersRef.current = (trigger) => {
+      if (trigger === listenerTarget) {
+        return;
+      }
+      if (removeListeners) {
+        removeListeners();
+        // A pending open from the replaced element would open from a detached trigger.
+        intent.cancelPendingOpen();
+      }
+      listenerTarget = trigger;
+      removeListeners = addListeners(trigger);
+    };
+
+    return () => {
+      moveListenersRef.current = null;
+      removeListeners?.();
+    };
   }, [
     delayRef,
     store,
@@ -201,7 +209,6 @@ export function useHoverTriggerInteraction(
     move,
     restMsRef,
     triggerElementRef,
-    renderedTrigger,
     enabledRef,
     getHandleCloseContext,
     checkShouldOpen,
