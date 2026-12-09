@@ -24,7 +24,11 @@ export type State<Payload> = PopupStoreState<Payload> & {
   disabled: boolean;
   instantType: 'dismiss' | 'click' | 'focus' | 'trigger-change' | undefined;
   modal: boolean | 'trap-focus';
-  focusManagerModal: boolean;
+  /**
+   * How many `Popover.Close` parts the popup renders. A modal popover only traps focus when it has
+   * one, because a trap without a close part would leave keyboard users stuck.
+   */
+  closePartCount: number;
   openMethod: InteractionType | null;
   openChangeReason: PopoverRoot.ChangeEventReason | null;
   titleElementId: string | undefined;
@@ -42,6 +46,14 @@ type Context = PopupStoreContext<PopoverRoot.ChangeEventDetails> & {
   // Only read when a trigger is pressed, so it isn't reactive state.
   stickIfOpen: boolean;
 };
+
+function isFocusManagerModal(state: State<unknown>) {
+  return state.modal !== false && state.closePartCount > 0;
+}
+
+function isFocusManagerSuspended(state: State<unknown>) {
+  return state.openChangeReason === REASONS.triggerHover;
+}
 
 const selectors = {
   ...popupStoreSelectors,
@@ -64,12 +76,15 @@ const selectors = {
   // changes don't re-render every inactive trigger.
   isTouchPressOpen: (state: State<unknown>, openOnHover: boolean) =>
     openOnHover && state.openMethod === 'touch' && state.openChangeReason === REASONS.triggerPress,
-  // A hover-opened popover disables its focus manager, so there's nothing for the guards to
-  // forward focus to; native tab order applies instead.
+  // The popup's focus manager and the trigger's focus guards both read the two selectors below,
+  // so the guards exist exactly when the focus manager runs a non-modal tab handoff.
+  isFocusManagerModal,
+  // A hover-opened popover doesn't manage focus; native tab order applies instead.
+  isFocusManagerSuspended,
   hasTriggerFocusGuards: (state: State<unknown>, triggerId: string | undefined) =>
     popupStoreSelectors.isOpenedByTrigger(state, triggerId) &&
-    !state.focusManagerModal &&
-    state.openChangeReason !== REASONS.triggerHover,
+    !isFocusManagerModal(state) &&
+    !isFocusManagerSuspended(state),
   modal: (state: State<unknown>) => state.modal,
   titleElementId: (state: State<unknown>) => state.titleElementId,
   descriptionElementId: (state: State<unknown>) => state.descriptionElementId,
@@ -160,7 +175,7 @@ function createInitialState<Payload>(
     ...createInitialPopupStoreState<Payload>(defaultPopupId),
     disabled: false,
     modal: false,
-    focusManagerModal: false,
+    closePartCount: 0,
     instantType: undefined,
     openMethod: null,
     openChangeReason: null,
