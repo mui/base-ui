@@ -57,14 +57,12 @@ export const SelectValue = React.forwardRef(function SelectValue(
     children = resolveSelectedLabel(value, items, itemToStringLabel);
   }
 
-  const element = useRenderElement('span', componentProps, {
+  return useRenderElement('span', componentProps, {
     state,
     ref: [forwardedRef, store.context.valueRef],
     props: [{ children }, elementProps],
     stateAttributesMapping,
   });
-
-  return element;
 });
 
 export interface SelectValueState {

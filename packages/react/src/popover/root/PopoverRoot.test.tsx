@@ -37,6 +37,7 @@ describe('<Popover.Root />', () => {
   beforeEach(() => {
     globalThis.BASE_UI_ANIMATIONS_DISABLED = true;
   });
+  beforeEach(resetBrowserPointer);
 
   const { render, clock } = createRenderer();
 
@@ -1890,6 +1891,20 @@ describe('<Popover.Root />', () => {
     });
 
     describe('prop: actionsRef', () => {
+      // Its layout effect runs before the Root's in the commit that renders the popup as closed.
+      function UnmountOnClose(props: {
+        open: boolean;
+        actionsRef: React.RefObject<Popover.Root.Actions | null>;
+      }) {
+        const { open, actionsRef } = props;
+        useIsoLayoutEffect(() => {
+          if (!open) {
+            actionsRef.current!.unmount();
+          }
+        }, [open, actionsRef]);
+        return null;
+      }
+
       it('unmounts the popover when the `unmount` method is called', async () => {
         const actionsRef = {
           current: {
@@ -2158,6 +2173,88 @@ describe('<Popover.Root />', () => {
         expect(onOpenChangeComplete.mock.calls.filter(([open]) => !open)).toHaveLength(1);
       });
 
+      it('completes closing once when a popup descendant calls `unmount` on a controlled close', async () => {
+        const actionsRef = React.createRef<Popover.Root.Actions>();
+        const onOpenChangeComplete = vi.fn();
+
+        function App() {
+          const [open, setOpen] = React.useState(true);
+          return (
+            <React.Fragment>
+              <button onClick={() => setOpen(false)}>Close</button>
+              <TestPopover
+                rootProps={{ open, actionsRef, onOpenChangeComplete }}
+                popupProps={{
+                  render: (props, state) => (
+                    <div {...props}>
+                      <UnmountOnClose open={state.open} actionsRef={actionsRef} />
+                    </div>
+                  ),
+                }}
+              />
+            </React.Fragment>
+          );
+        }
+
+        const { user } = await render(<App />);
+        expect(screen.queryByRole('dialog')).not.toBe(null);
+
+        await user.click(screen.getByRole('button', { name: 'Close' }));
+        expect(screen.queryByRole('dialog')).toBe(null);
+        expect(onOpenChangeComplete.mock.calls.filter(([open]) => !open)).toHaveLength(1);
+      });
+
+      it('completes closing once when a popup descendant calls `unmount` in the commit that applies a pending `unmount`', async () => {
+        const actionsRef = React.createRef<Popover.Root.Actions>();
+        const onOpenChangeComplete = vi.fn();
+
+        await render(
+          <TestPopover
+            rootProps={{ defaultOpen: true, actionsRef, onOpenChangeComplete }}
+            popupProps={{
+              render: (props, state) => (
+                <div {...props}>
+                  <UnmountOnClose open={state.open} actionsRef={actionsRef} />
+                </div>
+              ),
+            }}
+          />,
+        );
+
+        await act(async () => {
+          actionsRef.current!.close();
+          actionsRef.current!.unmount();
+        });
+
+        expect(screen.queryByRole('dialog')).toBe(null);
+        expect(onOpenChangeComplete.mock.calls.filter(([open]) => !open)).toHaveLength(1);
+      });
+
+      it('drops `unmount` when a controlled close is declined', async () => {
+        const actionsRef = React.createRef<Popover.Root.Actions>();
+        const onOpenChangeComplete = vi.fn();
+        await render(
+          <TestPopover
+            rootProps={{
+              open: true,
+              actionsRef,
+              onOpenChangeComplete,
+              onOpenChange: (nextOpen, details) => {
+                if (!nextOpen) {
+                  details.preventUnmountOnClose();
+                  actionsRef.current!.unmount();
+                }
+              },
+            }}
+          />,
+        );
+
+        await act(async () => actionsRef.current!.close());
+
+        expect(screen.queryByRole('dialog')).not.toBe(null);
+        expect(onOpenChangeComplete).not.toHaveBeenCalledWith(false);
+      });
+
       it('closes the popover when the `close` method is called', async () => {
         const actionsRef = React.createRef<Popover.Root.Actions>();
         await render(<TestPopover rootProps={{ defaultOpen: true, actionsRef }} />);
@@ -2227,16 +2324,6 @@ describe('<Popover.Root />', () => {
         let setOpenExternal!: (open: boolean) => void;
         const actionsRef = React.createRef<Popover.Root.Actions>();
 
-        // Its layout effect runs before the Root's in the commit that renders the popup as closed.
-        function UnmountOnClose({ open }: { open: boolean }) {
-          React.useLayoutEffect(() => {
-            if (!open) {
-              actionsRef.current?.unmount();
-            }
-          }, [open]);
-          return null;
-        }
-
         function App() {
           const [open, setOpen] = React.useState(false);
           setOpenExternal = setOpen;
@@ -2251,7 +2338,7 @@ describe('<Popover.Root />', () => {
                     data-testid="popup"
                     render={(props, state) => (
                       <div {...props}>
-                        <UnmountOnClose open={state.open} />
+                        <UnmountOnClose open={state.open} actionsRef={actionsRef} />
                       </div>
                     )}
                   />
@@ -3378,8 +3465,6 @@ describe('<Popover.Root />', () => {
   });
 
   describe('nested popups from other families', () => {
-    beforeEach(resetBrowserPointer);
-
     function openPopoverOnHover() {
       const trigger = screen.getByRole('button', { name: 'Popover' });
       fireEvent.mouseEnter(trigger);

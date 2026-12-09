@@ -42,7 +42,7 @@ export interface UseHoverTriggerInteractionProps {
    *
    * WARNING: only enable on single-trigger, hover-driven roots (e.g.
    * `Menu.SubmenuTrigger`). It skips the `isClickLikeOpenEvent()` and
-   * `isInsideEnabledTrigger()` checks `mouseleave` applies, so on a
+   * `isTargetInsideEnabledTrigger()` checks `mouseleave` applies, so on a
    * multi-trigger or click-driven root it cancels legitimate opens/closes.
    * @default false
    */
@@ -181,15 +181,11 @@ export function useHoverTriggerInteraction(
       intent.cancelPendingOpen();
     }
 
-    const staleOpenGuard = guardStaleOpen
-      ? addEventListener(trigger, 'mouseout', onMouseOut)
-      : undefined;
-
     return mergeCleanups(
       move && addEventListener(trigger, 'mousemove', onMouseEnter, { once: true }),
       addEventListener(trigger, 'mouseenter', onMouseEnter),
       addEventListener(trigger, 'mouseleave', onMouseLeave),
-      staleOpenGuard,
+      guardStaleOpen && addEventListener(trigger, 'mouseout', onMouseOut),
       () => {
         listenerTargetRef.current = null;
       },

@@ -9,7 +9,6 @@ import {
   triggerOpenStateMapping,
   pressableTriggerOpenStateMapping,
 } from '../../utils/popups/popupStateMapping';
-import type { StateAttributesMapping } from '../../internals/getStateAttributesProps';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { CLICK_TRIGGER_IDENTIFIER } from '../../internals/constants';
 import { safePolygon } from '../../utils/popups/interactions/safePolygon';
@@ -110,16 +109,6 @@ export const PopoverTrigger = fastComponentRef(function PopoverTrigger(
     native: nativeButton,
   });
 
-  const stateAttributesMapping: StateAttributesMapping<{ open: boolean }> = {
-    open(value) {
-      if (isPressOpenedByThisTrigger) {
-        return pressableTriggerOpenStateMapping.open(value);
-      }
-
-      return triggerOpenStateMapping.open(value);
-    },
-  };
-
   const { handlePreFocusGuardFocus, handleFocusTargetFocus } = useTriggerFocusGuards(
     store,
     triggerElementRef,
@@ -148,27 +137,26 @@ export const PopoverTrigger = fastComponentRef(function PopoverTrigger(
       elementProps,
       getButtonProps,
     ],
-    stateAttributesMapping,
+    stateAttributesMapping: isPressOpenedByThisTrigger
+      ? pressableTriggerOpenStateMapping
+      : triggerOpenStateMapping,
   });
 
-  // A fragment with key is required to ensure that the `element` is mounted to the same DOM node
-  // regardless of whether the focus guards are rendered or not.
-  const keyedElement = <React.Fragment key={thisTriggerId}>{element}</React.Fragment>;
-
-  if (hasFocusGuards) {
-    return (
-      <React.Fragment>
+  // `element` keeps its position, so React keeps its DOM node when the focus guards mount.
+  return (
+    <React.Fragment>
+      {hasFocusGuards && (
         <FocusGuard
           ref={store.context.beforeTriggerFocusGuardRef}
           onFocus={handlePreFocusGuardFocus}
         />
-        {keyedElement}
+      )}
+      {element}
+      {hasFocusGuards && (
         <FocusGuard ref={store.context.triggerFocusTargetRef} onFocus={handleFocusTargetFocus} />
-      </React.Fragment>
-    );
-  }
-
-  return keyedElement;
+      )}
+    </React.Fragment>
+  );
 }) as PopoverTrigger;
 
 export interface PopoverTrigger {

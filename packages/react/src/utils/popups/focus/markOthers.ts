@@ -86,12 +86,12 @@ const collectOutsideElements = (
   return outside;
 };
 
-function applyAttributeToOthers(
+export function markOthers(
   uncorrectedAvoidElements: Element[],
-  body: HTMLElement,
-  ariaHidden: boolean,
-  { mark = true }: MarkOthersOptions,
+  options: MarkOthersOptions = {},
 ): Undo {
+  const { ariaHidden = false, mark = true } = options;
+  const body = ownerDocument(uncorrectedAvoidElements[0]).body;
   const avoidElements = correctElements(body, uncorrectedAvoidElements);
   const markerTargets = mark
     ? collectOutsideElements(body, buildKeepSet(avoidElements), new Set<Node>(avoidElements))
@@ -130,18 +130,16 @@ function applyAttributeToOthers(
     });
   }
 
-  if (mark) {
-    markerTargets.forEach((node) => {
-      const markerValue = (markerCounterMap.get(node) || 0) + 1;
+  markerTargets.forEach((node) => {
+    const markerValue = (markerCounterMap.get(node) || 0) + 1;
 
-      markerCounterMap.set(node, markerValue);
-      markedElements.push(node);
+    markerCounterMap.set(node, markerValue);
+    markedElements.push(node);
 
-      if (markerValue === 1) {
-        node.setAttribute(markerName, '');
-      }
-    });
-  }
+    if (markerValue === 1) {
+      node.setAttribute(markerName, '');
+    }
+  });
 
   lockCount += 1;
 
@@ -159,17 +157,15 @@ function applyAttributeToOthers(
       }
     });
 
-    if (mark) {
-      markedElements.forEach((element) => {
-        const markerValue = (markerCounterMap.get(element) || 0) - 1;
+    markedElements.forEach((element) => {
+      const markerValue = (markerCounterMap.get(element) || 0) - 1;
 
-        markerCounterMap.set(element, markerValue);
+      markerCounterMap.set(element, markerValue);
 
-        if (!markerValue) {
-          element.removeAttribute(markerName);
-        }
-      });
-    }
+      if (!markerValue) {
+        element.removeAttribute(markerName);
+      }
+    });
 
     lockCount -= 1;
 
@@ -179,10 +175,4 @@ function applyAttributeToOthers(
       markerCounterMap = new WeakMap();
     }
   };
-}
-
-export function markOthers(avoidElements: Element[], options: MarkOthersOptions = {}): Undo {
-  const { ariaHidden = false, mark = true } = options;
-  const body = ownerDocument(avoidElements[0]).body;
-  return applyAttributeToOthers(avoidElements, body, ariaHidden, { mark });
 }

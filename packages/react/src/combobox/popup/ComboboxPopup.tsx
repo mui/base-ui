@@ -109,12 +109,7 @@ export const ComboboxPopup = React.forwardRef(function ComboboxPopup(
   const resolvedInitialFocus =
     initialFocus === undefined ? computedDefaultInitialFocus : initialFocus;
 
-  let resolvedFinalFocus: ComboboxPopup.Props['finalFocus'] | boolean | undefined;
-  if (finalFocus != null) {
-    resolvedFinalFocus = finalFocus;
-  } else {
-    resolvedFinalFocus = inputInsidePopup ? undefined : false;
-  }
+  const resolvedFinalFocus = finalFocus ?? (inputInsidePopup ? undefined : false);
 
   const focusManagerModal = !inputInsidePopup || modal;
 

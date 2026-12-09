@@ -7,7 +7,6 @@ import { useBaseUiId } from '../../internals/useBaseUiId';
 import type { BaseUIComponentProps, HTMLProps } from '../../internals/types';
 import { useCompositeListItem } from '../../internals/composite/list/useCompositeListItem';
 import { useMenuItemCommonProps } from '../item/useMenuItemCommonProps';
-import { REGULAR_ITEM } from '../item/useMenuItem';
 import { useButton } from '../../internals/use-button';
 import { mergeProps } from '../../merge-props';
 
@@ -33,10 +32,7 @@ const MenuLinkItemPlain = React.forwardRef(function MenuLinkItemPlain(
   const id = useBaseUiId(idProp);
 
   const highlighted = store.useState('isActive', listItem.index);
-  const nodeId = store.useState('popupNodeId');
   const itemProps = store.useState('itemProps');
-
-  const typingRef = store.context.typingRef;
 
   const { getButtonProps, buttonRef } = useButton({
     native: false,
@@ -47,11 +43,7 @@ const MenuLinkItemPlain = React.forwardRef(function MenuLinkItemPlain(
     closeOnClick,
     highlighted,
     id,
-    nodeId,
-    store,
-    typingRef,
     itemRef: linkRef,
-    itemMetadata: REGULAR_ITEM,
   });
 
   function getItemProps(externalProps?: HTMLProps): HTMLProps {

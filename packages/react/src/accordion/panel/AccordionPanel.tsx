@@ -1,10 +1,8 @@
 'use client';
 import * as React from 'react';
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { warn } from '@base-ui/utils/warn';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { resolveStyle } from '../../utils/resolveStyle';
-import { useCollapsibleRootContext } from '../../collapsible/root/CollapsibleRootContext';
 import { useCollapsiblePanel } from '../../collapsible/panel/useCollapsiblePanel';
 import { useAccordionRootContext } from '../root/AccordionRootContext';
 import type { AccordionRoot } from '../root/AccordionRoot';
@@ -38,21 +36,7 @@ export const AccordionPanel = React.forwardRef(function AccordionPanel(
   const { hiddenUntilFound: contextHiddenUntilFound, keepMounted: contextKeepMounted } =
     useAccordionRootContext();
 
-  const {
-    defaultPanelId,
-    mounted,
-    onOpenChange,
-    open,
-    setMounted,
-    setOpen,
-    setPanelIdState,
-    transitionStatus,
-  } = useCollapsibleRootContext();
-
   const hiddenUntilFound = hiddenUntilFoundProp ?? contextHiddenUntilFound;
-  const keepMounted = keepMountedProp ?? contextKeepMounted;
-  const registeredId = idProp || undefined;
-  const id = idProp ?? defaultPanelId;
 
   /* istanbul ignore else -- `process.env.NODE_ENV` is a build-time constant under test */
   if (process.env.NODE_ENV !== 'production') {
@@ -66,13 +50,6 @@ export const AccordionPanel = React.forwardRef(function AccordionPanel(
     }, [hiddenUntilFound, keepMountedProp]);
   }
 
-  useIsoLayoutEffect(() => {
-    setPanelIdState((currentId) => registeredId ?? (currentId === null ? undefined : currentId));
-    return () => {
-      setPanelIdState((currentId) => (currentId === registeredId ? null : currentId));
-    };
-  }, [registeredId, setPanelIdState]);
-
   const {
     height,
     props,
@@ -84,14 +61,8 @@ export const AccordionPanel = React.forwardRef(function AccordionPanel(
   } = useCollapsiblePanel({
     externalRef: forwardedRef,
     hiddenUntilFound,
-    id,
-    keepMounted,
-    mounted,
-    onOpenChange,
-    open,
-    setMounted,
-    setOpen,
-    transitionStatus,
+    id: idProp,
+    keepMounted: keepMountedProp ?? contextKeepMounted,
   });
 
   const { state, triggerId } = useAccordionItemContext();
@@ -133,11 +104,7 @@ export const AccordionPanel = React.forwardRef(function AccordionPanel(
     },
   );
 
-  if (!shouldRender) {
-    return null;
-  }
-
-  return element;
+  return shouldRender ? element : null;
 });
 
 export interface AccordionPanelState extends AccordionItemState {

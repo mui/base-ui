@@ -897,6 +897,136 @@ describe('<Select.Root />', () => {
     });
   });
 
+  describe('selected index', () => {
+    function OpenSelect(props: {
+      value: string;
+      options: string[];
+      valueOverrides?: Record<string, string> | undefined;
+    }) {
+      const { value, options, valueOverrides } = props;
+      return (
+        <Select.Root value={value} open modal={false}>
+          <Select.Trigger>
+            <Select.Value />
+          </Select.Trigger>
+          <Select.Portal>
+            <Select.Positioner>
+              <Select.Popup>
+                {options.map((option) => (
+                  <Select.Item key={option} value={valueOverrides?.[option] ?? option}>
+                    {option}
+                  </Select.Item>
+                ))}
+              </Select.Popup>
+            </Select.Positioner>
+          </Select.Portal>
+        </Select.Root>
+      );
+    }
+
+    it('highlights the selected item when it mounts after the value changed while open', async () => {
+      const { setProps } = await render(<OpenSelect value="a" options={['a', 'b']} />);
+      await waitFor(() => {
+        expect(screen.getByRole('option', { name: 'a' })).toHaveAttribute('data-highlighted');
+      });
+
+      await setProps({ value: 'c' });
+      expect(screen.getByRole('option', { name: 'a' })).toHaveAttribute('data-highlighted');
+
+      await setProps({ value: 'c', options: ['a', 'b', 'c'] });
+      await waitFor(() => {
+        expect(screen.getByRole('option', { name: 'c' })).toHaveAttribute('data-highlighted');
+      });
+    });
+
+    it('highlights an open item whose value changes to the selected value', async () => {
+      const { setProps } = await render(<OpenSelect value="z" options={['a', 'b', 'c']} />);
+      const optionC = screen.getByRole('option', { name: 'c' });
+      expect(optionC).not.toHaveAttribute('data-highlighted');
+
+      await setProps({ valueOverrides: { c: 'z' } });
+      await waitFor(() => {
+        expect(optionC).toHaveAttribute('data-highlighted');
+      });
+    });
+
+    it('opens on the selected item after the controlled value changed while closed', async () => {
+      function Test(props: { value: string }) {
+        return (
+          <Select.Root value={props.value}>
+            <Select.Trigger data-testid="trigger">
+              <Select.Value />
+            </Select.Trigger>
+            <Select.Portal>
+              <Select.Positioner>
+                <Select.Popup>
+                  <Select.Item value="a">a</Select.Item>
+                  <Select.Item value="b">b</Select.Item>
+                  <Select.Item value="c">c</Select.Item>
+                </Select.Popup>
+              </Select.Positioner>
+            </Select.Portal>
+          </Select.Root>
+        );
+      }
+
+      const { user, setProps } = await render(<Test value="a" />);
+      await user.click(screen.getByTestId('trigger'));
+      await waitFor(() => {
+        expect(screen.getByRole('option', { name: 'a' })).toHaveAttribute('data-highlighted');
+      });
+      await user.keyboard('{Escape}');
+      await waitFor(() => {
+        expect(screen.queryByRole('listbox')).toBe(null);
+      });
+
+      await setProps({ value: 'c' });
+      await user.click(screen.getByTestId('trigger'));
+
+      await waitFor(() => {
+        expect(screen.getByRole('option', { name: 'c' })).toHaveAttribute('data-highlighted');
+      });
+    });
+
+    it('opens on the selected item when item values are new objects on every render', async () => {
+      function Test() {
+        const [open, setOpen] = React.useState(false);
+        return (
+          <Select.Root
+            defaultValue={{ id: 'b' }}
+            // Inline props are recreated on every render, as in typical usage.
+            isItemEqualToValue={(item, selected) => item.id === selected.id}
+            itemToStringLabel={(item: { id: string }) => item.id}
+            open={open}
+            onOpenChange={setOpen}
+          >
+            <Select.Trigger data-testid="trigger">
+              <Select.Value />
+            </Select.Trigger>
+            <Select.Portal>
+              <Select.Positioner>
+                <Select.Popup>
+                  {['a', 'b', 'c'].map((id) => (
+                    <Select.Item key={id} value={{ id }}>
+                      {id}
+                    </Select.Item>
+                  ))}
+                </Select.Popup>
+              </Select.Positioner>
+            </Select.Portal>
+          </Select.Root>
+        );
+      }
+
+      const { user } = await render(<Test />);
+      await user.click(screen.getByTestId('trigger'));
+
+      await waitFor(() => {
+        expect(screen.getByRole('option', { name: 'b' })).toHaveAttribute('data-highlighted');
+      });
+    });
+  });
+
   describe('prop: itemToStringValue', () => {
     it('uses itemToStringValue for form submission', async () => {
       const items = [
@@ -3196,6 +3326,48 @@ describe('<Select.Root />', () => {
         expect(handleOpenChange.mock.calls.length).toBe(1);
       });
     });
+
+    it.each([
+      { name: 'useEffect', useEffectHook: React.useEffect },
+      { name: 'useIsoLayoutEffect', useEffectHook: useIsoLayoutEffect },
+    ])('enables the trigger before a parent $name runs', async ({ useEffectHook }) => {
+      const disabledInEffect: Array<{ disabled: boolean; tabIndex: number }> = [];
+
+      function App() {
+        const [disabled, setDisabled] = React.useState(true);
+        const triggerRef = React.useRef<HTMLButtonElement>(null);
+
+        useEffectHook(() => {
+          if (!disabled) {
+            disabledInEffect.push({
+              disabled: triggerRef.current!.disabled,
+              tabIndex: triggerRef.current!.tabIndex,
+            });
+            triggerRef.current!.focus();
+          }
+        }, [disabled]);
+
+        return (
+          <React.Fragment>
+            <button onClick={() => setDisabled(false)}>enable</button>
+            <Select.Root disabled={disabled}>
+              <Select.Trigger ref={triggerRef}>
+                <Select.Value />
+              </Select.Trigger>
+            </Select.Root>
+          </React.Fragment>
+        );
+      }
+
+      const { user } = await render(<App />);
+      const trigger = screen.getByRole('combobox');
+      expect(trigger).toBeDisabled();
+
+      await user.click(screen.getByRole('button', { name: 'enable' }));
+
+      expect(disabledInEffect).toEqual([{ disabled: false, tabIndex: 0 }]);
+      expect(trigger).toHaveFocus();
+    });
   });
 
   describe('prop: readOnly', () => {
@@ -4286,9 +4458,13 @@ describe('<Select.Root />', () => {
     });
 
     it('validates when the popup is blurred', async () => {
+      if (reactMajor <= 18) {
+        ignoreActWarnings();
+      }
+
       const validateSpy = vi.fn(() => 'error');
 
-      await render(
+      const { user } = await render(
         <React.Fragment>
           <Field.Root validationMode="onBlur" validate={validateSpy}>
             <Select.Root>
@@ -4309,18 +4485,15 @@ describe('<Select.Root />', () => {
       const trigger = screen.getByTestId('trigger');
       const outside = screen.getByTestId('outside');
 
-      fireEvent.focus(trigger);
-      fireEvent.click(trigger);
-
-      await flushMicrotasks();
-
+      await user.click(trigger);
       const listbox = screen.getByRole('listbox');
+      await waitFor(() => {
+        expect(listbox).toHaveFocus();
+      });
+      expect(validateSpy.mock.calls.length).toBe(0);
 
-      fireEvent.blur(trigger, { relatedTarget: listbox });
-      fireEvent.focus(listbox);
-
-      fireEvent.blur(listbox, { relatedTarget: outside });
-      fireEvent.focus(outside);
+      await user.keyboard('{Tab}');
+      expect(outside).toHaveFocus();
 
       await waitFor(() => {
         expect(validateSpy.mock.calls.length).toBe(1);
@@ -5070,6 +5243,68 @@ describe('<Select.Root />', () => {
       // The item set is unchanged, so nothing should have been reconciled away.
       expect(onValueChange).not.toHaveBeenCalled();
       expect(trigger).toHaveTextContent('c');
+    });
+
+    it('keeps the value when item values are recreated without isItemEqualToValue', async () => {
+      if (reactMajor <= 18) {
+        ignoreActWarnings();
+      }
+
+      const onValueChange = vi.fn();
+      const createUsers = () => [{ name: 'alice' }, { name: 'bob' }];
+
+      function Test() {
+        const [users, setUsers] = React.useState(createUsers);
+        const [value, setValue] = React.useState<{ name: string } | null>(users[1]);
+
+        return (
+          <div>
+            <Select.Root
+              value={value}
+              onValueChange={(next) => {
+                setValue(next);
+                onValueChange(next);
+              }}
+              itemToStringLabel={(user: { name: string }) => user.name}
+            >
+              <Select.Trigger data-testid="trigger">
+                <Select.Value />
+              </Select.Trigger>
+              <Select.Portal>
+                <Select.Positioner>
+                  <Select.Popup>
+                    {users.map((user) => (
+                      <Select.Item key={user.name} value={user}>
+                        {user.name}
+                      </Select.Item>
+                    ))}
+                  </Select.Popup>
+                </Select.Positioner>
+              </Select.Portal>
+            </Select.Root>
+            <button data-testid="refetch" onClick={() => setUsers(createUsers())}>
+              Refetch
+            </button>
+          </div>
+        );
+      }
+
+      const { user } = await render(<Test />);
+
+      const trigger = screen.getByTestId('trigger');
+
+      await user.click(trigger);
+      await waitFor(() => {
+        expect(screen.getByRole('listbox')).toBeVisible();
+      });
+      expect(trigger).toHaveTextContent('bob');
+
+      fireEvent.click(screen.getByTestId('refetch'));
+      await flushMicrotasks();
+
+      // The same options came back as new objects; none of them was removed.
+      expect(onValueChange).not.toHaveBeenCalled();
+      expect(trigger).toHaveTextContent('bob');
     });
 
     it('resets to default when the selected item is removed from the list', async () => {
@@ -6559,6 +6794,54 @@ describe('<Select.Root />', () => {
         expect(optionB).toHaveAttribute('aria-selected', 'false');
       });
       expect(optionB).toHaveAttribute('data-highlighted');
+    });
+
+    it('keeps the highlight on an item deselected with the keyboard when item values are recreated', async () => {
+      // The controlled value re-renders the items, which recreates their values.
+      function Test() {
+        const [value, setValue] = React.useState([{ id: 'b' }, { id: 'c' }]);
+        return (
+          <Select.Root
+            multiple
+            value={value}
+            onValueChange={setValue}
+            // Inline props are recreated on every render, as in typical usage.
+            isItemEqualToValue={(item, selected) => item.id === selected.id}
+            itemToStringLabel={(item: { id: string }) => item.id}
+          >
+            <Select.Trigger data-testid="trigger">
+              <Select.Value />
+            </Select.Trigger>
+            <Select.Portal>
+              <Select.Positioner>
+                <Select.Popup>
+                  {['a', 'b', 'c'].map((id) => (
+                    <Select.Item key={id} value={{ id }}>
+                      {id}
+                    </Select.Item>
+                  ))}
+                </Select.Popup>
+              </Select.Positioner>
+            </Select.Portal>
+          </Select.Root>
+        );
+      }
+
+      const { user } = await render(<Test />);
+
+      await user.click(screen.getByTestId('trigger'));
+      const optionB = await screen.findByRole('option', { name: 'b' });
+      await waitFor(() => {
+        expect(optionB).toHaveFocus();
+      });
+      expect(optionB).toHaveAttribute('data-highlighted');
+
+      await user.keyboard('{Enter}');
+      await waitFor(() => {
+        expect(optionB).toHaveAttribute('aria-selected', 'false');
+      });
+      expect(optionB).toHaveAttribute('data-highlighted');
+      expect(optionB).toHaveFocus();
     });
 
     it('anchors to the first selected item in rendered order across groups', async () => {
