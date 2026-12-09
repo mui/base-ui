@@ -17,8 +17,31 @@ import LinksCSS from './links/css-modules';
 import LinksTailwind from './links/tailwind';
 import ControlsCSS from './controls/css-modules';
 import ControlsTailwind from './controls/tailwind';
+import VirtualizedCSS from './virtualized/css-modules';
+import VirtualizedTailwind from './virtualized/tailwind';
 
 const isJSDOM = window.navigator.userAgent.includes('jsdom');
+
+const getRow = (id: string) => document.querySelector<HTMLElement>(`[data-item-id="${id}"]`);
+
+/** Focuses the row of `itemId`, then scrolls the list away from it with the wheel. */
+async function scrollAwayFrom(itemId: string, scrollTop: number) {
+  await waitFor(() => expect(getRow(itemId)).not.toBe(null));
+  const row = getRow(itemId)!;
+  await act(async () => row.focus());
+  const list = screen.getByRole('tree');
+  await act(async () => {
+    list.scrollTop = scrollTop;
+    list.dispatchEvent(new Event('scroll'));
+  });
+  await waitFor(() => expect(getRow('folder-001')).toBe(null));
+  return { row, list };
+}
+
+const VIRTUALIZED_DEMOS = [
+  { name: 'css-modules', Demo: VirtualizedCSS },
+  { name: 'tailwind', Demo: VirtualizedTailwind },
+];
 
 describe.skipIf(isJSDOM)('Tree demo interactions', () => {
   const { render } = createRenderer();
@@ -375,6 +398,77 @@ describe.skipIf(isJSDOM)('Tree demo interactions', () => {
       expect(folder).toHaveAttribute('aria-level', '2');
 
       expect(Math.abs(labelLeft(leaf, 'Leaf 1') - labelLeft(folder, 'Level 2'))).toBeLessThan(1);
+    },
+  );
+
+  it.each(VIRTUALIZED_DEMOS)(
+    'keeps the focused row rendered and focused while the list scrolls away from it in the $name virtualized demo',
+    async (demoCase) => {
+      await renderDemo(demoCase);
+      const { row, list } = await scrollAwayFrom('file-001-02', 5000);
+      expect(row).toHaveFocus();
+
+      fireEvent.keyDown(row, { key: ' ' });
+
+      expect(row).toHaveAttribute('aria-selected', 'true');
+      expect(row).toHaveFocus();
+      expect(list.scrollTop).toBe(5000);
+    },
+  );
+
+  it.each(VIRTUALIZED_DEMOS)(
+    'keeps the focused row rendered once * expands the folders above it in the $name virtualized demo',
+    async (demoCase) => {
+      await renderDemo(demoCase);
+      // Collapse Folder 001 and Folder 002, so Folder 003 comes third.
+      const collapse = async (id: string) => {
+        const folder = getRow(id)!;
+        await act(async () => folder.focus());
+        fireEvent.keyDown(folder, { key: 'ArrowLeft' });
+        await waitFor(() => expect(folder).toHaveAttribute('aria-expanded', 'false'));
+      };
+      await collapse('folder-001');
+      await collapse('folder-002');
+      const { row } = await scrollAwayFrom('folder-003', 20000);
+
+      // Expanding them again moves Folder 003 down by 100 rows.
+      fireEvent.keyDown(row, { key: '*' });
+      await act(async () => {
+        await new Promise((resolve) => {
+          requestAnimationFrame(resolve);
+        });
+      });
+
+      expect(row.isConnected).toBe(true);
+      expect(row).toHaveFocus();
+    },
+  );
+
+  it.each(VIRTUALIZED_DEMOS)(
+    'stops keeping the focused row rendered once focus leaves the tree, not when the window loses focus, in the $name virtualized demo',
+    async (demoCase) => {
+      await render(
+        <div data-demo={demoCase.name}>
+          <button type="button">Before</button>
+          <demoCase.Demo />
+        </div>,
+      );
+      const { row } = await scrollAwayFrom('file-001-02', 5000);
+
+      // As the browser does when the window loses focus: the row keeps focus.
+      fireEvent.focusOut(row, { relatedTarget: null });
+      await act(async () => {
+        await new Promise((resolve) => {
+          requestAnimationFrame(resolve);
+        });
+      });
+      expect(row.isConnected).toBe(true);
+      expect(row).toHaveFocus();
+
+      const before = screen.getByRole('button', { name: 'Before' });
+      await act(async () => before.focus());
+
+      await waitFor(() => expect(row.isConnected).toBe(false));
     },
   );
 });

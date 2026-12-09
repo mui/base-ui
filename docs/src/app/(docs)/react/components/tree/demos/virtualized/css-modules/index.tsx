@@ -1,7 +1,8 @@
 'use client';
 import * as React from 'react';
 import { Tree } from '@base-ui/react/tree';
-import { useVirtualizer } from '@tanstack/react-virtual';
+import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual';
+import type { Range } from '@tanstack/react-virtual';
 import styles from './index.module.css';
 
 // The rows take this height too, so the virtualizer places them where they render.
@@ -33,12 +34,31 @@ function VirtualizedList(props: { virtualizerRef: React.RefObject<Virtualizer | 
   // The items whose ancestors are expanded, in order.
   const visibleItems = Tree.useVisibleItems<Tree.DefaultItem>();
   const listRef = React.useRef<HTMLDivElement>(null);
+  const [focusedItemId, setFocusedItemId] = React.useState<Tree.DefaultItem['id'] | null>(null);
+
+  // Keep the focused item rendered, so it keeps focus when the list scrolls away from it.
+  // It's found by id, since expanding or collapsing the items above it moves it.
+  const focusedIndex = React.useMemo(
+    () => visibleItems.findIndex((item) => item.id === focusedItemId),
+    [visibleItems, focusedItemId],
+  );
+  const rangeExtractor = React.useCallback(
+    (range: Range) => {
+      const indexes = defaultRangeExtractor(range);
+      if (focusedIndex === -1 || indexes.includes(focusedIndex)) {
+        return indexes;
+      }
+      return [...indexes, focusedIndex].sort((a, b) => a - b);
+    },
+    [focusedIndex],
+  );
 
   const virtualizer = useVirtualizer({
     count: visibleItems.length,
     getScrollElement: () => listRef.current,
     estimateSize: () => ITEM_HEIGHT,
     overscan: 5,
+    rangeExtractor,
   });
 
   React.useImperativeHandle(props.virtualizerRef, () => virtualizer);
@@ -47,7 +67,19 @@ function VirtualizedList(props: { virtualizerRef: React.RefObject<Virtualizer | 
     // The background is on this wrapper, not on the scrolling list,
     // so the browser doesn't scroll past rows that haven't rendered yet.
     <div className={styles.Panel}>
-      <Tree.List ref={listRef} className={styles.List}>
+      <Tree.List
+        ref={listRef}
+        onBlur={(event) => {
+          // Focus left the list. When the window loses focus instead, the item keeps it.
+          if (
+            !event.currentTarget.contains(event.relatedTarget) &&
+            !event.currentTarget.contains(document.activeElement)
+          ) {
+            setFocusedItemId(null);
+          }
+        }}
+        className={styles.List}
+      >
         <div
           role="presentation"
           className={styles.Content}
@@ -59,6 +91,7 @@ function VirtualizedList(props: { virtualizerRef: React.RefObject<Virtualizer | 
               <Tree.Item
                 key={item.id}
                 itemId={item.id}
+                onFocus={() => setFocusedItemId(item.id)}
                 className={styles.Item}
                 style={{ height: ITEM_HEIGHT, transform: `translateY(${virtualItem.start}px)` }}
               >
