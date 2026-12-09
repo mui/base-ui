@@ -158,12 +158,6 @@
   margin: 0;
 }
 
-.Description {
-  font-size: 0.875rem;
-  line-height: 1.25rem;
-  margin: 0;
-}
-
 .Close {
   display: flex;
   flex-shrink: 0;

@@ -677,7 +677,7 @@ export interface UseAnchorPositioningSharedParameters {
     | (() => Element | VirtualElement | null)
     | undefined;
   /**
-   * Determines which CSS `position` property to use.
+   * Which CSS `position` property to use.
    * @default 'absolute'
    */
   positionMethod?: 'absolute' | 'fixed' | undefined;
@@ -771,7 +771,7 @@ export interface UseAnchorPositioningSharedParameters {
    */
   disableAnchorTracking?: boolean | undefined;
   /**
-   * Determines how to handle collisions when positioning the popup.
+   * How to handle collisions when positioning the popup.
    *
    * `side` controls overflow on the preferred placement axis (`top`/`bottom` or `left`/`right`):
    * - `'flip'`: keep the requested side when it fits; otherwise try the opposite side
@@ -792,7 +792,7 @@ export interface UseAnchorPositioningSharedParameters {
    *   (`top` before `bottom`, or `left` before `right` in LTR).
    * - `'end'`: allow perpendicular fallback and try the logical end side first
    *   (`bottom` before `top`, or `right` before `left` in LTR).
-   * - `'none'`: do not fallback to the perpendicular axis.
+   * - `'none'`: do not fall back to the perpendicular axis.
    *
    * When `side` is `'shift'`, explicitly setting `align` only supports `'shift'` or `'none'`.
    * If `align` is omitted, it defaults to `'flip'`.

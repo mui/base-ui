@@ -1,11 +1,11 @@
 import { TransitionStatusDataAttributes } from '../../internals/stateAttributesMapping';
 
 /**
- * Present when the toast is expanded in the viewport.
+ * Present when the toasts are expanded, while the viewport is hovered or has keyboard focus.
  */
 export const expanded = 'data-expanded';
 /**
- * Present when the toast is beyond the `limit` prop of `<Toast.Provider>`.
+ * Present when the toast was limited because the toast limit was exceeded.
  */
 export const limited = 'data-limited';
 /**

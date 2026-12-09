@@ -13,7 +13,7 @@ Renders a `<div>` element.
 
 | Prop           | Type                                                                                     | Default             | Description                                                                                                                                                                                   |
 | :------------- | :--------------------------------------------------------------------------------------- | :------------------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| swipeDirection | `'up' \| 'down' \| 'left' \| 'right' \| ('left' \| 'right' \| 'up' \| 'down')[]`         | `['down', 'right']` | Direction(s) in which the toast can be swiped to dismiss.                                                                                                                                     |
+| swipeDirection | `'up' \| 'down' \| 'left' \| 'right' \| ('left' \| 'right' \| 'up' \| 'down')[]`         | `['down', 'right']` | The directions in which the toast can be swiped to dismiss it.&#xA;Anchored toasts ignore it and can't be swiped.                                                                             |
 | toast\*        | `Toast.Root.ToastObject`                                                                 | -                   | The toast to render.                                                                                                                                                                          |
 | className      | `string \| ((state: Toast.Root.State) => string \| undefined)`                           | -                   | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                      |
 | style          | `React.CSSProperties \| ((state: Toast.Root.State) => React.CSSProperties \| undefined)` | -                   | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
@@ -21,25 +21,25 @@ Renders a `<div>` element.
 
 **Root Data Attributes:**
 
-| Attribute            | Type                                  | Description                                                              |
-| :------------------- | :------------------------------------ | :----------------------------------------------------------------------- |
-| data-expanded        | -                                     | Present when the toast is expanded in the viewport.                      |
-| data-limited         | -                                     | Present when the toast is beyond the `limit` prop of `<Toast.Provider>`. |
-| data-swipe-direction | `'up' \| 'down' \| 'left' \| 'right'` | Indicates the direction the toast was swiped.                            |
-| data-swiping         | -                                     | Present when the toast is being swiped.                                  |
-| data-type            | `string`                              | Indicates the type of the toast.                                         |
-| data-starting-style  | -                                     | Present when the toast begins animating in.                              |
-| data-ending-style    | -                                     | Present when the toast is animating out.                                 |
+| Attribute            | Type                                  | Description                                                                                |
+| :------------------- | :------------------------------------ | :----------------------------------------------------------------------------------------- |
+| data-expanded        | -                                     | Present when the toasts are expanded, while the viewport is hovered or has keyboard focus. |
+| data-limited         | -                                     | Present when the toast was limited because the toast limit was exceeded.                   |
+| data-swipe-direction | `'up' \| 'down' \| 'left' \| 'right'` | Indicates the direction the toast was swiped.                                              |
+| data-swiping         | -                                     | Present when the toast is being swiped.                                                    |
+| data-type            | `string`                              | Indicates the type of the toast.                                                           |
+| data-starting-style  | -                                     | Present when the toast begins animating in.                                                |
+| data-ending-style    | -                                     | Present when the toast is animating out.                                                   |
 
 **Root CSS Variables:**
 
-| Variable                   | Type     | Description                                                                |
-| :------------------------- | :------- | :------------------------------------------------------------------------- |
-| `--toast-height`           | `number` | The natural height of the toast.                                           |
-| `--toast-index`            | `number` | The index of the toast in the list. The frontmost toast has index `0`.     |
-| `--toast-offset-y`         | `number` | The vertical offset of the toast in the list when the toasts are expanded. |
-| `--toast-swipe-movement-x` | `number` | The horizontal distance the toast has been swiped.                         |
-| `--toast-swipe-movement-y` | `number` | The vertical distance the toast has been swiped.                           |
+| Variable                   | Type     | Description                                                                   |
+| :------------------------- | :------- | :---------------------------------------------------------------------------- |
+| `--toast-height`           | `number` | The natural height of the toast, in pixels.                                   |
+| `--toast-index`            | `number` | The index of the toast in the stack, where the frontmost toast has index `0`. |
+| `--toast-offset-y`         | `number` | The vertical offset of the toast in the expanded stack, in pixels.            |
+| `--toast-swipe-movement-x` | `number` | The swipe movement on the X axis.                                             |
+| `--toast-swipe-movement-y` | `number` | The swipe movement on the Y axis.                                             |
 
 ### Root.Props
 
@@ -75,50 +75,43 @@ type ToastRootToastObject<Data extends {} = any> = {
   /** The title of the toast. */
   title?: React.ReactNode;
   /**
-   * The type of the toast, such as `'success'` or `'error'`.
-   * Toast parts expose it in the `data-type` attribute, so you can style each type.
-   * A toast with the `'loading'` type stays open until its type changes or it's closed.
+   * The type of the toast. Used to conditionally style the toast,
+   * including conditionally rendering elements based on the type.
    */
   type?: string;
   /** The description of the toast. */
   description?: React.ReactNode;
   /**
    * How long to wait before closing the toast automatically. Specified in milliseconds.
-   * Set to `0` to keep the toast open until it's closed.
-   * Defaults to the `timeout` prop of `<Toast.Provider>`.
+   * A value of `0` keeps the toast open until it's closed by the user or by your code.
+   * When it isn't set, the toast uses the `timeout` prop of `<Toast.Provider>`.
    */
   timeout?: number;
   /**
    * The priority of the toast.
    * - `'low'`: screen readers announce the toast without interrupting the user.
-   * - `'high'`: screen readers announce the toast right away, from its `title` and `description`.
+   * - `'high'`: screen readers announce the toast right away, interrupting the user. They announce its `title` and `description` options, not the content that `<Toast.Root>` renders.
    * @default 'low'
    */
   priority?: 'low' | 'high';
   /** The transition status of the toast. */
   transitionStatus?: 'starting' | 'ending';
-  /**
-   * A counter that increments each time the toast is updated,
-   * including when a toast with the same `id` is added again.
-   */
+  /** A counter that increments each time the toast is updated, including when `add()` is called with its `id`. */
   updateKey?: number;
-  /** Whether the toast is beyond the `limit` prop of `<Toast.Provider>`. */
+  /** Whether the toast was limited because the toast limit was exceeded. */
   limited?: boolean;
   /** The height of the toast. */
   height?: number;
   /** Event handler called when the toast is closed. */
   onClose?: () => void;
-  /**
-   * Event handler called when the toast is removed from the list,
-   * after any animations complete when it's closed.
-   */
+  /** Event handler called when the toast is removed from the list, after any animations complete. */
   onRemove?: () => void;
-  /** The props for `<Toast.Action>`. */
+  /** The props of `<Toast.Action>`, such as its `children` and `onClick`. */
   actionProps?: Omit<
     React.DetailedHTMLProps<React.ButtonHTMLAttributes<HTMLButtonElement>, HTMLButtonElement>,
     'ref'
   >;
-  /** The props forwarded to the toast positioner element when rendering anchored toasts. */
+  /** The props of `<Toast.Positioner>`, such as the `anchor` to position the toast against. */
   positionerProps?: ToastManagerPositionerProps;
   /** Custom data for the toast. */
   data?: Data;
@@ -132,12 +125,12 @@ Doesn't render its own HTML element.
 
 **Provider Props:**
 
-| Prop         | Type              | Default | Description                                                                                                                                                                                              |
-| :----------- | :---------------- | :------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| limit        | `number`          | `3`     | The maximum number of toasts shown at the same time.&#xA;Older toasts beyond the limit stay mounted with the `data-limited` attribute,&#xA;so you can hide them or animate them out.                     |
-| toastManager | `ToastManager`    | -       | A manager created with `Toast.createToastManager()`, to add toasts from outside React components.                                                                                                        |
-| timeout      | `number`          | `5000`  | How long to wait before closing a toast automatically. Specified in milliseconds.&#xA;Set to `0` to keep toasts open until they're closed.&#xA;Each toast can override it with its own `timeout` option. |
-| children     | `React.ReactNode` | -       | -                                                                                                                                                                                                        |
+| Prop         | Type              | Default | Description                                                                                                                                                                                                                                                                            |
+| :----------- | :---------------- | :------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| limit        | `number`          | `3`     | The maximum number of toasts that can be displayed at once.&#xA;When the limit is exceeded, the oldest toasts are marked as `limited` (via the `data-limited`&#xA;attribute) rather than removed, so they can be hidden or animated out.                                               |
+| toastManager | `ToastManager`    | -       | A toast manager created with `Toast.createToastManager()`, which adds toasts from outside React components.                                                                                                                                                                            |
+| timeout      | `number`          | `5000`  | How long to wait before closing a toast automatically. Specified in milliseconds.&#xA;A value of `0` keeps toasts open until they're closed by the user or by your code.&#xA;The timer pauses while the viewport is hovered or has keyboard focus, and while the window isn't focused. |
+| children     | `React.ReactNode` | -       | The part of your app that adds and renders toasts.                                                                                                                                                                                                                                     |
 
 ### Provider.Props
 
@@ -181,24 +174,24 @@ Renders a `<div>` element.
 
 **Positioner Props:**
 
-| Prop                  | Type                                                                                           | Default                | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| :-------------------- | :--------------------------------------------------------------------------------------------- | :--------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| disableAnchorTracking | `boolean`                                                                                      | `false`                | Whether to disable the popup from tracking any layout shift of its positioning anchor.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| toast\*               | `ToastObject<any>`                                                                             | -                      | The toast object associated with the positioner.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| align                 | `Align`                                                                                        | `'center'`             | How to align the popup relative to the specified side.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| alignOffset           | `number \| OffsetFunction`                                                                     | `0`                    | Additional offset along the alignment axis in pixels.&#xA;Also accepts a function that returns the offset to read the dimensions of the anchor&#xA;and positioner elements, along with its side and alignment. The function takes a `data` object parameter with the following properties: `data.anchor`: the dimensions of the anchor element with properties `width` and `height`.`data.positioner`: the dimensions of the positioner element with properties `width` and `height`.`data.side`: which side of the anchor element the positioner is aligned against.`data.align`: how the positioner is aligned relative to the specified side.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| side                  | `Side`                                                                                         | `'top'`                | Which side of the anchor element to align the toast against.&#xA;May automatically change to avoid collisions.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| sideOffset            | `number \| OffsetFunction`                                                                     | `0`                    | Distance between the anchor and the popup in pixels.&#xA;Also accepts a function that returns the distance to read the dimensions of the anchor&#xA;and positioner elements, along with its side and alignment. The function takes a `data` object parameter with the following properties: `data.anchor`: the dimensions of the anchor element with properties `width` and `height`.`data.positioner`: the dimensions of the positioner element with properties `width` and `height`.`data.side`: which side of the anchor element the positioner is aligned against.`data.align`: how the positioner is aligned relative to the specified side.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| arrowPadding          | `number`                                                                                       | `5`                    | Minimum distance to maintain between the arrow and the edges of the popup. Use it to prevent the arrow element from hanging out of the rounded corners of a popup.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| anchor                | `Element \| null`                                                                              | -                      | An element to position the toast against.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| collisionAvoidance    | `CollisionAvoidance`                                                                           | -                      | Determines how to handle collisions when positioning the popup. `side` controls overflow on the preferred placement axis (`top`/`bottom` or `left`/`right`): `'flip'`: keep the requested side when it fits; otherwise try the opposite side&#xA;(`top` and `bottom`, or `left` and `right`).`'shift'`: never change side; keep the requested side and move the popup within&#xA;the clipping boundary so it stays visible.`'none'`: do not correct side-axis overflow. `align` controls overflow on the alignment axis (`start`/`center`/`end`): `'flip'`: keep side, but swap `start` and `end` when the requested alignment overflows.`'shift'`: keep side and requested alignment, then nudge the popup along the&#xA;alignment axis to fit.`'none'`: do not correct alignment-axis overflow. `fallbackAxisSide` controls fallback behavior on the perpendicular axis when the&#xA;preferred axis cannot fit: `'start'`: allow perpendicular fallback and try the logical start side first&#xA;(`top` before `bottom`, or `left` before `right` in LTR).`'end'`: allow perpendicular fallback and try the logical end side first&#xA;(`bottom` before `top`, or `right` before `left` in LTR).`'none'`: do not fallback to the perpendicular axis. When `side` is `'shift'`, explicitly setting `align` only supports `'shift'` or `'none'`.&#xA;If `align` is omitted, it defaults to `'flip'`. |
-| collisionBoundary     | `Boundary`                                                                                     | `'clipping-ancestors'` | An element or a rectangle that delimits the area that the popup is confined to.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| collisionPadding      | `Padding`                                                                                      | `5`                    | Additional space to maintain from the edge of the collision boundary.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| sticky                | `boolean`                                                                                      | `false`                | Whether to maintain the popup in the viewport after&#xA;the anchor element was scrolled out of view.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| positionMethod        | `'absolute' \| 'fixed'`                                                                        | `'absolute'`           | Determines which CSS `position` property to use.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| className             | `string \| ((state: Toast.Positioner.State) => string \| undefined)`                           | -                      | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| style                 | `React.CSSProperties \| ((state: Toast.Positioner.State) => React.CSSProperties \| undefined)` | -                      | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| render                | `ReactElement \| ((props: HTMLProps, state: Toast.Positioner.State) => ReactElement)`          | -                      | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Prop                  | Type                                                                                           | Default                | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| :-------------------- | :--------------------------------------------------------------------------------------------- | :--------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| disableAnchorTracking | `boolean`                                                                                      | `false`                | Whether to disable the popup from tracking any layout shift of its positioning anchor.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| toast\*               | `ToastObject<any>`                                                                             | -                      | The toast object associated with the positioner.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| align                 | `Align`                                                                                        | `'center'`             | How to align the popup relative to the specified side.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| alignOffset           | `number \| OffsetFunction`                                                                     | `0`                    | Additional offset along the alignment axis in pixels.&#xA;Also accepts a function that returns the offset to read the dimensions of the anchor&#xA;and positioner elements, along with its side and alignment. The function takes a `data` object parameter with the following properties: `data.anchor`: the dimensions of the anchor element with properties `width` and `height`.`data.positioner`: the dimensions of the positioner element with properties `width` and `height`.`data.side`: which side of the anchor element the positioner is aligned against.`data.align`: how the positioner is aligned relative to the specified side.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| side                  | `Side`                                                                                         | `'top'`                | Which side of the anchor element to align the toast against.&#xA;May automatically change to avoid collisions.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| sideOffset            | `number \| OffsetFunction`                                                                     | `0`                    | Distance between the anchor and the popup in pixels.&#xA;Also accepts a function that returns the distance to read the dimensions of the anchor&#xA;and positioner elements, along with its side and alignment. The function takes a `data` object parameter with the following properties: `data.anchor`: the dimensions of the anchor element with properties `width` and `height`.`data.positioner`: the dimensions of the positioner element with properties `width` and `height`.`data.side`: which side of the anchor element the positioner is aligned against.`data.align`: how the positioner is aligned relative to the specified side.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| arrowPadding          | `number`                                                                                       | `5`                    | Minimum distance to maintain between the arrow and the edges of the popup. Use it to prevent the arrow element from hanging out of the rounded corners of a popup.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| anchor                | `Element \| null`                                                                              | -                      | An element to position the toast against.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| collisionAvoidance    | `CollisionAvoidance`                                                                           | -                      | How to handle collisions when positioning the popup. `side` controls overflow on the preferred placement axis (`top`/`bottom` or `left`/`right`): `'flip'`: keep the requested side when it fits; otherwise try the opposite side&#xA;(`top` and `bottom`, or `left` and `right`).`'shift'`: never change side; keep the requested side and move the popup within&#xA;the clipping boundary so it stays visible.`'none'`: do not correct side-axis overflow. `align` controls overflow on the alignment axis (`start`/`center`/`end`): `'flip'`: keep side, but swap `start` and `end` when the requested alignment overflows.`'shift'`: keep side and requested alignment, then nudge the popup along the&#xA;alignment axis to fit.`'none'`: do not correct alignment-axis overflow. `fallbackAxisSide` controls fallback behavior on the perpendicular axis when the&#xA;preferred axis cannot fit: `'start'`: allow perpendicular fallback and try the logical start side first&#xA;(`top` before `bottom`, or `left` before `right` in LTR).`'end'`: allow perpendicular fallback and try the logical end side first&#xA;(`bottom` before `top`, or `right` before `left` in LTR).`'none'`: do not fall back to the perpendicular axis. When `side` is `'shift'`, explicitly setting `align` only supports `'shift'` or `'none'`.&#xA;If `align` is omitted, it defaults to `'flip'`. |
+| collisionBoundary     | `Boundary`                                                                                     | `'clipping-ancestors'` | An element or a rectangle that delimits the area that the popup is confined to.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| collisionPadding      | `Padding`                                                                                      | `5`                    | Additional space to maintain from the edge of the collision boundary.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| sticky                | `boolean`                                                                                      | `false`                | Whether to maintain the popup in the viewport after&#xA;the anchor element was scrolled out of view.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| positionMethod        | `'absolute' \| 'fixed'`                                                                        | `'absolute'`           | Which CSS `position` property to use.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| className             | `string \| ((state: Toast.Positioner.State) => string \| undefined)`                           | -                      | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| style                 | `React.CSSProperties \| ((state: Toast.Positioner.State) => React.CSSProperties \| undefined)` | -                      | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| render                | `ReactElement \| ((props: HTMLProps, state: Toast.Positioner.State) => ReactElement)`          | -                      | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 
 **`alignOffset` Prop Example:**
 
@@ -320,10 +313,10 @@ Renders a `<div>` element.
 
 **Content Data Attributes:**
 
-| Attribute     | Type | Description                                                        |
-| :------------ | :--- | :----------------------------------------------------------------- |
-| data-behind   | -    | Present when the toast is behind the frontmost toast in the stack. |
-| data-expanded | -    | Present when the toast viewport is expanded.                       |
+| Attribute     | Type | Description                                                                                |
+| :------------ | :--- | :----------------------------------------------------------------------------------------- |
+| data-behind   | -    | Present when the toast is behind the frontmost toast in the stack.                         |
+| data-expanded | -    | Present when the toasts are expanded, while the viewport is hovered or has keyboard focus. |
 
 ### Content.Props
 
@@ -343,6 +336,7 @@ type ToastContentState = {
 ### Title
 
 A heading that labels the toast.
+Shows the `title` of the toast unless it has children, and isn't rendered when it has no content.
 Renders an `<h2>` element.
 
 **Title Props:**
@@ -374,8 +368,8 @@ type ToastTitleState = {
 
 ### Description
 
-A paragraph with additional information about the toast.
-Can be used as the default message for the toast when no title is provided.
+A paragraph with additional information about the toast, or its message when it has no title.
+Shows the `description` of the toast unless it has children, and isn't rendered when it has no content.
 Renders a `<p>` element.
 
 **Description Props:**
@@ -408,6 +402,7 @@ type ToastDescriptionState = {
 ### Close
 
 Closes the toast when clicked.
+Hidden from assistive technology unless the toasts are expanded or it has focus.
 Renders a `<button>` element.
 
 **Close Props:**
@@ -441,6 +436,7 @@ type ToastCloseState = {
 ### Action
 
 Performs an action when clicked.
+Takes its props from the `actionProps` of the toast, and isn't rendered when it has no children.
 Renders a `<button>` element.
 
 **Action Props:**
@@ -486,15 +482,15 @@ Renders a `<div>` element.
 
 **Viewport Data Attributes:**
 
-| Attribute     | Type | Description                                           |
-| :------------ | :--- | :---------------------------------------------------- |
-| data-expanded | -    | Present when the toasts are expanded in the viewport. |
+| Attribute     | Type | Description                                                                                |
+| :------------ | :--- | :----------------------------------------------------------------------------------------- |
+| data-expanded | -    | Present when the toasts are expanded, while the viewport is hovered or has keyboard focus. |
 
 **Viewport CSS Variables:**
 
-| Variable                   | Type     | Description                        |
-| :------------------------- | :------- | :--------------------------------- |
-| `--toast-frontmost-height` | `number` | The height of the frontmost toast. |
+| Variable                   | Type     | Description                                     |
+| :------------------------- | :------- | :---------------------------------------------- |
+| `--toast-frontmost-height` | `number` | The height of the frontmost toast in the stack. |
 
 ### Viewport.Props
 
@@ -511,7 +507,8 @@ type ToastViewportState = {
 
 ### createToastManager
 
-Creates a new toast manager.
+Creates a toast manager that adds, updates, and closes toasts from outside React components.
+Pass it to the `toastManager` prop of `<Toast.Provider>`.
 
 **Return Value:**
 
@@ -522,6 +519,7 @@ type ReturnValue = ToastManager<{}>;
 ### useToastManager
 
 Returns the array of toasts and methods to manage them.
+Call it inside `<Toast.Provider>`.
 
 **Return Value:**
 
@@ -533,6 +531,8 @@ type ReturnValue = UseToastManagerReturnValue<{}>;
 
 ### ToastObject
 
+A toast in the list that `useToastManager()` returns, which `<Toast.Root>` renders.
+
 ```typescript
 type ToastObject<Data extends {}> = {
   /** The unique identifier for the toast. */
@@ -542,50 +542,43 @@ type ToastObject<Data extends {}> = {
   /** The title of the toast. */
   title?: React.ReactNode;
   /**
-   * The type of the toast, such as `'success'` or `'error'`.
-   * Toast parts expose it in the `data-type` attribute, so you can style each type.
-   * A toast with the `'loading'` type stays open until its type changes or it's closed.
+   * The type of the toast. Used to conditionally style the toast,
+   * including conditionally rendering elements based on the type.
    */
   type?: string;
   /** The description of the toast. */
   description?: React.ReactNode;
   /**
    * How long to wait before closing the toast automatically. Specified in milliseconds.
-   * Set to `0` to keep the toast open until it's closed.
-   * Defaults to the `timeout` prop of `<Toast.Provider>`.
+   * A value of `0` keeps the toast open until it's closed by the user or by your code.
+   * When it isn't set, the toast uses the `timeout` prop of `<Toast.Provider>`.
    */
   timeout?: number;
   /**
    * The priority of the toast.
    * - `'low'`: screen readers announce the toast without interrupting the user.
-   * - `'high'`: screen readers announce the toast right away, from its `title` and `description`.
+   * - `'high'`: screen readers announce the toast right away, interrupting the user. They announce its `title` and `description` options, not the content that `<Toast.Root>` renders.
    * @default 'low'
    */
   priority?: 'low' | 'high';
   /** The transition status of the toast. */
   transitionStatus?: 'starting' | 'ending';
-  /**
-   * A counter that increments each time the toast is updated,
-   * including when a toast with the same `id` is added again.
-   */
+  /** A counter that increments each time the toast is updated, including when `add()` is called with its `id`. */
   updateKey?: number;
-  /** Whether the toast is beyond the `limit` prop of `<Toast.Provider>`. */
+  /** Whether the toast was limited because the toast limit was exceeded. */
   limited?: boolean;
   /** The height of the toast. */
   height?: number;
   /** Event handler called when the toast is closed. */
   onClose?: () => void;
-  /**
-   * Event handler called when the toast is removed from the list,
-   * after any animations complete when it's closed.
-   */
+  /** Event handler called when the toast is removed from the list, after any animations complete. */
   onRemove?: () => void;
-  /** The props for `<Toast.Action>`. */
+  /** The props of `<Toast.Action>`, such as its `children` and `onClick`. */
   actionProps?: Omit<
     React.DetailedHTMLProps<React.ButtonHTMLAttributes<HTMLButtonElement>, HTMLButtonElement>,
     'ref'
   >;
-  /** The props forwarded to the toast positioner element when rendering anchored toasts. */
+  /** The props of `<Toast.Positioner>`, such as the `anchor` to position the toast against. */
   positionerProps?: ToastManagerPositionerProps;
   /** Custom data for the toast. */
   data?: Data;
@@ -647,7 +640,7 @@ Data attributes of [Content](#content).
 
 ```typescript
 declare namespace ToastContentDataAttributes {
-  /** Present when the toast viewport is expanded. */
+  /** Present when the toasts are expanded, while the viewport is hovered or has keyboard focus. */
   const expanded: 'data-expanded';
   /** Present when the toast is behind the frontmost toast in the stack. */
   const behind: 'data-behind';
@@ -670,16 +663,31 @@ declare namespace ToastDescriptionDataAttributes {
 
 ### ToastManager
 
+A toast manager created with `createToastManager()`.
+
 ```typescript
 type ToastManager<Data extends {} = any> = {
   ' subscribe': (listener: (data: ToastManagerEvent) => void) => () => void;
+  /**
+   * Adds a toast and returns its ID.
+   * Adding a toast with the ID of an existing toast updates that toast instead.
+   */
   add: <T extends Data = Data>(options: ToastManagerAddOptions<T>) => string;
+  /** Closes the toast with the given ID, or every toast when no ID is passed. */
   close: (id?: string) => void;
+  /**
+   * Updates the toast with the given ID.
+   * Accepts the options to change, or a function that receives the current toast and returns them.
+   */
   update: <T extends Data = Data>(
     id: string,
     updates:
       ToastManagerUpdateOptions<T> | ((prevToast: ToastObject<T>) => ToastManagerUpdateOptions<T>),
   ) => void;
+  /**
+   * Adds a toast that shows the state of a promise: `loading` while it's pending, then `success` or `error`.
+   * Returns the promise.
+   */
   promise: <Value, T extends Data = Data>(
     promiseValue: Promise<Value>,
     options: ToastManagerPromiseOptions<Value, T>,
@@ -688,6 +696,8 @@ type ToastManager<Data extends {} = any> = {
 ```
 
 ### ToastManagerAddOptions
+
+The options of a toast added with `add()`.
 
 ```typescript
 type ToastManagerAddOptions<Data extends {}> = {
@@ -699,23 +709,22 @@ type ToastManagerAddOptions<Data extends {}> = {
   /** The title of the toast. */
   title?: React.ReactNode;
   /**
-   * The type of the toast, such as `'success'` or `'error'`.
-   * Toast parts expose it in the `data-type` attribute, so you can style each type.
-   * A toast with the `'loading'` type stays open until its type changes or it's closed.
+   * The type of the toast. Used to conditionally style the toast,
+   * including conditionally rendering elements based on the type.
    */
   type?: string;
   /** The description of the toast. */
   description?: React.ReactNode;
   /**
    * How long to wait before closing the toast automatically. Specified in milliseconds.
-   * Set to `0` to keep the toast open until it's closed.
-   * Defaults to the `timeout` prop of `<Toast.Provider>`.
+   * A value of `0` keeps the toast open until it's closed by the user or by your code.
+   * When it isn't set, the toast uses the `timeout` prop of `<Toast.Provider>`.
    */
   timeout?: number;
   /**
    * The priority of the toast.
    * - `'low'`: screen readers announce the toast without interrupting the user.
-   * - `'high'`: screen readers announce the toast right away, from its `title` and `description`.
+   * - `'high'`: screen readers announce the toast right away, interrupting the user. They announce its `title` and `description` options, not the content that `<Toast.Root>` renders.
    * @default 'low'
    */
   priority?: 'low' | 'high';
@@ -723,17 +732,14 @@ type ToastManagerAddOptions<Data extends {}> = {
   transitionStatus?: 'starting' | 'ending';
   /** Event handler called when the toast is closed. */
   onClose?: () => void;
-  /**
-   * Event handler called when the toast is removed from the list,
-   * after any animations complete when it's closed.
-   */
+  /** Event handler called when the toast is removed from the list, after any animations complete. */
   onRemove?: () => void;
-  /** The props for `<Toast.Action>`. */
+  /** The props of `<Toast.Action>`, such as its `children` and `onClick`. */
   actionProps?: Omit<
     React.DetailedHTMLProps<React.ButtonHTMLAttributes<HTMLButtonElement>, HTMLButtonElement>,
     'ref'
   >;
-  /** The props forwarded to the toast positioner element when rendering anchored toasts. */
+  /** The props of `<Toast.Positioner>`, such as the `anchor` to position the toast against. */
   positionerProps?: ToastManagerPositionerProps;
   /** Custom data for the toast. */
   data?: Data;
@@ -742,11 +748,20 @@ type ToastManagerAddOptions<Data extends {}> = {
 
 ### ToastManagerEvent
 
+A call to a toast manager method, which the manager sends to `<Toast.Provider>`.
+
 ```typescript
-type ToastManagerEvent = { action: 'add' | 'close' | 'update' | 'promise'; options: any };
+type ToastManagerEvent = {
+  /** The method that was called. */
+  action: 'add' | 'close' | 'update' | 'promise';
+  /** The arguments the method was called with. */
+  options: any;
+};
 ```
 
 ### ToastManagerPositionerProps
+
+The props that the `positionerProps` option passes to `<Toast.Positioner>`.
 
 ````typescript
 type ToastManagerPositionerProps = {
@@ -770,7 +785,7 @@ type ToastManagerPositionerProps = {
    */
   side?: Side;
   /**
-   * Determines which CSS `position` property to use.
+   * Which CSS `position` property to use.
    * @default 'absolute'
    */
   positionMethod?: 'absolute' | 'fixed';
@@ -854,7 +869,7 @@ type ToastManagerPositionerProps = {
    */
   disableAnchorTracking?: boolean;
   /**
-   * Determines how to handle collisions when positioning the popup.
+   * How to handle collisions when positioning the popup.
    *
    * `side` controls overflow on the preferred placement axis (`top`/`bottom` or `left`/`right`):
    * - `'flip'`: keep the requested side when it fits; otherwise try the opposite side
@@ -875,7 +890,7 @@ type ToastManagerPositionerProps = {
    *   (`top` before `bottom`, or `left` before `right` in LTR).
    * - `'end'`: allow perpendicular fallback and try the logical end side first
    *   (`bottom` before `top`, or `right` before `left` in LTR).
-   * - `'none'`: do not fallback to the perpendicular axis.
+   * - `'none'`: do not fall back to the perpendicular axis.
    *
    * When `side` is `'shift'`, explicitly setting `align` only supports `'shift'` or `'none'`.
    * If `align` is omitted, it defaults to `'flip'`.
@@ -903,13 +918,18 @@ type ToastManagerPositionerProps = {
 
 ### ToastManagerPromiseOptions
 
+The toasts that `promise()` shows while the promise is pending, after it resolves, and after it rejects.
+
 ```typescript
 type ToastManagerPromiseOptions<Value, Data extends {}> = {
+  /** The toast to show while the promise is pending: its description, or the options of `add()`. */
   loading: string | ToastManagerAddOptions<Data>;
+  /** The toast to show when the promise resolves: its description, the options of `update()`, or a function that receives the result and returns either. */
   success:
     | string
     | ToastManagerUpdateOptions<Data>
     | ((result: Value) => string | ToastManagerUpdateOptions<Data>);
+  /** The toast to show when the promise rejects: its description, the options of `update()`, or a function that receives the error and returns either. */
   error:
     | string
     | ToastManagerUpdateOptions<Data>
@@ -919,44 +939,42 @@ type ToastManagerPromiseOptions<Value, Data extends {}> = {
 
 ### ToastManagerUpdateOptions
 
+The options of a toast changed with `update()`.
+
 ```typescript
 type ToastManagerUpdateOptions<Data extends {}> = {
   /** The title of the toast. */
   title?: React.ReactNode;
   /**
-   * The type of the toast, such as `'success'` or `'error'`.
-   * Toast parts expose it in the `data-type` attribute, so you can style each type.
-   * A toast with the `'loading'` type stays open until its type changes or it's closed.
+   * The type of the toast. Used to conditionally style the toast,
+   * including conditionally rendering elements based on the type.
    */
   type?: string;
   /** The description of the toast. */
   description?: React.ReactNode;
   /**
    * How long to wait before closing the toast automatically. Specified in milliseconds.
-   * Set to `0` to keep the toast open until it's closed.
-   * Defaults to the `timeout` prop of `<Toast.Provider>`.
+   * A value of `0` keeps the toast open until it's closed by the user or by your code.
+   * When it isn't set, the toast uses the `timeout` prop of `<Toast.Provider>`.
    */
   timeout?: number;
   /**
    * The priority of the toast.
    * - `'low'`: screen readers announce the toast without interrupting the user.
-   * - `'high'`: screen readers announce the toast right away, from its `title` and `description`.
+   * - `'high'`: screen readers announce the toast right away, interrupting the user. They announce its `title` and `description` options, not the content that `<Toast.Root>` renders.
    * @default 'low'
    */
   priority?: 'low' | 'high';
   /** Event handler called when the toast is closed. */
   onClose?: () => void;
-  /**
-   * Event handler called when the toast is removed from the list,
-   * after any animations complete when it's closed.
-   */
+  /** Event handler called when the toast is removed from the list, after any animations complete. */
   onRemove?: () => void;
-  /** The props for `<Toast.Action>`. */
+  /** The props of `<Toast.Action>`, such as its `children` and `onClick`. */
   actionProps?: Omit<
     React.DetailedHTMLProps<React.ButtonHTMLAttributes<HTMLButtonElement>, HTMLButtonElement>,
     'ref'
   >;
-  /** The props forwarded to the toast positioner element when rendering anchored toasts. */
+  /** The props of `<Toast.Positioner>`, such as the `anchor` to position the toast against. */
   positionerProps?: ToastManagerPositionerProps;
   /** Custom data for the toast. */
   data?: Data;
@@ -1025,27 +1043,27 @@ CSS variables of [Root](#root).
 ```typescript
 declare namespace ToastRootCssVariables {
   /**
-   * The index of the toast in the list. The frontmost toast has index `0`.
+   * The index of the toast in the stack, where the frontmost toast has index `0`.
    * @type number
    */
   const index: '--toast-index';
   /**
-   * The vertical offset of the toast in the list when the toasts are expanded.
+   * The vertical offset of the toast in the expanded stack, in pixels.
    * @type number
    */
   const offsetY: '--toast-offset-y';
   /**
-   * The natural height of the toast.
+   * The natural height of the toast, in pixels.
    * @type number
    */
   const height: '--toast-height';
   /**
-   * The horizontal distance the toast has been swiped.
+   * The swipe movement on the X axis.
    * @type number
    */
   const swipeMovementX: '--toast-swipe-movement-x';
   /**
-   * The vertical distance the toast has been swiped.
+   * The swipe movement on the Y axis.
    * @type number
    */
   const swipeMovementY: '--toast-swipe-movement-y';
@@ -1058,9 +1076,9 @@ Data attributes of [Root](#root).
 
 ```typescript
 declare namespace ToastRootDataAttributes {
-  /** Present when the toast is expanded in the viewport. */
+  /** Present when the toasts are expanded, while the viewport is hovered or has keyboard focus. */
   const expanded: 'data-expanded';
-  /** Present when the toast is beyond the `limit` prop of `<Toast.Provider>`. */
+  /** Present when the toast was limited because the toast limit was exceeded. */
   const limited: 'data-limited';
   /**
    * Indicates the type of the toast.
@@ -1102,7 +1120,7 @@ CSS variables of [Viewport](#viewport).
 ```typescript
 declare namespace ToastViewportCssVariables {
   /**
-   * The height of the frontmost toast.
+   * The height of the frontmost toast in the stack.
    * @type number
    */
   const frontmostHeight: '--toast-frontmost-height';
@@ -1115,23 +1133,39 @@ Data attributes of [Viewport](#viewport).
 
 ```typescript
 declare namespace ToastViewportDataAttributes {
-  /** Present when the toasts are expanded in the viewport. */
+  /** Present when the toasts are expanded, while the viewport is hovered or has keyboard focus. */
   const expanded: 'data-expanded';
 }
 ```
 
 ### UseToastManagerReturnValue
 
+The toasts and the methods that manage them, as returned by `useToastManager()`.
+
 ```typescript
 type UseToastManagerReturnValue<Data extends {} = any> = {
+  /** The toasts to render, newest first. */
   toasts: ToastObject<Data>[];
+  /**
+   * Adds a toast and returns its ID.
+   * Adding a toast with the ID of an existing toast updates that toast instead.
+   */
   add: <T extends Data = Data>(options: ToastManagerAddOptions<T>) => string;
+  /** Closes the toast with the given ID, or every toast when no ID is passed. */
   close: (toastId?: string) => void;
+  /**
+   * Updates the toast with the given ID.
+   * Accepts the options to change, or a function that receives the current toast and returns them.
+   */
   update: <T extends Data = Data>(
     toastId: string,
     options:
       ToastManagerUpdateOptions<T> | ((prevToast: ToastObject<T>) => ToastManagerUpdateOptions<T>),
   ) => void;
+  /**
+   * Adds a toast that shows the state of a promise: `loading` while it's pending, then `success` or `error`.
+   * Returns the promise.
+   */
   promise: <Value, T extends Data = Data>(
     promise: Promise<Value>,
     options: ToastManagerPromiseOptions<Value, T>,

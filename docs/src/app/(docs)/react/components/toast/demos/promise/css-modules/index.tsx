@@ -21,7 +21,7 @@ function PromiseDemo() {
 
   function runPromise() {
     toastManager.promise(
-      // Simulate an API request with a promise that resolves after 2 seconds
+      // Simulate an API request that succeeds or fails after 2 seconds
       new Promise<string>((resolve, reject) => {
         const shouldSucceed = Math.random() > 0.3; // 70% success rate
         setTimeout(() => {

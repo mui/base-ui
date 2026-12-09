@@ -7,7 +7,8 @@ import type {
 } from './useToastManager';
 
 /**
- * Creates a new toast manager.
+ * Creates a toast manager that adds, updates, and closes toasts from outside React components.
+ * Pass it to the `toastManager` prop of `<Toast.Provider>`.
  */
 export function createToastManager<Data extends object = any>(): ToastManager<Data> {
   const listeners = new Set<(data: ToastManagerEvent) => void>();
@@ -83,22 +84,49 @@ export function createToastManager<Data extends object = any>(): ToastManager<Da
   };
 }
 
+/**
+ * A toast manager created with `createToastManager()`.
+ */
 export interface ToastManager<Data extends object = any> {
   ' subscribe': (listener: (data: ToastManagerEvent) => void) => () => void;
+  /**
+   * Adds a toast and returns its ID.
+   * Adding a toast with the ID of an existing toast updates that toast instead.
+   */
   add: <T extends Data = Data>(options: ToastManagerAddOptions<T>) => string;
+  /**
+   * Closes the toast with the given ID, or every toast when no ID is passed.
+   */
   close: (id?: string) => void;
+  /**
+   * Updates the toast with the given ID.
+   * Accepts the options to change, or a function that receives the current toast and returns them.
+   */
   update: <T extends Data = Data>(
     id: string,
     updates:
       ToastManagerUpdateOptions<T> | ((prevToast: ToastObject<T>) => ToastManagerUpdateOptions<T>),
   ) => void;
+  /**
+   * Adds a toast that shows the state of a promise: `loading` while it's pending, then `success` or `error`.
+   * Returns the promise.
+   */
   promise: <Value, T extends Data = Data>(
     promiseValue: Promise<Value>,
     options: ToastManagerPromiseOptions<Value, T>,
   ) => Promise<Value>;
 }
 
+/**
+ * A call to a toast manager method, which the manager sends to `<Toast.Provider>`.
+ */
 export interface ToastManagerEvent {
+  /**
+   * The method that was called.
+   */
   action: 'add' | 'close' | 'update' | 'promise';
+  /**
+   * The arguments the method was called with.
+   */
   options: any;
 }

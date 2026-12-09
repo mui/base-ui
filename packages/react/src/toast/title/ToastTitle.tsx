@@ -6,6 +6,7 @@ import { useToastLabelElement, useToastLabelPart } from '../utils/useToastLabelP
 
 /**
  * A heading that labels the toast.
+ * Shows the `title` of the toast unless it has children, and isn't rendered when it has no content.
  * Renders an `<h2>` element.
  *
  * Documentation: [Base UI Toast](https://base-ui.com/react/components/toast)

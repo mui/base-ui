@@ -504,7 +504,8 @@ export interface ToastRootProps extends BaseUIComponentProps<'div', ToastRootSta
    */
   toast: ToastRootToastObject<any>;
   /**
-   * Direction(s) in which the toast can be swiped to dismiss.
+   * The directions in which the toast can be swiped to dismiss it.
+   * Anchored toasts ignore it and can't be swiped.
    * @default ['down', 'right']
    */
   swipeDirection?:
