@@ -473,6 +473,44 @@ describe('<Popover.Root />', () => {
         );
       },
     );
+
+    it('keeps a mouse press across an open call while already open', async () => {
+      const handle = Popover.createHandle();
+      const onOpenChange = vi.fn();
+
+      await render(
+        <React.Fragment>
+          <Popover.Trigger handle={handle} id="trigger">
+            Open
+          </Popover.Trigger>
+          <Popover.Root handle={handle} defaultOpen onOpenChange={onOpenChange}>
+            <Popover.Portal>
+              <Popover.Positioner>
+                <Popover.Popup initialFocus={false} data-testid="popup">
+                  Content
+                </Popover.Popup>
+              </Popover.Positioner>
+            </Popover.Portal>
+          </Popover.Root>
+        </React.Fragment>,
+      );
+      expect(screen.getByTestId('popup')).toBeVisible();
+      fireEvent.pointerDown(document.body, { pointerType: 'mouse', button: 0 });
+      fireEvent.mouseDown(document.body);
+
+      // As hovering another trigger of an open popup does, this doesn't start a new session.
+      await act(async () => handle.open('trigger'));
+      expect(screen.getByTestId('popup')).toBeVisible();
+      onOpenChange.mockClear();
+
+      fireEvent.mouseUp(document.body);
+      fireEvent.click(document.body, { detail: 1 });
+
+      expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(
+        false,
+        expect.objectContaining({ reason: REASONS.outsidePress }),
+      );
+    });
   });
 
   describe.for([
@@ -1738,6 +1776,43 @@ describe('<Popover.Root />', () => {
           outside.focus();
         });
         fireEvent.focusOut(inside, { relatedTarget: outside });
+
+        await flushMicrotasks();
+
+        expect(screen.queryByRole('dialog')).toBe(null);
+      });
+
+      it('closes as soon as focus leaves the popup on pointer down outside after a nested trigger was pressed', async () => {
+        await render(
+          <React.Fragment>
+            <TestPopover
+              rootProps={{ defaultOpen: true }}
+              popupProps={{
+                children: (
+                  <Popover.Root>
+                    <Popover.Trigger data-testid="nested-trigger">Nested</Popover.Trigger>
+                  </Popover.Root>
+                ),
+              }}
+            />
+            <button data-testid="outside">Outside</button>
+          </React.Fragment>,
+        );
+
+        const nestedTrigger = screen.getByTestId('nested-trigger');
+        await act(async () => {
+          nestedTrigger.focus();
+        });
+        // Pressing a trigger holds off closing on focus out only until the next task.
+        fireEvent.pointerDown(nestedTrigger);
+        await act(() => wait(0));
+
+        const outside = screen.getByTestId('outside');
+        fireEvent.pointerDown(outside);
+        await act(async () => {
+          outside.focus();
+        });
+        fireEvent.focusOut(nestedTrigger, { relatedTarget: outside });
 
         await flushMicrotasks();
 
