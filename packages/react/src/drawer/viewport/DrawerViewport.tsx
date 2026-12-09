@@ -374,9 +374,9 @@ export const DrawerViewport = React.forwardRef(function DrawerViewport(
           releaseVelocityY,
         );
         const directionalVelocity =
-          hasSnapPoints && releaseVelocity === 0
-            ? getDisplacement(resolvedDirection, velocityX, velocityY)
-            : releaseVelocity;
+          Math.abs(releaseVelocity) > 0
+            ? releaseVelocity
+            : getDisplacement(resolvedDirection, velocityX, velocityY);
         if (directionalVelocity <= MIN_SWIPE_RELEASE_VELOCITY) {
           return null;
         }
@@ -428,10 +428,8 @@ export const DrawerViewport = React.forwardRef(function DrawerViewport(
           return false;
         }
 
-        // A stationary hold clears release momentum. Keep the distance rule,
-        // but don't let a fast movement earlier in the drag count as a flick.
         const shouldClose =
-          getDisplacement(direction, releaseVelocityX, releaseVelocityY) >= FAST_SWIPE_VELOCITY ||
+          getDisplacement(direction, velocityX, velocityY) >= FAST_SWIPE_VELOCITY ||
           directionalDelta > getBaseSwipeThreshold(popupElement, direction);
         if (!shouldClose) {
           clearSwipeRelease();
