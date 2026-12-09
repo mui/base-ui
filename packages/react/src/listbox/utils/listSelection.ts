@@ -1,5 +1,4 @@
 import { REASONS } from '../../internals/reasons';
-import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import type { ListboxStore } from '../store';
 import { createItemReference, resolveItemReference } from './itemReference';
 import type { ItemReference } from './itemReference';
@@ -51,20 +50,6 @@ export class ListSelection {
     this.store = store;
   }
 
-  /**
-   * Passes the next selected values to the root, even when they're the same as the current ones.
-   * Returns `false` when the change was canceled.
-   */
-  private commit(nextValue: any[], reason: SelectionReason, event: SelectionEvent) {
-    const { store } = this;
-    const accepted = store.context.setValue(nextValue, createChangeEventDetails(reason, event));
-    if (accepted) {
-      // The selection no longer follows focus to an item the list is still waiting for.
-      store.focus.forgetNavigation();
-    }
-    return accepted;
-  }
-
   /** A click, tap, or Enter/Space on an item. */
   press(index: number, modifiers: PressModifiers, event: SelectionEvent) {
     const { shiftKey = false, ctrlKey = false, touch = false } = modifiers;
@@ -95,7 +80,7 @@ export class ListSelection {
     }
 
     // A rejected change leaves the anchor where it was, with the selection it belongs to.
-    if (!this.commit(nextValue, REASONS.itemPress, event)) {
+    if (!this.store.commitSelection(nextValue, REASONS.itemPress, event)) {
       return;
     }
 
@@ -138,7 +123,7 @@ export class ListSelection {
     const itemValue = enabledValueAt(store, index);
     if (
       itemValue !== undefined &&
-      !this.commit(
+      !this.store.commitSelection(
         replaceWith(store.state.value, store, [itemValue]),
         REASONS.listNavigation,
         event,
@@ -159,7 +144,7 @@ export class ListSelection {
     const anchorIndex = this.getRangeAnchor(focusedIndex);
     const { store } = this;
     if (
-      !this.commit(
+      !this.store.commitSelection(
         replaceWithRange(store.state.value, store, anchorIndex, index),
         REASONS.listNavigation,
         event,
@@ -174,7 +159,13 @@ export class ListSelection {
   /** Adds a range to the selection. `anchorIndex` is where the next Shift+press extends from. */
   selectRange(from: number, to: number, anchorIndex: number, event: SelectionEvent) {
     const { store } = this;
-    if (!this.commit(addRange(store.state.value, store, from, to), REASONS.listNavigation, event)) {
+    if (
+      !this.store.commitSelection(
+        addRange(store.state.value, store, from, to),
+        REASONS.listNavigation,
+        event,
+      )
+    ) {
       return;
     }
     this.pressAnchor = this.createAnchor(anchorIndex);
@@ -193,7 +184,7 @@ export class ListSelection {
         nextValue.push(itemValue);
       }
     }
-    this.commit(nextValue, REASONS.listNavigation, event);
+    this.store.commitSelection(nextValue, REASONS.listNavigation, event);
   }
 }
 

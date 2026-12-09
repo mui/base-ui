@@ -2,11 +2,14 @@ import type * as React from 'react';
 import { ReactStore, createSelector } from '@base-ui/utils/store';
 import type { ListboxRoot } from './root/ListboxRoot';
 import type { ListboxItems } from './items/createItems';
+import { createChangeEventDetails } from '../internals/createBaseUIEventDetails';
 import { ListFocus } from './utils/listFocus';
+import type { ListKeyCommand } from './utils/listKeyCommand';
 import { ListSelection, getSelectedValueSet } from './utils/listSelection';
 import { RenderedItems } from './utils/renderedItems';
-import type { PressModifiers } from './utils/listSelection';
+import type { PressModifiers, SelectionReason } from './utils/listSelection';
 import { resolveItemReference } from './utils/itemReference';
+import type { RenderedItem } from './utils/renderedItems';
 
 export type State = {
   id: string | undefined;
@@ -109,18 +112,31 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
   }
 
   /** The rendered items, which are the list's data when the root has no `items`. */
-  rendered = new RenderedItems();
+  private rendered = new RenderedItems();
 
   /** Every item's value and disabled state, from `items` or else from the rendered items. */
   private get data() {
     return this.state.items ?? this.rendered;
   }
 
-  /** The selection gestures. They commit the next selected values through `setValue`. */
-  selection = new ListSelection(this);
+  /** The selection gestures. They commit the next selected values through `commitSelection`. */
+  private selection = new ListSelection(this);
 
   /** Moves focus to items, waiting for those that aren't rendered yet. */
-  focus = new ListFocus<Event>(this);
+  private focus = new ListFocus<Event>(this);
+
+  /**
+   * Passes the next selected values to the root, even when they're the same as the current ones.
+   * Returns `false` when the change was canceled.
+   */
+  commitSelection(nextValue: any[], reason: SelectionReason, event: MouseEvent | KeyboardEvent) {
+    const accepted = this.context.setValue(nextValue, createChangeEventDetails(reason, event));
+    if (accepted) {
+      // The selection no longer follows focus to an item the list is still waiting for.
+      this.focus.forgetNavigation();
+    }
+    return accepted;
+  }
 
   /**
    * An item that the user navigated to has focus. In opt-in mode, the selection follows focus (the
@@ -182,15 +198,28 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
   }
 
   /**
-   * A rendered item's value, disabled state or label changed. The tab stop goes
-   * back to the item that should hold it, unless an item has focus, and the highlighted item is
-   * reported when it has another value now.
+   * A rendered item's value, disabled state or label changed. Updates the rendered record when the
+   * root has no `items`, moves the tab stop back to the item that should hold it unless an item
+   * has focus, and reports the highlighted item when it has another value now.
    */
-  itemChanged() {
+  itemPropsChanged(index: number, item: RenderedItem) {
+    if (!this.state.items) {
+      this.rendered.set(index, item);
+    }
     if (!this.state.itemFocused) {
       this.setActiveIndex(this.getTabStopIndex());
     }
     this.context.reportHighlightedItem?.();
+  }
+
+  /** Logs a development error when another connected rendered item has the same value. */
+  reportDuplicateValue(index: number) {
+    if (process.env.NODE_ENV !== 'production' && !this.state.items) {
+      this.rendered.reportDuplicateOf(
+        index,
+        (otherIndex) => this.context.elementsRef.current[otherIndex]?.isConnected === true,
+      );
+    }
   }
 
   /**
@@ -198,7 +227,10 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
    * caused it, so `onItemHighlighted` can report the reason.
    */
   setActiveIndex(index: number | null, event?: Event) {
-    this.updateWithEvent({ activeIndex: index }, event);
+    this.updateWithEvent(
+      { activeIndex: index, activeItemRendered: this.isItemRendered(index) },
+      event,
+    );
   }
 
   /**
@@ -252,7 +284,7 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
    * in Strict Mode, which leaves a position guessed from the render order wrong until the list
    * corrects it, so the item's value locates it meanwhile.
    */
-  getItemIndex(index: number, value: any): number {
+  private getItemIndex(index: number, value: any): number {
     const resolvedIndex = resolveItemReference(this, { index, value });
     return resolvedIndex === -1 ? index : resolvedIndex;
   }
@@ -262,18 +294,169 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
     return this.data.indexOf(value);
   }
 
+  /** Whether the list holds focus for an item that isn't rendered. */
+  isHoldingFocus(): boolean {
+    return this.state.activeIndex !== null && this.focus.isPending();
+  }
+
+  /** Executes a resolved keyboard command, coordinating focus and selection together. */
+  runKeyCommand(command: ListKeyCommand, event: KeyboardEvent) {
+    switch (command.type) {
+      case 'move':
+        if (command.focusOnly) {
+          this.focus.moveTo(command.index, event);
+        } else {
+          this.focus.navigateTo(command.index, event);
+        }
+        break;
+      case 'extend': {
+        // The command extends from the item that has focus, so there is one.
+        const focusedIndex = this.state.activeIndex as number;
+        this.focus.moveTo(command.index, event);
+        this.selection.extendTo(command.index, focusedIndex, event);
+        break;
+      }
+      case 'selectRange':
+        this.selection.selectRange(command.from, command.to, command.focusIndex, event);
+        this.focus.moveTo(command.focusIndex, event);
+        break;
+      case 'selectAll':
+        this.selection.selectAll(event);
+        break;
+      default:
+    }
+  }
+
+  /** Moves focus to an item the user navigated to, such as by typing. */
+  navigateToItem(index: number, event: Event) {
+    this.focus.navigateTo(index, event);
+  }
+
+  /**
+   * Handles Space, Enter, or Option+Space while the list holds focus for an item that isn't
+   * rendered. Reports the item as highlighted again so a virtualized list scrolls it into view.
+   */
+  pressHeldItem(modifiers: PressModifiers, event: KeyboardEvent) {
+    const heldIndex = this.state.activeIndex;
+    if (heldIndex === null) {
+      return;
+    }
+    // The item is reported as highlighted again to have it scrolled into view, where it takes
+    // focus, so that the user can tell which item the key pressed. Taking the highlight back from
+    // a hovered item reports it too.
+    if (getHighlightedIndex(this.state) === heldIndex) {
+      this.reportHighlightedItemAgain(event);
+    } else {
+      this.hoverItem(null, event);
+    }
+    this.pressItem(heldIndex, modifiers, event);
+  }
+
+  /** The list element received focus; passes it on to the tab stop item. */
+  focusList(event: Event, fromPress: boolean) {
+    this.focus.listFocused(event, fromPress);
+  }
+
+  /** Focus left the list. Cancels any pending handoff and updates highlight and tab stop. */
+  leaveList(options: { unhighlight: boolean; resetTabStop: boolean }, event: Event) {
+    this.focus.cancel();
+    if (options.unhighlight) {
+      this.unhighlightItem(event);
+    }
+    if (options.resetTabStop) {
+      this.setActiveIndex(this.getTabStopIndex(), event);
+    }
+  }
+
+  /** An item received DOM focus. */
+  focusItem(index: number, value: any, event: Event) {
+    const focusedIndex = this.focus.getFocusedIndex(this.getItemIndex(index, value));
+    this.highlightItem(focusedIndex, event);
+    this.focus.itemFocused(focusedIndex);
+  }
+
+  /**
+   * Records pointer movement over an item. Returns `true` when the item should also take focus
+   * (focus is already inside the list and selection isn't opt-in).
+   */
+  hoverItemByPointer(
+    index: number,
+    options: { isFocused: boolean; focusInList: boolean },
+    event: MouseEvent,
+  ): boolean {
+    const { multiple, hoveredIndex, itemFocused, activeIndex } = this.state;
+    // The pointer moved within the item that already has focus and the highlight.
+    if (
+      options.isFocused &&
+      multiple !== 'opt-in' &&
+      hoveredIndex === null &&
+      itemFocused &&
+      activeIndex === index
+    ) {
+      return false;
+    }
+    // Hovering only moves focus once focus is in the list, so it never takes focus from another
+    // control. Until then, the hovered item is highlighted without focus. Opt-in mode never moves
+    // focus on hover, since arrow keys move the selection from the focused item.
+    if (options.focusInList && multiple !== 'opt-in') {
+      this.highlightItem(index, event);
+      return true;
+    }
+    this.hoverItem(index, event);
+    return false;
+  }
+
+  /** Clears the hover highlight if one is active. */
+  clearHover(event?: Event) {
+    if (this.state.hoveredIndex !== null) {
+      this.hoverItem(null, event);
+    }
+  }
+
+  /**
+   * Synchronizes the store with the rendered items, data, and selection.
+   * Called from `CompositeList`'s `onMapChange` (with `map`) and when `value` or `items` change.
+   */
+  syncRenderedItems(map?: Map<Element, RenderedItem & { index: number }>) {
+    // Without `items`, the rendered items are the data.
+    if (map && !this.state.items) {
+      this.rendered.replaceAll(map.values());
+    }
+    this.focus.itemsChanged((element) => map?.get(element)?.index);
+    this.set('activeItemRendered', this.isItemRendered(this.state.activeIndex));
+    this.context.reportHighlightedItem?.();
+  }
+
+  /** An item rendered. It takes focus when the list held it for that item. */
+  itemMounted(index: number, element: HTMLElement | null) {
+    this.focus.itemMounted(index, element);
+  }
+
+  /** An item is about to stop rendering. Holds focus in the list if it was focused. */
+  itemUnmounting(element: HTMLElement | null, value: any) {
+    this.focus.itemUnmounting(element, value);
+  }
+
   /**
    * Highlights the item that has focus, or is about to receive it. The highlight moves with focus,
    * so the hovered item is forgotten until the pointer moves again.
    */
   highlightItem(index: number, event?: Event) {
-    this.updateWithEvent({ activeIndex: index, itemFocused: true, hoveredIndex: null }, event);
+    this.updateWithEvent(
+      {
+        activeIndex: index,
+        activeItemRendered: this.isItemRendered(index),
+        itemFocused: true,
+        hoveredIndex: null,
+      },
+      event,
+    );
   }
 
   /**
    * Records the item under the pointer, or `null` when the pointer leaves the list.
    */
-  hoverItem(index: number | null, event?: Event) {
+  private hoverItem(index: number | null, event?: Event) {
     this.updateWithEvent({ hoveredIndex: index }, event);
   }
 
@@ -289,10 +472,14 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
    * Reports the highlighted item to `onItemHighlighted` again though it didn't change, so that a
    * virtualized list scrolls an item that isn't rendered into view.
    */
-  reportHighlightedItemAgain(event: Event) {
+  private reportHighlightedItemAgain(event: Event) {
     this.context.highlightEvent = event;
     this.context.reportHighlightedItem?.(true);
     this.context.highlightEvent = undefined;
+  }
+
+  private isItemRendered(index: number | null): boolean {
+    return index !== null && this.context.elementsRef.current[index]?.isConnected === true;
   }
 
   /** Updates the state while `onItemHighlighted` can read the event that caused the change. */

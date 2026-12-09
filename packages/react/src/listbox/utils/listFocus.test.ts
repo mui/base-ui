@@ -1,5 +1,6 @@
 import { expect, vi, describe, it, afterEach } from 'vitest';
 import { ListFocus } from './listFocus';
+import type { ListFocusStore } from './listFocus';
 
 const EVENT = 'event';
 
@@ -31,12 +32,31 @@ function setup(options: { values?: string[]; rendered?: number[] } = {}) {
   let values = options.values ?? Array.from({ length: 30 }, (_, index) => `item ${index}`);
   const list = createFocusable(document.body);
   let elements = new Map<string, HTMLElement>();
-  const state = {
+  const elementsRef: { current: Array<HTMLElement | null> } = { current: [] };
+
+  function syncElementsRef() {
+    elementsRef.current = [];
+    elements.forEach((el, value) => {
+      const index = values.indexOf(value);
+      if (index !== -1) {
+        elementsRef.current[index] = el;
+      }
+    });
+  }
+
+  const state: {
+    itemFocused: boolean;
+    activeIndex: number | null;
+    listElement: HTMLElement | null;
+    items: { readonly size: number } | undefined;
+  } = {
     itemFocused: false,
-    activeIndex: null as number | null,
+    activeIndex: null,
     listElement: list,
-    get items() {
-      return { size: values.length };
+    items: {
+      get size() {
+        return values.length;
+      },
     },
   };
 
@@ -46,24 +66,20 @@ function setup(options: { values?: string[]; rendered?: number[] } = {}) {
   });
   const onNavigate = vi.fn();
 
-  const focus = new ListFocus<string>({
+  const store: ListFocusStore<string> = {
     state,
-    context: {
-      elementsRef: {
-        get current() {
-          return values.map((value) => elements.get(value));
-        },
-      },
-    },
+    context: { elementsRef },
+    getValueAt: (index) => values[index],
+    indexOfValue: (value) => values.indexOf(value),
     highlightItem: highlight,
     itemNavigated: onNavigate,
     setActiveIndex: (index) => {
       state.activeIndex = index;
     },
     getTabStopIndex: () => 0,
-    getValueAt: (index) => values[index],
-    indexOfValue: (value) => values.indexOf(value),
-  });
+  };
+
+  const focus = new ListFocus<string>(store);
 
   function getIndex(element: Element) {
     const entry = [...elements].find(([, itemElement]) => itemElement === element);
@@ -75,6 +91,7 @@ function setup(options: { values?: string[]; rendered?: number[] } = {}) {
     const value = values[index];
     const element = createFocusable(list);
     elements.set(value, element);
+    syncElementsRef();
     // The item reports that it has focus, like `Listbox.Item` does from its focus handler.
     element.addEventListener('focus', () => {
       highlight(values.indexOf(value));
@@ -90,6 +107,7 @@ function setup(options: { values?: string[]; rendered?: number[] } = {}) {
     const element = elements.get(value)!;
     focus.itemUnmounting(element, value);
     elements.delete(value);
+    syncElementsRef();
     element.remove();
   }
 
@@ -97,6 +115,7 @@ function setup(options: { values?: string[]; rendered?: number[] } = {}) {
   function setValues(nextValues: string[]) {
     values = nextValues;
     elements = new Map([...elements].filter(([value]) => nextValues.includes(value)));
+    syncElementsRef();
     focus.itemsChanged(getIndex);
   }
 
