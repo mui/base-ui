@@ -3,7 +3,7 @@ import type * as React from 'react';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { findScrollContainers } from '../utils/findScrollContainer';
 import { scrollIntoContainersView } from '../utils/viewport';
-import { ITEM_SELECTOR } from '../utils/itemIdKey';
+import { ITEM_SELECTOR } from '../utils/itemKey';
 import { useTreeRootContext } from '../root/TreeRootContext';
 
 /**

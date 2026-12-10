@@ -239,12 +239,9 @@ export default function ExampleTreeUpdatingItems() {
 
 function containsItem(
   items: readonly Tree.DefaultItem[] | undefined,
-  itemValue: Tree.ItemValue,
+  value: Tree.ItemValue,
 ): boolean {
-  return (
-    items?.some((item) => item.value === itemValue || containsItem(item.children, itemValue)) ??
-    false
-  );
+  return items?.some((item) => item.value === value || containsItem(item.children, value)) ?? false;
 }
 
 function ChevronIcon() {

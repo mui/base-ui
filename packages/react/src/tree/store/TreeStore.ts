@@ -2,7 +2,7 @@ import { ReactStore } from '@base-ui/utils/store';
 import { EMPTY_ARRAY, EMPTY_OBJECT } from '@base-ui/utils/empty';
 import { warn } from '@base-ui/utils/warn';
 import { TimeoutManager } from '../../internals/TimeoutManager';
-import { getItemIdKey } from '../utils/itemIdKey';
+import { getItemKey } from '../utils/itemKey';
 import type {
   TreeState,
   TreeStoreContext,
@@ -154,7 +154,7 @@ export class TreeStore<
     // Moved and removed rows must leave the running group transitions, whether
     // a mutation or a new `items` value changed the hierarchy.
     void this.observe(
-      (state: TreeState<TItem>) => state.itemOrderedChildrenIdsLookup,
+      (state: TreeState<TItem>) => state.itemOrderedChildValuesLookup,
       this.expansion.reconcileGroupTransitions,
     );
 
@@ -163,20 +163,20 @@ export class TreeStore<
     // prop here whenever the controlled value changes.
     void this.observe(
       (state: TreeState<TItem>) => state.expandedValueProp,
-      (newExpandedItemsProp) => {
-        if (newExpandedItemsProp !== undefined) {
+      (newExpandedValue) => {
+        if (newExpandedValue !== undefined) {
           // Animate what actually changed, now that the controlled value has.
-          this.expansion.applyExpandedItems(this.state.expandedValue, newExpandedItemsProp);
+          this.expansion.applyExpandedItems(this.state.expandedValue, newExpandedValue);
         }
       },
     );
 
     void this.observe(
       (state: TreeState<TItem>) => state.selectedValueProp,
-      (newSelectedItemsProp) => {
-        if (newSelectedItemsProp !== undefined) {
-          this.selection.handleControlledSelectedItemsChange(newSelectedItemsProp);
-          this.set('selectedValue', newSelectedItemsProp);
+      (newSelectedValue) => {
+        if (newSelectedValue !== undefined) {
+          this.selection.handleControlledSelectedItemsChange(newSelectedValue);
+          this.set('selectedValue', newSelectedValue);
         }
       },
     );
@@ -234,7 +234,7 @@ export class TreeStore<
 
   /** Adds `delta` to an item's count in a counter lookup, dropping the entry at zero. */
   public updateItemCount(field: 'activeLinkCounts', itemValue: TreeItemValue, delta: number): void {
-    const key = getItemIdKey(itemValue);
+    const key = getItemKey(itemValue);
     const count = (this.state[field][key] ?? 0) + delta;
     const next = { ...this.state[field] };
     if (count > 0) {

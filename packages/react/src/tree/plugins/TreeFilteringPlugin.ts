@@ -19,7 +19,7 @@ import type {
 import type { TreeStore } from '../store/TreeStore';
 import { EMPTY_SET, selectors } from '../store/selectors';
 import { createLookup } from '../utils/lookup';
-import { getItemIdKey } from '../utils/itemIdKey';
+import { getItemKey } from '../utils/itemKey';
 import { haveSameMembers } from '../utils/haveSameMembers';
 
 const EMPTY_OVERRIDES: Omit<TreeFilterExpansionOverrides, 'session'> = {
@@ -39,7 +39,7 @@ interface TreeFilterResult {
   /** The matches with their ancestors and descendants, in `hide-non-matches` mode only. */
   retainedItemIds: ReadonlySet<TreeItemValue> | null;
   /** The expandable items that are or contain a match. */
-  expandedItemIds: ReadonlySet<TreeItemValue>;
+  expandedSet: ReadonlySet<TreeItemValue>;
 }
 
 const INACTIVE_RESULT: TreeFilterResult = {
@@ -49,7 +49,7 @@ const INACTIVE_RESULT: TreeFilterResult = {
   matchSet: EMPTY_SET,
   unknownMatchIds: EMPTY_ARRAY,
   retainedItemIds: null,
-  expandedItemIds: EMPTY_SET,
+  expandedSet: EMPTY_SET,
 };
 
 /**
@@ -75,7 +75,7 @@ const externalMatchIdsSelector = createSelectorMemoizedWithOptions({
     const ids: TreeItemValue[] = [];
     for (const item of filteredItems) {
       const id = itemCollection.itemToValue(item);
-      const key = getItemIdKey(id);
+      const key = getItemKey(id);
       if (!keys.has(key)) {
         keys.add(key);
         ids.push(id);
@@ -94,7 +94,7 @@ const filterResultSelector = createSelectorMemoized(
   externalMatchIdsSelector,
   (state: TreeState) => state.itemModelLookup,
   (state: TreeState) => state.itemMetaLookup,
-  (state: TreeState) => state.itemOrderedChildrenIdsLookup,
+  (state: TreeState) => state.itemOrderedChildValuesLookup,
   (
     query,
     filter,
@@ -116,7 +116,7 @@ const filterResultSelector = createSelectorMemoized(
     const unknownMatchIds: TreeItemValue[] = [];
     if (externalMatchIds !== undefined) {
       for (const id of externalMatchIds) {
-        const key = getItemIdKey(id);
+        const key = getItemKey(id);
         externalMatchKeys.add(key);
         // Only for the development warning.
         if (process.env.NODE_ENV !== 'production' && metaLookup[key] == null) {
@@ -128,7 +128,7 @@ const filterResultSelector = createSelectorMemoized(
     const matchIds: TreeItemValue[] = [];
     const matchSet = new Set<TreeItemValue>();
     const retainedItemIds = mode === 'hide-non-matches' ? new Set<TreeItemValue>() : null;
-    const expandedItemIds = new Set<TreeItemValue>();
+    const expandedSet = new Set<TreeItemValue>();
 
     // Iterative depth-first walk: matches are recorded in preorder, while
     // `containsMatch` bubbles up once all of an item's children are done.
@@ -154,7 +154,7 @@ const filterResultSelector = createSelectorMemoized(
       for (let index = children.length - 1; index >= 0; index -= 1) {
         pending.push({
           itemValue: children[index],
-          key: getItemIdKey(children[index]),
+          key: getItemKey(children[index]),
           ancestorMatches,
           entered: false,
           containsMatch: false,
@@ -197,7 +197,7 @@ const filterResultSelector = createSelectorMemoized(
       }
       // A leaf has nothing to expand.
       if (containsMatch && frame.hasLoadedChildren) {
-        expandedItemIds.add(itemValue);
+        expandedSet.add(itemValue);
       }
     }
 
@@ -208,7 +208,7 @@ const filterResultSelector = createSelectorMemoized(
       matchSet,
       unknownMatchIds,
       retainedItemIds,
-      expandedItemIds,
+      expandedSet,
     };
   },
 );
@@ -252,27 +252,27 @@ function projectExpansion(
   // `collapse-non-matches` ignores the expansion model; the other modes add
   // the filter's expansion to it.
   const modelDriven = result.mode !== 'collapse-non-matches';
-  const base = modelDriven ? view.expandedValue : result.expandedItemIds;
-  let expandedValue: Set<TreeItemValue> | null = null;
-  if (modelDriven && result.expandedItemIds.size > 0) {
-    expandedValue = new Set(base);
-    for (const itemValue of result.expandedItemIds) {
-      expandedValue.add(itemValue);
+  const base = modelDriven ? view.expandedSet : result.expandedSet;
+  let expanded: Set<TreeItemValue> | null = null;
+  if (modelDriven && result.expandedSet.size > 0) {
+    expanded = new Set(base);
+    for (const itemValue of result.expandedSet) {
+      expanded.add(itemValue);
     }
   }
   if (overrides.size > 0) {
-    expandedValue ??= new Set(base);
+    expanded ??= new Set(base);
     for (const [itemValue, isExpanded] of overrides) {
       if (isExpanded) {
-        expandedValue.add(itemValue);
-      } else if (!modelDriven || !view.expandedValue.has(itemValue)) {
+        expanded.add(itemValue);
+      } else if (!modelDriven || !view.expandedSet.has(itemValue)) {
         // A collapse override only hides the filter's forced expansion; an item
         // the expansion model itself expands stays expanded.
-        expandedValue.delete(itemValue);
+        expanded.delete(itemValue);
       }
     }
   }
-  return expandedValue ?? base;
+  return expanded ?? base;
 }
 
 type TreeHierarchy = Pick<TreeView, 'childrenLookup'>;
@@ -297,7 +297,7 @@ function projectHierarchy(view: TreeView, retained: ReadonlySet<TreeItemValue>):
   };
   projectChildren(TREE_VIEW_ROOT_PARENT_ID);
   for (const itemValue of retained) {
-    projectChildren(getItemIdKey(itemValue));
+    projectChildren(getItemKey(itemValue));
   }
 
   return { childrenLookup };
@@ -373,7 +373,7 @@ export class TreeFilteringPlugin<TItem = TreeDefaultItem> {
     const retained = result.retainedItemIds;
     const output: TreeView = {
       ...(retained === null ? view : this.getHierarchy(view, retained)),
-      expandedValue: projectExpansion(view, result, overrides),
+      expandedSet: projectExpansion(view, result, overrides),
       transformed: true,
     };
     this.projection = { result, overrides, view, output };
@@ -437,7 +437,7 @@ export class TreeFilteringPlugin<TItem = TreeDefaultItem> {
     const modelCollapses: [TreeItemValue, boolean][] = [];
     const modelItemIds: TreeItemValue[] = [];
     for (const itemValue of itemValues) {
-      const filterExpanded = result.expandedItemIds.has(itemValue);
+      const filterExpanded = result.expandedSet.has(itemValue);
       if (modelDriven && !filterExpanded) {
         modelItemIds.push(itemValue);
         continue;
@@ -513,7 +513,7 @@ export class TreeFilteringPlugin<TItem = TreeDefaultItem> {
     // Some modes still show rows when nothing matches.
     const target =
       (filterResultSelector(state).active ? this.getFocusableMatch(state, from) : null) ??
-      selectors.tabbableItemId(state);
+      selectors.tabbableItemValue(state);
     if (target == null) {
       return false;
     }

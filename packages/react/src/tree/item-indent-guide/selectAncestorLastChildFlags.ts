@@ -5,7 +5,7 @@ import {
   projectedChildrenLookupSelector,
   selectors,
 } from '../store/selectors';
-import { getItemIdKey, getParentKey } from '../utils/itemIdKey';
+import { getItemKey, getParentKey } from '../utils/itemKey';
 
 // Cache flags only for rows that actually render an indent guide. Precomputing
 // one copied ancestor array for every item costs O(N * depth) memory on a deep
@@ -43,9 +43,9 @@ export function selectAncestorLastChildFlags(
   }
 
   const reversedFlags: boolean[] = [];
-  let ancestorId = metaLookup[getItemIdKey(itemValue)]?.parentValue ?? null;
+  let ancestorId = metaLookup[getItemKey(itemValue)]?.parentValue ?? null;
   while (ancestorId != null) {
-    const ancestorMeta = metaLookup[getItemIdKey(ancestorId)];
+    const ancestorMeta = metaLookup[getItemKey(ancestorId)];
     if (ancestorMeta == null) {
       break;
     }

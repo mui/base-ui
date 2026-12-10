@@ -192,11 +192,11 @@ export function createSuite(testCount: number): Suite {
 
 /** From the parent up to the root folder. */
 export function getAncestorValues(suite: Suite, nodeId: string): string[] {
-  const ancestorIds: string[] = [];
+  const ancestorValues: string[] = [];
   for (let id = suite.parentValues.get(nodeId); id != null; id = suite.parentValues.get(id)) {
-    ancestorIds.push(id);
+    ancestorValues.push(id);
   }
-  return ancestorIds;
+  return ancestorValues;
 }
 
 /** The test IDs of a node's subtree, in tree order. */

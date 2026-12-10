@@ -35,9 +35,9 @@ function getIndexAfterSubtree(state: TreeState, itemValue: TreeItemValue): numbe
   for (
     let id: TreeItemValue | null = itemValue;
     id != null;
-    id = selectors.itemParentId(state, id)
+    id = selectors.itemParentValue(state, id)
   ) {
-    const nextSiblingId = selectors.projectedNextSiblingId(state, id);
+    const nextSiblingId = selectors.projectedNextSiblingValue(state, id);
     if (nextSiblingId !== undefined) {
       return selectors.flatListIndex(state, nextSiblingId);
     }
@@ -49,9 +49,9 @@ function getIndexAfterSubtree(state: TreeState, itemValue: TreeItemValue): numbe
 function getOutermostUnfocusable(state: TreeState, itemValue: TreeItemValue): TreeItemValue {
   let outermost = itemValue;
   for (
-    let id = selectors.itemParentId(state, itemValue);
+    let id = selectors.itemParentValue(state, itemValue);
     id != null && !selectors.canItemBeFocused(state, id);
-    id = selectors.itemParentId(state, id)
+    id = selectors.itemParentValue(state, id)
   ) {
     outermost = id;
   }
@@ -88,5 +88,5 @@ export function getFirstNavigableChild(
   itemValue: TreeItemValue,
 ): TreeItemValue | null {
   const next = getNextNavigableItem(state, itemValue);
-  return next != null && selectors.itemParentId(state, next) === itemValue ? next : null;
+  return next != null && selectors.itemParentValue(state, next) === itemValue ? next : null;
 }

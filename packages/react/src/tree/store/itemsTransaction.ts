@@ -9,7 +9,7 @@ import type {
   TreeState,
 } from './types';
 import { selectors } from './selectors';
-import { getItemIdKey } from '../utils/itemIdKey';
+import { getItemKey } from '../utils/itemKey';
 import {
   createInsertableItemFilter,
   getInsertionEdit,
@@ -107,7 +107,7 @@ function applyOperations<TItem>(
 ): TreeTransactionResult<TItem> {
   let next = state;
   const changes: TreeItemChange<TItem>[] = [];
-  const removedIds = new Set<TreeItemValue>();
+  const removedValues = new Set<TreeItemValue>();
   for (let index = 0; index < operations.length;) {
     // Each edit copies the items and the children lists it changes, so consecutive
     // insertions next to each other, removals, replacements, and moves within a
@@ -120,7 +120,7 @@ function applyOperations<TItem>(
       // An unknown ID may still be selected or expanded: a transaction that
       // changes the tree drops it from both.
       if (operation.type === 'remove' && selectors.itemMeta(next, operation.itemValue) == null) {
-        removedIds.add(operation.itemValue);
+        removedValues.add(operation.itemValue);
       }
     }
     if (edit == null || edit.items === next.items) {
@@ -128,26 +128,26 @@ function applyOperations<TItem>(
     }
     next = { ...next, items: edit.items, ...edit.lookups };
     changes.push(...edit.changes);
-    edit.removedIds?.forEach((id) => removedIds.add(id));
+    edit.removedValues?.forEach((id) => removedValues.add(id));
   }
   if (next === state) {
     return { edit: null };
   }
 
   // An item removed and added again is the same item, so it stays selected and expanded.
-  for (const id of removedIds) {
+  for (const id of removedValues) {
     if (selectors.itemMeta(next, id) != null) {
-      removedIds.delete(id);
+      removedValues.delete(id);
     }
   }
 
-  const { itemModelLookup, itemMetaLookup, itemOrderedChildrenIdsLookup } = next;
+  const { itemModelLookup, itemMetaLookup, itemOrderedChildValuesLookup } = next;
   return {
     edit: {
       items: next.items,
-      lookups: { itemModelLookup, itemMetaLookup, itemOrderedChildrenIdsLookup },
+      lookups: { itemModelLookup, itemMetaLookup, itemOrderedChildValuesLookup },
       changes,
-      removedIds,
+      removedValues,
     },
   };
 }
@@ -210,7 +210,7 @@ function getRunEdit<TItem>(
   if (destination == null) {
     return null;
   }
-  const childCount = selectors.itemOrderedChildrenIds(state, destination.parentValue).length;
+  const childCount = selectors.itemOrderedChildValues(state, destination.parentValue).length;
   const items = [first.item];
   for (let index = start + 1; index < operations.length; index += 1) {
     const operation = operations[index];
@@ -262,7 +262,7 @@ function getReplacementRunEdit<TItem>(
       break;
     }
     const { itemValue } = operation;
-    const key = getItemIdKey(itemValue);
+    const key = getItemKey(itemValue);
     const current = replacements.get(key)?.item ?? selectors.itemModel(state, itemValue);
     if (current === undefined || ancestorKeys.has(key)) {
       break;
@@ -285,11 +285,11 @@ function getReplacementRunEdit<TItem>(
     replacements.set(key, { itemValue, item });
     changes.push({ type: 'update', itemValue, item });
     for (
-      let parentValue = selectors.itemParentId(state, itemValue);
-      parentValue != null && !ancestorKeys.has(getItemIdKey(parentValue));
-      parentValue = selectors.itemParentId(state, parentValue)
+      let parentValue = selectors.itemParentValue(state, itemValue);
+      parentValue != null && !ancestorKeys.has(getItemKey(parentValue));
+      parentValue = selectors.itemParentValue(state, parentValue)
     ) {
-      ancestorKeys.add(getItemIdKey(parentValue));
+      ancestorKeys.add(getItemKey(parentValue));
     }
   }
   if (end - start < 2) {
@@ -319,7 +319,7 @@ function getMoveRunEdit<TItem>(
   }
   const { parentValue } = destination;
   // The parent of each item stays the same along the run, but not its index.
-  let childValues = selectors.itemOrderedChildrenIds(state, parentValue).slice();
+  let childValues = selectors.itemOrderedChildValues(state, parentValue).slice();
   // Items the index skipped for repeating an ID stay among the models, and the
   // run rebuilds the models from the IDs, so the moves apply one at a time.
   const models =
@@ -409,8 +409,8 @@ function resolveIndexAmongChildren(
 }
 
 /**
- * The positions among `childValues`, in order, of the items with the given IDs, or
- * `null` when one of them isn't a child of `parentValue`. Unknown IDs are skipped.
+ * The positions among `childValues`, in order, of the items with the given values, or
+ * `null` when one of them isn't a child of `parentValue`. Unknown values are skipped.
  */
 function getChildPositions(
   state: TreeState,
@@ -570,7 +570,7 @@ function getReplacement<TItem>(
   if (newValue !== itemValue) {
     if (process.env.NODE_ENV !== 'production') {
       warn(
-        `applyTransaction() changed the value of the item with value ${JSON.stringify(itemValue)} to ${JSON.stringify(newValue)}.`,
+        `applyTransaction() changed the value of an item from ${JSON.stringify(itemValue)} to ${JSON.stringify(newValue)}.`,
         'The item would stay stored under its previous value, so the change was skipped.',
         'Remove the item and `add` it with the new value instead.',
       );
@@ -600,14 +600,14 @@ function resolvePosition(
   operation?: string,
 ): TreeItemDestination | null {
   if (position == null) {
-    return { parentValue: null, index: selectors.itemOrderedChildrenIds(state, null).length };
+    return { parentValue: null, index: selectors.itemOrderedChildValues(state, null).length };
   }
   let referenceId: TreeItemValue | null;
   let destination: TreeItemDestination | null = null;
   if ('parentValue' in position) {
     referenceId = position.parentValue;
     if (referenceId === null || selectors.itemMeta(state, referenceId) != null) {
-      const childCount = selectors.itemOrderedChildrenIds(state, referenceId).length;
+      const childCount = selectors.itemOrderedChildValues(state, referenceId).length;
       destination = {
         parentValue: referenceId,
         index: clamp(Math.trunc(position.index ?? childCount) || 0, 0, childCount),

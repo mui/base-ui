@@ -10,7 +10,7 @@ function createState(): TreeState<Item> {
   return {
     itemModelLookup: {},
     itemMetaLookup: {},
-    itemOrderedChildrenIdsLookup: {},
+    itemOrderedChildValuesLookup: {},
     itemCollection: {
       itemToValue: (item: Item) => item.value,
       itemToStringLabel: (item: Item) => item.value,
@@ -26,7 +26,7 @@ function propose(
   items: Item[],
   current: TreeState<Item>,
   {
-    removedIds = undefined as ReadonlySet<string> | undefined,
+    removedValues = undefined as ReadonlySet<string> | undefined,
     changedParentKeys = EMPTY_SET as ReadonlySet<TreeItemLookupKey>,
   } = {},
 ) {
@@ -37,7 +37,7 @@ function propose(
     items,
     state,
     baseItemsState: current,
-    removedIds,
+    removedValues,
     changedParentKeys,
   });
   return state;
@@ -66,7 +66,7 @@ describe('TreeItemsProposals', () => {
     const proposals = new TreeItemsProposals<Item>((items, expected) => items === expected);
     const current = createState();
     const first = propose(proposals, [{ value: 'a' }], current, {
-      removedIds: new Set(['x']),
+      removedValues: new Set(['x']),
       changedParentKeys: new Set(['p']),
     });
     const second = propose(proposals, [{ value: 'b' }], current, {
@@ -75,12 +75,12 @@ describe('TreeItemsProposals', () => {
     const third = propose(proposals, [{ value: 'c' }], current);
 
     const acceptance = proposals.accept(second.items)!;
-    expect(acceptance.removedIds).toEqual(new Set(['x']));
+    expect(acceptance.removedValues).toEqual(new Set(['x']));
     expect(acceptance.changedParentKeys).toEqual(new Set(['p', 'q']));
     // The later proposal stays pending, and the earlier ones are gone.
     expect(proposals.latest?.items).toBe(third.items);
     expect(proposals.accept(first.items)).toEqual({
-      removedIds: new Set(),
+      removedValues: new Set(),
       changedParentKeys: new Set(),
     });
     expect(proposals.latest).toBe(null);

@@ -38,15 +38,15 @@ function getSelectionChange(
   const added = selected.filter((id) => !previousSet.has(id));
   const removed = previous.filter((id) => !selectedSet.has(id));
 
-  let item: { itemValue: TreeItemValue; selected: boolean } | null = null;
+  let item: { value: TreeItemValue; selected: boolean } | null = null;
   if (added.length === 1 && removed.length === 0) {
-    item = { itemValue: added[0], selected: true };
+    item = { value: added[0], selected: true };
   } else if (removed.length === 1 && added.length === 0) {
-    item = { itemValue: removed[0], selected: false };
+    item = { value: removed[0], selected: false };
   } else if (selected.length === 1 && added.length > 0) {
-    item = { itemValue: selected[0], selected: true };
+    item = { value: selected[0], selected: true };
   }
-  const label = item == null ? '' : selectors.itemLabel(state, item.itemValue);
+  const label = item == null ? '' : selectors.itemLabel(state, item.value);
   const namedItem = item == null || label === '' ? null : { ...item, label };
 
   const hasCount =

@@ -133,7 +133,7 @@ export interface TreeStatusSelectionChange {
    * The item the change selected or deselected, or the only item left selected
    * when the change replaced the selection. `null` when several items changed.
    */
-  item: { itemValue: TreeItemValue; label: string; selected: boolean } | null;
+  item: { value: TreeItemValue; label: string; selected: boolean } | null;
   /**
    * The number of selected items.
    * It's `null` when the state of the item is enough: with single selection, or when the change

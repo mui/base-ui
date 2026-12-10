@@ -8,7 +8,7 @@ import { selectors } from '../store/selectors';
 import { TreeGroupTransitionContext } from '../group-transition/TreeGroupTransitionContext';
 import type { TreeGroupTransitionContextValue } from '../group-transition/TreeGroupTransitionContext';
 import { TreeItemModelProvider } from '../utils/TreeItemModelProvider';
-import { getItemIdKey } from '../utils/itemIdKey';
+import { getItemKey } from '../utils/itemKey';
 import { TreeRowsContext } from './TreeRowsContext';
 
 /**
@@ -30,7 +30,7 @@ export function TreeRows(props: TreeRows.Props): React.JSX.Element {
     itemValue: TreeItemValue,
     contextValue: TreeGroupTransitionContextValue = itemValue,
   ) => {
-    const key = getItemIdKey(itemValue);
+    const key = getItemKey(itemValue);
     return (
       <TreeGroupTransitionContext.Provider key={key} value={contextValue}>
         <TreeItemModelProvider store={store} itemValue={itemValue} model={itemModels?.[key]}>

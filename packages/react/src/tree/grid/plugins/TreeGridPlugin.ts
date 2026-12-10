@@ -14,7 +14,7 @@ import {
   isHiddenFromAssistiveTechnology,
   sortInComposedOrder,
 } from '../../utils/focusability';
-import { getItemIdKey } from '../../utils/itemIdKey';
+import { getItemKey } from '../../utils/itemKey';
 import { isImeKeyDown } from '../../../internals/isImeKeyDown';
 import { createAttribute } from '../../../utils/popups/createAttribute';
 import {
@@ -160,7 +160,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
     kind: Cell['kind'],
   ): (() => void) => {
     const cell: Cell = { itemValue, element, kind };
-    const key = getItemIdKey(itemValue);
+    const key = getItemKey(itemValue);
     const itemCells = addToRegistry(this.cells, key, cell);
     this.cellsByElement.set(element, cell);
     this.updateCellCount(itemCells.size - 1, itemCells.size);
@@ -196,7 +196,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
 
   /** Registers the link of an item's summary. Returns the cleanup that unregisters it. */
   public registerLink = (itemValue: TreeItemValue, element: HTMLElement): (() => void) => {
-    const key = getItemIdKey(itemValue);
+    const key = getItemKey(itemValue);
     const itemLinks = addToRegistry(this.links, key, element);
     return () => {
       removeFromRegistry(this.links, key, itemLinks, element);
@@ -239,7 +239,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
 
   /** Whether the row of an item renders `Tree.Action` cells. */
   public hasControls(itemValue: TreeItemValue): boolean {
-    for (const cell of this.cells.get(getItemIdKey(itemValue)) ?? EMPTY_ARRAY) {
+    for (const cell of this.cells.get(getItemKey(itemValue)) ?? EMPTY_ARRAY) {
       if (cell.kind === 'control') {
         return true;
       }
@@ -253,7 +253,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
    * cleanup that unsubscribes it.
    */
   public subscribeToRow = (itemValue: TreeItemValue, listener: () => void): (() => void) => {
-    const key = getItemIdKey(itemValue);
+    const key = getItemKey(itemValue);
     const listeners = addToRegistry(this.rowListeners, key, listener);
     return () => removeFromRegistry(this.rowListeners, key, listeners, listener);
   };
@@ -263,7 +263,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
    * them all at once.
    */
   public handleRowMount(itemValue: TreeItemValue) {
-    this.notifyRow(getItemIdKey(itemValue));
+    this.notifyRow(getItemKey(itemValue));
   }
 
   private notifyRow(key: string) {
@@ -298,7 +298,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
     if (process.env.NODE_ENV === 'production') {
       return;
     }
-    const key = getItemIdKey(itemValue);
+    const key = getItemKey(itemValue);
     let summaries = 0;
     for (const cell of this.cells.get(key) ?? EMPTY_ARRAY) {
       if (cell.kind === 'summary') {
@@ -386,7 +386,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
       cell == null ||
       target === cell.element ||
       (cell.kind === 'summary' &&
-        !this.links.get(getItemIdKey(cell.itemValue))?.has(target as HTMLElement))
+        !this.links.get(getItemKey(cell.itemValue))?.has(target as HTMLElement))
     ) {
       return false;
     }
@@ -453,7 +453,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
     }
     // The popup belongs to the row that rendered it, or else to the row with the tab stop,
     // which focus left for it.
-    const itemValue = tab.itemValue ?? selectors.tabbableItemId(this.store.state);
+    const itemValue = tab.itemValue ?? selectors.tabbableItemValue(this.store.state);
     const row = itemValue == null ? null : this.store.items.getItemDOMElement(itemValue);
     if (row != null && contains(row, target)) {
       return false;
@@ -502,7 +502,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
 
   /** The cells of a row in composed order. */
   private getCells(itemValue: TreeItemValue, itemElement: HTMLElement): Cell[] {
-    const itemCells = this.cells.get(getItemIdKey(itemValue));
+    const itemCells = this.cells.get(getItemKey(itemValue));
     if (itemCells == null) {
       return EMPTY_ARRAY as Cell[];
     }
@@ -561,7 +561,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
     if (itemElement == null) {
       return null;
     }
-    for (const link of this.links.get(getItemIdKey(itemValue)) ?? EMPTY_ARRAY) {
+    for (const link of this.links.get(getItemKey(itemValue)) ?? EMPTY_ARRAY) {
       // An `<a>` without `href` can't take focus, so the summary stops at itself instead.
       if (
         (summary == null || contains(summary, link)) &&
@@ -587,7 +587,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
    */
   private focusLastFocusedCell(): boolean {
     const cell = this.lastFocusedCell;
-    if (cell == null || selectors.tabbableItemId(this.store.state) !== cell.itemValue) {
+    if (cell == null || selectors.tabbableItemValue(this.store.state) !== cell.itemValue) {
       return false;
     }
     // Without its cell, focus returns to the row, not to a summary that spans the column.
@@ -757,7 +757,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
         return false;
       }
       focus = 'control';
-    } else if (this.links.get(getItemIdKey(itemValue))?.has(element)) {
+    } else if (this.links.get(getItemKey(itemValue))?.has(element)) {
       focus = 'link';
     } else {
       // Other content of the summary, such as a nested widget, keeps its keys.

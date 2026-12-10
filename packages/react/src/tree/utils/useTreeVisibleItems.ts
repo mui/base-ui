@@ -6,7 +6,7 @@ import { useTreeRootContext } from '../root/TreeRootContext';
 import { TreeItemModelsContext } from '../root/TreeItemModelsContext';
 import { selectors } from '../store/selectors';
 import type { TreeState } from '../store/types';
-import { getItemIdKey } from './itemIdKey';
+import { getItemKey } from './itemKey';
 
 const selectItemModelLookup = (state: TreeState) => state.itemModelLookup;
 
@@ -40,7 +40,7 @@ export function useTreeVisibleItems<TItem = any>(): TItem[] {
       itemModels == null || itemModels === storeItemModels
         ? visibleItems
         : flatList.map(
-            (itemValue, index) => itemModels[getItemIdKey(itemValue)] ?? visibleItems[index],
+            (itemValue, index) => itemModels[getItemKey(itemValue)] ?? visibleItems[index],
           ),
     [itemModels, storeItemModels, flatList, visibleItems],
   );

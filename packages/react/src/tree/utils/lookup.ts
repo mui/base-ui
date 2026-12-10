@@ -1,8 +1,8 @@
 import type { TreeItemValue, TreeItemKeyed } from '../store/types';
-import { getItemIdKey } from './itemIdKey';
+import { getItemKey } from './itemKey';
 
 /**
- * A lookup keyed by `getItemIdKey`, whose type prefix keeps an id such as `constructor`
+ * A lookup keyed by `getItemKey`, whose type prefix keeps an id such as `constructor`
  * from reading an inherited property, or by the root's symbol.
  */
 export function createLookup<V>(): Record<PropertyKey, V> {
@@ -17,7 +17,7 @@ export function cloneLookup<T extends object>(lookup: T): T {
 export function buildChildrenIndexes(childrenIds: readonly TreeItemValue[]): TreeItemKeyed<number> {
   const indexes: TreeItemKeyed<number> = createLookup();
   for (let index = 0; index < childrenIds.length; index += 1) {
-    indexes[getItemIdKey(childrenIds[index])] = index;
+    indexes[getItemKey(childrenIds[index])] = index;
   }
   return indexes;
 }

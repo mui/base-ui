@@ -29,7 +29,7 @@ function getPreorderPath(id: TreeItemValue, state: TreeState): number[] {
   let currentId: TreeItemValue | null = id;
   while (currentId != null) {
     path.push(selectors.itemIndex(state, currentId));
-    currentId = selectors.itemParentId(state, currentId);
+    currentId = selectors.itemParentValue(state, currentId);
   }
   return path.reverse();
 }

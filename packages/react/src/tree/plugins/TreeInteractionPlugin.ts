@@ -22,7 +22,7 @@ import type {
 import type { TreeStore } from '../store/TreeStore';
 import { selectors } from '../store/selectors';
 import { isWithinInteractiveContent } from '../utils/isWithinInteractiveContent';
-import { getItemIdKey, ITEM_KEY_ATTRIBUTE, ITEM_SELECTOR } from '../utils/itemIdKey';
+import { getItemKey, ITEM_KEY_ATTRIBUTE, ITEM_SELECTOR } from '../utils/itemKey';
 import {
   getFirstNavigableChild,
   getFirstNavigableItem,
@@ -240,8 +240,8 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
       const lastFocusedId = newState.lastFocusedItemValue;
       if (lastFocusedId != null) {
         const removed =
-          newMetaLookup[getItemIdKey(lastFocusedId)] == null &&
-          previousMetaLookup[getItemIdKey(lastFocusedId)] != null;
+          newMetaLookup[getItemKey(lastFocusedId)] == null &&
+          previousMetaLookup[getItemKey(lastFocusedId)] != null;
         // Focus is outside the tree, so focus that comes back for the removed row goes
         // to the neighbor that would have taken it.
         if (removed) {
@@ -261,7 +261,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
       return;
     }
 
-    if (newMetaLookup[getItemIdKey(focusedId)] != null) {
+    if (newMetaLookup[getItemKey(focusedId)] != null) {
       if (selectors.isItemVisible(newState, focusedId)) {
         // A focused row can become ineligible without leaving the collection:
         // its own disabled flag, an ancestor's flag, the root disabled state,
@@ -301,10 +301,10 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
       // but its row unmounts once the group animation ends and focus falls to
       // <body>. Move focus to the collapsed ancestor, per the ARIA tree pattern.
       // The nearest visible ancestor is the shallowest collapsed one
-      // (`ancestorIds` is root-first): everything above it is expanded.
+      // (`ancestorValues` is root-first): everything above it is expanded.
       const target =
         selectors
-          .ancestorIds(newState, focusedId)
+          .ancestorValues(newState, focusedId)
           .find((ancestorId) => !selectors.isItemExpanded(newState, ancestorId)) ?? null;
       if (target == null) {
         return;
@@ -318,10 +318,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     }
 
     // An earlier update removed the focused item and already chose its neighbor.
-    if (
-      newMetaLookup === previousMetaLookup ||
-      previousMetaLookup[getItemIdKey(focusedId)] == null
-    ) {
+    if (newMetaLookup === previousMetaLookup || previousMetaLookup[getItemKey(focusedId)] == null) {
       return;
     }
 
@@ -383,7 +380,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
         removed || selectors.isItemFilteredOut(state, itemValue)
           ? null
           : (selectors
-              .ancestorIds(state, itemValue)
+              .ancestorValues(state, itemValue)
               .find((ancestorId) => !selectors.isItemExpanded(state, ancestorId)) ?? null);
       const lastFocusedId = state.lastFocusedItemValue;
       if (ancestor != null && selectors.isItemFocusTarget(state, ancestor)) {
@@ -445,13 +442,13 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     if (
       rootElement == null ||
       activeElement(ownerDocument(rootElement)) !== rootElement ||
-      selectors.tabbableItemId(previousState) != null ||
-      selectors.tabbableItemId(newState) == null
+      selectors.tabbableItemValue(previousState) != null ||
+      selectors.tabbableItemValue(newState) == null
     ) {
       return;
     }
     this.scheduleFocusRecovery((root, focusLocation) => {
-      const target = selectors.tabbableItemId(this.store.state);
+      const target = selectors.tabbableItemValue(this.store.state);
       if (
         target != null &&
         (focusLocation === 'lost' || activeElement(ownerDocument(root)) === root)
@@ -603,11 +600,11 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
 
   /** Focuses the row with the tab stop, and returns `false` when there's none. */
   public focusTabStop(event?: Event): boolean {
-    const tabbableItemId = selectors.tabbableItemId(this.store.state);
-    if (tabbableItemId == null) {
+    const tabbableItemValue = selectors.tabbableItemValue(this.store.state);
+    if (tabbableItemValue == null) {
       return false;
     }
-    this.focusItem(tabbableItemId, event);
+    this.focusItem(tabbableItemValue, event);
     return true;
   }
 
@@ -953,7 +950,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
         );
         this.revealHeldItem(itemValue, event);
       } else {
-        const parent = selectors.itemParentId(this.store.state, itemValue);
+        const parent = selectors.itemParentValue(this.store.state, itemValue);
         if (parent != null) {
           this.navigateTo(parent, event);
         }
@@ -1312,7 +1309,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
         }
         return;
       }
-      const tabbableId = selectors.tabbableItemId(this.store.state);
+      const tabbableId = selectors.tabbableItemValue(this.store.state);
       if (tabbableId != null) {
         this.focusItem(tabbableId);
       }
@@ -1369,7 +1366,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
       const onList = target === event.currentTarget;
       const focusedId =
         this.store.state.focusedItemValue ??
-        (onList ? selectors.tabbableItemId(this.store.state) : null);
+        (onList ? selectors.tabbableItemValue(this.store.state) : null);
       if (focusedId == null) {
         return;
       }

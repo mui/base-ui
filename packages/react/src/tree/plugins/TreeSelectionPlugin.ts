@@ -19,7 +19,7 @@ import {
 } from '../store/selectors';
 import { getFirstNavigableItem } from '../store/treeNavigation';
 import { forEachDescendant } from '../utils/forEachDescendant';
-import { getParentKey } from '../utils/itemIdKey';
+import { getParentKey } from '../utils/itemKey';
 import { NestedChanges } from '../utils/NestedChanges';
 import { haveSameMembers } from '../utils/haveSameMembers';
 import { collectAncestorIds, isInSubtreeOf } from '../utils/pruneDescendantIds';
@@ -72,17 +72,17 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
   private prunedIds: { prop: SelectionModel; ids: ReadonlySet<TreeItemValue> } | null = null;
 
   /** The children before the latest items change, which tell the children it added. */
-  declare private previousChildrenLookup: TreeState['itemOrderedChildrenIdsLookup'];
+  declare private previousChildrenLookup: TreeState['itemOrderedChildValuesLookup'];
 
   /** The actions called while a change is written, which run once it is. */
   private nestedChanges = new NestedChanges();
 
   constructor(store: TreeStore<TreeMultiple | undefined, TItem>) {
     this.store = store;
-    this.previousChildrenLookup = store.state.itemOrderedChildrenIdsLookup;
+    this.previousChildrenLookup = store.state.itemOrderedChildValuesLookup;
     // A store-lifetime subscription, like the ones the store makes on itself.
     void store.observe(
-      (state: TreeState<TItem>) => state.itemOrderedChildrenIdsLookup,
+      (state: TreeState<TItem>) => state.itemOrderedChildValuesLookup,
       (_lookup, previousLookup) => {
         this.previousChildrenLookup = previousLookup;
       },
@@ -297,7 +297,7 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
     if (state.disabled || !state.multiple) {
       return;
     }
-    const selectedSet = selectors.selectedItemsSet(state);
+    const selectedSet = selectors.selectedValueSet(state);
     const itemValues: TreeItemValue[] = [];
     // Selected items that can't be selected keep their place in tree order.
     forEachDescendant(projectedChildrenLookupSelector(state), null, (itemValue) => {
@@ -431,7 +431,7 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
 
   public actions = {
     // A copy, so the caller can't change the tree's own set.
-    getSelectedValues: () => new Set(selectors.selectedItemsSet(this.store.state)),
+    getSelectedValues: () => new Set(selectors.selectedValueSet(this.store.state)),
     isItemSelected: (itemValue: TreeItemValue) =>
       selectors.isItemSelected(this.store.state, itemValue),
     // Toggle this one item: in multiple mode the action must leave the rest of
@@ -462,13 +462,13 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
    */
   public reconcileSelectionAfterItemsMutation = (
     changedParentKeys: ReadonlySet<TreeItemLookupKey>,
-    removedIds: ReadonlySet<TreeItemValue> | undefined,
+    removedValues: ReadonlySet<TreeItemValue> | undefined,
   ): void => {
     const { state } = this.store;
     // A controlled parent may not have applied the removal yet.
     const selectedIds = normalizeSelectedItems(
-      removedIds?.size
-        ? filterSelectionModel(state.selectedValue, (id) => !removedIds.has(id))
+      removedValues?.size
+        ? filterSelectionModel(state.selectedValue, (id) => !removedValues.has(id))
         : state.selectedValue,
     );
     // Propagation only ever adds items next to existing ones.
@@ -509,7 +509,7 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
         // A parent that can't be selected follows its closest selectable ancestor.
         let ownerId: TreeItemValue | null = parentValue;
         while (ownerId != null && !isItemCheckable(state, ownerId)) {
-          ownerId = selectors.itemParentId(state, ownerId);
+          ownerId = selectors.itemParentValue(state, ownerId);
         }
         if (
           ownerId == null ||
@@ -523,7 +523,7 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
         }
         // Only the new children follow the parent: the user may have unchecked the others.
         const previousChildIds = new Set(this.previousChildrenLookup[getParentKey(parentValue)]);
-        for (const childValue of selectors.itemOrderedChildrenIds(state, parentValue)) {
+        for (const childValue of selectors.itemOrderedChildValues(state, parentValue)) {
           if (previousChildIds.has(childValue)) {
             continue;
           }
@@ -592,10 +592,10 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
    * can't be canceled.
    */
   public pruneRemovedItems(
-    removedIds: ReadonlySet<TreeItemValue>,
+    removedValues: ReadonlySet<TreeItemValue>,
     state: TreeState<TItem>,
   ): { updates: Partial<TreeState<TItem>>; dispatch: () => void } {
-    const pruned = filterSelectionModel(state.selectedValue, (id) => !removedIds.has(id));
+    const pruned = filterSelectionModel(state.selectedValue, (id) => !removedValues.has(id));
     if (pruned === state.selectedValue) {
       return { updates: {}, dispatch: NOOP };
     }
@@ -604,7 +604,7 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
         this.prunedIds?.prop === state.selectedValueProp ? this.prunedIds.ids : undefined,
       );
       for (const id of normalizeSelectedItems(state.selectedValue)) {
-        if (removedIds.has(id)) {
+        if (removedValues.has(id)) {
           ids.add(id);
         }
       }
@@ -756,7 +756,7 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
       }
       if (descendants) {
         // Selected items that can't be selected, such as disabled ones, stay selected.
-        forEachDescendant(state.itemOrderedChildrenIdsLookup, toggledItemId, (itemValue) => {
+        forEachDescendant(state.itemOrderedChildValuesLookup, toggledItemId, (itemValue) => {
           if (isItemCheckable(state, itemValue) && newModelSet.delete(itemValue)) {
             changed = true;
           }
@@ -792,7 +792,7 @@ function selectDescendants(
 ): boolean {
   let changed = false;
   // A non-selectable folder is skipped but still walked, so a selectable subtree under it is not.
-  forEachDescendant(state.itemOrderedChildrenIdsLookup, itemValue, (descendantId) => {
+  forEachDescendant(state.itemOrderedChildValuesLookup, itemValue, (descendantId) => {
     if (!selection.has(descendantId) && isItemCheckable(state, descendantId)) {
       selection.add(descendantId);
       changed = true;
@@ -814,7 +814,7 @@ function selectFullySelectedParents(
   parentValues: Iterable<TreeItemValue>,
   fullySelectedIds: Set<TreeItemValue>,
 ): boolean {
-  const childrenLookup = state.itemOrderedChildrenIdsLookup;
+  const childrenLookup = state.itemOrderedChildValuesLookup;
   // A non-selectable item is exempt itself, but its descendants still count, so a
   // selectable subtree under a non-selectable folder isn't treated as complete.
   const isSelectedOrExempt = (itemValue: TreeItemValue) =>
@@ -857,7 +857,7 @@ function selectFullySelectedParents(
     ) {
       continue;
     }
-    const children = selectors.itemOrderedChildrenIds(state, parentValue);
+    const children = selectors.itemOrderedChildValues(state, parentValue);
     if (
       children.length > 0 &&
       children.every(isFullySelected) &&
@@ -867,9 +867,9 @@ function selectFullySelectedParents(
       changed = true;
     } else {
       for (
-        let id = selectors.itemParentId(state, parentValue);
+        let id = selectors.itemParentValue(state, parentValue);
         id != null && !blockedIds.has(id);
-        id = selectors.itemParentId(state, id)
+        id = selectors.itemParentValue(state, id)
       ) {
         blockedIds.add(id);
       }

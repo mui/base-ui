@@ -12,7 +12,7 @@ export function pruneDescendantIds(
 ): TreeItemValue[] {
   const result: TreeItemValue[] = [];
   for (const id of itemValues) {
-    if (!isInSubtreeOf(state, selectors.itemParentId(state, id), itemValues)) {
+    if (!isInSubtreeOf(state, selectors.itemParentValue(state, id), itemValues)) {
       result.push(id);
     }
   }
@@ -25,7 +25,7 @@ export function isInSubtreeOf(
   itemValue: TreeItemValue | null,
   rootIds: ReadonlySet<TreeItemValue>,
 ): boolean {
-  for (let id = itemValue; id != null; id = selectors.itemParentId(state, id)) {
+  for (let id = itemValue; id != null; id = selectors.itemParentValue(state, id)) {
     if (rootIds.has(id)) {
       return true;
     }
@@ -41,17 +41,17 @@ export function collectAncestorIds(
   state: TreeState,
   itemValues: Iterable<TreeItemValue>,
 ): Set<TreeItemValue> {
-  const ancestorIds = new Set<TreeItemValue>();
+  const ancestorValues = new Set<TreeItemValue>();
   for (const itemValue of itemValues) {
     for (
-      let id = selectors.itemParentId(state, itemValue);
-      id != null && !ancestorIds.has(id);
-      id = selectors.itemParentId(state, id)
+      let id = selectors.itemParentValue(state, itemValue);
+      id != null && !ancestorValues.has(id);
+      id = selectors.itemParentValue(state, id)
     ) {
-      ancestorIds.add(id);
+      ancestorValues.add(id);
     }
   }
-  return ancestorIds;
+  return ancestorValues;
 }
 
 /** The `index` among the children of `parentValue` once `itemValues` leave them. */
@@ -63,7 +63,7 @@ export function getIndexAfterRemoval(
 ): number {
   let result = index;
   for (const id of itemValues) {
-    if (selectors.itemParentId(state, id) === parentValue) {
+    if (selectors.itemParentValue(state, id) === parentValue) {
       const itemIndex = selectors.itemIndex(state, id);
       if (itemIndex !== -1 && itemIndex < index) {
         result -= 1;

@@ -8,7 +8,7 @@ import { useRenderElement } from '../../internals/useRenderElement';
 import { useTreeRootContext } from '../root/TreeRootContext';
 import { selectors } from '../store/selectors';
 import type { TreeItemValue, TreeState } from '../store/types';
-import { getItemIdKey, ITEM_KEY_ATTRIBUTE, ITEM_SELECTOR } from '../utils/itemIdKey';
+import { getItemKey, ITEM_KEY_ATTRIBUTE, ITEM_SELECTOR } from '../utils/itemKey';
 import { useTreeRootProps } from '../utils/useTreeRootProps';
 import { TreeRows } from './TreeRows';
 import { useTreeListViewport } from './useTreeListViewport';
@@ -130,7 +130,7 @@ function useUnrenderedItemsCheck(
         element.getAttribute(ITEM_KEY_ATTRIBUTE),
       ),
     );
-    const unrendered = flatList.find((itemValue) => !renderedKeys.has(getItemIdKey(itemValue)));
+    const unrendered = flatList.find((itemValue) => !renderedKeys.has(getItemKey(itemValue)));
     if (unrendered !== undefined) {
       error(
         `The item ${JSON.stringify(unrendered)} is in view, but the children of <Tree.List> ` +

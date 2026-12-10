@@ -52,7 +52,7 @@ export class TreeItemMutationPlugin<TItem> {
           state: {
             itemModelLookup: state.itemModelLookup,
             itemMetaLookup: state.itemMetaLookup,
-            itemOrderedChildrenIdsLookup: state.itemOrderedChildrenIdsLookup,
+            itemOrderedChildValuesLookup: state.itemOrderedChildValuesLookup,
           },
         }
       : null;
@@ -203,8 +203,8 @@ export class TreeItemMutationPlugin<TItem> {
       edit != null &&
       state.itemCollection.groups !== undefined &&
       !areArraysEqual(
-        selectors.itemOrderedChildrenIds(state, null),
-        selectors.itemOrderedChildrenIds({ ...state, ...edit.lookups }, null),
+        selectors.itemOrderedChildValues(state, null),
+        selectors.itemOrderedChildValues({ ...state, ...edit.lookups }, null),
       )
     ) {
       throw new Error(
@@ -244,14 +244,14 @@ export class TreeItemMutationPlugin<TItem> {
    */
   private commitItemsState(
     nextState: TreeState<TItem>,
-    removedIds: ReadonlySet<TreeItemValue> | undefined,
+    removedValues: ReadonlySet<TreeItemValue> | undefined,
     changedParentKeys: ReadonlySet<TreeItemLookupKey>,
   ): void {
-    const expansion = removedIds?.size
-      ? this.store.expansion.pruneRemovedItems(removedIds, nextState)
+    const expansion = removedValues?.size
+      ? this.store.expansion.pruneRemovedItems(removedValues, nextState)
       : null;
-    const selection = removedIds?.size
-      ? this.store.selection.pruneRemovedItems(removedIds, nextState)
+    const selection = removedValues?.size
+      ? this.store.selection.pruneRemovedItems(removedValues, nextState)
       : null;
     const updates = { ...expansion?.updates, ...selection?.updates };
     if (nextState !== this.store.state || Object.keys(updates).length > 0) {
@@ -260,7 +260,7 @@ export class TreeItemMutationPlugin<TItem> {
     expansion?.dispatch();
     selection?.dispatch();
     if (changedParentKeys.size > 0) {
-      this.store.selection.reconcileSelectionAfterItemsMutation(changedParentKeys, removedIds);
+      this.store.selection.reconcileSelectionAfterItemsMutation(changedParentKeys, removedValues);
     }
   }
 
@@ -322,15 +322,15 @@ export class TreeItemMutationPlugin<TItem> {
     }
     // A later proposal in the chain may have added back an item an earlier one
     // removed, and that item stays selected and expanded.
-    const removedIds = new Set(acceptance.removedIds);
-    for (const id of removedIds) {
+    const removedValues = new Set(acceptance.removedValues);
+    for (const id of removedValues) {
       if (selectors.itemMeta(this.store.state, id) != null) {
-        removedIds.delete(id);
+        removedValues.delete(id);
       }
     }
     // Against the current state: selection or expansion may have changed while
     // the parent was deciding.
-    this.commitItemsState(this.store.state, removedIds, acceptance.changedParentKeys);
+    this.commitItemsState(this.store.state, removedValues, acceptance.changedParentKeys);
   }
 
   /**
@@ -355,8 +355,8 @@ export class TreeItemMutationPlugin<TItem> {
     edit: TreeItemsEdit<TItem>,
     reason: TreeRootItemsChangeEventReason,
   ): boolean {
-    const { items: newItems, lookups: lookupUpdates, removedIds } = edit;
-    const hierarchy = lookupUpdates.itemOrderedChildrenIdsLookup;
+    const { items: newItems, lookups: lookupUpdates, removedValues } = edit;
+    const hierarchy = lookupUpdates.itemOrderedChildValuesLookup;
     const itemsControlled = selectors.isItemsControlled(this.store.state);
 
     if (itemsControlled && !this.store.state.hasItemsChangeHandler) {
@@ -395,7 +395,7 @@ export class TreeItemMutationPlugin<TItem> {
     // models leaves as is. Read after `onItemsChange`, which can change the selection.
     const changedParentKeys =
       hierarchy != null && this.canReconcileSelection(itemsControlled)
-        ? getChangedParentKeys(state.itemOrderedChildrenIdsLookup, hierarchy)
+        ? getChangedParentKeys(state.itemOrderedChildValuesLookup, hierarchy)
         : EMPTY_SET;
 
     // Controlled `items`: the parent owns the model. Committing it here as well
@@ -416,7 +416,7 @@ export class TreeItemMutationPlugin<TItem> {
         items: newItems,
         state: { ...state, items: newItems, ...lookupUpdates },
         baseItemsState: this.store.state,
-        removedIds,
+        removedValues,
         changedParentKeys,
       });
       // A `flushSync` parent already answered from `onItemsChange`.
@@ -428,7 +428,7 @@ export class TreeItemMutationPlugin<TItem> {
 
     this.commitItemsState(
       { ...this.store.state, items: newItems, ...lookupUpdates },
-      removedIds,
+      removedValues,
       changedParentKeys,
     );
     return true;

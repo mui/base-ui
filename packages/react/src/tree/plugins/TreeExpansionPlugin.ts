@@ -19,7 +19,7 @@ import {
   selectors,
 } from '../store/selectors';
 import { cloneLookup } from '../utils/lookup';
-import { getItemIdKey } from '../utils/itemIdKey';
+import { getItemKey } from '../utils/itemKey';
 import { forEachDescendant, getVisibleDescendants } from '../utils/forEachDescendant';
 import { haveSameMembers } from '../utils/haveSameMembers';
 import { NestedChanges } from '../utils/NestedChanges';
@@ -57,7 +57,7 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
    * Returns a dispose function to call on unmount.
    */
   public registerGroupTransition = (itemValue: TreeItemValue): (() => void) => {
-    const key = getItemIdKey(itemValue);
+    const key = getItemKey(itemValue);
     this.groupTransitionCounts.set(key, (this.groupTransitionCounts.get(key) ?? 0) + 1);
     return () => {
       const count = (this.groupTransitionCounts.get(key) ?? 0) - 1;
@@ -190,7 +190,7 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
    */
   public completeGroupTransition = (parentValue: TreeItemValue) => {
     const rest = cloneLookup(this.store.state.animatingGroups);
-    delete rest[getItemIdKey(parentValue)];
+    delete rest[getItemKey(parentValue)];
     this.store.set('animatingGroups', rest);
   };
 
@@ -226,7 +226,7 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
     }
 
     // While filtering, the siblings the filter hides stay as they are.
-    const siblings = selectors.projectedItemOrderedChildrenIds(this.store.state, meta.parentValue);
+    const siblings = selectors.projectedItemOrderedChildValues(this.store.state, meta.parentValue);
     const candidates = siblings.filter(
       (child) =>
         this.canToggleItemExpansion(child) && !selectors.isItemExpanded(this.store.state, child),
@@ -246,7 +246,7 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
     event?: Event,
   ): void => {
     const { state } = this.store;
-    const expandedSet = selectors.expandedItemsSet(state);
+    const expandedSet = selectors.expandedValueSet(state);
     const expandable: TreeItemValue[] = [];
     if (rootId === undefined) {
       for (const meta of Object.values(selectors.itemMetaLookup(state))) {
@@ -323,7 +323,7 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
   /** The item and its descendants, in tree order. */
   private getSubtreeIds(rootId: TreeItemValue): TreeItemValue[] {
     const ids = [rootId];
-    forEachDescendant(this.store.state.itemOrderedChildrenIdsLookup, rootId, (itemValue) => {
+    forEachDescendant(this.store.state.itemOrderedChildValuesLookup, rootId, (itemValue) => {
       ids.push(itemValue);
     });
     return ids;
@@ -406,10 +406,10 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
    * can't be canceled.
    */
   public pruneRemovedItems(
-    removedIds: ReadonlySet<TreeItemValue>,
+    removedValues: ReadonlySet<TreeItemValue>,
     state: TreeState<TItem>,
   ): { updates: Partial<TreeState<TItem>>; dispatch: () => void } {
-    const newExpanded = state.expandedValue.filter((id) => !removedIds.has(id));
+    const newExpanded = state.expandedValue.filter((id) => !removedValues.has(id));
     if (newExpanded.length === state.expandedValue.length) {
       return { updates: {}, dispatch: NOOP };
     }
@@ -418,7 +418,7 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
         this.prunedIds?.prop === state.expandedValueProp ? this.prunedIds.ids : undefined,
       );
       for (const id of state.expandedValue) {
-        if (removedIds.has(id)) {
+        if (removedValues.has(id)) {
           ids.add(id);
         }
       }
@@ -477,7 +477,7 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
     }
     const oldSet =
       oldExpanded === state.expandedValue
-        ? selectors.expandedItemsSet(state)
+        ? selectors.expandedValueSet(state)
         : new Set(oldExpanded);
     const newSet = new Set(newExpanded);
     const expanding = newExpanded.filter((itemValue) => !oldSet.has(itemValue));
@@ -508,20 +508,20 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
           continue;
         }
         // Only a row that renders a `Tree.GroupTransition` animates.
-        if (covered.has(itemValue) || !this.groupTransitionCounts.has(getItemIdKey(itemValue))) {
+        if (covered.has(itemValue) || !this.groupTransitionCounts.has(getItemKey(itemValue))) {
           continue;
         }
         const childValues = getVisibleDescendants(
-          state.itemOrderedChildrenIdsLookup,
+          state.itemOrderedChildValuesLookup,
           itemValue,
           expandedSet,
         );
         if (childValues.length > 0) {
           for (const childValue of childValues) {
             covered.add(childValue);
-            delete groups[getItemIdKey(childValue)];
+            delete groups[getItemKey(childValue)];
           }
-          groups[getItemIdKey(itemValue)] = {
+          groups[getItemKey(itemValue)] = {
             parentValue: itemValue,
             type: shouldBeExpanded ? 'expanding' : 'collapsing',
             childValues,
@@ -533,13 +533,13 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
     startTransitions(expanding, true, newSet);
     startTransitions(collapsing, false, oldSet);
     for (const parentValue of groupsToRebuild) {
-      const key = getItemIdKey(parentValue);
+      const key = getItemKey(parentValue);
       const group = groups[key];
       if (group != null) {
         groups[key] = {
           ...group,
           childValues: getVisibleDescendants(
-            state.itemOrderedChildrenIdsLookup,
+            state.itemOrderedChildValuesLookup,
             parentValue,
             newSet,
           ),
@@ -563,14 +563,14 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
     if (entries.length === 0) {
       return;
     }
-    const expandedSet = selectors.expandedItemsSet(state);
+    const expandedSet = selectors.expandedValueSet(state);
     const groups = cloneLookup(state.animatingGroups);
     const rows = new Set<TreeItemValue>();
     for (const [key, group] of entries) {
       let childValues: TreeItemValue[] = [];
       if (selectors.itemMeta(state, group.parentValue) != null) {
         childValues = getVisibleDescendants(
-          state.itemOrderedChildrenIdsLookup,
+          state.itemOrderedChildValuesLookup,
           group.parentValue,
           expandedSet,
         );
@@ -602,28 +602,27 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
   };
 
   /**
-   * The items among `itemValues` whose ancestors are all in `expandedValue`, in tree
+   * The items among `itemValues` whose ancestors are all in `expandedSet`, in tree
    * order. A single toggle reads its ancestors; a bulk change walks the visible
    * rows once.
    */
   private getVisibleItems(
     itemValues: readonly TreeItemValue[],
-    expandedValue: ReadonlySet<TreeItemValue>,
+    expandedSet: ReadonlySet<TreeItemValue>,
   ): TreeItemValue[] {
     const { state } = this.store;
     if (itemValues.length < 2) {
       return itemValues.filter((itemValue) => {
         const meta = selectors.itemMeta(state, itemValue);
         return (
-          meta != null &&
-          areAncestorsExpanded(state.itemMetaLookup, meta.parentValue, expandedValue)
+          meta != null && areAncestorsExpanded(state.itemMetaLookup, meta.parentValue, expandedSet)
         );
       });
     }
     const remaining = new Set(itemValues);
     const result: TreeItemValue[] = [];
     forEachDescendant(
-      state.itemOrderedChildrenIdsLookup,
+      state.itemOrderedChildValuesLookup,
       null,
       (itemValue) => {
         if (remaining.delete(itemValue)) {
@@ -631,7 +630,7 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
         }
         return remaining.size > 0;
       },
-      (itemValue) => expandedValue.has(itemValue),
+      (itemValue) => expandedSet.has(itemValue),
     );
     return result;
   }
@@ -650,7 +649,7 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
   private withoutDetachedIds(itemValues: readonly TreeItemValue[]): readonly TreeItemValue[] {
     const { state } = this.store;
     const passedIds =
-      state.expandedValueProp === undefined ? null : selectors.expandedItemsSet(state);
+      state.expandedValueProp === undefined ? null : selectors.expandedValueSet(state);
     if (this.prunedIds != null && this.prunedIds.prop !== state.expandedValueProp) {
       this.prunedIds = null;
     }

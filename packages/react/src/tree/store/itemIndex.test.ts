@@ -12,7 +12,7 @@ import { getTransactionEdit, recordItemsTransaction } from './itemsTransaction';
 import { TREE_VIEW_ROOT_PARENT_ID } from './types';
 import type { TreeDefaultItem, TreeItemTransaction, TreeState } from './types';
 import type { InternalTreeItemCollection } from '../items/itemCollection';
-import { getItemIdKey } from '../utils/itemIdKey';
+import { getItemKey } from '../utils/itemKey';
 
 interface TestItem extends TreeDefaultItem {
   children?: TestItem[];
@@ -38,12 +38,12 @@ describe('buildItemsState', () => {
     const state = build([{ value: 'a', label: 'a' }]);
 
     for (const inherited of ['constructor', 'toString', 'valueOf', 'hasOwnProperty']) {
-      const key = getItemIdKey(inherited);
+      const key = getItemKey(inherited);
       expect(state.itemMetaLookup[key]).toBeUndefined();
       expect(state.itemModelLookup[key]).toBeUndefined();
-      expect(state.itemOrderedChildrenIdsLookup[key]).toBeUndefined();
+      expect(state.itemOrderedChildValuesLookup[key]).toBeUndefined();
     }
-    expect(state.itemMetaLookup[getItemIdKey('a')]).toBeDefined();
+    expect(state.itemMetaLookup[getItemKey('a')]).toBeDefined();
   });
 
   it('indexes an item whose value is __proto__', () => {
@@ -51,7 +51,7 @@ describe('buildItemsState', () => {
 
     // Assigning `__proto__` would set the prototype rather than add an entry, which
     // the type prefix of the key avoids.
-    const entry = state.itemMetaLookup[getItemIdKey('__proto__')];
+    const entry = state.itemMetaLookup[getItemKey('__proto__')];
     expect(entry).toBeDefined();
     expect(entry.value).toBe('__proto__');
   });
@@ -61,8 +61,8 @@ describe('buildItemsState', () => {
       { value: '__ROOT__', label: 'root-named', children: [{ value: 'child', label: 'child' }] },
     ]);
 
-    expect(state.itemOrderedChildrenIdsLookup[TREE_VIEW_ROOT_PARENT_ID]).toEqual(['__ROOT__']);
-    expect(state.itemOrderedChildrenIdsLookup[getItemIdKey('__ROOT__')]).toEqual(['child']);
+    expect(state.itemOrderedChildValuesLookup[TREE_VIEW_ROOT_PARENT_ID]).toEqual(['__ROOT__']);
+    expect(state.itemOrderedChildValuesLookup[getItemKey('__ROOT__')]).toEqual(['child']);
   });
 
   it('builds lookups for deeply nested items without overflowing the call stack', () => {
@@ -74,7 +74,7 @@ describe('buildItemsState', () => {
 
     const state = build([item]);
 
-    expect(state.itemMetaLookup[getItemIdKey(depth)]?.level).toBe(depth);
+    expect(state.itemMetaLookup[getItemKey(depth)]?.level).toBe(depth);
   });
 
   it('skips a duplicate value and keeps the siblings after it', () => {
@@ -85,8 +85,8 @@ describe('buildItemsState', () => {
       { value: 'b', label: 'b' },
     ]);
 
-    expect(state.itemOrderedChildrenIdsLookup[TREE_VIEW_ROOT_PARENT_ID]).toEqual(['a', 'b']);
-    expect(state.itemMetaLookup[getItemIdKey('a')]?.label).toBe('a');
+    expect(state.itemOrderedChildValuesLookup[TREE_VIEW_ROOT_PARENT_ID]).toEqual(['a', 'b']);
+    expect(state.itemMetaLookup[getItemKey('a')]?.label).toBe('a');
     expect(consoleError).toHaveBeenCalledWith(expect.stringContaining('have the same value'));
   });
 
@@ -152,7 +152,7 @@ describe('buildItemsState', () => {
         },
       },
     ])('derives the metadata of $value', ({ value, expected }) => {
-      expect(state.itemMetaLookup[getItemIdKey(value)]).toMatchObject({ value, ...expected });
+      expect(state.itemMetaLookup[getItemKey(value)]).toMatchObject({ value, ...expected });
     });
   });
 });
@@ -200,11 +200,11 @@ describe('item index edits', () => {
             meta,
             model: selectors.itemModel(state, meta.value),
             index: selectors.itemIndex(state, meta.value),
-            children: selectors.itemOrderedChildrenIds(state, meta.value),
+            children: selectors.itemOrderedChildValues(state, meta.value),
           },
         ] as const,
     );
-    return { root: selectors.itemOrderedChildrenIds(state, null), entries: new Map(entries) };
+    return { root: selectors.itemOrderedChildValues(state, null), entries: new Map(entries) };
   }
 
   it.each([
@@ -407,7 +407,7 @@ describe('item index edits', () => {
       const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
       const state = makeState(REPEATED);
       expect(consoleError).toHaveBeenCalledWith(expect.stringContaining('have the same value'));
-      expect(selectors.itemOrderedChildrenIds(state, 'p')).toEqual([]);
+      expect(selectors.itemOrderedChildValues(state, 'p')).toEqual([]);
 
       const { edit } = getTransactionEdit(
         state,
@@ -503,7 +503,7 @@ describe('item index edits', () => {
 
     for (let run = 0; run < 300; run += 1) {
       const parentValue = pick([null, ...folders]);
-      const siblings = selectors.itemOrderedChildrenIds(state, parentValue);
+      const siblings = selectors.itemOrderedChildValues(state, parentValue);
       const operations = recordItemsTransaction(
         (transaction: TreeItemTransaction<Item>) => {
           const count = 1 + random(8);

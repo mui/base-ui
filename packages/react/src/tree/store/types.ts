@@ -135,18 +135,18 @@ export type TreeParentKeyed<V> = TreeItemKeyed<V> & {
  */
 export interface TreeItemsState<TItem = any> {
   /**
-   * Maps each item ID to its full item model.
+   * Maps each item key to its full item model.
    */
   itemModelLookup: TreeItemKeyed<TItem>;
   /**
-   * Maps each item ID to its computed metadata (level, parent, disabled, etc.).
+   * Maps each item key to its computed metadata (level, parent, disabled, etc.).
    */
   itemMetaLookup: TreeItemKeyed<TreeItemMeta>;
   /**
-   * Maps each item ID to the ordered list of its children's IDs.
+   * Maps each item key to the values of its children, in order.
    * The root's children are keyed by `TREE_VIEW_ROOT_PARENT_ID`.
    */
-  itemOrderedChildrenIdsLookup: TreeParentKeyed<TreeItemValue[]>;
+  itemOrderedChildValuesLookup: TreeParentKeyed<TreeItemValue[]>;
 }
 
 export type TreeRootExpansionChangeEventReason =
@@ -222,7 +222,7 @@ export interface TreeView {
   /** Maps each parent to its presented children, in order. */
   childrenLookup: TreeParentKeyed<TreeItemValue[]>;
   /** The expanded items as presented. */
-  expandedValue: ReadonlySet<TreeItemValue>;
+  expandedSet: ReadonlySet<TreeItemValue>;
   /**
    * Whether the view departs from the canonical hierarchy. Group transitions
    * assume the canonical hierarchy, so they pause while it does.
@@ -653,8 +653,8 @@ export interface TreeStoreParameters<
   /**
    * Event handler called when an item is highlighted or unhighlighted.
    * An item is highlighted while it has focus, or one of its controls does.
-   * `highlightedValue` is `undefined` when no item is highlighted anymore, such as when focus
-   * leaves the tree.
+   * `itemValue` is `undefined` when no item is highlighted anymore, such as when focus leaves the
+   * tree.
    * The event `reason` is:
    * - `'keyboard'` when a key press moved focus.
    * - `'pointer'` when a press moved focus.
@@ -669,10 +669,7 @@ export interface TreeStoreParameters<
    * Scroll it into view in this handler: it takes focus once it renders.
    */
   onItemHighlighted?:
-    | ((
-        highlightedValue: TreeItemValue | undefined,
-        eventDetails: TreeRootHighlightEventDetails,
-      ) => void)
+    | ((itemValue: TreeItemValue | undefined, eventDetails: TreeRootHighlightEventDetails) => void)
     | undefined;
   /**
    * The direction of the tree layout.

@@ -31,7 +31,7 @@ const ACTIVATION_KEYS = [
 describe('<Tree.Item />', () => {
   const { render } = createRenderer();
 
-  describe('prop: itemValue', () => {
+  describe('prop: value', () => {
     it('reports a value that is not in the items of the root', async () => {
       await expect(() =>
         render(

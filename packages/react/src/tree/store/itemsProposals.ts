@@ -19,7 +19,7 @@ export interface TreeItemsProposalEntry<TItem> {
    */
   base: TreeItemsProposalEntry<TItem> | null;
   /** Ids removed by this proposal and the ones it builds on, pruned on acceptance. */
-  removedIds: ReadonlySet<TreeItemValue>;
+  removedValues: ReadonlySet<TreeItemValue>;
   /** Parents whose children this proposal and the ones it builds on changed. */
   changedParentKeys: ReadonlySet<TreeItemLookupKey>;
 }
@@ -27,7 +27,7 @@ export interface TreeItemsProposalEntry<TItem> {
 /** What a rendered `items` value accepted, for the tree to prune and reconcile. */
 export type TreeItemsAcceptance = Pick<
   TreeItemsProposalEntry<unknown>,
-  'removedIds' | 'changedParentKeys'
+  'removedValues' | 'changedParentKeys'
 >;
 
 /**
@@ -90,7 +90,7 @@ export class TreeItemsProposals<TItem> {
     items: readonly TItem[];
     state: TreeState<TItem>;
     baseItemsState: TreeItemsState<TItem>;
-    removedIds: ReadonlySet<TreeItemValue> | undefined;
+    removedValues: ReadonlySet<TreeItemValue> | undefined;
     changedParentKeys: ReadonlySet<TreeItemLookupKey>;
   }): void {
     if (!this.batchOpen) {
@@ -101,8 +101,8 @@ export class TreeItemsProposals<TItem> {
     }
     const base =
       proposal.base != null && this.proposals.includes(proposal.base) ? proposal.base : null;
-    const removedIds = new Set(base?.removedIds);
-    proposal.removedIds?.forEach((id) => removedIds.add(id));
+    const removedValues = new Set(base?.removedValues);
+    proposal.removedValues?.forEach((id) => removedValues.add(id));
     const changedParentKeys = new Set(base?.changedParentKeys);
     proposal.changedParentKeys.forEach((key) => changedParentKeys.add(key));
     const latest = this.latest;
@@ -114,7 +114,7 @@ export class TreeItemsProposals<TItem> {
       items: proposal.items,
       snapshot: { state: proposal.state, baseItemsState: proposal.baseItemsState },
       base,
-      removedIds,
+      removedValues,
       changedParentKeys,
     });
   }
@@ -140,13 +140,13 @@ export class TreeItemsProposals<TItem> {
     if (
       base.itemModelLookup !== current.itemModelLookup ||
       base.itemMetaLookup !== current.itemMetaLookup ||
-      base.itemOrderedChildrenIdsLookup !== current.itemOrderedChildrenIdsLookup ||
+      base.itemOrderedChildValuesLookup !== current.itemOrderedChildValuesLookup ||
       ITEM_READER_KEYS.some((key) => collection[key] !== readers[key])
     ) {
       return null;
     }
-    const { itemModelLookup, itemMetaLookup, itemOrderedChildrenIdsLookup } = snapshot.state;
-    return { itemModelLookup, itemMetaLookup, itemOrderedChildrenIdsLookup };
+    const { itemModelLookup, itemMetaLookup, itemOrderedChildValuesLookup } = snapshot.state;
+    return { itemModelLookup, itemMetaLookup, itemOrderedChildValuesLookup };
   }
 
   /**
@@ -169,7 +169,7 @@ export class TreeItemsProposals<TItem> {
     }
     if (acceptedIndex === -1) {
       this.proposals = [];
-      return { removedIds: EMPTY_SET, changedParentKeys: EMPTY_SET };
+      return { removedValues: EMPTY_SET, changedParentKeys: EMPTY_SET };
     }
     // Later proposals build on the accepted one, so the parent can still accept them.
     this.proposals = proposals.slice(acceptedIndex + 1);

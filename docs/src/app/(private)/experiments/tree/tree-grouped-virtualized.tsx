@@ -342,17 +342,17 @@ const GROUPS: Group[] = Array.from({ length: 20 }, (_, groupIndex) => {
     id: `group-${group}`,
     label: `Group ${group}`,
     items: Array.from({ length: count }, (__, itemIndex) => {
-      const id = `${group}-${itemIndex + 1}`;
-      const label = `${WORDS[(groupIndex * 7 + itemIndex) % WORDS.length]} ${id}`;
+      const value = `${group}-${itemIndex + 1}`;
+      const label = `${WORDS[(groupIndex * 7 + itemIndex) % WORDS.length]} ${value}`;
       if (itemIndex % 10 !== 0) {
-        return { value: id, label };
+        return { value, label };
       }
       return {
-        value: id,
+        value,
         label,
         children: Array.from({ length: 5 }, (___, fileIndex) => ({
-          value: `${id}-${fileIndex + 1}`,
-          label: `File ${id}-${fileIndex + 1}.txt`,
+          value: `${value}-${fileIndex + 1}`,
+          label: `File ${value}-${fileIndex + 1}.txt`,
         })),
       };
     }),

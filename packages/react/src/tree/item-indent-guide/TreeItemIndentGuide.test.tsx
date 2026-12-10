@@ -5,7 +5,7 @@ import { createRenderer } from '#test-utils';
 import { TreeStoreTap } from '#test-utils/TreeStoreTap';
 import { Tree } from '..';
 import type { TreeStore } from '../store/TreeStore';
-import { getItemIdKey, getParentKey } from '../utils/itemIdKey';
+import { getItemKey, getParentKey } from '../utils/itemKey';
 import { selectAncestorLastChildFlags } from './selectAncestorLastChildFlags';
 
 const { render } = createRenderer();
@@ -156,13 +156,13 @@ describe('<Tree.ItemIndentGuide />', () => {
       const storeRef = React.createRef<TreeStore | null>();
       const depth = 5000;
       const itemMetaLookup: TreeStore['state']['itemMetaLookup'] = Object.create(null);
-      const itemOrderedChildrenIdsLookup: TreeStore['state']['itemOrderedChildrenIdsLookup'] =
+      const itemOrderedChildValuesLookup: TreeStore['state']['itemOrderedChildValuesLookup'] =
         Object.create(null);
 
       for (let index = 0; index < depth; index += 1) {
         const itemValue = `item-${index}`;
         const parentValue = index === 0 ? null : `item-${index - 1}`;
-        itemMetaLookup[getItemIdKey(itemValue)] = {
+        itemMetaLookup[getItemKey(itemValue)] = {
           value: itemValue,
           parentValue,
           level: index + 1,
@@ -172,7 +172,7 @@ describe('<Tree.ItemIndentGuide />', () => {
           selectable: true,
           label: itemValue,
         };
-        itemOrderedChildrenIdsLookup[getParentKey(parentValue)] = [itemValue];
+        itemOrderedChildValuesLookup[getParentKey(parentValue)] = [itemValue];
       }
 
       await render(
@@ -181,7 +181,7 @@ describe('<Tree.ItemIndentGuide />', () => {
         </Tree.Root>,
       );
       act(() => {
-        storeRef.current!.update({ itemMetaLookup, itemOrderedChildrenIdsLookup });
+        storeRef.current!.update({ itemMetaLookup, itemOrderedChildValuesLookup });
       });
 
       const flags = selectAncestorLastChildFlags(storeRef.current!.state, `item-${depth - 1}`);

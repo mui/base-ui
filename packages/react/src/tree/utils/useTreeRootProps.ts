@@ -45,7 +45,7 @@ export function useTreeRootProps(props: {
   // Not the tabbable id itself, so moving focus between rows does not
   // re-render the whole list.
   const containerFocus = useStore(store, (s): 'tab-stop' | 'focusable' | 'none' => {
-    if (selectors.tabbableItemId(s) != null) {
+    if (selectors.tabbableItemValue(s) != null) {
       if (!selectors.rendersVisibleItems(s)) {
         return 'none';
       }

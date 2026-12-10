@@ -1,6 +1,6 @@
 import type { TreeItemValue, TreeParentKeyed } from '../store/types';
 
-import { getParentKey } from './itemIdKey';
+import { getParentKey } from './itemKey';
 
 /**
  * Visits the descendants of `parentValue` (the root when `null`) in pre-order, without recursion,

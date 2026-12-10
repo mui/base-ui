@@ -2006,7 +2006,7 @@ describe('invalid mutations', () => {
         name: 'changing the value of an item',
         run: (actions) =>
           actions.applyTransaction((transaction) => transaction.update('a1', { value: 'renamed' })),
-        warnings: ['changed the value of the item with value "a1"'],
+        warnings: ['changed the value of an item from "a1"'],
       },
     ],
   )('ignores $name', async ({ run, warnings }) => {

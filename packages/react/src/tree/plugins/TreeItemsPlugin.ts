@@ -2,7 +2,7 @@ import type { TreeDefaultItem, TreeItemValue, TreeMultiple } from '../store/type
 import type { TreeStore } from '../store/TreeStore';
 import { selectors } from '../store/selectors';
 import { countItem } from '../utils/countItem';
-import { getItemIdKey } from '../utils/itemIdKey';
+import { getItemKey } from '../utils/itemKey';
 import { getRowsPerPage } from '../utils/viewport';
 import type { TreeViewport } from '../utils/viewport';
 
@@ -43,12 +43,12 @@ export class TreeItemsPlugin<TItem = TreeDefaultItem> {
   }
 
   public getItemDOMElement(itemValue: TreeItemValue): HTMLElement | null {
-    return this.elements.get(getItemIdKey(itemValue)) ?? null;
+    return this.elements.get(getItemKey(itemValue)) ?? null;
   }
 
   /** Whether the row of the item is rendered, or was before it unmounted. */
   public hasRendered(itemValue: TreeItemValue): boolean {
-    const key = getItemIdKey(itemValue);
+    const key = getItemKey(itemValue);
     return this.elements.has(key) || this.unmountedCheckboxes.has(key);
   }
 
@@ -60,7 +60,7 @@ export class TreeItemsPlugin<TItem = TreeDefaultItem> {
    * than deferring the press, or the selection that follows focus with `multiple="opt-in"`.
    */
   public isCheckboxItem(itemValue: TreeItemValue): boolean {
-    const key = getItemIdKey(itemValue);
+    const key = getItemKey(itemValue);
     if (this.elements.has(key)) {
       return this.checkboxCounts.has(key);
     }
@@ -74,7 +74,7 @@ export class TreeItemsPlugin<TItem = TreeDefaultItem> {
   }
 
   public registerItemDOMElement(itemValue: TreeItemValue, element: HTMLElement): () => void {
-    const key = getItemIdKey(itemValue);
+    const key = getItemKey(itemValue);
     this.elements.set(key, element);
     this.unmountedCheckboxes.delete(key);
     return () => {
@@ -97,8 +97,8 @@ export class TreeItemsPlugin<TItem = TreeDefaultItem> {
     this.viewport = viewport;
     const unobserve = this.store.observe(
       selectors.focusedItemValue,
-      (itemValue, previousItemId) => {
-        if (this.viewport === viewport && itemValue != null && itemValue !== previousItemId) {
+      (itemValue, previousItemValue) => {
+        if (this.viewport === viewport && itemValue != null && itemValue !== previousItemValue) {
           this.revealItem(itemValue);
         }
       },
@@ -163,11 +163,11 @@ export class TreeItemsPlugin<TItem = TreeDefaultItem> {
       selectors.isItemDisabled(this.store.state, itemValue),
     getItemModel: (itemValue: TreeItemValue) => selectors.itemModel(this.store.state, itemValue),
     getChildValues: (itemValue: TreeItemValue | null) =>
-      selectors.itemOrderedChildrenIds(this.store.state, itemValue).slice(),
+      selectors.itemOrderedChildValues(this.store.state, itemValue).slice(),
     getItemDOMElement: (itemValue: TreeItemValue) => this.getItemDOMElement(itemValue),
     getParentValue: (itemValue: TreeItemValue) =>
-      selectors.itemParentId(this.store.state, itemValue),
+      selectors.itemParentValue(this.store.state, itemValue),
     getAncestorValues: (itemValue: TreeItemValue): TreeItemValue[] =>
-      selectors.ancestorIds(this.store.state, itemValue).slice(),
+      selectors.ancestorValues(this.store.state, itemValue).slice(),
   };
 }
