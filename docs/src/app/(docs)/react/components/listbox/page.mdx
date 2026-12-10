@@ -125,7 +125,7 @@ The listbox reads each item's value, label, and disabled state from `items` inst
 
 ### Custom data
 
-Use `Listbox.createItems()` with `getValue` and `getLabel` to derive each item's value, such as an ID, and typeahead label from your objects. Add `isDisabled` to disable items. Pass the derived value to the `value` prop of `<Listbox.Item>`:
+Pass your objects to `Listbox.createItems()` and call `withMetadata()` on the result, with `getValue` and `getLabel` to derive each item's value, such as an ID, and typeahead label. Add `isDisabled` to disable items. Pass the derived value to the `value` prop of `<Listbox.Item>`:
 
 ```tsx title="Custom data"
 interface User {
@@ -139,7 +139,7 @@ function UserList({ users }: { users: User[] }) {
   // @highlight-start
   const items = React.useMemo(
     () =>
-      Listbox.createItems(users, {
+      Listbox.createItems(users).withMetadata({
         getValue: (user) => user.id,
         getLabel: (user) => user.name,
         isDisabled: (user) => !user.active,
@@ -180,7 +180,7 @@ import { DemoListboxGrouped } from './demos/grouped';
 
 Render large lists with a virtualization library such as `@tanstack/react-virtual`. Pass every item to `items` so that keyboard navigation, typeahead, and selection reach the items that aren't rendered, and scroll the highlighted item into view in `onItemHighlighted`. Keep the focused item rendered while it's scrolled out of view, so that it keeps focus and assistive technology can still read it.
 
-To pass grouped data to `items`, describe the groups with `Listbox.createGroups()`, whose `getChildren` returns the items of a group, and pass the result to [`Listbox.createItems()`](#custom-data) in place of an array of items.
+To pass grouped data to `items`, pass the groups to [`Listbox.createItems()`](#custom-data) and call `withGroups()` before `withMetadata()`. Its `getChildren` returns the items of a group.
 
 import { DemoListboxVirtualized } from './demos/virtualized';
 
@@ -246,12 +246,6 @@ import { TypesListbox } from './types';
 Creates a collection for the `items` prop of `<Listbox.Root>` from data of any shape.
 
 <TypesListbox.createItems hideDescription />
-
-## createGroups
-
-Describes grouped data of any shape for `Listbox.createItems()`.
-
-<TypesListbox.createGroups hideDescription />
 
 export const metadata = {
   keywords: [

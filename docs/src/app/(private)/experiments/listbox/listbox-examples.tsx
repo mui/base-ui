@@ -580,7 +580,7 @@ function FileBrowser() {
 
   const items = React.useMemo(
     () =>
-      Listbox.createItems(files, {
+      Listbox.createItems(files).withMetadata({
         getValue: (file) => file.id,
         getLabel: (file) => file.name,
       }),

@@ -69,7 +69,7 @@ function ControlledMultiple() {
 <Listbox.Root id="artists" />;
 
 // `createItems` infers the item and value types from the data and `getValue`.
-const fruits = Listbox.createItems([{ id: 'a', name: 'Apple' }], {
+const fruits = Listbox.createItems([{ id: 'a', name: 'Apple' }]).withMetadata({
   getValue: (fruit) => {
     expectType<{ id: string; name: string }, typeof fruit>(fruit);
     return fruit.id;
@@ -88,7 +88,7 @@ const fruits = Listbox.createItems([{ id: 'a', name: 'Apple' }], {
 <Listbox.Root items={fruits} defaultValue={1} />;
 
 // `getValue` returns a primitive key.
-Listbox.createItems([{ id: 'a', name: 'Apple' }], {
+Listbox.createItems([{ id: 'a', name: 'Apple' }]).withMetadata({
   // @ts-expect-error -- the key must be a primitive
   getValue: (fruit) => fruit,
   getLabel: (fruit) => fruit.name,
@@ -142,28 +142,41 @@ fruits.get(1);
 // @ts-expect-error -- objects go through `Listbox.createItems()`
 <Listbox.Root items={[{ value: 'a', label: 'Apple' }]} />;
 
-// `createItems` takes groups described by `createGroups`, and its accessors receive the items.
-const groupedFruits = Listbox.createItems(
-  Listbox.createGroups([{ label: 'Fruits', fruits: [{ id: 'a', name: 'Apple' }] }], {
+// `withGroups` receives the groups, and the accessors of `withMetadata` then receive the items.
+const groupedFruits = Listbox.createItems([
+  { label: 'Fruits', fruits: [{ id: 'a', name: 'Apple' }] },
+])
+  .withGroups({
     getChildren: (group) => {
       expectType<{ label: string; fruits: { id: string; name: string }[] }, typeof group>(group);
       return group.fruits;
     },
-  }),
-  {
+  })
+  .withMetadata({
     getValue: (fruit) => {
       expectType<{ id: string; name: string }, typeof fruit>(fruit);
       return fruit.id;
     },
     getLabel: (fruit) => fruit.name,
-  },
-);
+  });
 <Listbox.Root items={groupedFruits} defaultValue="a" />;
 
-// The groups aren't a collection.
-const fruitGroups = Listbox.createGroups([{ fruits: ['a'] }], { getChildren: (g) => g.fruits });
-// @ts-expect-error -- groups go through `Listbox.createItems()`
-<Listbox.Root items={fruitGroups} />;
+// The data isn't a collection until `withMetadata` is called.
+const unfinishedFruits = Listbox.createItems([{ id: 'a' }]);
+// @ts-expect-error -- `withMetadata()` returns the collection
+<Listbox.Root items={unfinishedFruits} />;
+
+const unfinishedGroups = Listbox.createItems([{ fruits: ['a'] }]).withGroups({
+  getChildren: (group) => group.fruits,
+});
+// @ts-expect-error -- `withMetadata()` returns the collection
+<Listbox.Root items={unfinishedGroups} />;
+
+// Groups are described once, before the metadata.
+// @ts-expect-error -- a collection has no `withGroups`
+fruits.withGroups({ getChildren: () => [] });
+// @ts-expect-error -- groups don't nest
+unfinishedGroups.withGroups({ getChildren: () => [] });
 
 // `map` passes each item and its position.
 fruits.map((fruit, index) => {
@@ -175,8 +188,8 @@ fruits.map((fruit, index) => {
 // The list takes a function child.
 <Listbox.List>{(item: string) => <Listbox.Item value={item} />}</Listbox.List>;
 
-// An item can have an `items` field, since only `createGroups` makes the data grouped.
-const nestedItems = Listbox.createItems([{ id: 'a', items: ['x'] }], {
+// An item can have an `items` field, since only `withGroups` makes the data grouped.
+const nestedItems = Listbox.createItems([{ id: 'a', items: ['x'] }]).withMetadata({
   getValue: (item) => {
     expectType<{ id: string; items: string[] }, typeof item>(item);
     return item.id;
@@ -186,7 +199,7 @@ const nestedItems = Listbox.createItems([{ id: 'a', items: ['x'] }], {
 <Listbox.Root items={nestedItems} defaultValue="a" />;
 
 // @ts-expect-error -- a group's children are an array of items
-Listbox.createGroups([{ id: 'a' }], { getChildren: (group) => group.id });
+Listbox.createItems([{ id: 'a' }]).withGroups({ getChildren: (group) => group.id });
 
 // An item needs a value.
 // @ts-expect-error -- `value` is required
@@ -195,7 +208,7 @@ Listbox.createGroups([{ id: 'a' }], { getChildren: (group) => group.id });
 
 // A collection with more values than the listbox's value type doesn't fit, since the listbox
 // would emit values outside that type.
-const statuses = Listbox.createItems(['draft', 'published'] as const, {
+const statuses = Listbox.createItems(['draft', 'published'] as const).withMetadata({
   getValue: (status) => status,
   getLabel: (status) => status,
 });

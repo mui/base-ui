@@ -87,7 +87,7 @@ describe('<Listbox.List />', () => {
     });
 
     it('passes the data given to createItems to a function child', async () => {
-      const items = Listbox.createItems([{ id: 'apple', name: 'Apple' }], {
+      const items = Listbox.createItems([{ id: 'apple', name: 'Apple' }]).withMetadata({
         getValue: (fruit) => fruit.id,
         getLabel: (fruit) => fruit.name,
       });
@@ -112,10 +112,9 @@ describe('<Listbox.List />', () => {
         { label: 'Fruits', items: ['Apple', 'Banana'] },
         { label: 'Vegetables', items: ['Carrot'] },
       ];
-      const items = Listbox.createItems(
-        Listbox.createGroups(groups, { getChildren: (group) => group.items }),
-        { getValue: (item) => item, getLabel: (item) => item },
-      );
+      const items = Listbox.createItems(groups)
+        .withGroups({ getChildren: (group) => group.items })
+        .withMetadata({ getValue: (item) => item, getLabel: (item) => item });
 
       await render(
         <Listbox.Root items={items}>

@@ -61,7 +61,7 @@ export function ListboxRoot<Value, Multiple extends boolean | 'opt-in' | undefin
     throw new Error(
       'Base UI: <Listbox.Root> received `items` that are neither an array of strings or numbers ' +
         'nor a collection, so its items cannot be read. Pass an array of strings or numbers, ' +
-        'or the result of `Listbox.createItems()` for any other data. ' +
+        'or the result of `Listbox.createItems(data).withMetadata()` for any other data. ' +
         'See https://base-ui.com/react/components/listbox#items',
     );
   }
@@ -70,7 +70,9 @@ export function ListboxRoot<Value, Multiple extends boolean | 'opt-in' | undefin
   const items = React.useMemo(
     () =>
       (Array.isArray(itemsProp)
-        ? createListboxItems(itemsProp as readonly ListboxPrimitiveValue[], PLAIN_ITEM_OPTIONS)
+        ? createListboxItems(itemsProp as readonly ListboxPrimitiveValue[]).withMetadata(
+            PLAIN_ITEM_OPTIONS,
+          )
         : itemsProp) as unknown as ListboxItems | undefined,
     [itemsProp],
   );
@@ -244,7 +246,7 @@ export interface ListboxRootProps<Value, Multiple extends boolean | 'opt-in' | u
    * Every item in the list, including those that aren't rendered, so keyboard navigation,
    * typeahead and selection can reach them in a virtualized list.
    * Can be an array of strings or numbers, each of which is an item's value and label, or a
-   * collection created by `Listbox.createItems()` for objects or groups of items.
+   * collection created by `Listbox.createItems(data).withMetadata()` for objects or groups of items.
    * Pass the same array or collection on every render, since a new one makes every item render again.
    *
    * @type readonly Value[] | ListboxItemCollection<any, Value>
