@@ -28,7 +28,7 @@ export const TooltipPopup = React.forwardRef(function TooltipPopup(
   const { side, align } = useTooltipPositionerContext();
 
   const open = store.useState('open');
-  const instantType = store.useField('instantType');
+  const instantType = store.useState('instantType');
   const transitionStatus = store.useState('transitionStatus');
   const popupProps = store.useField('popupProps');
   const disabled = store.useField('disabled');

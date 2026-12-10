@@ -186,7 +186,7 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
     rootId,
   });
 
-  const popupNodeId = store.useField('popupNodeId');
+  const popupNodeId = store.useState('popupNodeId');
 
   useIsoLayoutEffect(() => {
     if (!popupNodeId) {

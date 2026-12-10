@@ -51,7 +51,7 @@ export const DialogPopup = React.forwardRef(function DialogPopup(
   const titleElementId = store.useField('titleElementId');
   const transitionStatus = store.useState('transitionStatus');
   const role = store.useField('role');
-  const defaultPopupId = store.useField('defaultPopupId');
+  const defaultPopupId = store.useState('defaultPopupId');
 
   useDialogPortalContext();
 

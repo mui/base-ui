@@ -29,7 +29,7 @@ export const PopoverPositioner = React.forwardRef(function PopoverPositioner(
 ) {
   const store = usePopoverRootContext();
   const keepMounted = usePopoverPortalContext();
-  const nodeId = store.useField('popupNodeId');
+  const nodeId = store.useState('popupNodeId');
   useRegisterPopupNode(nodeId);
 
   const { element, positioning, open, mounted } = usePopupPositioner(store, componentProps, {
@@ -42,7 +42,7 @@ export const PopoverPositioner = React.forwardRef(function PopoverPositioner(
   const modal = store.useField('modal');
   const openMethod = store.useField('openMethod');
   const positionerElement = store.useState('positionerElement');
-  const domReference = store.useField('anchorElement');
+  const domReference = store.useState('anchorElement');
 
   useTriggerSwitchTransition({
     store,

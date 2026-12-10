@@ -130,15 +130,16 @@ store.observe((state) => state.text.length, mismatchedListener);
   expectType<Store<{ count: number }>, typeof degraded>(degraded);
 }
 
-// Selector reads and field reads are separate, even when a selector shares a field's name.
+// Selector reads and field reads are separate, and a field with a same-named selector is only
+// readable through the selector.
 {
   const initial = { rows: ['first'], page: 1 };
   const rowSelectors = { rows: (state: typeof initial, index: number) => state.rows[index] };
   const rowStore = new ReactStore(initial, {}, rowSelectors);
   const first = rowStore.select('rows', 0);
   expectType<string, typeof first>(first);
-  const rows = rowStore.useField('rows');
-  expectType<string[], typeof rows>(rows);
+  // @ts-expect-error `rows` has a selector, so it can't be read as a raw field.
+  rowStore.useField('rows');
   const page = rowStore.useField('page');
   expectType<number, typeof page>(page);
   // @ts-expect-error `page` is a field, not a selector.

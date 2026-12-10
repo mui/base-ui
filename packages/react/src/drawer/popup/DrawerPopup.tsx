@@ -129,7 +129,7 @@ export const DrawerPopup = React.forwardRef(function DrawerPopup(
   const openMethod = store.useField('openMethod');
   const titleElementId = store.useField('titleElementId');
   const role = store.useField('role');
-  const defaultPopupId = store.useField('defaultPopupId');
+  const defaultPopupId = store.useState('defaultPopupId');
 
   const popupId = idProp ?? defaultPopupId;
 

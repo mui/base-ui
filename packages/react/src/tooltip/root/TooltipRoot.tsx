@@ -50,7 +50,7 @@ export const TooltipRoot = fastComponent(function TooltipRoot<Payload>(
   });
 
   const isInstantPhase = store.useField('isInstantPhase');
-  const instantType = store.useField('instantType');
+  const instantType = store.useState('instantType');
   const lastOpenChangeReason = store.useState('lastOpenChangeReason');
 
   // Animations should be instant in two cases:
