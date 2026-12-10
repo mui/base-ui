@@ -71,14 +71,15 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
   const enclosingMenuStore = parentMenuRootContext?.store;
   const parentVirtualFocus = parentMenuRootContext?.virtualFocus ?? false;
 
-  const parentFromContext: MenuParent = React.useMemo(() => {
-    if (isSubmenu && enclosingMenuStore) {
-      return {
-        type: 'menu',
-        store: enclosingMenuStore,
-      };
-    }
+  // Memoized apart from the host contexts below, so a submenu's parent keeps its identity when an
+  // enclosing Menubar or ContextMenu context changes, and `rootParent` isn't rewritten for it.
+  const parentMenu: MenuParent | undefined = React.useMemo(
+    () =>
+      isSubmenu && enclosingMenuStore ? { type: 'menu', store: enclosingMenuStore } : undefined,
+    [isSubmenu, enclosingMenuStore],
+  );
 
+  const hostParent: MenuParent = React.useMemo(() => {
     if (menubarContext) {
       return menubarContext.parent;
     }
@@ -96,7 +97,9 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
     return {
       type: undefined,
     };
-  }, [contextMenuContext, enclosingMenuStore, menubarContext, isSubmenu]);
+  }, [contextMenuContext, enclosingMenuStore, menubarContext]);
+
+  const parentFromContext = parentMenu ?? hostParent;
 
   const rootId = useBaseUiId();
   // React 17 resolves generated ids in an effect, so they must be read live rather than captured
@@ -134,7 +137,7 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
       const menuStore = new MenuStore<Payload>(
         {
           ...initialState,
-          parent: parentFromContext,
+          rootParent: parentFromContext,
           disabled: disabledProp,
           highlightItemOnHover,
           modal: parentFromContext.type === undefined ? modalProp : undefined,
@@ -175,6 +178,8 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
   const { openMethod, triggerProps: interactionTypeProps } = useOpenInteractionType(open);
 
   store.useSyncedValues({
+    // The only writer of `rootParent` after the store initializer seeds it.
+    rootParent: parentFromContext,
     disabled: disabledProp,
     highlightItemOnHover,
     modal: parent.type === undefined ? modalProp : undefined,
@@ -239,17 +244,6 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
       abortController.abort();
     };
   }, [seededInstantType, open, transitionStatus, runOnceAnimationsFinish, store]);
-
-  useIsoLayoutEffect(() => {
-    if (contextMenuContext && !parentMenuRootContext) {
-      // This is a context menu root.
-      // It doesn't support detached triggers yet, so we have to sync the parent context manually.
-      store.set('parent', {
-        type: 'context-menu',
-        context: contextMenuContext,
-      });
-    }
-  }, [contextMenuContext, parentMenuRootContext, store]);
 
   React.useEffect(() => {
     if (!open) {
