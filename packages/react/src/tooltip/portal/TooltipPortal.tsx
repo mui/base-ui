@@ -19,7 +19,7 @@ export const TooltipPortal = React.forwardRef(function TooltipPortal(
   const { keepMounted = false, ...portalProps } = props;
 
   const store = useTooltipRootContext();
-  const mounted = store.useField('mounted');
+  const mounted = store.useState('mounted');
 
   const shouldRender = mounted || keepMounted;
   if (!shouldRender) {

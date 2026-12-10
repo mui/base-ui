@@ -71,7 +71,7 @@ export const SelectPositioner = React.forwardRef(function SelectPositioner(
   const alignItemWithTrigger = !filterable && alignItemWithTriggerProp;
 
   const open = store.useState('open');
-  const mounted = store.useField('mounted');
+  const mounted = store.useState('mounted');
   const modal = store.useField('modal');
   const openMethod = store.useField('openMethod');
   const instantType = store.useField('instantType');

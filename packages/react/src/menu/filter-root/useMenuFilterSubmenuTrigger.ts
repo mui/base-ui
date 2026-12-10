@@ -22,7 +22,7 @@ export function useMenuFilterSubmenuTrigger(params: MenuFilterItemParams): MenuF
   const { store, virtualFocus } = useMenuRootContext();
 
   const open = store.useState('open');
-  const mounted = store.useField('mounted');
+  const mounted = store.useState('mounted');
   const parent = store.useField('parent');
 
   // The submenu root's provider shadows the enclosing one, but the trigger belongs to the list

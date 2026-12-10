@@ -9,7 +9,8 @@ import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { ownerDocument } from '@base-ui/utils/owner';
 import type { ReactStore } from '@base-ui/utils/store';
 import type { Dimensions } from '@floating-ui/react-dom';
-import type { PopupStoreSelectors } from '../store';
+import type { PopupStoreSelectors, PopupStoreState } from '../store';
+import type { AdaptiveOriginMiddleware } from '../positioning/adaptiveOriginConstants';
 import { useAnimationsFinished } from '../../../internals/useAnimationsFinished';
 import type { StateAttributesMapping } from '../../../internals/getStateAttributesProps';
 import { usePopupAutoResize } from './usePopupAutoResize';
@@ -42,8 +43,12 @@ export interface PopupViewportState {
 }
 
 type PopupViewportStore = Pick<
-  ReactStore<any, any, PopupStoreSelectors>,
-  'useState' | 'useField' | 'set'
+  ReactStore<
+    PopupStoreState<unknown> & { adaptiveOrigin: AdaptiveOriginMiddleware | undefined },
+    unknown,
+    PopupStoreSelectors
+  >,
+  'useState' | 'set'
 >;
 
 export interface UsePopupViewportParameters {
@@ -84,9 +89,9 @@ export function usePopupViewport(parameters: UsePopupViewportParameters): UsePop
   const activeTrigger = store.useState('activeTriggerElement');
   const activeTriggerId = store.useState('activeTriggerId');
   const open = store.useState('open');
-  const payload = store.useField('payload');
-  const mounted = store.useField('mounted');
-  const popupElement = store.useField('popupElement');
+  const payload = store.useState('payload');
+  const mounted = store.useState('mounted');
+  const popupElement = store.useState('popupElement');
   const positionerElement = store.useState('positionerElement');
 
   const previousActiveTrigger = usePreviousValue(open ? activeTrigger : null);

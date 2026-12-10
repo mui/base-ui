@@ -410,7 +410,7 @@ function DrawerProviderReporter() {
 
   const open = store.useState('open');
   const nestedOpenDialogCount = store.useField('nestedOpenDialogCount');
-  const popupElement = store.useField('popupElement');
+  const popupElement = store.useState('popupElement');
 
   const isTopmost = nestedOpenDialogCount === 0;
 

@@ -14,7 +14,6 @@ import type {
   PopupStoreState,
   PopupStoreContext,
   PopupStoreSelectors,
-  popupStoreSelectors,
   PopupTriggerDataStore,
 } from './store';
 
@@ -69,14 +68,16 @@ export interface UsePopupRootOptions {
   ownsTreeNode?: boolean | undefined;
 }
 
+// Shared roots must honor each component's selectors when subscribing.
+type SharedRootStore<State extends PopupStoreState<unknown>> = Omit<
+  ReactStore<State, PopupStoreContext<never>, PopupStoreSelectors>,
+  'useField'
+>;
+
 /**
  * The popup store members a popup Root relies on.
  */
-type PopupRootStore = ReactStore<
-  PopupStoreState<unknown>,
-  PopupStoreContext<never>,
-  PopupStoreSelectors
-> & {
+type PopupRootStore = SharedRootStore<PopupStoreState<unknown>> & {
   setOpen(
     open: boolean,
     eventDetails: BaseUIChangeEventDetails<typeof REASONS.imperativeAction | typeof REASONS.none>,
@@ -147,8 +148,8 @@ export function usePopupRootWithPopupId<Store extends PopupRootStore>(
   // values it syncs there. Only the transitions read the controlled prop as soon as it changes.
   const openState = store.useState('open');
   const open = !disabled && openState;
-  const mounted = store.useField('mounted');
-  const payload = store.useField('payload') as Store['state']['payload'];
+  const mounted = store.useState('mounted');
+  const payload = store.useState('payload') as Store['state']['payload'];
 
   useImplicitActiveTrigger(store, { closeOnActiveTriggerUnmount });
   const transitionStatus = usePopupRootTransitions(
@@ -375,7 +376,7 @@ export function useImplicitActiveTrigger<State extends PopupStoreState<unknown>>
   // Distinguishes a trigger that unmounted from a new active trigger that has not hydrated yet.
   const resolvedActiveTriggerIdRef = React.useRef<string | null>(null);
   const open = store.useState('open');
-  const reactiveTriggerCount = store.useField('triggerCount');
+  const reactiveTriggerCount = store.useState('triggerCount');
   // Subscribe to the active trigger id so the reconciliation below reruns when ownership moves to
   // another trigger while the popup stays open (e.g. a focus/hover handoff between triggers).
   const activeTriggerId = store.useState('activeTriggerId');
@@ -508,7 +509,7 @@ export function useImplicitActiveTrigger<State extends PopupStoreState<unknown>>
  */
 function useOpenStateTransitions<State extends PopupStoreState<unknown>>(
   open: boolean,
-  store: ReactStore<State, PopupStoreContext<never>, typeof popupStoreSelectors> & {
+  store: SharedRootStore<State> & {
     applyOpenProp(openProp: boolean | undefined): void;
     resetOnUnmount(): void;
   },
@@ -530,7 +531,7 @@ function useOpenStateTransitions<State extends PopupStoreState<unknown>>(
     ref: popupRef,
     // The popup part writes its element to the store as it attaches.
     subscribeToAttach: store.subscribe,
-    preventUnmountOnClose: store.useField('preventUnmountingOnClose'),
+    preventUnmountOnClose: store.useState('preventUnmountingOnClose'),
     setPreventUnmountOnClose: (preventUnmountOnClose) =>
       store.set('preventUnmountingOnClose', preventUnmountOnClose),
     animateInitialOpen,
@@ -556,7 +557,7 @@ export function usePopupRootSync<
   State extends PopupStoreState<unknown> & {
     openMethod: InteractionType | null;
   },
->(store: ReactStore<State, PopupStoreContext<never>, typeof popupStoreSelectors>, open: boolean) {
+>(store: SharedRootStore<State>, open: boolean) {
   useIsoLayoutEffect(() => {
     if (!open) {
       store.set('openMethod', null);

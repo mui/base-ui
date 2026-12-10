@@ -18,10 +18,10 @@ export function DialogInteractions({
   isDrawer: boolean;
 }) {
   const open = store.useState('open');
-  const mounted = store.useField('mounted');
+  const mounted = store.useState('mounted');
   const disablePointerDismissal = store.useField('disablePointerDismissal');
   const modal = store.useField('modal');
-  const popupElement = store.useField('popupElement');
+  const popupElement = store.useState('popupElement');
 
   const [ownNestedOpenDialogs, setOwnNestedOpenDialogs] = React.useState(0);
   const [ownNestedOpenDrawers, setOwnNestedOpenDrawers] = React.useState(0);

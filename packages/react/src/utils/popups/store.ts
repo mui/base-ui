@@ -224,6 +224,13 @@ function triggerOwnsOpenPopupOrIsOnlyTrigger(state: S, triggerId: string | undef
 }
 
 export const popupStoreSelectors = {
+  // Shared popup hooks read these through the concrete store's selectors.
+  mounted: (state: S) => state.mounted,
+  payload: (state: S) => state.payload,
+  triggerCount: (state: S) => state.triggerCount,
+  preventUnmountingOnClose: (state: S) => state.preventUnmountingOnClose,
+  popupElement: (state: S) => state.popupElement,
+
   open: openSelector,
   // `open` is written synchronously on an open change; `mounted`/`transitionStatus` sync in a
   // layout effect. Match useTransitionStatus so a retained popup does not miss its starting phase.
@@ -677,5 +684,5 @@ export type PopupTriggerStoreKeys =
  */
 export type PopupTriggerDataStore<State extends PopupStoreState<unknown>> = Pick<
   ReactStore<Readonly<State>, PopupStoreContext<never>, PopupStoreSelectors>,
-  PopupTriggerStoreKeys
+  Exclude<PopupTriggerStoreKeys, 'useField'>
 >;

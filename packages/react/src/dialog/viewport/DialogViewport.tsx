@@ -26,7 +26,7 @@ export const DialogViewport = React.forwardRef(function DialogViewport(
   const nested = store.useField('nested');
   const transitionStatus = store.useState('transitionStatus');
   const nestedOpenDialogCount = store.useField('nestedOpenDialogCount');
-  const mounted = store.useField('mounted');
+  const mounted = store.useState('mounted');
 
   const setViewportElement = store.useStateSetter('viewportElement');
 

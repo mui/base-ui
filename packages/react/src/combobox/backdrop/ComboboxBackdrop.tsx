@@ -21,7 +21,7 @@ export const ComboboxBackdrop = React.forwardRef(function ComboboxBackdrop(
   const store = useComboboxRootContext();
 
   const open = store.useState('open');
-  const mounted = store.useField('mounted');
+  const mounted = store.useState('mounted');
   const transitionStatus = store.useState('transitionStatus');
 
   const state: ComboboxBackdropState = {
