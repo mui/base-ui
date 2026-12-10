@@ -3,6 +3,6 @@
  */
 export const disabled = 'data-disabled';
 /**
- * Present when the tree has no visible rows, or no item matches the filter.
+ * Present when the tree has no items in view, or no item matches the filter.
  */
 export const empty = 'data-empty';

@@ -227,6 +227,10 @@ export interface TreeRootState {
  */
 type TreeRootDefaultedKeys = TreeStateDefaultedKeys;
 
+/**
+ * The items of `<Tree.Root>`: a standard item array, or a collection returned by
+ * `Tree.createItems()`.
+ */
 export type TreeRootItems<TItem> =
   TreeItemCollection<TItem> | ([TItem] extends [TreeDefaultItem] ? readonly TItem[] : never);
 
@@ -242,14 +246,19 @@ interface TreeRootOwnProps<TItem> {
    */
   actionsRef?: React.RefObject<TreeRootActions<TItem> | null> | undefined;
   /**
-   * The controlled item data. Pass a standard item array, or a collection returned by
-   * `createItems()` for a custom item model.
-   * A model that extends the standard item must redeclare `children` with its own type.
+   * The controlled items of the tree: a standard item array, or a collection returned by
+   * `Tree.createItems()` for any other item model.
+   * An item type that extends `Tree.DefaultItem` must redeclare `children` with its own type.
+   * Changes from `actionsRef.applyTransaction()` go to `onItemsChange`, and show once you pass
+   * the new items back.
+   *
+   * To render an uncontrolled tree, use the `defaultItems` prop instead.
    */
   items?: TreeRootItems<TItem> | undefined;
   /**
-   * The item data used for an uncontrolled component on its initial render.
-   * Accepts the same data as `items`.
+   * The items that the tree initially renders, in the same forms as `items`.
+   *
+   * To render a controlled tree, use the `items` prop instead.
    */
   defaultItems?: TreeRootItems<TItem> | undefined;
   /**
@@ -258,34 +267,34 @@ interface TreeRootOwnProps<TItem> {
    */
   disabled?: boolean | undefined;
   /**
-   * The minimum time between two commits of `actionsRef.applyTransaction()`, in milliseconds.
-   * The first transaction after a quiet period commits at once. The ones that follow within
-   * the window are applied together, as a single items change, when the window ends.
+   * The minimum time between two commits of `actionsRef.applyTransaction()`.
+   * Specified in milliseconds.
+   * Set it to apply frequent transactions, such as from a live feed, in fewer renders.
+   *
+   * The first transaction after a quiet period commits at once.
+   * The ones that follow within the window apply together, as a single items change, when the
+   * window ends.
    * Until then, the actions and the rendered items show the items as the last commit left them.
    * Call `actionsRef.flushTransactions()` to commit them right away.
    * @default 0
    */
   transactionThrottle?: number | undefined;
   /**
-   * Whether clicking anywhere on an item row toggles expansion.
-   * When `false`, clicking the row does not toggle expansion; clicking its expansion trigger does.
+   * Whether clicking anywhere on an item expands or collapses it.
+   * Otherwise, only a click on its `<Tree.ItemExpansionTrigger>` does.
    * @default false
    */
   expandOnClick?: boolean | undefined;
   /**
-   * Controls how checking an item, with its checkbox or with `setItemSelection()`, propagates
-   * through the hierarchy.
-   * Pressing an item without a checkbox, replacing the selection, or selecting a range
-   * doesn't propagate.
+   * How checking an item propagates through the hierarchy, with its checkbox or with
+   * `actionsRef.setItemSelection()`.
+   * - `descendants`: selecting or deselecting a parent does the same to all its descendants.
+   * - `parents`: selecting all the descendants of a parent selects the parent, and deselecting
+   *   one of them deselects it.
    *
-   * When `checkboxSelectionPropagation.descendants` is set to `true`:
-   * - Selecting a parent selects all its descendants automatically.
-   * - Deselecting a parent deselects all its descendants automatically.
-   *
-   * When `checkboxSelectionPropagation.parents` is set to `true`:
-   * - Selecting all descendants of a parent selects the parent automatically.
-   * - Deselecting a descendant of a selected parent deselects the parent automatically.
-   *
+   * Pressing an item without a checkbox, replacing the selection, or selecting a range doesn't
+   * propagate.
+   * It has no effect with single selection.
    * @default { parents: true, descendants: true }
    */
   checkboxSelectionPropagation?: TreeCheckboxSelectionPropagation | undefined;

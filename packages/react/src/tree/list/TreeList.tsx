@@ -17,8 +17,6 @@ import { useTreeListViewport } from './useTreeListViewport';
  * A container for the tree items.
  * Renders a `<div>` element.
  *
- * Render a group transition after each item of a function child to animate expand/collapse transitions.
- *
  * Documentation: [Base UI Tree](https://base-ui.com/react/components/tree)
  */
 export const TreeList = React.forwardRef(function TreeList(
@@ -70,7 +68,7 @@ export interface TreeListState {
    */
   disabled: boolean;
   /**
-   * Whether the tree has no visible rows, or no item matches the filter.
+   * Whether the tree has no items in view, or no item matches the filter.
    */
   empty: boolean;
 }
@@ -80,11 +78,16 @@ export interface TreeListProps extends Omit<
   'children'
 > {
   /**
-   * The items of the tree. A function renders each of the root's `items` whose ancestors are
-   * expanded and that the filter shows, and receives an item. Annotate its parameter to type it.
-   * Otherwise, render an item part for each of the root's `items` as children, in order. Each
-   * one renders nothing while an ancestor is collapsed or the filter hides it. To render only
-   * some of them, such as in a virtualized list, render the items from `useVisibleItems()`.
+   * The items of the tree.
+   * A function receives each of the root's `items` whose ancestors are expanded and that the
+   * filter shows, and renders it.
+   * Annotate its parameter to type the item.
+   *
+   * Otherwise, render a `<Tree.Item>` for each of the root's `items` as children, each followed
+   * by its descendants.
+   * Each one renders nothing while an ancestor is collapsed or the filter hides it.
+   * To render only some of them, such as in a virtualized list, render the items from
+   * `Tree.useVisibleItems()`.
    */
   children?: React.ReactNode | ((item: any) => React.ReactNode);
 }

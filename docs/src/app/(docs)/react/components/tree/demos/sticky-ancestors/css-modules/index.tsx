@@ -14,7 +14,6 @@ export default function ExampleStickyAncestorsTree() {
     <Tree.Root
       items={items}
       defaultExpandedItems={expandedByDefault}
-      expandOnClick
       actionsRef={actionsRef}
       // @highlight-start
       onItemHighlighted={(itemId) => {
@@ -198,7 +197,7 @@ function renderItem(item: Tree.DefaultItem) {
 
 function ChevronIcon() {
   return (
-    <svg viewBox="0 0 12 12" fill="currentColor">
+    <svg viewBox="0 0 12 12" aria-hidden="true" fill="currentColor">
       <path
         d="M4.5 2L8.5 6L4.5 10"
         stroke="currentColor"
@@ -213,7 +212,7 @@ function ChevronIcon() {
 
 function FolderIcon() {
   return (
-    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor">
+    <svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor">
       <path
         d="M2 4.5C2 3.67 2.67 3 3.5 3H6.38a1 1 0 01.7.29l1.13 1.13a1 1 0 00.7.29H12.5c.83 0 1.5.67 1.5 1.5V12c0 .83-.67 1.5-1.5 1.5h-9A1.5 1.5 0 012 12V4.5z"
         strokeWidth="1.25"

@@ -1,6 +1,5 @@
 'use client';
 import * as React from 'react';
-import { Button } from '@base-ui/react/button';
 import { Tree } from '@base-ui/react/tree';
 import styles from './index.module.css';
 
@@ -60,9 +59,9 @@ export default function ExampleTreeHighFrequencyUpdates() {
 
   return (
     <div className={styles.Container}>
-      <Button className={styles.Button} onClick={toggleLiveUpdates}>
+      <button type="button" className={styles.Button} onClick={toggleLiveUpdates}>
         {liveUpdates ? 'Stop live updates' : 'Start live updates'}
-      </Button>
+      </button>
       <Tree.Root
         defaultItems={items}
         defaultExpandedItems={REGIONS}

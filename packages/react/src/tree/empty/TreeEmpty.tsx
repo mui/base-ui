@@ -12,10 +12,10 @@ import { useIsTreeEmpty } from '../utils/useIsTreeEmpty';
 const MESSAGE_STYLE: React.CSSProperties = { display: 'contents' };
 
 /**
- * Renders its children only when the tree has no visible rows, or when no item
- * matches the filter.
- * Announces changes politely to screen readers, and describes the list while the tree is
- * empty, since focus can then land on the list itself.
+ * Renders its children only when the tree has no items in view, or when no item matches the
+ * filter.
+ * Announces changes politely to screen readers.
+ * While the tree is empty, it also describes the list, which keyboard users can still reach.
  * This component's root element must remain mounted in the DOM to announce
  * changes consistently across screen readers. Avoid hiding or removing the
  * component itself with `display: none`, `hidden`, `aria-hidden`, or conditional

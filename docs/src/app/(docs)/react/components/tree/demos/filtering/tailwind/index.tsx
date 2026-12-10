@@ -153,7 +153,7 @@ export default function ExampleTreeFiltering() {
 
 function ChevronIcon(props: React.ComponentProps<'svg'>) {
   return (
-    <svg viewBox="0 0 12 12" fill="currentColor" {...props}>
+    <svg viewBox="0 0 12 12" aria-hidden="true" fill="currentColor" {...props}>
       <path
         d="M4.5 2L8.5 6L4.5 10"
         stroke="currentColor"
@@ -168,7 +168,7 @@ function ChevronIcon(props: React.ComponentProps<'svg'>) {
 
 function ClearIcon(props: React.ComponentProps<'svg'>) {
   return (
-    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" {...props}>
+    <svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" {...props}>
       <path d="m3.5 3.5 9 9m0-9-9 9" />
     </svg>
   );

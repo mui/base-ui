@@ -12,10 +12,14 @@ import type { TreeItemId } from '../store/types';
 import { TreeSummaryContext } from './TreeSummaryContext';
 
 /**
- * The name of an item, such as its icon and label.
- * With `ActionProvider`, it's the header of the item's row, and can hold the item's `LinkAction`.
- * In a row without `Action` parts, it spans the columns of the controls of the other rows.
- * Renders a `<div>` element, with `role="rowheader"` inside an `ActionProvider`.
+ * Holds the name of an item, such as its icon and label.
+ * Show the item's label in it: the label names the item for assistive technology.
+ * With `<Tree.ActionProvider>`, it can also hold the item's `<Tree.LinkAction>` and
+ * `<Tree.ItemExpansionTrigger>`.
+ * In an item without `<Tree.Action>` parts, it spans the columns of the other items' controls.
+ * Without a `<Tree.LinkAction>`, it takes focus itself when the item has controls or when it
+ * spans the columns.
+ * Renders a `<div>` element.
  *
  * Documentation: [Base UI Tree](https://base-ui.com/react/components/tree)
  */
@@ -111,8 +115,9 @@ function useLabelCheck(
 
 export interface TreeSummaryState {
   /**
-   * Whether the summary spans every column, as the only cell of its row in a tree whose
-   * other rows have controls. Style it to cover the columns of the controls.
+   * Whether the summary spans the columns of the other items' controls, in an item without
+   * controls.
+   * Style it to cover them.
    */
   spanning: boolean;
 }

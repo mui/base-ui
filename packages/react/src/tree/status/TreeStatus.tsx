@@ -54,14 +54,17 @@ function getStatusMessage(change: TreeStatusChange | null, hasEmpty: boolean) {
 
 /**
  * Displays a status message whose content changes are announced politely to screen readers.
- * By default, announces in English the number of items matching the filter, and the
- * number of selected items after a press or a key changes a multiple selection.
- * The number of matches is announced once typing pauses, when the query or `mode`
- * changes, or, with `filteredItems`, when the matches do. It isn't announced when only
- * `filter` or the items change, nor with `filter={null}`, and a rendered `Empty`
- * announces that nothing matches instead.
- * Screen readers announce the state of the item itself. Pass a function as
- * `children` to build the message from `change` in another language.
+ * By default, it announces in English how many items match the filter.
+ * It also announces how many items are selected after a press or a key changes a multiple
+ * selection.
+ * It doesn't repeat the state of the item the user acted on, which screen readers announce.
+ *
+ * The number of matches is announced once typing pauses, when the query or `mode` changes, or,
+ * with `filteredItems`, when the matches do.
+ * It isn't announced when only `filter` or the items change, or with `filter={null}`.
+ * When nothing matches, a rendered `<Tree.Empty>` announces it instead.
+ * To translate the messages, pass a function as `children` that builds them from `change`.
+ *
  * This component's root element must remain mounted in the DOM to announce
  * changes consistently across screen readers. Avoid hiding or removing the
  * component itself with `display: none`, `hidden`, `aria-hidden`, or conditional
@@ -114,7 +117,7 @@ export const TreeStatus = React.forwardRef(function TreeStatus(
   });
 });
 
-/** The number of items matching the filter changed with the query, mode, or external matches. */
+/** A change in the number of items that match the filter, after the query, `mode`, or `filteredItems` changed. */
 export interface TreeStatusFilterChange {
   type: 'filter';
   /** The number of items matching the filter. */
@@ -122,7 +125,7 @@ export interface TreeStatusFilterChange {
 }
 
 /**
- * The selection changed after pressing an item or a key.
+ * A change of the selection after a press on an item or a key.
  */
 export interface TreeStatusSelectionChange {
   type: 'selection';
@@ -132,9 +135,9 @@ export interface TreeStatusSelectionChange {
    */
   item: { itemId: TreeItemId; label: string; selected: boolean } | null;
   /**
-   * The number of selected items, or `null` when the state of the item is enough:
-   * in single selection mode, and when the change selects the first item, deselects
-   * the last one, or replaces the only selected item with another one.
+   * The number of selected items.
+   * It's `null` when the state of the item is enough: with single selection, or when the change
+   * selects the first item, deselects the last one, or replaces the only selected item.
    */
   count: number | null;
 }
@@ -143,8 +146,8 @@ export type TreeStatusChange = TreeStatusFilterChange | TreeStatusSelectionChang
 
 export interface TreeStatusState {
   /**
-   * The latest change to announce, or `null` when there is none, such as once the
-   * filter query is cleared.
+   * The latest change to announce.
+   * It's `null` when there is none, such as once the filter query is cleared.
    */
   change: TreeStatusChange | null;
   /** The English message of the change, or an empty string when there is nothing to announce. */

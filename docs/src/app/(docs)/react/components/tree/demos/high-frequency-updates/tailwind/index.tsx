@@ -1,6 +1,5 @@
 'use client';
 import * as React from 'react';
-import { Button } from '@base-ui/react/button';
 import { Tree } from '@base-ui/react/tree';
 
 interface Service extends Tree.DefaultItem {
@@ -26,7 +25,7 @@ const UPDATE_INTERVAL = 50;
 const UPDATES_PER_INTERVAL = 6;
 
 const BUTTON_CLASS =
-  'flex h-8 items-center justify-center gap-2 rounded-none border border-neutral-950 bg-white px-3 text-sm leading-none whitespace-nowrap font-normal text-neutral-950 select-none hover:not-data-disabled:bg-neutral-100 active:not-data-disabled:bg-neutral-200 focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-neutral-950 dark:focus-visible:outline-white data-disabled:border-neutral-500 data-disabled:text-neutral-500 dark:border-white dark:bg-neutral-950 dark:text-white dark:hover:not-data-disabled:bg-neutral-800 dark:active:not-data-disabled:bg-neutral-700 dark:data-disabled:border-neutral-400 dark:data-disabled:text-neutral-400';
+  'flex h-8 items-center justify-center gap-2 rounded-none border border-neutral-950 bg-white px-3 text-sm leading-none whitespace-nowrap font-normal text-neutral-950 select-none hover:bg-neutral-100 active:bg-neutral-200 focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-neutral-950 dark:focus-visible:outline-white dark:border-white dark:bg-neutral-950 dark:text-white dark:hover:bg-neutral-800 dark:active:bg-neutral-700';
 
 const ITEM_CLASS =
   'flex items-center gap-2 py-1 pe-2 select-none text-sm/[1.5] text-neutral-950 ' +
@@ -79,9 +78,9 @@ export default function ExampleTreeHighFrequencyUpdates() {
 
   return (
     <div className="flex flex-col items-start gap-3">
-      <Button className={BUTTON_CLASS} onClick={toggleLiveUpdates}>
+      <button type="button" className={BUTTON_CLASS} onClick={toggleLiveUpdates}>
         {liveUpdates ? 'Stop live updates' : 'Start live updates'}
-      </Button>
+      </button>
       <Tree.Root
         defaultItems={items}
         defaultExpandedItems={REGIONS}

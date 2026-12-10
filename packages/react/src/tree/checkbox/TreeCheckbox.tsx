@@ -11,10 +11,12 @@ import { checkedMapping, mixedMapping } from '../utils/stateAttributesMapping';
 import { TreeCheckboxContext } from './TreeCheckboxContext';
 
 /**
- * Shows whether its item is checked. Checking an item selects it, and an item that
- * renders a checkbox toggles on every press, like a checkbox.
- * Screen readers announce a checked item as selected instead, so the checkbox is
- * hidden from them and never takes focus.
+ * Shows whether its item is checked.
+ * Checking an item selects it, and a press toggles an item that renders a checkbox.
+ * Render it with multiple selection: with single selection, checking an item unchecks the others.
+ * The checkbox is hidden from assistive technology and never takes focus.
+ * Screen readers announce a checked item as selected instead, and don't announce the
+ * indeterminate state.
  * Renders a `<span>` element.
  *
  * Documentation: [Base UI Tree](https://base-ui.com/react/components/tree)

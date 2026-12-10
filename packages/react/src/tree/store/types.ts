@@ -7,6 +7,9 @@ import type { REASONS } from '../../internals/reasons';
 import type { InternalTreeItemCollection } from '../items/itemCollection';
 import type { TreeStatusChange } from '../status/TreeStatus';
 
+/**
+ * Identifies an item in the tree.
+ */
 export type TreeItemId = string | number;
 
 /**
@@ -16,11 +19,11 @@ export type TreeItemId = string | number;
  */
 export type TreeMultiple = boolean | 'opt-in';
 
-/** Controls how a filtered tree presents non-matching items. */
+/** How a filtered tree shows the items that don't match. */
 export type TreeFilterMode = 'hide-non-matches' | 'collapse-non-matches' | 'expand-matches';
 
 /**
- * Determines whether an item matches the filter query.
+ * Returns whether an item matches the filter query.
  *
  * @param text The item's label.
  * @param query The trimmed filter query.
@@ -44,13 +47,25 @@ export type TreeSelectedItemsChangeValue<Multiple extends TreeMultiple | undefin
   Multiple extends true | 'opt-in' ? TreeItemId[] : TreeItemId;
 
 /**
- * The shape of an item as provided by the user in the `items` prop.
- * Users can extend this with custom properties.
+ * An item of the `items` prop of `<Tree.Root>` when you don't use `Tree.createItems()`.
+ * To add fields, extend it and redeclare `children` with your own type.
  */
 export interface TreeDefaultItem {
+  /**
+   * The unique ID of the item.
+   */
   id: TreeItemId;
+  /**
+   * The text label of the item, used as its accessible name and for typeahead and filtering.
+   */
   label: string;
+  /**
+   * The child items.
+   */
   children?: readonly TreeDefaultItem[] | undefined;
+  /**
+   * Whether the item is disabled.
+   */
   disabled?: boolean | undefined;
 }
 
@@ -73,9 +88,9 @@ export interface TreeItemMeta {
 }
 
 /**
- * Checkbox selection propagation configuration.
- * Controls how toggling an item's selection propagates through the hierarchy.
- * Replacing the selection or selecting a range doesn't propagate.
+ * Which related items checking an item selects or deselects along with it.
+ * Pressing an item without a checkbox, replacing the selection, or selecting a range doesn't
+ * propagate.
  */
 export interface TreeCheckboxSelectionPropagation {
   /**
@@ -162,14 +177,14 @@ export type TreeRootHighlightEventDetails = BaseUIHighlightEventDetails<
   TreeRootHighlightEventReason,
   {
     /**
-     * The index of the highlighted item among the items in view, as `useVisibleItems()` returns
-     * them, or `-1` when no item is highlighted.
+     * The index of the highlighted item among the items `Tree.useVisibleItems()` returns.
+     * It's `-1` when no item is highlighted.
      */
     index: number;
   }
 >;
 
-/** `'imperative-action'`: an `actionsRef` mutation method. */
+/** `'imperative-action'`: `actionsRef.applyTransaction()` changed the items. */
 export type TreeRootItemsChangeEventReason = typeof REASONS.imperativeAction;
 
 /** One group of children animating in or out while its parent expands or collapses. */
@@ -223,17 +238,25 @@ export type TreeViewTransform = (state: TreeState, view: TreeView) => TreeView;
 
 /**
  * Where items land in the tree: a parent and an index among its children.
- * It is a valid position for the `add`, `set`, and `move` operations of `applyTransaction()`.
+ * It's a valid position for the `add`, `set`, and `move` operations of `applyTransaction()`.
  */
 export interface TreeItemDestination {
+  /**
+   * The ID of the parent.
+   * It's `null` for the root.
+   */
   parentId: TreeItemId | null;
+  /**
+   * The index among the parent's children.
+   */
   index: number;
 }
 
 /**
  * Where `add`, `set`, or `move` places items: `before` or `after` the item with the given ID,
  * or under a parent at an index.
- * Positions are resolved against the items as the earlier operations of the transaction left them.
+ * The tree resolves positions against the items as the earlier operations of the transaction
+ * left them.
  */
 export type TreeItemPosition =
   | {
@@ -250,21 +273,22 @@ export type TreeItemPosition =
     }
   | {
       /**
-       * The ID of the parent to place the items in, or `null` for the root.
+       * The ID of the parent to place the items in.
+       * Pass `null` for the root.
        */
       parentId: TreeItemId | null;
       /**
        * The index among the parent's children, clamped to the valid range.
+       * Defaults to the end of the parent's children.
        * A `move` counts the moved items at their old positions: in `[a, b, c]`, moving `a`
        * to index `2` gives `[b, a, c]`.
-       * @default the end of the parent's children
        */
       index?: number | undefined;
     };
 
 /**
  * Records the item changes of an `applyTransaction()` call.
- * The operations are applied in the order they are called, once the callback returns.
+ * The operations apply in the order they're called, once the callback returns.
  * Each one applies to the items as the earlier operations left them.
  */
 export interface TreeItemTransaction<TItem> {
@@ -292,16 +316,18 @@ export interface TreeItemTransaction<TItem> {
    */
   move: (itemIds: TreeItemId | readonly TreeItemId[], position: TreeItemPosition) => void;
   /**
-   * Removes an item with its descendants. An unknown ID changes no items, but it leaves the
-   * selection and the expanded items when the transaction changes the tree.
+   * Removes an item with its descendants.
+   * An unknown ID changes no items.
+   * It still leaves the selection and the expanded items when the transaction changes the tree.
    */
   remove: (itemId: TreeItemId) => void;
 }
 
 /**
- * One change of an `onItemsChange` event. The changes are listed in the order
- * they applied, and each one is relative to the items as the previous ones left
- * them, so applying them in order rebuilds the new items.
+ * One change of an `onItemsChange` event.
+ * `eventDetails.changes` lists them in the order they applied, each relative to the items as the
+ * previous ones left them.
+ * Applying them in order to the previous items gives the new items.
  */
 export type TreeItemChange<TItem> =
   | {
@@ -311,7 +337,8 @@ export type TreeItemChange<TItem> =
        */
       items: TItem[];
       /**
-       * The ID of the parent the items were added to, or `null` for the root.
+       * The ID of the parent the items were added to.
+       * It's `null` for the root.
        */
       parentId: TreeItemId | null;
       /**
@@ -333,7 +360,8 @@ export type TreeItemChange<TItem> =
        */
       itemIds: TreeItemId[];
       /**
-       * The ID of the parent the items were moved to, or `null` for the root.
+       * The ID of the parent the items were moved to.
+       * It's `null` for the root.
        */
       parentId: TreeItemId | null;
       /**
@@ -553,50 +581,67 @@ export interface TreeStoreParameters<
    */
   defaultItems?: readonly TItem[] | undefined;
   /**
-   * The expanded items.
+   * The IDs of the expanded items.
    *
-   * To render an uncontrolled component, use the `defaultExpandedItems` prop instead.
+   * To render an uncontrolled tree, use the `defaultExpandedItems` prop instead.
    */
   expandedItems?: readonly TreeItemId[] | undefined;
   /**
-   * The items that are initially expanded.
+   * The IDs of the items that are initially expanded.
    *
-   * To render a controlled component, use the `expandedItems` prop instead.
+   * To render a controlled tree, use the `expandedItems` prop instead.
    * @default []
    */
   defaultExpandedItems?: readonly TreeItemId[] | undefined;
   /**
    * Event handler called when items are expanded or collapsed.
+   * The event `reason` is:
+   * - `'item-press'` for Enter, or a click on an item with `expandOnClick`.
+   * - `'trigger-press'` for a press on `<Tree.ItemExpansionTrigger>`.
+   * - `'list-navigation'` for Arrow Right, Arrow Left, and `*`.
+   * - `'imperative-action'` for the `actionsRef` methods.
+   * - `'missing'` when a transaction removes expanded items.
    *
-   * The event `reason` is `'list-navigation'` for Arrow Right, Arrow Left and `*`, and
-   * `'missing'` when expanded items are removed by a transaction.
-   * Automatic changes cannot be canceled; calling `eventDetails.cancel()` for `'missing'` has
-   * no effect.
+   * A change with the `'missing'` reason can't be canceled: `eventDetails.cancel()` has no effect.
    */
   onExpandedItemsChange?:
     | ((expandedItems: TreeItemId[], eventDetails: TreeRootExpansionChangeEventDetails) => void)
     | undefined;
   /**
-   * The selected items. With multiple selection, `null` is the same as `[]`.
+   * The controlled selection: the IDs of the selected items with multiple selection, or the ID
+   * of the selected item.
+   * `null` selects no item.
    *
-   * To render an uncontrolled component, use the `defaultSelectedItems` prop instead.
+   * To render an uncontrolled tree, use the `defaultSelectedItems` prop instead.
    */
   selectedItems?: TreeSelectedItemsType<Multiple> | null | undefined;
   /**
-   * The items that are initially selected. With multiple selection, `null` is the same as `[]`.
+   * The selection when the tree is initially rendered: the IDs of the selected items with
+   * multiple selection, or the ID of the selected item.
+   * `null` selects no item.
    * Defaults to `null` with single selection and `[]` with multiple selection.
    *
-   * To render a controlled component, use the `selectedItems` prop instead.
+   * To render a controlled tree, use the `selectedItems` prop instead.
    */
   defaultSelectedItems?: TreeSelectedItemsType<Multiple> | null | undefined;
   /**
    * Event handler called when the selected items change.
+   * The event `reason` is:
+   * - `'item-press'` for a press on an item or its checkbox, including with Space or Enter.
+   * - `'list-navigation'` for a key that moves focus, and for Ctrl+A.
+   * - `'imperative-action'` for `actionsRef.setItemSelection()`.
+   * - `'missing'` when a transaction removes selected items.
+   * - `'none'` when the tree applies checkbox propagation again after a transaction, such as one
+   *   that adds children to a checked item.
    *
-   * The event `reason` is `'list-navigation'` when a key that moves focus, or Ctrl+A, changes
-   * the selection, `'missing'` when selected items are removed by a transaction, and `'none'`
-   * when the tree re-applies checkbox propagation after a transaction, such as one that adds
-   * children to a checked folder. Automatic changes cannot be canceled; calling
-   * `eventDetails.cancel()` for `'missing'` or `'none'` has no effect.
+   * A change with the `'missing'` or `'none'` reason can't be canceled: `eventDetails.cancel()`
+   * has no effect.
+   *
+   * With multiple selection, Ctrl+A (Cmd+A on macOS) selects every item, including the ones
+   * under collapsed items, and passes their IDs in tree order.
+   * It leaves disabled items as they are.
+   * While the tree is filtered, it adds the items the filter shows and keeps the rest of the
+   * selection.
    */
   onSelectedItemsChange?:
     | ((
@@ -607,19 +652,22 @@ export interface TreeStoreParameters<
       ) => void)
     | undefined;
   /**
-   * Event handler called when an item is highlighted (it receives focus, or one of its
-   * controls does) or unhighlighted.
-   * Receives the highlighted item's id, or `undefined` when no item is highlighted anymore,
-   * such as when focus leaves the tree.
+   * Event handler called when an item is highlighted or unhighlighted.
+   * An item is highlighted while it has focus, or one of its controls does.
+   * `itemId` is `undefined` when no item is highlighted anymore, such as when focus leaves the
+   * tree.
+   * The event `reason` is:
+   * - `'keyboard'` when a key press moved focus.
+   * - `'pointer'` when a press moved focus.
+   * - `'none'` otherwise, such as when tabbing into or out of the tree, calling
+   *   `actionsRef.focusItem()`, or when focus moves away from a removed item.
    *
-   * The event `reason` is `'keyboard'` when a key press moved focus, `'pointer'` when a press
-   * did, and `'none'` otherwise, such as when tabbing into or out of the tree, calling
-   * `actionsRef.focusItem()`, or when focus moves away from a removed item.
-   * `eventDetails.index` is the index of the item among the items in view, as
-   * `useVisibleItems()` returns them, or `-1` when no item is highlighted.
-   * In a virtualized tree, the item is reported again when a key, such as Space or Enter,
-   * acts on it after its row scrolled out of the rendered items, so the list scrolls it back
-   * into view.
+   * `eventDetails.index` is the index of the item among the items `Tree.useVisibleItems()`
+   * returns.
+   * It's `-1` when no item is highlighted.
+   * In a virtualized tree, a key such as Space or Enter that acts on an item that isn't rendered
+   * reports the item again.
+   * Scroll it into view in this handler: it takes focus once it renders.
    */
   onItemHighlighted?:
     | ((itemId: TreeItemId | undefined, eventDetails: TreeRootHighlightEventDetails) => void)
@@ -633,16 +681,17 @@ export interface TreeStoreParameters<
    */
   rootRef: React.RefObject<HTMLElement | null>;
   /**
-   * Event handler called when the items change.
-   * Fires when items are added, removed, moved, or updated, so controlled
-   * hierarchies can persist every edit.
-   * With items passed in groups to `createItems()`, it receives the top-level items of every
+   * Event handler called when `actionsRef.applyTransaction()` adds, removes, moves, or updates
+   * items.
+   * `eventDetails.changes` lists the changes in the order they applied.
+   * With items passed in groups to `Tree.createItems()`, it receives the top-level items of every
    * group in one array, without the groups.
    *
    * With a controlled `items`, pass the items back right away, not in a transition or after an
-   * async step. A change made before they render applies to the items rendered at that time, so
-   * the items it passes leave out the earlier change. Applying `eventDetails.changes` to your own
-   * items keeps both.
+   * async step.
+   * A change made before they render applies to the items rendered at that time.
+   * The items it then passes leave out the earlier change.
+   * To keep both, apply `eventDetails.changes` to your own items.
    */
   onItemsChange?:
     ((items: TItem[], eventDetails: TreeRootItemsChangeEventDetails<TItem>) => void) | undefined;
@@ -656,21 +705,21 @@ export interface TreeRootActions<TItem = TreeDefaultItem> {
    * Returns whether the item is disabled, including by an ancestor or the tree.
    */
   isItemDisabled: (itemId: TreeItemId) => boolean;
-  /** Whether an item exists in the tree. */
+  /** Returns whether the tree has an item with the given ID. */
   hasItem: (itemId: TreeItemId) => boolean;
   /** Returns a copy of the selected item IDs. */
   getSelectedItemIds: () => Set<TreeItemId>;
-  /** Returns the models for the supplied IDs, skipping unknown items. */
+  /** Returns the item models for the given IDs, skipping the IDs the tree doesn't have. */
   getItemModels: (itemIds: Iterable<TreeItemId>) => TItem[];
   // --- Queries ---
   /**
-   * Returns the zero-based index of an item among its siblings, or `-1` when the item
-   * isn't in the tree.
+   * Returns the zero-based index of an item among its siblings.
+   * Returns `-1` when the item isn't in the tree.
    */
   getItemIndex: (itemId: TreeItemId) => number;
   /**
-   * Returns the model (data) associated with the given item ID,
-   * or `undefined` if the item does not exist.
+   * Returns the item model with the given ID.
+   * Returns `undefined` when the tree doesn't have the item.
    */
   getItemModel: (itemId: TreeItemId) => TItem | undefined;
   /**
@@ -679,7 +728,8 @@ export interface TreeRootActions<TItem = TreeDefaultItem> {
    */
   getChildIds: (itemId: TreeItemId | null) => readonly TreeItemId[];
   /**
-   * Returns the parent ID of an item, or `null` when it is a root item or isn't in the tree.
+   * Returns the ID of an item's parent.
+   * Returns `null` for a root item, or an item that isn't in the tree.
    */
   getParentId: (itemId: TreeItemId) => TreeItemId | null;
   /**
@@ -688,38 +738,42 @@ export interface TreeRootActions<TItem = TreeDefaultItem> {
    */
   getAncestorIds: (itemId: TreeItemId) => TreeItemId[];
   /**
-   * Returns the DOM element rendered for an item, or `null` when it is not mounted.
+   * Returns the element rendered for an item.
+   * Returns `null` when the item isn't rendered.
    */
   getItemDOMElement: (itemId: TreeItemId) => HTMLElement | null;
   /**
-   * Returns the currently focused item ID, or `null` when none is focused.
+   * Returns the ID of the focused item.
+   * Returns `null` when no item has focus.
    */
   getFocusedItemId: () => TreeItemId | null;
   /**
-   * Whether an item is currently expanded.
+   * Returns whether an item is expanded.
    */
   isItemExpanded: (itemId: TreeItemId) => boolean;
   /**
-   * Whether an item can be expanded: it has children.
+   * Returns whether an item has children to expand.
    */
   isItemExpandable: (itemId: TreeItemId) => boolean;
   /**
-   * Whether an item is currently selected.
+   * Returns whether an item is selected.
    */
   isItemSelected: (itemId: TreeItemId) => boolean;
 
   // --- Mutations ---
   /**
-   * Applies item changes as a single change: one `onItemsChange` call, and one proposal while
-   * `items` is controlled.
+   * Applies item changes as a single change, which `onItemsChange` reports once.
    * The callback records `add`, `set`, `update`, `move`, and `remove` operations on the
-   * transaction, which are applied in the order they were called once it returns. Using the
-   * transaction after the callback returned throws.
+   * transaction.
+   * They apply in the order they're called, once the callback returns.
+   * Using the transaction after the callback returns throws an error.
    *
-   * The changes are applied, or proposed, before this returns, unless `transactionThrottle`
-   * holds them for the rest of its window.
-   * Resolves with whether any item changed, or was proposed through `onItemsChange` while
-   * `items` is controlled.
+   * The changes apply before this method returns, unless `transactionThrottle` holds them until
+   * its window ends.
+   * With a controlled `items`, they go to `onItemsChange` instead, and show once you pass the
+   * new items back.
+   * Resolves with whether any item changed, or, with a controlled `items`, whether
+   * `onItemsChange` received a change.
    * Rejects when the callback throws, which applies none of its operations, or when an
    * operation is invalid.
    */
@@ -756,12 +810,13 @@ export interface TreeRootActions<TItem = TreeDefaultItem> {
    */
   setItemSelection: (itemId: TreeItemId, selected: boolean) => void;
   /**
-   * Moves focus to an item. Does nothing while a collapsed ancestor or the filter hides it, or
-   * when it can't take focus.
+   * Moves focus to an item.
+   * Does nothing while a collapsed ancestor or the filter hides it, or when it can't take focus.
    * An item that hasn't rendered yet, such as one just added or whose parent was just expanded,
-   * takes focus once it renders. With a controlled `items` or `expandedItems`, an item that isn't
-   * shown yet takes focus once the parent passes back a value that shows it, unless a key or
-   * a press in the tree, or focus moving, comes first, or the next value the parent passes
+   * takes focus once it renders.
+   * With a controlled `items` or `expandedItems`, an item that isn't shown yet takes focus once
+   * the parent passes back a value that shows it.
+   * It doesn't when a key, a press, or a focus change comes first, or when the next value
    * doesn't show it.
    */
   focusItem: (itemId: TreeItemId) => void;

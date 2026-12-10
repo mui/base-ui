@@ -59,7 +59,7 @@
     }
   }
 
-  &:has([aria-current='page']) {
+  &:has([data-active]) {
     background: oklch(92.2% 0 0deg);
     font-weight: 500;
 
@@ -71,7 +71,7 @@
   @media (forced-colors: active) {
     border-inline-start: 2px solid Canvas;
 
-    &:has([aria-current='page']) {
+    &:has([data-active]) {
       border-inline-start-color: Highlight;
     }
   }

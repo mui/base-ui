@@ -9,6 +9,7 @@ import { expansionMapping } from '../utils/stateAttributesMapping';
 
 /**
  * A visual indicator for expandable tree items.
+ * It's hidden from assistive technology.
  * Renders a `<span>` element when the item can be expanded.
  *
  * Documentation: [Base UI Tree](https://base-ui.com/react/components/tree)

@@ -210,7 +210,7 @@ export function useTreeItem(parameters: UseTreeItemParameters): UseTreeItemRetur
  */
 export interface TreeItemBaseState {
   /**
-   * The id of the item.
+   * The ID of the item.
    */
   itemId: TreeItemId;
   /**
@@ -234,11 +234,11 @@ export interface TreeItemBaseState {
    */
   disabled: boolean;
   /**
-   * The level of the item in the tree hierarchy (1-based, matches aria-level).
+   * The level of the item in the tree, from `1` for the root items.
    */
   level: number;
   /**
-   * Whether the item is an exact match for the active filter.
+   * Whether the item matches the filter, rather than being shown with a match.
    */
   filterMatch: boolean;
 }

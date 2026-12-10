@@ -12,8 +12,10 @@ const selectItemModelLookup = (state: TreeState) => state.itemModelLookup;
 
 /**
  * Returns the items in view: the items whose ancestors are expanded and that the filter shows,
- * in order. An item's index matches `eventDetails.index` in `onItemHighlighted`.
- * Use it to render only some of the items, such as in a virtualized list.
+ * in order.
+ * An item's index matches `eventDetails.index` in `onItemHighlighted`.
+ * Call it in a component inside `<Tree.Root>` to render only some of the items, such as in a
+ * virtualized list.
  * Treat the result as read-only.
  */
 export function useTreeVisibleItems<TItem = any>(): TItem[] {

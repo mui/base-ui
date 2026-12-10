@@ -12,9 +12,13 @@ import { TreeActionContext } from './TreeActionContext';
 
 /**
  * A cell that holds one control of its item, such as a button, an input, or a switch.
- * Arrow keys move focus to the control, which keeps the keys it uses.
- * Requires the root to be wrapped in `ActionProvider`.
- * Renders a `<div>` element with `role="gridcell"`.
+ * The arrow keys move focus to the control, which keeps the keys it uses.
+ * When the control can't take focus, such as a disabled button, the cell takes focus instead,
+ * and screen readers announce it as disabled.
+ * Render the same controls in the same order in each item, with an empty `<Tree.Action>` where
+ * an item lacks one.
+ * Requires `<Tree.ActionProvider>` around `<Tree.Root>`.
+ * Renders a `<div>` element.
  *
  * Documentation: [Base UI Tree](https://base-ui.com/react/components/tree)
  */
@@ -74,7 +78,7 @@ export const TreeAction = fastComponentRef(function TreeAction(
 export interface TreeActionState {
   /**
    * Whether the control's item or the tree is disabled.
-   * The control inside doesn't receive it, so disable it from the state if needed.
+   * The control doesn't receive it: disable the control from the state when it shouldn't be used.
    */
   disabled: boolean;
 }

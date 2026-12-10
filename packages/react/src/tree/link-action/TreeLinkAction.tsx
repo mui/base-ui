@@ -11,9 +11,10 @@ import { useActiveLink } from '../utils/useActiveLink';
 import { TreeSummaryContext } from '../summary/TreeSummaryContext';
 
 /**
- * A link to the page of an item. Clicks, Enter, and Space follow it, and Enter on its
- * item does too when the item can't expand or be selected.
- * Requires the root to be wrapped in `ActionProvider`, and must be placed in `Summary`.
+ * A link to the page of an item.
+ * A click, Enter, and Space follow it.
+ * Enter on its item follows it too when the item can't expand or be selected.
+ * Place it in the item's `<Tree.Summary>`, with `<Tree.ActionProvider>` around `<Tree.Root>`.
  * Renders an `<a>` element.
  *
  * Documentation: [Base UI Tree](https://base-ui.com/react/components/tree)
@@ -80,7 +81,7 @@ function preventDefault(event: React.MouseEvent) {
 
 export interface TreeLinkActionState {
   /**
-   * Whether the link is the currently active page.
+   * Whether the link points to the current page.
    */
   active: boolean;
   /**
@@ -95,9 +96,9 @@ export interface TreeLinkActionProps extends BaseUIComponentProps<
   React.ComponentPropsWithRef<'a'>
 > {
   /**
-   * Whether the link is the currently active page.
-   * Marks the link with `aria-current="page"`, and gives its item the tree's tab stop
-   * when no item is selected.
+   * Whether the link points to the current page.
+   * Screen readers announce it as the current page.
+   * When no item is selected, Tab moves focus into the tree on its item.
    * @default false
    */
   active?: boolean | undefined;

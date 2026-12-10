@@ -12,10 +12,13 @@ import { TreeSummaryContext } from '../summary/TreeSummaryContext';
 import { expansionMapping } from '../utils/stateAttributesMapping';
 
 /**
- * A button that toggles the expansion state of an item.
- * Alt-click (Option-click on macOS) toggles its descendants too.
- * Its English name says "Expand" or "Collapse", unless its children are text.
- * With `ActionProvider`, place it in the item's `Summary`.
+ * A button that expands or collapses its item.
+ * Alt+click (Option+click on macOS) also expands or collapses the item's descendants.
+ * Its accessible name says "Expand" or "Collapse" in English, unless its children are text.
+ * To translate it, pass `aria-label` from a render function that reads `state.expanded`.
+ * It stays out of the tab order, since keyboard users expand items with the arrow keys.
+ * Touch screen readers can still tap it.
+ * With `<Tree.ActionProvider>`, place it in the item's `<Tree.Summary>`.
  * Renders a `<button>` element when the item can be expanded.
  *
  * Documentation: [Base UI Tree](https://base-ui.com/react/components/tree)

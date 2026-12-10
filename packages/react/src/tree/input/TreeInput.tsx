@@ -13,7 +13,7 @@ import { useTreeFilterPart } from '../filter-provider/TreeFilterContext';
 
 /**
  * A search field that filters the tree.
- * Requires the root to be wrapped in `FilterProvider`.
+ * Requires `<Tree.FilterProvider>` around `<Tree.Root>`.
  * Renders an `<input>` element.
  *
  * Documentation: [Base UI Tree](https://base-ui.com/react/components/tree)

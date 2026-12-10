@@ -44,12 +44,12 @@ const ROW_CLASS =
   'not-data-expandable:ps-[calc(0.25rem+1rem*(var(--tree-item-level)-1)+1.5rem)] ' +
   'select-none text-sm/[1.5] text-neutral-950 outline-none dark:text-white ' +
   'hover:bg-neutral-100 dark:hover:bg-neutral-800 ' +
-  'has-[[aria-current=page]]:bg-neutral-200 has-[[aria-current=page]]:font-medium ' +
-  'dark:has-[[aria-current=page]]:bg-neutral-700 ' +
+  'has-data-active:bg-neutral-200 has-data-active:font-medium ' +
+  'dark:has-data-active:bg-neutral-700 ' +
   'focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-neutral-950 ' +
   'dark:focus-visible:outline-white ' +
   'forced-colors:border-s-2 forced-colors:border-[color:Canvas] ' +
-  'forced-colors:has-[[aria-current=page]]:border-[color:Highlight] group/row';
+  'forced-colors:has-data-active:border-[color:Highlight] group/row';
 
 const SUMMARY_CLASS = 'flex min-w-0 flex-1 items-center gap-1 py-0.5';
 

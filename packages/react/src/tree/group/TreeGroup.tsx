@@ -74,8 +74,8 @@ export interface TreeGroupState {}
 
 export interface TreeGroupProps extends BaseUIComponentProps<'div', TreeGroupState> {
   /**
-   * The items of this group: `group.items` from the groups passed to `createItems()`.
-   * The group hides while the filter hides all of them.
+   * The items of the group, as `group.items` from the groups passed to `Tree.createItems()`.
+   * Lets the group hide while the filter hides all of them.
    */
   items?: readonly any[] | undefined;
 }

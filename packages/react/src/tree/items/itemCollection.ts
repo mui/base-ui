@@ -1,20 +1,22 @@
 import type { TreeItemId } from '../store/types';
 
 /**
- * A group of items in the data passed to `createItems()`.
+ * A group of items in the data passed to `Tree.createItems()`.
  * It can carry any other fields, such as a label to render.
  */
 export interface TreeItemGroup<TItem> {
+  /**
+   * The top-level items of the group.
+   */
   items: readonly TItem[];
 }
 
 const TREE_ITEM_COLLECTION = Symbol('TreeItemCollection');
 
 /**
- * An opaque collection created by `createItems()`.
- *
- * It carries the source item type so the root can infer it for its props, callbacks, and actions.
- * Pass it directly to the root component; it has no public members.
+ * A collection created by `Tree.createItems()`, for the `items` prop of `<Tree.Root>`.
+ * `<Tree.Root>` infers the item type of its props, event handlers, and actions from it.
+ * It has no public members.
  */
 export declare class TreeItemCollection<in out TItem> {
   private constructor();

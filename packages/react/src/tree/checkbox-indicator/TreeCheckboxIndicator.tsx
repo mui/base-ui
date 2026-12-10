@@ -22,7 +22,7 @@ const mixedStateAttributesMapping: StateAttributesMapping<TreeCheckboxIndicatorS
 };
 
 /**
- * Shows inside `Tree.Checkbox` while its item is checked or indeterminate.
+ * Shows inside `<Tree.Checkbox>` while its item is checked or indeterminate.
  * Renders a `<span>` element.
  *
  * Documentation: [Base UI Tree](https://base-ui.com/react/components/tree)

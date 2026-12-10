@@ -1,5 +1,5 @@
 /**
- * Present when the link is the currently active page.
+ * Present when the link points to the current page.
  */
 export const active = 'data-active';
 /**

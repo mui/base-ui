@@ -12,9 +12,10 @@ const CONTROL_FEATURE: TreeRootFeature = {
 };
 
 /**
- * Lets the items of the tree it wraps hold controls that the keyboard reaches,
- * such as buttons, inputs, and links.
- * The tree then follows the tree grid pattern for its whole lifetime.
+ * Lets the items of the tree it wraps hold links and controls that the keyboard reaches, such
+ * as buttons and inputs.
+ * Keep it rendered for the tree's whole lifetime: adding or removing it remounts the tree.
+ * It combines with `<Tree.FilterProvider>` in either order.
  * Doesn't render its own HTML element.
  *
  * Documentation: [Base UI Tree](https://base-ui.com/react/components/tree)
@@ -27,7 +28,7 @@ export function TreeActionProvider(props: TreeActionProvider.Props): React.JSX.E
 
 export interface TreeActionProviderProps {
   /**
-   * The `Root` whose items hold controls.
+   * The `<Tree.Root>` whose items hold controls.
    */
   children?: React.ReactNode;
 }

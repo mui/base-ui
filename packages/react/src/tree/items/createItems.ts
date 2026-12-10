@@ -21,40 +21,46 @@ export interface CreateTreeItemsOptions<TItem> {
   getId: (item: TItem) => TreeItemId;
   /**
    * Returns the item's text label, used as its accessible name and for typeahead and filtering.
-   * The row displays its children, not this label.
+   * `<Tree.Item>` shows its children, not this label.
    */
   getLabel: (item: TItem) => string;
-  /** Returns an item's children. Items are treated as leaves when omitted. */
+  /** Returns an item's children. Without it, items have no children. */
   getChildren?: ((item: TItem) => readonly TItem[] | undefined) | undefined;
-  /** Returns whether an item is disabled. Items are enabled when omitted. */
+  /** Returns whether an item is disabled. Without it, every item is enabled. */
   isDisabled?: ((item: TItem) => boolean) | undefined;
   /**
-   * Returns whether an item does not support selection at all.
-   * Items support selection when omitted. Disabled items still cannot be selected by the user,
-   * but keep reporting their selected state.
+   * Returns whether an item can't be selected at all.
+   * Without it, every item can be selected.
+   * Users can't select disabled items either, but those keep their selected state.
    */
   isSelectionDisabled?: ((item: TItem) => boolean) | undefined;
-  /** Returns a copy of an item with replacement children. */
+  /**
+   * Returns a copy of an item with new children.
+   * `actionsRef.applyTransaction()` needs it to add, move, or remove nested items.
+   */
   setChildren?: ((item: TItem, children: readonly TItem[]) => TItem) | undefined;
 }
 
 /**
- * Creates an opaque item collection for the root component.
+ * Creates a collection for the `items` prop of `<Tree.Root>` from items of any shape.
  *
- * Accepts either an array of items or an array of groups, each with an `items` array of
- * top-level items. The accessors receive items, except for one `getChildren` call with the first
- * entry that tells groups from items, where an error is ignored. A top-level item can't have an
- * `items` array property, because it would be read as a group, unless `getChildren` returns it.
+ * Pass an array of items, or an array of groups, each with an `items` array of top-level items,
+ * to group the items.
+ * A top-level item with an `items` array reads as a group, unless `getChildren` returns that
+ * array.
+ * The accessors receive items, except for one `getChildren` call with the first entry, which
+ * tells groups from items.
+ * An error from that call is ignored.
  *
- * Create static collections at module scope. Memoize dynamic collections by their data and every
- * reactive value used by their accessors.
- * To change the groups, pass a new array of groups: a collection of the same groups array uses the
- * items it read from them the first time, even after they were mutated.
- * Accessors are not called until the collection is consumed by a root component.
+ * Create static collections at module scope.
+ * Memoize dynamic collections by their data and every reactive value that their accessors read.
+ * To change the groups, pass a new array of groups: a collection of the same groups array uses
+ * the items it read from them the first time, even after they were mutated.
+ * The accessors run once `<Tree.Root>` reads the collection.
  *
  * Documentation: [Base UI Tree](https://base-ui.com/react/components/tree#createitems)
  *
- * @param data The items or groups of items to render, or `undefined` when there are none yet.
+ * @param data The items, or groups of items, to render. Pass `undefined` while there are none yet.
  * @param options Accessors that read and update the item model.
  */
 export function createTreeItems<TItem>(

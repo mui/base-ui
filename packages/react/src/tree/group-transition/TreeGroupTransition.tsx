@@ -37,10 +37,10 @@ const groupTransitionStateAttributesMapping: StateAttributesMapping<TreeGroupTra
   };
 
 /**
- * A wrapper that animates a group of tree items while it expands or collapses.
- * Rendering this part next to an item enables transitions for that item's
- * children, which render inside it. Renders `null` while the group is not animating.
- * Renders a `<div>` element.
+ * A wrapper that animates the children of an item while the item expands or collapses.
+ * Render it after each item, in a function passed as the children of `<Tree.List>`.
+ * The item's children render inside it while they animate.
+ * Renders a `<div>` element while the children animate, and nothing otherwise.
  *
  * Documentation: [Base UI Tree](https://base-ui.com/react/components/tree)
  */
@@ -264,7 +264,7 @@ function followChildPath(root: Element | null, path: ChildPathStep[] | null): El
 
 export interface TreeGroupTransitionState {
   /**
-   * Whether the group is expanding or collapsing.
+   * The animation the group runs, as its parent expands or collapses.
    */
   animation: 'expanding' | 'collapsing';
   /**

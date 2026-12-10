@@ -1,5 +1,5 @@
 /**
- * The id of the item whose children the group contains.
+ * Indicates the ID of the item whose children the group holds.
  * @type {string}
  */
 export const parentId = 'data-parent-id';

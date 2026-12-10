@@ -40,7 +40,7 @@ export default function ExampleTreeAnimated() {
 
 function ChevronIcon(props: React.ComponentProps<'svg'>) {
   return (
-    <svg viewBox="0 0 12 12" fill="currentColor" {...props}>
+    <svg viewBox="0 0 12 12" aria-hidden="true" fill="currentColor" {...props}>
       <path
         d="M4.5 2L8.5 6L4.5 10"
         stroke="currentColor"

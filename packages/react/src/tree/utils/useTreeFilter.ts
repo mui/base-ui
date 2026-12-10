@@ -1,7 +1,7 @@
 import { getFilter } from '../../internals/filter';
 import type { GetFilterParameters, Filter } from '../../internals/filter';
 
-/** Locale-aware text matchers that can be passed straight to `filter`. */
+/** Locale-aware text matchers that can be passed straight to the `filter` prop of `<Tree.FilterProvider>`. */
 export interface TreeFilter {
   /** Returns whether the text contains the query. */
   contains: (text: string, query: string) => boolean;
@@ -31,9 +31,12 @@ export function getTreeFilter(options?: TreeFilterOptions): TreeFilter {
 }
 
 /**
- * Matches text against a query according to the user's locale, ignoring case, accents, and
- * punctuation by default. Its matchers can be passed straight to `filter`, and keep their
- * identity across renders.
+ * Matches text against a query according to the user's locale.
+ * By default, it ignores case, accents, and punctuation.
+ * Its matchers can be passed straight to the `filter` prop of `<Tree.FilterProvider>`, and keep
+ * their identity across renders.
+ *
+ * @param options The locale and the `Intl.Collator` options to compare with.
  */
 export function useTreeFilter(options?: TreeFilterOptions): TreeFilter {
   return getTreeFilter(options);

@@ -15,9 +15,9 @@ import * as TreeItemIndentGuideDataAttributes from './TreeItemIndentGuideDataAtt
 const stateAttributesMapping = { level: () => null };
 
 /**
- * Renders vertical indent guide lines for a tree item, one per ancestor level.
- * Each line carries `data-level` and, when its ancestor is a last child, `data-last`.
- * Renders a `<span>` element containing inner `<span>` elements.
+ * Renders a guide line for each ancestor of its item, to show the item's indentation.
+ * The lines are hidden from assistive technology.
+ * Renders a `<span>` element that holds a `<span>` for each line, and nothing for a root item.
  *
  * Documentation: [Base UI Tree](https://base-ui.com/react/components/tree)
  */
@@ -84,7 +84,7 @@ export const TreeItemIndentGuide = fastComponentRef(function TreeItemIndentGuide
 
 export interface TreeItemIndentGuideState {
   /**
-   * The level of the item in the tree hierarchy (1-based).
+   * The level of the item in the tree, from `1` for the root items.
    */
   level: number;
 }

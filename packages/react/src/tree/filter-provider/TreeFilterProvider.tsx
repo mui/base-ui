@@ -13,7 +13,9 @@ import { TreeFilterContext } from './TreeFilterContext';
 
 /**
  * Enables filtering for the tree it wraps.
- * Add an `Input` inside the root to edit the query.
+ * Add a `<Tree.Input>` inside `<Tree.Root>` to edit the query.
+ * Keep it rendered, and pass an empty `value` to turn filtering off: adding or removing it
+ * remounts the tree.
  * Doesn't render its own HTML element.
  *
  * Documentation: [Base UI Tree](https://base-ui.com/react/components/tree)
@@ -75,16 +77,16 @@ export function TreeFilterProvider(props: TreeFilterProvider.Props): React.JSX.E
 
 export interface TreeFilterProviderProps {
   /**
-   * The `Root` to make filterable.
+   * The `<Tree.Root>` to filter.
    */
   children?: React.ReactNode;
   /**
-   * The filter query.
+   * The controlled filter query.
    * To render an uncontrolled query, use the `defaultValue` prop instead.
    */
   value?: string | undefined;
   /**
-   * The filter query when the tree is initially rendered.
+   * The uncontrolled filter query when the tree is initially rendered.
    * To render a controlled query, use the `value` prop instead.
    * @default ''
    */
@@ -95,22 +97,25 @@ export interface TreeFilterProviderProps {
   onValueChange?:
     ((value: string, eventDetails: TreeFilterProvider.ChangeEventDetails) => void) | undefined;
   /**
-   * Filter function used to match items against the query. Receives each item's label, the
-   * trimmed query, and the item, and keeps the item when it returns `true`.
-   * By default, items match when their label contains the query, ignoring case, accents, and
-   * punctuation. A new function matches every item again, so keep it stable across renders.
-   * Pass `null` when rendering filtered items yourself.
+   * Returns whether an item matches the query, from the item's label, the trimmed query, and
+   * the item.
+   * The tree keeps the items it returns `true` for.
+   * By default, an item matches when its label contains the query, ignoring case, accents, and
+   * punctuation.
+   * Keep the function stable across renders: a new function matches every item again.
+   * Pass `null` to render the filtered items yourself.
    */
   filter?: TreeFilterFunction<any> | null | undefined;
   /**
-   * Locale used when comparing an item against the query.
-   * Defaults to the runtime's default locale.
+   * The locale used to compare an item's label with the query.
+   * Defaults to the user's runtime locale.
    */
   locale?: Intl.LocalesArgument | undefined;
   /**
-   * The items matching the query, for filtering done outside the tree, such as
-   * on a server. Replaces `filter` when set, and an empty array matches nothing.
+   * The items that match the query, when you match them outside the tree, such as on a server.
+   * Replaces `filter` when set.
    * Each item must also be in the tree's items.
+   * An empty array matches nothing: pass `undefined` while there's no query.
    */
   filteredItems?: readonly any[] | undefined;
   /**

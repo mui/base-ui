@@ -1,4 +1,4 @@
 /**
- * Present when the button is disabled.
+ * Present when the button or the tree is disabled.
  */
 export const disabled = 'data-disabled';

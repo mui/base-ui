@@ -1,4 +1,5 @@
 /**
- * Present when the summary spans every column, as the only cell of its row among rows with controls.
+ * Present when the summary spans the columns of the other items' controls, in an item without
+ * controls.
  */
 export const spanning = 'data-spanning';

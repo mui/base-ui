@@ -12,7 +12,8 @@ import type { TreeItemBaseState } from '../utils/useTreeItem';
 import { itemMapping } from '../utils/stateAttributesMapping';
 
 /**
- * The row of an item.
+ * An individual item in the tree.
+ * Its child items render after it, not inside it.
  * Renders a `<div>` element.
  *
  * Documentation: [Base UI Tree](https://base-ui.com/react/components/tree)
@@ -62,7 +63,8 @@ export interface TreeItemState extends TreeItemBaseState {
 
 export interface TreeItemProps extends BaseUIComponentProps<'div', TreeItemState> {
   /**
-   * The id of the item.
+   * The ID of the item, as its `id` field or the `getId` option of `Tree.createItems()` returns
+   * it.
    */
   itemId: TreeItemId;
 }

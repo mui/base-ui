@@ -9,10 +9,12 @@ import { REASONS } from '../../internals/reasons';
 import { useTreeFilterPart } from '../filter-provider/TreeFilterContext';
 
 /**
- * A button that clears the input text.
- * Requires the root to be wrapped in `FilterProvider`.
- * Its English name is "Clear filter", unless its children are text.
- * Renders a `<button>` element when the input has text.
+ * A button that clears the filter query.
+ * Its accessible name is "Clear filter" in English, unless its children are text.
+ * Pass `aria-label` to translate it.
+ * It stays out of the tab order: keyboard users clear the query with Esc.
+ * Requires `<Tree.FilterProvider>` around `<Tree.Root>`.
+ * Renders a `<button>` element while the query isn't empty.
  *
  * Documentation: [Base UI Tree](https://base-ui.com/react/components/tree)
  */

@@ -1,5 +1,5 @@
 /**
- * The id of the item.
+ * Indicates the ID of the item.
  * @type {string}
  */
 export const itemId = 'data-item-id';
@@ -28,6 +28,7 @@ export const disabled = 'data-disabled';
  */
 export const expandable = 'data-expandable';
 /**
- * Present when the item is an exact filter match.
+ * Present when the item matches the filter.
+ * The ancestors and descendants that the filter shows with it don't get it.
  */
 export const filterMatch = 'data-filter-match';
