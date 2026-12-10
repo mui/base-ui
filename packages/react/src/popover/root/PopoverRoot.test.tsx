@@ -3164,6 +3164,47 @@ describe('<Popover.Root />', () => {
   });
 
   describe('preventUnmountOnClose()', () => {
+    it('does not close again on focus out after the popup closed', async () => {
+      const onOpenChange = vi.fn();
+
+      const { user } = await render(
+        <React.Fragment>
+          <Popover.Root
+            onOpenChange={(open, details) => {
+              onOpenChange(open, details.reason);
+              details.preventUnmountOnClose();
+            }}
+          >
+            <Popover.Trigger>Toggle</Popover.Trigger>
+            <Popover.Portal>
+              <Popover.Positioner>
+                <Popover.Popup data-testid="popup" initialFocus={false}>
+                  Content
+                </Popover.Popup>
+              </Popover.Positioner>
+            </Popover.Portal>
+          </Popover.Root>
+          <button type="button">After</button>
+        </React.Fragment>,
+      );
+      const trigger = screen.getByRole('button', { name: 'Toggle' });
+
+      await user.click(trigger);
+      expect(trigger).toHaveFocus();
+      await user.keyboard('[Escape]');
+      expect(trigger).not.toHaveAttribute('data-popup-open');
+      expect(screen.getByTestId('popup')).toBeInTheDocument();
+
+      await user.tab();
+      await flushMicrotasks();
+
+      expect(screen.getByRole('button', { name: 'After' })).toHaveFocus();
+      expect(onOpenChange.mock.calls).toEqual([
+        [true, REASONS.triggerPress],
+        [false, REASONS.escapeKey],
+      ]);
+    });
+
     it('does not leak from a canceled close into a synchronous second close', async () => {
       const popover = Popover.createHandle();
 

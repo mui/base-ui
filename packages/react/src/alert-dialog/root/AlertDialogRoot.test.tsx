@@ -40,6 +40,8 @@ describe('<AlertDialog.Root />', () => {
   popupDismissConformanceTests({
     ...popupConfig,
     outsidePressEvent: false,
+    // A modal dialog ignores presses outside its backdrop anyway.
+    getOutsideTarget: () => document.querySelector('[role="presentation"]')!,
   });
 
   dialogRootSharedTests({ parts: AlertDialog, popupRole: 'alertdialog', render });

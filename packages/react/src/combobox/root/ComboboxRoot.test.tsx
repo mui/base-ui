@@ -1320,6 +1320,45 @@ describe('<Combobox.Root />', () => {
     await waitFor(() => expect(input).toHaveFocus());
   });
 
+  it('closes a modal popup when Tab moves focus on from the input outside it', async () => {
+    function App() {
+      const container = React.useRef<HTMLDivElement>(null);
+      return (
+        <React.Fragment>
+          <Combobox.Root modal items={['Apple']}>
+            <Combobox.Input />
+            {/* Places the popup next in the Tab order, right after the input. */}
+            <div ref={container} />
+            <Combobox.Portal container={container}>
+              <Combobox.Positioner>
+                <Combobox.Popup>
+                  <Combobox.List>
+                    <Combobox.Item value="Apple">Apple</Combobox.Item>
+                  </Combobox.List>
+                </Combobox.Popup>
+              </Combobox.Positioner>
+            </Combobox.Portal>
+          </Combobox.Root>
+          <button type="button">After</button>
+        </React.Fragment>
+      );
+    }
+    const { user } = await render(<App />);
+    const input = screen.getByRole('combobox');
+
+    await user.click(input);
+    await user.keyboard('[ArrowDown]');
+    expect(await screen.findByRole('listbox')).toBeVisible();
+    expect(input).toHaveFocus();
+
+    await user.tab();
+
+    expect(screen.getByRole('button', { name: 'After' })).toHaveFocus();
+    await waitFor(() => {
+      expect(screen.queryByRole('listbox')).toBe(null);
+    });
+  });
+
   it('does not cause infinite re-renders when items becomes undefined', async () => {
     const { rerender } = await render(
       <Combobox.Root items={[]} defaultOpen>

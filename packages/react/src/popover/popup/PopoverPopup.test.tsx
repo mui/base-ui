@@ -123,7 +123,7 @@ describe('<Popover.Popup />', () => {
     });
   });
 
-  describe('prop: finalFocus', () => {
+  describe('focus return', () => {
     it('shows the focus ring of the trigger after a keyboard close when a keepMounted popup reopens before focus returns', async () => {
       function App() {
         const [open, setOpen] = React.useState(false);

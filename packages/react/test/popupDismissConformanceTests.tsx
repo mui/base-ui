@@ -3,8 +3,9 @@ import { ownerDocument } from '@base-ui/utils/owner';
 import { activeElement } from '@base-ui/utils/shadowDom';
 import { expect, vi, describe, it } from 'vitest';
 import { act, fireEvent, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
-import { waitSingleFrame } from '#test-utils';
-import type { PopupTestConfig } from './popupConformanceTests';
+import { wait, waitSingleFrame } from '#test-utils';
+import { createExpectPopupClosed, getPopup } from './popupConformanceTests';
+import type { PopupTestConfig, RootProps } from './popupConformanceTests';
 import { REASONS } from '../src/internals/reasons';
 
 type PressType = 'intentional' | 'sloppy';
@@ -107,14 +108,7 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
     expect(onOpenChange).toHaveBeenCalledWith(false, expect.objectContaining({ reason }));
   };
 
-  // Popups that stay mounted after opening are hidden instead of removed when they close.
-  const expectPopupClosed = () => {
-    if (alwaysMounted) {
-      expect(getPopup()).toBeInaccessible();
-    } else {
-      expect(getPopup()).toBe(null);
-    }
-  };
+  const expectPopupClosed = createExpectPopupClosed(alwaysMounted);
 
   const pressEscape = () =>
     fireEvent.keyDown(activeElement(ownerDocument(getPopup())) ?? document.body, {
@@ -171,6 +165,22 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
 
         expectClosedWith(onOpenChange, REASONS.escapeKey);
         await waitFor(expectPopupClosed);
+      });
+
+      it('dismisses on an Escape after the composition ends', async () => {
+        const { onOpenChange } = await renderOpen();
+        const target = activeElement(ownerDocument(getPopup()))!;
+
+        fireEvent.compositionStart(target);
+        fireEvent.keyDown(target, { key: 'Escape', isComposing: true });
+        fireEvent.compositionEnd(target);
+        // The composition stays pending for up to 5ms after it ends.
+        await act(() => wait(10));
+        expect(onOpenChange).not.toHaveBeenCalled();
+
+        pressEscape();
+
+        expectClosedWith(onOpenChange, REASONS.escapeKey);
       });
 
       it.each([
@@ -461,42 +471,33 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
         !opensAlongsideOtherInstances || !stacksWithOtherInstances || touch !== 'sloppy',
       )('touch ownership in a shared portal container', () => {
         it.each(
-          OPENING_ORDERS.flatMap(({ order, reversed }) => [
-            {
-              pressed: 'later' as const,
-              phase: 'touchmove',
-              distance: 12,
-              closes: false,
-              order,
-              reversed,
-            },
-            {
-              pressed: 'earlier' as const,
-              phase: 'touchmove',
-              distance: 12,
-              closes: true,
-              order,
-              reversed,
-            },
-            {
-              pressed: 'later' as const,
-              phase: 'touchend',
-              distance: 6,
-              closes: false,
-              order,
-              reversed,
-            },
-            {
-              pressed: 'earlier' as const,
-              phase: 'touchend',
-              distance: 6,
-              closes: true,
-              order,
-              reversed,
-            },
-          ]),
+          OPENING_ORDERS.flatMap(({ order, reversed }) =>
+            [
+              { phase: 'touchmove', distance: 12 },
+              { phase: 'touchend', distance: 6 },
+            ].flatMap(({ phase, distance }) => [
+              {
+                name: 'keeps both open',
+                pressed: 'later' as const,
+                phase,
+                distance,
+                closes: false,
+                order,
+                reversed,
+              },
+              {
+                name: 'closes the later',
+                pressed: 'earlier' as const,
+                phase,
+                distance,
+                closes: true,
+                order,
+                reversed,
+              },
+            ]),
+          ),
         )(
-          'closes only the later on $phase inside the $pressed of two instances opened in $order',
+          '$name on a $phase inside the $pressed of two instances opened in $order',
           async ({ pressed, phase, distance, closes, reversed }) => {
             const view = await renderTwoOpen({ sharedContainer: true, reversed });
             const { onEarlierOpenChange, onLaterOpenChange } = view;
@@ -657,13 +658,6 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
             return view;
           }
 
-          const waitTick = () =>
-            act(async () => {
-              await new Promise((resolve) => {
-                setTimeout(resolve, 0);
-              });
-            });
-
           it.each([
             {
               name: 'released',
@@ -686,7 +680,7 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
               fireEvent.click(outside);
               expect(onOpenChange).not.toHaveBeenCalled();
 
-              await waitTick();
+              await act(() => wait(0));
               fireEvent.click(outside);
               expectClosedWith(onOpenChange, REASONS.outsidePress);
             },
@@ -697,7 +691,7 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
             const outside = getOutsideTarget();
             fireEvent.pointerUp(outside, { pointerType: 'mouse' });
             fireEvent.mouseUp(outside);
-            await waitTick();
+            await act(() => wait(0));
 
             // A click without a press of its own, which a new press would not explain away.
             fireEvent.click(outside);
@@ -923,20 +917,7 @@ function moveTouch(target: Element, distance: number) {
   return moved;
 }
 
-function getPopup() {
-  return screen.queryByTestId('popup');
-}
-
 type OpenChangeSpy = ReturnType<typeof vi.fn>;
-
-interface RootProps {
-  open?: boolean;
-  defaultOpen?: boolean;
-  onOpenChange?: (
-    open: boolean,
-    eventDetails: { reason: string; cancel: () => void; preventUnmountOnClose: () => void },
-  ) => void;
-}
 
 export interface PopupDismissTestConfig extends Pick<
   PopupTestConfig,
@@ -964,8 +945,8 @@ export interface PopupDismissTestConfig extends Pick<
    */
   opensAlongsideOtherInstances?: boolean;
   /**
-   * Whether two instances can be open at once without a modal layer, so a press inside the later
-   * one keeps the earlier one open.
+   * Whether a press can reach the earlier of two open instances, closing only the later one.
+   * A backdrop of the later instance that covers the earlier one prevents this.
    * @default true
    */
   stacksWithOtherInstances?: boolean;

@@ -2566,6 +2566,24 @@ describe('<Menu.Root />', () => {
         });
       });
 
+      it('does not focus the trigger when it closes because the pointer left', async () => {
+        await render(<TestMenu triggerProps={{ openOnHover: true, delay: 0 }} />);
+        const trigger = screen.getByRole('button', { name: 'Toggle' });
+
+        enterWithMouse(trigger);
+        await waitFor(() => {
+          expect(screen.queryByRole('menu')).not.toBe(null);
+        });
+        expect(trigger).not.toHaveFocus();
+
+        moveMouse(trigger, document.body);
+        await waitFor(() => {
+          expect(screen.queryByRole('menu')).toBe(null);
+        });
+
+        expect(trigger).not.toHaveFocus();
+      });
+
       it('cancels a pending hover open when the `close` action is called', async () => {
         const handleOpenChange = vi.fn();
         const actionsRef = React.createRef<Menu.Root.Actions>();

@@ -1040,28 +1040,6 @@ describe('<Tooltip.Root />', () => {
     describe('dismissal', () => {
       clock.withFakeTimers();
 
-      it('should close when Escape is pressed', async () => {
-        const onOpenChange = vi.fn();
-        await render(
-          <TestTooltip
-            rootProps={{ defaultOpen: true, onOpenChange }}
-            triggerProps={{ delay: 0 }}
-          />,
-        );
-
-        expect(screen.getByText('Content')).not.toBe(null);
-
-        fireEvent.keyDown(document.body, { key: 'Escape' });
-
-        await flushMicrotasks();
-
-        expect(screen.queryByText('Content')).toBe(null);
-        expect(onOpenChange).toHaveBeenCalledWith(
-          false,
-          expect.objectContaining({ reason: REASONS.escapeKey }),
-        );
-      });
-
       it('should not open when the trigger was clicked before delay duration', async () => {
         await render(<TestTooltip />);
 

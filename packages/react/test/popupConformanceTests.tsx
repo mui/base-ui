@@ -56,14 +56,7 @@ export function popupConformanceTests(config: PopupTestConfig) {
     }
   };
 
-  // Popups that stay mounted after opening are hidden instead of removed when they close.
-  const expectPopupClosed = () => {
-    if (alwaysMounted) {
-      expect(getPopup()).toBeInaccessible();
-    } else {
-      expect(getPopup()).toBe(null);
-    }
-  };
+  const expectPopupClosed = createExpectPopupClosed(alwaysMounted);
 
   describe('Popup conformance', () => {
     describe('controlled mode', () => {
@@ -856,8 +849,19 @@ function getTrigger() {
   return screen.getByTestId('trigger');
 }
 
-function getPopup() {
+export function getPopup() {
   return screen.queryByTestId('popup');
+}
+
+// Popups that stay mounted after opening are hidden instead of removed when they close.
+export function createExpectPopupClosed(alwaysMounted: PopupTestConfig['alwaysMounted']) {
+  return () => {
+    if (alwaysMounted) {
+      expect(getPopup()).toBeInaccessible();
+    } else {
+      expect(getPopup()).toBe(null);
+    }
+  };
 }
 
 export interface PopupTestConfig {
@@ -908,7 +912,7 @@ interface OpenChangeEventDetails {
   preventUnmountOnClose: () => void;
 }
 
-interface RootProps {
+export interface RootProps {
   actionsRef?: React.RefObject<{ close: () => void; unmount: () => void } | null>;
   open?: boolean;
   defaultOpen?: boolean;

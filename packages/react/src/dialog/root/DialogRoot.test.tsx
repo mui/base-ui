@@ -614,28 +614,6 @@ describe('<Dialog.Root />', () => {
         expect(handleOpenChange.mock.calls.length).toBe(1);
       });
 
-      it('uses intentional outside press with internal backdrop (modal=true): closes on click, not on mousedown', async () => {
-        const handleOpenChange = vi.fn();
-
-        await render(
-          <TestDialog
-            rootProps={{ defaultOpen: true, onOpenChange: handleOpenChange, modal: true }}
-          />,
-        );
-
-        const internalBackdrop = screen.getByRole('presentation', { hidden: true });
-
-        fireEvent.mouseDown(internalBackdrop);
-        expect(screen.queryByRole('dialog')).not.toBe(null);
-        expect(handleOpenChange.mock.calls.length).toBe(0);
-
-        fireEvent.click(internalBackdrop);
-        await waitFor(() => {
-          expect(screen.queryByRole('dialog')).toBe(null);
-        });
-        expect(handleOpenChange.mock.calls.length).toBe(1);
-      });
-
       it('closing via intentional outside press with user backdrop (modal=true): works when portaled into a shadow DOM', async () => {
         const handleOpenChange = vi.fn();
 

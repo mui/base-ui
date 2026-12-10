@@ -191,7 +191,7 @@ describe('<Dialog.Popup />', () => {
     });
   });
 
-  describe('prop: initialFocus', () => {
+  describe('initial focus', () => {
     it('focuses the popup itself rather than inner content when opened by touch', async () => {
       await render(
         <Dialog.Root modal={false}>
