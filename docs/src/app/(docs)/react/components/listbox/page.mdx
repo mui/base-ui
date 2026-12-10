@@ -172,8 +172,6 @@ Selection uses the derived values, and `items.get()` returns the object for a va
 
 Organize related items with `<Listbox.Group>` and `<Listbox.GroupLabel>` to add section headings to the list.
 
-To pass grouped data to `items`, describe the groups with `Listbox.createGroups()`, whose `getChildren` returns the items of a group, and pass the result to [`Listbox.createItems()`](#custom-data) in place of an array of items. A function child of `<Listbox.List>` then receives each group.
-
 import { DemoListboxGrouped } from './demos/grouped';
 
 <DemoListboxGrouped />
@@ -181,6 +179,8 @@ import { DemoListboxGrouped } from './demos/grouped';
 ### Virtualized
 
 Render large lists with a virtualization library such as `@tanstack/react-virtual`. Pass every item to `items` so that keyboard navigation, typeahead, and selection reach the items that aren't rendered, and scroll the highlighted item into view in `onItemHighlighted`. Keep the focused item rendered while it's scrolled out of view, so that it keeps focus and assistive technology can still read it.
+
+To pass grouped data to `items`, describe the groups with `Listbox.createGroups()`, whose `getChildren` returns the items of a group, and pass the result to [`Listbox.createItems()`](#custom-data) in place of an array of items.
 
 import { DemoListboxVirtualized } from './demos/virtualized';
 

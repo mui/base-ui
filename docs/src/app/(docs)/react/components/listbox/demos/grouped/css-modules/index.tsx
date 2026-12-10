@@ -32,24 +32,15 @@ const teams: Team[] = [
   },
 ];
 
-const groups = Listbox.createGroups(teams, {
-  getChildren: (team) => team.members,
-});
-
-const items = Listbox.createItems(groups, {
-  getValue: (member) => member.id,
-  getLabel: (member) => member.fullName,
-});
-
 export default function ExampleListboxGrouped() {
   return (
-    <Listbox.Root items={items} defaultValue="user-2">
+    <Listbox.Root defaultValue="user-2">
       <div className={styles.Panel}>
         <div className={styles.Header}>
           <Listbox.Label className={styles.Label}>Assign to</Listbox.Label>
         </div>
         <Listbox.List className={styles.List}>
-          {(team: Team) => (
+          {teams.map((team) => (
             <Listbox.Group key={team.name} className={styles.Group}>
               <Listbox.GroupLabel className={styles.GroupLabel}>{team.name}</Listbox.GroupLabel>
               {team.members.map((member) => (
@@ -61,7 +52,7 @@ export default function ExampleListboxGrouped() {
                 </Listbox.Item>
               ))}
             </Listbox.Group>
-          )}
+          ))}
         </Listbox.List>
       </div>
     </Listbox.Root>

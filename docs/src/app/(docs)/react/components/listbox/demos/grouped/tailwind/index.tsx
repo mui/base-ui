@@ -31,24 +31,15 @@ const teams: Team[] = [
   },
 ];
 
-const groups = Listbox.createGroups(teams, {
-  getChildren: (team) => team.members,
-});
-
-const items = Listbox.createItems(groups, {
-  getValue: (member) => member.id,
-  getLabel: (member) => member.fullName,
-});
-
 export default function ExampleListboxGrouped() {
   return (
-    <Listbox.Root items={items} defaultValue="user-2">
+    <Listbox.Root defaultValue="user-2">
       <div className="w-64 border border-neutral-950 bg-white text-neutral-950 dark:border-white dark:bg-neutral-950 dark:text-white has-[[role=listbox]:focus-visible]:outline-2 has-[[role=listbox]:focus-visible]:-outline-offset-1 has-[[role=listbox]:focus-visible]:outline-neutral-950 dark:has-[[role=listbox]:focus-visible]:outline-white">
         <div className="border-b border-neutral-200 px-3.5 py-3 dark:border-neutral-800">
           <Listbox.Label className="cursor-default text-sm font-bold">Assign to</Listbox.Label>
         </div>
         <Listbox.List className="max-h-80 overflow-y-auto outline-hidden">
-          {(team: Team) => (
+          {teams.map((team) => (
             <Listbox.Group key={team.name} className="pb-2 last:pb-0">
               <Listbox.GroupLabel className="py-2 pr-3.5 pl-10.5 text-sm leading-4 text-neutral-500 select-none dark:text-neutral-400">
                 {team.name}
@@ -66,7 +57,7 @@ export default function ExampleListboxGrouped() {
                 </Listbox.Item>
               ))}
             </Listbox.Group>
-          )}
+          ))}
         </Listbox.List>
       </div>
     </Listbox.Root>
