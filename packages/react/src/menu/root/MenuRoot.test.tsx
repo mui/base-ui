@@ -30,7 +30,9 @@ import {
   resetBrowserPointer,
   wait,
   waitSingleFrame,
+  popupDismissConformanceTests,
 } from '#test-utils';
+import type { PopupTestConfig } from '#test-utils';
 import { REASONS } from '../../internals/reasons';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { PATIENT_CLICK_THRESHOLD } from '../../internals/constants';
@@ -192,7 +194,7 @@ describe('<Menu.Root />', () => {
     expect(screen.getByRole('button', { name: 'Toggle' })).toHaveAttribute('aria-expanded', 'true');
   });
 
-  popupConformanceTests({
+  const popupConfig: PopupTestConfig = {
     createComponent: (props) => (
       <Menu.Root {...props.root}>
         <Menu.Trigger {...props.trigger}>Open menu</Menu.Trigger>
@@ -208,6 +210,15 @@ describe('<Menu.Root />', () => {
     render,
     triggerMouseAction: 'click',
     expectedPopupRole: 'menu',
+    modal: true,
+  };
+
+  popupConformanceTests(popupConfig);
+
+  popupDismissConformanceTests({
+    ...popupConfig,
+    outsidePressEvent: { mouse: 'sloppy', touch: 'sloppy' },
+    ignoresElementsAddedWhileOpen: true,
   });
 
   describe.skipIf(isJSDOM)('hover opening', () => {
@@ -2554,6 +2565,24 @@ describe('<Menu.Root />', () => {
         await waitFor(() => {
           expect(screen.queryByRole('menu')).toBe(null);
         });
+      });
+
+      it('does not focus the trigger when it closes because the pointer left', async () => {
+        await render(<TestMenu triggerProps={{ openOnHover: true, delay: 0 }} />);
+        const trigger = screen.getByRole('button', { name: 'Toggle' });
+
+        enterWithMouse(trigger);
+        await waitFor(() => {
+          expect(screen.queryByRole('menu')).not.toBe(null);
+        });
+        expect(trigger).not.toHaveFocus();
+
+        moveMouse(trigger, document.body);
+        await waitFor(() => {
+          expect(screen.queryByRole('menu')).toBe(null);
+        });
+
+        expect(trigger).not.toHaveFocus();
       });
 
       it('cancels a pending hover open when the `close` action is called', async () => {

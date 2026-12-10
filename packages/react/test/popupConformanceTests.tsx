@@ -1,6 +1,4 @@
 import * as React from 'react';
-import { ownerDocument } from '@base-ui/utils/owner';
-import { activeElement } from '@base-ui/utils/shadowDom';
 import type { UserEvent } from '@testing-library/user-event';
 import { expect, vi, describe, it, afterEach, beforeEach } from 'vitest';
 import {
@@ -12,7 +10,7 @@ import {
   waitFor,
 } from '@mui/internal-test-utils';
 import type { createRenderer } from '#test-utils';
-import { enterWithMouse, isJSDOM, wait } from '#test-utils';
+import { enterWithMouse, isJSDOM, tapWithTouch, wait } from '#test-utils';
 import { REASONS } from '../src/internals/reasons';
 
 // StrictMode replays effects in development, which reports an instant open completion twice.
@@ -29,7 +27,9 @@ export function popupConformanceTests(config: PopupTestConfig) {
     alwaysMounted,
     combobox = false,
     exitAnimation = true,
-    openReason = triggerMouseAction === 'click' ? REASONS.triggerPress : REASONS.triggerHover,
+    openReason = triggerMouseAction === 'hover' ? REASONS.triggerHover : REASONS.triggerPress,
+    reportsTrigger = true,
+    modal = false,
   } = config;
 
   const prepareComponent = (props: TestedComponentProps) => {
@@ -52,64 +52,18 @@ export function popupConformanceTests(config: PopupTestConfig) {
     const trigger = getTrigger();
     if (triggerMouseAction === 'click') {
       await user.click(trigger);
+    } else if (triggerMouseAction === 'contextmenu') {
+      fireEvent.contextMenu(trigger, { button: 2, clientX: 10, clientY: 10 });
+      await flushMicrotasks();
     } else {
       enterWithMouse(trigger);
       await flushMicrotasks();
     }
   };
 
-  // Popups that stay mounted after opening are hidden instead of removed when they close.
-  const expectPopupClosed = () => {
-    if (alwaysMounted) {
-      expect(getPopup()).toBeInaccessible();
-    } else {
-      expect(getPopup()).toBe(null);
-    }
-  };
+  const expectPopupClosed = createExpectPopupClosed(alwaysMounted);
 
   describe('Popup conformance', () => {
-    describe('IME dismissal', () => {
-      it('dismisses after a composition is dropped without compositionend', async () => {
-        const handleOpenChange = vi.fn();
-        const { user } = await render(
-          prepareComponent({ root: { defaultOpen: true, onOpenChange: handleOpenChange } }),
-        );
-        const popup = getPopup()!;
-        expect(popup).toBeVisible();
-
-        fireEvent.compositionStart(popup);
-        await user.keyboard('[Escape]');
-
-        await waitFor(expectPopupClosed);
-        expect(handleOpenChange).toHaveBeenCalledWith(
-          false,
-          expect.objectContaining({ reason: REASONS.escapeKey }),
-        );
-      });
-
-      it.each([
-        { name: 'isComposing', isComposing: true, keyCode: 27 },
-        { name: 'keyCode 229', isComposing: false, keyCode: 229 },
-      ])('preserves the popup for an IME Escape identified by $name', async (event) => {
-        const handleOpenChange = vi.fn();
-        await render(
-          prepareComponent({ root: { defaultOpen: true, onOpenChange: handleOpenChange } }),
-        );
-        const popup = getPopup()!;
-        expect(popup).toBeVisible();
-
-        fireEvent.keyDown(activeElement(ownerDocument(popup))!, {
-          key: 'Escape',
-          isComposing: event.isComposing,
-          keyCode: event.keyCode,
-        });
-        await flushMicrotasks();
-
-        expect(popup).toBeVisible();
-        expect(handleOpenChange).not.toHaveBeenCalled();
-      });
-    });
-
     describe('controlled mode', () => {
       it('opens the popup with the `open` prop', async () => {
         const { rerender } = await render(prepareComponent({ root: { open: false } }));
@@ -186,7 +140,10 @@ export function popupConformanceTests(config: PopupTestConfig) {
         expect(handleOpenChange).toHaveBeenNthCalledWith(
           1,
           true,
-          expect.objectContaining({ reason: openReason, trigger: getTrigger() }),
+          expect.objectContaining({
+            reason: openReason,
+            trigger: reportsTrigger ? getTrigger() : undefined,
+          }),
         );
 
         await user.keyboard('[Escape]');
@@ -195,7 +152,10 @@ export function popupConformanceTests(config: PopupTestConfig) {
         expect(handleOpenChange).toHaveBeenNthCalledWith(
           2,
           false,
-          expect.objectContaining({ reason: REASONS.escapeKey, trigger: getTrigger() }),
+          expect.objectContaining({
+            reason: REASONS.escapeKey,
+            trigger: reportsTrigger ? getTrigger() : undefined,
+          }),
         );
       });
 
@@ -561,6 +521,51 @@ export function popupConformanceTests(config: PopupTestConfig) {
       });
     });
 
+    if (triggerMouseAction === 'click') {
+      describe('touch', () => {
+        it('opens on a tap on the trigger', async () => {
+          const handleOpenChange = vi.fn();
+          await render(prepareComponent({ root: { onOpenChange: handleOpenChange } }));
+
+          tapWithTouch(getTrigger());
+          await waitFor(() => {
+            expect(getPopup()).toBeVisible();
+          });
+          expect(handleOpenChange).toHaveBeenLastCalledWith(
+            true,
+            expect.objectContaining({ reason: openReason }),
+          );
+        });
+
+        // Tapping a combobox input keeps its popup open, as a click does.
+        it.skipIf(combobox)('closes on another tap on the trigger', async () => {
+          await render(prepareComponent({}));
+          tapWithTouch(getTrigger());
+          await waitFor(() => {
+            expect(getPopup()).toBeVisible();
+          });
+
+          tapWithTouch(getTrigger());
+
+          await waitFor(expectPopupClosed);
+        });
+
+        it.skipIf(!modal)('covers the page with a backdrop when a tap opens it', async () => {
+          await render(prepareComponent({}));
+
+          tapWithTouch(getTrigger());
+          await waitFor(() => {
+            expect(getPopup()).toBeVisible();
+          });
+
+          const backdrops = Array.from(
+            document.querySelectorAll<HTMLElement>('[role="presentation"]'),
+          );
+          expect(backdrops.some((element) => element.style.position === 'fixed')).toBe(true);
+        });
+      });
+    }
+
     if (expectedPopupRole || triggerMouseAction === 'click') {
       describe('ARIA attributes', () => {
         if (expectedPopupRole) {
@@ -900,8 +905,19 @@ function getTrigger() {
   return screen.getByTestId('trigger');
 }
 
-function getPopup() {
+export function getPopup() {
   return screen.queryByTestId('popup');
+}
+
+// Popups that stay mounted after opening are hidden instead of removed when they close.
+export function createExpectPopupClosed(alwaysMounted: PopupTestConfig['alwaysMounted']) {
+  return () => {
+    if (alwaysMounted) {
+      expect(getPopup()).toBeInaccessible();
+    } else {
+      expect(getPopup()).toBe(null);
+    }
+  };
 }
 
 export interface PopupTestConfig {
@@ -913,7 +929,7 @@ export interface PopupTestConfig {
   /**
    * How the popup is triggered.
    */
-  triggerMouseAction: 'click' | 'hover';
+  triggerMouseAction: 'click' | 'hover' | 'contextmenu';
   /**
    * Render function returned from `createRenderer`.
    */
@@ -931,6 +947,11 @@ export interface PopupTestConfig {
    */
   alwaysMounted?: 'only-after-open';
   /**
+   * Whether the popup is modal by default, covering the page with a backdrop while open.
+   * @default false
+   */
+  modal?: boolean;
+  /**
    * Whether the popup is a combobox.
    */
   combobox?: boolean;
@@ -940,19 +961,26 @@ export interface PopupTestConfig {
    */
   exitAnimation?: boolean;
   /**
+   * Whether `onOpenChange` details name the trigger. A context menu trigger is an area rather than
+   * a popup trigger, so its details don't.
+   * @default true
+   */
+  reportsTrigger?: boolean;
+  /**
    * The `reason` passed to `onOpenChange` when the trigger opens the popup.
-   * @default 'trigger-press' for click triggers, 'trigger-hover' for hover triggers
+   * @default 'trigger-hover' for hover triggers, 'trigger-press' otherwise
    */
   openReason?: string;
 }
 
 interface OpenChangeEventDetails {
   reason: string;
+  event: Event;
   cancel: () => void;
   preventUnmountOnClose: () => void;
 }
 
-interface RootProps {
+export interface RootProps {
   actionsRef?: React.RefObject<{ close: () => void; unmount: () => void } | null>;
   open?: boolean;
   defaultOpen?: boolean;
@@ -975,6 +1003,7 @@ interface PopupProps {
 
 interface PortalProps {
   keepMounted?: boolean;
+  container?: HTMLElement | ShadowRoot | React.RefObject<HTMLElement | ShadowRoot | null>;
 }
 
 interface TestedComponentProps {
