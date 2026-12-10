@@ -1,5 +1,6 @@
 'use client';
 import * as React from 'react';
+import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { ComboboxGroupContext } from './ComboboxGroupContext';
@@ -22,6 +23,14 @@ export const ComboboxGroup = React.forwardRef(function ComboboxGroup(
   const grid = store.useState('grid');
 
   const [labelId, setLabelId] = React.useState<string | undefined>();
+  const mountedRef = React.useRef(true);
+  useIsoLayoutEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+  const contextValue = React.useMemo(() => ({ setLabelId, mountedRef }), [setLabelId]);
 
   const element = useRenderElement('div', componentProps, {
     ref: forwardedRef,
@@ -37,7 +46,7 @@ export const ComboboxGroup = React.forwardRef(function ComboboxGroup(
   });
 
   const wrappedElement = (
-    <ComboboxGroupContext.Provider value={setLabelId}>{element}</ComboboxGroupContext.Provider>
+    <ComboboxGroupContext.Provider value={contextValue}>{element}</ComboboxGroupContext.Provider>
   );
 
   if (items) {

@@ -5,7 +5,11 @@ import * as React from 'react';
  * Registers the id of the group's label.
  */
 export const ComboboxGroupContext = React.createContext<
-  React.Dispatch<React.SetStateAction<string | undefined>> | undefined
+  | {
+      setLabelId: React.Dispatch<React.SetStateAction<string | undefined>>;
+      mountedRef: React.RefObject<boolean>;
+    }
+  | undefined
 >(undefined);
 
 export function useComboboxGroupContext() {
