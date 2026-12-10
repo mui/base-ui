@@ -619,17 +619,67 @@ describe('<Listbox.Root />', () => {
       expect(itemB).toHaveAttribute('data-highlighted');
     });
 
-    it('keeps the highlight on the focused item when the pointer leaves it', async () => {
-      const { user } = await renderListWithOutsideButton();
+    it('removes the highlight from the focused item when the pointer leaves the list', async () => {
+      const handleItemHighlighted = vi.fn();
+      const { user } = await renderListWithOutsideButton({
+        onItemHighlighted: handleItemHighlighted,
+      });
       const itemB = screen.getByRole('option', { name: 'b' });
 
       await user.click(itemB);
+      expect(itemB).toHaveAttribute('data-highlighted');
+      handleItemHighlighted.mockClear();
+
+      fireEvent.mouseLeave(screen.getByRole('listbox'));
+
       expect(itemB).toHaveFocus();
+      expect(itemB).not.toHaveAttribute('data-highlighted');
+      expect(
+        handleItemHighlighted.mock.calls.map(([value, eventDetails]) => [
+          value,
+          eventDetails.index,
+        ]),
+      ).toEqual([[undefined, -1]]);
+    });
+
+    it('keeps the highlight on the focused item when the pointer leaves the list and items are not highlighted on hover', async () => {
+      const { user } = await renderListWithOutsideButton({ highlightItemOnHover: false });
+      const itemB = screen.getByRole('option', { name: 'b' });
+
+      await user.click(itemB);
       expect(itemB).toHaveAttribute('data-highlighted');
 
-      fireEvent.mouseLeave(itemB);
-      await flushMicrotasks();
+      fireEvent.mouseLeave(screen.getByRole('listbox'));
 
+      expect(itemB).toHaveAttribute('data-highlighted');
+    });
+
+    it('highlights the focused item again when a key is pressed after the pointer left the list', async () => {
+      const { user } = await renderListWithOutsideButton();
+      const itemB = screen.getByRole('option', { name: 'b' });
+      await user.click(itemB);
+      fireEvent.mouseLeave(screen.getByRole('listbox'));
+      expect(itemB).not.toHaveAttribute('data-highlighted');
+
+      fireEvent.keyDown(itemB, { key: 'ArrowDown' });
+
+      const itemC = screen.getByRole('option', { name: 'c' });
+      expect(itemC).toHaveFocus();
+      expect(itemC).toHaveAttribute('data-highlighted');
+    });
+
+    it('highlights the item that receives focus after the pointer left the list', async () => {
+      const { user } = await renderListWithOutsideButton();
+      const itemB = screen.getByRole('option', { name: 'b' });
+      await user.click(itemB);
+      fireEvent.mouseLeave(screen.getByRole('listbox'));
+      expect(itemB).not.toHaveAttribute('data-highlighted');
+      await user.keyboard('{Tab}');
+      expect(screen.getByRole('button', { name: 'Outside' })).toHaveFocus();
+
+      await user.keyboard('{Shift>}{Tab}{/Shift}');
+
+      expect(itemB).toHaveFocus();
       expect(itemB).toHaveAttribute('data-highlighted');
     });
 
@@ -1220,18 +1270,6 @@ describe('<Listbox.Root />', () => {
           expect(reports(handleItemHighlighted)).toEqual([[undefined, 'pointer', -1]]);
         },
       );
-
-      it('highlights the focused item again when the pointer leaves the list', async () => {
-        await renderGroupedList({ multiple: 'opt-in' });
-        const apple = screen.getByRole('option', { name: 'Apple' });
-        await act(async () => apple.focus());
-        movePointerOver(screen.getByText('Fruits'));
-        expect(apple).not.toHaveAttribute('data-highlighted');
-
-        fireEvent.mouseLeave(screen.getByRole('listbox'));
-
-        expect(apple).toHaveAttribute('data-highlighted');
-      });
 
       it.each([
         { name: 'a key that moves focus', key: 'ArrowDown', highlighted: 'Banana' },

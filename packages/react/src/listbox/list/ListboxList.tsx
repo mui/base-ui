@@ -167,9 +167,11 @@ export const ListboxList = React.forwardRef(function ListboxList(
       }
     },
     onMouseLeave(event) {
-      if (isEventFromCurrentTarget(event)) {
-        store.clearHover(event.nativeEvent);
+      if (!store.state.highlightItemOnHover || disabled || !isEventFromCurrentTarget(event)) {
+        return;
       }
+      // The highlight follows the pointer, so it doesn't stay behind on the focused item.
+      store.hoverNoItem(event.nativeEvent);
     },
     onClick(event) {
       // A click in the list ends the search, so the next key starts a new one and Space presses

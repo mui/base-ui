@@ -69,8 +69,9 @@ export type Context = {
 const NO_ITEM = -1;
 
 /**
- * The highlighted item: the item under the pointer, or the focused item when the pointer isn't
- * over the list. Nothing is highlighted while the pointer is over other content of the list.
+ * The highlighted item: the item under the pointer, or the focused item when the pointer hasn't
+ * taken the highlight away. Nothing is highlighted once the pointer moved off the items, onto
+ * other content of the list or out of the list.
  */
 export function getHighlightedIndex(state: State) {
   if (state.hoveredIndex === NO_ITEM) {
@@ -412,8 +413,8 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
   }
 
   /**
-   * The pointer moved over content of the list that isn't an item, so no item is highlighted
-   * until the pointer reaches one or leaves the list, or a key is pressed.
+   * The pointer moved off the items, onto other content of the list or out of the list, so no
+   * item is highlighted until the pointer reaches one, a key is pressed, or focus moves.
    */
   hoverNoItem(event: Event) {
     if (getHighlightedIndex(this.state) !== null) {
@@ -469,7 +470,8 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
   }
 
   /**
-   * Records the item under the pointer, or `null` when the pointer leaves the list.
+   * Records the item under the pointer, `NO_ITEM` when the pointer moved off the items, or `null`
+   * when the focused item has the highlight.
    */
   private hoverItem(index: number | null, event?: Event) {
     this.updateWithEvent({ hoveredIndex: index }, event);
