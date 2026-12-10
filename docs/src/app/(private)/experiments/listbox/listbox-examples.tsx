@@ -756,7 +756,7 @@ function LogStream() {
     <Listbox.Root multiple="opt-in" value={selected} onValueChange={setSelected}>
       <Tile
         className={classes.TallTile}
-        mode="opt-in multiple, live"
+        mode="opt-in, live"
         title={
           <Listbox.Label render={<h2 />} className={classes.TileTitle}>
             Dryer 3 sock telemetry
