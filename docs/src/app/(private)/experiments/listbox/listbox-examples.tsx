@@ -14,6 +14,7 @@ export default function ListboxExamplesExperiment() {
         <ColumnPicker />
         <PlanPicker />
         <AccentColor />
+        <Reactions />
       </div>
     </div>
   );
@@ -209,6 +210,7 @@ function LabelFilter() {
   return (
     <Listbox.Root multiple value={selected} onValueChange={setSelected}>
       <Tile
+        className={classes.TallTile}
         mode="multiple"
         title={
           <Listbox.Label render={<h2 />} className={classes.TileTitle}>
@@ -272,6 +274,7 @@ function TimeSlots() {
   return (
     <Listbox.Root value={slot} onValueChange={setSlot}>
       <Tile
+        className={classes.TallTile}
         mode="single"
         title={
           <Listbox.Label render={<h2 />} className={classes.TileTitle}>
@@ -441,11 +444,10 @@ const colors = [
 ];
 
 function AccentColor() {
-  const [color, setColor] = React.useState<string | null>('Blue');
-
   return (
-    <Listbox.Root orientation="horizontal" value={color} onValueChange={setColor}>
+    <Listbox.Root orientation="horizontal" defaultValue="Blue">
       <Tile
+        className={classes.SmallTile}
         mode="single, horizontal"
         title={
           <Listbox.Label render={<h2 />} className={classes.TileTitle}>
@@ -459,12 +461,51 @@ function AccentColor() {
               key={item.name}
               value={item.name}
               aria-label={item.name}
+              label={item.name}
               className={classes.Swatch}
               style={{ backgroundColor: item.value }}
             />
           ))}
         </Listbox.List>
-        <p className={classes.Footer}>{color ?? 'No color selected'}</p>
+      </Tile>
+    </Listbox.Root>
+  );
+}
+
+/* Reactions: a horizontal listbox where every option toggles on its own. */
+
+const reactions = [
+  { emoji: '👍', name: 'Thumbs up' },
+  { emoji: '🎉', name: 'Party popper' },
+  { emoji: '❤️', name: 'Heart' },
+  { emoji: '🚀', name: 'Rocket' },
+  { emoji: '👀', name: 'Eyes' },
+];
+
+function Reactions() {
+  return (
+    <Listbox.Root multiple orientation="horizontal" defaultValue={['Party popper']}>
+      <Tile
+        className={classes.SmallTile}
+        mode="multiple, horizontal"
+        title={
+          <Listbox.Label render={<h2 />} className={classes.TileTitle}>
+            Reactions
+          </Listbox.Label>
+        }
+      >
+        <Listbox.List className={`${classes.List} ${classes.Swatches}`}>
+          {reactions.map((reaction) => (
+            <Listbox.Item
+              key={reaction.name}
+              value={reaction.name}
+              aria-label={reaction.name}
+              className={classes.Reaction}
+            >
+              {reaction.emoji}
+            </Listbox.Item>
+          ))}
+        </Listbox.List>
       </Tile>
     </Listbox.Root>
   );
