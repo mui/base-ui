@@ -1,5 +1,5 @@
 (function prehydration() {
-  /* eslint-disable no-restricted-syntax, no-restricted-globals -- Runs before React, so the Base UI utilities aren't loaded. */
+  /* eslint-disable no-restricted-syntax, no-restricted-globals -- Use `document.currentScript`, native `closest()`, and global `setTimeout` before Base UI utilities are available. */
   const indicator = document.currentScript.previousElementSibling;
   if (!indicator) {
     return;

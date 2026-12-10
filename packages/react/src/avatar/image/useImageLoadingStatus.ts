@@ -30,7 +30,7 @@ export function useImageLoadingStatus(
     }
 
     let isMounted = true;
-    // eslint-disable-next-line no-restricted-syntax -- the image is detached, so no node to derive a window from
+    // eslint-disable-next-line no-restricted-syntax -- `window.Image` creates a detached image before there is a node to get a window from.
     const image = new window.Image();
 
     const updateStatus = (status: ImageLoadingStatus) => () => {

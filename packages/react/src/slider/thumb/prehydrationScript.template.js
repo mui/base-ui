@@ -1,5 +1,5 @@
 (function prehydration() {
-  /* eslint-disable no-restricted-syntax -- Runs before React, so the Base UI utilities aren't loaded. */
+  /* eslint-disable no-restricted-syntax -- Use `document.currentScript` and native `closest()` before Base UI utilities are available. */
   const firstThumb = document.currentScript?.parentElement;
   if (!firstThumb) {
     return;
