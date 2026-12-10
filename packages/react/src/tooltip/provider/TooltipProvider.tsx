@@ -1,7 +1,10 @@
 'use client';
-import * as React from 'react';
-import { FloatingDelayGroup } from '../../utils/popups/delay-group/FloatingDelayGroup';
+import type * as React from 'react';
+import { useTimeout } from '@base-ui/utils/useTimeout';
+import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
+import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
 import { TooltipProviderContext } from './TooltipProviderContext';
+import type { TooltipDelayGroup } from './TooltipProviderContext';
 
 /**
  * Provides a shared delay for multiple tooltips. The grouping logic ensures that
@@ -12,13 +15,25 @@ import { TooltipProviderContext } from './TooltipProviderContext';
 export const TooltipProvider: React.FC<TooltipProvider.Props> = function TooltipProvider(props) {
   const { delay, closeDelay, timeout = 400 } = props;
 
-  const delayValue = React.useMemo(() => ({ open: delay, close: closeDelay }), [delay, closeDelay]);
+  const timer = useTimeout();
+  const group = useRefWithInit((): TooltipDelayGroup => ({
+    delay,
+    closeDelay,
+    timeout,
+    timer,
+    current: null,
+  })).current;
+
+  // Triggers read these when the pointer enters or leaves, so updating them doesn't re-render.
+  useIsoLayoutEffect(() => {
+    group.delay = delay;
+    group.closeDelay = closeDelay;
+    group.timeout = timeout;
+  }, [group, delay, closeDelay, timeout]);
 
   return (
-    <TooltipProviderContext.Provider value={delay}>
-      <FloatingDelayGroup delay={delayValue} timeoutMs={timeout}>
-        {props.children}
-      </FloatingDelayGroup>
+    <TooltipProviderContext.Provider value={group}>
+      {props.children}
     </TooltipProviderContext.Provider>
   );
 };

@@ -1,4 +1,5 @@
 import { expect, describe, beforeEach, it } from 'vitest';
+import * as React from 'react';
 import { Tooltip } from '@base-ui/react/tooltip';
 import { screen, fireEvent, flushMicrotasks } from '@mui/internal-test-utils';
 import { advanceReactClock, createRenderer, resetBrowserPointer } from '#test-utils';
@@ -284,6 +285,93 @@ describe('<Tooltip.Provider />', () => {
 
       await tick(1);
       expect(screen.queryByText('Content One')).not.toBe(null);
+    });
+
+    function GroupedTooltips({ names }: { names: string[] }) {
+      return (
+        <Tooltip.Provider delay={100} timeout={400}>
+          {names.map((name) => (
+            <Tooltip.Root key={name}>
+              <Tooltip.Trigger>{name}</Tooltip.Trigger>
+              <Tooltip.Portal>
+                <Tooltip.Positioner>
+                  <Tooltip.Popup data-testid={`popup-${name}`}>{`Content ${name}`}</Tooltip.Popup>
+                </Tooltip.Positioner>
+              </Tooltip.Portal>
+            </Tooltip.Root>
+          ))}
+        </Tooltip.Provider>
+      );
+    }
+
+    async function hover(name: string) {
+      const trigger = screen.getByRole('button', { name });
+      fireEvent.mouseEnter(trigger);
+      fireEvent.mouseMove(trigger);
+      await flushMicrotasks();
+    }
+
+    async function unhover(name: string) {
+      fireEvent.mouseLeave(screen.getByRole('button', { name }));
+      await flushMicrotasks();
+    }
+
+    it('keeps the group active when a closed tooltip unmounts', async () => {
+      const { setProps } = await render(<GroupedTooltips names={['One', 'Two', 'Three']} />);
+
+      await hover('One');
+      await tick(100);
+      expect(screen.queryByText('Content One')).not.toBe(null);
+
+      await setProps({ names: ['One', 'Three'] });
+
+      await unhover('One');
+      await hover('Three');
+      await tick(0);
+
+      expect(screen.queryByText('Content Three')).not.toBe(null);
+      expect(screen.queryByText('Content One')).toBe(null);
+    });
+
+    it('keeps the group active until the timeout after the last open tooltip unmounts', async () => {
+      const { setProps } = await render(<GroupedTooltips names={['One', 'Two']} />);
+
+      await hover('One');
+      await tick(100);
+      await unhover('One');
+      await tick(0);
+      expect(screen.queryByText('Content One')).toBe(null);
+
+      await setProps({ names: ['Two'] });
+
+      await hover('Two');
+      await tick(0);
+
+      expect(screen.queryByText('Content Two')).not.toBe(null);
+    });
+
+    it('marks a tooltip opened from an adjacent one as instant until the group resets in Strict Mode', async () => {
+      await render(
+        <React.StrictMode>
+          <GroupedTooltips names={['One', 'Two']} />
+        </React.StrictMode>,
+      );
+
+      await hover('One');
+      await tick(100);
+      expect(screen.getByTestId('popup-One')).not.toHaveAttribute('data-instant');
+
+      await unhover('One');
+      await hover('Two');
+      await tick(0);
+      expect(screen.getByTestId('popup-Two')).toHaveAttribute('data-instant', 'delay');
+
+      await unhover('Two');
+      await tick(400);
+
+      await hover('Two');
+      await tick(100);
+      expect(screen.getByTestId('popup-Two')).not.toHaveAttribute('data-instant');
     });
 
     it('requires the full delay again once the timeout elapses', async () => {
