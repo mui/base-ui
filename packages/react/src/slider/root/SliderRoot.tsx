@@ -124,13 +124,6 @@ export const SliderRoot = React.forwardRef(function SliderRoot<
   const sliderRef = React.useRef<HTMLElement>(null);
   const controlRef = React.useRef<HTMLElement>(null);
   const thumbRefs = React.useRef<(HTMLElement | null)[]>([]);
-  // The px distance between the pointer and the center of a pressed thumb.
-  const pressedThumbCenterOffsetRef = React.useRef<number | null>(null);
-  // The index of the pressed thumb, or the closest thumb if the `Control` was pressed.
-  // This is updated on pointerdown, which is sooner than the `active/activeIndex`
-  // state which is updated later when the nested `input` receives focus.
-  const pressedThumbIndexRef = React.useRef(-1);
-  const lastChangeReasonRef = React.useRef<SliderRoot.ChangeEventReason>(REASONS.none);
 
   // We can't use the :active browser pseudo-classes.
   // - The active state isn't triggered when clicking on the rail.
@@ -208,8 +201,6 @@ export const SliderRoot = React.forwardRef(function SliderRoot<
       if (details.isCanceled) {
         return false;
       }
-
-      lastChangeReasonRef.current = details.reason;
 
       setValueUnwrapped(newValue as Value);
 
@@ -303,13 +294,10 @@ export const SliderRoot = React.forwardRef(function SliderRoot<
       rootLabelId: defaultLabelId,
       largeStep,
       lastUsedThumbIndex,
-      lastChangeReasonRef,
       form,
       locale,
       name,
       onValueCommitted,
-      pressedThumbCenterOffsetRef,
-      pressedThumbIndexRef,
       registerFieldControlRef,
       renderBeforeHydration: thumbAlignment === 'edge',
       setActive,
