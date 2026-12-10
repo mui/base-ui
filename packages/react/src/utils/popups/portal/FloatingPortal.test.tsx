@@ -804,6 +804,19 @@ const FixedMarkup = React.forwardRef(function FixedMarkup(
   );
 });
 
+const RepeatedChildren = React.forwardRef(function RepeatedChildren(
+  props: WrapperProps,
+  ref: React.ForwardedRef<HTMLDivElement>,
+) {
+  const { children, ...other } = props;
+  return (
+    <div {...other} ref={ref}>
+      {children}
+      {children}
+    </div>
+  );
+});
+
 const ownChild = <span data-testid="own-child" />;
 
 const renderProps: {
@@ -811,9 +824,9 @@ const renderProps: {
   render: NonNullable<FloatingPortal.Props<any>['render']>;
   hasOwnChild: boolean;
   /**
-   * Whether the content can be nested in the portal element, which React handlers on the portal
-   * element need to receive events from the content: only a host element that receives the
-   * portal props qualifies.
+   * Whether the content can be nested in the portal element, which a single dispatch to the
+   * React ancestors needs: a host element that receives the portal props, or a component that
+   * renders the content it receives as `children` once.
    */
   nested: boolean;
 }[] = [
@@ -850,7 +863,13 @@ const renderProps: {
     name: 'a component that spreads its props',
     render: <PassThrough />,
     hasOwnChild: false,
-    nested: false,
+    nested: true,
+  },
+  {
+    name: 'a function that returns a component that spreads its props',
+    render: (props) => <PassThrough {...props} />,
+    hasOwnChild: false,
+    nested: true,
   },
   {
     name: 'a component that requires a single child',
@@ -872,6 +891,12 @@ const renderProps: {
     name: 'a component that does not render its children',
     render: <FixedMarkup />,
     hasOwnChild: true,
+    nested: false,
+  },
+  {
+    name: 'a component that renders its children twice',
+    render: <RepeatedChildren />,
+    hasOwnChild: false,
     nested: false,
   },
 ];
@@ -898,46 +923,16 @@ describe.each([
       ]);
     });
 
-    test('dispatches a bubbling event from the content to React ancestors once', async () => {
-      const handleClick = vi.fn();
-      const { user } = await renderPortal(
-        <div onClick={handleClick}>
-          <Portal render={renderProp}>
-            <button data-testid="content" />
-          </Portal>
-        </div>,
-      );
-
-      await user.click(screen.getByTestId('content'));
-
-      expect(handleClick).toHaveBeenCalledTimes(1);
-    });
-
-    test('dispatches a bubbling event from a nested portal to React ancestors once', async () => {
-      const handleClick = vi.fn();
-      const { user } = await renderPortal(
-        <div onClick={handleClick}>
-          <Portal render={renderProp}>
-            <Portal render={renderProp}>
-              <button data-testid="content" />
-            </Portal>
-          </Portal>
-        </div>,
-      );
-
-      await user.click(screen.getByTestId('content'));
-
-      expect(handleClick).toHaveBeenCalledTimes(1);
-    });
-
     test.skipIf(!nested)(
-      'dispatches a bubbling event from the content to the portal element once',
+      'dispatches a bubbling event from the content to React ancestors once',
       async () => {
         const handleClick = vi.fn();
         const { user } = await renderPortal(
-          <Portal render={renderProp} onClick={handleClick}>
-            <button data-testid="content" />
-          </Portal>,
+          <div onClick={handleClick}>
+            <Portal render={renderProp}>
+              <button data-testid="content" />
+            </Portal>
+          </div>,
         );
 
         await user.click(screen.getByTestId('content'));
@@ -945,6 +940,39 @@ describe.each([
         expect(handleClick).toHaveBeenCalledTimes(1);
       },
     );
+
+    test.skipIf(!nested)(
+      'dispatches a bubbling event from a nested portal to React ancestors once',
+      async () => {
+        const handleClick = vi.fn();
+        const { user } = await renderPortal(
+          <div onClick={handleClick}>
+            <Portal render={renderProp}>
+              <Portal render={renderProp}>
+                <button data-testid="content" />
+              </Portal>
+            </Portal>
+          </div>,
+        );
+
+        await user.click(screen.getByTestId('content'));
+
+        expect(handleClick).toHaveBeenCalledTimes(1);
+      },
+    );
+
+    test('dispatches a bubbling event from the content to the portal element once', async () => {
+      const handleClick = vi.fn();
+      const { user } = await renderPortal(
+        <Portal render={renderProp} onClick={handleClick}>
+          <button data-testid="content" />
+        </Portal>,
+      );
+
+      await user.click(screen.getByTestId('content'));
+
+      expect(handleClick).toHaveBeenCalledTimes(1);
+    });
 
     test('mounts the content once when the portal element is replaced', async () => {
       const mounts: boolean[] = [];
