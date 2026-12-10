@@ -316,6 +316,54 @@ describe('<Tooltip.Provider />', () => {
       await flushMicrotasks();
     }
 
+    it.each([
+      { name: 'zero', timeout: 0 },
+      { name: 'a shorter duration', timeout: 100 },
+    ])(
+      'applies the updated timeout when it changes to $name after closing',
+      async ({ timeout }) => {
+        const { setProps } = await render(<TwoTooltips timeout={400} />);
+
+        await hover('One');
+        await tick(100);
+        expect(screen.queryByText('Content One')).not.toBe(null);
+
+        await unhover('One');
+        await tick(0);
+        expect(screen.queryByText('Content One')).toBe(null);
+
+        await setProps({ timeout });
+        await tick(timeout);
+        await hover('Two');
+        await tick(0);
+        expect(screen.queryByText('Content Two')).toBe(null);
+
+        await tick(100);
+        expect(screen.queryByText('Content Two')).not.toBe(null);
+      },
+    );
+
+    it('keeps the group active for the updated timeout after it increases', async () => {
+      const { setProps } = await render(<TwoTooltips timeout={400} />);
+
+      await hover('One');
+      await tick(100);
+      expect(screen.queryByText('Content One')).not.toBe(null);
+
+      await unhover('One');
+      await tick(0);
+      expect(screen.queryByText('Content One')).toBe(null);
+
+      await tick(200);
+      await setProps({ timeout: 1000 });
+      await tick(999);
+      expect(screen.queryByText('Content Two')).toBe(null);
+
+      await hover('Two');
+      await tick(0);
+      expect(screen.queryByText('Content Two')).not.toBe(null);
+    });
+
     it('keeps the group active when a closed tooltip unmounts', async () => {
       const { setProps } = await render(<GroupedTooltips names={['One', 'Two', 'Three']} />);
 

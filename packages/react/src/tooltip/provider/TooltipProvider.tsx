@@ -3,7 +3,7 @@ import type * as React from 'react';
 import { useTimeout } from '@base-ui/utils/useTimeout';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
-import { TooltipProviderContext } from './TooltipProviderContext';
+import { scheduleTooltipDelayGroupReset, TooltipProviderContext } from './TooltipProviderContext';
 import type { TooltipDelayGroup } from './TooltipProviderContext';
 
 /**
@@ -28,7 +28,13 @@ export const TooltipProvider: React.FC<TooltipProvider.Props> = function Tooltip
   useIsoLayoutEffect(() => {
     group.delay = delay;
     group.closeDelay = closeDelay;
-    group.timeout = timeout;
+
+    if (group.timeout !== timeout) {
+      group.timeout = timeout;
+      if (group.current && !group.current.select('open')) {
+        scheduleTooltipDelayGroupReset(group, group.current);
+      }
+    }
   }, [group, delay, closeDelay, timeout]);
 
   return (

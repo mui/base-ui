@@ -33,6 +33,25 @@ export const DEFAULT_DELAY_GROUP: TooltipDelayGroup = {
 
 export const TooltipProviderContext = React.createContext(DEFAULT_DELAY_GROUP);
 
+export function scheduleTooltipDelayGroupReset(
+  group: TooltipDelayGroup,
+  store: TooltipHandleStore<unknown>,
+) {
+  const reset = () => {
+    // Another trigger of the same tooltip may have opened it meanwhile.
+    if (group.current === store && !store.select('open')) {
+      group.current = null;
+    }
+  };
+
+  if (group.timeout) {
+    group.timer.start(group.timeout, reset);
+  } else {
+    group.timer.clear();
+    reset();
+  }
+}
+
 /**
  * Joins a trigger to its provider's delay group, or to the default group outside a provider.
  * @param store The store of the trigger's tooltip.
@@ -57,17 +76,7 @@ export function useTooltipDelayGroup(store: TooltipHandleStore<unknown>, open: b
       }
     } else if (current === store) {
       store.set('isInstantPhase', false);
-      const reset = () => {
-        // Another trigger of the same tooltip may have opened it meanwhile.
-        if (group.current === store && !store.select('open')) {
-          group.current = null;
-        }
-      };
-      if (group.timeout) {
-        timer.start(group.timeout, reset);
-      } else {
-        reset();
-      }
+      scheduleTooltipDelayGroupReset(group, store);
     }
   }, [group, store, open]);
 
