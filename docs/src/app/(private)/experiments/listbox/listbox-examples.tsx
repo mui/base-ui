@@ -726,8 +726,8 @@ function createLogLine(id: number): LogLine {
 function formatLogTime(id: number) {
   // The first line is logged at 03:14:07, and each one after it 7 seconds later.
   const seconds = 3 * 3600 + 14 * 60 + 7 + id * 7;
-  return [seconds / 3600, (seconds / 60) % 60, seconds % 60]
-    .map((part) => String(Math.floor(part) % 24).padStart(2, '0'))
+  return [(seconds / 3600) % 24, (seconds / 60) % 60, seconds % 60]
+    .map((part) => String(Math.floor(part)).padStart(2, '0'))
     .join(':');
 }
 
