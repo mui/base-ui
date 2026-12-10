@@ -7,7 +7,7 @@ const requireFromDocs = createRequire(new URL('../../docs/package.json', import.
 const postcss = requireFromDocs('postcss');
 const { getPostCssPlugins } = requireFromDocs('next/dist/build/webpack/config/blocks/css/plugins');
 
-it('adds vendor prefixes for the supported browsers in the docs pipeline', async () => {
+it('keeps only vendor prefixes needed by the supported browsers in the docs pipeline', async () => {
   const plugins = await getPostCssPlugins(docsDirectory);
   const processor = postcss(plugins);
   const options = {
@@ -15,7 +15,7 @@ it('adds vendor prefixes for the supported browsers in the docs pipeline', async
   };
 
   const result = await processor.process(
-    '.demo { user-select: text; user-select: none !important; backdrop-filter: blur(2px); }',
+    '.demo { -moz-user-select: text; user-select: text; user-select: none !important; backdrop-filter: blur(2px); }',
     options,
   );
 
