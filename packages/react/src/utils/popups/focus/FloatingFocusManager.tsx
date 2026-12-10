@@ -1039,8 +1039,15 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
                 const nextTabbable = getNextTabbable(domReference);
                 nextTabbable?.focus();
               } else {
+                // A closed popup that stays mounted for its exit animation no longer renders the
+                // guards before the reference, so return to the reference itself, which precedes
+                // the popup in the tab order.
                 (
-                  resolveRef(previousFocusableElement) ?? portalContext.beforeOutsideRef.current
+                  resolveRef(previousFocusableElement) ??
+                  portalContext.beforeOutsideRef.current ??
+                  (isTabbable(domReference)
+                    ? (domReference as FocusableElement)
+                    : getTabbableNearElement(domReference, -1, floating))
                 )?.focus();
               }
             }

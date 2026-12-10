@@ -1,9 +1,11 @@
 import * as React from 'react';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { act, ignoreActWarnings, screen, waitFor } from '@mui/internal-test-utils';
+import { Combobox } from '@base-ui/react/combobox';
 import { Dialog } from '@base-ui/react/dialog';
 import { Menu } from '@base-ui/react/menu';
 import { Popover } from '@base-ui/react/popover';
+import { Select } from '@base-ui/react/select';
 import { createRenderer, isJSDOM } from '#test-utils';
 
 describe.skipIf(isJSDOM)('useTriggerFocusGuards', () => {
@@ -256,4 +258,99 @@ describe.skipIf(isJSDOM)('useTriggerFocusGuards', () => {
       );
     });
   });
+
+  // These popups don't pass `previousFocusableElement`, so Shift+Tab out of them relies on the
+  // portal's outside guards, which unmount on close while the popup is still animating out.
+  it.each([
+    {
+      name: 'Select',
+      renderPopup: () => (
+        <Select.Root defaultValue="a">
+          <Select.Trigger data-testid="trigger">Toggle</Select.Trigger>
+          <Select.Portal>
+            <Select.Positioner>
+              <Select.Popup className="popup" data-testid="popup">
+                <Select.Item value="a" data-testid="inside">
+                  a
+                </Select.Item>
+              </Select.Popup>
+            </Select.Positioner>
+          </Select.Portal>
+        </Select.Root>
+      ),
+    },
+    {
+      name: 'Combobox',
+      renderPopup: () => (
+        <Combobox.Root items={['a']}>
+          <Combobox.Trigger data-testid="trigger">Toggle</Combobox.Trigger>
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup className="popup" data-testid="popup">
+                <Combobox.Input data-testid="inside" />
+                <Combobox.List>
+                  {(item: string) => (
+                    <Combobox.Item key={item} value={item}>
+                      {item}
+                    </Combobox.Item>
+                  )}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+      ),
+    },
+    {
+      name: 'Dialog',
+      renderPopup: () => (
+        <Dialog.Root modal={false}>
+          <Dialog.Trigger data-testid="trigger">Toggle</Dialog.Trigger>
+          <Dialog.Portal>
+            <Dialog.Popup className="popup" data-testid="popup">
+              <button data-testid="inside">Inside</button>
+            </Dialog.Popup>
+          </Dialog.Portal>
+        </Dialog.Root>
+      ),
+    },
+  ])(
+    '$name: moves focus to the trigger when tabbing backward from the popup during its exit animation',
+    async ({ renderPopup }) => {
+      await render(
+        <div>
+          <style>{`
+            .popup[data-ending-style] { animation: fade-out 200ms forwards; }
+            @keyframes fade-out { to { opacity: 0; } }
+          `}</style>
+          <button data-testid="before">Before</button>
+          {renderPopup()}
+          <button data-testid="after">After</button>
+        </div>,
+      );
+
+      const trigger = screen.getByTestId('trigger');
+      await act(async () => trigger.focus());
+      await user.keyboard('{Enter}');
+      const inside = screen.getByTestId('inside');
+      await waitFor(() => {
+        expect(inside).toHaveFocus();
+      });
+
+      await user.keyboard('{Escape}');
+      expect(screen.getByTestId('popup')).toHaveAttribute('data-ending-style');
+      expect(inside).toHaveFocus();
+
+      await user.tab({ shift: true });
+
+      expect(trigger).toHaveFocus();
+      // Select keeps its popup mounted (hidden) after closing.
+      await waitFor(() => {
+        expect(screen.queryByTestId('popup')?.hasAttribute('data-ending-style') ?? false).toBe(
+          false,
+        );
+      });
+      expect(trigger).toHaveFocus();
+    },
+  );
 });
