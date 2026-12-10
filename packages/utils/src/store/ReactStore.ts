@@ -199,11 +199,12 @@ export class ReactStore<
 
   /**
    * Returns the value of a state field and rerenders whenever it changes.
-   * Unlike `useState`, it never goes through a selector, even one with the same name.
+   * Fields that have a selector of the same name must be read with `useState`, so adding
+   * such a selector later turns every `useField` read of that key into a type error.
    *
    * @param key Key of the state field to read.
    */
-  useField<Key extends keyof State>(key: Key): State[Key] {
+  useField<Key extends keyof State>(key: Key extends keyof Selectors ? never : Key): State[Key] {
     if (process.env.NODE_ENV !== 'production') {
       // eslint-disable-next-line react-hooks/rules-of-hooks
       React.useDebugValue(key);

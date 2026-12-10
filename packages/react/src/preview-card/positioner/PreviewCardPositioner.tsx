@@ -26,7 +26,7 @@ export const PreviewCardPositioner = React.forwardRef(function PreviewCardPositi
 ) {
   const store = usePreviewCardRootContext();
   const keepMounted = usePreviewCardPortalContext();
-  const nodeId = store.useField('popupNodeId');
+  const nodeId = store.useState('popupNodeId');
   useRegisterPopupNode(nodeId);
 
   const inlineRectCoordsRef = store.context.inlineRectCoordsRef;

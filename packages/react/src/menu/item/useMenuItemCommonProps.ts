@@ -51,7 +51,7 @@ export function useMenuItemCommonProps(params: UseMenuItemCommonPropsParameters)
   const listStore =
     isSubmenuTrigger && rootContext.parent.type === 'menu' ? rootContext.parent.store : store;
   const ariaSelected = listStore.useState('webkitAriaSelected', highlighted);
-  const nodeId = listStore.useField('popupNodeId');
+  const nodeId = listStore.useState('popupNodeId');
   const typingRef = listStore.context.typingRef;
 
   const menuEvents = getMenuTreeEvents(store.useState('popupTree'));

@@ -47,8 +47,8 @@ export function useFloating(
   });
   // The ported Floating UI tests only pass stores created by `useFloatingRootStore`.
   const store = (options.rootStore as FloatingRootStore | undefined) || internalStore;
-  const anchorElement = store.useField('anchorElement');
-  const defaultPopupId = store.useField('defaultPopupId');
+  const anchorElement = store.useState('anchorElement');
+  const defaultPopupId = store.useState('defaultPopupId');
   const domReferenceRef = React.useRef<NarrowedElement<ReferenceType> | null>(null);
 
   const [localDomReference, setLocalDomReference] = React.useState<

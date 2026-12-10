@@ -47,9 +47,9 @@ export const MenuPositioner = React.forwardRef(function MenuPositioner(
   const triggerElement = store.useState('activeTriggerElement');
   const positionerElement = store.useState('positionerElement');
   const lastOpenChangeReason = store.useState('lastOpenChangeReason');
-  const floatingNodeId = store.useField('popupNodeId');
+  const floatingNodeId = store.useState('popupNodeId');
   const floatingParentNodeId = store.useState('popupParentNodeId');
-  const domReference = store.useField('anchorElement');
+  const domReference = store.useState('anchorElement');
 
   let { anchor, side, sideOffset, align, alignOffset } = componentProps;
   if (parent.type !== undefined) {

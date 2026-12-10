@@ -29,22 +29,6 @@ describe('ReactStore', () => {
     expect(screen.getByTestId('value')).toHaveTextContent('updated');
   });
 
-  it('useField reads the field while useState reads the same-named selector', async () => {
-    const state = { count: 1 };
-    const store = new ReactStore(state, {}, { count: (value: typeof state) => value.count + 1 });
-    function Values() {
-      return (
-        <span data-testid="value">
-          {store.useField('count')}/{store.useState('count')}
-        </span>
-      );
-    }
-    await render(<Values />);
-    expect(screen.getByTestId('value')).toHaveTextContent('1/2');
-    await act(async () => store.set('count', 5));
-    expect(screen.getByTestId('value')).toHaveTextContent('5/6');
-  });
-
   it('create() constructs a fully wired ReactStore instance', () => {
     const store = ReactStore.create({ value: 1, label: 'a' });
 
