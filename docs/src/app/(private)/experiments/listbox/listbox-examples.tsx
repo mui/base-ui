@@ -2,6 +2,7 @@
 import * as React from 'react';
 import { ListboxPreview as Listbox } from '@base-ui/react/listbox';
 import { useInterval } from '@base-ui/utils/useInterval';
+import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual';
 import type { Range } from '@tanstack/react-virtual';
@@ -20,7 +21,7 @@ export default function ListboxExamplesExperiment() {
         <AccentColor />
         <Reactions />
         <FileBrowser />
-        <Conversations />
+        <LogStream />
         <IconPicker />
       </div>
     </div>
@@ -667,55 +668,86 @@ function FileBrowser() {
   );
 }
 
-/* Conversations: a list that reorders itself as new messages arrive. */
+/* Log stream: lines arrive on their own, and the selected ones stay selected. */
 
-interface Conversation {
-  id: string;
-  name: string;
-  preview: string;
-  unread: number;
+type LogLevel = 'DEBUG' | 'INFO' | 'WARN' | 'ERROR';
+
+interface LogLine {
+  id: number;
+  level: LogLevel;
+  text: string;
 }
 
-const initialConversations: Conversation[] = [
-  { id: 'c1', name: 'Design team', preview: 'The mockups are ready', unread: 0 },
-  { id: 'c2', name: 'Alex Morgan', preview: 'See you tomorrow', unread: 0 },
-  { id: 'c3', name: 'Release crew', preview: 'Tagging in ten minutes', unread: 2 },
-  { id: 'c4', name: 'Robin Chen', preview: 'Thanks!', unread: 0 },
-  { id: 'c5', name: 'Support', preview: 'Ticket 4821 is closed', unread: 0 },
-  { id: 'c6', name: 'Sam Taylor', preview: 'Can you review my PR?', unread: 1 },
-  { id: 'c7', name: 'Docs', preview: 'The new page is live', unread: 0 },
+const logScript: [LogLevel, string][] = [
+  ['INFO', 'Cycle started. 14 socks in, optimism nominal.'],
+  ['DEBUG', 'Drum at 52 rpm. Socks sorted alphabetically by regret.'],
+  ['INFO', 'Lint trap reports 3% sentience. Within tolerance.'],
+  ['WARN', 'Left sock (argyle) has stopped responding to pings.'],
+  ['ERROR', 'Sock count is 13. Expected 14. Recounting.'],
+  ['ERROR', 'Sock count is 13.5. Recounting more carefully.'],
+  ['DEBUG', 'Wormhole aperture is 0.4 socks wide and growing.'],
+  ['WARN', 'Argyle sock detected in a neighbouring dimension. It seems happier there.'],
+  ['INFO', 'Opened a support ticket with the laws of physics. Estimated reply: never.'],
+  ['INFO', 'Fitted sheet has swallowed two pillowcases and a tea towel.'],
+  ['WARN', 'Fitted sheet refuses to release hostages until folded correctly.'],
+  ['ERROR', 'Nobody knows how to fold a fitted sheet. Negotiations stalled.'],
+  ['DEBUG', 'Static charge at 9 kV. Sock and sweater are now legally married.'],
+  ['INFO', 'Lint trap sentience at 11%. It has asked for a name.'],
+  ['WARN', 'Lint trap has chosen the name "Gerald". Logging under protest.'],
+  ['INFO', 'Gerald requests read access to the detergent drawer. Denied.'],
+  ['ERROR', "UnpairedSockError: no matching 'left' for 'right'."],
+  ['DEBUG', 'Retrying pair() with lower standards.'],
+  ['INFO', 'Paired a navy sock with a black sock. Nobody will notice.'],
+  ['WARN', 'Somebody noticed.'],
+  ['INFO', 'Coin found in drum. Crediting 0.25 to the sock recovery fund.'],
+  ['DEBUG', 'Tumble entropy at 98%. T-shirt is inside out and inside another T-shirt.'],
+  ['WARN', 'Hoodie drawstring has fully retreated. Sending a safety pin.'],
+  ['ERROR', 'Safety pin lost. Sending a second safety pin after the first.'],
+  ['INFO', 'Wormhole returned an item: one sock, not ours, slightly warm.'],
+  ['DEBUG', 'Foreign sock quarantined. It is a better sock than any we own.'],
+  ['WARN', 'Gerald has unionized the dryer sheets.'],
+  ['INFO', 'Dryer sheets demand "fewer cycles, more dignity".'],
+  ['ERROR', 'Wool sweater exposed to high heat. It now fits a hamster.'],
+  ['INFO', 'Hamster located. Sweater delivered. Customer satisfied.'],
+  ['WARN', 'Cycle has 1 minute remaining. It has said this for 9 minutes.'],
+  ['DEBUG', 'Buzzer armed. Volume: startling.'],
+  ['INFO', 'Cycle complete. 13 socks out. Rounding up to 14 for the report.'],
+  ['INFO', 'Next cycle scheduled. Gerald will supervise.'],
 ];
 
-const incomingMessages = [
-  { id: 'c5', text: 'A new ticket came in' },
-  { id: 'c2', text: 'Actually, can we do Friday?' },
-  { id: 'c7', text: 'Found a typo in the intro' },
-  { id: 'c1', text: 'Feedback is in the file' },
-  { id: 'c4', text: 'One more question' },
-  { id: 'c6', text: 'Updated after your comments' },
-  { id: 'c3', text: 'The release is out' },
-];
+const LOG_LIMIT = 60;
+const LOG_INTERVAL = 2500;
 
-function Conversations() {
-  const [conversations, setConversations] = React.useState(initialConversations);
-  const [open, setOpen] = React.useState<string | null>('c2');
+function createLogLine(id: number): LogLine {
+  const [level, text] = logScript[id % logScript.length];
+  return { id, level, text };
+}
+
+function formatLogTime(id: number) {
+  // The first line is logged at 03:14:07, and each one after it 7 seconds later.
+  const seconds = 3 * 3600 + 14 * 60 + 7 + id * 7;
+  return [seconds / 3600, (seconds / 60) % 60, seconds % 60]
+    .map((part) => String(Math.floor(part) % 24).padStart(2, '0'))
+    .join(':');
+}
+
+const initialLog = Array.from({ length: 4 }, (_, index) => createLogLine(index));
+
+function LogStream() {
+  const [lines, setLines] = React.useState(initialLog);
+  const [selected, setSelected] = React.useState<number[]>([]);
   const [paused, setPaused] = React.useState(false);
-  const deliveredRef = React.useRef(0);
+  const listRef = React.useRef<HTMLDivElement>(null);
+  const followRef = React.useRef(true);
   const interval = useInterval();
 
-  const deliver = useStableCallback(() => {
-    const message = incomingMessages[deliveredRef.current % incomingMessages.length];
-    deliveredRef.current += 1;
-    setConversations((previous) => {
-      const conversation = previous.find((item) => item.id === message.id)!;
-      return [
-        {
-          ...conversation,
-          preview: message.text,
-          unread: conversation.id === open ? 0 : conversation.unread + 1,
-        },
-        ...previous.filter((item) => item !== conversation),
-      ];
+  const append = useStableCallback(() => {
+    const list = listRef.current;
+    // Follow the stream only while the list is scrolled to its end.
+    followRef.current = list != null && list.scrollHeight - list.scrollTop - list.clientHeight < 4;
+    setLines((previous) => {
+      const next = [...previous, createLogLine(previous[previous.length - 1].id + 1)];
+      return next.slice(-LOG_LIMIT);
     });
   });
 
@@ -723,49 +755,53 @@ function Conversations() {
     if (paused) {
       return undefined;
     }
-    interval.start(3000, deliver);
+    interval.start(LOG_INTERVAL, append);
     return interval.clear;
-  }, [paused, interval, deliver]);
+  }, [paused, interval, append]);
+
+  useIsoLayoutEffect(() => {
+    const list = listRef.current;
+    if (list && followRef.current) {
+      list.scrollTop = list.scrollHeight;
+    }
+  }, [lines]);
+
+  let status = paused ? 'Paused' : 'Streaming';
+  if (selected.length > 0) {
+    status = `${selected.length} ${selected.length === 1 ? 'line' : 'lines'} selected`;
+  }
 
   return (
-    <Listbox.Root
-      value={open}
-      onValueChange={(value) => {
-        setOpen(value);
-        setConversations((previous) =>
-          previous.map((item) => (item.id === value ? { ...item, unread: 0 } : item)),
-        );
-      }}
-    >
+    <Listbox.Root multiple="opt-in" value={selected} onValueChange={setSelected}>
       <Tile
         className={classes.TallTile}
-        mode="single, live updates"
+        mode="opt-in multiple, live"
         title={
           <Listbox.Label render={<h2 />} className={classes.TileTitle}>
-            Conversations
+            Dryer 3 sock telemetry
           </Listbox.Label>
         }
       >
-        <Listbox.List className={`${classes.List} ${classes.Fill}`}>
-          {conversations.map((conversation) => (
+        <Listbox.List ref={listRef} className={`${classes.List} ${classes.Fill}`}>
+          {lines.map((line) => (
             <Listbox.Item
-              key={conversation.id}
-              value={conversation.id}
-              label={conversation.name}
-              className={`${classes.Item} ${classes.Message}`}
+              key={line.id}
+              value={line.id}
+              label={line.text}
+              className={`${classes.Item} ${classes.LogLine}`}
             >
-              <span className={classes.MessageSender}>{conversation.name}</span>
-              {conversation.unread > 0 ? (
-                <span className={classes.Unread}>{conversation.unread}</span>
-              ) : (
-                <span />
-              )}
-              <span className={classes.MessageSubject}>{conversation.preview}</span>
+              <span className={classes.LogMeta}>
+                <span>{formatLogTime(line.id)}</span>
+                <span className={classes.LogLevel} data-level={line.level}>
+                  {line.level}
+                </span>
+              </span>
+              <span>{line.text}</span>
             </Listbox.Item>
           ))}
         </Listbox.List>
         <div className={classes.StatusBar}>
-          <span>{paused ? 'Paused' : 'A message arrives every 3 seconds'}</span>
+          <span>{status}</span>
           <button
             type="button"
             className={classes.Button}
