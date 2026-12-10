@@ -62,4 +62,24 @@ describe(`stylelint rule ${ruleName}`, () => {
       '.Test {\n  color: red;\n  -webkit-user-select: none;\n  user-select: none;\n}\n',
     );
   });
+  it.each([
+    {
+      name: 'later values',
+      input: '.x { user-select: text; user-select: none; }',
+      output:
+        '.x { -webkit-user-select: text; user-select: text; -webkit-user-select: none; user-select: none; }',
+    },
+    {
+      name: 'important declarations',
+      input:
+        '.x { -webkit-user-select: text !important; user-select: none !important; user-select: text; }',
+      output:
+        '.x { -webkit-user-select: none !important; user-select: none !important; -webkit-user-select: text; user-select: text; }',
+    },
+  ])('preserves $name when fixing overrides', async ({ input, output }) => {
+    const result = await stylelint.lint({ code: input, config, fix: true });
+
+    expect(result.code).toBe(output);
+    expect(await lint(output)).toEqual([]);
+  });
 });

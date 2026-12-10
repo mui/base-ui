@@ -157,6 +157,8 @@ export default defineConfig(
     },
     rules: {
       'base-ui/error-message-prefix': 'error',
+      'base-ui/no-global-realm-access': 'error',
+      'base-ui/no-native-node-contains': 'error',
       'mui/add-undef-to-optional': 'error',
       'mui/disallow-react-api-in-server-components': 'error',
       'mui/no-floating-cleanup': 'error',
@@ -180,12 +182,6 @@ export default defineConfig(
           message: 'Use `useIsoLayoutEffect` from `@base-ui/utils/useIsoLayoutEffect`.',
         },
         {
-          selector: 'MemberExpression[object.name=/^(document|window)$/]',
-          message:
-            'Use `ownerDocument(node)` or `ownerWindow(node)` from `@base-ui/utils/owner`: ' +
-            'the global points at the wrong realm inside iframes.',
-        },
-        {
           selector: "MemberExpression[property.name='activeElement']",
           message:
             'Use `activeElement(doc)` from `@base-ui/utils/shadowDom`: it descends into shadow roots.',
@@ -194,13 +190,6 @@ export default defineConfig(
           selector: "CallExpression[callee.property.name='closest']",
           message:
             'Use `closest(node, selector)` from `@base-ui/utils/shadowDom`: it crosses shadow roots.',
-        },
-        {
-          // One argument matches `Node.contains`; `classList.contains` and the collator filter differ.
-          selector:
-            "CallExpression[callee.property.name='contains'][arguments.length=1][callee.object.property.name!='classList']",
-          message:
-            'Use `contains(parent, child)` from `@base-ui/utils/shadowDom`: it crosses shadow roots.',
         },
         {
           selector:

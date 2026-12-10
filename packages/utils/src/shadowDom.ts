@@ -19,7 +19,7 @@ export function contains(parent?: Element | null, child?: Element | null) {
 
   const rootNode = child.getRootNode?.();
 
-  // eslint-disable-next-line no-restricted-syntax -- Try the faster native `contains()` before traversing shadow boundaries.
+  // eslint-disable-next-line base-ui/no-native-node-contains -- Try the faster native `contains()` before traversing shadow boundaries.
   if (parent.contains(child)) {
     return true;
   }

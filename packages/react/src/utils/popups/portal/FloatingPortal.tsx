@@ -137,7 +137,7 @@ export function useFloatingPortalNode(
       const resolvedContainer =
         (containerProp && (isNode(containerProp) ? containerProp : containerProp.current)) ??
         parentPortalNode ??
-        // eslint-disable-next-line no-restricted-syntax -- `document.body` is the fallback when no container or parent portal has resolved to a node.
+        // eslint-disable-next-line base-ui/no-global-realm-access -- `document.body` is the fallback when no container or parent portal has resolved to a node.
         document.body;
 
       if (containerRef.current !== resolvedContainer) {

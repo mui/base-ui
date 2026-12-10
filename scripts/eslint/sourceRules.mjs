@@ -50,7 +50,7 @@ const errorMessagePrefix = {
           return;
         }
 
-        const text = leadingText(error.arguments[0]);
+        const text = error.arguments.length === 0 ? '' : leadingText(error.arguments[0]);
 
         if (text === null || text.startsWith(ERROR_PREFIX)) {
           return;
@@ -62,9 +62,75 @@ const errorMessagePrefix = {
   },
 };
 
+const noGlobalRealmAccess = {
+  meta: {
+    type: 'problem',
+    schema: [],
+    messages: {
+      realm:
+        'Use `ownerDocument(node)` or `ownerWindow(node)` from `@base-ui/utils/owner`: ' +
+        'the global points at the wrong realm inside iframes.',
+    },
+  },
+  create(context) {
+    return {
+      'MemberExpression[object.type="Identifier"][object.name=/^(document|window)$/]'(node) {
+        const scope = context.sourceCode.getScope(node);
+        const reference = scope.references.find((entry) => entry.identifier === node.object);
+        if (reference?.resolved?.defs.length) {
+          return;
+        }
+
+        context.report({ node, messageId: 'realm' });
+      },
+    };
+  },
+};
+
+const noNativeNodeContains = {
+  meta: {
+    type: 'problem',
+    schema: [],
+    messages: {
+      contains:
+        'Use `contains(parent, child)` from `@base-ui/utils/shadowDom`: it crosses shadow roots.',
+    },
+  },
+  create(context) {
+    const { program, esTreeNodeToTSNodeMap } = context.sourceCode.parserServices;
+    if (!program) {
+      return {};
+    }
+
+    const checker = program.getTypeChecker();
+
+    return {
+      'CallExpression[callee.type="MemberExpression"][callee.property.name="contains"][callee.computed=false][arguments.length=1]'(
+        node,
+      ) {
+        const receiver = esTreeNodeToTSNodeMap.get(node.callee.object);
+        const type = checker.getNonNullableType(checker.getTypeAtLocation(receiver));
+        const method = checker.getPropertyOfType(type, 'contains');
+
+        if (
+          method?.declarations?.some(
+            (declaration) =>
+              declaration.parent.name?.text === 'Node' &&
+              program.isSourceFileDefaultLibrary(declaration.getSourceFile()),
+          )
+        ) {
+          context.report({ node, messageId: 'contains' });
+        }
+      },
+    };
+  },
+};
+
 export default {
   meta: { name: 'base-ui' },
   rules: {
     'error-message-prefix': errorMessagePrefix,
+    'no-global-realm-access': noGlobalRealmAccess,
+    'no-native-node-contains': noNativeNodeContains,
   },
 };

@@ -6,7 +6,7 @@ export function createTouches(touches: Touches) {
       (touch) =>
         // eslint-disable-next-line compat/compat -- used in test environment only
         new Touch({
-          // eslint-disable-next-line no-restricted-syntax -- `document.body` supplies the default touch target in tests.
+          // eslint-disable-next-line base-ui/no-global-realm-access -- `document.body` supplies the default touch target in tests.
           target: document.body,
           ...touch,
         }),

@@ -1,5 +1,5 @@
 (function prehydration() {
-  /* eslint-disable no-restricted-syntax -- Use `document.currentScript` and native `closest()` before Base UI utilities are available. */
+  /* eslint-disable base-ui/no-global-realm-access, no-restricted-syntax -- Use `document.currentScript` and native `closest()` before Base UI utilities are available. */
   const firstThumb = document.currentScript?.parentElement;
   if (!firstThumb) {
     return;

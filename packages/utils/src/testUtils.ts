@@ -1,7 +1,7 @@
 /**
  * Whether the test runs in JSDOM environment
  */
-// eslint-disable-next-line no-restricted-syntax -- `window.navigator` identifies the test environment independently of a DOM node.
+// eslint-disable-next-line base-ui/no-global-realm-access -- `window.navigator` identifies the test environment independently of a DOM node.
 export const isJSDOM = /jsdom/.test(window.navigator.userAgent);
 
 // https://stackoverflow.com/questions/53807517/how-to-test-if-two-types-are-exactly-the-same
