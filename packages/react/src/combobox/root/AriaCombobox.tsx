@@ -1626,6 +1626,11 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
               return;
             }
 
+            // The visible input has the name and is autofilled directly.
+            if (selectionMode === 'none' && inputOwnsFormValue) {
+              return;
+            }
+
             const nextValue = event.currentTarget.value;
             const nextValueLower = nextValue.toLowerCase();
             const details = createChangeEventDetails(REASONS.none, event.nativeEvent);
