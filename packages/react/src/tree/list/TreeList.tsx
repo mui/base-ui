@@ -25,7 +25,15 @@ export const TreeList = React.forwardRef(function TreeList(
   componentProps: TreeList.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { children, className, render, style, ...elementProps } = componentProps;
+  const {
+    children,
+    className,
+    render,
+    style,
+    // Merged with the description of an empty tree.
+    'aria-describedby': ariaDescribedBy,
+    ...elementProps
+  } = componentProps;
   const store = useTreeRootContext();
   const { rootProps, rootRef, state } = useTreeRootProps(componentProps);
   const renderFunction = typeof children === 'function';

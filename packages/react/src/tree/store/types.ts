@@ -401,6 +401,8 @@ export interface TreeState<TItem = any> extends TreeItemsState<TItem> {
   listId?: string | undefined;
   /** The id of `Tree.Label`, which names the list. */
   labelId?: string | undefined;
+  /** The id of `Tree.Empty`, which describes the list while the tree is empty. */
+  emptyId?: string | undefined;
   /**
    * IDs of currently expanded items
    */

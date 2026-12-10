@@ -18,9 +18,13 @@ import { useIsTreeEmpty } from './useIsTreeEmpty';
  * Returns the DOM props and ref that should be applied to the element
  * with `role="tree"`, or `role="treegrid"` with `Tree.ActionProvider`.
  *
- * @param props The list's `id` and `render` props.
+ * @param props The list's `id`, `render` and `aria-describedby` props.
  */
-export function useTreeRootProps(props: { id?: string | undefined; render?: unknown }) {
+export function useTreeRootProps(props: {
+  id?: string | undefined;
+  render?: unknown;
+  'aria-describedby'?: string | undefined;
+}) {
   const store = useTreeRootContext();
   useWarnMisplacedTreeRootFeatures();
 
@@ -41,6 +45,10 @@ export function useTreeRootProps(props: { id?: string | undefined; render?: unkn
   const disabled = useStore(store, (s) => s.disabled);
   const empty = useIsTreeEmpty();
   const labelId = useStore(store, (s) => s.labelId);
+  const emptyId = useStore(store, (s) => s.emptyId);
+  // Focus can land on an empty list, which then reads the message of `Tree.Empty`, after the
+  // description it's given.
+  const describedBy = joinIds(props['aria-describedby'], empty ? emptyId : undefined);
   // Not the tabbable id itself, so moving focus between rows does not
   // re-render the whole list.
   const containerFocus = useStore(store, (s): 'tab-stop' | 'focusable' | 'none' => {
@@ -97,6 +105,7 @@ export function useTreeRootProps(props: { id?: string | undefined; render?: unkn
     id,
     role: store.grid == null ? 'tree' : 'treegrid',
     'aria-labelledby': labelId,
+    'aria-describedby': describedBy,
     'aria-multiselectable': multiselectable || undefined,
     'aria-disabled': disabled || undefined,
     // The roving tab stop normally lives on a row. The container takes it when
@@ -110,4 +119,10 @@ export function useTreeRootProps(props: { id?: string | undefined; render?: unkn
   }).current;
 
   return { rootProps, rootRef, state: { disabled, empty } };
+}
+
+/** Joins lists of ids into one, without duplicates. */
+function joinIds(...lists: (string | undefined)[]): string | undefined {
+  const ids = lists.flatMap((list) => list?.split(/\s+/).filter(Boolean) ?? []);
+  return Array.from(new Set(ids)).join(' ') || undefined;
 }

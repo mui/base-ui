@@ -630,7 +630,8 @@ type TreeStatusSelectionChange = {
 
 Renders its children only when the tree has no visible rows, or when no item
 matches the filter.
-Announces changes politely to screen readers.
+Announces changes politely to screen readers, and describes the list while the tree is
+empty, since focus can then land on the list itself.
 This component's root element must remain mounted in the DOM to announce
 changes consistently across screen readers. Avoid hiding or removing the
 component itself with `display: none`, `hidden`, `aria-hidden`, or conditional

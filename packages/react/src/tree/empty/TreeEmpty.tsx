@@ -3,6 +3,8 @@ import * as React from 'react';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
+import { useBaseUiId } from '../../internals/useBaseUiId';
+import { resolveRenderedId } from '../../internals/resolveRenderedId';
 import { useInitialLiveRegionTextMutation } from '../../internals/useInitialLiveRegionTextMutation';
 import { useTreeRootContext } from '../root/TreeRootContext';
 import { useIsTreeEmpty } from '../utils/useIsTreeEmpty';
@@ -10,7 +12,8 @@ import { useIsTreeEmpty } from '../utils/useIsTreeEmpty';
 /**
  * Renders its children only when the tree has no visible rows, or when no item
  * matches the filter.
- * Announces changes politely to screen readers.
+ * Announces changes politely to screen readers, and describes the list while the tree is
+ * empty, since focus can then land on the list itself.
  * This component's root element must remain mounted in the DOM to announce
  * changes consistently across screen readers. Avoid hiding or removing the
  * component itself with `display: none`, `hidden`, `aria-hidden`, or conditional
@@ -23,7 +26,14 @@ export const TreeEmpty = React.forwardRef(function TreeEmpty(
   componentProps: TreeEmpty.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { render, className, style, children: childrenProp, ...elementProps } = componentProps;
+  const {
+    render,
+    className,
+    style,
+    children: childrenProp,
+    id: idProp,
+    ...elementProps
+  } = componentProps;
 
   const store = useTreeRootContext();
   // `Tree.Status` leaves the announcement that nothing matches to this part.
@@ -34,6 +44,11 @@ export const TreeEmpty = React.forwardRef(function TreeEmpty(
     };
   }, [store]);
 
+  // While the tree is empty, focus can land on the list itself, which reads this message.
+  const id = useBaseUiId(idProp);
+  // An empty id on the `render` element leaves the list without one to reference.
+  store.useSyncedValueWithCleanup('emptyId', resolveRenderedId({ render }, id) || undefined);
+
   const children = useIsTreeEmpty() ? childrenProp : null;
 
   const emptyRef = useInitialLiveRegionTextMutation<HTMLDivElement>();
@@ -42,6 +57,7 @@ export const TreeEmpty = React.forwardRef(function TreeEmpty(
     ref: [forwardedRef, emptyRef],
     props: [
       {
+        id,
         children,
         role: 'status',
         'aria-live': 'polite',
