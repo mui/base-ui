@@ -130,3 +130,61 @@
   max-inline-size: 100%;
   overflow-wrap: anywhere;
 }
+
+.Controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.ItemForm {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.Button {
+  box-sizing: border-box;
+  block-size: 2rem;
+  padding-inline: 0.75rem;
+  border: 1px solid oklch(14.5% 0 0deg);
+  background-color: white;
+  color: oklch(14.5% 0 0deg);
+  font: inherit;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  cursor: default;
+
+  &:hover:not(:disabled) {
+    background-color: oklch(97% 0 0deg);
+  }
+
+  &:focus-visible {
+    outline: 2px solid oklch(14.5% 0 0deg);
+    outline-offset: 1px;
+  }
+
+  &:disabled {
+    border-color: oklch(70.8% 0 0deg);
+    color: oklch(55.6% 0 0deg);
+  }
+}
+
+.Input {
+  box-sizing: border-box;
+  inline-size: 6rem;
+  block-size: 2rem;
+  padding-inline: 0.5rem;
+  border: 1px solid oklch(14.5% 0 0deg);
+  background-color: white;
+  color: oklch(14.5% 0 0deg);
+  font: inherit;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+
+  &:focus-visible {
+    outline: 2px solid oklch(14.5% 0 0deg);
+    outline-offset: 1px;
+  }
+}

@@ -3,6 +3,7 @@ import * as React from 'react';
 import { ListboxPreview as Listbox } from '@base-ui/react/listbox';
 import type { SettingsMetadata } from '../_components/SettingsPanel';
 import { useExperimentSettings } from '../_components/SettingsPanel';
+import { ValueControls } from './_components/ValueControls';
 import classes from './listbox.module.css';
 
 interface Member {
@@ -93,7 +94,14 @@ const MULTIPLE = { single: false, multiple: true, 'opt-in': 'opt-in' } as const;
 
 export default function ListboxExperiment() {
   const { settings } = useExperimentSettings<Settings>();
-  const [value, setValue] = React.useState<unknown>(null);
+
+  // The value changes shape with the selection mode, so each mode starts empty.
+  return <ControlledListbox key={settings.multiple} settings={settings} />;
+}
+
+function ControlledListbox({ settings }: { settings: Settings }) {
+  const multiple = settings.multiple !== 'single';
+  const [value, setValue] = React.useState<string | string[] | null>(multiple ? [] : null);
 
   function renderMember(member: Member) {
     return (
@@ -115,9 +123,8 @@ export default function ListboxExperiment() {
     <div className={classes.Root}>
       <h1>Listbox</h1>
       <Listbox.Root
-        // The value changes shape with the selection mode, so each mode starts empty.
-        key={settings.multiple}
         multiple={MULTIPLE[settings.multiple]}
+        value={value}
         orientation={settings.orientation}
         highlightItemOnHover={settings.highlightItemOnHover}
         onValueChange={setValue}
@@ -140,6 +147,13 @@ export default function ListboxExperiment() {
           </Listbox.List>
         </div>
       </Listbox.Root>
+      <ValueControls
+        multiple={multiple}
+        defaultItemId="user-5"
+        onSelectAll={() => setValue(members.map((member) => member.id))}
+        onSelectNone={() => setValue(multiple ? [] : null)}
+        onSelectItem={(itemId) => setValue(multiple ? [itemId] : itemId)}
+      />
       <p className={classes.Value}>Value: {JSON.stringify(value)}</p>
     </div>
   );

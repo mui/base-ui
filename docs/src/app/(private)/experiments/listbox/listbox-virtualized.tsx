@@ -6,6 +6,7 @@ import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual';
 import type { Range, VirtualItem } from '@tanstack/react-virtual';
 import type { SettingsMetadata } from '../_components/SettingsPanel';
 import { useExperimentSettings } from '../_components/SettingsPanel';
+import { ValueControls } from './_components/ValueControls';
 import classes from './listbox.module.css';
 
 interface Track {
@@ -78,7 +79,8 @@ function VirtualizedListbox({ settings }: { settings: Settings }) {
 
   const listRef = React.useRef<HTMLDivElement>(null);
   const [focusedRow, setFocusedRow] = React.useState(-1);
-  const [value, setValue] = React.useState<unknown>(null);
+  const multiple = settings.multiple !== 'single';
+  const [value, setValue] = React.useState<number | number[] | null>(multiple ? [] : null);
 
   // Keep the focused item rendered, so it keeps focus when the list scrolls away from it.
   const rangeExtractor = React.useCallback(
@@ -143,6 +145,7 @@ function VirtualizedListbox({ settings }: { settings: Settings }) {
       <Listbox.Root
         items={grouped ? groupedItems : flatItems}
         multiple={MULTIPLE[settings.multiple]}
+        value={value}
         orientation={orientation}
         highlightItemOnHover={settings.highlightItemOnHover}
         onValueChange={setValue}
@@ -204,6 +207,16 @@ function VirtualizedListbox({ settings }: { settings: Settings }) {
           </Listbox.List>
         </div>
       </Listbox.Root>
+      <ValueControls
+        multiple={multiple}
+        defaultItemId="1500"
+        onSelectAll={() => setValue(tracks.map((track) => track.id))}
+        onSelectNone={() => setValue(multiple ? [] : null)}
+        onSelectItem={(itemId) => {
+          const id = Number(itemId);
+          setValue(multiple ? [id] : id);
+        }}
+      />
       <p className={classes.Value}>Value: {JSON.stringify(value)}</p>
     </div>
   );
