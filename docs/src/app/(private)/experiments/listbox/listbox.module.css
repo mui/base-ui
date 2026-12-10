@@ -103,10 +103,14 @@
   display: flex;
   align-items: center;
   block-size: 2rem;
-  padding-inline: 2.625rem 0.875rem;
-  font-size: 0.875rem;
-  line-height: 1.25rem;
-  color: oklch(55.6% 0 0deg);
+  padding-inline: 0.875rem;
+  border-block-end: 1px solid oklch(92.2% 0 0deg);
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: oklch(14.5% 0 0deg);
   -webkit-user-select: none;
   user-select: none;
 }
