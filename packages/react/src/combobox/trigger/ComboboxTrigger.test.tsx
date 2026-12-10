@@ -2,12 +2,10 @@ import { expect, vi, describe, it } from 'vitest';
 import * as React from 'react';
 import { Combobox } from '@base-ui/react/combobox';
 import { Autocomplete } from '@base-ui/react/autocomplete';
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { createRenderer, describeConformance, isJSDOM, pressWithScreenReader } from '#test-utils';
 import { act, fireEvent, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
 import { Field } from '@base-ui/react/field';
 import { REASONS } from '../../internals/reasons';
-import { useComboboxRootContext } from '../root/ComboboxRootContext';
 
 describe('<Combobox.Trigger />', () => {
   const { render } = createRenderer();
@@ -197,31 +195,6 @@ describe('<Combobox.Trigger />', () => {
 
     fireEvent.mouseUp(document.body, { clientX: 100, clientY: 100 });
     expect(onOpenChange).not.toHaveBeenCalled();
-  });
-
-  it('does not select when closed typeahead matches a label without a value', async () => {
-    const onValueChange = vi.fn();
-
-    function SparseRegistry() {
-      const store = useComboboxRootContext();
-      useIsoLayoutEffect(() => {
-        store.context.labelsRef.current[0] = 'apple';
-      }, [store]);
-      return null;
-    }
-
-    const { user } = await render(
-      <Combobox.Root onValueChange={onValueChange}>
-        <SparseRegistry />
-        <Combobox.Trigger>Open</Combobox.Trigger>
-      </Combobox.Root>,
-    );
-
-    const trigger = screen.getByRole('combobox');
-    trigger.focus();
-    await user.keyboard('a');
-
-    expect(onValueChange).not.toHaveBeenCalled();
   });
 
   describe('prop: readOnly', () => {

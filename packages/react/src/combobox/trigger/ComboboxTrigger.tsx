@@ -107,13 +107,10 @@ export const ComboboxTrigger = React.forwardRef(function ComboboxTrigger(
   }
 
   function selectTypeaheadMatch(index: number) {
-    const itemValues = store.select('itemValues');
-    const nextSelectedValue = itemValues[index];
-    if (nextSelectedValue === undefined) {
-      return;
+    const nextSelectedValue = store.select('itemValues')[index];
+    if (nextSelectedValue !== undefined) {
+      store.context.setSelectedValue(nextSelectedValue, createChangeEventDetails(REASONS.none));
     }
-    const eventDetails = createChangeEventDetails(REASONS.none);
-    store.context.setSelectedValue(nextSelectedValue, eventDetails);
   }
 
   const { reference: triggerTypeaheadProps } = useTypeahead(store.interactions, {
