@@ -193,6 +193,7 @@ export interface ListboxRootProps<Value, Multiple extends boolean | 'opt-in' | u
   orientation?: 'vertical' | 'horizontal' | undefined;
   /**
    * Whether moving the pointer over items should highlight them.
+   * No item is highlighted once the pointer moves off the items, until a key is pressed or focus moves.
    * Disabling this prop allows CSS `:hover` to be differentiated from the `:focus` (`data-highlighted`) state.
    * While focus is in the listbox, the hovered item also receives focus, except with `multiple="opt-in"`.
    * The pointer never takes focus from outside the listbox.

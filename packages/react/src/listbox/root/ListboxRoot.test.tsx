@@ -656,16 +656,16 @@ describe('<Listbox.Root />', () => {
 
     it('highlights the focused item again when a key is pressed after the pointer left the list', async () => {
       const { user } = await renderListWithOutsideButton();
-      const itemB = screen.getByRole('option', { name: 'b' });
-      await user.click(itemB);
+      const itemA = screen.getByRole('option', { name: 'a' });
+      await user.click(itemA);
       fireEvent.mouseLeave(screen.getByRole('listbox'));
-      expect(itemB).not.toHaveAttribute('data-highlighted');
+      expect(itemA).not.toHaveAttribute('data-highlighted');
 
-      fireEvent.keyDown(itemB, { key: 'ArrowDown' });
+      // Focus is on the first item, so the key doesn't move it.
+      fireEvent.keyDown(itemA, { key: 'ArrowUp' });
 
-      const itemC = screen.getByRole('option', { name: 'c' });
-      expect(itemC).toHaveFocus();
-      expect(itemC).toHaveAttribute('data-highlighted');
+      expect(itemA).toHaveFocus();
+      expect(itemA).toHaveAttribute('data-highlighted');
     });
 
     it('highlights the item that receives focus after the pointer left the list', async () => {
