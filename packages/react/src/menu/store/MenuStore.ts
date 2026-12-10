@@ -203,13 +203,16 @@ export class MenuStore<Payload> extends BasePopupStore<
 
     // Share the mouse-up trigger ref of the parent menu, if any. This observes the store's own
     // state, so the subscription lives exactly as long as the store and needs no cleanup.
-    void this.observe('parent', (parent) => {
-      if (parent.type === 'menu') {
-        this.context.allowMouseUpTriggerRef = parent.store.context.allowMouseUpTriggerRef;
-      } else if (parent.type !== undefined) {
-        this.context.allowMouseUpTriggerRef = parent.context.allowMouseUpTriggerRef;
-      }
-    });
+    void this.observe(
+      (state) => state.parent,
+      (parent) => {
+        if (parent.type === 'menu') {
+          this.context.allowMouseUpTriggerRef = parent.store.context.allowMouseUpTriggerRef;
+        } else if (parent.type !== undefined) {
+          this.context.allowMouseUpTriggerRef = parent.context.allowMouseUpTriggerRef;
+        }
+      },
+    );
   }
 
   /**

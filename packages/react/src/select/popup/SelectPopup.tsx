@@ -47,8 +47,8 @@ export const SelectPopupPlain = React.forwardRef(function SelectPopup(
 
   const store = useSelectRootContext();
   const multiple = store.useState('multiple');
-  const readOnly = store.useState('readOnly');
-  const highlightItemOnHover = store.useState('highlightItemOnHover');
+  const readOnly = store.useField('readOnly');
+  const highlightItemOnHover = store.useField('highlightItemOnHover');
   const {
     side,
     align,
@@ -61,16 +61,16 @@ export const SelectPopupPlain = React.forwardRef(function SelectPopup(
 
   const { nonce, disableStyleElements } = useCSPContext();
 
-  const id = store.useState('id');
+  const id = store.useField('id');
   const open = store.useState('open');
-  const openMethod = store.useState('openMethod');
-  const instantType = store.useState('instantType');
-  const mounted = store.useState('mounted');
-  const popupProps = store.useState('popupProps');
+  const openMethod = store.useField('openMethod');
+  const instantType = store.useField('instantType');
+  const mounted = store.useField('mounted');
+  const popupProps = store.useField('popupProps');
   const transitionStatus = store.useState('transitionStatus');
-  const triggerElement = store.useState('triggerElement');
+  const triggerElement = store.useField('triggerElement');
   const positionerElement = store.useState('positionerElement');
-  const listElement = store.useState('listElement');
+  const listElement = store.useField('listElement');
   const reachedMaxHeightRef = React.useRef(false);
   const initialPlacedRef = React.useRef(false);
   const originalPositionerStylesRef = React.useRef<React.CSSProperties>({});

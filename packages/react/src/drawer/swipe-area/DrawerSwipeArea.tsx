@@ -201,7 +201,7 @@ export const DrawerSwipeArea = React.forwardRef(function DrawerSwipeArea(
       return;
     }
 
-    if (!store.select('open') || !store.select('mounted')) {
+    if (!store.select('open') || !store.state.mounted) {
       return;
     }
 

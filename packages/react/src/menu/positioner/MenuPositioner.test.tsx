@@ -769,7 +769,7 @@ describe('<Menu.Positioner />', () => {
       const log: string[] = [];
       let popoverNodeId: string | undefined;
       function CapturePopoverNodeId() {
-        popoverNodeId = usePopoverRootContext().select('popupNodeId');
+        popoverNodeId = usePopoverRootContext().state.popupNodeId;
         return null;
       }
       const { user } = await render(

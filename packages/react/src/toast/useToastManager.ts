@@ -9,7 +9,7 @@ import type { ToastPositionerProps } from './positioner/ToastPositioner';
 export function useToastManager<Data extends object = any>(): UseToastManagerReturnValue<Data> {
   const store = useToastProviderContext();
 
-  const toasts = store.useState('toasts');
+  const toasts = store.useField('toasts');
 
   return React.useMemo(
     () => ({

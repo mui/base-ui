@@ -147,8 +147,8 @@ export function usePopupRootWithPopupId<Store extends PopupRootStore>(
   // values it syncs there. Only the transitions read the controlled prop as soon as it changes.
   const openState = store.useState('open');
   const open = !disabled && openState;
-  const mounted = store.useState('mounted');
-  const payload = store.useState('payload') as Store['state']['payload'];
+  const mounted = store.useField('mounted');
+  const payload = store.useField('payload') as Store['state']['payload'];
 
   useImplicitActiveTrigger(store, { closeOnActiveTriggerUnmount });
   const transitionStatus = usePopupRootTransitions(
@@ -375,7 +375,7 @@ export function useImplicitActiveTrigger<State extends PopupStoreState<unknown>>
   // Distinguishes a trigger that unmounted from a new active trigger that has not hydrated yet.
   const resolvedActiveTriggerIdRef = React.useRef<string | null>(null);
   const open = store.useState('open');
-  const reactiveTriggerCount = store.useState('triggerCount');
+  const reactiveTriggerCount = store.useField('triggerCount');
   // Subscribe to the active trigger id so the reconciliation below reruns when ownership moves to
   // another trigger while the popup stays open (e.g. a focus/hover handoff between triggers).
   const activeTriggerId = store.useState('activeTriggerId');
@@ -530,7 +530,7 @@ function useOpenStateTransitions<State extends PopupStoreState<unknown>>(
     ref: popupRef,
     // The popup part writes its element to the store as it attaches.
     subscribeToAttach: store.subscribe,
-    preventUnmountOnClose: store.useState('preventUnmountingOnClose'),
+    preventUnmountOnClose: store.useField('preventUnmountingOnClose'),
     setPreventUnmountOnClose: (preventUnmountOnClose) =>
       store.set('preventUnmountingOnClose', preventUnmountOnClose),
     animateInitialOpen,

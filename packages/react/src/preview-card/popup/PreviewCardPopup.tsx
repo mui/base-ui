@@ -28,10 +28,10 @@ export const PreviewCardPopup = React.forwardRef(function PreviewCardPopup(
   const { side, align } = usePreviewCardPositionerContext();
 
   const open = store.useState('open');
-  const instantType = store.useState('instantType');
+  const instantType = store.useField('instantType');
   const transitionStatus = store.useState('transitionStatus');
-  const popupProps = store.useState('popupProps');
-  const closeDelay = store.useState('closeDelay');
+  const popupProps = store.useField('popupProps');
+  const closeDelay = store.useField('closeDelay');
 
   useOpenChangeComplete({
     open,

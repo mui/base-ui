@@ -22,7 +22,7 @@ export const MenuBackdrop = React.forwardRef(function MenuBackdrop(
 
   const { store } = useMenuRootContext();
   const open = store.useState('open');
-  const mounted = store.useState('mounted');
+  const mounted = store.useField('mounted');
   const transitionStatus = store.useState('transitionStatus');
   const lastOpenChangeReason = store.useState('lastOpenChangeReason');
 

@@ -52,7 +52,7 @@ export function useRegularMenuItem(
 
   const rootDisabled = store.useState('disabled');
   const highlighted = store.useState('isActive', listItem.index);
-  const itemProps = store.useState('itemProps');
+  const itemProps = store.useField('itemProps');
 
   const disabled = params.disabled || rootDisabled;
 

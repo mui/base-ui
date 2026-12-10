@@ -30,10 +30,10 @@ export const ComboboxLabel = React.forwardRef(function ComboboxLabel(
   const fieldRootContext = useFieldRootContext();
   const store = useComboboxRootContext();
 
-  const inputInsidePopup = store.useState('inputInsidePopup');
-  const triggerElement = store.useState('triggerElement');
-  const inputElement = store.useState('inputElement');
-  const rootId = store.useState('id');
+  const inputInsidePopup = store.useField('inputInsidePopup');
+  const triggerElement = store.useField('triggerElement');
+  const inputElement = store.useField('inputElement');
+  const rootId = store.useField('id');
   const defaultLabelId = getDefaultLabelId(rootId);
 
   const localControlId = triggerElement?.id ?? (inputInsidePopup ? rootId : undefined);

@@ -31,9 +31,9 @@ export const SelectValue = React.forwardRef(function SelectValue(
 
   const store = useSelectRootContext();
 
-  const value = store.useState('selectedValue');
-  const items = store.useState('items');
-  const itemToStringLabel = store.useState('itemToStringLabel');
+  const value = store.useField('selectedValue');
+  const items = store.useField('items');
+  const itemToStringLabel = store.useField('itemToStringLabel');
   const hasSelectedValue = store.useState('hasSelectedValue');
 
   const shouldCheckNullItemLabel = !hasSelectedValue && placeholder != null && childrenProp == null;

@@ -159,11 +159,11 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
 
   const activeTriggerElement = store.useState('activeTriggerElement');
   const positionerElement = store.useState('positionerElement');
-  const hoverEnabled = store.useState('hoverEnabled');
+  const hoverEnabled = store.useField('hoverEnabled');
   const disabled = store.useState('disabled');
-  const parent = store.useState('parent');
-  const activeIndex = store.useState('activeIndex');
-  const keyboardOpen = store.useState('keyboardOpen');
+  const parent = store.useField('parent');
+  const activeIndex = store.useField('activeIndex');
+  const keyboardOpen = store.useField('keyboardOpen');
 
   const allowOutsidePressDismissalRef = React.useRef(parent.type !== 'context-menu');
   const allowOutsidePressDismissalTimeout = useTimeout();
@@ -186,7 +186,7 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
     rootId,
   });
 
-  const popupNodeId = store.useState('popupNodeId');
+  const popupNodeId = store.useField('popupNodeId');
 
   useIsoLayoutEffect(() => {
     if (!popupNodeId) {
@@ -508,7 +508,7 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
             }
           },
           onClick() {
-            if (store.select('hoverEnabled')) {
+            if (store.state.hoverEnabled) {
               store.set('hoverEnabled', false);
             }
           },

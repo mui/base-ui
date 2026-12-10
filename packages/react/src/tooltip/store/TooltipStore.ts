@@ -37,6 +37,8 @@ export type Context = PopupStoreContext<TooltipRoot.ChangeEventDetails> & {
 
 const selectors = {
   ...popupStoreSelectors,
+  // Read by the shared positioner, where Popover and Menu derive it.
+  instantType: (state: State<unknown>) => state.instantType,
   lastOpenChangeReason: (state: State<unknown>) => state.openChangeReason,
   // Active and inactive trigger props are the same object, so a constant for triggers that discard
   // them keeps those triggers from re-rendering when the props change.

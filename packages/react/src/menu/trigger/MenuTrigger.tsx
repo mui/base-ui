@@ -210,7 +210,7 @@ export const MenuTrigger = fastComponentRef(function MenuTrigger(
 
   const rootTriggerProps = store.useState('triggerProps', isMountedByThisTrigger);
   // A filterable menu keeps real focus inside its popup and publishes what its trigger needs.
-  const filterTriggerProps = store.useState('filterTriggerProps');
+  const filterTriggerProps = store.useField('filterTriggerProps');
 
   const { handlePreFocusGuardFocus, handleFocusTargetFocus } = useTriggerFocusGuards(
     store,

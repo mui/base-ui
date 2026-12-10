@@ -25,9 +25,9 @@ export const TooltipPositioner = React.forwardRef(function TooltipPositioner(
   const keepMounted = useTooltipPortalContext();
 
   const open = store.useState('open');
-  const trackCursorAxis = store.useState('trackCursorAxis');
-  const disableHoverablePopup = store.useState('disableHoverablePopup');
-  const instantType = store.useState('instantType');
+  const trackCursorAxis = store.useField('trackCursorAxis');
+  const disableHoverablePopup = store.useField('disableHoverablePopup');
+  const instantType = store.useField('instantType');
 
   const { element, positioning } = usePopupPositioner(store, componentProps, {
     forwardedRef,

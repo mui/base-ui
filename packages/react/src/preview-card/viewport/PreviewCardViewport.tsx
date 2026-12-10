@@ -26,7 +26,7 @@ export const PreviewCardViewport = React.forwardRef(function PreviewCardViewport
   const store = usePreviewCardRootContext();
   const positioner = usePreviewCardPositionerContext();
 
-  const instantType = store.useState('instantType');
+  const instantType = store.useField('instantType');
 
   const { children: childrenToRender, state: viewportState } = usePopupViewport({
     store,

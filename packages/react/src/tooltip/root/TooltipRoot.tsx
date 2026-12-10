@@ -49,8 +49,8 @@ export const TooltipRoot = fastComponent(function TooltipRoot<Payload>(
     disabled,
   });
 
-  const isInstantPhase = store.useState('isInstantPhase');
-  const instantType = store.useState('instantType');
+  const isInstantPhase = store.useField('isInstantPhase');
+  const instantType = store.useField('instantType');
   const lastOpenChangeReason = store.useState('lastOpenChangeReason');
 
   // Animations should be instant in two cases:
@@ -225,7 +225,7 @@ function TooltipInteractions<Payload>({
 }) {
   const dismiss = useDismiss(store, {
     enabled: !disabled,
-    referencePress: () => store.select('closeOnClick'),
+    referencePress: () => store.state.closeOnClick,
   });
   const clientPoint = useClientPoint(store, {
     enabled: !disabled && trackCursorAxis !== 'none',

@@ -807,7 +807,7 @@ describe('<MenuRoot />', () => {
       const popoverNodeIds: Record<string, string | undefined> = {};
       let menuStore: MenuStore<unknown> | undefined;
       function CapturePopoverNodeId({ name }: { name: string }) {
-        popoverNodeIds[name] = usePopoverRootContext().select('popupNodeId');
+        popoverNodeIds[name] = usePopoverRootContext().state.popupNodeId;
         return null;
       }
       function CaptureMenuStore() {
@@ -854,7 +854,7 @@ describe('<MenuRoot />', () => {
       });
       expect(menuStore!.select('popupParentNodeId')).toBe(popoverNodeIds.second);
       const tree = menuStore!.select('popupTree');
-      expect(tree.getNode(menuStore!.select('popupNodeId'))?.parentId).toBe(popoverNodeIds.second);
+      expect(tree.getNode(menuStore!.state.popupNodeId)?.parentId).toBe(popoverNodeIds.second);
     });
 
     it('closes the whole menu from a submenu item after the menu moved to another popover', async () => {

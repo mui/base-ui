@@ -16,12 +16,12 @@ export const SelectListPlain = React.forwardRef(function SelectList(
 
   const store = useSelectRootContext();
   const multiple = store.useState('multiple');
-  const readOnly = store.useState('readOnly');
+  const readOnly = store.useField('readOnly');
   const { alignItemWithTriggerActive } = useSelectPositionerContext();
 
-  const hasScrollArrows = store.useState('hasScrollArrows');
-  const openMethod = store.useState('openMethod');
-  const id = store.useState('id');
+  const hasScrollArrows = store.useField('hasScrollArrows');
+  const openMethod = store.useField('openMethod');
+  const id = store.useField('id');
 
   const defaultProps: HTMLProps = {
     id: `${id}-list`,

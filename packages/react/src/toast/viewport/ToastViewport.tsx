@@ -47,10 +47,10 @@ export const ToastViewport = React.forwardRef(function ToastViewport(
   const markedReadyForMouseLeaveRef = React.useRef(false);
   const touchActiveRef = React.useRef(false);
 
-  const toasts = store.useState('toasts');
-  const focused = store.useState('focused');
+  const toasts = store.useField('toasts');
+  const focused = store.useField('focused');
   const expanded = store.useState('expanded');
-  const prevFocusElement = store.useState('prevFocusElement');
+  const prevFocusElement = store.useField('prevFocusElement');
   const frontmostHeight = toasts[0]?.height;
   const isEmpty = toasts.length === 0;
 

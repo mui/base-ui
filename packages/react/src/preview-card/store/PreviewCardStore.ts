@@ -31,6 +31,8 @@ export type Context = PopupStoreContext<PreviewCardRoot.ChangeEventDetails> & {
 
 const selectors = {
   ...popupStoreSelectors,
+  // Read by the shared positioner, where Popover and Menu derive it.
+  instantType: (state: State<unknown>) => state.instantType,
 };
 
 type Selectors = typeof selectors;
