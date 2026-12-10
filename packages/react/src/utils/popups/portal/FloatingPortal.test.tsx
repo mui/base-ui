@@ -781,17 +781,6 @@ const OnlyChild = React.forwardRef(function OnlyChild(
   );
 });
 
-const Slot = React.forwardRef(function Slot(
-  props: WrapperProps,
-  ref: React.ForwardedRef<HTMLDivElement>,
-) {
-  const { children, ...other } = props;
-  return React.cloneElement(
-    React.Children.only(children) as React.ReactElement<React.RefAttributes<HTMLDivElement>>,
-    { ...other, ref },
-  );
-});
-
 const FixedMarkup = React.forwardRef(function FixedMarkup(
   props: WrapperProps,
   ref: React.ForwardedRef<HTMLDivElement>,
@@ -804,44 +793,56 @@ const FixedMarkup = React.forwardRef(function FixedMarkup(
   );
 });
 
-const RepeatedChildren = React.forwardRef(function RepeatedChildren(
-  props: WrapperProps,
+const Layout = React.forwardRef(function Layout(
+  props: WrapperProps & { variant: 'main' | 'section' },
   ref: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { children, ...other } = props;
+  const { variant, children, ...other } = props;
   return (
     <div {...other} ref={ref}>
-      {children}
-      {children}
+      {variant === 'main' ? <main>{children}</main> : <section>{children}</section>}
     </div>
   );
 });
 
 const ownChild = <span data-testid="own-child" />;
 
+/** Records whether the content was connected when it mounted. */
+function createMountTracker() {
+  const mounts: boolean[] = [];
+
+  function Content() {
+    const node = React.useRef<HTMLDivElement>(null);
+    useIsoLayoutEffect(() => {
+      mounts.push(node.current?.isConnected ?? false);
+    }, []);
+    return <div ref={node} data-testid="content" />;
+  }
+
+  return { mounts, Content };
+}
+
+// Every case renders the content it receives as `children` once, as the `render` prop requires.
 const renderProps: {
   name: string;
   render: NonNullable<FloatingPortal.Props<any>['render']>;
   hasOwnChild: boolean;
-  /**
-   * Whether the content can be nested in the portal element, which a single dispatch to the
-   * React ancestors needs: a host element that receives the portal props, or a component that
-   * renders the content it receives as `children` once.
-   */
-  nested: boolean;
 }[] = [
-  { name: 'an element', render: <div />, hasOwnChild: false, nested: true },
+  { name: 'an element', render: <div />, hasOwnChild: false },
   {
     name: 'an element with its own children',
     render: <div>{ownChild}</div>,
     hasOwnChild: true,
-    nested: true,
   },
   {
-    name: 'a function that adds its own children',
-    render: (props) => <div {...props}>{ownChild}</div>,
+    name: 'a function that adds its own children before the content',
+    render: (props) => (
+      <div {...props}>
+        {ownChild}
+        {props.children}
+      </div>
+    ),
     hasOwnChild: true,
-    nested: true,
   },
   {
     name: 'a function that wraps the portal element',
@@ -851,53 +852,26 @@ const renderProps: {
       </section>
     ),
     hasOwnChild: false,
-    nested: false,
   },
   {
     name: 'a function that returns a portal',
     render: (props) => ReactDOM.createPortal(<div {...props} />, document.body),
     hasOwnChild: false,
-    nested: false,
   },
   {
     name: 'a component that spreads its props',
     render: <PassThrough />,
     hasOwnChild: false,
-    nested: true,
   },
   {
     name: 'a function that returns a component that spreads its props',
     render: (props) => <PassThrough {...props} />,
     hasOwnChild: false,
-    nested: true,
   },
   {
     name: 'a component that requires a single child',
     render: <OnlyChild>{ownChild}</OnlyChild>,
     hasOwnChild: true,
-    nested: false,
-  },
-  {
-    name: 'a component that clones its only child',
-    render: (
-      <Slot>
-        <div />
-      </Slot>
-    ),
-    hasOwnChild: false,
-    nested: false,
-  },
-  {
-    name: 'a component that does not render its children',
-    render: <FixedMarkup />,
-    hasOwnChild: true,
-    nested: false,
-  },
-  {
-    name: 'a component that renders its children twice',
-    render: <RepeatedChildren />,
-    hasOwnChild: false,
-    nested: false,
   },
 ];
 
@@ -907,7 +881,7 @@ describe.each([
 ])('$name prop: render', ({ Portal }) => {
   const { render: renderPortal } = createRenderer();
 
-  describe.each(renderProps)('$name', ({ render: renderProp, hasOwnChild, nested }) => {
+  describe.each(renderProps)('$name', ({ render: renderProp, hasOwnChild }) => {
     test('renders the content after the own children of the portal element', async () => {
       await renderPortal(
         <Portal data-testid="portal" render={renderProp}>
@@ -923,43 +897,20 @@ describe.each([
       ]);
     });
 
-    test.skipIf(!nested)(
-      'dispatches a bubbling event from the content to React ancestors once',
-      async () => {
-        const handleClick = vi.fn();
-        const { user } = await renderPortal(
-          <div onClick={handleClick}>
-            <Portal render={renderProp}>
-              <button data-testid="content" />
-            </Portal>
-          </div>,
-        );
+    test('dispatches a bubbling event from the content to React ancestors once', async () => {
+      const handleClick = vi.fn();
+      const { user } = await renderPortal(
+        <div onClick={handleClick}>
+          <Portal render={renderProp}>
+            <button data-testid="content" />
+          </Portal>
+        </div>,
+      );
 
-        await user.click(screen.getByTestId('content'));
+      await user.click(screen.getByTestId('content'));
 
-        expect(handleClick).toHaveBeenCalledTimes(1);
-      },
-    );
-
-    test.skipIf(!nested)(
-      'dispatches a bubbling event from a nested portal to React ancestors once',
-      async () => {
-        const handleClick = vi.fn();
-        const { user } = await renderPortal(
-          <div onClick={handleClick}>
-            <Portal render={renderProp}>
-              <Portal render={renderProp}>
-                <button data-testid="content" />
-              </Portal>
-            </Portal>
-          </div>,
-        );
-
-        await user.click(screen.getByTestId('content'));
-
-        expect(handleClick).toHaveBeenCalledTimes(1);
-      },
-    );
+      expect(handleClick).toHaveBeenCalledTimes(1);
+    });
 
     test('dispatches a bubbling event from the content to the portal element once', async () => {
       const handleClick = vi.fn();
@@ -974,20 +925,33 @@ describe.each([
       expect(handleClick).toHaveBeenCalledTimes(1);
     });
 
-    test('mounts the content once when the portal element is replaced', async () => {
-      const mounts: boolean[] = [];
+    test('dispatches a bubbling event from a nested portal to each ancestor once', async () => {
+      const handleClick = vi.fn();
+      const handlePortalClick = vi.fn();
+      const handleInnerPortalClick = vi.fn();
+      const { user } = await renderPortal(
+        <div onClick={handleClick}>
+          <Portal render={renderProp} onClick={handlePortalClick}>
+            <Portal render={renderProp} onClick={handleInnerPortalClick}>
+              <button data-testid="content" />
+            </Portal>
+          </Portal>
+        </div>,
+      );
 
-      function Child() {
-        const node = React.useRef<HTMLDivElement>(null);
-        useIsoLayoutEffect(() => {
-          mounts.push(node.current?.isConnected ?? false);
-        }, []);
-        return <div ref={node} data-testid="content" />;
-      }
+      await user.click(screen.getByTestId('content'));
+
+      expect(handleClick).toHaveBeenCalledTimes(1);
+      expect(handlePortalClick).toHaveBeenCalledTimes(1);
+      expect(handleInnerPortalClick).toHaveBeenCalledTimes(1);
+    });
+
+    test('mounts the content once when the portal element is replaced', async () => {
+      const { mounts, Content } = createMountTracker();
 
       const { setProps } = await renderPortal(
         <Portal data-testid="portal" render={<article />}>
-          <Child />
+          <Content />
         </Portal>,
         { strict: false },
       );
@@ -1001,5 +965,80 @@ describe.each([
       expect(screen.getByTestId('content').parentElement).toBe(screen.getByTestId('portal'));
       expect(mounts).toEqual([true, true]);
     });
+  });
+
+  test('does not render the content when a render component drops its children', async () => {
+    await renderPortal(
+      <Portal data-testid="portal" render={<FixedMarkup />}>
+        <div data-testid="content" />
+      </Portal>,
+    );
+
+    const portal = screen.getByTestId('portal');
+    expect(portal).toHaveAttribute('data-base-ui-portal');
+    expect(Array.from(portal.children)).toEqual([screen.getByTestId('own-child')]);
+    expect(screen.queryByTestId('content')).toBe(null);
+  });
+
+  test('keeps the content mounted when the render element gains its own children', async () => {
+    const { mounts, Content } = createMountTracker();
+
+    const { setProps } = await renderPortal(
+      <Portal data-testid="portal" render={<PassThrough />}>
+        <Content />
+      </Portal>,
+      { strict: false },
+    );
+
+    expect(mounts).toEqual([true]);
+
+    await setProps({ render: <PassThrough>{ownChild}</PassThrough> });
+
+    expect(Array.from(screen.getByTestId('portal').children)).toEqual([
+      screen.getByTestId('own-child'),
+      screen.getByTestId('content'),
+    ]);
+    expect(mounts).toEqual([true]);
+  });
+
+  test('remounts the content once when a render component moves its children', async () => {
+    const { mounts, Content } = createMountTracker();
+
+    const { setProps } = await renderPortal(
+      <Portal render={<Layout variant="main" />}>
+        <Content />
+      </Portal>,
+      { strict: false },
+    );
+
+    expect(screen.getByTestId('content').parentElement?.tagName).toBe('MAIN');
+    expect(mounts).toEqual([true]);
+
+    await setProps({ render: <Layout variant="section" /> });
+
+    expect(screen.getByTestId('content').parentElement?.tagName).toBe('SECTION');
+    expect(mounts).toEqual([true, true]);
+  });
+
+  test('mounts a nested portal directly inside the portal element of a render component', async () => {
+    const parents = new Set<ParentNode | null>();
+
+    await renderPortal(
+      <FloatingPortal data-testid="outer" render={<PassThrough />}>
+        <Portal
+          ref={(node) => {
+            if (node) {
+              parents.add(node.parentNode);
+            }
+          }}
+        >
+          <div data-testid="content" />
+        </Portal>
+      </FloatingPortal>,
+    );
+
+    // The nested portal must never mount in the fallback container, even temporarily.
+    expect(parents).toEqual(new Set([screen.getByTestId('outer')]));
+    expect(screen.getByTestId('outer')).toContainElement(screen.getByTestId('content'));
   });
 });
