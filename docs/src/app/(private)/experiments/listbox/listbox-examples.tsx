@@ -814,6 +814,50 @@ const icons = [
   { glyph: '♡', name: 'Outline heart' },
 ];
 
+/**
+ * Moves focus to the option above or below the focused one, which the listbox doesn't do
+ * itself: it only knows the order of its options, not how they wrap into rows.
+ */
+function focusOptionInAdjacentRow(event: React.KeyboardEvent<HTMLElement>) {
+  if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') {
+    return;
+  }
+
+  const current = (event.target as HTMLElement).closest<HTMLElement>('[role="option"]');
+  if (!current) {
+    return;
+  }
+
+  // Keep the list from scrolling.
+  event.preventDefault();
+
+  const direction = event.key === 'ArrowDown' ? 1 : -1;
+  const currentRect = current.getBoundingClientRect();
+  const currentCenter = currentRect.left + currentRect.width / 2;
+
+  let closest: HTMLElement | null = null;
+  let closestRowDistance = Infinity;
+  let closestColumnDistance = Infinity;
+
+  event.currentTarget.querySelectorAll<HTMLElement>('[role="option"]').forEach((option) => {
+    const rect = option.getBoundingClientRect();
+    const rowDistance = (rect.top - currentRect.top) * direction;
+    // Options in the same row start within a pixel of each other.
+    if (rowDistance < 1 || rowDistance > closestRowDistance + 1) {
+      return;
+    }
+
+    const columnDistance = Math.abs(rect.left + rect.width / 2 - currentCenter);
+    if (rowDistance < closestRowDistance - 1 || columnDistance < closestColumnDistance) {
+      closest = option;
+      closestRowDistance = rowDistance;
+      closestColumnDistance = columnDistance;
+    }
+  });
+
+  (closest as HTMLElement | null)?.focus();
+}
+
 function IconPicker() {
   const [icon, setIcon] = React.useState<string | null>('Star');
 
@@ -828,7 +872,10 @@ function IconPicker() {
           </Listbox.Label>
         }
       >
-        <Listbox.List className={`${classes.List} ${classes.Fill} ${classes.IconGrid}`}>
+        <Listbox.List
+          className={`${classes.List} ${classes.Fill} ${classes.IconGrid}`}
+          onKeyDown={focusOptionInAdjacentRow}
+        >
           {icons.map((item) => (
             <Listbox.Item
               key={item.name}
