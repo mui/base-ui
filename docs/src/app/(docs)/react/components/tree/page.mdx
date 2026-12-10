@@ -288,6 +288,8 @@ import { DemoTreeMultipleSelection } from './demos/multiple-selection';
 
 With `multiple` or `multiple="opt-in"`, <kbd>Ctrl</kbd>+<kbd>A</kbd> (<kbd>Cmd</kbd>+<kbd>A</kbd> on macOS) selects every item, including the ones under collapsed parents, and `onSelectedItemsChange` receives their IDs in tree order. Disabled items keep their state. While the tree is filtered, the shortcut adds the items the filter shows to the selection and keeps the rest of it.
 
+Screen readers announce only the focused item, not the other items that a range, <kbd>Ctrl</kbd>+<kbd>A</kbd>, or [selection propagation](#selection-propagation) selects. Render a visually hidden [`<Tree.Status>`](#status-messages), as the demo does, to announce how many items are selected.
+
 ### Opt-in multiple selection
 
 Use `multiple="opt-in"` when a click or an arrow key should select a single item, and users hold a modifier key to select more, as in a file manager.

@@ -128,6 +128,8 @@ export default function ExampleTreeSelectionPropagation() {
             </Tree.Item>
           )}
         </Tree.List>
+        {/* Screen readers announce only the focused item, not the other items its selection changes */}
+        <Tree.Status className="sr-only" />
       </Tree.Root>
     </div>
   );

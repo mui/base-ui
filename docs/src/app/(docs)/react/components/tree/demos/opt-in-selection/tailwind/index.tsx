@@ -73,6 +73,10 @@ export default function ExampleTreeOptInSelection() {
             </Tree.Item>
           )}
         </Tree.List>
+        {/* @highlight-start */}
+        {/* Screen readers announce only the focused item, not the others a range or Ctrl+A selects */}
+        <Tree.Status className="sr-only" />
+        {/* @highlight-end */}
       </Tree.Root>
       {/* @focus-end */}
     </div>

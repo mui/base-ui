@@ -19,6 +19,12 @@ import ControlsCSS from './controls/css-modules';
 import ControlsTailwind from './controls/tailwind';
 import VirtualizedCSS from './virtualized/css-modules';
 import VirtualizedTailwind from './virtualized/tailwind';
+import MultipleSelectionCSS from './multiple-selection/css-modules';
+import MultipleSelectionTailwind from './multiple-selection/tailwind';
+import OptInSelectionCSS from './opt-in-selection/css-modules';
+import OptInSelectionTailwind from './opt-in-selection/tailwind';
+import SelectionPropagationCSS from './selection-propagation/css-modules';
+import SelectionPropagationTailwind from './selection-propagation/tailwind';
 
 const isJSDOM = window.navigator.userAgent.includes('jsdom');
 
@@ -36,6 +42,17 @@ async function scrollAwayFrom(itemId: string, scrollTop: number) {
   });
   await waitFor(() => expect(getRow('folder-001')).toBe(null));
   return { row, list };
+}
+
+/** Selects a range from Resume.pdf to Notes.txt. */
+function selectRange() {
+  fireEvent.click(getRow('resume')!);
+  fireEvent.click(getRow('notes')!, { shiftKey: true });
+}
+
+/** Checks Documents, which also checks the items inside it. */
+function checkDocuments() {
+  fireEvent.click(getRow('documents')!);
 }
 
 const VIRTUALIZED_DEMOS = [
@@ -471,4 +488,50 @@ describe.skipIf(isJSDOM)('Tree demo interactions', () => {
       await waitFor(() => expect(row.isConnected).toBe(false));
     },
   );
+
+  it.each([
+    {
+      name: 'multiple selection',
+      variant: 'css-modules',
+      Demo: MultipleSelectionCSS,
+      select: selectRange,
+    },
+    {
+      name: 'multiple selection',
+      variant: 'tailwind',
+      Demo: MultipleSelectionTailwind,
+      select: selectRange,
+    },
+    {
+      name: 'opt-in selection',
+      variant: 'css-modules',
+      Demo: OptInSelectionCSS,
+      select: selectRange,
+    },
+    {
+      name: 'opt-in selection',
+      variant: 'tailwind',
+      Demo: OptInSelectionTailwind,
+      select: selectRange,
+    },
+    {
+      name: 'selection propagation',
+      variant: 'css-modules',
+      Demo: SelectionPropagationCSS,
+      select: checkDocuments,
+    },
+    {
+      name: 'selection propagation',
+      variant: 'tailwind',
+      Demo: SelectionPropagationTailwind,
+      select: checkDocuments,
+    },
+  ])('announces how many items are selected in the $variant $name demo', async (demoCase) => {
+    await renderDemo({ name: demoCase.variant, Demo: demoCase.Demo });
+    const status = screen.getByRole('status');
+    expect(status).toBeEmptyDOMElement();
+
+    demoCase.select();
+    expect(status.textContent!.replaceAll('\u2060', '')).toMatch(/^\d+ items selected\.$/);
+  });
 });
