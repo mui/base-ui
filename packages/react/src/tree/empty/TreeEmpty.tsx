@@ -4,10 +4,12 @@ import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useBaseUiId } from '../../internals/useBaseUiId';
-import { resolveRenderedId } from '../../internals/resolveRenderedId';
 import { useInitialLiveRegionTextMutation } from '../../internals/useInitialLiveRegionTextMutation';
 import { useTreeRootContext } from '../root/TreeRootContext';
 import { useIsTreeEmpty } from '../utils/useIsTreeEmpty';
+
+// Keeps the layout of the children of `Tree.Empty`, which it wraps.
+const MESSAGE_STYLE: React.CSSProperties = { display: 'contents' };
 
 /**
  * Renders its children only when the tree has no visible rows, or when no item
@@ -26,14 +28,7 @@ export const TreeEmpty = React.forwardRef(function TreeEmpty(
   componentProps: TreeEmpty.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const {
-    render,
-    className,
-    style,
-    children: childrenProp,
-    id: idProp,
-    ...elementProps
-  } = componentProps;
+  const { render, className, style, children: childrenProp, ...elementProps } = componentProps;
 
   const store = useTreeRootContext();
   // `Tree.Status` leaves the announcement that nothing matches to this part.
@@ -45,11 +40,16 @@ export const TreeEmpty = React.forwardRef(function TreeEmpty(
   }, [store]);
 
   // While the tree is empty, focus can land on the list itself, which reads this message.
-  const id = useBaseUiId(idProp);
-  // An empty id on the `render` element leaves the list without one to reference.
-  store.useSyncedValueWithCleanup('emptyId', resolveRenderedId({ render }, id) || undefined);
+  const messageId = useBaseUiId();
+  store.useSyncedValueWithCleanup('emptyId', messageId);
 
-  const children = useIsTreeEmpty() ? childrenProp : null;
+  // Firefox drops a description taken from an element with the status role, so the list
+  // references an element inside it, which keeps the layout of the children.
+  const children = useIsTreeEmpty() ? (
+    <div id={messageId} style={MESSAGE_STYLE}>
+      {childrenProp}
+    </div>
+  ) : null;
 
   const emptyRef = useInitialLiveRegionTextMutation<HTMLDivElement>();
 
@@ -57,7 +57,6 @@ export const TreeEmpty = React.forwardRef(function TreeEmpty(
     ref: [forwardedRef, emptyRef],
     props: [
       {
-        id,
         children,
         role: 'status',
         'aria-live': 'polite',

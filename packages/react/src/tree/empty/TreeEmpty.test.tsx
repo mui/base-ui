@@ -21,21 +21,14 @@ function EmptyTree(props: { items: Tree.DefaultItem[] }) {
 }
 
 /** A tree whose list has a description of its own, and an optional filter. */
-function DescribedTree(props: {
-  items: Tree.DefaultItem[];
-  describedBy?: string;
-  emptyId?: string;
-  query?: string;
-}) {
+function DescribedTree(props: { items: Tree.DefaultItem[]; describedBy?: string; query?: string }) {
   const tree = (
     <Tree.Root items={props.items}>
       <span id="hint">Press Tab to reach the controls</span>
       <Tree.List aria-label="Files" aria-describedby={props.describedBy}>
         {(item: Tree.DefaultItem) => <Tree.Item itemId={item.id}>{item.label}</Tree.Item>}
       </Tree.List>
-      <Tree.Empty id={props.emptyId} data-testid="empty">
-        Nothing here
-      </Tree.Empty>
+      <Tree.Empty data-testid="empty">Nothing here</Tree.Empty>
     </Tree.Root>
   );
   return props.query === undefined ? (
@@ -63,23 +56,23 @@ describe('<Tree.Empty />', () => {
       expect(list).not.toHaveAttribute('aria-describedby');
     });
 
-    it('describes a list that starts empty', async () => {
+    it('describes a list that starts empty with an element inside it that has no status role', async () => {
       await render(<DescribedTree items={[]} />);
-      expect(screen.getByRole('tree')).toHaveAttribute(
-        'aria-describedby',
-        screen.getByTestId('empty').id,
-      );
+      const describedBy = screen.getByRole('tree').getAttribute('aria-describedby');
+      const message = document.getElementById(describedBy ?? '');
+      expect(screen.getByTestId('empty')).toContainElement(message);
+      // Firefox drops a description taken from an element with the status role.
+      expect(message).not.toHaveAttribute('role');
+      expect(message).toHaveTextContent('Nothing here');
     });
 
-    it('adds its message after the description the list is given, with the id it is given', async () => {
-      const { rerender } = await render(
-        <DescribedTree items={ITEMS} describedBy="hint" emptyId="files-empty" />,
-      );
+    it('adds its message after the description the list is given', async () => {
+      const { rerender } = await render(<DescribedTree items={ITEMS} describedBy="hint" />);
       const list = screen.getByRole('tree');
       expect(list).toHaveAttribute('aria-describedby', 'hint');
 
-      await rerender(<DescribedTree items={[]} describedBy="hint" emptyId="files-empty" />);
-      expect(list).toHaveAttribute('aria-describedby', 'hint files-empty');
+      await rerender(<DescribedTree items={[]} describedBy="hint" />);
+      expect(list.getAttribute('aria-describedby')).toMatch(/^hint \S+$/);
       expect(list).toHaveAccessibleDescription('Press Tab to reach the controls Nothing here');
     });
 
