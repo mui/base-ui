@@ -783,14 +783,19 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
     storeContext,
   ]);
 
-  // A return-focus queued by the effect cleanup. If the effect re-arms in the same commit, a
-  // dependency changed while the popup stayed open, so the cleanup was not a close.
+  // A return-focus queued by the effect cleanup. If the effect re-arms before that microtask
+  // runs, the popup stayed open, so the cleanup was not a close.
   const pendingReturnFocusRef = React.useRef<{ cancelled: boolean } | null>(null);
 
   // Track return focus targets and restore focus on unmount/close.
   useIsoLayoutEffect(() => {
-    if (disabled || !floatingFocusElement) {
+    if (disabled) {
       pendingReturnFocusRef.current = null;
+      return undefined;
+    }
+
+    // Keep the pending job: the popup ref is briefly null when an open Activity is revealed.
+    if (!floatingFocusElement) {
       return undefined;
     }
 
