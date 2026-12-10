@@ -1,6 +1,10 @@
 'use client';
 import * as React from 'react';
 import { ListboxPreview as Listbox } from '@base-ui/react/listbox';
+import { useInterval } from '@base-ui/utils/useInterval';
+import { useStableCallback } from '@base-ui/utils/useStableCallback';
+import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual';
+import type { Range } from '@tanstack/react-virtual';
 import classes from './listbox-examples.module.css';
 
 export default function ListboxExamplesExperiment() {
@@ -15,6 +19,9 @@ export default function ListboxExamplesExperiment() {
         <PlanPicker />
         <AccentColor />
         <Reactions />
+        <FileBrowser />
+        <Conversations />
+        <IconPicker />
       </div>
     </div>
   );
@@ -506,6 +513,335 @@ function Reactions() {
             </Listbox.Item>
           ))}
         </Listbox.List>
+      </Tile>
+    </Listbox.Root>
+  );
+}
+
+/* File browser: thousands of virtualized rows, where the selected ones can be deleted. */
+
+interface FileEntry {
+  id: number;
+  name: string;
+  kind: string;
+  size: string;
+}
+
+const FILE_KINDS = [
+  { prefix: 'IMG_', extension: 'jpg', kind: 'Image' },
+  { prefix: 'report-', extension: 'pdf', kind: 'PDF' },
+  { prefix: 'notes-', extension: 'md', kind: 'Markdown' },
+  { prefix: 'clip-', extension: 'mov', kind: 'Video' },
+  { prefix: 'export-', extension: 'csv', kind: 'Spreadsheet' },
+];
+
+const initialFiles: FileEntry[] = Array.from({ length: 2400 }, (_, index) => {
+  const { prefix, extension, kind } = FILE_KINDS[(index * 7) % FILE_KINDS.length];
+  return {
+    id: index + 1,
+    name: `${prefix}${String(index + 1).padStart(4, '0')}.${extension}`,
+    kind,
+    size: `${((index * 37) % 900) + 12} KB`,
+  };
+});
+
+const FILE_ROW_SIZE = 32;
+const countFormat = new Intl.NumberFormat('en-US');
+
+function FileBrowser() {
+  const [files, setFiles] = React.useState(initialFiles);
+  const [selected, setSelected] = React.useState<number[]>([]);
+  const [focusedRow, setFocusedRow] = React.useState(-1);
+  const listRef = React.useRef<HTMLDivElement>(null);
+
+  const items = React.useMemo(
+    () =>
+      Listbox.createItems(files, {
+        getValue: (file) => file.id,
+        getLabel: (file) => file.name,
+      }),
+    [files],
+  );
+
+  // Keep the focused item rendered, so it keeps focus when the list scrolls away from it.
+  const rangeExtractor = React.useCallback(
+    (range: Range) => {
+      const indexes = defaultRangeExtractor(range);
+      if (focusedRow === -1 || focusedRow >= range.count || indexes.includes(focusedRow)) {
+        return indexes;
+      }
+      return [...indexes, focusedRow].sort((a, b) => a - b);
+    },
+    [focusedRow],
+  );
+
+  const virtualizer = useVirtualizer({
+    count: files.length,
+    getScrollElement: () => listRef.current,
+    estimateSize: () => FILE_ROW_SIZE,
+    overscan: 5,
+    rangeExtractor,
+  });
+
+  function deleteSelected() {
+    const removed = new Set(selected);
+    setFiles((previous) => previous.filter((file) => !removed.has(file.id)));
+    setSelected([]);
+  }
+
+  return (
+    <Listbox.Root
+      items={items}
+      multiple="opt-in"
+      value={selected}
+      onValueChange={setSelected}
+      onItemHighlighted={(_, eventDetails) => {
+        if (eventDetails.reason !== 'pointer' && eventDetails.index !== -1) {
+          virtualizer.scrollToIndex(eventDetails.index);
+        }
+      }}
+    >
+      <Tile
+        className={classes.InboxTile}
+        mode="opt-in multiple, virtualized"
+        title={
+          <Listbox.Label render={<h2 />} className={classes.TileTitle}>
+            Files
+          </Listbox.Label>
+        }
+      >
+        <div aria-hidden className={`${classes.FileRow} ${classes.FileHeader}`}>
+          <span>Name</span>
+          <span>Kind</span>
+          <span className={classes.FileSize}>Size</span>
+        </div>
+        <Listbox.List
+          ref={listRef}
+          className={`${classes.List} ${classes.Fill}`}
+          onKeyDown={(event) => {
+            if ((event.key === 'Delete' || event.key === 'Backspace') && selected.length > 0) {
+              deleteSelected();
+            }
+          }}
+        >
+          <div
+            role="presentation"
+            className={classes.VirtualContent}
+            style={{ blockSize: virtualizer.getTotalSize() }}
+          >
+            {virtualizer.getVirtualItems().map((virtualRow) => {
+              const file = files[virtualRow.index];
+              return (
+                <Listbox.Item
+                  key={file.id}
+                  value={file.id}
+                  aria-setsize={files.length}
+                  aria-posinset={virtualRow.index + 1}
+                  className={`${classes.Item} ${classes.FileRow} ${classes.VirtualRow}`}
+                  style={{ transform: `translateY(${virtualRow.start}px)` }}
+                  onFocus={() => setFocusedRow(virtualRow.index)}
+                >
+                  <span className={classes.FileName}>{file.name}</span>
+                  <span className={classes.FileKind}>{file.kind}</span>
+                  <span className={classes.FileSize}>{file.size}</span>
+                </Listbox.Item>
+              );
+            })}
+          </div>
+        </Listbox.List>
+        <div className={classes.StatusBar}>
+          <span>
+            {countFormat.format(selected.length)} of {countFormat.format(files.length)} selected
+          </span>
+          <button
+            type="button"
+            className={classes.Button}
+            disabled={selected.length === 0}
+            onClick={deleteSelected}
+          >
+            Delete
+          </button>
+        </div>
+      </Tile>
+    </Listbox.Root>
+  );
+}
+
+/* Conversations: a list that reorders itself as new messages arrive. */
+
+interface Conversation {
+  id: string;
+  name: string;
+  preview: string;
+  unread: number;
+}
+
+const initialConversations: Conversation[] = [
+  { id: 'c1', name: 'Design team', preview: 'The mockups are ready', unread: 0 },
+  { id: 'c2', name: 'Alex Morgan', preview: 'See you tomorrow', unread: 0 },
+  { id: 'c3', name: 'Release crew', preview: 'Tagging in ten minutes', unread: 2 },
+  { id: 'c4', name: 'Robin Chen', preview: 'Thanks!', unread: 0 },
+  { id: 'c5', name: 'Support', preview: 'Ticket 4821 is closed', unread: 0 },
+  { id: 'c6', name: 'Sam Taylor', preview: 'Can you review my PR?', unread: 1 },
+  { id: 'c7', name: 'Docs', preview: 'The new page is live', unread: 0 },
+];
+
+const incomingMessages = [
+  { id: 'c5', text: 'A new ticket came in' },
+  { id: 'c2', text: 'Actually, can we do Friday?' },
+  { id: 'c7', text: 'Found a typo in the intro' },
+  { id: 'c1', text: 'Feedback is in the file' },
+  { id: 'c4', text: 'One more question' },
+  { id: 'c6', text: 'Updated after your comments' },
+  { id: 'c3', text: 'The release is out' },
+];
+
+function Conversations() {
+  const [conversations, setConversations] = React.useState(initialConversations);
+  const [open, setOpen] = React.useState<string | null>('c2');
+  const [paused, setPaused] = React.useState(false);
+  const deliveredRef = React.useRef(0);
+  const interval = useInterval();
+
+  const deliver = useStableCallback(() => {
+    const message = incomingMessages[deliveredRef.current % incomingMessages.length];
+    deliveredRef.current += 1;
+    setConversations((previous) => {
+      const conversation = previous.find((item) => item.id === message.id)!;
+      return [
+        {
+          ...conversation,
+          preview: message.text,
+          unread: conversation.id === open ? 0 : conversation.unread + 1,
+        },
+        ...previous.filter((item) => item !== conversation),
+      ];
+    });
+  });
+
+  React.useEffect(() => {
+    if (paused) {
+      return undefined;
+    }
+    interval.start(3000, deliver);
+    return interval.clear;
+  }, [paused, interval, deliver]);
+
+  return (
+    <Listbox.Root
+      value={open}
+      onValueChange={(value) => {
+        setOpen(value);
+        setConversations((previous) =>
+          previous.map((item) => (item.id === value ? { ...item, unread: 0 } : item)),
+        );
+      }}
+    >
+      <Tile
+        className={classes.TallTile}
+        mode="single, live updates"
+        title={
+          <Listbox.Label render={<h2 />} className={classes.TileTitle}>
+            Conversations
+          </Listbox.Label>
+        }
+      >
+        <Listbox.List className={`${classes.List} ${classes.Fill}`}>
+          {conversations.map((conversation) => (
+            <Listbox.Item
+              key={conversation.id}
+              value={conversation.id}
+              label={conversation.name}
+              className={`${classes.Item} ${classes.Message}`}
+            >
+              <span className={classes.MessageSender}>{conversation.name}</span>
+              {conversation.unread > 0 ? (
+                <span className={classes.Unread}>{conversation.unread}</span>
+              ) : (
+                <span />
+              )}
+              <span className={classes.MessageSubject}>{conversation.preview}</span>
+            </Listbox.Item>
+          ))}
+        </Listbox.List>
+        <div className={classes.StatusBar}>
+          <span>{paused ? 'Paused' : 'A message arrives every 3 seconds'}</span>
+          <button
+            type="button"
+            className={classes.Button}
+            onClick={() => setPaused((previous) => !previous)}
+          >
+            {paused ? 'Resume' : 'Pause'}
+          </button>
+        </div>
+      </Tile>
+    </Listbox.Root>
+  );
+}
+
+/* Icon picker: options that wrap into several rows. */
+
+const icons = [
+  { glyph: '★', name: 'Star' },
+  { glyph: '♥', name: 'Heart' },
+  { glyph: '♪', name: 'Note' },
+  { glyph: '☀', name: 'Sun' },
+  { glyph: '☾', name: 'Moon' },
+  { glyph: '☁', name: 'Cloud' },
+  { glyph: '☂', name: 'Umbrella' },
+  { glyph: '⚑', name: 'Flag' },
+  { glyph: '✉', name: 'Envelope' },
+  { glyph: '✎', name: 'Pencil' },
+  { glyph: '✂', name: 'Scissors' },
+  { glyph: '⚙', name: 'Gear' },
+  { glyph: '⚓', name: 'Anchor' },
+  { glyph: '☎', name: 'Phone' },
+  { glyph: '⌂', name: 'Home' },
+  { glyph: '⌘', name: 'Command' },
+  { glyph: '⏻', name: 'Power' },
+  { glyph: '⚠', name: 'Warning' },
+  { glyph: '✓', name: 'Check' },
+  { glyph: '✕', name: 'Cross' },
+  { glyph: '＋', name: 'Plus' },
+  { glyph: '↻', name: 'Refresh' },
+  { glyph: '⇧', name: 'Shift' },
+  { glyph: '⌫', name: 'Backspace' },
+  { glyph: '♻', name: 'Recycle' },
+  { glyph: '♞', name: 'Knight' },
+  { glyph: '♛', name: 'Queen' },
+  { glyph: '⚐', name: 'Outline flag' },
+  { glyph: '☆', name: 'Outline star' },
+  { glyph: '♡', name: 'Outline heart' },
+];
+
+function IconPicker() {
+  const [icon, setIcon] = React.useState<string | null>('Star');
+
+  return (
+    <Listbox.Root orientation="horizontal" value={icon} onValueChange={setIcon}>
+      <Tile
+        className={classes.TallTile}
+        mode="single, wrapped"
+        title={
+          <Listbox.Label render={<h2 />} className={classes.TileTitle}>
+            Icon
+          </Listbox.Label>
+        }
+      >
+        <Listbox.List className={`${classes.List} ${classes.Fill} ${classes.IconGrid}`}>
+          {icons.map((item) => (
+            <Listbox.Item
+              key={item.name}
+              value={item.name}
+              label={item.name}
+              aria-label={item.name}
+              className={classes.Icon}
+            >
+              {item.glyph}
+            </Listbox.Item>
+          ))}
+        </Listbox.List>
+        <p className={classes.Footer}>{icon ?? 'No icon selected'}</p>
       </Tile>
     </Listbox.Root>
   );
