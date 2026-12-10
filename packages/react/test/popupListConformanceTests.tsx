@@ -10,6 +10,11 @@ import { wait, waitSingleFrame } from './wait';
 const ITEMS = Array.from({ length: 12 }, (_, index) => `Item ${index}`);
 const ITEM_HEIGHT = 30;
 const SCROLLER_HEIGHT = 100;
+// Presses the key, auto-repeats it 4 times, then releases it.
+const HELD_KEYS = [
+  { name: 'Enter', hold: '{Enter>5/}' },
+  { name: 'Space', hold: '[Space>5/]' },
+];
 
 type User = Awaited<ReturnType<PopupListTestConfig['render']>>['user'];
 type RenderedElement = Parameters<PopupListTestConfig['render']>[0];
@@ -499,6 +504,21 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
         await expectFocusOnItem(0);
       });
 
+      it.skipIf(!enterSpaceOpen)(
+        'opens without activating an item while Enter auto-repeats on the trigger',
+        async () => {
+          const spies = createSpies();
+          const { user } = await renderList(spies.options);
+          await focusTrigger();
+
+          await user.keyboard('{Enter>5}');
+          await waitForOpen();
+
+          expect(spies.activated).toEqual([]);
+          expect(spies.onValueChange).not.toHaveBeenCalled();
+        },
+      );
+
       it('opens on the last item with ArrowUp', async () => {
         const { user } = await renderList();
         await focusTrigger();
@@ -645,6 +665,23 @@ export function popupListConformanceTests(config: PopupListTestConfig) {
           expect(getTrigger()).toHaveFocus();
         });
       });
+
+      // A held Space in a combobox input types into the field it was pressed in.
+      it.each(focusModel === 'dom' ? HELD_KEYS : HELD_KEYS.slice(0, 1))(
+        'activates the highlighted item once while $name auto-repeats',
+        async ({ hold }) => {
+          const spies = createSpies();
+          const { user } = await renderList(spies.options);
+          const start = await openWithKeyboard(user);
+
+          await user.keyboard(hold);
+          await settle();
+
+          expect(getTrigger()).toHaveAttribute('aria-expanded', 'false');
+          expect(spies.activated).toEqual([ITEMS[start]]);
+          expect(spies.onValueChange).toHaveBeenCalledTimes(selectable ? 1 : 0);
+        },
+      );
 
       it('does not submit a surrounding form', async () => {
         const onSubmit = vi.fn();
