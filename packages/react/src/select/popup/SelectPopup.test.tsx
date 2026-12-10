@@ -309,7 +309,7 @@ describe('<Select.Popup />', () => {
         }
       }
       await user.click(screen.getByTestId('trigger'));
-      sample();
+      requestAnimationFrame(sample);
 
       await waitFor(() => {
         expect(frames).toBe(10);
