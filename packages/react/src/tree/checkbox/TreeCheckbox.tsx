@@ -6,14 +6,14 @@ import type { BaseUIComponentProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { REASONS } from '../../internals/reasons';
 import { useTreeRootContext } from '../root/TreeRootContext';
-import { TreeItemCheckboxCountContext, useTreeItemContext } from '../item/TreeItemContext';
+import { TreeItemCheckedContext, useTreeItemContext } from '../item/TreeItemContext';
 import { checkedMapping, mixedMapping } from '../utils/stateAttributesMapping';
 import { TreeCheckboxContext } from './TreeCheckboxContext';
 
 /**
  * Shows whether its item is checked. Checking an item selects it, and an item that
  * renders a checkbox toggles on every press, like a checkbox.
- * Screen readers announce the checked state on the item instead, so the checkbox is
+ * Screen readers announce a checked item as selected instead, so the checkbox is
  * hidden from them and never takes focus.
  * Renders a `<span>` element.
  *
@@ -27,22 +27,25 @@ export const TreeCheckbox = fastComponentRef(function TreeCheckbox(
 
   const store = useTreeRootContext();
   const itemId = useTreeItemContext();
-  const setRowCheckboxCount = React.useContext(TreeItemCheckboxCountContext);
+  const setItemCheckedUnselected = React.useContext(TreeItemCheckedContext);
   const status = store.useState('checkboxSelectionStatus', itemId);
+  const selected = store.useState('isItemSelected', itemId);
   const disabled = !store.useState('canItemBeSelected', itemId);
   const checked = status === 'checked';
   const indeterminate = status === 'indeterminate';
 
-  // The item selects like a checkbox, and its row announces what the checkbox shows,
-  // while it renders one.
+  // The item selects like a checkbox while it renders one.
+  useIsoLayoutEffect(() => store.items.registerCheckbox(itemId), [store, itemId]);
+
+  // The row announces what the checkbox shows, which its descendants can make checked.
+  const checkedUnselected = checked && !selected;
   useIsoLayoutEffect(() => {
-    const unregister = store.items.registerCheckbox(itemId);
-    setRowCheckboxCount((count) => count + 1);
-    return () => {
-      unregister();
-      setRowCheckboxCount((count) => count - 1);
-    };
-  }, [store, itemId, setRowCheckboxCount]);
+    if (!checkedUnselected) {
+      return undefined;
+    }
+    setItemCheckedUnselected((count) => count + 1);
+    return () => setItemCheckedUnselected((count) => count - 1);
+  }, [checkedUnselected, setItemCheckedUnselected]);
 
   const state: TreeCheckbox.State = React.useMemo(
     () => ({ checked, indeterminate, disabled }),

@@ -21,7 +21,7 @@ import { TreeRowsContext } from '../list/TreeRowsContext';
  * - Computing shared element props (role, aria-expanded, tabIndex, etc.).
  */
 export function useTreeItem(parameters: UseTreeItemParameters): UseTreeItemReturnValue {
-  const { store, itemId, rendersCheckbox } = parameters;
+  const { store, itemId, checkedUnselected } = parameters;
   // A function child only renders the rows in view, or animating out of it.
   // Plain children render every item, so each one hides itself out of view.
   const renderedByList = React.useContext(TreeRowsContext) === store;
@@ -42,8 +42,6 @@ export function useTreeItem(parameters: UseTreeItemParameters): UseTreeItemRetur
       filterMatch: store.filtering?.isItemMatch(state, itemId) ?? false,
       selected: selectors.isItemSelected(state, itemId),
       selectionSupported: selectors.isItemSelectionSupported(state, itemId),
-      // Only read while the row renders a `Tree.Checkbox`, as no other row shows it.
-      checkboxStatus: rendersCheckbox ? selectors.checkboxSelectionStatus(state, itemId) : null,
       rendersVisibleItems: selectors.rendersVisibleItems(state),
     });
     let previousState: TreeState | undefined;
@@ -64,7 +62,7 @@ export function useTreeItem(parameters: UseTreeItemParameters): UseTreeItemRetur
       previous = next;
       return next;
     };
-  }, [store, itemId, renderedByList, rendersCheckbox]);
+  }, [store, itemId, renderedByList]);
   const {
     hidden,
     expanded,
@@ -79,7 +77,6 @@ export function useTreeItem(parameters: UseTreeItemParameters): UseTreeItemRetur
     filterMatch,
     selected,
     selectionSupported,
-    checkboxStatus,
     rendersVisibleItems,
   } = useStore(store, selectItemState);
 
@@ -175,29 +172,17 @@ export function useTreeItem(parameters: UseTreeItemParameters): UseTreeItemRetur
     filterMatch,
   };
 
-  const checked = checkboxStatus === 'checked';
-  let ariaChecked: React.AriaAttributes['aria-checked'];
-  let ariaSelected: boolean | undefined;
-  if (checkboxStatus != null && !isGrid) {
-    ariaChecked = checkboxStatus === 'indeterminate' ? 'mixed' : checked;
-    // VoiceOver ignores aria-checked on tree items; selected is the only row state it reads.
-    // An unchecked item omits it, as the tree isn't multiselectable.
-    ariaSelected = checked || undefined;
-  } else if (selectionSupported) {
+  const props: React.HTMLAttributes<HTMLElement> = {
+    ...store.interaction.itemEventHandlers,
+    role: isGrid ? 'row' : 'treeitem',
     // Per WAI-ARIA, when selection is supported, all focusable rows must have
     // aria-selected set to true or false — a disabled row included, and a
     // *selected* disabled row above all. Only a row that cannot be selected at all
     // (`isItemSelectionDisabled`) omits it.
-    // A row of a treegrid can't be checked, so it announces a checked item as selected,
-    // as a press on it would deselect it.
-    ariaSelected = selected || checked;
-  }
-
-  const props: React.HTMLAttributes<HTMLElement> = {
-    ...store.interaction.itemEventHandlers,
-    role: isGrid ? 'row' : 'treeitem',
-    'aria-checked': ariaChecked,
-    'aria-selected': ariaSelected,
+    // A checked item is announced as selected, as a press on it would deselect it.
+    // A partly checked item is announced as not selected, on purpose: exposing that mixed state
+    // (`aria-checked="mixed"`) is out of scope for simplicity, so only its checkbox shows it.
+    'aria-selected': selectionSupported ? selected || checkedUnselected : undefined,
     // A tree row otherwise derives its name from every descendant,
     // including control labels. Naming it from the item model keeps row
     // focus concise while each control retains its own accessible name.
@@ -261,8 +246,11 @@ export interface TreeItemBaseState {
 interface UseTreeItemParameters {
   store: TreeStore<any, any>;
   itemId: TreeItemId;
-  /** Whether the row renders a `Tree.Checkbox`, so it announces the checked state it shows. */
-  rendersCheckbox: boolean;
+  /**
+   * Whether a `Tree.Checkbox` of the row shows the item checked while the selection doesn't
+   * hold it, as a parent whose descendants are all selected.
+   */
+  checkedUnselected: boolean;
 }
 
 interface UseTreeItemReturnValue {

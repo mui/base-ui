@@ -34,14 +34,7 @@ export function useTreeRootProps(props: {
   // An empty id on the `render` element leaves the list without one to reference.
   store.useSyncedValueWithCleanup('listId', resolveRenderedId(props, id) || undefined);
 
-  // Firefox exposes each item of a multiselectable tree as selectable, so NVDA would say
-  // "not selected" on every item of a checkbox tree, which announces the checked state instead.
-  // It stays off once a checkbox has mounted, so it doesn't flip as the rows of a virtualized
-  // list mount. The rows of a treegrid can't be checked, so they keep announcing the selection.
-  const multiselectable = useStore(
-    store,
-    (s) => s.multiple !== false && !(s.rendersCheckboxes && store.grid == null),
-  );
+  const multiselectable = useStore(store, (s) => s.multiple !== false);
   const disabled = useStore(store, (s) => s.disabled);
   const empty = useIsTreeEmpty();
   const labelId = useStore(store, (s) => s.labelId);

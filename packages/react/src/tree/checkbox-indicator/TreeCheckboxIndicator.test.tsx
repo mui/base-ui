@@ -77,7 +77,6 @@ describe('<Tree.CheckboxIndicator />', () => {
 
     act(() => screen.getByTestId('select').click());
 
-    expect(screen.getByRole('treeitem', { name: 'A' })).toHaveAttribute('aria-checked', 'mixed');
     expect(screen.getByTestId('indicator-a')).toHaveAttribute('data-indeterminate');
     expect(screen.getByTestId('indicator-a')).not.toHaveAttribute('data-checked');
   });

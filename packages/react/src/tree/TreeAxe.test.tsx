@@ -116,10 +116,6 @@ describe.skipIf(isJSDOM)('Tree axe checks', () => {
         <Tree.List aria-label="Files">{renderCheckboxItem}</Tree.List>
       </Tree.Root>,
     );
-    expect(screen.getByRole('treeitem', { name: 'Documents' })).toHaveAttribute(
-      'aria-checked',
-      'mixed',
-    );
     expect(screen.getByTestId('checkbox-documents')).toHaveAttribute('data-indeterminate');
 
     await expectNoAxeViolations(container);

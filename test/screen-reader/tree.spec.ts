@@ -56,7 +56,7 @@ test('announces the selection of a row', async ({ page, screenReader }) => {
   await waitForPhrase(screenReader, /(?<!not )selected/i);
 });
 
-test('announces the checked state of an item with a checkbox, not the checkbox', async ({
+test('announces the selection of an item with a checkbox, not the checkbox', async ({
   page,
   screenReader,
 }) => {
@@ -67,39 +67,13 @@ test('announces the checked state of an item with a checkbox, not the checkbox',
   await screenReader.clearSpokenPhraseLog();
   await screenReader.press('Space');
   const resume = page.getByRole('treeitem', { name: 'Resume' });
-  await expect(resume).toHaveAttribute('aria-checked', 'true');
-  expect(await waitForPhrase(screenReader, /(?<!not )checked/i)).not.toMatch(/check ?box/i);
+  await expect(resume).toHaveAttribute('aria-selected', 'true');
+  expect(await waitForPhrase(screenReader, /(?<!not )selected/i)).not.toMatch(/check ?box/i);
 
   await screenReader.clearSpokenPhraseLog();
   await screenReader.press('Space');
-  await expect(resume).toHaveAttribute('aria-checked', 'false');
-  expect(await waitForPhrase(screenReader, /not checked/i)).not.toMatch(/check ?box/i);
-});
-
-test('announces a parent with some checked children as half checked', async ({
-  page,
-  screenReader,
-}) => {
-  await openFixture(page, screenReader, 'tree/CheckboxSelection');
-  await tabToItem(screenReader, /documents/i);
-  await screenReader.press('ArrowDown');
-  await screenReader.press('Space');
-  const documents = page.getByRole('treeitem', { name: 'Documents' });
-  await expect(documents).toHaveAttribute('aria-checked', 'mixed');
-
-  await screenReader.clearSpokenPhraseLog();
-  await screenReader.press('ArrowUp');
-
-  expect(await waitForPhrase(screenReader, /documents/i)).toMatch(/half checked/i);
-});
-
-test('does not announce an unchecked item as not selected', async ({ page, screenReader }) => {
-  await openFixture(page, screenReader, 'tree/CheckboxSelection');
-
-  // An unchecked item has no aria-selected, and the tree isn't multiselectable, which would
-  // have Firefox expose every item as selectable.
-  await expect(page.getByRole('tree')).not.toHaveAttribute('aria-multiselectable');
-  expect(await tabToItem(screenReader, /documents/i)).not.toMatch(/not selected/i);
+  await expect(resume).toHaveAttribute('aria-selected', 'false');
+  expect(await waitForPhrase(screenReader, /not selected/i)).not.toMatch(/check ?box/i);
 });
 
 test('names the tree from Tree.Label', async ({ page, screenReader }) => {
@@ -126,10 +100,10 @@ test('announces the selection count without repeating the state of the item', as
   await screenReader.clearSpokenPhraseLog();
   await screenReader.press('Space');
   await expect(page.getByRole('treeitem', { name: 'Resume' })).toHaveAttribute(
-    'aria-checked',
+    'aria-selected',
     'true',
   );
-  expect(await waitForPhrase(screenReader, /(?<!not )checked/i)).not.toMatch(/resume/i);
+  expect(await waitForPhrase(screenReader, /(?<!not )selected/i)).not.toMatch(/resume/i);
 
   await screenReader.clearSpokenPhraseLog();
   await screenReader.press('ArrowDown');

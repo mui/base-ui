@@ -11,7 +11,7 @@ import type { TreeDefaultItem, TreeItemTransaction, TreeRootActions } from '../s
  * All tests related to keyboard navigation (e.g.: selection using "Space")
  * are located in the `TreeRoot.keyboard.test.tsx` file.
  */
-describeTree('TreeRoot - Selection', ({ render, controls }) => {
+describeTree('TreeRoot - Selection', ({ render }) => {
   describe('model props (selectedItems, defaultSelectedItems, onSelectedItemsChange)', () => {
     it('should start and reverse a controlled keyboard range from an empty selection', async () => {
       const onSelectedItemsChange = vi.fn();
@@ -1769,40 +1769,6 @@ describeTree('TreeRoot - Selection', ({ render, controls }) => {
 
       expect(view.getRoot()).toHaveAttribute('aria-multiselectable', 'true');
     });
-
-    it.skipIf(controls)(
-      'should not have the attribute `aria-multiselectable` while no item with a checkbox is rendered',
-      async () => {
-        const view = await render({
-          items: [
-            { id: '1', label: 'One' },
-            { id: '2', label: 'Two' },
-          ],
-          multiple: 'opt-in',
-          checkboxSelection: true,
-          filterValue: '',
-        });
-        expect(view.getRoot()).not.toHaveAttribute('aria-multiselectable');
-
-        await view.setProps({ filterValue: 'nothing matches' });
-
-        expect(view.getAllTreeItemIds()).toEqual([]);
-        expect(view.getRoot()).not.toHaveAttribute('aria-multiselectable');
-      },
-    );
-
-    it.skipIf(!controls)(
-      'should have the attribute `aria-multiselectable=true` if the rows render checkboxes',
-      async () => {
-        const view = await render({
-          items: [{ id: '1' }, { id: '2' }],
-          multiple: 'opt-in',
-          checkboxSelection: true,
-        });
-
-        expect(view.getRoot()).toHaveAttribute('aria-multiselectable', 'true');
-      },
-    );
   });
 
   describe('aria-selected item attribute (Tree.Item)', () => {

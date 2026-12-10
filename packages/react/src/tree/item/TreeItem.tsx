@@ -6,7 +6,7 @@ import { useRenderElement } from '../../internals/useRenderElement';
 import type { TreeItemId } from '../store/types';
 
 import { useTreeRootContext } from '../root/TreeRootContext';
-import { TreeItemCheckboxCountContext, TreeItemContext } from './TreeItemContext';
+import { TreeItemCheckedContext, TreeItemContext } from './TreeItemContext';
 import { useTreeItem } from '../utils/useTreeItem';
 import type { TreeItemBaseState } from '../utils/useTreeItem';
 import { itemMapping } from '../utils/stateAttributesMapping';
@@ -24,10 +24,14 @@ export const TreeItem = fastComponentRef(function TreeItem(
   const { className, render, style, itemId, ...elementProps } = componentProps;
 
   const store = useTreeRootContext();
-  // The `Tree.Checkbox` parts the row renders. They mount after the row, so its first render,
-  // and the server's, can't know of them yet.
-  const [checkboxCount, setCheckboxCount] = React.useState(0);
-  const sharedItemResponse = useTreeItem({ store, itemId, rendersCheckbox: checkboxCount > 0 });
+  // The `Tree.Checkbox` parts that show the item checked while the selection doesn't hold it.
+  // They mount after the row, so its first render, and the server's, can't know of them yet.
+  const [checkedUnselectedCount, setCheckedUnselectedCount] = React.useState(0);
+  const sharedItemResponse = useTreeItem({
+    store,
+    itemId,
+    checkedUnselected: checkedUnselectedCount > 0,
+  });
   const { selected } = sharedItemResponse;
 
   const state: TreeItem.State = { ...sharedItemResponse.state, selected };
@@ -42,9 +46,9 @@ export const TreeItem = fastComponentRef(function TreeItem(
 
   return (
     <TreeItemContext.Provider value={itemId}>
-      <TreeItemCheckboxCountContext.Provider value={setCheckboxCount}>
+      <TreeItemCheckedContext.Provider value={setCheckedUnselectedCount}>
         {element}
-      </TreeItemCheckboxCountContext.Provider>
+      </TreeItemCheckedContext.Provider>
     </TreeItemContext.Provider>
   );
 });

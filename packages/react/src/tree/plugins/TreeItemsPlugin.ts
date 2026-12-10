@@ -15,6 +15,12 @@ export class TreeItemsPlugin<TItem = TreeDefaultItem> {
   private checkboxCounts = new Map<string, number>();
 
   /**
+   * Whether a `Tree.Checkbox` has ever mounted. It stays set while none is mounted, such
+   * as while the filter matches nothing.
+   */
+  private rendersCheckboxes = false;
+
+  /**
    * Whether the rows that unmounted rendered a `Tree.Checkbox`, so a row scrolled out of a
    * virtualized list keeps acting as it rendered, in a tree that renders checkboxes on some
    * rows only.
@@ -58,12 +64,12 @@ export class TreeItemsPlugin<TItem = TreeDefaultItem> {
     if (this.elements.has(key)) {
       return this.checkboxCounts.has(key);
     }
-    return this.unmountedCheckboxes.get(key) ?? this.store.state.rendersCheckboxes;
+    return this.unmountedCheckboxes.get(key) ?? this.rendersCheckboxes;
   }
 
   /** Counts a `Tree.Checkbox` of an item's row. Returns the cleanup that uncounts it. */
   public registerCheckbox(itemId: TreeItemId): () => void {
-    this.store.set('rendersCheckboxes', true);
+    this.rendersCheckboxes = true;
     return countItem(this.checkboxCounts, itemId);
   }
 

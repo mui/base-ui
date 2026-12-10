@@ -493,12 +493,6 @@ export interface TreeState<TItem = any> extends TreeItemsState<TItem> {
    * calls `useVisibleItems`.
    */
   renderedTabStopCount: number;
-  /**
-   * Whether a `Tree.Checkbox` has ever mounted. It stays set while none is mounted, such as
-   * while the filter matches nothing or the rows that render one are scrolled out of a
-   * virtualized list.
-   */
-  rendersCheckboxes: boolean;
 }
 
 /**

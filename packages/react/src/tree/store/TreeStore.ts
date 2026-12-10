@@ -113,7 +113,6 @@ export class TreeStore<
         statusChange: null,
         visibleItemsHookCount: 0,
         renderedTabStopCount: 0,
-        rendersCheckboxes: false,
       },
       {
         onExpandedItemsChange,
