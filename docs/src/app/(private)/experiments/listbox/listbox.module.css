@@ -1,0 +1,128 @@
+.Root {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1rem;
+  /* A fixed width, so the value below doesn't move the list as it grows. */
+  inline-size: 34rem;
+  max-inline-size: 100%;
+  font-family: system-ui, sans-serif;
+}
+
+.Panel {
+  box-sizing: border-box;
+  border: 1px solid oklch(14.5% 0 0deg);
+  background-color: white;
+  color: oklch(14.5% 0 0deg);
+
+  &:has(.List:focus-visible) {
+    outline: 2px solid oklch(14.5% 0 0deg);
+    outline-offset: -1px;
+  }
+}
+
+.Header {
+  padding: 0.75rem 0.875rem;
+  border-bottom: 1px solid oklch(92.2% 0 0deg);
+}
+
+.Label {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 700;
+  cursor: default;
+}
+
+/* Sized with logical properties, so a horizontal list scrolls sideways. */
+.List {
+  box-sizing: border-box;
+  inline-size: 16rem;
+  max-block-size: 20rem;
+  overflow: auto;
+  outline: 0;
+
+  &[data-orientation='horizontal'] {
+    writing-mode: sideways-lr;
+    inline-size: 10rem;
+    max-block-size: 32rem;
+  }
+}
+
+.VirtualList {
+  block-size: 20rem;
+
+  &[data-orientation='horizontal'] {
+    block-size: 32rem;
+  }
+}
+
+.Content {
+  position: relative;
+  inline-size: 100%;
+}
+
+.Item {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 1rem 1fr;
+  align-items: center;
+  gap: 0.75rem;
+  block-size: 2rem;
+  padding-inline: 0.875rem;
+  outline: 0;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  cursor: default;
+  -webkit-user-select: none;
+  user-select: none;
+
+  &:focus-visible {
+    outline: 2px solid oklch(14.5% 0 0deg);
+    outline-offset: -2px;
+  }
+
+  &[data-highlighted] {
+    background-color: oklch(97% 0 0deg);
+  }
+
+  &[data-disabled] {
+    color: oklch(55.6% 0 0deg);
+  }
+}
+
+.ItemIndicator {
+  grid-column-start: 1;
+}
+
+.ItemText {
+  grid-column-start: 2;
+}
+
+.GroupLabel {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  block-size: 2rem;
+  padding-inline: 2.625rem 0.875rem;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  color: oklch(55.6% 0 0deg);
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.Row {
+  position: absolute;
+  top: 0;
+  left: 0;
+  inline-size: 100%;
+}
+
+.Value {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-family: ui-monospace, monospace;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+}
