@@ -100,29 +100,6 @@ export function findSelectionIndex<Item, Value>(
   return index === -1 ? null : index;
 }
 
-/** Resolves the first selected index as items register or change. */
-export function resolveSelectedIndex<Item, Value>(
-  index: number,
-  itemValue: Item,
-  registry: readonly Item[],
-  selectedValues: readonly Value[],
-  comparer: ItemEqualityComparer<Item, Value>,
-  currentIndex: number | null,
-): number | null {
-  if (selectedValueIncludes(selectedValues, itemValue, comparer)) {
-    // A later item only takes over once the current anchor stops being selected.
-    return currentIndex != null &&
-      index > currentIndex &&
-      selectedValueIncludes(selectedValues, registry[currentIndex], comparer)
-      ? currentIndex
-      : index;
-  }
-  // The holder re-elects the anchor once it stops being selected.
-  return index === currentIndex
-    ? findSelectionIndex(registry, selectedValues, comparer, true)
-    : currentIndex;
-}
-
 export function removeItem<Item, Value>(
   selectedValues: readonly Item[],
   itemValue: Value,

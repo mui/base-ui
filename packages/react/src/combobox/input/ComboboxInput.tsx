@@ -135,7 +135,6 @@ export const ComboboxInput = React.forwardRef(function ComboboxInput(
   function clearHighlight(event: Event) {
     store.context.setIndices({
       activeIndex: null,
-      selectedIndex: null,
       type: getHighlightReason(event),
       event,
     });
@@ -179,8 +178,8 @@ export const ComboboxInput = React.forwardRef(function ComboboxInput(
 
           if (
             nextActiveIndex == null ||
-            // `valuesRef` can be sparse, so guard against restoring a removed slot.
-            !Object.hasOwn(store.context.valuesRef.current, nextActiveIndex)
+            // Guard against restoring a removed item. Gaps left by explicit indexes hold no value.
+            store.context.valuesRef.current[nextActiveIndex] === undefined
           ) {
             return;
           }
