@@ -1333,6 +1333,10 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
         this.typeahead?.endSession();
         this.pendingFocus = null;
         const focusedItemId = this.store.state.focusedItemId;
+        const target = getTarget(event.nativeEvent);
+        if (focusedItemId != null && isElement(target)) {
+          this.store.grid?.handleFocusLeave(focusedItemId, target);
+        }
         this.store.update({
           focusedItemId: null,
           lastFocusedItemId: focusedItemId ?? this.store.state.lastFocusedItemId,

@@ -128,6 +128,9 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
   /** The control of a `Tree.Action` cell, or the link of a summary, that has focus. */
   private focusedControl: { cell: Cell; element: Element } | null = null;
 
+  /** The cell focus left the grid from, where Tab brings it back. */
+  private lastFocusedCell: { itemId: TreeItemId; column: number } | null = null;
+
   /** Watches the cell of `focusedControl`, so focus lost with its control comes back. */
   private focusedCellObserver: MutationObserver | null = null;
 
@@ -571,6 +574,30 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
     return null;
   }
 
+  /** Remembers the cell of `target` as focus leaves the grid from the row of `itemId`. */
+  public handleFocusLeave(itemId: TreeItemId, target: Element) {
+    const itemElement = this.store.items.getItemDOMElement(itemId);
+    const column = itemElement == null ? -1 : this.getColumn(itemId, target, itemElement);
+    this.lastFocusedCell = column === -1 ? null : { itemId, column };
+  }
+
+  /**
+   * Focuses the cell focus left the grid from, while its row still has the tab stop, as the
+   * APG grid pattern asks. Returns whether it did.
+   */
+  private focusLastFocusedCell(): boolean {
+    const cell = this.lastFocusedCell;
+    if (cell == null || selectors.tabbableItemId(this.store.state) !== cell.itemId) {
+      return false;
+    }
+    // Without its cell, focus returns to the row, not to a summary that spans the column.
+    const itemElement = this.store.items.getItemDOMElement(cell.itemId);
+    if (itemElement == null || this.getCells(cell.itemId, itemElement)[cell.column] == null) {
+      return false;
+    }
+    return this.focusCellAt(cell.itemId, cell.column);
+  }
+
   /** The column of the cell that contains `element` in its row, or `-1`. */
   public getColumn(itemId: TreeItemId, element: Element, itemElement: HTMLElement): number {
     const cell = this.findCell(element);
@@ -897,8 +924,9 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
   }
 
   /**
-   * Focus that reaches a guard from outside the tree enters it at the tab stop. Focus from
-   * inside, which the browser or a popup moved without the tree, goes on past the tree.
+   * Focus that reaches a guard from outside the tree enters it at the cell it left the tree
+   * from, or else at the tab stop. Focus from inside, which the browser or a popup moved
+   * without the tree, goes on past the tree.
    */
   public handleGuardFocus = (event: React.FocusEvent) => {
     const root = this.store.context.rootRef.current;
@@ -918,7 +946,11 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
     const popupItemId = popupTab?.itemId;
     if (popupItemId != null && selectors.isItemFocusTarget(this.store.state, popupItemId)) {
       this.store.interaction.focusItem(popupItemId);
-    } else if (!this.store.interaction.focusTabStop() && root.tabIndex >= 0) {
+    } else if (
+      !this.focusLastFocusedCell() &&
+      !this.store.interaction.focusTabStop() &&
+      root.tabIndex >= 0
+    ) {
       // The list is the tab stop while no row can take focus, such as in an empty tree.
       root.focus({ preventScroll: true });
     }

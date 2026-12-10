@@ -389,6 +389,12 @@ export interface TreeState<TItem = any> extends TreeItemsState<TItem> {
   viewTransform: TreeViewTransform | undefined;
   /** The filter inputs; `undefined` until `Tree.FilterProvider` installs filtering. */
   filterOptions?: TreeFilterOptions<TItem> | undefined;
+  /**
+   * Whether focus that comes back into the tree returns to the item it left, as in the APG
+   * grid pattern, rather than to the default tab stop, as in the APG tree view pattern.
+   * Set by `Tree.ActionProvider`.
+   */
+  focusReturnsToLastItem?: boolean | undefined;
   /** Expansion changes the user made during the current filter session. */
   filterExpansionOverrides?: TreeFilterExpansionOverrides | undefined;
   /** The id of the rendered list, published for `Tree.Input` to reference. */

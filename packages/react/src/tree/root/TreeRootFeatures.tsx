@@ -7,7 +7,7 @@ import type { TreeState } from '../store/types';
 import { TreeRootContext } from './TreeRootContext';
 
 /** The store state a provider wrapping the root controls. */
-export type TreeRootFeatureState = Pick<TreeState, 'filterOptions'>;
+export type TreeRootFeatureState = Pick<TreeState, 'filterOptions' | 'focusReturnsToLastItem'>;
 
 /**
  * What a provider wrapping the root adds to the tree, such as filtering or controls inside

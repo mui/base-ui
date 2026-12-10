@@ -7,6 +7,8 @@ import { TreeGridPlugin } from '../grid/plugins/TreeGridPlugin';
 const CONTROL_FEATURE: TreeRootFeature = {
   name: 'ActionProvider',
   install: TreeGridPlugin.install,
+  // As in the APG grid pattern, Tab back into the grid returns to where focus left it.
+  state: { focusReturnsToLastItem: true },
 };
 
 /**

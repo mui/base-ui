@@ -12,7 +12,7 @@ import type { Tree } from '..';
  * All tests related to keyboard navigation (e.g.: type-ahead when using `props.itemFocusableWhenDisabled`)
  * are located in the `TreeRoot.keyboard.test.tsx` file.
  */
-describeTree('TreeRoot - Focus', ({ render, renderElement, parts }) => {
+describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) => {
   describe('basic behavior', () => {
     it('should allow to focus an item', async () => {
       const view = await render({
@@ -1412,7 +1412,7 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts }) => {
 
     // The APG tree view pattern: focus that comes back into the tree goes to the first
     // selected row, or to the first row, not to the row it left.
-    it.each([
+    it.skipIf(controls).each([
       { name: 'the first row, with no selection', selection: {}, tabStop: '1' },
       { name: 'the selected row', selection: { selectedItems: '2' }, tabStop: '2' },
       {
@@ -1435,6 +1435,23 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts }) => {
         expect(getTabStops(view)).toEqual([tabStop]);
       },
     );
+
+    // The APG grid pattern: focus that comes back into the grid goes to where it left.
+    it.skipIf(!controls).each([
+      { name: 'with no selection', selection: {} },
+      { name: 'with another row selected', selection: { selectedItems: '2' } },
+    ])('should keep the tab stop on the row focus left, $name', async ({ selection }) => {
+      const view = await render({
+        items: [{ id: '1' }, { id: '2' }, { id: '3' }, { id: '4' }],
+        ...selection,
+      });
+      act(() => view.getItemRoot('3').focus());
+      expect(getTabStops(view)).toEqual(['3']);
+
+      focusOutside(view.getRoot());
+
+      expect(getTabStops(view)).toEqual(['3']);
+    });
 
     it('should move focus to the first row when rows arrive in an empty focused tree', async () => {
       const view = await render({ items: [] });

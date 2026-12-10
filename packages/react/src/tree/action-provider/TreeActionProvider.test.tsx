@@ -1180,6 +1180,71 @@ describe('<Tree.ActionProvider />', () => {
       expect(screen.getByTestId('tab-row-documents')).toHaveFocus();
     });
 
+    it.each([
+      { name: 'Tab', from: 'Before', shift: false },
+      { name: 'Shift+Tab', from: 'After', shift: true },
+    ])('returns $name to the row focus left the tree from', async ({ from, shift }) => {
+      const { user } = await render(<TabTree />);
+      act(() => screen.getByTestId('tab-row-music').focus());
+      act(() => getButton(from).focus());
+
+      await user.tab({ shift });
+
+      expect(screen.getByTestId('tab-row-music')).toHaveFocus();
+    });
+
+    it.each([
+      { name: 'Tab', from: 'Before', shift: false },
+      { name: 'Shift+Tab', from: 'After', shift: true },
+    ])('returns $name to the control focus left the tree from', async ({ from, shift }) => {
+      const { user } = await render(<TabTree />);
+      act(() => screen.getByTestId('tab-action-music').focus());
+      act(() => getButton(from).focus());
+
+      await user.tab({ shift });
+
+      expect(screen.getByTestId('tab-action-music')).toHaveFocus();
+    });
+
+    it('returns Tab to the row focus left the tree from once its control is gone', async () => {
+      function ToggleTree(props: { without?: string }) {
+        return (
+          <React.Fragment>
+            <button type="button">Before</button>
+            <Tree.ActionProvider>
+              <Tree.Root items={ITEMS}>
+                <Tree.List aria-label="Files">
+                  {(item: Item) => (
+                    <Tree.Item itemId={item.id} data-testid={`toggle-row-${item.id}`}>
+                      <Tree.Summary>
+                        <Tree.LinkAction href={`#${item.id}`}>{item.label}</Tree.LinkAction>
+                      </Tree.Summary>
+                      {item.id === props.without ? null : (
+                        <Tree.Action>
+                          <button type="button" data-testid={`toggle-info-${item.id}`}>
+                            Info
+                          </button>
+                        </Tree.Action>
+                      )}
+                    </Tree.Item>
+                  )}
+                </Tree.List>
+              </Tree.Root>
+            </Tree.ActionProvider>
+          </React.Fragment>
+        );
+      }
+      const { user, setProps } = await render(<ToggleTree />);
+      act(() => screen.getByTestId('toggle-info-music').focus());
+      act(() => getButton('Before').focus());
+
+      // The summary of the row then spans the column, but focus didn't leave from it.
+      await setProps({ without: 'music' });
+      await user.tab();
+
+      expect(screen.getByTestId('toggle-row-music')).toHaveFocus();
+    });
+
     it('walks the controls of the focused row, then leaves the tree', async () => {
       const { user } = await render(<TabTree />);
       act(() => getButton('Before').focus());

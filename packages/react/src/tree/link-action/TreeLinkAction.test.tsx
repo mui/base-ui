@@ -99,7 +99,7 @@ describe('<Tree.LinkAction />', () => {
     expect(screen.getByTestId('intro')).toHaveAttribute('tabindex', '-1');
   });
 
-  it('walks the link and the controls of the row with the tab stop with Tab, past the other rows', async () => {
+  it('walks the link and the controls of the row with the tab stop with Tab and back with Shift+Tab, past the other rows', async () => {
     const { user } = await render(<Example controls current="intro" />);
     const before = screen.getByRole('button', { name: 'Before' });
     const after = screen.getByRole('button', { name: 'After' });
@@ -114,6 +114,10 @@ describe('<Tree.LinkAction />', () => {
     await user.tab();
     expect(after).toHaveFocus();
 
+    await user.tab({ shift: true });
+    expect(screen.getByRole('button', { name: 'Add to Intro' })).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(screen.getByRole('link', { name: 'Intro' })).toHaveFocus();
     await user.tab({ shift: true });
     expect(screen.getByTestId('intro')).toHaveFocus();
     await user.tab({ shift: true });

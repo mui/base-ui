@@ -399,9 +399,9 @@ function firstSelectedRow(
 }
 
 /**
- * The tab stop while no row has focus: the first selected row, then the row linking
- * to the current page, as in the APG navigation tree view, then the first row. Every
- * row reads it, so it is computed once per state.
+ * The default tab stop: the first selected row, then the row linking to the current page,
+ * as in the APG navigation tree view, then the first row. Every row reads it, so it is
+ * computed once per state.
  */
 const defaultFocusableItemIdSelector = createSelectorMemoized(
   (state: TreeState): TreeItemId | null => {
@@ -427,33 +427,43 @@ const defaultFocusableItemIdSelector = createSelectorMemoized(
   },
 );
 
+/** Selects the item `getItemId` returns while it can take focus, or `null`. */
+function createFocusTargetIdSelector(getItemId: (state: TreeState) => TreeItemId | null) {
+  return createSelectorMemoized(
+    getItemId,
+    itemMetaLookupSelector,
+    viewSelector,
+    (state: TreeState) => state.itemFocusableWhenDisabled,
+    (itemId, metaLookup, view, focusableWhenDisabled): TreeItemId | null =>
+      itemId != null &&
+      isMetaFocusTarget(view, metaLookup, metaLookup[getItemIdKey(itemId)], focusableWhenDisabled)
+        ? itemId
+        : null,
+  );
+}
+
+const focusedTabbableItemIdSelector = createFocusTargetIdSelector((state) => state.focusedItemId);
+
 /**
- * The item that carries the roving `tabIndex={0}`: the focused one while it is still
- * focusable, else the default. Focus that comes back into the tree goes to the default,
- * not to the row it left, as the APG tree view pattern asks.
+ * In a tree grid, the row focus left the tree from, where it comes back, as the APG grid
+ * pattern asks. A tree view sends it to the default instead, as the APG tree view pattern
+ * asks.
  */
-const focusedTabbableItemIdSelector = createSelectorMemoized(
-  (state: TreeState) => state.focusedItemId,
-  itemMetaLookupSelector,
-  viewSelector,
-  (state: TreeState) => state.itemFocusableWhenDisabled,
-  (focusedItemId, metaLookup, view, focusableWhenDisabled): TreeItemId | null =>
-    focusedItemId != null &&
-    isMetaFocusTarget(
-      view,
-      metaLookup,
-      metaLookup[getItemIdKey(focusedItemId)],
-      focusableWhenDisabled,
-    )
-      ? focusedItemId
-      : null,
+const returningTabbableItemIdSelector = createFocusTargetIdSelector((state) =>
+  state.focusReturnsToLastItem ? state.lastFocusedItemId : null,
 );
 
-/** Nothing in a disabled tree can take focus, so it has no tab stop. */
+/**
+ * The item that carries the roving `tabIndex={0}`: the focused one while it is still
+ * focusable, else, in a tree grid, the one focus left, else the default. Nothing in a
+ * disabled tree can take focus, so it has no tab stop.
+ */
 const tabbableItemIdSelector = (state: TreeState): TreeItemId | null =>
   state.disabled
     ? null
-    : (focusedTabbableItemIdSelector(state) ?? defaultFocusableItemIdSelector(state));
+    : (focusedTabbableItemIdSelector(state) ??
+      returningTabbableItemIdSelector(state) ??
+      defaultFocusableItemIdSelector(state));
 
 const isItemDefaultFocusableSelector = (state: TreeState, itemId: TreeItemId): boolean =>
   tabbableItemIdSelector(state) === itemId;
