@@ -273,9 +273,7 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
 
   const onInputBlur = useStableCallback((nativeEvent: FocusEvent) => {
     const hadManualInput = draftText !== null;
-    // Manual edits and applied programmatic changes are committed on blur even when the
-    // value is unchanged.
-    const hadPendingCommit = hadManualInput || hasPendingCommitRef.current;
+    const hadPendingProgrammaticChange = hasPendingCommitRef.current;
 
     // Blur ends editing. Whether or not the text commits, the input then shows the stored value.
     setDraftText(null);
@@ -292,7 +290,7 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
       }
       // Don't report a commit when blurring an already-empty field that the user never
       // interacted with: nothing was cleared and no programmatic change is pending.
-      if (hadPendingCommit || value !== null) {
+      if (hadManualInput || hadPendingProgrammaticChange || value !== null) {
         onValueCommitted(null, createGenericEventDetails(REASONS.inputClear, nativeEvent));
       }
       return;
@@ -303,15 +301,15 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
     // Without a manual edit, the visible text is purely formatted display, so keep the
     // authoritative numeric value rather than re-parsing it: rounded text discards precision,
     // and compact text (`1.2K`) can't be reversed (e.g. focus/blur with no edits, or blur after
-    // a programmatic change). Non-empty synced text always has a numeric value.
+    // a programmatic change).
     let committed = hadManualInput ? parseNumber(inputValue, locale, formatOptions) : value;
-    if (committed === null) {
+    if (hadManualInput && committed === null) {
       return;
     }
 
     // Explicit rounding options apply to the committed value, whether typed or external. Avoid
     // applying Intl's default precision unless the format opts into rounding.
-    if (hasNumberFormatRoundingOptions(formatOptions)) {
+    if (committed !== null && hasNumberFormatRoundingOptions(formatOptions)) {
       committed = removeFloatingPointErrors(committed, formatOptions);
     }
 
@@ -320,7 +318,7 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
     const shouldUpdateValue = value !== committed && !Number.isNaN(committed);
 
     // Use the stored value after `setValue` clamps it.
-    let committedValue: number | null = committed;
+    let committedValue = committed;
     if (shouldUpdateValue) {
       const changeDetails = createChangeEventDetails(REASONS.inputBlur, nativeEvent);
       blockRevalidationRef.current = true;
@@ -339,7 +337,7 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
     if (validationMode === 'onBlur') {
       void validation.commit(committedValue);
     }
-    if (hadPendingCommit || shouldUpdateValue) {
+    if (hadManualInput || shouldUpdateValue || hadPendingProgrammaticChange) {
       onValueCommitted(committedValue, nextEventDetails);
     }
   });

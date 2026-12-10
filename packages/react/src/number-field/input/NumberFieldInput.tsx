@@ -235,24 +235,22 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
       event.preventDefault();
       event.stopPropagation();
 
-      // An invalid single character stops here: its insertion is prevented and nothing changes.
-      if (!isStepKey && boundaryValue === null) {
-        return;
-      }
+      const commitDetails = createGenericEventDetails(REASONS.keyboard, nativeEvent);
 
-      let result: ValueChangeResult;
+      let result: ValueChangeResult | undefined;
       if (isStepKey) {
         result = incrementValue({
           direction: event.key === 'ArrowUp' ? 1 : -1,
           event: nativeEvent,
           reason: REASONS.keyboard,
         });
-      } else {
+      } else if (boundaryValue !== null) {
         result = setValue(boundaryValue, createChangeEventDetails(REASONS.keyboard, nativeEvent));
       }
 
-      if (result.changed) {
-        const commitDetails = createGenericEventDetails(REASONS.keyboard, nativeEvent);
+      // `changed` is only true when `setValue` applied the change, and `value` is then the stored
+      // (clamped/snapped) value, so commit that rather than the pre-validation input.
+      if (result?.changed) {
         onValueCommitted(result.value, commitDetails);
       }
     },
@@ -292,13 +290,15 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
       const nextText =
         inputValue.slice(0, selectionStart) + pastedData + inputValue.slice(selectionEnd);
 
-      // Unparseable pasted text is ignored rather than kept as a draft.
-      if (parseNumber(nextText, locale, formatOptionsRef.current) === null) {
-        return;
-      }
+      const parsedValue = parseNumber(nextText, locale, formatOptionsRef.current);
 
-      pendingCaretRef.current = selectionStart + pastedData.length;
-      onInputTextChange(nextText, createChangeEventDetails(REASONS.inputPaste, event.nativeEvent));
+      if (parsedValue !== null) {
+        pendingCaretRef.current = selectionStart + pastedData.length;
+        onInputTextChange(
+          nextText,
+          createChangeEventDetails(REASONS.inputPaste, event.nativeEvent),
+        );
+      }
     },
   };
 

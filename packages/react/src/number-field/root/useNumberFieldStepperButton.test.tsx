@@ -238,7 +238,7 @@ describe('useNumberFieldStepperButton', () => {
           await render(<Controlled />);
           const button = screen.getByLabelText(label);
 
-          // A prior committed step populates the internal `lastChangedValueRef`.
+          // A prior committed step.
           fireEvent.click(button);
           expect(onValueCommitted.mock.calls.length).toBe(1);
           expect(onValueCommitted.mock.lastCall?.[0]).toBe(Number(steps[1]));
@@ -246,8 +246,8 @@ describe('useNumberFieldStepperButton', () => {
           // The controlled value changes externally to 10.
           fireEvent.click(screen.getByText('external'));
 
-          // Canceling the next step must not commit the stale earlier value: the synced path
-          // refreshes the commit ref to the current value before stepping.
+          // Canceling the next step must not commit the stale earlier value: a canceled step
+          // reports the current value as unchanged.
           cancelNextChange = true;
           fireEvent.click(button);
 
@@ -284,7 +284,7 @@ describe('useNumberFieldStepperButton', () => {
           const onValueChange = vi.fn();
 
           // Controlled and pinned to 0, so the typed text stays out of sync with the stored value
-          // and any dirty-text sync from the press would be reported.
+          // and any step from the press would be reported.
           await render(
             <TestNumberField defaultValue={undefined} value={0} onValueChange={onValueChange} />,
           );
@@ -297,7 +297,7 @@ describe('useNumberFieldStepperButton', () => {
 
           fireEvent.pointerDown(screen.getByRole('button'), { button: 1 });
 
-          // A middle/right press must not even sync the dirty text, let alone start a hold.
+          // A middle/right press must not start any step from the press, let alone a hold.
           expect(onValueChange).not.toHaveBeenCalled();
           expect(input).toHaveValue('100');
         });
@@ -324,7 +324,7 @@ describe('useNumberFieldStepperButton', () => {
           expect(onValueCommitted).not.toHaveBeenCalled();
         });
 
-        it('does not emit a snapped intermediate when committing dirty text before a step', async () => {
+        it('does not snap the dirty text before stepping', async () => {
           const onValueChange = vi.fn();
           await render(<TestNumberField step={2} snapOnStep onValueChange={onValueChange} />);
 

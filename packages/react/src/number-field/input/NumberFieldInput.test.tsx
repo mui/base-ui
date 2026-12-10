@@ -321,7 +321,7 @@ describe('<NumberField.Input />', () => {
     const input = screen.getByRole('textbox');
     await act(async () => input.focus());
 
-    // A prior committed keyboard step populates the internal `lastChangedValueRef` (1).
+    // A prior committed keyboard step (1).
     fireEvent.keyDown(input, { key: 'ArrowUp' });
     expect(onValueCommitted.mock.calls.length).toBe(1);
     expect(onValueCommitted.mock.lastCall?.[0]).toBe(1);
@@ -329,8 +329,8 @@ describe('<NumberField.Input />', () => {
     // The controlled value changes externally to 10.
     fireEvent.click(screen.getByText('external'));
 
-    // Canceling the next keyboard step must not commit the stale earlier value (1): the synced
-    // path now refreshes the commit ref to the current value before stepping.
+    // Canceling the next keyboard step must not commit the stale earlier value (1): a canceled
+    // step reports the current value as unchanged.
     cancelNextChange = true;
     fireEvent.keyDown(input, { key: 'ArrowUp' });
 
@@ -376,7 +376,7 @@ describe('<NumberField.Input />', () => {
     fireEvent.change(input, { target: { value: '1.5' } });
     fireEvent.keyDown(input, { key: 'ArrowLeft' });
 
-    // The button commits the dirty text before stepping, so it must step from 1.5, not 0.
+    // The button steps from the dirty text, so it must step from 1.5, not 0.
     fireEvent.click(screen.getByLabelText('Increase'));
     expect(onValueChange.mock.lastCall?.[0]).toBe(2.5);
   });
