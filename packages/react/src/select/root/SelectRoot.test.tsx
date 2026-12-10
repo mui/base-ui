@@ -24,7 +24,9 @@ import {
   pressWithTouch,
   wait,
   waitSingleFrame,
+  popupDismissConformanceTests,
 } from '#test-utils';
+import type { PopupTestConfig } from '#test-utils';
 import { Field } from '@base-ui/react/field';
 import { Form } from '@base-ui/react/form';
 import { REASONS } from '../../internals/reasons';
@@ -439,7 +441,7 @@ describe('<Select.Root />', () => {
       ignoreActWarnings();
     });
 
-    popupConformanceTests({
+    const popupConfig: PopupTestConfig = {
       createComponent: (props) => (
         <Select.Root {...props.root}>
           <Select.Trigger {...props.trigger}>
@@ -457,7 +459,16 @@ describe('<Select.Root />', () => {
       render,
       triggerMouseAction: 'click',
       expectedPopupRole: 'listbox',
+      modal: true,
       alwaysMounted: 'only-after-open',
+    };
+
+    popupConformanceTests(popupConfig);
+
+    popupDismissConformanceTests({
+      ...popupConfig,
+      outsidePressEvent: { mouse: 'sloppy', touch: 'sloppy' },
+      ignoresElementsAddedWhileOpen: true,
     });
 
     // The suite owns the scroller geometry, which item-aligned positioning would override.
