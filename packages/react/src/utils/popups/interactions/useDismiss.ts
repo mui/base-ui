@@ -146,7 +146,6 @@ export function useDismiss(
   const currentPointerTypeRef = React.useRef<PointerEvent['pointerType']>('');
 
   const touchStateRef = React.useRef<{
-    startTime: number;
     startX: number;
     startY: number;
     dismissOnTouchEnd: boolean;
@@ -161,13 +160,6 @@ export function useDismiss(
   const clearInsideReactTree = useStableCallback(() => {
     clearInsideReactTreeTimeout.clear();
     storeContext.insideReactTree = false;
-  });
-
-  const isEventWithinOwnElements = useStableCallback((event: Event) => {
-    return (
-      isEventTargetWithin(event, store.select('positionerElement')) ||
-      isEventTargetWithin(event, store.select('anchorElement'))
-    );
   });
 
   const closeOnReferencePress = useStableCallback((event: React.SyntheticEvent) => {
@@ -238,6 +230,7 @@ export function useDismiss(
 
   const markPressStartedInsideReactTree = useStableCallback(
     (event: React.PointerEvent | React.MouseEvent) => {
+      markInsideReactTree();
       if (!open || !enabled || event.button !== 0) {
         return;
       }
@@ -368,6 +361,13 @@ export function useDismiss(
       );
     }
 
+    function isEventWithinOwnElements(event: Event) {
+      return (
+        isEventTargetWithin(event, store.select('positionerElement')) ||
+        isEventTargetWithin(event, store.select('anchorElement'))
+      );
+    }
+
     function isEventWithinFloatingTree(event: Event) {
       return (
         isEventWithinOwnElements(event) ||
@@ -399,45 +399,40 @@ export function useDismiss(
       }
 
       const target = getTarget(event);
-      const inertSelector = `[${createAttribute('inert')}]`;
-      const targetRoot = isElement(target) ? target.getRootNode() : null;
-      const markers = Array.from(
-        (isShadowRoot(targetRoot)
-          ? targetRoot
-          : ownerDocument(store.select('positionerElement'))
-        ).querySelectorAll(inertSelector),
-      );
-
-      const triggers = store.context.triggerElements;
-
-      // If another trigger is clicked, don't close the floating element.
-      if (triggers.hasMatchingElement((trigger) => contains(trigger, target as Element | null))) {
-        return;
-      }
-
-      let targetRootAncestor = isElement(target) ? target : null;
-      while (targetRootAncestor && !isLastTraversableNode(targetRootAncestor)) {
-        const nextParent = getParentNode(targetRootAncestor);
-        if (isLastTraversableNode(nextParent) || !isElement(nextParent)) {
-          break;
-        }
-
-        targetRootAncestor = nextParent;
-      }
-
-      // Check if the click occurred on a third-party element injected after the
-      // floating element rendered.
+      // Trigger and popup presses are common. Rule them out before walking ancestors or reading layout.
       if (
-        markers.length &&
-        isElement(target) &&
-        !isRootElement(target) &&
-        // Clicked on a direct ancestor (e.g. FloatingOverlay).
-        !contains(target, store.select('positionerElement')) &&
-        // If the target root element contains none of the markers, then the
-        // element was injected after the floating element rendered.
-        markers.every((marker) => !contains(targetRootAncestor, marker))
+        isEventWithinFloatingTree(event) ||
+        store.context.triggerElements.hasMatchingElement((trigger) =>
+          contains(trigger, target as Element | null),
+        )
       ) {
         return;
+      }
+
+      // A third-party element injected after a modal opened has no inert marker in its root branch.
+      if (
+        isElement(target) &&
+        !isRootElement(target) &&
+        !contains(target, store.select('positionerElement'))
+      ) {
+        const root = target.getRootNode();
+        const markerRoot = isShadowRoot(root)
+          ? root
+          : ownerDocument(store.select('positionerElement'));
+        const markers = markerRoot.querySelectorAll(`[${createAttribute('inert')}]`);
+        if (markers.length) {
+          let ancestor = target;
+          while (!isLastTraversableNode(ancestor)) {
+            const parent = getParentNode(ancestor);
+            if (isLastTraversableNode(parent) || !isElement(parent)) {
+              break;
+            }
+            ancestor = parent;
+          }
+          if (!Array.from(markers).some((marker) => contains(ancestor, marker))) {
+            return;
+          }
+        }
       }
 
       // Check if the click occurred on the scrollbar
@@ -472,10 +467,6 @@ export function useDismiss(
         if (pressedVerticalScrollbar || pressedHorizontalScrollbar) {
           return;
         }
-      }
-
-      if (isEventWithinFloatingTree(event)) {
-        return;
       }
 
       // Only `click` events reach this point in intentional mode.
@@ -537,7 +528,6 @@ export function useDismiss(
       const touch = event.touches[0];
       if (touch) {
         touchStateRef.current = {
-          startTime: Date.now(),
           startX: touch.clientX,
           startY: touch.clientY,
           dismissOnTouchEnd: false,
@@ -579,6 +569,7 @@ export function useDismiss(
     }
 
     function closeOnPressOutsideCapture(event: PointerEvent | MouseEvent) {
+      recordPressLayer(event);
       cancelDismissOnEndTimeout.clear();
 
       // Only `pointerdown` marks a press; `mousedown` is its compatibility event, and
@@ -670,15 +661,15 @@ export function useDismiss(
         return;
       }
 
-      const deltaX = Math.abs(touch.clientX - touchStateRef.current.startX);
-      const deltaY = Math.abs(touch.clientY - touchStateRef.current.startY);
-      const distance = Math.sqrt(deltaX * deltaX + deltaY * deltaY);
+      const deltaX = touch.clientX - touchStateRef.current.startX;
+      const deltaY = touch.clientY - touchStateRef.current.startY;
+      const distanceSquared = deltaX * deltaX + deltaY * deltaY;
 
-      if (distance > 5) {
+      if (distanceSquared > 5 * 5) {
         touchStateRef.current.dismissOnTouchEnd = true;
       }
 
-      if (distance > 10) {
+      if (distanceSquared > 10 * 10) {
         closeOnPressOutside(event);
         cancelDismissOnEndTimeout.clear();
         touchStateRef.current = null;
@@ -686,6 +677,7 @@ export function useDismiss(
     }
 
     function handleTouchMoveCapture(event: TouchEvent) {
+      recordPressLayer(event);
       addTargetEventListenerOnce(event, handleTouchMove);
     }
 
@@ -707,6 +699,7 @@ export function useDismiss(
     }
 
     function handleTouchEndCapture(event: TouchEvent) {
+      recordPressLayer(event);
       addTargetEventListenerOnce(event, handleTouchEnd);
     }
 
@@ -719,11 +712,6 @@ export function useDismiss(
     }
 
     const unsubscribe = mergeCleanups(
-      addEventListener(doc, 'pointerdown', recordPressLayer, true),
-      addEventListener(doc, 'mousedown', recordPressLayer, true),
-      addEventListener(doc, 'click', recordPressLayer, true),
-      addEventListener(doc, 'touchmove', recordPressLayer, { capture: true, passive: true }),
-      addEventListener(doc, 'touchend', recordPressLayer, { capture: true, passive: true }),
       escapeKey &&
         mergeCleanups(
           addEventListener(
@@ -782,7 +770,6 @@ export function useDismiss(
     layer,
     clearInsideReactTree,
     getOutsidePressEventProp,
-    isEventWithinOwnElements,
     tree,
     store,
     cancelDismissOnEndTimeout,
@@ -807,14 +794,8 @@ export function useDismiss(
       onPointerDown: markInsidePressStartPrevented,
       onMouseDown: markInsidePressStartPrevented,
       onClickCapture: markInsideReactTree,
-      onMouseDownCapture(event) {
-        markInsideReactTree();
-        markPressStartedInsideReactTree(event);
-      },
-      onPointerDownCapture(event) {
-        markInsideReactTree();
-        markPressStartedInsideReactTree(event);
-      },
+      onMouseDownCapture: markPressStartedInsideReactTree,
+      onPointerDownCapture: markPressStartedInsideReactTree,
       onMouseUpCapture: markInsideReactTree,
       onTouchEndCapture: markInsideReactTree,
       onTouchMoveCapture: markInsideReactTree,

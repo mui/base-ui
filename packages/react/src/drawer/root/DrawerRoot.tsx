@@ -4,15 +4,12 @@ import { addEventListener } from '@base-ui/utils/addEventListener';
 import { NOOP } from '@base-ui/utils/empty';
 import { useControlled } from '@base-ui/utils/useControlled';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
+import { Store, useStore } from '@base-ui/utils/store';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { ownerWindow } from '@base-ui/utils/owner';
 import { platform } from '@base-ui/utils/platform';
 import { DrawerRootContext, useDrawerRootContext } from './DrawerRootContext';
-import type {
-  DrawerNestedSwipeProgressStore,
-  DrawerSwipeDirection,
-  DrawerSnapPoint,
-} from './DrawerRootContext';
+import type { DrawerSwipeDirection, DrawerSnapPoint } from './DrawerRootContext';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import type { BaseUIChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
@@ -60,7 +57,7 @@ export function DrawerRoot<Payload = unknown>(props: DrawerRoot.Props<Payload>) 
   const [frontmostHeight, setFrontmostHeight] = React.useState(0);
   const [hasNestedDrawer, setHasNestedDrawer] = React.useState(false);
   const [nestedSwiping, setNestedSwiping] = React.useState(false);
-  const [nestedSwipeProgressStore] = React.useState(createNestedSwipeProgressStore);
+  const [nestedSwipeProgressStore] = React.useState(() => new Store(0));
 
   const resolvedDefaultSnapPoint =
     defaultSnapPoint !== undefined ? defaultSnapPoint : (snapPoints?.[0] ?? null);
@@ -125,7 +122,7 @@ export function DrawerRoot<Payload = unknown>(props: DrawerRoot.Props<Payload>) 
   });
 
   const onNestedSwipeProgressChange = useStableCallback((progress: number) => {
-    nestedSwipeProgressStore.set(progress);
+    nestedSwipeProgressStore.setState(Number.isFinite(progress) ? progress : 0);
     notifyParentSwipeProgressChange?.(progress);
   });
 
@@ -201,17 +198,23 @@ export function DrawerRoot<Payload = unknown>(props: DrawerRoot.Props<Payload>) 
     ],
   );
 
+  const providerContext = useDrawerProviderContext();
+  const reporter =
+    providerContext || platform.os.android ? (
+      <DrawerProviderReporter providerContext={providerContext} />
+    ) : null;
+
   const resolvedChildren: React.ReactNode | PayloadChildRenderFunction<Payload> =
     typeof children === 'function' ? (
       (payload) => (
         <React.Fragment>
-          <DrawerProviderReporter />
+          {reporter}
           {children(payload)}
         </React.Fragment>
       )
     ) : (
       <React.Fragment>
-        <DrawerProviderReporter />
+        {reporter}
         {children}
       </React.Fragment>
     );
@@ -372,45 +375,22 @@ export namespace DrawerRoot {
   export type SnapPoint = DrawerSnapPoint;
 }
 
-interface NestedSwipeProgressStore extends DrawerNestedSwipeProgressStore {
-  set: (progress: number) => void;
+function selectPopupWindow(state: { popupElement: HTMLElement | null }) {
+  return state.popupElement && ownerWindow(state.popupElement);
 }
 
-function createNestedSwipeProgressStore(): NestedSwipeProgressStore {
-  let progress = 0;
-  const listeners = new Set<() => void>();
-
-  return {
-    getSnapshot: () => progress,
-    set(nextProgress) {
-      const resolved = Number.isFinite(nextProgress) ? nextProgress : 0;
-      if (resolved === progress) {
-        return;
-      }
-
-      progress = resolved;
-      listeners.forEach((listener) => {
-        listener();
-      });
-    },
-    subscribe(listener) {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
-  };
-}
-
-function DrawerProviderReporter() {
-  const providerContext = useDrawerProviderContext();
+function DrawerProviderReporter({
+  providerContext,
+}: {
+  providerContext: ReturnType<typeof useDrawerProviderContext>;
+}) {
   const store = useDialogRootContext(false);
   const setDrawerOpen = providerContext?.setDrawerOpen;
   const removeDrawer = providerContext?.removeDrawer;
 
   const open = store.useState('open');
   const nestedOpenDialogCount = store.useState('nestedOpenDialogCount');
-  const popupElement = store.useState('popupElement');
+  const popupWindow = useStore(store, selectPopupWindow);
 
   const isTopmost = nestedOpenDialogCount === 0;
 
@@ -435,7 +415,7 @@ function DrawerProviderReporter() {
       return undefined;
     }
 
-    const win = ownerWindow(popupElement);
+    const win = popupWindow ?? ownerWindow(null);
 
     const CloseWatcherCtor = (win as Window & { CloseWatcher?: (new () => any) | undefined })
       .CloseWatcher;
@@ -476,7 +456,7 @@ function DrawerProviderReporter() {
       unsubscribe();
       closeWatcher.destroy();
     };
-  }, [store, isTopmost, open, popupElement]);
+  }, [store, isTopmost, open, popupWindow]);
 
   return null;
 }

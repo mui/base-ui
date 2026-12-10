@@ -1,7 +1,7 @@
-import { expect, vi, describe, it } from 'vitest';
+import { expect, vi, describe, it, beforeEach } from 'vitest';
 import { Popover } from '@base-ui/react/popover';
 import { screen, waitFor } from '@mui/internal-test-utils';
-import { createRenderer } from '#test-utils';
+import { createRenderer, resetBrowserPointer } from '#test-utils';
 
 vi.mock('@base-ui/utils/safeReact', async (importOriginal) => {
   const original = await importOriginal<typeof import('@base-ui/utils/safeReact')>();
@@ -17,6 +17,7 @@ vi.mock('@base-ui/utils/safeReact', async (importOriginal) => {
 // The id fallback assigns the id after the first commit, which must not remount the trigger.
 describe('<Popover.Trigger /> with the React 17 id fallback', () => {
   const { render, renderToString } = createRenderer();
+  beforeEach(resetBrowserPointer);
 
   function TestPopover() {
     return (

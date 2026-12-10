@@ -1,7 +1,8 @@
-import { expect, vi, beforeEach, afterEach, it } from 'vitest';
+import { expect, vi, beforeEach, afterEach, it, describe } from 'vitest';
 import { act, fireEvent, render, screen } from '@mui/internal-test-utils';
 import * as React from 'react';
-import { isJSDOM, useTestInteractions } from '#test-utils';
+import { createRenderer, isJSDOM, useTestInteractions } from '#test-utils';
+import { Tooltip } from '@base-ui/react/tooltip';
 import { useFloating } from '../../../../test/floating-ui-tests/useFloating';
 import { useFocus } from './useFocus';
 
@@ -48,5 +49,37 @@ describe.skipIf(!isJSDOM)('useFocus', () => {
     });
 
     expect(screen.queryByRole('tooltip')).toBe(null);
+  });
+});
+
+describe('window focus listeners', () => {
+  const { render } = createRenderer();
+
+  it('shares the blur listener until the last enabled trigger leaves', async () => {
+    const add = vi.spyOn(window, 'addEventListener');
+    const remove = vi.spyOn(window, 'removeEventListener');
+    const blurListeners = () =>
+      add.mock.calls.filter(([type]) => type === 'blur').length -
+      remove.mock.calls.filter(([type]) => type === 'blur').length;
+
+    function Triggers({ disableFirst = false }) {
+      return (
+        <React.Fragment>
+          <Tooltip.Root>
+            <Tooltip.Trigger disabled={disableFirst}>First</Tooltip.Trigger>
+          </Tooltip.Root>
+          <Tooltip.Root>
+            <Tooltip.Trigger>Second</Tooltip.Trigger>
+          </Tooltip.Root>
+        </React.Fragment>
+      );
+    }
+
+    const { setProps, unmount } = await render(<Triggers />);
+    expect(blurListeners()).toBe(1);
+    await setProps({ disableFirst: true });
+    expect(blurListeners()).toBe(1);
+    await unmount();
+    expect(blurListeners()).toBe(0);
   });
 });
