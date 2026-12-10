@@ -1,7 +1,7 @@
 import { describe } from 'vitest';
 import * as React from 'react';
 import { Select } from '@base-ui/react/select';
-import { createRenderer, describeConformance } from '#test-utils';
+import { createRenderer, describeConformance, portalConformanceTests } from '#test-utils';
 
 describe('<Select.Portal />', () => {
   const { render } = createRenderer();
@@ -12,4 +12,17 @@ describe('<Select.Portal />', () => {
       return render(<Select.Root open>{node}</Select.Root>);
     },
   }));
+
+  portalConformanceTests({
+    render,
+    createComponent: (props) => (
+      <Select.Root open>
+        <Select.Portal {...props.portal}>
+          <Select.Positioner>
+            <Select.Popup data-testid="popup">{props.children}</Select.Popup>
+          </Select.Positioner>
+        </Select.Portal>
+      </Select.Root>
+    ),
+  });
 });

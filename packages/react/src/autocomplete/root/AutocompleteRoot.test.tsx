@@ -345,6 +345,43 @@ describe('<Autocomplete.Root />', () => {
     });
   });
   describe('keyboard interactions', () => {
+    // Browsers report keyCode 229 for every keydown an IME handles, including the committing Enter.
+    it('does not fill the input with the highlighted item on an Enter that commits IME text', async () => {
+      const onValueChange = vi.fn();
+      const { user } = await render(
+        <Autocomplete.Root items={['apple', 'banana']} onValueChange={onValueChange}>
+          <Autocomplete.Input data-testid="input" />
+          <Autocomplete.Portal>
+            <Autocomplete.Positioner>
+              <Autocomplete.Popup>
+                <Autocomplete.List>
+                  {(item: string) => (
+                    <Autocomplete.Item key={item} value={item}>
+                      {item}
+                    </Autocomplete.Item>
+                  )}
+                </Autocomplete.List>
+              </Autocomplete.Popup>
+            </Autocomplete.Positioner>
+          </Autocomplete.Portal>
+        </Autocomplete.Root>,
+      );
+      const input = screen.getByTestId('input');
+      await act(async () => input.focus());
+      await user.keyboard('{ArrowDown}{ArrowDown}');
+      const apple = screen.getByRole('option', { name: 'apple' });
+      await waitFor(() => {
+        expect(apple).toHaveAttribute('data-highlighted');
+      });
+
+      fireEvent.keyDown(input, { key: 'Enter', keyCode: 229, which: 229 });
+      await flushMicrotasks();
+
+      expect(input).toHaveValue('');
+      expect(onValueChange).not.toHaveBeenCalled();
+      expect(input).toHaveAttribute('aria-expanded', 'true');
+    });
+
     it('closes popup on Tab after selecting with Enter and typing again', async () => {
       const { user } = await render(
         <Autocomplete.Root items={['alpha', 'alpine', 'beta']} autoHighlight>
