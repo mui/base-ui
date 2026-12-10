@@ -8,48 +8,48 @@ import { Tree } from '..';
 const { render } = createRenderer();
 
 interface Item {
-  id: string;
+  value: string;
   label: string;
   children?: Item[];
 }
 
 const ITEMS: Item[] = [
   {
-    id: 'parent',
+    value: 'parent',
     label: 'Parent',
     children: Array.from({ length: 5 }, (_, i) => ({
-      id: `child-${i + 1}`,
+      value: `child-${i + 1}`,
       label: `Child ${i + 1}`,
     })),
   },
-  { id: 'sibling', label: 'Sibling' },
+  { value: 'sibling', label: 'Sibling' },
 ];
 
 function AnimatedTree(props: {
   actionsRef: React.RefObject<Tree.Root.Actions | null>;
-  defaultExpandedItems?: string[];
+  defaultExpandedValue?: string[];
   groupRef?: React.Ref<HTMLDivElement>;
 }) {
   return (
     <Tree.Root
       items={ITEMS}
       actionsRef={props.actionsRef}
-      defaultExpandedItems={props.defaultExpandedItems}
+      defaultExpandedValue={props.defaultExpandedValue}
     >
       <Tree.List aria-label="Files">
         {(item: Item) => (
           <React.Fragment>
-            <Tree.Item itemId={item.id} data-testid={`item-${item.id}`}>
-              <Tree.ItemExpansionTrigger data-testid={`trigger-${item.id}`} />
+            <Tree.Item value={item.value} data-testid={`item-${item.value}`}>
+              <Tree.ItemExpansionTrigger data-testid={`trigger-${item.value}`} />
               {item.label}
-              <button type="button" data-testid={`action-${item.id}`}>
+              <button type="button" data-testid={`action-${item.value}`}>
                 Action
               </button>
             </Tree.Item>
             <Tree.GroupTransition
               ref={props.groupRef}
               className="TestGroupTransition"
-              data-testid={`gt-${item.id}`}
+              data-testid={`gt-${item.value}`}
             />
           </React.Fragment>
         )}
@@ -79,13 +79,13 @@ if (typeof customElements !== 'undefined' && !customElements.get(SHADOW_INPUT_TA
 
 function RowInput(props: { item: Item; shadow?: boolean }) {
   if (props.shadow) {
-    return React.createElement(SHADOW_INPUT_TAG, { 'data-testid': `host-${props.item.id}` });
+    return React.createElement(SHADOW_INPUT_TAG, { 'data-testid': `host-${props.item.value}` });
   }
   return (
     <input
       aria-label={`Rename ${props.item.label}`}
       defaultValue={props.item.label}
-      data-testid={`input-${props.item.id}`}
+      data-testid={`input-${props.item.value}`}
     />
   );
 }
@@ -101,18 +101,23 @@ function ControlTree(props: { shadow?: boolean }) {
   return (
     <Tree.ActionProvider>
       <Tree.Root
-        items={[{ id: 'parent', label: 'Parent', children: [{ id: 'child', label: 'Child' }] }]}
+        items={[
+          { value: 'parent', label: 'Parent', children: [{ value: 'child', label: 'Child' }] },
+        ]}
       >
         <Tree.List aria-label="Files">
           {(item: Item) => (
             <React.Fragment>
-              <Tree.Item itemId={item.id} data-testid={`row-${item.id}`}>
+              <Tree.Item value={item.value} data-testid={`row-${item.value}`}>
                 <Tree.Summary>{item.label}</Tree.Summary>
                 <Tree.Action>
                   <RowInput item={item} shadow={props.shadow} />
                 </Tree.Action>
               </Tree.Item>
-              <Tree.GroupTransition className="TestGroupTransition" data-testid={`gt-${item.id}`} />
+              <Tree.GroupTransition
+                className="TestGroupTransition"
+                data-testid={`gt-${item.value}`}
+              />
             </React.Fragment>
           )}
         </Tree.List>
@@ -124,19 +129,22 @@ function ControlTree(props: { shadow?: boolean }) {
 function PlainControlTree(props: { shadow?: boolean }) {
   return (
     <Tree.Root
-      items={[{ id: 'parent', label: 'Parent', children: [{ id: 'child', label: 'Child' }] }]}
+      items={[{ value: 'parent', label: 'Parent', children: [{ value: 'child', label: 'Child' }] }]}
     >
       <Tree.List aria-label="Files">
         {(item: Item) => (
           <React.Fragment>
-            <Tree.Item itemId={item.id} data-testid={`row-${item.id}`}>
+            <Tree.Item value={item.value} data-testid={`row-${item.value}`}>
               {item.label}
               <span>
                 <button type="button">Edit</button>
                 <RowInput item={item} shadow={props.shadow} />
               </span>
             </Tree.Item>
-            <Tree.GroupTransition className="TestGroupTransition" data-testid={`gt-${item.id}`} />
+            <Tree.GroupTransition
+              className="TestGroupTransition"
+              data-testid={`gt-${item.value}`}
+            />
           </React.Fragment>
         )}
       </Tree.List>
@@ -193,7 +201,7 @@ describe.skipIf(isJSDOM)('<Tree.GroupTransition /> focus preservation', () => {
 
   it('moves focus to the collapsing ancestor when a collapse hides the focused row', async () => {
     const actionsRef = React.createRef<Tree.Root.Actions>();
-    await render(<AnimatedTree actionsRef={actionsRef} defaultExpandedItems={['parent']} />);
+    await render(<AnimatedTree actionsRef={actionsRef} defaultExpandedValue={['parent']} />);
 
     // Focus a child that is currently a top-level row of the list.
     const child = screen.getByTestId('item-child-2') as HTMLElement;
@@ -204,7 +212,7 @@ describe.skipIf(isJSDOM)('<Tree.GroupTransition /> focus preservation', () => {
 
     // Collapse the parent programmatically (as e.g. a "collapse all" control
     // would). The child is hidden and its row unmounts as the group animates
-    // out; before the fix this dropped focus to <body> and left `focusedItemId`
+    // out; before the fix this dropped focus to <body> and left `focusedItemValue`
     // pointing at the now-hidden child, killing keyboard navigation.
     act(() => {
       actionsRef.current!.setItemExpansion('parent', false);
@@ -217,12 +225,12 @@ describe.skipIf(isJSDOM)('<Tree.GroupTransition /> focus preservation', () => {
 
     await waitFor(() => expect(screen.queryByTestId('gt-parent')).toBeNull());
     expect(document.activeElement).toBe(screen.getByTestId('item-parent'));
-    expect(actionsRef.current!.getFocusedItemId()).toBe('parent');
+    expect(actionsRef.current!.getFocusedValue()).toBe('parent');
   });
 
   it('immediately removes collapsing descendants from focus and the accessibility tree', async () => {
     const actionsRef = React.createRef<Tree.Root.Actions>();
-    await render(<AnimatedTree actionsRef={actionsRef} defaultExpandedItems={['parent']} />);
+    await render(<AnimatedTree actionsRef={actionsRef} defaultExpandedValue={['parent']} />);
 
     const parent = screen.getByTestId('item-parent');
     act(() => {
@@ -261,14 +269,14 @@ describe.skipIf(isJSDOM)('<Tree.GroupTransition /> focus preservation', () => {
     await act(async () => {
       child.focus();
     });
-    expect(actionsRef.current!.getFocusedItemId()).toBe('child-1');
+    expect(actionsRef.current!.getFocusedValue()).toBe('child-1');
 
     // When the animation completes the wrapper unmounts and the child remounts
     // as a top-level row; before the fix its DOM node was destroyed and focus
     // fell to <body>.
     await waitFor(() => expect(screen.queryByTestId('gt-parent')).toBeNull());
     expect(document.activeElement).toBe(screen.getByTestId('item-child-1'));
-    expect(actionsRef.current!.getFocusedItemId()).toBe('child-1');
+    expect(actionsRef.current!.getFocusedValue()).toBe('child-1');
   });
   it('puts a child reached with the keyboard during the expand animation in its final place before focusing it', async () => {
     const actionsRef = React.createRef<Tree.Root.Actions>();

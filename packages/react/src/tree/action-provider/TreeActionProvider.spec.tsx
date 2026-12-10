@@ -8,7 +8,7 @@ const list = <Tree.List aria-label="Files">{() => null}</Tree.List>;
   <Tree.Root
     items={[]}
     multiple
-    onSelectedItemsChange={(selected) => {
+    onSelectedValueChange={(selected) => {
       expectType<(string | number)[], typeof selected>(selected);
     }}
   >

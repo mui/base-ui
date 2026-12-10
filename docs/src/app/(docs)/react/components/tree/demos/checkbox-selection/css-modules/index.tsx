@@ -5,46 +5,46 @@ import styles from './index.module.css';
 
 const items: Tree.DefaultItem[] = [
   {
-    id: 'documents',
+    value: 'documents',
     label: 'Documents',
     children: [
-      { id: 'resume', label: 'Resume.pdf' },
-      { id: 'cover-letter', label: 'Cover Letter.docx' },
+      { value: 'resume', label: 'Resume.pdf' },
+      { value: 'cover-letter', label: 'Cover Letter.docx' },
       {
-        id: 'invoices',
+        value: 'invoices',
         label: 'Invoices',
         children: [
-          { id: 'invoice-q1', label: 'Invoice_Q1.pdf' },
-          { id: 'invoice-q2', label: 'Invoice_Q2.pdf' },
+          { value: 'invoice-q1', label: 'Invoice_Q1.pdf' },
+          { value: 'invoice-q2', label: 'Invoice_Q2.pdf' },
         ],
       },
     ],
   },
   {
-    id: 'photos',
+    value: 'photos',
     label: 'Photos',
     children: [
-      { id: 'sunset', label: 'Sunset.jpg' },
-      { id: 'mountains', label: 'Mountains.png' },
-      { id: 'family-dinner', label: 'Family Dinner.jpg' },
+      { value: 'sunset', label: 'Sunset.jpg' },
+      { value: 'mountains', label: 'Mountains.png' },
+      { value: 'family-dinner', label: 'Family Dinner.jpg' },
     ],
   },
   {
-    id: 'music',
+    value: 'music',
     label: 'Music',
     children: [
-      { id: 'blue-in-green', label: 'Blue in Green.mp3' },
-      { id: 'moonlight-sonata', label: 'Moonlight Sonata.flac' },
+      { value: 'blue-in-green', label: 'Blue in Green.mp3' },
+      { value: 'moonlight-sonata', label: 'Moonlight Sonata.flac' },
     ],
   },
-  { id: 'notes', label: 'Notes.txt' },
+  { value: 'notes', label: 'Notes.txt' },
 ];
 
 export default function ExampleTreeCheckboxSelection() {
   return (
     <Tree.Root
       items={items}
-      defaultExpandedItems={['documents']}
+      defaultExpandedValue={['documents']}
       // @highlight-start
       multiple
       // @highlight-end
@@ -52,7 +52,7 @@ export default function ExampleTreeCheckboxSelection() {
       <Tree.List aria-label="File system" className={styles.Tree}>
         {(item: Tree.DefaultItem) => (
           // @highlight-start @focus @padding 2
-          <Tree.Item itemId={item.id} className={styles.Item}>
+          <Tree.Item value={item.value} className={styles.Item}>
             <Tree.Checkbox className={styles.Checkbox}>
               <Tree.CheckboxIndicator className={styles.CheckboxIndicator}>
                 <CheckIcon className={styles.CheckIcon} />

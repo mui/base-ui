@@ -30,14 +30,16 @@ export function useTreeListViewport(listRef: React.RefObject<HTMLElement | null>
     return store.items.attachViewport({
       // Rows can differ in height, so measure the row itself, or a rendered one while
       // a virtualized list doesn't render it.
-      getRowHeight: (itemId) =>
-        (store.items.getItemDOMElement(itemId) ?? listEl.querySelector<HTMLElement>(ITEM_SELECTOR))
-          ?.offsetHeight ?? 0,
+      getRowHeight: (itemValue) =>
+        (
+          store.items.getItemDOMElement(itemValue) ??
+          listEl.querySelector<HTMLElement>(ITEM_SELECTOR)
+        )?.offsetHeight ?? 0,
       getScrollportHeight: () => scrollContainer.clientHeight,
-      scrollToItem: (itemId) =>
+      scrollToItem: (itemValue) =>
         scrollIntoContainersView(
           scrollContainers,
-          store.items.getItemDOMElement(itemId),
+          store.items.getItemDOMElement(itemValue),
           'vertical',
         ),
       scrollElementIntoView: (element) => {

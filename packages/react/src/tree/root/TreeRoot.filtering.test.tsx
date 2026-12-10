@@ -7,23 +7,23 @@ import { Tree } from '..';
 
 const items = [
   {
-    id: 'projects',
+    value: 'projects',
     label: 'Projects',
     children: [
-      { id: 'alpha', label: 'Alpha' },
+      { value: 'alpha', label: 'Alpha' },
       {
-        id: 'archive',
+        value: 'archive',
         label: 'Archive',
-        children: [{ id: 'old', label: 'Old release' }],
+        children: [{ value: 'old', label: 'Old release' }],
       },
     ],
   },
   {
-    id: 'documents',
+    value: 'documents',
     label: 'Documents',
-    children: [{ id: 'notes', label: 'Meeting notes' }],
+    children: [{ value: 'notes', label: 'Meeting notes' }],
   },
-  { id: 'readme', label: 'README' },
+  { value: 'readme', label: 'README' },
 ];
 
 describeTree('TreeRoot - Filtering', ({ render, renderElement, parts }) => {
@@ -31,7 +31,7 @@ describeTree('TreeRoot - Filtering', ({ render, renderElement, parts }) => {
     const view = await render({
       items,
       filterValue: '  NOTES  ',
-      defaultExpandedItems: ['documents'],
+      defaultExpandedValue: ['documents'],
     });
 
     expect(view.getAllTreeItemIds()).toEqual(['documents', 'notes']);
@@ -58,7 +58,7 @@ describeTree('TreeRoot - Filtering', ({ render, renderElement, parts }) => {
     expect(startsWith).toHaveBeenCalledWith(
       'Meeting notes',
       'me',
-      expect.objectContaining({ id: 'notes' }),
+      expect.objectContaining({ value: 'notes' }),
     );
 
     await view.setProps({ filter: null });
@@ -70,11 +70,15 @@ describeTree('TreeRoot - Filtering', ({ render, renderElement, parts }) => {
       items,
       filterValue: 'notes',
       filterMode: 'hide-non-matches',
-      defaultExpandedItems: ['projects', 'archive'],
+      defaultExpandedValue: ['projects', 'archive'],
     });
 
     expect(view.getAllTreeItemIds()).toEqual(['documents', 'notes']);
-    expect(view.actionsRef.current!.getChildIds(null)).toEqual(['projects', 'documents', 'readme']);
+    expect(view.actionsRef.current!.getChildValues(null)).toEqual([
+      'projects',
+      'documents',
+      'readme',
+    ]);
 
     await view.setProps({ filterMode: 'collapse-non-matches' });
     expect(view.getAllTreeItemIds()).toEqual(['projects', 'documents', 'notes', 'readme']);
@@ -96,7 +100,7 @@ describeTree('TreeRoot - Filtering', ({ render, renderElement, parts }) => {
       items,
       filterValue: 'missing',
       filterMode: 'hide-non-matches',
-      defaultExpandedItems: ['projects'],
+      defaultExpandedValue: ['projects'],
     });
     expect(view.getAllTreeItemIds()).toEqual([]);
 
@@ -118,11 +122,11 @@ describeTree('TreeRoot - Filtering', ({ render, renderElement, parts }) => {
     expect(view.getAllTreeItemIds()).toEqual(['projects', 'alpha', 'archive']);
   });
 
-  it('lets filteredItems override internal filtering, deduplicates it, and supports numeric IDs', async () => {
+  it('lets filteredItems override internal filtering, deduplicates it, and supports numeric values', async () => {
     const numericItems = [
-      { id: 1, label: 'One' },
-      { id: 2, label: 'Two' },
-      { id: 3, label: 'Three' },
+      { value: 1, label: 'One' },
+      { value: 2, label: 'Two' },
+      { value: 3, label: 'Three' },
     ];
     const view = await render({
       items: numericItems,
@@ -145,7 +149,7 @@ describeTree('TreeRoot - Filtering', ({ render, renderElement, parts }) => {
     try {
       const view = await render({
         items,
-        filteredItems: [{ id: 'unknown', label: 'Unknown' }],
+        filteredItems: [{ value: 'unknown', label: 'Unknown' }],
       });
 
       expect(view.getAllTreeItemIds()).toEqual([]);
@@ -161,9 +165,9 @@ describeTree('TreeRoot - Filtering', ({ render, renderElement, parts }) => {
   it('reports projected ARIA sibling positions in hide mode', async () => {
     const view = await render({
       items: [
-        { id: 'one', label: 'Match one' },
-        { id: 'two', label: 'Other' },
-        { id: 'three', label: 'Match three' },
+        { value: 'one', label: 'Match one' },
+        { value: 'two', label: 'Other' },
+        { value: 'three', label: 'Match three' },
       ],
       filterValue: 'match',
     });
@@ -175,71 +179,71 @@ describeTree('TreeRoot - Filtering', ({ render, renderElement, parts }) => {
   });
 
   it('uses the projected rows for keyboard navigation and range selection', async () => {
-    const onSelectedItemsChange = vi.fn();
+    const onSelectedValueChange = vi.fn();
     const view = await render({
       items: [
-        { id: 'one', label: 'Match one' },
-        { id: 'two', label: 'Other' },
-        { id: 'three', label: 'Match three' },
+        { value: 'one', label: 'Match one' },
+        { value: 'two', label: 'Other' },
+        { value: 'three', label: 'Match three' },
       ],
       filterValue: 'match',
       multiple: 'opt-in',
-      onSelectedItemsChange,
+      onSelectedValueChange,
     });
 
     act(() => view.getItemRoot('one').focus());
     fireEvent.keyDown(view.getItemRoot('one'), { key: 'ArrowDown' });
-    expect(view.getFocusedItemId()).toBe('three');
+    expect(view.getFocusedValue()).toBe('three');
 
     fireEvent.click(view.getItemRoot('one'));
     fireEvent.click(view.getItemRoot('three'), { shiftKey: true });
-    expect(onSelectedItemsChange.mock.calls.at(-1)![0]).toEqual(['one', 'three']);
+    expect(onSelectedValueChange.mock.calls.at(-1)![0]).toEqual(['one', 'three']);
   });
 
   it('keeps checkbox propagation on the canonical descendants while filtered', async () => {
-    const onSelectedItemsChange = vi.fn();
+    const onSelectedValueChange = vi.fn();
     const view = await render({
       items: [
         {
-          id: 'parent',
+          value: 'parent',
           label: 'Parent',
           children: [
-            { id: 'match', label: 'Needle' },
-            { id: 'hidden', label: 'Other' },
+            { value: 'match', label: 'Needle' },
+            { value: 'hidden', label: 'Other' },
           ],
         },
       ],
       filterValue: 'needle',
       multiple: 'opt-in',
       checkboxSelection: true,
-      onSelectedItemsChange,
+      onSelectedValueChange,
     });
 
     fireEvent.click(view.getItemRoot('parent'));
-    expect(onSelectedItemsChange.mock.calls.at(-1)![0]).toEqual(['parent', 'match', 'hidden']);
+    expect(onSelectedValueChange.mock.calls.at(-1)![0]).toEqual(['parent', 'match', 'hidden']);
   });
 
   it('adds only the enabled items the filter shows with Ctrl+A, and keeps them on repeat', async () => {
-    const onSelectedItemsChange = vi.fn();
+    const onSelectedValueChange = vi.fn();
     const view = await render({
       items: [
-        { id: 'apple', label: 'Apple' },
-        { id: 'apex', label: 'Apex', disabled: true },
-        { id: 'banana', label: 'Banana' },
-        { id: 'apricot', label: 'Apricot' },
+        { value: 'apple', label: 'Apple' },
+        { value: 'apex', label: 'Apex', disabled: true },
+        { value: 'banana', label: 'Banana' },
+        { value: 'apricot', label: 'Apricot' },
       ],
       filterValue: 'ap',
       multiple: 'opt-in',
-      defaultSelectedItems: ['banana'],
-      onSelectedItemsChange,
+      defaultSelectedValue: ['banana'],
+      onSelectedValueChange,
     });
 
     act(() => view.getItemRoot('apple').focus());
     fireEvent.keyDown(view.getItemRoot('apple'), { key: 'a', ctrlKey: true });
-    expect(onSelectedItemsChange.mock.calls.at(-1)![0]).toEqual(['apple', 'apricot', 'banana']);
+    expect(onSelectedValueChange.mock.calls.at(-1)![0]).toEqual(['apple', 'apricot', 'banana']);
 
     fireEvent.keyDown(view.getItemRoot('apple'), { key: 'a', ctrlKey: true });
-    expect(onSelectedItemsChange).toHaveBeenCalledTimes(1);
+    expect(onSelectedValueChange).toHaveBeenCalledTimes(1);
     expect(view.getItemRoot('apple')).toHaveAttribute('aria-selected', 'true');
   });
 
@@ -274,52 +278,52 @@ describeTree('TreeRoot - Filtering', ({ render, renderElement, parts }) => {
   ])(
     'keeps the selected items the filter hides when $name replaces the selection',
     async ({ replaceSelection, expected }) => {
-      const onSelectedItemsChange = vi.fn();
+      const onSelectedValueChange = vi.fn();
       const view = await render({
         items: [
-          { id: 'apple', label: 'Apple' },
-          { id: 'banana', label: 'Banana' },
-          { id: 'apricot', label: 'Apricot' },
+          { value: 'apple', label: 'Apple' },
+          { value: 'banana', label: 'Banana' },
+          { value: 'apricot', label: 'Apricot' },
         ],
         filterValue: 'ap',
         multiple: 'opt-in',
-        defaultSelectedItems: ['banana'],
-        onSelectedItemsChange,
+        defaultSelectedValue: ['banana'],
+        onSelectedValueChange,
       });
       expect(view.getAllTreeItemIds()).toEqual(['apple', 'apricot']);
 
       act(() => view.getItemRoot('apple').focus());
       replaceSelection(view);
 
-      expect(onSelectedItemsChange.mock.calls.at(-1)![0]).toEqual(expected);
+      expect(onSelectedValueChange.mock.calls.at(-1)![0]).toEqual(expected);
     },
   );
 
   it('recomputes matches when loaded items enter the canonical model', async () => {
-    const view = await render({ items: [{ id: 'one', label: 'One' }], filterValue: 'needle' });
+    const view = await render({ items: [{ value: 'one', label: 'One' }], filterValue: 'needle' });
     expect(view.getAllTreeItemIds()).toEqual([]);
 
     await view.setItems([
-      { id: 'one', label: 'One' },
-      { id: 'loaded', label: 'Loaded needle' },
+      { value: 'one', label: 'One' },
+      { value: 'loaded', label: 'Loaded needle' },
     ]);
     expect(view.getAllTreeItemIds()).toEqual(['loaded']);
   });
 
   it('does not mutate controlled expansion or fire expansion callbacks for filtering', async () => {
-    const onExpandedItemsChange = vi.fn();
+    const onExpandedValueChange = vi.fn();
     const view = await render({
       items,
-      expandedItems: [],
-      onExpandedItemsChange,
+      expandedValue: [],
+      onExpandedValueChange,
       filterValue: 'notes',
     });
 
     expect(view.actionsRef.current!.isItemExpanded('documents')).toBe(true);
-    expect(onExpandedItemsChange).not.toHaveBeenCalled();
+    expect(onExpandedValueChange).not.toHaveBeenCalled();
     await view.setProps({ filterValue: '' });
     expect(view.actionsRef.current!.isItemExpanded('documents')).toBe(false);
-    expect(onExpandedItemsChange).not.toHaveBeenCalled();
+    expect(onExpandedValueChange).not.toHaveBeenCalled();
   });
 
   it('does not rerun matching when expansion changes', async () => {
@@ -342,7 +346,7 @@ describeTree('TreeRoot - Filtering', ({ render, renderElement, parts }) => {
   });
 
   it('recovers DOM focus to the first exact match when filtering removes the focused row', async () => {
-    const view = await render({ items, filterValue: '', defaultExpandedItems: ['projects'] });
+    const view = await render({ items, filterValue: '', defaultExpandedValue: ['projects'] });
     act(() => view.getItemRoot('alpha').focus());
 
     await view.setProps({ filterValue: 'notes' });
@@ -352,11 +356,11 @@ describeTree('TreeRoot - Filtering', ({ render, renderElement, parts }) => {
       });
     });
 
-    expect(view.getFocusedItemId()).toBe('notes');
+    expect(view.getFocusedValue()).toBe('notes');
   });
 
   it('moves DOM focus to the tree when filtering removes every row', async () => {
-    const view = await render({ items, filterValue: '', defaultExpandedItems: ['projects'] });
+    const view = await render({ items, filterValue: '', defaultExpandedValue: ['projects'] });
     act(() => view.getItemRoot('alpha').focus());
 
     await view.setProps({ filterValue: 'no match' });
@@ -373,12 +377,12 @@ describeTree('TreeRoot - Filtering', ({ render, renderElement, parts }) => {
     it.each([{ filterMode: 'hide-non-matches' }, { filterMode: 'expand-matches' }] as const)(
       'collapses and re-expands a row the filter expands ($filterMode)',
       async ({ filterMode }) => {
-        const onExpandedItemsChange = vi.fn();
+        const onExpandedValueChange = vi.fn();
         const view = await render({
           items,
           filterValue: 'old',
           filterMode,
-          onExpandedItemsChange,
+          onExpandedValueChange,
         });
         expect(view.isItemExpanded('archive')).toBe(true);
 
@@ -395,56 +399,56 @@ describeTree('TreeRoot - Filtering', ({ render, renderElement, parts }) => {
         expect(view.isItemExpanded('archive')).toBe(false);
 
         // Filter-only expansion is view state: the model never changed.
-        expect(onExpandedItemsChange).not.toHaveBeenCalled();
+        expect(onExpandedValueChange).not.toHaveBeenCalled();
       },
     );
 
     it('also collapses a filter-expanded row in the model when the model expands it', async () => {
-      const onExpandedItemsChange = vi.fn();
+      const onExpandedValueChange = vi.fn();
       const view = await render({
         items,
         filterValue: 'old',
-        defaultExpandedItems: ['projects', 'archive'],
-        onExpandedItemsChange,
+        defaultExpandedValue: ['projects', 'archive'],
+        onExpandedValueChange,
       });
 
       fireEvent.click(view.getItemExpansionTrigger('archive')!);
 
       expect(view.isItemExpanded('archive')).toBe(false);
-      expect(onExpandedItemsChange.mock.calls.at(-1)![0]).toEqual(['projects']);
+      expect(onExpandedValueChange.mock.calls.at(-1)![0]).toEqual(['projects']);
     });
 
     it('keeps a row the model expands expanded once the filter clears when it is collapsed and expanded again', async () => {
-      const onExpandedItemsChange = vi.fn();
+      const onExpandedValueChange = vi.fn();
       const view = await render({
         items,
         filterValue: 'old',
-        defaultExpandedItems: ['projects', 'archive'],
-        onExpandedItemsChange,
+        defaultExpandedValue: ['projects', 'archive'],
+        onExpandedValueChange,
       });
 
       fireEvent.click(view.getItemExpansionTrigger('archive')!);
       expect(view.isItemExpanded('archive')).toBe(false);
       fireEvent.click(view.getItemExpansionTrigger('archive')!);
       expect(view.isItemExpanded('archive')).toBe(true);
-      expect(onExpandedItemsChange.mock.calls.at(-1)![0]).toEqual(['projects', 'archive']);
+      expect(onExpandedValueChange.mock.calls.at(-1)![0]).toEqual(['projects', 'archive']);
 
       await view.setProps({ filterValue: '' });
       expect(view.isItemExpanded('archive')).toBe(true);
     });
 
     it('keeps a filter-expanded row expanded when a controlled parent rejects its collapse', async () => {
-      const onExpandedItemsChange = vi.fn();
+      const onExpandedValueChange = vi.fn();
       const view = await render({
         items,
         filterValue: 'old',
-        expandedItems: ['projects', 'archive'],
-        onExpandedItemsChange,
+        expandedValue: ['projects', 'archive'],
+        onExpandedValueChange,
       });
 
       fireEvent.click(view.getItemExpansionTrigger('archive')!);
 
-      expect(onExpandedItemsChange).toHaveBeenCalledTimes(1);
+      expect(onExpandedValueChange).toHaveBeenCalledTimes(1);
       expect(view.isItemExpanded('archive')).toBe(true);
     });
 
@@ -452,8 +456,8 @@ describeTree('TreeRoot - Filtering', ({ render, renderElement, parts }) => {
       const view = await render({
         items,
         filterValue: 'old',
-        expandedItems: ['projects', 'archive'],
-        onExpandedItemsChange: (_: unknown, eventDetails: Tree.Root.ExpansionChangeEventDetails) =>
+        expandedValue: ['projects', 'archive'],
+        onExpandedValueChange: (_: unknown, eventDetails: Tree.Root.ExpansionChangeEventDetails) =>
           eventDetails.cancel(),
       });
 
@@ -461,7 +465,7 @@ describeTree('TreeRoot - Filtering', ({ render, renderElement, parts }) => {
       expect(view.isItemExpanded('archive')).toBe(true);
 
       // The filter still expands the path to its matches once the model collapses it.
-      await view.setProps({ expandedItems: [] });
+      await view.setProps({ expandedValue: [] });
       expect(view.isItemExpanded('archive')).toBe(true);
     });
 
@@ -469,8 +473,8 @@ describeTree('TreeRoot - Filtering', ({ render, renderElement, parts }) => {
       const view = await render({
         items,
         filterValue: 'old',
-        defaultExpandedItems: ['documents'],
-        onExpandedItemsChange: (_: unknown, eventDetails: Tree.Root.ExpansionChangeEventDetails) =>
+        defaultExpandedValue: ['documents'],
+        onExpandedValueChange: (_: unknown, eventDetails: Tree.Root.ExpansionChangeEventDetails) =>
           eventDetails.cancel(),
       });
       expect(view.getAllTreeItemIds()).toEqual(['projects', 'archive', 'old']);
@@ -481,12 +485,12 @@ describeTree('TreeRoot - Filtering', ({ render, renderElement, parts }) => {
     });
 
     it('toggles rows in collapse-non-matches mode without changing the model', async () => {
-      const onExpandedItemsChange = vi.fn();
+      const onExpandedValueChange = vi.fn();
       const view = await render({
         items,
         filterValue: 'notes',
         filterMode: 'collapse-non-matches',
-        onExpandedItemsChange,
+        onExpandedValueChange,
       });
       expect(view.getAllTreeItemIds()).toEqual(['projects', 'documents', 'notes', 'readme']);
 
@@ -507,17 +511,17 @@ describeTree('TreeRoot - Filtering', ({ render, renderElement, parts }) => {
 
       fireEvent.keyDown(view.getItemRoot('projects'), { key: 'ArrowLeft' });
       expect(view.isItemExpanded('projects')).toBe(false);
-      expect(onExpandedItemsChange).not.toHaveBeenCalled();
+      expect(onExpandedValueChange).not.toHaveBeenCalled();
     });
 
     it('toggles a subtree in collapse-non-matches mode without changing the model', async () => {
-      const onExpandedItemsChange = vi.fn();
+      const onExpandedValueChange = vi.fn();
       const view = await render({
         items,
         filterValue: 'notes',
         filterMode: 'collapse-non-matches',
-        defaultExpandedItems: ['projects'],
-        onExpandedItemsChange,
+        defaultExpandedValue: ['projects'],
+        onExpandedValueChange,
       });
 
       fireEvent.click(view.getItemExpansionTrigger('projects')!, { altKey: true });
@@ -533,7 +537,7 @@ describeTree('TreeRoot - Filtering', ({ render, renderElement, parts }) => {
 
       fireEvent.click(view.getItemExpansionTrigger('projects')!, { altKey: true });
       expect(view.getAllTreeItemIds()).toEqual(['projects', 'documents', 'notes', 'readme']);
-      expect(onExpandedItemsChange).not.toHaveBeenCalled();
+      expect(onExpandedValueChange).not.toHaveBeenCalled();
 
       await view.setProps({ filterValue: '' });
       expect(view.getAllTreeItemIds()).toEqual([
@@ -546,13 +550,13 @@ describeTree('TreeRoot - Filtering', ({ render, renderElement, parts }) => {
     });
 
     it('collapses and expands the rows the filter expands with the bulk actions', async () => {
-      const onExpandedItemsChange = vi.fn();
-      const view = await render({ items, filterValue: 'old', onExpandedItemsChange });
+      const onExpandedValueChange = vi.fn();
+      const view = await render({ items, filterValue: 'old', onExpandedValueChange });
       expect(view.getAllTreeItemIds()).toEqual(['projects', 'archive', 'old']);
 
       act(() => view.actionsRef.current!.collapseAll());
       expect(view.getAllTreeItemIds()).toEqual(['projects']);
-      expect(onExpandedItemsChange).not.toHaveBeenCalled();
+      expect(onExpandedValueChange).not.toHaveBeenCalled();
 
       act(() => {
         void view.actionsRef.current!.expandAll();
@@ -581,16 +585,16 @@ describeTree('TreeRoot - Filtering', ({ render, renderElement, parts }) => {
 
   it('re-renders only the new rows when a row of a filtered tree expands', async () => {
     const actionsRef = React.createRef<Tree.Root.Actions | null>();
-    const renderedGuides = new Set<Tree.ItemId>();
+    const renderedGuides = new Set<Tree.ItemValue>();
     await renderElement(
       <Tree.FilterProvider value="projects">
         <parts.Root items={items} actionsRef={actionsRef}>
           <parts.List>
             {(item) => (
-              <parts.Item itemId={item.id}>
+              <parts.Item value={item.value}>
                 <Tree.ItemIndentGuide
                   render={(props) => {
-                    renderedGuides.add(item.id);
+                    renderedGuides.add(item.value);
                     return <span {...props} />;
                   }}
                 />
@@ -609,16 +613,16 @@ describeTree('TreeRoot - Filtering', ({ render, renderElement, parts }) => {
   });
 
   it('keeps the expansion changes when a parent re-renders with an inline filteredItems array', async () => {
-    const view = await render({ items, filteredItems: [{ id: 'old' }] });
+    const view = await render({ items, filteredItems: [{ value: 'old' }] });
     expect(view.isItemExpanded('archive')).toBe(true);
     fireEvent.click(view.getItemExpansionTrigger('archive')!);
     expect(view.isItemExpanded('archive')).toBe(false);
 
-    await view.setProps({ filteredItems: [{ id: 'old' }] });
+    await view.setProps({ filteredItems: [{ value: 'old' }] });
     expect(view.isItemExpanded('archive')).toBe(false);
 
     // New matches start a new filter session.
-    await view.setProps({ filteredItems: [{ id: 'old' }, { id: 'notes' }] });
+    await view.setProps({ filteredItems: [{ value: 'old' }, { value: 'notes' }] });
     expect(view.isItemExpanded('archive')).toBe(true);
   });
 });

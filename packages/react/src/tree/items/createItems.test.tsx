@@ -16,7 +16,7 @@ interface Node {
 
 function createNodeCollection(data: readonly Node[] | undefined) {
   return Tree.createItems(data, {
-    getId: (item) => item.key,
+    getValue: (item) => item.key,
     getLabel: (item) => item.name,
     getChildren: (item) => item.nodes,
     isDisabled: (item) => item.locked ?? false,
@@ -35,11 +35,11 @@ function TestTree(props: {
       items={props.items}
       actionsRef={props.actionsRef}
       onItemsChange={props.onItemsChange}
-      defaultExpandedItems={['parent']}
+      defaultExpandedValue={['parent']}
     >
       <Tree.List>
         {(item: Node) => (
-          <Tree.Item itemId={item.key} data-testid={item.key}>
+          <Tree.Item value={item.key} data-testid={item.key}>
             {item.name}
           </Tree.Item>
         )}
@@ -66,7 +66,7 @@ async function expectMissingWriter(run: () => unknown, operation: string) {
 
 describe('Tree.createItems', () => {
   it('does not call accessors while creating a collection', () => {
-    const getId = vi.fn((item: Node) => item.key);
+    const getValue = vi.fn((item: Node) => item.key);
     const getLabel = vi.fn((item: Node) => item.name);
     const getChildren = vi.fn((item: Node) => item.nodes);
     const isDisabled = vi.fn((item: Node) => item.locked ?? false);
@@ -77,7 +77,7 @@ describe('Tree.createItems', () => {
     }));
 
     Tree.createItems([{ key: 'a', name: 'A' }], {
-      getId,
+      getValue,
       getLabel,
       getChildren,
       isDisabled,
@@ -86,7 +86,7 @@ describe('Tree.createItems', () => {
     });
 
     for (const accessor of [
-      getId,
+      getValue,
       getLabel,
       getChildren,
       isDisabled,
@@ -97,7 +97,7 @@ describe('Tree.createItems', () => {
     }
   });
 
-  it('uses custom ids, labels, children, disabled state, and selection state', async () => {
+  it('uses custom values, labels, children, disabled state, and selection state', async () => {
     const items = createNodeCollection([
       {
         key: 'parent',
@@ -136,27 +136,28 @@ describe('Tree.createItems', () => {
       const items =
         kind === 'collection'
           ? Tree.createItems(data, {
-              getId: (item) => item.key,
+              getValue: (item) => item.key,
               getLabel: (item) => item.name,
               isDisabled: (item) => item.locked ?? false,
             })
-          : data.map((item) => ({ id: item.key, label: item.name, disabled: item.locked }));
-      const onSelectedItemsChange = vi.fn();
+          : data.map((item) => ({ value: item.key, label: item.name, disabled: item.locked }));
+      const onSelectedValueChange = vi.fn();
 
       await render(
         <Tree.Root
           items={items as TreeItemInput}
           multiple="opt-in"
-          selectedItems={['disabled']}
-          onSelectedItemsChange={onSelectedItemsChange}
+          selectedValue={['disabled']}
+          onSelectedValueChange={onSelectedValueChange}
         >
           <Tree.List>
             {(item: Node) => {
-              const id = kind === 'collection' ? item.key : (item as unknown as { id: string }).id;
+              const id =
+                kind === 'collection' ? item.key : (item as unknown as { value: string }).value;
               const label =
                 kind === 'collection' ? item.name : (item as unknown as { label: string }).label;
               return (
-                <Tree.Item itemId={id} data-testid={id}>
+                <Tree.Item value={id} data-testid={id}>
                   {label}
                 </Tree.Item>
               );
@@ -171,18 +172,18 @@ describe('Tree.createItems', () => {
       expect(screen.getByTestId('other')).toHaveAttribute('aria-selected', 'false');
 
       fireEvent.click(screen.getByTestId('other'));
-      expect(onSelectedItemsChange).not.toHaveBeenCalled();
+      expect(onSelectedValueChange).not.toHaveBeenCalled();
     },
   );
 
   it('updates data while accessor identity remains stable', async () => {
-    const getId = (item: Node) => item.key;
+    const getValue = (item: Node) => item.key;
     const getLabel = (item: Node) => item.name;
     function App(props: { data: readonly Node[] }) {
       const collection = React.useMemo(
         () =>
           Tree.createItems(props.data, {
-            getId,
+            getValue,
             getLabel,
           }),
         [props.data],
@@ -211,7 +212,7 @@ describe('Tree.createItems', () => {
       const collection = React.useMemo(
         () =>
           Tree.createItems(data, {
-            getId: (item) => item.key,
+            getValue: (item) => item.key,
             getLabel: (item) => item.name,
           }),
         [data],
@@ -239,7 +240,7 @@ describe('Tree.createItems', () => {
       const groups = [{ items }];
       function App(props: { version: number }) {
         const options = {
-          getId: (item: Node) => item.key,
+          getValue: (item: Node) => item.key,
           getLabel: (item: Node) => `${item.name}${props.version}`,
         };
         const collection = grouped
@@ -265,7 +266,7 @@ describe('Tree.createItems', () => {
       const collection = React.useMemo(
         () =>
           Tree.createItems(data, {
-            getId: (item) => item.key,
+            getValue: (item) => item.key,
             getLabel: (item) => `${props.prefix}${item.name}`,
           }),
         [props.prefix],
@@ -286,9 +287,7 @@ describe('Tree.createItems', () => {
         items={createNodeCollection(undefined)}
         defaultItems={createNodeCollection([{ key: 'default', name: 'Default' }])}
       >
-        <Tree.List>
-          {(item: Node) => <Tree.Item itemId={item.key}>{item.name}</Tree.Item>}
-        </Tree.List>
+        <Tree.List>{(item: Node) => <Tree.Item value={item.key}>{item.name}</Tree.Item>}</Tree.List>
       </Tree.Root>,
     );
     expect(screen.queryAllByRole('treeitem')).toHaveLength(0);
@@ -300,7 +299,7 @@ describe('Tree.createItems', () => {
       >
         <Tree.List>
           {(item: Node) => (
-            <Tree.Item itemId={item.key} data-testid={item.key}>
+            <Tree.Item value={item.key} data-testid={item.key}>
               {item.name}
             </Tree.Item>
           )}
@@ -353,7 +352,7 @@ describe('Tree.createItems', () => {
     'derives a parent label from its children after a nested mutation of $name items',
     async ({ controlled }) => {
       const options = {
-        getId: (item: Node) => item.key,
+        getValue: (item: Node) => item.key,
         getLabel: (item: Node) => `${item.name} (${item.nodes?.length ?? 0})`,
         getChildren: (item: Node) => item.nodes,
         setChildren: (item: Node, children: readonly Node[]) => ({ ...item, nodes: [...children] }),
@@ -372,7 +371,7 @@ describe('Tree.createItems', () => {
           >
             <Tree.List>
               {(item: Node) => (
-                <Tree.Item itemId={item.key} data-testid={item.key}>
+                <Tree.Item value={item.key} data-testid={item.key}>
                   {item.name}
                 </Tree.Item>
               )}
@@ -384,7 +383,7 @@ describe('Tree.createItems', () => {
       await render(<App />);
       await act(async () => {
         await actionsRef.current!.applyTransaction((transaction) =>
-          transaction.add({ key: 'b', name: 'B' }, { parentId: 'parent', index: 1 }),
+          transaction.add({ key: 'b', name: 'B' }, { parentValue: 'parent', index: 1 }),
         );
       });
       expect(screen.getByTestId('parent')).toHaveAttribute('aria-label', 'Parent (2)');
@@ -415,21 +414,21 @@ describe('Tree.createItems', () => {
     ];
 
     it('does not call accessors while creating a collection', () => {
-      const getId = vi.fn((item: Node) => item.key);
+      const getValue = vi.fn((item: Node) => item.key);
       const getLabel = vi.fn((item: Node) => item.name);
 
-      Tree.createItems(GROUPS, { getId, getLabel });
+      Tree.createItems(GROUPS, { getValue, getLabel });
 
-      expect(getId).not.toHaveBeenCalled();
+      expect(getValue).not.toHaveBeenCalled();
       expect(getLabel).not.toHaveBeenCalled();
     });
 
     it('renders the items of every group as the top-level items, in order', async () => {
-      const getId = vi.fn((item: Node) => item.key);
+      const getValue = vi.fn((item: Node) => item.key);
       await render(
         <TestTree
           items={Tree.createItems(GROUPS, {
-            getId,
+            getValue,
             getLabel: (item) => item.name,
             getChildren: (item) => item.nodes,
           })}
@@ -445,8 +444,8 @@ describe('Tree.createItems', () => {
       expect(screen.getByTestId('child')).toHaveAttribute('aria-level', '2');
       expect(screen.getByTestId('todo')).toHaveAttribute('aria-posinset', '2');
       expect(screen.getByTestId('todo')).toHaveAttribute('aria-setsize', '2');
-      // `getId` receives items, not groups.
-      expect(getId.mock.calls.map(([item]) => item.key)).not.toContain(undefined);
+      // `getValue` receives items, not groups.
+      expect(getValue.mock.calls.map(([item]) => item.key)).not.toContain(undefined);
     });
 
     it('reads groups with a `getChildren` that only works on items', async () => {
@@ -472,15 +471,15 @@ describe('Tree.createItems', () => {
       await render(
         <Tree.Root
           items={Tree.createItems(groups, {
-            getId: (item) => item.key,
+            getValue: (item) => item.key,
             getLabel: (item) => item.name,
             getChildren: (item) => item.payload.children,
           })}
-          defaultExpandedItems={['parent']}
+          defaultExpandedValue={['parent']}
         >
           <Tree.List>
             {(item: Entry) => (
-              <Tree.Item itemId={item.key} data-testid={item.key}>
+              <Tree.Item value={item.key} data-testid={item.key}>
                 {item.name}
               </Tree.Item>
             )}
@@ -508,16 +507,16 @@ describe('Tree.createItems', () => {
       const getChildren = vi.fn((item: Menu) => item.items);
 
       const collection = Tree.createItems(menus, {
-        getId: (item) => item.key,
+        getValue: (item) => item.key,
         getLabel: (item) => item.name,
         getChildren,
       });
       expect(getChildren).not.toHaveBeenCalled();
       await render(
-        <Tree.Root items={collection} defaultExpandedItems={['file']}>
+        <Tree.Root items={collection} defaultExpandedValue={['file']}>
           <Tree.List>
             {(item: Menu) => (
-              <Tree.Item itemId={item.key} data-testid={item.key}>
+              <Tree.Item value={item.key} data-testid={item.key}>
                 {item.name}
               </Tree.Item>
             )}
@@ -534,7 +533,7 @@ describe('Tree.createItems', () => {
     });
   });
 
-  it('keeps the first item when custom items derive duplicate IDs', async () => {
+  it('keeps the first item when custom items derive duplicate values', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
     await render(
       <TestTree
@@ -547,7 +546,7 @@ describe('Tree.createItems', () => {
 
     expect(screen.getByText('First')).toBeVisible();
     expect(screen.queryByText('Second')).toBeNull();
-    expect(consoleError).toHaveBeenCalledWith(expect.stringContaining('have the same id'));
+    expect(consoleError).toHaveBeenCalledWith(expect.stringContaining('have the same value'));
   });
 });
 
@@ -555,7 +554,7 @@ describe('Tree.createItems writers', () => {
   const readonlyItems = Tree.createItems<Node>(
     [{ key: 'parent', name: 'Parent', nodes: [{ key: 'child', name: 'Child' }] }],
     {
-      getId: (item: Node) => item.key,
+      getValue: (item: Node) => item.key,
       getLabel: (item) => item.name,
       getChildren: (item) => item.nodes,
     },
@@ -582,7 +581,7 @@ describe('Tree.createItems writers', () => {
     await expect(
       act(() =>
         actionsRef.current!.applyTransaction((transaction) =>
-          transaction.add({ key: 'added', name: 'Added' }, { parentId: 'parent', index: 1 }),
+          transaction.add({ key: 'added', name: 'Added' }, { parentValue: 'parent', index: 1 }),
         ),
       ),
     ).rejects.toThrow(/setChildren/);
@@ -599,13 +598,13 @@ describe('Tree.createItems writers', () => {
     await expect(
       act(() =>
         actionsRef.current!.applyTransaction((transaction) =>
-          transaction.move('child', { parentId: null, index: 1 }),
+          transaction.move('child', { parentValue: null, index: 1 }),
         ),
       ),
     ).rejects.toThrow(/setChildren/);
-    expect(actionsRef.current!.getParentId('child')).toBe('parent');
-    expect(actionsRef.current!.getChildIds(null)).toEqual(['parent']);
-    expect(actionsRef.current!.getChildIds('parent')).toEqual(['child']);
+    expect(actionsRef.current!.getParentValue('child')).toBe('parent');
+    expect(actionsRef.current!.getChildValues(null)).toEqual(['parent']);
+    expect(actionsRef.current!.getChildValues('parent')).toEqual(['child']);
     expect(onItemsChange).not.toHaveBeenCalled();
   });
 
@@ -617,51 +616,47 @@ describe('Tree.createItems writers', () => {
         { key: 'second', name: 'Second' },
       ],
       {
-        getId: (item) => item.key,
+        getValue: (item) => item.key,
         getLabel: (item) => item.name,
       },
     );
     await render(
       <Tree.Root defaultItems={rootItems} actionsRef={actionsRef}>
-        <Tree.List>
-          {(item: Node) => <Tree.Item itemId={item.key}>{item.name}</Tree.Item>}
-        </Tree.List>
+        <Tree.List>{(item: Node) => <Tree.Item value={item.key}>{item.name}</Tree.Item>}</Tree.List>
       </Tree.Root>,
     );
 
     await act(() =>
       actionsRef.current!.applyTransaction((transaction) =>
-        transaction.add({ key: 'sibling', name: 'Sibling' }, { parentId: null, index: 2 }),
+        transaction.add({ key: 'sibling', name: 'Sibling' }, { parentValue: null, index: 2 }),
       ),
     );
     expect(screen.getByText('Sibling')).toBeVisible();
 
     await act(() =>
       actionsRef.current!.applyTransaction((transaction) =>
-        transaction.move('sibling', { parentId: null, index: 0 }),
+        transaction.move('sibling', { parentValue: null, index: 0 }),
       ),
     );
-    expect(actionsRef.current!.getChildIds(null)).toEqual(['sibling', 'first', 'second']);
+    expect(actionsRef.current!.getChildValues(null)).toEqual(['sibling', 'first', 'second']);
 
     act(() => {
       actionsRef.current!.applyTransaction((transaction) => transaction.remove('first'));
     });
-    expect(actionsRef.current!.getChildIds(null)).toEqual(['sibling', 'second']);
+    expect(actionsRef.current!.getChildValues(null)).toEqual(['sibling', 'second']);
   });
 
   it('updates selection support when an update changes a custom item', async () => {
     const actionsRef = React.createRef<Tree.Root.Actions<Node> | null>();
     const items = Tree.createItems<Node>([{ key: 'item', name: 'Item', locked: true }], {
-      getId: (item) => item.key,
+      getValue: (item) => item.key,
       getLabel: (item) => item.name,
       isDisabled: (item) => item.locked ?? false,
       isSelectionDisabled: (item) => item.locked ?? false,
     });
     await render(
       <Tree.Root defaultItems={items} actionsRef={actionsRef} multiple="opt-in">
-        <Tree.List>
-          {(item: Node) => <Tree.Item itemId={item.key}>{item.name}</Tree.Item>}
-        </Tree.List>
+        <Tree.List>{(item: Node) => <Tree.Item value={item.key}>{item.name}</Tree.Item>}</Tree.List>
       </Tree.Root>,
     );
 
@@ -687,15 +682,13 @@ describe('Tree.createItems writers', () => {
   it('updates the state a custom item derives from its label when an update renames it', async () => {
     const actionsRef = React.createRef<Tree.Root.Actions<Node> | null>();
     const items = Tree.createItems<Node>([{ key: 'item', name: 'Item' }], {
-      getId: (item) => item.key,
+      getValue: (item) => item.key,
       getLabel: (item) => item.name,
       isDisabled: (item) => item.name.startsWith('_'),
     });
     await render(
       <Tree.Root defaultItems={items} actionsRef={actionsRef} multiple="opt-in">
-        <Tree.List>
-          {(item: Node) => <Tree.Item itemId={item.key}>{item.name}</Tree.Item>}
-        </Tree.List>
+        <Tree.List>{(item: Node) => <Tree.Item value={item.key}>{item.name}</Tree.Item>}</Tree.List>
       </Tree.Root>,
     );
 

@@ -10,7 +10,7 @@ import { useInitialLiveRegionTextMutation } from '../../internals/useInitialLive
 import { useRepeatedLiveRegionTextMutation } from '../../internals/useRepeatedLiveRegionTextMutation';
 import { TreeStatusPlugin } from '../plugins/TreeStatusPlugin';
 import { useTreeRootContext } from '../root/TreeRootContext';
-import type { TreeItemId, TreeState } from '../store/types';
+import type { TreeItemValue, TreeState } from '../store/types';
 
 const stateAttributesMapping: StateAttributesMapping<TreeStatus.State> = {
   change: () => null,
@@ -133,7 +133,7 @@ export interface TreeStatusSelectionChange {
    * The item the change selected or deselected, or the only item left selected
    * when the change replaced the selection. `null` when several items changed.
    */
-  item: { itemId: TreeItemId; label: string; selected: boolean } | null;
+  item: { itemValue: TreeItemValue; label: string; selected: boolean } | null;
   /**
    * The number of selected items.
    * It's `null` when the state of the item is enough: with single selection, or when the change

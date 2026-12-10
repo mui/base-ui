@@ -1,7 +1,7 @@
 import { clamp } from '@base-ui/utils/clamp';
 import { warn } from '@base-ui/utils/warn';
 import type {
-  TreeItemId,
+  TreeItemValue,
   TreeItemPosition,
   TreeItemDestination,
   TreeItemChange,
@@ -31,20 +31,20 @@ import type { TreeItemsEdit } from './itemIndex';
 export type TreeItemsOperation<TItem> =
   | {
       type: 'add' | 'set';
-      itemId: TreeItemId;
+      itemValue: TreeItemValue;
       item: TItem;
       position: TreeItemPosition | undefined;
     }
-  | { type: 'update'; itemId: TreeItemId; patch: Partial<TItem> }
-  | { type: 'move'; itemIds: readonly TreeItemId[]; position: TreeItemPosition }
-  | { type: 'remove'; itemId: TreeItemId };
+  | { type: 'update'; itemValue: TreeItemValue; patch: Partial<TItem> }
+  | { type: 'move'; itemValues: readonly TreeItemValue[]; position: TreeItemPosition }
+  | { type: 'remove'; itemValue: TreeItemValue };
 
 /**
  * Calls `callback` with a transaction and returns the operations it recorded, in call order.
  */
 export function recordItemsTransaction<TItem>(
   callback: (transaction: TreeItemTransaction<TItem>) => void,
-  itemToId: (item: TItem) => TreeItemId,
+  itemToValue: (item: TItem) => TreeItemValue,
 ): TreeItemsOperation<TItem>[] {
   const operations: TreeItemsOperation<TItem>[] = [];
   let recording = true;
@@ -62,18 +62,18 @@ export function recordItemsTransaction<TItem>(
 
   const transaction: TreeItemTransaction<TItem> = {
     add: (item, position) =>
-      record(() => ({ type: 'add', itemId: itemToId(item), item, position })),
+      record(() => ({ type: 'add', itemValue: itemToValue(item), item, position })),
     set: (item, position) =>
-      record(() => ({ type: 'set', itemId: itemToId(item), item, position })),
-    update: (itemId, patch) => record(() => ({ type: 'update', itemId, patch })),
+      record(() => ({ type: 'set', itemValue: itemToValue(item), item, position })),
+    update: (itemValue, patch) => record(() => ({ type: 'update', itemValue, patch })),
     // An array rather than an iterable, since a string ID is iterable too.
-    move: (itemIds, position) =>
+    move: (itemValues, position) =>
       record(() => ({
         type: 'move',
-        itemIds: typeof itemIds === 'object' ? itemIds.slice() : [itemIds],
+        itemValues: typeof itemValues === 'object' ? itemValues.slice() : [itemValues],
         position,
       })),
-    remove: (itemId) => record(() => ({ type: 'remove', itemId })),
+    remove: (itemValue) => record(() => ({ type: 'remove', itemValue })),
   };
 
   try {
@@ -107,7 +107,7 @@ function applyOperations<TItem>(
 ): TreeTransactionResult<TItem> {
   let next = state;
   const changes: TreeItemChange<TItem>[] = [];
-  const removedIds = new Set<TreeItemId>();
+  const removedIds = new Set<TreeItemValue>();
   for (let index = 0; index < operations.length;) {
     // Each edit copies the items and the children lists it changes, so consecutive
     // insertions next to each other, removals, replacements, and moves within a
@@ -119,8 +119,8 @@ function applyOperations<TItem>(
       const operation = operations[index];
       // An unknown ID may still be selected or expanded: a transaction that
       // changes the tree drops it from both.
-      if (operation.type === 'remove' && selectors.itemMeta(next, operation.itemId) == null) {
-        removedIds.add(operation.itemId);
+      if (operation.type === 'remove' && selectors.itemMeta(next, operation.itemValue) == null) {
+        removedIds.add(operation.itemValue);
       }
     }
     if (edit == null || edit.items === next.items) {
@@ -167,29 +167,29 @@ function getRunEdit<TItem>(
   const first = operations[start];
   if (first.type === 'remove') {
     // Unknown IDs edit nothing; `applyOperations` handles them.
-    const itemIds = new Set<TreeItemId>();
+    const itemValues = new Set<TreeItemValue>();
     let end = start;
     for (; end < operations.length; end += 1) {
       const operation = operations[end];
       if (operation.type !== 'remove') {
         break;
       }
-      if (selectors.itemMeta(state, operation.itemId) != null) {
-        itemIds.add(operation.itemId);
+      if (selectors.itemMeta(state, operation.itemValue) != null) {
+        itemValues.add(operation.itemValue);
       }
     }
     if (end - start === 1) {
       return null;
     }
     return {
-      edit: itemIds.size > 0 ? getRemovalEdit(state, itemIds) : null,
+      edit: itemValues.size > 0 ? getRemovalEdit(state, itemValues) : null,
       length: end - start,
     };
   }
 
   if (
     (first.type === 'update' || first.type === 'set') &&
-    selectors.itemMeta(state, first.itemId) != null
+    selectors.itemMeta(state, first.itemValue) != null
   ) {
     return getReplacementRunEdit(state, operations, start);
   }
@@ -210,7 +210,7 @@ function getRunEdit<TItem>(
   if (destination == null) {
     return null;
   }
-  const childCount = selectors.itemOrderedChildrenIds(state, destination.parentId).length;
+  const childCount = selectors.itemOrderedChildrenIds(state, destination.parentValue).length;
   const items = [first.item];
   for (let index = start + 1; index < operations.length; index += 1) {
     const operation = operations[index];
@@ -251,8 +251,8 @@ function getReplacementRunEdit<TItem>(
   operations: readonly TreeItemsOperation<TItem>[],
   start: number,
 ): { edit: TreeItemsEdit<TItem> | null; length: number } | null {
-  const { itemToId, itemToChildren } = state.itemCollection;
-  const replacements = new Map<string, { itemId: TreeItemId; item: TItem }>();
+  const { itemToValue, itemToChildren } = state.itemCollection;
+  const replacements = new Map<string, { itemValue: TreeItemValue; item: TItem }>();
   const ancestorKeys = new Set<string>();
   const changes: TreeItemChange<TItem>[] = [];
   let end = start;
@@ -261,9 +261,9 @@ function getReplacementRunEdit<TItem>(
     if (operation.type !== 'update' && operation.type !== 'set') {
       break;
     }
-    const { itemId } = operation;
-    const key = getItemIdKey(itemId);
-    const current = replacements.get(key)?.item ?? selectors.itemModel(state, itemId);
+    const { itemValue } = operation;
+    const key = getItemIdKey(itemValue);
+    const current = replacements.get(key)?.item ?? selectors.itemModel(state, itemValue);
     if (current === undefined || ancestorKeys.has(key)) {
       break;
     }
@@ -279,17 +279,17 @@ function getReplacementRunEdit<TItem>(
       item = operation.item;
     }
     // An operation that changes the ID or the children applies on its own.
-    if (itemToId(item) !== itemId || itemToChildren(item) !== itemToChildren(current)) {
+    if (itemToValue(item) !== itemValue || itemToChildren(item) !== itemToChildren(current)) {
       break;
     }
-    replacements.set(key, { itemId, item });
-    changes.push({ type: 'update', itemId, item });
+    replacements.set(key, { itemValue, item });
+    changes.push({ type: 'update', itemValue, item });
     for (
-      let parentId = selectors.itemParentId(state, itemId);
-      parentId != null && !ancestorKeys.has(getItemIdKey(parentId));
-      parentId = selectors.itemParentId(state, parentId)
+      let parentValue = selectors.itemParentId(state, itemValue);
+      parentValue != null && !ancestorKeys.has(getItemIdKey(parentValue));
+      parentValue = selectors.itemParentId(state, parentValue)
     ) {
-      ancestorKeys.add(getItemIdKey(parentId));
+      ancestorKeys.add(getItemIdKey(parentValue));
     }
   }
   if (end - start < 2) {
@@ -317,16 +317,16 @@ function getMoveRunEdit<TItem>(
   if (destination == null) {
     return null;
   }
-  const { parentId } = destination;
+  const { parentValue } = destination;
   // The parent of each item stays the same along the run, but not its index.
-  let childIds = selectors.itemOrderedChildrenIds(state, parentId).slice();
+  let childValues = selectors.itemOrderedChildrenIds(state, parentValue).slice();
   // Items the index skipped for repeating an ID stay among the models, and the
   // run rebuilds the models from the IDs, so the moves apply one at a time.
   const models =
-    parentId == null
+    parentValue == null
       ? state.items
-      : state.itemCollection.itemToChildren(selectors.itemModel(state, parentId)!);
-  if (models?.length !== childIds.length) {
+      : state.itemCollection.itemToChildren(selectors.itemModel(state, parentValue)!);
+  if (models?.length !== childValues.length) {
     return null;
   }
   const changes: TreeItemChange<TItem>[] = [];
@@ -336,9 +336,11 @@ function getMoveRunEdit<TItem>(
     if (operation.type !== 'move') {
       break;
     }
-    const index = resolveIndexAmongChildren(state, operation.position, parentId, childIds);
+    const index = resolveIndexAmongChildren(state, operation.position, parentValue, childValues);
     const positions =
-      index == null ? null : getChildPositions(state, operation.itemIds, parentId, childIds);
+      index == null
+        ? null
+        : getChildPositions(state, operation.itemValues, parentValue, childValues);
     if (index == null || positions == null) {
       break;
     }
@@ -352,87 +354,87 @@ function getMoveRunEdit<TItem>(
     if (positions.every((position, offset) => position === adjustedIndex + offset)) {
       continue;
     }
-    const movedIds: TreeItemId[] = [];
+    const movedIds: TreeItemValue[] = [];
     for (const position of positions) {
-      movedIds.push(childIds[position]);
+      movedIds.push(childValues[position]);
     }
     if (movedIds.length === 1) {
-      childIds.splice(positions[0], 1);
-      childIds.splice(adjustedIndex, 0, movedIds[0]);
+      childValues.splice(positions[0], 1);
+      childValues.splice(adjustedIndex, 0, movedIds[0]);
     } else {
       const movedIdSet = new Set(movedIds);
-      childIds = insertAt(
-        childIds.filter((id) => !movedIdSet.has(id)),
+      childValues = insertAt(
+        childValues.filter((id) => !movedIdSet.has(id)),
         adjustedIndex,
         movedIds,
       );
     }
-    changes.push({ type: 'move', itemIds: movedIds, parentId, index: adjustedIndex });
+    changes.push({ type: 'move', itemValues: movedIds, parentValue, index: adjustedIndex });
   }
   if (end - start < 2) {
     return null;
   }
   return {
-    edit: changes.length === 0 ? null : getReorderEdit(state, parentId, childIds, changes),
+    edit: changes.length === 0 ? null : getReorderEdit(state, parentValue, childValues, changes),
     length: end - start,
   };
 }
 
 /**
- * The index a position points to among `childIds`, the children of `parentId`,
+ * The index a position points to among `childValues`, the children of `parentValue`,
  * or `null` when it points to another parent or to an item the tree doesn't have.
  */
 function resolveIndexAmongChildren(
   state: TreeState,
   position: TreeItemPosition | undefined,
-  parentId: TreeItemId | null,
-  childIds: readonly TreeItemId[],
+  parentValue: TreeItemValue | null,
+  childValues: readonly TreeItemValue[],
 ): number | null {
   if (position == null) {
-    return parentId === null ? childIds.length : null;
+    return parentValue === null ? childValues.length : null;
   }
-  if ('parentId' in position) {
-    if (position.parentId !== parentId) {
+  if ('parentValue' in position) {
+    if (position.parentValue !== parentValue) {
       return null;
     }
-    return clamp(Math.trunc(position.index ?? childIds.length) || 0, 0, childIds.length);
+    return clamp(Math.trunc(position.index ?? childValues.length) || 0, 0, childValues.length);
   }
   const before = 'before' in position;
   const referenceId = before ? position.before : position.after;
   const meta = selectors.itemMeta(state, referenceId);
-  if (meta == null || meta.parentId !== parentId) {
+  if (meta == null || meta.parentValue !== parentValue) {
     return null;
   }
-  return childIds.indexOf(referenceId) + (before ? 0 : 1);
+  return childValues.indexOf(referenceId) + (before ? 0 : 1);
 }
 
 /**
- * The positions among `childIds`, in order, of the items with the given IDs, or
- * `null` when one of them isn't a child of `parentId`. Unknown IDs are skipped.
+ * The positions among `childValues`, in order, of the items with the given IDs, or
+ * `null` when one of them isn't a child of `parentValue`. Unknown IDs are skipped.
  */
 function getChildPositions(
   state: TreeState,
-  itemIds: readonly TreeItemId[],
-  parentId: TreeItemId | null,
-  childIds: readonly TreeItemId[],
+  itemValues: readonly TreeItemValue[],
+  parentValue: TreeItemValue | null,
+  childValues: readonly TreeItemValue[],
 ): number[] | null {
-  const movedIds = new Set<TreeItemId>();
-  for (const itemId of itemIds) {
-    const meta = selectors.itemMeta(state, itemId);
+  const movedIds = new Set<TreeItemValue>();
+  for (const itemValue of itemValues) {
+    const meta = selectors.itemMeta(state, itemValue);
     if (meta == null) {
       continue;
     }
-    if (meta.parentId !== parentId) {
+    if (meta.parentValue !== parentValue) {
       return null;
     }
-    movedIds.add(itemId);
+    movedIds.add(itemValue);
   }
   if (movedIds.size <= 1) {
-    return Array.from(movedIds, (itemId) => childIds.indexOf(itemId));
+    return Array.from(movedIds, (itemValue) => childValues.indexOf(itemValue));
   }
   const positions: number[] = [];
-  childIds.forEach((itemId, position) => {
-    if (movedIds.has(itemId)) {
+  childValues.forEach((itemValue, position) => {
+    if (movedIds.has(itemValue)) {
       positions.push(position);
     }
   });
@@ -454,7 +456,7 @@ function isInsertion<TItem>(
 ): operation is Extract<TreeItemsOperation<TItem>, { type: 'add' | 'set' }> {
   return (
     (operation.type === 'add' || operation.type === 'set') &&
-    selectors.itemMeta(state, operation.itemId) == null
+    selectors.itemMeta(state, operation.itemValue) == null
   );
 }
 
@@ -468,25 +470,25 @@ function continuesInsertion(
   destination: TreeItemDestination,
   childCount: number,
   offset: number,
-  previous: { itemId: TreeItemId },
+  previous: { itemValue: TreeItemValue },
 ): boolean {
   const index = destination.index + offset;
-  if (position == null || 'parentId' in position) {
-    const parentId = position == null ? null : position.parentId;
+  if (position == null || 'parentValue' in position) {
+    const parentValue = position == null ? null : position.parentValue;
     const count = childCount + offset;
     return (
-      parentId === destination.parentId &&
+      parentValue === destination.parentValue &&
       clamp(Math.trunc(position?.index ?? count) || 0, 0, count) === index
     );
   }
   if ('after' in position) {
-    return position.after === previous.itemId;
+    return position.after === previous.itemValue;
   }
   // The run inserts before this item, which moves along as the run grows.
   const meta = selectors.itemMeta(state, position.before);
   return (
     meta != null &&
-    meta.parentId === destination.parentId &&
+    meta.parentValue === destination.parentValue &&
     selectors.itemIndex(state, position.before) === destination.index
   );
 }
@@ -496,24 +498,24 @@ function getOperationEdit<TItem>(
   operation: TreeItemsOperation<TItem>,
 ): TreeItemsEdit<TItem> | null {
   if (operation.type === 'remove') {
-    return selectors.itemMeta(state, operation.itemId) == null
+    return selectors.itemMeta(state, operation.itemValue) == null
       ? null
-      : getRemovalEdit(state, new Set([operation.itemId]));
+      : getRemovalEdit(state, new Set([operation.itemValue]));
   }
 
   if (operation.type === 'move') {
     const destination = resolvePosition(state, operation.position, 'move');
     return destination == null
       ? null
-      : getMoveEdit(state, operation.itemIds, destination.parentId, destination.index);
+      : getMoveEdit(state, operation.itemValues, destination.parentValue, destination.index);
   }
 
-  const current = selectors.itemModel(state, operation.itemId);
+  const current = selectors.itemModel(state, operation.itemValue);
   if (operation.type === 'update') {
     if (current === undefined) {
       if (process.env.NODE_ENV !== 'production') {
         warn(
-          `applyTransaction() \`update\` received a patch for ID ${JSON.stringify(operation.itemId)}, which does not match any item.`,
+          `applyTransaction() \`update\` received a patch for the value ${JSON.stringify(operation.itemValue)}, which does not match any item.`,
           'There is no item to merge the patch into, so it was skipped.',
           'Use `add` or `set` to insert the item instead.',
         );
@@ -525,7 +527,7 @@ function getOperationEdit<TItem>(
     if (isNoopPatch(current, patch)) {
       return null;
     }
-    return getReplacement(state, operation.itemId, { ...current, ...patch });
+    return getReplacement(state, operation.itemValue, { ...current, ...patch });
   }
 
   if (current === undefined) {
@@ -534,9 +536,9 @@ function getOperationEdit<TItem>(
       destination == null ? null : getInsertionEdit(state, [operation.item], destination);
     if (destination != null && edit == null && process.env.NODE_ENV !== 'production') {
       warn(
-        `applyTransaction() \`${operation.type}\` received an item with ID ${JSON.stringify(operation.itemId)} whose descendants repeat an ID.`,
-        'Inserting it would duplicate the ID, so the item was skipped.',
-        'Give every descendant an ID the tree does not have yet.',
+        `applyTransaction() \`${operation.type}\` received an item with value ${JSON.stringify(operation.itemValue)} whose descendants repeat a value.`,
+        'Inserting it would duplicate the value, so the item was skipped.',
+        'Give every descendant a value the tree does not have yet.',
       );
     }
     return edit;
@@ -545,8 +547,8 @@ function getOperationEdit<TItem>(
   if (operation.type === 'add') {
     if (process.env.NODE_ENV !== 'production') {
       warn(
-        `applyTransaction() \`add\` received an item with ID ${JSON.stringify(operation.itemId)}, which already exists.`,
-        'Inserting it would duplicate the ID, so the item was skipped.',
+        `applyTransaction() \`add\` received an item with value ${JSON.stringify(operation.itemValue)}, which already exists.`,
+        'Inserting it would duplicate the value, so the item was skipped.',
         'Use `set` to replace the item wholesale, or `update` to merge fields into it.',
       );
     }
@@ -556,31 +558,31 @@ function getOperationEdit<TItem>(
   // The tree already holds this model, so sending it again changes nothing.
   return current === operation.item
     ? null
-    : getReplacement(state, operation.itemId, operation.item);
+    : getReplacement(state, operation.itemValue, operation.item);
 }
 
 function getReplacement<TItem>(
   state: TreeState<TItem>,
-  itemId: TreeItemId,
+  itemValue: TreeItemValue,
   item: TItem,
 ): TreeItemsEdit<TItem> | null {
-  const newId = state.itemCollection.itemToId(item);
-  if (newId !== itemId) {
+  const newValue = state.itemCollection.itemToValue(item);
+  if (newValue !== itemValue) {
     if (process.env.NODE_ENV !== 'production') {
       warn(
-        `applyTransaction() changed the ID of the item with ID ${JSON.stringify(itemId)} to ${JSON.stringify(newId)}.`,
-        'The item would stay stored under its previous ID, so the change was skipped.',
-        'Remove the item and `add` it with the new ID instead.',
+        `applyTransaction() changed the value of the item with value ${JSON.stringify(itemValue)} to ${JSON.stringify(newValue)}.`,
+        'The item would stay stored under its previous value, so the change was skipped.',
+        'Remove the item and `add` it with the new value instead.',
       );
     }
     return null;
   }
-  const edit = getItemReplacementEdit(state, itemId, item);
+  const edit = getItemReplacementEdit(state, itemValue, item);
   if (edit == null && process.env.NODE_ENV !== 'production') {
     warn(
-      `applyTransaction() received children for the item with ID ${JSON.stringify(itemId)} that repeat an ID.`,
-      'Replacing its children would duplicate the ID, so the change was skipped.',
-      'Give every child an ID the tree does not have outside the item.',
+      `applyTransaction() received children for the item with value ${JSON.stringify(itemValue)} that repeat a value.`,
+      'Replacing its children would duplicate the value, so the change was skipped.',
+      'Give every child a value the tree does not have outside the item.',
     );
   }
   return edit;
@@ -598,16 +600,16 @@ function resolvePosition(
   operation?: string,
 ): TreeItemDestination | null {
   if (position == null) {
-    return { parentId: null, index: selectors.itemOrderedChildrenIds(state, null).length };
+    return { parentValue: null, index: selectors.itemOrderedChildrenIds(state, null).length };
   }
-  let referenceId: TreeItemId | null;
+  let referenceId: TreeItemValue | null;
   let destination: TreeItemDestination | null = null;
-  if ('parentId' in position) {
-    referenceId = position.parentId;
+  if ('parentValue' in position) {
+    referenceId = position.parentValue;
     if (referenceId === null || selectors.itemMeta(state, referenceId) != null) {
       const childCount = selectors.itemOrderedChildrenIds(state, referenceId).length;
       destination = {
-        parentId: referenceId,
+        parentValue: referenceId,
         index: clamp(Math.trunc(position.index ?? childCount) || 0, 0, childCount),
       };
     }
@@ -617,16 +619,16 @@ function resolvePosition(
     const meta = selectors.itemMeta(state, referenceId);
     if (meta != null) {
       destination = {
-        parentId: meta.parentId,
+        parentValue: meta.parentValue,
         index: selectors.itemIndex(state, referenceId) + (before ? 0 : 1),
       };
     }
   }
   if (destination == null && operation != null && process.env.NODE_ENV !== 'production') {
     warn(
-      `applyTransaction() \`${operation}\` received a position next to or under ID ${JSON.stringify(referenceId)}, which does not match any item.`,
+      `applyTransaction() \`${operation}\` received a position next to or under the value ${JSON.stringify(referenceId)}, which does not match any item.`,
       'There is nowhere to place the item, so the operation was skipped.',
-      'Pass the ID of an existing item, or `parentId: null` for the root.',
+      'Pass the value of an existing item, or `parentValue: null` for the root.',
     );
   }
   return destination;

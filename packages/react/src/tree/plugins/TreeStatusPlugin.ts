@@ -1,4 +1,4 @@
-import type { TreeItemId, TreeState } from '../store/types';
+import type { TreeItemValue, TreeState } from '../store/types';
 import type { TreeStore } from '../store/TreeStore';
 import type { TreeStatusChange, TreeStatusSelectionChange } from '../status/TreeStatus';
 import { normalizeSelectedItems, selectors } from '../store/selectors';
@@ -14,7 +14,7 @@ const FILTER_ANNOUNCEMENT_TIMEOUT = 'status-filter-announcement';
  * The items a selection model selects, leaving out those that don't support selection.
  * Ids missing from the items count, such as the ones the app filters out itself.
  */
-function getSelectedItemIds(state: TreeState, model: SelectionModel): readonly TreeItemId[] {
+function getSelectedValues(state: TreeState, model: SelectionModel): readonly TreeItemValue[] {
   return normalizeSelectedItems(model).filter(
     (id) => selectors.itemMeta(state, id)?.selectable ?? true,
   );
@@ -31,22 +31,22 @@ function getSelectionChange(
   previousModel: SelectionModel,
   model: SelectionModel,
 ): TreeStatusSelectionChange | null {
-  const selected = getSelectedItemIds(state, model);
-  const previous = getSelectedItemIds(state, previousModel);
+  const selected = getSelectedValues(state, model);
+  const previous = getSelectedValues(state, previousModel);
   const selectedSet = new Set(selected);
   const previousSet = new Set(previous);
   const added = selected.filter((id) => !previousSet.has(id));
   const removed = previous.filter((id) => !selectedSet.has(id));
 
-  let item: { itemId: TreeItemId; selected: boolean } | null = null;
+  let item: { itemValue: TreeItemValue; selected: boolean } | null = null;
   if (added.length === 1 && removed.length === 0) {
-    item = { itemId: added[0], selected: true };
+    item = { itemValue: added[0], selected: true };
   } else if (removed.length === 1 && added.length === 0) {
-    item = { itemId: removed[0], selected: false };
+    item = { itemValue: removed[0], selected: false };
   } else if (selected.length === 1 && added.length > 0) {
-    item = { itemId: selected[0], selected: true };
+    item = { itemValue: selected[0], selected: true };
   }
-  const label = item == null ? '' : selectors.itemLabel(state, item.itemId);
+  const label = item == null ? '' : selectors.itemLabel(state, item.itemValue);
   const namedItem = item == null || label === '' ? null : { ...item, label };
 
   const hasCount =
@@ -128,7 +128,7 @@ export class TreeStatusPlugin {
   /** Announces the selection once it changes. */
   public handleSelectionChange = (): void => {
     const { state } = this.store;
-    const model = state.selectedItems;
+    const model = state.selectedValue;
     const previousModel = this.announcedSelection;
     if (this.mountedCount === 0 || model === previousModel) {
       return;
@@ -147,10 +147,10 @@ export class TreeStatusPlugin {
 
   private subscribe(): () => void {
     const { store } = this;
-    this.announcedSelection = store.state.selectedItems;
+    this.announcedSelection = store.state.selectedValue;
     this.userSelection = undefined;
     const unsubscribers = [
-      store.observe((state) => state.selectedItems, this.handleSelectionChange),
+      store.observe((state) => state.selectedValue, this.handleSelectionChange),
       // Only a change to what decides the matches is announced: a count that
       // changes because the items did would talk over their own change.
       store.observe(

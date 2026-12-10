@@ -52,15 +52,15 @@ export function TreeRoot<
     defaultItems,
     children,
     // Expansion
-    expandedItems,
-    defaultExpandedItems,
+    expandedValue,
+    defaultExpandedValue,
     expandOnClick = false,
-    onExpandedItemsChange,
+    onExpandedValueChange,
     transactionThrottle = 0,
     // Selection
-    selectedItems,
-    defaultSelectedItems,
-    onSelectedItemsChange,
+    selectedValue,
+    defaultSelectedValue,
+    onSelectedValueChange,
     multiple = false as TreeMultiple,
     checkboxSelectionPropagation,
     // Focus
@@ -85,7 +85,7 @@ export function TreeRoot<
     () => inputCollection,
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [
-      inputCollection.itemToId,
+      inputCollection.itemToValue,
       inputCollection.itemToStringLabel,
       inputCollection.itemToChildren,
       inputCollection.isItemDisabled,
@@ -120,7 +120,7 @@ export function TreeRoot<
   }
 
   // With multiple selection, `null` selects nothing, so the tree stores it as `[]`.
-  const selectedItemsProp = multiple && selectedItems === null ? EMPTY_ARRAY : selectedItems;
+  const selectedValueProp = multiple && selectedValue === null ? EMPTY_ARRAY : selectedValue;
 
   const rootRef = React.useRef<HTMLElement>(null);
   const features = React.useContext(TreeRootFeaturesContext);
@@ -135,13 +135,13 @@ export function TreeRoot<
       items: itemsControlled ? itemData : undefined,
       defaultItems: itemsControlled ? undefined : itemData,
       itemCollection,
-      expandedItems,
-      defaultExpandedItems,
+      expandedValue,
+      defaultExpandedValue,
       expandOnClick,
-      onExpandedItemsChange,
-      selectedItems: selectedItemsProp,
-      defaultSelectedItems,
-      onSelectedItemsChange,
+      onExpandedValueChange,
+      selectedValue: selectedValueProp,
+      defaultSelectedValue,
+      onSelectedValueChange,
       multiple,
       checkboxSelectionPropagation: effectiveCheckboxSelectionPropagation,
       itemFocusableWhenDisabled,
@@ -188,13 +188,13 @@ export function TreeRoot<
     hasItemsChangeHandler: onItemsChange != null,
     ...featureState,
   });
-  store.useControlledProp('expandedItemsProp', expandedItems);
-  store.useControlledProp('selectedItemsProp', selectedItemsProp);
+  store.useControlledProp('expandedValueProp', expandedValue);
+  store.useControlledProp('selectedValueProp', selectedValueProp);
 
-  store.useContextCallback('onExpandedItemsChange', onExpandedItemsChange);
+  store.useContextCallback('onExpandedValueChange', onExpandedValueChange);
   store.useContextCallback(
-    'onSelectedItemsChange',
-    onSelectedItemsChange as TreeStoreContext<TItem>['onSelectedItemsChange'],
+    'onSelectedValueChange',
+    onSelectedValueChange as TreeStoreContext<TItem>['onSelectedValueChange'],
   );
   store.useContextCallback('onItemHighlighted', onItemHighlighted);
   store.useContextCallback('onItemsChange', onItemsChange);

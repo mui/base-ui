@@ -28,16 +28,16 @@ export const TreeCheckbox = fastComponentRef(function TreeCheckbox(
   const { className, render, style, ...elementProps } = componentProps;
 
   const store = useTreeRootContext();
-  const itemId = useTreeItemContext();
+  const itemValue = useTreeItemContext();
   const setItemCheckedUnselected = React.useContext(TreeItemCheckedContext);
-  const status = store.useState('checkboxSelectionStatus', itemId);
-  const selected = store.useState('isItemSelected', itemId);
-  const disabled = !store.useState('canItemBeSelected', itemId);
+  const status = store.useState('checkboxSelectionStatus', itemValue);
+  const selected = store.useState('isItemSelected', itemValue);
+  const disabled = !store.useState('canItemBeSelected', itemValue);
   const checked = status === 'checked';
   const indeterminate = status === 'indeterminate';
 
   // The item selects like a checkbox while it renders one.
-  useIsoLayoutEffect(() => store.items.registerCheckbox(itemId), [store, itemId]);
+  useIsoLayoutEffect(() => store.items.registerCheckbox(itemValue), [store, itemValue]);
 
   // The row announces what the checkbox shows, which its descendants can make checked.
   const checkedUnselected = checked && !selected;
@@ -65,7 +65,7 @@ export const TreeCheckbox = fastComponentRef(function TreeCheckbox(
           // The item's own click would press it a second time.
           event.stopPropagation();
           store.selection.press(
-            itemId,
+            itemValue,
             { shiftKey: event.shiftKey },
             REASONS.itemPress,
             event.nativeEvent,

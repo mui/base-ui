@@ -28,12 +28,12 @@ import SelectionPropagationTailwind from './selection-propagation/tailwind';
 
 const isJSDOM = window.navigator.userAgent.includes('jsdom');
 
-const getRow = (id: string) => document.querySelector<HTMLElement>(`[data-item-id="${id}"]`);
+const getRow = (id: string) => document.querySelector<HTMLElement>(`[data-item-value="${id}"]`);
 
-/** Focuses the row of `itemId`, then scrolls the list away from it with the wheel. */
-async function scrollAwayFrom(itemId: string, scrollTop: number) {
-  await waitFor(() => expect(getRow(itemId)).not.toBe(null));
-  const row = getRow(itemId)!;
+/** Focuses the row of `itemValue`, then scrolls the list away from it with the wheel. */
+async function scrollAwayFrom(itemValue: string, scrollTop: number) {
+  await waitFor(() => expect(getRow(itemValue)).not.toBe(null));
+  const row = getRow(itemValue)!;
   await act(async () => row.focus());
   const list = screen.getByRole('tree');
   await act(async () => {

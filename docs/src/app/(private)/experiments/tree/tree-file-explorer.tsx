@@ -27,7 +27,7 @@ import { useStickyAncestors } from './tree-file-explorer/useStickyAncestors';
 type Actions = Tree.Root.Actions<FileItem>;
 
 interface ExplorerState {
-  clipboard: { ids: readonly Tree.ItemId[]; cut: boolean } | null;
+  clipboard: { ids: readonly Tree.ItemValue[]; cut: boolean } | null;
   announcement: string;
 }
 
@@ -54,18 +54,18 @@ export default function TreeFileExplorer() {
     index: 0,
   }));
   const [helpOpen, setHelpOpen] = React.useState(false);
-  const lastFocusedIdRef = React.useRef<Tree.ItemId | null>(null);
+  const lastFocusedIdRef = React.useRef<Tree.ItemValue | null>(null);
   const items = history.stack[history.index];
 
-  const run = useStableCallback((command: Command, targetId: Tree.ItemId | null) => {
+  const run = useStableCallback((command: Command, targetId: Tree.ItemValue | null) => {
     const actions = actionsRef.current;
-    const itemId = targetId != null && actions?.hasItem(targetId) ? targetId : null;
-    if (!actions || (itemId == null && 'item' in COMMANDS[command])) {
+    const itemValue = targetId != null && actions?.hasItem(targetId) ? targetId : null;
+    if (!actions || (itemValue == null && 'item' in COMMANDS[command])) {
       return;
     }
-    const targets = itemId == null ? [] : getTargets(actions, itemId);
-    const folderId = itemId == null ? null : getFolderId(actions, itemId);
-    const describe = (ids: readonly Tree.ItemId[]) =>
+    const targets = itemValue == null ? [] : getTargets(actions, itemValue);
+    const folderId = itemValue == null ? null : getFolderId(actions, itemValue);
+    const describe = (ids: readonly Tree.ItemValue[]) =>
       ids.length === 1 ? actions.getItemModel(ids[0])!.label : `${ids.length} items`;
     const announce = (message: string) => store.set('announcement', message);
 
@@ -81,7 +81,8 @@ export default function TreeFileExplorer() {
         if (!clipboard || ids.length === 0) {
           break;
         }
-        const folderPath = folderId == null ? [] : [folderId, ...actions.getAncestorIds(folderId)];
+        const folderPath =
+          folderId == null ? [] : [folderId, ...actions.getAncestorValues(folderId)];
         if (clipboard.cut && ids.some((id) => folderPath.includes(id))) {
           announce(`Can't move ${describe(ids)} into itself.`);
           break;
@@ -90,11 +91,11 @@ export default function TreeFileExplorer() {
         if (clipboard.cut) {
           const index = getSortedIndex(actions, folderId, actions.getItemModel(ids[0])!, ids);
           void actions.applyTransaction((transaction) =>
-            transaction.move(ids, { parentId: folderId, index }),
+            transaction.move(ids, { parentValue: folderId, index }),
           );
           store.set('clipboard', null);
         } else {
-          pastedId = insertCopies(actions, folderId, actions.getItemModels(ids)).id;
+          pastedId = insertCopies(actions, folderId, actions.getItemModels(ids)).value;
         }
         if (folderId != null) {
           actions.setItemExpansion(folderId, true);
@@ -105,9 +106,9 @@ export default function TreeFileExplorer() {
         break;
       }
       case 'duplicate': {
-        const parentId = actions.getParentId(itemId!);
-        const copy = insertCopies(actions, parentId, actions.getItemModels(targets));
-        actions.focusItem(copy.id);
+        const parentValue = actions.getParentValue(itemValue!);
+        const copy = insertCopies(actions, parentValue, actions.getItemModels(targets));
+        actions.focusItem(copy.value);
         announce(`Duplicated ${describe(targets)}.`);
         break;
       }
@@ -135,7 +136,7 @@ export default function TreeFileExplorer() {
         announce('Cut canceled.');
         break;
       case 'menu': {
-        const row = actions.getItemDOMElement(itemId!);
+        const row = actions.getItemDOMElement(itemValue!);
         const label = row?.querySelector(`.${styles.Label}`);
         if (row && label) {
           const { left } = label.getBoundingClientRect();
@@ -161,7 +162,7 @@ export default function TreeFileExplorer() {
       return;
     }
     event.preventDefault();
-    run(command, actionsRef.current?.getFocusedItemId() ?? null);
+    run(command, actionsRef.current?.getFocusedValue() ?? null);
   };
 
   const runOnFocused = (command: Command) => () => run(command, lastFocusedIdRef.current);
@@ -176,15 +177,15 @@ export default function TreeFileExplorer() {
             index: index + 1,
           }))
         }
-        defaultExpandedItems={['packages', 'packages/react', 'packages/react/src']}
+        defaultExpandedValue={['packages', 'packages/react', 'packages/react/src']}
         multiple="opt-in"
         checkboxSelectionPropagation={{ parents: false, descendants: false }}
         expandOnClick
         actionsRef={actionsRef}
-        onItemHighlighted={(itemId) => {
-          if (itemId !== undefined) {
-            lastFocusedIdRef.current = itemId;
-            sticky.revealItem(itemId);
+        onItemHighlighted={(itemValue) => {
+          if (itemValue !== undefined) {
+            lastFocusedIdRef.current = itemValue;
+            sticky.revealItem(itemValue);
           }
         }}
       >
@@ -208,10 +209,10 @@ export default function TreeFileExplorer() {
               <div className={styles.Sticky} style={{ insetInlineEnd: sticky.gutter }} aria-hidden>
                 {sticky.items.map((item, index) => (
                   <StickyRow
-                    key={item.id}
+                    key={item.value}
                     item={item}
                     level={index + 1}
-                    onClick={() => actionsRef.current?.focusItem(item.id)}
+                    onClick={() => actionsRef.current?.focusItem(item.value)}
                   />
                 ))}
               </div>
@@ -234,8 +235,8 @@ export default function TreeFileExplorer() {
   );
 }
 
-const selectIsCut = (state: ExplorerState, itemId: Tree.ItemId) =>
-  state.clipboard?.cut === true && state.clipboard.ids.includes(itemId);
+const selectIsCut = (state: ExplorerState, itemValue: Tree.ItemValue) =>
+  state.clipboard?.cut === true && state.clipboard.ids.includes(itemValue);
 
 function renderItem(item: FileItem) {
   return <FileRow item={item} />;
@@ -243,10 +244,10 @@ function renderItem(item: FileItem) {
 
 function FileRow({ item }: { item: FileItem }) {
   const { store } = React.useContext(ExplorerContext);
-  const cut = useStore(store, selectIsCut, item.id);
+  const cut = useStore(store, selectIsCut, item.value);
 
   return (
-    <Tree.Item itemId={item.id} className={styles.Item} data-cut={cut ? '' : undefined}>
+    <Tree.Item value={item.value} className={styles.Item} data-cut={cut ? '' : undefined}>
       <Tree.ItemIndentGuide className={styles.IndentGuide} />
       <Tree.Summary className={styles.Summary}>
         <Tree.ItemExpansionTrigger className={styles.ExpansionTrigger}>
@@ -297,12 +298,12 @@ const selectCanPaste = (state: ExplorerState) => state.clipboard != null;
 
 function ExplorerMenu(props: {
   children: React.ReactNode;
-  onCommand: (command: Command, itemId: Tree.ItemId | null) => void;
+  onCommand: (command: Command, itemValue: Tree.ItemValue | null) => void;
 }) {
   const { children, onCommand } = props;
   const { store, actionsRef } = React.useContext(ExplorerContext);
   const canPaste = useStore(store, selectCanPaste);
-  const [targetId, setTargetId] = React.useState<Tree.ItemId | null>(null);
+  const [targetId, setTargetId] = React.useState<Tree.ItemValue | null>(null);
   const triggerRef = React.useRef<HTMLDivElement>(null);
 
   const updateTarget = (event: React.SyntheticEvent) => {
@@ -310,10 +311,10 @@ function ExplorerMenu(props: {
       getTarget(event.nativeEvent) as Element | null,
       '[role=treeitem]',
     );
-    const itemId = row?.dataset.itemId ?? null;
-    setTargetId(itemId);
-    if (itemId != null) {
-      actionsRef.current?.focusItem(itemId);
+    const itemValue = row?.dataset.itemValue ?? null;
+    setTargetId(itemValue);
+    if (itemValue != null) {
+      actionsRef.current?.focusItem(itemValue);
     }
   };
 
@@ -410,16 +411,16 @@ function ShortcutHelp() {
   );
 }
 
-function getTargets(actions: Actions, itemId: Tree.ItemId) {
-  const selected = actions.getSelectedItemIds();
-  if (!selected.has(itemId)) {
-    return [itemId];
+function getTargets(actions: Actions, itemValue: Tree.ItemValue) {
+  const selected = actions.getSelectedValues();
+  if (!selected.has(itemValue)) {
+    return [itemValue];
   }
-  return [...selected].filter((id) => !actions.getAncestorIds(id).some((a) => selected.has(a)));
+  return [...selected].filter((id) => !actions.getAncestorValues(id).some((a) => selected.has(a)));
 }
 
-function getFolderId(actions: Actions, itemId: Tree.ItemId) {
-  return isFolder(actions.getItemModel(itemId)) ? itemId : actions.getParentId(itemId);
+function getFolderId(actions: Actions, itemValue: Tree.ItemValue) {
+  return isFolder(actions.getItemModel(itemValue)) ? itemValue : actions.getParentValue(itemValue);
 }
 
 const collator = new Intl.Collator('en', { numeric: true });
@@ -437,11 +438,11 @@ function sortFiles(files: readonly FileItem[]): FileItem[] {
 // Counts the `skipIds` items at their current positions, as a `move` index does.
 function getSortedIndex(
   actions: Actions,
-  parentId: Tree.ItemId | null,
+  parentValue: Tree.ItemValue | null,
   item: FileItem,
-  skipIds: readonly Tree.ItemId[] = [],
+  skipIds: readonly Tree.ItemValue[] = [],
 ) {
-  const siblings = actions.getChildIds(parentId);
+  const siblings = actions.getChildValues(parentValue);
   const index = siblings.findIndex(
     (id) => !skipIds.includes(id) && compareFiles(item, actions.getItemModel(id)!) < 0,
   );
@@ -452,7 +453,7 @@ let nextId = 0;
 
 function cloneFile(file: FileItem): FileItem {
   nextId += 1;
-  return { ...file, id: `file-${nextId}`, children: file.children?.map(cloneFile) };
+  return { ...file, value: `file-${nextId}`, children: file.children?.map(cloneFile) };
 }
 
 function getFreeLabel(taken: ReadonlySet<string>, label: string) {
@@ -465,8 +466,10 @@ function getFreeLabel(taken: ReadonlySet<string>, label: string) {
   return free;
 }
 
-function insertCopies(actions: Actions, parentId: Tree.ItemId | null, files: FileItem[]) {
-  const taken = new Set(actions.getItemModels(actions.getChildIds(parentId)).map((f) => f.label));
+function insertCopies(actions: Actions, parentValue: Tree.ItemValue | null, files: FileItem[]) {
+  const taken = new Set(
+    actions.getItemModels(actions.getChildValues(parentValue)).map((f) => f.label),
+  );
   const copies = files.map((file) => {
     const copy = { ...cloneFile(file), label: getFreeLabel(taken, file.label) };
     taken.add(copy.label);
@@ -475,7 +478,7 @@ function insertCopies(actions: Actions, parentId: Tree.ItemId | null, files: Fil
   void actions.applyTransaction((transaction) => {
     // From last to first, so the earlier copies don't shift the indexes of the later ones.
     for (const copy of [...copies].sort(compareFiles).reverse()) {
-      transaction.add(copy, { parentId, index: getSortedIndex(actions, parentId, copy) });
+      transaction.add(copy, { parentValue, index: getSortedIndex(actions, parentValue, copy) });
     }
   });
   return copies[0];

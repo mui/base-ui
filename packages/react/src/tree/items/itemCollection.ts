@@ -1,4 +1,4 @@
-import type { TreeItemId } from '../store/types';
+import type { TreeItemValue } from '../store/types';
 
 /**
  * A group of items in the data passed to `Tree.createItems()`.
@@ -33,7 +33,7 @@ export interface InternalTreeItemCollection<TItem = any> {
   readonly data: readonly TItem[] | undefined;
   /** The groups the top-level items were passed in, or `undefined` when they weren't grouped. */
   readonly groups: readonly TreeItemGroup<TItem>[] | undefined;
-  readonly itemToId: (item: TItem) => TreeItemId;
+  readonly itemToValue: (item: TItem) => TreeItemValue;
   readonly itemToStringLabel: (item: TItem) => string;
   readonly itemToChildren: (item: TItem) => readonly TItem[] | undefined;
   readonly isItemDisabled: (item: TItem) => boolean;
@@ -43,7 +43,7 @@ export interface InternalTreeItemCollection<TItem = any> {
 
 /** The members that read an item. Lookups built with them go stale when one changes. */
 export const ITEM_READER_KEYS = [
-  'itemToId',
+  'itemToValue',
   'itemToStringLabel',
   'itemToChildren',
   'isItemDisabled',
@@ -82,7 +82,7 @@ export function createInternalTreeItemCollection<TItem>(
 }
 
 const STANDARD_ACCESSORS = {
-  itemToId: (item: any): TreeItemId => item.id,
+  itemToValue: (item: any): TreeItemValue => item.value,
   itemToStringLabel: (item: any): string => item.label,
   itemToChildren: (item: any): readonly any[] | undefined => item.children,
   isItemDisabled: (item: any): boolean => !!item.disabled,

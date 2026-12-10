@@ -3,7 +3,7 @@ import { TreeItemsProposals } from './itemsProposals';
 import { EMPTY_SET } from './selectors';
 import type { TreeItemLookupKey, TreeState } from './types';
 
-type Item = { id: string };
+type Item = { value: string };
 
 /** A state whose lookups and readers are distinct objects, as the store's are. */
 function createState(): TreeState<Item> {
@@ -12,8 +12,8 @@ function createState(): TreeState<Item> {
     itemMetaLookup: {},
     itemOrderedChildrenIdsLookup: {},
     itemCollection: {
-      itemToId: (item: Item) => item.id,
-      itemToStringLabel: (item: Item) => item.id,
+      itemToValue: (item: Item) => item.value,
+      itemToStringLabel: (item: Item) => item.value,
       itemToChildren: () => undefined,
       isItemDisabled: () => false,
       isItemSelectionDisabled: () => false,
@@ -46,7 +46,7 @@ function propose(
 describe('TreeItemsProposals', () => {
   it('builds on the proposals of the same task, and settles them first in a later one', async () => {
     const proposals = new TreeItemsProposals<Item>((items, expected) => items === expected);
-    const first = propose(proposals, [{ id: 'a' }], createState());
+    const first = propose(proposals, [{ value: 'a' }], createState());
 
     expect(proposals.isStale()).toBe(false);
     expect(proposals.baseState).toBe(first);
@@ -56,7 +56,7 @@ describe('TreeItemsProposals', () => {
 
   it('leaves the items being notified to their proposal', () => {
     const proposals = new TreeItemsProposals<Item>((items, expected) => items === expected);
-    const items = [{ id: 'a' }];
+    const items = [{ value: 'a' }];
 
     expect(proposals.notify(items, () => proposals.accept(items))).toBe(null);
     expect(proposals.accept(items)).not.toBe(null);
@@ -65,14 +65,14 @@ describe('TreeItemsProposals', () => {
   it('accepts the latest proposal the items match with the ones it builds on', () => {
     const proposals = new TreeItemsProposals<Item>((items, expected) => items === expected);
     const current = createState();
-    const first = propose(proposals, [{ id: 'a' }], current, {
+    const first = propose(proposals, [{ value: 'a' }], current, {
       removedIds: new Set(['x']),
       changedParentKeys: new Set(['p']),
     });
-    const second = propose(proposals, [{ id: 'b' }], current, {
+    const second = propose(proposals, [{ value: 'b' }], current, {
       changedParentKeys: new Set(['q']),
     });
-    const third = propose(proposals, [{ id: 'c' }], current);
+    const third = propose(proposals, [{ value: 'c' }], current);
 
     const acceptance = proposals.accept(second.items)!;
     expect(acceptance.removedIds).toEqual(new Set(['x']));

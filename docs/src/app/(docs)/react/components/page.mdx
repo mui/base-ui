@@ -2147,7 +2147,7 @@ A hierarchical list of items that expand to reveal their children.
   - Additional types
 - Exports:
   - Tree - Root
-    - Props: actionsRef, checkboxSelectionPropagation, children, defaultExpandedItems, defaultItems, defaultSelectedItems, disabled, expandOnClick, expandedItems, itemFocusableWhenDisabled, items, multiple, onExpandedItemsChange, onItemHighlighted, onItemsChange, onSelectedItemsChange, selectedItems, transactionThrottle
+    - Props: actionsRef, checkboxSelectionPropagation, children, defaultExpandedValue, defaultItems, defaultSelectedValue, disabled, expandOnClick, expandedValue, itemFocusableWhenDisabled, items, multiple, onExpandedValueChange, onItemHighlighted, onItemsChange, onSelectedValueChange, selectedValue, transactionThrottle
   - Tree - Input
     - Props: className, disabled, render, style
     - Data Attributes: data-disabled
@@ -2158,8 +2158,8 @@ A hierarchical list of items that expand to reveal their children.
     - Props: children, className, render, style
     - Data Attributes: data-disabled, data-empty
   - Tree - Item
-    - Props: className, itemId, render, style
-    - Data Attributes: data-collapsed, data-disabled, data-expandable, data-expanded, data-filter-match, data-highlighted, data-item-id, data-selected
+    - Props: className, render, style, value
+    - Data Attributes: data-collapsed, data-disabled, data-expandable, data-expanded, data-filter-match, data-highlighted, data-item-value, data-selected
     - CSS Variables: --tree-item-level
   - Tree - Action
     - Props: className, render, style
@@ -2190,7 +2190,7 @@ A hierarchical list of items that expand to reveal their children.
     - Props: children, defaultValue, filter, filteredItems, locale, mode, onValueChange, value
   - Tree - GroupTransition
     - Props: className, render, style
-    - Data Attributes: data-collapsing, data-ending-style, data-expanding, data-parent-id, data-starting-style
+    - Data Attributes: data-collapsing, data-ending-style, data-expanding, data-parent-value, data-starting-style
     - CSS Variables: --tree-group-transition-height
   - Tree - ItemCollection
   - Tree - ItemExpansionTrigger

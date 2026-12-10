@@ -6,7 +6,7 @@ import { Tree } from '../..';
  * @internal
  */
 export interface Item {
-  id: string;
+  value: string;
   label: string;
   disabled?: boolean | undefined;
   children?: Item[] | undefined;
@@ -17,22 +17,22 @@ export interface Item {
  */
 export const ITEMS: Item[] = [
   {
-    id: 'documents',
+    value: 'documents',
     label: 'Documents',
     children: [
-      { id: 'resume', label: 'Resume' },
-      { id: 'cover-letter', label: 'Cover Letter' },
+      { value: 'resume', label: 'Resume' },
+      { value: 'cover-letter', label: 'Cover Letter' },
     ],
   },
-  { id: 'music', label: 'Music' },
+  { value: 'music', label: 'Music' },
 ];
 
 /**
  * @internal
  */
 export const FLAT_ITEMS: Item[] = [
-  { id: 'documents', label: 'Documents' },
-  { id: 'music', label: 'Music' },
+  { value: 'documents', label: 'Documents' },
+  { value: 'music', label: 'Music' },
 ];
 
 /**
@@ -41,7 +41,7 @@ export const FLAT_ITEMS: Item[] = [
  * @internal
  */
 export function TestTree(props: {
-  defaultExpandedItems?: string[] | undefined;
+  defaultExpandedValue?: string[] | undefined;
   direction?: 'ltr' | 'rtl' | undefined;
   onItemHighlighted?: Tree.Root.Props['onItemHighlighted'] | undefined;
 }) {
@@ -50,26 +50,26 @@ export function TestTree(props: {
       <Tree.Root
         items={ITEMS}
         multiple="opt-in"
-        defaultExpandedItems={props.defaultExpandedItems}
+        defaultExpandedValue={props.defaultExpandedValue}
         onItemHighlighted={props.onItemHighlighted}
       >
         <Tree.List aria-label="Files">
           {(item: Item) => (
-            <Tree.Item itemId={item.id} data-testid={`row-${item.id}`}>
-              <Tree.Checkbox data-testid={`checkbox-${item.id}`}>
+            <Tree.Item value={item.value} data-testid={`row-${item.value}`}>
+              <Tree.Checkbox data-testid={`checkbox-${item.value}`}>
                 <Tree.CheckboxIndicator />
               </Tree.Checkbox>
-              <Tree.Summary data-testid={`summary-${item.id}`}>
+              <Tree.Summary data-testid={`summary-${item.value}`}>
                 <Tree.ItemExpansionTrigger />
                 {item.label}
               </Tree.Summary>
               <Tree.Action>
-                <button type="button" data-testid={`edit-${item.id}`}>
+                <button type="button" data-testid={`edit-${item.value}`}>
                   Edit
                 </button>
               </Tree.Action>
               <Tree.Action>
-                <button type="button" data-testid={`action-${item.id}`}>
+                <button type="button" data-testid={`action-${item.value}`}>
                   Info
                 </button>
               </Tree.Action>
@@ -112,12 +112,12 @@ export function SingleRowTree(props: {
         >
           <Tree.List aria-label="Files">
             {(item: Item) => (
-              <Tree.Item itemId={item.id} data-testid={`row-${item.id}`}>
-                <Tree.Summary data-testid={`summary-${item.id}`}>
+              <Tree.Item value={item.value} data-testid={`row-${item.value}`}>
+                <Tree.Summary data-testid={`summary-${item.value}`}>
                   {item.label}
-                  {item.id === 'documents' ? props.summary : null}
+                  {item.value === 'documents' ? props.summary : null}
                 </Tree.Summary>
-                {item.id === 'documents' ? props.children : null}
+                {item.value === 'documents' ? props.children : null}
               </Tree.Item>
             )}
           </Tree.List>

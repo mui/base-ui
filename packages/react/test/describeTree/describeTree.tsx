@@ -6,7 +6,7 @@ import { ownerDocument } from '@base-ui/utils/owner';
 import { createRenderer } from '../createRenderer';
 import type { BaseUIRenderResult } from '../createRenderer';
 import { Tree } from '../../src/tree';
-import type { TreeDefaultItem, TreeItemId, TreeRootActions } from '../../src/tree/store/types';
+import type { TreeDefaultItem, TreeItemValue, TreeRootActions } from '../../src/tree/store/types';
 
 /** The parts of a kind, for tests that render their own tree. */
 interface DescribeTreeParts {
@@ -78,7 +78,7 @@ const KINDS: TreeKindAdapter[] = [
 ];
 
 export interface DescribeTreeItem {
-  id: TreeItemId;
+  value: TreeItemValue;
   label?: string;
   disabled?: boolean;
   children?: readonly DescribeTreeItem[];
@@ -87,18 +87,18 @@ export interface DescribeTreeItem {
 export interface DescribeTreeRendererUtils {
   getRoot: () => HTMLElement;
   getAllTreeItemIds: () => string[];
-  getFocusedItemId: () => string | null;
-  getItemRoot: (id: TreeItemId) => HTMLElement;
+  getFocusedValue: () => string | null;
+  getItemRoot: (id: TreeItemValue) => HTMLElement;
   /** The item whose accessible name is `label`. */
   getItemByLabel: (label: string) => HTMLElement;
   /** The `Tree.Group` whose accessible name is `label`. */
   getGroupByLabel: (label: string) => HTMLElement;
   /** The `Tree.Checkbox` of an item, whose data attributes show its checked state. */
-  getItemCheckbox: (id: TreeItemId) => HTMLElement;
-  getItemExpansionTrigger: (id: TreeItemId) => HTMLElement | null;
-  getItemText: (id: TreeItemId) => HTMLElement | null;
-  isItemExpanded: (id: TreeItemId) => boolean;
-  isItemSelected: (id: TreeItemId) => boolean;
+  getItemCheckbox: (id: TreeItemValue) => HTMLElement;
+  getItemExpansionTrigger: (id: TreeItemValue) => HTMLElement | null;
+  getItemText: (id: TreeItemValue) => HTMLElement | null;
+  isItemExpanded: (id: TreeItemValue) => boolean;
+  isItemSelected: (id: TreeItemValue) => boolean;
   getSelectedTreeItems: () => string[];
 }
 
@@ -140,7 +140,7 @@ function getUtils(result: BaseUIRenderResult, kind: TreeKindAdapter): DescribeTr
 
   const getAllTreeItemIds = () =>
     Array.from(result.container.querySelectorAll(`[role="${roles.item}"]`)).map(
-      (item) => (item as HTMLElement).dataset.itemId!,
+      (item) => (item as HTMLElement).dataset.itemValue!,
     );
 
   /**
@@ -150,16 +150,16 @@ function getUtils(result: BaseUIRenderResult, kind: TreeKindAdapter): DescribeTr
    * resolving it first let a bug that moves the store without moving focus pass
    * every suite built on this helper.
    */
-  const getFocusedItemId = () => {
+  const getFocusedValue = () => {
     const active = activeElement(ownerDocument(result.container));
     if (!active || active.getAttribute('role') !== roles.item) {
       return null;
     }
-    return (active as HTMLElement).dataset.itemId ?? null;
+    return (active as HTMLElement).dataset.itemValue ?? null;
   };
 
-  const getItemRoot = (id: TreeItemId) => {
-    const item = result.container.querySelector(`[data-item-id="${CSS.escape(String(id))}"]`);
+  const getItemRoot = (id: TreeItemValue) => {
+    const item = result.container.querySelector(`[data-item-value="${CSS.escape(String(id))}"]`);
     if (!item) {
       throw new Error(`Could not find item with id "${id}"`);
     }
@@ -172,7 +172,7 @@ function getUtils(result: BaseUIRenderResult, kind: TreeKindAdapter): DescribeTr
   const getGroupByLabel = (label: string) =>
     within(result.container).getByRole(roles.group, { name: label });
 
-  const getItemCheckbox = (id: TreeItemId) => {
+  const getItemCheckbox = (id: TreeItemValue) => {
     const checkbox = getItemRoot(id).querySelector<HTMLElement>('[data-testid="checkbox"]');
     if (!checkbox) {
       throw new Error(`Could not find the checkbox of item "${id}"`);
@@ -180,31 +180,31 @@ function getUtils(result: BaseUIRenderResult, kind: TreeKindAdapter): DescribeTr
     return checkbox;
   };
 
-  const getItemExpansionTrigger = (id: TreeItemId): HTMLElement | null => {
+  const getItemExpansionTrigger = (id: TreeItemValue): HTMLElement | null => {
     const item = getItemRoot(id);
     return item.querySelector<HTMLElement>('button');
   };
 
-  const getItemText = (id: TreeItemId): HTMLElement | null => {
+  const getItemText = (id: TreeItemValue): HTMLElement | null => {
     const item = getItemRoot(id);
     return item.querySelector<HTMLElement>('[data-testid=text]');
   };
 
-  const isItemExpanded = (id: TreeItemId) =>
+  const isItemExpanded = (id: TreeItemValue) =>
     getItemRoot(id).getAttribute('aria-expanded') === 'true';
 
-  const isItemSelected = (id: TreeItemId) =>
+  const isItemSelected = (id: TreeItemValue) =>
     getItemRoot(id).getAttribute('aria-selected') === 'true';
 
   const getSelectedTreeItems = () =>
     Array.from(
       result.container.querySelectorAll(`[role="${roles.item}"][aria-selected="true"]`),
-    ).map((item) => (item as HTMLElement).dataset.itemId!);
+    ).map((item) => (item as HTMLElement).dataset.itemValue!);
 
   return {
     getRoot,
     getAllTreeItemIds,
-    getFocusedItemId,
+    getFocusedValue,
     getItemRoot,
     getItemByLabel,
     getGroupByLabel,
@@ -305,7 +305,7 @@ export function describeTree(
       checkboxSelection,
       itemToChildren: customItemToChildren,
       itemToStringLabel: customItemToStringLabel,
-      itemToId: customItemToId,
+      itemToValue: customItemToValue,
       setItemChildren: customSetItemChildren,
       isItemDisabled: customIsItemDisabled,
       setItemDisabled: customSetItemDisabled,
@@ -318,8 +318,8 @@ export function describeTree(
 
       const convertItems = (describeItems: readonly DescribeTreeItem[]): TreeDefaultItem[] =>
         describeItems.map((item) => ({
-          id: item.id,
-          label: item.label ?? String(item.id),
+          value: item.value,
+          label: item.label ?? String(item.value),
           disabled: item.disabled,
           ...(item.children ? { children: convertItems(item.children) } : {}),
         }));
@@ -330,7 +330,7 @@ export function describeTree(
       const usesCustomItemModel = [
         customItemToChildren,
         customItemToStringLabel,
-        customItemToId,
+        customItemToValue,
         customSetItemChildren,
         customIsItemDisabled,
         customSetItemDisabled,
@@ -338,8 +338,8 @@ export function describeTree(
       ].some((accessor) => accessor !== undefined);
       const collectionOptions = usesCustomItemModel
         ? {
-            getId: customItemToId ?? ((item: any) => item.id),
-            getLabel: customItemToStringLabel ?? ((item: any) => item.label ?? String(item.id)),
+            getValue: customItemToValue ?? ((item: any) => item.value),
+            getLabel: customItemToStringLabel ?? ((item: any) => item.label ?? String(item.value)),
             getChildren: customItemToChildren ?? ((item: any) => item.children),
             setChildren:
               customSetItemChildren ?? ((item: any, children: any) => ({ ...item, children })),
@@ -352,7 +352,7 @@ export function describeTree(
 
       const ItemPart = checkboxSelection ? parts.CheckboxItem : parts.Item;
       const renderItem = (item: TreeDefaultItem) => (
-        <ItemPart key={item.id} itemId={item.id}>
+        <ItemPart key={item.value} value={item.value}>
           <Tree.ItemExpansionTrigger />
           <span data-testid="text">{item.label}</span>
         </ItemPart>

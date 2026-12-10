@@ -36,17 +36,17 @@ export const TreeLinkAction = fastComponentRef(function TreeLinkAction(
         'See https://base-ui.com/react/components/tree#controls-inside-items',
     );
   }
-  const itemId = useTreeItemContext();
+  const itemValue = useTreeItemContext();
   const grid = store.grid;
-  const disabled = store.useState('isItemDisabled', itemId);
+  const disabled = store.useState('isItemDisabled', itemValue);
 
   // The active link's row takes the tab stop when no item is selected.
-  useActiveLink(store, itemId, active);
+  useActiveLink(store, itemValue, active);
 
   const registerRef = React.useCallback(
     (element: HTMLAnchorElement | null) =>
-      element == null ? undefined : grid.registerLink(itemId, element),
-    [grid, itemId],
+      element == null ? undefined : grid.registerLink(itemValue, element),
+    [grid, itemValue],
   );
 
   const state: TreeLinkAction.State = { active, disabled };

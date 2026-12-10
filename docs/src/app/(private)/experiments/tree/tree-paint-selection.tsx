@@ -30,14 +30,14 @@ export default function TreePaintSelection() {
         items={ITEMS}
         multiple
         actionsRef={actionsRef}
-        onSelectedItemsChange={() => setChangeCount((count) => count + 1)}
+        onSelectedValueChange={() => setChangeCount((count) => count + 1)}
       >
         <Tree.List aria-label="Files" className={styles.Tree} onPointerDown={handlePointerDown}>
           {renderItem}
         </Tree.List>
       </Tree.Root>
       <p className={styles.Log}>
-        <code>onSelectedItemsChange</code> calls: {changeCount}
+        <code>onSelectedValueChange</code> calls: {changeCount}
       </p>
     </div>
   );
@@ -46,7 +46,7 @@ export default function TreePaintSelection() {
 /**
  * Returns the `onPointerDown` handler of a `Tree.List` that paints the checkboxes
  * of its rows. Each painted checkbox goes through `actionsRef.setItemSelection()`,
- * so it calls `onSelectedItemsChange` on its own.
+ * so it calls `onSelectedValueChange` on its own.
  */
 function usePaintSelection(actionsRef: React.RefObject<Actions | null>) {
   const cleanupRef = React.useRef<(() => void) | null>(null);
@@ -78,18 +78,18 @@ function usePaintSelection(actionsRef: React.RefObject<Actions | null>) {
     // Every painted checkbox takes the state the first one toggles to.
     const checked = !first.checkbox.hasAttribute('data-checked');
     // Retraced checkboxes return to their state from before the gesture.
-    const original = actions.getSelectedItemIds();
+    const original = actions.getSelectedValues();
     // The painted items, in the order the pointer crossed them.
-    const trail: Tree.ItemId[] = [];
+    const trail: Tree.ItemValue[] = [];
     const origin = { x: event.clientX, y: event.clientY };
     let previous = origin;
     let painting = false;
 
-    const paint = (itemId: Tree.ItemId) => {
-      const index = trail.indexOf(itemId);
+    const paint = (itemValue: Tree.ItemValue) => {
+      const index = trail.indexOf(itemValue);
       if (index === -1) {
-        trail.push(itemId);
-        actions.setItemSelection(itemId, checked);
+        trail.push(itemValue);
+        actions.setItemSelection(itemValue, checked);
         return;
       }
       // Moving back over a painted checkbox restores the ones painted after it.
@@ -113,7 +113,7 @@ function usePaintSelection(actionsRef: React.RefObject<Actions | null>) {
           return;
         }
         painting = true;
-        paint(first.itemId);
+        paint(first.itemValue);
       }
       nativeEvent.preventDefault();
       // Samples the segment since the last move, so a fast pointer doesn't skip a row.
@@ -127,7 +127,7 @@ function usePaintSelection(actionsRef: React.RefObject<Actions | null>) {
           ),
         );
         if (crossed != null) {
-          paint(crossed.itemId);
+          paint(crossed.itemValue);
         }
       }
       previous = point;
@@ -182,21 +182,21 @@ function usePaintSelection(actionsRef: React.RefObject<Actions | null>) {
 function findCheckbox(list: HTMLElement, target: Element | null) {
   const checkbox = closest<HTMLElement>(target, '[data-paint-checkbox]');
   const row = closest<HTMLElement>(checkbox, '[role="treeitem"]');
-  const itemId = row?.dataset.itemId;
+  const itemValue = row?.dataset.itemValue;
   if (
     checkbox == null ||
-    itemId == null ||
+    itemValue == null ||
     !contains(list, checkbox) ||
     checkbox.hasAttribute('data-disabled')
   ) {
     return null;
   }
-  return { checkbox, itemId };
+  return { checkbox, itemValue };
 }
 
 function renderItem(item: Tree.DefaultItem) {
   return (
-    <Tree.Item itemId={item.id} className={styles.Item}>
+    <Tree.Item value={item.value} className={styles.Item}>
       <Tree.Checkbox className={styles.Checkbox} data-paint-checkbox="">
         <Tree.CheckboxIndicator className={styles.CheckboxIndicator} keepMounted>
           <CheckIcon className={styles.CheckIcon} />
@@ -208,22 +208,22 @@ function renderItem(item: Tree.DefaultItem) {
 }
 
 const ITEMS: Tree.DefaultItem[] = [
-  { id: 'sunset', label: 'Sunset.jpg' },
-  { id: 'mountains', label: 'Mountains.png' },
-  { id: 'beach', label: 'Beach.jpg' },
-  { id: 'family-dinner', label: 'Family Dinner.jpg', disabled: true },
-  { id: 'forest', label: 'Forest.jpg' },
-  { id: 'city-lights', label: 'City Lights.png' },
-  { id: 'desert', label: 'Desert.jpg' },
-  { id: 'harbor', label: 'Harbor.jpg' },
-  { id: 'snowfall', label: 'Snowfall.png' },
-  { id: 'meadow', label: 'Meadow.jpg' },
-  { id: 'canyon', label: 'Canyon.jpg' },
-  { id: 'lighthouse', label: 'Lighthouse.png' },
-  { id: 'waterfall', label: 'Waterfall.jpg' },
-  { id: 'aurora', label: 'Aurora.jpg' },
-  { id: 'vineyard', label: 'Vineyard.png' },
-  { id: 'bridge', label: 'Bridge.jpg' },
+  { value: 'sunset', label: 'Sunset.jpg' },
+  { value: 'mountains', label: 'Mountains.png' },
+  { value: 'beach', label: 'Beach.jpg' },
+  { value: 'family-dinner', label: 'Family Dinner.jpg', disabled: true },
+  { value: 'forest', label: 'Forest.jpg' },
+  { value: 'city-lights', label: 'City Lights.png' },
+  { value: 'desert', label: 'Desert.jpg' },
+  { value: 'harbor', label: 'Harbor.jpg' },
+  { value: 'snowfall', label: 'Snowfall.png' },
+  { value: 'meadow', label: 'Meadow.jpg' },
+  { value: 'canyon', label: 'Canyon.jpg' },
+  { value: 'lighthouse', label: 'Lighthouse.png' },
+  { value: 'waterfall', label: 'Waterfall.jpg' },
+  { value: 'aurora', label: 'Aurora.jpg' },
+  { value: 'vineyard', label: 'Vineyard.png' },
+  { value: 'bridge', label: 'Bridge.jpg' },
 ];
 
 function CheckIcon(props: React.ComponentProps<'svg'>) {

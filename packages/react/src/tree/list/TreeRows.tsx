@@ -1,7 +1,7 @@
 'use client';
 import * as React from 'react';
 import { useStore } from '@base-ui/utils/store';
-import type { TreeItemId, FlatListEntry } from '../store/types';
+import type { TreeItemValue, FlatListEntry } from '../store/types';
 import { useTreeRootContext } from '../root/TreeRootContext';
 import { TreeItemModelsContext } from '../root/TreeItemModelsContext';
 import { selectors } from '../store/selectors';
@@ -27,13 +27,13 @@ export function TreeRows(props: TreeRows.Props): React.JSX.Element {
   // entire row subtree. The row's own ID tells a `Tree.GroupTransition` which
   // row renders it.
   const renderRow = (
-    itemId: TreeItemId,
-    contextValue: TreeGroupTransitionContextValue = itemId,
+    itemValue: TreeItemValue,
+    contextValue: TreeGroupTransitionContextValue = itemValue,
   ) => {
-    const key = getItemIdKey(itemId);
+    const key = getItemIdKey(itemValue);
     return (
       <TreeGroupTransitionContext.Provider key={key} value={contextValue}>
-        <TreeItemModelProvider store={store} itemId={itemId} model={itemModels?.[key]}>
+        <TreeItemModelProvider store={store} itemValue={itemValue} model={itemModels?.[key]}>
           {children}
         </TreeItemModelProvider>
       </TreeGroupTransitionContext.Provider>
@@ -42,31 +42,31 @@ export function TreeRows(props: TreeRows.Props): React.JSX.Element {
 
   let rows: React.ReactNode;
   if (isPlainList(flatListEntries)) {
-    rows = flatListEntries.map((itemId) => renderRow(itemId));
+    rows = flatListEntries.map((itemValue) => renderRow(itemValue));
   } else {
-    const groups = new Map<TreeItemId, Extract<FlatListEntry, { type: 'group-transition' }>>();
+    const groups = new Map<TreeItemValue, Extract<FlatListEntry, { type: 'group-transition' }>>();
     for (const entry of flatListEntries) {
       if (entry.type === 'group-transition') {
-        groups.set(entry.parentId, entry);
+        groups.set(entry.parentValue, entry);
       }
     }
     rows = flatListEntries.flatMap((entry) => {
       if (entry.type !== 'item') {
         return [];
       }
-      const group = groups.get(entry.itemId);
+      const group = groups.get(entry.itemValue);
       // Shadow the parent's context so that a `Tree.GroupTransition` rendered by
       // an animating row does not consume the ancestor value and recursively
       // render the group again.
       return renderRow(
-        entry.itemId,
+        entry.itemValue,
         group
           ? {
-              parentId: entry.itemId,
+              parentValue: entry.itemValue,
               animation: group.animation,
-              children: group.childIds.map((childId) => renderRow(childId)),
+              children: group.childValues.map((childValue) => renderRow(childValue)),
             }
-          : entry.itemId,
+          : entry.itemValue,
       );
     });
   }
@@ -80,6 +80,6 @@ export namespace TreeRows {
   }
 }
 
-function isPlainList(entries: (TreeItemId | FlatListEntry)[]): entries is TreeItemId[] {
+function isPlainList(entries: (TreeItemValue | FlatListEntry)[]): entries is TreeItemValue[] {
   return entries.length === 0 || typeof entries[0] === 'string' || typeof entries[0] === 'number';
 }

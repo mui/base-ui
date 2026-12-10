@@ -40,12 +40,12 @@ export default function ExampleStickyAncestorsTree() {
   return (
     <Tree.Root
       items={items}
-      defaultExpandedItems={expandedByDefault}
+      defaultExpandedValue={expandedByDefault}
       actionsRef={actionsRef}
       // @highlight-start
-      onItemHighlighted={(itemId) => {
-        if (itemId !== undefined) {
-          sticky.revealItem(itemId);
+      onItemHighlighted={(itemValue) => {
+        if (itemValue !== undefined) {
+          sticky.revealItem(itemValue);
         }
       }}
       // @highlight-end
@@ -59,13 +59,13 @@ export default function ExampleStickyAncestorsTree() {
               // Keyboard users move through the rows, so the hidden copies only handle clicks.
               // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
               <div
-                key={item.id}
+                key={item.value}
                 className={ITEM_CLASS}
                 data-expandable=""
                 style={{ '--tree-item-level': index + 1 } as React.CSSProperties}
                 // The copy can't take focus, so it moves focus to the item's row.
                 onMouseDown={(event) => event.preventDefault()}
-                onClick={() => actionsRef.current?.focusItem(item.id)}
+                onClick={() => actionsRef.current?.focusItem(item.value)}
               >
                 <div className={SUMMARY_CLASS}>
                   <span className={TRIGGER_CLASS} data-expanded="">
@@ -116,7 +116,7 @@ function useStickyAncestors(
       if (actions == null) {
         return;
       }
-      const items = actions.getItemModels(getStickyIds(actions, scroller.scrollTop, rowHeight));
+      const items = actions.getItemModels(getStickyValues(actions, scroller.scrollTop, rowHeight));
       // Keeps the scrollbar clear of the pinned rows.
       const gutter = scroller.offsetWidth - scroller.clientWidth;
       setSticky((previous) =>
@@ -147,14 +147,14 @@ function useStickyAncestors(
   }, [actionsRef, scrollerRef, rowHeight]);
 
   // Scrolls a focused row out from under the ancestors pinned above it.
-  const revealItem = (itemId: Tree.ItemId) => {
+  const revealItem = (itemValue: Tree.ItemValue) => {
     const actions = actionsRef.current;
     const scroller = scrollerRef.current;
-    const index = actions == null ? -1 : getRowIds(actions).indexOf(itemId);
+    const index = actions == null ? -1 : getRowValues(actions).indexOf(itemValue);
     if (actions == null || scroller == null || index === -1) {
       return;
     }
-    const top = (index - actions.getAncestorIds(itemId).length) * rowHeight;
+    const top = (index - actions.getAncestorValues(itemValue).length) * rowHeight;
     if (scroller.scrollTop > top) {
       scroller.scrollTop = top;
     }
@@ -163,44 +163,44 @@ function useStickyAncestors(
   return { ...sticky, revealItem };
 }
 
-function getStickyIds(actions: Tree.Root.Actions, scrollTop: number, rowHeight: number) {
-  const rows = getRowIds(actions);
+function getStickyValues(actions: Tree.Root.Actions, scrollTop: number, rowHeight: number) {
+  const rows = getRowValues(actions);
   const topRow = Math.floor(scrollTop / rowHeight);
-  const ids: Tree.ItemId[] = [];
+  const values: Tree.ItemValue[] = [];
   for (let depth = 0; ; depth += 1) {
     // The row the ancestor pinned at this depth would cover.
-    const itemId = rows[topRow + depth];
-    if (itemId === undefined) {
-      return ids;
+    const itemValue = rows[topRow + depth];
+    if (itemValue === undefined) {
+      return values;
     }
-    const chain = [...actions.getAncestorIds(itemId), itemId];
+    const chain = [...actions.getAncestorValues(itemValue), itemValue];
     const candidate = chain[depth];
-    const nextRowId = rows[topRow + depth + 1];
+    const nextRowValue = rows[topRow + depth + 1];
     if (
       candidate === undefined ||
-      (depth > 0 && chain[depth - 1] !== ids[depth - 1]) ||
+      (depth > 0 && chain[depth - 1] !== values[depth - 1]) ||
       // A parent is pinned once its own row starts to scroll under the pinned rows.
-      (candidate === itemId &&
+      (candidate === itemValue &&
         (scrollTop % rowHeight === 0 ||
-          nextRowId === undefined ||
-          actions.getParentId(nextRowId) !== itemId))
+          nextRowValue === undefined ||
+          actions.getParentValue(nextRowValue) !== itemValue))
     ) {
-      return ids;
+      return values;
     }
-    ids.push(candidate);
+    values.push(candidate);
   }
 }
 
-/** The IDs of the items the list renders, in order. */
-function getRowIds(
+/** The values of the items the list renders, in order. */
+function getRowValues(
   actions: Tree.Root.Actions,
-  parentId: Tree.ItemId | null = null,
-  rows: Tree.ItemId[] = [],
+  parentValue: Tree.ItemValue | null = null,
+  rows: Tree.ItemValue[] = [],
 ) {
-  for (const itemId of actions.getChildIds(parentId)) {
-    rows.push(itemId);
-    if (actions.isItemExpanded(itemId)) {
-      getRowIds(actions, itemId, rows);
+  for (const itemValue of actions.getChildValues(parentValue)) {
+    rows.push(itemValue);
+    if (actions.isItemExpanded(itemValue)) {
+      getRowValues(actions, itemValue, rows);
     }
   }
   return rows;
@@ -208,7 +208,7 @@ function getRowIds(
 
 function renderItem(item: Tree.DefaultItem) {
   return (
-    <Tree.Item itemId={item.id} className={ITEM_CLASS}>
+    <Tree.Item value={item.value} className={ITEM_CLASS}>
       <Tree.Summary className={SUMMARY_CLASS}>
         <Tree.ItemExpansionTrigger className={TRIGGER_CLASS}>
           <ChevronIcon />
@@ -258,14 +258,14 @@ function generateItems(): Tree.DefaultItem[] {
   function build(depth: number, path: string): Tree.DefaultItem[] {
     const result: Tree.DefaultItem[] = [];
     for (let i = 0; i < leavesPerLevel; i += 1) {
-      result.push({ id: `${path}.leaf-${i}`, label: `Leaf ${i + 1}` });
+      result.push({ value: `${path}.leaf-${i}`, label: `Leaf ${i + 1}` });
     }
     if (depth < levels) {
-      const nestedId = `${path}.level-${depth + 1}`;
+      const nestedValue = `${path}.level-${depth + 1}`;
       result.push({
-        id: nestedId,
+        value: nestedValue,
         label: `Level ${depth + 1}`,
-        children: build(depth + 1, nestedId),
+        children: build(depth + 1, nestedValue),
       });
     }
     return result;
@@ -273,23 +273,23 @@ function generateItems(): Tree.DefaultItem[] {
 
   return [
     {
-      id: 'level-1',
+      value: 'level-1',
       label: 'Level 1',
       children: build(1, 'level-1'),
     },
   ];
 }
 
-function collectExpandedIds(nodes: readonly Tree.DefaultItem[]): string[] {
-  const ids: string[] = [];
+function collectExpandedValues(nodes: readonly Tree.DefaultItem[]): string[] {
+  const values: string[] = [];
   for (const node of nodes) {
     if (node.children) {
-      ids.push(String(node.id));
-      ids.push(...collectExpandedIds(node.children));
+      values.push(String(node.value));
+      values.push(...collectExpandedValues(node.children));
     }
   }
-  return ids;
+  return values;
 }
 
 const items = generateItems();
-const expandedByDefault = collectExpandedIds(items);
+const expandedByDefault = collectExpandedValues(items);

@@ -104,7 +104,7 @@ describe('<Tree.GroupLabel />', () => {
         <Tree.ActionProvider>
           <Tree.Root
             items={Tree.createItems(groups, {
-              getId: (item) => item.id,
+              getValue: (item) => item.value,
               getLabel: (item) => item.label,
               getChildren: (item) => item.children,
             })}
@@ -114,13 +114,16 @@ describe('<Tree.GroupLabel />', () => {
                 <Tree.Group key={group.label} items={group.items}>
                   <Tree.GroupLabel>{group.label}</Tree.GroupLabel>
                   {group.items.map((item) => (
-                    <Tree.Item key={item.id} itemId={item.id}>
+                    <Tree.Item key={item.value} value={item.value}>
                       <Tree.Summary>{item.label}</Tree.Summary>
-                      {Array.from({ length: item.id === 'music' ? props.controls : 1 }, (_, i) => (
-                        <Tree.Action key={i}>
-                          <button type="button">Action {i}</button>
-                        </Tree.Action>
-                      ))}
+                      {Array.from(
+                        { length: item.value === 'music' ? props.controls : 1 },
+                        (_, i) => (
+                          <Tree.Action key={i}>
+                            <button type="button">Action {i}</button>
+                          </Tree.Action>
+                        ),
+                      )}
                     </Tree.Item>
                   ))}
                 </Tree.Group>
@@ -148,7 +151,7 @@ describe('<Tree.GroupLabel />', () => {
         <Tree.ActionProvider>
           <Tree.Root
             items={Tree.createItems([{ label: 'Files', items: FLAT_ITEMS }], {
-              getId: (item) => item.id,
+              getValue: (item) => item.value,
               getLabel: (item) => item.label,
             })}
           >
@@ -156,7 +159,7 @@ describe('<Tree.GroupLabel />', () => {
               <Tree.Group items={FLAT_ITEMS}>
                 <Tree.GroupLabel>Files</Tree.GroupLabel>
                 {FLAT_ITEMS.map((item) => (
-                  <Tree.Item key={item.id} itemId={item.id}>
+                  <Tree.Item key={item.value} value={item.value}>
                     <Tree.Summary>{item.label}</Tree.Summary>
                   </Tree.Item>
                 ))}

@@ -28,8 +28,8 @@ describeTree('TreeRoot - Screen reader presses', ({ render }) => {
       Object.assign(platform.os, { android: os === 'Android', ios: os === 'iOS' });
       return render({
         multiple: 'opt-in',
-        items: [{ id: '1' }, { id: '2' }],
-        defaultSelectedItems: ['1'],
+        items: [{ value: '1' }, { value: '2' }],
+        defaultSelectedValue: ['1'],
       });
     }
 

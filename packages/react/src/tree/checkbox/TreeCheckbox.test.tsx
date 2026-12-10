@@ -6,21 +6,21 @@ import { Tree } from '..';
 
 const items: Tree.DefaultItem[] = [
   {
-    id: 'documents',
+    value: 'documents',
     label: 'Documents',
     children: [
-      { id: 'resume', label: 'Resume' },
-      { id: 'cover-letter', label: 'Cover Letter' },
+      { value: 'resume', label: 'Resume' },
+      { value: 'cover-letter', label: 'Cover Letter' },
     ],
   },
-  { id: 'music', label: 'Music' },
+  { value: 'music', label: 'Music' },
 ];
 
 const FLAT_ITEMS: Tree.DefaultItem[] = [
-  { id: '1', label: 'One' },
-  { id: '2', label: 'Two' },
-  { id: '3', label: 'Three' },
-  { id: '4', label: 'Four' },
+  { value: '1', label: 'One' },
+  { value: '2', label: 'Two' },
+  { value: '3', label: 'Three' },
+  { value: '4', label: 'Four' },
 ];
 
 describeTree('<Tree.Checkbox />', ({ renderElement, parts }) => {
@@ -33,12 +33,12 @@ describeTree('<Tree.Checkbox />', ({ renderElement, parts }) => {
   ) {
     const { checkbox = () => true, checkboxProps, ...rootProps } = props;
     return (
-      <parts.Root items={items} defaultExpandedItems={['documents']} {...rootProps}>
+      <parts.Root items={items} defaultExpandedValue={['documents']} {...rootProps}>
         <parts.List>
           {(item: Tree.DefaultItem) => (
-            <parts.Item itemId={item.id} data-testid={item.id}>
+            <parts.Item value={item.value} data-testid={item.value}>
               {checkbox(item) ? (
-                <Tree.Checkbox data-testid={`checkbox-${item.id}`} {...checkboxProps} />
+                <Tree.Checkbox data-testid={`checkbox-${item.value}`} {...checkboxProps} />
               ) : null}
               {item.label}
             </parts.Item>
@@ -53,7 +53,7 @@ describeTree('<Tree.Checkbox />', ({ renderElement, parts }) => {
     await renderElement(
       <CheckboxTree
         multiple="opt-in"
-        defaultSelectedItems={['resume']}
+        defaultSelectedValue={['resume']}
         checkboxSelectionPropagation={{ parents: false, descendants: false }}
         checkboxProps={{
           className: (state) => {
@@ -73,7 +73,7 @@ describeTree('<Tree.Checkbox />', ({ renderElement, parts }) => {
   });
 
   it('reports the selection on its item with aria-selected, and a partial one only visually', async () => {
-    await renderElement(<CheckboxTree multiple defaultSelectedItems={['resume']} />);
+    await renderElement(<CheckboxTree multiple defaultSelectedValue={['resume']} />);
     expect(screen.getByTestId('checkbox-documents')).toHaveAttribute('data-indeterminate');
 
     expect(screen.getByTestId('documents')).toHaveAttribute('aria-selected', 'false');
@@ -83,12 +83,12 @@ describeTree('<Tree.Checkbox />', ({ renderElement, parts }) => {
   });
 
   it('announces an item its descendants check as selected, and unchecks it on a press', async () => {
-    const onSelectedItemsChange = vi.fn();
+    const onSelectedValueChange = vi.fn();
     const { user } = await renderElement(
       <CheckboxTree
         multiple
-        defaultSelectedItems={['resume', 'cover-letter']}
-        onSelectedItemsChange={onSelectedItemsChange}
+        defaultSelectedValue={['resume', 'cover-letter']}
+        onSelectedValueChange={onSelectedValueChange}
       />,
     );
     expect(screen.getByTestId('checkbox-documents')).toHaveAttribute('data-checked');
@@ -96,7 +96,7 @@ describeTree('<Tree.Checkbox />', ({ renderElement, parts }) => {
 
     await user.click(screen.getByText('Documents'));
 
-    expect(onSelectedItemsChange.mock.lastCall?.[0]).toEqual([]);
+    expect(onSelectedValueChange.mock.lastCall?.[0]).toEqual([]);
     expect(screen.getByTestId('documents')).toHaveAttribute('aria-selected', 'false');
   });
 
@@ -106,12 +106,12 @@ describeTree('<Tree.Checkbox />', ({ renderElement, parts }) => {
         <parts.Root
           items={items}
           multiple
-          defaultExpandedItems={['documents']}
-          defaultSelectedItems={['resume', 'cover-letter']}
+          defaultExpandedValue={['documents']}
+          defaultSelectedValue={['resume', 'cover-letter']}
         >
           <parts.List>
             {(item: Tree.DefaultItem) => (
-              <parts.Item itemId={item.id} data-testid={item.id}>
+              <parts.Item value={item.value} data-testid={item.value}>
                 <Tree.Checkbox />
                 {props.second ? <Tree.Checkbox /> : null}
                 {item.label}
@@ -131,12 +131,12 @@ describeTree('<Tree.Checkbox />', ({ renderElement, parts }) => {
 
   it('stops announcing an item its descendants check as selected once its row renders no checkbox', async () => {
     const { setProps } = await renderElement(
-      <CheckboxTree multiple defaultSelectedItems={['resume', 'cover-letter']} />,
+      <CheckboxTree multiple defaultSelectedValue={['resume', 'cover-letter']} />,
     );
     const documents = screen.getByTestId('documents');
     expect(documents).toHaveAttribute('aria-selected', 'true');
 
-    await setProps({ checkbox: (item: Tree.DefaultItem) => item.id !== 'documents' });
+    await setProps({ checkbox: (item: Tree.DefaultItem) => item.value !== 'documents' });
 
     // Its descendants checked it, but the selection doesn't hold it.
     expect(documents).toHaveAttribute('aria-selected', 'false');
@@ -156,32 +156,32 @@ describeTree('<Tree.Checkbox />', ({ renderElement, parts }) => {
   it.each([{ multiple: true }, { multiple: 'opt-in' }] as const)(
     'toggles its item with checkbox propagation on a click with multiple=$multiple',
     async ({ multiple }) => {
-      const onSelectedItemsChange = vi.fn();
+      const onSelectedValueChange = vi.fn();
       const { user } = await renderElement(
         <CheckboxTree
           multiple={multiple}
-          defaultSelectedItems={['music']}
-          onSelectedItemsChange={onSelectedItemsChange}
+          defaultSelectedValue={['music']}
+          onSelectedValueChange={onSelectedValueChange}
         />,
       );
       const checkbox = screen.getByTestId('checkbox-documents');
 
       await user.click(checkbox);
       // Once: the item's own click doesn't press it again.
-      expect(onSelectedItemsChange).toHaveBeenCalledTimes(1);
-      expect(new Set(onSelectedItemsChange.mock.lastCall?.[0])).toEqual(
+      expect(onSelectedValueChange).toHaveBeenCalledTimes(1);
+      expect(new Set(onSelectedValueChange.mock.lastCall?.[0])).toEqual(
         new Set(['documents', 'resume', 'cover-letter', 'music']),
       );
 
       await user.click(checkbox);
-      expect(onSelectedItemsChange).toHaveBeenCalledTimes(2);
-      expect(onSelectedItemsChange.mock.lastCall?.[0]).toEqual(['music']);
+      expect(onSelectedValueChange).toHaveBeenCalledTimes(2);
+      expect(onSelectedValueChange.mock.lastCall?.[0]).toEqual(['music']);
     },
   );
 
   it('does not expand its item with expandOnClick', async () => {
     const { user } = await renderElement(
-      <CheckboxTree multiple expandOnClick defaultExpandedItems={[]} />,
+      <CheckboxTree multiple expandOnClick defaultExpandedValue={[]} />,
     );
 
     await user.click(screen.getByTestId('checkbox-documents'));
@@ -193,34 +193,34 @@ describeTree('<Tree.Checkbox />', ({ renderElement, parts }) => {
   });
 
   it('selects a range on a Shift+click', async () => {
-    const onSelectedItemsChange = vi.fn();
+    const onSelectedValueChange = vi.fn();
     await renderElement(
       <CheckboxTree
         items={FLAT_ITEMS}
         multiple="opt-in"
-        onSelectedItemsChange={onSelectedItemsChange}
+        onSelectedValueChange={onSelectedValueChange}
       />,
     );
 
     fireEvent.click(screen.getByTestId('checkbox-2'));
-    expect(onSelectedItemsChange.mock.lastCall?.[0]).toEqual(['2']);
+    expect(onSelectedValueChange.mock.lastCall?.[0]).toEqual(['2']);
     fireEvent.click(screen.getByTestId('checkbox-4'), { shiftKey: true });
 
-    expect(onSelectedItemsChange.mock.lastCall?.[0]).toEqual(['2', '3', '4']);
+    expect(onSelectedValueChange.mock.lastCall?.[0]).toEqual(['2', '3', '4']);
   });
 
   it('does nothing on a click while its item cannot be selected', async () => {
-    const onSelectedItemsChange = vi.fn();
+    const onSelectedValueChange = vi.fn();
     const { user } = await renderElement(
       <CheckboxTree
         items={Tree.createItems(FLAT_ITEMS, {
-          getId: (item) => item.id,
+          getValue: (item) => item.value,
           getLabel: (item) => item.label,
-          isDisabled: (item) => item.id === '1',
-          isSelectionDisabled: (item) => item.id === '2',
+          isDisabled: (item) => item.value === '1',
+          isSelectionDisabled: (item) => item.value === '2',
         })}
         multiple
-        onSelectedItemsChange={onSelectedItemsChange}
+        onSelectedValueChange={onSelectedValueChange}
       />,
     );
     expect(screen.getByTestId('checkbox-1')).toHaveAttribute('data-disabled');
@@ -229,10 +229,10 @@ describeTree('<Tree.Checkbox />', ({ renderElement, parts }) => {
 
     await user.click(screen.getByTestId('checkbox-1'));
     await user.click(screen.getByTestId('checkbox-2'));
-    expect(onSelectedItemsChange).not.toHaveBeenCalled();
+    expect(onSelectedValueChange).not.toHaveBeenCalled();
 
     await user.click(screen.getByTestId('checkbox-3'));
-    expect(onSelectedItemsChange.mock.lastCall?.[0]).toEqual(['3']);
+    expect(onSelectedValueChange.mock.lastCall?.[0]).toEqual(['3']);
   });
 
   it.each([
@@ -241,12 +241,12 @@ describeTree('<Tree.Checkbox />', ({ renderElement, parts }) => {
   ])(
     'toggles its item with checkbox propagation on $name with multiple="opt-in"',
     async ({ key }) => {
-      const onSelectedItemsChange = vi.fn();
+      const onSelectedValueChange = vi.fn();
       await renderElement(
         <CheckboxTree
           multiple="opt-in"
-          defaultSelectedItems={['cover-letter']}
-          onSelectedItemsChange={onSelectedItemsChange}
+          defaultSelectedValue={['cover-letter']}
+          onSelectedValueChange={onSelectedValueChange}
         />,
       );
       const item = screen.getByTestId('resume');
@@ -254,7 +254,7 @@ describeTree('<Tree.Checkbox />', ({ renderElement, parts }) => {
 
       fireEvent.keyDown(item, { key });
 
-      expect(onSelectedItemsChange.mock.lastCall?.[0]).toEqual([
+      expect(onSelectedValueChange.mock.lastCall?.[0]).toEqual([
         'cover-letter',
         'resume',
         'documents',
@@ -271,9 +271,9 @@ describeTree('<Tree.Checkbox />', ({ renderElement, parts }) => {
       await renderElement(
         <CheckboxTree
           multiple="opt-in"
-          defaultExpandedItems={[]}
-          defaultSelectedItems={['documents']}
-          checkbox={(item) => checkbox || item.id !== 'music'}
+          defaultExpandedValue={[]}
+          defaultSelectedValue={['documents']}
+          checkbox={(item) => checkbox || item.value !== 'music'}
         />,
       );
       const documents = screen.getByTestId('documents');
@@ -291,24 +291,24 @@ describeTree('<Tree.Checkbox />', ({ renderElement, parts }) => {
   );
 
   it('stops selecting its item like a checkbox once it unmounts', async () => {
-    const onSelectedItemsChange = vi.fn();
+    const onSelectedValueChange = vi.fn();
     const { setProps } = await renderElement(
       <CheckboxTree
         items={FLAT_ITEMS}
         multiple="opt-in"
-        defaultSelectedItems={['1']}
-        onSelectedItemsChange={onSelectedItemsChange}
+        defaultSelectedValue={['1']}
+        onSelectedValueChange={onSelectedValueChange}
       />,
     );
     const item = screen.getByTestId('2');
 
     fireEvent.click(item);
-    expect(onSelectedItemsChange.mock.lastCall?.[0]).toEqual(['1', '2']);
+    expect(onSelectedValueChange.mock.lastCall?.[0]).toEqual(['1', '2']);
 
     await setProps({ checkbox: () => false });
     expect(screen.queryByTestId('checkbox-2')).toBe(null);
     fireEvent.click(item);
 
-    expect(onSelectedItemsChange.mock.lastCall?.[0]).toEqual(['2']);
+    expect(onSelectedValueChange.mock.lastCall?.[0]).toEqual(['2']);
   });
 });

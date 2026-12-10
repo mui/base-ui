@@ -17,11 +17,11 @@ import type { TreeStore } from './store/TreeStore';
  */
 // A single root row, so a part rendered through the list callback appears
 // exactly once — conformance looks the element up by a shared test id.
-const ITEMS = [{ id: 'a', label: 'A', children: [{ id: 'a1', label: 'A1' }] }];
+const ITEMS = [{ value: 'a', label: 'A', children: [{ value: 'a1', label: 'A1' }] }];
 
 /** The list callback that renders `node` for the one root row and nothing else. */
 function onlyRootRow(node: React.ReactNode) {
-  return (item: { id: string }) => (item.id === 'a' ? node : null);
+  return (item: { value: string }) => (item.value === 'a' ? node : null);
 }
 
 describe('Tree conformance', () => {
@@ -31,7 +31,7 @@ describe('Tree conformance', () => {
   function renderInItem(node: React.ReactNode, rootProps?: object) {
     return render(
       <Tree.Root items={ITEMS} {...rootProps}>
-        <Tree.List>{onlyRootRow(<Tree.Item itemId="a">{node}</Tree.Item>)}</Tree.List>
+        <Tree.List>{onlyRootRow(<Tree.Item value="a">{node}</Tree.Item>)}</Tree.List>
       </Tree.Root>,
     );
   }
@@ -43,7 +43,7 @@ describe('Tree conformance', () => {
         <Tree.Root items={ITEMS}>
           <Tree.List>
             {onlyRootRow(
-              <Tree.Item itemId="a">
+              <Tree.Item value="a">
                 <Tree.Summary>A</Tree.Summary>
                 {node}
               </Tree.Item>,
@@ -189,7 +189,7 @@ describe('Tree conformance', () => {
             <Tree.List>
               {onlyRootRow(
                 <React.Fragment>
-                  <Tree.Item itemId="a" />
+                  <Tree.Item value="a" />
                   {node}
                 </React.Fragment>,
               )}
@@ -204,7 +204,7 @@ describe('Tree conformance', () => {
   });
 
   describe('<Tree.Item />', () => {
-    describeConformance(<Tree.Item itemId="a" />, () => ({
+    describeConformance(<Tree.Item value="a" />, () => ({
       refInstanceof: window.HTMLDivElement,
       render(node) {
         return render(
@@ -245,10 +245,10 @@ describe('Tree conformance', () => {
       // nested child instead.
       render(node) {
         return render(
-          <Tree.Root items={ITEMS} defaultExpandedItems={['a']}>
+          <Tree.Root items={ITEMS} defaultExpandedValue={['a']}>
             <Tree.List>
-              {(item: { id: string }) =>
-                item.id === 'a1' ? <Tree.Item itemId="a1">{node}</Tree.Item> : null
+              {(item: { value: string }) =>
+                item.value === 'a1' ? <Tree.Item value="a1">{node}</Tree.Item> : null
               }
             </Tree.List>
           </Tree.Root>,
@@ -299,7 +299,7 @@ describe('Tree conformance', () => {
             <Tree.Root items={ITEMS}>
               <Tree.List>
                 {onlyRootRow(
-                  <Tree.Item itemId="a">
+                  <Tree.Item value="a">
                     <Tree.Summary>{node}</Tree.Summary>
                   </Tree.Item>,
                 )}

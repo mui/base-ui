@@ -3,14 +3,14 @@ import { Tree } from '@base-ui/react/tree';
 
 const items: Tree.DefaultItem[] = [
   {
-    id: 'documents',
+    value: 'documents',
     label: 'Documents',
     children: [
-      { id: 'resume', label: 'Resume' },
-      { id: 'cover-letter', label: 'Cover letter' },
+      { value: 'resume', label: 'Resume' },
+      { value: 'cover-letter', label: 'Cover letter' },
     ],
   },
-  { id: 'notes', label: 'Notes' },
+  { value: 'notes', label: 'Notes' },
 ];
 
 const visuallyHidden: React.CSSProperties = {
@@ -27,11 +27,11 @@ const visuallyHidden: React.CSSProperties = {
 
 export default function CheckboxStatusTree() {
   return (
-    <Tree.Root items={items} defaultExpandedItems={['documents']} multiple>
+    <Tree.Root items={items} defaultExpandedValue={['documents']} multiple>
       <Tree.List aria-label="Files to share">
         {(item: Tree.DefaultItem) => (
           <Tree.Item
-            itemId={item.id}
+            value={item.value}
             style={{
               display: 'flex',
               alignItems: 'center',

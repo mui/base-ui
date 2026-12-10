@@ -6,7 +6,7 @@ import { fastObjectShallowCompare } from '@base-ui/utils/fastObjectShallowCompar
 import { activeElement, contains } from '@base-ui/utils/shadowDom';
 import { ownerDocument } from '@base-ui/utils/owner';
 import { error } from '@base-ui/utils/error';
-import type { TreeItemId, TreeState } from '../store/types';
+import type { TreeItemValue, TreeState } from '../store/types';
 
 import type { TreeStore } from '../store/TreeStore';
 import { selectors } from '../store/selectors';
@@ -21,7 +21,7 @@ import { TreeRowsContext } from '../list/TreeRowsContext';
  * - Computing shared element props (role, aria-expanded, tabIndex, etc.).
  */
 export function useTreeItem(parameters: UseTreeItemParameters): UseTreeItemReturnValue {
-  const { store, itemId, checkedUnselected } = parameters;
+  const { store, itemValue, checkedUnselected } = parameters;
   // A function child only renders the rows in view, or animating out of it.
   // Plain children render every item, so each one hides itself out of view.
   const renderedByList = React.useContext(TreeRowsContext) === store;
@@ -29,19 +29,19 @@ export function useTreeItem(parameters: UseTreeItemParameters): UseTreeItemRetur
   // notifications still check the values, but unchanged rows retain their snapshot.
   const selectItemState = React.useMemo(() => {
     const readState = (state: TreeState) => ({
-      hidden: !renderedByList && !selectors.isItemVisible(state, itemId),
-      expanded: selectors.isItemExpanded(state, itemId),
-      expandable: selectors.isItemExpandable(state, itemId),
-      focused: selectors.isItemFocused(state, itemId),
-      disabled: selectors.isItemDisabled(state, itemId),
-      isDefaultFocusable: selectors.isItemDefaultFocusable(state, itemId),
-      siblingsCount: selectors.itemSiblingsCount(state, itemId),
-      posInSet: selectors.itemPositionInSet(state, itemId),
-      level: selectors.itemLevel(state, itemId),
-      ariaLabel: selectors.itemLabel(state, itemId),
-      filterMatch: store.filtering?.isItemMatch(state, itemId) ?? false,
-      selected: selectors.isItemSelected(state, itemId),
-      selectionSupported: selectors.isItemSelectionSupported(state, itemId),
+      hidden: !renderedByList && !selectors.isItemVisible(state, itemValue),
+      expanded: selectors.isItemExpanded(state, itemValue),
+      expandable: selectors.isItemExpandable(state, itemValue),
+      focused: selectors.isItemFocused(state, itemValue),
+      disabled: selectors.isItemDisabled(state, itemValue),
+      isDefaultFocusable: selectors.isItemDefaultFocusable(state, itemValue),
+      siblingsCount: selectors.itemSiblingsCount(state, itemValue),
+      posInSet: selectors.itemPositionInSet(state, itemValue),
+      level: selectors.itemLevel(state, itemValue),
+      ariaLabel: selectors.itemLabel(state, itemValue),
+      filterMatch: store.filtering?.isItemMatch(state, itemValue) ?? false,
+      selected: selectors.isItemSelected(state, itemValue),
+      selectionSupported: selectors.isItemSelectionSupported(state, itemValue),
       rendersVisibleItems: selectors.rendersVisibleItems(state),
     });
     let previousState: TreeState | undefined;
@@ -52,7 +52,7 @@ export function useTreeItem(parameters: UseTreeItemParameters): UseTreeItemRetur
       }
       previousState = state;
       // A hidden item renders nothing, so its state can wait until it's back in view.
-      if (previous?.hidden && !selectors.isItemVisible(state, itemId)) {
+      if (previous?.hidden && !selectors.isItemVisible(state, itemValue)) {
         return previous;
       }
       const next = readState(state);
@@ -62,7 +62,7 @@ export function useTreeItem(parameters: UseTreeItemParameters): UseTreeItemRetur
       previous = next;
       return next;
     };
-  }, [store, itemId, renderedByList]);
+  }, [store, itemValue, renderedByList]);
   const {
     hidden,
     expanded,
@@ -101,15 +101,15 @@ export function useTreeItem(parameters: UseTreeItemParameters): UseTreeItemRetur
       unregisterRef.current = null;
       elementRef.current = element;
       if (element != null) {
-        unregisterRef.current = store.items.registerItemDOMElement(itemId, element);
-        store.interaction.handleItemMount(itemId, element);
+        unregisterRef.current = store.items.registerItemDOMElement(itemValue, element);
+        store.interaction.handleItemMount(itemValue, element);
         // The ref of the row attaches after the ones of its cells.
-        store.grid?.handleRowMount(itemId);
+        store.grid?.handleRowMount(itemValue);
       } else if (previousElement != null) {
-        store.interaction.handleItemUnmount(itemId, previousElement);
+        store.interaction.handleItemUnmount(itemValue, previousElement);
       }
     },
-    [store, itemId],
+    [store, itemValue],
   );
 
   const isGrid = store.grid != null;
@@ -118,27 +118,27 @@ export function useTreeItem(parameters: UseTreeItemParameters): UseTreeItemRetur
     // eslint-disable-next-line react-hooks/rules-of-hooks
     React.useEffect(() => {
       if (elementRef.current != null) {
-        store.grid?.warnAboutCells(itemId);
+        store.grid?.warnAboutCells(itemValue);
       }
-    }, [store, itemId, hidden]);
+    }, [store, itemValue, hidden]);
     // Checked after the commit against the current items, which this render may not
     // have seen yet when the items and the children change together.
     // eslint-disable-next-line react-hooks/rules-of-hooks
     React.useEffect(() => {
-      if (selectors.itemMeta(store.state, itemId) == null) {
+      if (selectors.itemMeta(store.state, itemValue) == null) {
         error(
-          `A <Tree.Item> has the itemId ${JSON.stringify(itemId)}, which is not in the ` +
+          `A <Tree.Item> has the value ${JSON.stringify(itemValue)}, which is not in the ` +
             "`items` of <Tree.Root>, so the tree can't show, focus or select it. " +
-            'Give each <Tree.Item> the id of an item in `items`: its `id` field, or ' +
-            'what `getId` returns for it with `createItems()`.',
+            'Give each <Tree.Item> the value of an item in `items`: its `value` field, or ' +
+            'what `getValue` returns for it with `createItems()`.',
         );
       }
-    }, [store, itemId, hidden]);
+    }, [store, itemValue, hidden]);
   }
 
   // Restore focus when the focused row remounts. A `Tree.GroupTransition`
   // re-parenting a row on expand/collapse recreates its DOM node without a blur
-  // that clears `focusedItemId`, so this effect runs on remount and puts focus back.
+  // that clears `focusedItemValue`, so this effect runs on remount and puts focus back.
   React.useEffect(() => {
     const element = elementRef.current;
     if (!element || !focused) {
@@ -161,7 +161,7 @@ export function useTreeItem(parameters: UseTreeItemParameters): UseTreeItemRetur
   }, [store, focused]);
 
   const state: TreeItemBaseState = {
-    itemId,
+    itemValue,
     // The model keeps the expansion of an item that can't expand, for when it can again.
     expanded: expandable && expanded,
     expandable,
@@ -210,9 +210,9 @@ export function useTreeItem(parameters: UseTreeItemParameters): UseTreeItemRetur
  */
 export interface TreeItemBaseState {
   /**
-   * The ID of the item.
+   * The value of the item.
    */
-  itemId: TreeItemId;
+  itemValue: TreeItemValue;
   /**
    * Whether the item is currently expanded.
    */
@@ -245,7 +245,7 @@ export interface TreeItemBaseState {
 
 interface UseTreeItemParameters {
   store: TreeStore<any, any>;
-  itemId: TreeItemId;
+  itemValue: TreeItemValue;
   /**
    * Whether a `Tree.Checkbox` of the row shows the item checked while the selection doesn't
    * hold it, as a parent whose descendants are all selected.

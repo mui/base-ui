@@ -6,12 +6,12 @@ import { createRenderer } from '#test-utils';
 import { TreeStoreTap } from '#test-utils/TreeStoreTap';
 import { Tree } from '..';
 import type { TreeStore } from '../store/TreeStore';
-import type { TreeItemId, TreeItemChange } from '../store/types';
+import type { TreeItemValue, TreeItemChange } from '../store/types';
 
 const { render } = createRenderer();
 
 interface Item {
-  id: string;
+  value: string;
   label: string;
   disabled?: boolean;
   children?: Item[];
@@ -19,36 +19,36 @@ interface Item {
 
 const ITEMS: Item[] = [
   {
-    id: 'a',
+    value: 'a',
     label: 'A',
     children: [
-      { id: 'a1', label: 'A1' },
-      { id: 'a2', label: 'A2' },
-      { id: 'a3', label: 'A3' },
+      { value: 'a1', label: 'A1' },
+      { value: 'a2', label: 'A2' },
+      { value: 'a3', label: 'A3' },
     ],
   },
   {
-    id: 'b',
+    value: 'b',
     label: 'B',
     children: [
-      { id: 'b1', label: 'B1' },
-      { id: 'b2', label: 'B2' },
+      { value: 'b1', label: 'B1' },
+      { value: 'b2', label: 'B2' },
     ],
   },
-  { id: 'c', label: 'C' },
+  { value: 'c', label: 'C' },
 ];
 
-function childIds(result: Item[], parentId?: string): string[] {
-  if (!parentId) {
-    return result.map((i) => i.id);
+function childValues(result: Item[], parentValue?: string): string[] {
+  if (!parentValue) {
+    return result.map((i) => i.value);
   }
   for (const item of result) {
-    if (item.id === parentId) {
-      return (item.children ?? []).map((c) => c.id);
+    if (item.value === parentValue) {
+      return (item.children ?? []).map((c) => c.value);
     }
     if (item.children) {
-      const found = childIds(item.children, parentId);
-      if (found.length > 0 || item.children.some((c) => c.id === parentId)) {
+      const found = childValues(item.children, parentValue);
+      if (found.length > 0 || item.children.some((c) => c.value === parentValue)) {
         return found;
       }
     }
@@ -70,9 +70,9 @@ function TestTree({
       items={initialItems}
       onItemsChange={onItemsChange}
       actionsRef={actionsRef}
-      defaultExpandedItems={['a', 'b']}
+      defaultExpandedValue={['a', 'b']}
     >
-      <Tree.List>{(item) => <Tree.Item itemId={item.id}>{item.label}</Tree.Item>}</Tree.List>
+      <Tree.List>{(item) => <Tree.Item value={item.value}>{item.label}</Tree.Item>}</Tree.List>
     </Tree.Root>
   );
 }
@@ -96,11 +96,11 @@ function UncontrolledTree({
       defaultItems={initialItems}
       onItemsChange={onItemsChange}
       actionsRef={actionsRef}
-      defaultExpandedItems={['a', 'b']}
+      defaultExpandedValue={['a', 'b']}
     >
       <Tree.List>
         {(item) => (
-          <Tree.Item itemId={item.id} data-testid={`item-${item.id}`}>
+          <Tree.Item value={item.value} data-testid={`item-${item.value}`}>
             {item.label}
           </Tree.Item>
         )}
@@ -114,10 +114,10 @@ function UncontrolledTree({
  * describe: in order, each one relative to the items the previous ones left.
  */
 function applyChanges(items: readonly Item[], changes: readonly TreeItemChange<Item>[]): Item[] {
-  const root: Item = { id: 'root', label: 'root', children: structuredClone([...items]) };
+  const root: Item = { value: 'root', label: 'root', children: structuredClone([...items]) };
   const find = (id: string, parent: Item = root): [Item, Item] | null => {
     for (const child of parent.children ?? []) {
-      if (child.id === id) {
+      if (child.value === id) {
         return [child, parent];
       }
       const found = find(id, child);
@@ -127,27 +127,27 @@ function applyChanges(items: readonly Item[], changes: readonly TreeItemChange<I
     }
     return null;
   };
-  const getParent = (parentId: TreeItemId | null) =>
-    parentId == null ? root : find(String(parentId))![0];
-  const detach = (id: TreeItemId) => {
+  const getParent = (parentValue: TreeItemValue | null) =>
+    parentValue == null ? root : find(String(parentValue))![0];
+  const detach = (id: TreeItemValue) => {
     const [item, parent] = find(String(id))!;
     parent.children!.splice(parent.children!.indexOf(item), 1);
     return item;
   };
-  const insert = (parentId: TreeItemId | null, index: number, inserted: Item[]) => {
-    const parent = getParent(parentId);
+  const insert = (parentValue: TreeItemValue | null, index: number, inserted: Item[]) => {
+    const parent = getParent(parentValue);
     parent.children = parent.children ?? [];
     parent.children.splice(index, 0, ...inserted);
   };
   for (const change of changes) {
     if (change.type === 'add') {
-      insert(change.parentId, change.index, structuredClone(change.items));
+      insert(change.parentValue, change.index, structuredClone(change.items));
     } else if (change.type === 'remove') {
-      change.itemIds.forEach(detach);
+      change.itemValues.forEach(detach);
     } else if (change.type === 'move') {
-      insert(change.parentId, change.index, change.itemIds.map(detach));
+      insert(change.parentValue, change.index, change.itemValues.map(detach));
     } else {
-      const [item, parent] = find(String(change.itemId))!;
+      const [item, parent] = find(String(change.itemValue))!;
       parent.children!.splice(parent.children!.indexOf(item), 1, structuredClone(change.item));
     }
   }
@@ -156,8 +156,8 @@ function applyChanges(items: readonly Item[], changes: readonly TreeItemChange<I
 
 /** Every rendered row's item id, in visual order. */
 function renderedItemIds(container: HTMLElement): string[] {
-  return Array.from(container.querySelectorAll('[data-item-id]')).map((element) =>
-    element.getAttribute('data-item-id')!,
+  return Array.from(container.querySelectorAll('[data-item-value]')).map((element) =>
+    element.getAttribute('data-item-value')!,
   );
 }
 
@@ -168,16 +168,16 @@ describe('applyTransaction', () => {
 
     await act(() =>
       actionsRef.current!.applyTransaction((transaction) => {
-        transaction.add({ id: 'd', label: 'D', children: [] }, { after: 'a' });
-        transaction.move('a1', { parentId: 'd' });
-        transaction.add({ id: 'd2', label: 'D2' }, { after: 'a1' });
+        transaction.add({ value: 'd', label: 'D', children: [] }, { after: 'a' });
+        transaction.move('a1', { parentValue: 'd' });
+        transaction.add({ value: 'd2', label: 'D2' }, { after: 'a1' });
         transaction.remove('b');
         transaction.update('d', { label: 'Renamed D' });
       }),
     );
 
-    expect(actionsRef.current!.getChildIds(null)).toEqual(['a', 'd', 'c']);
-    expect(actionsRef.current!.getChildIds('d')).toEqual(['a1', 'd2']);
+    expect(actionsRef.current!.getChildValues(null)).toEqual(['a', 'd', 'c']);
+    expect(actionsRef.current!.getChildValues('d')).toEqual(['a1', 'd2']);
     expect(actionsRef.current!.getItemModel('d')?.label).toBe('Renamed D');
   });
 
@@ -194,9 +194,9 @@ describe('applyTransaction', () => {
 
     await act(() =>
       actionsRef.current!.applyTransaction((transaction) => {
-        transaction.add({ id: 'temp', label: 'Temp' }, { before: 'a' });
-        transaction.add({ id: 'kept', label: 'Kept' }, { after: 'c' });
-        transaction.move('b1', { parentId: 'a', index: 0 });
+        transaction.add({ value: 'temp', label: 'Temp' }, { before: 'a' });
+        transaction.add({ value: 'kept', label: 'Kept' }, { after: 'c' });
+        transaction.move('b1', { parentValue: 'a', index: 0 });
         transaction.update('c', { label: 'C2' });
         transaction.remove('temp');
         transaction.remove('a3');
@@ -205,11 +205,11 @@ describe('applyTransaction', () => {
 
     expect(onItemsChange).toHaveBeenCalledTimes(1);
     expect(onItemsChange.mock.calls[0][1].changes).toEqual([
-      { type: 'add', items: [{ id: 'temp', label: 'Temp' }], parentId: null, index: 0 },
-      { type: 'add', items: [{ id: 'kept', label: 'Kept' }], parentId: null, index: 4 },
-      { type: 'move', itemIds: ['b1'], parentId: 'a', index: 0 },
-      { type: 'update', itemId: 'c', item: { id: 'c', label: 'C2' } },
-      { type: 'remove', itemIds: ['temp', 'a3'] },
+      { type: 'add', items: [{ value: 'temp', label: 'Temp' }], parentValue: null, index: 0 },
+      { type: 'add', items: [{ value: 'kept', label: 'Kept' }], parentValue: null, index: 4 },
+      { type: 'move', itemValues: ['b1'], parentValue: 'a', index: 0 },
+      { type: 'update', itemValue: 'c', item: { value: 'c', label: 'C2' } },
+      { type: 'remove', itemValues: ['temp', 'a3'] },
     ]);
   });
 
@@ -217,8 +217,8 @@ describe('applyTransaction', () => {
     {
       name: 'a move into an item the transaction adds',
       record: (transaction) => {
-        transaction.add({ id: 'p', label: 'P', children: [] }, { after: 'c' });
-        transaction.move('b1', { parentId: 'p' });
+        transaction.add({ value: 'p', label: 'P', children: [] }, { after: 'c' });
+        transaction.move('b1', { parentValue: 'p' });
       },
     },
     {
@@ -231,9 +231,9 @@ describe('applyTransaction', () => {
     {
       name: 'a move out of an item that moves into an added item',
       record: (transaction) => {
-        transaction.add({ id: 'p', label: 'P', children: [] }, { after: 'c' });
-        transaction.move('b', { parentId: 'p' });
-        transaction.move('b1', { parentId: null });
+        transaction.add({ value: 'p', label: 'P', children: [] }, { after: 'c' });
+        transaction.move('b', { parentValue: 'p' });
+        transaction.move('b1', { parentValue: null });
       },
     },
     {
@@ -246,7 +246,7 @@ describe('applyTransaction', () => {
     {
       name: 'moves of several items',
       record: (transaction) => {
-        transaction.move(['a1', 'a3'], { parentId: 'a' });
+        transaction.move(['a1', 'a3'], { parentValue: 'a' });
         transaction.move('a2', { after: 'a1' });
       },
     },
@@ -254,22 +254,26 @@ describe('applyTransaction', () => {
       name: 'insertions at the same index',
       record: (transaction) => {
         for (const id of ['x', 'y', 'z']) {
-          transaction.add({ id, label: id.toUpperCase() }, { parentId: null, index: 0 });
+          transaction.add({ value: id, label: id.toUpperCase() }, { parentValue: null, index: 0 });
         }
       },
     },
     {
       name: 'a replacement whose new child moves out',
       record: (transaction) => {
-        transaction.set({ id: 'b', label: 'B', children: [{ id: 'b1', label: 'B1 renamed' }] });
-        transaction.move('b1', { parentId: null });
+        transaction.set({
+          value: 'b',
+          label: 'B',
+          children: [{ value: 'b1', label: 'B1 renamed' }],
+        });
+        transaction.move('b1', { parentValue: null });
       },
     },
     {
       name: 'an item removed and added again',
       record: (transaction) => {
         transaction.remove('a');
-        transaction.add({ id: 'a', label: 'A again' }, { after: 'c' });
+        transaction.add({ value: 'a', label: 'A again' }, { after: 'c' });
       },
     },
   ])(
@@ -306,7 +310,7 @@ describe('applyTransaction', () => {
     expect(Reflect.get(actionsRef.current!.getItemModel('a')!, marker)).toBe(true);
   });
 
-  it('keeps the insertions around one that a duplicate ID rejects', async () => {
+  it('keeps the insertions around one that a duplicate value rejects', async () => {
     const actionsRef = React.createRef<Tree.Root.Actions<Item>>();
     const onItemsChange = vi.fn();
     await render(
@@ -320,30 +324,30 @@ describe('applyTransaction', () => {
 
     await act(() =>
       actionsRef.current!.applyTransaction((transaction) => {
-        transaction.add({ id: 'x', label: 'X' }, { parentId: null, index: 0 });
-        transaction.add({ id: 'y', label: 'Y' }, { parentId: null, index: 1 });
+        transaction.add({ value: 'x', label: 'X' }, { parentValue: null, index: 0 });
+        transaction.add({ value: 'y', label: 'Y' }, { parentValue: null, index: 1 });
         transaction.add(
-          { id: 'clash', label: 'Clash', children: [{ id: 'b1', label: 'B1 again' }] },
-          { parentId: null, index: 2 },
+          { value: 'clash', label: 'Clash', children: [{ value: 'b1', label: 'B1 again' }] },
+          { parentValue: null, index: 2 },
         );
-        transaction.add({ id: 'z', label: 'Z' }, { after: 'y' });
+        transaction.add({ value: 'z', label: 'Z' }, { after: 'y' });
       }),
     );
 
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('ID "clash" whose descendants'));
-    expect(actionsRef.current!.getChildIds(null)).toEqual(['x', 'y', 'z', 'a', 'b', 'c']);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('value "clash" whose descendants'));
+    expect(actionsRef.current!.getChildValues(null)).toEqual(['x', 'y', 'z', 'a', 'b', 'c']);
     expect(onItemsChange).toHaveBeenCalledTimes(1);
     expect(onItemsChange.mock.calls[0][1].changes).toEqual([
       {
         type: 'add',
         items: [
-          { id: 'x', label: 'X' },
-          { id: 'y', label: 'Y' },
+          { value: 'x', label: 'X' },
+          { value: 'y', label: 'Y' },
         ],
-        parentId: null,
+        parentValue: null,
         index: 0,
       },
-      { type: 'add', items: [{ id: 'z', label: 'Z' }], parentId: null, index: 2 },
+      { type: 'add', items: [{ value: 'z', label: 'Z' }], parentValue: null, index: 2 },
     ]);
   });
 
@@ -414,18 +418,18 @@ describe('applyTransaction', () => {
         actionsRef={actionsRef}
         onItemsChange={onItemsChange}
         multiple="opt-in"
-        defaultSelectedItems={['a1', 'a2']}
-        defaultExpandedItems={['a']}
+        defaultSelectedValue={['a1', 'a2']}
+        defaultExpandedValue={['a']}
       >
         <TreeRows />
       </Tree.Root>,
     );
     const replacement: Item = {
-      id: 'a',
+      value: 'a',
       label: 'A again',
       children: [
-        { id: 'a2', label: 'A2 again' },
-        { id: 'new', label: 'New' },
+        { value: 'a2', label: 'A2 again' },
+        { value: 'new', label: 'New' },
       ],
     };
 
@@ -433,11 +437,11 @@ describe('applyTransaction', () => {
       actionsRef.current!.applyTransaction((transaction) => transaction.set(replacement)),
     );
 
-    expect(actionsRef.current!.getChildIds(null)).toEqual(['a', 'b', 'c']);
-    expect(actionsRef.current!.getChildIds('a')).toEqual(['a2', 'new']);
+    expect(actionsRef.current!.getChildValues(null)).toEqual(['a', 'b', 'c']);
+    expect(actionsRef.current!.getChildValues('a')).toEqual(['a2', 'new']);
     expect(actionsRef.current!.getItemModel('a')).toBe(replacement);
     // A child the replacement drops leaves the selection, one it keeps stays.
-    expect([...actionsRef.current!.getSelectedItemIds()]).toEqual(['a2']);
+    expect([...actionsRef.current!.getSelectedValues()]).toEqual(['a2']);
 
     onItemsChange.mockClear();
     await act(() =>
@@ -446,8 +450,8 @@ describe('applyTransaction', () => {
     expect(onItemsChange).not.toHaveBeenCalled();
   });
 
-  const itemX: Item = { id: 'x', label: 'X' };
-  const itemY: Item = { id: 'y', label: 'Y' };
+  const itemX: Item = { value: 'x', label: 'X' };
+  const itemY: Item = { value: 'y', label: 'Y' };
   it.each<{
     name: string;
     record: (transaction: Tree.ItemTransaction<Item>) => void;
@@ -456,16 +460,16 @@ describe('applyTransaction', () => {
     {
       name: 'at consecutive indexes',
       record: (transaction) => {
-        transaction.add(itemX, { parentId: null, index: 0 });
-        transaction.add(itemY, { parentId: null, index: 1 });
+        transaction.add(itemX, { parentValue: null, index: 0 });
+        transaction.add(itemY, { parentValue: null, index: 1 });
       },
       expected: ['x', 'y', 'a', 'b', 'c'],
     },
     {
       name: 'at the same index',
       record: (transaction) => {
-        transaction.add(itemX, { parentId: null, index: 0 });
-        transaction.add(itemY, { parentId: null, index: 0 });
+        transaction.add(itemX, { parentValue: null, index: 0 });
+        transaction.add(itemY, { parentValue: null, index: 0 });
       },
       expected: ['y', 'x', 'a', 'b', 'c'],
     },
@@ -504,16 +508,16 @@ describe('applyTransaction', () => {
     {
       name: 'past the end',
       record: (transaction) => {
-        transaction.add(itemX, { parentId: null, index: 10 });
-        transaction.add(itemY, { parentId: null, index: 11 });
+        transaction.add(itemX, { parentValue: null, index: 10 });
+        transaction.add(itemY, { parentValue: null, index: 11 });
       },
       expected: ['a', 'b', 'c', 'x', 'y'],
     },
     {
       name: 'before the start',
       record: (transaction) => {
-        transaction.add(itemX, { parentId: null, index: -1 });
-        transaction.add(itemY, { parentId: null, index: -1 });
+        transaction.add(itemX, { parentValue: null, index: -1 });
+        transaction.add(itemY, { parentValue: null, index: -1 });
       },
       expected: ['y', 'x', 'a', 'b', 'c'],
     },
@@ -523,7 +527,7 @@ describe('applyTransaction', () => {
 
     await act(() => actionsRef.current!.applyTransaction(record));
 
-    expect(actionsRef.current!.getChildIds(null)).toEqual(expected);
+    expect(actionsRef.current!.getChildValues(null)).toEqual(expected);
   });
 });
 
@@ -544,8 +548,10 @@ describe('transactionThrottle', () => {
         <TreeRows />
       </Tree.Root>,
     );
-    const rename = (itemId: string, label: string) =>
-      actionsRef.current!.applyTransaction((transaction) => transaction.update(itemId, { label }));
+    const rename = (itemValue: string, label: string) =>
+      actionsRef.current!.applyTransaction((transaction) =>
+        transaction.update(itemValue, { label }),
+      );
     return { actions: actionsRef, onItemsChange, rename, unmount };
   }
 
@@ -568,10 +574,10 @@ describe('transactionThrottle', () => {
     expect(onItemsChange.mock.calls[1][1].changes).toEqual([
       {
         type: 'update',
-        itemId: 'b',
-        item: { id: 'b', label: 'B renamed', children: ITEMS[1].children },
+        itemValue: 'b',
+        item: { value: 'b', label: 'B renamed', children: ITEMS[1].children },
       },
-      { type: 'update', itemId: 'c', item: { id: 'c', label: 'C renamed' } },
+      { type: 'update', itemValue: 'c', item: { value: 'c', label: 'C renamed' } },
     ]);
     expect(await held).toBe(true);
   });
@@ -635,13 +641,13 @@ describe('transaction.move', () => {
 
     await act(() =>
       actionsRef.current!.applyTransaction((transaction) =>
-        transaction.move('a1', { parentId: 'b', index: 2 }),
+        transaction.move('a1', { parentValue: 'b', index: 2 }),
       ),
     );
 
     const result = onItemsChange.mock.calls[0][0] as Item[];
-    expect(childIds(result, 'a')).toEqual(['a2', 'a3']);
-    expect(childIds(result, 'b')).toEqual(['b1', 'b2', 'a1']);
+    expect(childValues(result, 'a')).toEqual(['a2', 'a3']);
+    expect(childValues(result, 'b')).toEqual(['b1', 'b2', 'a1']);
   });
 
   it('moves a single item within the same parent (backward)', async () => {
@@ -653,12 +659,12 @@ describe('transaction.move', () => {
 
     await act(() =>
       actionsRef.current!.applyTransaction((transaction) =>
-        transaction.move('a3', { parentId: 'a', index: 0 }),
+        transaction.move('a3', { parentValue: 'a', index: 0 }),
       ),
     );
 
     const result = onItemsChange.mock.calls[0][0] as Item[];
-    expect(childIds(result, 'a')).toEqual(['a3', 'a1', 'a2']);
+    expect(childValues(result, 'a')).toEqual(['a3', 'a1', 'a2']);
   });
 
   it('moves a single item to root level', async () => {
@@ -670,13 +676,13 @@ describe('transaction.move', () => {
 
     await act(() =>
       actionsRef.current!.applyTransaction((transaction) =>
-        transaction.move('a1', { parentId: null, index: 0 }),
+        transaction.move('a1', { parentValue: null, index: 0 }),
       ),
     );
 
     const result = onItemsChange.mock.calls[0][0] as Item[];
-    expect(childIds(result)).toEqual(['a1', 'a', 'b', 'c']);
-    expect(childIds(result, 'a')).toEqual(['a2', 'a3']);
+    expect(childValues(result)).toEqual(['a1', 'a', 'b', 'c']);
+    expect(childValues(result, 'a')).toEqual(['a2', 'a3']);
   });
 
   it('moves a child along with its parent when both are passed', async () => {
@@ -688,13 +694,13 @@ describe('transaction.move', () => {
 
     await act(() =>
       actionsRef.current!.applyTransaction((transaction) =>
-        transaction.move(['a', 'a1'], { parentId: null, index: 2 }),
+        transaction.move(['a', 'a1'], { parentValue: null, index: 2 }),
       ),
     );
 
     const result = onItemsChange.mock.calls[0][0] as Item[];
-    expect(childIds(result)).toEqual(['b', 'a', 'c']);
-    expect(childIds(result, 'a')).toEqual(['a1', 'a2', 'a3']);
+    expect(childValues(result)).toEqual(['b', 'a', 'c']);
+    expect(childValues(result, 'a')).toEqual(['a1', 'a2', 'a3']);
   });
 
   it('preserves current tree order for multi-item moves regardless of input order', async () => {
@@ -707,13 +713,13 @@ describe('transaction.move', () => {
     // Reversed input (a selection stored in click order) must still land in tree order.
     await act(() =>
       actionsRef.current!.applyTransaction((transaction) =>
-        transaction.move(['a3', 'a1'], { parentId: 'b', index: 0 }),
+        transaction.move(['a3', 'a1'], { parentValue: 'b', index: 0 }),
       ),
     );
 
     const result = onItemsChange.mock.calls[0][0] as Item[];
-    expect(childIds(result, 'a')).toEqual(['a2']);
-    expect(childIds(result, 'b')).toEqual(['a1', 'a3', 'b1', 'b2']);
+    expect(childValues(result, 'a')).toEqual(['a2']);
+    expect(childValues(result, 'b')).toEqual(['a1', 'a3', 'b1', 'b2']);
   });
 });
 
@@ -732,8 +738,8 @@ describe('transaction.move before an item', () => {
     );
 
     const result = onItemsChange.mock.calls[0][0] as Item[];
-    expect(childIds(result, 'a')).toEqual(['a2', 'a3']);
-    expect(childIds(result, 'b')).toEqual(['b1', 'a1', 'b2']);
+    expect(childValues(result, 'a')).toEqual(['a2', 'a3']);
+    expect(childValues(result, 'b')).toEqual(['b1', 'a1', 'b2']);
   });
 });
 
@@ -752,8 +758,8 @@ describe('transaction.move after an item', () => {
     );
 
     const result = onItemsChange.mock.calls[0][0] as Item[];
-    expect(childIds(result, 'a')).toEqual(['a2', 'a3']);
-    expect(childIds(result, 'b')).toEqual(['b1', 'a1', 'b2']);
+    expect(childValues(result, 'a')).toEqual(['a2', 'a3']);
+    expect(childValues(result, 'b')).toEqual(['b1', 'a1', 'b2']);
   });
 
   it('moves a single item after the last root item', async () => {
@@ -768,7 +774,7 @@ describe('transaction.move after an item', () => {
     );
 
     const result = onItemsChange.mock.calls[0][0] as Item[];
-    expect(childIds(result)).toEqual(['a', 'b', 'c', 'a1']);
+    expect(childValues(result)).toEqual(['a', 'b', 'c', 'a1']);
   });
 });
 
@@ -778,7 +784,7 @@ describe('mutations against the live tree', () => {
     await render(
       <Tree.Root
         defaultItems={[
-          { id: 'parent', label: 'Parent', children: [{ id: 'child', label: 'Child' }] },
+          { value: 'parent', label: 'Parent', children: [{ value: 'child', label: 'Child' }] },
         ]}
         actionsRef={actionsRef}
       >
@@ -801,10 +807,10 @@ describe('mutations against the live tree', () => {
 
     await act(() =>
       actionsRef.current!.applyTransaction((transaction) =>
-        transaction.add({ id: 'a4', label: 'A4' }, { parentId: 'a', index: 3 }),
+        transaction.add({ value: 'a4', label: 'A4' }, { parentValue: 'a', index: 3 }),
       ),
     );
-    expect(actionsRef.current!.getItemModel('a')?.children?.map((item) => item.id)).toEqual([
+    expect(actionsRef.current!.getItemModel('a')?.children?.map((item) => item.value)).toEqual([
       'a1',
       'a2',
       'a3',
@@ -814,7 +820,7 @@ describe('mutations against the live tree', () => {
     act(() => {
       actionsRef.current!.applyTransaction((transaction) => transaction.remove('a2'));
     });
-    expect(actionsRef.current!.getItemModel('a')?.children?.map((item) => item.id)).toEqual([
+    expect(actionsRef.current!.getItemModel('a')?.children?.map((item) => item.value)).toEqual([
       'a1',
       'a3',
       'a4',
@@ -874,7 +880,7 @@ describe('mutations against the live tree', () => {
 
     await act(() =>
       actionsRef.current!.applyTransaction((transaction) =>
-        transaction.add({ id: 'a4', label: 'A4' }, { parentId: 'a', index: 3 }),
+        transaction.add({ value: 'a4', label: 'A4' }, { parentValue: 'a', index: 3 }),
       ),
     );
     act(() => {
@@ -887,10 +893,10 @@ describe('mutations against the live tree', () => {
     // The reported payload has to agree with what is rendered, or a consumer
     // persisting it drops the item that is still on screen.
     const reported = onItemsChange.mock.calls.at(-1)![0] as Item[];
-    expect(childIds(reported, 'a')).toEqual(['a1', 'a2', 'a3', 'a4']);
+    expect(childValues(reported, 'a')).toEqual(['a1', 'a2', 'a3', 'a4']);
   });
 
-  it('drops duplicate ids from the items array, not just from the lookups', async () => {
+  it('drops duplicate values from the items array, not just from the lookups', async () => {
     const actionsRef = React.createRef<Tree.Root.Actions<Item>>();
     const onItemsChange = vi.fn();
     const { container } = await render(
@@ -906,18 +912,18 @@ describe('mutations against the live tree', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     await act(() =>
       actionsRef.current!.applyTransaction((transaction) => {
-        transaction.add({ id: 'a1', label: 'Duplicate' }, { before: 'a' });
-        transaction.add({ id: 'd', label: 'D' }, { before: 'a' });
+        transaction.add({ value: 'a1', label: 'Duplicate' }, { before: 'a' });
+        transaction.add({ value: 'd', label: 'D' }, { before: 'a' });
       }),
     );
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('ID "a1", which already exists'));
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('value "a1", which already exists'));
 
     expect(renderedItemIds(container)).toEqual(['d', 'a', 'a1', 'a2', 'a3', 'b', 'b1', 'b2', 'c']);
     const reported = onItemsChange.mock.calls.at(-1)![0] as Item[];
-    expect(childIds(reported)).toEqual(['d', 'a', 'b', 'c']);
+    expect(childValues(reported)).toEqual(['d', 'a', 'b', 'c']);
   });
 
-  it('rejects an incoming subtree when any descendant id is duplicated', async () => {
+  it('rejects an incoming subtree when any descendant value is duplicated', async () => {
     const actionsRef = React.createRef<Tree.Root.Actions<Item>>();
     const onItemsChange = vi.fn();
     const { container } = await render(
@@ -932,26 +938,28 @@ describe('mutations against the live tree', () => {
     await act(() =>
       actionsRef.current!.applyTransaction((transaction) => {
         transaction.add(
-          { id: 'rejected', label: 'Rejected', children: [{ id: 'a1', label: 'Duplicate' }] },
+          { value: 'rejected', label: 'Rejected', children: [{ value: 'a1', label: 'Duplicate' }] },
           { before: 'a' },
         );
         transaction.add(
           {
-            id: 'also-rejected',
+            value: 'also-rejected',
             label: 'Also rejected',
             children: [
-              { id: 'within', label: 'First' },
-              { id: 'within', label: 'Second' },
+              { value: 'within', label: 'First' },
+              { value: 'within', label: 'Second' },
             ],
           },
           { before: 'a' },
         );
-        transaction.add({ id: 'accepted', label: 'Accepted' }, { before: 'a' });
+        transaction.add({ value: 'accepted', label: 'Accepted' }, { before: 'a' });
       }),
     );
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('ID "rejected" whose descendants'));
     expect(warn).toHaveBeenCalledWith(
-      expect.stringContaining('ID "also-rejected" whose descendants'),
+      expect.stringContaining('value "rejected" whose descendants'),
+    );
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('value "also-rejected" whose descendants'),
     );
 
     expect(renderedItemIds(container)).toEqual([
@@ -965,20 +973,20 @@ describe('mutations against the live tree', () => {
       'b2',
       'c',
     ]);
-    expect(childIds(onItemsChange.mock.calls.at(-1)![0] as Item[])).toEqual([
+    expect(childValues(onItemsChange.mock.calls.at(-1)![0] as Item[])).toEqual([
       'accepted',
       'a',
       'b',
       'c',
     ]);
-    expect(actionsRef.current!.getParentId('a1')).toBe('a');
+    expect(actionsRef.current!.getParentValue('a1')).toBe('a');
   });
 });
 
 describe('removal selection/expansion pruning', () => {
-  it('drops a removed selected item even when onSelectedItemsChange cancels the change', async () => {
+  it('drops a removed selected item even when onSelectedValueChange cancels the change', async () => {
     const actionsRef = React.createRef<Tree.Root.Actions<Item>>();
-    const onSelectedItemsChange = vi.fn(
+    const onSelectedValueChange = vi.fn(
       (_selectedItems: unknown, eventDetails: Tree.Root.SelectionChangeEventDetails) => {
         eventDetails.cancel();
       },
@@ -986,48 +994,48 @@ describe('removal selection/expansion pruning', () => {
     await render(
       <Tree.Root
         defaultItems={[
-          { id: 'selected', label: 'Selected' },
-          { id: 'other', label: 'Other' },
+          { value: 'selected', label: 'Selected' },
+          { value: 'other', label: 'Other' },
         ]}
         actionsRef={actionsRef}
-        defaultSelectedItems="selected"
-        onSelectedItemsChange={onSelectedItemsChange}
+        defaultSelectedValue="selected"
+        onSelectedValueChange={onSelectedValueChange}
       >
         <TreeRows />
       </Tree.Root>,
     );
-    expect([...actionsRef.current!.getSelectedItemIds()]).toEqual(['selected']);
+    expect([...actionsRef.current!.getSelectedValues()]).toEqual(['selected']);
 
     act(() => {
       actionsRef.current!.applyTransaction((transaction) => transaction.remove('selected'));
     });
 
-    expect(onSelectedItemsChange).toHaveBeenLastCalledWith(
+    expect(onSelectedValueChange).toHaveBeenLastCalledWith(
       null,
       expect.objectContaining({ reason: 'missing' }),
     );
-    expect([...actionsRef.current!.getSelectedItemIds()]).toEqual([]);
+    expect([...actionsRef.current!.getSelectedValues()]).toEqual([]);
   });
 
   it('does not prune interaction state when controlled items reject the proposal', async () => {
     const actionsRef = React.createRef<Tree.Root.Actions<Item>>();
     const onItemsChange = vi.fn();
-    const onSelectedItemsChange = vi.fn();
-    const onExpandedItemsChange = vi.fn();
+    const onSelectedValueChange = vi.fn();
+    const onExpandedValueChange = vi.fn();
     await render(
       <Tree.Root
         items={ITEMS}
         onItemsChange={onItemsChange}
         actionsRef={actionsRef}
         multiple="opt-in"
-        defaultSelectedItems={['a']}
-        defaultExpandedItems={['a']}
-        onSelectedItemsChange={onSelectedItemsChange}
-        onExpandedItemsChange={onExpandedItemsChange}
+        defaultSelectedValue={['a']}
+        defaultExpandedValue={['a']}
+        onSelectedValueChange={onSelectedValueChange}
+        onExpandedValueChange={onExpandedValueChange}
       >
         <Tree.List>
           {(item) => (
-            <Tree.Item itemId={item.id} data-testid={`item-${item.id}`}>
+            <Tree.Item value={item.value} data-testid={`item-${item.value}`}>
               {item.label}
             </Tree.Item>
           )}
@@ -1042,8 +1050,8 @@ describe('removal selection/expansion pruning', () => {
     expect(onItemsChange).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId('item-a')).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByTestId('item-a')).toHaveAttribute('aria-expanded', 'true');
-    expect(onSelectedItemsChange).not.toHaveBeenCalled();
-    expect(onExpandedItemsChange).not.toHaveBeenCalled();
+    expect(onSelectedValueChange).not.toHaveBeenCalled();
+    expect(onExpandedValueChange).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -1053,8 +1061,8 @@ describe('removal selection/expansion pruning', () => {
     'prunes interaction state when controlled items accept the proposal $name',
     async ({ sync }) => {
       const actionsRef = React.createRef<Tree.Root.Actions<Item>>();
-      const onSelectedItemsChange = vi.fn();
-      const onExpandedItemsChange = vi.fn();
+      const onSelectedValueChange = vi.fn();
+      const onExpandedValueChange = vi.fn();
 
       function App() {
         const [items, setItems] = React.useState(ITEMS);
@@ -1066,14 +1074,14 @@ describe('removal selection/expansion pruning', () => {
             }
             actionsRef={actionsRef}
             multiple="opt-in"
-            defaultSelectedItems={['a']}
-            defaultExpandedItems={['a']}
-            onSelectedItemsChange={onSelectedItemsChange}
-            onExpandedItemsChange={onExpandedItemsChange}
+            defaultSelectedValue={['a']}
+            defaultExpandedValue={['a']}
+            onSelectedValueChange={onSelectedValueChange}
+            onExpandedValueChange={onExpandedValueChange}
           >
             <Tree.List>
               {(item) => (
-                <Tree.Item itemId={item.id} data-testid={`item-${item.id}`}>
+                <Tree.Item value={item.value} data-testid={`item-${item.value}`}>
                   {item.label}
                 </Tree.Item>
               )}
@@ -1088,11 +1096,11 @@ describe('removal selection/expansion pruning', () => {
       });
 
       expect(screen.queryByTestId('item-a')).toBeNull();
-      expect(onSelectedItemsChange).toHaveBeenLastCalledWith(
+      expect(onSelectedValueChange).toHaveBeenLastCalledWith(
         [],
         expect.objectContaining({ reason: 'missing' }),
       );
-      expect(onExpandedItemsChange).toHaveBeenLastCalledWith(
+      expect(onExpandedValueChange).toHaveBeenLastCalledWith(
         [],
         expect.objectContaining({ reason: 'missing' }),
       );
@@ -1101,8 +1109,8 @@ describe('removal selection/expansion pruning', () => {
 
   it('accepts a controlled proposal returned as equivalent cloned models', async () => {
     const actionsRef = React.createRef<Tree.Root.Actions<Item>>();
-    const onSelectedItemsChange = vi.fn();
-    const onExpandedItemsChange = vi.fn();
+    const onSelectedValueChange = vi.fn();
+    const onExpandedValueChange = vi.fn();
 
     function App() {
       const [items, setItems] = React.useState(ITEMS);
@@ -1119,14 +1127,14 @@ describe('removal selection/expansion pruning', () => {
           }
           actionsRef={actionsRef}
           multiple="opt-in"
-          defaultSelectedItems={['a']}
-          defaultExpandedItems={['a']}
-          onSelectedItemsChange={onSelectedItemsChange}
-          onExpandedItemsChange={onExpandedItemsChange}
+          defaultSelectedValue={['a']}
+          defaultExpandedValue={['a']}
+          onSelectedValueChange={onSelectedValueChange}
+          onExpandedValueChange={onExpandedValueChange}
         >
           <Tree.List>
             {(item) => (
-              <Tree.Item itemId={item.id} data-testid={`item-${item.id}`}>
+              <Tree.Item value={item.value} data-testid={`item-${item.value}`}>
                 {item.label}
               </Tree.Item>
             )}
@@ -1141,25 +1149,25 @@ describe('removal selection/expansion pruning', () => {
     });
 
     expect(screen.queryByTestId('item-a')).toBeNull();
-    expect(onSelectedItemsChange).toHaveBeenLastCalledWith([], expect.anything());
-    expect(onExpandedItemsChange).toHaveBeenLastCalledWith([], expect.anything());
+    expect(onSelectedValueChange).toHaveBeenLastCalledWith([], expect.anything());
+    expect(onExpandedValueChange).toHaveBeenLastCalledWith([], expect.anything());
   });
 
   it('checks the items added under a checked parent', async () => {
     const actionsRef = React.createRef<Tree.Root.Actions<Item>>();
-    const onSelectedItemsChange = vi.fn();
+    const onSelectedValueChange = vi.fn();
     await render(
       <Tree.Root
         defaultItems={ITEMS}
         actionsRef={actionsRef}
         multiple="opt-in"
-        defaultSelectedItems={['a', 'a1']}
+        defaultSelectedValue={['a', 'a1']}
         checkboxSelectionPropagation={{ descendants: true }}
-        onSelectedItemsChange={onSelectedItemsChange}
+        onSelectedValueChange={onSelectedValueChange}
       >
         <Tree.List>
           {(item) => (
-            <Tree.Item itemId={item.id}>
+            <Tree.Item value={item.value}>
               <Tree.Checkbox />
               {item.label}
             </Tree.Item>
@@ -1171,57 +1179,57 @@ describe('removal selection/expansion pruning', () => {
     await act(() =>
       actionsRef.current!.applyTransaction((transaction) =>
         transaction.add(
-          { id: 'a4', label: 'A4', children: [{ id: 'a4.1', label: 'A4.1' }] },
-          { parentId: 'a', index: 3 },
+          { value: 'a4', label: 'A4', children: [{ value: 'a4.1', label: 'A4.1' }] },
+          { parentValue: 'a', index: 3 },
         ),
       ),
     );
 
-    expect(new Set(onSelectedItemsChange.mock.calls.at(-1)![0])).toEqual(
+    expect(new Set(onSelectedValueChange.mock.calls.at(-1)![0])).toEqual(
       new Set(['a', 'a1', 'a4', 'a4.1']),
     );
   });
 
   it('leaves a row selection alone when another parent changes', async () => {
     const actionsRef = React.createRef<Tree.Root.Actions<Item>>();
-    const onSelectedItemsChange = vi.fn();
+    const onSelectedValueChange = vi.fn();
     await render(
       <Tree.Root
         defaultItems={ITEMS}
         actionsRef={actionsRef}
         multiple="opt-in"
-        defaultSelectedItems={['a', 'b1', 'b2']}
-        onSelectedItemsChange={onSelectedItemsChange}
+        defaultSelectedValue={['a', 'b1', 'b2']}
+        onSelectedValueChange={onSelectedValueChange}
       >
-        <Tree.List>{(item) => <Tree.Item itemId={item.id}>{item.label}</Tree.Item>}</Tree.List>
+        <Tree.List>{(item) => <Tree.Item value={item.value}>{item.label}</Tree.Item>}</Tree.List>
       </Tree.Root>,
     );
 
     await act(() =>
       actionsRef.current!.applyTransaction((transaction) =>
-        transaction.add({ id: 'd', label: 'D' }, { parentId: null, index: 3 }),
+        transaction.add({ value: 'd', label: 'D' }, { parentValue: null, index: 3 }),
       ),
     );
 
     // Neither `a`'s children nor `b` follow from the propagation defaults.
-    expect(onSelectedItemsChange).not.toHaveBeenCalled();
+    expect(onSelectedValueChange).not.toHaveBeenCalled();
   });
 
   it('leaves a row selection alone when its children are reordered', async () => {
     const actionsRef = React.createRef<Tree.Root.Actions<Item>>();
-    const onSelectedItemsChange = vi.fn();
+    const onSelectedValueChange = vi.fn();
     await render(
       <Tree.Root
         defaultItems={ITEMS}
         actionsRef={actionsRef}
         multiple="opt-in"
-        defaultSelectedItems={['a']}
-        defaultExpandedItems={['a']}
-        onSelectedItemsChange={onSelectedItemsChange}
+        defaultSelectedValue={['a']}
+        defaultExpandedValue={['a']}
+        onSelectedValueChange={onSelectedValueChange}
       >
         <Tree.List>
           {(item) => (
-            <Tree.Item itemId={item.id} data-testid={`item-${item.id}`}>
+            <Tree.Item value={item.value} data-testid={`item-${item.value}`}>
               {item.label}
             </Tree.Item>
           )}
@@ -1241,33 +1249,33 @@ describe('removal selection/expansion pruning', () => {
     expect(
       screen.getByTestId('item-a2').compareDocumentPosition(screen.getByTestId('item-a1')),
     ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(onSelectedItemsChange).not.toHaveBeenCalled();
+    expect(onSelectedValueChange).not.toHaveBeenCalled();
   });
 
   it('checks a parent when removing its only unchecked child', async () => {
     const actionsRef = React.createRef<Tree.Root.Actions<Item>>();
-    const onSelectedItemsChange = vi.fn();
+    const onSelectedValueChange = vi.fn();
     await render(
       <Tree.Root
         defaultItems={[
           {
-            id: 'parent',
+            value: 'parent',
             label: 'Parent',
             children: [
-              { id: 'selected', label: 'Selected' },
-              { id: 'unselected', label: 'Unselected' },
+              { value: 'selected', label: 'Selected' },
+              { value: 'unselected', label: 'Unselected' },
             ],
           },
         ]}
         actionsRef={actionsRef}
         multiple="opt-in"
-        defaultSelectedItems={['selected']}
+        defaultSelectedValue={['selected']}
         checkboxSelectionPropagation={{ parents: true }}
-        onSelectedItemsChange={onSelectedItemsChange}
+        onSelectedValueChange={onSelectedValueChange}
       >
         <Tree.List>
           {(item) => (
-            <Tree.Item itemId={item.id}>
+            <Tree.Item value={item.value}>
               <Tree.Checkbox />
               {item.label}
             </Tree.Item>
@@ -1280,36 +1288,36 @@ describe('removal selection/expansion pruning', () => {
       actionsRef.current!.applyTransaction((transaction) => transaction.remove('unselected'));
     });
 
-    expect(new Set(onSelectedItemsChange.mock.calls.at(-1)![0])).toEqual(
+    expect(new Set(onSelectedValueChange.mock.calls.at(-1)![0])).toEqual(
       new Set(['selected', 'parent']),
     );
   });
 
   it('does not check a parent left with only children that cannot be checked', async () => {
     const actionsRef = React.createRef<Tree.Root.Actions<Item>>();
-    const onSelectedItemsChange = vi.fn();
+    const onSelectedValueChange = vi.fn();
     await render(
       <Tree.Root
         defaultItems={[
           {
-            id: 'parent',
+            value: 'parent',
             label: 'Parent',
             children: [
-              { id: 'disabled', label: 'Disabled', disabled: true },
-              { id: 'unselected', label: 'Unselected' },
+              { value: 'disabled', label: 'Disabled', disabled: true },
+              { value: 'unselected', label: 'Unselected' },
             ],
           },
-          { id: 'other', label: 'Other' },
+          { value: 'other', label: 'Other' },
         ]}
         actionsRef={actionsRef}
         multiple="opt-in"
-        defaultSelectedItems={['other']}
+        defaultSelectedValue={['other']}
         checkboxSelectionPropagation={{ parents: true }}
-        onSelectedItemsChange={onSelectedItemsChange}
+        onSelectedValueChange={onSelectedValueChange}
       >
         <Tree.List>
           {(item) => (
-            <Tree.Item itemId={item.id}>
+            <Tree.Item value={item.value}>
               <Tree.Checkbox />
               {item.label}
             </Tree.Item>
@@ -1322,27 +1330,27 @@ describe('removal selection/expansion pruning', () => {
       actionsRef.current!.applyTransaction((transaction) => transaction.remove('unselected'));
     });
 
-    expect(onSelectedItemsChange).not.toHaveBeenCalled();
+    expect(onSelectedValueChange).not.toHaveBeenCalled();
   });
 
   it('fires the change callbacks with the pruned models', async () => {
     const actionsRef = React.createRef<Tree.Root.Actions<Item>>();
-    const onSelectedItemsChange = vi.fn();
-    const onExpandedItemsChange = vi.fn();
+    const onSelectedValueChange = vi.fn();
+    const onExpandedValueChange = vi.fn();
     await render(
       <Tree.Root
         defaultItems={ITEMS}
         actionsRef={actionsRef}
         multiple="opt-in"
         // `gone` is not an item, but a removal that names it drops it too.
-        defaultSelectedItems={['a1', 'c', 'gone']}
-        defaultExpandedItems={['a', 'b', 'gone']}
-        onSelectedItemsChange={onSelectedItemsChange}
-        onExpandedItemsChange={onExpandedItemsChange}
+        defaultSelectedValue={['a1', 'c', 'gone']}
+        defaultExpandedValue={['a', 'b', 'gone']}
+        onSelectedValueChange={onSelectedValueChange}
+        onExpandedValueChange={onExpandedValueChange}
       >
         <Tree.List>
           {(item) => (
-            <Tree.Item itemId={item.id} data-testid={`item-${item.id}`}>
+            <Tree.Item value={item.value} data-testid={`item-${item.value}`}>
               {item.label}
             </Tree.Item>
           )}
@@ -1360,10 +1368,10 @@ describe('removal selection/expansion pruning', () => {
 
     // Pruning used to write straight into store state, leaving a consumer
     // mirroring the selection permanently out of date.
-    expect(onSelectedItemsChange).toHaveBeenCalledTimes(1);
-    expect(onSelectedItemsChange.mock.calls[0][0]).toEqual([]);
-    expect(onExpandedItemsChange).toHaveBeenCalledTimes(1);
-    expect(onExpandedItemsChange.mock.calls[0][0]).toEqual(['b']);
+    expect(onSelectedValueChange).toHaveBeenCalledTimes(1);
+    expect(onSelectedValueChange.mock.calls[0][0]).toEqual([]);
+    expect(onExpandedValueChange).toHaveBeenCalledTimes(1);
+    expect(onExpandedValueChange.mock.calls[0][0]).toEqual(['b']);
   });
 
   it.each([
@@ -1395,14 +1403,14 @@ describe('removal selection/expansion pruning', () => {
     'drops an unknown removed ID from the selection only when the tree changes: $name',
     async ({ apply, expected }) => {
       const actionsRef = React.createRef<Tree.Root.Actions<Item>>();
-      const onSelectedItemsChange = vi.fn();
+      const onSelectedValueChange = vi.fn();
       await render(
         <Tree.Root
           defaultItems={ITEMS}
           actionsRef={actionsRef}
           multiple
-          defaultSelectedItems={['a', 'b', 'gone']}
-          onSelectedItemsChange={onSelectedItemsChange}
+          defaultSelectedValue={['a', 'b', 'gone']}
+          onSelectedValueChange={onSelectedValueChange}
         >
           <TreeRows />
         </Tree.Root>,
@@ -1412,27 +1420,27 @@ describe('removal selection/expansion pruning', () => {
         actionsRef.current!.applyTransaction(apply);
       });
 
-      expect(onSelectedItemsChange.mock.lastCall?.[0] ?? null).toEqual(expected);
+      expect(onSelectedValueChange.mock.lastCall?.[0] ?? null).toEqual(expected);
     },
   );
 
   it('does not write the internal model while the selection is controlled', async () => {
     const actionsRef = React.createRef<Tree.Root.Actions<Item>>();
     const storeRef = React.createRef<TreeStore | null>();
-    const onSelectedItemsChange = vi.fn();
+    const onSelectedValueChange = vi.fn();
     await render(
       <Tree.Root
         defaultItems={ITEMS}
         actionsRef={actionsRef}
         multiple="opt-in"
-        selectedItems={['a1', 'b1']}
-        defaultExpandedItems={['a', 'b']}
-        onSelectedItemsChange={onSelectedItemsChange}
+        selectedValue={['a1', 'b1']}
+        defaultExpandedValue={['a', 'b']}
+        onSelectedValueChange={onSelectedValueChange}
       >
         <TreeStoreTap storeRef={storeRef} />
         <Tree.List>
           {(item) => (
-            <Tree.Item itemId={item.id} data-testid={`item-${item.id}`}>
+            <Tree.Item value={item.value} data-testid={`item-${item.value}`}>
               {item.label}
             </Tree.Item>
           )}
@@ -1444,10 +1452,10 @@ describe('removal selection/expansion pruning', () => {
       actionsRef.current!.applyTransaction((transaction) => transaction.remove('a1'));
     });
 
-    expect(onSelectedItemsChange).toHaveBeenCalledTimes(1);
-    expect(onSelectedItemsChange.mock.calls[0][0]).toEqual(['b1']);
+    expect(onSelectedValueChange).toHaveBeenCalledTimes(1);
+    expect(onSelectedValueChange.mock.calls[0][0]).toEqual(['b1']);
     // The prop still says `['a1', 'b1']`, and a controlled model is the parent's to move.
-    expect(storeRef.current!.state.selectedItems).toEqual(['a1', 'b1']);
+    expect(storeRef.current!.state.selectedValue).toEqual(['a1', 'b1']);
     expect(screen.getByTestId('item-b1')).toHaveAttribute('aria-selected', 'true');
   });
 
@@ -1467,7 +1475,7 @@ describe('removal selection/expansion pruning', () => {
             }
           }}
         >
-          <Tree.List>{(item) => <Tree.Item itemId={item.id}>{item.label}</Tree.Item>}</Tree.List>
+          <Tree.List>{(item) => <Tree.Item value={item.value}>{item.label}</Tree.Item>}</Tree.List>
         </Tree.Root>
       );
     }
@@ -1483,14 +1491,14 @@ describe('removal selection/expansion pruning', () => {
       ),
     );
 
-    expect(onItemsChange.mock.calls[1][0].map((item: Item) => item.id)).toEqual(['a', 'b', 'c']);
+    expect(onItemsChange.mock.calls[1][0].map((item: Item) => item.value)).toEqual(['a', 'b', 'c']);
     expect(actionsRef.current!.getItemModel('a')).toBe(ITEMS[0]);
     expect(actionsRef.current!.getItemModel('b')?.label).toBe('Renamed B');
   });
 
   it('keeps the state of an item that a later controlled mutation in the same event adds back', async () => {
     const actionsRef = React.createRef<Tree.Root.Actions<Item>>();
-    const item: Item = { id: 'a', label: 'A', children: [{ id: 'a1', label: 'A1' }] };
+    const item: Item = { value: 'a', label: 'A', children: [{ value: 'a1', label: 'A1' }] };
 
     function App() {
       const [items, setItems] = React.useState<Item[]>([item]);
@@ -1499,12 +1507,12 @@ describe('removal selection/expansion pruning', () => {
           items={items}
           onItemsChange={setItems}
           actionsRef={actionsRef}
-          defaultSelectedItems="a"
-          defaultExpandedItems={['a']}
+          defaultSelectedValue="a"
+          defaultExpandedValue={['a']}
         >
           <Tree.List>
             {(row) => (
-              <Tree.Item itemId={row.id} data-testid={`item-${row.id}`}>
+              <Tree.Item value={row.value} data-testid={`item-${row.value}`}>
                 {row.label}
               </Tree.Item>
             )}
@@ -1517,7 +1525,7 @@ describe('removal selection/expansion pruning', () => {
     act(() => {
       actionsRef.current!.applyTransaction((transaction) => transaction.remove('a'));
       actionsRef.current!.applyTransaction((transaction) =>
-        transaction.add(item, { parentId: null, index: 0 }),
+        transaction.add(item, { parentValue: null, index: 0 }),
       );
     });
 
@@ -1534,7 +1542,7 @@ describe('removal selection/expansion pruning', () => {
         <Tree.Root items={items} onItemsChange={setItems} actionsRef={actionsRef}>
           <Tree.List>
             {(item) => (
-              <Tree.Item itemId={item.id} data-testid={`item-${item.id}`}>
+              <Tree.Item value={item.value} data-testid={`item-${item.value}`}>
                 {item.label}
               </Tree.Item>
             )}
@@ -1546,33 +1554,40 @@ describe('removal selection/expansion pruning', () => {
     await render(<App />);
     act(() => {
       actionsRef.current!.applyTransaction((transaction) =>
-        transaction.add({ id: 'a', label: 'A' }, { parentId: null, index: 0 }),
+        transaction.add({ value: 'a', label: 'A' }, { parentValue: null, index: 0 }),
       );
       actionsRef.current!.applyTransaction((transaction) =>
-        transaction.add({ id: 'b', label: 'B' }, { parentId: null, index: 1 }),
+        transaction.add({ value: 'b', label: 'B' }, { parentValue: null, index: 1 }),
       );
     });
 
-    expect(screen.getAllByRole('treeitem').map((item) => item.dataset.itemId)).toEqual(['a', 'b']);
+    expect(screen.getAllByRole('treeitem').map((item) => item.dataset.itemValue)).toEqual([
+      'a',
+      'b',
+    ]);
   });
 });
 
-describe('lookups tolerate Object.prototype ids', () => {
-  it('renders and updates a tree whose ids collide with Object.prototype', async () => {
+describe('lookups tolerate Object.prototype values', () => {
+  it('renders and updates a tree whose values collide with Object.prototype', async () => {
     const actionsRef = React.createRef<Tree.Root.Actions<Item>>();
     const colliding: Item[] = [
-      { id: 'constructor', label: 'Constructor' },
-      { id: 'toString', label: 'To string', children: [{ id: 'hasOwnProperty', label: 'Own' }] },
+      { value: 'constructor', label: 'Constructor' },
+      {
+        value: 'toString',
+        label: 'To string',
+        children: [{ value: 'hasOwnProperty', label: 'Own' }],
+      },
     ];
     const { container } = await render(
       <Tree.Root
         defaultItems={colliding}
         actionsRef={actionsRef}
-        defaultExpandedItems={['toString']}
+        defaultExpandedValue={['toString']}
       >
         <Tree.List>
           {(item) => (
-            <Tree.Item itemId={item.id} data-testid={`item-${item.id}`}>
+            <Tree.Item value={item.value} data-testid={`item-${item.value}`}>
               {item.label}
               <Tree.ItemIndentGuide />
             </Tree.Item>
@@ -1606,15 +1621,15 @@ describe('controlled mutation lookup reuse', () => {
     const storeRef = React.createRef<TreeStore | null>();
     const onItemsChange = vi.fn();
     const getLabel = vi.fn((item: Item) => item.label);
-    const getId = (item: Item) => item.id;
+    const getValue = (item: Item) => item.value;
     const getChildren = (item: Item) => item.children;
     const collection = (items: Item[], labelAccessor = getLabel) =>
-      Tree.createItems(items, { getId, getChildren, getLabel: labelAccessor });
+      Tree.createItems(items, { getValue, getChildren, getLabel: labelAccessor });
     function App({ items }: { items: Tree.ItemCollection<Item> }) {
       return (
         <Tree.Root items={items} actionsRef={actionsRef} onItemsChange={onItemsChange}>
           <TreeStoreTap storeRef={storeRef} />
-          <Tree.List>{(item) => <Tree.Item itemId={item.id}>{item.label}</Tree.Item>}</Tree.List>
+          <Tree.List>{(item) => <Tree.Item value={item.value}>{item.label}</Tree.Item>}</Tree.List>
         </Tree.Root>
       );
     }
@@ -1660,16 +1675,16 @@ describe('mutations run from onItemsChange', () => {
     const actionsRef = React.createRef<Tree.Root.Actions<Item>>();
     function App() {
       const [items, setItems] = React.useState<Item[]>([
-        { id: 'a', label: 'A' },
-        { id: 'b', label: 'B', children: [{ id: 'd', label: 'D' }] },
+        { value: 'a', label: 'A' },
+        { value: 'b', label: 'B', children: [{ value: 'd', label: 'D' }] },
       ]);
       const nested = React.useRef(false);
       return (
         <Tree.Root
           items={items}
           actionsRef={actionsRef}
-          defaultExpandedItems={['b']}
-          defaultSelectedItems={['b']}
+          defaultExpandedValue={['b']}
+          defaultSelectedValue={['b']}
           multiple="opt-in"
           onItemsChange={(next) => {
             // The rename's own items win over the removal run from its callback.
@@ -1695,7 +1710,7 @@ describe('mutations run from onItemsChange', () => {
 
     expect(screen.getByTestId('item-a')).toHaveTextContent('Renamed');
     expect(actionsRef.current!.isItemExpanded('b')).toBe(true);
-    expect([...actionsRef.current!.getSelectedItemIds()]).toEqual(['b']);
+    expect([...actionsRef.current!.getSelectedValues()]).toEqual(['b']);
   });
 
   it('applies a mutation run from the callback of an uncontrolled tree on top of the change', async () => {
@@ -1705,9 +1720,9 @@ describe('mutations run from onItemsChange', () => {
     const { container } = await render(
       <Tree.Root
         defaultItems={[
-          { id: 'a', label: 'A' },
-          { id: 'b', label: 'B' },
-          { id: 'c', label: 'C' },
+          { value: 'a', label: 'A' },
+          { value: 'b', label: 'B' },
+          { value: 'c', label: 'C' },
         ]}
         actionsRef={actionsRef}
         onItemsChange={(next) => {
@@ -1741,7 +1756,7 @@ function TreeRows() {
   return (
     <Tree.List>
       {(item) => (
-        <Tree.Item itemId={item.id} data-testid={`item-${item.id}`}>
+        <Tree.Item value={item.value} data-testid={`item-${item.value}`}>
           {item.label}
         </Tree.Item>
       )}
@@ -1756,8 +1771,8 @@ describe('items passed to onItemsChange', () => {
     const actionsRef = React.createRef<Tree.Root.Actions<Item>>();
     function App() {
       const [items, setItems] = React.useState<Item[]>([
-        { id: 'b', label: 'B' },
-        { id: 'c', label: 'C' },
+        { value: 'b', label: 'B' },
+        { value: 'c', label: 'C' },
       ]);
       return (
         <Tree.Root
@@ -1773,7 +1788,7 @@ describe('items passed to onItemsChange', () => {
 
     await act(() =>
       actionsRef.current!.applyTransaction((transaction) =>
-        transaction.add({ id: 'a', label: 'A' }),
+        transaction.add({ value: 'a', label: 'A' }),
       ),
     );
 
@@ -1788,8 +1803,8 @@ describe('items passed to onItemsChange', () => {
     const { container } = await render(
       <Tree.Root
         defaultItems={[
-          { id: 'b', label: 'B' },
-          { id: 'c', label: 'C' },
+          { value: 'b', label: 'B' },
+          { value: 'c', label: 'C' },
         ]}
         actionsRef={actionsRef}
         onItemsChange={onItemsChange}
@@ -1800,7 +1815,7 @@ describe('items passed to onItemsChange', () => {
 
     await act(() =>
       actionsRef.current!.applyTransaction((transaction) =>
-        transaction.add({ id: 'a', label: 'A' }),
+        transaction.add({ value: 'a', label: 'A' }),
       ),
     );
     onItemsChange.mockImplementation(() => {});
@@ -1827,13 +1842,13 @@ describe('onItemsChange details', () => {
       <TestTree initialItems={ITEMS} actionsRef={actionsRef} onItemsChange={onItemsChange} />,
     );
 
-    const d = { id: 'd', label: 'D' };
-    const itemE = { id: 'e', label: 'E', children: [{ id: 'e1', label: 'E1' }] };
+    const d = { value: 'd', label: 'D' };
+    const itemE = { value: 'e', label: 'E', children: [{ value: 'e1', label: 'E1' }] };
     // Logged once per file: the duplicate's warning is asserted elsewhere.
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     await act(() =>
       actionsRef.current!.applyTransaction((transaction) => {
-        transaction.add({ id: 'a1', label: 'Duplicate' }, { before: 'b' });
+        transaction.add({ value: 'a1', label: 'Duplicate' }, { before: 'b' });
         transaction.add(d, { before: 'b' });
         transaction.add(itemE, { before: 'b' });
       }),
@@ -1841,8 +1856,10 @@ describe('onItemsChange details', () => {
 
     const details = onItemsChange.mock.calls[0][1];
     expect(details.reason).toBe('imperative-action');
-    expect(details.changes).toEqual([{ type: 'add', items: [d, itemE], parentId: null, index: 1 }]);
-    expect(childIds(onItemsChange.mock.calls[0][0])).toEqual(['a', 'd', 'e', 'b', 'c']);
+    expect(details.changes).toEqual([
+      { type: 'add', items: [d, itemE], parentValue: null, index: 1 },
+    ]);
+    expect(childValues(onItemsChange.mock.calls[0][0])).toEqual(['a', 'd', 'e', 'b', 'c']);
   });
 
   it('reports each removed subtree root, leaving its descendants implied', async () => {
@@ -1861,9 +1878,9 @@ describe('onItemsChange details', () => {
     });
 
     expect(onItemsChange.mock.calls[0][1].changes).toEqual([
-      { type: 'remove', itemIds: ['a', 'b2'] },
+      { type: 'remove', itemValues: ['a', 'b2'] },
     ]);
-    expect(childIds(onItemsChange.mock.calls[0][0])).toEqual(['b', 'c']);
+    expect(childValues(onItemsChange.mock.calls[0][0])).toEqual(['b', 'c']);
   });
 
   it('reports a forward move within a parent with its index once the item left', async () => {
@@ -1875,14 +1892,14 @@ describe('onItemsChange details', () => {
 
     await act(() =>
       actionsRef.current!.applyTransaction((transaction) =>
-        transaction.move('a1', { parentId: 'a', index: 2 }),
+        transaction.move('a1', { parentValue: 'a', index: 2 }),
       ),
     );
 
     expect(onItemsChange.mock.calls[0][1].changes).toEqual([
-      { type: 'move', itemIds: ['a1'], parentId: 'a', index: 1 },
+      { type: 'move', itemValues: ['a1'], parentValue: 'a', index: 1 },
     ]);
-    expect(childIds(onItemsChange.mock.calls[0][0], 'a')).toEqual(['a2', 'a1', 'a3']);
+    expect(childValues(onItemsChange.mock.calls[0][0], 'a')).toEqual(['a2', 'a1', 'a3']);
   });
 });
 
@@ -1890,7 +1907,7 @@ describe('invalid mutations', () => {
   it.each<{ name: string; run: (actions: Tree.Root.Actions<Item>) => unknown; warnings: string[] }>(
     [
       {
-        name: 'removing an unknown id',
+        name: 'removing an unknown value',
         run: (actions) => actions.applyTransaction((transaction) => transaction.remove('nope')),
         warnings: [],
       },
@@ -1903,24 +1920,27 @@ describe('invalid mutations', () => {
         name: 'adding only duplicates',
         run: (actions) =>
           actions.applyTransaction((transaction) => {
-            transaction.add({ id: 'a', label: 'A again' }, { parentId: null, index: 0 });
-            transaction.add({ id: 'b1', label: 'B1 again' }, { parentId: null, index: 1 });
+            transaction.add({ value: 'a', label: 'A again' }, { parentValue: null, index: 0 });
+            transaction.add({ value: 'b1', label: 'B1 again' }, { parentValue: null, index: 1 });
           }),
-        warnings: ['ID "a", which already exists', 'ID "b1", which already exists'],
+        warnings: ['value "a", which already exists', 'value "b1", which already exists'],
       },
       {
         name: 'adding under an unknown parent',
         run: (actions) =>
           actions.applyTransaction((transaction) =>
-            transaction.add({ id: 'x', label: 'X' }, { parentId: 'unknown-parent', index: 0 }),
+            transaction.add(
+              { value: 'x', label: 'X' },
+              { parentValue: 'unknown-parent', index: 0 },
+            ),
           ),
-        warnings: ['under ID "unknown-parent"'],
+        warnings: ['under the value "unknown-parent"'],
       },
       {
-        name: 'moving an unknown id',
+        name: 'moving an unknown value',
         run: (actions) =>
           actions.applyTransaction((transaction) =>
-            transaction.move('nope', { parentId: null, index: 0 }),
+            transaction.move('nope', { parentValue: null, index: 0 }),
           ),
         warnings: [],
       },
@@ -1930,7 +1950,7 @@ describe('invalid mutations', () => {
           actions.applyTransaction((transaction) =>
             transaction.move('a1', { before: 'unknown-before' }),
           ),
-        warnings: ['under ID "unknown-before"'],
+        warnings: ['under the value "unknown-before"'],
       },
       {
         name: 'moving after an unknown reference',
@@ -1938,29 +1958,29 @@ describe('invalid mutations', () => {
           actions.applyTransaction((transaction) =>
             transaction.move('a1', { after: 'unknown-after' }),
           ),
-        warnings: ['under ID "unknown-after"'],
+        warnings: ['under the value "unknown-after"'],
       },
       {
         name: 'moving an item into itself',
         run: (actions) =>
           actions.applyTransaction((transaction) =>
-            transaction.move('a', { parentId: 'a', index: 0 }),
+            transaction.move('a', { parentValue: 'a', index: 0 }),
           ),
-        warnings: ['inside the item with ID "a"'],
+        warnings: ['inside the item with value "a"'],
       },
       {
         name: 'moving an item into its own descendant',
         run: (actions) =>
           actions.applyTransaction((transaction) =>
-            transaction.move(['a', 'b'], { parentId: 'a1', index: 0 }),
+            transaction.move(['a', 'b'], { parentValue: 'a1', index: 0 }),
           ),
-        warnings: ['inside the item with ID "a"'],
+        warnings: ['inside the item with value "a"'],
       },
       {
         name: 'moving an item to its own position',
         run: (actions) =>
           actions.applyTransaction((transaction) =>
-            transaction.move('a2', { parentId: 'a', index: 1 }),
+            transaction.move('a2', { parentValue: 'a', index: 1 }),
           ),
         warnings: [],
       },
@@ -1968,25 +1988,25 @@ describe('invalid mutations', () => {
         name: 'moving items within a parent to their own positions',
         run: (actions) =>
           actions.applyTransaction((transaction) => {
-            transaction.move('a2', { parentId: 'a', index: 2 });
+            transaction.move('a2', { parentValue: 'a', index: 2 });
             transaction.move(['a2', 'a1'], { before: 'a3' });
-            transaction.move(['b1', 'b2'], { parentId: 'b' });
+            transaction.move(['b1', 'b2'], { parentValue: 'b' });
           }),
         warnings: [],
       },
       {
-        name: 'updating an unknown id',
+        name: 'updating an unknown value',
         run: (actions) =>
           actions.applyTransaction((transaction) =>
             transaction.update('unknown-update', { label: 'Nope' }),
           ),
-        warnings: ['patch for ID "unknown-update"'],
+        warnings: ['patch for the value "unknown-update"'],
       },
       {
-        name: 'changing the id of an item',
+        name: 'changing the value of an item',
         run: (actions) =>
-          actions.applyTransaction((transaction) => transaction.update('a1', { id: 'renamed' })),
-        warnings: ['changed the ID of the item with ID "a1"'],
+          actions.applyTransaction((transaction) => transaction.update('a1', { value: 'renamed' })),
+        warnings: ['changed the value of the item with value "a1"'],
       },
     ],
   )('ignores $name', async ({ run, warnings }) => {
@@ -2016,7 +2036,7 @@ describe('invalid mutations', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const actionsRef = React.createRef<Tree.Root.Actions<Item>>();
     const { container } = await render(
-      <Tree.Root items={ITEMS} actionsRef={actionsRef} defaultExpandedItems={['a', 'b']}>
+      <Tree.Root items={ITEMS} actionsRef={actionsRef} defaultExpandedValue={['a', 'b']}>
         <TreeRows />
       </Tree.Root>,
     );
@@ -2100,13 +2120,13 @@ describe('metadata after a cross-parent move', () => {
     const actionsRef = React.createRef<Tree.Root.Actions<Item>>();
     const items: Item[] = [
       ...ITEMS.slice(0, 2),
-      { id: 'c', label: 'C', children: [{ id: 'c1', label: 'C1' }] },
+      { value: 'c', label: 'C', children: [{ value: 'c1', label: 'C1' }] },
     ];
     await render(
       <Tree.Root
         defaultItems={items}
         actionsRef={actionsRef}
-        defaultExpandedItems={['a', 'b', 'c']}
+        defaultExpandedValue={['a', 'b', 'c']}
       >
         <TreeRows />
       </Tree.Root>,
@@ -2119,7 +2139,7 @@ describe('metadata after a cross-parent move', () => {
 
     await act(() =>
       actionsRef.current!.applyTransaction((transaction) =>
-        transaction.move('c', { parentId: 'b', index: 0 }),
+        transaction.move('c', { parentValue: 'b', index: 0 }),
       ),
     );
     expect(screen.getByTestId('item-c')).toHaveAttribute('aria-level', '2');
@@ -2129,7 +2149,7 @@ describe('metadata after a cross-parent move', () => {
 
     await act(() =>
       actionsRef.current!.applyTransaction((transaction) =>
-        transaction.move(['a1', 'a2', 'a3'], { parentId: null, index: 0 }),
+        transaction.move(['a1', 'a2', 'a3'], { parentValue: null, index: 0 }),
       ),
     );
     expect(screen.getByTestId('item-a')).not.toHaveAttribute('aria-expanded');
@@ -2141,12 +2161,12 @@ describe('metadata after a cross-parent move', () => {
 describe('selection pruning', () => {
   it('prunes a delayed controlled removal against the selection at acceptance', async () => {
     const actionsRef = React.createRef<Tree.Root.Actions<Item>>();
-    const onSelectedItemsChange = vi.fn();
+    const onSelectedValueChange = vi.fn();
     let acceptProposal: (() => void) | undefined;
     const initialItems: Item[] = [
-      { id: 'x', label: 'X' },
-      { id: 'y', label: 'Y' },
-      { id: 'z', label: 'Z' },
+      { value: 'x', label: 'X' },
+      { value: 'y', label: 'Y' },
+      { value: 'z', label: 'Z' },
     ];
 
     function App() {
@@ -2159,8 +2179,8 @@ describe('selection pruning', () => {
           }}
           actionsRef={actionsRef}
           multiple="opt-in"
-          defaultSelectedItems={['x', 'z']}
-          onSelectedItemsChange={onSelectedItemsChange}
+          defaultSelectedValue={['x', 'z']}
+          onSelectedValueChange={onSelectedValueChange}
         >
           <TreeRows />
         </Tree.Root>
@@ -2175,7 +2195,7 @@ describe('selection pruning', () => {
     act(() => acceptProposal!());
 
     expect(screen.queryByTestId('item-x')).toBeNull();
-    expect(new Set(onSelectedItemsChange.mock.lastCall![0])).toEqual(new Set(['y', 'z']));
+    expect(new Set(onSelectedValueChange.mock.lastCall![0])).toEqual(new Set(['y', 'z']));
     expect(screen.getByTestId('item-y')).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByTestId('item-z')).toHaveAttribute('aria-selected', 'true');
   });
@@ -2185,15 +2205,15 @@ describe('wide item mutations', () => {
   it('adds and moves more siblings than a call accepts as arguments', async () => {
     const width = 200_000;
     const wide = Array.from({ length: width }, (_, index) => ({
-      id: `wide-${index}`,
+      value: `wide-${index}`,
       label: `Wide ${index}`,
     }));
     const actionsRef = React.createRef<Tree.Root.Actions<Item>>();
     await render(
       <UncontrolledTree
         initialItems={[
-          { id: 'source', label: 'Source', children: [] },
-          { id: 'target', label: 'Target', children: [{ id: 'kept', label: 'Kept' }] },
+          { value: 'source', label: 'Source', children: [] },
+          { value: 'target', label: 'Target', children: [{ value: 'kept', label: 'Kept' }] },
         ]}
         actionsRef={actionsRef}
       />,
@@ -2202,20 +2222,20 @@ describe('wide item mutations', () => {
     await act(async () => {
       await actionsRef.current!.applyTransaction((transaction) =>
         wide.forEach((item, offset) =>
-          transaction.add(item, { parentId: 'source', index: 0 + offset }),
+          transaction.add(item, { parentValue: 'source', index: 0 + offset }),
         ),
       );
     });
     await act(async () => {
       await actionsRef.current!.applyTransaction((transaction) =>
         transaction.move(
-          wide.map((item) => item.id),
-          { parentId: 'target', index: 1 },
+          wide.map((item) => item.value),
+          { parentValue: 'target', index: 1 },
         ),
       );
     });
 
-    const children = actionsRef.current!.getChildIds('target');
+    const children = actionsRef.current!.getChildValues('target');
     expect(children).toHaveLength(width + 1);
     expect(children[0]).toBe('kept');
     expect(children[width]).toBe(`wide-${width - 1}`);
@@ -2225,9 +2245,9 @@ describe('wide item mutations', () => {
 describe('deep item mutations', () => {
   it('accepts an equivalent cloned controlled hierarchy deeper than the call stack', async () => {
     const depth = 10000;
-    let initial: Item = { id: String(depth), label: String(depth) };
+    let initial: Item = { value: String(depth), label: String(depth) };
     for (let index = depth - 1; index >= 0; index -= 1) {
-      initial = { id: String(index), label: String(index), children: [initial] };
+      initial = { value: String(index), label: String(index), children: [initial] };
     }
     const actionsRef = React.createRef<Tree.Root.Actions<Item>>();
     function ControlledTree() {
@@ -2250,7 +2270,7 @@ describe('deep item mutations', () => {
             setItems([cloned]);
           }}
         >
-          <Tree.List>{(item) => <Tree.Item itemId={item.id}>{item.label}</Tree.Item>}</Tree.List>
+          <Tree.List>{(item) => <Tree.Item value={item.value}>{item.label}</Tree.Item>}</Tree.List>
         </Tree.Root>
       );
     }
@@ -2283,9 +2303,9 @@ describe('deep item mutations', () => {
       operation: 'add',
       mutate: (api, id) =>
         api.applyTransaction((transaction) =>
-          transaction.add({ id: 'added', label: 'Added' }, { parentId: id, index: 0 }),
+          transaction.add({ value: 'added', label: 'Added' }, { parentValue: id, index: 0 }),
         ),
-      read: (api, id) => api.getItemModel(id)?.children?.map((child) => child.id),
+      read: (api, id) => api.getItemModel(id)?.children?.map((child) => child.value),
       expected: ['added'],
     },
     {
@@ -2305,23 +2325,23 @@ describe('deep item mutations', () => {
       operation: 'move',
       mutate: (api) =>
         api.applyTransaction((transaction) =>
-          transaction.move('0', { parentId: 'target', index: 0 }),
+          transaction.move('0', { parentValue: 'target', index: 0 }),
         ),
-      read: (api, id) => api.getAncestorIds(id).length,
+      read: (api, id) => api.getAncestorValues(id).length,
       expected: depth + 1,
     },
   ];
   it.each(cases)(
     'applies $operation in a hierarchy deeper than the call stack',
     async ({ mutate, read, expected }) => {
-      let item: Item = { id: String(depth), label: String(depth) };
+      let item: Item = { value: String(depth), label: String(depth) };
       for (let index = depth - 1; index >= 0; index -= 1) {
-        item = { id: String(index), label: String(index), children: [item] };
+        item = { value: String(index), label: String(index), children: [item] };
       }
       const actionsRef = React.createRef<Actions>();
       await render(
         <UncontrolledTree
-          initialItems={[item, { id: 'target', label: 'Target' }]}
+          initialItems={[item, { value: 'target', label: 'Target' }]}
           actionsRef={actionsRef}
         />,
       );

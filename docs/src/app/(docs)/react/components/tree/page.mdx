@@ -78,7 +78,7 @@ Wrap `<Tree.Root>` in `<Tree.ActionProvider>` to let items hold links and contro
 
 ## Item models
 
-By default, each item is an object with an `id`, a `label`, and optional `children` and `disabled` fields.
+By default, each item is an object with a `value`, a `label`, and optional `children` and `disabled` fields.
 To add fields, extend `Tree.DefaultItem` and redeclare `children` with your own type:
 
 ```tsx title="Extending the standard item"
@@ -88,12 +88,12 @@ interface Folder extends Tree.DefaultItem {
 }
 ```
 
-For any other item model, use `Tree.createItems()` to read each item's ID, label, and children.
+For any other item model, use `Tree.createItems()` to read each item's value, label, and children.
 To add, move, or remove nested items, as in [Updating items](#updating-items), add the `setChildren` option.
 
 ```tsx title="Custom item model"
 const items = Tree.createItems(nodes, {
-  getId: (node) => node.key,
+  getValue: (node) => node.key,
   getLabel: (node) => node.name,
   getChildren: (node) => node.nodes,
   setChildren: (node, children) => ({ ...node, nodes: [...children] }),
@@ -109,13 +109,13 @@ Unlike `<Tree.Root>`, which infers the item type from `items`, they type items a
 
 ## Rendering items
 
-Pass a function to `<Tree.List>` to render each item, and pass the item's ID to the `itemId` prop of `<Tree.Item>`:
+Pass a function to `<Tree.List>` to render each item, and pass the item's value to the `value` prop of `<Tree.Item>`:
 
 ```jsx title="Rendering items with a function"
 <Tree.Root items={items}>
   <Tree.List>
     {(item) => (
-      <Tree.Item itemId={item.id}>
+      <Tree.Item value={item.value}>
         <Tree.Summary>
           <Tree.ItemExpansionTrigger />
           {item.label}
@@ -131,8 +131,8 @@ To map over the data yourself, render a `<Tree.Item>` for each item as children 
 ```jsx title="Rendering items as children"
 function TreeItems({ items }) {
   return items.map((item) => (
-    <React.Fragment key={item.id}>
-      <Tree.Item itemId={item.id}>
+    <React.Fragment key={item.value}>
+      <Tree.Item value={item.value}>
         <Tree.Summary>
           <Tree.ItemExpansionTrigger />
           {item.label}
@@ -183,7 +183,7 @@ import { DemoTreeControls } from './demos/controls';
   <Tree.Root items={tasks}>
     <Tree.List>
       {(task) => (
-        <Tree.Item itemId={task.id} aria-description="Press Tab to reach the task controls">
+        <Tree.Item value={task.value} aria-description="Press Tab to reach the task controls">
           <Tree.Summary>
             <Tree.ItemExpansionTrigger />
             <Tree.LinkAction href={task.url}>{task.label}</Tree.LinkAction>
@@ -225,7 +225,7 @@ To give an item both, render the hint once as hidden text, and add its `id` to t
   </span>
   <Tree.List>
     {(task) => (
-      <Tree.Item itemId={task.id} aria-describedby={`${task.id}-status controls-hint`}>
+      <Tree.Item value={task.value} aria-describedby={`${task.value}-status controls-hint`}>
         {/* Compose the rest of the item, including its status */}
       </Tree.Item>
     )}
@@ -282,7 +282,7 @@ When no visible label is rendered, provide an `aria-label` on `<Tree.List>`:
 ### Multiple selection
 
 Add the `multiple` prop to `<Tree.Root>` to allow multiple selections.
-The selected items are then an array of IDs.
+The selection is then an array of item values.
 
 A click adds or removes an item, and <kbd>Shift</kbd>+click adds a range of items.
 
@@ -521,7 +521,7 @@ Because only some of the items are rendered, a virtualized tree needs the follow
 
 - **Render the items in view from `Tree.useVisibleItems()`**: Call it in a component inside `<Tree.Root>`, and render a `<Tree.Item>` for each virtual row as a child of `<Tree.List>`.
 - **Scroll the highlighted item into view**: In `onItemHighlighted`, scroll to `eventDetails.index`, unless the reason is `'pointer'` or the index is `-1`. The item takes focus once it renders.
-- **Keep the focused item rendered**: Keep rendering its row while it's scrolled out of view, such as with the `rangeExtractor` option of `@tanstack/react-virtual`. It then keeps focus, and assistive technology can still read it. Find its index by ID, since expanding or collapsing the items above it moves it.
+- **Keep the focused item rendered**: Keep rendering its row while it's scrolled out of view, such as with the `rangeExtractor` option of `@tanstack/react-virtual`. It then keeps focus, and assistive technology can still read it. Find its index by value, since expanding or collapsing the items above it moves it.
 - **With `<Tree.ActionProvider>`, give the rows their position**: Set `aria-rowcount` on `<Tree.List>` to the number of rows in view, counting each `<Tree.GroupLabel>`, and `aria-rowindex` on each `<Tree.Item>` to its index plus 1. Screen readers then announce the position of an item among all of them.
 - **Keep a focus indicator on the list**: Keep a focus style on `<Tree.List>`, which holds focus while the highlighted item isn't rendered. A key pressed meanwhile selects or expands the item without calling its `onClick`.
 

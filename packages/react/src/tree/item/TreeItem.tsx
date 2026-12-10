@@ -3,7 +3,7 @@ import * as React from 'react';
 import { fastComponentRef } from '@base-ui/utils/fastHooks';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
-import type { TreeItemId } from '../store/types';
+import type { TreeItemValue } from '../store/types';
 
 import { useTreeRootContext } from '../root/TreeRootContext';
 import { TreeItemCheckedContext, TreeItemContext } from './TreeItemContext';
@@ -22,7 +22,7 @@ export const TreeItem = fastComponentRef(function TreeItem(
   componentProps: TreeItem.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const { className, render, style, itemId, ...elementProps } = componentProps;
+  const { className, render, style, value: itemValue, ...elementProps } = componentProps;
 
   const store = useTreeRootContext();
   // The `Tree.Checkbox` parts that show the item checked while the selection doesn't hold it.
@@ -30,7 +30,7 @@ export const TreeItem = fastComponentRef(function TreeItem(
   const [checkedUnselectedCount, setCheckedUnselectedCount] = React.useState(0);
   const sharedItemResponse = useTreeItem({
     store,
-    itemId,
+    itemValue,
     checkedUnselected: checkedUnselectedCount > 0,
   });
   const { selected } = sharedItemResponse;
@@ -46,7 +46,7 @@ export const TreeItem = fastComponentRef(function TreeItem(
   });
 
   return (
-    <TreeItemContext.Provider value={itemId}>
+    <TreeItemContext.Provider value={itemValue}>
       <TreeItemCheckedContext.Provider value={setCheckedUnselectedCount}>
         {element}
       </TreeItemCheckedContext.Provider>
@@ -63,10 +63,10 @@ export interface TreeItemState extends TreeItemBaseState {
 
 export interface TreeItemProps extends BaseUIComponentProps<'div', TreeItemState> {
   /**
-   * The ID of the item, as its `id` field or the `getId` option of `Tree.createItems()` returns
-   * it.
+   * A unique value that identifies the item, as its `value` field or the `getValue` option of
+   * `Tree.createItems()` returns it.
    */
-  itemId: TreeItemId;
+  value: TreeItemValue;
 }
 
 export namespace TreeItem {

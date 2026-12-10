@@ -13,19 +13,19 @@ const groups: FileGroup[] = [
     label: 'Folders',
     items: [
       {
-        id: 'documents',
+        value: 'documents',
         label: 'Documents',
         children: [
-          { id: 'resume', label: 'Resume.pdf' },
-          { id: 'cover-letter', label: 'Cover Letter.docx' },
+          { value: 'resume', label: 'Resume.pdf' },
+          { value: 'cover-letter', label: 'Cover Letter.docx' },
         ],
       },
       {
-        id: 'photos',
+        value: 'photos',
         label: 'Photos',
         children: [
-          { id: 'sunset', label: 'Sunset.jpg' },
-          { id: 'mountains', label: 'Mountains.png' },
+          { value: 'sunset', label: 'Sunset.jpg' },
+          { value: 'mountains', label: 'Mountains.png' },
         ],
       },
     ],
@@ -33,14 +33,14 @@ const groups: FileGroup[] = [
   {
     label: 'Files',
     items: [
-      { id: 'notes', label: 'Notes.txt' },
-      { id: 'todo', label: 'Todo.md' },
+      { value: 'notes', label: 'Notes.txt' },
+      { value: 'todo', label: 'Todo.md' },
     ],
   },
 ];
 
 const items = Tree.createItems(groups, {
-  getId: (item) => item.id,
+  getValue: (item) => item.value,
   getLabel: (item) => item.label,
   getChildren: (item) => item.children,
 });
@@ -49,7 +49,7 @@ export default function ExampleTreeGrouped() {
   return (
     <div className={styles.Field}>
       {/* @focus-start */}
-      <Tree.Root items={items} defaultExpandedItems={['documents']}>
+      <Tree.Root items={items} defaultExpandedValue={['documents']}>
         <Tree.Label className={styles.Label}>File system</Tree.Label>
         <Tree.List className={styles.Tree}>
           {groups.map((group) => (
@@ -67,8 +67,8 @@ export default function ExampleTreeGrouped() {
 
 function TreeItems(props: { items: readonly Tree.DefaultItem[] }) {
   return props.items.map((item) => (
-    <React.Fragment key={item.id}>
-      <Tree.Item itemId={item.id} className={styles.Item}>
+    <React.Fragment key={item.value}>
+      <Tree.Item value={item.value} className={styles.Item}>
         <Tree.Summary className={styles.Summary}>
           <Tree.ItemExpansionTrigger className={styles.ExpansionTrigger}>
             <ChevronIcon />

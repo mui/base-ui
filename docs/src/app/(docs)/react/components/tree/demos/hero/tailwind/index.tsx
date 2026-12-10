@@ -4,22 +4,22 @@ import { Tree } from '@base-ui/react/tree';
 
 const items: Tree.DefaultItem[] = [
   {
-    id: 'documents',
+    value: 'documents',
     label: 'Documents',
     children: [
-      { id: 'resume', label: 'Resume.pdf' },
-      { id: 'cover-letter', label: 'Cover Letter.docx' },
+      { value: 'resume', label: 'Resume.pdf' },
+      { value: 'cover-letter', label: 'Cover Letter.docx' },
     ],
   },
   {
-    id: 'photos',
+    value: 'photos',
     label: 'Photos',
     children: [
-      { id: 'sunset', label: 'Sunset.jpg' },
-      { id: 'mountains', label: 'Mountains.png' },
+      { value: 'sunset', label: 'Sunset.jpg' },
+      { value: 'mountains', label: 'Mountains.png' },
     ],
   },
-  { id: 'notes', label: 'Notes.txt' },
+  { value: 'notes', label: 'Notes.txt' },
 ];
 
 const ITEM_CLASS =
@@ -43,13 +43,13 @@ export default function ExampleTreeHero() {
   return (
     <div className="flex flex-col items-start gap-1">
       {/* @focus-start */}
-      <Tree.Root items={items} defaultExpandedItems={['documents']}>
+      <Tree.Root items={items} defaultExpandedValue={['documents']}>
         <Tree.Label className="cursor-default text-sm font-bold text-neutral-950 dark:text-white">
           File system
         </Tree.Label>
         <Tree.List className="box-content w-68 border border-neutral-200 bg-white p-1 text-neutral-950 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white">
           {(item: Tree.DefaultItem) => (
-            <Tree.Item itemId={item.id} className={ITEM_CLASS}>
+            <Tree.Item value={item.value} className={ITEM_CLASS}>
               <Tree.Summary className="flex min-w-0 flex-1 items-center gap-2">
                 <Tree.ItemExpansionTrigger
                   className={`${CONTROL_CLASS} data-expanded:[&_svg]:rotate-90`}

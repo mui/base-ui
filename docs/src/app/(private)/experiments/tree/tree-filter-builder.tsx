@@ -70,7 +70,7 @@ const JOIN_ITEMS: { value: FilterJoin; label: string }[] = [
 const COLUMN_ITEMS = COLUMNS.map((column) => ({ value: column.id, label: column.label }));
 
 const ITEM_OPTIONS: CreateTreeItemsOptions<FilterNode> = {
-  getId: (node) => node.id,
+  getValue: (node) => node.id,
   getLabel: getNodeLabel,
   getChildren: (node) => (node.kind === 'group' ? node.children : undefined),
   setChildren: (node, children) =>
@@ -137,7 +137,7 @@ function createFilterEditor(
       const inside = type !== 'copy' && row.kind === 'group';
       editor.expandNewGroups(node);
       transact((transaction) =>
-        transaction.add(node, inside ? { parentId: rowId } : { after: rowId }),
+        transaction.add(node, inside ? { parentValue: rowId } : { after: rowId }),
       );
     },
     remove(rowId: string) {
@@ -280,7 +280,7 @@ export default function TreeFilterBuilder() {
                 }
               }}
               actionsRef={actionsRef}
-              defaultExpandedItems={INITIAL_EXPANDED_ITEMS}
+              defaultExpandedValue={INITIAL_EXPANDED_ITEMS}
             >
               <FilterList />
               <Tree.Status className={styles.VisuallyHidden}>
@@ -339,7 +339,7 @@ function FilterRow({ node }: { node: FilterNode }) {
 
   return (
     <Tree.Item
-      itemId={node.id}
+      value={node.id}
       render={(props) => (
         <div
           {...props}

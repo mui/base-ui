@@ -4,8 +4,8 @@ import { createRenderer } from '#test-utils';
 import { Tree } from '..';
 
 const ITEMS: Tree.DefaultItem[] = [
-  { id: 'a', label: 'A', children: [{ id: 'a1', label: 'A1' }] },
-  { id: 'b', label: 'B' },
+  { value: 'a', label: 'A', children: [{ value: 'a1', label: 'A1' }] },
+  { value: 'b', label: 'B' },
 ];
 
 describe('<Tree.ItemGroupIndicator />', () => {
@@ -16,8 +16,8 @@ describe('<Tree.ItemGroupIndicator />', () => {
       <Tree.Root items={ITEMS}>
         <Tree.List>
           {(item: Tree.DefaultItem) => (
-            <Tree.Item itemId={item.id}>
-              <Tree.ItemGroupIndicator data-testid={`indicator-${item.id}`} />
+            <Tree.Item value={item.value}>
+              <Tree.ItemGroupIndicator data-testid={`indicator-${item.value}`} />
               {item.label}
             </Tree.Item>
           )}

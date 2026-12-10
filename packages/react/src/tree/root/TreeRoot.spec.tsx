@@ -3,7 +3,7 @@ import { expectType } from '#test-utils';
 import { Tree } from '..';
 
 interface FileItem {
-  id: string;
+  value: string;
   label: string;
   size: number;
   children?: FileItem[];
@@ -18,7 +18,7 @@ const list = <Tree.List>{() => null}</Tree.List>;
 // Without `multiple`, selection is the single-select scalar shape.
 <Tree.Root
   items={[] as FileItem[]}
-  onSelectedItemsChange={(selected) => {
+  onSelectedValueChange={(selected) => {
     expectType<string | number | null, typeof selected>(selected);
   }}
 >
@@ -29,7 +29,7 @@ const list = <Tree.List>{() => null}</Tree.List>;
 <Tree.Root
   items={[] as FileItem[]}
   multiple
-  onSelectedItemsChange={(selected) => {
+  onSelectedValueChange={(selected) => {
     expectType<(string | number)[], typeof selected>(selected);
   }}
 >
@@ -39,7 +39,7 @@ const list = <Tree.List>{() => null}</Tree.List>;
 <Tree.Root
   items={[] as FileItem[]}
   multiple="opt-in"
-  onSelectedItemsChange={(selected) => {
+  onSelectedValueChange={(selected) => {
     expectType<(string | number)[], typeof selected>(selected);
   }}
 >
@@ -48,13 +48,13 @@ const list = <Tree.List>{() => null}</Tree.List>;
 
 // With `multiple`, `null` selects nothing, as with Select, and the handler still receives an array.
 function NullableMultipleTree() {
-  const [selectedItems, setSelectedItems] = React.useState<Tree.ItemId[] | null>(null);
+  const [selectedValue, setSelectedItems] = React.useState<Tree.ItemValue[] | null>(null);
   return (
     <Tree.Root
       items={[] as FileItem[]}
       multiple="opt-in"
-      selectedItems={selectedItems}
-      onSelectedItemsChange={(selected) => {
+      selectedValue={selectedValue}
+      onSelectedValueChange={(selected) => {
         expectType<(string | number)[], typeof selected>(selected);
         setSelectedItems(selected);
       }}
@@ -65,21 +65,21 @@ function NullableMultipleTree() {
 }
 void NullableMultipleTree;
 
-<Tree.Root items={[] as FileItem[]} multiple defaultSelectedItems={null}>
+<Tree.Root items={[] as FileItem[]} multiple defaultSelectedValue={null}>
   {list}
 </Tree.Root>;
 
 // A dynamic boolean accepts either selection shape, and handlers stay contextually typed.
 function DynamicMultipleTree(props: {
   multiple: boolean;
-  selectedItems: Tree.ItemId[] | Tree.ItemId | null;
+  selectedValue: Tree.ItemValue[] | Tree.ItemValue | null;
 }) {
   return (
     <Tree.Root
       items={[] as FileItem[]}
       multiple={props.multiple}
-      selectedItems={props.selectedItems}
-      onSelectedItemsChange={(selected) => {
+      selectedValue={props.selectedValue}
+      onSelectedValueChange={(selected) => {
         expectType<(string | number)[] | string | number | null, typeof selected>(selected);
       }}
     >
@@ -92,14 +92,14 @@ void DynamicMultipleTree;
 // An optional boolean forwarded by a wrapper behaves the same.
 function OptionalMultipleTree(props: {
   multiple?: boolean;
-  selectedItems: Tree.ItemId[] | Tree.ItemId | null;
+  selectedValue: Tree.ItemValue[] | Tree.ItemValue | null;
 }) {
   return (
     <Tree.Root
       items={[] as FileItem[]}
       multiple={props.multiple}
-      selectedItems={props.selectedItems}
-      onSelectedItemsChange={(selected) => {
+      selectedValue={props.selectedValue}
+      onSelectedValueChange={(selected) => {
         expectType<(string | number)[] | string | number | null, typeof selected>(selected);
       }}
     >
@@ -112,14 +112,14 @@ void OptionalMultipleTree;
 // So does a value that switches between single and opt-in selection.
 function OptInOrSingleTree(props: {
   enabled: boolean;
-  selectedItems: Tree.ItemId[] | Tree.ItemId | null;
+  selectedValue: Tree.ItemValue[] | Tree.ItemValue | null;
 }) {
   return (
     <Tree.Root
       items={[]}
       multiple={props.enabled ? 'opt-in' : false}
-      selectedItems={props.selectedItems}
-      onSelectedItemsChange={(selected) => {
+      selectedValue={props.selectedValue}
+      onSelectedValueChange={(selected) => {
         expectType<(string | number)[] | string | number | null, typeof selected>(selected);
       }}
     >
@@ -136,16 +136,16 @@ void OptInOrSingleTree;
 
 // The handlers receive mutable arrays, so a `useState` setter can be passed as is.
 function StateSetterHandlers() {
-  const [expandedItems, setExpandedItems] = React.useState<Tree.ItemId[]>([]);
-  const [selectedItems, setSelectedItems] = React.useState<Tree.ItemId[]>([]);
+  const [expandedValue, setExpandedItems] = React.useState<Tree.ItemValue[]>([]);
+  const [selectedValue, setSelectedItems] = React.useState<Tree.ItemValue[]>([]);
   return (
     <Tree.Root
       items={[] as FileItem[]}
       multiple="opt-in"
-      expandedItems={expandedItems}
-      onExpandedItemsChange={setExpandedItems}
-      selectedItems={selectedItems}
-      onSelectedItemsChange={setSelectedItems}
+      expandedValue={expandedValue}
+      onExpandedValueChange={setExpandedItems}
+      selectedValue={selectedValue}
+      onSelectedValueChange={setSelectedItems}
     >
       {list}
     </Tree.Root>
@@ -155,9 +155,9 @@ void StateSetterHandlers;
 
 // The item model flows into collection accessors and render callbacks.
 const fileCollection = Tree.createItems([] as FileItem[], {
-  getId: (item) => {
+  getValue: (item) => {
     expectType<FileItem, typeof item>(item);
-    return item.id;
+    return item.value;
   },
   getLabel: (item) => item.label,
   getChildren: (item) => item.children,
@@ -173,7 +173,7 @@ interface CustomItem {
 
 const customItems: CustomItem[] = [];
 const customCollection: Tree.ItemCollection<CustomItem> = Tree.createItems(customItems, {
-  getId: (item) => item.key,
+  getValue: (item) => item.key,
   getLabel: (item) => item.name,
   getChildren: (item) => item.nodes,
   setChildren: (item, children) => ({ ...item, nodes: [...children] }),
@@ -198,14 +198,14 @@ const customActionsRef = React.createRef<Tree.Root.Actions<CustomItem> | null>()
 
 Tree.createItems(customItems, {
   // @ts-expect-error Tree IDs must be strings or numbers.
-  getId: () => Symbol('item'),
+  getValue: () => Symbol('item'),
   getLabel: (item) => item.name,
 });
 
 // @ts-expect-error getLabel is required.
-Tree.createItems(customItems, { getId: (item) => item.key });
+Tree.createItems(customItems, { getValue: (item) => item.key });
 
-// @ts-expect-error getId is required.
+// @ts-expect-error getValue is required.
 Tree.createItems(customItems, { getLabel: (item) => item.name });
 
 // Grouped data: the accessors receive the items of the groups.
@@ -215,7 +215,7 @@ interface CustomGroup {
 }
 
 const groupedCollection: Tree.ItemCollection<CustomItem> = Tree.createItems([] as CustomGroup[], {
-  getId: (item) => {
+  getValue: (item) => {
     expectType<CustomItem, typeof item>(item);
     return item.key;
   },
@@ -226,7 +226,7 @@ const groupedCollection: Tree.ItemCollection<CustomItem> = Tree.createItems([] a
 
 // Groups written inline can carry any other field.
 Tree.createItems([{ title: 'Recent', pinned: true, items: customItems }], {
-  getId: (item) => {
+  getValue: (item) => {
     expectType<CustomItem, typeof item>(item);
     return item.key;
   },
@@ -235,29 +235,34 @@ Tree.createItems([{ title: 'Recent', pinned: true, items: customItems }], {
 
 // Readonly groups and readonly items.
 Tree.createItems([{ title: 'Recent', items: customItems }] as const, {
-  getId: (item) => item.key,
+  getValue: (item) => item.key,
   getLabel: (item) => item.name,
 });
 
 Tree.createItems([] as CustomGroup[], {
-  getId: (item) => item.key,
+  getValue: (item) => item.key,
   // @ts-expect-error The accessors receive items, which have no title.
   getLabel: (item) => item.title,
 });
 
 const deeplyReadonlyStandardItems = [
-  { id: 'parent', label: 'Parent', disabled: true, children: [{ id: 'child', label: 'Child' }] },
+  {
+    value: 'parent',
+    label: 'Parent',
+    disabled: true,
+    children: [{ value: 'child', label: 'Child' }],
+  },
 ] as const;
 <Tree.Root items={deeplyReadonlyStandardItems}>{list}</Tree.Root>;
 const standardItemWithDisabled: Tree.DefaultItem = {
-  id: 'disabled',
+  value: 'disabled',
   label: 'Disabled',
   disabled: true,
 };
 void standardItemWithDisabled;
 
 // @ts-expect-error Root item accessors were replaced by Tree.createItems().
-<Tree.Root items={[] as FileItem[]} itemToId={(item: FileItem) => item.id}>
+<Tree.Root items={[] as FileItem[]} itemToId={(item: FileItem) => item.value}>
   {list}
 </Tree.Root>;
 
@@ -288,7 +293,7 @@ function FileTree(props: Tree.Root.Props<FileItem>) {
   return <Tree.Root {...props} />;
 }
 
-<FileTree items={[]} selectedItems="a">
+<FileTree items={[]} selectedValue="a">
   {list}
 </FileTree>;
 
@@ -298,7 +303,7 @@ function FileTree(props: Tree.Root.Props<FileItem>) {
 </FileTree>;
 
 // @ts-expect-error single selection accepts one item id, not an array.
-<FileTree items={[]} selectedItems={['a', 'b']}>
+<FileTree items={[]} selectedValue={['a', 'b']}>
   {list}
 </FileTree>;
 
@@ -306,10 +311,10 @@ function AnyModeFileTree(props: Tree.Root.Props<FileItem, boolean | 'opt-in'>) {
   return <Tree.Root {...props} />;
 }
 
-<AnyModeFileTree items={[]} multiple="opt-in" selectedItems={['a']}>
+<AnyModeFileTree items={[]} multiple="opt-in" selectedValue={['a']}>
   {list}
 </AnyModeFileTree>;
-<AnyModeFileTree items={[]} multiple={false} selectedItems="a">
+<AnyModeFileTree items={[]} multiple={false} selectedValue="a">
   {list}
 </AnyModeFileTree>;
 
@@ -317,7 +322,7 @@ function OptInFileTree(props: Tree.Root.Props<FileItem, 'opt-in'>) {
   return <Tree.Root {...props} />;
 }
 
-<OptInFileTree items={[]} multiple="opt-in" selectedItems={['a']}>
+<OptInFileTree items={[]} multiple="opt-in" selectedValue={['a']}>
   {list}
 </OptInFileTree>;
 
@@ -330,7 +335,7 @@ function OptInFileTree(props: Tree.Root.Props<FileItem, 'opt-in'>) {
 </OptInFileTree>;
 
 // @ts-expect-error multiple selection accepts an array.
-<Tree.Root items={[] as FileItem[]} multiple="opt-in" selectedItems="a">
+<Tree.Root items={[] as FileItem[]} multiple="opt-in" selectedValue="a">
   {list}
 </Tree.Root>;
 

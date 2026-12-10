@@ -27,7 +27,7 @@ const pages: Page[] = [
 ];
 
 const items = Tree.createItems(pages, {
-  getId: (page) => page.id,
+  getValue: (page) => page.id,
   getLabel: (page) => page.label,
   getChildren: (page) => page.children,
   setChildren: (page, children) => ({ ...page, children: [...children] }),
@@ -43,13 +43,13 @@ export default function ExampleTreeLinks() {
   const actionsRef = React.useRef<Tree.Root.Actions<Page>>(null);
   const [currentPage, setCurrentPage] = React.useState('quick-start');
 
-  const addPage = (parentId: string) => {
+  const addPage = (parentValue: string) => {
     pageCount += 1;
     const page = { id: `page-${pageCount}`, label: `Untitled ${pageCount}` };
     void actionsRef.current?.applyTransaction((transaction) => {
-      transaction.add(page, { parentId });
+      transaction.add(page, { parentValue });
     });
-    actionsRef.current?.setItemExpansion(parentId, true);
+    actionsRef.current?.setItemExpansion(parentValue, true);
   };
 
   return (
@@ -58,7 +58,7 @@ export default function ExampleTreeLinks() {
       {/* @highlight-end */}
       <Tree.Root
         defaultItems={items}
-        defaultExpandedItems={['getting-started']}
+        defaultExpandedValue={['getting-started']}
         actionsRef={actionsRef}
       >
         <Tree.List
@@ -67,7 +67,7 @@ export default function ExampleTreeLinks() {
           className={styles.List}
         >
           {(page: Page) => (
-            <Tree.Item itemId={page.id} className={styles.Item}>
+            <Tree.Item value={page.id} className={styles.Item}>
               <Tree.Summary className={styles.Summary}>
                 <Tree.ItemExpansionTrigger className={styles.ExpansionTrigger}>
                   <ChevronIcon />

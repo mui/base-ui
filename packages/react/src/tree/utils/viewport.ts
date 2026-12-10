@@ -1,18 +1,18 @@
 import { ownerDocument, ownerWindow } from '@base-ui/utils/owner';
 import { activeElement, contains } from '@base-ui/utils/shadowDom';
-import type { TreeItemId } from '../store/types';
+import type { TreeItemValue } from '../store/types';
 import { getVerticalScale } from './getVerticalScale';
 
 /**
  * The geometry of the mounted list, which the tree brings rows into view with.
  */
 export interface TreeViewport {
-  /** The height of the row of `itemId`, or `0` while it can't be measured. */
-  getRowHeight: (itemId: TreeItemId) => number;
+  /** The height of the row of `itemValue`, or `0` while it can't be measured. */
+  getRowHeight: (itemValue: TreeItemValue) => number;
   /** The height of the scroll container's visible area. */
   getScrollportHeight: () => number;
-  /** Scrolls the row of `itemId` into view along the vertical axis. */
-  scrollToItem: (itemId: TreeItemId) => void;
+  /** Scrolls the row of `itemValue` into view along the vertical axis. */
+  scrollToItem: (itemValue: TreeItemValue) => void;
   /** Scrolls an element inside a row, such as a control, into view along both axes. */
   scrollElementIntoView: (element: HTMLElement) => void;
 }

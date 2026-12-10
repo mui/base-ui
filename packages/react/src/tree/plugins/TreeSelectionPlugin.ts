@@ -3,7 +3,7 @@ import { EMPTY_ARRAY, NOOP } from '@base-ui/utils/empty';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import type {
-  TreeItemId,
+  TreeItemValue,
   TreeItemLookupKey,
   TreeRootSelectionChangeEventReason,
   TreeMultiple,
@@ -35,20 +35,20 @@ export interface PressModifiers {
 
 /** The anchor a change sets once committed, and the item that has focus then. */
 interface SelectionAnchor {
-  itemId: TreeItemId | null;
-  focus: TreeItemId | null;
-  /** The range the change selects from `itemId`. */
+  itemValue: TreeItemValue | null;
+  focus: TreeItemValue | null;
+  /** The range the change selects from `itemValue`. */
   range?: SelectionRange | undefined;
 }
 
 interface SelectionRange {
   /** The selection the range adds to. */
-  baseline: readonly TreeItemId[];
+  baseline: readonly TreeItemValue[];
   /** The selection with the range. */
-  result: readonly TreeItemId[];
+  result: readonly TreeItemValue[];
 }
 
-const NO_ANCHOR: SelectionAnchor = { itemId: null, focus: null };
+const NO_ANCHOR: SelectionAnchor = { itemValue: null, focus: null };
 
 export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
   declare private store: TreeStore<TreeMultiple | undefined, TItem>;
@@ -65,11 +65,11 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
   } | null = null;
 
   /**
-   * The ids a removal dropped from a controlled `selectedItems`, and the prop they were
+   * The ids a removal dropped from a controlled `selectedValue`, and the prop they were
    * dropped from. The prop holds them until the parent applies the removal, so a change
    * made meanwhile must not report them again.
    */
-  private prunedIds: { prop: SelectionModel; ids: ReadonlySet<TreeItemId> } | null = null;
+  private prunedIds: { prop: SelectionModel; ids: ReadonlySet<TreeItemValue> } | null = null;
 
   /** The children before the latest items change, which tell the children it added. */
   declare private previousChildrenLookup: TreeState['itemOrderedChildrenIdsLookup'];
@@ -96,45 +96,45 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
    * `checkboxSelectionPropagation`.
    */
   public setItemSelected = (
-    itemId: TreeItemId,
+    itemValue: TreeItemValue,
     selected: boolean | undefined,
     propagate: boolean,
     reason: TreeRootSelectionChangeEventReason,
     event?: Event,
   ) => {
     const { state } = this.store;
-    let newSelected: TreeItemId[] | TreeItemId | null;
+    let newSelected: TreeItemValue[] | TreeItemValue | null;
 
     if (state.multiple !== false) {
-      const selectedIds = normalizeSelectedItems(state.selectedItems);
-      const isSelectedBefore = selectors.isItemSelected(state, itemId);
+      const selectedIds = normalizeSelectedItems(state.selectedValue);
+      const isSelectedBefore = selectors.isItemSelected(state, itemValue);
       // A checkbox toggles from its own state, which its descendants can make checked.
       const isChecked = propagate
-        ? selectors.checkboxSelectionStatus(state, itemId) === 'checked'
+        ? selectors.checkboxSelectionStatus(state, itemValue) === 'checked'
         : isSelectedBefore;
       const select = selected ?? !isChecked;
       if (!select) {
-        newSelected = selectedIds.filter((id) => id !== itemId);
+        newSelected = selectedIds.filter((id) => id !== itemValue);
       } else if (isSelectedBefore) {
         // A selected item that isn't fully checked still propagates to its subtree now.
         newSelected = selectedIds.slice();
       } else {
-        newSelected = [...selectedIds, itemId];
+        newSelected = [...selectedIds, itemValue];
       }
       if (propagate) {
-        newSelected = this.propagateSelection(newSelected, itemId, select);
+        newSelected = this.propagateSelection(newSelected, itemValue, select);
       }
     } else {
-      const select = selected ?? !selectors.isItemSelected(state, itemId);
+      const select = selected ?? !selectors.isItemSelected(state, itemValue);
       // Deselecting another item than the selected one leaves the selection as it is.
-      if (!select && state.selectedItems !== itemId) {
+      if (!select && state.selectedValue !== itemValue) {
         return;
       }
-      newSelected = select ? itemId : null;
+      newSelected = select ? itemValue : null;
     }
 
     this.setSelectedItems(newSelected, reason, event, {
-      anchor: { itemId, focus: itemId },
+      anchor: { itemValue, focus: itemValue },
     });
   };
 
@@ -153,18 +153,18 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
    * Returns `false` when the item can't be selected, and the press does nothing.
    */
   public press = (
-    itemId: TreeItemId,
+    itemValue: TreeItemValue,
     modifiers: PressModifiers,
     reason: TreeRootSelectionChangeEventReason,
     event?: Event,
   ): boolean => {
-    if (!selectors.canItemBeSelected(this.store.state, itemId)) {
+    if (!selectors.canItemBeSelected(this.store.state, itemValue)) {
       return false;
     }
     const { shiftKey = false, ctrlKey = false, touch = false } = modifiers;
     const { multiple } = this.store.state;
     // Also known for a row that isn't rendered, such as in a virtualized list.
-    const toggle = this.store.items.isCheckboxItem(itemId);
+    const toggle = this.store.items.isCheckboxItem(itemValue);
     const replaceOnPress = multiple === 'opt-in' && !touch;
 
     if (shiftKey && multiple) {
@@ -174,22 +174,22 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
         return true;
       }
       if (replaceOnPress && ctrlKey && !toggle) {
-        this.setSelectedItems(this.addRange(start, itemId), reason, event, {
-          anchor: { itemId, focus: itemId },
+        this.setSelectedItems(this.addRange(start, itemValue), reason, event, {
+          anchor: { itemValue, focus: itemValue },
         });
       } else {
-        this.selectRange(start, itemId, anchor != null, reason, event);
+        this.selectRange(start, itemValue, anchor != null, reason, event);
       }
       return true;
     }
 
     if (toggle || (multiple && (!replaceOnPress || ctrlKey))) {
-      this.setItemSelected(itemId, undefined, toggle, reason, event);
+      this.setItemSelected(itemValue, undefined, toggle, reason, event);
       return true;
     }
 
-    this.setSelectedItems(multiple ? this.replaceWith([itemId]) : itemId, reason, event, {
-      anchor: { itemId, focus: itemId },
+    this.setSelectedItems(multiple ? this.replaceWith([itemValue]) : itemValue, reason, event, {
+      anchor: { itemValue, focus: itemValue },
     });
     return true;
   };
@@ -199,29 +199,29 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
    * item can't be selected, so the selection stays where it was while focus is on one.
    */
   public moveTo = (
-    itemId: TreeItemId,
+    itemValue: TreeItemValue,
     reason: TreeRootSelectionChangeEventReason,
     event?: Event,
   ) => {
     // An item with a checkbox only changes through it, as with `multiple`.
-    if (this.store.items.isCheckboxItem(itemId)) {
+    if (this.store.items.isCheckboxItem(itemValue)) {
       return;
     }
-    const anchor = { itemId, focus: itemId };
-    if (!selectors.canItemBeSelected(this.store.state, itemId)) {
+    const anchor = { itemValue, focus: itemValue };
+    if (!selectors.canItemBeSelected(this.store.state, itemValue)) {
       this.applyAnchor(anchor);
       return;
     }
-    this.setSelectedItems(this.replaceWith([itemId]), reason, event, { anchor });
+    this.setSelectedItems(this.replaceWith([itemValue]), reason, event, { anchor });
   };
 
   /**
-   * Selects the range from the anchor to an item as focus moves to it from `focusedItemId`,
+   * Selects the range from the anchor to an item as focus moves to it from `focusedItemValue`,
    * so the range grows and shrinks as focus moves.
    */
   public extendTo = (
-    itemId: TreeItemId,
-    focusedItemId: TreeItemId,
+    itemValue: TreeItemValue,
+    focusedItemValue: TreeItemValue,
     reason: TreeRootSelectionChangeEventReason,
     event?: Event,
   ) => {
@@ -230,45 +230,45 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
     }
     // The anchor holds while focus is still on the item that set or kept it. Once focus
     // moved another way, such as by typing, a new range starts at the focused item.
-    const anchor = this.anchor.focus === focusedItemId ? this.resolveAnchor() : null;
-    this.selectRange(anchor ?? focusedItemId, itemId, anchor != null, reason, event);
+    const anchor = this.anchor.focus === focusedItemValue ? this.resolveAnchor() : null;
+    this.selectRange(anchor ?? focusedItemValue, itemValue, anchor != null, reason, event);
   };
 
   /**
-   * Adds the rows from `itemId` to `edgeItemId`, such as the first or last row, to the selection.
-   * With `multiple`, the range starts at `itemId`, so a Shift+Arrow key can shrink it back.
+   * Adds the rows from `itemValue` to `edgeItemId`, such as the first or last row, to the selection.
+   * With `multiple`, the range starts at `itemValue`, so a Shift+Arrow key can shrink it back.
    */
   public selectRangeTo = (
-    itemId: TreeItemId,
-    edgeItemId: TreeItemId,
+    itemValue: TreeItemValue,
+    edgeItemId: TreeItemValue,
     reason: TreeRootSelectionChangeEventReason,
     event?: Event,
   ) => {
     const { multiple } = this.store.state;
     if (multiple === true) {
-      this.selectRange(itemId, edgeItemId, false, reason, event);
+      this.selectRange(itemValue, edgeItemId, false, reason, event);
     } else if (multiple) {
-      this.setSelectedItems(this.addRange(itemId, edgeItemId), reason, event, {
-        anchor: { itemId: edgeItemId, focus: edgeItemId },
+      this.setSelectedItems(this.addRange(itemValue, edgeItemId), reason, event, {
+        anchor: { itemValue: edgeItemId, focus: edgeItemId },
       });
     }
   };
 
   /** Converts an uncontrolled selection to the shape of a new `multiple` value. */
   public handleMultipleChange = (multiple: TreeMultiple) => {
-    const { selectedItems, selectedItemsProp } = this.store.state;
-    if (selectedItemsProp !== undefined) {
+    const { selectedValue, selectedValueProp } = this.store.state;
+    if (selectedValueProp !== undefined) {
       return;
     }
     if (multiple) {
-      if (!Array.isArray(selectedItems)) {
+      if (!Array.isArray(selectedValue)) {
         this.store.set(
-          'selectedItems',
-          selectedItems == null ? EMPTY_ARRAY : [selectedItems as TreeItemId],
+          'selectedValue',
+          selectedValue == null ? EMPTY_ARRAY : [selectedValue as TreeItemValue],
         );
       }
-    } else if (Array.isArray(selectedItems)) {
-      this.store.set('selectedItems', selectedItems[0] ?? null);
+    } else if (Array.isArray(selectedValue)) {
+      this.store.set('selectedValue', selectedValue[0] ?? null);
     }
   };
 
@@ -277,7 +277,7 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
     if (pending != null && haveSameMembers(pending.model, model)) {
       this.pendingControlledAnchor = null;
       this.applyAnchor(pending.anchor);
-    } else if (!haveSameMembers(this.store.state.selectedItems, model)) {
+    } else if (!haveSameMembers(this.store.state.selectedValue, model)) {
       // The parent replaced the controlled model independently. Any anchor from
       // the previous model would make the next Shift interaction start from an
       // item that no longer anchors the selection.
@@ -298,37 +298,37 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
       return;
     }
     const selectedSet = selectors.selectedItemsSet(state);
-    const itemIds: TreeItemId[] = [];
+    const itemValues: TreeItemValue[] = [];
     // Selected items that can't be selected keep their place in tree order.
-    forEachDescendant(projectedChildrenLookupSelector(state), null, (itemId) => {
-      if (selectedSet.has(itemId) || selectors.canItemBeSelected(state, itemId)) {
-        itemIds.push(itemId);
+    forEachDescendant(projectedChildrenLookupSelector(state), null, (itemValue) => {
+      if (selectedSet.has(itemValue) || selectors.canItemBeSelected(state, itemValue)) {
+        itemValues.push(itemValue);
       }
     });
     // The walk has every selected item the filter shows, so only the hidden ones are left.
-    for (const itemId of normalizeSelectedItems(state.selectedItems)) {
-      if (selectors.hasItem(state, itemId) && selectors.isItemFilteredOut(state, itemId)) {
-        itemIds.push(itemId);
+    for (const itemValue of normalizeSelectedItems(state.selectedValue)) {
+      if (selectors.hasItem(state, itemValue) && selectors.isItemFilteredOut(state, itemValue)) {
+        itemValues.push(itemValue);
       }
     }
-    this.setSelectedItems(itemIds, reason, event);
+    this.setSelectedItems(itemValues, reason, event);
   };
 
-  private isItemRendered(itemId: TreeItemId): boolean {
-    return selectors.flatListIndex(this.store.state, itemId) !== -1;
+  private isItemRendered(itemValue: TreeItemValue): boolean {
+    return selectors.flatListIndex(this.store.state, itemValue) !== -1;
   }
 
   /** The anchor, or `null` when there's none or its row isn't shown, such as under a collapsed parent. */
-  private resolveAnchor(): TreeItemId | null {
-    const { itemId } = this.anchor;
-    return itemId != null && this.isItemRendered(itemId) ? itemId : null;
+  private resolveAnchor(): TreeItemValue | null {
+    const { itemValue } = this.anchor;
+    return itemValue != null && this.isItemRendered(itemValue) ? itemValue : null;
   }
 
   /**
    * Where a range starts when nothing was pressed or selected before it, such as with a
-   * selection from `defaultSelectedItems`: the first selected row, or the first row.
+   * selection from `defaultSelectedValue`: the first selected row, or the first row.
    */
-  private getDefaultAnchor(): TreeItemId | null {
+  private getDefaultAnchor(): TreeItemValue | null {
     const state = this.store.state;
     return selectors.firstSelectedRow(state) ?? getFirstNavigableItem(state);
   }
@@ -342,37 +342,37 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
    * that sets none, such as Ctrl+A or a removal, keeps the current one, as while uncontrolled.
    */
   private keepAnchorUntilAccepted(model: SelectionModel, anchor: SelectionAnchor | undefined) {
-    if (this.store.state.selectedItemsProp !== undefined) {
+    if (this.store.state.selectedValueProp !== undefined) {
       this.pendingControlledAnchor = { anchor: anchor ?? this.anchor, model };
     }
   }
 
   /**
-   * Replaces the selection with `itemIds`. Selected items that users can't deselect stay
+   * Replaces the selection with `itemValues`. Selected items that users can't deselect stay
    * selected: the ones that can't be selected anymore, such as disabled ones, and the ones
    * the filter hides. Ids the tree doesn't know are dropped.
    */
-  private replaceWith(itemIds: TreeItemId[]): TreeItemId[] {
+  private replaceWith(itemValues: TreeItemValue[]): TreeItemValue[] {
     const state = this.store.state;
-    const kept = normalizeSelectedItems(state.selectedItems).filter(
+    const kept = normalizeSelectedItems(state.selectedValue).filter(
       (id) =>
         selectors.hasItem(state, id) &&
         (!selectors.canItemBeSelected(state, id) || selectors.isItemFilteredOut(state, id)),
     );
     if (kept.length === 0) {
-      return itemIds;
+      return itemValues;
     }
-    const replacement = new Set(itemIds);
-    return [...itemIds, ...kept.filter((id) => !replacement.has(id))];
+    const replacement = new Set(itemValues);
+    return [...itemValues, ...kept.filter((id) => !replacement.has(id))];
   }
 
   /** The rows between two rows that can be selected, in tree order. */
-  private selectableRowsBetween(from: TreeItemId, to: TreeItemId): TreeItemId[] {
+  private selectableRowsBetween(from: TreeItemValue, to: TreeItemValue): TreeItemValue[] {
     const state = this.store.state;
     const flatList = selectors.flatList(state);
     const indexA = selectors.flatListIndex(state, from);
     const indexB = selectors.flatListIndex(state, to);
-    const rows: TreeItemId[] = [];
+    const rows: TreeItemValue[] = [];
     if (indexA === -1 || indexB === -1) {
       return rows;
     }
@@ -386,28 +386,28 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
 
   /** Adds the rows between two rows to `baseline`, which is the selection by default. */
   private addRange(
-    from: TreeItemId,
-    to: TreeItemId,
-    baseline: readonly TreeItemId[] = normalizeSelectedItems(this.store.state.selectedItems),
-  ): TreeItemId[] {
+    from: TreeItemValue,
+    to: TreeItemValue,
+    baseline: readonly TreeItemValue[] = normalizeSelectedItems(this.store.state.selectedValue),
+  ): TreeItemValue[] {
     return [...new Set([...baseline, ...this.selectableRowsBetween(from, to)])];
   }
 
   /**
-   * Selects the range from `anchor` to `itemId`, keeping `anchor` for the next range.
+   * Selects the range from `anchor` to `itemValue`, keeping `anchor` for the next range.
    * `continued` tells whether `anchor` is the current anchor, whose last range this one replaces.
    */
   private selectRange(
-    anchor: TreeItemId,
-    itemId: TreeItemId,
+    anchor: TreeItemValue,
+    itemValue: TreeItemValue,
     continued: boolean,
     reason: TreeRootSelectionChangeEventReason,
     event?: Event,
   ) {
     const baseline = this.getRangeBaseline(continued);
-    const result = this.replaceWith(this.addRange(anchor, itemId, baseline));
+    const result = this.replaceWith(this.addRange(anchor, itemValue, baseline));
     this.setSelectedItems(result, reason, event, {
-      anchor: { itemId: anchor, focus: itemId, range: { baseline, result } },
+      anchor: { itemValue: anchor, focus: itemValue, range: { baseline, result } },
     });
   }
 
@@ -418,31 +418,32 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
    * it. Any other range adds to the selection, such as after a press, Ctrl+A, or once focus moved
    * without Shift.
    */
-  private getRangeBaseline(continued: boolean): readonly TreeItemId[] {
-    const { multiple, selectedItems } = this.store.state;
+  private getRangeBaseline(continued: boolean): readonly TreeItemValue[] {
+    const { multiple, selectedValue } = this.store.state;
     if (multiple !== true) {
       return EMPTY_ARRAY;
     }
     const { range } = this.anchor;
-    return continued && range != null && haveSameMembers(range.result, selectedItems)
+    return continued && range != null && haveSameMembers(range.result, selectedValue)
       ? range.baseline
-      : normalizeSelectedItems(selectedItems);
+      : normalizeSelectedItems(selectedValue);
   }
 
   public actions = {
     // A copy, so the caller can't change the tree's own set.
-    getSelectedItemIds: () => new Set(selectors.selectedItemsSet(this.store.state)),
-    isItemSelected: (itemId: TreeItemId) => selectors.isItemSelected(this.store.state, itemId),
+    getSelectedValues: () => new Set(selectors.selectedItemsSet(this.store.state)),
+    isItemSelected: (itemValue: TreeItemValue) =>
+      selectors.isItemSelected(this.store.state, itemValue),
     // Toggle this one item: in multiple mode the action must leave the rest of
     // the selection alone. Single mode has nothing to keep — selecting one item
     // there does replace the selection.
-    setItemSelection: (itemId: TreeItemId, selected: boolean) =>
+    setItemSelection: (itemValue: TreeItemValue, selected: boolean) =>
       this.nestedChanges.run(() => {
         // An unknown id may be an item added in the same handler, which renders later.
         // Unlike a press, the action still changes a disabled item.
-        const meta = selectors.itemMeta(this.store.state, itemId);
+        const meta = selectors.itemMeta(this.store.state, itemValue);
         if (meta == null || meta.selectable) {
-          this.setItemSelected(itemId, selected, true, REASONS.imperativeAction);
+          this.setItemSelected(itemValue, selected, true, REASONS.imperativeAction);
         }
       }),
   };
@@ -461,14 +462,14 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
    */
   public reconcileSelectionAfterItemsMutation = (
     changedParentKeys: ReadonlySet<TreeItemLookupKey>,
-    removedIds: ReadonlySet<TreeItemId> | undefined,
+    removedIds: ReadonlySet<TreeItemValue> | undefined,
   ): void => {
     const { state } = this.store;
     // A controlled parent may not have applied the removal yet.
     const selectedIds = normalizeSelectedItems(
       removedIds?.size
-        ? filterSelectionModel(state.selectedItems, (id) => !removedIds.has(id))
-        : state.selectedItems,
+        ? filterSelectionModel(state.selectedValue, (id) => !removedIds.has(id))
+        : state.selectedValue,
     );
     // Propagation only ever adds items next to existing ones.
     if (!this.canPropagate() || selectedIds.length === 0) {
@@ -477,11 +478,11 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
     const selectedSet = new Set(selectedIds);
 
     // A removed parent has no meta anymore.
-    const changedParentIds: TreeItemId[] = [];
+    const changedParentIds: TreeItemValue[] = [];
     for (const key of changedParentKeys) {
       const meta = state.itemMetaLookup[key];
       if (meta != null) {
-        changedParentIds.push(meta.id);
+        changedParentIds.push(meta.value);
       }
     }
     if (changedParentIds.length === 0) {
@@ -489,24 +490,24 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
     }
 
     const { descendants, parents } = selectors.checkboxSelectionPropagation(state);
-    const added = new Set<TreeItemId>();
+    const added = new Set<TreeItemValue>();
     const selection: SelectionDraft = {
-      has: (itemId) => selectedSet.has(itemId) || added.has(itemId),
-      add: (itemId) => added.add(itemId),
+      has: (itemValue) => selectedSet.has(itemValue) || added.has(itemValue),
+      add: (itemValue) => added.add(itemValue),
     };
     // The new children now selected with their whole subtree.
-    const walkedIds = new Set<TreeItemId>();
+    const walkedIds = new Set<TreeItemValue>();
     if (descendants) {
       // Shallowest first, so a walk covers the changed parents below it.
       changedParentIds.sort(
         (a, b) => selectors.itemLevel(state, a) - selectors.itemLevel(state, b),
       );
-      for (const parentId of changedParentIds) {
-        if (isInSubtreeOf(state, parentId, walkedIds)) {
+      for (const parentValue of changedParentIds) {
+        if (isInSubtreeOf(state, parentValue, walkedIds)) {
           continue;
         }
         // A parent that can't be selected follows its closest selectable ancestor.
-        let ownerId: TreeItemId | null = parentId;
+        let ownerId: TreeItemValue | null = parentValue;
         while (ownerId != null && !isItemCheckable(state, ownerId)) {
           ownerId = selectors.itemParentId(state, ownerId);
         }
@@ -521,32 +522,32 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
           continue;
         }
         // Only the new children follow the parent: the user may have unchecked the others.
-        const previousChildIds = new Set(this.previousChildrenLookup[getParentKey(parentId)]);
-        for (const childId of selectors.itemOrderedChildrenIds(state, parentId)) {
-          if (previousChildIds.has(childId)) {
+        const previousChildIds = new Set(this.previousChildrenLookup[getParentKey(parentValue)]);
+        for (const childValue of selectors.itemOrderedChildrenIds(state, parentValue)) {
+          if (previousChildIds.has(childValue)) {
             continue;
           }
-          walkedIds.add(childId);
-          if (!selection.has(childId) && isItemCheckable(state, childId)) {
-            selection.add(childId);
+          walkedIds.add(childValue);
+          if (!selection.has(childValue) && isItemCheckable(state, childValue)) {
+            selection.add(childValue);
           }
-          selectDescendants(state, selection, childId);
+          selectDescendants(state, selection, childValue);
         }
       }
     }
 
     if (parents) {
       // A changed parent can become fully selected, and so can its ancestors.
-      const parentIds = new Set([
+      const parentValues = new Set([
         ...changedParentIds,
         ...collectAncestorIds(state, changedParentIds),
       ]);
-      for (const parentId of parentIds) {
-        if (!this.store.items.isCheckboxItem(parentId)) {
-          parentIds.delete(parentId);
+      for (const parentValue of parentValues) {
+        if (!this.store.items.isCheckboxItem(parentValue)) {
+          parentValues.delete(parentValue);
         }
       }
-      selectFullySelectedParents(state, selection, parentIds, walkedIds);
+      selectFullySelectedParents(state, selection, parentValues, walkedIds);
     }
 
     if (added.size === 0) {
@@ -562,21 +563,25 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
    * changed: the ones that stay and can be checked are all selected, and one is.
    */
   private wasCheckedThroughDescendants(
-    itemId: TreeItemId,
-    selectedSet: ReadonlySet<TreeItemId>,
+    itemValue: TreeItemValue,
+    selectedSet: ReadonlySet<TreeItemValue>,
   ): boolean {
     const { state } = this.store;
     let hasSelected = false;
-    const allSelected = forEachDescendant(this.previousChildrenLookup, itemId, (descendantId) => {
-      // Like the checkbox status, ignore the descendants that can't be checked, even selected.
-      if (!isItemCheckable(state, descendantId)) {
-        return true;
-      }
-      if (selectedSet.has(descendantId)) {
-        hasSelected = true;
-      }
-      return selectedSet.has(descendantId);
-    });
+    const allSelected = forEachDescendant(
+      this.previousChildrenLookup,
+      itemValue,
+      (descendantId) => {
+        // Like the checkbox status, ignore the descendants that can't be checked, even selected.
+        if (!isItemCheckable(state, descendantId)) {
+          return true;
+        }
+        if (selectedSet.has(descendantId)) {
+          hasSelected = true;
+        }
+        return selectedSet.has(descendantId);
+      },
+    );
     return allSelected && hasSelected;
   }
 
@@ -587,32 +592,32 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
    * can't be canceled.
    */
   public pruneRemovedItems(
-    removedIds: ReadonlySet<TreeItemId>,
+    removedIds: ReadonlySet<TreeItemValue>,
     state: TreeState<TItem>,
   ): { updates: Partial<TreeState<TItem>>; dispatch: () => void } {
-    const pruned = filterSelectionModel(state.selectedItems, (id) => !removedIds.has(id));
-    if (pruned === state.selectedItems) {
+    const pruned = filterSelectionModel(state.selectedValue, (id) => !removedIds.has(id));
+    if (pruned === state.selectedValue) {
       return { updates: {}, dispatch: NOOP };
     }
-    if (state.selectedItemsProp !== undefined) {
+    if (state.selectedValueProp !== undefined) {
       const ids = new Set(
-        this.prunedIds?.prop === state.selectedItemsProp ? this.prunedIds.ids : undefined,
+        this.prunedIds?.prop === state.selectedValueProp ? this.prunedIds.ids : undefined,
       );
-      for (const id of normalizeSelectedItems(state.selectedItems)) {
+      for (const id of normalizeSelectedItems(state.selectedValue)) {
         if (removedIds.has(id)) {
           ids.add(id);
         }
       }
-      this.prunedIds = { prop: state.selectedItemsProp, ids };
+      this.prunedIds = { prop: state.selectedValueProp, ids };
     }
     const { context } = this.store;
     return {
-      updates: state.selectedItemsProp === undefined ? { selectedItems: pruned } : {},
+      updates: state.selectedValueProp === undefined ? { selectedValue: pruned } : {},
       dispatch: () => {
         // The prop may still hold the ids earlier removals pruned too.
         const reported = this.withoutPrunedIds(pruned);
         this.keepAnchorUntilAccepted(reported, undefined);
-        context.onSelectedItemsChange?.(
+        context.onSelectedValueChange?.(
           copySelectionModel(reported),
           createChangeEventDetails(REASONS.missing),
         );
@@ -625,12 +630,12 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
    * hasn't re-rendered since their removal. The other ids missing from the tree stay.
    */
   private withoutPrunedIds(
-    model: TreeItemId[] | TreeItemId | null,
-  ): TreeItemId[] | TreeItemId | null;
+    model: TreeItemValue[] | TreeItemValue | null,
+  ): TreeItemValue[] | TreeItemValue | null;
   private withoutPrunedIds(model: SelectionModel): SelectionModel;
   private withoutPrunedIds(model: SelectionModel): SelectionModel {
     const { state } = this.store;
-    if (this.prunedIds != null && this.prunedIds.prop !== state.selectedItemsProp) {
+    if (this.prunedIds != null && this.prunedIds.prop !== state.selectedValueProp) {
       this.prunedIds = null;
     }
     const prunedIds = this.prunedIds?.ids;
@@ -639,16 +644,16 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
     }
     return filterSelectionModel(
       model,
-      (itemId) => !prunedIds.has(itemId) || selectors.hasItem(state, itemId),
+      (itemValue) => !prunedIds.has(itemValue) || selectors.hasItem(state, itemValue),
     );
   }
 
   /**
    * @internal Applies a new selection model, unless it's a no-op or
-   * `onSelectedItemsChange` cancels it.
+   * `onSelectedValueChange` cancels it.
    */
   public setSelectedItems(
-    newModel: TreeItemId[] | TreeItemId | null,
+    newModel: TreeItemValue[] | TreeItemValue | null,
     reason: TreeRootSelectionChangeEventReason,
     event?: Event,
     options: {
@@ -664,18 +669,18 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
     const { anchor, automatic = false } = options;
     newModel = this.withoutPrunedIds(newModel);
 
-    // No-op guard: don't fire onSelectedItemsChange (or churn state) when the
+    // No-op guard: don't fire onSelectedValueChange (or churn state) when the
     // resulting model is identical to the current one — e.g. re-clicking the
     // already-selected item in single-select mode. The anchor still moves, as the
     // gesture that made it would have.
-    if (selectionModelsEqual(this.store.state.selectedItems, newModel)) {
+    if (selectionModelsEqual(this.store.state.selectedValue, newModel)) {
       if (anchor !== undefined) {
         this.applyAnchor(anchor);
       }
       return;
     }
 
-    // An action called from `onSelectedItemsChange` waits for the write, which would
+    // An action called from `onSelectedValueChange` waits for the write, which would
     // overwrite it.
     this.nestedChanges.write(() => {
       this.keepAnchorUntilAccepted(newModel, anchor);
@@ -687,7 +692,7 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
         automatic || reason === REASONS.imperativeAction ? undefined : newModel,
       );
       // Reports the model the tree stores, so controlled and uncontrolled trees agree.
-      this.store.context.onSelectedItemsChange?.(copySelectionModel(newModel), details);
+      this.store.context.onSelectedValueChange?.(copySelectionModel(newModel), details);
       if (details.isCanceled && !automatic) {
         if (this.pendingControlledAnchor?.model === newModel) {
           this.pendingControlledAnchor = null;
@@ -695,10 +700,10 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
         status?.discardUserSelection(newModel);
         return;
       }
-      // Only persist internally when uncontrolled; when `selectedItems` is
+      // Only persist internally when uncontrolled; when `selectedValue` is
       // controlled the prop drives the state (synced by the store observer).
-      if (this.store.state.selectedItemsProp === undefined) {
-        this.store.set('selectedItems', newModel);
+      if (this.store.state.selectedValueProp === undefined) {
+        this.store.set('selectedValue', newModel);
         // A canceled change leaves the anchor where it was.
         if (anchor !== undefined) {
           this.applyAnchor(anchor);
@@ -712,10 +717,10 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
    * selects or deselects the item as `selected` says.
    */
   private propagateSelection(
-    newModel: TreeItemId[],
-    toggledItemId: TreeItemId,
+    newModel: TreeItemValue[],
+    toggledItemId: TreeItemValue,
     selected: boolean,
-  ): TreeItemId[] {
+  ): TreeItemValue[] {
     if (!this.canPropagate()) {
       return newModel;
     }
@@ -726,7 +731,7 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
 
     if (selected) {
       // Items selected with their whole subtree, which the parent check skips.
-      const fullySelectedIds = new Set<TreeItemId>();
+      const fullySelectedIds = new Set<TreeItemValue>();
       if (descendants) {
         changed = selectDescendants(state, newModelSet, toggledItemId);
         fullySelectedIds.add(toggledItemId);
@@ -751,8 +756,8 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
       }
       if (descendants) {
         // Selected items that can't be selected, such as disabled ones, stay selected.
-        forEachDescendant(state.itemOrderedChildrenIdsLookup, toggledItemId, (itemId) => {
-          if (isItemCheckable(state, itemId) && newModelSet.delete(itemId)) {
+        forEachDescendant(state.itemOrderedChildrenIdsLookup, toggledItemId, (itemValue) => {
+          if (isItemCheckable(state, itemValue) && newModelSet.delete(itemValue)) {
             changed = true;
           }
         });
@@ -765,8 +770,8 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
 
 /** The selection a propagation adds to. */
 interface SelectionDraft {
-  has(itemId: TreeItemId): boolean;
-  add(itemId: TreeItemId): void;
+  has(itemValue: TreeItemValue): boolean;
+  add(itemValue: TreeItemValue): void;
 }
 
 /**
@@ -774,20 +779,20 @@ interface SelectionDraft {
  * disabled, itself or through an ancestor. As for the checkboxes, a disabled tree only
  * pauses interaction, so `setItemSelection()` and items changes still propagate in it.
  */
-function isItemCheckable(state: TreeState, itemId: TreeItemId): boolean {
-  const meta = selectors.itemMeta(state, itemId);
+function isItemCheckable(state: TreeState, itemValue: TreeItemValue): boolean {
+  const meta = selectors.itemMeta(state, itemValue);
   return meta != null && meta.selectable && !meta.resolvedDisabled;
 }
 
-/** Selects every descendant of `itemId` that can be selected. Returns whether it selected any. */
+/** Selects every descendant of `itemValue` that can be selected. Returns whether it selected any. */
 function selectDescendants(
   state: TreeState,
   selection: SelectionDraft,
-  itemId: TreeItemId,
+  itemValue: TreeItemValue,
 ): boolean {
   let changed = false;
   // A non-selectable folder is skipped but still walked, so a selectable subtree under it is not.
-  forEachDescendant(state.itemOrderedChildrenIdsLookup, itemId, (descendantId) => {
+  forEachDescendant(state.itemOrderedChildrenIdsLookup, itemValue, (descendantId) => {
     if (!selection.has(descendantId) && isItemCheckable(state, descendantId)) {
       selection.add(descendantId);
       changed = true;
@@ -797,7 +802,7 @@ function selectDescendants(
 }
 
 /**
- * Selects each of `parentIds` whose subtree is otherwise fully selected, deepest
+ * Selects each of `parentValues` whose subtree is otherwise fully selected, deepest
  * first, so a parent sees the ones below it that this selected. Items that can't
  * be selected don't count, but a parent still needs a selected descendant.
  * `fullySelectedIds` lists items known to be selected with their whole subtree.
@@ -806,53 +811,63 @@ function selectDescendants(
 function selectFullySelectedParents(
   state: TreeState,
   selection: SelectionDraft,
-  parentIds: Iterable<TreeItemId>,
-  fullySelectedIds: Set<TreeItemId>,
+  parentValues: Iterable<TreeItemValue>,
+  fullySelectedIds: Set<TreeItemValue>,
 ): boolean {
   const childrenLookup = state.itemOrderedChildrenIdsLookup;
   // A non-selectable item is exempt itself, but its descendants still count, so a
   // selectable subtree under a non-selectable folder isn't treated as complete.
-  const isSelectedOrExempt = (itemId: TreeItemId) =>
-    fullySelectedIds.has(itemId) || selection.has(itemId) || !isItemCheckable(state, itemId);
+  const isSelectedOrExempt = (itemValue: TreeItemValue) =>
+    fullySelectedIds.has(itemValue) ||
+    selection.has(itemValue) ||
+    !isItemCheckable(state, itemValue);
   // Only `true` is cached: the selection only grows, so a full subtree stays full.
-  const isFullySelected = (itemId: TreeItemId): boolean => {
-    if (fullySelectedIds.has(itemId)) {
+  const isFullySelected = (itemValue: TreeItemValue): boolean => {
+    if (fullySelectedIds.has(itemValue)) {
       return true;
     }
-    if (!isSelectedOrExempt(itemId)) {
+    if (!isSelectedOrExempt(itemValue)) {
       return false;
     }
     const result = forEachDescendant(
       childrenLookup,
-      itemId,
+      itemValue,
       isSelectedOrExempt,
       (descendantId) => !fullySelectedIds.has(descendantId),
     );
     if (result) {
-      fullySelectedIds.add(itemId);
+      fullySelectedIds.add(itemValue);
     }
     return result;
   };
-  const hasSelectedDescendant = (itemId: TreeItemId) =>
-    !forEachDescendant(childrenLookup, itemId, (descendantId) => !selection.has(descendantId));
+  const hasSelectedDescendant = (itemValue: TreeItemValue) =>
+    !forEachDescendant(childrenLookup, itemValue, (descendantId) => !selection.has(descendantId));
 
   let changed = false;
   // The ancestors of a selectable parent left unselected can't be fully selected.
-  const blockedIds = new Set<TreeItemId>();
-  const byDepth = [...parentIds].sort(
+  const blockedIds = new Set<TreeItemValue>();
+  const byDepth = [...parentValues].sort(
     (a, b) => selectors.itemLevel(state, b) - selectors.itemLevel(state, a),
   );
-  for (const parentId of byDepth) {
-    if (blockedIds.has(parentId) || selection.has(parentId) || !isItemCheckable(state, parentId)) {
+  for (const parentValue of byDepth) {
+    if (
+      blockedIds.has(parentValue) ||
+      selection.has(parentValue) ||
+      !isItemCheckable(state, parentValue)
+    ) {
       continue;
     }
-    const children = selectors.itemOrderedChildrenIds(state, parentId);
-    if (children.length > 0 && children.every(isFullySelected) && hasSelectedDescendant(parentId)) {
-      selection.add(parentId);
+    const children = selectors.itemOrderedChildrenIds(state, parentValue);
+    if (
+      children.length > 0 &&
+      children.every(isFullySelected) &&
+      hasSelectedDescendant(parentValue)
+    ) {
+      selection.add(parentValue);
       changed = true;
     } else {
       for (
-        let id = selectors.itemParentId(state, parentId);
+        let id = selectors.itemParentId(state, parentValue);
         id != null && !blockedIds.has(id);
         id = selectors.itemParentId(state, id)
       ) {
@@ -878,10 +893,10 @@ function selectionModelsEqual(a: SelectionModel, b: SelectionModel): boolean {
   return false;
 }
 
-export type SelectionModel = readonly TreeItemId[] | TreeItemId | null;
+export type SelectionModel = readonly TreeItemValue[] | TreeItemValue | null;
 
 /** Copies an array model, so a change handler can't mutate the tree's own array. */
-function copySelectionModel(model: SelectionModel): TreeItemId[] | TreeItemId | null {
+function copySelectionModel(model: SelectionModel): TreeItemValue[] | TreeItemValue | null {
   // Only an array is an object: the other models are ids or `null`.
   return model !== null && typeof model === 'object' ? [...model] : model;
 }
@@ -893,7 +908,7 @@ function copySelectionModel(model: SelectionModel): TreeItemId[] | TreeItemId | 
  */
 function filterSelectionModel(
   model: SelectionModel,
-  keep: (itemId: TreeItemId) => boolean,
+  keep: (itemValue: TreeItemValue) => boolean,
 ): SelectionModel {
   if (model == null) {
     return model;
@@ -902,5 +917,5 @@ function filterSelectionModel(
     const kept = model.filter(keep);
     return kept.length === model.length ? model : kept;
   }
-  return keep(model as TreeItemId) ? model : null;
+  return keep(model as TreeItemValue) ? model : null;
 }

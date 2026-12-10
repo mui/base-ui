@@ -14,7 +14,7 @@ interface ShelfGroup {
 
 function createShelfItems(groups: readonly ShelfGroup[]) {
   return Tree.createItems(groups, {
-    getId: (item) => item.id,
+    getValue: (item) => item.value,
     getLabel: (item) => item.label,
     getChildren: (item) => item.children,
     setChildren: (item, children) => ({ ...item, children }),
@@ -37,26 +37,26 @@ const GROCERIES: ShelfGroup[] = [
     label: 'Fresh',
     items: [
       {
-        id: 'fruit',
+        value: 'fruit',
         label: 'Fruit',
         children: [
-          { id: 'apple', label: 'Apple' },
-          { id: 'banana', label: 'Banana' },
+          { value: 'apple', label: 'Apple' },
+          { value: 'banana', label: 'Banana' },
         ],
       },
-      { id: 'vegetables', label: 'Vegetables' },
+      { value: 'vegetables', label: 'Vegetables' },
     ],
   },
   {
     label: 'Bakery',
     items: [
-      { id: 'bread', label: 'Bread' },
-      { id: 'bagels', label: 'Bagels' },
+      { value: 'bread', label: 'Bread' },
+      { value: 'bagels', label: 'Bagels' },
     ],
   },
 ];
 
-const toItem = (label: string): Tree.DefaultItem => ({ id: label.toLowerCase(), label });
+const toItem = (label: string): Tree.DefaultItem => ({ value: label.toLowerCase(), label });
 const PANTRY = ['Almond', 'Cashew', 'Hazelnut', 'Pecan', 'Walnut', 'Chia', 'Flax', 'Sesame'].map(
   toItem,
 );
@@ -75,8 +75,8 @@ const PANTRY_GROUPS = splitPantry(NUT_COUNT);
 describeTree('<Tree.Group />', ({ renderElement, renderToString, parts }) => {
   function TreeItems(props: { items: readonly Tree.DefaultItem[] }) {
     return props.items.map((item) => (
-      <React.Fragment key={item.id}>
-        <parts.Item itemId={item.id} data-testid={item.id}>
+      <React.Fragment key={item.value}>
+        <parts.Item value={item.value} data-testid={item.value}>
           {item.label}
         </parts.Item>
         {item.children && <TreeItems items={item.children} />}
@@ -97,7 +97,7 @@ describeTree('<Tree.Group />', ({ renderElement, renderToString, parts }) => {
     return (
       <parts.Root
         items={items}
-        defaultExpandedItems={['fruit']}
+        defaultExpandedValue={['fruit']}
         actionsRef={actionsRef}
         onItemsChange={(nextItems) => {
           onItemsChange?.(nextItems);
@@ -231,7 +231,7 @@ describeTree('<Tree.Group />', ({ renderElement, renderToString, parts }) => {
           <parts.List>
             {(item: Tree.DefaultItem) => (
               <Tree.Group>
-                <parts.Item itemId={item.id}>{item.label}</parts.Item>
+                <parts.Item value={item.value}>{item.label}</parts.Item>
               </Tree.Group>
             )}
           </parts.List>
@@ -326,11 +326,13 @@ describeTree('<Tree.Group />', ({ renderElement, renderToString, parts }) => {
       const visibleItems = Tree.useVisibleItems<Tree.DefaultItem>();
       const rows = visibleItems.slice(props.start, props.start + WINDOW_SIZE);
       return PANTRY_GROUPS.map((group) => {
-        const groupRows = rows.filter((row) => group.items.some((item) => item.id === row.id));
+        const groupRows = rows.filter((row) =>
+          group.items.some((item) => item.value === row.value),
+        );
         return groupRows.length === 0 ? null : (
           <Tree.Group key={group.label} items={group.items} data-testid={group.label}>
             {groupRows.map((item) => (
-              <parts.Item key={item.id} itemId={item.id}>
+              <parts.Item key={item.value} value={item.value}>
                 {item.label}
               </parts.Item>
             ))}
@@ -347,8 +349,8 @@ describeTree('<Tree.Group />', ({ renderElement, renderToString, parts }) => {
       return (
         <parts.Root
           items={createShelfItems(PANTRY_GROUPS)}
-          onItemHighlighted={(itemId, eventDetails) => {
-            onItemHighlighted?.(itemId, eventDetails);
+          onItemHighlighted={(itemValue, eventDetails) => {
+            onItemHighlighted?.(itemValue, eventDetails);
             // Brings the index into the window, as a virtualizer's `scrollToIndex()` does.
             const index = eventDetails.index;
             if (eventDetails.reason !== 'pointer' && index !== -1) {
@@ -395,17 +397,17 @@ describeTree('<Tree.Group />', ({ renderElement, renderToString, parts }) => {
     });
 
     it('selects the items of every group with Ctrl+A, rendered or not', async () => {
-      const onSelectedItemsChange = vi.fn();
+      const onSelectedValueChange = vi.fn();
       const view = await renderElement(
-        <WindowedPantryTree multiple onSelectedItemsChange={onSelectedItemsChange} />,
+        <WindowedPantryTree multiple onSelectedValueChange={onSelectedValueChange} />,
       );
       expect(view.getAllTreeItemIds()).toEqual(['almond', 'cashew', 'hazelnut']);
       act(() => view.getItemRoot('almond').focus());
 
       fireEvent.keyDown(view.getItemRoot('almond'), { key: 'a', ctrlKey: true });
 
-      expect(onSelectedItemsChange).toHaveBeenCalledTimes(1);
-      expect(onSelectedItemsChange.mock.lastCall![0]).toEqual(PANTRY.map((item) => item.id));
+      expect(onSelectedValueChange).toHaveBeenCalledTimes(1);
+      expect(onSelectedValueChange.mock.lastCall![0]).toEqual(PANTRY.map((item) => item.value));
     });
   });
 
@@ -414,11 +416,12 @@ describeTree('<Tree.Group />', ({ renderElement, renderToString, parts }) => {
       {
         name: 'adding a top-level item',
         run: (transaction: Transaction) =>
-          transaction.add({ id: 'rye', label: 'Rye' }, { parentId: null, index: 0 }),
+          transaction.add({ value: 'rye', label: 'Rye' }, { parentValue: null, index: 0 }),
       },
       {
         name: 'moving a top-level item',
-        run: (transaction: Transaction) => transaction.move('bread', { parentId: null, index: 0 }),
+        run: (transaction: Transaction) =>
+          transaction.move('bread', { parentValue: null, index: 0 }),
       },
       {
         name: 'removing a top-level item',
@@ -426,11 +429,11 @@ describeTree('<Tree.Group />', ({ renderElement, renderToString, parts }) => {
       },
       {
         name: 'moving a nested item to the top level',
-        run: (transaction: Transaction) => transaction.move('apple', { parentId: null }),
+        run: (transaction: Transaction) => transaction.move('apple', { parentValue: null }),
       },
       {
         name: 'moving a top-level item into another',
-        run: (transaction: Transaction) => transaction.move('vegetables', { parentId: 'fruit' }),
+        run: (transaction: Transaction) => transaction.move('vegetables', { parentValue: 'fruit' }),
       },
     ])('rejects $name', async ({ run }) => {
       const actionsRef = React.createRef<Tree.Root.Actions<Tree.DefaultItem>>();
@@ -441,7 +444,7 @@ describeTree('<Tree.Group />', ({ renderElement, renderToString, parts }) => {
         /can't add, move, or remove the top-level items of a grouped/,
       );
       expect(onItemsChange).not.toHaveBeenCalled();
-      expect(actionsRef.current!.getChildIds(null)).toEqual([
+      expect(actionsRef.current!.getChildValues(null)).toEqual([
         'fruit',
         'vegetables',
         'bread',
@@ -457,11 +460,11 @@ describeTree('<Tree.Group />', ({ renderElement, renderToString, parts }) => {
       await act(() =>
         actionsRef.current!.applyTransaction((transaction) => {
           transaction.remove('apple');
-          transaction.add({ id: 'cherry', label: 'Cherry' }, { parentId: 'fruit' });
+          transaction.add({ value: 'cherry', label: 'Cherry' }, { parentValue: 'fruit' });
         }),
       );
 
-      expect(actionsRef.current!.getChildIds('fruit')).toEqual(['banana', 'cherry']);
+      expect(actionsRef.current!.getChildValues('fruit')).toEqual(['banana', 'cherry']);
       expect(getItemByLabel('Cherry')).toHaveAttribute('aria-posinset', '2');
       expect(getItemByLabel('Banana')).toHaveAttribute('aria-posinset', '1');
       expect(getItemByLabel('Bread')).toHaveAttribute('aria-setsize', '2');

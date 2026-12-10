@@ -13,11 +13,11 @@ const { render } = createRenderer();
 describe('<Tree.ItemIndentGuide />', () => {
   it('exposes the row level through aria-level only', async () => {
     await render(
-      <Tree.Root items={[{ id: 'a', label: 'A', children: [{ id: 'a1', label: 'A1' }] }]}>
+      <Tree.Root items={[{ value: 'a', label: 'A', children: [{ value: 'a1', label: 'A1' }] }]}>
         <Tree.List>
           {(item) => (
-            <Tree.Item itemId={item.id}>
-              <Tree.ItemIndentGuide data-testid={`guide-${item.id}`} />
+            <Tree.Item value={item.value}>
+              <Tree.ItemIndentGuide data-testid={`guide-${item.value}`} />
               {item.label}
             </Tree.Item>
           )}
@@ -39,17 +39,17 @@ describe('<Tree.ItemIndentGuide />', () => {
       <Tree.Root
         items={[
           {
-            id: 'a',
+            value: 'a',
             label: 'A',
-            children: [{ id: 'a1', label: 'A1', children: [{ id: 'a11', label: 'A11' }] }],
+            children: [{ value: 'a1', label: 'A1', children: [{ value: 'a11', label: 'A11' }] }],
           },
         ]}
-        defaultExpandedItems={['a', 'a1']}
+        defaultExpandedValue={['a', 'a1']}
       >
         <Tree.List>
           {(item) => (
-            <Tree.Item itemId={item.id}>
-              <Tree.ItemIndentGuide data-testid={`guide-${item.id}`} />
+            <Tree.Item value={item.value}>
+              <Tree.ItemIndentGuide data-testid={`guide-${item.value}`} />
               {item.label}
             </Tree.Item>
           )}
@@ -71,18 +71,18 @@ describe('<Tree.ItemIndentGuide />', () => {
       <Tree.Root
         defaultItems={[
           {
-            id: 'a',
+            value: 'a',
             label: 'A',
-            children: [{ id: 'a1', label: 'A1', children: [{ id: 'a11', label: 'A11' }] }],
+            children: [{ value: 'a1', label: 'A1', children: [{ value: 'a11', label: 'A11' }] }],
           },
         ]}
-        defaultExpandedItems={['a', 'a1']}
+        defaultExpandedValue={['a', 'a1']}
         actionsRef={actionsRef}
       >
         <Tree.List>
           {(item) => (
-            <Tree.Item itemId={item.id}>
-              <Tree.ItemIndentGuide data-testid={`guide-${item.id}`} />
+            <Tree.Item value={item.value}>
+              <Tree.ItemIndentGuide data-testid={`guide-${item.value}`} />
               {item.label}
             </Tree.Item>
           )}
@@ -101,10 +101,12 @@ describe('<Tree.ItemIndentGuide />', () => {
 
     expect(lastFlags()).toEqual([true, true]);
 
-    await apply((transaction) => transaction.add({ id: 'b', label: 'B' }));
+    await apply((transaction) => transaction.add({ value: 'b', label: 'B' }));
     expect(lastFlags()).toEqual([false, true]);
 
-    await apply((transaction) => transaction.add({ id: 'a2', label: 'A2' }, { parentId: 'a' }));
+    await apply((transaction) =>
+      transaction.add({ value: 'a2', label: 'A2' }, { parentValue: 'a' }),
+    );
     expect(lastFlags()).toEqual([false, false]);
 
     await apply((transaction) => transaction.move('a2', { before: 'a1' }));
@@ -120,24 +122,24 @@ describe('<Tree.ItemIndentGuide />', () => {
         {
           label: 'Folders',
           items: [
-            { id: 'a', label: 'A', children: [{ id: 'a1', label: 'A1' }] },
-            { id: 'b', label: 'B', children: [{ id: 'b1', label: 'B1' }] },
+            { value: 'a', label: 'A', children: [{ value: 'a1', label: 'A1' }] },
+            { value: 'b', label: 'B', children: [{ value: 'b1', label: 'B1' }] },
           ],
         },
-        { label: 'Files', items: [{ id: 'c', label: 'C' }] },
+        { label: 'Files', items: [{ value: 'c', label: 'C' }] },
       ],
       {
-        getId: (item: Tree.DefaultItem) => item.id,
+        getValue: (item: Tree.DefaultItem) => item.value,
         getLabel: (item) => item.label,
         getChildren: (item) => item.children,
       },
     );
     await render(
-      <Tree.Root items={items} defaultExpandedItems={['a', 'b']}>
+      <Tree.Root items={items} defaultExpandedValue={['a', 'b']}>
         <Tree.List>
           {(item: Tree.DefaultItem) => (
-            <Tree.Item itemId={item.id}>
-              <Tree.ItemIndentGuide data-testid={`guide-${item.id}`} />
+            <Tree.Item value={item.value}>
+              <Tree.ItemIndentGuide data-testid={`guide-${item.value}`} />
               {item.label}
             </Tree.Item>
           )}
@@ -158,19 +160,19 @@ describe('<Tree.ItemIndentGuide />', () => {
         Object.create(null);
 
       for (let index = 0; index < depth; index += 1) {
-        const itemId = `item-${index}`;
-        const parentId = index === 0 ? null : `item-${index - 1}`;
-        itemMetaLookup[getItemIdKey(itemId)] = {
-          id: itemId,
-          parentId,
+        const itemValue = `item-${index}`;
+        const parentValue = index === 0 ? null : `item-${index - 1}`;
+        itemMetaLookup[getItemIdKey(itemValue)] = {
+          value: itemValue,
+          parentValue,
           level: index + 1,
           expandable: index < depth - 1,
           disabled: false,
           resolvedDisabled: false,
           selectable: true,
-          label: itemId,
+          label: itemValue,
         };
-        itemOrderedChildrenIdsLookup[getParentKey(parentId)] = [itemId];
+        itemOrderedChildrenIdsLookup[getParentKey(parentValue)] = [itemValue];
       }
 
       await render(

@@ -8,7 +8,7 @@ import { useRenderElement } from '../../internals/useRenderElement';
 import { useTreeRootContext } from '../root/TreeRootContext';
 import { useTreeItemContext } from '../item/TreeItemContext';
 import type { TreeStore } from '../store/TreeStore';
-import type { TreeItemId } from '../store/types';
+import type { TreeItemValue } from '../store/types';
 import { TreeSummaryContext } from './TreeSummaryContext';
 
 /**
@@ -30,19 +30,21 @@ export const TreeSummary = fastComponentRef(function TreeSummary(
   const { className, render, style, ...elementProps } = componentProps;
 
   const store = useTreeRootContext();
-  const itemId = useTreeItemContext();
+  const itemValue = useTreeItemContext();
   const grid = store.grid;
 
   const registerRef = React.useCallback(
     (element: HTMLDivElement | null) =>
-      element == null || grid == null ? undefined : grid.registerCell(itemId, element, 'summary'),
-    [grid, itemId],
+      element == null || grid == null
+        ? undefined
+        : grid.registerCell(itemValue, element, 'summary'),
+    [grid, itemValue],
   );
 
   let labelCheckRef: React.RefObject<HTMLDivElement | null> | undefined;
   if (process.env.NODE_ENV !== 'production') {
     // eslint-disable-next-line react-hooks/rules-of-hooks
-    labelCheckRef = useLabelCheck(store, itemId);
+    labelCheckRef = useLabelCheck(store, itemValue);
   }
 
   // Whether the row renders `Tree.Action` cells. Assumed until the row mounted, so a row
@@ -52,14 +54,14 @@ export const TreeSummary = fastComponentRef(function TreeSummary(
     if (grid == null) {
       return undefined;
     }
-    const update = () => setHasControls(grid.hasControls(itemId));
+    const update = () => setHasControls(grid.hasControls(itemValue));
     // A summary that mounts in a row already mounted reads its cells now. Otherwise the row
     // notifies it once its cells registered.
-    if (store.items.getItemDOMElement(itemId) != null) {
+    if (store.items.getItemDOMElement(itemValue) != null) {
       update();
     }
-    return grid.subscribeToRow(itemId, update);
-  }, [store, grid, itemId]);
+    return grid.subscribeToRow(itemValue, update);
+  }, [store, grid, itemValue]);
   const columns = store.useState('maxCellCount');
   // The only cell of a row spans the columns of the others, so screen readers don't
   // announce it as the first of several.
@@ -95,21 +97,21 @@ const normalizeText = (text: string) => text.replace(/\s+/g, ' ').trim().toLower
  */
 function useLabelCheck(
   store: TreeStore<any, any>,
-  itemId: TreeItemId,
+  itemValue: TreeItemValue,
 ): React.RefObject<HTMLDivElement | null> {
-  const label = store.useState('itemLabel', itemId);
+  const label = store.useState('itemLabel', itemValue);
   const elementRef = React.useRef<HTMLDivElement | null>(null);
   React.useEffect(() => {
     const text = normalizeText(elementRef.current?.textContent ?? '');
     // An empty summary, such as one that renders an icon only, has nothing to compare.
     if (text !== '' && label !== '' && !text.includes(normalizeText(label))) {
       warn(
-        `The <Tree.Summary> of the item ${JSON.stringify(itemId)} doesn't show its label "${label}".`,
+        `The <Tree.Summary> of the item ${JSON.stringify(itemValue)} doesn't show its label "${label}".`,
         'The label names the item for assistive technology, so the name would differ from what the item shows.',
         'Render the label inside <Tree.Summary>, or make the label of the item match its content.',
       );
     }
-  }, [label, itemId]);
+  }, [label, itemValue]);
   return elementRef;
 }
 

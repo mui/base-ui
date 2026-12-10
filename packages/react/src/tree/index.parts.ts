@@ -39,7 +39,7 @@ export type {
 } from './items/itemCollection';
 export type {
   TreeDefaultItem as DefaultItem,
-  TreeItemId as ItemId,
+  TreeItemValue as ItemValue,
   TreeCheckboxSelectionPropagation as CheckboxSelectionPropagation,
   TreeFilterMode as FilterMode,
   TreeFilterFunction as FilterFunction,

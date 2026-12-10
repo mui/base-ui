@@ -1,5 +1,5 @@
 export interface FileItem {
-  id: string;
+  value: string;
   label: string;
   children?: FileItem[];
 }
@@ -10,540 +10,540 @@ export function isFolder(item: FileItem | undefined): boolean {
 
 export const BASE_UI_FILES: FileItem[] = [
   {
-    id: '.circleci',
+    value: '.circleci',
     label: '.circleci',
-    children: [{ id: '.circleci/config.yml', label: 'config.yml' }],
+    children: [{ value: '.circleci/config.yml', label: 'config.yml' }],
   },
   {
-    id: '.github',
+    value: '.github',
     label: '.github',
     children: [
       {
-        id: '.github/ISSUE_TEMPLATE',
+        value: '.github/ISSUE_TEMPLATE',
         label: 'ISSUE_TEMPLATE',
         children: [
-          { id: '.github/ISSUE_TEMPLATE/bug_report.md', label: 'bug_report.md' },
+          { value: '.github/ISSUE_TEMPLATE/bug_report.md', label: 'bug_report.md' },
           {
-            id: '.github/ISSUE_TEMPLATE/feature_request.md',
+            value: '.github/ISSUE_TEMPLATE/feature_request.md',
             label: 'feature_request.md',
           },
         ],
       },
       {
-        id: '.github/workflows',
+        value: '.github/workflows',
         label: 'workflows',
         children: [
-          { id: '.github/workflows/ci.yml', label: 'ci.yml' },
-          { id: '.github/workflows/release.yml', label: 'release.yml' },
+          { value: '.github/workflows/ci.yml', label: 'ci.yml' },
+          { value: '.github/workflows/release.yml', label: 'release.yml' },
         ],
       },
-      { id: '.github/CODEOWNERS', label: 'CODEOWNERS' },
-      { id: '.github/dependabot.yml', label: 'dependabot.yml' },
-      { id: '.github/PULL_REQUEST_TEMPLATE.md', label: 'PULL_REQUEST_TEMPLATE.md' },
+      { value: '.github/CODEOWNERS', label: 'CODEOWNERS' },
+      { value: '.github/dependabot.yml', label: 'dependabot.yml' },
+      { value: '.github/PULL_REQUEST_TEMPLATE.md', label: 'PULL_REQUEST_TEMPLATE.md' },
     ],
   },
   {
-    id: '.vscode',
+    value: '.vscode',
     label: '.vscode',
     children: [
-      { id: '.vscode/extensions.json', label: 'extensions.json' },
-      { id: '.vscode/settings.json', label: 'settings.json' },
+      { value: '.vscode/extensions.json', label: 'extensions.json' },
+      { value: '.vscode/settings.json', label: 'settings.json' },
     ],
   },
   {
-    id: 'docs',
+    value: 'docs',
     label: 'docs',
     children: [
       {
-        id: 'docs/public',
+        value: 'docs/public',
         label: 'public',
-        children: [{ id: 'docs/public/favicon.ico', label: 'favicon.ico' }],
+        children: [{ value: 'docs/public/favicon.ico', label: 'favicon.ico' }],
       },
       {
-        id: 'docs/src',
+        value: 'docs/src',
         label: 'src',
         children: [
           {
-            id: 'docs/src/app',
+            value: 'docs/src/app',
             label: 'app',
             children: [
-              { id: 'docs/src/app/layout.tsx', label: 'layout.tsx' },
-              { id: 'docs/src/app/page.tsx', label: 'page.tsx' },
+              { value: 'docs/src/app/layout.tsx', label: 'layout.tsx' },
+              { value: 'docs/src/app/page.tsx', label: 'page.tsx' },
             ],
           },
           {
-            id: 'docs/src/components',
+            value: 'docs/src/components',
             label: 'components',
             children: [
-              { id: 'docs/src/components/Header.tsx', label: 'Header.tsx' },
-              { id: 'docs/src/components/Sidebar.tsx', label: 'Sidebar.tsx' },
-              { id: 'docs/src/components/CodeBlock.tsx', label: 'CodeBlock.tsx' },
+              { value: 'docs/src/components/Header.tsx', label: 'Header.tsx' },
+              { value: 'docs/src/components/Sidebar.tsx', label: 'Sidebar.tsx' },
+              { value: 'docs/src/components/CodeBlock.tsx', label: 'CodeBlock.tsx' },
             ],
           },
           {
-            id: 'docs/src/icons',
+            value: 'docs/src/icons',
             label: 'icons',
-            children: [{ id: 'docs/src/icons/index.ts', label: 'index.ts' }],
+            children: [{ value: 'docs/src/icons/index.ts', label: 'index.ts' }],
           },
           {
-            id: 'docs/src/utils',
+            value: 'docs/src/utils',
             label: 'utils',
-            children: [{ id: 'docs/src/utils/index.ts', label: 'index.ts' }],
+            children: [{ value: 'docs/src/utils/index.ts', label: 'index.ts' }],
           },
-          { id: 'docs/src/mdx-components.tsx', label: 'mdx-components.tsx' },
+          { value: 'docs/src/mdx-components.tsx', label: 'mdx-components.tsx' },
         ],
       },
-      { id: 'docs/next.config.mjs', label: 'next.config.mjs' },
-      { id: 'docs/package.json', label: 'package.json' },
-      { id: 'docs/postcss.config.js', label: 'postcss.config.js' },
-      { id: 'docs/tsconfig.json', label: 'tsconfig.json' },
+      { value: 'docs/next.config.mjs', label: 'next.config.mjs' },
+      { value: 'docs/package.json', label: 'package.json' },
+      { value: 'docs/postcss.config.js', label: 'postcss.config.js' },
+      { value: 'docs/tsconfig.json', label: 'tsconfig.json' },
     ],
   },
   {
-    id: 'packages',
+    value: 'packages',
     label: 'packages',
     children: [
       {
-        id: 'packages/react',
+        value: 'packages/react',
         label: 'react',
         children: [
           {
-            id: 'packages/react/src',
+            value: 'packages/react/src',
             label: 'src',
             children: [
               {
-                id: 'packages/react/src/accordion',
+                value: 'packages/react/src/accordion',
                 label: 'accordion',
                 children: [
                   {
-                    id: 'packages/react/src/accordion/header',
+                    value: 'packages/react/src/accordion/header',
                     label: 'header',
                     children: [
                       {
-                        id: 'packages/react/src/accordion/header/AccordionHeader.tsx',
+                        value: 'packages/react/src/accordion/header/AccordionHeader.tsx',
                         label: 'AccordionHeader.tsx',
                       },
                       {
-                        id: 'packages/react/src/accordion/header/AccordionHeader.test.tsx',
+                        value: 'packages/react/src/accordion/header/AccordionHeader.test.tsx',
                         label: 'AccordionHeader.test.tsx',
                       },
                     ],
                   },
                   {
-                    id: 'packages/react/src/accordion/item',
+                    value: 'packages/react/src/accordion/item',
                     label: 'item',
                     children: [
                       {
-                        id: 'packages/react/src/accordion/item/AccordionItem.tsx',
+                        value: 'packages/react/src/accordion/item/AccordionItem.tsx',
                         label: 'AccordionItem.tsx',
                       },
                       {
-                        id: 'packages/react/src/accordion/item/AccordionItem.test.tsx',
+                        value: 'packages/react/src/accordion/item/AccordionItem.test.tsx',
                         label: 'AccordionItem.test.tsx',
                       },
                     ],
                   },
                   {
-                    id: 'packages/react/src/accordion/panel',
+                    value: 'packages/react/src/accordion/panel',
                     label: 'panel',
                     children: [
                       {
-                        id: 'packages/react/src/accordion/panel/AccordionPanel.tsx',
+                        value: 'packages/react/src/accordion/panel/AccordionPanel.tsx',
                         label: 'AccordionPanel.tsx',
                       },
                     ],
                   },
                   {
-                    id: 'packages/react/src/accordion/root',
+                    value: 'packages/react/src/accordion/root',
                     label: 'root',
                     children: [
                       {
-                        id: 'packages/react/src/accordion/root/AccordionRoot.tsx',
+                        value: 'packages/react/src/accordion/root/AccordionRoot.tsx',
                         label: 'AccordionRoot.tsx',
                       },
                       {
-                        id: 'packages/react/src/accordion/root/AccordionRoot.test.tsx',
+                        value: 'packages/react/src/accordion/root/AccordionRoot.test.tsx',
                         label: 'AccordionRoot.test.tsx',
                       },
                       {
-                        id: 'packages/react/src/accordion/root/AccordionRootContext.ts',
+                        value: 'packages/react/src/accordion/root/AccordionRootContext.ts',
                         label: 'AccordionRootContext.ts',
                       },
                     ],
                   },
                   {
-                    id: 'packages/react/src/accordion/trigger',
+                    value: 'packages/react/src/accordion/trigger',
                     label: 'trigger',
                     children: [
                       {
-                        id: 'packages/react/src/accordion/trigger/AccordionTrigger.tsx',
+                        value: 'packages/react/src/accordion/trigger/AccordionTrigger.tsx',
                         label: 'AccordionTrigger.tsx',
                       },
                     ],
                   },
                   {
-                    id: 'packages/react/src/accordion/index.ts',
+                    value: 'packages/react/src/accordion/index.ts',
                     label: 'index.ts',
                   },
                   {
-                    id: 'packages/react/src/accordion/index.parts.ts',
+                    value: 'packages/react/src/accordion/index.parts.ts',
                     label: 'index.parts.ts',
                   },
                 ],
               },
               {
-                id: 'packages/react/src/alert-dialog',
+                value: 'packages/react/src/alert-dialog',
                 label: 'alert-dialog',
                 children: [
                   {
-                    id: 'packages/react/src/alert-dialog/index.ts',
+                    value: 'packages/react/src/alert-dialog/index.ts',
                     label: 'index.ts',
                   },
                   {
-                    id: 'packages/react/src/alert-dialog/index.parts.ts',
+                    value: 'packages/react/src/alert-dialog/index.parts.ts',
                     label: 'index.parts.ts',
                   },
                 ],
               },
               {
-                id: 'packages/react/src/button',
+                value: 'packages/react/src/button',
                 label: 'button',
                 children: [
                   {
-                    id: 'packages/react/src/button/Button.tsx',
+                    value: 'packages/react/src/button/Button.tsx',
                     label: 'Button.tsx',
                   },
                   {
-                    id: 'packages/react/src/button/Button.test.tsx',
+                    value: 'packages/react/src/button/Button.test.tsx',
                     label: 'Button.test.tsx',
                   },
-                  { id: 'packages/react/src/button/index.ts', label: 'index.ts' },
+                  { value: 'packages/react/src/button/index.ts', label: 'index.ts' },
                 ],
               },
               {
-                id: 'packages/react/src/checkbox',
+                value: 'packages/react/src/checkbox',
                 label: 'checkbox',
                 children: [
                   {
-                    id: 'packages/react/src/checkbox/root',
+                    value: 'packages/react/src/checkbox/root',
                     label: 'root',
                     children: [
                       {
-                        id: 'packages/react/src/checkbox/root/CheckboxRoot.tsx',
+                        value: 'packages/react/src/checkbox/root/CheckboxRoot.tsx',
                         label: 'CheckboxRoot.tsx',
                       },
                       {
-                        id: 'packages/react/src/checkbox/root/CheckboxRoot.test.tsx',
+                        value: 'packages/react/src/checkbox/root/CheckboxRoot.test.tsx',
                         label: 'CheckboxRoot.test.tsx',
                       },
                     ],
                   },
                   {
-                    id: 'packages/react/src/checkbox/indicator',
+                    value: 'packages/react/src/checkbox/indicator',
                     label: 'indicator',
                     children: [
                       {
-                        id: 'packages/react/src/checkbox/indicator/CheckboxIndicator.tsx',
+                        value: 'packages/react/src/checkbox/indicator/CheckboxIndicator.tsx',
                         label: 'CheckboxIndicator.tsx',
                       },
                     ],
                   },
-                  { id: 'packages/react/src/checkbox/index.ts', label: 'index.ts' },
+                  { value: 'packages/react/src/checkbox/index.ts', label: 'index.ts' },
                 ],
               },
               {
-                id: 'packages/react/src/collapsible',
+                value: 'packages/react/src/collapsible',
                 label: 'collapsible',
                 children: [
                   {
-                    id: 'packages/react/src/collapsible/index.ts',
+                    value: 'packages/react/src/collapsible/index.ts',
                     label: 'index.ts',
                   },
                 ],
               },
               {
-                id: 'packages/react/src/combobox',
+                value: 'packages/react/src/combobox',
                 label: 'combobox',
                 children: [
                   {
-                    id: 'packages/react/src/combobox/root',
+                    value: 'packages/react/src/combobox/root',
                     label: 'root',
                     children: [
                       {
-                        id: 'packages/react/src/combobox/root/ComboboxRoot.tsx',
+                        value: 'packages/react/src/combobox/root/ComboboxRoot.tsx',
                         label: 'ComboboxRoot.tsx',
                       },
                       {
-                        id: 'packages/react/src/combobox/root/ComboboxRoot.test.tsx',
+                        value: 'packages/react/src/combobox/root/ComboboxRoot.test.tsx',
                         label: 'ComboboxRoot.test.tsx',
                       },
                       {
-                        id: 'packages/react/src/combobox/root/ComboboxRootContext.tsx',
+                        value: 'packages/react/src/combobox/root/ComboboxRootContext.tsx',
                         label: 'ComboboxRootContext.tsx',
                       },
                     ],
                   },
                   {
-                    id: 'packages/react/src/combobox/input',
+                    value: 'packages/react/src/combobox/input',
                     label: 'input',
                     children: [
                       {
-                        id: 'packages/react/src/combobox/input/ComboboxInput.tsx',
+                        value: 'packages/react/src/combobox/input/ComboboxInput.tsx',
                         label: 'ComboboxInput.tsx',
                       },
                     ],
                   },
                   {
-                    id: 'packages/react/src/combobox/item',
+                    value: 'packages/react/src/combobox/item',
                     label: 'item',
                     children: [
                       {
-                        id: 'packages/react/src/combobox/item/ComboboxItem.tsx',
+                        value: 'packages/react/src/combobox/item/ComboboxItem.tsx',
                         label: 'ComboboxItem.tsx',
                       },
                     ],
                   },
                   {
-                    id: 'packages/react/src/combobox/popup',
+                    value: 'packages/react/src/combobox/popup',
                     label: 'popup',
                     children: [
                       {
-                        id: 'packages/react/src/combobox/popup/ComboboxPopup.tsx',
+                        value: 'packages/react/src/combobox/popup/ComboboxPopup.tsx',
                         label: 'ComboboxPopup.tsx',
                       },
                     ],
                   },
-                  { id: 'packages/react/src/combobox/index.ts', label: 'index.ts' },
+                  { value: 'packages/react/src/combobox/index.ts', label: 'index.ts' },
                 ],
               },
               {
-                id: 'packages/react/src/context-menu',
+                value: 'packages/react/src/context-menu',
                 label: 'context-menu',
                 children: [
                   {
-                    id: 'packages/react/src/context-menu/index.ts',
+                    value: 'packages/react/src/context-menu/index.ts',
                     label: 'index.ts',
                   },
                 ],
               },
               {
-                id: 'packages/react/src/dialog',
+                value: 'packages/react/src/dialog',
                 label: 'dialog',
                 children: [
-                  { id: 'packages/react/src/dialog/index.ts', label: 'index.ts' },
+                  { value: 'packages/react/src/dialog/index.ts', label: 'index.ts' },
                   {
-                    id: 'packages/react/src/dialog/index.parts.ts',
+                    value: 'packages/react/src/dialog/index.parts.ts',
                     label: 'index.parts.ts',
                   },
                 ],
               },
               {
-                id: 'packages/react/src/field',
+                value: 'packages/react/src/field',
                 label: 'field',
-                children: [{ id: 'packages/react/src/field/index.ts', label: 'index.ts' }],
+                children: [{ value: 'packages/react/src/field/index.ts', label: 'index.ts' }],
               },
               {
-                id: 'packages/react/src/form',
+                value: 'packages/react/src/form',
                 label: 'form',
-                children: [{ id: 'packages/react/src/form/index.ts', label: 'index.ts' }],
+                children: [{ value: 'packages/react/src/form/index.ts', label: 'index.ts' }],
               },
               {
-                id: 'packages/react/src/input',
+                value: 'packages/react/src/input',
                 label: 'input',
-                children: [{ id: 'packages/react/src/input/index.ts', label: 'index.ts' }],
+                children: [{ value: 'packages/react/src/input/index.ts', label: 'index.ts' }],
               },
               {
-                id: 'packages/react/src/menu',
+                value: 'packages/react/src/menu',
                 label: 'menu',
                 children: [
-                  { id: 'packages/react/src/menu/index.ts', label: 'index.ts' },
+                  { value: 'packages/react/src/menu/index.ts', label: 'index.ts' },
                   {
-                    id: 'packages/react/src/menu/index.parts.ts',
+                    value: 'packages/react/src/menu/index.parts.ts',
                     label: 'index.parts.ts',
                   },
                 ],
               },
               {
-                id: 'packages/react/src/popover',
+                value: 'packages/react/src/popover',
                 label: 'popover',
-                children: [{ id: 'packages/react/src/popover/index.ts', label: 'index.ts' }],
+                children: [{ value: 'packages/react/src/popover/index.ts', label: 'index.ts' }],
               },
               {
-                id: 'packages/react/src/progress',
+                value: 'packages/react/src/progress',
                 label: 'progress',
-                children: [{ id: 'packages/react/src/progress/index.ts', label: 'index.ts' }],
+                children: [{ value: 'packages/react/src/progress/index.ts', label: 'index.ts' }],
               },
               {
-                id: 'packages/react/src/select',
+                value: 'packages/react/src/select',
                 label: 'select',
                 children: [
-                  { id: 'packages/react/src/select/index.ts', label: 'index.ts' },
+                  { value: 'packages/react/src/select/index.ts', label: 'index.ts' },
                   {
-                    id: 'packages/react/src/select/index.parts.ts',
+                    value: 'packages/react/src/select/index.parts.ts',
                     label: 'index.parts.ts',
                   },
                 ],
               },
               {
-                id: 'packages/react/src/slider',
+                value: 'packages/react/src/slider',
                 label: 'slider',
-                children: [{ id: 'packages/react/src/slider/index.ts', label: 'index.ts' }],
+                children: [{ value: 'packages/react/src/slider/index.ts', label: 'index.ts' }],
               },
               {
-                id: 'packages/react/src/switch',
+                value: 'packages/react/src/switch',
                 label: 'switch',
-                children: [{ id: 'packages/react/src/switch/index.ts', label: 'index.ts' }],
+                children: [{ value: 'packages/react/src/switch/index.ts', label: 'index.ts' }],
               },
               {
-                id: 'packages/react/src/tabs',
+                value: 'packages/react/src/tabs',
                 label: 'tabs',
-                children: [{ id: 'packages/react/src/tabs/index.ts', label: 'index.ts' }],
+                children: [{ value: 'packages/react/src/tabs/index.ts', label: 'index.ts' }],
               },
               {
-                id: 'packages/react/src/toast',
+                value: 'packages/react/src/toast',
                 label: 'toast',
-                children: [{ id: 'packages/react/src/toast/index.ts', label: 'index.ts' }],
+                children: [{ value: 'packages/react/src/toast/index.ts', label: 'index.ts' }],
               },
               {
-                id: 'packages/react/src/toggle',
+                value: 'packages/react/src/toggle',
                 label: 'toggle',
-                children: [{ id: 'packages/react/src/toggle/index.ts', label: 'index.ts' }],
+                children: [{ value: 'packages/react/src/toggle/index.ts', label: 'index.ts' }],
               },
               {
-                id: 'packages/react/src/tooltip',
+                value: 'packages/react/src/tooltip',
                 label: 'tooltip',
-                children: [{ id: 'packages/react/src/tooltip/index.ts', label: 'index.ts' }],
+                children: [{ value: 'packages/react/src/tooltip/index.ts', label: 'index.ts' }],
               },
               {
-                id: 'packages/react/src/tree',
+                value: 'packages/react/src/tree',
                 label: 'tree',
-                children: [{ id: 'packages/react/src/tree/index.ts', label: 'index.ts' }],
+                children: [{ value: 'packages/react/src/tree/index.ts', label: 'index.ts' }],
               },
-              { id: 'packages/react/src/index.ts', label: 'index.ts' },
+              { value: 'packages/react/src/index.ts', label: 'index.ts' },
             ],
           },
-          { id: 'packages/react/package.json', label: 'package.json' },
+          { value: 'packages/react/package.json', label: 'package.json' },
         ],
       },
       {
-        id: 'packages/utils',
+        value: 'packages/utils',
         label: 'utils',
         children: [
           {
-            id: 'packages/utils/src',
+            value: 'packages/utils/src',
             label: 'src',
             children: [
               {
-                id: 'packages/utils/src/store',
+                value: 'packages/utils/src/store',
                 label: 'store',
                 children: [
-                  { id: 'packages/utils/src/store/Store.ts', label: 'Store.ts' },
+                  { value: 'packages/utils/src/store/Store.ts', label: 'Store.ts' },
                   {
-                    id: 'packages/utils/src/store/ReactStore.ts',
+                    value: 'packages/utils/src/store/ReactStore.ts',
                     label: 'ReactStore.ts',
                   },
                   {
-                    id: 'packages/utils/src/store/ReactStore.test.tsx',
+                    value: 'packages/utils/src/store/ReactStore.test.tsx',
                     label: 'ReactStore.test.tsx',
                   },
                   {
-                    id: 'packages/utils/src/store/useStore.ts',
+                    value: 'packages/utils/src/store/useStore.ts',
                     label: 'useStore.ts',
                   },
                   {
-                    id: 'packages/utils/src/store/createSelector.ts',
+                    value: 'packages/utils/src/store/createSelector.ts',
                     label: 'createSelector.ts',
                   },
-                  { id: 'packages/utils/src/store/index.ts', label: 'index.ts' },
+                  { value: 'packages/utils/src/store/index.ts', label: 'index.ts' },
                 ],
               },
               {
-                id: 'packages/utils/src/useControlled.ts',
+                value: 'packages/utils/src/useControlled.ts',
                 label: 'useControlled.ts',
               },
               {
-                id: 'packages/utils/src/useControlled.test.tsx',
+                value: 'packages/utils/src/useControlled.test.tsx',
                 label: 'useControlled.test.tsx',
               },
               {
-                id: 'packages/utils/src/useMergedRefs.ts',
+                value: 'packages/utils/src/useMergedRefs.ts',
                 label: 'useMergedRefs.ts',
               },
               {
-                id: 'packages/utils/src/useMergedRefs.test.tsx',
+                value: 'packages/utils/src/useMergedRefs.test.tsx',
                 label: 'useMergedRefs.test.tsx',
               },
-              { id: 'packages/utils/src/useId.ts', label: 'useId.ts' },
-              { id: 'packages/utils/src/useId.test.tsx', label: 'useId.test.tsx' },
-              { id: 'packages/utils/src/generateId.ts', label: 'generateId.ts' },
-              { id: 'packages/utils/src/owner.ts', label: 'owner.ts' },
+              { value: 'packages/utils/src/useId.ts', label: 'useId.ts' },
+              { value: 'packages/utils/src/useId.test.tsx', label: 'useId.test.tsx' },
+              { value: 'packages/utils/src/generateId.ts', label: 'generateId.ts' },
+              { value: 'packages/utils/src/owner.ts', label: 'owner.ts' },
               {
-                id: 'packages/utils/src/useStableCallback.ts',
+                value: 'packages/utils/src/useStableCallback.ts',
                 label: 'useStableCallback.ts',
               },
               {
-                id: 'packages/utils/src/useAnimationFrame.ts',
+                value: 'packages/utils/src/useAnimationFrame.ts',
                 label: 'useAnimationFrame.ts',
               },
               {
-                id: 'packages/utils/src/visuallyHidden.ts',
+                value: 'packages/utils/src/visuallyHidden.ts',
                 label: 'visuallyHidden.ts',
               },
-              { id: 'packages/utils/src/warn.ts', label: 'warn.ts' },
+              { value: 'packages/utils/src/warn.ts', label: 'warn.ts' },
             ],
           },
-          { id: 'packages/utils/package.json', label: 'package.json' },
+          { value: 'packages/utils/package.json', label: 'package.json' },
         ],
       },
     ],
   },
   {
-    id: 'scripts',
+    value: 'scripts',
     label: 'scripts',
     children: [
       {
-        id: 'scripts/api-docs-builder',
+        value: 'scripts/api-docs-builder',
         label: 'api-docs-builder',
-        children: [{ id: 'scripts/api-docs-builder/index.ts', label: 'index.ts' }],
+        children: [{ value: 'scripts/api-docs-builder/index.ts', label: 'index.ts' }],
       },
-      { id: 'scripts/changelog.config.mjs', label: 'changelog.config.mjs' },
-      { id: 'scripts/tsconfig.json', label: 'tsconfig.json' },
+      { value: 'scripts/changelog.config.mjs', label: 'changelog.config.mjs' },
+      { value: 'scripts/tsconfig.json', label: 'tsconfig.json' },
     ],
   },
   {
-    id: 'test',
+    value: 'test',
     label: 'test',
     children: [
       {
-        id: 'test/e2e',
+        value: 'test/e2e',
         label: 'e2e',
-        children: [{ id: 'test/e2e/index.test.ts', label: 'index.test.ts' }],
+        children: [{ value: 'test/e2e/index.test.ts', label: 'index.test.ts' }],
       },
       {
-        id: 'test/regressions',
+        value: 'test/regressions',
         label: 'regressions',
-        children: [{ id: 'test/regressions/index.test.ts', label: 'index.test.ts' }],
+        children: [{ value: 'test/regressions/index.test.ts', label: 'index.test.ts' }],
       },
-      { id: 'test/setupVitest.ts', label: 'setupVitest.ts' },
-      { id: 'test/package.json', label: 'package.json' },
+      { value: 'test/setupVitest.ts', label: 'setupVitest.ts' },
+      { value: 'test/package.json', label: 'package.json' },
     ],
   },
-  { id: '.editorconfig', label: '.editorconfig' },
-  { id: '.gitignore', label: '.gitignore' },
-  { id: 'CHANGELOG.md', label: 'CHANGELOG.md' },
-  { id: 'CONTRIBUTING.md', label: 'CONTRIBUTING.md' },
-  { id: 'LICENSE', label: 'LICENSE' },
-  { id: 'README.md', label: 'README.md' },
-  { id: 'babel.config.mjs', label: 'babel.config.mjs' },
-  { id: 'eslint.config.mjs', label: 'eslint.config.mjs' },
-  { id: 'lerna.json', label: 'lerna.json' },
-  { id: 'netlify.toml', label: 'netlify.toml' },
-  { id: 'nx.json', label: 'nx.json' },
-  { id: 'package.json', label: 'package.json' },
-  { id: 'pnpm-lock.yaml', label: 'pnpm-lock.yaml' },
-  { id: 'pnpm-workspace.yaml', label: 'pnpm-workspace.yaml' },
-  { id: 'prettier.config.mjs', label: 'prettier.config.mjs' },
-  { id: 'tsconfig.json', label: 'tsconfig.json' },
-  { id: 'vitest.config.mts', label: 'vitest.config.mts' },
-  { id: 'vitest.shared.mts', label: 'vitest.shared.mts' },
+  { value: '.editorconfig', label: '.editorconfig' },
+  { value: '.gitignore', label: '.gitignore' },
+  { value: 'CHANGELOG.md', label: 'CHANGELOG.md' },
+  { value: 'CONTRIBUTING.md', label: 'CONTRIBUTING.md' },
+  { value: 'LICENSE', label: 'LICENSE' },
+  { value: 'README.md', label: 'README.md' },
+  { value: 'babel.config.mjs', label: 'babel.config.mjs' },
+  { value: 'eslint.config.mjs', label: 'eslint.config.mjs' },
+  { value: 'lerna.json', label: 'lerna.json' },
+  { value: 'netlify.toml', label: 'netlify.toml' },
+  { value: 'nx.json', label: 'nx.json' },
+  { value: 'package.json', label: 'package.json' },
+  { value: 'pnpm-lock.yaml', label: 'pnpm-lock.yaml' },
+  { value: 'pnpm-workspace.yaml', label: 'pnpm-workspace.yaml' },
+  { value: 'prettier.config.mjs', label: 'prettier.config.mjs' },
+  { value: 'tsconfig.json', label: 'tsconfig.json' },
+  { value: 'vitest.config.mts', label: 'vitest.config.mts' },
+  { value: 'vitest.shared.mts', label: 'vitest.shared.mts' },
 ];

@@ -5,33 +5,33 @@ import styles from '../../_index.module.css';
 
 const items: Tree.DefaultItem[] = [
   {
-    id: 'documents',
+    value: 'documents',
     label: 'Documents',
     children: [
-      { id: 'resume', label: 'Resume.pdf' },
-      { id: 'cover-letter', label: 'Cover Letter.docx' },
+      { value: 'resume', label: 'Resume.pdf' },
+      { value: 'cover-letter', label: 'Cover Letter.docx' },
     ],
   },
   {
-    id: 'photos',
+    value: 'photos',
     label: 'Photos',
     children: [
-      { id: 'sunset', label: 'Sunset.jpg' },
-      { id: 'mountains', label: 'Mountains.png' },
+      { value: 'sunset', label: 'Sunset.jpg' },
+      { value: 'mountains', label: 'Mountains.png' },
     ],
   },
-  { id: 'notes', label: 'Notes.txt' },
+  { value: 'notes', label: 'Notes.txt' },
 ];
 
 export default function ExampleTreeHero() {
   return (
     <div className={styles.Field}>
       {/* @focus-start */}
-      <Tree.Root items={items} defaultExpandedItems={['documents']}>
+      <Tree.Root items={items} defaultExpandedValue={['documents']}>
         <Tree.Label className={styles.Label}>File system</Tree.Label>
         <Tree.List className={styles.Tree}>
           {(item: Tree.DefaultItem) => (
-            <Tree.Item itemId={item.id} className={styles.Item}>
+            <Tree.Item value={item.value} className={styles.Item}>
               <Tree.Summary className={styles.Summary}>
                 <Tree.ItemExpansionTrigger className={styles.ExpansionTrigger}>
                   <ChevronIcon />

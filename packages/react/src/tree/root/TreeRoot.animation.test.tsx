@@ -9,29 +9,29 @@ import type { TreeStore } from '../store/TreeStore';
 
 const ITEMS = [
   {
-    id: 'documents',
+    value: 'documents',
     label: 'Documents',
     children: [
-      { id: 'resume', label: 'Resume.pdf' },
-      { id: 'cover-letter', label: 'Cover Letter.docx' },
+      { value: 'resume', label: 'Resume.pdf' },
+      { value: 'cover-letter', label: 'Cover Letter.docx' },
     ],
   },
-  { id: 'photos', label: 'Photos' },
-  { id: 'music', label: 'Music' },
+  { value: 'photos', label: 'Photos' },
+  { value: 'music', label: 'Music' },
 ];
 
 describeTree('Tree.List group transitions', ({ renderElement, parts }) => {
-  function AnimatedTree(props: { expandedItems?: readonly string[] | undefined } = {}) {
+  function AnimatedTree(props: { expandedValue?: readonly string[] | undefined } = {}) {
     return (
-      <parts.Root items={ITEMS} expandedItems={props.expandedItems}>
+      <parts.Root items={ITEMS} expandedValue={props.expandedValue}>
         <parts.List aria-label="Files">
           {(item: any) => (
             <React.Fragment>
-              <parts.Item itemId={item.id} data-testid={`item-${item.id}`}>
-                <Tree.ItemExpansionTrigger data-testid={`trigger-${item.id}`} />
+              <parts.Item value={item.value} data-testid={`item-${item.value}`}>
+                <Tree.ItemExpansionTrigger data-testid={`trigger-${item.value}`} />
                 {item.label}
               </parts.Item>
-              <Tree.GroupTransition className="TestGroupTransition" data-testid={`gt-${item.id}`} />
+              <Tree.GroupTransition className="TestGroupTransition" data-testid={`gt-${item.value}`} />
             </React.Fragment>
           )}
         </parts.List>
@@ -46,11 +46,11 @@ describeTree('Tree.List group transitions', ({ renderElement, parts }) => {
         <parts.List aria-label="Files">
           {(item) => (
             <React.Fragment>
-              <parts.Item itemId={item.id} data-testid={`item-${item.id}`}>
+              <parts.Item value={item.value} data-testid={`item-${item.value}`}>
                 <Tree.ItemExpansionTrigger />
                 {item.label}
               </parts.Item>
-              <Tree.GroupTransition data-testid={`gt-${item.id}`} />
+              <Tree.GroupTransition data-testid={`gt-${item.value}`} />
             </React.Fragment>
           )}
         </parts.List>
@@ -72,13 +72,13 @@ describeTree('Tree.List group transitions', ({ renderElement, parts }) => {
   it('creates only the top-level transition when nested items collapse together', async () => {
     const items = [
       {
-        id: 'parent',
+        value: 'parent',
         label: 'Parent',
         children: [
           {
-            id: 'child',
+            value: 'child',
             label: 'Child',
-            children: [{ id: 'grandchild', label: 'Grandchild' }],
+            children: [{ value: 'grandchild', label: 'Grandchild' }],
           },
         ],
       },
@@ -87,12 +87,12 @@ describeTree('Tree.List group transitions', ({ renderElement, parts }) => {
     const storeRef = React.createRef<TreeStore | null>();
 
     await renderElement(
-      <parts.Root items={items} actionsRef={actionsRef} defaultExpandedItems={['parent', 'child']}>
+      <parts.Root items={items} actionsRef={actionsRef} defaultExpandedValue={['parent', 'child']}>
         <TreeStoreTap storeRef={storeRef} />
         <parts.List>
           {(item) => (
             <React.Fragment>
-              <parts.Item itemId={item.id}>{item.label}</parts.Item>
+              <parts.Item value={item.value}>{item.label}</parts.Item>
               <Tree.GroupTransition />
             </React.Fragment>
           )}
@@ -105,7 +105,7 @@ describeTree('Tree.List group transitions', ({ renderElement, parts }) => {
     store.expansion.completeGroupTransition = vi.fn();
     act(() => actionsRef.current!.collapseAll());
 
-    expect(Object.values(store.state.animatingGroups).map((group) => group.parentId)).toEqual([
+    expect(Object.values(store.state.animatingGroups).map((group) => group.parentValue)).toEqual([
       'parent',
     ]);
     store.expansion.completeGroupTransition = completeGroupTransition;
@@ -114,9 +114,9 @@ describeTree('Tree.List group transitions', ({ renderElement, parts }) => {
   it('renders a row expanded while its ancestor group is still expanding', async () => {
     const items = [
       {
-        id: 'a',
+        value: 'a',
         label: 'A',
-        children: [{ id: 'b', label: 'B', children: [{ id: 'c', label: 'C' }] }],
+        children: [{ value: 'b', label: 'B', children: [{ value: 'c', label: 'C' }] }],
       },
     ];
     const actionsRef = React.createRef<Tree.Root.Actions<(typeof items)[number]>>();
@@ -125,8 +125,8 @@ describeTree('Tree.List group transitions', ({ renderElement, parts }) => {
         <parts.List aria-label="Files">
           {(item) => (
             <React.Fragment>
-              <parts.Item itemId={item.id}>{item.label}</parts.Item>
-              <Tree.GroupTransition data-testid={`gt-${item.id}`} />
+              <parts.Item value={item.value}>{item.label}</parts.Item>
+              <Tree.GroupTransition data-testid={`gt-${item.value}`} />
             </React.Fragment>
           )}
         </parts.List>
@@ -154,12 +154,12 @@ describeTree('Tree.List group transitions', ({ renderElement, parts }) => {
         <parts.List aria-label="Files">
           {(item: any) => (
             <React.Fragment>
-              <parts.Item itemId={item.id} data-testid={`item-${item.id}`}>
-                <Tree.ItemExpansionTrigger data-testid={`trigger-${item.id}`} />
+              <parts.Item value={item.value} data-testid={`item-${item.value}`}>
+                <Tree.ItemExpansionTrigger data-testid={`trigger-${item.value}`} />
                 {item.label}
               </parts.Item>
-              {props.animatedItemIds.includes(item.id) && (
-                <Tree.GroupTransition data-testid={`gt-${item.id}`} />
+              {props.animatedItemIds.includes(item.value) && (
+                <Tree.GroupTransition data-testid={`gt-${item.value}`} />
               )}
             </React.Fragment>
           )}
@@ -174,12 +174,12 @@ describeTree('Tree.List group transitions', ({ renderElement, parts }) => {
         <parts.List aria-label="Files">
           {(item) => (
             <React.Fragment>
-              <parts.Item itemId={item.id}>
-                <Tree.ItemExpansionTrigger data-testid={`trigger-${item.id}`} />
+              <parts.Item value={item.value}>
+                <Tree.ItemExpansionTrigger data-testid={`trigger-${item.value}`} />
               </parts.Item>
               <Tree.GroupTransition
                 className={(state) => `${state.animation}-${state.transitionStatus}`}
-                data-testid={`gt-${item.id}`}
+                data-testid={`gt-${item.value}`}
               />
             </React.Fragment>
           )}
@@ -197,7 +197,7 @@ describeTree('Tree.List group transitions', ({ renderElement, parts }) => {
 
     fireEvent.click(screen.getByTestId('trigger-documents'));
 
-    expect(document.querySelector('[data-parent-id]')).toBeNull();
+    expect(document.querySelector('[data-parent-value]')).toBeNull();
     expect(screen.getByTestId('item-resume')).toBeInTheDocument();
     expect(screen.getByTestId('item-cover-letter')).toBeInTheDocument();
   });
@@ -223,7 +223,7 @@ describeTree('Tree.List group transitions', ({ renderElement, parts }) => {
 
     await view.rerender(<PartiallyAnimatedTree animatedItemIds={[]} storeRef={storeRef} />);
 
-    expect(document.querySelector('[data-parent-id]')).toBeNull();
+    expect(document.querySelector('[data-parent-value]')).toBeNull();
     expect(screen.getByTestId('item-resume')).toBeInTheDocument();
   });
 
@@ -264,7 +264,7 @@ describeTree('Tree.List group transitions', ({ renderElement, parts }) => {
 
       // The wrapper mounts with the expanding children retained inside it.
       const wrapper = screen.getByTestId('gt-documents');
-      expect(wrapper).toHaveAttribute('data-parent-id', 'documents');
+      expect(wrapper).toHaveAttribute('data-parent-value', 'documents');
       expect(within(wrapper).getByTestId('item-resume')).toBeInTheDocument();
       expect(within(wrapper).getByTestId('item-cover-letter')).toBeInTheDocument();
 
@@ -296,25 +296,25 @@ describeTree('Tree.List group transitions', ({ renderElement, parts }) => {
     ] as const)('updates the rows of a collapsing group when one is %s', async (change, level) => {
       document.documentElement.style.setProperty('--test-duration', '10s');
       const actionsRef = React.createRef<Tree.Root.Actions>();
-      const b = { id: 'b', label: 'B' };
-      const c = { id: 'c', label: 'C' };
-      const initial = [{ id: 'a', label: 'A', children: [b, c] }];
+      const b = { value: 'b', label: 'B' };
+      const c = { value: 'c', label: 'C' };
+      const initial = [{ value: 'a', label: 'A', children: [b, c] }];
       function App(props: { items?: Tree.DefaultItem[] }) {
         const items =
           change === 'moved through actionsRef'
             ? { defaultItems: initial }
             : { items: props.items ?? initial };
         return (
-          <parts.Root {...items} defaultExpandedItems={['a', 'd']} actionsRef={actionsRef}>
+          <parts.Root {...items} defaultExpandedValue={['a', 'd']} actionsRef={actionsRef}>
             <parts.List aria-label="Files">
               {(item) => (
                 <React.Fragment>
-                  <parts.Item itemId={item.id} data-testid={`item-${item.id}`}>
+                  <parts.Item value={item.value} data-testid={`item-${item.value}`}>
                     {item.label}
                   </parts.Item>
                   <Tree.GroupTransition
                     className="TestGroupTransition"
-                    data-testid={`gt-${item.id}`}
+                    data-testid={`gt-${item.value}`}
                   />
                 </React.Fragment>
               )}
@@ -327,18 +327,20 @@ describeTree('Tree.List group transitions', ({ renderElement, parts }) => {
       act(() => actionsRef.current!.setItemExpansion('a', false));
       const wrapper = screen.getByTestId('gt-a');
       if (change === 'removed') {
-        await setProps({ items: [{ id: 'a', label: 'A', children: [c] }] });
+        await setProps({ items: [{ value: 'a', label: 'A', children: [c] }] });
       } else if (change === 'moved') {
-        await setProps({ items: [{ id: 'a', label: 'A', children: [c] }, b] });
+        await setProps({ items: [{ value: 'a', label: 'A', children: [c] }, b] });
       } else if (change === 'moved through actionsRef') {
         await act(() =>
           actionsRef.current!.applyTransaction((transaction) =>
-            transaction.move('b', { parentId: null, index: 1 }),
+            transaction.move('b', { parentValue: null, index: 1 }),
           ),
         );
       } else {
         await setProps({
-          items: [{ id: 'a', label: 'A', children: [{ id: 'd', label: 'D', children: [b] }, c] }],
+          items: [
+            { value: 'a', label: 'A', children: [{ value: 'd', label: 'D', children: [b] }, c] },
+          ],
         });
       }
 
@@ -365,9 +367,9 @@ describeTree('Tree.List group transitions', ({ renderElement, parts }) => {
     });
 
     it('animates expansion changes driven by the controlled prop', async () => {
-      const { rerender } = await renderElement(<AnimatedTree expandedItems={[]} />);
+      const { rerender } = await renderElement(<AnimatedTree expandedValue={[]} />);
 
-      await rerender(<AnimatedTree expandedItems={['documents']} />);
+      await rerender(<AnimatedTree expandedValue={['documents']} />);
 
       const expandingWrapper = screen.getByTestId('gt-documents');
       expect(expandingWrapper).not.toHaveAttribute('aria-hidden');
@@ -375,7 +377,7 @@ describeTree('Tree.List group transitions', ({ renderElement, parts }) => {
       await waitFor(() => expect(screen.queryByTestId('gt-documents')).toBeNull());
       expect(screen.getByTestId('item-documents')).toHaveAttribute('aria-expanded', 'true');
 
-      await rerender(<AnimatedTree expandedItems={[]} />);
+      await rerender(<AnimatedTree expandedValue={[]} />);
 
       const collapsingWrapper = screen.getByTestId('gt-documents');
       expect(collapsingWrapper).toHaveAttribute('aria-hidden', 'true');

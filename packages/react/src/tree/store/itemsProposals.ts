@@ -1,5 +1,5 @@
 import { areArraysEqual } from '@base-ui/utils/areArraysEqual';
-import type { TreeItemId, TreeItemLookupKey, TreeItemsState, TreeState } from './types';
+import type { TreeItemValue, TreeItemLookupKey, TreeItemsState, TreeState } from './types';
 import { ITEM_READER_KEYS } from '../items/itemCollection';
 import type { TreeItemReaders } from '../items/itemCollection';
 import { EMPTY_SET } from './selectors';
@@ -19,7 +19,7 @@ export interface TreeItemsProposalEntry<TItem> {
    */
   base: TreeItemsProposalEntry<TItem> | null;
   /** Ids removed by this proposal and the ones it builds on, pruned on acceptance. */
-  removedIds: ReadonlySet<TreeItemId>;
+  removedIds: ReadonlySet<TreeItemValue>;
   /** Parents whose children this proposal and the ones it builds on changed. */
   changedParentKeys: ReadonlySet<TreeItemLookupKey>;
 }
@@ -90,7 +90,7 @@ export class TreeItemsProposals<TItem> {
     items: readonly TItem[];
     state: TreeState<TItem>;
     baseItemsState: TreeItemsState<TItem>;
-    removedIds: ReadonlySet<TreeItemId> | undefined;
+    removedIds: ReadonlySet<TreeItemValue> | undefined;
     changedParentKeys: ReadonlySet<TreeItemLookupKey>;
   }): void {
     if (!this.batchOpen) {

@@ -12,14 +12,14 @@ describe('<Tree.ItemExpansionTrigger />', () => {
     await render(
       <Tree.Root
         items={[
-          { id: 'a', label: 'A', disabled: true, children: [{ id: 'a1', label: 'A1' }] },
-          { id: 'b', label: 'B', children: [{ id: 'b1', label: 'B1' }] },
+          { value: 'a', label: 'A', disabled: true, children: [{ value: 'a1', label: 'A1' }] },
+          { value: 'b', label: 'B', children: [{ value: 'b1', label: 'B1' }] },
         ]}
       >
         <Tree.List>
           {(item) => (
-            <Tree.Item itemId={item.id}>
-              <Tree.ItemExpansionTrigger data-testid={`trigger-${item.id}`} />
+            <Tree.Item value={item.value}>
+              <Tree.ItemExpansionTrigger data-testid={`trigger-${item.value}`} />
             </Tree.Item>
           )}
         </Tree.List>
@@ -32,14 +32,14 @@ describe('<Tree.ItemExpansionTrigger />', () => {
 
   it('toggles the item when rendered as a non-native button', async () => {
     await render(
-      <Tree.Root items={[{ id: 'a', label: 'A', children: [{ id: 'a1', label: 'A1' }] }]}>
+      <Tree.Root items={[{ value: 'a', label: 'A', children: [{ value: 'a1', label: 'A1' }] }]}>
         <Tree.List>
           {(item) => (
-            <Tree.Item itemId={item.id}>
+            <Tree.Item value={item.value}>
               <Tree.ItemExpansionTrigger
                 nativeButton={false}
                 render={<span />}
-                data-testid={`trigger-${item.id}`}
+                data-testid={`trigger-${item.value}`}
               />
               {item.label}
             </Tree.Item>
@@ -58,11 +58,11 @@ describe('<Tree.ItemExpansionTrigger />', () => {
 
   it('takes its accessible name from its text children', async () => {
     await render(
-      <Tree.Root items={[{ id: 'a', label: 'A', children: [{ id: 'a1', label: 'A1' }] }]}>
+      <Tree.Root items={[{ value: 'a', label: 'A', children: [{ value: 'a1', label: 'A1' }] }]}>
         <Tree.List>
           {(item) => (
-            <Tree.Item itemId={item.id}>
-              <Tree.ItemExpansionTrigger data-testid={`trigger-${item.id}`}>
+            <Tree.Item value={item.value}>
+              <Tree.ItemExpansionTrigger data-testid={`trigger-${item.value}`}>
                 Show contents
               </Tree.ItemExpansionTrigger>
               {item.label}
@@ -95,10 +95,10 @@ describe('<Tree.ItemExpansionTrigger />', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const trigger = <Tree.ItemExpansionTrigger />;
     const tree = (
-      <Tree.Root items={[{ id: 'a', label: 'A', children: [{ id: 'a1', label: 'A1' }] }]}>
+      <Tree.Root items={[{ value: 'a', label: 'A', children: [{ value: 'a1', label: 'A1' }] }]}>
         <Tree.List aria-label="Files">
           {(item) => (
-            <Tree.Item itemId={item.id}>
+            <Tree.Item value={item.value}>
               {inSummary ? (
                 <Tree.Summary>
                   {trigger}
@@ -126,26 +126,26 @@ describe('<Tree.ItemExpansionTrigger />', () => {
   describe('Alt-click', () => {
     const items: TreeDefaultItem[] = [
       {
-        id: 'a',
+        value: 'a',
         label: 'A',
         children: [
-          { id: 'a1', label: 'A1', children: [{ id: 'a1x', label: 'A1X' }] },
-          { id: 'a2', label: 'A2', disabled: true, children: [{ id: 'a2x', label: 'A2X' }] },
+          { value: 'a1', label: 'A1', children: [{ value: 'a1x', label: 'A1X' }] },
+          { value: 'a2', label: 'A2', disabled: true, children: [{ value: 'a2x', label: 'A2X' }] },
         ],
       },
-      { id: 'b', label: 'B', children: [{ id: 'b1', label: 'B1' }] },
+      { value: 'b', label: 'B', children: [{ value: 'b1', label: 'B1' }] },
     ];
 
     function AltClickTree(props: {
-      defaultExpandedItems?: string[];
-      onExpandedItemsChange: Tree.Root.Props['onExpandedItemsChange'];
+      defaultExpandedValue?: string[];
+      onExpandedValueChange: Tree.Root.Props['onExpandedValueChange'];
     }) {
       return (
         <Tree.Root items={items} {...props}>
           <Tree.List>
             {(item: TreeDefaultItem) => (
-              <Tree.Item itemId={item.id}>
-                <Tree.ItemExpansionTrigger data-testid={`trigger-${item.id}`} />
+              <Tree.Item value={item.value}>
+                <Tree.ItemExpansionTrigger data-testid={`trigger-${item.value}`} />
                 {item.label}
               </Tree.Item>
             )}
@@ -155,32 +155,32 @@ describe('<Tree.ItemExpansionTrigger />', () => {
     }
 
     it('expands the item and the descendants that can be toggled', async () => {
-      const onExpandedItemsChange = vi.fn();
-      await render(<AltClickTree onExpandedItemsChange={onExpandedItemsChange} />);
+      const onExpandedValueChange = vi.fn();
+      await render(<AltClickTree onExpandedValueChange={onExpandedValueChange} />);
 
       fireEvent.click(screen.getByTestId('trigger-a'), { altKey: true });
 
-      expect(onExpandedItemsChange).toHaveBeenCalledTimes(1);
-      expect([...onExpandedItemsChange.mock.calls[0][0]].sort()).toEqual(['a', 'a1']);
-      expect(onExpandedItemsChange.mock.calls[0][1]).toHaveProperty('reason', 'trigger-press');
+      expect(onExpandedValueChange).toHaveBeenCalledTimes(1);
+      expect([...onExpandedValueChange.mock.calls[0][0]].sort()).toEqual(['a', 'a1']);
+      expect(onExpandedValueChange.mock.calls[0][1]).toHaveProperty('reason', 'trigger-press');
       expect(screen.getByRole('treeitem', { name: 'A1X' })).toBeVisible();
       expect(screen.queryByRole('treeitem', { name: 'A2X' })).toBeNull();
       expect(screen.queryByRole('treeitem', { name: 'B1' })).toBeNull();
     });
 
     it('collapses the item with its descendants', async () => {
-      const onExpandedItemsChange = vi.fn();
+      const onExpandedValueChange = vi.fn();
       await render(
         <AltClickTree
-          defaultExpandedItems={['a', 'a1', 'b']}
-          onExpandedItemsChange={onExpandedItemsChange}
+          defaultExpandedValue={['a', 'a1', 'b']}
+          onExpandedValueChange={onExpandedValueChange}
         />,
       );
 
       fireEvent.click(screen.getByTestId('trigger-a'), { altKey: true });
 
-      expect(onExpandedItemsChange).toHaveBeenCalledTimes(1);
-      expect(onExpandedItemsChange.mock.calls[0][0]).toEqual(['b']);
+      expect(onExpandedValueChange).toHaveBeenCalledTimes(1);
+      expect(onExpandedValueChange.mock.calls[0][0]).toEqual(['b']);
       expect(screen.queryByRole('treeitem', { name: 'A1' })).toBeNull();
 
       // Expanding it again shows its children collapsed.
@@ -191,20 +191,20 @@ describe('<Tree.ItemExpansionTrigger />', () => {
   });
 
   it('does not toggle the item when the trigger itself is disabled', async () => {
-    const onExpandedItemsChange = vi.fn();
+    const onExpandedValueChange = vi.fn();
     await render(
       <Tree.Root
-        items={[{ id: 'a', label: 'A', children: [{ id: 'a1', label: 'A1' }] }]}
-        onExpandedItemsChange={onExpandedItemsChange}
+        items={[{ value: 'a', label: 'A', children: [{ value: 'a1', label: 'A1' }] }]}
+        onExpandedValueChange={onExpandedValueChange}
       >
         <Tree.List>
           {(item) => (
-            <Tree.Item itemId={item.id}>
+            <Tree.Item value={item.value}>
               <Tree.ItemExpansionTrigger
                 disabled
                 nativeButton={false}
                 render={<span />}
-                data-testid={`trigger-${item.id}`}
+                data-testid={`trigger-${item.value}`}
               />
               {item.label}
             </Tree.Item>
@@ -216,7 +216,7 @@ describe('<Tree.ItemExpansionTrigger />', () => {
     const trigger = screen.getByTestId('trigger-a');
     expect(trigger).toHaveAttribute('data-disabled');
     fireEvent.click(trigger);
-    expect(onExpandedItemsChange).not.toHaveBeenCalled();
+    expect(onExpandedValueChange).not.toHaveBeenCalled();
   });
 
   it.each([{ allowPropagation: false }, { allowPropagation: true }])(
@@ -226,9 +226,9 @@ describe('<Tree.ItemExpansionTrigger />', () => {
       await render(
         <div onClick={onOuterClick}>
           <Tree.Root
-            items={[{ id: 'a', label: 'A', children: [{ id: 'a1', label: 'A1' }] }]}
+            items={[{ value: 'a', label: 'A', children: [{ value: 'a1', label: 'A1' }] }]}
             expandOnClick
-            onExpandedItemsChange={(_expandedItems, eventDetails) => {
+            onExpandedValueChange={(_expandedItems, eventDetails) => {
               if (allowPropagation) {
                 eventDetails.allowPropagation();
               }
@@ -236,8 +236,8 @@ describe('<Tree.ItemExpansionTrigger />', () => {
           >
             <Tree.List>
               {(item) => (
-                <Tree.Item itemId={item.id}>
-                  <Tree.ItemExpansionTrigger data-testid={`trigger-${item.id}`} />
+                <Tree.Item value={item.value}>
+                  <Tree.ItemExpansionTrigger data-testid={`trigger-${item.value}`} />
                   {item.label}
                 </Tree.Item>
               )}

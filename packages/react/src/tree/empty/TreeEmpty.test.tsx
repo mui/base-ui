@@ -5,15 +5,15 @@ import { INITIAL_LIVE_REGION_TEXT_MUTATION_RESET_DELAY } from '../../internals/u
 import { Tree } from '..';
 
 const ITEMS: Tree.DefaultItem[] = [
-  { id: 'a', label: 'A', children: [{ id: 'a1', label: 'A1' }] },
-  { id: 'b', label: 'B' },
+  { value: 'a', label: 'A', children: [{ value: 'a1', label: 'A1' }] },
+  { value: 'b', label: 'B' },
 ];
 
 function EmptyTree(props: { items: Tree.DefaultItem[] }) {
   return (
     <Tree.Root items={props.items}>
       <Tree.List>
-        {(item: Tree.DefaultItem) => <Tree.Item itemId={item.id}>{item.label}</Tree.Item>}
+        {(item: Tree.DefaultItem) => <Tree.Item value={item.value}>{item.label}</Tree.Item>}
       </Tree.List>
       <Tree.Empty data-testid="empty">Nothing here</Tree.Empty>
     </Tree.Root>
@@ -26,7 +26,7 @@ function DescribedTree(props: { items: Tree.DefaultItem[]; describedBy?: string;
     <Tree.Root items={props.items}>
       <span id="hint">Press Tab to reach the controls</span>
       <Tree.List aria-label="Files" aria-describedby={props.describedBy}>
-        {(item: Tree.DefaultItem) => <Tree.Item itemId={item.id}>{item.label}</Tree.Item>}
+        {(item: Tree.DefaultItem) => <Tree.Item value={item.value}>{item.label}</Tree.Item>}
       </Tree.List>
       <Tree.Empty data-testid="empty">Nothing here</Tree.Empty>
     </Tree.Root>

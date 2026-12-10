@@ -1,5 +1,5 @@
 import { EMPTY_ARRAY } from '@base-ui/utils/empty';
-import type { TreeItemId, TreeState } from '../store/types';
+import type { TreeItemValue, TreeState } from '../store/types';
 import {
   itemMetaLookupSelector,
   projectedChildrenLookupSelector,
@@ -13,7 +13,7 @@ import { getItemIdKey, getParentKey } from '../utils/itemIdKey';
 // are immutable, so they also make safe weak cache keys for stable array values.
 const ancestorLastChildFlagsCache = new WeakMap<
   object,
-  WeakMap<object, Map<TreeItemId, boolean[]>>
+  WeakMap<object, Map<TreeItemValue, boolean[]>>
 >();
 
 /**
@@ -21,7 +21,10 @@ const ancestorLastChildFlagsCache = new WeakMap<
  * Each entry indicates whether the ancestor at that depth is the last child of its parent,
  * for IDE-style guide line truncation.
  */
-export function selectAncestorLastChildFlags(state: TreeState, itemId: TreeItemId): boolean[] {
+export function selectAncestorLastChildFlags(
+  state: TreeState,
+  itemValue: TreeItemValue,
+): boolean[] {
   const metaLookup = itemMetaLookupSelector(state);
   const childrenLookup = projectedChildrenLookupSelector(state);
   let byChildrenLookup = ancestorLastChildFlagsCache.get(metaLookup);
@@ -34,33 +37,33 @@ export function selectAncestorLastChildFlags(state: TreeState, itemId: TreeItemI
     byItem = new Map();
     byChildrenLookup.set(childrenLookup, byItem);
   }
-  const cached = byItem.get(itemId);
+  const cached = byItem.get(itemValue);
   if (cached != null) {
     return cached;
   }
 
   const reversedFlags: boolean[] = [];
-  let ancestorId = metaLookup[getItemIdKey(itemId)]?.parentId ?? null;
+  let ancestorId = metaLookup[getItemIdKey(itemValue)]?.parentValue ?? null;
   while (ancestorId != null) {
     const ancestorMeta = metaLookup[getItemIdKey(ancestorId)];
     if (ancestorMeta == null) {
       break;
     }
     let isLast: boolean;
-    if (ancestorMeta.parentId === null && state.itemCollection.groups !== undefined) {
+    if (ancestorMeta.parentValue === null && state.itemCollection.groups !== undefined) {
       // Grouped top-level items count per group, as `aria-setsize` does.
       isLast =
         selectors.itemPositionInSet(state, ancestorId) ===
         selectors.itemSiblingsCount(state, ancestorId);
     } else {
-      const siblings = childrenLookup[getParentKey(ancestorMeta.parentId)] ?? EMPTY_ARRAY;
+      const siblings = childrenLookup[getParentKey(ancestorMeta.parentValue)] ?? EMPTY_ARRAY;
       isLast = siblings[siblings.length - 1] === ancestorId;
     }
     reversedFlags.push(isLast);
-    ancestorId = ancestorMeta.parentId;
+    ancestorId = ancestorMeta.parentValue;
   }
 
   const flags = reversedFlags.length === 0 ? EMPTY_ARRAY : reversedFlags.reverse();
-  byItem.set(itemId, flags);
+  byItem.set(itemValue, flags);
   return flags;
 }

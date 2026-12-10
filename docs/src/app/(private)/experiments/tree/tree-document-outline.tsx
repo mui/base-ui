@@ -35,16 +35,16 @@ type Command = 'toggleHidden' | 'toggleLocked' | 'moveUp' | 'moveDown' | 'duplic
 /** Where a block sits in the page, derived from the blocks on each change. */
 interface BlockPosition {
   block: Block;
-  parentId: Tree.ItemId | null;
-  previousId: Tree.ItemId | null;
-  nextId: Tree.ItemId | null;
+  parentValue: Tree.ItemValue | null;
+  previousId: Tree.ItemValue | null;
+  nextId: Tree.ItemValue | null;
   index: number;
   siblingCount: number;
   hiddenByAncestor: boolean;
 }
 
 interface OutlineContextValue {
-  positions: ReadonlyMap<Tree.ItemId, BlockPosition>;
+  positions: ReadonlyMap<Tree.ItemValue, BlockPosition>;
   run: (command: Command, block: Block) => void;
 }
 
@@ -52,64 +52,64 @@ const OutlineContext = React.createContext<OutlineContextValue>(null!);
 
 const INITIAL_BLOCKS: Block[] = [
   {
-    id: 'hero',
+    value: 'hero',
     type: 'cover',
     label: 'Hero',
     children: [
-      { id: 'hero-title', type: 'heading', label: 'Page title' },
-      { id: 'hero-intro', type: 'paragraph', label: 'Intro text' },
+      { value: 'hero-title', type: 'heading', label: 'Page title' },
+      { value: 'hero-intro', type: 'paragraph', label: 'Intro text' },
       {
-        id: 'hero-actions',
+        value: 'hero-actions',
         type: 'buttons',
         label: 'Call to action',
-        children: [{ id: 'hero-contact', type: 'button', label: 'Contact button' }],
+        children: [{ value: 'hero-contact', type: 'button', label: 'Contact button' }],
       },
     ],
   },
   {
-    id: 'story',
+    value: 'story',
     type: 'group',
     label: 'Our story',
     children: [
-      { id: 'story-title', type: 'heading', label: 'Story heading' },
-      { id: 'story-text', type: 'paragraph', label: 'Story text' },
+      { value: 'story-title', type: 'heading', label: 'Story heading' },
+      { value: 'story-text', type: 'paragraph', label: 'Story text' },
       {
-        id: 'team',
+        value: 'team',
         type: 'columns',
         label: 'Team columns',
         children: [
           {
-            id: 'team-left',
+            value: 'team-left',
             type: 'column',
             label: 'Left column',
             children: [
-              { id: 'team-photo', type: 'image', label: 'Team photo' },
-              { id: 'team-caption', type: 'paragraph', label: 'Photo caption', hidden: true },
+              { value: 'team-photo', type: 'image', label: 'Team photo' },
+              { value: 'team-caption', type: 'paragraph', label: 'Photo caption', hidden: true },
             ],
           },
           {
-            id: 'team-right',
+            value: 'team-right',
             type: 'column',
             label: 'Right column',
             children: [
-              { id: 'team-intro', type: 'paragraph', label: 'Team intro' },
-              { id: 'team-list', type: 'list', label: 'Team members' },
+              { value: 'team-intro', type: 'paragraph', label: 'Team intro' },
+              { value: 'team-list', type: 'list', label: 'Team members' },
             ],
           },
         ],
       },
     ],
   },
-  { id: 'testimonial', type: 'quote', label: 'Testimonial' },
-  { id: 'divider', type: 'separator', label: 'Divider' },
+  { value: 'testimonial', type: 'quote', label: 'Testimonial' },
+  { value: 'divider', type: 'separator', label: 'Divider' },
   {
-    id: 'footer',
+    value: 'footer',
     type: 'group',
     label: 'Footer',
     locked: true,
     children: [
-      { id: 'footer-contact', type: 'paragraph', label: 'Contact details' },
-      { id: 'footer-legal', type: 'paragraph', label: 'Legal notice', locked: true },
+      { value: 'footer-contact', type: 'paragraph', label: 'Contact details' },
+      { value: 'footer-legal', type: 'paragraph', label: 'Legal notice', locked: true },
     ],
   },
 ];
@@ -132,7 +132,7 @@ const BLOCK_TYPE_NAMES: Record<BlockType, string> = {
 export default function TreeDocumentOutline() {
   const actionsRef = React.useRef<Actions>(null);
   const [blocks, setBlocks] = React.useState(INITIAL_BLOCKS);
-  const [selectedId, setSelectedId] = React.useState<Tree.ItemId | null>('hero-title');
+  const [selectedId, setSelectedId] = React.useState<Tree.ItemValue | null>('hero-title');
   const [announcement, setAnnouncement] = React.useState('');
 
   const positions = React.useMemo(() => getBlockPositions(blocks), [blocks]);
@@ -140,7 +140,7 @@ export default function TreeDocumentOutline() {
 
   const run = useStableCallback((command: Command, block: Block) => {
     const actions = actionsRef.current;
-    const position = positions.get(block.id);
+    const position = positions.get(block.value);
     if (!actions || !position) {
       return;
     }
@@ -148,12 +148,12 @@ export default function TreeDocumentOutline() {
     switch (command) {
       case 'toggleHidden':
         void actions.applyTransaction((transaction) =>
-          transaction.update(block.id, { hidden: !block.hidden }),
+          transaction.update(block.value, { hidden: !block.hidden }),
         );
         break;
       case 'toggleLocked':
         void actions.applyTransaction((transaction) =>
-          transaction.update(block.id, { locked: !block.locked }),
+          transaction.update(block.value, { locked: !block.locked }),
         );
         break;
       case 'moveUp':
@@ -164,7 +164,7 @@ export default function TreeDocumentOutline() {
           break;
         }
         void actions.applyTransaction((transaction) =>
-          transaction.move(block.id, up ? { before: siblingId } : { after: siblingId }),
+          transaction.move(block.value, up ? { before: siblingId } : { after: siblingId }),
         );
         // 1-based, as announced.
         const newPosition = position.index + (up ? 0 : 2);
@@ -175,16 +175,18 @@ export default function TreeDocumentOutline() {
       }
       case 'duplicate': {
         const copy = cloneBlock(block, `${block.label} copy`);
-        if (actions.isItemExpanded(block.id)) {
-          actions.setItemExpansion(copy.id, true);
+        if (actions.isItemExpanded(block.value)) {
+          actions.setItemExpansion(copy.value, true);
         }
-        void actions.applyTransaction((transaction) => transaction.add(copy, { after: block.id }));
-        setSelectedId(copy.id);
+        void actions.applyTransaction((transaction) =>
+          transaction.add(copy, { after: block.value }),
+        );
+        setSelectedId(copy.value);
         setAnnouncement(`Duplicated ${block.label}.`);
         break;
       }
       case 'remove': {
-        void actions.applyTransaction((transaction) => transaction.remove(block.id));
+        void actions.applyTransaction((transaction) => transaction.remove(block.value));
         setAnnouncement(`Removed ${block.label}.`);
         break;
       }
@@ -200,9 +202,9 @@ export default function TreeDocumentOutline() {
         <Tree.Root
           items={blocks}
           onItemsChange={setBlocks}
-          selectedItems={selectedId}
-          onSelectedItemsChange={setSelectedId}
-          defaultExpandedItems={['hero', 'story', 'team', 'team-left', 'team-right']}
+          selectedValue={selectedId}
+          onSelectedValueChange={setSelectedId}
+          defaultExpandedValue={['hero', 'story', 'team', 'team-left', 'team-right']}
           actionsRef={actionsRef}
         >
           <div className={styles.Panel}>
@@ -241,7 +243,7 @@ function renderBlockRow(block: Block) {
 
 // The row of a removed block renders once more, with the new positions, before the tree drops it.
 const FALLBACK_POSITION: Omit<BlockPosition, 'block'> = {
-  parentId: null,
+  parentValue: null,
   previousId: null,
   nextId: null,
   index: 0,
@@ -251,13 +253,13 @@ const FALLBACK_POSITION: Omit<BlockPosition, 'block'> = {
 
 function BlockRow({ block }: { block: Block }) {
   const outline = React.useContext(OutlineContext);
-  const position = outline.positions.get(block.id) ?? FALLBACK_POSITION;
+  const position = outline.positions.get(block.value) ?? FALLBACK_POSITION;
   const typeId = React.useId();
   const { label, locked = false, hidden = false } = block;
 
   return (
     <Tree.Item
-      itemId={block.id}
+      value={block.value}
       className={styles.Row}
       aria-describedby={typeId}
       data-dimmed={hidden || position.hiddenByAncestor ? '' : undefined}
@@ -349,24 +351,24 @@ function BlockRow({ block }: { block: Block }) {
 }
 
 function getBlockPositions(blocks: readonly Block[]) {
-  const positions = new Map<Tree.ItemId, BlockPosition>();
+  const positions = new Map<Tree.ItemValue, BlockPosition>();
   const visit = (
     siblings: readonly Block[],
-    parentId: Tree.ItemId | null,
+    parentValue: Tree.ItemValue | null,
     hiddenByAncestor: boolean,
   ) => {
     siblings.forEach((block, index) => {
-      positions.set(block.id, {
+      positions.set(block.value, {
         block,
-        parentId,
-        previousId: index > 0 ? siblings[index - 1].id : null,
-        nextId: index < siblings.length - 1 ? siblings[index + 1].id : null,
+        parentValue,
+        previousId: index > 0 ? siblings[index - 1].value : null,
+        nextId: index < siblings.length - 1 ? siblings[index + 1].value : null,
         index,
         siblingCount: siblings.length,
         hiddenByAncestor,
       });
       if (block.children) {
-        visit(block.children, block.id, hiddenByAncestor || Boolean(block.hidden));
+        visit(block.children, block.value, hiddenByAncestor || Boolean(block.hidden));
       }
     });
   };
@@ -380,7 +382,7 @@ function cloneBlock(block: Block, label = block.label): Block {
   copyCount += 1;
   return {
     ...block,
-    id: `${block.id}-copy-${copyCount}`,
+    value: `${block.value}-copy-${copyCount}`,
     label,
     children: block.children?.map((child) => cloneBlock(child)),
   };

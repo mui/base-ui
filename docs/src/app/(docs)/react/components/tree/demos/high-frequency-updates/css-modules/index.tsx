@@ -12,16 +12,16 @@ const REGIONS = ['Europe', 'North America', 'Asia Pacific'];
 const SERVICES = ['API', 'Auth', 'Search', 'Payments'];
 
 const items: Service[] = REGIONS.map((region) => ({
-  id: region,
+  value: region,
   label: region,
   children: SERVICES.map((service, index) => ({
-    id: `${region}/${service}`,
+    value: `${region}/${service}`,
     label: service,
     requests: 120 + index * 40,
   })),
 }));
 
-const SERVICE_IDS = items.flatMap((region) => region.children!.map((service) => service.id));
+const SERVICE_VALUES = items.flatMap((region) => region.children!.map((service) => service.value));
 const UPDATE_INTERVAL = 50;
 const UPDATES_PER_INTERVAL = 6;
 
@@ -38,8 +38,8 @@ export default function ExampleTreeHighFrequencyUpdates() {
       // @highlight-start
       void actionsRef.current?.applyTransaction((transaction) => {
         for (let index = 0; index < UPDATES_PER_INTERVAL; index += 1) {
-          const id = SERVICE_IDS[Math.floor(Math.random() * SERVICE_IDS.length)];
-          transaction.update(id, { requests: Math.round(50 + Math.random() * 450) });
+          const value = SERVICE_VALUES[Math.floor(Math.random() * SERVICE_VALUES.length)];
+          transaction.update(value, { requests: Math.round(50 + Math.random() * 450) });
         }
       });
       // @highlight-end
@@ -64,7 +64,7 @@ export default function ExampleTreeHighFrequencyUpdates() {
       </button>
       <Tree.Root
         defaultItems={items}
-        defaultExpandedItems={REGIONS}
+        defaultExpandedValue={REGIONS}
         actionsRef={actionsRef}
         // @highlight-start @focus @padding 3
         transactionThrottle={250}
@@ -83,7 +83,7 @@ function ServiceItem({ item }: { item: Service }) {
 
   return (
     <Tree.Item
-      itemId={item.id}
+      value={item.value}
       className={styles.Item}
       // The item is named by its label, so the rate goes in its description.
       aria-describedby={item.requests != null ? requestsId : undefined}

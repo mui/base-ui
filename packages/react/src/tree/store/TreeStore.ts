@@ -7,7 +7,7 @@ import type {
   TreeState,
   TreeStoreContext,
   TreeDefaultItem,
-  TreeItemId,
+  TreeItemValue,
   TreeRootActions,
   TreeMultiple,
   TreeStoreParameters,
@@ -68,12 +68,12 @@ export class TreeStore<
       items,
       defaultItems,
       itemCollection,
-      expandedItems,
-      defaultExpandedItems,
-      onExpandedItemsChange,
-      selectedItems,
-      defaultSelectedItems,
-      onSelectedItemsChange,
+      expandedValue,
+      defaultExpandedValue,
+      onExpandedValueChange,
+      selectedValue,
+      defaultSelectedValue,
+      onSelectedValueChange,
       multiple,
       expandOnClick,
       checkboxSelectionPropagation,
@@ -94,16 +94,16 @@ export class TreeStore<
         itemCollection,
         viewTransform: undefined,
         ...initialItemsState,
-        expandedItems: expandedItems ?? defaultExpandedItems ?? EMPTY_ARRAY,
-        expandedItemsProp: expandedItems,
+        expandedValue: expandedValue ?? defaultExpandedValue ?? EMPTY_ARRAY,
+        expandedValueProp: expandedValue,
         expandOnClick,
         transactionThrottle: 0,
-        selectedItems: selectedItems ?? defaultSelectedItems ?? (multiple ? EMPTY_ARRAY : null),
-        selectedItemsProp: selectedItems,
+        selectedValue: selectedValue ?? defaultSelectedValue ?? (multiple ? EMPTY_ARRAY : null),
+        selectedValueProp: selectedValue,
         multiple,
         checkboxSelectionPropagation,
-        focusedItemId: null,
-        lastFocusedItemId: null,
+        focusedItemValue: null,
+        lastFocusedItemValue: null,
         itemFocusableWhenDisabled,
         direction,
         animatingGroups: EMPTY_OBJECT,
@@ -115,9 +115,9 @@ export class TreeStore<
         renderedTabStopCount: 0,
       },
       {
-        onExpandedItemsChange,
-        onSelectedItemsChange:
-          onSelectedItemsChange as TreeStoreContext<TItem>['onSelectedItemsChange'],
+        onExpandedValueChange,
+        onSelectedValueChange:
+          onSelectedValueChange as TreeStoreContext<TItem>['onSelectedValueChange'],
         onItemHighlighted,
         onItemsChange,
         rootRef,
@@ -158,25 +158,25 @@ export class TreeStore<
       this.expansion.reconcileGroupTransitions,
     );
 
-    // Controlled `expandedItems`/`selectedItems`: the plugins never mutate the
+    // Controlled `expandedValue`/`selectedValue`: the plugins never mutate the
     // internal state while the corresponding prop is set, so drive it from the
     // prop here whenever the controlled value changes.
     void this.observe(
-      (state: TreeState<TItem>) => state.expandedItemsProp,
+      (state: TreeState<TItem>) => state.expandedValueProp,
       (newExpandedItemsProp) => {
         if (newExpandedItemsProp !== undefined) {
           // Animate what actually changed, now that the controlled value has.
-          this.expansion.applyExpandedItems(this.state.expandedItems, newExpandedItemsProp);
+          this.expansion.applyExpandedItems(this.state.expandedValue, newExpandedItemsProp);
         }
       },
     );
 
     void this.observe(
-      (state: TreeState<TItem>) => state.selectedItemsProp,
+      (state: TreeState<TItem>) => state.selectedValueProp,
       (newSelectedItemsProp) => {
         if (newSelectedItemsProp !== undefined) {
           this.selection.handleControlledSelectedItemsChange(newSelectedItemsProp);
-          this.set('selectedItems', newSelectedItemsProp);
+          this.set('selectedValue', newSelectedItemsProp);
         }
       },
     );
@@ -233,8 +233,8 @@ export class TreeStore<
   };
 
   /** Adds `delta` to an item's count in a counter lookup, dropping the entry at zero. */
-  public updateItemCount(field: 'activeLinkCounts', itemId: TreeItemId, delta: number): void {
-    const key = getItemIdKey(itemId);
+  public updateItemCount(field: 'activeLinkCounts', itemValue: TreeItemValue, delta: number): void {
+    const key = getItemIdKey(itemValue);
     const count = (this.state[field][key] ?? 0) + delta;
     const next = { ...this.state[field] };
     if (count > 0) {

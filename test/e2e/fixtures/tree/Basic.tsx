@@ -3,31 +3,31 @@ import { Tree } from '@base-ui/react/tree';
 
 const items: Tree.DefaultItem[] = [
   {
-    id: 'documents',
+    value: 'documents',
     label: 'Documents',
     children: [
-      { id: 'resume', label: 'Resume' },
-      { id: 'cover-letter', label: 'Cover letter' },
+      { value: 'resume', label: 'Resume' },
+      { value: 'cover-letter', label: 'Cover letter' },
     ],
   },
   {
-    id: 'photos',
+    value: 'photos',
     label: 'Photos',
     children: [
-      { id: 'sunset', label: 'Sunset' },
-      { id: 'mountains', label: 'Mountains' },
+      { value: 'sunset', label: 'Sunset' },
+      { value: 'mountains', label: 'Mountains' },
     ],
   },
-  { id: 'notes', label: 'Notes' },
+  { value: 'notes', label: 'Notes' },
 ];
 
 export default function BasicTree() {
   return (
-    <Tree.Root items={items} defaultExpandedItems={['documents']}>
+    <Tree.Root items={items} defaultExpandedValue={['documents']}>
       <Tree.List aria-label="File system">
         {(item: Tree.DefaultItem) => (
           <Tree.Item
-            itemId={item.id}
+            value={item.value}
             style={{ paddingInlineStart: 'calc((var(--tree-item-level) - 1) * 1.5rem)' }}
           >
             <Tree.ItemExpansionTrigger>

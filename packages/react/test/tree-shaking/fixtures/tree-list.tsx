@@ -6,7 +6,7 @@ export function App() {
     <Tree.Root defaultItems={[]}>
       <Tree.List>
         {(item) => (
-          <Tree.Item itemId={item.id}>
+          <Tree.Item value={item.value}>
             <Tree.Checkbox>
               <Tree.CheckboxIndicator />
             </Tree.Checkbox>

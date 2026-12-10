@@ -4,29 +4,29 @@ import { Tree } from '@base-ui/react/tree';
 
 const items: Tree.DefaultItem[] = [
   {
-    id: 'documents',
+    value: 'documents',
     label: 'Documents',
     children: [
       {
-        id: 'invoices',
+        value: 'invoices',
         label: 'Invoices',
         children: [
-          { id: 'invoice-q1', label: 'Invoice_Q1.pdf' },
-          { id: 'invoice-q2', label: 'Invoice_Q2.pdf' },
+          { value: 'invoice-q1', label: 'Invoice_Q1.pdf' },
+          { value: 'invoice-q2', label: 'Invoice_Q2.pdf' },
         ],
       },
-      { id: 'resume', label: 'Resume.pdf' },
+      { value: 'resume', label: 'Resume.pdf' },
     ],
   },
   {
-    id: 'photos',
+    value: 'photos',
     label: 'Photos',
     children: [
-      { id: 'sunset', label: 'Sunset.jpg' },
-      { id: 'mountains', label: 'Mountains.png' },
+      { value: 'sunset', label: 'Sunset.jpg' },
+      { value: 'mountains', label: 'Mountains.png' },
     ],
   },
-  { id: 'notes', label: 'Notes.txt' },
+  { value: 'notes', label: 'Notes.txt' },
 ];
 
 const ITEM_CLASS =
@@ -56,14 +56,14 @@ const CONTROL_CLASS =
 export default function ExampleTreeIndentGuides() {
   return (
     <div className="flex flex-col items-start gap-1">
-      <Tree.Root items={items} defaultExpandedItems={['documents', 'invoices', 'photos']}>
+      <Tree.Root items={items} defaultExpandedValue={['documents', 'invoices', 'photos']}>
         <Tree.Label className="cursor-default text-sm font-bold text-neutral-950 dark:text-white">
           File system
         </Tree.Label>
         <Tree.List className="box-content w-68 border border-neutral-200 bg-white p-1 text-neutral-950 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white">
           {(item: Tree.DefaultItem) => (
             // @focus-start
-            <Tree.Item itemId={item.id} className={ITEM_CLASS}>
+            <Tree.Item value={item.value} className={ITEM_CLASS}>
               {/* @highlight-start */}
               <Tree.ItemIndentGuide className={INDENT_GUIDE_CLASS} />
               {/* @highlight-end */}

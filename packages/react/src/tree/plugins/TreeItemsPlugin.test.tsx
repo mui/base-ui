@@ -10,7 +10,7 @@ import type { TreeViewport } from '../utils/viewport';
 const { render } = createRenderer();
 
 const ITEMS = Array.from({ length: 10 }, (_, index) => ({
-  id: String(index),
+  value: String(index),
   label: `Item ${index}`,
 }));
 
@@ -31,7 +31,7 @@ async function renderTree(viewport: TreeViewport) {
       <TreeStoreTap storeRef={storeRef} />
       <Tree.List>
         {(item) => (
-          <Tree.Item itemId={item.id} data-testid={item.id}>
+          <Tree.Item value={item.value} data-testid={item.value}>
             {item.label}
           </Tree.Item>
         )}

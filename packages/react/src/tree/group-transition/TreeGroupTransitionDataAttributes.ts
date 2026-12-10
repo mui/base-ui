@@ -1,8 +1,8 @@
 /**
- * Indicates the ID of the item whose children the group holds.
+ * Indicates the value of the item whose children the group holds.
  * @type {string}
  */
-export const parentId = 'data-parent-id';
+export const parentValue = 'data-parent-value';
 /**
  * Present while the group animates its items in, as its parent expands.
  */

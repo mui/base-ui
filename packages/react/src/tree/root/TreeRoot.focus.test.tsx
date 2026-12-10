@@ -16,19 +16,19 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
   describe('basic behavior', () => {
     it('should allow to focus an item', async () => {
       const view = await render({
-        items: [{ id: '1' }, { id: '2' }],
+        items: [{ value: '1' }, { value: '2' }],
       });
 
       act(() => view.getItemRoot('2').focus());
-      expect(view.actionsRef.current!.getFocusedItemId()).toBe('2');
+      expect(view.actionsRef.current!.getFocusedValue()).toBe('2');
 
       act(() => view.getItemRoot('1').focus());
-      expect(view.actionsRef.current!.getFocusedItemId()).toBe('1');
+      expect(view.actionsRef.current!.getFocusedValue()).toBe('1');
     });
 
     it('should move DOM focus to a modifier-clicked item', async () => {
       const view = await render({
-        items: [{ id: '1' }, { id: '2' }, { id: '3' }],
+        items: [{ value: '1' }, { value: '2' }, { value: '3' }],
         multiple: 'opt-in',
       });
 
@@ -43,20 +43,20 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
 
     it('should focus the next sibling when a focused middle item is removed', async () => {
       const view = await render({
-        items: [{ id: '1' }, { id: '2' }, { id: '3' }],
+        items: [{ value: '1' }, { value: '2' }, { value: '3' }],
       });
 
       fireEvent.focus(view.getItemRoot('2'));
-      expect(view.getFocusedItemId()).toBe('2');
+      expect(view.getFocusedValue()).toBe('2');
 
-      await view.setItems([{ id: '1' }, { id: '3' }]);
-      expect(view.getFocusedItemId()).toBe('3');
+      await view.setItems([{ value: '1' }, { value: '3' }]);
+      expect(view.getFocusedValue()).toBe('3');
     });
 
     it('should focus the removed item neighbor when another update lands before focus recovers', async () => {
       const view = await render({
         uncontrolled: true,
-        items: [{ id: '1' }, { id: '2' }, { id: '3' }, { id: '4' }],
+        items: [{ value: '1' }, { value: '2' }, { value: '3' }, { value: '4' }],
       });
       act(() => view.getItemRoot('2').focus());
       act(() => {
@@ -75,50 +75,56 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
 
     it('should skip a newly disabled neighbor when recovering removed focus', async () => {
       const view = await render({
-        items: [{ id: '1' }, { id: '2' }, { id: '3' }, { id: '4' }],
+        items: [{ value: '1' }, { value: '2' }, { value: '3' }, { value: '4' }],
         itemFocusableWhenDisabled: false,
       });
       act(() => view.getItemRoot('2').focus());
-      await view.setItems([{ id: '1' }, { id: '3', disabled: true }, { id: '4' }]);
+      await view.setItems([{ value: '1' }, { value: '3', disabled: true }, { value: '4' }]);
       expect(view.getItemRoot('4')).toHaveFocus();
     });
 
     it('should focus the previous sibling when the focused last item is removed', async () => {
       const view = await render({
-        items: [{ id: '1' }, { id: '2' }, { id: '3' }],
+        items: [{ value: '1' }, { value: '2' }, { value: '3' }],
       });
 
       fireEvent.focus(view.getItemRoot('3'));
-      expect(view.getFocusedItemId()).toBe('3');
+      expect(view.getFocusedValue()).toBe('3');
 
-      await view.setItems([{ id: '1' }, { id: '2' }]);
-      expect(view.getFocusedItemId()).toBe('2');
+      await view.setItems([{ value: '1' }, { value: '2' }]);
+      expect(view.getFocusedValue()).toBe('2');
     });
 
     it('should focus the parent when the focused item is removed and has no siblings left', async () => {
       const view = await render({
-        items: [{ id: '1' }, { id: '2', children: [{ id: '2.1' }] }],
-        defaultExpandedItems: ['2'],
+        items: [{ value: '1' }, { value: '2', children: [{ value: '2.1' }] }],
+        defaultExpandedValue: ['2'],
       });
 
       fireEvent.focus(view.getItemRoot('2.1'));
-      expect(view.getFocusedItemId()).toBe('2.1');
+      expect(view.getFocusedValue()).toBe('2.1');
 
-      await view.setItems([{ id: '1' }, { id: '2' }]);
-      expect(view.getFocusedItemId()).toBe('2');
+      await view.setItems([{ value: '1' }, { value: '2' }]);
+      expect(view.getFocusedValue()).toBe('2');
     });
 
     it('should focus the next nested sibling when a focused nested item is removed', async () => {
       const view = await render({
-        items: [{ id: '1' }, { id: '2', children: [{ id: '2.1' }, { id: '2.2' }, { id: '2.3' }] }],
-        defaultExpandedItems: ['2'],
+        items: [
+          { value: '1' },
+          { value: '2', children: [{ value: '2.1' }, { value: '2.2' }, { value: '2.3' }] },
+        ],
+        defaultExpandedValue: ['2'],
       });
 
       fireEvent.focus(view.getItemRoot('2.2'));
-      expect(view.getFocusedItemId()).toBe('2.2');
+      expect(view.getFocusedValue()).toBe('2.2');
 
-      await view.setItems([{ id: '1' }, { id: '2', children: [{ id: '2.1' }, { id: '2.3' }] }]);
-      expect(view.getFocusedItemId()).toBe('2.3');
+      await view.setItems([
+        { value: '1' },
+        { value: '2', children: [{ value: '2.1' }, { value: '2.3' }] },
+      ]);
+      expect(view.getFocusedValue()).toBe('2.3');
     });
   });
 
@@ -129,7 +135,7 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
     ])('when disabled items $name', ({ itemFocusableWhenDisabled }) => {
       it('should remove the remembered tab stop when the root becomes disabled', async () => {
         const view = await render({
-          items: [{ id: '1' }, { id: '2' }],
+          items: [{ value: '1' }, { value: '2' }],
           itemFocusableWhenDisabled,
         });
         act(() => {
@@ -143,7 +149,7 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
 
       it('should move focus to the tree root when the tree becomes disabled', async () => {
         const view = await render({
-          items: [{ id: '1' }, { id: '2' }],
+          items: [{ value: '1' }, { value: '2' }],
           itemFocusableWhenDisabled,
         });
 
@@ -164,7 +170,7 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
 
       it('should leave a disabled tree out of the tab order and expose it as disabled', async () => {
         const view = await render({
-          items: [{ id: '1' }, { id: '2' }],
+          items: [{ value: '1' }, { value: '2' }],
           disabled: true,
           itemFocusableWhenDisabled,
         });
@@ -178,7 +184,7 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
     });
 
     it('should keep disabled items focusable by default', async () => {
-      const view = await render({ items: [{ id: '1' }, { id: '2', disabled: true }] });
+      const view = await render({ items: [{ value: '1' }, { value: '2', disabled: true }] });
       act(() => view.getItemRoot('1').focus());
       fireEvent.keyDown(view.getItemRoot('1'), { key: 'ArrowDown' });
       expect(view.getItemRoot('2')).toHaveFocus();
@@ -187,7 +193,7 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
 
     it('should keep roving tabIndex consistent with the real active element', async () => {
       const view = await render({
-        items: [{ id: '1' }, { id: '2' }, { id: '3' }],
+        items: [{ value: '1' }, { value: '2' }, { value: '3' }],
       });
 
       act(() => {
@@ -211,7 +217,7 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
 
     it('should set tabIndex={0} on the first item if none are selected', async () => {
       const view = await render({
-        items: [{ id: '1' }, { id: '2' }],
+        items: [{ value: '1' }, { value: '2' }],
       });
 
       expect(view.getItemRoot('1').tabIndex).toBe(0);
@@ -220,8 +226,8 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
 
     it('should set tabIndex={0} on the selected item (single selection)', async () => {
       const view = await render({
-        items: [{ id: '1' }, { id: '2' }],
-        selectedItems: '2',
+        items: [{ value: '1' }, { value: '2' }],
+        selectedValue: '2',
       });
 
       expect(view.getItemRoot('1').tabIndex).toBe(-1);
@@ -230,8 +236,8 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
 
     it('should set tabIndex={0} on the first selected item in tree order (multi selection)', async () => {
       const view = await render({
-        items: [{ id: '1' }, { id: '2' }, { id: '3' }],
-        selectedItems: ['3', '2'],
+        items: [{ value: '1' }, { value: '2' }, { value: '3' }],
+        selectedValue: ['3', '2'],
         multiple: 'opt-in',
       });
 
@@ -242,8 +248,8 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
 
     it('should set tabIndex={0} on the first visible selected item (multi selection)', async () => {
       const view = await render({
-        items: [{ id: '1', children: [{ id: '1.1' }] }, { id: '2' }, { id: '3' }],
-        selectedItems: ['1.1', '3'],
+        items: [{ value: '1', children: [{ value: '1.1' }] }, { value: '2' }, { value: '3' }],
+        selectedValue: ['1.1', '3'],
         multiple: 'opt-in',
       });
 
@@ -254,8 +260,8 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
 
     it('should set tabIndex={0} on the first item if selected item is not visible', async () => {
       const view = await render({
-        items: [{ id: '1' }, { id: '2', children: [{ id: '2.1' }] }],
-        selectedItems: '2.1',
+        items: [{ value: '1' }, { value: '2', children: [{ value: '2.1' }] }],
+        selectedValue: '2.1',
       });
 
       expect(view.getItemRoot('1').tabIndex).toBe(0);
@@ -264,8 +270,8 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
 
     it('should set tabIndex={0} on the first item if no selected item is visible', async () => {
       const view = await render({
-        items: [{ id: '1' }, { id: '2', children: [{ id: '2.1' }, { id: '2.2' }] }],
-        selectedItems: ['2.1', '2.2'],
+        items: [{ value: '1' }, { value: '2', children: [{ value: '2.1' }, { value: '2.2' }] }],
+        selectedValue: ['2.1', '2.2'],
         multiple: 'opt-in',
       });
 
@@ -277,14 +283,14 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
   describe('focusItem api method', () => {
     it('should focus the item', async () => {
       const view = await render({
-        items: [{ id: '1' }, { id: '2' }],
+        items: [{ value: '1' }, { value: '2' }],
       });
 
       act(() => {
         view.actionsRef.current!.focusItem('2');
       });
 
-      expect(view.getFocusedItemId()).toBe('2');
+      expect(view.getFocusedValue()).toBe('2');
     });
 
     it.each([
@@ -295,7 +301,7 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
       async ({ uncontrolled }) => {
         const view = await render({
           uncontrolled,
-          items: [{ id: '1' }, { id: '2', children: [{ id: '2.1' }] }],
+          items: [{ value: '1' }, { value: '2', children: [{ value: '2.1' }] }],
         });
         act(() => view.getItemRoot('1').focus());
 
@@ -307,20 +313,20 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
         });
 
         expect(view.getAllTreeItemIds()).toContain('2.1');
-        expect(view.getFocusedItemId()).toBe('1');
+        expect(view.getFocusedValue()).toBe('1');
       },
     );
 
     it('should not focus item if grandparent is collapsed, even once it expands', async () => {
       const view = await render({
         items: [
-          { id: '1' },
+          { value: '1' },
           {
-            id: '2',
-            children: [{ id: '2.1', children: [{ id: '2.1.1' }] }],
+            value: '2',
+            children: [{ value: '2.1', children: [{ value: '2.1.1' }] }],
           },
         ],
-        defaultExpandedItems: ['2.1'],
+        defaultExpandedValue: ['2.1'],
       });
       act(() => view.getItemRoot('1').focus());
 
@@ -332,31 +338,31 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
       });
 
       expect(view.getAllTreeItemIds()).toContain('2.1.1');
-      expect(view.getFocusedItemId()).toBe('1');
+      expect(view.getFocusedValue()).toBe('1');
     });
 
     it('should focus a deeply nested item if all ancestors are expanded', async () => {
       const view = await render({
         items: [
-          { id: '1' },
+          { value: '1' },
           {
-            id: '2',
-            children: [{ id: '2.1', children: [{ id: '2.1.1' }] }],
+            value: '2',
+            children: [{ value: '2.1', children: [{ value: '2.1.1' }] }],
           },
         ],
-        defaultExpandedItems: ['2', '2.1'],
+        defaultExpandedValue: ['2', '2.1'],
       });
 
       act(() => {
         view.actionsRef.current!.focusItem('2.1.1');
       });
 
-      expect(view.getFocusedItemId()).toBe('2.1.1');
+      expect(view.getFocusedValue()).toBe('2.1.1');
     });
 
     it('should not focus a disabled item when disabled items are not focusable', async () => {
       const view = await render({
-        items: [{ id: '1' }, { id: '2', disabled: true }],
+        items: [{ value: '1' }, { value: '2', disabled: true }],
         itemFocusableWhenDisabled: false,
       });
 
@@ -366,12 +372,12 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
       });
 
       expect(view.getItemRoot('1')).toHaveFocus();
-      expect(view.getFocusedItemId()).toBe('1');
+      expect(view.getFocusedValue()).toBe('1');
     });
 
     it('should focus an item whose parent was expanded in the same handler', async () => {
       const view = await render({
-        items: [{ id: '1' }, { id: '2', children: [{ id: '2.1' }] }],
+        items: [{ value: '1' }, { value: '2', children: [{ value: '2.1' }] }],
       });
       act(() => view.getItemRoot('1').focus());
 
@@ -380,51 +386,51 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
         view.actionsRef.current!.focusItem('2.1');
       });
 
-      expect(view.getFocusedItemId()).toBe('2.1');
+      expect(view.getFocusedValue()).toBe('2.1');
     });
 
     it('should focus an item added in the same handler', async () => {
-      const view = await render({ uncontrolled: true, items: [{ id: '1' }] });
+      const view = await render({ uncontrolled: true, items: [{ value: '1' }] });
       act(() => view.getItemRoot('1').focus());
 
       act(() => {
         void view.actionsRef.current!.applyTransaction((transaction) =>
-          transaction.add({ id: '2', label: '2' }),
+          transaction.add({ value: '2', label: '2' }),
         );
         view.actionsRef.current!.focusItem('2');
       });
 
-      expect(view.getFocusedItemId()).toBe('2');
+      expect(view.getFocusedValue()).toBe('2');
     });
 
-    describe('with a controlled `items` and `expandedItems`', () => {
+    describe('with a controlled `items` and `expandedValue`', () => {
       type RenderedView = Awaited<ReturnType<typeof renderElement>>;
 
       interface ControlledTreeParent {
         setItems: (items: Tree.DefaultItem[]) => void;
-        setExpandedItems: (expandedItems: Tree.ItemId[]) => void;
+        setExpandedItems: (expandedValue: Tree.ItemValue[]) => void;
       }
 
       const ITEMS: Tree.DefaultItem[] = [
-        { id: '1', label: 'One', children: [{ id: '1.1', label: 'One one' }] },
-        { id: '2', label: 'Two', children: [{ id: '2.1', label: 'Two one' }] },
+        { value: '1', label: 'One', children: [{ value: '1.1', label: 'One one' }] },
+        { value: '2', label: 'Two', children: [{ value: '2.1', label: 'Two one' }] },
       ];
 
       // The tree has a change once the parent passes it back. A parent given
-      // `expandedItems` ignores the expansion changes.
+      // `expandedValue` ignores the expansion changes.
       function ControlledTree(props: {
         actionsRef: React.RefObject<Tree.Root.Actions | null>;
         onPress: (actions: Tree.Root.Actions, parent: ControlledTreeParent) => void;
         /** Called after the parent took the new value. */
         onItemsChange?: ((actions: Tree.Root.Actions) => void) | undefined;
-        onExpandedItemsChange?: ((actions: Tree.Root.Actions) => void) | undefined;
-        expandedItems?: Tree.ItemId[] | undefined;
+        onExpandedValueChange?: ((actions: Tree.Root.Actions) => void) | undefined;
+        expandedValue?: Tree.ItemValue[] | undefined;
         /** Takes the expansion changes, which the parent then passes back in a transition. */
         deferredExpansionRef?: React.RefObject<(() => void) | null> | undefined;
       }) {
         const { actionsRef, onPress } = props;
         const [items, setItems] = React.useState(ITEMS);
-        const [expandedItems, setExpandedItems] = React.useState<Tree.ItemId[]>([]);
+        const [expandedValue, setExpandedItems] = React.useState<Tree.ItemValue[]>([]);
         return (
           <React.Fragment>
             <button
@@ -440,20 +446,22 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
                 setItems(newItems);
                 props.onItemsChange?.(actionsRef.current!);
               }}
-              expandedItems={props.expandedItems ?? expandedItems}
-              onExpandedItemsChange={(newExpandedItems) => {
+              expandedValue={props.expandedValue ?? expandedValue}
+              onExpandedValueChange={(newExpandedItems) => {
                 if (props.deferredExpansionRef) {
                   props.deferredExpansionRef.current = () =>
                     React.startTransition(() => setExpandedItems(newExpandedItems));
                   return;
                 }
                 setExpandedItems(newExpandedItems);
-                props.onExpandedItemsChange?.(actionsRef.current!);
+                props.onExpandedValueChange?.(actionsRef.current!);
               }}
               actionsRef={actionsRef}
             >
               <parts.List>
-                {(item: Tree.DefaultItem) => <parts.Item itemId={item.id}>{item.label}</parts.Item>}
+                {(item: Tree.DefaultItem) => (
+                  <parts.Item value={item.value}>{item.label}</parts.Item>
+                )}
               </parts.List>
             </parts.Root>
           </React.Fragment>
@@ -462,13 +470,13 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
 
       const addThree = (actions: Tree.Root.Actions) =>
         void actions.applyTransaction((transaction) =>
-          transaction.add({ id: '3', label: 'Three' }),
+          transaction.add({ value: '3', label: 'Three' }),
         );
 
       it.each([
         {
           name: 'an item whose parent the same handler expanded',
-          itemId: '2.1',
+          itemValue: '2.1',
           onPress: (actions: Tree.Root.Actions) => {
             actions.setItemExpansion('2', true);
             actions.focusItem('2.1');
@@ -476,7 +484,7 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
         },
         {
           name: 'an item the same handler added',
-          itemId: '3',
+          itemValue: '3',
           onPress: (actions: Tree.Root.Actions) => {
             addThree(actions);
             actions.focusItem('3');
@@ -484,7 +492,7 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
         },
         {
           name: 'an item whose parent the same handler expanded in its own state',
-          itemId: '2.1',
+          itemValue: '2.1',
           onPress: (actions: Tree.Root.Actions, parent: ControlledTreeParent) => {
             parent.setExpandedItems(['2']);
             actions.focusItem('2.1');
@@ -492,21 +500,21 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
         },
         {
           name: 'an item the same handler added to its own state',
-          itemId: '3',
+          itemValue: '3',
           onPress: (actions: Tree.Root.Actions, parent: ControlledTreeParent) => {
-            parent.setItems([...ITEMS, { id: '3', label: 'Three' }]);
+            parent.setItems([...ITEMS, { value: '3', label: 'Three' }]);
             actions.focusItem('3');
           },
         },
         {
-          name: 'an item expanded into view from onExpandedItemsChange',
-          itemId: '2.1',
+          name: 'an item expanded into view from onExpandedValueChange',
+          itemValue: '2.1',
           onPress: (actions: Tree.Root.Actions) => actions.setItemExpansion('2', true),
-          onExpandedItemsChange: (actions: Tree.Root.Actions) => actions.focusItem('2.1'),
+          onExpandedValueChange: (actions: Tree.Root.Actions) => actions.focusItem('2.1'),
         },
         {
           name: 'an item added from onItemsChange',
-          itemId: '3',
+          itemValue: '3',
           onPress: addThree,
           onItemsChange: (actions: Tree.Root.Actions) => actions.focusItem('3'),
         },
@@ -517,14 +525,14 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
             actionsRef={actionsRef}
             onPress={testCase.onPress}
             onItemsChange={testCase.onItemsChange}
-            onExpandedItemsChange={testCase.onExpandedItemsChange}
+            onExpandedValueChange={testCase.onExpandedValueChange}
           />,
         );
-        const itemId = testCase.itemId;
+        const itemValue = testCase.itemValue;
 
         await view.user.click(screen.getByRole('button', { name: 'Press' }));
 
-        expect(view.getItemRoot(itemId)).toHaveFocus();
+        expect(view.getItemRoot(itemValue)).toHaveFocus();
       });
 
       it('should not focus the item once the parent passed back a change that leaves it hidden', async () => {
@@ -532,7 +540,7 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
         const view = await renderElement(
           <ControlledTree
             actionsRef={actionsRef}
-            expandedItems={[]}
+            expandedValue={[]}
             onPress={(actions) => {
               actions.setItemExpansion('2', true);
               actions.focusItem('2.1');
@@ -543,8 +551,8 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
         await view.user.click(button);
 
         // The parent expands another item instead, then the item later.
-        await view.setProps({ expandedItems: ['1'] });
-        await view.setProps({ expandedItems: ['1', '2'] });
+        await view.setProps({ expandedValue: ['1'] });
+        await view.setProps({ expandedValue: ['1', '2'] });
 
         expect(view.getAllTreeItemIds()).toContain('2.1');
         expect(button).toHaveFocus();
@@ -630,7 +638,7 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
         async ({ act: interact }) => {
           const actionsRef = React.createRef<Tree.Root.Actions>();
           const view = await renderElement(
-            <ControlledTree actionsRef={actionsRef} expandedItems={[]} onPress={() => {}} />,
+            <ControlledTree actionsRef={actionsRef} expandedValue={[]} onPress={() => {}} />,
           );
           act(() => view.getItemRoot('2').focus());
 
@@ -641,7 +649,7 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
           });
           await interact(view);
           expect(view.getItemRoot('2')).toHaveFocus();
-          await view.setProps({ expandedItems: ['2'] });
+          await view.setProps({ expandedValue: ['2'] });
 
           expect(view.getAllTreeItemIds()).toContain('2.1');
           expect(view.getItemRoot('2')).toHaveFocus();
@@ -651,8 +659,8 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
       it('should not focus a row that can no longer take focus once a call waiting for another item ends', async () => {
         const actionsRef = React.createRef<Tree.Root.Actions>();
         const items: Tree.DefaultItem[] = [
-          { id: '1', label: 'One' },
-          { id: '2', label: 'Two', disabled: true },
+          { value: '1', label: 'One' },
+          { value: '2', label: 'Two', disabled: true },
         ];
         // Renders item 2 only once `showLast` is set, so its focus waits for it.
         function LateControlledTree(props: {
@@ -669,8 +677,8 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
             >
               <parts.List>
                 {(item: Tree.DefaultItem) =>
-                  item.id === '2' && !props.showLast ? null : (
-                    <parts.Item itemId={item.id}>{item.label}</parts.Item>
+                  item.value === '2' && !props.showLast ? null : (
+                    <parts.Item value={item.value}>{item.label}</parts.Item>
                   )
                 }
               </parts.List>
@@ -696,8 +704,8 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
 
     describe('with an item that has not rendered yet', () => {
       const ITEMS: Tree.DefaultItem[] = [
-        { id: '1', label: 'One' },
-        { id: '2', label: 'Two' },
+        { value: '1', label: 'One' },
+        { value: '2', label: 'Two' },
       ];
 
       // Renders item 2 only once `showLast` is set, so its focus waits for it.
@@ -717,8 +725,8 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
             >
               <parts.List>
                 {(item: Tree.DefaultItem) =>
-                  item.id === '2' && !showLast ? null : (
-                    <parts.Item itemId={item.id}>{item.label}</parts.Item>
+                  item.value === '2' && !showLast ? null : (
+                    <parts.Item value={item.value}>{item.label}</parts.Item>
                   )
                 }
               </parts.List>
@@ -804,7 +812,7 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
         });
         await act(async () => {
           await view.actions.applyTransaction((transaction) =>
-            transaction.add({ id: '2', label: 'Two' }),
+            transaction.add({ value: '2', label: 'Two' }),
           );
         });
         await view.setProps({ showLast: true });
@@ -814,30 +822,30 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
     });
   });
 
-  describe('getFocusedItemId api method', () => {
+  describe('getFocusedValue api method', () => {
     it('should return null when no item is focused', async () => {
       const view = await render({
-        items: [{ id: '1' }, { id: '2' }],
+        items: [{ value: '1' }, { value: '2' }],
       });
 
-      expect(view.actionsRef.current!.getFocusedItemId()).toBe(null);
+      expect(view.actionsRef.current!.getFocusedValue()).toBe(null);
     });
 
-    it('should return the focused item id', async () => {
+    it('should return the focused item value', async () => {
       const view = await render({
-        items: [{ id: '1' }, { id: '2' }],
+        items: [{ value: '1' }, { value: '2' }],
       });
 
       act(() => {
         view.actionsRef.current!.focusItem('2');
       });
 
-      expect(view.actionsRef.current!.getFocusedItemId()).toBe('2');
+      expect(view.actionsRef.current!.getFocusedValue()).toBe('2');
     });
   });
 
   it('marks the focused item with data-highlighted', async () => {
-    const view = await render({ items: [{ id: '1' }, { id: '2' }] });
+    const view = await render({ items: [{ value: '1' }, { value: '2' }] });
 
     act(() => {
       view.getItemRoot('2').focus();
@@ -852,7 +860,7 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
       const onItemHighlighted = vi.fn();
 
       const view = await render({
-        items: [{ id: '1' }],
+        items: [{ value: '1' }],
         onItemHighlighted,
       });
 
@@ -874,7 +882,7 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
       { input: 'the removal of the focused item', reason: 'none', eventType: 'focusin' },
     ])('passes the event that moved focus with $input', async ({ input, reason, eventType }) => {
       const onItemHighlighted = vi.fn();
-      const view = await render({ items: [{ id: '1' }, { id: '2' }], onItemHighlighted });
+      const view = await render({ items: [{ value: '1' }, { value: '2' }], onItemHighlighted });
 
       if (input === 'an arrow key') {
         act(() => {
@@ -908,21 +916,21 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
 
     it('should report none for the next focus when an onFocus handler moved focus out of the tree', async () => {
       const onItemHighlighted = vi.fn();
-      const items: Tree.DefaultItem[] = ['1', '2', '3'].map((id) => ({ id, label: id }));
+      const items: Tree.DefaultItem[] = ['1', '2', '3'].map((value) => ({ value, label: value }));
       const view = await renderElement(
         <React.Fragment>
           <parts.Root items={items} onItemHighlighted={onItemHighlighted}>
             <parts.List>
               {(item: Tree.DefaultItem) => (
                 <parts.Item
-                  itemId={item.id}
+                  value={item.value}
                   onFocus={() => {
-                    if (item.id === '2') {
+                    if (item.value === '2') {
                       screen.getByRole('button', { name: 'Outside' }).focus();
                     }
                   }}
                 >
-                  {item.id}
+                  {item.value}
                 </parts.Item>
               )}
             </parts.List>
@@ -947,7 +955,7 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
       const onItemHighlighted = vi.fn();
 
       const view = await render({
-        items: [{ id: '1', disabled: true }, { id: '2' }],
+        items: [{ value: '1', disabled: true }, { value: '2' }],
         onItemHighlighted,
       });
 
@@ -965,7 +973,7 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
     it('should report none when focus returns to a clicked item from outside the tree', async () => {
       const onItemHighlighted = vi.fn();
       const view = await render({
-        items: [{ id: '1' }, { id: '2' }],
+        items: [{ value: '1' }, { value: '2' }],
         onItemHighlighted,
       });
 
@@ -994,7 +1002,7 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
 
     it('reports the focus that follows a click that moved none', async () => {
       const onItemHighlighted = vi.fn();
-      const view = await render({ items: [{ id: '1' }, { id: '2' }], onItemHighlighted });
+      const view = await render({ items: [{ value: '1' }, { value: '2' }], onItemHighlighted });
 
       // Assistive technology or code can click a row without focusing it.
       act(() => view.getItemRoot('2').click());
@@ -1012,7 +1020,7 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
 
     it('reports undefined when focus leaves the tree', async () => {
       const onItemHighlighted = vi.fn();
-      const view = await render({ items: [{ id: '1' }], onItemHighlighted });
+      const view = await render({ items: [{ value: '1' }], onItemHighlighted });
 
       act(() => {
         view.getItemRoot('1').focus();
@@ -1029,7 +1037,7 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
 
     it('reports undefined when the highlighted item is removed and no item is left', async () => {
       const onItemHighlighted = vi.fn();
-      const view = await render({ items: [{ id: '1' }], onItemHighlighted });
+      const view = await render({ items: [{ value: '1' }], onItemHighlighted });
 
       act(() => {
         view.getItemRoot('1').focus();
@@ -1049,7 +1057,7 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
       // The chevron has `tabIndex={-1}`: a native button takes focus on
       // pointerdown, which parked DOM focus outside the roving tab order.
       const view = await render({
-        items: [{ id: '1', children: [{ id: '1.1' }] }],
+        items: [{ value: '1', children: [{ value: '1.1' }] }],
       });
 
       const trigger = view.getItemRoot('1').querySelector('button')!;
@@ -1057,13 +1065,13 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
       fireEvent.click(trigger);
 
       expect(document.activeElement).toBe(view.getItemRoot('1'));
-      expect(view.getFocusedItemId()).toBe('1');
+      expect(view.getFocusedValue()).toBe('1');
     });
 
     it('should report pointer when the chevron focuses the treeitem', async () => {
       const onItemHighlighted = vi.fn();
       const view = await render({
-        items: [{ id: '1', children: [{ id: '1.1' }] }],
+        items: [{ value: '1', children: [{ value: '1.1' }] }],
         onItemHighlighted,
       });
 
@@ -1080,7 +1088,7 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
     it.each([false, true])(
       'should focus the empty tree after removing its final item (uncontrolled: %s)',
       async (uncontrolled) => {
-        const view = await render({ uncontrolled, items: [{ id: '1' }] });
+        const view = await render({ uncontrolled, items: [{ value: '1' }] });
         act(() => view.getItemRoot('1').focus());
 
         if (uncontrolled) {
@@ -1098,12 +1106,12 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
 
         expect(view.getRoot()).toHaveAttribute('tabindex', '0');
         expect(view.getRoot()).toHaveFocus();
-        expect(view.getFocusedItemId()).toBe(null);
+        expect(view.getFocusedValue()).toBe(null);
       },
     );
 
     it('should not reclaim focus moved outside after removing the final item', async () => {
-      const view = await render({ uncontrolled: true, items: [{ id: '1' }] });
+      const view = await render({ uncontrolled: true, items: [{ value: '1' }] });
       const doc = ownerDocument(view.getRoot());
       const outside = doc.createElement('button');
       doc.body.appendChild(outside);
@@ -1126,17 +1134,17 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
 
     it('should move focus to a neighbour when the focused item is removed', async () => {
       // Recovery works out the neighbour from the id that was focused, so
-      // clearing `focusedItemId` as part of the removal left it nothing to work
+      // clearing `focusedItemValue` as part of the removal left it nothing to work
       // from and focus fell to `<body>`.
       const view = await render({
         uncontrolled: true,
-        items: [{ id: '1' }, { id: '2' }, { id: '3' }],
+        items: [{ value: '1' }, { value: '2' }, { value: '3' }],
       });
 
       act(() => {
         view.getItemRoot('2').focus();
       });
-      expect(view.getFocusedItemId()).toBe('2');
+      expect(view.getFocusedValue()).toBe('2');
 
       await act(async () => {
         view.actionsRef.current!.applyTransaction((transaction) => transaction.remove('2'));
@@ -1148,7 +1156,7 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
       });
 
       expect(document.body).not.toBe(document.activeElement);
-      expect(view.getFocusedItemId()).toBe('3');
+      expect(view.getFocusedValue()).toBe('3');
     });
   });
 
@@ -1157,37 +1165,37 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
     it.each([
       {
         name: 'not focus a disabled row',
-        id: '1',
+        value: '1',
         itemFocusableWhenDisabled: false,
         focused: false,
       },
       {
         name: 'not focus a disabled row',
-        id: '1',
+        value: '1',
         itemFocusableWhenDisabled: true,
         focused: false,
       },
       {
         name: 'focus an enabled row',
-        id: '2',
+        value: '2',
         itemFocusableWhenDisabled: false,
         focused: true,
       },
       {
         name: 'focus an enabled row',
-        id: '2',
+        value: '2',
         itemFocusableWhenDisabled: true,
         focused: true,
       },
     ])(
       'should $name on a click and a Ctrl+click (itemFocusableWhenDisabled: $itemFocusableWhenDisabled)',
-      async ({ id, itemFocusableWhenDisabled, focused }) => {
+      async ({ value, itemFocusableWhenDisabled, focused }) => {
         const { user, getItemRoot } = await render({
-          items: [{ id: '1', disabled: true }, { id: '2' }],
+          items: [{ value: '1', disabled: true }, { value: '2' }],
           multiple: true,
           itemFocusableWhenDisabled,
         });
-        const row = getItemRoot(id);
+        const row = getItemRoot(value);
         expect(row).not.toHaveFocus();
 
         await user.click(row);
@@ -1206,7 +1214,7 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
         const outside = document.createElement('button');
         document.body.appendChild(outside);
         const view = await render({
-          items: [{ id: '1', disabled: true }, { id: '2' }],
+          items: [{ value: '1', disabled: true }, { value: '2' }],
           itemFocusableWhenDisabled: false,
         });
         outside.focus();
@@ -1214,13 +1222,13 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
         fireEvent.mouseDown(view.getItemRoot('1'), { ctrlKey: true });
 
         expect(outside).toHaveFocus();
-        expect(view.getFocusedItemId()).toBe(null);
+        expect(view.getFocusedValue()).toBe(null);
         outside.remove();
       });
 
       it('should set tabIndex={-1} on the disabled item and tabIndex={0} on the first non-disabled item', async () => {
         const view = await render({
-          items: [{ id: '1', disabled: true }, { id: '2' }, { id: '3' }],
+          items: [{ value: '1', disabled: true }, { value: '2' }, { value: '3' }],
           itemFocusableWhenDisabled: false,
         });
 
@@ -1231,7 +1239,7 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
 
       it('should move focus when the focused item becomes disabled', async () => {
         const view = await render({
-          items: [{ id: '1' }, { id: '2' }, { id: '3' }],
+          items: [{ value: '1' }, { value: '2' }, { value: '3' }],
           uncontrolled: true,
           itemFocusableWhenDisabled: false,
           isItemDisabled: (item: { disabled?: boolean }) => item.disabled ?? false,
@@ -1250,27 +1258,27 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
 
         expect(view.getItemRoot('2').tabIndex).toBe(-1);
         expect(view.getItemRoot('3').tabIndex).toBe(0);
-        expect(view.getFocusedItemId()).toBe('3');
+        expect(view.getFocusedValue()).toBe('3');
       });
 
       it.each([
         {
           change: 'disables the focused item and adds a sibling',
-          items: [{ id: '1', disabled: true }, { id: '2' }],
+          items: [{ value: '1', disabled: true }, { value: '2' }],
           expected: '2',
         },
         {
           change: 'moves the focused item into a new collapsed parent',
-          items: [{ id: 'parent', children: [{ id: '1' }] }],
+          items: [{ value: 'parent', children: [{ value: '1' }] }],
           expected: 'parent',
         },
         {
           change: 'moves the focused item into a collapsed parent that cannot take focus',
-          items: [{ id: 'parent', disabled: true, children: [{ id: '1' }] }, { id: '2' }],
+          items: [{ value: 'parent', disabled: true, children: [{ value: '1' }] }, { value: '2' }],
           expected: '2',
         },
       ])('should focus the new row when an update $change', async ({ items, expected }) => {
-        const view = await render({ items: [{ id: '1' }], itemFocusableWhenDisabled: false });
+        const view = await render({ items: [{ value: '1' }], itemFocusableWhenDisabled: false });
         act(() => {
           view.getItemRoot('1').focus();
         });
@@ -1283,14 +1291,14 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
         });
 
         expect(view.getItemRoot(expected)).toHaveFocus();
-        expect(view.getFocusedItemId()).toBe(expected);
+        expect(view.getFocusedValue()).toBe(expected);
       });
     });
 
     describe('disabledItemFocusable={true}', () => {
       it('should set tabIndex={0} on the disabled item and tabIndex={-1} on the other items', async () => {
         const view = await render({
-          items: [{ id: '1', disabled: true }, { id: '2' }, { id: '3' }],
+          items: [{ value: '1', disabled: true }, { value: '2' }, { value: '3' }],
           itemFocusableWhenDisabled: true,
         });
 
@@ -1324,23 +1332,23 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
       return view.getAllTreeItemIds().filter((id) => view.getItemRoot(id).tabIndex === 0);
     }
 
-    const NESTED = [{ id: 'a' }, { id: 'b', children: [{ id: 'b1' }] }];
+    const NESTED = [{ value: 'a' }, { value: 'b', children: [{ value: 'b1' }] }];
 
     it('should move focus to the ancestor when a controlled collapse hides the focused row', async () => {
-      const view = await render({ items: NESTED, expandedItems: ['b'] });
+      const view = await render({ items: NESTED, expandedValue: ['b'] });
       act(() => view.getItemRoot('b1').focus());
 
-      await view.setProps({ expandedItems: [] });
+      await view.setProps({ expandedValue: [] });
       await flushFrame();
 
-      expect(view.getFocusedItemId()).toBe('b');
+      expect(view.getFocusedValue()).toBe('b');
     });
 
     it('should move focus to the ancestor when a collapse hides the focused row while filtering', async () => {
       const view = await render({
         items: [
-          { id: 'x', label: 'match x' },
-          { id: 'p', label: 'parent', children: [{ id: 'c', label: 'match c' }] },
+          { value: 'x', label: 'match x' },
+          { value: 'p', label: 'parent', children: [{ value: 'c', label: 'match c' }] },
         ],
         filterValue: 'match',
       });
@@ -1350,30 +1358,30 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
       expect(view.isItemExpanded('p')).toBe(false);
       await flushFrame();
 
-      expect(view.getFocusedItemId()).toBe('p');
+      expect(view.getFocusedValue()).toBe('p');
     });
 
     // The focused row keeps DOM focus while the window is in the background,
     // but its blur leaves the tree without a focused row.
     describe('while the window is in the background', () => {
       it('should move focus to a neighbour when the focused row is removed', async () => {
-        const view = await render({ items: [{ id: '1' }, { id: '2' }, { id: '3' }] });
+        const view = await render({ items: [{ value: '1' }, { value: '2' }, { value: '3' }] });
         act(() => view.getItemRoot('2').focus());
         fireEvent.blur(view.getItemRoot('2'));
         expect(view.getItemRoot('2')).toHaveFocus();
 
-        await view.setItems([{ id: '1' }, { id: '3' }]);
+        await view.setItems([{ value: '1' }, { value: '3' }]);
 
         expect(view.getItemRoot('3')).toHaveFocus();
       });
 
       it('should move focus to the ancestor when a collapse hides the focused row', async () => {
-        const view = await render({ items: NESTED, expandedItems: ['b'] });
+        const view = await render({ items: NESTED, expandedValue: ['b'] });
         act(() => view.getItemRoot('b1').focus());
         fireEvent.blur(view.getItemRoot('b1'));
         expect(view.getItemRoot('b1')).toHaveFocus();
 
-        await view.setProps({ expandedItems: [] });
+        await view.setProps({ expandedValue: [] });
         await flushFrame();
 
         expect(view.getItemRoot('b')).toHaveFocus();
@@ -1381,11 +1389,11 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
     });
 
     it('should keep a visible tab stop when a controlled collapse hides the row focused last', async () => {
-      const view = await render({ items: NESTED, expandedItems: ['b'] });
+      const view = await render({ items: NESTED, expandedValue: ['b'] });
       act(() => view.getItemRoot('b1').focus());
       const outside = focusOutside(view.getRoot());
 
-      await view.setProps({ expandedItems: [] });
+      await view.setProps({ expandedValue: [] });
       await flushFrame();
 
       expect(outside).toHaveFocus();
@@ -1395,8 +1403,8 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
     it('should keep a visible tab stop when the filter hides the row focused last', async () => {
       const view = await render({
         items: [
-          { id: 'apple', label: 'Apple' },
-          { id: 'banana', label: 'Banana' },
+          { value: 'apple', label: 'Apple' },
+          { value: 'banana', label: 'Banana' },
         ],
         filterValue: '',
       });
@@ -1414,17 +1422,17 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
     // selected row, or to the first row, not to the row it left.
     it.skipIf(controls).each([
       { name: 'the first row, with no selection', selection: {}, tabStop: '1' },
-      { name: 'the selected row', selection: { selectedItems: '2' }, tabStop: '2' },
+      { name: 'the selected row', selection: { selectedValue: '2' }, tabStop: '2' },
       {
         name: 'the first selected row',
-        selection: { multiple: true, selectedItems: ['4', '2'] },
+        selection: { multiple: true, selectedValue: ['4', '2'] },
         tabStop: '2',
       },
     ])(
       'should move the tab stop back to $name when focus leaves the tree',
       async ({ selection, tabStop }) => {
         const view = await render({
-          items: [{ id: '1' }, { id: '2' }, { id: '3' }, { id: '4' }],
+          items: [{ value: '1' }, { value: '2' }, { value: '3' }, { value: '4' }],
           ...selection,
         });
         act(() => view.getItemRoot('3').focus());
@@ -1439,10 +1447,10 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
     // The APG grid pattern: focus that comes back into the grid goes to where it left.
     it.skipIf(!controls).each([
       { name: 'with no selection', selection: {} },
-      { name: 'with another row selected', selection: { selectedItems: '2' } },
+      { name: 'with another row selected', selection: { selectedValue: '2' } },
     ])('should keep the tab stop on the row focus left, $name', async ({ selection }) => {
       const view = await render({
-        items: [{ id: '1' }, { id: '2' }, { id: '3' }, { id: '4' }],
+        items: [{ value: '1' }, { value: '2' }, { value: '3' }, { value: '4' }],
         ...selection,
       });
       act(() => view.getItemRoot('3').focus());
@@ -1458,33 +1466,33 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
       act(() => view.getRoot().focus());
       expect(view.getRoot()).toHaveFocus();
 
-      await view.setItems([{ id: '1' }, { id: '2' }]);
+      await view.setItems([{ value: '1' }, { value: '2' }]);
       await flushFrame();
 
-      expect(view.getFocusedItemId()).toBe('1');
+      expect(view.getFocusedValue()).toBe('1');
       fireEvent.keyDown(view.getItemRoot('1'), { key: 'ArrowDown' });
-      expect(view.getFocusedItemId()).toBe('2');
+      expect(view.getFocusedValue()).toBe('2');
     });
   });
 
   describe('tree root focus behavior', () => {
     it('should focus the first selected item when the tree root receives focus', async () => {
       const view = await render({
-        items: [{ id: '1' }, { id: '2' }, { id: '3' }],
-        selectedItems: '2',
+        items: [{ value: '1' }, { value: '2' }, { value: '3' }],
+        selectedValue: '2',
       });
 
       fireEvent.focus(view.getRoot());
-      expect(view.getFocusedItemId()).toBe('2');
+      expect(view.getFocusedValue()).toBe('2');
     });
 
     it('should focus the first item when the tree root receives focus and no item is selected', async () => {
       const view = await render({
-        items: [{ id: '1' }, { id: '2' }, { id: '3' }],
+        items: [{ value: '1' }, { value: '2' }, { value: '3' }],
       });
 
       fireEvent.focus(view.getRoot());
-      expect(view.getFocusedItemId()).toBe('1');
+      expect(view.getFocusedValue()).toBe('1');
     });
   });
 });

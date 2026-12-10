@@ -11,17 +11,17 @@ interface Task extends Tree.DefaultItem {
 
 const items: Task[] = [
   {
-    id: 'website',
+    value: 'website',
     label: 'Website redesign',
     children: [
-      { id: 'wireframes', label: 'Wireframes', estimate: '4', done: true },
-      { id: 'homepage-copy', label: 'Homepage copy', estimate: '2' },
+      { value: 'wireframes', label: 'Wireframes', estimate: '4', done: true },
+      { value: 'homepage-copy', label: 'Homepage copy', estimate: '2' },
     ],
   },
   {
-    id: 'mobile-app',
+    value: 'mobile-app',
     label: 'Mobile app',
-    children: [{ id: 'login-screen', label: 'Login screen', estimate: '6' }],
+    children: [{ value: 'login-screen', label: 'Login screen', estimate: '6' }],
   },
 ];
 
@@ -80,7 +80,7 @@ export default function ExampleTreeControls() {
       <Tree.ActionProvider>
         <Tree.Root
           defaultItems={items}
-          defaultExpandedItems={['website', 'mobile-app']}
+          defaultExpandedValue={['website', 'mobile-app']}
           actionsRef={actionsRef}
         >
           <Tree.Label className="cursor-default text-sm font-bold text-neutral-950 dark:text-white">
@@ -89,7 +89,7 @@ export default function ExampleTreeControls() {
           <Tree.List className="box-border grid w-96 max-w-full grid-cols-[minmax(0,1fr)_repeat(3,auto)] border border-neutral-200 bg-white p-1 text-neutral-950 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white">
             {(task: Task) => (
               <Tree.Item
-                itemId={task.id}
+                value={task.value}
                 className={ROW_CLASS}
                 aria-description={
                   task.children ? undefined : 'Press Tab to reach the task controls'
@@ -145,7 +145,7 @@ export default function ExampleTreeControls() {
                         className={`${ICON_BUTTON_CLASS} hover:text-neutral-950 dark:hover:text-white [&_svg]:size-3.5`}
                         onClick={() =>
                           actionsRef.current?.applyTransaction((transaction) =>
-                            transaction.remove(task.id),
+                            transaction.remove(task.value),
                           )
                         }
                       >

@@ -7,15 +7,19 @@ import { Tree } from '.';
 
 const items: Tree.DefaultItem[] = [
   {
-    id: 'documents',
+    value: 'documents',
     label: 'Documents',
     children: [
-      { id: 'resume', label: 'Resume.pdf' },
-      { id: 'invoices', label: 'Invoices', children: [{ id: 'q1', label: 'Invoice Q1.pdf' }] },
+      { value: 'resume', label: 'Resume.pdf' },
+      {
+        value: 'invoices',
+        label: 'Invoices',
+        children: [{ value: 'q1', label: 'Invoice Q1.pdf' }],
+      },
     ],
   },
-  { id: 'photos', label: 'Photos', children: [{ id: 'sunset', label: 'Sunset.jpg' }] },
-  { id: 'notes', label: 'Notes.txt' },
+  { value: 'photos', label: 'Photos', children: [{ value: 'sunset', label: 'Sunset.jpg' }] },
+  { value: 'notes', label: 'Notes.txt' },
 ];
 
 const ROW_STYLE: React.CSSProperties = {
@@ -27,7 +31,7 @@ const ROW_STYLE: React.CSSProperties = {
 
 function renderItem(item: Tree.DefaultItem) {
   return (
-    <Tree.Item itemId={item.id} style={ROW_STYLE}>
+    <Tree.Item value={item.value} style={ROW_STYLE}>
       <Tree.ItemExpansionTrigger />
       {item.label}
     </Tree.Item>
@@ -36,8 +40,8 @@ function renderItem(item: Tree.DefaultItem) {
 
 function renderCheckboxItem(item: Tree.DefaultItem) {
   return (
-    <Tree.Item itemId={item.id}>
-      <Tree.Checkbox data-testid={`checkbox-${item.id}`}>
+    <Tree.Item value={item.value}>
+      <Tree.Checkbox data-testid={`checkbox-${item.value}`}>
         <Tree.CheckboxIndicator />
       </Tree.Checkbox>
       <Tree.ItemExpansionTrigger />
@@ -62,14 +66,18 @@ function FilterableTree(props: { query: string }) {
 // Items for the trees with controls.
 const controlItems: Tree.DefaultItem[] = [
   {
-    id: 'documents',
+    value: 'documents',
     label: 'Documents',
     children: [
-      { id: 'resume', label: 'Resume.pdf' },
-      { id: 'invoices', label: 'Invoices', children: [{ id: 'q1', label: 'Invoice Q1.pdf' }] },
+      { value: 'resume', label: 'Resume.pdf' },
+      {
+        value: 'invoices',
+        label: 'Invoices',
+        children: [{ value: 'q1', label: 'Invoice Q1.pdf' }],
+      },
     ],
   },
-  { id: 'notes', label: 'Notes.txt' },
+  { value: 'notes', label: 'Notes.txt' },
 ];
 
 function formatViolation(violation: axe.Result) {
@@ -93,7 +101,7 @@ describe.skipIf(isJSDOM)('Tree axe checks', () => {
 
   it('default', async () => {
     const { container } = await render(
-      <Tree.Root items={items} defaultExpandedItems={['documents']} defaultSelectedItems="resume">
+      <Tree.Root items={items} defaultExpandedValue={['documents']} defaultSelectedValue="resume">
         <Tree.List aria-label="Files">{renderItem}</Tree.List>
       </Tree.Root>,
     );
@@ -110,8 +118,8 @@ describe.skipIf(isJSDOM)('Tree axe checks', () => {
       <Tree.Root
         items={items}
         multiple="opt-in"
-        defaultExpandedItems={['documents']}
-        defaultSelectedItems={['resume']}
+        defaultExpandedValue={['documents']}
+        defaultSelectedValue={['resume']}
       >
         <Tree.List aria-label="Files">{renderCheckboxItem}</Tree.List>
       </Tree.Root>,
@@ -159,7 +167,7 @@ describe.skipIf(isJSDOM)('Tree axe checks', () => {
     ];
     function renderItems(groupItems: readonly Tree.DefaultItem[]): React.ReactNode {
       return groupItems.map((item) => (
-        <React.Fragment key={item.id}>
+        <React.Fragment key={item.value}>
           {renderItem(item)}
           {item.children && renderItems(item.children)}
         </React.Fragment>
@@ -168,11 +176,11 @@ describe.skipIf(isJSDOM)('Tree axe checks', () => {
     const { container } = await render(
       <Tree.Root
         items={Tree.createItems(groups, {
-          getId: (item) => item.id,
+          getValue: (item) => item.value,
           getLabel: (item) => item.label,
           getChildren: (item) => item.children,
         })}
-        defaultExpandedItems={['documents']}
+        defaultExpandedValue={['documents']}
       >
         <Tree.List aria-label="Files">
           {groups.map((group) => (
@@ -202,18 +210,18 @@ describe.skipIf(isJSDOM)('Tree with ActionProvider axe checks', () => {
         <Tree.Root
           items={controlItems}
           multiple="opt-in"
-          defaultExpandedItems={['documents']}
-          defaultSelectedItems={['resume']}
+          defaultExpandedValue={['documents']}
+          defaultSelectedValue={['resume']}
         >
           <Tree.List aria-label="Files">
             {(item) => (
-              <Tree.Item itemId={item.id}>
-                <Tree.Checkbox data-testid={`checkbox-${item.id}`}>
+              <Tree.Item value={item.value}>
+                <Tree.Checkbox data-testid={`checkbox-${item.value}`}>
                   <Tree.CheckboxIndicator />
                 </Tree.Checkbox>
                 <Tree.Summary>
                   <Tree.ItemExpansionTrigger />
-                  <Tree.LinkAction href={`#${item.id}`} active={item.id === 'resume'}>
+                  <Tree.LinkAction href={`#${item.value}`} active={item.value === 'resume'}>
                     {item.label}
                   </Tree.LinkAction>
                 </Tree.Summary>
@@ -248,10 +256,10 @@ describe.skipIf(isJSDOM)('Tree with ActionProvider axe checks', () => {
   it('a row with a summary only', async () => {
     const { container } = await render(
       <Tree.ActionProvider>
-        <Tree.Root items={controlItems} defaultExpandedItems={['documents']}>
+        <Tree.Root items={controlItems} defaultExpandedValue={['documents']}>
           <Tree.List aria-label="Files">
             {(item) => (
-              <Tree.Item itemId={item.id}>
+              <Tree.Item value={item.value}>
                 <Tree.Summary>
                   <Tree.ItemExpansionTrigger />
                   {item.label}
@@ -275,8 +283,8 @@ describe.skipIf(isJSDOM)('Tree with ActionProvider axe checks', () => {
     ];
     function renderRows(groupItems: readonly Tree.DefaultItem[]): React.ReactNode {
       return groupItems.map((item) => (
-        <React.Fragment key={item.id}>
-          <Tree.Item itemId={item.id}>
+        <React.Fragment key={item.value}>
+          <Tree.Item value={item.value}>
             <Tree.Summary>
               <Tree.ItemExpansionTrigger />
               {item.label}
@@ -295,11 +303,11 @@ describe.skipIf(isJSDOM)('Tree with ActionProvider axe checks', () => {
       <Tree.ActionProvider>
         <Tree.Root
           items={Tree.createItems(groups, {
-            getId: (item) => item.id,
+            getValue: (item) => item.value,
             getLabel: (item) => item.label,
             getChildren: (item) => item.children,
           })}
-          defaultExpandedItems={['documents']}
+          defaultExpandedValue={['documents']}
         >
           <Tree.List aria-label="Files">
             {groups.map((group) => (

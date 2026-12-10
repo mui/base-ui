@@ -8,9 +8,9 @@ import type { InternalTreeItemCollection } from '../items/itemCollection';
 import type { TreeStatusChange } from '../status/TreeStatus';
 
 /**
- * Identifies an item in the tree.
+ * The value that identifies an item in the tree.
  */
-export type TreeItemId = string | number;
+export type TreeItemValue = string | number;
 
 /**
  * Whether multiple items can be selected, and how selecting an item affects the selection:
@@ -32,19 +32,19 @@ export type TreeFilterMode = 'hide-non-matches' | 'collapse-non-matches' | 'expa
 export type TreeFilterFunction<TItem> = (text: string, query: string, item: TItem) => boolean;
 
 /**
- * Conditional type that narrows the selected items type based on the `multiple` prop.
+ * Conditional type that narrows the selected value type based on the `multiple` prop.
  */
-export type TreeSelectedItemsType<Multiple extends TreeMultiple | undefined> = Multiple extends
+export type TreeSelectedValueType<Multiple extends TreeMultiple | undefined> = Multiple extends
   true | 'opt-in'
-  ? readonly TreeItemId[]
-  : TreeItemId;
+  ? readonly TreeItemValue[]
+  : TreeItemValue;
 
 /**
- * The value `onSelectedItemsChange` receives: the shape of `TreeSelectedItemsType`, with
+ * The value `onSelectedValueChange` receives: the shape of `TreeSelectedValueType`, with
  * mutable arrays the tree doesn't keep.
  */
-export type TreeSelectedItemsChangeValue<Multiple extends TreeMultiple | undefined> =
-  Multiple extends true | 'opt-in' ? TreeItemId[] : TreeItemId;
+export type TreeSelectedValueChangeType<Multiple extends TreeMultiple | undefined> =
+  Multiple extends true | 'opt-in' ? TreeItemValue[] : TreeItemValue;
 
 /**
  * An item of the `items` prop of `<Tree.Root>` when you don't use `Tree.createItems()`.
@@ -52,9 +52,9 @@ export type TreeSelectedItemsChangeValue<Multiple extends TreeMultiple | undefin
  */
 export interface TreeDefaultItem {
   /**
-   * The unique ID of the item.
+   * A unique value that identifies the item.
    */
-  id: TreeItemId;
+  value: TreeItemValue;
   /**
    * The text label of the item, used as its accessible name and for typeahead and filtering.
    */
@@ -73,8 +73,8 @@ export interface TreeDefaultItem {
  * Internal metadata about an item, derived from the items prop processing.
  */
 export interface TreeItemMeta {
-  id: TreeItemId;
-  parentId: TreeItemId | null;
+  value: TreeItemValue;
+  parentValue: TreeItemValue | null;
   level: number;
   expandable: boolean;
   disabled: boolean;
@@ -115,7 +115,7 @@ export const TREE_VIEW_ROOT_PARENT_ID: unique symbol = Symbol('treeRootParent');
 /** A key in the parent-keyed lookups: an item id, or the root sentinel. */
 export type TreeItemLookupKey = string;
 
-export type TreeParentKey = TreeItemId | typeof TREE_VIEW_ROOT_PARENT_ID;
+export type TreeParentKey = TreeItemValue | typeof TREE_VIEW_ROOT_PARENT_ID;
 
 export type TreeParentLookupKey = TreeItemLookupKey | typeof TREE_VIEW_ROOT_PARENT_ID;
 
@@ -146,7 +146,7 @@ export interface TreeItemsState<TItem = any> {
    * Maps each item ID to the ordered list of its children's IDs.
    * The root's children are keyed by `TREE_VIEW_ROOT_PARENT_ID`.
    */
-  itemOrderedChildrenIdsLookup: TreeParentKeyed<TreeItemId[]>;
+  itemOrderedChildrenIdsLookup: TreeParentKeyed<TreeItemValue[]>;
 }
 
 export type TreeRootExpansionChangeEventReason =
@@ -189,9 +189,9 @@ export type TreeRootItemsChangeEventReason = typeof REASONS.imperativeAction;
 
 /** One group of children animating in or out while its parent expands or collapses. */
 export interface TreeAnimatingGroup {
-  parentId: TreeItemId;
+  parentValue: TreeItemValue;
   type: 'expanding' | 'collapsing';
-  childIds: TreeItemId[];
+  childValues: TreeItemValue[];
 }
 
 /** The filter inputs `Tree.FilterProvider` passes to the store. */
@@ -208,9 +208,9 @@ export interface TreeFilterExpansionOverrides {
   /** The filter session the overrides belong to; they are ignored once the filter inputs change. */
   session: object;
   /** `false` collapses a row the filter expands; `true` expands a row the filter keeps collapsed. */
-  values: ReadonlyMap<TreeItemId, boolean>;
+  values: ReadonlyMap<TreeItemValue, boolean>;
   /** The rows whose collapse also collapsed them in the model, which expanding them again restores. */
-  modelCollapsedIds: ReadonlySet<TreeItemId>;
+  modelCollapsedIds: ReadonlySet<TreeItemValue>;
 }
 
 /**
@@ -220,9 +220,9 @@ export interface TreeFilterExpansionOverrides {
  */
 export interface TreeView {
   /** Maps each parent to its presented children, in order. */
-  childrenLookup: TreeParentKeyed<TreeItemId[]>;
+  childrenLookup: TreeParentKeyed<TreeItemValue[]>;
   /** The expanded items as presented. */
-  expandedItems: ReadonlySet<TreeItemId>;
+  expandedValue: ReadonlySet<TreeItemValue>;
   /**
    * Whether the view departs from the canonical hierarchy. Group transitions
    * assume the canonical hierarchy, so they pause while it does.
@@ -242,10 +242,10 @@ export type TreeViewTransform = (state: TreeState, view: TreeView) => TreeView;
  */
 export interface TreeItemDestination {
   /**
-   * The ID of the parent.
+   * The value of the parent.
    * It's `null` for the root.
    */
-  parentId: TreeItemId | null;
+  parentValue: TreeItemValue | null;
   /**
    * The index among the parent's children.
    */
@@ -253,7 +253,7 @@ export interface TreeItemDestination {
 }
 
 /**
- * Where `add`, `set`, or `move` places items: `before` or `after` the item with the given ID,
+ * Where `add`, `set`, or `move` places items: `before` or `after` the item with the given value,
  * or under a parent at an index.
  * The tree resolves positions against the items as the earlier operations of the transaction
  * left them.
@@ -261,22 +261,22 @@ export interface TreeItemDestination {
 export type TreeItemPosition =
   | {
       /**
-       * The ID of the item to place the items before.
+       * The value of the item to place the items before.
        */
-      before: TreeItemId;
+      before: TreeItemValue;
     }
   | {
       /**
-       * The ID of the item to place the items after.
+       * The value of the item to place the items after.
        */
-      after: TreeItemId;
+      after: TreeItemValue;
     }
   | {
       /**
-       * The ID of the parent to place the items in.
+       * The value of the parent to place the items in.
        * Pass `null` for the root.
        */
-      parentId: TreeItemId | null;
+      parentValue: TreeItemValue | null;
       /**
        * The index among the parent's children, clamped to the valid range.
        * Defaults to the end of the parent's children.
@@ -294,33 +294,33 @@ export type TreeItemPosition =
 export interface TreeItemTransaction<TItem> {
   /**
    * Inserts an item with its descendants, at the end of the root unless `position` places it elsewhere.
-   * Skipped when the tree has an item with the same ID: use `set` to replace an item wholesale or
+   * Skipped when the tree has an item with the same value: use `set` to replace an item wholesale or
    * `update` to merge fields into it.
    */
   add: (item: TItem, position?: TreeItemPosition) => void;
   /**
-   * Inserts an item, or replaces the item with the same ID wholesale.
+   * Inserts an item, or replaces the item with the same value wholesale.
    * The item is stored exactly as passed, and its children replace the previous ones.
    * A replaced item keeps its position, and an item the tree already holds is skipped.
    */
   set: (item: TItem, position?: TreeItemPosition) => void;
   /**
-   * Merges a patch into the item with the given ID (`{ ...item, ...patch }`).
-   * Skipped when no item has the ID, or when the patch changes no field.
+   * Merges a patch into the item with the given value (`{ ...item, ...patch }`).
+   * Skipped when no item has the value, or when the patch changes no field.
    */
-  update: (itemId: TreeItemId, patch: Partial<TItem>) => void;
+  update: (itemValue: TreeItemValue, patch: Partial<TItem>) => void;
   /**
    * Moves items with their descendants, keeping their tree order.
-   * IDs the tree doesn't have are skipped, and so is a move to a position inside one of the
+   * Values the tree doesn't have are skipped, and so is a move to a position inside one of the
    * moved items.
    */
-  move: (itemIds: TreeItemId | readonly TreeItemId[], position: TreeItemPosition) => void;
+  move: (itemValues: TreeItemValue | readonly TreeItemValue[], position: TreeItemPosition) => void;
   /**
    * Removes an item with its descendants.
-   * An unknown ID changes no items.
+   * An unknown value changes no items.
    * It still leaves the selection and the expanded items when the transaction changes the tree.
    */
-  remove: (itemId: TreeItemId) => void;
+  remove: (itemValue: TreeItemValue) => void;
 }
 
 /**
@@ -337,10 +337,10 @@ export type TreeItemChange<TItem> =
        */
       items: TItem[];
       /**
-       * The ID of the parent the items were added to.
+       * The value of the parent the items were added to.
        * It's `null` for the root.
        */
-      parentId: TreeItemId | null;
+      parentValue: TreeItemValue | null;
       /**
        * The index of the first added item among its new siblings.
        */
@@ -351,19 +351,19 @@ export type TreeItemChange<TItem> =
       /**
        * The removed items. Their descendants were removed along with them.
        */
-      itemIds: TreeItemId[];
+      itemValues: TreeItemValue[];
     }
   | {
       type: 'move';
       /**
        * The moved items, with their descendants, in the order they were placed in.
        */
-      itemIds: TreeItemId[];
+      itemValues: TreeItemValue[];
       /**
-       * The ID of the parent the items were moved to.
+       * The value of the parent the items were moved to.
        * It's `null` for the root.
        */
-      parentId: TreeItemId | null;
+      parentValue: TreeItemValue | null;
       /**
        * The index of the first moved item among its new siblings, counted once the
        * moved items left their previous positions.
@@ -373,9 +373,9 @@ export type TreeItemChange<TItem> =
   | {
       type: 'update';
       /**
-       * The ID of the replaced item.
+       * The value of the replaced item.
        */
-      itemId: TreeItemId;
+      itemValue: TreeItemValue;
       /**
        * The new model, whose children replaced the previous ones.
        */
@@ -406,7 +406,7 @@ export interface TreeState<TItem = any> extends TreeItemsState<TItem> {
   items: readonly TItem[];
   /**
    * The raw `items` prop; `undefined` when the tree is uncontrolled. See
-   * `expandedItemsProp` — a mutation commits `items` internally only while this
+   * `expandedValueProp` — a mutation commits `items` internally only while this
    * is `undefined`, so a controlled tree that does not feed a change back stays
    * exactly as its parent rendered it.
    */
@@ -432,15 +432,15 @@ export interface TreeState<TItem = any> extends TreeItemsState<TItem> {
   /** The id of `Tree.Empty`, which describes the list while the tree is empty. */
   emptyId?: string | undefined;
   /**
-   * IDs of currently expanded items
+   * The values of the currently expanded items.
    */
-  expandedItems: readonly TreeItemId[];
+  expandedValue: readonly TreeItemValue[];
   /**
-   * The controlled `expandedItems` prop, or `undefined` when uncontrolled.
+   * The controlled `expandedValue` prop, or `undefined` when uncontrolled.
    * Internal expansion state is only mutated when this is `undefined`; otherwise
-   * the prop drives `expandedItems` (synced via an observer in the store).
+   * the prop drives `expandedValue` (synced via an observer in the store).
    */
-  expandedItemsProp: readonly TreeItemId[] | undefined;
+  expandedValueProp: readonly TreeItemValue[] | undefined;
   /**
    * Whether clicking anywhere on an item row toggles expansion
    */
@@ -451,16 +451,16 @@ export interface TreeState<TItem = any> extends TreeItemsState<TItem> {
   transactionThrottle: number;
   /**
    * Currently selected items.
-   * - `TreeItemId | null` with single selection
-   * - `TreeItemId[]` with multiple selection
+   * - `TreeItemValue | null` with single selection
+   * - `TreeItemValue[]` with multiple selection
    */
-  selectedItems: TreeItemId | null | readonly TreeItemId[];
+  selectedValue: TreeItemValue | null | readonly TreeItemValue[];
   /**
-   * The controlled `selectedItems` prop, or `undefined` when uncontrolled.
+   * The controlled `selectedValue` prop, or `undefined` when uncontrolled.
    * Internal selection state is only mutated when this is `undefined`; otherwise
-   * the prop drives `selectedItems` (synced via an observer in the store).
+   * the prop drives `selectedValue` (synced via an observer in the store).
    */
-  selectedItemsProp: TreeItemId | null | readonly TreeItemId[] | undefined;
+  selectedValueProp: TreeItemValue | null | readonly TreeItemValue[] | undefined;
   /**
    * Whether multiple items can be selected, and how a press affects the selection.
    */
@@ -471,15 +471,15 @@ export interface TreeState<TItem = any> extends TreeItemsState<TItem> {
    */
   checkboxSelectionPropagation: TreeCheckboxSelectionPropagation;
   /**
-   * The currently focused item ID, or null
+   * The value of the currently focused item, or null
    */
-  focusedItemId: TreeItemId | null;
+  focusedItemValue: TreeItemValue | null;
   /**
    * The item that held focus when focus last left the tree. When it leaves the view
    * with the focus, such as with a menu opened from it, focus comes back to it or to
    * the row that replaced it.
    */
-  lastFocusedItemId: TreeItemId | null;
+  lastFocusedItemValue: TreeItemValue | null;
   /**
    * Whether disabled items can receive focus. Nothing in a disabled tree can.
    */
@@ -489,8 +489,8 @@ export interface TreeState<TItem = any> extends TreeItemsState<TItem> {
    */
   direction: 'ltr' | 'rtl';
   /**
-   * Map of item IDs that are currently animating their children group.
-   * Key: parent item ID, Value: animation direction and affected children.
+   * The items whose children group is currently animating.
+   * Key: the parent item's key, Value: animation direction and affected children.
    */
   animatingGroups: TreeItemKeyed<TreeAnimatingGroup>;
   /** How many active `Tree.LinkAction` parts each item renders. */
@@ -528,17 +528,17 @@ export interface TreeState<TItem = any> extends TreeItemsState<TItem> {
  */
 export interface TreeStoreContext<TItem> {
   rootRef: React.RefObject<HTMLElement | null>;
-  onExpandedItemsChange:
-    | ((expandedItems: TreeItemId[], eventDetails: TreeRootExpansionChangeEventDetails) => void)
+  onExpandedValueChange:
+    | ((expandedValue: TreeItemValue[], eventDetails: TreeRootExpansionChangeEventDetails) => void)
     | undefined;
-  onSelectedItemsChange:
+  onSelectedValueChange:
     | ((
-        selectedItems: TreeItemId | null | TreeItemId[],
+        selectedValue: TreeItemValue | null | TreeItemValue[],
         eventDetails: TreeRootSelectionChangeEventDetails,
       ) => void)
     | undefined;
   onItemHighlighted:
-    | ((itemId: TreeItemId | undefined, eventDetails: TreeRootHighlightEventDetails) => void)
+    | ((itemValue: TreeItemValue | undefined, eventDetails: TreeRootHighlightEventDetails) => void)
     | undefined;
   onItemsChange:
     ((items: TItem[], eventDetails: TreeRootItemsChangeEventDetails<TItem>) => void) | undefined;
@@ -581,18 +581,18 @@ export interface TreeStoreParameters<
    */
   defaultItems?: readonly TItem[] | undefined;
   /**
-   * The IDs of the expanded items.
+   * The values of the expanded items.
    *
-   * To render an uncontrolled tree, use the `defaultExpandedItems` prop instead.
+   * To render an uncontrolled tree, use the `defaultExpandedValue` prop instead.
    */
-  expandedItems?: readonly TreeItemId[] | undefined;
+  expandedValue?: readonly TreeItemValue[] | undefined;
   /**
-   * The IDs of the items that are initially expanded.
+   * The values of the items that are initially expanded.
    *
-   * To render a controlled tree, use the `expandedItems` prop instead.
+   * To render a controlled tree, use the `expandedValue` prop instead.
    * @default []
    */
-  defaultExpandedItems?: readonly TreeItemId[] | undefined;
+  defaultExpandedValue?: readonly TreeItemValue[] | undefined;
   /**
    * Event handler called when items are expanded or collapsed.
    * The event `reason` is:
@@ -604,26 +604,26 @@ export interface TreeStoreParameters<
    *
    * A change with the `'missing'` reason can't be canceled: `eventDetails.cancel()` has no effect.
    */
-  onExpandedItemsChange?:
-    | ((expandedItems: TreeItemId[], eventDetails: TreeRootExpansionChangeEventDetails) => void)
+  onExpandedValueChange?:
+    | ((expandedValue: TreeItemValue[], eventDetails: TreeRootExpansionChangeEventDetails) => void)
     | undefined;
   /**
-   * The controlled selection: the IDs of the selected items with multiple selection, or the ID
-   * of the selected item.
+   * The controlled selection: the values of the selected items with multiple selection, or the
+   * value of the selected item.
    * `null` selects no item.
    *
-   * To render an uncontrolled tree, use the `defaultSelectedItems` prop instead.
+   * To render an uncontrolled tree, use the `defaultSelectedValue` prop instead.
    */
-  selectedItems?: TreeSelectedItemsType<Multiple> | null | undefined;
+  selectedValue?: TreeSelectedValueType<Multiple> | null | undefined;
   /**
-   * The selection when the tree is initially rendered: the IDs of the selected items with
-   * multiple selection, or the ID of the selected item.
+   * The selection when the tree is initially rendered: the values of the selected items with
+   * multiple selection, or the value of the selected item.
    * `null` selects no item.
    * Defaults to `null` with single selection and `[]` with multiple selection.
    *
-   * To render a controlled tree, use the `selectedItems` prop instead.
+   * To render a controlled tree, use the `selectedValue` prop instead.
    */
-  defaultSelectedItems?: TreeSelectedItemsType<Multiple> | null | undefined;
+  defaultSelectedValue?: TreeSelectedValueType<Multiple> | null | undefined;
   /**
    * Event handler called when the selected items change.
    * The event `reason` is:
@@ -638,24 +638,23 @@ export interface TreeStoreParameters<
    * has no effect.
    *
    * With multiple selection, Ctrl+A (Cmd+A on macOS) selects every item, including the ones
-   * under collapsed items, and passes their IDs in tree order.
+   * under collapsed items, and passes their values in tree order.
    * It leaves disabled items as they are.
    * While the tree is filtered, it adds the items the filter shows and keeps the rest of the
    * selection.
    */
-  onSelectedItemsChange?:
+  onSelectedValueChange?:
     | ((
-        selectedItems:
-          | TreeSelectedItemsChangeValue<Multiple>
-          | (Multiple extends true | 'opt-in' ? never : null),
+        selectedValue:
+          TreeSelectedValueChangeType<Multiple> | (Multiple extends true | 'opt-in' ? never : null),
         eventDetails: TreeRootSelectionChangeEventDetails,
       ) => void)
     | undefined;
   /**
    * Event handler called when an item is highlighted or unhighlighted.
    * An item is highlighted while it has focus, or one of its controls does.
-   * `itemId` is `undefined` when no item is highlighted anymore, such as when focus leaves the
-   * tree.
+   * `highlightedValue` is `undefined` when no item is highlighted anymore, such as when focus
+   * leaves the tree.
    * The event `reason` is:
    * - `'keyboard'` when a key press moved focus.
    * - `'pointer'` when a press moved focus.
@@ -670,7 +669,10 @@ export interface TreeStoreParameters<
    * Scroll it into view in this handler: it takes focus once it renders.
    */
   onItemHighlighted?:
-    | ((itemId: TreeItemId | undefined, eventDetails: TreeRootHighlightEventDetails) => void)
+    | ((
+        highlightedValue: TreeItemValue | undefined,
+        eventDetails: TreeRootHighlightEventDetails,
+      ) => void)
     | undefined;
   /**
    * The direction of the tree layout.
@@ -704,61 +706,62 @@ export interface TreeRootActions<TItem = TreeDefaultItem> {
   /**
    * Returns whether the item is disabled, including by an ancestor or the tree.
    */
-  isItemDisabled: (itemId: TreeItemId) => boolean;
-  /** Returns whether the tree has an item with the given ID. */
-  hasItem: (itemId: TreeItemId) => boolean;
-  /** Returns a copy of the selected item IDs. */
-  getSelectedItemIds: () => Set<TreeItemId>;
-  /** Returns the item models for the given IDs, skipping the IDs the tree doesn't have. */
-  getItemModels: (itemIds: Iterable<TreeItemId>) => TItem[];
+  isItemDisabled: (itemValue: TreeItemValue) => boolean;
+  /** Returns whether the tree has an item with the given value. */
+  hasItem: (itemValue: TreeItemValue) => boolean;
+  /** Returns a copy of the values of the selected items. */
+  getSelectedValues: () => Set<TreeItemValue>;
+  /** Returns the item models for the given values, skipping the values the tree doesn't have. */
+  getItemModels: (itemValues: Iterable<TreeItemValue>) => TItem[];
   // --- Queries ---
   /**
    * Returns the zero-based index of an item among its siblings.
    * Returns `-1` when the item isn't in the tree.
    */
-  getItemIndex: (itemId: TreeItemId) => number;
+  getItemIndex: (itemValue: TreeItemValue) => number;
   /**
-   * Returns the item model with the given ID.
+   * Returns the item model with the given value.
    * Returns `undefined` when the tree doesn't have the item.
    */
-  getItemModel: (itemId: TreeItemId) => TItem | undefined;
+  getItemModel: (itemValue: TreeItemValue) => TItem | undefined;
   /**
-   * Returns the ordered child IDs of an item, or of the root when `itemId` is `null`.
+   * Returns the values of an item's children in order, or of the root's when `itemValue` is
+   * `null`.
    * Returns an empty array for an item that has no children or isn't in the tree.
    */
-  getChildIds: (itemId: TreeItemId | null) => readonly TreeItemId[];
+  getChildValues: (itemValue: TreeItemValue | null) => readonly TreeItemValue[];
   /**
-   * Returns the ID of an item's parent.
+   * Returns the value of an item's parent.
    * Returns `null` for a root item, or an item that isn't in the tree.
    */
-  getParentId: (itemId: TreeItemId) => TreeItemId | null;
+  getParentValue: (itemValue: TreeItemValue) => TreeItemValue | null;
   /**
-   * Returns the IDs of an item's ancestors, from the root down to its parent.
+   * Returns the values of an item's ancestors, from the root down to its parent.
    * Returns an empty array for a root item or an item that isn't in the tree.
    */
-  getAncestorIds: (itemId: TreeItemId) => TreeItemId[];
+  getAncestorValues: (itemValue: TreeItemValue) => TreeItemValue[];
   /**
    * Returns the element rendered for an item.
    * Returns `null` when the item isn't rendered.
    */
-  getItemDOMElement: (itemId: TreeItemId) => HTMLElement | null;
+  getItemDOMElement: (itemValue: TreeItemValue) => HTMLElement | null;
   /**
-   * Returns the ID of the focused item.
+   * Returns the value of the focused item.
    * Returns `null` when no item has focus.
    */
-  getFocusedItemId: () => TreeItemId | null;
+  getFocusedValue: () => TreeItemValue | null;
   /**
    * Returns whether an item is expanded.
    */
-  isItemExpanded: (itemId: TreeItemId) => boolean;
+  isItemExpanded: (itemValue: TreeItemValue) => boolean;
   /**
    * Returns whether an item has children to expand.
    */
-  isItemExpandable: (itemId: TreeItemId) => boolean;
+  isItemExpandable: (itemValue: TreeItemValue) => boolean;
   /**
    * Returns whether an item is selected.
    */
-  isItemSelected: (itemId: TreeItemId) => boolean;
+  isItemSelected: (itemValue: TreeItemValue) => boolean;
 
   // --- Mutations ---
   /**
@@ -799,37 +802,37 @@ export interface TreeRootActions<TItem = TreeDefaultItem> {
    * Expands or collapses a single item.
    * In an uncontrolled tree, an item that isn't in the tree yet, such as one just added with
    * `applyTransaction()`, keeps the expansion for when it appears, and no callback reports it.
-   * A controlled tree must add the item to `expandedItems` itself.
+   * A controlled tree must add its value to `expandedValue` itself.
    */
-  setItemExpansion: (itemId: TreeItemId, expanded: boolean) => void;
+  setItemExpansion: (itemValue: TreeItemValue, expanded: boolean) => void;
   /**
    * Selects or deselects an item, keeping the rest of a multiple selection.
    * The change propagates through the hierarchy like the item's checkbox, following `checkboxSelectionPropagation`.
    * Does nothing for an item that doesn't support selection. An item that isn't in the tree
    * yet, such as one just added with `applyTransaction()`, is selected for when it appears.
    */
-  setItemSelection: (itemId: TreeItemId, selected: boolean) => void;
+  setItemSelection: (itemValue: TreeItemValue, selected: boolean) => void;
   /**
    * Moves focus to an item.
    * Does nothing while a collapsed ancestor or the filter hides it, or when it can't take focus.
    * An item that hasn't rendered yet, such as one just added or whose parent was just expanded,
    * takes focus once it renders.
-   * With a controlled `items` or `expandedItems`, an item that isn't shown yet takes focus once
+   * With a controlled `items` or `expandedValue`, an item that isn't shown yet takes focus once
    * the parent passes back a value that shows it.
    * It doesn't when a key, a press, or a focus change comes first, or when the next value
    * doesn't show it.
    */
-  focusItem: (itemId: TreeItemId) => void;
+  focusItem: (itemValue: TreeItemValue) => void;
 }
 
 /**
  * An entry in the flat list that can be either a regular item or a group transition wrapper.
  */
 export type FlatListEntry =
-  | { type: 'item'; itemId: TreeItemId }
+  | { type: 'item'; itemValue: TreeItemValue }
   | {
       type: 'group-transition';
-      parentId: TreeItemId;
-      childIds: TreeItemId[];
+      parentValue: TreeItemValue;
+      childValues: TreeItemValue[];
       animation: 'expanding' | 'collapsing';
     };

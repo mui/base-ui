@@ -1,4 +1,4 @@
-import type { TreeItemId, TreeState } from '../store/types';
+import type { TreeItemValue, TreeState } from '../store/types';
 
 import { selectors } from '../store/selectors';
 
@@ -8,8 +8,11 @@ import { selectors } from '../store/selectors';
  * the visual order regardless of the caller's input order (for example a
  * selection stored in click order).
  */
-export function sortIdsByTreeOrder(ids: readonly TreeItemId[], state: TreeState): TreeItemId[] {
-  const pathById = new Map<TreeItemId, number[]>();
+export function sortIdsByTreeOrder(
+  ids: readonly TreeItemValue[],
+  state: TreeState,
+): TreeItemValue[] {
+  const pathById = new Map<TreeItemValue, number[]>();
   for (const id of ids) {
     pathById.set(id, getPreorderPath(id, state));
   }
@@ -21,9 +24,9 @@ export function sortIdsByTreeOrder(ids: readonly TreeItemId[], state: TreeState)
  * paths lexicographically yields preorder, and it reads `itemIndex`
  * (sibling order) which does not depend on whether ancestors are expanded.
  */
-function getPreorderPath(id: TreeItemId, state: TreeState): number[] {
+function getPreorderPath(id: TreeItemValue, state: TreeState): number[] {
   const path: number[] = [];
-  let currentId: TreeItemId | null = id;
+  let currentId: TreeItemValue | null = id;
   while (currentId != null) {
     path.push(selectors.itemIndex(state, currentId));
     currentId = selectors.itemParentId(state, currentId);

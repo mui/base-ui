@@ -1,12 +1,12 @@
 'use client';
 import * as React from 'react';
 import { NOOP } from '@base-ui/utils/empty';
-import type { TreeItemId } from '../store/types';
+import type { TreeItemValue } from '../store/types';
 
 /** The item of the row a part renders in. */
-export const TreeItemContext = React.createContext<TreeItemId | undefined>(undefined);
+export const TreeItemContext = React.createContext<TreeItemValue | undefined>(undefined);
 
-export function useTreeItemContext(): TreeItemId {
+export function useTreeItemContext(): TreeItemValue {
   const context = React.useContext(TreeItemContext);
   if (context === undefined) {
     throw new Error(

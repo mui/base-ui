@@ -21,9 +21,9 @@ export const TreeItemGroupIndicator = fastComponentRef(function TreeItemGroupInd
   const { className, render, style, ...elementProps } = componentProps;
 
   const store = useTreeRootContext();
-  const itemId = useTreeItemContext();
-  const expanded = store.useState('isItemExpanded', itemId);
-  const expandable = store.useState('isItemExpandable', itemId);
+  const itemValue = useTreeItemContext();
+  const expanded = store.useState('isItemExpanded', itemValue);
+  const expandable = store.useState('isItemExpandable', itemValue);
 
   const state: TreeItemGroupIndicator.State = { expanded };
 

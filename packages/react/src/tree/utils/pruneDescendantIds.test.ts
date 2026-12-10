@@ -4,19 +4,19 @@ import { buildItemsState } from '../store/itemIndex';
 import { pruneDescendantIds } from './pruneDescendantIds';
 
 interface Item {
-  id: string;
+  value: string;
   children?: Item[];
 }
 
 const ITEMS: Item[] = [
-  { id: 'a', children: [{ id: 'a1', children: [{ id: 'a1a' }] }, { id: 'a2' }] },
-  { id: 'b', children: [{ id: 'b1' }] },
+  { value: 'a', children: [{ value: 'a1', children: [{ value: 'a1a' }] }, { value: 'a2' }] },
+  { value: 'b', children: [{ value: 'b1' }] },
 ];
 
 function makeState(items: Item[]): TreeState {
   const lookups = buildItemsState<Item>(items, {
-    itemToId: (item) => item.id,
-    itemToStringLabel: (item) => item.id,
+    itemToValue: (item) => item.value,
+    itemToStringLabel: (item) => item.value,
     itemToChildren: (item) => item.children,
     isItemDisabled: () => false,
     isItemSelectionDisabled: () => false,

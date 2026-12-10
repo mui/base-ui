@@ -6,8 +6,8 @@ import { Field } from '@base-ui/react/field';
 import { Tree } from '..';
 
 const items: Tree.DefaultItem[] = [
-  { id: 'a', label: 'A' },
-  { id: 'b', label: 'B' },
+  { value: 'a', label: 'A' },
+  { value: 'b', label: 'B' },
 ];
 
 function Example(props: {
@@ -17,10 +17,10 @@ function Example(props: {
 }) {
   const { label = <Tree.Label>Files</Tree.Label>, list, onItemHighlighted } = props;
   return (
-    <Tree.Root items={items} defaultSelectedItems="b" onItemHighlighted={onItemHighlighted}>
+    <Tree.Root items={items} defaultSelectedValue="b" onItemHighlighted={onItemHighlighted}>
       {label}
       <Tree.List {...list}>
-        {(item) => <Tree.Item itemId={item.id}>{item.label}</Tree.Item>}
+        {(item) => <Tree.Item value={item.value}>{item.label}</Tree.Item>}
       </Tree.List>
     </Tree.Root>
   );
@@ -30,7 +30,7 @@ function EmptyTree(props: { disabled?: boolean }) {
   return (
     <Tree.Root items={[]} disabled={props.disabled}>
       <Tree.Label>Files</Tree.Label>
-      <Tree.List>{(item) => <Tree.Item itemId={item.id}>{item.label}</Tree.Item>}</Tree.List>
+      <Tree.List>{(item) => <Tree.Item value={item.value}>{item.label}</Tree.Item>}</Tree.List>
     </Tree.Root>
   );
 }

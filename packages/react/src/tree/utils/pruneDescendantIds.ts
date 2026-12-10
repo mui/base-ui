@@ -1,4 +1,4 @@
-import type { TreeItemId, TreeState } from '../store/types';
+import type { TreeItemValue, TreeState } from '../store/types';
 
 import { selectors } from '../store/selectors';
 
@@ -7,25 +7,25 @@ import { selectors } from '../store/selectors';
  * This keeps only the topmost items, pruning dominated descendants.
  */
 export function pruneDescendantIds(
-  itemIds: ReadonlySet<TreeItemId>,
+  itemValues: ReadonlySet<TreeItemValue>,
   state: TreeState,
-): TreeItemId[] {
-  const result: TreeItemId[] = [];
-  for (const id of itemIds) {
-    if (!isInSubtreeOf(state, selectors.itemParentId(state, id), itemIds)) {
+): TreeItemValue[] {
+  const result: TreeItemValue[] = [];
+  for (const id of itemValues) {
+    if (!isInSubtreeOf(state, selectors.itemParentId(state, id), itemValues)) {
       result.push(id);
     }
   }
   return result;
 }
 
-/** Whether `itemId` or one of its ancestors is in `rootIds`. */
+/** Whether `itemValue` or one of its ancestors is in `rootIds`. */
 export function isInSubtreeOf(
   state: TreeState,
-  itemId: TreeItemId | null,
-  rootIds: ReadonlySet<TreeItemId>,
+  itemValue: TreeItemValue | null,
+  rootIds: ReadonlySet<TreeItemValue>,
 ): boolean {
-  for (let id = itemId; id != null; id = selectors.itemParentId(state, id)) {
+  for (let id = itemValue; id != null; id = selectors.itemParentId(state, id)) {
     if (rootIds.has(id)) {
       return true;
     }
@@ -34,17 +34,17 @@ export function isInSubtreeOf(
 }
 
 /**
- * The ancestors of `itemIds` in the hierarchy `state` describes: the only
+ * The ancestors of `itemValues` in the hierarchy `state` describes: the only
  * models a walk towards those items has to enter.
  */
 export function collectAncestorIds(
   state: TreeState,
-  itemIds: Iterable<TreeItemId>,
-): Set<TreeItemId> {
-  const ancestorIds = new Set<TreeItemId>();
-  for (const itemId of itemIds) {
+  itemValues: Iterable<TreeItemValue>,
+): Set<TreeItemValue> {
+  const ancestorIds = new Set<TreeItemValue>();
+  for (const itemValue of itemValues) {
     for (
-      let id = selectors.itemParentId(state, itemId);
+      let id = selectors.itemParentId(state, itemValue);
       id != null && !ancestorIds.has(id);
       id = selectors.itemParentId(state, id)
     ) {
@@ -54,16 +54,16 @@ export function collectAncestorIds(
   return ancestorIds;
 }
 
-/** The `index` among the children of `parentId` once `itemIds` leave them. */
+/** The `index` among the children of `parentValue` once `itemValues` leave them. */
 export function getIndexAfterRemoval(
   state: TreeState,
-  itemIds: readonly TreeItemId[],
-  parentId: TreeItemId | null,
+  itemValues: readonly TreeItemValue[],
+  parentValue: TreeItemValue | null,
   index: number,
 ): number {
   let result = index;
-  for (const id of itemIds) {
-    if (selectors.itemParentId(state, id) === parentId) {
+  for (const id of itemValues) {
+    if (selectors.itemParentId(state, id) === parentValue) {
       const itemIndex = selectors.itemIndex(state, id);
       if (itemIndex !== -1 && itemIndex < index) {
         result -= 1;

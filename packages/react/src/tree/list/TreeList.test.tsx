@@ -14,22 +14,22 @@ describe.skipIf(isJSDOM)('<Tree.List /> keyboard scroll-into-view', () => {
   const VIEWPORT_HEIGHT = 200;
 
   interface Item {
-    id: string;
+    value: string;
     label: string;
   }
 
   // 100 rows at 28px = 2800px of content vs a 200px viewport, so only ~7 rows
   // fit and keyboard navigation must scroll the container to keep focus visible.
   const ITEMS: Item[] = Array.from({ length: 100 }, (_, i) => ({
-    id: `item${i}`,
+    value: `item${i}`,
     label: `Item ${i}`,
   }));
 
   function renderSizedItem(item: Item) {
     return (
       <Tree.Item
-        key={item.id}
-        itemId={item.id}
+        key={item.value}
+        value={item.value}
         style={{
           height: ROW_HEIGHT,
           boxSizing: 'border-box',
@@ -95,12 +95,12 @@ describe.skipIf(isJSDOM)('<Tree.List /> keyboard scroll-into-view', () => {
     });
 
     await press('End');
-    expect(focusedRow().dataset.itemId).toBe('item99');
+    expect(focusedRow().dataset.itemValue).toBe('item99');
     expect(scroller.scrollTop).toBeGreaterThan(0);
     expect(rowIsWithinViewport(focusedRow(), scroller)).toBe(true);
 
     await press('Home');
-    expect(focusedRow().dataset.itemId).toBe('item0');
+    expect(focusedRow().dataset.itemValue).toBe('item0');
     expect(scroller.scrollTop).toBe(0);
     expect(rowIsWithinViewport(focusedRow(), scroller)).toBe(true);
   });
@@ -114,9 +114,9 @@ describe.skipIf(isJSDOM)('<Tree.List /> keyboard scroll-into-view', () => {
         >
           {(item: Item) => (
             <Tree.Item
-              itemId={item.id}
+              value={item.value}
               style={{
-                height: item.id === 'item1' ? 3 * VIEWPORT_HEIGHT : ROW_HEIGHT,
+                height: item.value === 'item1' ? 3 * VIEWPORT_HEIGHT : ROW_HEIGHT,
                 boxSizing: 'border-box',
                 margin: 0,
                 padding: 0,
@@ -158,7 +158,7 @@ describe.skipIf(isJSDOM)('<Tree.List /> keyboard scroll-into-view', () => {
       // eslint-disable-next-line no-await-in-loop
       await press('ArrowUp');
       index -= 1;
-      expect(focusedRow().dataset.itemId).toBe(`item${index}`);
+      expect(focusedRow().dataset.itemValue).toBe(`item${index}`);
       expect(rowIsWithinViewport(focusedRow(), scroller)).toBe(true);
     }
 
@@ -174,8 +174,8 @@ describe.skipIf(isJSDOM)('<Tree.List /> keyboard scroll-into-view', () => {
         >
           {(item: Item) => (
             <Tree.Item
-              key={item.id}
-              itemId={item.id}
+              key={item.value}
+              value={item.value}
               style={{ height: ROW_HEIGHT, width: 480, boxSizing: 'border-box', margin: 0 }}
             >
               {item.label}
@@ -244,7 +244,7 @@ describe.skipIf(isJSDOM)('<Tree.List /> keyboard scroll-into-view', () => {
           >
             {(item: Item) => (
               <Tree.Item
-                itemId={item.id}
+                value={item.value}
                 style={{ height: ROW_HEIGHT, margin: 0, scrollMarginBottom: SCROLL_MARGIN }}
               >
                 {item.label}
@@ -324,7 +324,7 @@ describe.skipIf(isJSDOM)('<Tree.List /> keyboard scroll-into-view', () => {
         await press('ArrowDown');
       }
 
-      expect(focusedRow().dataset.itemId).toBe('item30');
+      expect(focusedRow().dataset.itemValue).toBe('item30');
       expect(scroller.scrollTop).toBeGreaterThan(0);
       expect(window.scrollY).toBe(pageScrollY);
       expect(rowIsWithinViewport(focusedRow(), scroller)).toBe(true);
@@ -357,7 +357,7 @@ describe.skipIf(isJSDOM)('<Tree.List /> keyboard scroll-into-view', () => {
         await press('ArrowDown');
       }
 
-      expect(focusedRow().dataset.itemId).toBe('item5');
+      expect(focusedRow().dataset.itemValue).toBe('item5');
       expect(focusedRow().getBoundingClientRect().bottom).toBeLessThanOrEqual(
         window.innerHeight + 1,
       );
@@ -391,7 +391,7 @@ describe.skipIf(isJSDOM)('<Tree.List /> keyboard scroll-into-view', () => {
 
       await press('End');
 
-      expect(focusedRow().dataset.itemId).toBe('item99');
+      expect(focusedRow().dataset.itemValue).toBe('item99');
       expect(scroller.scrollTop).toBeGreaterThan(0);
       expect(window.scrollY).toBe(0);
       expect(rowIsWithinViewport(focusedRow(), scroller)).toBe(true);
@@ -427,7 +427,7 @@ describe.skipIf(isJSDOM)('<Tree.List /> keyboard scroll-into-view', () => {
 
       await press('End');
 
-      expect(focusedRow().dataset.itemId).toBe('item99');
+      expect(focusedRow().dataset.itemValue).toBe('item99');
       expect(scroller.scrollTop).toBeGreaterThan(0);
       expect(window.scrollY).toBe(pageScroll);
       expect(focusedRow().getBoundingClientRect().bottom).toBeLessThanOrEqual(
@@ -468,7 +468,7 @@ describe.skipIf(isJSDOM)('<Tree.List /> keyboard scroll-into-view', () => {
 
       await press('End');
 
-      expect(focusedRow().dataset.itemId).toBe('item99');
+      expect(focusedRow().dataset.itemValue).toBe('item99');
       expect(window.scrollY).toBe(0);
       await waitFor(() => expect(rowIsWithinViewport(focusedRow(), scroller)).toBe(true));
       expect(window.scrollY).toBe(0);
@@ -480,18 +480,18 @@ describe.skipIf(isJSDOM)('<Tree.List /> keyboard scroll-into-view', () => {
 
 describe('<Tree.List /> state', () => {
   interface Item {
-    id: string;
+    value: string;
     label: string;
   }
 
   function List() {
-    const renderItem = (item: Item) => <Tree.Item itemId={item.id}></Tree.Item>;
+    const renderItem = (item: Item) => <Tree.Item value={item.value}></Tree.Item>;
     return <Tree.List data-testid="list">{renderItem}</Tree.List>;
   }
 
   it('is disabled with the tree', async () => {
     const { setProps } = await render(
-      <Tree.Root items={[{ id: 'a', label: 'A' }]} disabled>
+      <Tree.Root items={[{ value: 'a', label: 'A' }]} disabled>
         <List />
       </Tree.Root>,
     );
@@ -507,20 +507,20 @@ describe('<Tree.List /> state', () => {
 describe('<Tree.List /> prop: children', () => {
   const ITEMS: Tree.DefaultItem[] = [
     {
-      id: 'fruits',
+      value: 'fruits',
       label: 'Fruits',
       children: [
-        { id: 'apple', label: 'Apple' },
-        { id: 'banana', label: 'Banana' },
+        { value: 'apple', label: 'Apple' },
+        { value: 'banana', label: 'Banana' },
       ],
     },
-    { id: 'vegetables', label: 'Vegetables' },
+    { value: 'vegetables', label: 'Vegetables' },
   ];
 
   function TreeItems({ items }: { items: readonly Tree.DefaultItem[] }) {
     return items.map((item) => (
-      <React.Fragment key={item.id}>
-        <Tree.Item itemId={item.id}>
+      <React.Fragment key={item.value}>
+        <Tree.Item value={item.value}>
           <Tree.ItemExpansionTrigger />
           {item.label}
         </Tree.Item>
@@ -532,7 +532,7 @@ describe('<Tree.List /> prop: children', () => {
   function getRenderedItemIds(container: HTMLElement = document.body) {
     return within(container)
       .getAllByRole('treeitem')
-      .map((item) => item.dataset.itemId);
+      .map((item) => item.dataset.itemValue);
   }
 
   it('renders the plain children of an item only while it is expanded', async () => {
@@ -601,10 +601,10 @@ describe('<Tree.List /> prop: children', () => {
 
   it('hides the collapsed plain children of a tree nested in a row of a function child', async () => {
     await render(
-      <Tree.Root items={[{ id: 'outer', label: 'Outer' }]}>
+      <Tree.Root items={[{ value: 'outer', label: 'Outer' }]}>
         <Tree.List>
           {(item: Tree.DefaultItem) => (
-            <Tree.Item itemId={item.id}>
+            <Tree.Item value={item.value}>
               {item.label}
               <Tree.Root items={ITEMS}>
                 <Tree.List data-testid="nested">
@@ -621,21 +621,25 @@ describe('<Tree.List /> prop: children', () => {
 
   it('hides the collapsed plain rows of a tree with Tree.ActionProvider nested in a row of a function child', async () => {
     await render(
-      <Tree.Root items={[{ id: 'outer', label: 'Outer' }]}>
+      <Tree.Root items={[{ value: 'outer', label: 'Outer' }]}>
         <Tree.List>
           {(item: Tree.DefaultItem) => (
-            <Tree.Item itemId={item.id}>
+            <Tree.Item value={item.value}>
               {item.label}
               <Tree.ActionProvider>
                 <Tree.Root
                   items={[
-                    { id: 'fruits', label: 'Fruits', children: [{ id: 'apple', label: 'Apple' }] },
-                    { id: 'vegetables', label: 'Vegetables' },
+                    {
+                      value: 'fruits',
+                      label: 'Fruits',
+                      children: [{ value: 'apple', label: 'Apple' }],
+                    },
+                    { value: 'vegetables', label: 'Vegetables' },
                   ]}
                 >
                   <Tree.List data-testid="nested">
                     {['fruits', 'apple', 'vegetables'].map((id) => (
-                      <Tree.Item key={id} itemId={id}>
+                      <Tree.Item key={id} value={id}>
                         <Tree.Summary>{id}</Tree.Summary>
                       </Tree.Item>
                     ))}
@@ -650,7 +654,7 @@ describe('<Tree.List /> prop: children', () => {
     expect(
       Array.from(
         screen.getByTestId('nested').querySelectorAll<HTMLElement>('[role="row"]'),
-        (row) => row.dataset.itemId,
+        (row) => row.dataset.itemValue,
       ),
     ).toEqual(['fruits', 'vegetables']);
   });

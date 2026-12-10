@@ -8,16 +8,20 @@ describe('areItemModelsEquivalent', () => {
   // Model metadata may link objects in any shape. The hierarchy compared through
   // `children` stays acyclic, but the metadata must not keep the walk going.
   it('compares cyclic metadata that pairs one object with several copies', () => {
-    const actual: Record<string, unknown> = { id: 'x' };
+    const actual: Record<string, unknown> = { value: 'x' };
     actual.next = actual;
-    const first: Record<string, unknown> = { id: 'x' };
-    const second: Record<string, unknown> = { id: 'x', next: first };
+    const first: Record<string, unknown> = { value: 'x' };
+    const second: Record<string, unknown> = { value: 'x', next: first };
     first.next = second;
-    const item = (meta: object) => ({ id: 'item', label: 'Item', meta });
+    const item = (meta: object) => ({ value: 'item', label: 'Item', meta });
 
     expect(areItemModelsEquivalent([item(actual)], [item(first)], readers)).toBe(true);
     expect(
-      areItemModelsEquivalent([item(actual)], [item({ id: 'x', next: { id: 'y' } })], readers),
+      areItemModelsEquivalent(
+        [item(actual)],
+        [item({ value: 'x', next: { value: 'y' } })],
+        readers,
+      ),
     ).toBe(false);
   });
 
@@ -26,7 +30,7 @@ describe('areItemModelsEquivalent', () => {
     { name: 'an array', create: (label: string) => Object.assign(['payload'], { [KEY]: label }) },
     { name: 'a date', create: (label: string) => Object.assign(new Date(0), { label }) },
   ])('compares the fields of $name', ({ create }) => {
-    const item = (label: string) => ({ id: 'file', label: 'File', data: create(label) });
+    const item = (label: string) => ({ value: 'file', label: 'File', data: create(label) });
 
     expect(areItemModelsEquivalent([item('Old')], [item('Old')], readers)).toBe(true);
     expect(areItemModelsEquivalent([item('Old')], [item('New')], readers)).toBe(false);
@@ -80,7 +84,7 @@ describe('areItemModelsEquivalent', () => {
     { name: 'a date subclass', create: (state: string) => new ZonedDate(state) },
     { name: 'an array subclass', create: (state: string) => new OwnedArray(state) },
   ])('compares an instance of $name by identity, as its state can be private', ({ create }) => {
-    const item = (data: object) => ({ id: 'file', label: 'File', data });
+    const item = (data: object) => ({ value: 'file', label: 'File', data });
     const data = create('UTC');
 
     expect(areItemModelsEquivalent([item(data)], [item(data)], readers)).toBe(true);
@@ -114,7 +118,7 @@ describe('areItemModelsEquivalent', () => {
 
   it('compares plain metadata that claims to be a date by content', () => {
     const item = (value: number) => ({
-      id: 'file',
+      value: 'file',
       label: 'File',
       tagged: { [Symbol.toStringTag]: 'Date', value },
     });

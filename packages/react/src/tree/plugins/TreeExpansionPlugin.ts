@@ -4,7 +4,7 @@ import { NOOP } from '@base-ui/utils/empty';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import type {
-  TreeItemId,
+  TreeItemValue,
   TreeRootExpansionChangeEventReason,
   TreeMultiple,
   TreeDefaultItem,
@@ -41,22 +41,23 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
   private nestedChanges = new NestedChanges();
 
   /**
-   * The ids a removal dropped from a controlled `expandedItems`, and the prop they were
+   * The ids a removal dropped from a controlled `expandedValue`, and the prop they were
    * dropped from. The prop holds them until the parent applies the removal, so a change
    * made meanwhile must not report them again.
    */
-  private prunedIds: { prop: readonly TreeItemId[]; ids: ReadonlySet<TreeItemId> } | null = null;
+  private prunedIds: { prop: readonly TreeItemValue[]; ids: ReadonlySet<TreeItemValue> } | null =
+    null;
 
   constructor(store: TreeStore<TreeMultiple | undefined, TItem>) {
     this.store = store;
   }
 
   /**
-   * Registers a mounted `Tree.GroupTransition` rendered by the row of `itemId`.
+   * Registers a mounted `Tree.GroupTransition` rendered by the row of `itemValue`.
    * Returns a dispose function to call on unmount.
    */
-  public registerGroupTransition = (itemId: TreeItemId): (() => void) => {
-    const key = getItemIdKey(itemId);
+  public registerGroupTransition = (itemValue: TreeItemValue): (() => void) => {
+    const key = getItemIdKey(itemValue);
     this.groupTransitionCounts.set(key, (this.groupTransitionCounts.get(key) ?? 0) + 1);
     return () => {
       const count = (this.groupTransitionCounts.get(key) ?? 0) - 1;
@@ -67,31 +68,31 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
       this.groupTransitionCounts.delete(key);
       // Nothing is left to finish this group's transition and release its children.
       if (this.store.state.animatingGroups[key] != null) {
-        this.completeGroupTransition(itemId);
+        this.completeGroupTransition(itemValue);
       }
     };
   };
 
-  public canToggleItemExpansion = (itemId: TreeItemId): boolean => {
+  public canToggleItemExpansion = (itemValue: TreeItemValue): boolean => {
     return (
-      !selectors.isItemDisabled(this.store.state, itemId) &&
-      selectors.isItemExpandable(this.store.state, itemId)
+      !selectors.isItemDisabled(this.store.state, itemValue) &&
+      selectors.isItemExpandable(this.store.state, itemValue)
     );
   };
 
   public setItemExpansion = (
-    itemId: TreeItemId,
+    itemValue: TreeItemValue,
     shouldBeExpanded: boolean | undefined,
     reason: TreeRootExpansionChangeEventReason,
     event?: Event,
   ) => {
-    const isExpandedBefore = selectors.isItemModelExpanded(this.store.state, itemId);
+    const isExpandedBefore = selectors.isItemModelExpanded(this.store.state, itemValue);
     // A toggle flips what the user sees, which differs from the model while a
     // filter forces rows open or, in `collapse-non-matches` mode, closed.
     const cleanShouldBeExpanded =
-      shouldBeExpanded ?? !selectors.isItemExpanded(this.store.state, itemId);
+      shouldBeExpanded ?? !selectors.isItemExpanded(this.store.state, itemValue);
 
-    const viewChange = this.planVisibleExpansion([itemId], cleanShouldBeExpanded);
+    const viewChange = this.planVisibleExpansion([itemValue], cleanShouldBeExpanded);
     const commitModel = viewChange.modelItemIds.length > 0;
     if (commitModel && isExpandedBefore === cleanShouldBeExpanded) {
       viewChange.apply();
@@ -99,7 +100,7 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
     }
 
     if (commitModel) {
-      this.applyItemExpansion(itemId, cleanShouldBeExpanded, reason, event, viewChange.apply);
+      this.applyItemExpansion(itemValue, cleanShouldBeExpanded, reason, event, viewChange.apply);
     } else {
       viewChange.apply();
     }
@@ -111,12 +112,12 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
    * returns the rows whose model must change too; otherwise the model is all of it.
    */
   private planVisibleExpansion(
-    itemIds: TreeItemId[],
+    itemValues: TreeItemValue[],
     isExpanded: boolean,
   ): TreeFilterExpansionPlan {
     return (
-      this.store.filtering?.planItemsExpansion(itemIds, isExpanded) ?? {
-        modelItemIds: itemIds,
+      this.store.filtering?.planItemsExpansion(itemValues, isExpanded) ?? {
+        modelItemIds: itemValues,
         apply: NOOP,
       }
     );
@@ -127,14 +128,14 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
 
   /** Toggles an item's expansion when it can be toggled. Returns whether it could. */
   public toggleItemExpansion = (
-    itemId: TreeItemId,
+    itemValue: TreeItemValue,
     reason: TreeRootExpansionChangeEventReason,
     event?: Event,
   ): boolean => {
-    if (!this.canToggleItemExpansion(itemId)) {
+    if (!this.canToggleItemExpansion(itemValue)) {
       return false;
     }
-    this.setItemExpansion(itemId, undefined, reason, event);
+    this.setItemExpansion(itemValue, undefined, reason, event);
     return true;
   };
 
@@ -145,37 +146,37 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
    * later shows its children collapsed. Returns whether the item could be toggled.
    */
   public toggleSubtreeExpansion = (
-    itemId: TreeItemId,
+    itemValue: TreeItemValue,
     reason: TreeRootExpansionChangeEventReason,
     event?: Event,
   ): boolean => {
-    if (!this.canToggleItemExpansion(itemId)) {
+    if (!this.canToggleItemExpansion(itemValue)) {
       return false;
     }
-    if (selectors.isItemExpanded(this.store.state, itemId)) {
-      this.collapseAll(reason, itemId, event);
+    if (selectors.isItemExpanded(this.store.state, itemValue)) {
+      this.collapseAll(reason, itemValue, event);
     } else {
-      this.expandAll(reason, itemId, event);
+      this.expandAll(reason, itemValue, event);
     }
     return true;
   };
 
   private applyItemExpansion = (
-    itemId: TreeItemId,
+    itemValue: TreeItemValue,
     shouldBeExpanded: boolean,
     reason: TreeRootExpansionChangeEventReason,
     event?: Event,
     applyView?: () => void,
   ) => {
     // No-op when the item is already in the target state.
-    if (selectors.isItemModelExpanded(this.store.state, itemId) === shouldBeExpanded) {
+    if (selectors.isItemModelExpanded(this.store.state, itemValue) === shouldBeExpanded) {
       applyView?.();
       return;
     }
 
-    const oldExpanded = this.store.state.expandedItems;
+    const oldExpanded = this.store.state.expandedValue;
     this.commitExpansion(
-      shouldBeExpanded ? [...oldExpanded, itemId] : oldExpanded.filter((id) => id !== itemId),
+      shouldBeExpanded ? [...oldExpanded, itemValue] : oldExpanded.filter((id) => id !== itemValue),
       reason,
       event,
       oldExpanded,
@@ -187,45 +188,45 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
    * Called when a group transition animation completes.
    * Removes the animating group entry, causing the wrapper to be removed from the DOM.
    */
-  public completeGroupTransition = (parentId: TreeItemId) => {
+  public completeGroupTransition = (parentValue: TreeItemValue) => {
     const rest = cloneLookup(this.store.state.animatingGroups);
-    delete rest[getItemIdKey(parentId)];
+    delete rest[getItemIdKey(parentValue)];
     this.store.set('animatingGroups', rest);
   };
 
   /**
-   * Ends the expand transitions that render the row of `itemId`, so the row is in its
+   * Ends the expand transitions that render the row of `itemValue`, so the row is in its
    * final place before the keyboard moves focus to it or into it. Rows render inside
    * the transition's wrapper and are replaced once it ends, which would move focus
    * from a control back to its row and drop the unsaved value of an input.
    * Call it from event handlers only: it renders the change synchronously.
    */
-  public settleItem = (itemId: TreeItemId): void => {
+  public settleItem = (itemValue: TreeItemValue): void => {
     const groups = Object.values(this.store.state.animatingGroups).filter(
-      (group) => group.type === 'expanding' && group.childIds.includes(itemId),
+      (group) => group.type === 'expanding' && group.childValues.includes(itemValue),
     );
     if (groups.length === 0) {
       return;
     }
     ReactDOM.flushSync(() => {
       for (const group of groups) {
-        this.completeGroupTransition(group.parentId);
+        this.completeGroupTransition(group.parentValue);
       }
     });
   };
 
   public expandAllSiblings = (
-    itemId: TreeItemId,
+    itemValue: TreeItemValue,
     reason: TreeRootExpansionChangeEventReason,
     event?: Event,
   ) => {
-    const meta = selectors.itemMeta(this.store.state, itemId);
+    const meta = selectors.itemMeta(this.store.state, itemValue);
     if (meta == null) {
       return;
     }
 
     // While filtering, the siblings the filter hides stay as they are.
-    const siblings = selectors.projectedItemOrderedChildrenIds(this.store.state, meta.parentId);
+    const siblings = selectors.projectedItemOrderedChildrenIds(this.store.state, meta.parentValue);
     const candidates = siblings.filter(
       (child) =>
         this.canToggleItemExpansion(child) && !selectors.isItemExpanded(this.store.state, child),
@@ -241,32 +242,32 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
    */
   public expandAll = (
     reason: TreeRootExpansionChangeEventReason,
-    rootId?: TreeItemId,
+    rootId?: TreeItemValue,
     event?: Event,
   ): void => {
     const { state } = this.store;
     const expandedSet = selectors.expandedItemsSet(state);
-    const expandable: TreeItemId[] = [];
+    const expandable: TreeItemValue[] = [];
     if (rootId === undefined) {
       for (const meta of Object.values(selectors.itemMetaLookup(state))) {
         if (meta.expandable) {
-          expandable.push(meta.id);
+          expandable.push(meta.value);
         }
       }
     } else {
-      for (const itemId of this.getSubtreeIds(rootId)) {
-        if (this.canToggleItemExpansion(itemId)) {
-          expandable.push(itemId);
+      for (const itemValue of this.getSubtreeIds(rootId)) {
+        if (this.canToggleItemExpansion(itemValue)) {
+          expandable.push(itemValue);
         }
       }
     }
     // While filtering, the rows the filter shows collapsed expand in its view too.
     const viewChange = this.planVisibleExpansion(
-      expandable.filter((itemId) => !selectors.isItemExpanded(state, itemId)),
+      expandable.filter((itemValue) => !selectors.isItemExpanded(state, itemValue)),
       true,
     );
     this.expandItems(
-      expandable.filter((itemId) => !expandedSet.has(itemId)),
+      expandable.filter((itemValue) => !expandedSet.has(itemValue)),
       reason,
       event,
       // A subtree toggle is a user interaction, so like a single toggle it leaves
@@ -279,10 +280,10 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
   /** Collapses every item, or, with `rootId`, the item and its descendants. */
   public collapseAll = (
     reason: TreeRootExpansionChangeEventReason,
-    rootId?: TreeItemId,
+    rootId?: TreeItemValue,
     event?: Event,
   ) => {
-    const oldExpanded = this.store.state.expandedItems;
+    const oldExpanded = this.store.state.expandedValue;
     const effectiveExpanded = [...effectiveExpandedItemsSetSelector(this.store.state)];
     if (rootId === undefined) {
       const viewChange = this.planVisibleExpansion(effectiveExpanded, false);
@@ -295,7 +296,7 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
     }
 
     const subtree = new Set(this.getSubtreeIds(rootId));
-    const isInSubtree = (itemId: TreeItemId) => subtree.has(itemId);
+    const isInSubtree = (itemValue: TreeItemValue) => subtree.has(itemValue);
     // The subtree only holds items the tree has, so this drops the detached ids too.
     const expandedInSubtree = oldExpanded.filter(isInSubtree);
     const viewChange = this.planVisibleExpansion(
@@ -305,13 +306,13 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
     // Like a single toggle, a subtree toggle leaves the model alone where the
     // filter view decides the expansion.
     const modelItemIds = new Set(viewChange.modelItemIds);
-    const collapsed = new Set(expandedInSubtree.filter((itemId) => modelItemIds.has(itemId)));
+    const collapsed = new Set(expandedInSubtree.filter((itemValue) => modelItemIds.has(itemValue)));
     if (collapsed.size === 0) {
       viewChange.apply();
       return;
     }
     this.commitExpansion(
-      oldExpanded.filter((itemId) => !collapsed.has(itemId)),
+      oldExpanded.filter((itemValue) => !collapsed.has(itemValue)),
       reason,
       event,
       undefined,
@@ -320,10 +321,10 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
   };
 
   /** The item and its descendants, in tree order. */
-  private getSubtreeIds(rootId: TreeItemId): TreeItemId[] {
+  private getSubtreeIds(rootId: TreeItemValue): TreeItemValue[] {
     const ids = [rootId];
-    forEachDescendant(this.store.state.itemOrderedChildrenIdsLookup, rootId, (itemId) => {
-      ids.push(itemId);
+    forEachDescendant(this.store.state.itemOrderedChildrenIdsLookup, rootId, (itemValue) => {
+      ids.push(itemValue);
     });
     return ids;
   }
@@ -334,16 +335,18 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
    * writes that view's part once the change is accepted.
    */
   private expandItems = (
-    candidates: TreeItemId[],
+    candidates: TreeItemValue[],
     reason: TreeRootExpansionChangeEventReason,
     event?: Event,
-    modelItemIds?: ReadonlySet<TreeItemId>,
+    modelItemIds?: ReadonlySet<TreeItemValue>,
     applyView?: () => void,
   ): void => {
     const toCommit =
-      modelItemIds == null ? candidates : candidates.filter((itemId) => modelItemIds.has(itemId));
+      modelItemIds == null
+        ? candidates
+        : candidates.filter((itemValue) => modelItemIds.has(itemValue));
     if (toCommit.length > 0) {
-      const newExpanded = [...this.store.state.expandedItems, ...toCommit];
+      const newExpanded = [...this.store.state.expandedValue, ...toCommit];
       this.commitExpansion(newExpanded, reason, event, undefined, applyView);
     } else {
       applyView?.();
@@ -351,33 +354,33 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
   };
 
   /**
-   * Commits a new `expandedItems` model: invokes `onExpandedItemsChange`, then
+   * Commits a new `expandedValue` model: invokes `onExpandedValueChange`, then
    * writes the store unless the change was canceled. Shared by single and bulk
    * expansion changes.
    *
    * @param previousExpanded The model the group transitions start from. A single
-   * toggle captures it before `onExpandedItemsChange`; a bulk change reads the
+   * toggle captures it before `onExpandedValueChange`; a bulk change reads the
    * model that callback leaves.
    * @param applyView Writes a filtered view's part of the change, once the change
    * is accepted.
    */
   private commitExpansion = (
-    newExpanded: TreeItemId[],
+    newExpanded: TreeItemValue[],
     reason: TreeRootExpansionChangeEventReason,
     event?: Event,
-    previousExpanded?: readonly TreeItemId[],
+    previousExpanded?: readonly TreeItemValue[],
     applyView?: () => void,
   ) => {
-    // An action called from `onExpandedItemsChange` waits for the write, which would
+    // An action called from `onExpandedValueChange` waits for the write, which would
     // overwrite it.
     this.nestedChanges.write(() => {
       const details = createChangeEventDetails(reason, event);
       const reported = this.withoutDetachedIds(newExpanded);
       // A change to items the tree doesn't have yet, such as expanding a folder
       // added in the same handler, is kept below but leaves nothing to report.
-      if (!haveSameMembers(this.withoutDetachedIds(this.store.state.expandedItems), reported)) {
+      if (!haveSameMembers(this.withoutDetachedIds(this.store.state.expandedValue), reported)) {
         // A copy, so the handler can't mutate the tree's own array.
-        this.store.context.onExpandedItemsChange?.([...reported], details);
+        this.store.context.onExpandedValueChange?.([...reported], details);
       }
       if (details.isPropagationAllowed) {
         this.propagationAllowedEvent = event;
@@ -386,12 +389,12 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
         return;
       }
       applyView?.();
-      // Only persist internally when uncontrolled; when `expandedItems` is
+      // Only persist internally when uncontrolled; when `expandedValue` is
       // controlled the prop drives the state (synced by the store observer), and
       // the transition is started from there. Animating here would play a
       // collapse the parent may never accept, leaving the children to snap back.
-      if (this.store.state.expandedItemsProp === undefined) {
-        this.applyExpandedItems(previousExpanded ?? this.store.state.expandedItems, newExpanded);
+      if (this.store.state.expandedValueProp === undefined) {
+        this.applyExpandedItems(previousExpanded ?? this.store.state.expandedValue, newExpanded);
       }
     });
   };
@@ -403,29 +406,29 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
    * can't be canceled.
    */
   public pruneRemovedItems(
-    removedIds: ReadonlySet<TreeItemId>,
+    removedIds: ReadonlySet<TreeItemValue>,
     state: TreeState<TItem>,
   ): { updates: Partial<TreeState<TItem>>; dispatch: () => void } {
-    const newExpanded = state.expandedItems.filter((id) => !removedIds.has(id));
-    if (newExpanded.length === state.expandedItems.length) {
+    const newExpanded = state.expandedValue.filter((id) => !removedIds.has(id));
+    if (newExpanded.length === state.expandedValue.length) {
       return { updates: {}, dispatch: NOOP };
     }
-    if (state.expandedItemsProp !== undefined) {
+    if (state.expandedValueProp !== undefined) {
       const ids = new Set(
-        this.prunedIds?.prop === state.expandedItemsProp ? this.prunedIds.ids : undefined,
+        this.prunedIds?.prop === state.expandedValueProp ? this.prunedIds.ids : undefined,
       );
-      for (const id of state.expandedItems) {
+      for (const id of state.expandedValue) {
         if (removedIds.has(id)) {
           ids.add(id);
         }
       }
-      this.prunedIds = { prop: state.expandedItemsProp, ids };
+      this.prunedIds = { prop: state.expandedValueProp, ids };
     }
     const { context } = this.store;
     return {
-      updates: state.expandedItemsProp === undefined ? { expandedItems: newExpanded } : {},
+      updates: state.expandedValueProp === undefined ? { expandedValue: newExpanded } : {},
       dispatch: () => {
-        context.onExpandedItemsChange?.(
+        context.onExpandedValueChange?.(
           [...this.withoutDetachedIds(newExpanded)],
           createChangeEventDetails(REASONS.missing),
         );
@@ -436,12 +439,14 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
   public actions = {
     expandAll: () => this.nestedChanges.run(() => this.expandAll(REASONS.imperativeAction)),
     collapseAll: () => this.nestedChanges.run(() => this.collapseAll(REASONS.imperativeAction)),
-    setItemExpansion: (itemId: TreeItemId, expanded: boolean) =>
+    setItemExpansion: (itemValue: TreeItemValue, expanded: boolean) =>
       this.nestedChanges.run(() =>
-        this.setItemExpansion(itemId, expanded, REASONS.imperativeAction),
+        this.setItemExpansion(itemValue, expanded, REASONS.imperativeAction),
       ),
-    isItemExpanded: (itemId: TreeItemId) => selectors.isItemExpanded(this.store.state, itemId),
-    isItemExpandable: (itemId: TreeItemId) => selectors.isItemExpandable(this.store.state, itemId),
+    isItemExpanded: (itemValue: TreeItemValue) =>
+      selectors.isItemExpanded(this.store.state, itemValue),
+    isItemExpandable: (itemValue: TreeItemValue) =>
+      selectors.isItemExpandable(this.store.state, itemValue),
   };
 
   /**
@@ -450,11 +455,11 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
    * parent drove it from the outside. A filtered view never animates.
    */
   public applyExpandedItems(
-    oldExpanded: readonly TreeItemId[],
-    newExpanded: readonly TreeItemId[],
+    oldExpanded: readonly TreeItemValue[],
+    newExpanded: readonly TreeItemValue[],
   ): void {
     this.store.update({
-      expandedItems: newExpanded,
+      expandedValue: newExpanded,
       animatingGroups:
         this.buildGroupTransitionsForChange(oldExpanded, newExpanded) ??
         this.store.state.animatingGroups,
@@ -463,63 +468,63 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
 
   /** The `animatingGroups` with the transitions of a change started, or `null` when none starts. */
   private buildGroupTransitionsForChange(
-    oldExpanded: readonly TreeItemId[],
-    newExpanded: readonly TreeItemId[],
+    oldExpanded: readonly TreeItemValue[],
+    newExpanded: readonly TreeItemValue[],
   ): TreeState['animatingGroups'] | null {
     const { state } = this.store;
     if (this.groupTransitionCounts.size === 0 || selectors.isViewTransformed(state)) {
       return null;
     }
     const oldSet =
-      oldExpanded === state.expandedItems
+      oldExpanded === state.expandedValue
         ? selectors.expandedItemsSet(state)
         : new Set(oldExpanded);
     const newSet = new Set(newExpanded);
-    const expanding = newExpanded.filter((itemId) => !oldSet.has(itemId));
-    const collapsing = oldExpanded.filter((itemId) => !newSet.has(itemId));
+    const expanding = newExpanded.filter((itemValue) => !oldSet.has(itemValue));
+    const collapsing = oldExpanded.filter((itemValue) => !newSet.has(itemValue));
     // Collected, then published once. Expanding K folders in one change used to
     // issue K store-wide notifications, each re-rendering every subscribed row.
     const groups = cloneLookup(state.animatingGroups);
     // Only the outermost group renders its rows, so a row that flips inside a
     // running group changes the rows of that group, rebuilt once at the end.
-    const groupOfRow = new Map<TreeItemId, TreeItemId>();
+    const groupOfRow = new Map<TreeItemValue, TreeItemValue>();
     for (const group of Object.values(groups)) {
-      for (const childId of group.childIds) {
-        groupOfRow.set(childId, group.parentId);
+      for (const childValue of group.childValues) {
+        groupOfRow.set(childValue, group.parentValue);
       }
     }
-    const groupsToRebuild = new Set<TreeItemId>();
+    const groupsToRebuild = new Set<TreeItemValue>();
     let changed = false;
     const startTransitions = (
-      itemIds: readonly TreeItemId[],
+      itemValues: readonly TreeItemValue[],
       shouldBeExpanded: boolean,
-      expandedSet: ReadonlySet<TreeItemId>,
+      expandedSet: ReadonlySet<TreeItemValue>,
     ) => {
-      const covered = new Set<TreeItemId>();
-      for (const itemId of this.getVisibleItems(itemIds, expandedSet)) {
-        const groupId = groupOfRow.get(itemId);
+      const covered = new Set<TreeItemValue>();
+      for (const itemValue of this.getVisibleItems(itemValues, expandedSet)) {
+        const groupId = groupOfRow.get(itemValue);
         if (groupId !== undefined) {
           groupsToRebuild.add(groupId);
           continue;
         }
         // Only a row that renders a `Tree.GroupTransition` animates.
-        if (covered.has(itemId) || !this.groupTransitionCounts.has(getItemIdKey(itemId))) {
+        if (covered.has(itemValue) || !this.groupTransitionCounts.has(getItemIdKey(itemValue))) {
           continue;
         }
-        const childIds = getVisibleDescendants(
+        const childValues = getVisibleDescendants(
           state.itemOrderedChildrenIdsLookup,
-          itemId,
+          itemValue,
           expandedSet,
         );
-        if (childIds.length > 0) {
-          for (const childId of childIds) {
-            covered.add(childId);
-            delete groups[getItemIdKey(childId)];
+        if (childValues.length > 0) {
+          for (const childValue of childValues) {
+            covered.add(childValue);
+            delete groups[getItemIdKey(childValue)];
           }
-          groups[getItemIdKey(itemId)] = {
-            parentId: itemId,
+          groups[getItemIdKey(itemValue)] = {
+            parentValue: itemValue,
             type: shouldBeExpanded ? 'expanding' : 'collapsing',
-            childIds,
+            childValues,
           };
           changed = true;
         }
@@ -527,13 +532,17 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
     };
     startTransitions(expanding, true, newSet);
     startTransitions(collapsing, false, oldSet);
-    for (const parentId of groupsToRebuild) {
-      const key = getItemIdKey(parentId);
+    for (const parentValue of groupsToRebuild) {
+      const key = getItemIdKey(parentValue);
       const group = groups[key];
       if (group != null) {
         groups[key] = {
           ...group,
-          childIds: getVisibleDescendants(state.itemOrderedChildrenIdsLookup, parentId, newSet),
+          childValues: getVisibleDescendants(
+            state.itemOrderedChildrenIdsLookup,
+            parentValue,
+            newSet,
+          ),
         };
         changed = true;
       }
@@ -556,32 +565,32 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
     }
     const expandedSet = selectors.expandedItemsSet(state);
     const groups = cloneLookup(state.animatingGroups);
-    const rows = new Set<TreeItemId>();
+    const rows = new Set<TreeItemValue>();
     for (const [key, group] of entries) {
-      let childIds: TreeItemId[] = [];
-      if (selectors.itemMeta(state, group.parentId) != null) {
-        childIds = getVisibleDescendants(
+      let childValues: TreeItemValue[] = [];
+      if (selectors.itemMeta(state, group.parentValue) != null) {
+        childValues = getVisibleDescendants(
           state.itemOrderedChildrenIdsLookup,
-          group.parentId,
+          group.parentValue,
           expandedSet,
         );
         if (group.type === 'collapsing') {
-          const exiting = new Set(group.childIds);
-          childIds = childIds.filter((itemId) => exiting.has(itemId));
+          const exiting = new Set(group.childValues);
+          childValues = childValues.filter((itemValue) => exiting.has(itemValue));
         }
       }
-      for (const childId of childIds) {
-        rows.add(childId);
+      for (const childValue of childValues) {
+        rows.add(childValue);
       }
-      groups[key] = { ...group, childIds };
+      groups[key] = { ...group, childValues };
     }
     let changed = false;
     for (const [key, group] of entries) {
-      const { childIds } = groups[key];
-      if (childIds.length === 0 || rows.has(group.parentId)) {
+      const { childValues } = groups[key];
+      if (childValues.length === 0 || rows.has(group.parentValue)) {
         delete groups[key];
         changed = true;
-      } else if (!areArraysEqual(childIds, group.childIds)) {
+      } else if (!areArraysEqual(childValues, group.childValues)) {
         changed = true;
       } else {
         groups[key] = group;
@@ -593,35 +602,36 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
   };
 
   /**
-   * The items among `itemIds` whose ancestors are all in `expandedItems`, in tree
+   * The items among `itemValues` whose ancestors are all in `expandedValue`, in tree
    * order. A single toggle reads its ancestors; a bulk change walks the visible
    * rows once.
    */
   private getVisibleItems(
-    itemIds: readonly TreeItemId[],
-    expandedItems: ReadonlySet<TreeItemId>,
-  ): TreeItemId[] {
+    itemValues: readonly TreeItemValue[],
+    expandedValue: ReadonlySet<TreeItemValue>,
+  ): TreeItemValue[] {
     const { state } = this.store;
-    if (itemIds.length < 2) {
-      return itemIds.filter((itemId) => {
-        const meta = selectors.itemMeta(state, itemId);
+    if (itemValues.length < 2) {
+      return itemValues.filter((itemValue) => {
+        const meta = selectors.itemMeta(state, itemValue);
         return (
-          meta != null && areAncestorsExpanded(state.itemMetaLookup, meta.parentId, expandedItems)
+          meta != null &&
+          areAncestorsExpanded(state.itemMetaLookup, meta.parentValue, expandedValue)
         );
       });
     }
-    const remaining = new Set(itemIds);
-    const result: TreeItemId[] = [];
+    const remaining = new Set(itemValues);
+    const result: TreeItemValue[] = [];
     forEachDescendant(
       state.itemOrderedChildrenIdsLookup,
       null,
-      (itemId) => {
-        if (remaining.delete(itemId)) {
-          result.push(itemId);
+      (itemValue) => {
+        if (remaining.delete(itemValue)) {
+          result.push(itemValue);
         }
         return remaining.size > 0;
       },
-      (itemId) => expandedItems.has(itemId),
+      (itemValue) => expandedValue.has(itemValue),
     );
     return result;
   }
@@ -637,19 +647,19 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
    * controlled parent passed stay: it would lose them otherwise. Not the ones a
    * removal dropped and the parent still passes because it hasn't re-rendered yet.
    */
-  private withoutDetachedIds(itemIds: readonly TreeItemId[]): readonly TreeItemId[] {
+  private withoutDetachedIds(itemValues: readonly TreeItemValue[]): readonly TreeItemValue[] {
     const { state } = this.store;
     const passedIds =
-      state.expandedItemsProp === undefined ? null : selectors.expandedItemsSet(state);
-    if (this.prunedIds != null && this.prunedIds.prop !== state.expandedItemsProp) {
+      state.expandedValueProp === undefined ? null : selectors.expandedItemsSet(state);
+    if (this.prunedIds != null && this.prunedIds.prop !== state.expandedValueProp) {
       this.prunedIds = null;
     }
     const prunedIds = this.prunedIds?.ids;
-    const kept = itemIds.filter(
-      (itemId) =>
-        selectors.itemMeta(state, itemId) != null ||
-        (passedIds?.has(itemId) && !prunedIds?.has(itemId)),
+    const kept = itemValues.filter(
+      (itemValue) =>
+        selectors.itemMeta(state, itemValue) != null ||
+        (passedIds?.has(itemValue) && !prunedIds?.has(itemValue)),
     );
-    return kept.length === itemIds.length ? itemIds : kept;
+    return kept.length === itemValues.length ? itemValues : kept;
   }
 }

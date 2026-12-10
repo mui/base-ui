@@ -13,17 +13,17 @@ interface Task extends Tree.DefaultItem {
 
 const items: Task[] = [
   {
-    id: 'website',
+    value: 'website',
     label: 'Website redesign',
     children: [
-      { id: 'wireframes', label: 'Wireframes', estimate: '4', done: true },
-      { id: 'homepage-copy', label: 'Homepage copy', estimate: '2' },
+      { value: 'wireframes', label: 'Wireframes', estimate: '4', done: true },
+      { value: 'homepage-copy', label: 'Homepage copy', estimate: '2' },
     ],
   },
   {
-    id: 'mobile-app',
+    value: 'mobile-app',
     label: 'Mobile app',
-    children: [{ id: 'login-screen', label: 'Login screen', estimate: '6' }],
+    children: [{ value: 'login-screen', label: 'Login screen', estimate: '6' }],
   },
 ];
 
@@ -36,14 +36,14 @@ export default function ExampleTreeControls() {
       <Tree.ActionProvider>
         <Tree.Root
           defaultItems={items}
-          defaultExpandedItems={['website', 'mobile-app']}
+          defaultExpandedValue={['website', 'mobile-app']}
           actionsRef={actionsRef}
         >
           <Tree.Label className={styles.Label}>Projects</Tree.Label>
           <Tree.List className={controlStyles.List}>
             {(task: Task) => (
               <Tree.Item
-                itemId={task.id}
+                value={task.value}
                 className={controlStyles.Item}
                 aria-description={
                   task.children ? undefined : 'Press Tab to reach the task controls'
@@ -95,7 +95,7 @@ export default function ExampleTreeControls() {
                         className={controlStyles.RemoveButton}
                         onClick={() =>
                           actionsRef.current?.applyTransaction((transaction) =>
-                            transaction.remove(task.id),
+                            transaction.remove(task.value),
                           )
                         }
                       >

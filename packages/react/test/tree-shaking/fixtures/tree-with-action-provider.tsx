@@ -7,12 +7,12 @@ export function App() {
       <Tree.Root defaultItems={[]}>
         <Tree.List>
           {(item) => (
-            <Tree.Item itemId={item.id}>
+            <Tree.Item value={item.value}>
               <Tree.Checkbox>
                 <Tree.CheckboxIndicator />
               </Tree.Checkbox>
               <Tree.Summary>
-                <Tree.LinkAction href={`#${item.id}`}>{item.label}</Tree.LinkAction>
+                <Tree.LinkAction href={`#${item.value}`}>{item.label}</Tree.LinkAction>
               </Tree.Summary>
               <Tree.Action>
                 <button type="button">Info</button>

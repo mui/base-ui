@@ -1,4 +1,4 @@
-import type { TreeDefaultItem, TreeItemId, TreeMultiple } from '../store/types';
+import type { TreeDefaultItem, TreeItemValue, TreeMultiple } from '../store/types';
 import type { TreeStore } from '../store/TreeStore';
 import { selectors } from '../store/selectors';
 import { countItem } from '../utils/countItem';
@@ -42,13 +42,13 @@ export class TreeItemsPlugin<TItem = TreeDefaultItem> {
     });
   }
 
-  public getItemDOMElement(itemId: TreeItemId): HTMLElement | null {
-    return this.elements.get(getItemIdKey(itemId)) ?? null;
+  public getItemDOMElement(itemValue: TreeItemValue): HTMLElement | null {
+    return this.elements.get(getItemIdKey(itemValue)) ?? null;
   }
 
   /** Whether the row of the item is rendered, or was before it unmounted. */
-  public hasRendered(itemId: TreeItemId): boolean {
-    const key = getItemIdKey(itemId);
+  public hasRendered(itemValue: TreeItemValue): boolean {
+    const key = getItemIdKey(itemValue);
     return this.elements.has(key) || this.unmountedCheckboxes.has(key);
   }
 
@@ -59,8 +59,8 @@ export class TreeItemsPlugin<TItem = TreeDefaultItem> {
    * without a checkbox in a virtualized tree that mixes both, a case the tree accepts rather
    * than deferring the press, or the selection that follows focus with `multiple="opt-in"`.
    */
-  public isCheckboxItem(itemId: TreeItemId): boolean {
-    const key = getItemIdKey(itemId);
+  public isCheckboxItem(itemValue: TreeItemValue): boolean {
+    const key = getItemIdKey(itemValue);
     if (this.elements.has(key)) {
       return this.checkboxCounts.has(key);
     }
@@ -68,20 +68,20 @@ export class TreeItemsPlugin<TItem = TreeDefaultItem> {
   }
 
   /** Counts a `Tree.Checkbox` of an item's row. Returns the cleanup that uncounts it. */
-  public registerCheckbox(itemId: TreeItemId): () => void {
+  public registerCheckbox(itemValue: TreeItemValue): () => void {
     this.rendersCheckboxes = true;
-    return countItem(this.checkboxCounts, itemId);
+    return countItem(this.checkboxCounts, itemValue);
   }
 
-  public registerItemDOMElement(itemId: TreeItemId, element: HTMLElement): () => void {
-    const key = getItemIdKey(itemId);
+  public registerItemDOMElement(itemValue: TreeItemValue, element: HTMLElement): () => void {
+    const key = getItemIdKey(itemValue);
     this.elements.set(key, element);
     this.unmountedCheckboxes.delete(key);
     return () => {
       if (this.elements.get(key) === element) {
         // Read before the row's checkbox, which unmounts after it, uncounts itself. An item
         // already removed isn't kept.
-        if (selectors.hasItem(this.store.state, itemId)) {
+        if (selectors.hasItem(this.store.state, itemValue)) {
           this.unmountedCheckboxes.set(key, this.checkboxCounts.has(key));
         }
         this.elements.delete(key);
@@ -95,11 +95,14 @@ export class TreeItemsPlugin<TItem = TreeDefaultItem> {
    */
   public attachViewport(viewport: TreeViewport): () => void {
     this.viewport = viewport;
-    const unobserve = this.store.observe(selectors.focusedItemId, (itemId, previousItemId) => {
-      if (this.viewport === viewport && itemId != null && itemId !== previousItemId) {
-        this.revealItem(itemId);
-      }
-    });
+    const unobserve = this.store.observe(
+      selectors.focusedItemValue,
+      (itemValue, previousItemId) => {
+        if (this.viewport === viewport && itemValue != null && itemValue !== previousItemId) {
+          this.revealItem(itemValue);
+        }
+      },
+    );
     return () => {
       unobserve();
       if (this.viewport === viewport) {
@@ -112,8 +115,8 @@ export class TreeItemsPlugin<TItem = TreeDefaultItem> {
    * Scrolls the row of an item into view. The browser's focus scrolling is
    * suppressed, as it would also scroll every ancestor horizontally.
    */
-  public revealItem(itemId: TreeItemId): void {
-    this.viewport?.scrollToItem(itemId);
+  public revealItem(itemValue: TreeItemValue): void {
+    this.viewport?.scrollToItem(itemValue);
   }
 
   /** Scrolls an element inside a row, such as a control, into view along both axes. */
@@ -122,14 +125,14 @@ export class TreeItemsPlugin<TItem = TreeDefaultItem> {
   }
 
   /**
-   * How many rows from the row of `itemId` fit in the list: at least one, or `0`
+   * How many rows from the row of `itemValue` fit in the list: at least one, or `0`
    * while rows can't be measured.
    */
-  public getPageSize(itemId: TreeItemId): number {
+  public getPageSize(itemValue: TreeItemValue): number {
     const viewport = this.viewport;
     return viewport == null
       ? 0
-      : getRowsPerPage(viewport.getScrollportHeight(), viewport.getRowHeight(itemId));
+      : getRowsPerPage(viewport.getScrollportHeight(), viewport.getRowHeight(itemValue));
   }
 
   /** Rebuilds all lookup tables from `state.items` and the current accessors. */
@@ -144,10 +147,10 @@ export class TreeItemsPlugin<TItem = TreeDefaultItem> {
   }
 
   public actions = {
-    hasItem: (itemId: TreeItemId) => selectors.hasItem(this.store.state, itemId),
-    getItemModels: (itemIds: Iterable<TreeItemId>) => {
+    hasItem: (itemValue: TreeItemValue) => selectors.hasItem(this.store.state, itemValue),
+    getItemModels: (itemValues: Iterable<TreeItemValue>) => {
       const models: TItem[] = [];
-      for (const id of itemIds) {
+      for (const id of itemValues) {
         const model = selectors.itemModel(this.store.state, id);
         if (model != null) {
           models.push(model);
@@ -155,14 +158,16 @@ export class TreeItemsPlugin<TItem = TreeDefaultItem> {
       }
       return models;
     },
-    getItemIndex: (itemId: TreeItemId) => selectors.itemIndex(this.store.state, itemId),
-    isItemDisabled: (itemId: TreeItemId) => selectors.isItemDisabled(this.store.state, itemId),
-    getItemModel: (itemId: TreeItemId) => selectors.itemModel(this.store.state, itemId),
-    getChildIds: (itemId: TreeItemId | null) =>
-      selectors.itemOrderedChildrenIds(this.store.state, itemId).slice(),
-    getItemDOMElement: (itemId: TreeItemId) => this.getItemDOMElement(itemId),
-    getParentId: (itemId: TreeItemId) => selectors.itemParentId(this.store.state, itemId),
-    getAncestorIds: (itemId: TreeItemId): TreeItemId[] =>
-      selectors.ancestorIds(this.store.state, itemId).slice(),
+    getItemIndex: (itemValue: TreeItemValue) => selectors.itemIndex(this.store.state, itemValue),
+    isItemDisabled: (itemValue: TreeItemValue) =>
+      selectors.isItemDisabled(this.store.state, itemValue),
+    getItemModel: (itemValue: TreeItemValue) => selectors.itemModel(this.store.state, itemValue),
+    getChildValues: (itemValue: TreeItemValue | null) =>
+      selectors.itemOrderedChildrenIds(this.store.state, itemValue).slice(),
+    getItemDOMElement: (itemValue: TreeItemValue) => this.getItemDOMElement(itemValue),
+    getParentValue: (itemValue: TreeItemValue) =>
+      selectors.itemParentId(this.store.state, itemValue),
+    getAncestorValues: (itemValue: TreeItemValue): TreeItemValue[] =>
+      selectors.ancestorIds(this.store.state, itemValue).slice(),
   };
 }

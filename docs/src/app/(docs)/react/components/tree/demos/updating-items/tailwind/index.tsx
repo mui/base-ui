@@ -5,23 +5,23 @@ import { Tree } from '@base-ui/react/tree';
 
 const INITIAL_ITEMS: Tree.DefaultItem[] = [
   {
-    id: 'documents',
+    value: 'documents',
     label: 'Documents',
     children: [
-      { id: 'resume', label: 'Resume.pdf' },
-      { id: 'notes', label: 'Notes.txt' },
-      { id: 'budget', label: 'Budget.xlsx' },
+      { value: 'resume', label: 'Resume.pdf' },
+      { value: 'notes', label: 'Notes.txt' },
+      { value: 'budget', label: 'Budget.xlsx' },
     ],
   },
   {
-    id: 'photos',
+    value: 'photos',
     label: 'Photos',
     children: [
-      { id: 'sunset', label: 'Sunset.jpg' },
-      { id: 'beach', label: 'Beach.png' },
+      { value: 'sunset', label: 'Sunset.jpg' },
+      { value: 'beach', label: 'Beach.png' },
     ],
   },
-  { id: 'todo', label: 'Todo.md' },
+  { value: 'todo', label: 'Todo.md' },
 ];
 
 const BUTTON_CLASS =
@@ -49,15 +49,15 @@ let fileCount = 0;
 export default function ExampleTreeUpdatingItems() {
   const actionsRef = React.useRef<Tree.Root.Actions>(null);
   const [items, setItems] = React.useState(INITIAL_ITEMS);
-  const [selected, setSelected] = React.useState<Tree.ItemId | null>('documents');
+  const [selected, setSelected] = React.useState<Tree.ItemValue | null>('documents');
   // Screen readers don't see the tree change, so a status message confirms each action.
   const [status, setStatus] = React.useState('');
   // Where each archived item was, so Unarchive can put it back.
   const origins = React.useRef(
-    new Map<Tree.ItemId, { parentId: Tree.ItemId | null; index: number }>(),
+    new Map<Tree.ItemValue, { parentValue: Tree.ItemValue | null; index: number }>(),
   );
 
-  const archiveFolder = items.find((item) => item.id === 'archive');
+  const archiveFolder = items.find((item) => item.value === 'archive');
   const isArchived = selected != null && containsItem(archiveFolder?.children, selected);
 
   const addFile = () => {
@@ -66,19 +66,19 @@ export default function ExampleTreeUpdatingItems() {
       return;
     }
     fileCount += 1;
-    const file = { id: `file-${fileCount}`, label: `Untitled ${fileCount}.txt` };
+    const file = { value: `file-${fileCount}`, label: `Untitled ${fileCount}.txt` };
     // Folders have `children`, even when empty.
     const inFolder = actions.getItemModel(selected)?.children != null;
     // @highlight-start
     void actions.applyTransaction((transaction) => {
       // Inside the selected folder, or right after the selected file.
-      transaction.add(file, inFolder ? { parentId: selected } : { after: selected });
+      transaction.add(file, inFolder ? { parentValue: selected } : { after: selected });
     });
     // @highlight-end
     if (inFolder) {
       actions.setItemExpansion(selected, true);
     }
-    setSelected(file.id);
+    setSelected(file.value);
     setStatus(`Added ${file.label}`);
   };
 
@@ -88,19 +88,21 @@ export default function ExampleTreeUpdatingItems() {
       return;
     }
     // The selected folder, or the folder of the selected file: `null` for the top level.
-    const folderId =
-      actions.getItemModel(selected)?.children != null ? selected : actions.getParentId(selected);
-    const children = [...actions.getItemModels(actions.getChildIds(folderId))].sort((a, b) =>
+    const folderValue =
+      actions.getItemModel(selected)?.children != null
+        ? selected
+        : actions.getParentValue(selected);
+    const children = [...actions.getItemModels(actions.getChildValues(folderValue))].sort((a, b) =>
       a.label.localeCompare(b.label),
     );
     void actions.applyTransaction((transaction) => {
       // Each move puts an item last, so the items end up in sorted order.
       for (const child of children) {
-        transaction.move(child.id, { parentId: folderId });
+        transaction.move(child.value, { parentValue: folderValue });
       }
     });
     setStatus(
-      `Sorted ${folderId == null ? 'the top level' : actions.getItemModel(folderId)?.label}`,
+      `Sorted ${folderValue == null ? 'the top level' : actions.getItemModel(folderValue)?.label}`,
     );
   };
 
@@ -110,16 +112,16 @@ export default function ExampleTreeUpdatingItems() {
       return;
     }
     origins.current.set(selected, {
-      parentId: actions.getParentId(selected),
+      parentValue: actions.getParentValue(selected),
       index: actions.getItemIndex(selected),
     });
     // @highlight-start @focus @padding 2
     void actions.applyTransaction((transaction) => {
       // The move goes into the folder an earlier operation of the same transaction adds.
       if (archiveFolder == null) {
-        transaction.add({ id: 'archive', label: 'Archive', children: [] });
+        transaction.add({ value: 'archive', label: 'Archive', children: [] });
       }
-      transaction.move(selected, { parentId: 'archive' });
+      transaction.move(selected, { parentValue: 'archive' });
     });
     // @highlight-end
     actions.setItemExpansion('archive', true);
@@ -136,13 +138,13 @@ export default function ExampleTreeUpdatingItems() {
     // Back where it was, or to the root when that folder is gone or archived too.
     const restoresOrigin =
       origin != null &&
-      (origin.parentId == null ||
-        (actions.hasItem(origin.parentId) &&
-          !containsItem(archiveFolder?.children, origin.parentId)));
+      (origin.parentValue == null ||
+        (actions.hasItem(origin.parentValue) &&
+          !containsItem(archiveFolder?.children, origin.parentValue)));
     void actions.applyTransaction((transaction) => {
-      transaction.move(selected, restoresOrigin ? origin : { parentId: null });
+      transaction.move(selected, restoresOrigin ? origin : { parentValue: null });
       // The Archive folder goes away with its last item.
-      if (archiveFolder?.children?.every((item) => item.id === selected)) {
+      if (archiveFolder?.children?.every((item) => item.value === selected)) {
         transaction.remove('archive');
       }
     });
@@ -198,19 +200,19 @@ export default function ExampleTreeUpdatingItems() {
       <Tree.Root
         items={items}
         onItemsChange={setItems}
-        defaultExpandedItems={['documents']}
+        defaultExpandedValue={['documents']}
         // @highlight-start
         actionsRef={actionsRef}
         // @highlight-end
-        selectedItems={selected}
-        onSelectedItemsChange={setSelected}
+        selectedValue={selected}
+        onSelectedValueChange={setSelected}
       >
         <Tree.List
           aria-label="File system"
           className="box-content w-68 border border-neutral-200 bg-white p-1 text-neutral-950 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white"
         >
           {(item: Tree.DefaultItem) => (
-            <Tree.Item itemId={item.id} className={ITEM_CLASS}>
+            <Tree.Item value={item.value} className={ITEM_CLASS}>
               <Tree.Summary className="flex min-w-0 flex-1 items-center gap-2">
                 <Tree.ItemExpansionTrigger
                   className={`${CONTROL_CLASS} data-expanded:[&_svg]:rotate-90`}
@@ -237,9 +239,12 @@ export default function ExampleTreeUpdatingItems() {
 
 function containsItem(
   items: readonly Tree.DefaultItem[] | undefined,
-  itemId: Tree.ItemId,
+  itemValue: Tree.ItemValue,
 ): boolean {
-  return items?.some((item) => item.id === itemId || containsItem(item.children, itemId)) ?? false;
+  return (
+    items?.some((item) => item.value === itemValue || containsItem(item.children, itemValue)) ??
+    false
+  );
 }
 
 function ChevronIcon() {

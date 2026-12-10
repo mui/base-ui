@@ -9,12 +9,12 @@ const { render } = createRenderer();
 describe('TreeItemModelProvider', () => {
   it('skips unchanged models across parent renders and expansion, and renders changed models', async () => {
     const items = [
-      { id: 'a', label: 'A', children: [{ id: 'child', label: 'Child' }] },
-      { id: 'b', label: 'B' },
+      { value: 'a', label: 'A', children: [{ value: 'child', label: 'Child' }] },
+      { value: 'b', label: 'B' },
     ];
     const actionsRef = React.createRef<Tree.Root.Actions<Tree.DefaultItem>>();
     const renderItem = vi.fn((item: Tree.DefaultItem) => (
-      <Tree.Item itemId={item.id}>{item.label}</Tree.Item>
+      <Tree.Item value={item.value}>{item.label}</Tree.Item>
     ));
     function App() {
       return (
@@ -29,22 +29,22 @@ describe('TreeItemModelProvider', () => {
     await rerender(<App />);
     expect(renderItem).not.toHaveBeenCalled();
     act(() => actionsRef.current!.setItemExpansion('a', true));
-    expect(renderItem.mock.calls.map(([item]) => item.id)).toEqual(['child']);
+    expect(renderItem.mock.calls.map(([item]) => item.value)).toEqual(['child']);
     renderItem.mockClear();
     act(() => {
       actionsRef.current!.applyTransaction((transaction) =>
         transaction.update('b', { label: 'Renamed' }),
       );
     });
-    expect(renderItem.mock.calls.map(([item]) => item.id)).toEqual(['b']);
+    expect(renderItem.mock.calls.map(([item]) => item.value)).toEqual(['b']);
     expect(screen.getByRole('treeitem', { name: 'Renamed' })).toBeVisible();
   });
 
   it('updates rows when the render callback changes', async () => {
-    const items = [{ id: 'a', label: 'A' }];
+    const items = [{ value: 'a', label: 'A' }];
     const item = (label: string) =>
       function RenderItem() {
-        return <Tree.Item itemId="a">{label}</Tree.Item>;
+        return <Tree.Item value="a">{label}</Tree.Item>;
       };
     const { rerender } = await render(
       <Tree.Root items={items}>

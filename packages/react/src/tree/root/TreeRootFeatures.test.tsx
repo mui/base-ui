@@ -5,15 +5,15 @@ import { createRenderer } from '#test-utils';
 import { Tree } from '..';
 
 const items: Tree.DefaultItem[] = [
-  { id: 'a', label: 'A' },
-  { id: 'b', label: 'B' },
+  { value: 'a', label: 'A' },
+  { value: 'b', label: 'B' },
 ];
 
 function List() {
   return (
     <Tree.List>
       {(item) => (
-        <Tree.Item itemId={item.id} data-testid={item.id}>
+        <Tree.Item value={item.value} data-testid={item.value}>
           {item.label}
         </Tree.Item>
       )}
@@ -75,7 +75,7 @@ describe('Tree root features', () => {
         </Tree.FilterProvider>
         <Tree.Root defaultItems={items}>
           <Tree.FilterProvider defaultValue="b">
-            <Tree.List>{(item) => <Tree.Item itemId={item.id}></Tree.Item>}</Tree.List>
+            <Tree.List>{(item) => <Tree.Item value={item.value}></Tree.Item>}</Tree.List>
           </Tree.FilterProvider>
         </Tree.Root>
       </React.Fragment>,

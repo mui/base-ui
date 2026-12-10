@@ -36,12 +36,12 @@ export const TreeItemExpansionTrigger = fastComponentRef(function TreeItemExpans
   } = componentProps;
 
   const store = useTreeRootContext();
-  const itemId = useTreeItemContext();
-  const expanded = store.useState('isItemExpanded', itemId);
-  const expandable = store.useState('isItemExpandable', itemId);
+  const itemValue = useTreeItemContext();
+  const expanded = store.useState('isItemExpanded', itemValue);
+  const expandable = store.useState('isItemExpandable', itemValue);
   // Match the row's behavior: a resolved-disabled item can't toggle expansion.
-  const disabled = store.useState('isItemDisabled', itemId) || disabledProp;
-  const label = store.useState('itemLabel', itemId);
+  const disabled = store.useState('isItemDisabled', itemValue) || disabledProp;
+  const label = store.useState('itemLabel', itemValue);
 
   if (process.env.NODE_ENV !== 'production') {
     // eslint-disable-next-line react-hooks/rules-of-hooks
@@ -66,7 +66,7 @@ export const TreeItemExpansionTrigger = fastComponentRef(function TreeItemExpans
     // Keep pointer focus on the row that owns the roving tab stop.
     onPointerDown: (event: React.PointerEvent) => {
       event.preventDefault();
-      store.interaction.focusItem(itemId, event.nativeEvent);
+      store.interaction.focusItem(itemValue, event.nativeEvent);
     },
     onClick: (event: React.MouseEvent) => {
       // Alt-click (Option-click on macOS) also toggles the descendants, as in
@@ -76,7 +76,7 @@ export const TreeItemExpansionTrigger = fastComponentRef(function TreeItemExpans
       const toggle = event.altKey
         ? store.expansion.toggleSubtreeExpansion
         : store.expansion.toggleItemExpansion;
-      toggle(itemId, REASONS.triggerPress, event.nativeEvent);
+      toggle(itemValue, REASONS.triggerPress, event.nativeEvent);
       if (!store.expansion.isPropagationAllowed(event.nativeEvent)) {
         event.stopPropagation();
       }

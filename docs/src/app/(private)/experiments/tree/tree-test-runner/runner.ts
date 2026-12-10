@@ -1,7 +1,7 @@
 import * as ReactDOM from 'react-dom';
 import { AnimationFrame } from '@base-ui/utils/useAnimationFrame';
 import { Timeout } from '@base-ui/utils/useTimeout';
-import { getAncestorIds, RESULTS } from './suite';
+import { getAncestorValues, RESULTS } from './suite';
 import type { Suite, TestItem, TestResult, TestStatus } from './suite';
 
 export interface RunnerConfig {
@@ -102,7 +102,7 @@ export class TestRunner {
       this.counts.set(groupId, createCounts(0));
     }
     for (const testId of suite.testIds) {
-      for (const groupId of getAncestorIds(suite, testId)) {
+      for (const groupId of getAncestorValues(suite, testId)) {
         this.counts.get(groupId)!.idle += 1;
       }
     }
@@ -112,11 +112,11 @@ export class TestRunner {
   public subscribe = (listener: (changed: ReadonlySet<string>) => void) =>
     listen(this.listeners, listener);
 
-  public subscribeToItem = (itemId: string, listener: () => void) => {
-    if (!this.itemListeners.has(itemId)) {
-      this.itemListeners.set(itemId, new Set());
+  public subscribeToItem = (itemValue: string, listener: () => void) => {
+    if (!this.itemListeners.has(itemValue)) {
+      this.itemListeners.set(itemValue, new Set());
     }
-    return listen(this.itemListeners.get(itemId)!, listener);
+    return listen(this.itemListeners.get(itemValue)!, listener);
   };
 
   /** The summary changes at most once per frame. */
@@ -126,7 +126,7 @@ export class TestRunner {
 
   public getSummary = () => this.summary;
 
-  public getResult = (itemId: string) => this.results.get(itemId) ?? RESULTS.idle;
+  public getResult = (itemValue: string) => this.results.get(itemValue) ?? RESULTS.idle;
 
   public getCounts = (groupId: string): Readonly<StatusCounts> | undefined =>
     this.counts.get(groupId);
@@ -264,7 +264,7 @@ export class TestRunner {
     const suiteCounts = this.counts.get(null)!;
     suiteCounts[previous.status] -= 1;
     suiteCounts[result.status] += 1;
-    for (const groupId of getAncestorIds(this.suite, testId)) {
+    for (const groupId of getAncestorValues(this.suite, testId)) {
       const counts = this.counts.get(groupId)!;
       counts[previous.status] -= 1;
       counts[result.status] += 1;
@@ -287,8 +287,8 @@ export class TestRunner {
     // Rendered right away rather than in a microtask, so the handling time includes the render.
     ReactDOM.flushSync(() => {
       this.listeners.forEach((listener) => listener(changed));
-      for (const itemId of changed) {
-        this.itemListeners.get(itemId)?.forEach((listener) => listener());
+      for (const itemValue of changed) {
+        this.itemListeners.get(itemValue)?.forEach((listener) => listener());
       }
     });
     const handlingTime = performance.now() - startedAt;
@@ -333,14 +333,14 @@ function applyResults(
   items: TestItem[],
   changed: Set<string>,
   suite: Suite,
-  getResult: (itemId: string) => TestResult,
+  getResult: (itemValue: string) => TestResult,
 ) {
   const dirty = new Set<string>();
-  for (const itemId of changed) {
+  for (const itemValue of changed) {
     for (
-      let current: string | null = itemId;
+      let current: string | null = itemValue;
       current != null && !dirty.has(current);
-      current = suite.parentIds.get(current) ?? null
+      current = suite.parentValues.get(current) ?? null
     ) {
       dirty.add(current);
     }
@@ -350,9 +350,9 @@ function applyResults(
     let next: TestItem[] | null = null;
     for (let index = 0; index < models.length; index += 1) {
       const model = models[index];
-      if (dirty.has(model.id)) {
+      if (dirty.has(model.value)) {
         next ??= models.slice();
-        const updated: TestItem = { ...model, result: getResult(model.id) };
+        const updated: TestItem = { ...model, result: getResult(model.value) };
         if (model.children != null) {
           updated.children = update(model.children);
         }

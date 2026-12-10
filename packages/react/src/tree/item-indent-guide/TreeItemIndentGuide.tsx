@@ -28,19 +28,19 @@ export const TreeItemIndentGuide = fastComponentRef(function TreeItemIndentGuide
   const { className, render, style, ...elementProps } = componentProps;
 
   const store = useTreeRootContext();
-  const itemId = useTreeItemContext();
-  const level = store.useState('itemLevel', itemId);
+  const itemValue = useTreeItemContext();
+  const level = store.useState('itemLevel', itemValue);
   // Any structural change creates new flag arrays, while the flags of most rows stay the same.
   const selectFlags = React.useMemo(() => {
     let previous: boolean[] | undefined;
     return (state: TreeState) => {
-      const next = selectAncestorLastChildFlags(state, itemId);
+      const next = selectAncestorLastChildFlags(state, itemValue);
       if (previous === undefined || !areArraysEqual(previous, next)) {
         previous = next;
       }
       return previous;
     };
-  }, [itemId]);
+  }, [itemValue]);
   const ancestorLastChildFlags = useStore(store, selectFlags);
 
   const hasGuides = level > 1;

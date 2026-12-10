@@ -12,13 +12,17 @@ describe('Tree roles', () => {
     await render(
       <Tree.Root
         items={[
-          { id: 'documents', label: 'Documents', children: [{ id: 'resume', label: 'Resume' }] },
-          { id: 'music', label: 'Music' },
+          {
+            value: 'documents',
+            label: 'Documents',
+            children: [{ value: 'resume', label: 'Resume' }],
+          },
+          { value: 'music', label: 'Music' },
         ]}
       >
         <Tree.List aria-label="Files">
           {(item) => (
-            <Tree.Item itemId={item.id}>
+            <Tree.Item value={item.value}>
               <Tree.ItemExpansionTrigger />
               {item.label}
             </Tree.Item>
@@ -36,7 +40,7 @@ describe('Tree roles', () => {
 });
 
 const renderSimpleItem = (item: TreeDefaultItem) => (
-  <Tree.Item itemId={item.id}>
+  <Tree.Item value={item.value}>
     <Tree.ItemExpansionTrigger />
     {item.label}
   </Tree.Item>
@@ -51,12 +55,12 @@ describe('nested tree ownership', () => {
     async ({ getTarget }) => {
       const outerChange = vi.fn();
       await render(
-        <Tree.Root items={[{ id: 'outer', label: 'outer' }]} onSelectedItemsChange={outerChange}>
+        <Tree.Root items={[{ value: 'outer', label: 'outer' }]} onSelectedValueChange={outerChange}>
           <Tree.List>
             {() => (
-              <Tree.Item itemId="outer">
+              <Tree.Item value="outer">
                 outer
-                <Tree.Root items={[{ id: 'inner', label: 'inner' }]}>
+                <Tree.Root items={[{ value: 'inner', label: 'inner' }]}>
                   <Tree.List aria-label="Inner">{renderSimpleItem}</Tree.List>
                 </Tree.Root>
               </Tree.Item>

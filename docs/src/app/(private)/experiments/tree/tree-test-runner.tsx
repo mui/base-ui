@@ -11,7 +11,7 @@ import { useExperimentSettings } from '../_components/SettingsPanel';
 import type { SettingsMetadata } from '../_components/SettingsPanel';
 
 import styles from './tree-test-runner.module.css';
-import { createSuite, getAncestorIds, getTestIds } from './tree-test-runner/suite';
+import { createSuite, getAncestorValues, getTestIds } from './tree-test-runner/suite';
 import type { Suite, TestItem, TestResult, TestStatus } from './tree-test-runner/suite';
 import { TestRunner } from './tree-test-runner/runner';
 import type { RunSummary, StatusCounts } from './tree-test-runner/runner';
@@ -97,7 +97,7 @@ function TestRunnerSession(props: { testCount: number; settings: Settings }) {
     () => new TestRunner(suite, settings.results === RESULTS_IN_MODELS),
   );
   const [recorder] = React.useState(() => new PerformanceRecorder(runner));
-  const [selectedItemId, setSelectedItemId] = React.useState<Tree.ItemId | null>(null);
+  const [selectedItemId, setSelectedItemId] = React.useState<Tree.ItemValue | null>(null);
   const selectedNode = selectedItemId == null ? undefined : suite.nodes.get(String(selectedItemId));
   const [shortcutsOpen, setShortcutsOpen] = React.useState(false);
   const actionsRef = React.useRef<Tree.Root.Actions<TestItem>>(null);
@@ -112,7 +112,7 @@ function TestRunnerSession(props: { testCount: number; settings: Settings }) {
       averageDuration: toInteger(settings.duration, 0, 60_000, 100),
       failureRate: toInteger(settings.failureRate, 0, 100, 5) / 100,
     });
-  const runItem = useStableCallback((itemId: string) => run(getTestIds(suite, itemId)));
+  const runItem = useStableCallback((itemValue: string) => run(getTestIds(suite, itemValue)));
   const isFailedTest = (nodeId: string) =>
     suite.nodes.get(nodeId)!.kind === 'test' && runner.getResult(nodeId).status === 'failed';
   const filter = Tree.useFilter();
@@ -121,7 +121,7 @@ function TestRunnerSession(props: { testCount: number; settings: Settings }) {
     const query = filterRef.current?.value.trim() ?? '';
     return (
       query !== '' &&
-      ![nodeId, ...getAncestorIds(suite, nodeId)].some((id) =>
+      ![nodeId, ...getAncestorValues(suite, nodeId)].some((id) =>
         filter.contains(suite.nodes.get(id)!.label, query),
       )
     );
@@ -130,12 +130,12 @@ function TestRunnerSession(props: { testCount: number; settings: Settings }) {
   const focusFailure = (direction: 1 | -1) => {
     const tree = actionsRef.current!;
     const nodeIds = suite.nodeIds;
-    const current = nodeIds.indexOf(String(tree.getFocusedItemId() ?? selectedItemId));
+    const current = nodeIds.indexOf(String(tree.getFocusedValue() ?? selectedItemId));
     const start = current === -1 && direction === -1 ? nodeIds.length : current;
     for (let step = 1; step <= nodeIds.length; step += 1) {
       const nodeId = nodeIds[(start + direction * step + nodeIds.length) % nodeIds.length];
       if (isFailedTest(nodeId) && !isHiddenByFilter(nodeId)) {
-        getAncestorIds(suite, nodeId).forEach((id) => tree.setItemExpansion(id, true));
+        getAncestorValues(suite, nodeId).forEach((id) => tree.setItemExpansion(id, true));
         tree.focusItem(nodeId);
         tree.setItemSelection(nodeId, true);
         return;
@@ -154,8 +154,8 @@ function TestRunnerSession(props: { testCount: number; settings: Settings }) {
   const handleKeyDown = createShortcutHandler({
     ...actions,
     runFocused: (focused) => {
-      const itemId = closest(focused, '[data-item-id]')?.getAttribute('data-item-id');
-      return itemId == null ? false : runItem(itemId);
+      const itemValue = closest(focused, '[data-item-value]')?.getAttribute('data-item-value');
+      return itemValue == null ? false : runItem(itemValue);
     },
     nextFailure: () => focusFailure(1),
     previousFailure: () => focusFailure(-1),
@@ -193,7 +193,12 @@ function TestRunnerSession(props: { testCount: number; settings: Settings }) {
           {selectedNode == null ? (
             <p className={styles.Muted}>Select a test to see its result.</p>
           ) : (
-            <NodeDetails key={selectedNode.id} runner={runner} suite={suite} node={selectedNode} />
+            <NodeDetails
+              key={selectedNode.value}
+              runner={runner}
+              suite={suite}
+              node={selectedNode}
+            />
           )}
         </section>
       </div>
@@ -221,8 +226,8 @@ const TestTree = React.memo(function TestTree(props: {
   settings: Settings;
   actionsRef: React.RefObject<Tree.Root.Actions<TestItem> | null>;
   filterRef: React.RefObject<HTMLInputElement | null>;
-  onSelectedItemChange: (itemId: Tree.ItemId | null) => void;
-  onRun: (itemId: string) => void;
+  onSelectedItemChange: (itemValue: Tree.ItemValue | null) => void;
+  onRun: (itemValue: string) => void;
 }) {
   const { runner, suite, settings, actionsRef, filterRef, onSelectedItemChange, onRun } = props;
   const mode = settings.results;
@@ -245,8 +250,8 @@ const TestTree = React.memo(function TestTree(props: {
     }
     return runner.subscribe((changed) => {
       void actionsRef.current?.applyTransaction((transaction) => {
-        for (const itemId of changed) {
-          transaction.update(itemId, { result: runner.getResult(itemId) });
+        for (const itemValue of changed) {
+          transaction.update(itemValue, { result: runner.getResult(itemValue) });
         }
       });
     });
@@ -283,8 +288,8 @@ const TestTree = React.memo(function TestTree(props: {
           defaultItems={suite.items}
           transactionThrottle={toInteger(settings.transactionThrottle, 0, 60_000, 0)}
           actionsRef={actionsRef}
-          defaultExpandedItems={suite.groupIds}
-          onSelectedItemsChange={onSelectedItemChange}
+          defaultExpandedValue={suite.groupIds}
+          onSelectedValueChange={onSelectedItemChange}
         >
           {children}
         </Tree.Root>
@@ -297,12 +302,12 @@ function TestRow(props: {
   item: TestItem;
   runner: TestRunner;
   resultsInStore: boolean;
-  onRun: (itemId: string) => void;
+  onRun: (itemValue: string) => void;
 }) {
   const { item, runner, resultsInStore, onRun } = props;
   const descriptionId = React.useId();
   return (
-    <Tree.Item itemId={item.id} className={styles.Item} aria-describedby={descriptionId}>
+    <Tree.Item value={item.value} className={styles.Item} aria-describedby={descriptionId}>
       <div className={styles.ItemContent}>
         <Tree.Summary className={styles.Summary}>
           <Tree.ItemExpansionTrigger className={styles.ExpansionTrigger}>
@@ -311,7 +316,7 @@ function TestRow(props: {
           {resultsInStore ? (
             <SubscribedItemResult
               runner={runner}
-              itemId={item.id}
+              itemValue={item.value}
               label={item.label}
               descriptionId={descriptionId}
             />
@@ -325,7 +330,7 @@ function TestRow(props: {
             className={styles.RowButton}
             aria-label={`Run ${item.label}`}
             aria-keyshortcuts={getAriaKeyShortcuts('runFocused')}
-            onClick={() => onRun(item.id)}
+            onClick={() => onRun(item.value)}
           >
             <PlayIcon />
           </button>
@@ -353,14 +358,14 @@ function ItemResult(props: { result: TestResult; label: string; descriptionId: s
 
 function SubscribedItemResult(props: {
   runner: TestRunner;
-  itemId: string;
+  itemValue: string;
   label: string;
   descriptionId: string;
 }) {
-  const { runner, itemId, label, descriptionId } = props;
+  const { runner, itemValue, label, descriptionId } = props;
   return (
     <ItemResult
-      result={useItemResult(runner, itemId)}
+      result={useItemResult(runner, itemValue)}
       label={label}
       descriptionId={descriptionId}
     />
@@ -507,15 +512,15 @@ function RunStatus(props: { runner: TestRunner }) {
 
 function NodeDetails(props: { runner: TestRunner; suite: Suite; node: TestItem }) {
   const { runner, suite, node } = props;
-  const result = useItemResult(runner, node.id);
+  const result = useItemResult(runner, node.value);
   // A group's counts change with each of its tests, not only when its status does.
   const getCounts = () => {
-    const counts = runner.getCounts(node.id);
+    const counts = runner.getCounts(node.value);
     return counts == null ? null : formatCounts(counts);
   };
   const counts = React.useSyncExternalStore(runner.subscribeToSummary, getCounts, getCounts);
 
-  const ancestors = getAncestorIds(suite, node.id).map((id) => suite.nodes.get(id)!.label);
+  const ancestors = getAncestorValues(suite, node.value).map((id) => suite.nodes.get(id)!.label);
 
   return (
     <React.Fragment>
@@ -556,12 +561,12 @@ function useSummary<T>(runner: TestRunner, select: (summary: RunSummary) => T) {
   return React.useSyncExternalStore(runner.subscribeToSummary, getSnapshot, getSnapshot);
 }
 
-function useItemResult(runner: TestRunner, itemId: string) {
+function useItemResult(runner: TestRunner, itemValue: string) {
   const subscribe = React.useCallback(
-    (listener: () => void) => runner.subscribeToItem(itemId, listener),
-    [runner, itemId],
+    (listener: () => void) => runner.subscribeToItem(itemValue, listener),
+    [runner, itemValue],
   );
-  const getResult = () => runner.getResult(itemId);
+  const getResult = () => runner.getResult(itemValue);
   return React.useSyncExternalStore(subscribe, getResult, getResult);
 }
 

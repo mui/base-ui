@@ -34,13 +34,13 @@ describe('<Tree.Action />', () => {
   it('marks the cell disabled while its item is disabled', async () => {
     await render(
       <Tree.ActionProvider>
-        <Tree.Root items={[{ id: 'docs', label: 'Docs', disabled: true }, FLAT_ITEMS[1]]}>
+        <Tree.Root items={[{ value: 'docs', label: 'Docs', disabled: true }, FLAT_ITEMS[1]]}>
           <Tree.List>
             {(item: TreeDefaultItem) => (
-              <Tree.Item itemId={item.id}>
+              <Tree.Item value={item.value}>
                 <Tree.Summary>{item.label}</Tree.Summary>
                 <Tree.Action
-                  data-testid={`cell-${item.id}`}
+                  data-testid={`cell-${item.value}`}
                   className={(state) => (state.disabled ? 'disabled' : undefined)}
                 >
                   <button type="button">Edit</button>
@@ -218,9 +218,9 @@ describe('<Tree.Action />', () => {
         <Tree.Root items={FLAT_ITEMS}>
           <Tree.List>
             {(item: Item) => (
-              <Tree.Item itemId={item.id} data-testid={`row-${item.id}`}>
-                <Tree.Summary data-testid={`summary-${item.id}`}>{item.label}</Tree.Summary>
-                <Tree.Action data-testid={`control-${item.id}`}>
+              <Tree.Item value={item.value} data-testid={`row-${item.value}`}>
+                <Tree.Summary data-testid={`summary-${item.value}`}>{item.label}</Tree.Summary>
+                <Tree.Action data-testid={`control-${item.value}`}>
                   <span tabIndex={0}>
                     <span>Widget</span>
                   </span>
@@ -391,14 +391,14 @@ describe('<Tree.Action />', () => {
           <Tree.Root items={FLAT_ITEMS}>
             <Tree.List aria-label="Files">
               {(item: Item) => (
-                <Tree.Item itemId={item.id}>
+                <Tree.Item value={item.value}>
                   <Tree.Summary>{item.label}</Tree.Summary>
                   <Tree.Action>
                     <Button
                       aria-haspopup="menu"
-                      disabled={item.id === 'documents'}
+                      disabled={item.value === 'documents'}
                       focusableWhenDisabled
-                      data-testid={`trigger-${item.id}`}
+                      data-testid={`trigger-${item.value}`}
                     >
                       Actions
                     </Button>
@@ -534,14 +534,14 @@ describe('<Tree.Action />', () => {
         <Tree.ActionProvider>
           <Tree.Root
             items={[
-              { id: 'docs', label: 'Docs' },
-              { id: 'about', label: 'About', disabled: true },
+              { value: 'docs', label: 'Docs' },
+              { value: 'about', label: 'About', disabled: true },
             ]}
             itemFocusableWhenDisabled={rowFocusable}
           >
             <Tree.List aria-label="Pages">
               {(item: TreeDefaultItem) => (
-                <Tree.Item itemId={item.id}>
+                <Tree.Item value={item.value}>
                   <Tree.Summary>{item.label}</Tree.Summary>
                   <Tree.Action>
                     <span

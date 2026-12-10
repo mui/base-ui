@@ -54,7 +54,7 @@ function GroupedTree() {
     <Tree.FilterProvider>
       <Tree.Root
         items={ITEMS}
-        defaultExpandedItems={DEFAULT_EXPANDED_ITEMS}
+        defaultExpandedValue={DEFAULT_EXPANDED_ITEMS}
         onItemHighlighted={(_, eventDetails) => {
           if (eventDetails.reason !== 'pointer' && eventDetails.index !== -1) {
             windowRef.current?.scrollToItem(eventDetails.index);
@@ -96,8 +96,8 @@ function VirtualizedTreeList(props: { windowRef: React.Ref<WindowHandle> }) {
             </Tree.GroupLabel>
             {windowGroup.rows.map((row) => (
               <Tree.Item
-                key={row.item.id}
-                itemId={row.item.id}
+                key={row.item.value}
+                value={row.item.value}
                 className={styles.Item}
                 style={{ transform: `translateY(${row.start}px)` }}
               >
@@ -124,7 +124,7 @@ function GroupedTreeWithControls() {
       <Tree.ActionProvider>
         <Tree.Root
           items={ITEMS}
-          defaultExpandedItems={DEFAULT_EXPANDED_ITEMS}
+          defaultExpandedValue={DEFAULT_EXPANDED_ITEMS}
           onItemHighlighted={(_, eventDetails) => {
             if (eventDetails.reason !== 'pointer' && eventDetails.index !== -1) {
               windowRef.current?.scrollToItem(eventDetails.index);
@@ -145,13 +145,13 @@ function GroupedTreeWithControls() {
 function VirtualizedTreeWithControls(props: { windowRef: React.Ref<WindowHandle> }) {
   const tableRef = React.useRef<HTMLDivElement>(null);
   const groupedWindow = useGroupedWindow(tableRef, props.windowRef);
-  const [starred, setStarred] = React.useState<ReadonlySet<Tree.ItemId>>(() => new Set());
+  const [starred, setStarred] = React.useState<ReadonlySet<Tree.ItemValue>>(() => new Set());
 
-  const toggleStar = (itemId: Tree.ItemId) => {
+  const toggleStar = (itemValue: Tree.ItemValue) => {
     setStarred((previous) => {
       const next = new Set(previous);
-      if (!next.delete(itemId)) {
-        next.add(itemId);
+      if (!next.delete(itemValue)) {
+        next.add(itemValue);
       }
       return next;
     });
@@ -184,8 +184,8 @@ function VirtualizedTreeWithControls(props: { windowRef: React.Ref<WindowHandle>
             </Tree.GroupLabel>
             {windowGroup.rows.map((row) => (
               <Tree.Item
-                key={row.item.id}
-                itemId={row.item.id}
+                key={row.item.value}
+                value={row.item.value}
                 className={styles.Item}
                 style={{ transform: `translateY(${row.start}px)` }}
                 aria-rowindex={row.index + 1}
@@ -201,10 +201,10 @@ function VirtualizedTreeWithControls(props: { windowRef: React.Ref<WindowHandle>
                     type="button"
                     className={styles.Action}
                     aria-label={`Star ${row.item.label}`}
-                    aria-pressed={starred.has(row.item.id)}
-                    onClick={() => toggleStar(row.item.id)}
+                    aria-pressed={starred.has(row.item.value)}
+                    onClick={() => toggleStar(row.item.value)}
                   >
-                    {starred.has(row.item.id) ? '★' : '☆'}
+                    {starred.has(row.item.value) ? '★' : '☆'}
                   </button>
                 </Tree.Action>
                 <Tree.Action>
@@ -258,7 +258,7 @@ function useGroupedWindow(
     let group: Group | undefined;
     for (const item of visibleItems) {
       // Nested items stay in the group of their top-level item.
-      const itemGroup = GROUP_BY_TOP_LEVEL_ID.get(item.id);
+      const itemGroup = GROUP_BY_TOP_LEVEL_ID.get(item.value);
       if (itemGroup !== undefined && itemGroup !== group) {
         group = itemGroup;
         labelIndexes.set(group, rows.length);
@@ -345,13 +345,13 @@ const GROUPS: Group[] = Array.from({ length: 20 }, (_, groupIndex) => {
       const id = `${group}-${itemIndex + 1}`;
       const label = `${WORDS[(groupIndex * 7 + itemIndex) % WORDS.length]} ${id}`;
       if (itemIndex % 10 !== 0) {
-        return { id, label };
+        return { value: id, label };
       }
       return {
-        id,
+        value: id,
         label,
         children: Array.from({ length: 5 }, (___, fileIndex) => ({
-          id: `${id}-${fileIndex + 1}`,
+          value: `${id}-${fileIndex + 1}`,
           label: `File ${id}-${fileIndex + 1}.txt`,
         })),
       };
@@ -360,7 +360,7 @@ const GROUPS: Group[] = Array.from({ length: 20 }, (_, groupIndex) => {
 });
 
 const ITEMS = Tree.createItems(GROUPS, {
-  getId: (item) => item.id,
+  getValue: (item) => item.value,
   getLabel: (item) => item.label,
   getChildren: (item) => item.children,
 });
@@ -371,10 +371,10 @@ const ITEM_COUNT = GROUPS.flatMap((group) => group.items).reduce(
 );
 
 const GROUP_BY_TOP_LEVEL_ID = new Map(
-  GROUPS.flatMap((group) => group.items.map((item) => [item.id, group] as const)),
+  GROUPS.flatMap((group) => group.items.map((item) => [item.value, group] as const)),
 );
 
-const DEFAULT_EXPANDED_ITEMS = [GROUPS[0].items[0].id];
+const DEFAULT_EXPANDED_ITEMS = [GROUPS[0].items[0].value];
 
 function ChevronIcon() {
   return (

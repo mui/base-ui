@@ -15,26 +15,26 @@ function getMessage(element: HTMLElement) {
 }
 
 interface Item {
-  id: string;
+  value: string;
   label: string;
   children?: Item[];
 }
 
 const ITEMS: Item[] = [
   {
-    id: 'documents',
+    value: 'documents',
     label: 'Documents',
     children: [
-      { id: 'invoice-q1', label: 'Invoice Q1' },
-      { id: 'invoice-q2', label: 'Invoice Q2' },
+      { value: 'invoice-q1', label: 'Invoice Q1' },
+      { value: 'invoice-q2', label: 'Invoice Q2' },
     ],
   },
-  { id: 'notes', label: 'Notes' },
+  { value: 'notes', label: 'Notes' },
 ];
 
 function renderRow(item: Item) {
   return (
-    <Tree.Item itemId={item.id} data-testid={item.id}>
+    <Tree.Item value={item.value} data-testid={item.value}>
       {item.label}
     </Tree.Item>
   );
@@ -221,7 +221,7 @@ describe('<Tree.Status />', () => {
   describe('selection', () => {
     function renderCheckboxItem(item: Item) {
       return (
-        <Tree.Item itemId={item.id} data-testid={item.id}>
+        <Tree.Item value={item.value} data-testid={item.value}>
           <Tree.Checkbox />
           {item.label}
         </Tree.Item>
@@ -230,21 +230,21 @@ describe('<Tree.Status />', () => {
 
     function SelectionTree(props: Omit<Tree.Root.Props<Item, true | 'opt-in'>, 'children'>) {
       return (
-        <Tree.Root defaultExpandedItems={['documents']} {...props}>
+        <Tree.Root defaultExpandedValue={['documents']} {...props}>
           <Tree.List>{renderCheckboxItem}</Tree.List>
           <NamedStatus />
         </Tree.Root>
       );
     }
 
-    function press(itemId: string, key: string, options: object = {}) {
-      act(() => screen.getByTestId(itemId).focus());
-      fireEvent.keyDown(screen.getByTestId(itemId), { key, ...options });
+    function press(itemValue: string, key: string, options: object = {}) {
+      act(() => screen.getByTestId(itemValue).focus());
+      fireEvent.keyDown(screen.getByTestId(itemValue), { key, ...options });
     }
 
     it('names the item a single selection selects or deselects', async () => {
       await render(
-        <Tree.Root items={ITEMS} defaultExpandedItems={['documents']}>
+        <Tree.Root items={ITEMS} defaultExpandedValue={['documents']}>
           <Tree.List>{renderCheckboxItem}</Tree.List>
           <NamedStatus />
         </Tree.Root>,
@@ -302,7 +302,7 @@ describe('<Tree.Status />', () => {
 
     it('changes the text when the next change selects as many items, so that it is announced again', async () => {
       await render(
-        <Tree.Root items={ITEMS} multiple="opt-in" defaultExpandedItems={['documents']}>
+        <Tree.Root items={ITEMS} multiple="opt-in" defaultExpandedValue={['documents']}>
           <Tree.List>{renderRow}</Tree.List>
           <Tree.Status data-testid="status" />
         </Tree.Root>,
@@ -336,7 +336,7 @@ describe('<Tree.Status />', () => {
 
     it('counts the selected items left out of the items', async () => {
       const view = await render(
-        <Tree.Root items={ITEMS} multiple defaultSelectedItems={['invoice-q1', 'invoice-q2']}>
+        <Tree.Root items={ITEMS} multiple defaultSelectedValue={['invoice-q1', 'invoice-q2']}>
           <Tree.List>{renderRow}</Tree.List>
           <NamedStatus />
         </Tree.Root>,
@@ -353,16 +353,16 @@ describe('<Tree.Status />', () => {
       const actionsRef = React.createRef<Tree.Root.Actions<Item>>();
       let applySelection!: () => void;
       function ControlledTree() {
-        const [selectedItems, setSelectedItems] = React.useState<readonly Tree.ItemId[]>([]);
+        const [selectedValue, setSelectedItems] = React.useState<readonly Tree.ItemValue[]>([]);
         return (
           <SelectionTree
             items={ITEMS}
             multiple="opt-in"
             checkboxSelectionPropagation={{ parents: false, descendants: false }}
             actionsRef={actionsRef}
-            selectedItems={selectedItems}
-            onSelectedItemsChange={(value) => {
-              applySelection = () => setSelectedItems(value as readonly Tree.ItemId[]);
+            selectedValue={selectedValue}
+            onSelectedValueChange={(value) => {
+              applySelection = () => setSelectedItems(value as readonly Tree.ItemValue[]);
             }}
           />
         );
@@ -387,12 +387,12 @@ describe('<Tree.Status />', () => {
 
     it('announces a change a controlled parent applies from its callback', async () => {
       function ControlledTree() {
-        const [selectedItems, setSelectedItems] = React.useState<Tree.ItemId | null>(null);
+        const [selectedValue, setSelectedItems] = React.useState<Tree.ItemValue | null>(null);
         return (
           <Tree.Root
             items={ITEMS}
-            selectedItems={selectedItems}
-            onSelectedItemsChange={(value) => ReactDOM.flushSync(() => setSelectedItems(value))}
+            selectedValue={selectedValue}
+            onSelectedValueChange={(value) => ReactDOM.flushSync(() => setSelectedItems(value))}
           >
             <Tree.List>{renderRow}</Tree.List>
             <NamedStatus />
@@ -410,14 +410,14 @@ describe('<Tree.Status />', () => {
       const actionsRef = React.createRef<Tree.Root.Actions<Item>>();
       let applySelection!: () => void;
       function ControlledTree() {
-        const [selectedItems, setSelectedItems] = React.useState<Tree.ItemId | null>(null);
+        const [selectedValue, setSelectedItems] = React.useState<Tree.ItemValue | null>(null);
         return (
           <Tree.Root
             items={ITEMS}
-            defaultExpandedItems={['documents']}
+            defaultExpandedValue={['documents']}
             actionsRef={actionsRef}
-            selectedItems={selectedItems}
-            onSelectedItemsChange={(value) => {
+            selectedValue={selectedValue}
+            onSelectedValueChange={(value) => {
               applySelection = () => setSelectedItems(value);
             }}
           >

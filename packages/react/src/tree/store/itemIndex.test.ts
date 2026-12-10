@@ -20,7 +20,7 @@ interface TestItem extends TreeDefaultItem {
 }
 
 const accessors = {
-  itemToId: (item: TestItem) => item.id,
+  itemToValue: (item: TestItem) => item.value,
   itemToStringLabel: (item: TestItem) => item.label,
   itemToChildren: (item: TestItem) => item.children,
   isItemDisabled: (item: TestItem) => item.disabled ?? false,
@@ -32,10 +32,10 @@ function build(items: readonly TestItem[]) {
 }
 
 describe('buildItemsState', () => {
-  it('does not report items for IDs named after inherited object properties', () => {
+  it('does not report items for values named after inherited object properties', () => {
     // `constructor` and `toString` are ordinary file and node names. The type prefix of
     // the keys keeps them from reading the properties every object inherits.
-    const state = build([{ id: 'a', label: 'a' }]);
+    const state = build([{ value: 'a', label: 'a' }]);
 
     for (const inherited of ['constructor', 'toString', 'valueOf', 'hasOwnProperty']) {
       const key = getItemIdKey(inherited);
@@ -46,19 +46,19 @@ describe('buildItemsState', () => {
     expect(state.itemMetaLookup[getItemIdKey('a')]).toBeDefined();
   });
 
-  it('indexes an item whose ID is __proto__', () => {
-    const state = build([{ id: '__proto__', label: 'proto' }]);
+  it('indexes an item whose value is __proto__', () => {
+    const state = build([{ value: '__proto__', label: 'proto' }]);
 
     // Assigning `__proto__` would set the prototype rather than add an entry, which
     // the type prefix of the key avoids.
     const entry = state.itemMetaLookup[getItemIdKey('__proto__')];
     expect(entry).toBeDefined();
-    expect(entry.id).toBe('__proto__');
+    expect(entry.value).toBe('__proto__');
   });
 
   it('keeps an item literally named __ROOT__ separate from the root', () => {
     const state = build([
-      { id: '__ROOT__', label: 'root-named', children: [{ id: 'child', label: 'child' }] },
+      { value: '__ROOT__', label: 'root-named', children: [{ value: 'child', label: 'child' }] },
     ]);
 
     expect(state.itemOrderedChildrenIdsLookup[TREE_VIEW_ROOT_PARENT_ID]).toEqual(['__ROOT__']);
@@ -67,9 +67,9 @@ describe('buildItemsState', () => {
 
   it('builds lookups for deeply nested items without overflowing the call stack', () => {
     const depth = 10_000;
-    let item: TestItem = { id: depth, label: String(depth) };
+    let item: TestItem = { value: depth, label: String(depth) };
     for (let level = depth - 1; level >= 1; level -= 1) {
-      item = { id: level, label: String(level), children: [item] };
+      item = { value: level, label: String(level), children: [item] };
     }
 
     const state = build([item]);
@@ -77,40 +77,40 @@ describe('buildItemsState', () => {
     expect(state.itemMetaLookup[getItemIdKey(depth)]?.level).toBe(depth);
   });
 
-  it('skips a duplicate id and keeps the siblings after it', () => {
+  it('skips a duplicate value and keeps the siblings after it', () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
     const state = build([
-      { id: 'a', label: 'a' },
-      { id: 'a', label: 'duplicate' },
-      { id: 'b', label: 'b' },
+      { value: 'a', label: 'a' },
+      { value: 'a', label: 'duplicate' },
+      { value: 'b', label: 'b' },
     ]);
 
     expect(state.itemOrderedChildrenIdsLookup[TREE_VIEW_ROOT_PARENT_ID]).toEqual(['a', 'b']);
     expect(state.itemMetaLookup[getItemIdKey('a')]?.label).toBe('a');
-    expect(consoleError).toHaveBeenCalledWith(expect.stringContaining('have the same id'));
+    expect(consoleError).toHaveBeenCalledWith(expect.stringContaining('have the same value'));
   });
 
   describe('item metadata', () => {
     const state = build([
       {
-        id: 'disabled-parent',
+        value: 'disabled-parent',
         label: 'Disabled parent',
         disabled: true,
-        children: [{ id: 'inherits-disabled', label: 'Inherits disabled' }],
+        children: [{ value: 'inherits-disabled', label: 'Inherits disabled' }],
       },
-      { id: 'empty-children', label: 'Empty children', children: [] },
+      { value: 'empty-children', label: 'Empty children', children: [] },
       {
-        id: 'parent',
+        value: 'parent',
         label: 'Parent',
-        children: [{ id: 'locked', label: 'Locked', locked: true }],
+        children: [{ value: 'locked', label: 'Locked', locked: true }],
       },
     ]);
 
     it.each([
       {
-        id: 'disabled-parent',
+        value: 'disabled-parent',
         expected: {
-          parentId: null,
+          parentValue: null,
           level: 1,
           expandable: true,
           disabled: true,
@@ -119,9 +119,9 @@ describe('buildItemsState', () => {
         },
       },
       {
-        id: 'inherits-disabled',
+        value: 'inherits-disabled',
         expected: {
-          parentId: 'disabled-parent',
+          parentValue: 'disabled-parent',
           level: 2,
           expandable: false,
           disabled: false,
@@ -130,9 +130,9 @@ describe('buildItemsState', () => {
         },
       },
       {
-        id: 'empty-children',
+        value: 'empty-children',
         expected: {
-          parentId: null,
+          parentValue: null,
           level: 1,
           expandable: false,
           disabled: false,
@@ -141,9 +141,9 @@ describe('buildItemsState', () => {
         },
       },
       {
-        id: 'locked',
+        value: 'locked',
         expected: {
-          parentId: 'parent',
+          parentValue: 'parent',
           level: 2,
           expandable: false,
           disabled: false,
@@ -151,8 +151,8 @@ describe('buildItemsState', () => {
           selectable: false,
         },
       },
-    ])('derives the metadata of $id', ({ id, expected }) => {
-      expect(state.itemMetaLookup[getItemIdKey(id)]).toMatchObject({ id, ...expected });
+    ])('derives the metadata of $value', ({ value, expected }) => {
+      expect(state.itemMetaLookup[getItemIdKey(value)]).toMatchObject({ value, ...expected });
     });
   });
 });
@@ -170,16 +170,16 @@ describe('item index edits', () => {
 
   const ITEMS: Item[] = [
     {
-      id: 'a',
+      value: 'a',
       label: 'A',
       children: [
-        { id: 'a1', label: 'A1' },
-        { id: 'a2', label: 'A2', children: [{ id: 'a2x', label: 'A2X' }] },
+        { value: 'a1', label: 'A1' },
+        { value: 'a2', label: 'A2', children: [{ value: 'a2x', label: 'A2X' }] },
       ],
     },
-    { id: 'folder', label: 'Folder', children: [{ id: 'f1', label: 'F1' }] },
-    { id: 'off', label: 'Off', disabled: true, children: [{ id: 'o1', label: 'O1' }] },
-    { id: 'leaf', label: 'Leaf' },
+    { value: 'folder', label: 'Folder', children: [{ value: 'f1', label: 'F1' }] },
+    { value: 'off', label: 'Off', disabled: true, children: [{ value: 'o1', label: 'O1' }] },
+    { value: 'leaf', label: 'Leaf' },
   ];
 
   function makeState(items: readonly Item[]): TreeState<Item> {
@@ -195,12 +195,12 @@ describe('item index edits', () => {
     const entries = Object.values(state.itemMetaLookup).map(
       (meta) =>
         [
-          String(meta.id),
+          String(meta.value),
           {
             meta,
-            model: selectors.itemModel(state, meta.id),
-            index: selectors.itemIndex(state, meta.id),
-            children: selectors.itemOrderedChildrenIds(state, meta.id),
+            model: selectors.itemModel(state, meta.value),
+            index: selectors.itemIndex(state, meta.value),
+            children: selectors.itemOrderedChildrenIds(state, meta.value),
           },
         ] as const,
     );
@@ -219,10 +219,14 @@ describe('item index edits', () => {
     {
       edit: 'inserting a subtree into a leaf',
       apply: (state: TreeState<Item>) =>
-        getInsertionEdit(state, [{ id: 'n', label: 'N', children: [{ id: 'n1', label: 'N1' }] }], {
-          parentId: 'leaf',
-          index: 0,
-        }),
+        getInsertionEdit(
+          state,
+          [{ value: 'n', label: 'N', children: [{ value: 'n1', label: 'N1' }] }],
+          {
+            parentValue: 'leaf',
+            index: 0,
+          },
+        ),
     },
     {
       edit: 'inserting next to an item with the same id',
@@ -230,10 +234,10 @@ describe('item index edits', () => {
         getInsertionEdit(
           state,
           [
-            { id: 'a1', label: 'Duplicate' },
-            { id: 'n', label: 'N' },
+            { value: 'a1', label: 'Duplicate' },
+            { value: 'n', label: 'N' },
           ],
-          { parentId: 'a', index: 1 },
+          { parentValue: 'a', index: 1 },
         ),
     },
     {
@@ -258,8 +262,8 @@ describe('item index edits', () => {
         getItemReplacementEdit(state, 'a2', {
           ...selectors.itemModel(state, 'a2')!,
           children: [
-            { id: 'a2x', label: 'Kept' },
-            { id: 'n', label: 'N', children: [{ id: 'n1', label: 'N1' }] },
+            { value: 'a2x', label: 'Kept' },
+            { value: 'n', label: 'N', children: [{ value: 'n1', label: 'N1' }] },
           ],
         }),
     },
@@ -283,22 +287,22 @@ describe('item index edits', () => {
     {
       name: 'rejects a replacement after an insertion',
       record: (transaction) => {
-        transaction.add({ id: 'n', label: 'N' });
+        transaction.add({ value: 'n', label: 'N' });
         // `leaf` is outside `a2`, so the new children are rejected.
-        transaction.update('a2', { children: [{ id: 'leaf', label: 'Leaf' }] });
+        transaction.update('a2', { children: [{ value: 'leaf', label: 'Leaf' }] });
         transaction.update('o1', { label: 'Renamed' });
       },
     },
     {
       name: 'mixes every operation',
       record: (transaction) => {
-        transaction.add({ id: 'n', label: 'N', children: [{ id: 'n1', label: 'N1' }] });
-        transaction.move('a2', { parentId: 'off' });
+        transaction.add({ value: 'n', label: 'N', children: [{ value: 'n1', label: 'N1' }] });
+        transaction.move('a2', { parentValue: 'off' });
         transaction.update('a2x', { label: 'Renamed' });
         transaction.remove('a1');
-        transaction.set({ id: 'folder', label: 'Folder', children: [] });
-        transaction.move('leaf', { parentId: 'n', index: 0 });
-        transaction.add({ id: 'm', label: 'M' }, { after: 'n1' });
+        transaction.set({ value: 'folder', label: 'Folder', children: [] });
+        transaction.move('leaf', { parentValue: 'n', index: 0 });
+        transaction.add({ value: 'm', label: 'M' }, { after: 'n1' });
         transaction.remove('o1');
       },
     },
@@ -307,7 +311,7 @@ describe('item index edits', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const state = makeState(ITEMS);
     const before = read(state);
-    const operations = recordItemsTransaction(record, (item: Item) => item.id);
+    const operations = recordItemsTransaction(record, (item: Item) => item.value);
     const { edit } = getTransactionEdit(state, operations);
     expect(edit).not.toBe(null);
     const edited = { ...state, items: edit!.items, ...edit!.lookups };
@@ -345,7 +349,7 @@ describe('item index edits', () => {
       record: (transaction) => {
         transaction.update('leaf', { label: 'Renamed' });
         transaction.update('o1', { label: 'O1' });
-        transaction.set({ id: 'n', label: 'N' });
+        transaction.set({ value: 'n', label: 'N' });
         transaction.update('a1', { label: 'Renamed' });
       },
     },
@@ -359,7 +363,7 @@ describe('item index edits', () => {
       return Object.freeze(items);
     };
     const state = makeState(freeze(ITEMS));
-    const operations = recordItemsTransaction(record, (item: Item) => item.id);
+    const operations = recordItemsTransaction(record, (item: Item) => item.value);
     const { edit } = getTransactionEdit(state, operations);
 
     let sequential = state;
@@ -376,38 +380,38 @@ describe('item index edits', () => {
     expect(read({ ...state, items: edit!.items, ...edit!.lookups })).toEqual(read(sequential));
   });
 
-  describe('items with a repeated ID', () => {
+  describe('items with a repeated value', () => {
     // The index keeps the first item with an ID, in tree order, and skips the
     // later one along with its descendants.
     const REPEATED: Item[] = [
-      { id: 'x', label: 'X' },
+      { value: 'x', label: 'X' },
       {
-        id: 'p',
+        value: 'p',
         label: 'P',
-        children: [{ id: 'x', label: 'Repeated', children: [{ id: 'x1', label: 'X1' }] }],
+        children: [{ value: 'x', label: 'Repeated', children: [{ value: 'x1', label: 'X1' }] }],
       },
-      { id: 'q', label: 'Q', children: [{ id: 'q1', label: 'Q1' }] },
+      { value: 'q', label: 'Q', children: [{ value: 'q1', label: 'Q1' }] },
     ];
 
     it.each([
       {
-        name: 'moving the first item with the ID',
+        name: 'moving the first item with the value',
         record: (transaction: TreeItemTransaction<Item>) =>
-          transaction.move('x', { parentId: 'q' }),
+          transaction.move('x', { parentValue: 'q' }),
       },
       {
-        name: 'removing the first item with the ID',
+        name: 'removing the first item with the value',
         record: (transaction: TreeItemTransaction<Item>) => transaction.remove('x'),
       },
     ])('derives the same index as a rebuild after $name', ({ record }) => {
       const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
       const state = makeState(REPEATED);
-      expect(consoleError).toHaveBeenCalledWith(expect.stringContaining('have the same id'));
+      expect(consoleError).toHaveBeenCalledWith(expect.stringContaining('have the same value'));
       expect(selectors.itemOrderedChildrenIds(state, 'p')).toEqual([]);
 
       const { edit } = getTransactionEdit(
         state,
-        recordItemsTransaction(record, (item: Item) => item.id),
+        recordItemsTransaction(record, (item: Item) => item.value),
       );
 
       expect(edit).not.toBe(null);
@@ -436,7 +440,7 @@ describe('item index edits', () => {
         state,
         recordItemsTransaction(
           (transaction: TreeItemTransaction<Item>) => transaction.remove('q'),
-          (item: Item) => item.id,
+          (item: Item) => item.value,
         ),
       );
 
@@ -446,17 +450,17 @@ describe('item index edits', () => {
     it('keeps a repeated root item through moves within the root when the collection has no setChildren', () => {
       vi.spyOn(console, 'error').mockImplementation(() => {});
       const state = makeReadOnlyState([
-        { id: 'a', label: 'A' },
-        { id: 'b', label: 'B' },
-        { id: 'a', label: 'Repeated' },
-        { id: 'c', label: 'C' },
+        { value: 'a', label: 'A' },
+        { value: 'b', label: 'B' },
+        { value: 'a', label: 'Repeated' },
+        { value: 'c', label: 'C' },
       ]);
       const operations = recordItemsTransaction(
         (transaction: TreeItemTransaction<Item>) => {
-          transaction.move('b', { parentId: null, index: 0 });
+          transaction.move('b', { parentValue: null, index: 0 });
           transaction.move('c', { after: 'b' });
         },
-        (item: Item) => item.id,
+        (item: Item) => item.value,
       );
 
       const { edit } = getTransactionEdit(state, operations);
@@ -485,49 +489,55 @@ describe('item index edits', () => {
     const folders = ['f0', 'f1', 'f2'];
     const items: Item[] = [
       ...folders.map((id) => ({
-        id,
+        value: id,
         label: id,
         children: Array.from({ length: 6 }, (_, index) => ({
-          id: `${id}-${index}`,
+          value: `${id}-${index}`,
           label: `${id}-${index}`,
-          children: index === 0 ? [{ id: `${id}-${index}-x`, label: 'x' }] : undefined,
+          children: index === 0 ? [{ value: `${id}-${index}-x`, label: 'x' }] : undefined,
         })),
       })),
-      ...Array.from({ length: 5 }, (_, index) => ({ id: `r${index}`, label: `r${index}` })),
+      ...Array.from({ length: 5 }, (_, index) => ({ value: `r${index}`, label: `r${index}` })),
     ];
     const state = makeState(items);
 
     for (let run = 0; run < 300; run += 1) {
-      const parentId = pick([null, ...folders]);
-      const siblings = selectors.itemOrderedChildrenIds(state, parentId);
+      const parentValue = pick([null, ...folders]);
+      const siblings = selectors.itemOrderedChildrenIds(state, parentValue);
       const operations = recordItemsTransaction(
         (transaction: TreeItemTransaction<Item>) => {
           const count = 1 + random(8);
           for (let index = 0; index < count; index += 1) {
-            const itemIds = Array.from({ length: 1 + random(3) }, () => pick(siblings));
+            const itemValues = Array.from({ length: 1 + random(3) }, () => pick(siblings));
             switch (random(10)) {
               case 0:
                 // A move to another parent, which ends the run, and can be into a moved item.
-                transaction.move(itemIds, { parentId: pick([null, ...folders]), index: random(8) });
+                transaction.move(itemValues, {
+                  parentValue: pick([null, ...folders]),
+                  index: random(8),
+                });
                 break;
               case 1:
-                transaction.move([...itemIds, 'unknown'], { parentId });
+                transaction.move([...itemValues, 'unknown'], { parentValue });
                 break;
               case 2:
                 transaction.update(pick(siblings), { label: `run ${run}` });
                 break;
               case 3:
-                transaction.move(itemIds, { before: pick(siblings) });
+                transaction.move(itemValues, { before: pick(siblings) });
                 break;
               case 4:
-                transaction.move(itemIds, { after: pick(siblings) });
+                transaction.move(itemValues, { after: pick(siblings) });
                 break;
               default:
-                transaction.move(itemIds, { parentId, index: random(siblings.length + 3) - 1 });
+                transaction.move(itemValues, {
+                  parentValue,
+                  index: random(siblings.length + 3) - 1,
+                });
             }
           }
         },
-        (item: Item) => item.id,
+        (item: Item) => item.value,
       );
 
       const { edit } = getTransactionEdit(state, operations);

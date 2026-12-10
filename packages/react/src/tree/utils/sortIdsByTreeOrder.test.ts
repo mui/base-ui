@@ -4,21 +4,21 @@ import { buildItemsState } from '../store/itemIndex';
 import { sortIdsByTreeOrder } from './sortIdsByTreeOrder';
 
 interface Item {
-  id: string;
+  value: string;
   children?: Item[];
 }
 
 // Preorder of this tree: a, a1, a2, a3, b, b1, c
 const ITEMS: Item[] = [
-  { id: 'a', children: [{ id: 'a1' }, { id: 'a2' }, { id: 'a3' }] },
-  { id: 'b', children: [{ id: 'b1' }] },
-  { id: 'c' },
+  { value: 'a', children: [{ value: 'a1' }, { value: 'a2' }, { value: 'a3' }] },
+  { value: 'b', children: [{ value: 'b1' }] },
+  { value: 'c' },
 ];
 
 function makeState(items: Item[]): TreeState {
   const lookups = buildItemsState<Item>(items, {
-    itemToId: (item) => item.id,
-    itemToStringLabel: (item) => item.id,
+    itemToValue: (item) => item.value,
+    itemToStringLabel: (item) => item.value,
     itemToChildren: (item) => item.children,
     isItemDisabled: () => false,
     isItemSelectionDisabled: () => false,

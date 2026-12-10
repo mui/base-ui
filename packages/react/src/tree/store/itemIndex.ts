@@ -3,7 +3,7 @@ import { error } from '@base-ui/utils/error';
 import { warn } from '@base-ui/utils/warn';
 import type {
   TreeDefaultItem,
-  TreeItemId,
+  TreeItemValue,
   TreeItemKeyed,
   TreeItemMeta,
   TreeItemDestination,
@@ -44,7 +44,7 @@ export interface TreeItemsEdit<TItem> {
    * The removed items and their descendants. The transaction drops the ones it adds
    * back, and selection and expansion forget the others.
    */
-  removedIds?: ReadonlySet<TreeItemId> | undefined;
+  removedIds?: ReadonlySet<TreeItemValue> | undefined;
 }
 
 /**
@@ -112,20 +112,24 @@ function deriveExpandable<TItem>(item: TItem, readers: TreeItemReaders<TItem>): 
 /** Removes items the tree has, along with their descendants. */
 export function getRemovalEdit<TItem>(
   state: TreeState<TItem>,
-  itemIds: ReadonlySet<TreeItemId>,
+  itemValues: ReadonlySet<TreeItemValue>,
 ): TreeItemsEdit<TItem> {
-  const removalRoots = new Set(pruneDescendantIds(itemIds, state));
+  const removalRoots = new Set(pruneDescendantIds(itemValues, state));
 
   // Before the lookups change: the walk reads the ancestors from them.
   const changedModels: TItem[] = [];
   const items = removeItemModels(state, removalRoots, changedModels);
 
-  const { lookups, removedIds, parentIds } = removeItemsFromLookups(removalRoots, state);
+  const { lookups, removedIds, parentValues } = removeItemsFromLookups(removalRoots, state);
 
   return {
     items,
-    lookups: refreshExpandable(withChangedModels(lookups, state, changedModels), state, parentIds),
-    changes: [{ type: 'remove', itemIds: [...removalRoots] }],
+    lookups: refreshExpandable(
+      withChangedModels(lookups, state, changedModels),
+      state,
+      parentValues,
+    ),
+    changes: [{ type: 'remove', itemValues: [...removalRoots] }],
     removedIds,
   };
 }
@@ -137,7 +141,7 @@ export function getRemovalEdit<TItem>(
 export function getInsertionEdit<TItem>(
   state: TreeState<TItem>,
   items: readonly TItem[],
-  { parentId, index }: TreeItemDestination,
+  { parentValue, index }: TreeItemDestination,
 ): TreeItemsEdit<TItem> | null {
   const insertedItems = filterInsertableItems(items, state);
   if (insertedItems.length === 0) {
@@ -145,20 +149,22 @@ export function getInsertionEdit<TItem>(
   }
 
   const lookups = cloneItemsState(state);
-  addItemsToLookups(insertedItems, parentId, index, lookups, state);
+  addItemsToLookups(insertedItems, parentValue, index, lookups, state);
   const changedModels: TItem[] = [];
   const newItems = insertItemModels(
     state,
     state.items,
     insertedItems,
-    parentId,
+    parentValue,
     index,
     changedModels,
   );
   return {
     items: newItems,
-    lookups: refreshExpandable(withChangedModels(lookups, state, changedModels), state, [parentId]),
-    changes: [{ type: 'add', items: insertedItems, parentId, index }],
+    lookups: refreshExpandable(withChangedModels(lookups, state, changedModels), state, [
+      parentValue,
+    ]),
+    changes: [{ type: 'add', items: insertedItems, parentValue, index }],
   };
 }
 
@@ -169,14 +175,14 @@ export function getInsertionEdit<TItem>(
  */
 export function getMoveEdit<TItem>(
   state: TreeState<TItem>,
-  itemIds: Iterable<TreeItemId>,
-  newParentId: TreeItemId | null,
+  itemValues: Iterable<TreeItemValue>,
+  newParentId: TreeItemValue | null,
   newIndex: number,
 ): TreeItemsEdit<TItem> | null {
   // Prune descendants: keep only topmost items (skip items whose ancestor is also in the set).
   // Filter out unknown items first.
-  const knownIds = new Set<TreeItemId>();
-  for (const id of itemIds) {
+  const knownIds = new Set<TreeItemValue>();
+  for (const id of itemValues) {
     if (selectors.itemMeta(state, id) != null) {
       knownIds.add(id);
     }
@@ -205,7 +211,7 @@ export function getMoveEdit<TItem>(
     if (prunedIdSet.has(id)) {
       if (process.env.NODE_ENV !== 'production') {
         warn(
-          `applyTransaction() \`move\` received a position inside the item with ID ${JSON.stringify(id)}, which it moves.`,
+          `applyTransaction() \`move\` received a position inside the item with value ${JSON.stringify(id)}, which it moves.`,
           'An item cannot be placed inside itself, so the operation was skipped.',
           'Pass a position outside the moved items.',
         );
@@ -241,42 +247,53 @@ export function getMoveEdit<TItem>(
     changedModels,
   );
 
-  const { lookups, parentIds } = moveItemsInLookups(prunedIds, newParentId, adjustedIndex, state);
+  const { lookups, parentValues } = moveItemsInLookups(
+    prunedIds,
+    newParentId,
+    adjustedIndex,
+    state,
+  );
 
   return {
     items: newItems,
-    lookups: refreshExpandable(withChangedModels(lookups, state, changedModels), state, parentIds),
-    changes: [{ type: 'move', itemIds: prunedIds, parentId: newParentId, index: adjustedIndex }],
+    lookups: refreshExpandable(
+      withChangedModels(lookups, state, changedModels),
+      state,
+      parentValues,
+    ),
+    changes: [
+      { type: 'move', itemValues: prunedIds, parentValue: newParentId, index: adjustedIndex },
+    ],
   };
 }
 
 /**
- * Puts the children of `parentId` in the order of `childIds`, which holds the
+ * Puts the children of `parentValue` in the order of `childValues`, which holds the
  * same items, such as after a run of `move` operations within the parent. The
  * list of children is copied, and each ancestor rebuilt, once for all of them.
  * @param changes The changes the reorder reports, in the order they were made.
  */
 export function getReorderEdit<TItem>(
   state: TreeState<TItem>,
-  parentId: TreeItemId | null,
-  childIds: TreeItemId[],
+  parentValue: TreeItemValue | null,
+  childValues: TreeItemValue[],
   changes: TreeItemChange<TItem>[],
 ): TreeItemsEdit<TItem> {
   const { itemCollection } = state;
-  const children = childIds.map((id) => selectors.itemModel(state, id)!);
+  const children = childValues.map((id) => selectors.itemModel(state, id)!);
   const changedModels: TItem[] = [];
   const items =
-    parentId == null
+    parentValue == null
       ? children
       : findAndTransformItem(
           state,
           state.items,
-          parentId,
+          parentValue,
           (item) => writeItemChildren(itemCollection, item, children, 'a Tree structural mutation'),
           changedModels,
         );
   const itemOrderedChildrenIdsLookup = copyLookup(state.itemOrderedChildrenIdsLookup);
-  itemOrderedChildrenIdsLookup[getParentKey(parentId)] = childIds;
+  itemOrderedChildrenIdsLookup[getParentKey(parentValue)] = childValues;
   return {
     items,
     lookups: withChangedModels({ itemOrderedChildrenIdsLookup }, state, changedModels),
@@ -294,38 +311,40 @@ export function getReorderEdit<TItem>(
  */
 export function getItemReplacementEdit<TItem>(
   state: TreeState<TItem>,
-  itemId: TreeItemId,
+  itemValue: TreeItemValue,
   item: TItem,
 ): TreeItemsEdit<TItem> | null {
-  const current = selectors.itemModel(state, itemId);
+  const current = selectors.itemModel(state, itemValue);
   if (current === undefined) {
     return null;
   }
   const { itemCollection } = state;
   const children = itemCollection.itemToChildren(item) ?? EMPTY_ARRAY;
   let lookups: Partial<TreeItemsState<TItem>> = {};
-  let removedIds: Set<TreeItemId> | undefined;
+  let removedIds: Set<TreeItemValue> | undefined;
   if (children !== (itemCollection.itemToChildren(current) ?? EMPTY_ARRAY)) {
     // Checked before the lookups change: a transaction writes them in place, so a
     // rejected replacement must not have touched them.
-    if (!children.every(createSubtreeReplacementFilter(state, itemId))) {
+    if (!children.every(createSubtreeReplacementFilter(state, itemValue))) {
       return null;
     }
     const removal = removeItemsFromLookups(
-      state.itemOrderedChildrenIdsLookup[getItemIdKey(itemId)] ?? EMPTY_ARRAY,
+      state.itemOrderedChildrenIdsLookup[getItemIdKey(itemValue)] ?? EMPTY_ARRAY,
       state,
     );
-    addItemsToLookups(children, itemId, 0, removal.lookups, state);
+    addItemsToLookups(children, itemValue, 0, removal.lookups, state);
     lookups = removal.lookups;
     removedIds = removal.removedIds;
   }
 
   const changedModels: TItem[] = [];
-  const newItems = findAndTransformItem(state, state.items, itemId, () => item, changedModels);
+  const newItems = findAndTransformItem(state, state.items, itemValue, () => item, changedModels);
   return {
     items: newItems,
-    lookups: refreshExpandable(withChangedModels(lookups, state, changedModels), state, [itemId]),
-    changes: [{ type: 'update', itemId, item }],
+    lookups: refreshExpandable(withChangedModels(lookups, state, changedModels), state, [
+      itemValue,
+    ]),
+    changes: [{ type: 'update', itemValue, item }],
     removedIds,
   };
 }
@@ -340,44 +359,45 @@ export function getItemReplacementEdit<TItem>(
  */
 export function getItemsReplacementEdit<TItem>(
   state: TreeState<TItem>,
-  replacements: ReadonlyMap<string, { itemId: TreeItemId; item: TItem }>,
+  replacements: ReadonlyMap<string, { itemValue: TreeItemValue; item: TItem }>,
   changes: TreeItemChange<TItem>[],
 ): TreeItemsEdit<TItem> | null {
   const { itemCollection } = state;
-  const targetIds = Array.from(replacements.values(), ({ itemId }) => itemId);
+  const targetIds = Array.from(replacements.values(), ({ itemValue }) => itemValue);
   // A target can also be the ancestor of another one, and is rebuilt once.
   const rebuiltIds = collectAncestorIds(state, targetIds);
-  targetIds.forEach((itemId) => rebuiltIds.add(itemId));
+  targetIds.forEach((itemValue) => rebuiltIds.add(itemValue));
   // Deepest first, so a parent is rebuilt once every changed child is in place.
-  const itemIds = [...rebuiltIds].sort(
+  const itemValues = [...rebuiltIds].sort(
     (a, b) => selectors.itemLevel(state, b) - selectors.itemLevel(state, a),
   );
-  const childrenCopies = new Map<TreeItemId | null, TItem[]>();
+  const childrenCopies = new Map<TreeItemValue | null, TItem[]>();
   const changedModels: TItem[] = [];
-  for (const itemId of itemIds) {
-    let model = replacements.get(getItemIdKey(itemId))?.item ?? selectors.itemModel(state, itemId)!;
-    const children = childrenCopies.get(itemId);
+  for (const itemValue of itemValues) {
+    let model =
+      replacements.get(getItemIdKey(itemValue))?.item ?? selectors.itemModel(state, itemValue)!;
+    const children = childrenCopies.get(itemValue);
     if (children != null) {
       model = writeItemChildren(itemCollection, model, children, 'a Tree nested item mutation');
     }
     changedModels.push(model);
 
-    const parentId = selectors.itemParentId(state, itemId);
+    const parentValue = selectors.itemParentId(state, itemValue);
     const siblings =
-      parentId == null
+      parentValue == null
         ? state.items
-        : (itemCollection.itemToChildren(selectors.itemModel(state, parentId)!) ?? EMPTY_ARRAY);
-    let index = selectors.itemIndex(state, itemId);
-    if (index === -1 || itemCollection.itemToId(siblings[index]) !== itemId) {
-      index = siblings.findIndex((sibling) => itemCollection.itemToId(sibling) === itemId);
+        : (itemCollection.itemToChildren(selectors.itemModel(state, parentValue)!) ?? EMPTY_ARRAY);
+    let index = selectors.itemIndex(state, itemValue);
+    if (index === -1 || itemCollection.itemToValue(siblings[index]) !== itemValue) {
+      index = siblings.findIndex((sibling) => itemCollection.itemToValue(sibling) === itemValue);
       if (index === -1) {
         return null;
       }
     }
-    let copy = childrenCopies.get(parentId);
+    let copy = childrenCopies.get(parentValue);
     if (copy == null) {
       copy = siblings.slice();
-      childrenCopies.set(parentId, copy);
+      childrenCopies.set(parentValue, copy);
     }
     copy[index] = model;
   }
@@ -404,24 +424,24 @@ function cloneItemsState<TItem>(state: TreeItemsState<TItem>): TreeItemsState<TI
  */
 function populateLookups<TItem>(
   siblings: readonly TItem[],
-  parentId: TreeItemId | null,
+  parentValue: TreeItemValue | null,
   level: number,
   parentResolvedDisabled: boolean,
   accessors: TreeItemReaders<TItem>,
   lookups: TreeItemsState<TItem>,
-): { childIds: TreeItemId[]; hasDuplicates: boolean } {
+): { childValues: TreeItemValue[]; hasDuplicates: boolean } {
   interface Frame {
     siblings: readonly TItem[];
-    parentId: TreeItemId | null;
+    parentValue: TreeItemValue | null;
     level: number;
     parentResolvedDisabled: boolean;
     index: number;
-    orderedChildrenIds: TreeItemId[];
+    orderedChildrenIds: TreeItemValue[];
   }
 
   const rootFrame: Frame = {
     siblings,
-    parentId,
+    parentValue,
     level,
     parentResolvedDisabled,
     index: 0,
@@ -433,7 +453,7 @@ function populateLookups<TItem>(
   while (pending.length > 0) {
     const frame = pending[pending.length - 1];
     if (frame.index === frame.siblings.length) {
-      const parentKey = getParentKey(frame.parentId);
+      const parentKey = getParentKey(frame.parentValue);
       lookups.itemOrderedChildrenIdsLookup[parentKey] = frame.orderedChildrenIds;
       pending.pop();
       continue;
@@ -441,18 +461,18 @@ function populateLookups<TItem>(
 
     const item = frame.siblings[frame.index];
     frame.index += 1;
-    const itemId = accessors.itemToId(item);
+    const itemValue = accessors.itemToValue(item);
 
     // Skip duplicate ids. A repeated id would be pushed twice into the ordered
     // children lookup, silently duplicating it in the flat list and breaking
     // navigation, so the duplicate (and its subtree) is ignored entirely.
-    const itemKey = getItemIdKey(itemId);
+    const itemKey = getItemIdKey(itemValue);
     if (lookups.itemMetaLookup[itemKey] != null) {
       hasDuplicates = true;
       if (process.env.NODE_ENV !== 'production') {
         error(
-          `Two items have the same id: "${itemId}". ` +
-            'Each item must have a unique ID. The duplicate item will be ignored.',
+          `Two items have the same value: "${itemValue}". ` +
+            'Each item must have a unique value. The duplicate item will be ignored.',
         );
       }
       continue;
@@ -462,15 +482,15 @@ function populateLookups<TItem>(
     const hasChildren = !!children;
     const hasInlineChildren = hasChildren && children.length > 0;
 
-    frame.orderedChildrenIds.push(itemId);
+    frame.orderedChildrenIds.push(itemValue);
 
     const disabled = accessors.isItemDisabled(item);
     const resolvedDisabled = disabled || frame.parentResolvedDisabled;
 
     lookups.itemModelLookup[itemKey] = item;
     lookups.itemMetaLookup[itemKey] = {
-      id: itemId,
-      parentId: frame.parentId,
+      value: itemValue,
+      parentValue: frame.parentValue,
       level: frame.level,
       // Treat `children: []` as a leaf: an empty array is a common shape for a
       // childless node, so only inline children make an item expandable.
@@ -484,7 +504,7 @@ function populateLookups<TItem>(
     if (hasInlineChildren) {
       pending.push({
         siblings: children,
-        parentId: itemId,
+        parentValue: itemValue,
         level: frame.level + 1,
         parentResolvedDisabled: resolvedDisabled,
         index: 0,
@@ -493,7 +513,7 @@ function populateLookups<TItem>(
     }
   }
 
-  return { childIds: rootFrame.orderedChildrenIds, hasDuplicates };
+  return { childValues: rootFrame.orderedChildrenIds, hasDuplicates };
 }
 
 /** The `items` arrays that repeat an ID. Their index skips each item after the first. */
@@ -535,25 +555,25 @@ export function withoutDuplicateItems<TItem>(state: TreeState<TItem>): TreeState
     return state;
   }
   // The walk visits the items in the order the index was built in.
-  const seenIds = new Set<TreeItemId>();
+  const seenIds = new Set<TreeItemValue>();
   const changedModels: TItem[] = [];
   const items = filterItemModels(
     state,
-    (itemId) => {
-      if (seenIds.has(itemId)) {
+    (itemValue) => {
+      if (seenIds.has(itemValue)) {
         return true;
       }
-      seenIds.add(itemId);
+      seenIds.add(itemValue);
       return false;
     },
     () => true,
     changedModels,
   );
-  const parentIds = changedModels.map(state.itemCollection.itemToId);
+  const parentValues = changedModels.map(state.itemCollection.itemToValue);
   return {
     ...state,
     items,
-    ...refreshExpandable(withChangedModels({}, state, changedModels), state, parentIds),
+    ...refreshExpandable(withChangedModels({}, state, changedModels), state, parentValues),
   };
 }
 
@@ -569,15 +589,15 @@ function filterInsertableItems<TItem>(items: readonly TItem[], state: TreeState<
 }
 
 /**
- * Returns whether an item can join the new children of `parentId`, whose current
+ * Returns whether an item can join the new children of `parentValue`, whose current
  * subtree they replace: its ids are new to the tree or come from that subtree.
  */
 function createSubtreeReplacementFilter<TItem>(
   state: TreeState<TItem>,
-  parentId: TreeItemId | null,
+  parentValue: TreeItemValue | null,
 ): (item: TItem) => boolean {
-  const replacedIds = new Set<TreeItemId>();
-  forEachDescendant(state.itemOrderedChildrenIdsLookup, parentId, (id) => {
+  const replacedIds = new Set<TreeItemValue>();
+  forEachDescendant(state.itemOrderedChildrenIdsLookup, parentValue, (id) => {
     replacedIds.add(id);
   });
   return createInsertableItemFilter(
@@ -591,26 +611,26 @@ function createSubtreeReplacementFilter<TItem>(
  * by an item it accepted before, for items considered one after the other.
  */
 export function createInsertableItemFilter<TItem>(
-  isTaken: (itemId: TreeItemId) => boolean,
+  isTaken: (itemValue: TreeItemValue) => boolean,
   state: TreeState<TItem>,
 ): (item: TItem) => boolean {
   const { itemCollection } = state;
-  const acceptedIds = new Set<TreeItemId>();
-  const subtreeIds: TreeItemId[] = [];
+  const acceptedIds = new Set<TreeItemValue>();
+  const subtreeIds: TreeItemValue[] = [];
   return (item) => {
     subtreeIds.length = 0;
     const pending = [item];
     while (pending.length > 0) {
       const current = pending.pop()!;
-      const itemId = itemCollection.itemToId(current);
-      if (isTaken(itemId) || acceptedIds.has(itemId)) {
+      const itemValue = itemCollection.itemToValue(current);
+      if (isTaken(itemValue) || acceptedIds.has(itemValue)) {
         for (const id of subtreeIds) {
           acceptedIds.delete(id);
         }
         return false;
       }
-      acceptedIds.add(itemId);
-      subtreeIds.push(itemId);
+      acceptedIds.add(itemValue);
+      subtreeIds.push(itemValue);
       const children = itemCollection.itemToChildren(current);
       if (children) {
         for (const child of children) {
@@ -629,16 +649,16 @@ export function createInsertableItemFilter<TItem>(
 function refreshExpandable<TItem>(
   lookups: Partial<TreeItemsState<TItem>>,
   state: TreeState<TItem>,
-  parentIds: Iterable<TreeItemId | null>,
+  parentValues: Iterable<TreeItemValue | null>,
 ): Partial<TreeItemsState<TItem>> {
   const modelLookup = lookups.itemModelLookup ?? state.itemModelLookup;
   let metaLookup = lookups.itemMetaLookup ?? state.itemMetaLookup;
   let copied = metaLookup !== state.itemMetaLookup;
-  for (const parentId of parentIds) {
-    if (parentId == null) {
+  for (const parentValue of parentValues) {
+    if (parentValue == null) {
       continue;
     }
-    const itemKey = getItemIdKey(parentId);
+    const itemKey = getItemIdKey(parentValue);
     const model = modelLookup[itemKey];
     const meta = metaLookup[itemKey];
     if (model === undefined || meta == null) {
@@ -662,15 +682,15 @@ function refreshExpandable<TItem>(
  */
 function cascadeResolvedDisabled(
   metaLookup: TreeItemKeyed<TreeItemMeta>,
-  childrenLookup: Readonly<TreeParentKeyed<readonly TreeItemId[]>>,
-  itemId: TreeItemId,
+  childrenLookup: Readonly<TreeParentKeyed<readonly TreeItemValue[]>>,
+  itemValue: TreeItemValue,
   parentResolvedDisabled: boolean,
 ): void {
-  const pending = [{ itemId, parentResolvedDisabled }];
+  const pending = [{ itemValue, parentResolvedDisabled }];
   while (pending.length > 0) {
     const current = pending.pop()!;
-    for (const childId of childrenLookup[getItemIdKey(current.itemId)] ?? EMPTY_ARRAY) {
-      const childKey = getItemIdKey(childId);
+    for (const childValue of childrenLookup[getItemIdKey(current.itemValue)] ?? EMPTY_ARRAY) {
+      const childKey = getItemIdKey(childValue);
       const meta = metaLookup[childKey];
       if (!meta) {
         continue;
@@ -678,7 +698,7 @@ function cascadeResolvedDisabled(
       const resolvedDisabled = meta.disabled || current.parentResolvedDisabled;
       if (meta.resolvedDisabled !== resolvedDisabled) {
         metaLookup[childKey] = { ...meta, resolvedDisabled };
-        pending.push({ itemId: childId, parentResolvedDisabled: resolvedDisabled });
+        pending.push({ itemValue: childValue, parentResolvedDisabled: resolvedDisabled });
       }
     }
   }
@@ -689,27 +709,27 @@ function cascadeResolvedDisabled(
  * lookups, the ids removed from them, and the surviving parents that lost children.
  */
 function removeItemsFromLookups<TItem>(
-  itemIds: Iterable<TreeItemId>,
+  itemValues: Iterable<TreeItemValue>,
   state: TreeState<TItem>,
 ): {
   lookups: TreeItemsState<TItem>;
-  removedIds: Set<TreeItemId>;
-  parentIds: Set<TreeItemId | null>;
+  removedIds: Set<TreeItemValue>;
+  parentValues: Set<TreeItemValue | null>;
 } {
-  const allIdsToRemove = new Set<TreeItemId>();
-  const affectedParentIds = new Set<TreeItemId | null>();
-  const remove = (id: TreeItemId) => {
+  const allIdsToRemove = new Set<TreeItemValue>();
+  const affectedParentIds = new Set<TreeItemValue | null>();
+  const remove = (id: TreeItemValue) => {
     allIdsToRemove.add(id);
   };
 
-  for (const itemId of itemIds) {
-    const meta = state.itemMetaLookup[getItemIdKey(itemId)];
+  for (const itemValue of itemValues) {
+    const meta = state.itemMetaLookup[getItemIdKey(itemValue)];
     if (!meta) {
       continue;
     }
-    affectedParentIds.add(meta.parentId);
-    remove(itemId);
-    forEachDescendant(state.itemOrderedChildrenIdsLookup, itemId, remove);
+    affectedParentIds.add(meta.parentValue);
+    remove(itemValue);
+    forEachDescendant(state.itemOrderedChildrenIdsLookup, itemValue, remove);
   }
 
   const lookups = cloneItemsState(state);
@@ -720,13 +740,13 @@ function removeItemsFromLookups<TItem>(
     delete lookups.itemOrderedChildrenIdsLookup[itemKey];
   }
 
-  for (const parentId of affectedParentIds) {
+  for (const parentValue of affectedParentIds) {
     // A parent removed along with its child has no lookup entries left to update.
-    if (parentId != null && allIdsToRemove.has(parentId)) {
-      affectedParentIds.delete(parentId);
+    if (parentValue != null && allIdsToRemove.has(parentValue)) {
+      affectedParentIds.delete(parentValue);
       continue;
     }
-    const parentKey = getParentKey(parentId);
+    const parentKey = getParentKey(parentValue);
     const oldChildren = state.itemOrderedChildrenIdsLookup[parentKey];
     if (!oldChildren) {
       continue;
@@ -736,31 +756,31 @@ function removeItemsFromLookups<TItem>(
     );
   }
 
-  return { lookups, removedIds: allIdsToRemove, parentIds: affectedParentIds };
+  return { lookups, removedIds: allIdsToRemove, parentValues: affectedParentIds };
 }
 
 /** Add items and their descendants to lookups the mutation owns. */
 function addItemsToLookups<TItem>(
   items: readonly TItem[],
-  parentId: TreeItemId | null,
+  parentValue: TreeItemValue | null,
   insertIndex: number,
   lookups: TreeItemsState<TItem>,
   state: TreeState<TItem>,
 ): void {
-  const parentKey = getParentKey(parentId);
-  const parentMeta = parentId != null ? state.itemMetaLookup[getItemIdKey(parentId)] : null;
+  const parentKey = getParentKey(parentValue);
+  const parentMeta = parentValue != null ? state.itemMetaLookup[getItemIdKey(parentValue)] : null;
 
   // `populateLookups` replaces the parent's children with the new items, so
   // the existing siblings are read first and the new ids inserted among them.
   const siblingIds = lookups.itemOrderedChildrenIdsLookup[parentKey] ?? EMPTY_ARRAY;
   const newChildIds = populateLookups(
     items,
-    parentId,
+    parentValue,
     parentMeta ? parentMeta.level + 1 : 1,
     parentMeta?.resolvedDisabled ?? false,
     state.itemCollection,
     lookups,
-  ).childIds;
+  ).childValues;
   if (siblingIds.length > 0) {
     lookups.itemOrderedChildrenIdsLookup[parentKey] = insertAt(
       siblingIds,
@@ -772,40 +792,40 @@ function addItemsToLookups<TItem>(
 
 /**
  * Move items in the lookup tables: remove from old parents, add to new parent,
- * and update parentId/level for moved subtrees. Returns the lookups and the
+ * and update parentValue/level for moved subtrees. Returns the lookups and the
  * parents whose children changed.
  */
 function moveItemsInLookups(
-  itemIds: TreeItemId[],
-  newParentId: TreeItemId | null,
+  itemValues: TreeItemValue[],
+  newParentId: TreeItemValue | null,
   newIndex: number,
   state: TreeState,
-): { lookups: Partial<TreeItemsState>; parentIds: Set<TreeItemId | null> } {
+): { lookups: Partial<TreeItemsState>; parentValues: Set<TreeItemValue | null> } {
   const newParentKey = getParentKey(newParentId);
   const newParentMeta =
     newParentId != null ? state.itemMetaLookup[getItemIdKey(newParentId)] : null;
   const newLevel = newParentMeta ? newParentMeta.level + 1 : 1;
 
-  const staysUnderSameParent = itemIds.every(
-    (id) => state.itemMetaLookup[getItemIdKey(id)]?.parentId === newParentId,
+  const staysUnderSameParent = itemValues.every(
+    (id) => state.itemMetaLookup[getItemIdKey(id)]?.parentValue === newParentId,
   );
   const itemMetaLookup = staysUnderSameParent
     ? state.itemMetaLookup
     : copyLookup(state.itemMetaLookup);
   const itemOrderedChildrenIdsLookup = copyLookup(state.itemOrderedChildrenIdsLookup);
 
-  const affectedOldParentIds = new Set<TreeItemId | null>();
-  const itemIdSet = new Set(itemIds);
+  const affectedOldParentIds = new Set<TreeItemValue | null>();
+  const itemIdSet = new Set(itemValues);
 
-  for (const id of itemIds) {
+  for (const id of itemValues) {
     const meta = state.itemMetaLookup[getItemIdKey(id)];
     if (meta) {
-      affectedOldParentIds.add(meta.parentId);
+      affectedOldParentIds.add(meta.parentValue);
     }
   }
 
-  for (const parentId of affectedOldParentIds) {
-    const parentKey = getParentKey(parentId);
+  for (const parentValue of affectedOldParentIds) {
+    const parentKey = getParentKey(parentValue);
     const oldChildren = itemOrderedChildrenIdsLookup[parentKey] ?? [];
     itemOrderedChildrenIdsLookup[parentKey] = oldChildren.filter((id) => !itemIdSet.has(id));
   }
@@ -814,16 +834,16 @@ function moveItemsInLookups(
   itemOrderedChildrenIdsLookup[newParentKey] = insertAt(
     currentNewParentChildren,
     newIndex,
-    itemIds,
+    itemValues,
   );
 
   if (!staysUnderSameParent) {
-    // Update parentId, level, and resolvedDisabled for moved items and their descendants
+    // Update parentValue, level, and resolvedDisabled for moved items and their descendants
     const newParentResolvedDisabled = newParentMeta?.resolvedDisabled ?? false;
 
-    const pending = itemIds.map((id) => ({
+    const pending = itemValues.map((id) => ({
       id,
-      parentId: newParentId,
+      parentValue: newParentId,
       level: newLevel,
       parentResolvedDisabled: newParentResolvedDisabled,
     }));
@@ -837,14 +857,14 @@ function moveItemsInLookups(
       const resolvedDisabled = oldMeta.disabled || current.parentResolvedDisabled;
       itemMetaLookup[itemKey] = {
         ...oldMeta,
-        parentId: current.parentId,
+        parentValue: current.parentValue,
         level: current.level,
         resolvedDisabled,
       };
-      for (const childId of itemOrderedChildrenIdsLookup[itemKey] ?? EMPTY_ARRAY) {
+      for (const childValue of itemOrderedChildrenIdsLookup[itemKey] ?? EMPTY_ARRAY) {
         pending.push({
-          id: childId,
-          parentId: current.id,
+          id: childValue,
+          parentValue: current.id,
           level: current.level + 1,
           parentResolvedDisabled: resolvedDisabled,
         });
@@ -856,20 +876,20 @@ function moveItemsInLookups(
   return {
     // itemModelLookup doesn't change for moves
     lookups: { itemMetaLookup, itemOrderedChildrenIdsLookup },
-    parentIds: affectedOldParentIds,
+    parentValues: affectedOldParentIds,
   };
 }
 
 function removeItemModels<TItem>(
   state: TreeState<TItem>,
-  idsToRemove: ReadonlySet<TreeItemId>,
+  idsToRemove: ReadonlySet<TreeItemValue>,
   changedModels: TItem[],
 ): readonly TItem[] {
   const branchIds = collectAncestorIds(state, idsToRemove);
   return filterItemModels(
     state,
-    (itemId) => idsToRemove.has(itemId),
-    (itemId) => branchIds.has(itemId),
+    (itemValue) => idsToRemove.has(itemValue),
+    (itemValue) => branchIds.has(itemValue),
     changedModels,
   );
 }
@@ -881,8 +901,8 @@ function removeItemModels<TItem>(
  */
 function filterItemModels<TItem>(
   state: TreeState<TItem>,
-  isRemoved: (itemId: TreeItemId) => boolean,
-  isBranch: (itemId: TreeItemId) => boolean,
+  isRemoved: (itemValue: TreeItemValue) => boolean,
+  isBranch: (itemValue: TreeItemValue) => boolean,
   changedModels: TItem[],
 ): readonly TItem[] {
   const { items, itemCollection } = state;
@@ -916,13 +936,13 @@ function filterItemModels<TItem>(
       continue;
     }
     const item = frame.items[frame.index];
-    const itemId = itemCollection.itemToId(item);
-    if (isRemoved(itemId)) {
+    const itemValue = itemCollection.itemToValue(item);
+    if (isRemoved(itemValue)) {
       frame.result ??= frame.items.slice(0, frame.index);
       frame.index += 1;
       continue;
     }
-    const children = isBranch(itemId) ? itemCollection.itemToChildren(item) : undefined;
+    const children = isBranch(itemValue) ? itemCollection.itemToChildren(item) : undefined;
     if (children && children.length > 0) {
       pending.push({ items: children, index: 0, result: null });
     } else {
@@ -940,7 +960,7 @@ function filterItemModels<TItem>(
 function findAndTransformItem<TItem>(
   state: TreeState<TItem>,
   items: readonly TItem[],
-  targetId: TreeItemId,
+  targetId: TreeItemValue,
   onMatch: (item: TItem) => TItem,
   changedModels: TItem[],
 ): readonly TItem[] {
@@ -957,8 +977,8 @@ function findAndTransformItem<TItem>(
       continue;
     }
     const item = frame.items[frame.index];
-    const itemId = itemCollection.itemToId(item);
-    if (itemId === targetId) {
+    const itemValue = itemCollection.itemToValue(item);
+    if (itemValue === targetId) {
       let changedItem = onMatch(item);
       changedModels.push(changedItem);
       let result = frame.items.slice();
@@ -978,7 +998,7 @@ function findAndTransformItem<TItem>(
       }
       return result;
     }
-    const children = branchIds.has(itemId) ? itemCollection.itemToChildren(item) : undefined;
+    const children = branchIds.has(itemValue) ? itemCollection.itemToChildren(item) : undefined;
     if (children && children.length > 0) {
       pending.push({ items: children, index: 0 });
     } else {
@@ -992,18 +1012,18 @@ function insertItemModels<TItem>(
   state: TreeState<TItem>,
   items: readonly TItem[],
   newItems: readonly TItem[],
-  parentId: TreeItemId | null,
+  parentValue: TreeItemValue | null,
   index: number,
   changedModels: TItem[],
 ): readonly TItem[] {
-  if (parentId === null) {
+  if (parentValue === null) {
     return insertAt(items, index, newItems);
   }
   const { itemCollection } = state;
   return findAndTransformItem(
     state,
     items,
-    parentId,
+    parentValue,
     (item) =>
       writeItemChildren(
         itemCollection,
@@ -1034,8 +1054,8 @@ function withChangedModels<TItem>(
   let itemMetaLookup = lookups.itemMetaLookup ?? state.itemMetaLookup;
   let copied = itemMetaLookup !== state.itemMetaLookup;
   for (const model of models) {
-    const itemId = itemCollection.itemToId(model);
-    const itemKey = getItemIdKey(itemId);
+    const itemValue = itemCollection.itemToValue(model);
+    const itemKey = getItemIdKey(itemValue);
     itemModelLookup[itemKey] = model;
     const meta = itemMetaLookup[itemKey];
     if (meta == null) {
@@ -1052,8 +1072,8 @@ function withChangedModels<TItem>(
       copied = true;
     }
     const parentResolvedDisabled =
-      meta.parentId != null
-        ? (itemMetaLookup[getItemIdKey(meta.parentId)]?.resolvedDisabled ?? false)
+      meta.parentValue != null
+        ? (itemMetaLookup[getItemIdKey(meta.parentValue)]?.resolvedDisabled ?? false)
         : false;
     const resolvedDisabled = disabled || parentResolvedDisabled;
     itemMetaLookup[itemKey] = { ...meta, label, disabled, resolvedDisabled, selectable };
@@ -1061,7 +1081,7 @@ function withChangedModels<TItem>(
       cascadeResolvedDisabled(
         itemMetaLookup,
         lookups.itemOrderedChildrenIdsLookup ?? state.itemOrderedChildrenIdsLookup,
-        itemId,
+        itemValue,
         resolvedDisabled,
       );
     }

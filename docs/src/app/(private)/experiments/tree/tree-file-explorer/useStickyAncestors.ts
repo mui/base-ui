@@ -63,14 +63,14 @@ export function useStickyAncestors<TItem>(
   }, [actionsRef, scrollerRef, rowHeight, frame]);
 
   /** Scrolls the row of a highlighted item out from under the ancestors pinned above it. */
-  const revealItem = useStableCallback((itemId: Tree.ItemId) => {
+  const revealItem = useStableCallback((itemValue: Tree.ItemValue) => {
     const actions = actionsRef.current;
     const scroller = scrollerRef.current;
-    const index = actions == null ? -1 : getRowIds(actions).indexOf(itemId);
+    const index = actions == null ? -1 : getRowIds(actions).indexOf(itemValue);
     if (actions == null || scroller == null || index === -1) {
       return;
     }
-    const top = (index - actions.getAncestorIds(itemId).length) * rowHeight;
+    const top = (index - actions.getAncestorValues(itemValue).length) * rowHeight;
     if (scroller.scrollTop > top) {
       scroller.scrollTop = top;
     }
@@ -82,24 +82,24 @@ export function useStickyAncestors<TItem>(
 function getStickyIds(actions: Tree.Root.Actions<any>, scrollTop: number, rowHeight: number) {
   const rows = getRowIds(actions);
   const topRow = Math.floor(scrollTop / rowHeight);
-  const ids: Tree.ItemId[] = [];
+  const ids: Tree.ItemValue[] = [];
   for (let depth = 0; ; depth += 1) {
     // The row the ancestor pinned at this depth would cover.
-    const itemId = rows[topRow + depth];
-    if (itemId === undefined) {
+    const itemValue = rows[topRow + depth];
+    if (itemValue === undefined) {
       return ids;
     }
-    const chain = [...actions.getAncestorIds(itemId), itemId];
+    const chain = [...actions.getAncestorValues(itemValue), itemValue];
     const candidate = chain[depth];
     const nextRowId = rows[topRow + depth + 1];
     if (
       candidate === undefined ||
       (depth > 0 && chain[depth - 1] !== ids[depth - 1]) ||
       // A parent is pinned once its own row starts to scroll under the pinned rows.
-      (candidate === itemId &&
+      (candidate === itemValue &&
         (scrollTop % rowHeight === 0 ||
           nextRowId === undefined ||
-          actions.getParentId(nextRowId) !== itemId))
+          actions.getParentValue(nextRowId) !== itemValue))
     ) {
       return ids;
     }
@@ -110,13 +110,13 @@ function getStickyIds(actions: Tree.Root.Actions<any>, scrollTop: number, rowHei
 /** The IDs of the items the list renders, in order. */
 function getRowIds(
   actions: Tree.Root.Actions<any>,
-  parentId: Tree.ItemId | null = null,
-  rows: Tree.ItemId[] = [],
+  parentValue: Tree.ItemValue | null = null,
+  rows: Tree.ItemValue[] = [],
 ) {
-  for (const itemId of actions.getChildIds(parentId)) {
-    rows.push(itemId);
-    if (actions.isItemExpanded(itemId)) {
-      getRowIds(actions, itemId, rows);
+  for (const itemValue of actions.getChildValues(parentValue)) {
+    rows.push(itemValue);
+    if (actions.isItemExpanded(itemValue)) {
+      getRowIds(actions, itemValue, rows);
     }
   }
   return rows;

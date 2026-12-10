@@ -3,7 +3,7 @@ import { areArraysEqual } from '@base-ui/utils/areArraysEqual';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import type {
-  TreeItemId,
+  TreeItemValue,
   TreeRootItemsChangeEventReason,
   TreeMultiple,
   TreeState,
@@ -109,7 +109,10 @@ export class TreeItemMutationPlugin<TItem> {
       return Promise.resolve(false);
     }
     // Recorded in full before anything is applied, so a callback that throws applies nothing.
-    const operations = recordItemsTransaction(callback, this.store.state.itemCollection.itemToId);
+    const operations = recordItemsTransaction(
+      callback,
+      this.store.state.itemCollection.itemToValue,
+    );
     if (operations.length === 0) {
       return Promise.resolve(false);
     }
@@ -234,14 +237,14 @@ export class TreeItemMutationPlugin<TItem> {
    * the state, reports the pruned models, then reconciles the selection with the
    * new hierarchy.
    *
-   * `focusedItemId` deliberately keeps pointing at a removed item. The
+   * `focusedItemValue` deliberately keeps pointing at a removed item. The
    * focus-recovery subscriber (see `TreeInteractionPlugin.setupFocusRecovery`)
    * needs it to work out which neighbour to move to, and clears it itself when
    * there is none. Clearing it here ran first and left focus on `<body>`.
    */
   private commitItemsState(
     nextState: TreeState<TItem>,
-    removedIds: ReadonlySet<TreeItemId> | undefined,
+    removedIds: ReadonlySet<TreeItemValue> | undefined,
     changedParentKeys: ReadonlySet<TreeItemLookupKey>,
   ): void {
     const expansion = removedIds?.size
@@ -338,7 +341,7 @@ export class TreeItemMutationPlugin<TItem> {
     // The selection can change while a controlled parent decides on the items.
     return (
       this.store.selection.canPropagate() &&
-      (itemsControlled || normalizeSelectedItems(this.store.state.selectedItems).length > 0)
+      (itemsControlled || normalizeSelectedItems(this.store.state.selectedValue).length > 0)
     );
   }
 

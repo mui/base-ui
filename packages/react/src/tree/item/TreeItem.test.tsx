@@ -5,8 +5,8 @@ import { createRenderer } from '#test-utils';
 import { Tree } from '..';
 
 const items: Tree.DefaultItem[] = [
-  { id: 'documents', label: 'Documents', children: [{ id: 'resume', label: 'Resume' }] },
-  { id: 'music', label: 'Music' },
+  { value: 'documents', label: 'Documents', children: [{ value: 'resume', label: 'Resume' }] },
+  { value: 'music', label: 'Music' },
 ];
 
 function Example(props: Pick<Tree.Item.Props, 'onClick' | 'onKeyDown'>) {
@@ -14,7 +14,7 @@ function Example(props: Pick<Tree.Item.Props, 'onClick' | 'onKeyDown'>) {
     <Tree.Root items={items}>
       <Tree.List>
         {(item) => (
-          <Tree.Item itemId={item.id} data-testid={item.id} {...props}>
+          <Tree.Item value={item.value} data-testid={item.value} {...props}>
             {item.label}
           </Tree.Item>
         )}
@@ -31,18 +31,18 @@ const ACTIVATION_KEYS = [
 describe('<Tree.Item />', () => {
   const { render } = createRenderer();
 
-  describe('prop: itemId', () => {
-    it('reports an id that is not in the items of the root', async () => {
+  describe('prop: itemValue', () => {
+    it('reports a value that is not in the items of the root', async () => {
       await expect(() =>
         render(
-          <Tree.Root items={[{ id: 'a', label: 'A' }]}>
+          <Tree.Root items={[{ value: 'a', label: 'A' }]}>
             <Tree.List>
-              <Tree.Item itemId="a" />
-              <Tree.Item itemId="b" />
+              <Tree.Item value="a" />
+              <Tree.Item value="b" />
             </Tree.List>
           </Tree.Root>,
         ),
-      ).toErrorDev('A <Tree.Item> has the itemId "b", which is not in the `items` of <Tree.Root>');
+      ).toErrorDev('A <Tree.Item> has the value "b", which is not in the `items` of <Tree.Root>');
     });
   });
 
@@ -123,11 +123,11 @@ describe('<Tree.Item />', () => {
         <Tree.List>
           {(item: Tree.DefaultItem) => {
             const row = (
-              <Tree.Item itemId={item.id} data-testid={item.id}>
+              <Tree.Item value={item.value} data-testid={item.value}>
                 {item.label}
               </Tree.Item>
             );
-            return item.id === 'resume' ? (
+            return item.value === 'resume' ? (
               <React.Profiler id="resume" onRender={onRender}>
                 {row}
               </React.Profiler>

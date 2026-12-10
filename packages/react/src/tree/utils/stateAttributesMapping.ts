@@ -1,5 +1,5 @@
 import type { StateAttributesMapping } from '../../internals/getStateAttributesProps';
-import type { TreeItemId } from '../store/types';
+import type { TreeItemValue } from '../store/types';
 
 import type { TreeItemBaseState } from './useTreeItem';
 import { getItemIdKey, ITEM_KEY_ATTRIBUTE } from './itemIdKey';
@@ -13,8 +13,8 @@ const CHECKED_HOOK = { [TreeCheckboxDataAttributes.checked]: '' };
 const UNCHECKED_HOOK = { [TreeCheckboxDataAttributes.unchecked]: '' };
 
 export const itemMapping: StateAttributesMapping<TreeItemBaseState> = {
-  itemId(v: TreeItemId) {
-    return { [TreeItemDataAttributes.itemId]: String(v), [ITEM_KEY_ATTRIBUTE]: getItemIdKey(v) };
+  itemValue(v: TreeItemValue) {
+    return { [TreeItemDataAttributes.itemValue]: String(v), [ITEM_KEY_ATTRIBUTE]: getItemIdKey(v) };
   },
   // `aria-level` and `--tree-item-level` already expose it.
   level: () => null,

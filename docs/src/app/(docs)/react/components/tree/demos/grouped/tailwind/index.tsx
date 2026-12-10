@@ -12,19 +12,19 @@ const groups: FileGroup[] = [
     label: 'Folders',
     items: [
       {
-        id: 'documents',
+        value: 'documents',
         label: 'Documents',
         children: [
-          { id: 'resume', label: 'Resume.pdf' },
-          { id: 'cover-letter', label: 'Cover Letter.docx' },
+          { value: 'resume', label: 'Resume.pdf' },
+          { value: 'cover-letter', label: 'Cover Letter.docx' },
         ],
       },
       {
-        id: 'photos',
+        value: 'photos',
         label: 'Photos',
         children: [
-          { id: 'sunset', label: 'Sunset.jpg' },
-          { id: 'mountains', label: 'Mountains.png' },
+          { value: 'sunset', label: 'Sunset.jpg' },
+          { value: 'mountains', label: 'Mountains.png' },
         ],
       },
     ],
@@ -32,14 +32,14 @@ const groups: FileGroup[] = [
   {
     label: 'Files',
     items: [
-      { id: 'notes', label: 'Notes.txt' },
-      { id: 'todo', label: 'Todo.md' },
+      { value: 'notes', label: 'Notes.txt' },
+      { value: 'todo', label: 'Todo.md' },
     ],
   },
 ];
 
 const items = Tree.createItems(groups, {
-  getId: (item) => item.id,
+  getValue: (item) => item.value,
   getLabel: (item) => item.label,
   getChildren: (item) => item.children,
 });
@@ -70,7 +70,7 @@ export default function ExampleTreeGrouped() {
   return (
     <div className="flex flex-col items-start gap-1">
       {/* @focus-start */}
-      <Tree.Root items={items} defaultExpandedItems={['documents']}>
+      <Tree.Root items={items} defaultExpandedValue={['documents']}>
         <Tree.Label className="cursor-default text-sm font-bold text-neutral-950 dark:text-white">
           File system
         </Tree.Label>
@@ -90,8 +90,8 @@ export default function ExampleTreeGrouped() {
 
 function TreeItems(props: { items: readonly Tree.DefaultItem[] }) {
   return props.items.map((item) => (
-    <React.Fragment key={item.id}>
-      <Tree.Item itemId={item.id} className={ITEM_CLASS}>
+    <React.Fragment key={item.value}>
+      <Tree.Item value={item.value} className={ITEM_CLASS}>
         <Tree.Summary className="flex min-w-0 flex-1 items-center gap-2">
           <Tree.ItemExpansionTrigger className={`${CONTROL_CLASS} data-expanded:[&_svg]:rotate-90`}>
             <ChevronIcon />

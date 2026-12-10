@@ -8,7 +8,7 @@ export interface TestResult {
 }
 
 export interface TestItem {
-  id: string;
+  value: string;
   label: string;
   kind: 'folder' | 'file' | 'describe' | 'test';
   /** `path:line`, or the path for folders and files. */
@@ -32,7 +32,7 @@ export interface Suite {
   items: TestItem[];
   /** The initial model of every node. Only the results change afterwards. */
   nodes: Map<string, TestItem>;
-  parentIds: Map<string, string | null>;
+  parentValues: Map<string, string | null>;
   /** The file each test belongs to, to run a file's tests on one worker. */
   fileIds: Map<string, string>;
   profiles: Map<string, TestProfile>;
@@ -87,7 +87,7 @@ export function createSuite(testCount: number): Suite {
   const suite: Suite = {
     items: [],
     nodes: new Map(),
-    parentIds: new Map(),
+    parentValues: new Map(),
     fileIds: new Map(),
     profiles: new Map(),
     nodeIds: [],
@@ -102,10 +102,10 @@ export function createSuite(testCount: number): Suite {
     return `${kind}-${nextId}`;
   };
   const add = (parent: TestItem | null, node: TestItem) => {
-    suite.nodes.set(node.id, node);
-    suite.parentIds.set(node.id, parent?.id ?? null);
+    suite.nodes.set(node.value, node);
+    suite.parentValues.set(node.value, parent?.value ?? null);
     (parent?.children ?? suite.items).push(node);
-    (node.kind === 'test' ? suite.testIds : suite.groupIds).push(node.id);
+    (node.kind === 'test' ? suite.testIds : suite.groupIds).push(node.value);
     return node;
   };
   const addGroup = (
@@ -115,7 +115,7 @@ export function createSuite(testCount: number): Suite {
     location: string,
   ) =>
     add(parent, {
-      id: createId(kind),
+      value: createId(kind),
       label,
       kind,
       location,
@@ -143,15 +143,15 @@ export function createSuite(testCount: number): Suite {
       for (let index = 0; index < count && remaining() > 0; index += 1) {
         line += 3 + Math.floor(random() * 10);
         const test = add(parent, {
-          id: createId('test'),
+          value: createId('test'),
           label: `${pick(ACTIONS)} ${pick(SUBJECTS)}`,
           kind: 'test',
           location: `${path}:${line}`,
           skip: random() < SKIP_RATE || undefined,
           result: RESULTS.idle,
         });
-        suite.fileIds.set(test.id, file.id);
-        suite.profiles.set(test.id, {
+        suite.fileIds.set(test.value, file.value);
+        suite.profiles.set(test.value, {
           durationFactor: 0.2 + random() * 1.6,
           failureDraw: random(),
           error: pick(ERRORS),
@@ -181,7 +181,7 @@ export function createSuite(testCount: number): Suite {
 
   // The folders get their files in turns, so the insertion order isn't the tree order.
   const visit = (node: TestItem) => {
-    suite.nodeIds.push(node.id);
+    suite.nodeIds.push(node.value);
     node.children?.forEach(visit);
   };
   suite.items.forEach(visit);
@@ -191,9 +191,9 @@ export function createSuite(testCount: number): Suite {
 }
 
 /** From the parent up to the root folder. */
-export function getAncestorIds(suite: Suite, nodeId: string): string[] {
+export function getAncestorValues(suite: Suite, nodeId: string): string[] {
   const ancestorIds: string[] = [];
-  for (let id = suite.parentIds.get(nodeId); id != null; id = suite.parentIds.get(id)) {
+  for (let id = suite.parentValues.get(nodeId); id != null; id = suite.parentValues.get(id)) {
     ancestorIds.push(id);
   }
   return ancestorIds;
@@ -204,7 +204,7 @@ export function getTestIds(suite: Suite, nodeId: string): string[] {
   const testIds: string[] = [];
   const visit = (node: TestItem) => {
     if (node.kind === 'test') {
-      testIds.push(node.id);
+      testIds.push(node.value);
     }
     node.children?.forEach(visit);
   };

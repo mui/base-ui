@@ -15,7 +15,7 @@ export default function ExampleTreeVirtualized() {
     <div className={styles.Field}>
       <Tree.Root
         items={items}
-        defaultExpandedItems={folderIds}
+        defaultExpandedValue={folderValues}
         onItemHighlighted={(_, eventDetails) => {
           // Scroll the highlighted item into view.
           if (eventDetails.reason !== 'pointer' && eventDetails.index !== -1) {
@@ -34,13 +34,13 @@ function VirtualizedList(props: { virtualizerRef: React.RefObject<Virtualizer | 
   // The items whose ancestors are expanded, in order.
   const visibleItems = Tree.useVisibleItems<Tree.DefaultItem>();
   const listRef = React.useRef<HTMLDivElement>(null);
-  const [focusedItemId, setFocusedItemId] = React.useState<Tree.DefaultItem['id'] | null>(null);
+  const [focusedValue, setFocusedValue] = React.useState<Tree.ItemValue | null>(null);
 
   // Keep the focused item rendered, so it keeps focus when the list scrolls away from it.
-  // It's found by id, since expanding or collapsing the items above it moves it.
+  // It's found by value, since expanding or collapsing the items above it moves it.
   const focusedIndex = React.useMemo(
-    () => visibleItems.findIndex((item) => item.id === focusedItemId),
-    [visibleItems, focusedItemId],
+    () => visibleItems.findIndex((item) => item.value === focusedValue),
+    [visibleItems, focusedValue],
   );
   const rangeExtractor = React.useCallback(
     (range: Range) => {
@@ -75,7 +75,7 @@ function VirtualizedList(props: { virtualizerRef: React.RefObject<Virtualizer | 
             !event.currentTarget.contains(event.relatedTarget) &&
             !event.currentTarget.contains(document.activeElement)
           ) {
-            setFocusedItemId(null);
+            setFocusedValue(null);
           }
         }}
         className={styles.List}
@@ -89,9 +89,9 @@ function VirtualizedList(props: { virtualizerRef: React.RefObject<Virtualizer | 
             const item = visibleItems[virtualItem.index];
             return (
               <Tree.Item
-                key={item.id}
-                itemId={item.id}
-                onFocus={() => setFocusedItemId(item.id)}
+                key={item.value}
+                value={item.value}
+                onFocus={() => setFocusedValue(item.value)}
                 className={styles.Item}
                 style={{ height: ITEM_HEIGHT, transform: `translateY(${virtualItem.start}px)` }}
               >
@@ -118,17 +118,17 @@ type Virtualizer = ReturnType<typeof useVirtualizer<HTMLDivElement, Element>>;
 const items: Tree.DefaultItem[] = Array.from({ length: 100 }, (_, folderIndex) => {
   const folder = String(folderIndex + 1).padStart(3, '0');
   return {
-    id: `folder-${folder}`,
+    value: `folder-${folder}`,
     label: `Folder ${folder}`,
     children: Array.from({ length: 50 }, (__, fileIndex) => {
       const file = String(fileIndex + 1).padStart(2, '0');
-      return { id: `file-${folder}-${file}`, label: `File ${file}.txt` };
+      return { value: `file-${folder}-${file}`, label: `File ${file}.txt` };
     }),
   };
 });
 
 // Every folder starts expanded, so 5,100 items are in view.
-const folderIds = items.map((item) => item.id);
+const folderValues = items.map((item) => item.value);
 
 function ChevronIcon() {
   return (

@@ -4,22 +4,22 @@ import { Tree } from '@base-ui/react/tree';
 import styles from './index.module.css';
 
 const items: Tree.DefaultItem[] = Array.from({ length: 3 }, (_, index) => ({
-  id: `item-${index + 1}`,
+  value: `item-${index + 1}`,
   label: `Item ${index + 1}`,
   children: Array.from({ length: 3 }, (_, childIndex) => ({
-    id: `item-${index + 1}-child-${childIndex + 1}`,
+    value: `item-${index + 1}-child-${childIndex + 1}`,
     label: `Item ${index + 1} / Child ${childIndex + 1}`,
   })),
 }));
 
 export default function ExampleTreeAnimated() {
   return (
-    <Tree.Root items={items} defaultExpandedItems={['item-1']}>
+    <Tree.Root items={items} defaultExpandedValue={['item-1']}>
       <Tree.List aria-label="File system" className={styles.Tree}>
         {/* @focus-start */}
         {(item: Tree.DefaultItem) => (
           <React.Fragment>
-            <Tree.Item itemId={item.id} className={styles.Item}>
+            <Tree.Item value={item.value} className={styles.Item}>
               <Tree.Summary className={styles.Summary}>
                 <Tree.ItemExpansionTrigger className={styles.ExpansionTrigger}>
                   <ChevronIcon />

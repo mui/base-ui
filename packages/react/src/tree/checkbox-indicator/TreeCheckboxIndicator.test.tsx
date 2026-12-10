@@ -6,14 +6,14 @@ import { Tree } from '..';
 
 const items: Tree.DefaultItem[] = [
   {
-    id: 'a',
+    value: 'a',
     label: 'A',
     children: [
-      { id: 'a1', label: 'A1' },
-      { id: 'a2', label: 'A2' },
+      { value: 'a1', label: 'A1' },
+      { value: 'a2', label: 'A2' },
     ],
   },
-  { id: 'b', label: 'B' },
+  { value: 'b', label: 'B' },
 ];
 
 function CheckboxTree(props: { keepMounted?: boolean | undefined; select?: string | undefined }) {
@@ -28,16 +28,16 @@ function CheckboxTree(props: { keepMounted?: boolean | undefined; select?: strin
       <Tree.Root
         defaultItems={items}
         multiple="opt-in"
-        defaultExpandedItems={['a']}
+        defaultExpandedValue={['a']}
         actionsRef={actionsRef}
       >
         <Tree.List>
           {(item) => (
-            <Tree.Item itemId={item.id}>
+            <Tree.Item value={item.value}>
               <Tree.Checkbox>
                 <Tree.CheckboxIndicator
                   keepMounted={props.keepMounted}
-                  data-testid={`indicator-${item.id}`}
+                  data-testid={`indicator-${item.value}`}
                 />
               </Tree.Checkbox>
               {item.label}
@@ -88,7 +88,7 @@ describe('<Tree.CheckboxIndicator />', () => {
         <Tree.Root items={items}>
           <Tree.List>
             {(item) => (
-              <Tree.Item itemId={item.id}>
+              <Tree.Item value={item.value}>
                 <Tree.CheckboxIndicator />
               </Tree.Item>
             )}

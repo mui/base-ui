@@ -11,7 +11,7 @@ import { useTypeahead } from '../../utils/popups/interactions/useTypeahead';
 import { useTreeRootContext } from '../root/TreeRootContext';
 import { useWarnMisplacedTreeRootFeatures } from '../root/TreeRootFeatures';
 import { selectors } from '../store/selectors';
-import type { TreeItemId } from '../store/types';
+import type { TreeItemValue } from '../store/types';
 import { useIsTreeEmpty } from './useIsTreeEmpty';
 
 /**
@@ -65,7 +65,7 @@ export function useTreeRootProps(props: {
   }
 
   // The rows a typeahead scan reads. Each scan calls `getCount` first, which refreshes them.
-  const typeaheadRows = React.useRef<readonly TreeItemId[]>(EMPTY_ARRAY);
+  const typeaheadRows = React.useRef<readonly TreeItemValue[]>(EMPTY_ARRAY);
   // Like Select, Menu and Listbox: keys typed in quick succession build one search through
   // the rows in view, which resets after a pause. The tree's key handler sends it typed keys.
   const typeahead = useTypeahead({
@@ -75,8 +75,10 @@ export function useTreeRootProps(props: {
       return typeaheadRows.current.length;
     },
     getActiveIndex: () => {
-      const focusedItemId = store.state.focusedItemId;
-      return focusedItemId == null ? null : selectors.flatListIndex(store.state, focusedItemId);
+      const focusedItemValue = store.state.focusedItemValue;
+      return focusedItemValue == null
+        ? null
+        : selectors.flatListIndex(store.state, focusedItemValue);
     },
     // A disabled row matches while it stays focusable.
     disabledIndices: (index) =>

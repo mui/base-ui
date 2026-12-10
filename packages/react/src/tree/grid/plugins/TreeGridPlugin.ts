@@ -6,7 +6,7 @@ import { activeElement, closest, contains, getTarget } from '@base-ui/utils/shad
 import { AnimationFrame } from '@base-ui/utils/useAnimationFrame';
 import { warn } from '@base-ui/utils/warn';
 import { isElement, isHTMLElement, isShadowRoot } from '@floating-ui/utils/dom';
-import type { TreeDefaultItem, TreeItemId, TreeMultiple } from '../../store/types';
+import type { TreeDefaultItem, TreeItemValue, TreeMultiple } from '../../store/types';
 import type { TreeStore } from '../../store/TreeStore';
 import { selectors } from '../../store/selectors';
 import {
@@ -32,7 +32,7 @@ import { TreeGridFocusGuards } from '../TreeGridFocusGuards';
 
 /** A cell of a row: its `Tree.Summary`, or one of its `Tree.Action` parts. */
 interface Cell {
-  itemId: TreeItemId;
+  itemValue: TreeItemValue;
   element: HTMLElement;
   kind: 'summary' | 'control';
 }
@@ -129,7 +129,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
   private focusedControl: { cell: Cell; element: Element } | null = null;
 
   /** The cell focus left the grid from, where Tab brings it back. */
-  private lastFocusedCell: { itemId: TreeItemId; column: number } | null = null;
+  private lastFocusedCell: { itemValue: TreeItemValue; column: number } | null = null;
 
   /** Watches the cell of `focusedControl`, so focus lost with its control comes back. */
   private focusedCellObserver: MutationObserver | null = null;
@@ -141,10 +141,10 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
    * A Tab pressed in a popup opened from a row, until the browser moved focus for it, and the
    * row whose popup it is, when known.
    */
-  private popupTab: { backward: boolean; itemId: TreeItemId | null } | null = null;
+  private popupTab: { backward: boolean; itemValue: TreeItemValue | null } | null = null;
 
   /** A keydown from a popup, and the row that rendered the popup, which it bubbled through. */
-  private popupKeyDown: { event: Event; itemId: TreeItemId } | null = null;
+  private popupKeyDown: { event: Event; itemValue: TreeItemValue } | null = null;
 
   constructor(store: TreeStore<TreeMultiple | undefined, TItem>) {
     this.store = store;
@@ -155,12 +155,12 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
    * a ref cleanup.
    */
   public registerCell = (
-    itemId: TreeItemId,
+    itemValue: TreeItemValue,
     element: HTMLElement,
     kind: Cell['kind'],
   ): (() => void) => {
-    const cell: Cell = { itemId, element, kind };
-    const key = getItemIdKey(itemId);
+    const cell: Cell = { itemValue, element, kind };
+    const key = getItemIdKey(itemValue);
     const itemCells = addToRegistry(this.cells, key, cell);
     this.cellsByElement.set(element, cell);
     this.updateCellCount(itemCells.size - 1, itemCells.size);
@@ -190,17 +190,17 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
       if (this.focusedControl?.cell === cell) {
         this.unwatchFocusedControl();
       }
-      this.recoverFocusFrom(itemId, element);
+      this.recoverFocusFrom(itemValue, element);
     };
   };
 
   /** Registers the link of an item's summary. Returns the cleanup that unregisters it. */
-  public registerLink = (itemId: TreeItemId, element: HTMLElement): (() => void) => {
-    const key = getItemIdKey(itemId);
+  public registerLink = (itemValue: TreeItemValue, element: HTMLElement): (() => void) => {
+    const key = getItemIdKey(itemValue);
     const itemLinks = addToRegistry(this.links, key, element);
     return () => {
       removeFromRegistry(this.links, key, itemLinks, element);
-      this.recoverFocusFrom(itemId, element);
+      this.recoverFocusFrom(itemValue, element);
     };
   };
 
@@ -209,9 +209,9 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
    * or swaps its element (a retry button whose error cleared) still contains focus here.
    * Once the node is gone, focus falls to the document body, so it goes back to the row.
    */
-  private recoverFocusFrom(itemId: TreeItemId, element: HTMLElement) {
+  private recoverFocusFrom(itemValue: TreeItemValue, element: HTMLElement) {
     if (contains(element, activeElement(ownerDocument(element)))) {
-      this.store.interaction.recoverFocusFromRemovedControl(itemId);
+      this.store.interaction.recoverFocusFromRemovedControl(itemValue);
     }
   }
 
@@ -238,8 +238,8 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
   }
 
   /** Whether the row of an item renders `Tree.Action` cells. */
-  public hasControls(itemId: TreeItemId): boolean {
-    for (const cell of this.cells.get(getItemIdKey(itemId)) ?? EMPTY_ARRAY) {
+  public hasControls(itemValue: TreeItemValue): boolean {
+    for (const cell of this.cells.get(getItemIdKey(itemValue)) ?? EMPTY_ARRAY) {
       if (cell.kind === 'control') {
         return true;
       }
@@ -252,8 +252,8 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
    * registers or unregisters, and once the row mounted with all its cells. Returns the
    * cleanup that unsubscribes it.
    */
-  public subscribeToRow = (itemId: TreeItemId, listener: () => void): (() => void) => {
-    const key = getItemIdKey(itemId);
+  public subscribeToRow = (itemValue: TreeItemValue, listener: () => void): (() => void) => {
+    const key = getItemIdKey(itemValue);
     const listeners = addToRegistry(this.rowListeners, key, listener);
     return () => removeFromRegistry(this.rowListeners, key, listeners, listener);
   };
@@ -262,8 +262,8 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
    * Called as the row of an item mounts, after its cells registered, so its summary reads
    * them all at once.
    */
-  public handleRowMount(itemId: TreeItemId) {
-    this.notifyRow(getItemIdKey(itemId));
+  public handleRowMount(itemValue: TreeItemValue) {
+    this.notifyRow(getItemIdKey(itemValue));
   }
 
   private notifyRow(key: string) {
@@ -294,11 +294,11 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
    * Warns in development when an item's row doesn't render exactly one summary, or its
    * summary renders several links.
    */
-  public warnAboutCells(itemId: TreeItemId) {
+  public warnAboutCells(itemValue: TreeItemValue) {
     if (process.env.NODE_ENV === 'production') {
       return;
     }
-    const key = getItemIdKey(itemId);
+    const key = getItemIdKey(itemValue);
     let summaries = 0;
     for (const cell of this.cells.get(key) ?? EMPTY_ARRAY) {
       if (cell.kind === 'summary') {
@@ -386,7 +386,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
       cell == null ||
       target === cell.element ||
       (cell.kind === 'summary' &&
-        !this.links.get(getItemIdKey(cell.itemId))?.has(target as HTMLElement))
+        !this.links.get(getItemIdKey(cell.itemValue))?.has(target as HTMLElement))
     ) {
       return false;
     }
@@ -422,14 +422,14 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
           // A control that becomes disabled or hidden drops focus to the body, as a removed
           // one does, and the next Tab would start from it and reach another row. One that
           // can still take focus lost it to a click on the page, or to another frame.
-          const row = this.store.items.getItemDOMElement(cell.itemId);
+          const row = this.store.items.getItemDOMElement(cell.itemValue);
           if (
             !moved &&
             activeElement(doc) === doc.body &&
             row != null &&
             !(isFocusableCandidate(target) && isControlFocusable(target as HTMLElement, row))
           ) {
-            this.store.interaction.recoverFocusFromRemovedControl(cell.itemId, () =>
+            this.store.interaction.recoverFocusFromRemovedControl(cell.itemValue, () =>
               this.focusCellStop(cell),
             );
           }
@@ -453,8 +453,8 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
     }
     // The popup belongs to the row that rendered it, or else to the row with the tab stop,
     // which focus left for it.
-    const itemId = tab.itemId ?? selectors.tabbableItemId(this.store.state);
-    const row = itemId == null ? null : this.store.items.getItemDOMElement(itemId);
+    const itemValue = tab.itemValue ?? selectors.tabbableItemId(this.store.state);
+    const row = itemValue == null ? null : this.store.items.getItemDOMElement(itemValue);
     if (row != null && contains(row, target)) {
       return false;
     }
@@ -475,7 +475,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
     }
     this.unwatchFocusedControl();
     if (this.store.interaction.getFocusLocation(focused.cell.element) === 'lost') {
-      this.store.interaction.recoverFocusFromRemovedControl(focused.cell.itemId, () =>
+      this.store.interaction.recoverFocusFromRemovedControl(focused.cell.itemValue, () =>
         this.focusCellStop(focused.cell),
       );
     }
@@ -501,8 +501,8 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
   }
 
   /** The cells of a row in composed order. */
-  private getCells(itemId: TreeItemId, itemElement: HTMLElement): Cell[] {
-    const itemCells = this.cells.get(getItemIdKey(itemId));
+  private getCells(itemValue: TreeItemValue, itemElement: HTMLElement): Cell[] {
+    const itemCells = this.cells.get(getItemIdKey(itemValue));
     if (itemCells == null) {
       return EMPTY_ARRAY as Cell[];
     }
@@ -520,13 +520,13 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
    * not its controls, which the keyboard reaches as a pointer does.
    */
   private getLayout(
-    itemId: TreeItemId,
-    itemElement = this.store.items.getItemDOMElement(itemId),
+    itemValue: TreeItemValue,
+    itemElement = this.store.items.getItemDOMElement(itemValue),
   ): RowLayout {
     if (itemElement == null) {
       return EMPTY_LAYOUT;
     }
-    const cells = this.getCells(itemId, itemElement);
+    const cells = this.getCells(itemValue, itemElement);
     if (cells.length === 0) {
       return { cells, stops: EMPTY_ARRAY as Stop[] };
     }
@@ -535,7 +535,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
     for (const cell of cells) {
       const element =
         cell.kind === 'summary'
-          ? this.getLink(itemId, itemElement, cell.element)
+          ? this.getLink(itemValue, itemElement, cell.element)
           : this.getControl(cell.element, itemElement);
       if (element != null) {
         stops.push({ element, cell });
@@ -554,14 +554,14 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
    * `summary` limits it to the link of that summary.
    */
   public getLink(
-    itemId: TreeItemId,
-    itemElement = this.store.items.getItemDOMElement(itemId),
+    itemValue: TreeItemValue,
+    itemElement = this.store.items.getItemDOMElement(itemValue),
     summary?: HTMLElement,
   ): HTMLElement | null {
     if (itemElement == null) {
       return null;
     }
-    for (const link of this.links.get(getItemIdKey(itemId)) ?? EMPTY_ARRAY) {
+    for (const link of this.links.get(getItemIdKey(itemValue)) ?? EMPTY_ARRAY) {
       // An `<a>` without `href` can't take focus, so the summary stops at itself instead.
       if (
         (summary == null || contains(summary, link)) &&
@@ -574,11 +574,11 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
     return null;
   }
 
-  /** Remembers the cell of `target` as focus leaves the grid from the row of `itemId`. */
-  public handleFocusLeave(itemId: TreeItemId, target: Element) {
-    const itemElement = this.store.items.getItemDOMElement(itemId);
-    const column = itemElement == null ? -1 : this.getColumn(itemId, target, itemElement);
-    this.lastFocusedCell = column === -1 ? null : { itemId, column };
+  /** Remembers the cell of `target` as focus leaves the grid from the row of `itemValue`. */
+  public handleFocusLeave(itemValue: TreeItemValue, target: Element) {
+    const itemElement = this.store.items.getItemDOMElement(itemValue);
+    const column = itemElement == null ? -1 : this.getColumn(itemValue, target, itemElement);
+    this.lastFocusedCell = column === -1 ? null : { itemValue, column };
   }
 
   /**
@@ -587,21 +587,21 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
    */
   private focusLastFocusedCell(): boolean {
     const cell = this.lastFocusedCell;
-    if (cell == null || selectors.tabbableItemId(this.store.state) !== cell.itemId) {
+    if (cell == null || selectors.tabbableItemId(this.store.state) !== cell.itemValue) {
       return false;
     }
     // Without its cell, focus returns to the row, not to a summary that spans the column.
-    const itemElement = this.store.items.getItemDOMElement(cell.itemId);
-    if (itemElement == null || this.getCells(cell.itemId, itemElement)[cell.column] == null) {
+    const itemElement = this.store.items.getItemDOMElement(cell.itemValue);
+    if (itemElement == null || this.getCells(cell.itemValue, itemElement)[cell.column] == null) {
       return false;
     }
-    return this.focusCellAt(cell.itemId, cell.column);
+    return this.focusCellAt(cell.itemValue, cell.column);
   }
 
   /** The column of the cell that contains `element` in its row, or `-1`. */
-  public getColumn(itemId: TreeItemId, element: Element, itemElement: HTMLElement): number {
+  public getColumn(itemValue: TreeItemValue, element: Element, itemElement: HTMLElement): number {
     const cell = this.findCell(element);
-    return cell == null ? -1 : this.getCells(itemId, itemElement).indexOf(cell);
+    return cell == null ? -1 : this.getCells(itemValue, itemElement).indexOf(cell);
   }
 
   // ---------------------------------------------------------------------------
@@ -641,7 +641,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
           }
           const disabled =
             focused &&
-            (selectors.isItemDisabled(this.store.state, stop.cell.itemId) ||
+            (selectors.isItemDisabled(this.store.state, stop.cell.itemValue) ||
               getCellElements(element).some((cellElement) => cellElement.matches(':disabled')));
           written = disabled ? 'true' : own;
           if (written === current) {
@@ -686,7 +686,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
 
   /** Focuses the stop of a cell. Returns whether it has one. */
   private focusCellStop(cell: Cell): boolean {
-    const stop = this.getLayout(cell.itemId).stops.find((candidate) => candidate.cell === cell);
+    const stop = this.getLayout(cell.itemValue).stops.find((candidate) => candidate.cell === cell);
     if (stop == null) {
       return false;
     }
@@ -695,9 +695,9 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
   }
 
   /** Focuses the first stop of an item. Returns whether the item has one. */
-  public focusFirstCell(itemId: TreeItemId): boolean {
-    this.store.expansion.settleItem(itemId);
-    const stops = this.getLayout(itemId).stops;
+  public focusFirstCell(itemValue: TreeItemValue): boolean {
+    this.store.expansion.settleItem(itemValue);
+    const stops = this.getLayout(itemValue).stops;
     if (stops.length === 0) {
       return false;
     }
@@ -706,8 +706,8 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
   }
 
   /** Focuses the stop of the cell in `column` of an item's row. Returns whether it has one. */
-  public focusCellAt(itemId: TreeItemId, column: number, event?: Event): boolean {
-    const stop = this.getStopAt(itemId, column);
+  public focusCellAt(itemValue: TreeItemValue, column: number, event?: Event): boolean {
+    const stop = this.getStopAt(itemValue, column);
     if (stop == null) {
       return false;
     }
@@ -716,9 +716,9 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
   }
 
   /** The stop of the cell in `column` of an item's row, which a summary spanning it covers. */
-  private getStopAt(itemId: TreeItemId, column: number): Stop | undefined {
-    this.store.expansion.settleItem(itemId);
-    const layout = this.getLayout(itemId);
+  private getStopAt(itemValue: TreeItemValue, column: number): Stop | undefined {
+    this.store.expansion.settleItem(itemValue);
+    const layout = this.getLayout(itemValue);
     let cell = layout.cells[column];
     if (cell == null && column > 0 && this.spansRow(layout.cells)) {
       cell = layout.cells[0];
@@ -736,7 +736,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
    */
   public handleCellKeyDown(
     event: React.KeyboardEvent,
-    itemId: TreeItemId,
+    itemValue: TreeItemValue,
     itemElement: HTMLElement,
     target: Element,
   ): boolean {
@@ -757,7 +757,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
         return false;
       }
       focus = 'control';
-    } else if (this.links.get(getItemIdKey(itemId))?.has(element)) {
+    } else if (this.links.get(getItemIdKey(itemValue))?.has(element)) {
       focus = 'link';
     } else {
       // Other content of the summary, such as a nested widget, keeps its keys.
@@ -768,7 +768,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
     // Reading the row is costly, so only a key that moves between its stops does.
     let stops: Stop[] | undefined;
     const getStops = () => {
-      stops ??= this.getLayout(itemId, itemElement).stops;
+      stops ??= this.getLayout(itemValue, itemElement).stops;
       return stops;
     };
     const disabledFocusable =
@@ -809,13 +809,13 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
         this.store.interaction.focusElement(itemElement, event.nativeEvent);
         break;
       case 'column': {
-        const targetItem = intent.row(state, itemId);
+        const targetItem = intent.row(state, itemValue);
         if (targetItem != null) {
           const remembered = this.verticalColumn;
           const column =
             remembered?.element === element
               ? remembered.column
-              : this.getCells(itemId, itemElement).indexOf(cell);
+              : this.getCells(itemValue, itemElement).indexOf(cell);
           // Moves to the cell in the same column, or to the row when it has no stop there.
           this.store.interaction.navigateTo(targetItem, event, (cause) => {
             const stop = this.getStopAt(targetItem, column);
@@ -852,8 +852,8 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
   public readonly afterGuardRef: React.RefObject<HTMLElement | null> = { current: null };
 
   /** Called as a keydown from a popup bubbles through the row that rendered the popup. */
-  public handlePopupKeyDown(event: Event, itemId: TreeItemId) {
-    this.popupKeyDown = { event, itemId };
+  public handlePopupKeyDown(event: Event, itemValue: TreeItemValue) {
+    this.popupKeyDown = { event, itemValue };
   }
 
   /** Moves Tab and Shift+Tab pressed in the grid. Returns whether it handled the key. */
@@ -880,15 +880,15 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
       this.popupKeyDown = null;
       this.popupTab = {
         backward,
-        itemId: popupKeyDown?.event === event.nativeEvent ? popupKeyDown.itemId : null,
+        itemValue: popupKeyDown?.event === event.nativeEvent ? popupKeyDown.itemValue : null,
       };
       this.store.timeoutManager.start('grid-popup-tab', 0, () => {
         this.popupTab = null;
       });
       return false;
     }
-    const itemId = this.store.state.focusedItemId;
-    const row = itemId == null ? null : this.store.items.getItemDOMElement(itemId);
+    const itemValue = this.store.state.focusedItemValue;
+    const row = itemValue == null ? null : this.store.items.getItemDOMElement(itemValue);
     // Other content rendered outside the row keeps its own tab order too.
     if (row == null || !contains(row, target)) {
       return false;
@@ -943,7 +943,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
       return;
     }
     // Focus coming back from a popup returns to the row that opened it.
-    const popupItemId = popupTab?.itemId;
+    const popupItemId = popupTab?.itemValue;
     if (popupItemId != null && selectors.isItemFocusTarget(this.store.state, popupItemId)) {
       this.store.interaction.focusItem(popupItemId);
     } else if (

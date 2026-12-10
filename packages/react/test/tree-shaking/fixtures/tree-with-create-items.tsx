@@ -7,7 +7,7 @@ interface Item {
 }
 
 const items = Tree.createItems<Item>([], {
-  getId: (item) => item.key,
+  getValue: (item) => item.key,
   getLabel: (item) => item.name,
 });
 

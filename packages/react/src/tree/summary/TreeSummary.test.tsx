@@ -9,8 +9,8 @@ import type { Item } from '../grid/utils/test-utils';
 const { render } = createRenderer();
 
 const ITEMS: Tree.DefaultItem[] = [
-  { id: 'documents', label: 'Documents' },
-  { id: 'music', label: 'Music' },
+  { value: 'documents', label: 'Documents' },
+  { value: 'music', label: 'Music' },
 ];
 
 describe('<Tree.Summary />', () => {
@@ -19,8 +19,8 @@ describe('<Tree.Summary />', () => {
       <Tree.Root items={ITEMS}>
         <Tree.List>
           {(item) => (
-            <Tree.Item itemId={item.id}>
-              <Tree.Summary data-testid={`summary-${item.id}`}>{item.label}</Tree.Summary>
+            <Tree.Item value={item.value}>
+              <Tree.Summary data-testid={`summary-${item.value}`}>{item.label}</Tree.Summary>
             </Tree.Item>
           )}
         </Tree.List>
@@ -96,11 +96,11 @@ describe('<Tree.Summary />', () => {
           <Tree.Root items={FLAT_ITEMS}>
             <Tree.List aria-label="Files">
               {(item: Item) => (
-                <Tree.Item itemId={item.id}>
-                  <Tree.Summary key={props.summaryKey} data-testid={`summary-${item.id}`}>
+                <Tree.Item value={item.value}>
+                  <Tree.Summary key={props.summaryKey} data-testid={`summary-${item.value}`}>
                     {item.label}
                   </Tree.Summary>
-                  {props.controlsIn.includes(item.id) && (
+                  {props.controlsIn.includes(item.value) && (
                     <React.Fragment>
                       <Tree.Action>
                         <button type="button">Edit</button>
@@ -173,8 +173,8 @@ describe('<Tree.Summary />', () => {
           <Tree.Root items={ITEMS}>
             <Tree.List aria-label="Files">
               {(item) => (
-                <Tree.Item itemId={item.id}>
-                  {Array.from({ length: item.id === 'music' ? summaries : 1 }, (_, index) => (
+                <Tree.Item value={item.value}>
+                  {Array.from({ length: item.value === 'music' ? summaries : 1 }, (_, index) => (
                     <Tree.Summary key={index}>{item.label}</Tree.Summary>
                   ))}
                 </Tree.Item>
@@ -192,7 +192,7 @@ describe('<Tree.Summary />', () => {
       const warn = vi.spyOn(console, 'warn');
       await render(
         <Tree.Root items={ITEMS}>
-          <Tree.List>{(item) => <Tree.Item itemId={item.id}>{item.label}</Tree.Item>}</Tree.List>
+          <Tree.List>{(item) => <Tree.Item value={item.value}>{item.label}</Tree.Item>}</Tree.List>
         </Tree.Root>,
       );
 
@@ -206,8 +206,8 @@ describe('<Tree.Summary />', () => {
         <Tree.Root items={ITEMS}>
           <Tree.List>
             {(item) => (
-              <Tree.Item itemId={item.id}>
-                <Tree.Summary>{item.id === 'music' ? 'Songs' : ` ${item.label}  (3)`}</Tree.Summary>
+              <Tree.Item value={item.value}>
+                <Tree.Summary>{item.value === 'music' ? 'Songs' : ` ${item.label}  (3)`}</Tree.Summary>
               </Tree.Item>
             )}
           </Tree.List>

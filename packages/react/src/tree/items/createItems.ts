@@ -1,4 +1,4 @@
-import type { TreeItemId } from '../store/types';
+import type { TreeItemValue } from '../store/types';
 import { isGroupedItems } from '../../internals/resolveValueLabel';
 
 import { createInternalTreeItemCollection } from './itemCollection';
@@ -17,8 +17,8 @@ export type TreeItemGroupInput<TItem> =
   TreeItemGroup<TItem> | (TreeItemGroup<TItem> & { [key: string]: unknown });
 
 export interface CreateTreeItemsOptions<TItem> {
-  /** Returns the unique ID that identifies an item. */
-  getId: (item: TItem) => TreeItemId;
+  /** Returns the unique value that identifies an item. */
+  getValue: (item: TItem) => TreeItemValue;
   /**
    * Returns the item's text label, used as its accessible name and for typeahead and filtering.
    * `<Tree.Item>` shows its children, not this label.
@@ -77,7 +77,7 @@ export function createTreeItems<TItem>(
   options: CreateTreeItemsOptions<TItem>,
 ): TreeItemCollection<TItem> {
   const {
-    getId,
+    getValue,
     getLabel,
     getChildren = DEFAULT_GET_CHILDREN,
     isDisabled = DEFAULT_IS_DISABLED,
@@ -99,7 +99,7 @@ export function createTreeItems<TItem>(
       return { data: items, groups };
     },
     {
-      itemToId: getId,
+      itemToValue: getValue,
       itemToStringLabel: getLabel,
       itemToChildren: getChildren,
       isItemDisabled: isDisabled,

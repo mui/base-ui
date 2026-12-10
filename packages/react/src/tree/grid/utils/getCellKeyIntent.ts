@@ -4,12 +4,12 @@ import {
   getNextNavigableItem,
   getPreviousNavigableItem,
 } from '../../store/treeNavigation';
-import type { TreeItemId, TreeState } from '../../store/types';
+import type { TreeItemValue, TreeState } from '../../store/types';
 import type { ControlKeys } from './getDefaultControlKeys';
 import { isImeKeyDown } from '../../../internals/isImeKeyDown';
 
 /** Finds the row a move in the column goes to, from the row the key was pressed in. */
-export type CellKeyTargetRow = (state: TreeState, itemId: TreeItemId) => TreeItemId | null;
+export type CellKeyTargetRow = (state: TreeState, itemValue: TreeItemValue) => TreeItemValue | null;
 
 /** What a key pressed in a cell of a row does. */
 export type CellKeyIntent =

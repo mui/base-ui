@@ -3,10 +3,10 @@ import * as React from 'react';
 import { Tree } from '@base-ui/react/tree';
 
 const items: Tree.DefaultItem[] = Array.from({ length: 3 }, (_, index) => ({
-  id: `item-${index + 1}`,
+  value: `item-${index + 1}`,
   label: `Item ${index + 1}`,
   children: Array.from({ length: 3 }, (_, childIndex) => ({
-    id: `item-${index + 1}-child-${childIndex + 1}`,
+    value: `item-${index + 1}-child-${childIndex + 1}`,
     label: `Item ${index + 1} / Child ${childIndex + 1}`,
   })),
 }));
@@ -32,7 +32,7 @@ const TRIGGER_CLASS =
 
 export default function ExampleTreeAnimated() {
   return (
-    <Tree.Root items={items} defaultExpandedItems={['item-1']}>
+    <Tree.Root items={items} defaultExpandedValue={['item-1']}>
       <Tree.List
         aria-label="File system"
         className="box-content w-56 overflow-auto border border-neutral-200 bg-white p-1 text-neutral-950 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white"
@@ -40,7 +40,7 @@ export default function ExampleTreeAnimated() {
         {/* @focus-start @min 13 */}
         {(item: Tree.DefaultItem) => (
           <React.Fragment>
-            <Tree.Item itemId={item.id} className={ITEM_CLASS}>
+            <Tree.Item value={item.value} className={ITEM_CLASS}>
               <Tree.Summary className="flex min-w-0 flex-1 items-center gap-1">
                 <Tree.ItemExpansionTrigger className={TRIGGER_CLASS}>
                   <ChevronIcon />

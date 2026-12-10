@@ -7,7 +7,7 @@ import type { BaseUIComponentProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useTreeRootContext } from '../root/TreeRootContext';
 import { selectors } from '../store/selectors';
-import type { TreeItemId, TreeState } from '../store/types';
+import type { TreeItemValue, TreeState } from '../store/types';
 import { getItemIdKey, ITEM_KEY_ATTRIBUTE, ITEM_SELECTOR } from '../utils/itemIdKey';
 import { useTreeRootProps } from '../utils/useTreeRootProps';
 import { TreeRows } from './TreeRows';
@@ -97,11 +97,11 @@ export namespace TreeList {
   export type State = TreeListState;
 }
 
-const selectNoItems = (): readonly TreeItemId[] => EMPTY_ARRAY;
+const selectNoItems = (): readonly TreeItemValue[] => EMPTY_ARRAY;
 
 // A component that renders the items in view with `useVisibleItems`, such as a
 // virtualized list, can render only some of them.
-const selectItemsToRender = (state: TreeState): readonly TreeItemId[] =>
+const selectItemsToRender = (state: TreeState): readonly TreeItemValue[] =>
   selectors.rendersVisibleItems(state) ? EMPTY_ARRAY : selectors.flatList(state);
 
 /**
@@ -130,7 +130,7 @@ function useUnrenderedItemsCheck(
         element.getAttribute(ITEM_KEY_ATTRIBUTE),
       ),
     );
-    const unrendered = flatList.find((itemId) => !renderedKeys.has(getItemIdKey(itemId)));
+    const unrendered = flatList.find((itemValue) => !renderedKeys.has(getItemIdKey(itemValue)));
     if (unrendered !== undefined) {
       error(
         `The item ${JSON.stringify(unrendered)} is in view, but the children of <Tree.List> ` +

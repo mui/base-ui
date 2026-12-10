@@ -110,7 +110,7 @@ export function areItemModelsEquivalent<TItem>(
           Object.getPrototypeOf(a) === Object.getPrototypeOf(b) ||
           (isPlainObject(a) && isPlainObject(b))
         ) ||
-        !Object.is(readers.itemToId(a), readers.itemToId(b)) ||
+        !Object.is(readers.itemToValue(a), readers.itemToValue(b)) ||
         readers.itemToStringLabel(a) !== readers.itemToStringLabel(b) ||
         Boolean(readers.isItemDisabled(a)) !== Boolean(readers.isItemDisabled(b)) ||
         Boolean(readers.isItemSelectionDisabled(a)) !== Boolean(readers.isItemSelectionDisabled(b))

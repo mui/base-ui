@@ -1,8 +1,8 @@
 /**
- * Indicates the ID of the item.
+ * Indicates the value of the item.
  * @type {string}
  */
-export const itemId = 'data-item-id';
+export const itemValue = 'data-item-value';
 /**
  * Present when the item is expanded.
  */

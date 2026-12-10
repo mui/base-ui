@@ -13,7 +13,7 @@ import type { StateAttributesMapping } from '../../internals/getStateAttributesP
 import { useRenderElement } from '../../internals/useRenderElement';
 import type { BaseUIComponentProps } from '../../internals/types';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
-import type { TreeItemId } from '../store/types';
+import type { TreeItemValue } from '../store/types';
 
 import { useTreeRootContext } from '../root/TreeRootContext';
 import { TreeGroupTransitionContext } from './TreeGroupTransitionContext';
@@ -22,7 +22,7 @@ import * as TreeGroupTransitionCssVars from './TreeGroupTransitionCssVars';
 import * as TreeGroupTransitionDataAttributes from './TreeGroupTransitionDataAttributes';
 
 interface TreeGroupTransitionInternalState extends TreeGroupTransitionState {
-  parentId: TreeItemId;
+  parentValue: TreeItemValue;
 }
 
 const groupTransitionStateAttributesMapping: StateAttributesMapping<TreeGroupTransitionInternalState> =
@@ -32,7 +32,7 @@ const groupTransitionStateAttributesMapping: StateAttributesMapping<TreeGroupTra
         ? TreeGroupTransitionDataAttributes.expanding
         : TreeGroupTransitionDataAttributes.collapsing]: '',
     }),
-    parentId: (value) => ({ [TreeGroupTransitionDataAttributes.parentId]: String(value) }),
+    parentValue: (value) => ({ [TreeGroupTransitionDataAttributes.parentValue]: String(value) }),
     ...transitionStatusMapping,
   };
 
@@ -51,9 +51,9 @@ export const TreeGroupTransition = fastComponentRef(function TreeGroupTransition
   const context = React.useContext(TreeGroupTransitionContext);
   const store = useTreeRootContext();
 
-  let rowItemId: TreeItemId | null = null;
+  let rowItemId: TreeItemValue | null = null;
   if (context != null) {
-    rowItemId = typeof context === 'object' ? context.parentId : context;
+    rowItemId = typeof context === 'object' ? context.parentValue : context;
   }
 
   useIsoLayoutEffect(() => {
@@ -79,7 +79,7 @@ function TreeGroupTransitionInner(
   },
 ) {
   const { context, forwardedRef, ...componentProps } = props;
-  const { parentId, animation } = context;
+  const { parentValue, animation } = context;
   const { className, style, render, ...elementProps } = componentProps;
   const store = useTreeRootContext();
 
@@ -137,22 +137,22 @@ function TreeGroupTransitionInner(
     const abortController = new AbortController();
 
     runOnceAnimationsFinish(() => {
-      store.expansion.completeGroupTransition(parentId);
+      store.expansion.completeGroupTransition(parentValue);
     }, abortController.signal);
 
     return () => {
       abortController.abort();
     };
-  }, [transitionReady, runOnceAnimationsFinish, parentId, store, animation]);
+  }, [transitionReady, runOnceAnimationsFinish, parentValue, store, animation]);
 
   // Focus a press leaves in a row's control would fall back to the row once the rows
   // leave the wrapper, dropping what's typed meanwhile. Settle them now, as the
   // keyboard does, and focus the same element again.
   const handleClick = () => {
     const panel = panelRef.current;
-    const itemId = store.state.focusedItemId;
-    const row = itemId == null ? null : store.items.getItemDOMElement(itemId);
-    if (panel == null || itemId == null || row == null) {
+    const itemValue = store.state.focusedItemValue;
+    const row = itemValue == null ? null : store.items.getItemDOMElement(itemValue);
+    if (panel == null || itemValue == null || row == null) {
       return;
     }
     const active = activeElement(ownerDocument(panel));
@@ -161,14 +161,14 @@ function TreeGroupTransitionInner(
     }
     const grid = store.grid;
     if (grid != null) {
-      grid.focusCellAt(itemId, grid.getColumn(itemId, active, row));
+      grid.focusCellAt(itemValue, grid.getColumn(itemValue, active, row));
       return;
     }
     // A plain tree has no cells: find the element by its path from the row, which
     // renders the same elements again, through the shadow roots of their hosts.
     const path = getChildPath(row, active);
-    store.expansion.settleItem(itemId);
-    const target = followChildPath(store.items.getItemDOMElement(itemId), path);
+    store.expansion.settleItem(itemValue);
+    const target = followChildPath(store.items.getItemDOMElement(itemValue), path);
     if (isHTMLElement(target) && target !== active) {
       target.focus();
     }
@@ -183,7 +183,7 @@ function TreeGroupTransitionInner(
     transitionStatus = undefined;
   }
 
-  const state: TreeGroupTransitionInternalState = { animation, parentId, transitionStatus };
+  const state: TreeGroupTransitionInternalState = { animation, parentValue, transitionStatus };
 
   const element = useRenderElement('div', componentProps, {
     state,

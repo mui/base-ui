@@ -124,7 +124,7 @@ export interface TreeFilterProviderProps {
    * - `'collapse-non-matches'`: shows every item, collapsing the branches without matches.
    * - `'expand-matches'`: shows every item, expanding the branches with matches.
    *
-   * The expansion the filter forces doesn't change `expandedItems`.
+   * The expansion the filter forces doesn't change `expandedValue`.
    * @default 'hide-non-matches'
    */
   mode?: TreeFilterMode | undefined;

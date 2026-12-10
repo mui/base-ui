@@ -5,12 +5,12 @@ import { createRenderer } from '#test-utils';
 import { Tree } from '..';
 
 const items: Tree.DefaultItem[] = [
-  { id: 'docs', label: 'Docs', children: [{ id: 'intro', label: 'Intro' }] },
-  { id: 'about', label: 'About' },
+  { value: 'docs', label: 'Docs', children: [{ value: 'intro', label: 'Intro' }] },
+  { value: 'about', label: 'About' },
 ];
 
 const unselectableItems = Tree.createItems(items, {
-  getId: (item) => item.id,
+  getValue: (item) => item.value,
   getLabel: (item) => item.label,
   getChildren: (item) => item.children,
   isSelectionDisabled: () => true,
@@ -19,7 +19,7 @@ const unselectableItems = Tree.createItems(items, {
 function Example(props: {
   items?: Tree.DefaultItem[] | Tree.ItemCollection<Tree.DefaultItem> | undefined;
   current?: string | undefined;
-  onNavigate?: ((itemId: Tree.ItemId, event: React.MouseEvent) => void) | undefined;
+  onNavigate?: ((itemValue: Tree.ItemValue, event: React.MouseEvent) => void) | undefined;
   /** Renders an Add button in a cell after the summary of each row. */
   controls?: boolean | undefined;
   root?:
@@ -34,19 +34,19 @@ function Example(props: {
     <React.Fragment>
       <button type="button">Before</button>
       <Tree.ActionProvider>
-        <Tree.Root items={treeItems} defaultExpandedItems={['docs']} {...root}>
+        <Tree.Root items={treeItems} defaultExpandedValue={['docs']} {...root}>
           <Tree.List aria-label="Pages">
             {(item) => (
-              <Tree.Item itemId={item.id} data-testid={item.id}>
+              <Tree.Item value={item.value} data-testid={item.value}>
                 <Tree.Summary>
                   <Tree.LinkAction
-                    href={`#${item.id}`}
-                    active={item.id === current}
+                    href={`#${item.value}`}
+                    active={item.value === current}
                     onClick={(event) => {
                       event.preventDefault();
-                      onNavigate?.(item.id, event);
+                      onNavigate?.(item.value, event);
                     }}
-                    onAuxClick={(event) => onNavigate?.(item.id, event)}
+                    onAuxClick={(event) => onNavigate?.(item.value, event)}
                   >
                     {item.label}
                   </Tree.LinkAction>
@@ -147,8 +147,8 @@ describe('<Tree.LinkAction />', () => {
         <Tree.Root items={items}>
           <Tree.List aria-label="Pages">
             {(item) => (
-              <Tree.Item itemId={item.id} data-testid={item.id}>
-                <Tree.Summary data-testid={`${item.id}-summary`}>
+              <Tree.Item value={item.value} data-testid={item.value}>
+                <Tree.Summary data-testid={`${item.value}-summary`}>
                   <Tree.LinkAction>{item.label}</Tree.LinkAction>
                 </Tree.Summary>
                 <Tree.Action>
@@ -249,8 +249,8 @@ describe('<Tree.LinkAction />', () => {
     await render(
       <Example
         items={[
-          { id: 'docs', label: 'Docs' },
-          { id: 'about', label: 'About', disabled: true },
+          { value: 'docs', label: 'Docs' },
+          { value: 'about', label: 'About', disabled: true },
         ]}
         root={{ itemFocusableWhenDisabled: true }}
       />,
@@ -270,8 +270,8 @@ describe('<Tree.LinkAction />', () => {
     const { user } = await render(
       <Example
         items={[
-          { id: 'docs', label: 'Docs' },
-          { id: 'about', label: 'About', disabled: true },
+          { value: 'docs', label: 'Docs' },
+          { value: 'about', label: 'About', disabled: true },
         ]}
         onNavigate={onNavigate}
       />,
@@ -305,15 +305,15 @@ describe('<Tree.LinkAction />', () => {
   it.each([{ modifier: 'ctrlKey' }, { modifier: 'metaKey' }, { modifier: 'shiftKey' }] as const)(
     'leaves a press with $modifier on the link to the browser',
     async ({ modifier }) => {
-      const onSelectedItemsChange = vi.fn();
+      const onSelectedValueChange = vi.fn();
       await render(
         <Tree.ActionProvider>
-          <Tree.Root items={items} multiple onSelectedItemsChange={onSelectedItemsChange}>
+          <Tree.Root items={items} multiple onSelectedValueChange={onSelectedValueChange}>
             <Tree.List aria-label="Pages">
               {(item) => (
-                <Tree.Item itemId={item.id}>
+                <Tree.Item value={item.value}>
                   <Tree.Summary>
-                    <Tree.LinkAction href={`#${item.id}`}>{item.label}</Tree.LinkAction>
+                    <Tree.LinkAction href={`#${item.value}`}>{item.label}</Tree.LinkAction>
                   </Tree.Summary>
                 </Tree.Item>
               )}
@@ -338,7 +338,7 @@ describe('<Tree.LinkAction />', () => {
       }
 
       expect(onClickReachedDocument).toHaveBeenCalledWith(false);
-      expect(onSelectedItemsChange).not.toHaveBeenCalled();
+      expect(onSelectedValueChange).not.toHaveBeenCalled();
     },
   );
 
@@ -349,10 +349,10 @@ describe('<Tree.LinkAction />', () => {
       props: {
         items: [
           {
-            id: 'docs',
+            value: 'docs',
             label: 'Docs',
             disabled: true,
-            children: [{ id: 'intro', label: 'Intro' }],
+            children: [{ value: 'intro', label: 'Intro' }],
           },
         ],
       },
@@ -383,8 +383,8 @@ describe('<Tree.LinkAction />', () => {
       const { user } = await render(
         <Example
           items={[
-            { id: 'docs', label: 'Docs' },
-            { id: 'about', label: 'About', disabled: true },
+            { value: 'docs', label: 'Docs' },
+            { value: 'about', label: 'About', disabled: true },
           ]}
           root={{ itemFocusableWhenDisabled }}
         />,
@@ -415,7 +415,7 @@ describe('<Tree.LinkAction />', () => {
         <Tree.Root items={items}>
           <Tree.List>
             {(item) => (
-              <Tree.Item itemId={item.id}>
+              <Tree.Item value={item.value}>
                 <Tree.Summary>
                   <Tree.LinkAction href="#">{item.label}</Tree.LinkAction>
                 </Tree.Summary>
@@ -436,7 +436,7 @@ describe('<Tree.LinkAction />', () => {
           <Tree.Root items={items}>
             <Tree.List>
               {(item) => (
-                <Tree.Item itemId={item.id}>
+                <Tree.Item value={item.value}>
                   <Tree.Summary>{item.label}</Tree.Summary>
                   <Tree.Action>
                     <Tree.LinkAction href="#">Open</Tree.LinkAction>
@@ -458,10 +458,10 @@ describe('<Tree.LinkAction />', () => {
         <Tree.Root items={items}>
           <Tree.List>
             {(item) => (
-              <Tree.Item itemId={item.id}>
+              <Tree.Item value={item.value}>
                 <Tree.Summary>
-                  <Tree.LinkAction href={`#${item.id}`}>{item.label}</Tree.LinkAction>
-                  {item.id === 'about' ? (
+                  <Tree.LinkAction href={`#${item.value}`}>{item.label}</Tree.LinkAction>
+                  {item.value === 'about' ? (
                     <Tree.LinkAction href="#more">More</Tree.LinkAction>
                   ) : null}
                 </Tree.Summary>

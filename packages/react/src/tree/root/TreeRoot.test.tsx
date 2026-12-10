@@ -10,53 +10,53 @@ describeTree('TreeRoot - Items', ({ render, renderElement, parts }) => {
   describe('items prop', () => {
     it('should support removing an item', async () => {
       const view = await render({
-        items: [{ id: '1' }, { id: '2' }],
+        items: [{ value: '1' }, { value: '2' }],
       });
 
-      await view.setItems([{ id: '1' }]);
+      await view.setItems([{ value: '1' }]);
       expect(view.getAllTreeItemIds()).toEqual(['1']);
     });
 
     it('should support adding an item at the end', async () => {
       const view = await render({
-        items: [{ id: '1' }],
+        items: [{ value: '1' }],
       });
 
-      await view.setItems([{ id: '1' }, { id: '2' }]);
+      await view.setItems([{ value: '1' }, { value: '2' }]);
       expect(view.getAllTreeItemIds()).toEqual(['1', '2']);
     });
 
     it('should support adding an item at the beginning', async () => {
       const view = await render({
-        items: [{ id: '2' }],
+        items: [{ value: '2' }],
       });
 
-      await view.setItems([{ id: '1' }, { id: '2' }]);
+      await view.setItems([{ value: '1' }, { value: '2' }]);
       expect(view.getAllTreeItemIds()).toEqual(['1', '2']);
     });
 
     it('should update indexes when two items are swapped', async () => {
-      const onSelectedItemsChange = vi.fn();
+      const onSelectedValueChange = vi.fn();
 
       const view = await render({
-        items: [{ id: '1' }, { id: '2' }, { id: '3' }],
+        items: [{ value: '1' }, { value: '2' }, { value: '3' }],
         multiple: 'opt-in',
-        onSelectedItemsChange,
+        onSelectedValueChange,
       });
 
-      await view.setItems([{ id: '1' }, { id: '3' }, { id: '2' }]);
+      await view.setItems([{ value: '1' }, { value: '3' }, { value: '2' }]);
       expect(view.getAllTreeItemIds()).toEqual(['1', '3', '2']);
 
       // Check if the internal state is updated by running a range selection
       fireEvent.click(view.getItemRoot('1'));
       fireEvent.click(view.getItemRoot('3'), { shiftKey: true });
-      expect(onSelectedItemsChange.mock.calls.at(-1)![0]).toEqual(['1', '3']);
+      expect(onSelectedValueChange.mock.calls.at(-1)![0]).toEqual(['1', '3']);
     });
 
     it('should treat an item with an empty children array as a leaf', async () => {
       const view = await render({
-        items: [{ id: '1', children: [] }],
-        defaultExpandedItems: ['1'],
+        items: [{ value: '1', children: [] }],
+        defaultExpandedValue: ['1'],
       });
 
       // An empty `children` array is a common shape for a childless node, so the
@@ -67,8 +67,8 @@ describeTree('TreeRoot - Items', ({ render, renderElement, parts }) => {
     it('should use itemToStringLabel to name the rows, and warn when the summary does not show it', async () => {
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
       const view = await render({
-        items: [{ id: '1' }, { id: '2' }],
-        itemToStringLabel: (item: any) => `Label: ${item.id}`,
+        items: [{ value: '1' }, { value: '2' }],
+        itemToStringLabel: (item: any) => `Label: ${item.value}`,
       });
 
       expect(view.getItemRoot('1')).toHaveAttribute('aria-label', 'Label: 1');
@@ -83,20 +83,20 @@ describeTree('TreeRoot - Items', ({ render, renderElement, parts }) => {
     it('should use itemToChildren to find children', async () => {
       const items = [
         {
-          id: '1',
+          value: '1',
           label: 'Node 1',
           section: [
-            { id: '1.1', label: 'Child 1' },
-            { id: '1.2', label: 'Child 2' },
+            { value: '1.1', label: 'Child 1' },
+            { value: '1.2', label: 'Child 2' },
           ],
         },
-        { id: '2', label: 'Node 2' },
+        { value: '2', label: 'Node 2' },
       ];
 
       const view = await render({
         items,
         itemToChildren: (item: any) => item.section,
-        defaultExpandedItems: ['1'],
+        defaultExpandedValue: ['1'],
       });
 
       expect(view.getAllTreeItemIds()).toEqual(['1', '1.1', '1.2', '2']);
@@ -104,18 +104,18 @@ describeTree('TreeRoot - Items', ({ render, renderElement, parts }) => {
 
     describe('a controlled input in a row', () => {
       interface InputItem {
-        id: string;
+        value: string;
         label: string;
       }
 
       function InputRow(props: { item: InputItem; onChange: (item: InputItem) => void }) {
         const { item, onChange } = props;
         return (
-          <parts.Item itemId={item.id}>
+          <parts.Item value={item.value}>
             <input
               aria-label="Label"
               value={item.label}
-              onChange={(event) => onChange({ id: item.id, label: event.target.value })}
+              onChange={(event) => onChange({ value: item.value, label: event.target.value })}
             />
           </parts.Item>
         );
@@ -124,7 +124,7 @@ describeTree('TreeRoot - Items', ({ render, renderElement, parts }) => {
       function VisibleRows(props: { onChange: (item: InputItem) => void }) {
         const visibleItems = Tree.useVisibleItems<InputItem>();
         return visibleItems.map((item) => (
-          <InputRow key={item.id} item={item} onChange={props.onChange} />
+          <InputRow key={item.value} item={item} onChange={props.onChange} />
         ));
       }
 
@@ -133,7 +133,7 @@ describeTree('TreeRoot - Items', ({ render, renderElement, parts }) => {
         { name: 'useVisibleItems', visibleItemsHook: true },
       ])('keeps its caret while typing, when rendered from $name', async ({ visibleItemsHook }) => {
         function App() {
-          const [items, setItems] = React.useState([{ id: 'a', label: 'xy' }]);
+          const [items, setItems] = React.useState([{ value: 'a', label: 'xy' }]);
           const onChange = (item: InputItem) => setItems([item]);
           return (
             <parts.Root items={items} onItemsChange={setItems}>
@@ -170,15 +170,15 @@ describeTree('TreeRoot - Items', ({ render, renderElement, parts }) => {
         // lookup and would hide the stale entries entirely.
         uncontrolled: true,
         items: [
-          { id: 'A', children: [{ id: 'a1' }] },
-          { id: 'B', children: [] },
+          { value: 'A', children: [{ value: 'a1' }] },
+          { value: 'B', children: [] },
         ],
-        defaultExpandedItems: ['A', 'B'],
+        defaultExpandedValue: ['A', 'B'],
       });
 
       await act(async () => {
         view.actionsRef.current!.applyTransaction((transaction) =>
-          transaction.move('a1', { parentId: 'B', index: 0 }),
+          transaction.move('a1', { parentValue: 'B', index: 0 }),
         );
       });
       await act(async () => {
@@ -190,11 +190,11 @@ describeTree('TreeRoot - Items', ({ render, renderElement, parts }) => {
       // The item *models* are what goes wrong: the lookups already recorded the
       // move, but the rename rebuilt the tree from A's pre-move model, so `a1`
       // came back as A's child while also remaining under B.
-      const a = view.actionsRef.current!.getItemModel('A') as { children?: { id: string }[] };
-      const b = view.actionsRef.current!.getItemModel('B') as { children?: { id: string }[] };
-      expect((a.children ?? []).map((child) => child.id)).toEqual([]);
-      expect((b.children ?? []).map((child) => child.id)).toEqual(['a1']);
-      expect(view.actionsRef.current!.getParentId('a1')).toBe('B');
+      const a = view.actionsRef.current!.getItemModel('A') as { children?: { value: string }[] };
+      const b = view.actionsRef.current!.getItemModel('B') as { children?: { value: string }[] };
+      expect((a.children ?? []).map((child) => child.value)).toEqual([]);
+      expect((b.children ?? []).map((child) => child.value)).toEqual(['a1']);
+      expect(view.actionsRef.current!.getParentValue('a1')).toBe('B');
     });
 
     it('is a no-op when the destination parent no longer exists', async () => {
@@ -203,19 +203,19 @@ describeTree('TreeRoot - Items', ({ render, renderElement, parts }) => {
       // already-pruned tree became the result — the items simply vanished.
       const view = await render({
         uncontrolled: true,
-        items: [{ id: 'A', children: [{ id: 'a1' }] }, { id: 'B' }],
-        defaultExpandedItems: ['A'],
+        items: [{ value: 'A', children: [{ value: 'a1' }] }, { value: 'B' }],
+        defaultExpandedValue: ['A'],
       });
 
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
       await act(async () => {
         await view.actionsRef.current!.applyTransaction((transaction) =>
-          transaction.move('a1', { parentId: 'gone', index: 0 }),
+          transaction.move('a1', { parentValue: 'gone', index: 0 }),
         );
       });
 
-      expect(warn).toHaveBeenCalledWith(expect.stringContaining('under ID "gone"'));
-      expect(view.actionsRef.current!.getChildIds('A')).toEqual(['a1']);
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('under the value "gone"'));
+      expect(view.actionsRef.current!.getChildValues('A')).toEqual(['a1']);
       expect(view.actionsRef.current!.getItemModel('a1')).toBeDefined();
     });
   });
@@ -223,7 +223,7 @@ describeTree('TreeRoot - Items', ({ render, renderElement, parts }) => {
   describe('disabled prop', () => {
     it('should not have the attribute `aria-disabled` if disabled is not defined', async () => {
       const view = await render({
-        items: [{ id: '1' }, { id: '2', disabled: false }, { id: '3', disabled: true }],
+        items: [{ value: '1' }, { value: '2', disabled: false }, { value: '3', disabled: true }],
       });
 
       expect(view.getItemRoot('1')).not.toHaveAttribute('aria-disabled');
@@ -234,9 +234,13 @@ describeTree('TreeRoot - Items', ({ render, renderElement, parts }) => {
     it('should disable all descendants of a disabled item', async () => {
       const view = await render({
         items: [
-          { id: '1', disabled: true, children: [{ id: '1.1', children: [{ id: '1.1.1' }] }] },
+          {
+            value: '1',
+            disabled: true,
+            children: [{ value: '1.1', children: [{ value: '1.1.1' }] }],
+          },
         ],
-        defaultExpandedItems: ['1', '1.1'],
+        defaultExpandedValue: ['1', '1.1'],
       });
 
       expect(view.getItemRoot('1')).toHaveAttribute('aria-disabled', 'true');
@@ -249,7 +253,7 @@ describeTree('TreeRoot - Items', ({ render, renderElement, parts }) => {
     describe('getItemDOMElement', () => {
       it('should return the DOM element of the item', async () => {
         const view = await render({
-          items: [{ id: '1' }],
+          items: [{ value: '1' }],
         });
 
         expect(view.actionsRef.current!.getItemDOMElement('1')).toBe(view.getItemRoot('1'));
@@ -257,100 +261,100 @@ describeTree('TreeRoot - Items', ({ render, renderElement, parts }) => {
 
       it('should return null when the item does not exist', async () => {
         const view = await render({
-          items: [{ id: '1' }],
+          items: [{ value: '1' }],
         });
 
         expect(view.actionsRef.current!.getItemDOMElement('2')).toBe(null);
       });
 
-      it('should return the DOM element with getItemDOMElement using numeric ids', async () => {
+      it('should return the DOM element with getItemDOMElement using numeric values', async () => {
         const view = await render({
-          items: [{ id: 1 }],
+          items: [{ value: 1 }],
         });
 
         expect(view.actionsRef.current!.getItemDOMElement(1)).toBe(view.getItemRoot(1));
       });
     });
 
-    describe('getChildIds', () => {
+    describe('getChildValues', () => {
       it('should return the children of an item in their rendering order', async () => {
         const view = await render({
-          items: [{ id: '1', children: [{ id: '1.1' }, { id: '1.2' }] }],
+          items: [{ value: '1', children: [{ value: '1.1' }, { value: '1.2' }] }],
         });
 
-        expect(view.actionsRef.current!.getChildIds('1')).toEqual(['1.1', '1.2']);
+        expect(view.actionsRef.current!.getChildValues('1')).toEqual(['1.1', '1.2']);
       });
 
       it('should work for the root items', async () => {
         const view = await render({
-          items: [{ id: '1' }, { id: '2' }],
+          items: [{ value: '1' }, { value: '2' }],
         });
 
-        expect(view.actionsRef.current!.getChildIds(null)).toEqual(['1', '2']);
+        expect(view.actionsRef.current!.getChildValues(null)).toEqual(['1', '2']);
       });
 
       it('should have up to date children when items change', async () => {
         const view = await render({
-          items: [{ id: '1', children: [{ id: '1.1' }] }, { id: '2' }],
+          items: [{ value: '1', children: [{ value: '1.1' }] }, { value: '2' }],
         });
 
-        await view.setItems([{ id: '1', children: [{ id: '1.1' }, { id: '1.2' }] }]);
+        await view.setItems([{ value: '1', children: [{ value: '1.1' }, { value: '1.2' }] }]);
 
-        expect(view.actionsRef.current!.getChildIds('1')).toEqual(['1.1', '1.2']);
+        expect(view.actionsRef.current!.getChildValues('1')).toEqual(['1.1', '1.2']);
       });
 
-      it('should return ordered children ids using numeric ids', async () => {
+      it('should return ordered child values using numeric values', async () => {
         const view = await render({
-          items: [{ id: 1, children: [{ id: 11 }, { id: 12 }] }],
+          items: [{ value: 1, children: [{ value: 11 }, { value: 12 }] }],
         });
 
-        expect(view.actionsRef.current!.getChildIds(1)).toEqual([11, 12]);
+        expect(view.actionsRef.current!.getChildValues(1)).toEqual([11, 12]);
       });
 
       it('should return a copy, so a caller cannot reorder the store behind its back', async () => {
         const view = await render({
-          items: [{ id: '1', children: [{ id: '1.1' }, { id: '1.2' }] }],
+          items: [{ value: '1', children: [{ value: '1.1' }, { value: '1.2' }] }],
         });
 
-        const children = view.actionsRef.current!.getChildIds('1') as string[];
+        const children = view.actionsRef.current!.getChildValues('1') as string[];
         children.reverse();
 
-        expect(view.actionsRef.current!.getChildIds('1')).toEqual(['1.1', '1.2']);
+        expect(view.actionsRef.current!.getChildValues('1')).toEqual(['1.1', '1.2']);
       });
     });
 
-    describe('getParentId', () => {
-      it('should return the parent id of a child item', async () => {
+    describe('getParentValue', () => {
+      it('should return the parent value of a child item', async () => {
         const view = await render({
-          items: [{ id: '1', children: [{ id: '1.1' }] }],
+          items: [{ value: '1', children: [{ value: '1.1' }] }],
         });
 
-        expect(view.actionsRef.current!.getParentId('1.1')).toBe('1');
+        expect(view.actionsRef.current!.getParentValue('1.1')).toBe('1');
       });
 
       it('should return null for root items', async () => {
         const view = await render({
-          items: [{ id: '1' }, { id: '2' }],
+          items: [{ value: '1' }, { value: '2' }],
         });
 
-        expect(view.actionsRef.current!.getParentId('1')).toBe(null);
+        expect(view.actionsRef.current!.getParentValue('1')).toBe(null);
       });
 
-      it('should return the parent id using numeric ids', async () => {
+      it('should return the parent value using numeric values', async () => {
         const view = await render({
-          items: [{ id: 1, children: [{ id: 11 }] }],
+          items: [{ value: 1, children: [{ value: 11 }] }],
         });
 
-        expect(view.actionsRef.current!.getParentId(11)).toBe(1);
-        expect(view.actionsRef.current!.getParentId(1)).toBe(null);
+        expect(view.actionsRef.current!.getParentValue(11)).toBe(1);
+        expect(view.actionsRef.current!.getParentValue(1)).toBe(null);
       });
     });
 
     describe('isItemExpanded', () => {
       it('should return true for expanded items', async () => {
         const view = await render({
-          items: [{ id: '1', children: [{ id: '1.1' }] }],
-          defaultExpandedItems: ['1'],
+          items: [{ value: '1', children: [{ value: '1.1' }] }],
+          defaultExpandedValue: ['1'],
         });
 
         expect(view.actionsRef.current!.isItemExpanded('1')).toBe(true);
@@ -358,7 +362,7 @@ describeTree('TreeRoot - Items', ({ render, renderElement, parts }) => {
 
       it('should return false for collapsed items', async () => {
         const view = await render({
-          items: [{ id: '1', children: [{ id: '1.1' }] }],
+          items: [{ value: '1', children: [{ value: '1.1' }] }],
         });
 
         expect(view.actionsRef.current!.isItemExpanded('1')).toBe(false);
@@ -368,8 +372,8 @@ describeTree('TreeRoot - Items', ({ render, renderElement, parts }) => {
     describe('isItemSelected', () => {
       it('should return true for selected items', async () => {
         const view = await render({
-          items: [{ id: '1' }, { id: '2' }],
-          defaultSelectedItems: ['1'],
+          items: [{ value: '1' }, { value: '2' }],
+          defaultSelectedValue: ['1'],
         });
 
         expect(view.actionsRef.current!.isItemSelected('1')).toBe(true);
@@ -377,7 +381,7 @@ describeTree('TreeRoot - Items', ({ render, renderElement, parts }) => {
 
       it('should return false for non-selected items', async () => {
         const view = await render({
-          items: [{ id: '1' }, { id: '2' }],
+          items: [{ value: '1' }, { value: '2' }],
         });
 
         expect(view.actionsRef.current!.isItemSelected('1')).toBe(false);
@@ -390,37 +394,37 @@ describeTree('TreeRoot - Items', ({ render, renderElement, parts }) => {
       // Build a deeply nested tree: 1 → 1.1 → 1.1.1 → ... (100 levels)
       function buildDeepTree(depth: number): any {
         if (depth === 0) {
-          return { id: `d${depth}` };
+          return { value: `d${depth}` };
         }
-        return { id: `d${depth}`, children: [buildDeepTree(depth - 1)] };
+        return { value: `d${depth}`, children: [buildDeepTree(depth - 1)] };
       }
 
       const items = [buildDeepTree(100)];
 
       // Expand all so all items are visible
-      const expandedItems: string[] = [];
+      const expandedValue: string[] = [];
       for (let i = 100; i > 0; i -= 1) {
-        expandedItems.push(`d${i}`);
+        expandedValue.push(`d${i}`);
       }
 
       const view = await render({
         items,
-        defaultExpandedItems: expandedItems,
+        defaultExpandedValue: expandedValue,
       });
 
       expect(view.getItemRoot('d0')).toHaveAttribute('aria-level', '101');
 
       act(() => view.getItemRoot('d100').focus());
       fireEvent.keyDown(view.getItemRoot('d100'), { key: 'End' });
-      expect(view.getFocusedItemId()).toBe('d0');
+      expect(view.getFocusedValue()).toBe('d0');
     });
   });
 
   describe('accessibility attributes', () => {
     it('should have correct aria-level on items', async () => {
       const view = await render({
-        items: [{ id: '1', children: [{ id: '1.1', children: [{ id: '1.1.1' }] }] }],
-        defaultExpandedItems: ['1', '1.1'],
+        items: [{ value: '1', children: [{ value: '1.1', children: [{ value: '1.1.1' }] }] }],
+        defaultExpandedValue: ['1', '1.1'],
       });
 
       expect(view.getItemRoot('1')).toHaveAttribute('aria-level', '1');
@@ -430,8 +434,11 @@ describeTree('TreeRoot - Items', ({ render, renderElement, parts }) => {
 
     it('should have correct aria-setsize and aria-posinset', async () => {
       const view = await render({
-        items: [{ id: '1', children: [{ id: '1.1' }, { id: '1.2' }, { id: '1.3' }] }, { id: '2' }],
-        defaultExpandedItems: ['1'],
+        items: [
+          { value: '1', children: [{ value: '1.1' }, { value: '1.2' }, { value: '1.3' }] },
+          { value: '2' },
+        ],
+        defaultExpandedValue: ['1'],
       });
 
       // Root level: 2 items
@@ -450,8 +457,8 @@ describeTree('TreeRoot - Items', ({ render, renderElement, parts }) => {
   describe('flat DOM structure', () => {
     it('should render deeply nested items correctly', async () => {
       const view = await render({
-        items: [{ id: '1', children: [{ id: '1.1', children: [{ id: '1.1.1' }] }] }],
-        defaultExpandedItems: ['1', '1.1'],
+        items: [{ value: '1', children: [{ value: '1.1', children: [{ value: '1.1.1' }] }] }],
+        defaultExpandedValue: ['1', '1.1'],
       });
 
       const item1 = view.getItemRoot('1');
@@ -463,11 +470,11 @@ describeTree('TreeRoot - Items', ({ render, renderElement, parts }) => {
       expect(item11.parentElement).toBe(item111.parentElement);
     });
 
-    it('should keep numeric and string ids with the same text distinct', async () => {
+    it('should keep numeric and string values with the same text distinct', async () => {
       const view = await render({
         items: [
-          { id: 1, label: 'Numeric one' },
-          { id: '1', label: 'String one' },
+          { value: 1, label: 'Numeric one' },
+          { value: '1', label: 'String one' },
         ],
         multiple: 'opt-in',
       });
@@ -484,18 +491,18 @@ describeTree('TreeRoot - Items', ({ render, renderElement, parts }) => {
     });
 
     it('should update disabled state when controlled items change', async () => {
-      const view = await render({ items: [{ id: '1', disabled: false }] });
+      const view = await render({ items: [{ value: '1', disabled: false }] });
 
       expect(view.getItemRoot('1')).not.toHaveAttribute('aria-disabled');
-      await view.setItems([{ id: '1', disabled: true }]);
+      await view.setItems([{ value: '1', disabled: true }]);
       expect(view.getItemRoot('1')).toHaveAttribute('aria-disabled', 'true');
     });
   });
 
-  describe('falsy item ids (id: 0)', () => {
-    it('should highlight and select an item with id 0 when it is pressed', async () => {
+  describe('falsy item values (value: 0)', () => {
+    it('should highlight and select an item with value 0 when it is pressed', async () => {
       const view = await render({
-        items: [{ id: 0 }, { id: 1 }],
+        items: [{ value: 0 }, { value: 1 }],
       });
 
       fireEvent.mouseDown(view.getItemRoot(0));
@@ -506,9 +513,9 @@ describeTree('TreeRoot - Items', ({ render, renderElement, parts }) => {
       expect(view.actionsRef.current!.isItemSelected(0)).toBe(true);
     });
 
-    it('should navigate to an item with id 0 via ArrowUp', async () => {
+    it('should navigate to an item with value 0 via ArrowUp', async () => {
       const view = await render({
-        items: [{ id: 0 }, { id: 1 }],
+        items: [{ value: 0 }, { value: 1 }],
       });
 
       // Sanity check: both items rendered with the expected ids.
@@ -520,12 +527,12 @@ describeTree('TreeRoot - Items', ({ render, renderElement, parts }) => {
       });
       fireEvent.keyDown(view.getItemRoot(1), { key: 'ArrowUp' });
 
-      expect(view.getFocusedItemId()).toBe('0');
+      expect(view.getFocusedValue()).toBe('0');
     });
 
-    it('should toggle selection on a checkbox item with id 0', async () => {
+    it('should toggle selection on a checkbox item with value 0', async () => {
       const view = await render({
-        items: [{ id: 0 }, { id: 1 }],
+        items: [{ value: 0 }, { value: 1 }],
         checkboxSelection: true,
         multiple: 'opt-in',
       });
@@ -538,27 +545,27 @@ describeTree('TreeRoot - Items', ({ render, renderElement, parts }) => {
   });
 
   describe('nested Tree item lookup', () => {
-    it('returns the item owned by the current Tree when a nested Tree reuses its id', async () => {
+    it('returns the item owned by the current Tree when a nested Tree reuses its value', async () => {
       const actionsRef = React.createRef<Tree.Root.Actions>();
       await renderElement(
         <parts.Root
           items={[
-            { id: 'a', label: 'A', children: [{ id: 'a-child', label: 'A child' }] },
-            { id: 'shared', label: 'Shared' },
+            { value: 'a', label: 'A', children: [{ value: 'a-child', label: 'A child' }] },
+            { value: 'shared', label: 'Shared' },
           ]}
-          defaultExpandedItems={['a']}
+          defaultExpandedValue={['a']}
           actionsRef={actionsRef}
         >
           <parts.List>
             {(item) => (
-              <parts.Item itemId={item.id} data-testid={`outer-${item.id}`}>
-                {item.id === 'a' ? (
-                  <parts.Root items={[{ id: 'shared', label: 'Nested shared' }]}>
+              <parts.Item value={item.value} data-testid={`outer-${item.value}`}>
+                {item.value === 'a' ? (
+                  <parts.Root items={[{ value: 'shared', label: 'Nested shared' }]}>
                     <parts.List>
                       {(nestedItem) => (
                         <parts.Item
-                          itemId={nestedItem.id}
-                          data-testid={`inner-${nestedItem.id}`}
+                          value={nestedItem.value}
+                          data-testid={`inner-${nestedItem.value}`}
                         ></parts.Item>
                       )}
                     </parts.List>
@@ -582,17 +589,17 @@ describeTree('TreeRoot - Items', ({ render, renderElement, parts }) => {
       name: string;
     }
 
-    const getId = vi.fn((item: Node) => item.key);
+    const getValue = vi.fn((item: Node) => item.key);
     const getLabel = (item: Node) => item.name;
 
     function App(props: { name: string; version: number }) {
       return (
         <parts.Root
-          defaultItems={Tree.createItems([{ key: 'a', name: props.name }], { getId, getLabel })}
+          defaultItems={Tree.createItems([{ key: 'a', name: props.name }], { getValue, getLabel })}
           data-version={props.version}
         >
           <parts.List>
-            {(item: Node) => <parts.Item itemId={item.key}>{item.name}</parts.Item>}
+            {(item: Node) => <parts.Item value={item.key}>{item.name}</parts.Item>}
           </parts.List>
         </parts.Root>
       );
@@ -600,11 +607,11 @@ describeTree('TreeRoot - Items', ({ render, renderElement, parts }) => {
 
     it('ignores a new defaultItems identity after mount', async () => {
       const view = await renderElement(<App name="A" version={0} />);
-      const callsAfterMount = getId.mock.calls.length;
+      const callsAfterMount = getValue.mock.calls.length;
 
       await view.rerender(<App name="B" version={1} />);
 
-      expect(getId.mock.calls.length).toBe(callsAfterMount);
+      expect(getValue.mock.calls.length).toBe(callsAfterMount);
       expect(view.getItemRoot('a')).toHaveTextContent('A');
     });
   });
@@ -614,11 +621,11 @@ describeTree('TreeRoot - Items', ({ render, renderElement, parts }) => {
       const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
       try {
         const view = await render({
-          items: [{ id: '1', label: 'One' }],
+          items: [{ value: '1', label: 'One' }],
           checkboxSelectionPropagation: { descendants: true, parents: false },
         });
-        await view.setItems([{ id: '1', label: 'Uno' }]);
-        await view.setItems([{ id: '1', label: 'Eins' }]);
+        await view.setItems([{ value: '1', label: 'Uno' }]);
+        await view.setItems([{ value: '1', label: 'Eins' }]);
 
         expect(warnSpy).toHaveBeenCalledTimes(1);
         expect(warnSpy.mock.calls[0][0]).toContain('checkboxSelectionPropagation');
@@ -634,19 +641,19 @@ describe('TreeRoot - deep hierarchies', () => {
 
   it('selects and filters hierarchies deeper than the call stack', async () => {
     const depth = 20000;
-    let root: TreeDefaultItem = { id: `n${depth - 1}`, label: 'Needle' };
+    let root: TreeDefaultItem = { value: `n${depth - 1}`, label: 'Needle' };
     for (let index = depth - 2; index >= 0; index -= 1) {
-      root = { id: `n${index}`, label: `Node ${index}`, children: [root] };
+      root = { value: `n${index}`, label: `Node ${index}`, children: [root] };
     }
     const actionsRef = React.createRef<Tree.Root.Actions | null>();
-    const onSelectedItemsChange = vi.fn();
+    const onSelectedValueChange = vi.fn();
     const renderTree = (filterValue: string) => (
       <Tree.FilterProvider value={filterValue}>
         <Tree.Root
           items={[root]}
           multiple="opt-in"
           actionsRef={actionsRef}
-          onSelectedItemsChange={onSelectedItemsChange}
+          onSelectedValueChange={onSelectedValueChange}
         >
           {null}
         </Tree.Root>
@@ -655,7 +662,7 @@ describe('TreeRoot - deep hierarchies', () => {
     const view = await render(renderTree(''));
 
     act(() => actionsRef.current!.setItemSelection('n0', true));
-    expect(onSelectedItemsChange.mock.calls.at(-1)![0]).toHaveLength(depth);
+    expect(onSelectedValueChange.mock.calls.at(-1)![0]).toHaveLength(depth);
 
     await view.rerender(renderTree('needle'));
     expect(actionsRef.current!.isItemExpanded('n0')).toBe(true);

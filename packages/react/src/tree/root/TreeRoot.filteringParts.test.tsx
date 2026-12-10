@@ -9,14 +9,18 @@ import { Tree } from '..';
 
 const items: Tree.DefaultItem[] = [
   {
-    id: 'documents',
+    value: 'documents',
     label: 'Documents',
     children: [
-      { id: 'resume', label: 'Resume.pdf' },
-      { id: 'invoices', label: 'Invoices', children: [{ id: 'q1', label: 'Invoice Q1.pdf' }] },
+      { value: 'resume', label: 'Resume.pdf' },
+      {
+        value: 'invoices',
+        label: 'Invoices',
+        children: [{ value: 'q1', label: 'Invoice Q1.pdf' }],
+      },
     ],
   },
-  { id: 'notes', label: 'Notes.txt' },
+  { value: 'notes', label: 'Notes.txt' },
 ];
 
 const getInput = () => screen.getByRole('searchbox', { name: 'Filter files' });
@@ -24,7 +28,7 @@ const getInput = () => screen.getByRole('searchbox', { name: 'Filter files' });
 describeTree('Tree filtering parts', ({ renderElement, parts }) => {
   function renderItem(item: Tree.DefaultItem) {
     return (
-      <parts.Item itemId={item.id}>
+      <parts.Item value={item.value}>
         <Tree.ItemExpansionTrigger />
         {item.label}
       </parts.Item>
@@ -83,7 +87,7 @@ describeTree('Tree filtering parts', ({ renderElement, parts }) => {
       { key: 'other', name: 'Result' },
     ];
     const collection = Tree.createItems(customItems, {
-      getId: (item) => item.key,
+      getValue: (item) => item.key,
       getLabel: (item) => item.name,
       getChildren: (item) => item.nodes,
     });
@@ -94,7 +98,7 @@ describeTree('Tree filtering parts', ({ renderElement, parts }) => {
         <Tree.FilterProvider defaultValue="res" filter={startsWith}>
           <parts.Root items={collection}>
             <parts.List>
-              {(item: Item) => <parts.Item itemId={item.key}>{item.name}</parts.Item>}
+              {(item: Item) => <parts.Item value={item.key}>{item.name}</parts.Item>}
             </parts.List>
           </parts.Root>
         </Tree.FilterProvider>
@@ -110,8 +114,8 @@ describeTree('Tree filtering parts', ({ renderElement, parts }) => {
       tags?: string[];
     }
     const taggedItems: Item[] = [
-      { id: 'report', label: 'Report.pdf', tags: ['finance'] },
-      { id: 'photo', label: 'Photo.jpg' },
+      { value: 'report', label: 'Report.pdf', tags: ['finance'] },
+      { value: 'photo', label: 'Photo.jpg' },
     ];
 
     const view = await renderElement(
@@ -128,7 +132,7 @@ describeTree('Tree filtering parts', ({ renderElement, parts }) => {
     expect(view.getAllTreeItemIds()).toEqual(['report']);
   });
 
-  it('projects external source items through custom collection IDs', async () => {
+  it('projects external source items through custom collection values', async () => {
     interface Item {
       key: number;
       name: string;
@@ -145,7 +149,7 @@ describeTree('Tree filtering parts', ({ renderElement, parts }) => {
       },
     ];
     const collection = Tree.createItems(sourceItems, {
-      getId: (item) => item.key,
+      getValue: (item) => item.key,
       getLabel: (item) => item.name,
       getChildren: (item) => item.nodes,
     });
@@ -159,7 +163,7 @@ describeTree('Tree filtering parts', ({ renderElement, parts }) => {
       >
         <parts.Root items={collection}>
           <parts.List>
-            {(item: Item) => <parts.Item itemId={item.key}>{item.name}</parts.Item>}
+            {(item: Item) => <parts.Item value={item.key}>{item.name}</parts.Item>}
           </parts.List>
         </parts.Root>
       </Tree.FilterProvider>,
@@ -178,7 +182,7 @@ describeTree('Tree filtering parts', ({ renderElement, parts }) => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     try {
       function App(props: { step: number }) {
-        const treeItems = [{ id: `item-${props.step}`, label: `Item ${props.step}` }];
+        const treeItems = [{ value: `item-${props.step}`, label: `Item ${props.step}` }];
         return (
           <Tree.FilterProvider filteredItems={treeItems}>
             <parts.Root items={treeItems}>
@@ -206,8 +210,8 @@ describeTree('Tree filtering parts', ({ renderElement, parts }) => {
           <Tree.FilterProvider value={props.value}>
             <parts.Root
               items={[
-                { id: 'one', label: 'One' },
-                { id: 'two', label: 'Two' },
+                { value: 'one', label: 'One' },
+                { value: 'two', label: 'Two' },
               ]}
             >
               <parts.List>{renderItem}</parts.List>
@@ -235,12 +239,12 @@ describeTree('Tree filtering parts', ({ renderElement, parts }) => {
   it('keeps a nested tree out of the filter of the tree it renders in', async () => {
     const view = await renderElement(
       <Tree.FilterProvider defaultValue="outer">
-        <parts.Root items={[{ id: 'outer', label: 'Outer' }]}>
+        <parts.Root items={[{ value: 'outer', label: 'Outer' }]}>
           <parts.List>
             {() => (
-              <parts.Item itemId="outer">
+              <parts.Item value="outer">
                 Outer
-                <parts.Root items={[{ id: 'inner', label: 'Inner' }]}>
+                <parts.Root items={[{ value: 'inner', label: 'Inner' }]}>
                   <parts.List aria-label="Nested">{renderItem}</parts.List>
                 </parts.Root>
               </parts.Item>
@@ -376,9 +380,9 @@ describeTree('Tree filtering parts', ({ renderElement, parts }) => {
         <FilterableTree
           defaultValue="match"
           items={[
-            { id: 'first', label: 'Match first', disabled: true },
-            { id: 'middle', label: 'Match middle' },
-            { id: 'last', label: 'Match last', disabled: true },
+            { value: 'first', label: 'Match first', disabled: true },
+            { value: 'middle', label: 'Match middle' },
+            { value: 'last', label: 'Match last', disabled: true },
           ]}
           root={{ itemFocusableWhenDisabled: false }}
         />,
@@ -405,7 +409,7 @@ describeTree('Tree filtering parts', ({ renderElement, parts }) => {
     });
 
     it('moves focus to the tab stop without a query and leaves Enter to the input', async () => {
-      const view = await renderElement(<FilterableTree root={{ defaultSelectedItems: 'notes' }} />);
+      const view = await renderElement(<FilterableTree root={{ defaultSelectedValue: 'notes' }} />);
       act(() => getInput().focus());
 
       const enter = fireEvent.keyDown(getInput(), { key: 'Enter' });
@@ -580,14 +584,14 @@ describe('Tree filtering parts (Tree only)', () => {
       <Tree.FilterProvider defaultValue="match">
         <Tree.Root
           items={[
-            { id: 'item', label: 'Match item' },
-            { id: 'other', label: 'Other' },
+            { value: 'item', label: 'Match item' },
+            { value: 'other', label: 'Other' },
           ]}
         >
           <Tree.List>
             {(item) => (
               <Tree.Item
-                itemId={item.id}
+                value={item.value}
                 className={(state) => (state.filterMatch ? 'exact-match' : undefined)}
               >
                 {item.label}

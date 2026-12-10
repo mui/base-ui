@@ -43,7 +43,7 @@ export type * from './action-provider/TreeActionProvider';
 export type * from './action/TreeAction';
 export type * from './link-action/TreeLinkAction';
 export type {
-  TreeItemId,
+  TreeItemValue,
   TreeFilterMode,
   TreeFilterFunction,
   TreeDefaultItem,

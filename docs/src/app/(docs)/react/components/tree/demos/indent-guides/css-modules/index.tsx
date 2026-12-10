@@ -5,40 +5,40 @@ import styles from '../../_index.module.css';
 
 const items: Tree.DefaultItem[] = [
   {
-    id: 'documents',
+    value: 'documents',
     label: 'Documents',
     children: [
       {
-        id: 'invoices',
+        value: 'invoices',
         label: 'Invoices',
         children: [
-          { id: 'invoice-q1', label: 'Invoice_Q1.pdf' },
-          { id: 'invoice-q2', label: 'Invoice_Q2.pdf' },
+          { value: 'invoice-q1', label: 'Invoice_Q1.pdf' },
+          { value: 'invoice-q2', label: 'Invoice_Q2.pdf' },
         ],
       },
-      { id: 'resume', label: 'Resume.pdf' },
+      { value: 'resume', label: 'Resume.pdf' },
     ],
   },
   {
-    id: 'photos',
+    value: 'photos',
     label: 'Photos',
     children: [
-      { id: 'sunset', label: 'Sunset.jpg' },
-      { id: 'mountains', label: 'Mountains.png' },
+      { value: 'sunset', label: 'Sunset.jpg' },
+      { value: 'mountains', label: 'Mountains.png' },
     ],
   },
-  { id: 'notes', label: 'Notes.txt' },
+  { value: 'notes', label: 'Notes.txt' },
 ];
 
 export default function ExampleTreeIndentGuides() {
   return (
     <div className={styles.Field}>
-      <Tree.Root items={items} defaultExpandedItems={['documents', 'invoices', 'photos']}>
+      <Tree.Root items={items} defaultExpandedValue={['documents', 'invoices', 'photos']}>
         <Tree.Label className={styles.Label}>File system</Tree.Label>
         <Tree.List className={styles.Tree}>
           {(item: Tree.DefaultItem) => (
             // @focus-start
-            <Tree.Item itemId={item.id} className={styles.Item}>
+            <Tree.Item value={item.value} className={styles.Item}>
               {/* @highlight-start */}
               <Tree.ItemIndentGuide className={styles.IndentGuide} />
               {/* @highlight-end */}

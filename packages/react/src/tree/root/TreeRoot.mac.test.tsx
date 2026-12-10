@@ -14,16 +14,16 @@ describeTree('TreeRoot - Keyboard on macOS', ({ render, renderElement, parts }) 
   describe('opt-in multiple selection', () => {
     it('moves focus without moving the selection on Option+arrow keys', async () => {
       const view = await render({
-        items: [{ id: '1' }, { id: '2' }, { id: '3' }],
+        items: [{ value: '1' }, { value: '2' }, { value: '3' }],
         multiple: 'opt-in',
-        defaultSelectedItems: ['1'],
+        defaultSelectedValue: ['1'],
       });
 
       act(() => {
         view.getItemRoot('1').focus();
       });
       fireEvent.keyDown(view.getItemRoot('1'), { key: 'ArrowDown', altKey: true });
-      expect(view.getFocusedItemId()).toBe('2');
+      expect(view.getFocusedValue()).toBe('2');
       expect(view.getSelectedTreeItems()).toEqual(['1']);
 
       fireEvent.keyDown(view.getItemRoot('2'), { key: 'ArrowDown' });
@@ -35,9 +35,9 @@ describeTree('TreeRoot - Keyboard on macOS', ({ render, renderElement, parts }) 
       { name: 'Ctrl', modifiers: { ctrlKey: true } },
     ])('leaves $name+ArrowDown to the browser', async ({ modifiers }) => {
       const view = await render({
-        items: [{ id: '1' }, { id: '2' }],
+        items: [{ value: '1' }, { value: '2' }],
         multiple: 'opt-in',
-        defaultSelectedItems: ['1'],
+        defaultSelectedValue: ['1'],
       });
 
       act(() => {
@@ -49,7 +49,7 @@ describeTree('TreeRoot - Keyboard on macOS', ({ render, renderElement, parts }) 
       });
 
       expect(notPrevented).toBe(true);
-      expect(view.getFocusedItemId()).toBe('1');
+      expect(view.getFocusedValue()).toBe('1');
     });
 
     it.each([
@@ -57,9 +57,9 @@ describeTree('TreeRoot - Keyboard on macOS', ({ render, renderElement, parts }) 
       { name: 'a non-breaking space', key: ' ' },
     ])('toggles the focused item on Option+Space reported as $name', async ({ key }) => {
       const view = await render({
-        items: [{ id: '1' }, { id: '2' }],
+        items: [{ value: '1' }, { value: '2' }],
         multiple: 'opt-in',
-        defaultSelectedItems: ['1'],
+        defaultSelectedValue: ['1'],
       });
 
       act(() => {
@@ -74,10 +74,10 @@ describeTree('TreeRoot - Keyboard on macOS', ({ render, renderElement, parts }) 
 
     it('checks the descendants of a checkbox item on Option+Space, like on a click', async () => {
       const view = await render({
-        items: [{ id: '1', children: [{ id: '1.1' }] }, { id: '2' }],
+        items: [{ value: '1', children: [{ value: '1.1' }] }, { value: '2' }],
         multiple: 'opt-in',
         checkboxSelection: true,
-        defaultExpandedItems: ['1'],
+        defaultExpandedValue: ['1'],
       });
 
       act(() => {
@@ -91,18 +91,18 @@ describeTree('TreeRoot - Keyboard on macOS', ({ render, renderElement, parts }) 
     it('toggles the focused item on Option+Space while a type-ahead query is in progress', async () => {
       const view = await render({
         items: [
-          { id: '1', label: 'Alpha' },
-          { id: '2', label: 'Beta' },
+          { value: '1', label: 'Alpha' },
+          { value: '2', label: 'Beta' },
         ],
         multiple: 'opt-in',
-        defaultSelectedItems: ['1'],
+        defaultSelectedValue: ['1'],
       });
 
       act(() => {
         view.getItemRoot('1').focus();
       });
       fireEvent.keyDown(view.getItemRoot('1'), { key: 'b' });
-      expect(view.getFocusedItemId()).toBe('2');
+      expect(view.getFocusedValue()).toBe('2');
       expect(view.getSelectedTreeItems()).toEqual(['2']);
 
       fireEvent.keyDown(view.getItemRoot('2'), { key: '\u00a0', code: 'Space', altKey: true });
@@ -111,9 +111,9 @@ describeTree('TreeRoot - Keyboard on macOS', ({ render, renderElement, parts }) 
 
     it('ignores auto-repeat of Option+Space', async () => {
       const view = await render({
-        items: [{ id: '1' }, { id: '2' }],
+        items: [{ value: '1' }, { value: '2' }],
         multiple: 'opt-in',
-        defaultSelectedItems: ['1'],
+        defaultSelectedValue: ['1'],
       });
 
       act(() => {
@@ -134,11 +134,11 @@ describeTree('TreeRoot - Keyboard on macOS', ({ render, renderElement, parts }) 
     it('presses the item through its click on Option+Space, so onClick can call preventBaseUIHandler()', async () => {
       const handleClick = vi.fn();
       const view = await renderElement(
-        <parts.Root items={[{ id: '1', label: 'One' }]} multiple="opt-in">
+        <parts.Root items={[{ value: '1', label: 'One' }]} multiple="opt-in">
           <parts.List>
             {(item: Tree.DefaultItem) => (
               <parts.Item
-                itemId={item.id}
+                value={item.value}
                 onClick={(event) => {
                   handleClick();
                   event.preventBaseUIHandler();

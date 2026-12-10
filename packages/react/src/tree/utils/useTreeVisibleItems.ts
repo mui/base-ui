@@ -39,7 +39,9 @@ export function useTreeVisibleItems<TItem = any>(): TItem[] {
     () =>
       itemModels == null || itemModels === storeItemModels
         ? visibleItems
-        : flatList.map((itemId, index) => itemModels[getItemIdKey(itemId)] ?? visibleItems[index]),
+        : flatList.map(
+            (itemValue, index) => itemModels[getItemIdKey(itemValue)] ?? visibleItems[index],
+          ),
     [itemModels, storeItemModels, flatList, visibleItems],
   );
 }
