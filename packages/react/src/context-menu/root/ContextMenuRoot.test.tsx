@@ -348,6 +348,44 @@ describe('<ContextMenu.Root />', () => {
     expect(surface).toHaveFocus();
   });
 
+  it.skipIf(isJSDOM)('positions the popup at the latest right-click', async () => {
+    const { user } = await render(
+      <ContextMenu.Root>
+        <ContextMenu.Trigger style={{ width: 400, height: 400 }}>Surface</ContextMenu.Trigger>
+        <ContextMenu.Portal>
+          <ContextMenu.Positioner data-testid="positioner">
+            <ContextMenu.Popup>
+              <ContextMenu.Item>Item</ContextMenu.Item>
+            </ContextMenu.Popup>
+          </ContextMenu.Positioner>
+        </ContextMenu.Portal>
+      </ContextMenu.Root>,
+    );
+
+    const surface = screen.getByText('Surface');
+    const { left, top } = surface.getBoundingClientRect();
+
+    fireEvent.contextMenu(surface, { clientX: left + 20, clientY: top + 20, button: 2 });
+    await waitFor(() => {
+      expect(screen.getByRole('menu')).toHaveFocus();
+    });
+    const firstRect = screen.getByTestId('positioner').getBoundingClientRect();
+
+    await user.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(screen.queryByRole('menu')).toBe(null);
+    });
+
+    fireEvent.contextMenu(surface, { clientX: left + 170, clientY: top + 120, button: 2 });
+    await waitFor(() => {
+      expect(screen.getByRole('menu')).toHaveFocus();
+    });
+    const secondRect = screen.getByTestId('positioner').getBoundingClientRect();
+
+    expect(secondRect.left - firstRect.left).toBeCloseTo(150, 0);
+    expect(secondRect.top - firstRect.top).toBeCloseTo(100, 0);
+  });
+
   describe.each([
     { direction: 'ltr', openKey: 'ArrowRight', closeKey: 'ArrowLeft' },
     { direction: 'rtl', openKey: 'ArrowLeft', closeKey: 'ArrowRight' },
