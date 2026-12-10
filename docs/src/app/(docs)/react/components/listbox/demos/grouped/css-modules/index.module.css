@@ -102,14 +102,20 @@
 
 .GroupLabel {
   box-sizing: border-box;
-  padding: 0.5rem 0.875rem 0.5rem 2.625rem;
-  font-size: 0.875rem;
+  display: flex;
+  align-items: center;
+  height: 2rem;
+  padding: 0 0.875rem;
+  border-bottom: 1px solid oklch(92.2% 0 0deg);
+  font-size: 0.75rem;
   line-height: 1rem;
-  color: oklch(55.6% 0 0deg);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
   -webkit-user-select: none;
   user-select: none;
 
   @media (prefers-color-scheme: dark) {
-    color: oklch(70.8% 0 0deg);
+    border-bottom-color: oklch(26.9% 0 0deg);
   }
 }

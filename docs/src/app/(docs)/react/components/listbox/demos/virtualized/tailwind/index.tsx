@@ -105,7 +105,7 @@ export default function ExampleListboxVirtualized() {
                     return (
                       <Listbox.GroupLabel
                         key={virtualRow.key}
-                        className="absolute top-0 left-0 flex h-8 w-full items-center pr-3.5 pl-10.5 text-sm text-neutral-500 select-none dark:text-neutral-400"
+                        className="absolute top-0 left-0 flex h-8 w-full items-center border-b border-neutral-200 px-3.5 text-xs leading-4 font-bold tracking-wider uppercase select-none dark:border-neutral-800"
                         style={style}
                       >
                         {album.title}

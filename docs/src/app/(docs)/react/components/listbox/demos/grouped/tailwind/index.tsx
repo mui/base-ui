@@ -41,7 +41,7 @@ export default function ExampleListboxGrouped() {
         <Listbox.List className="max-h-80 overflow-y-auto outline-hidden">
           {teams.map((team) => (
             <Listbox.Group key={team.name} className="pb-2 last:pb-0">
-              <Listbox.GroupLabel className="py-2 pr-3.5 pl-10.5 text-sm leading-4 text-neutral-500 select-none dark:text-neutral-400">
+              <Listbox.GroupLabel className="flex h-8 items-center border-b border-neutral-200 px-3.5 text-xs leading-4 font-bold tracking-wider uppercase select-none dark:border-neutral-800">
                 {team.name}
               </Listbox.GroupLabel>
               {team.members.map((member) => (

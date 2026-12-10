@@ -58,15 +58,18 @@
   height: 2rem;
   display: flex;
   align-items: center;
-  padding: 0 0.875rem 0 2.625rem;
-  font-size: 0.875rem;
-  line-height: 1.25rem;
-  color: oklch(55.6% 0 0deg);
+  padding: 0 0.875rem;
+  border-bottom: 1px solid oklch(92.2% 0 0deg);
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
   -webkit-user-select: none;
   user-select: none;
 
   @media (prefers-color-scheme: dark) {
-    color: oklch(70.8% 0 0deg);
+    border-bottom-color: oklch(26.9% 0 0deg);
   }
 }
 
