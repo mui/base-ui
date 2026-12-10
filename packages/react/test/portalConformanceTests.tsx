@@ -6,6 +6,7 @@ import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { Checkbox } from '@base-ui/react/checkbox';
 import { isJSDOM } from '#test-utils';
 import type { createRenderer } from '#test-utils';
+import { FloatingPortal } from '../src/utils/popups/portal/FloatingPortal';
 
 type WrapperProps = React.ComponentProps<'div'>;
 
@@ -414,6 +415,21 @@ export function portalConformanceTests(config: PortalConformanceTestsConfig) {
 
           expect(screen.getByTestId('portal').parentElement).toBe(document.body);
           expect(screen.getByTestId('portal')).toContainElement(getPopup());
+        });
+
+        it.each([
+          { name: 'without a container', container: undefined },
+          { name: 'with an empty ref', container: { current: null } },
+        ])('mounts a popup $name inside the portal it is rendered in', async ({ container }) => {
+          await render(
+            <FloatingPortal data-testid="outer-portal">
+              {createComponent({ portal: { container, 'data-testid': 'inner-portal' } })}
+            </FloatingPortal>,
+          );
+
+          expect(screen.getByTestId('inner-portal').parentElement).toBe(
+            screen.getByTestId('outer-portal'),
+          );
         });
 
         it('mounts deeply nested popups inside the refs of their ancestors', async () => {

@@ -95,6 +95,27 @@ export function popupFocusConformanceTests(config: PopupFocusConformanceTestsCon
     await user.click(await findClickableClose());
   }
 
+  // Screen readers re-sync focus to their cursor right after a synthesized press, so a focus
+  // that lands a frame later gets pulled back to the trigger.
+  // Adapters can skip this known limitation of the current implementation without
+  // requiring an implementation that fixes it to fail. A screen reader press can't be detected
+  // under jsdom.
+  it.skipIf(isJSDOM || !immediateScreenReaderFocus)(
+    'moves focus into the popup right away when a screen reader press opens it',
+    async () => {
+      await render(<Test withPopupInputs />);
+      const runFrames = holdFrames();
+
+      pressWithScreenReader(getTrigger());
+      await flushMicrotasks();
+      try {
+        expect(getPopup()).toContainElement(document.activeElement as HTMLElement);
+      } finally {
+        await runFrames();
+      }
+    },
+  );
+
   if (testInitialFocus) {
     describe('prop: initialFocus', () => {
       it('focuses the first focusable element by default', async () => {
@@ -169,26 +190,6 @@ export function popupFocusConformanceTests(config: PopupFocusConformanceTestsCon
         await runFrames();
         expect(screen.getByTestId('inside-1')).toHaveFocus();
       });
-
-      // Screen readers re-sync focus to their cursor right after a synthesized press, so a focus
-      // that lands a frame later gets pulled back to the trigger.
-      // Adapters can skip this known limitation of the current implementation without
-      // requiring an implementation that fixes it to fail.
-      it.skipIf(!immediateScreenReaderFocus)(
-        'moves focus into the popup right away when a screen reader press opens it',
-        async () => {
-          await render(<Test withPopupInputs />);
-          const runFrames = holdFrames();
-
-          pressWithScreenReader(getTrigger());
-          await flushMicrotasks();
-          try {
-            expect(screen.getByTestId('inside-1')).toHaveFocus();
-          } finally {
-            await runFrames();
-          }
-        },
-      );
 
       // Focusing an input would open the virtual keyboard.
       it('focuses the popup instead of its first input when a tap opens it', async () => {
@@ -567,6 +568,22 @@ export function popupFocusConformanceTests(config: PopupFocusConformanceTestsCon
       },
     );
 
+    it('does not scroll the page to the trigger it returns focus to', async () => {
+      const { user } = await render(<Test withPopupInputs />);
+      const trigger = getTrigger();
+      await user.click(trigger);
+      await findClickableClose();
+      await act(async () => screen.getByTestId('inside-1').focus());
+      const focusSpy = vi.spyOn(trigger, 'focus');
+
+      await user.keyboard('[Escape]');
+
+      await waitFor(() => {
+        expect(trigger).toHaveFocus();
+      });
+      expect(focusSpy.mock.lastCall?.[0]?.preventScroll).toBe(true);
+    });
+
     it('does not move focus when `false`', async () => {
       const { user } = await render(<Test popupProps={{ finalFocus: false }} />);
 
@@ -747,7 +764,7 @@ export function popupFocusConformanceTests(config: PopupFocusConformanceTestsCon
           expect(getTrigger()).toHaveFocus();
         });
 
-        it('moves focus from the end of the popup to the element after the trigger on Tab', async () => {
+        it('closes and moves focus from the end of the popup to the element after the trigger on Tab', async () => {
           const { user } = await renderOpen();
 
           // List items aren't always tabbable, so start from the last input or button.
@@ -759,8 +776,73 @@ export function popupFocusConformanceTests(config: PopupFocusConformanceTestsCon
           await user.tab();
 
           expect(screen.getByTestId('outside-target')).toHaveFocus();
+          await waitFor(() => {
+            expectClosed();
+          });
         });
       }
+    });
+  }
+
+  if (restoreFocus === 'tabbable') {
+    describe('focus recovery to a tabbable element', () => {
+      function RemovedOnClick(props: { tabIndex?: number }) {
+        const [mounted, setMounted] = React.useState(true);
+        return mounted ? (
+          <button tabIndex={props.tabIndex} onClick={() => setMounted(false)}>
+            Remove
+          </button>
+        ) : null;
+      }
+
+      async function renderAndFocusRemovable(removable: React.ReactElement) {
+        const view = await render(
+          <Test
+            content={
+              <React.Fragment>
+                <input data-testid="inside-1" />
+                {removable}
+                <input data-testid="inside-2" />
+              </React.Fragment>
+            }
+          />,
+        );
+        await view.user.click(getTrigger());
+        const remove = await screen.findByText('Remove');
+        await waitFor(() => {
+          expect(getComputedStyle(remove).pointerEvents).not.toBe('none');
+        });
+        await act(async () => screen.getByTestId('inside-1').focus());
+        await act(async () => remove.focus());
+        expect(remove).toHaveFocus();
+        return { ...view, remove };
+      }
+
+      it.skipIf(isJSDOM)(
+        'moves focus to the last tabbable element in the popup when the focused element inside it is removed',
+        async () => {
+          const { user, remove } = await renderAndFocusRemovable(<RemovedOnClick />);
+
+          await user.click(remove);
+
+          await waitFor(() => {
+            expect(screen.getByTestId('inside-2')).toHaveFocus();
+          });
+        },
+      );
+
+      it.skipIf(isJSDOM)(
+        'moves focus back to the tabbable element focused before a removed element that is not tabbable',
+        async () => {
+          const { user, remove } = await renderAndFocusRemovable(<RemovedOnClick tabIndex={-1} />);
+
+          await user.click(remove);
+
+          await waitFor(() => {
+            expect(screen.getByTestId('inside-1')).toHaveFocus();
+          });
+        },
+      );
     });
   }
 
@@ -945,9 +1027,10 @@ export interface PopupFocusConformanceTestsConfig {
    */
   focusTrap?: boolean;
   /**
-   * Where focus goes when the focused element inside the popup is removed. Only `'popup'` is tested.
+   * Where focus goes when the focused element inside the popup is removed: the popup itself
+   * (`'popup'`), or a tabbable element inside it (`'tabbable'`). Leave it unset to skip these tests.
    */
-  restoreFocus?: 'popup';
+  restoreFocus?: 'popup' | 'tabbable';
   /**
    * Whether the implementation focuses immediately after a screen reader press.
    * Set to false only for an implementation with this known limitation.

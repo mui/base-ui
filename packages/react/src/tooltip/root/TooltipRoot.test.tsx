@@ -1120,6 +1120,28 @@ describe('<Tooltip.Root />', () => {
         expect(screen.queryByText('Content')).toBe(null);
       });
 
+      it('closes on a pointerdown on the trigger, before its click', async () => {
+        const onOpenChange = vi.fn();
+        await render(<TestTooltip rootProps={{ onOpenChange }} />);
+
+        const trigger = screen.getByRole('button', { name: 'Toggle' });
+
+        fireEvent.pointerEnter(trigger, { pointerType: 'mouse' });
+        fireEvent.mouseEnter(trigger);
+        fireEvent.mouseMove(trigger);
+
+        clock.tick(OPEN_DELAY);
+
+        await flushMicrotasks();
+
+        expect(screen.queryByText('Content')).not.toBe(null);
+
+        fireEvent.pointerDown(trigger, { pointerType: 'mouse' });
+
+        expect(screen.queryByText('Content')).toBe(null);
+        expect(onOpenChange.mock.lastCall?.[1].reason).toBe(REASONS.triggerPress);
+      });
+
       it('should not close when the trigger is clicked after delay duration and closeOnClick is false', async () => {
         await render(<TestTooltip triggerProps={{ closeOnClick: false }} />);
 

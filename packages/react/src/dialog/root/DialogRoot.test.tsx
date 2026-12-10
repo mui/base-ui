@@ -589,6 +589,32 @@ describe('<Dialog.Root />', () => {
           expect(screen.queryByRole('dialog') === null).toBe(expectDismissed);
         },
       );
+
+      it.each([
+        { disablePointerDismissal: true, expectDismissed: false, outcome: 'does not close' },
+        { disablePointerDismissal: false, expectDismissed: true, outcome: 'closes' },
+      ])(
+        '$outcome a non-modal dialog when Tab moves focus out of it if disablePointerDismissal=$disablePointerDismissal',
+        async ({ disablePointerDismissal, expectDismissed }) => {
+          const { user } = await render(
+            <React.Fragment>
+              <TestDialog rootProps={{ modal: false, disablePointerDismissal }} />
+              <button>After</button>
+            </React.Fragment>,
+          );
+
+          await user.click(screen.getByTestId('trigger'));
+          const close = await screen.findByRole('button', { name: 'Close' });
+          await act(async () => close.focus());
+          expect(close).toHaveFocus();
+
+          await user.tab();
+          await flushMicrotasks();
+
+          expect(screen.getByRole('button', { name: 'After' })).toHaveFocus();
+          expect(screen.queryByRole('dialog') === null).toBe(expectDismissed);
+        },
+      );
     });
 
     describe('outside press event with backdrops', () => {
