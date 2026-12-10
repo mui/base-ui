@@ -78,7 +78,7 @@ export interface UseFloatingPortalNodeResult {
    * polyfill assigns it in an effect after the node has been created.
    */
   nodeId: string | undefined;
-  subtree: React.ReactElement | null;
+  subtree: React.ReactPortal | null;
 }
 
 export function useFloatingPortalNode(
@@ -181,27 +181,25 @@ export function useFloatingPortalNode(
 
   const content = <PortalContent node={portalNode}>{children}</PortalContent>;
 
-  let portalSubtree: React.ReactElement | null = null;
-  if (containerElement && portalElement) {
-    // This `createPortal` call injects `portalElement` into the `container`.
-    portalSubtree =
-      portalProps && typeof portalElement.type === 'string' && attr in portalProps ? (
-        ReactDOM.createPortal(
-          // The content is portaled from inside `portalElement`: from outside, React dispatches
-          // bubbling events to the ancestors twice. It is appended, as a `render` element's own
-          // children replace a `children` prop.
-          React.cloneElement(portalElement, undefined, portalProps.children, content),
+  // This `createPortal` call injects `portalElement` into the `container`. The content is portaled
+  // from inside this portal: from outside, React dispatches bubbling events to the ancestors twice.
+  const portalSubtree =
+    containerElement && portalElement
+      ? ReactDOM.createPortal(
+          portalProps && typeof portalElement.type === 'string' && attr in portalProps ? (
+            // It is appended, as a `render` element's own children replace a `children` prop.
+            React.cloneElement(portalElement, undefined, portalProps.children, content)
+          ) : (
+            // Only a host element that received the portal props is known to render the content
+            // as its child. Elsewhere, React handlers on the portal element miss the content events.
+            <React.Fragment>
+              {portalElement}
+              {content}
+            </React.Fragment>
+          ),
           containerElement,
         )
-      ) : (
-        // Only a host element that received the portal props is known to render the content as
-        // its child, so the content stays outside anything else.
-        <React.Fragment>
-          {ReactDOM.createPortal(portalElement, containerElement)}
-          {content}
-        </React.Fragment>
-      );
-  }
+      : null;
 
   return {
     node: portalNode,
