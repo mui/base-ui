@@ -31,7 +31,6 @@ export type ValuePopupState = PopupStoreState<unknown> & {
   instantType: 'click' | 'dismiss' | undefined;
 
   activeIndex: number | null;
-  selectedIndex: number | null;
 
   triggerElement: HTMLElement | null;
   listElement: HTMLElement | null;
@@ -71,7 +70,6 @@ export const valuePopupSelectors = {
   instantType: (state: S) => state.instantType,
 
   activeIndex: (state: S) => state.activeIndex,
-  selectedIndex: (state: S) => state.selectedIndex,
   isActive: (state: S, index: number) => state.activeIndex === index,
 
   triggerElement: (state: S) => state.triggerElement,

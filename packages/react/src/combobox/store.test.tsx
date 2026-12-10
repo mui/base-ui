@@ -6,6 +6,8 @@ import { Autocomplete } from '@base-ui/react/autocomplete';
 import { Combobox } from '@base-ui/react/combobox';
 import { useComboboxRootContext } from './root/ComboboxRootContext';
 import type { ComboboxStore } from './store';
+import { createChangeEventDetails } from '../internals/createBaseUIEventDetails';
+import { REASONS } from '../internals/reasons';
 
 /**
  * Characterization tests for how `AriaCombobox` synchronizes external values into the store.
@@ -298,6 +300,79 @@ describe('combobox store synchronization', () => {
       await user.click(input);
       await screen.findByRole('listbox');
       expect(store.select('anchorElement')).toBe(input);
+    });
+  });
+
+  describe('selected index', () => {
+    function SelectionFixture({
+      open,
+      storeRef,
+    }: {
+      open?: boolean | undefined;
+      storeRef: { current: ComboboxStore | null };
+    }) {
+      return (
+        <Combobox.Root
+          multiple
+          items={['apple', 'banana', 'cherry']}
+          defaultValue={['cherry']}
+          open={open}
+        >
+          <StoreProbe storeRef={storeRef} />
+          <Combobox.Input data-testid="input" />
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  {(item: string) => (
+                    <Combobox.Item key={item} value={item}>
+                      {item}
+                    </Combobox.Item>
+                  )}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+      );
+    }
+
+    // The anchor an earlier open held, which a close doesn't clear.
+    const staleSelection = { anchor: ['apple'], index: 0 };
+
+    it('starts from the current selection when an open request opens the popup', async () => {
+      const storeRef: { current: ComboboxStore | null } = { current: null };
+      await render(<SelectionFixture storeRef={storeRef} />);
+      const store = storeRef.current!;
+
+      act(() => {
+        store.set('openSelection', staleSelection);
+      });
+      // Closed, the index locates the selection.
+      expect(store.select('selectedIndex')).toBe(2);
+
+      act(() => {
+        store.setOpen(true, createChangeEventDetails(REASONS.none));
+      });
+      await screen.findByRole('listbox');
+
+      expect(store.select('selectedIndex')).toBe(2);
+    });
+
+    it('starts from the current selection when the open prop opens the popup', async () => {
+      const storeRef: { current: ComboboxStore | null } = { current: null };
+      const { setProps } = await render(<SelectionFixture open={false} storeRef={storeRef} />);
+      const store = storeRef.current!;
+
+      act(() => {
+        store.set('openSelection', staleSelection);
+      });
+      expect(store.select('selectedIndex')).toBe(2);
+
+      await setProps({ open: true });
+      await screen.findByRole('listbox');
+
+      expect(store.select('selectedIndex')).toBe(2);
     });
   });
 });

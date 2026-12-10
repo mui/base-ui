@@ -49,6 +49,8 @@ export type State = ValuePopupState & {
   highlightedItem: HTMLElement | undefined;
   /** The values of the mounted items in list order, as the list last published them. */
   itemValues: readonly unknown[];
+  /** The index of the item that holds `selectionAnchor`. */
+  selectedIndex: number | null;
   /**
    * The value `selectedIndex` locates. It follows `selectedValue` while closed. While open it
    * only moves when the list publishes new items, so selecting an item doesn't move navigation.
@@ -110,6 +112,7 @@ export const selectors = {
   hasNullItemLabel: (state: State, enabled: boolean) => enabled && hasNullItemLabel(state.items),
   multiple: (state: State) => state.selectionMode === 'multiple',
   highlightItemOnHover: (state: State) => state.highlightItemOnHover,
+  selectedIndex: (state: State) => state.selectedIndex,
 
   hasSelectedValue: (state: State) => {
     const { selectedValue, itemToStringValue } = state;

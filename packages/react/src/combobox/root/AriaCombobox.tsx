@@ -36,7 +36,8 @@ import {
   ComboboxRootContext,
   ComboboxInputValueContext,
 } from './ComboboxRootContext';
-import { ComboboxStore, selectors } from '../store';
+import { ComboboxStore, findAnchorIndex, selectors } from '../store';
+import type { OpenSelection, State as ComboboxState } from '../store';
 import { FOCUSABLE_POPUP_PROPS } from '../../utils/popups/popupStoreUtils';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';
 import { useRegisterFieldControl } from '../../internals/field-register-control/useRegisterFieldControl';
@@ -388,11 +389,10 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
           labelId: undefined,
           forceMounted: false,
           activeIndex: null,
-          selectedIndex: null,
           filteredValues: undefined,
           renderedValues: EMPTY_ARRAY,
           filtering: false,
-          selectionAnchor: selectedValue,
+          openSelection: null,
           listProps: {},
           inputProps: {},
           itemRoot: {
@@ -422,6 +422,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
           handleUnmount: NOOP,
           setInputValue: NOOP,
           setSelectedValue: NOOP,
+          onRenderedValuesChange: NOOP,
           setIndices: NOOP,
           handleSelection: NOOP,
           forceMount: NOOP,
@@ -552,6 +553,13 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     const flat = flattenLeafItems<Item>(filteredItems);
     return itemToValue ? flat.map((item) => itemToValue(item)) : (flat as any[]);
   }, [filteredItems, filteredItemsProp, externalWindow, itemToValue]);
+
+  // The values of the listed items as they are now: the filtered item data, or the values the
+  // directly rendered items last reported. Callbacks read it when they run rather than when they
+  // were created, because the list reports its items after it commits.
+  function getListedValues(): readonly any[] {
+    return hasItemData ? flatFilteredValues : store.select('renderedValues');
+  }
 
   const fieldRawValue = selectionMode === 'none' ? inputValue : selectedValue;
   const fieldStringValue = React.useMemo(() => {
@@ -1018,7 +1026,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
       return;
     }
 
-    const candidateItems = hasItemData ? flatFilteredValues : store.state.renderedValues;
+    const candidateItems = getListedValues();
     const pendingHighlight = pendingQueryHighlightRef.current;
     if (pendingHighlight) {
       // A directly rendered list remains visible when the popup state is closed, while a
@@ -1083,7 +1091,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
                 : store.state.selectionMode !== 'none' && currentSelectedValue != null;
 
             if (hasSelection) {
-              const registry = hasItemData ? flatFilteredValues : store.state.renderedValues;
+              const registry = getListedValues();
               // A selection-driven clear keeps the just-selected item highlighted;
               // otherwise return to the open anchor. A selection that is no longer in
               // the list drops the highlight rather than leaving it on whichever item
@@ -1433,6 +1441,10 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
   store.useContextCallback('handleUnmount', handleUnmount);
   store.useContextCallback('setInputValue', setInputValue);
   store.useContextCallback('setSelectedValue', setSelectedValue);
+  store.useContextCallback('onRenderedValuesChange', (renderedValues: readonly any[]) => {
+    const update = withOpenSelection(store.state, { renderedValues });
+    store.update(update);
+  });
   store.useContextCallback('setIndices', setIndices);
   store.useContextCallback('handleSelection', handleSelection);
   store.useContextCallback('forceMount', forceMount);
@@ -1466,10 +1478,13 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     // `update` so subscribers never observe an intermediate snapshot. That is also why
     // `store.useSyncedValues` can't be used yet: it would need a second write. The dependencies
     // are derived from `syncedValues` so a newly synchronized field can't be forgotten here.
-    store.update({
-      ...syncedValues,
-      inputOwnsFormValue: selectionMode === 'none' && (inlineProp || !store.state.inputInsidePopup),
-    });
+    store.update(
+      withOpenSelection(store.state, {
+        ...syncedValues,
+        inputOwnsFormValue:
+          selectionMode === 'none' && (inlineProp || !store.state.inputInsidePopup),
+      }),
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [store, ...Object.values(syncedValues)]);
 
@@ -1559,9 +1574,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
               }
 
               // Read once the list that `forceMount` mounted has published its items.
-              const itemValues: readonly any[] = hasItemData
-                ? flatFilteredValues
-                : store.state.renderedValues;
+              const itemValues = getListedValues();
 
               // Preserve the original serialized matching, then fall back to rendered text,
               // which browsers can autofill for primitive values like `value="US">United States`.
@@ -1638,6 +1651,67 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
       </ComboboxHasItemsContext.Provider>
     </ComboboxRootContext.Provider>
   );
+}
+
+/**
+ * Adds where list navigation anchors to an update that can change the items or the selection, so
+ * the anchor changes in the same update as what it locates.
+ */
+function withOpenSelection<Changes extends Partial<ComboboxState>>(
+  state: Readonly<ComboboxState>,
+  changes: Changes,
+): Changes & Pick<ComboboxState, 'openSelection'> {
+  return { ...changes, openSelection: getOpenSelection(state, { ...state, ...changes }) };
+}
+
+function getOpenSelection(
+  previous: Readonly<ComboboxState>,
+  next: Readonly<ComboboxState>,
+): OpenSelection | null {
+  if (!selectors.open(next)) {
+    return null;
+  }
+
+  const previousOpen = selectors.open(previous);
+  const previousSelection = previousOpen ? previous.openSelection : null;
+  const previousAnchor: unknown = previousSelection
+    ? previousSelection.anchor
+    : previous.selectedValue;
+  const itemValues = selectors.itemValues(next);
+  const previousItemValues = selectors.itemValues(previous);
+
+  // A selection made while open moves the anchor only once a newly listed item holds it, as when
+  // an app selects a result that loads afterwards. Items that were already listed keep it, even
+  // when the list reorders them, so selecting while open doesn't move list navigation.
+  const comparer = next.isItemEqualToValue;
+  const multiple = next.selectionMode === 'multiple';
+  const selectsNewItem =
+    itemValues !== previousItemValues &&
+    itemValues.some(
+      (itemValue) =>
+        findSelectionIndex([itemValue], next.selectedValue, comparer, multiple) !== null &&
+        findItemIndex(previousItemValues, itemValue, comparer) === -1,
+    );
+  const anchor: unknown = selectsNewItem ? next.selectedValue : previousAnchor;
+
+  // List navigation highlights the item at a new selected index. So once an open list has items,
+  // the index only moves with the anchor or the filter. It never follows the selected item as the
+  // list reorders, or replaces a highlight when an item that was already listed comes to hold it.
+  const keepsIndex =
+    previousOpen &&
+    previousItemValues.length > 0 &&
+    anchor === previousAnchor &&
+    next.filtering === previous.filtering;
+  const index = keepsIndex ? selectors.selectedIndex(previous) : findAnchorIndex(next, anchor);
+
+  if (
+    previousSelection !== null &&
+    previousSelection.anchor === anchor &&
+    previousSelection.index === index
+  ) {
+    return previousSelection;
+  }
+  return { anchor, index };
 }
 
 type SelectionMode = 'single' | 'multiple' | 'none';

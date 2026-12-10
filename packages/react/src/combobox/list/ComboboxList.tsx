@@ -44,10 +44,9 @@ export const ComboboxList = React.forwardRef(function ComboboxList(
 
   const setPositionerElement = store.useStateSetter('positionerElement');
   const setListElement = store.useStateSetter('listElement');
-  const setRenderedValues = store.useStateSetter('renderedValues');
 
-  // Directly rendered items publish their values through the composite list, which orders them.
-  // With `items`, the root owns the values instead.
+  // Directly rendered items publish their values through the composite list, which orders them,
+  // and the list reports them to the root. With `items`, the root has the values already.
   const onMapChange = useStableCallback(
     (map: ReadonlyMap<Element, CompositeMetadata<{ value: unknown }>>) => {
       if (hasItems) {
@@ -58,19 +57,19 @@ export const ComboboxList = React.forwardRef(function ComboboxList(
       const valuesByIndex = new Map(publishedItems.map((item) => [item.index, item.value]));
       const length = publishedItems.reduce((max, item) => Math.max(max, item.index + 1), 0);
       const renderedValues = Array.from({ length }, (_, index) => valuesByIndex.get(index));
-      setRenderedValues(renderedValues);
+      store.context.onRenderedValuesChange(renderedValues);
     },
   );
 
-  // The list doesn't publish when it unmounts with its owner, so empty what it published.
+  // The list doesn't publish when it unmounts with its owner, so report that its items are gone.
   useIsoLayoutEffect(() => {
     if (hasItems) {
       return undefined;
     }
     return () => {
-      setRenderedValues(EMPTY_ARRAY);
+      store.context.onRenderedValuesChange(EMPTY_ARRAY);
     };
-  }, [hasItems, setRenderedValues]);
+  }, [hasItems, store]);
 
   // Support "closed template" API: if children is a function, implicitly wrap it
   // with a Combobox.Collection that reads items from context/root.
