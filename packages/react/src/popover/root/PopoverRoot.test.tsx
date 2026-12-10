@@ -24,6 +24,7 @@ import {
   isScrollLocked,
   popupConformanceTests,
   resetBrowserPointer,
+  tapWithTouch,
   wait,
   popupDismissConformanceTests,
 } from '#test-utils';
@@ -1301,7 +1302,7 @@ describe('<Popover.Root />', () => {
           transition: opacity 1ms;
         }
 
-        .popup[data-exiting] {
+        .popup[data-ending-style] {
           opacity: 0;
         }
       `;
@@ -2517,7 +2518,10 @@ describe('<Popover.Root />', () => {
     });
 
     describe('prop: modal', () => {
-      it('should render an internal backdrop when `true`', async () => {
+      it.each([
+        { name: 'a click', open: (user: MouseUser, trigger: HTMLElement) => user.click(trigger) },
+        { name: 'a tap', open: (_: MouseUser, trigger: HTMLElement) => tapWithTouch(trigger) },
+      ])('renders an internal backdrop when `true` and opened by $name', async ({ open }) => {
         const { user } = await render(
           <div>
             <TestPopover rootProps={{ modal: true }} />
@@ -2527,7 +2531,7 @@ describe('<Popover.Root />', () => {
 
         const trigger = screen.getByRole('button', { name: 'Toggle' });
 
-        await user.click(trigger);
+        await open(user, trigger);
 
         await waitFor(() => {
           expect(screen.queryByRole('dialog')).not.toBe(null);
@@ -4179,6 +4183,8 @@ describe('<Popover.Root />', () => {
     });
   });
 });
+
+type MouseUser = { click: (element: Element) => Promise<void> };
 
 type TestPopoverProps = {
   rootProps?: Popover.Root.Props;

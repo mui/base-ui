@@ -32,6 +32,7 @@ describe('<AlertDialog.Root />', () => {
     render,
     triggerMouseAction: 'click',
     expectedPopupRole: 'alertdialog',
+    modal: true,
     expectedAriaHasPopupValue: 'dialog',
   };
 

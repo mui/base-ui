@@ -459,6 +459,7 @@ describe('<Select.Root />', () => {
       render,
       triggerMouseAction: 'click',
       expectedPopupRole: 'listbox',
+      modal: true,
       alwaysMounted: 'only-after-open',
     };
 

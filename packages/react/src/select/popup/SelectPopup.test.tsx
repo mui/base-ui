@@ -271,6 +271,101 @@ describe('<Select.Popup />', () => {
     }
   });
 
+  it.skipIf(isJSDOM)(
+    'paints the popup aligned with the trigger from its first frame when nothing is selected',
+    async () => {
+      const { user } = await render(
+        <div style={{ paddingTop: 200 }}>
+          <Select.Root>
+            <Select.Trigger data-testid="trigger">
+              <Select.Value placeholder="Pick one" />
+            </Select.Trigger>
+            <Select.Portal>
+              <Select.Positioner data-testid="positioner">
+                <Select.Popup>
+                  <Select.Item value="a">
+                    <Select.ItemText>a</Select.ItemText>
+                  </Select.Item>
+                  <Select.Item value="b">
+                    <Select.ItemText>b</Select.ItemText>
+                  </Select.Item>
+                </Select.Popup>
+              </Select.Positioner>
+            </Select.Portal>
+          </Select.Root>
+        </div>,
+      );
+
+      const sides: Array<string | null> = [];
+      let frames = 0;
+      function sample() {
+        const positioner = screen.queryByTestId('positioner');
+        if (positioner) {
+          sides.push(positioner.getAttribute('data-side'));
+        }
+        frames += 1;
+        if (frames < 10) {
+          requestAnimationFrame(sample);
+        }
+      }
+      await user.click(screen.getByTestId('trigger'));
+      sample();
+
+      await waitFor(() => {
+        expect(frames).toBe(10);
+      });
+      expect(sides.length).toBeGreaterThan(0);
+      expect(sides.filter((side) => side !== 'none')).toEqual([]);
+    },
+  );
+
+  it.skipIf(isJSDOM)(
+    'aligns the selected item with the trigger while a transform animation runs on the popup',
+    async () => {
+      globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
+      await render(
+        <div style={{ paddingTop: 200, paddingLeft: 10 }}>
+          <style>
+            {`@keyframes select-popup-scale { from, to { transform: scale(0.5); } }
+              .scaled-popup { animation: select-popup-scale 10s; }`}
+          </style>
+          <Select.Root open defaultValue="c">
+            <Select.Trigger style={{ width: 120, height: 30 }}>
+              <Select.Value data-testid="value" />
+            </Select.Trigger>
+            <Select.Portal>
+              <Select.Positioner data-testid="positioner">
+                <Select.Popup className="scaled-popup" style={{ maxHeight: 'none' }}>
+                  {['a', 'b', 'c', 'd'].map((value) => (
+                    <Select.Item key={value} value={value} style={{ height: 40 }}>
+                      <Select.ItemText data-testid={`item-text-${value}`}>{value}</Select.ItemText>
+                    </Select.Item>
+                  ))}
+                </Select.Popup>
+              </Select.Positioner>
+            </Select.Portal>
+          </Select.Root>
+        </div>,
+      );
+
+      await waitFor(() => {
+        expect(screen.getByTestId('positioner')).toHaveAttribute('data-side', 'none');
+      });
+      const popup = screen.getByRole('listbox');
+      popup.getAnimations().forEach((animation) => animation.cancel());
+
+      const getCenter = (element: HTMLElement) => {
+        const rect = element.getBoundingClientRect();
+        return rect.top + rect.height / 2;
+      };
+      expect(
+        Math.abs(
+          getCenter(screen.getByTestId('value')) - getCenter(screen.getByTestId('item-text-c')),
+        ),
+      ).toBeLessThan(1);
+    },
+  );
+
   it.skipIf(isJSDOM)('aligns the selected item with the trigger inline start in ltr', async () => {
     await render(
       <div

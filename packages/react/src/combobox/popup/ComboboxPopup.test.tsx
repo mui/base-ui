@@ -39,13 +39,14 @@ describe('<Combobox.Popup />', () => {
         children,
         open,
         onOpenChange,
+        keepMounted,
         initialFocus,
         finalFocus,
         'data-testid': testId,
       }) => (
         <Combobox.Root open={open} onOpenChange={onOpenChange}>
           <Combobox.Trigger>Open</Combobox.Trigger>
-          <Combobox.Portal>
+          <Combobox.Portal keepMounted={keepMounted}>
             <Combobox.Positioner>
               <Combobox.Popup
                 data-testid={testId}

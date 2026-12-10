@@ -11,6 +11,7 @@ export {
   moveMouse,
   pressWithScreenReader,
   pressWithTouch,
+  tapWithTouch,
 } from './pointer';
 export { resetBrowserPointer } from './resetBrowserPointer';
 export { isScrollLocked } from './scrollLock';

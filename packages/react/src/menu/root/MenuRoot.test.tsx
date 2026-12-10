@@ -210,6 +210,7 @@ describe('<Menu.Root />', () => {
     render,
     triggerMouseAction: 'click',
     expectedPopupRole: 'menu',
+    modal: true,
   };
 
   popupConformanceTests(popupConfig);

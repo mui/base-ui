@@ -30,7 +30,11 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
     opensAlongsideOtherInstances = true,
     stacksWithOtherInstances = true,
     triggerMouseAction,
+    reportsTrigger = true,
   } = config;
+  // A context menu that opens without a right-click ignores outside presses for a moment, so it's
+  // opened the way users open it.
+  const opensWithRightClick = triggerMouseAction === 'contextmenu';
   const getOutsideTarget = getCustomOutsideTarget ?? (() => screen.getByTestId('outside'));
 
   function Test(props: { root: RootProps; portal?: { container: ShadowRoot } }) {
@@ -51,8 +55,21 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
   }
 
   async function renderOpen(root: RootProps = {}) {
-    const onOpenChange = vi.fn(root.onOpenChange);
-    const view = await render(<Test root={{ defaultOpen: true, ...root, onOpenChange }} />);
+    let opened = !opensWithRightClick;
+    const onOpenChange = vi.fn<NonNullable<RootProps['onOpenChange']>>((open, eventDetails) => {
+      if (opened) {
+        root.onOpenChange?.(open, eventDetails);
+      }
+    });
+    const view = await render(
+      <Test root={{ defaultOpen: !opensWithRightClick, ...root, onOpenChange }} />,
+    );
+    if (opensWithRightClick) {
+      rightClick(screen.getByTestId('trigger'));
+      await flushMicrotasks();
+      onOpenChange.mockClear();
+      opened = true;
+    }
     expect(getPopup()).toBeVisible();
     return { ...view, onOpenChange };
   }
@@ -125,6 +142,20 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
         expect(notCanceled).toBe(false);
         expectClosedWith(onOpenChange, REASONS.escapeKey);
         await waitFor(expectPopupClosed);
+      });
+
+      it('passes the Escape keydown to onOpenChange', async () => {
+        const { onOpenChange } = await renderOpen();
+        const event = new KeyboardEvent('keydown', {
+          key: 'Escape',
+          bubbles: true,
+          cancelable: true,
+        });
+
+        fireEvent(activeElement(ownerDocument(getPopup())) ?? document.body, event);
+
+        expectClosedWith(onOpenChange, REASONS.escapeKey);
+        expect(onOpenChange.mock.calls[0][1].event).toBe(event);
       });
 
       it('keeps the default action of an Escape key whose close is canceled', async () => {
@@ -251,10 +282,17 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
 
       const { mouse, touch } = outsidePressEvent;
 
-      function pressMouse(target: Element, init: { button?: number } = {}) {
-        fireEvent.pointerDown(target, { pointerType: 'mouse', button: 0, ...init });
+      function pressMouse(
+        target: Element,
+        init: { button?: number } = {},
+        pointerType: 'mouse' | 'pen' = 'mouse',
+      ) {
+        fireEvent.pointerDown(target, { pointerType, button: 0, ...init });
         fireEvent.mouseDown(target, init);
       }
+
+      // A pen follows the mouse policy, even where touch differs.
+      const MOUSE_POINTER_TYPES = [{ pointerType: 'mouse' }, { pointerType: 'pen' }] as const;
 
       function clickMouse(target: Element) {
         pressMouse(target);
@@ -317,34 +355,77 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
         },
       );
 
+      // Headless browsers draw no scrollbars, so these lay out a 10px wide one.
+      const SCROLLBAR_LAYOUTS = {
+        vertical: { clientWidth: 90, clientHeight: 100, scrollWidth: 90, scrollHeight: 300 },
+        horizontal: { clientWidth: 100, clientHeight: 90, scrollWidth: 300, scrollHeight: 90 },
+      };
+
       it.skipIf(getCustomOutsideTarget !== undefined).each([
-        { name: 'stays open', on: 'the scrollbar', offsetX: 95, closes: false },
-        { name: 'closes', on: 'the content', offsetX: 50, closes: true },
-      ])('$name on a press on $on of a scrolling outside element', async ({ offsetX, closes }) => {
-        const { onOpenChange } = await renderOpen();
-        const outside = getOutsideTarget();
-        // Headless browsers draw no scrollbars, so this lays out a 10px wide vertical one.
-        Object.defineProperties(outside, {
-          clientWidth: { value: 90 },
-          offsetWidth: { value: 100 },
-          clientHeight: { value: 100 },
-          scrollHeight: { value: 300 },
-        });
-        const fire = (type: string, EventType: typeof MouseEvent, init: object = {}) => {
-          const event = new EventType(type, { bubbles: true, cancelable: true, ...init });
-          Object.defineProperty(event, 'offsetX', { value: offsetX });
-          fireEvent(outside, event);
-        };
-        const PointerEventType = typeof PointerEvent === 'undefined' ? MouseEvent : PointerEvent;
+        { name: 'stays open', on: 'a vertical scrollbar', layout: 'vertical', offset: [95, 50] },
+        {
+          name: 'stays open',
+          on: 'a left vertical scrollbar in RTL',
+          layout: 'vertical',
+          direction: 'rtl',
+          offset: [5, 50],
+        },
+        {
+          name: 'stays open',
+          on: 'a horizontal scrollbar',
+          layout: 'horizontal',
+          offset: [50, 95],
+        },
+        { name: 'closes', on: 'the content beside a vertical scrollbar', layout: 'vertical' },
+        {
+          name: 'closes',
+          on: 'the content beside a left vertical scrollbar in RTL',
+          layout: 'vertical',
+          direction: 'rtl',
+        },
+        { name: 'closes', on: 'the content above a horizontal scrollbar', layout: 'horizontal' },
+      ] as Array<{
+        name: string;
+        on: string;
+        layout: keyof typeof SCROLLBAR_LAYOUTS;
+        direction?: 'ltr' | 'rtl';
+        offset?: [number, number];
+      }>)(
+        '$name on a press on $on of a scrolling outside element',
+        async ({ name, layout, direction = 'ltr', offset: [offsetX, offsetY] = [50, 50] }) => {
+          const { onOpenChange } = await renderOpen();
+          const outside = getOutsideTarget() as HTMLElement;
+          const { clientWidth, clientHeight, scrollWidth, scrollHeight } =
+            SCROLLBAR_LAYOUTS[layout];
+          outside.style.overflowX = 'auto';
+          outside.style.direction = direction;
+          Object.defineProperties(outside, {
+            clientWidth: { value: clientWidth },
+            offsetWidth: { value: 100 },
+            clientHeight: { value: clientHeight },
+            offsetHeight: { value: 100 },
+            scrollWidth: { value: scrollWidth },
+            scrollHeight: { value: scrollHeight },
+          });
+          const fire = (type: string, EventType: typeof MouseEvent, init: object = {}) => {
+            const event = new EventType(type, { bubbles: true, cancelable: true, ...init });
+            Object.defineProperties(event, {
+              offsetX: { value: offsetX },
+              offsetY: { value: offsetY },
+            });
+            fireEvent(outside, event);
+          };
+          const PointerEventType = typeof PointerEvent === 'undefined' ? MouseEvent : PointerEvent;
 
-        fire('pointerdown', PointerEventType, { pointerType: 'mouse', button: 0 });
-        fire('mousedown', MouseEvent);
-        fire('pointerup', PointerEventType, { pointerType: 'mouse' });
-        fire('mouseup', MouseEvent);
-        fire('click', MouseEvent, { detail: 1 });
+          fire('pointerdown', PointerEventType, { pointerType: 'mouse', button: 0 });
+          fire('mousedown', MouseEvent);
+          fire('pointerup', PointerEventType, { pointerType: 'mouse' });
+          fire('mouseup', MouseEvent);
+          fire('click', MouseEvent, { detail: 1 });
 
-        expect(onOpenChange).toHaveBeenCalledTimes(closes ? 1 : 0);
-      });
+          expect(onOpenChange).toHaveBeenCalledTimes(name === 'closes' ? 1 : 0);
+        },
+      );
 
       it.skipIf(getCustomOutsideTarget !== undefined).each([
         {
@@ -359,7 +440,7 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
         const container = shadowRoot.appendChild(document.createElement('div'));
         const onOpenChange = vi.fn();
         // Pressing the trigger makes it the active one, which the dismissal reports.
-        const opensOnPress = triggerMouseAction === 'click';
+        const opensOnPress = triggerMouseAction !== 'hover';
 
         try {
           await render(
@@ -370,7 +451,9 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
             { container },
           );
           const trigger = shadowRoot.querySelector('[data-testid="trigger"]')!;
-          if (opensOnPress) {
+          if (opensWithRightClick) {
+            rightClick(trigger);
+          } else if (opensOnPress) {
             clickMouse(trigger);
           }
           await waitFor(() => {
@@ -382,7 +465,7 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
           clickMouse(getTarget(shadowRoot));
 
           expectClosedWith(onOpenChange, REASONS.outsidePress);
-          expect(onOpenChange.mock.calls[0][1].trigger).toBe(trigger);
+          expect(onOpenChange.mock.calls[0][1].trigger).toBe(reportsTrigger ? trigger : undefined);
         } finally {
           await act(async () => host.remove());
         }
@@ -517,25 +600,33 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
       });
 
       if (mouse === 'sloppy') {
-        it('closes on the outside mouse press, before its click', async () => {
-          const { onOpenChange } = await renderOpen();
+        it.each(MOUSE_POINTER_TYPES)(
+          'closes on the outside $pointerType press, before its click',
+          async ({ pointerType }) => {
+            const { onOpenChange } = await renderOpen();
 
-          pressMouse(getOutsideTarget());
+            pressMouse(getOutsideTarget(), {}, pointerType);
 
-          expectClosedWith(onOpenChange, REASONS.outsidePress);
-        });
+            expectClosedWith(onOpenChange, REASONS.outsidePress);
+          },
+        );
       } else {
-        it('closes on the click of an outside mouse press, not on the press', async () => {
-          const { onOpenChange } = await renderOpen();
-          const outside = getOutsideTarget();
+        it.each(MOUSE_POINTER_TYPES)(
+          'closes on the click of an outside $pointerType press, not on the press',
+          async ({ pointerType }) => {
+            const { onOpenChange } = await renderOpen();
+            const outside = getOutsideTarget();
 
-          pressMouse(outside);
-          expect(onOpenChange).not.toHaveBeenCalled();
-          fireEvent.mouseUp(outside);
-          fireEvent.click(outside, { detail: 1 });
+            pressMouse(outside, {}, pointerType);
+            expect(onOpenChange).not.toHaveBeenCalled();
+            fireEvent.mouseUp(outside);
+            const click = new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 });
+            fireEvent(outside, click);
 
-          expectClosedWith(onOpenChange, REASONS.outsidePress);
-        });
+            expectClosedWith(onOpenChange, REASONS.outsidePress);
+            expect(onOpenChange.mock.calls[0][1].event).toBe(click);
+          },
+        );
 
         it('stays open when a press starts inside and is released outside', async () => {
           const { onOpenChange } = await renderOpen();
@@ -578,6 +669,21 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
           expect(onOpenChange).not.toHaveBeenCalled();
 
           fireEvent.click(outside);
+          expectClosedWith(onOpenChange, REASONS.outsidePress);
+        });
+
+        it('closes on an outside click after a right-click inside the popup', async () => {
+          const { onOpenChange } = await renderOpen();
+          const popup = getPopup()!;
+
+          // On macOS the native context menu opens on the press and takes its release.
+          fireEvent.pointerDown(popup, { pointerType: 'mouse', button: 2 });
+          fireEvent.mouseDown(popup, { button: 2 });
+          fireEvent.contextMenu(popup, { button: 2 });
+          await flushMicrotasks();
+          expect(onOpenChange).not.toHaveBeenCalled();
+
+          clickMouse(getOutsideTarget());
           expectClosedWith(onOpenChange, REASONS.outsidePress);
         });
 
@@ -828,7 +934,8 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
           },
         );
 
-        it.each([{ distance: 6 }, { distance: 12 }])(
+        // A context menu reopened without a right-click ignores outside presses for a moment.
+        it.skipIf(opensWithRightClick).each([{ distance: 6 }, { distance: 12 }])(
           'ignores a touch that began before the popup reopened and moves $distance px',
           async ({ distance }) => {
             const onOpenChange = vi.fn();
@@ -900,6 +1007,10 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
   });
 }
 
+function rightClick(target: Element) {
+  fireEvent.contextMenu(target, { button: 2, clientX: 10, clientY: 10 });
+}
+
 function createTouch(target: Element, clientX: number) {
   const init = { identifier: 1, target, clientX, clientY: 0 };
   return typeof Touch === 'undefined' ? init : new Touch(init);
@@ -921,7 +1032,7 @@ type OpenChangeSpy = ReturnType<typeof vi.fn>;
 
 export interface PopupDismissTestConfig extends Pick<
   PopupTestConfig,
-  'createComponent' | 'render' | 'alwaysMounted' | 'triggerMouseAction'
+  'createComponent' | 'render' | 'alwaysMounted' | 'triggerMouseAction' | 'reportsTrigger'
 > {
   /**
    * How a mouse and a touch press outside the popup dismiss it, or `false` when they don't.

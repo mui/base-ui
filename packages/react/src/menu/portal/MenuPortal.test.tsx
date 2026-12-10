@@ -48,6 +48,30 @@ describe('<Menu.Portal />', () => {
     });
   });
 
+  describe('prop: render', () => {
+    it.each([
+      { name: 'replaces', id: 'rendered-portal' },
+      { name: 'removes', id: undefined },
+    ])('points aria-owns only at an id that the rendered portal $name', async ({ id }) => {
+      await render(
+        <Menu.Root open>
+          <Menu.Trigger>Open</Menu.Trigger>
+          <Menu.Portal data-testid="portal" render={(props) => <div {...props} id={id} />}>
+            <Menu.Positioner>
+              <Menu.Popup>
+                <Menu.Item>Item</Menu.Item>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>,
+      );
+      expect(screen.getByTestId('portal').id).toBe(id ?? '');
+
+      const owns = document.querySelector('[aria-owns]')?.getAttribute('aria-owns');
+      expect(owns ?? null).toBe(id ?? null);
+    });
+  });
+
   describe('prop: container', () => {
     it.each([
       { controlled: false, keepMounted: false },

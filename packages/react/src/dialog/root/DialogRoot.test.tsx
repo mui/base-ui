@@ -47,6 +47,7 @@ describe('<Dialog.Root />', () => {
     render,
     triggerMouseAction: 'click',
     expectedPopupRole: 'dialog',
+    modal: true,
   };
 
   popupConformanceTests(popupConfig);
