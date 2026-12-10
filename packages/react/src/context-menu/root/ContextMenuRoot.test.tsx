@@ -14,6 +14,8 @@ import {
   isJSDOM,
   popupConformanceTests,
   popupDismissConformanceTests,
+  popupFocusConformanceTests,
+  portalConformanceTests,
 } from '#test-utils';
 import type { PopupTestConfig } from '#test-utils';
 import { REASONS } from '../../internals/reasons';
@@ -520,5 +522,46 @@ describe('<ContextMenu.Root />', () => {
     ignoresElementsAddedWhileOpen: true,
     // Right-clicking elsewhere closes the open context menu before another one opens.
     opensAlongsideOtherInstances: false,
+  });
+
+  popupFocusConformanceTests({
+    render,
+    openWith: 'contextmenu',
+    initialFocus: false,
+    restoreFocus: 'tabbable',
+    createComponent: ({
+      children,
+      finalFocus,
+      open,
+      onOpenChange,
+      keepMounted,
+      'data-testid': testId,
+    }) => (
+      <ContextMenu.Root open={open} onOpenChange={onOpenChange}>
+        {/* Focus returns to the trigger, so it must be focusable. */}
+        <ContextMenu.Trigger render={<button type="button" />}>Open</ContextMenu.Trigger>
+        <ContextMenu.Portal keepMounted={keepMounted}>
+          <ContextMenu.Positioner>
+            <ContextMenu.Popup data-testid={testId} finalFocus={finalFocus}>
+              {children}
+              <ContextMenu.Item>Close</ContextMenu.Item>
+            </ContextMenu.Popup>
+          </ContextMenu.Positioner>
+        </ContextMenu.Portal>
+      </ContextMenu.Root>
+    ),
+  });
+
+  portalConformanceTests({
+    render,
+    createComponent: (props) => (
+      <ContextMenu.Root open>
+        <ContextMenu.Portal {...props.portal}>
+          <ContextMenu.Positioner>
+            <ContextMenu.Popup data-testid="popup">{props.children}</ContextMenu.Popup>
+          </ContextMenu.Positioner>
+        </ContextMenu.Portal>
+      </ContextMenu.Root>
+    ),
   });
 });

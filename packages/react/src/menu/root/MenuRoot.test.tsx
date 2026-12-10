@@ -221,6 +221,36 @@ describe('<Menu.Root />', () => {
     ignoresElementsAddedWhileOpen: true,
   });
 
+  describe('prop: openOnHover', () => {
+    const hoverConfig: PopupTestConfig = {
+      ...popupConfig,
+      createComponent: (props) => (
+        <Menu.Root {...props.root}>
+          <Menu.Trigger openOnHover {...props.trigger}>
+            Open menu
+          </Menu.Trigger>
+          <Menu.Portal {...props.portal}>
+            <Menu.Positioner>
+              <Menu.Popup {...props.popup}>
+                <Menu.Item>Item</Menu.Item>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      ),
+      triggerMouseAction: 'hover',
+      modal: false,
+    };
+
+    popupConformanceTests(hoverConfig);
+
+    popupDismissConformanceTests({
+      ...hoverConfig,
+      outsidePressEvent: { mouse: 'sloppy', touch: 'sloppy' },
+      ignoresElementsAddedWhileOpen: true,
+    });
+  });
+
   describe.skipIf(isJSDOM)('hover opening', () => {
     it('stays open while the pointer crosses the gap from the trigger to the popup', async () => {
       await render(
@@ -2062,6 +2092,38 @@ describe('<Menu.Root />', () => {
         await flushMicrotasks();
 
         expect(screen.queryByRole('menu', { hidden: false })).toBe(null);
+      });
+
+      it('closes the parent menu when the Escape key is pressed while focus is outside the menus if `closeParentOnEsc=true`', async () => {
+        const { user } = await render(<TestMenu submenuProps={{ closeParentOnEsc: true }} />);
+
+        await act(async () => {
+          screen.getByRole('button', { name: 'Toggle' }).focus();
+        });
+        await user.keyboard('[ArrowDown]');
+        await waitFor(() => {
+          expect(screen.getByTestId('item-1')).toHaveFocus();
+        });
+        await user.keyboard('[ArrowDown][ArrowDown][ArrowDown]');
+        await waitFor(() => {
+          expect(screen.getByTestId('submenu-trigger')).toHaveFocus();
+        });
+        await user.keyboard('[ArrowRight]');
+        await waitFor(() => {
+          expect(screen.getByTestId('item-4_1')).toHaveFocus();
+        });
+
+        await act(async () => {
+          screen.getByTestId('item-4_1').blur();
+        });
+        expect(document.activeElement).toBe(document.body);
+
+        await user.keyboard('[Escape]');
+
+        await waitFor(() => {
+          expect(screen.queryByTestId('menu')).toBe(null);
+        });
+        expect(screen.queryByTestId('submenu')).toBe(null);
       });
     });
 

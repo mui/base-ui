@@ -1,6 +1,6 @@
 import { beforeEach, expect, vi, describe, it } from 'vitest';
 import { NavigationMenu } from '@base-ui/react/navigation-menu';
-import { createRenderer, describeConformance } from '#test-utils';
+import { createRenderer, describeConformance, positionerConformanceTests } from '#test-utils';
 
 const useAnchorPositioningSpy = vi.hoisted(() => vi.fn());
 
@@ -35,6 +35,28 @@ describe('<NavigationMenu.Positioner />', () => {
       );
     },
   }));
+
+  positionerConformanceTests({
+    render,
+    stableState: false,
+    // It sets the insets facing the anchor, so a popup that resizes stays attached to it.
+    topLeftPositioning: true,
+    createComponent: ({ root, trigger, positioner, popup }) => (
+      <NavigationMenu.Root value={root.open ? 'item' : null}>
+        <NavigationMenu.List style={{ margin: 0, padding: 0, listStyle: 'none' }}>
+          <NavigationMenu.Item value="item">
+            <NavigationMenu.Trigger {...trigger}>Item</NavigationMenu.Trigger>
+            <NavigationMenu.Content>Content</NavigationMenu.Content>
+          </NavigationMenu.Item>
+        </NavigationMenu.List>
+        <NavigationMenu.Portal>
+          <NavigationMenu.Positioner {...positioner}>
+            <NavigationMenu.Popup {...popup} />
+          </NavigationMenu.Positioner>
+        </NavigationMenu.Portal>
+      </NavigationMenu.Root>
+    ),
+  });
 
   it('uses the layout viewport', async () => {
     await render(

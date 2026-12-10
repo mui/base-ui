@@ -345,6 +345,90 @@ describe('<Popover.Root />', () => {
     ignoresElementsAddedWhileOpen: true,
   });
 
+  // A modal popover traps focus only once a `<Popover.Close>` is rendered inside it.
+  describe.each([
+    { name: 'modal', closePart: true },
+    { name: 'modal without a close part', closePart: false },
+  ])('$name', ({ closePart }) => {
+    const modalConfig: PopupTestConfig = {
+      ...popupConfig,
+      createComponent: (props) => (
+        <Popover.Root {...props.root} modal>
+          <Popover.Trigger {...props.trigger}>Open menu</Popover.Trigger>
+          <Popover.Portal {...props.portal}>
+            <Popover.Positioner>
+              <Popover.Popup {...props.popup}>
+                Content
+                {closePart && <Popover.Close>Close</Popover.Close>}
+              </Popover.Popup>
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>
+      ),
+      modal: true,
+    };
+
+    popupConformanceTests(modalConfig);
+
+    popupDismissConformanceTests({
+      ...modalConfig,
+      outsidePressEvent: { mouse: 'intentional', touch: 'sloppy' },
+      // A modal popover only closes on presses that land on its backdrop.
+      getOutsideTarget: () => document.querySelector('[role="presentation"]')!,
+      stacksWithOtherInstances: false,
+    });
+  });
+
+  describe('modal="trap-focus"', () => {
+    popupDismissConformanceTests({
+      ...popupConfig,
+      createComponent: (props) => (
+        <Popover.Root {...props.root} modal="trap-focus">
+          <Popover.Trigger {...props.trigger}>Open menu</Popover.Trigger>
+          <Popover.Portal {...props.portal}>
+            <Popover.Positioner>
+              <Popover.Popup {...props.popup}>
+                Content
+                <Popover.Close>Close</Popover.Close>
+              </Popover.Popup>
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>
+      ),
+      // Pressing outside removes `aria-hidden` from the page right away, so it doesn't wait for a
+      // click.
+      outsidePressEvent: { mouse: 'sloppy', touch: 'sloppy' },
+      ignoresElementsAddedWhileOpen: true,
+    });
+  });
+
+  describe('prop: openOnHover', () => {
+    const hoverConfig: PopupTestConfig = {
+      ...popupConfig,
+      createComponent: (props) => (
+        <Popover.Root {...props.root}>
+          <Popover.Trigger openOnHover {...props.trigger}>
+            Open menu
+          </Popover.Trigger>
+          <Popover.Portal {...props.portal}>
+            <Popover.Positioner>
+              <Popover.Popup {...props.popup}>Content</Popover.Popup>
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>
+      ),
+      triggerMouseAction: 'hover',
+    };
+
+    popupConformanceTests(hoverConfig);
+
+    popupDismissConformanceTests({
+      ...hoverConfig,
+      outsidePressEvent: { mouse: 'intentional', touch: 'sloppy' },
+      ignoresElementsAddedWhileOpen: true,
+    });
+  });
+
   describe('focus after an outside press', () => {
     it.each([
       { name: 'returns focus to the trigger', supported: true },

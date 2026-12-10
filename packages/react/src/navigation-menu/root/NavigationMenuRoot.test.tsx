@@ -7,7 +7,12 @@ import { DirectionProvider } from '@base-ui/react/direction-provider';
 import type { TextDirection } from '@base-ui/react/direction-provider';
 import { Popover } from '@base-ui/react/popover';
 import { PreviewCard } from '@base-ui/react/preview-card';
-import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
+import {
+  createRenderer,
+  describeConformance,
+  isJSDOM,
+  popupDismissConformanceTests,
+} from '#test-utils';
 import { PATIENT_CLICK_THRESHOLD } from '../../internals/constants';
 import { OPEN_DELAY } from '../utils/constants';
 
@@ -4353,5 +4358,44 @@ describe('initial open', () => {
     clock.tick(0);
     await flushMicrotasks();
     expect(positioner).not.toHaveAttribute('data-instant');
+  });
+});
+
+// The other tests of the root run on a fake clock.
+describe('<NavigationMenu.Root /> dismissal', () => {
+  const { render } = createRenderer();
+
+  const getValue = (open: boolean) => (open ? 'item' : null);
+
+  popupDismissConformanceTests({
+    // The suite drives one item through the root's open state; `value` is what opens it.
+    createComponent: ({ root = {}, portal, trigger, popup }) => (
+      <NavigationMenu.Root
+        value={root.open === undefined ? undefined : getValue(root.open)}
+        defaultValue={root.defaultOpen ? 'item' : undefined}
+        onValueChange={(value, eventDetails) => root.onOpenChange?.(value != null, eventDetails)}
+      >
+        <NavigationMenu.List>
+          <NavigationMenu.Item value="item">
+            <NavigationMenu.Trigger {...trigger}>Item</NavigationMenu.Trigger>
+            <NavigationMenu.Content>Content</NavigationMenu.Content>
+          </NavigationMenu.Item>
+        </NavigationMenu.List>
+        <NavigationMenu.Portal {...portal}>
+          <NavigationMenu.Positioner>
+            <NavigationMenu.Popup {...popup}>
+              <NavigationMenu.Viewport />
+            </NavigationMenu.Popup>
+          </NavigationMenu.Positioner>
+        </NavigationMenu.Portal>
+      </NavigationMenu.Root>
+    ),
+    render,
+    triggerMouseAction: 'click',
+    outsidePressEvent: { mouse: 'intentional', touch: 'intentional' },
+    // Its change details don't name the trigger.
+    reportsTrigger: false,
+    // Presses are tracked through the content, not the popup element around it.
+    getInsideTarget: () => screen.getByText('Content'),
   });
 });
