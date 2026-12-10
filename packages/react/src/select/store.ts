@@ -61,6 +61,8 @@ export type State = ValuePopupState & {
  * `selectors`, so writing to a ref never notifies subscribers.
  */
 export type SelectStoreContext = ValuePopupContext<SelectRoot.OpenChangeEventDetails> & {
+  /** Item values in list order. */
+  readonly valuesRef: React.RefObject<Array<any>>;
   readonly popupRef: React.RefObject<HTMLDivElement | null>;
   readonly scrollHandlerRef: React.RefObject<((element: HTMLDivElement) => void) | null>;
   readonly scrollArrowsMountedCountRef: React.RefObject<number>;

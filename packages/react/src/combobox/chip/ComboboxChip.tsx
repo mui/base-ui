@@ -54,7 +54,6 @@ export const ComboboxChip = React.forwardRef(function ComboboxChip(
       ReactDOM.flushSync(() => {
         store.context.setIndices({
           activeIndex: null,
-          selectedIndex: null,
           type: REASONS.keyboard,
           event: event.nativeEvent,
         });

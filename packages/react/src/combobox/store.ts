@@ -1,9 +1,13 @@
 import type { HTMLProps } from '../internals/types';
-import { compareItemEquality } from '../internals/itemEquality';
+import { compareItemEquality, findItemIndex, findSelectionIndex } from '../internals/itemEquality';
 import { hasNullItemLabel } from '../internals/resolveValueLabel';
 import type { AriaCombobox } from './root/AriaCombobox';
 import type { AdaptiveOriginMiddleware } from '../utils/popups/positioning/adaptiveOriginConstants';
-import type { PopupInteractionReader, PositioningInteractionStore } from '../utils/popups/types';
+import type {
+  PopupInteractionReader,
+  PositioningInteractionStore,
+  ReferenceType,
+} from '../utils/popups/types';
 import { popupStoreSelectors } from '../utils/popups/store';
 import { ValuePopupStore, valuePopupSelectors } from '../utils/popups/value-popup/ValuePopupStore';
 import type {
@@ -25,7 +29,6 @@ export type State = ValuePopupState & {
     selectionMode: 'single' | 'multiple' | 'none';
     disabled: boolean;
     readOnly: boolean;
-    isItemEqualToValue: (itemValue: any, selectedValue: any) => boolean;
   };
 
   /**
@@ -50,6 +53,26 @@ export type State = ValuePopupState & {
 
   // The shared positioner reads this. A combobox has no adaptive origin, so it stays `undefined`.
   adaptiveOrigin: AdaptiveOriginMiddleware | undefined;
+
+  /**
+   * The values of the filtered `items` or `filteredItems`, in list order. The root writes it, and
+   * leaves it `undefined` when the items are rendered directly.
+   */
+  filteredValues: readonly any[] | undefined;
+  /**
+   * The values of the directly rendered items, in list order. `Combobox.List` publishes it from the
+   * items' composite registrations.
+   */
+  renderedValues: readonly any[];
+  /**
+   * Whether a query filters the list. The selection doesn't anchor list navigation while it does.
+   */
+  filtering: boolean;
+  /**
+   * The value `selectedIndex` locates. It follows `selectedValue` while closed. While open it moves
+   * to the current value only when the list publishes a new item that holds it.
+   */
+  selectionAnchor: unknown;
 };
 
 /**
@@ -85,10 +108,9 @@ export type ComboboxStoreContext = ValuePopupContext<AriaCombobox.OpenChangeEven
   setInputValue: (value: string, eventDetails: AriaCombobox.ChangeEventDetails) => void;
   /** Sets the selected value. */
   setSelectedValue: (value: any, eventDetails: AriaCombobox.ChangeEventDetails) => void;
-  /** Sets the active and/or selected index. */
+  /** Sets the active index. */
   setIndices: (indices: {
     activeIndex?: number | null | undefined;
-    selectedIndex?: number | null | undefined;
     type?: AriaCombobox.HighlightEventReason | undefined;
     event?: Event | undefined;
   }) => void;
@@ -123,6 +145,8 @@ export const selectors = {
   },
 
   inline: (state: State) => state.inline,
+  // The values of the listed items, in list order.
+  itemValues: getItemValues,
 
   isSelected: (state: State, itemValue: any) => {
     const comparer = state.isItemEqualToValue;
@@ -172,6 +196,28 @@ export class ComboboxStore extends ValuePopupStore<
    */
   readonly interactions: PositioningInteractionStore = createInteractionView(this);
 
+  // `selectedIndex` is derived here, in the same update that changes its inputs, so it has one
+  // writer and every reader in a commit sees one consistent index.
+  override setState(newState: Readonly<State>): void {
+    const previous = this.state;
+    const selectionAnchor = getSelectionAnchor(previous, newState);
+    const itemValues = getItemValues(newState);
+    const previousItemValues = getItemValues(previous);
+    const selectionInputsUnchanged =
+      selectionAnchor === previous.selectionAnchor &&
+      itemValues === previousItemValues &&
+      newState.filtering === previous.filtering &&
+      newState.isItemEqualToValue === previous.isItemEqualToValue &&
+      newState.selectionMode === previous.selectionMode;
+    if (selectionInputsUnchanged) {
+      super.setState(newState);
+      return;
+    }
+
+    const selectedIndex = getSelectedIndex(previous, newState, selectionAnchor);
+    super.setState({ ...newState, selectionAnchor, selectedIndex });
+  }
+
   // The input, or the trigger when the input is inside the popup.
   protected getAnchorElement(state: Readonly<State>) {
     return state.inputInsidePopup ? state.triggerElement : state.inputElement;
@@ -188,6 +234,66 @@ export class ComboboxStore extends ValuePopupStore<
   }
 }
 
+function getItemValues(state: Readonly<State>): readonly any[] {
+  return state.filteredValues ?? state.renderedValues;
+}
+
+function getSelectionAnchor(previous: Readonly<State>, next: Readonly<State>): unknown {
+  if (!popupStoreSelectors.open(next)) {
+    return next.selectedValue;
+  }
+
+  const itemValues = getItemValues(next);
+  const previousItemValues = getItemValues(previous);
+  if (itemValues === previousItemValues) {
+    return next.selectionAnchor;
+  }
+
+  // A selection made while open moves the anchor only once a newly listed item holds it, as when
+  // an app selects a result that loads afterwards. Items that were already listed keep it, even
+  // when the list reorders them, so selecting while open doesn't move list navigation.
+  const comparer = next.isItemEqualToValue;
+  const multiple = next.selectionMode === 'multiple';
+  const selectsNewItem = itemValues.some(
+    (itemValue) =>
+      findSelectionIndex([itemValue], next.selectedValue, comparer, multiple) !== null &&
+      findItemIndex(previousItemValues, itemValue, comparer) === -1,
+  );
+  return selectsNewItem ? next.selectedValue : next.selectionAnchor;
+}
+
+function getSelectedIndex(
+  previous: Readonly<State>,
+  next: Readonly<State>,
+  selectionAnchor: unknown,
+): number | null {
+  // List navigation highlights the item at a new selected index. So once an open list has items,
+  // the index only moves with the anchor or the filter. It never follows the selected item as the
+  // list reorders, or replaces a highlight when an item that was already listed comes to hold it.
+  const keepsIndex =
+    popupStoreSelectors.open(next) &&
+    popupStoreSelectors.open(previous) &&
+    getItemValues(previous).length > 0 &&
+    selectionAnchor === previous.selectionAnchor &&
+    next.filtering === previous.filtering;
+  if (keepsIndex) {
+    return previous.selectedIndex;
+  }
+
+  // A typed query filters the list, so the selection doesn't anchor navigation through it.
+  if (next.selectionMode === 'none' || next.filtering) {
+    return null;
+  }
+
+  const itemValues = getItemValues(next);
+  return findSelectionIndex(
+    itemValues,
+    selectionAnchor,
+    next.isItemEqualToValue,
+    next.selectionMode === 'multiple',
+  );
+}
+
 type InteractionKey =
   'open' | 'transitionStatus' | 'anchorElement' | 'anchor' | 'positionerElement' | 'defaultPopupId';
 
@@ -202,7 +308,8 @@ function createInteractionView(store: ComboboxStore): PositioningInteractionStor
   return {
     select: ((key: InteractionKey) => store.select(getKey(key))) as PopupInteractionReader,
     useState: ((key: InteractionKey) => store.useState(getKey(key))) as PopupInteractionReader,
-    set: (key: 'anchorOverride' | 'anchorElement', value: any) => store.set(key, value),
+    set: (key: 'anchorOverride' | 'anchorElement', value: ReferenceType | null) =>
+      store.set(key, value),
     setOpen: store.setOpen,
     context: store.context,
     clearPositioning: () => store.clearPositioning(),

@@ -51,8 +51,6 @@ export type ValuePopupContext<ChangeEventDetails> = PopupStoreContext<ChangeEven
   readonly listRef: React.RefObject<Array<HTMLElement | null>>;
   /** Item text labels in list order, used for typeahead. */
   readonly labelsRef: React.RefObject<Array<string | null>>;
-  /** Item values in list order. */
-  readonly valuesRef: React.RefObject<Array<any>>;
 };
 
 type S = ValuePopupState;

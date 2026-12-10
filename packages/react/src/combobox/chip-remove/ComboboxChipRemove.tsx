@@ -60,11 +60,8 @@ export const ComboboxChipRemove = React.forwardRef(function ComboboxChipRemove(
     // Clear the highlight if it's on the removed item. An item that is filtered out of the
     // visible list isn't found, and can't be the highlighted one.
     if (activeIndex != null) {
-      const removedIndex = findItemIndex(
-        store.context.valuesRef.current,
-        selectedValue[index],
-        isItemEqualToValue,
-      );
+      const itemValues = store.select('itemValues');
+      const removedIndex = findItemIndex(itemValues, selectedValue[index], isItemEqualToValue);
       if (removedIndex !== -1 && activeIndex === removedIndex) {
         store.context.setIndices({
           activeIndex: null,

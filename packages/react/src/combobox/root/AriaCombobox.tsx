@@ -37,7 +37,6 @@ import {
   ComboboxInputValueContext,
 } from './ComboboxRootContext';
 import { ComboboxStore, selectors } from '../store';
-import type { State as StoreState } from '../store';
 import { FOCUSABLE_POPUP_PROPS } from '../../utils/popups/popupStoreUtils';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';
 import { useRegisterFieldControl } from '../../internals/field-register-control/useRegisterFieldControl';
@@ -243,7 +242,6 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
 
   const [queryChangedAfterOpen, setQueryChangedAfterOpen] = React.useState(false);
   const [closeQuery, setCloseQuery] = React.useState<string | null>(null);
-  const previousCloseQueryRef = React.useRef(closeQuery);
 
   const listRef = React.useRef<Array<HTMLElement | null>>([]);
   const labelsRef = React.useRef<Array<string | null>>([]);
@@ -262,8 +260,6 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     index: number;
     // Only a keyboard or pointer choice follows refreshed results for this query.
     query: string | null;
-    // The selection when that choice was made.
-    selection?: typeof selectedValue | undefined;
     pointer?: boolean | undefined;
     // An arrow key opened the popup, so its eventless initial highlight is a keyboard choice.
     openedByKey?: boolean | undefined;
@@ -279,10 +275,6 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     toggledValue?: any;
   }>(null);
 
-  /**
-   * Contains the currently visible list of item values post-filtering.
-   */
-  const valuesRef = React.useRef<any[]>([]);
   /**
    * The item element that received the last `pointerdown`, used to detect whether a
    * `mouseup` on an item belongs to a drag-select gesture that started elsewhere.
@@ -397,6 +389,10 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
           forceMounted: false,
           activeIndex: null,
           selectedIndex: null,
+          filteredValues: undefined,
+          renderedValues: EMPTY_ARRAY,
+          filtering: false,
+          selectionAnchor: selectedValue,
           listProps: {},
           inputProps: {},
           itemRoot: {
@@ -405,7 +401,6 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
             selectionMode,
             disabled,
             readOnly,
-            isItemEqualToValue,
           },
           listElement: null,
           popupElementId: undefined,
@@ -440,7 +435,6 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
           endDismissRef,
           chipsContainerRef,
           clearRef,
-          valuesRef,
           pointerDownItemRef,
           selectionEventRef,
         },
@@ -520,11 +514,6 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
       return limit > -1
         ? flatItems.slice(0, limit)
         : // The cast here is done as `flatItems` is readonly.
-          // valuesRef.current, a mutable ref, can be set to `flatFilteredValues`, which may
-          // reference this exact readonly value, creating a mutation risk.
-          // However, <Combobox.Item> can never mutate this value as the mutating effect
-          // bails early when `items` is provided, and this is only ever returned
-          // when `items` is provided due to the early return at the top of this hook.
           (flatItems as Item[]);
     }
 
@@ -563,21 +552,6 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     const flat = flattenLeafItems<Item>(filteredItems);
     return itemToValue ? flat.map((item) => itemToValue(item)) : (flat as any[]);
   }, [filteredItems, filteredItemsProp, externalWindow, itemToValue]);
-
-  useOnFirstRender(() => {
-    // An inline list open on the first render never gets a closed pass of the closed-state
-    // sync effect below, and `items`-prop lists don't self-register their index the way
-    // individually rendered `<Combobox.Item>`s do, so the selected item was never highlighted.
-    // Seeding the index here lets list navigation highlight and scroll to the selection on
-    // mount. Computed once, so a selection or list that resolves after mount doesn't move an
-    // existing highlight or scroll the list away.
-    if (inlineProp && open && hasItems && selectionMode !== 'none') {
-      store.set(
-        'selectedIndex',
-        findSelectionIndex(flatFilteredValues, selectedValue, isItemEqualToValue, multiple),
-      );
-    }
-  });
 
   const fieldRawValue = selectionMode === 'none' ? inputValue : selectedValue;
   const fieldStringValue = React.useMemo(() => {
@@ -652,7 +626,6 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     if (type !== undefined) {
       lastHighlight.pointer = type === REASONS.pointer;
       lastHighlight.query = index === -1 || type === REASONS.none ? null : listQuery;
-      lastHighlight.selection = selectedValue;
     }
 
     const reason = event && type ? type : REASONS.none;
@@ -664,29 +637,19 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
   const setIndices = useStableCallback(
     (options: {
       activeIndex?: number | null | undefined;
-      selectedIndex?: number | null | undefined;
       type?: AriaCombobox.HighlightEventReason | undefined;
       event?: Event | undefined;
     }) => {
-      const update = {} as Pick<StoreState, 'activeIndex' | 'selectedIndex'>;
-
-      if (options.activeIndex !== undefined) {
-        update.activeIndex = options.activeIndex;
-      }
-
-      if (options.selectedIndex !== undefined) {
-        update.selectedIndex = options.selectedIndex;
-      }
-
-      store.update(update);
-
       const activeIndexOption = options.activeIndex;
       if (activeIndexOption === undefined) {
         return;
       }
 
+      store.set('activeIndex', activeIndexOption);
+
+      const itemValues = store.select('itemValues');
       emitHighlight(
-        activeIndexOption === null ? undefined : valuesRef.current[activeIndexOption],
+        activeIndexOption === null ? undefined : itemValues[activeIndexOption],
         activeIndexOption ?? -1,
         options.type || REASONS.none,
         options.event,
@@ -987,11 +950,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     setQueryChangedAfterOpen(false);
     setCloseQuery(null);
 
-    if (selectionMode === 'none') {
-      setIndices({ activeIndex: null, selectedIndex: null });
-    } else {
-      setIndices({ activeIndex: null });
-    }
+    setIndices({ activeIndex: null });
 
     // Multiple selection mode:
     // If the user typed a filter and didn't select in multiple mode, clear the input
@@ -1025,56 +984,16 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     animatedPopupRef.target = resolvedPopupRef;
   }, [animatedPopupRef, resolvedPopupRef]);
 
-  useIsoLayoutEffect(
-    function syncSelectedIndex() {
-      const closeQueryReleased = previousCloseQueryRef.current !== null && closeQuery === null;
-      previousCloseQueryRef.current = closeQuery;
-
-      // Closing indexes against the frozen filtered list. Reopening releases that query, so its
-      // rendered coordinates must be synchronized again even though the popup is already open.
-      if (open && (!closeQueryReleased || !hasItems)) {
-        return;
-      }
-
-      // State-driven (not tied to the internal event path) so controlled closes
-      // also clear a pointerdown that never received a matching item mouseup.
-      if (!open) {
-        pointerDownItemRef.current = null;
-      }
-
-      if (selectionMode === 'none') {
-        return;
-      }
-
-      // Without `items`, look the selection up in the live registry of mounted item
-      // values (the list stays mounted while closed when closed-state features need
-      // it — trigger interaction and rendered-label autofill force-mount it). Mounted
-      // items re-assert the index themselves when their registration moves; when
-      // nothing is mounted the lookup resolves to `null` and each item re-registers
-      // the index on the next open.
-      // Keep the selected index in the coordinates of the list that is actually rendered.
-      const registry: readonly any[] = hasItems ? flatFilteredValues : valuesRef.current;
-
-      setIndices({
-        selectedIndex: findSelectionIndex(registry, selectedValue, isItemEqualToValue, multiple),
-      });
-    },
-    [
-      open,
-      closeQuery,
-      selectedValue,
-      selectionMode,
-      multiple,
-      hasItems,
-      flatFilteredValues,
-      isItemEqualToValue,
-      setIndices,
-    ],
-  );
+  useIsoLayoutEffect(() => {
+    // State-driven (not tied to the internal event path) so controlled closes
+    // also clear a pointerdown that never received a matching item mouseup.
+    if (!open) {
+      pointerDownItemRef.current = null;
+    }
+  }, [open]);
 
   useIsoLayoutEffect(() => {
     if (items) {
-      valuesRef.current = flatFilteredValues;
       listRef.current.length = flatFilteredValues.length;
     }
   }, [items, flatFilteredValues]);
@@ -1099,7 +1018,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
       return;
     }
 
-    const candidateItems = hasItemData ? flatFilteredValues : valuesRef.current;
+    const candidateItems = hasItemData ? flatFilteredValues : store.state.renderedValues;
     const pendingHighlight = pendingQueryHighlightRef.current;
     if (pendingHighlight) {
       // A directly rendered list remains visible when the popup state is closed, while a
@@ -1164,7 +1083,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
                 : store.state.selectionMode !== 'none' && currentSelectedValue != null;
 
             if (hasSelection) {
-              const registry = hasItemData ? flatFilteredValues : valuesRef.current;
+              const registry = hasItemData ? flatFilteredValues : store.state.renderedValues;
               // A selection-driven clear keeps the just-selected item highlighted;
               // otherwise return to the open anchor. A selection that is no longer in
               // the list drops the highlight rather than leaving it on whichever item
@@ -1453,20 +1372,6 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
       const openedByKey = lastHighlight.openedByKey;
       lastHighlight.openedByKey = false;
 
-      // Re-registering the same selection can propose its new index after the user navigated.
-      const previousSelection = lastHighlight.selection;
-      if (
-        !event &&
-        nextActiveIndex !== null &&
-        lastHighlight.query !== null &&
-        (Object.is(previousSelection, selectedValue) ||
-          (multiple
-            ? !isSelectedValueDirty(selectedValue, previousSelection, isItemEqualToValue)
-            : compareItemEquality(selectedValue, previousSelection, isItemEqualToValue)))
-      ) {
-        return;
-      }
-
       setIndices({
         activeIndex: nextActiveIndex,
         type: openedByKey && !event ? REASONS.keyboard : getHighlightReason(event),
@@ -1522,9 +1427,8 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
       selectionMode,
       disabled,
       readOnly,
-      isItemEqualToValue,
     };
-  }, [listNavigation.item, id, selectionMode, disabled, readOnly, isItemEqualToValue]);
+  }, [listNavigation.item, id, selectionMode, disabled, readOnly]);
 
   store.useContextCallback('handleUnmount', handleUnmount);
   store.useContextCallback('setInputValue', setInputValue);
@@ -1548,7 +1452,13 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     store.update(propBags);
   });
 
-  const syncedValues = { ...rootValues, ...propBags, openMethod };
+  const syncedValues = {
+    ...rootValues,
+    ...propBags,
+    openMethod,
+    filteredValues: hasItemData ? flatFilteredValues : undefined,
+    filtering: queryChangedAfterOpen && filterQuery !== '',
+  };
 
   useIsoLayoutEffect(() => {
     // `inputOwnsFormValue` is derived here rather than during render because `ComboboxInput`
@@ -1630,8 +1540,8 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
             const nextValueLower = nextValue.toLowerCase();
             const details = createChangeEventDetails(REASONS.none, event.nativeEvent);
 
-            const findSerializedMatchIndex = () =>
-              valuesRef.current.findIndex(
+            const findSerializedMatchIndex = (itemValues: readonly any[]) =>
+              itemValues.findIndex(
                 (candidate) =>
                   stringifyAsValue(candidate, itemToStringValue).toLowerCase() === nextValueLower ||
                   stringifyValueLabel(candidate).toLowerCase() === nextValueLower,
@@ -1648,19 +1558,24 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
                 return;
               }
 
+              // Read once the list that `forceMount` mounted has published its items.
+              const itemValues: readonly any[] = hasItemData
+                ? flatFilteredValues
+                : store.state.renderedValues;
+
               // Preserve the original serialized matching, then fall back to rendered text,
               // which browsers can autofill for primitive values like `value="US">United States`.
-              let matchingIndex = findSerializedMatchIndex();
+              let matchingIndex = findSerializedMatchIndex(itemValues);
 
               if (matchingIndex === -1) {
-                matchingIndex = valuesRef.current.findIndex((_, index) => {
+                matchingIndex = itemValues.findIndex((_, index) => {
                   const renderedLabel = labelsRef.current[index];
                   return renderedLabel != null && renderedLabel.toLowerCase() === nextValueLower;
                 });
               }
 
               // A miss (`-1`) reads `undefined`.
-              const matchingValue = valuesRef.current[matchingIndex];
+              const matchingValue = itemValues[matchingIndex];
               if (matchingValue != null) {
                 // `setSelectedValue` may be canceled by `onValueChange`; rely on
                 // `useValueChanged` to mark the field dirty and run validation only
@@ -1674,7 +1589,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
             // sticky `forceMounted` mount (which never resets) for those modes.
             if (single) {
               forceMount();
-              if (items && findSerializedMatchIndex() === -1) {
+              if (items && findSerializedMatchIndex(flatFilteredValues) === -1) {
                 // `forceMount` only refreshes the derived labels for the `items` prop. When
                 // serialized matching misses, also mount the list so rendered labels (which can
                 // differ from the serialized values) are registered for autofill matching.

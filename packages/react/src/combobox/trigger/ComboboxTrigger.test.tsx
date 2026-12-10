@@ -199,14 +199,13 @@ describe('<Combobox.Trigger />', () => {
     expect(onOpenChange).not.toHaveBeenCalled();
   });
 
-  it('does not select when closed typeahead matches a sparse label without a value', async () => {
+  it('does not select when closed typeahead matches a label without a value', async () => {
     const onValueChange = vi.fn();
 
     function SparseRegistry() {
       const store = useComboboxRootContext();
       useIsoLayoutEffect(() => {
         store.context.labelsRef.current[0] = 'apple';
-        delete store.context.valuesRef.current[0];
       }, [store]);
       return null;
     }

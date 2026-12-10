@@ -106,6 +106,16 @@ export const ComboboxTrigger = React.forwardRef(function ComboboxTrigger(
     currentPointerTypeRef.current = event.pointerType;
   }
 
+  function selectTypeaheadMatch(index: number) {
+    const itemValues = store.select('itemValues');
+    const nextSelectedValue = itemValues[index];
+    if (nextSelectedValue === undefined) {
+      return;
+    }
+    const eventDetails = createChangeEventDetails(REASONS.none);
+    store.context.setSelectedValue(nextSelectedValue, eventDetails);
+  }
+
   const { reference: triggerTypeaheadProps } = useTypeahead(store.interactions, {
     // Typeahead on a closed trigger commits a value rather than moving a highlight, so it stays
     // gated on `readOnly`.
@@ -113,12 +123,7 @@ export const ComboboxTrigger = React.forwardRef(function ComboboxTrigger(
     listRef: store.context.labelsRef,
     activeIndex,
     selectedIndex,
-    onMatch(index) {
-      const nextSelectedValue = store.context.valuesRef.current[index];
-      if (nextSelectedValue !== undefined) {
-        store.context.setSelectedValue(nextSelectedValue, createChangeEventDetails(REASONS.none));
-      }
-    },
+    onMatch: selectTypeaheadMatch,
   });
 
   const { reference: triggerClickProps } = useClick(store.interactions, {

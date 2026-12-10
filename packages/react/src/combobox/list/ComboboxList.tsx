@@ -1,5 +1,8 @@
 'use client';
 import * as React from 'react';
+import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
+import { useStableCallback } from '@base-ui/utils/useStableCallback';
+import { EMPTY_ARRAY } from '@base-ui/utils/empty';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
 import {
@@ -9,6 +12,7 @@ import {
 import { useComboboxPositionerContext } from '../positioner/ComboboxPositionerContext';
 import { ComboboxCollection } from '../collection/ComboboxCollection';
 import { CompositeList } from '../../internals/composite/list/CompositeList';
+import type { CompositeMetadata } from '../../internals/composite/list/CompositeListModel';
 import { stopEvent } from '../../utils/popups/event';
 import { clickHighlightedItem } from '../utils/parts';
 
@@ -40,6 +44,33 @@ export const ComboboxList = React.forwardRef(function ComboboxList(
 
   const setPositionerElement = store.useStateSetter('positionerElement');
   const setListElement = store.useStateSetter('listElement');
+  const setRenderedValues = store.useStateSetter('renderedValues');
+
+  // Directly rendered items publish their values through the composite list, which orders them.
+  // With `items`, the root owns the values instead.
+  const onMapChange = useStableCallback(
+    (map: ReadonlyMap<Element, CompositeMetadata<{ value: unknown }>>) => {
+      if (hasItems) {
+        return;
+      }
+      // Items can set their own `index`, so place each value at its item's index.
+      const publishedItems = [...map.values()];
+      const valuesByIndex = new Map(publishedItems.map((item) => [item.index, item.value]));
+      const length = publishedItems.reduce((max, item) => Math.max(max, item.index + 1), 0);
+      const renderedValues = Array.from({ length }, (_, index) => valuesByIndex.get(index));
+      setRenderedValues(renderedValues);
+    },
+  );
+
+  // The list doesn't publish when it unmounts with its owner, so empty what it published.
+  useIsoLayoutEffect(() => {
+    if (hasItems) {
+      return undefined;
+    }
+    return () => {
+      setRenderedValues(EMPTY_ARRAY);
+    };
+  }, [hasItems, setRenderedValues]);
 
   // Support "closed template" API: if children is a function, implicitly wrap it
   // with a Combobox.Collection that reads items from context/root.
@@ -104,7 +135,11 @@ export const ComboboxList = React.forwardRef(function ComboboxList(
   const labelsRef = hasItems && !forceMounted ? undefined : store.context.labelsRef;
 
   return (
-    <CompositeList elementsRef={store.context.listRef} labelsRef={labelsRef}>
+    <CompositeList
+      elementsRef={store.context.listRef}
+      labelsRef={labelsRef}
+      onMapChange={onMapChange}
+    >
       {element}
     </CompositeList>
   );
