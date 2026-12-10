@@ -24,7 +24,11 @@ export type State = {
   activeIndex: number | null;
   /** Whether an item has focus. Only then is the active item highlighted. */
   itemFocused: boolean;
-  /** The item under the pointer. It's highlighted until a key press or focus leaving clears it. */
+  /**
+   * The item under the pointer. It's highlighted until a key press or focus leaving clears it.
+   * `-1` while the pointer is over content of the list that isn't an item, such as a group label,
+   * when nothing is highlighted.
+   */
   hoveredIndex: number | null;
   /**
    * Every item, including those that aren't rendered, when they're passed to `Listbox.Root`.
@@ -62,11 +66,16 @@ export type Context = {
   elementsRef: React.RefObject<Array<HTMLElement | null>>;
 };
 
+const NO_ITEM = -1;
+
 /**
  * The highlighted item: the item under the pointer, or the focused item when the pointer isn't
- * over an item.
+ * over the list. Nothing is highlighted while the pointer is over other content of the list.
  */
 export function getHighlightedIndex(state: State) {
+  if (state.hoveredIndex === NO_ITEM) {
+    return null;
+  }
   return state.hoveredIndex ?? (state.itemFocused ? state.activeIndex : null);
 }
 
@@ -402,7 +411,17 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
     return false;
   }
 
-  /** Clears the hover highlight if one is active. */
+  /**
+   * The pointer moved over content of the list that isn't an item, so no item is highlighted
+   * until the pointer reaches one or leaves the list, or a key is pressed.
+   */
+  hoverNoItem(event: Event) {
+    if (getHighlightedIndex(this.state) !== null) {
+      this.hoverItem(NO_ITEM, event);
+    }
+  }
+
+  /** Returns the highlight to the focused item if the pointer changed it. */
   clearHover(event?: Event) {
     if (this.state.hoveredIndex !== null) {
       this.hoverItem(null, event);

@@ -11,9 +11,10 @@ import { useRenderElement } from '../../internals/useRenderElement';
 import { useDirection } from '../../internals/direction-context';
 import { TYPEAHEAD_RESET_MS } from '../../internals/constants';
 import { CompositeList } from '../../internals/composite/list/CompositeList';
-import { stopEvent } from '../../utils/popups/event';
+import { isStationaryWebKitPointer, stopEvent } from '../../utils/popups/event';
 import { useTypeahead } from '../../utils/popups/interactions/useTypeahead';
 import { useListboxRootContext } from '../root/ListboxRootContext';
+import { getHighlightedIndex } from '../store';
 import { isEventFromCurrentTarget } from '../../utils/popups/element';
 import {
   isMacToggleKey,
@@ -142,16 +143,27 @@ export const ListboxList = React.forwardRef(function ListboxList(
       );
     },
     onMouseMove(event) {
-      // The pointer moved off the hovered item onto other content of the list, such as a group
-      // label or a gap between items. Another item under the pointer has already been recorded,
-      // since its own handler runs first.
-      const { hoveredIndex } = store.state;
       if (
-        hoveredIndex !== null &&
-        isEventFromCurrentTarget(event) &&
-        !contains(elementsRef.current[hoveredIndex], getTarget(event.nativeEvent) as Element | null)
+        !store.state.highlightItemOnHover ||
+        disabled ||
+        // The list scrolled under a resting pointer, such as during keyboard navigation.
+        isStationaryWebKitPointer(event) ||
+        !isEventFromCurrentTarget(event)
       ) {
-        store.clearHover(event.nativeEvent);
+        return;
+      }
+      // The pointer is over content of the list that isn't an item, such as a group label or a
+      // gap between items, so no item is highlighted. An item under the pointer has already
+      // taken the highlight, since its own handler runs first.
+      const highlightedIndex = getHighlightedIndex(store.state);
+      if (
+        highlightedIndex !== null &&
+        !contains(
+          elementsRef.current[highlightedIndex],
+          getTarget(event.nativeEvent) as Element | null,
+        )
+      ) {
+        store.hoverNoItem(event.nativeEvent);
       }
     },
     onMouseLeave(event) {
