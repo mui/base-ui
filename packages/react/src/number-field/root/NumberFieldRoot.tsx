@@ -140,7 +140,7 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
   const [draftText, setDraftText] = React.useState<string | null>(null);
 
   // During SSR, the value is formatted on the server, whose locale may differ from the client's
-  // locale. This causes a hydration mismatch, which the inputs suppress. This is preferable to
+  // locale. This causes a hydration mismatch, which we manually suppress. This is preferable to
   // rendering an empty input field and then updating it with the formatted value, as the user
   // can still see the value prior to hydration, even if it's not formatted correctly.
   const inputValue = draftText ?? formatNumber(value, locale, format);
@@ -271,30 +271,55 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
     validation.change(value);
   });
 
-  function commitClearedText(nativeEvent: FocusEvent, shouldReportCommit: boolean) {
-    const clearDetails = createChangeEventDetails(REASONS.inputClear, nativeEvent);
-    setValue(null, clearDetails);
-    // Respect a canceled clear, mirroring the non-empty blur path below.
-    if (clearDetails.isCanceled) {
+  const onInputBlur = useStableCallback((nativeEvent: FocusEvent) => {
+    const hadManualInput = draftText !== null;
+    // Manual edits and applied programmatic changes are committed on blur even when the
+    // value is unchanged.
+    const hadPendingCommit = hadManualInput || hasPendingCommitRef.current;
+
+    // Blur ends editing. Whether or not the text commits, the input then shows the stored value.
+    setDraftText(null);
+
+    if (inputValue.trim() === '') {
+      const clearDetails = createChangeEventDetails(REASONS.inputClear, nativeEvent);
+      setValue(null, clearDetails);
+      // Respect a canceled clear, mirroring the non-empty blur path below.
+      if (clearDetails.isCanceled) {
+        return;
+      }
+      if (validationMode === 'onBlur') {
+        void validation.commit(null);
+      }
+      // Don't report a commit when blurring an already-empty field that the user never
+      // interacted with: nothing was cleared and no programmatic change is pending.
+      if (hadPendingCommit || value !== null) {
+        onValueCommitted(null, createGenericEventDetails(REASONS.inputClear, nativeEvent));
+      }
       return;
     }
-    if (validationMode === 'onBlur') {
-      void validation.commit(null);
-    }
-    if (shouldReportCommit) {
-      const commitDetails = createGenericEventDetails(REASONS.inputClear, nativeEvent);
-      onValueCommitted(null, commitDetails);
-    }
-  }
 
-  function commitBlurredValue(
-    committed: number,
-    nativeEvent: FocusEvent,
-    hadPendingCommit: boolean,
-  ) {
+    const formatOptions = formatOptionsRef.current;
+
+    // Without a manual edit, the visible text is purely formatted display, so keep the
+    // authoritative numeric value rather than re-parsing it: rounded text discards precision,
+    // and compact text (`1.2K`) can't be reversed (e.g. focus/blur with no edits, or blur after
+    // a programmatic change). Non-empty synced text always has a numeric value.
+    let committed = hadManualInput ? parseNumber(inputValue, locale, formatOptions) : value;
+    if (committed === null) {
+      return;
+    }
+
+    // Explicit rounding options apply to the committed value, whether typed or external. Avoid
+    // applying Intl's default precision unless the format opts into rounding.
+    if (hasNumberFormatRoundingOptions(formatOptions)) {
+      committed = removeFloatingPointErrors(committed, formatOptions);
+    }
+
+    const nextEventDetails = createGenericEventDetails(REASONS.inputBlur, nativeEvent);
     // A `NaN` value never equals itself, so don't treat it as changed on every blur
     const shouldUpdateValue = value !== committed && !Number.isNaN(committed);
 
+    // Use the stored value after `setValue` clamps it.
     let committedValue: number | null = committed;
     if (shouldUpdateValue) {
       const changeDetails = createChangeEventDetails(REASONS.inputBlur, nativeEvent);
@@ -315,44 +340,8 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
       void validation.commit(committedValue);
     }
     if (hadPendingCommit || shouldUpdateValue) {
-      const commitDetails = createGenericEventDetails(REASONS.inputBlur, nativeEvent);
-      onValueCommitted(committedValue, commitDetails);
+      onValueCommitted(committedValue, nextEventDetails);
     }
-  }
-
-  const onInputBlur = useStableCallback((nativeEvent: FocusEvent) => {
-    const hadManualInput = draftText !== null;
-    // Manual edits and applied programmatic changes are committed on blur even when the
-    // value is unchanged.
-    const hadPendingCommit = hadManualInput || hasPendingCommitRef.current;
-
-    // Blur ends editing. Whether or not the text commits, the input then shows the stored value.
-    setDraftText(null);
-
-    if (inputValue.trim() === '') {
-      // Don't report a commit when blurring an already-empty field that the user never
-      // interacted with: nothing was cleared and no programmatic change is pending.
-      commitClearedText(nativeEvent, hadPendingCommit || value !== null);
-      return;
-    }
-
-    const formatOptions = formatOptionsRef.current;
-
-    // Without a manual edit, the visible text is purely formatted display, so keep the
-    // authoritative numeric value rather than re-parsing it: rounded text discards precision,
-    // and compact text (`1.2K`) can't be reversed (e.g. focus/blur with no edits, or blur after
-    // a programmatic change). Non-empty synced text always has a numeric value.
-    const committed = hadManualInput ? parseNumber(inputValue, locale, formatOptions) : value;
-    if (committed === null) {
-      return;
-    }
-
-    // Explicit rounding options apply to the committed value, whether typed or external. Avoid
-    // applying Intl's default precision unless the format opts into rounding.
-    const roundedValue = hasNumberFormatRoundingOptions(formatOptions)
-      ? removeFloatingPointErrors(committed, formatOptions)
-      : committed;
-    commitBlurredValue(roundedValue, nativeEvent, hadPendingCommit);
   });
 
   useIsoLayoutEffect(
