@@ -610,11 +610,6 @@ function FileBrowser() {
           </Listbox.Label>
         }
       >
-        <div aria-hidden className={`${classes.FileRow} ${classes.FileHeader}`}>
-          <span>Name</span>
-          <span>Kind</span>
-          <span className={classes.FileSize}>Size</span>
-        </div>
         <Listbox.List
           ref={listRef}
           className={`${classes.List} ${classes.Fill}`}
@@ -637,13 +632,14 @@ function FileBrowser() {
                   value={file.id}
                   aria-setsize={files.length}
                   aria-posinset={virtualRow.index + 1}
-                  className={`${classes.Item} ${classes.FileRow} ${classes.VirtualRow}`}
+                  className={`${classes.Item} ${classes.VirtualRow}`}
                   style={{ transform: `translateY(${virtualRow.start}px)` }}
                   onFocus={() => setFocusedRow(virtualRow.index)}
                 >
                   <span className={classes.FileName}>{file.name}</span>
-                  <span className={classes.FileKind}>{file.kind}</span>
-                  <span className={classes.FileSize}>{file.size}</span>
+                  <span className={classes.Count}>
+                    {file.kind} · {file.size}
+                  </span>
                 </Listbox.Item>
               );
             })}

@@ -146,6 +146,8 @@
 
 .Count {
   margin-inline-start: auto;
+  padding-inline-start: 0.75rem;
+  white-space: nowrap;
   font-size: 0.75rem;
   line-height: 1rem;
   color: oklch(55.6% 0 0deg);
@@ -454,38 +456,10 @@
 
 /* File browser */
 
-.FileRow {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 6rem 4.5rem;
-  align-items: center;
-  gap: 0.75rem;
-  block-size: 2rem;
-}
-
-.FileHeader {
-  box-sizing: border-box;
-  padding-inline: 0.875rem;
-  border-block-end: 1px solid oklch(92.2% 0 0deg);
-  font-size: 0.75rem;
-  line-height: 1rem;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-}
-
 .FileName {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.FileKind {
-  color: oklch(43.9% 0 0deg);
-}
-
-.FileSize {
-  text-align: end;
-  font-variant-numeric: tabular-nums;
 }
 
 .VirtualContent {
