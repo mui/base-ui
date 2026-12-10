@@ -7,7 +7,7 @@ const requireFromDocs = createRequire(new URL('../../docs/package.json', import.
 const postcss = requireFromDocs('postcss');
 const { getPostCssPlugins } = requireFromDocs('next/dist/build/webpack/config/blocks/css/plugins');
 
-it('adds user-select prefixes in the docs pipeline without prefixing other properties', async () => {
+it('adds vendor prefixes for the supported browsers in the docs pipeline', async () => {
   const plugins = await getPostCssPlugins(docsDirectory);
   const processor = postcss(plugins);
   const options = {
@@ -20,7 +20,7 @@ it('adds user-select prefixes in the docs pipeline without prefixing other prope
   );
 
   expect(result.css).toBe(
-    '.demo { -webkit-user-select: text; user-select: text; -webkit-user-select: none !important; user-select: none !important; backdrop-filter: blur(2px); }',
+    '.demo { -webkit-user-select: text; user-select: text; -webkit-user-select: none !important; user-select: none !important; -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }',
   );
   expect((await processor.process(result.css, options)).css).toBe(result.css);
 });
