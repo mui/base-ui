@@ -1,7 +1,6 @@
 'use client';
 import * as React from 'react';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
-import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { EMPTY_ARRAY } from '@base-ui/utils/empty';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
@@ -47,19 +46,14 @@ export const ComboboxList = React.forwardRef(function ComboboxList(
 
   // Directly rendered items publish their values through the composite list, which orders them,
   // and the list reports them to the root. With `items`, the root has the values already.
-  const onMapChange = useStableCallback(
-    (map: ReadonlyMap<Element, CompositeMetadata<{ value: unknown }>>) => {
-      if (hasItems) {
-        return;
-      }
-      // Items can set their own `index`, so place each value at its item's index.
-      const publishedItems = [...map.values()];
-      const valuesByIndex = new Map(publishedItems.map((item) => [item.index, item.value]));
-      const length = publishedItems.reduce((max, item) => Math.max(max, item.index + 1), 0);
-      const renderedValues = Array.from({ length }, (_, index) => valuesByIndex.get(index));
-      store.context.onRenderedValuesChange(renderedValues);
-    },
-  );
+  function reportRenderedValues(map: ReadonlyMap<Element, CompositeMetadata<{ value: unknown }>>) {
+    // Items can set their own `index`, so place each value at its item's index.
+    const publishedItems = [...map.values()];
+    const valuesByIndex = new Map(publishedItems.map((item) => [item.index, item.value]));
+    const length = publishedItems.reduce((max, item) => Math.max(max, item.index + 1), 0);
+    const renderedValues = Array.from({ length }, (_, index) => valuesByIndex.get(index));
+    store.context.onRenderedValuesChange(renderedValues);
+  }
 
   // The list doesn't publish when it unmounts with its owner, so report that its items are gone.
   useIsoLayoutEffect(() => {
@@ -137,7 +131,7 @@ export const ComboboxList = React.forwardRef(function ComboboxList(
     <CompositeList
       elementsRef={store.context.listRef}
       labelsRef={labelsRef}
-      onMapChange={onMapChange}
+      onMapChange={hasItems ? undefined : reportRenderedValues}
     >
       {element}
     </CompositeList>
