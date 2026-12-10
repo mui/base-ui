@@ -132,6 +132,25 @@
   }
 }
 
+.GroupLabel {
+  position: sticky;
+  inset-block-start: 0;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  block-size: 1.75rem;
+  padding-inline: 0.875rem;
+  border-block-end: 1px solid oklch(92.2% 0 0deg);
+  background-color: white;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 .Footer {
   margin: 0;
   padding: 0.5rem 0.875rem;

@@ -258,21 +258,40 @@ function LabelFilter() {
   );
 }
 
-/* Time slots: a single choice from a visible list, where some options are taken. */
+/* Time slots: a single choice from grouped options, some of which are taken. */
 
-const slots = [
-  { time: '09:00', booked: false },
-  { time: '09:30', booked: true },
-  { time: '10:00', booked: false },
-  { time: '10:30', booked: false },
-  { time: '11:00', booked: true },
-  { time: '11:30', booked: true },
-  { time: '13:00', booked: false },
-  { time: '13:30', booked: false },
-  { time: '14:00', booked: true },
-  { time: '14:30', booked: false },
-  { time: '15:00', booked: false },
-  { time: '15:30', booked: false },
+const slotGroups = [
+  {
+    name: 'Morning',
+    slots: [
+      { time: '09:00', booked: false },
+      { time: '09:30', booked: true },
+      { time: '10:00', booked: false },
+      { time: '10:30', booked: false },
+      { time: '11:00', booked: true },
+      { time: '11:30', booked: true },
+    ],
+  },
+  {
+    name: 'Afternoon',
+    slots: [
+      { time: '13:00', booked: false },
+      { time: '13:30', booked: false },
+      { time: '14:00', booked: true },
+      { time: '14:30', booked: false },
+      { time: '15:00', booked: false },
+      { time: '15:30', booked: false },
+    ],
+  },
+  {
+    name: 'Evening',
+    slots: [
+      { time: '17:00', booked: true },
+      { time: '17:30', booked: false },
+      { time: '18:00', booked: false },
+      { time: '18:30', booked: true },
+    ],
+  },
 ];
 
 function TimeSlots() {
@@ -282,7 +301,7 @@ function TimeSlots() {
     <Listbox.Root value={slot} onValueChange={setSlot}>
       <Tile
         className={classes.TallTile}
-        mode="single"
+        mode="single, grouped"
         title={
           <Listbox.Label render={<h2 />} className={classes.TileTitle}>
             Pick a time
@@ -290,16 +309,21 @@ function TimeSlots() {
         }
       >
         <Listbox.List className={`${classes.List} ${classes.Fill}`}>
-          {slots.map((item) => (
-            <Listbox.Item
-              key={item.time}
-              value={item.time}
-              disabled={item.booked}
-              className={`${classes.Item} ${classes.Slot}`}
-            >
-              <span>{item.time}</span>
-              {item.booked && <span className={classes.Count}>Booked</span>}
-            </Listbox.Item>
+          {slotGroups.map((group) => (
+            <Listbox.Group key={group.name}>
+              <Listbox.GroupLabel className={classes.GroupLabel}>{group.name}</Listbox.GroupLabel>
+              {group.slots.map((item) => (
+                <Listbox.Item
+                  key={item.time}
+                  value={item.time}
+                  disabled={item.booked}
+                  className={classes.Item}
+                >
+                  <span>{item.time}</span>
+                  {item.booked && <span className={classes.Count}>Booked</span>}
+                </Listbox.Item>
+              ))}
+            </Listbox.Group>
           ))}
         </Listbox.List>
         <p className={classes.Footer}>{slot ? `Thursday at ${slot}` : 'No time selected'}</p>
