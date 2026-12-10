@@ -4,11 +4,7 @@ import { compareItemEquality, findSelectionIndex } from '../internals/itemEquali
 import { hasNullItemLabel } from '../internals/resolveValueLabel';
 import type { AriaCombobox } from './root/AriaCombobox';
 import type { AdaptiveOriginMiddleware } from '../utils/popups/positioning/adaptiveOriginConstants';
-import type {
-  PopupInteractionReader,
-  PositioningInteractionStore,
-  ReferenceType,
-} from '../utils/popups/types';
+import type { PopupInteractionReader, PositioningInteractionStore } from '../utils/popups/types';
 import { popupStoreSelectors } from '../utils/popups/store';
 import { ValuePopupStore, valuePopupSelectors } from '../utils/popups/value-popup/ValuePopupStore';
 import type {
@@ -292,8 +288,7 @@ function createInteractionView(store: ComboboxStore): PositioningInteractionStor
   return {
     select: ((key: InteractionKey) => store.select(getKey(key))) as PopupInteractionReader,
     useState: ((key: InteractionKey) => store.useState(getKey(key))) as PopupInteractionReader,
-    set: (key: 'anchorOverride' | 'anchorElement', value: ReferenceType | null) =>
-      store.set(key, value),
+    set: (key: 'anchorOverride' | 'anchorElement', value: any) => store.set(key, value),
     setOpen: store.setOpen,
     context: store.context,
     clearPositioning: () => store.clearPositioning(),
