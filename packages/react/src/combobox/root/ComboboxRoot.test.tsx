@@ -9089,10 +9089,95 @@ describe('<Combobox.Root />', () => {
       await user.keyboard('{ArrowDown}');
       expect(screen.getByRole('option', { name: 'apple' })).toHaveAttribute('data-highlighted');
 
-      // Clearing the query lifts the filter, so the selection anchors navigation again.
+      // Emptying the input also clears the selection, so navigation starts from the first option.
       await user.clear(input);
       expect(screen.getAllByRole('option')).toHaveLength(3);
-      expect(screen.getByTestId('selected-index').textContent).toBe('1');
+      expect(screen.getByRole('option', { name: 'apple' })).toHaveAttribute(
+        'aria-selected',
+        'false',
+      );
+      await user.keyboard('{ArrowDown}');
+      expect(screen.getByRole('option', { name: 'banana' })).toHaveAttribute('data-highlighted');
+    });
+
+    it('starts navigation from the first option after Clear removes the selection while open', async () => {
+      const { user } = await render(
+        <Combobox.Root defaultValue="banana">
+          <Combobox.Input />
+          <Combobox.Clear data-testid="clear" />
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  {['apple', 'banana', 'cherry', 'date'].map((fruit) => (
+                    <Combobox.Item key={fruit} value={fruit}>
+                      {fruit}
+                    </Combobox.Item>
+                  ))}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>,
+      );
+
+      await user.click(screen.getByRole('combobox'));
+      expect(screen.getByRole('option', { name: 'banana' })).toHaveAttribute('data-highlighted');
+
+      await user.click(screen.getByTestId('clear'));
+      expect(screen.getByRole('listbox')).not.toBe(null);
+      expect(screen.getByRole('option', { name: 'banana' })).toHaveAttribute(
+        'aria-selected',
+        'false',
+      );
+
+      await user.keyboard('{ArrowDown}');
+      expect(screen.getByRole('option', { name: 'apple' })).toHaveAttribute('data-highlighted');
+    });
+
+    it('starts navigation from the first option after Backspace removes the last chip while open', async () => {
+      const { user } = await render(
+        <Combobox.Root multiple defaultValue={['banana']}>
+          <Combobox.Chips>
+            <Combobox.Value>
+              {(value: string[]) => (
+                <React.Fragment>
+                  {value.map((item) => (
+                    <Combobox.Chip key={item}>{item}</Combobox.Chip>
+                  ))}
+                  <Combobox.Input />
+                </React.Fragment>
+              )}
+            </Combobox.Value>
+          </Combobox.Chips>
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  {['apple', 'banana', 'cherry', 'date'].map((fruit) => (
+                    <Combobox.Item key={fruit} value={fruit}>
+                      {fruit}
+                    </Combobox.Item>
+                  ))}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>,
+      );
+
+      await user.click(screen.getByRole('combobox'));
+      expect(screen.getByRole('option', { name: 'banana' })).toHaveAttribute('data-highlighted');
+
+      await user.keyboard('{Backspace}');
+      expect(screen.getByRole('listbox')).not.toBe(null);
+      expect(screen.getByRole('option', { name: 'banana' })).toHaveAttribute(
+        'aria-selected',
+        'false',
+      );
+
+      await user.keyboard('{ArrowDown}');
+      expect(screen.getByRole('option', { name: 'apple' })).toHaveAttribute('data-highlighted');
     });
 
     it('locates the selection among rendered items that reorder while the list stays mounted', async () => {

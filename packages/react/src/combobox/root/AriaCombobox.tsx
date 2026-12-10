@@ -1692,7 +1692,11 @@ function getOpenSelection(
         findSelectionIndex([itemValue], next.selectedValue, comparer, multiple) !== null &&
         findItemIndex(previousItemValues, itemValue, comparer) === -1,
     );
-  const anchor: unknown = selectsNewItem ? next.selectedValue : previousAnchor;
+  // A cleared selection no longer anchors navigation.
+  const selectionCleared =
+    next.selectedValue == null ||
+    (Array.isArray(next.selectedValue) && next.selectedValue.length === 0);
+  const anchor: unknown = selectsNewItem || selectionCleared ? next.selectedValue : previousAnchor;
 
   // List navigation highlights the item at a new selected index. So once an open list has items,
   // the index only moves with the anchor or the filter. It never follows the selected item as the
