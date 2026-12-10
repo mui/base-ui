@@ -18,6 +18,7 @@ import {
   popupStoreSelectors,
 } from '../../utils/popups/store';
 import { PATIENT_CLICK_THRESHOLD } from '../../internals/constants';
+import { selectAdaptiveOrigin } from '../../utils/popups/positioning/adaptiveOriginConstants';
 import type { AdaptiveOriginMiddleware } from '../../utils/popups/positioning/adaptiveOriginConstants';
 
 export type State<Payload> = PopupStoreState<Payload> & {
@@ -45,6 +46,7 @@ type Context = PopupStoreContext<PopoverRoot.ChangeEventDetails> & {
 
 const selectors = {
   ...popupStoreSelectors,
+  adaptiveOrigin: selectAdaptiveOrigin,
   // `trigger-change` describes a popup moving between triggers, which only has
   // meaning while it is open. Dropping it once closed keeps a late or stale
   // restoration from marking a closing popup instant and skipping its exit

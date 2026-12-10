@@ -157,7 +157,7 @@ function MenuFilterSubmenuNavigation(props: MenuFilterSubmenuNavigationProps) {
   const { store, orientation } = useMenuRootContext();
   const direction = useDirection();
 
-  const mounted = store.useField('mounted');
+  const mounted = store.useState('mounted');
 
   const wasMountedRef = React.useRef(false);
 

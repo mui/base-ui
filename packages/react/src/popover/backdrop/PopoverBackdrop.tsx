@@ -22,7 +22,7 @@ export const PopoverBackdrop = React.forwardRef(function PopoverBackdrop(
   const store = usePopoverRootContext();
 
   const open = store.useState('open');
-  const mounted = store.useField('mounted');
+  const mounted = store.useState('mounted');
   const transitionStatus = store.useState('transitionStatus');
   const openReason = store.useField('openChangeReason');
 

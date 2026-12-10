@@ -71,7 +71,7 @@ export const SelectTrigger = React.forwardRef(function SelectTrigger(
   const disabled = fieldDisabled || selectDisabled || disabledProp;
 
   const open = store.useState('open');
-  const mounted = store.useField('mounted');
+  const mounted = store.useState('mounted');
   const value = store.useField('selectedValue');
   const triggerProps = store.useState('triggerProps', true);
   const positionerElement = store.useState('positionerElement');

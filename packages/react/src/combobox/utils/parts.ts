@@ -8,7 +8,7 @@ import type { Side } from '../../internals/useAnchorPositioning';
  * last resolved side after the popup unmounts.
  */
 export function usePopupSide(store: ComboboxStore): Side | null {
-  const mounted = store.useField('mounted');
+  const mounted = store.useState('mounted');
   const popupSide = store.useField('popupSide');
   const positionerElement = store.useState('positionerElement');
 

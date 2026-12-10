@@ -85,7 +85,7 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
   const store = useDialogRootContext();
 
   const open = store.useState('open');
-  const mounted = store.useField('mounted');
+  const mounted = store.useState('mounted');
   const modal = store.useField('modal');
   const nestedOpenDialogCount = store.useField('nestedOpenDialogCount');
   const viewportElement = store.useField('viewportElement');

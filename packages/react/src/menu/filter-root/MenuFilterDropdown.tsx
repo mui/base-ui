@@ -39,7 +39,7 @@ export function MenuFilterDropdown(props: MenuFilterDropdownProps) {
   const { store } = useMenuRootContext();
 
   const open = store.useState('open');
-  const mounted = store.useField('mounted');
+  const mounted = store.useState('mounted');
   const keyboardOpen = store.useField('keyboardOpen');
   const activeTriggerId = store.useState('activeTriggerId');
   const activeTriggerElement = store.useState('activeTriggerElement');

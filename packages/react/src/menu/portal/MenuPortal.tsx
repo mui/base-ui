@@ -19,7 +19,7 @@ export const MenuPortal = React.forwardRef(function MenuPortal(
   const { keepMounted = false, ...portalProps } = props;
 
   const { store, parent } = useMenuRootContext();
-  const mounted = store.useField('mounted');
+  const mounted = store.useState('mounted');
 
   const shouldRender = mounted || keepMounted;
   if (!shouldRender) {

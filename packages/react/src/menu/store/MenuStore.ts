@@ -8,6 +8,7 @@ import { PopupTreeRegistry } from '../../utils/popups/tree/PopupTreeRegistry';
 import type { PopupNodeType } from '../../utils/popups/tree/PopupTreeRegistry';
 import type { HTMLProps } from '../../internals/types';
 import { NullStore } from '../../utils/popups/NullStore';
+import { selectAdaptiveOrigin } from '../../utils/popups/positioning/adaptiveOriginConstants';
 import type { AdaptiveOriginMiddleware } from '../../utils/popups/positioning/adaptiveOriginConstants';
 import { REASONS } from '../../internals/reasons';
 import type {
@@ -116,6 +117,7 @@ export interface MenuCommittedOpenState {
 
 const selectors = {
   ...popupStoreSelectors,
+  adaptiveOrigin: selectAdaptiveOrigin,
   disabled: (state: State<unknown>) =>
     state.parent.type === 'menubar'
       ? state.parent.context.disabled || state.disabled

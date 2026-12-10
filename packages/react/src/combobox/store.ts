@@ -3,6 +3,7 @@ import { compareItemEquality } from '../internals/itemEquality';
 import { hasNullItemLabel } from '../internals/resolveValueLabel';
 import type { AriaCombobox } from './root/AriaCombobox';
 import type { AdaptiveOriginMiddleware } from '../utils/popups/positioning/adaptiveOriginConstants';
+import { selectAdaptiveOrigin } from '../utils/popups/positioning/adaptiveOriginConstants';
 import type { PopupInteractionReader, PositioningInteractionStore } from '../utils/popups/types';
 import { popupStoreSelectors } from '../utils/popups/store';
 import { ValuePopupStore, valuePopupSelectors } from '../utils/popups/value-popup/ValuePopupStore';
@@ -104,6 +105,7 @@ export const selectors = {
   ...valuePopupSelectors,
   // Read by the shared positioner, where Popover and Menu derive it.
   instantType: (state: State) => state.instantType,
+  adaptiveOrigin: selectAdaptiveOrigin,
   hasNullItemLabel: (state: State, enabled: boolean) =>
     enabled ? hasNullItemLabel(state.items) : false,
 

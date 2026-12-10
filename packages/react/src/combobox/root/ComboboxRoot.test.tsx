@@ -11425,7 +11425,7 @@ describe('<Combobox.Root />', () => {
 
       function MountedProbe() {
         const store = useComboboxRootContext();
-        mountedOnRender.push(store.useField('mounted'));
+        mountedOnRender.push(store.useState('mounted'));
         return null;
       }
 

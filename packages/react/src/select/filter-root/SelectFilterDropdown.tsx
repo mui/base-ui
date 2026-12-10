@@ -38,7 +38,7 @@ export function SelectFilterDropdown(props: SelectFilterDropdownProps) {
   const store = useSelectRootContext();
 
   const open = store.useState('open');
-  const mounted = store.useField('mounted');
+  const mounted = store.useState('mounted');
   const disabled = store.useField('disabled');
   const keyboardOpen = store.useField('keyboardOpen');
   const id = store.useField('id');

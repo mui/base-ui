@@ -12,7 +12,10 @@ import type {
   UseAnchorPositioningSharedParameters,
 } from '../../internals/useAnchorPositioning';
 import type { BaseUIComponentProps } from '../../internals/types';
-import type { AdaptiveOriginMiddleware } from './positioning/adaptiveOriginConstants';
+import type {
+  AdaptiveOriginMiddleware,
+  selectAdaptiveOrigin,
+} from './positioning/adaptiveOriginConstants';
 import { usePositioner } from './positioning/usePositioner';
 import type { PositioningInteractionStore } from './types';
 import type { PopupStoreContext, PopupStoreSelectors, PopupStoreState } from './store';
@@ -33,13 +36,17 @@ type PopupPositionerStoreState = PopupStoreState<unknown> & {
   adaptiveOrigin: AdaptiveOriginMiddleware | undefined;
 };
 
-type PopupPositionerStore = ReactStore<
-  PopupPositionerStoreState,
-  PopupStoreContext<never>,
-  // Popover and Menu derive `instantType`; the other stores pass the field through.
-  PopupStoreSelectors & {
-    instantType: (state: PopupPositionerStoreState) => string | undefined;
-  }
+type PopupPositionerStore = Pick<
+  ReactStore<
+    PopupPositionerStoreState,
+    PopupStoreContext<never>,
+    // Popover and Menu derive `instantType`; the other stores pass the field through.
+    PopupStoreSelectors & {
+      adaptiveOrigin: typeof selectAdaptiveOrigin;
+      instantType: (state: PopupPositionerStoreState) => string | undefined;
+    }
+  >,
+  'useState' | 'useStateSetter'
 > &
   PositioningInteractionStore;
 
@@ -110,10 +117,10 @@ export function usePopupPositioner<State extends PopupPositionerState>(
   const { forwardedRef, keepMounted, positioning: positioningOverrides } = options;
 
   const open = store.useState('open');
-  const mounted = store.useField('mounted');
+  const mounted = store.useState('mounted');
   const transitionStatus = store.useState('transitionStatus');
   const instantType = store.useState('instantType');
-  const adaptiveOrigin = store.useField('adaptiveOrigin');
+  const adaptiveOrigin = store.useState('adaptiveOrigin');
 
   const positioning = useAnchorPositioning({
     anchor,

@@ -32,7 +32,7 @@ export const ComboboxPopup = React.forwardRef(function ComboboxPopup(
   const store = useComboboxRootContext();
   const positioning = useComboboxPositionerContext();
 
-  const mounted = store.useField('mounted');
+  const mounted = store.useState('mounted');
   const open = store.useState('open');
   const openMethod = store.useField('openMethod');
   const instantType = store.useState('instantType');
