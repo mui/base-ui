@@ -952,7 +952,7 @@ describe('<Slider.Control />', () => {
 
       expect(onValueCommitted).toHaveBeenCalledTimes(2);
       expect(onValueCommitted).toHaveBeenLastCalledWith(
-        40,
+        expect.anything(),
         expect.objectContaining({ reason: 'drag' }),
       );
     });

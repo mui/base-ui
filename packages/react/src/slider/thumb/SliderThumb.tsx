@@ -168,8 +168,9 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
   const thumbMetadata = React.useMemo(
     () => ({
       inputId,
+      disabled,
     }),
-    [inputId],
+    [inputId, disabled],
   );
 
   const { ref: listItemRef, index: compositeIndex } = useCompositeListItem<ThumbMetadata>({
@@ -497,6 +498,7 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
 
 export interface ThumbMetadata {
   inputId: string | undefined;
+  disabled: boolean;
 }
 
 export interface SliderThumbState extends SliderRootState {}
