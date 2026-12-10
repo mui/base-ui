@@ -56,6 +56,15 @@ export const ToolbarInput = React.forwardRef(function ToolbarInput(
     }
   };
 
+  // A disabled input must not accept text from any input method. Cancelling
+  // `keydown` (via `useFocusableWhenDisabled`) blocks Latin typing, but an IME
+  // commits composed text through a channel that `keydown` cancellation never
+  // reaches. `readOnly` blocks IME commits, paste, drag-and-drop and autofill
+  // while keeping the element focusable. It is applied here rather than in the
+  // shared hook so it does not leak onto buttons and links, and it is `{}` when
+  // enabled so an explicit `readOnly` prop is never clobbered.
+  const readOnlyWhileDisabled = disabled ? { readOnly: true } : {};
+
   const defaultProps: HTMLProps = {
     onClick: preventWhenDisabled,
     onPointerDown: preventWhenDisabled,
@@ -70,7 +79,7 @@ export const ToolbarInput = React.forwardRef(function ToolbarInput(
       metadata={itemMetadata}
       state={state}
       refs={[forwardedRef]}
-      props={[defaultProps, elementProps, focusableWhenDisabledProps]}
+      props={[defaultProps, elementProps, focusableWhenDisabledProps, readOnlyWhileDisabled]}
     />
   );
 });
