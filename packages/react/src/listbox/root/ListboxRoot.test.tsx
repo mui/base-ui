@@ -1189,25 +1189,37 @@ describe('<Listbox.Root />', () => {
       });
 
       it.each([
-        { name: 'opt-in mode, where the pointer leaves focus alone', multiple: 'opt-in' as const },
-        { name: 'single selection, where the pointer moves focus', multiple: false as const },
-      ])('highlights no item, not even the focused one, in $name', async ({ multiple }) => {
-        const handleItemHighlighted = vi.fn();
-        await renderGroupedList({ multiple, onItemHighlighted: handleItemHighlighted });
-        const apple = screen.getByRole('option', { name: 'Apple' });
-        const banana = screen.getByRole('option', { name: 'Banana' });
-        await act(async () => apple.focus());
-        expect(apple).toHaveAttribute('data-highlighted');
-        movePointerOver(banana);
-        expect(banana).toHaveAttribute('data-highlighted');
-        handleItemHighlighted.mockClear();
+        {
+          name: 'opt-in mode, where the pointer leaves focus alone',
+          multiple: 'opt-in' as const,
+          focused: 'Apple',
+        },
+        {
+          name: 'single selection, where the pointer moves focus',
+          multiple: false as const,
+          focused: 'Banana',
+        },
+      ])(
+        'highlights no item, not even the focused one, in $name',
+        async ({ multiple, focused }) => {
+          const handleItemHighlighted = vi.fn();
+          await renderGroupedList({ multiple, onItemHighlighted: handleItemHighlighted });
+          const apple = screen.getByRole('option', { name: 'Apple' });
+          const banana = screen.getByRole('option', { name: 'Banana' });
+          await act(async () => apple.focus());
+          expect(apple).toHaveAttribute('data-highlighted');
+          movePointerOver(banana);
+          expect(banana).toHaveAttribute('data-highlighted');
+          handleItemHighlighted.mockClear();
 
-        movePointerOver(screen.getByText('Fruits'));
+          movePointerOver(screen.getByText('Fruits'));
 
-        expect(apple).not.toHaveAttribute('data-highlighted');
-        expect(banana).not.toHaveAttribute('data-highlighted');
-        expect(reports(handleItemHighlighted)).toEqual([[undefined, 'pointer', -1]]);
-      });
+          expect(screen.getByRole('option', { name: focused })).toHaveFocus();
+          expect(apple).not.toHaveAttribute('data-highlighted');
+          expect(banana).not.toHaveAttribute('data-highlighted');
+          expect(reports(handleItemHighlighted)).toEqual([[undefined, 'pointer', -1]]);
+        },
+      );
 
       it('highlights the focused item again when the pointer leaves the list', async () => {
         await renderGroupedList({ multiple: 'opt-in' });
@@ -1221,18 +1233,33 @@ describe('<Listbox.Root />', () => {
         expect(apple).toHaveAttribute('data-highlighted');
       });
 
-      it('highlights the focused item again when a key is pressed', async () => {
+      it.each([
+        { name: 'a key that moves focus', key: 'ArrowDown', highlighted: 'Banana' },
+        { name: 'a key that leaves focus where it is', key: 'ArrowUp', highlighted: 'Apple' },
+      ])('highlights the focused item again after $name', async ({ key, highlighted }) => {
         await renderGroupedList();
         const apple = screen.getByRole('option', { name: 'Apple' });
-        const banana = screen.getByRole('option', { name: 'Banana' });
         await act(async () => apple.focus());
         movePointerOver(screen.getByText('Fruits'));
         expect(apple).not.toHaveAttribute('data-highlighted');
 
-        fireEvent.keyDown(apple, { key: 'ArrowDown' });
+        fireEvent.keyDown(apple, { key });
 
-        expect(banana).toHaveFocus();
-        expect(banana).toHaveAttribute('data-highlighted');
+        const item = screen.getByRole('option', { name: highlighted });
+        expect(item).toHaveFocus();
+        expect(item).toHaveAttribute('data-highlighted');
+      });
+
+      it('keeps the highlight hidden while only a modifier key is pressed', async () => {
+        await renderGroupedList();
+        const apple = screen.getByRole('option', { name: 'Apple' });
+        await act(async () => apple.focus());
+        movePointerOver(screen.getByText('Fruits'));
+        expect(apple).not.toHaveAttribute('data-highlighted');
+
+        fireEvent.keyDown(apple, { key: 'Shift' });
+
+        expect(apple).not.toHaveAttribute('data-highlighted');
       });
 
       it('keeps the focused item highlighted when items are not highlighted on hover', async () => {
