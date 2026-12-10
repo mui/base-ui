@@ -384,6 +384,9 @@ importers:
       '@types/mdx':
         specifier: ^2.0.14
         version: 2.0.14
+      autoprefixer:
+        specifier: 10.7.1
+        version: 10.7.1(postcss@8.5.34)
       clipboard-copy:
         specifier: ^4.0.1
         version: 4.0.1
