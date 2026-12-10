@@ -15,7 +15,7 @@ import { DemoTreeHero } from './demos/hero';
 
 ## Usage guidelines
 
-- **Add the action provider only when items contain controls**: Screen readers read a tree item as a whole, so keyboard users can't reach buttons, inputs, or links inside it. Wrap `<Tree.Root>` in `<Tree.ActionProvider>` for those items, as [Controls inside items](#controls-inside-items) describes, and leave it out otherwise so users need fewer key presses.
+- **Add the action provider only when items contain controls**: Screen readers read a tree item as a whole. Without the provider, each button, input, or link inside an item is a separate tab stop, outside the tree's arrow-key navigation, and screen readers don't announce it with the item. Wrap `<Tree.Root>` in `<Tree.ActionProvider>` for those items, as [Controls inside items](#controls-inside-items) describes, and leave it out otherwise so users need fewer key presses.
 - **Avoid for tabular data**: A tree has a single column, and doesn't sort, edit, or page through its items. When users compare values across rows, use a data grid instead.
 - **Avoid for site navigation**: Prefer links grouped under disclosure buttons, such as [Collapsible](/react/components/collapsible). The [WAI-ARIA Authoring Practices](https://www.w3.org/WAI/ARIA/apg/patterns/treeview/examples/treeview-navigation/) caution against trees for site navigation. If you use one, follow the [links](#links) example.
 - **Give the tree an accessible name**: Prefer `<Tree.Label>`, or provide an `aria-label` on `<Tree.List>` when no visible label is rendered. See [Labeling a tree](#labeling-a-tree).
@@ -208,6 +208,23 @@ A focused item announces its label, not its controls or the rest of its content.
 - Describe how to reach the controls with `aria-description` on the items that have them, or once on `<Tree.List>` when most items do.
 - Pass secondary content, such as a count or a status, to `aria-describedby` on `<Tree.Item>`.
 
+Browsers ignore `aria-description` on an element that has `aria-describedby`. To give an item both, render the hint once as hidden text, and add its id to the item's `aria-describedby`:
+
+```tsx title="A hint and a status on an item"
+<Tree.Root items={tasks}>
+  <span id="controls-hint" hidden>
+    Press Tab to reach the task controls
+  </span>
+  <Tree.List>
+    {(task) => (
+      <Tree.Item itemId={task.id} aria-describedby={`${task.id}-status controls-hint`}>
+        {/* Compose the rest of the item, including its status */}
+      </Tree.Item>
+    )}
+  </Tree.List>
+</Tree.Root>
+```
+
 Base UI does not ship these strings. Translate them together with the rest of your interface.
 
 ### Control keys
@@ -368,7 +385,7 @@ Changes that replace the selection, such as a press, a <kbd>Shift</kbd> range, o
 #### Matching items
 
 By default, an item matches when its label contains the query, ignoring case, accents, and punctuation.
-Matching items receive a `data-filter-match` attribute. Screen readers don't announce it, so describe matches with `aria-description`, as the demo does.
+Matching items receive a `data-filter-match` attribute. Screen readers don't announce it, so describe matches with `aria-description`, as the demo does. On an item that has `aria-describedby`, add the description there instead, since browsers then ignore `aria-description`.
 
 Use `filter` to replace the matching. It receives each item's label, the trimmed query, and the item, and keeps the item when it returns `true`.
 
@@ -498,7 +515,7 @@ import { DemoTreeVirtualized } from './demos/virtualized';
 
 With `multiple="opt-in"`, moving focus also moves the selection, and <kbd>Shift</kbd>+arrow keys and <kbd>Shift</kbd>+<kbd>Space</kbd> replace the selection with the range instead of adding to it. Items with a `<Tree.Checkbox>` work as with `multiple`.
 
-Disabled items are skipped by selection and don't expand or collapse. In right-to-left layouts, <kbd>→</kbd> and <kbd>←</kbd> swap.
+Disabled items are skipped by selection and don't expand or collapse. In right-to-left layouts, <kbd>→</kbd> and <kbd>←</kbd> swap when a [`<DirectionProvider direction="rtl">`](/react/utils/direction-provider) wraps the tree. The `dir="rtl"` attribute alone doesn't swap them.
 
 In `<Tree.Input>`:
 
@@ -542,7 +559,7 @@ In a cell, for the keys its control doesn't keep:
 
 </KeyboardTable>
 
-Typed characters, and <kbd>Space</kbd> and <kbd>Enter</kbd> on a control, always belong to the control. For the other keys it keeps, see [Control keys](#control-keys). In right-to-left layouts, <kbd>→</kbd> and <kbd>←</kbd> swap.
+Typed characters, and <kbd>Space</kbd> and <kbd>Enter</kbd> on a control, always belong to the control. For the other keys it keeps, see [Control keys](#control-keys). In right-to-left layouts, <kbd>→</kbd> and <kbd>←</kbd> swap when a `<DirectionProvider direction="rtl">` wraps the tree.
 
 A disabled item can't be selected or expanded, and its link can't be followed, but the keyboard still reaches its link and controls, as a pointer does. Its controls keep working, and screen readers don't announce them as disabled with the item, so disable the ones that shouldn't be used while the item is disabled. In a disabled tree, or a disabled item with `itemFocusableWhenDisabled={false}`, the keyboard reaches none of them, so disable them all.
 
