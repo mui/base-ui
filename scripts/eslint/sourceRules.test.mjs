@@ -23,11 +23,19 @@ ruleTester.run('error-message-prefix', rules['error-message-prefix'], {
     "const error = new Error('a');",
   ],
   invalid: [
-    { code: 'throw new Error();', errors },
-    { code: "throw new Error('a');", errors },
-    { code: 'throw new RangeError(`a`);', errors },
-    { code: "throw new Error('a' + 'Base UI: ');", errors },
-    { code: "throw new Error(['a', 'Base UI: b'].join(''));", errors },
+    { code: 'throw new Error();', output: null, errors },
+    {
+      code: "throw new Error('a');",
+      output: "throw new Error('Base UI: a');",
+      errors,
+    },
+    {
+      code: `throw new RangeError(\`Invalid value: \${value}\`);`,
+      output: `throw new RangeError(\`Base UI: Invalid value: \${value}\`);`,
+      errors,
+    },
+    { code: "throw new Error('a' + 'Base UI: ');", output: null, errors },
+    { code: "throw new Error(['a', 'Base UI: b'].join(''));", output: null, errors },
   ],
 });
 

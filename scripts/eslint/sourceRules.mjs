@@ -33,6 +33,7 @@ function leadingText(node) {
 const errorMessagePrefix = {
   meta: {
     type: 'problem',
+    fixable: 'code',
     docs: {
       description: 'Require error messages thrown by public packages to start with `Base UI: `.',
     },
@@ -50,13 +51,25 @@ const errorMessagePrefix = {
           return;
         }
 
-        const text = error.arguments.length === 0 ? '' : leadingText(error.arguments[0]);
+        const message = error.arguments[0];
+        const text = message ? leadingText(message) : '';
 
         if (text === null || text.startsWith(ERROR_PREFIX)) {
           return;
         }
 
-        context.report({ node: error, messageId: 'prefix' });
+        context.report({
+          node: error,
+          messageId: 'prefix',
+          fix(fixer) {
+            if (message?.type !== 'Literal' && message?.type !== 'TemplateLiteral') {
+              return null;
+            }
+
+            const start = message.range[0];
+            return fixer.insertTextAfterRange([start, start + 1], ERROR_PREFIX);
+          },
+        });
       },
     };
   },
