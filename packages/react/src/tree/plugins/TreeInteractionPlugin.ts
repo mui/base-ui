@@ -8,7 +8,7 @@ import { createGenericEventDetails } from '../../internals/createBaseUIEventDeta
 import { REASONS } from '../../internals/reasons';
 import type { MaybeBaseUIEvent } from '../../internals/types';
 import { getHighlightReason } from '../../utils/getHighlightReason';
-import { stopEvent } from '../../utils/popups/event';
+import { isVirtualPointerEvent, stopEvent } from '../../utils/popups/event';
 import { dispatchClickWithModifiers } from '../../utils/dispatchClickWithModifiers';
 import type { UseTypeaheadReturnValue } from '../../utils/popups/interactions/useTypeahead';
 import type {
@@ -102,8 +102,11 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
 
   private controlRecoveryFrame = AnimationFrame.create();
 
-  /** The pointer type of the last press on a row, so a touch tap can be told apart from a click. */
-  private lastPointerType: string | null = null;
+  /**
+   * How the last press on a row started: with a touch, or from a mobile screen reader. A tap
+   * from either adds or removes an item in opt-in mode, as they have no modifier keys.
+   */
+  private lastPress: 'touch' | 'virtual' | null = null;
 
   /** Whether the click a row is handling comes from Space or Enter. */
   private keyboardClick = false;
@@ -1428,17 +1431,31 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
   }
 
   private readonly handleItemPointerDown = (event: React.PointerEvent): void => {
-    this.lastPointerType = event.pointerType;
+    // A double tap with TalkBack or VoiceOver on iOS presses the row with a pointer that has no
+    // size or pressure. Desktop screen readers press the same way, but their users can use
+    // Ctrl+Space or Option+Space, so their presses act as clicks, as in Listbox.
+    if ((platform.os.android || platform.os.ios) && isVirtualPointerEvent(event.nativeEvent)) {
+      this.lastPress = 'virtual';
+    } else {
+      this.lastPress = event.pointerType === 'touch' ? 'touch' : null;
+    }
     // A press ends the search, so Space selects the row it reaches. Not on `mousedown`,
     // which a press on the expansion trigger cancels.
     this.typeahead?.endSession();
   };
 
+  private readonly handleItemPointerCancel = (): void => {
+    this.lastPress = null;
+  };
+
   private readonly handleItemClick = (event: React.MouseEvent): void => {
-    // A touch tap is a click made by a pointer (`detail` counts its presses) after a
-    // touch press. A click from the keyboard or assistive technology isn't one.
-    const touch = this.lastPointerType === 'touch' && event.detail > 0;
-    this.lastPointerType = null;
+    // A touch tap is a click made by a pointer (`detail` counts its presses) after a touch
+    // press, or the click that follows a mobile screen reader's press. A click from the
+    // keyboard or a desktop screen reader isn't one.
+    const touch =
+      !this.keyboardClick &&
+      (this.lastPress === 'virtual' || (this.lastPress === 'touch' && event.detail > 0));
+    this.lastPress = null;
     if (this.isEventFromOutsideItem(event) || this.isEventFromInteractiveDescendant(event)) {
       return;
     }
@@ -1481,6 +1498,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     onKeyDown: this.handleItemKeyDown,
     onMouseDown: this.handleItemMouseDown,
     onPointerDown: this.handleItemPointerDown,
+    onPointerCancel: this.handleItemPointerCancel,
     onClick: this.handleItemClick,
     onFocus: this.handleItemFocus,
   };

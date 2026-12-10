@@ -20,7 +20,7 @@ import { DemoTreeHero } from './demos/hero';
 - **Avoid for site navigation**: Prefer links grouped under disclosure buttons, such as [Collapsible](/react/components/collapsible). The [WAI-ARIA Authoring Practices](https://www.w3.org/WAI/ARIA/apg/patterns/treeview/examples/treeview-navigation/) caution against trees for site navigation. If you use one, follow the [links](#links) example.
 - **Give the tree an accessible name**: Prefer `<Tree.Label>`, or provide an `aria-label` on `<Tree.List>` when no visible label is rendered. See [Labeling a tree](#labeling-a-tree).
 - **Name every control**: Give `<Tree.Input>` a visible `<label>`, and give each control inside an item a name that includes the item's label, such as "Remove Wireframes". `<Tree.ItemExpansionTrigger>` and `<Tree.Clear>` have English names: pass `aria-label` to translate them, and for the trigger, set it from `state.expanded` in a [render function](/react/handbook/composition#render-function).
-- **Support touch screen readers**: VoiceOver on iOS and TalkBack users can't press arrow keys, so render `<Tree.ItemExpansionTrigger>` to let them expand items by tapping, inside `<Tree.Summary>` with the action provider. With `multiple="opt-in"`, also render `<Tree.Checkbox>`, so a tap toggles an item without clearing the others.
+- **Support touch screen readers**: VoiceOver on iOS and TalkBack users can't press arrow keys, so render `<Tree.ItemExpansionTrigger>` to let them expand items by tapping, inside `<Tree.Summary>` with the action provider. With `multiple="opt-in"`, their double tap adds or removes an item, the same as a tap.
 
 ## Anatomy
 
@@ -280,7 +280,7 @@ Use `multiple="opt-in"` when a click or an arrow key should select a single item
 - <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+click (<kbd>Cmd</kbd>+<kbd>Shift</kbd>+click on macOS) adds a
   range to the selection.
 
-On touch devices, which have no modifier keys, a tap adds or removes an item, the same as `multiple`. A click on an item with a `<Tree.Checkbox>` always adds or removes it, as with `multiple`.
+On touch devices, which have no modifier keys, a tap adds or removes an item, the same as `multiple`. So does a double tap with VoiceOver on iOS or TalkBack. A click on an item with a `<Tree.Checkbox>` always adds or removes it, as with `multiple`.
 
 See [Keyboard interactions](#keyboard-interactions) for the keyboard shortcuts.
 
