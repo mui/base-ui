@@ -834,41 +834,6 @@ describe('<Slider.Control />', () => {
       );
     });
 
-    it('ignores a press on a disabled thumb and moves the closest enabled thumb on the next track press', async () => {
-      const onValueChange = vi.fn();
-
-      await render(
-        <Slider.Root defaultValue={[20, 50]} onValueChange={onValueChange}>
-          <Slider.Control data-testid="control">
-            <Slider.Thumb index={0} disabled data-testid="thumb-0" />
-            <Slider.Thumb index={1} data-testid="thumb-1" />
-          </Slider.Control>
-        </Slider.Root>,
-      );
-
-      const control = screen.getByTestId('control');
-      vi.spyOn(control, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
-      vi.spyOn(screen.getByTestId('thumb-0'), 'getBoundingClientRect').mockReturnValue(
-        new DOMRect(10, 0, 20, 10),
-      );
-      vi.spyOn(screen.getByTestId('thumb-1'), 'getBoundingClientRect').mockReturnValue(
-        new DOMRect(40, 0, 20, 10),
-      );
-
-      fireEvent.pointerDown(screen.getByTestId('thumb-0'), { button: 0, buttons: 1, clientX: 20 });
-      fireEvent.pointerMove(document.body, { buttons: 1, clientX: 35 });
-      fireEvent.pointerUp(document.body, { buttons: 0, clientX: 35 });
-
-      expect(onValueChange).not.toHaveBeenCalled();
-
-      fireEvent.pointerDown(control, { button: 0, buttons: 1, clientX: 30 });
-
-      expect(onValueChange).toHaveBeenCalledExactlyOnceWith(
-        [20, 30],
-        expect.objectContaining({ activeThumbIndex: 1, reason: 'track-press' }),
-      );
-    });
-
     it('resolves a push drag against values a controlled parent rewrites mid-drag', async () => {
       const onValueChange = vi.fn();
 

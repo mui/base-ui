@@ -180,41 +180,41 @@ export const SliderControl = React.forwardRef(function SliderControl(
     thumbCenterOffset: number | null,
     startedByTouchLikePointer: boolean,
   ): SliderGesture {
-    let thumbIndex = pressedThumbIndex;
+    let closestThumbIndex = pressedThumbIndex;
 
     if (pressedThumbIndex > -1 && pressedThumbIndex < values.length) {
       // `values` is sorted and clamped, so a previous thumb at `max` means this one is too.
-      while (thumbIndex > 0 && values[thumbIndex - 1] === max) {
-        thumbIndex -= 1;
+      while (closestThumbIndex > 0 && values[closestThumbIndex - 1] === max) {
+        closestThumbIndex -= 1;
       }
     } else {
       // pressed on control
       const axis = !vertical ? 'x' : 'y';
       let minDistance: number | undefined;
 
-      thumbIndex = -1;
+      closestThumbIndex = -1;
 
       for (let i = 0; i < thumbRefs.current.length; i += 1) {
         const thumbEl = thumbRefs.current[i];
-        if (isElement(thumbEl) && !getThumbInput(thumbEl)?.disabled) {
+        if (isElement(thumbEl) && !thumbMap.get(thumbEl)?.disabled) {
           const distance = Math.abs(fingerCoords[axis] - getMidpoint(thumbEl, vertical));
 
           if (minDistance === undefined || distance <= minDistance) {
-            thumbIndex = i;
+            closestThumbIndex = i;
             minDistance = distance;
           }
         }
       }
     }
 
-    const thumbEl = thumbRefs.current[thumbIndex];
+    const thumbEl = thumbRefs.current[closestThumbIndex];
     const insetThumbOffset =
       inset && isElement(thumbEl)
         ? thumbEl.getBoundingClientRect()[vertical ? 'height' : 'width'] / 2
         : 0;
 
     return {
-      thumbIndex,
+      thumbIndex: closestThumbIndex,
       // The offset belongs to the pressed thumb, so it no longer applies if that thumb is gone.
       thumbCenterOffset: thumbEl ? thumbCenterOffset : null,
       insetThumbOffset,
@@ -392,8 +392,16 @@ export const SliderControl = React.forwardRef(function SliderControl(
   }
 
   const handleTouchStart = useStableCallback((nativeEvent: TouchEvent) => {
+    if (disabled) {
+      return;
+    }
+
+    if (isTargetDisabledThumb(getTarget(nativeEvent))) {
+      return;
+    }
+
     const touch = nativeEvent.changedTouches[0];
-    if (disabled || touch == null) {
+    if (touch == null) {
       return;
     }
 
@@ -408,10 +416,6 @@ export const SliderControl = React.forwardRef(function SliderControl(
         touchId: touch.identifier,
         cleanups: [...activeGesture.cleanups, ...listenForTouch()],
       };
-      return;
-    }
-
-    if (isTargetDisabledThumb(getTarget(nativeEvent))) {
       return;
     }
 
