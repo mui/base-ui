@@ -7,7 +7,7 @@ const PREFIXED_PROPERTY = '-webkit-user-select';
 
 const messages = stylelint.utils.ruleMessages(ruleName, {
   missing: (value) =>
-    `Add "${PREFIXED_PROPERTY}: ${value}" before "${PROPERTY}": Safari only supports the prefixed property.`,
+    `Add "${PREFIXED_PROPERTY}: ${value}" before "${PROPERTY}": Older Safari versions require the prefixed property.`,
 });
 
 const rule = (primary) => {

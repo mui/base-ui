@@ -20,6 +20,7 @@ export default {
     'at-rule-empty-line-before': null,
     'function-no-unknown': true,
     'number-max-precision': 5,
+    // Copied CSS examples need the prefix even when the consumer has no CSS transform.
     [requireWebkitUserSelectRuleName]: true,
 
     'no-descending-specificity': null, // Some styles depend on order
