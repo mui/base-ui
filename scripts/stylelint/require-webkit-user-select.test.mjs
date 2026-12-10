@@ -22,7 +22,7 @@ describe(`stylelint rule ${ruleName}`, () => {
     `);
 
     expect(warnings).toEqual([
-      'Add "-webkit-user-select: none" before "user-select": Older Safari versions require the prefixed property. (base-ui/require-webkit-user-select)',
+      'Add "-webkit-user-select: none" before "user-select". (base-ui/require-webkit-user-select)',
     ]);
   });
 

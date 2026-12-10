@@ -6,8 +6,7 @@ const PROPERTY = 'user-select';
 const PREFIXED_PROPERTY = '-webkit-user-select';
 
 const messages = stylelint.utils.ruleMessages(ruleName, {
-  missing: (value) =>
-    `Add "${PREFIXED_PROPERTY}: ${value}" before "${PROPERTY}": Older Safari versions require the prefixed property.`,
+  missing: (value) => `Add "${PREFIXED_PROPERTY}: ${value}" before "${PROPERTY}".`,
   mismatch:
     'Match the order, values, and priority of user-select declarations in their -webkit-user-select counterparts.',
 });
