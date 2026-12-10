@@ -2,7 +2,6 @@
 import * as React from 'react';
 import { ListboxPreview as Listbox } from '@base-ui/react/listbox';
 import { useInterval } from '@base-ui/utils/useInterval';
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual';
 import type { Range } from '@tanstack/react-virtual';
@@ -668,7 +667,7 @@ function FileBrowser() {
   );
 }
 
-/* Log stream: lines arrive on their own, and the selected ones stay selected. */
+/* Log stream: new lines arrive above the existing ones, which keep their selection. */
 
 type LogLevel = 'DEBUG' | 'INFO' | 'WARN' | 'ERROR';
 
@@ -731,24 +730,17 @@ function formatLogTime(id: number) {
     .join(':');
 }
 
-const initialLog = Array.from({ length: 4 }, (_, index) => createLogLine(index));
+const initialLog = Array.from({ length: 4 }, (_, index) => createLogLine(3 - index));
 
 function LogStream() {
   const [lines, setLines] = React.useState(initialLog);
   const [selected, setSelected] = React.useState<number[]>([]);
   const [paused, setPaused] = React.useState(false);
-  const listRef = React.useRef<HTMLDivElement>(null);
-  const followRef = React.useRef(true);
   const interval = useInterval();
 
+  // The newest line goes first, and the oldest ones are dropped from the end.
   const append = useStableCallback(() => {
-    const list = listRef.current;
-    // Follow the stream only while the list is scrolled to its end.
-    followRef.current = list != null && list.scrollHeight - list.scrollTop - list.clientHeight < 4;
-    setLines((previous) => {
-      const next = [...previous, createLogLine(previous[previous.length - 1].id + 1)];
-      return next.slice(-LOG_LIMIT);
-    });
+    setLines((previous) => [createLogLine(previous[0].id + 1), ...previous].slice(0, LOG_LIMIT));
   });
 
   React.useEffect(() => {
@@ -758,13 +750,6 @@ function LogStream() {
     interval.start(LOG_INTERVAL, append);
     return interval.clear;
   }, [paused, interval, append]);
-
-  useIsoLayoutEffect(() => {
-    const list = listRef.current;
-    if (list && followRef.current) {
-      list.scrollTop = list.scrollHeight;
-    }
-  }, [lines]);
 
   let status = paused ? 'Paused' : 'Streaming';
   if (selected.length > 0) {
@@ -782,7 +767,7 @@ function LogStream() {
           </Listbox.Label>
         }
       >
-        <Listbox.List ref={listRef} className={`${classes.List} ${classes.Fill}`}>
+        <Listbox.List className={`${classes.List} ${classes.Fill}`}>
           {lines.map((line) => (
             <Listbox.Item
               key={line.id}
