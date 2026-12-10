@@ -65,11 +65,11 @@ export interface DrawerRootContext {
   /**
    * Called by a nested drawer to report whether it is still present (open or transitioning out).
    */
-  onNestedDrawerPresenceChange: (present: boolean) => void;
+  onNestedDrawerPresenceChange: (nestedKey: object, present: boolean) => void;
   /**
    * Called by a nested drawer to report the frontmost height of its own stack.
    */
-  onNestedFrontmostHeightChange: (height: number) => void;
+  onNestedFrontmostHeightChange: (nestedKey: object, height: number) => void;
   /**
    * Called by a nested drawer to report whether it's being swiped.
    */

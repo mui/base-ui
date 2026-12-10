@@ -3,6 +3,7 @@ import * as React from 'react';
 import { addEventListener } from '@base-ui/utils/addEventListener';
 import { NOOP } from '@base-ui/utils/empty';
 import { useControlled } from '@base-ui/utils/useControlled';
+import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { ownerWindow } from '@base-ui/utils/owner';
@@ -52,9 +53,23 @@ export function DrawerRoot<Payload = unknown>(props: DrawerRoot.Props<Payload>) 
   const parentDrawerRootContext = useDrawerRootContext(true);
 
   const notifyParentSwipeProgressChange = parentDrawerRootContext?.onNestedSwipeProgressChange;
-  const notifyParentFrontmostHeight = parentDrawerRootContext?.onNestedFrontmostHeightChange;
   const notifyParentSwipingChange = parentDrawerRootContext?.onNestedSwipingChange;
-  const notifyParentHasNestedDrawer = parentDrawerRootContext?.onNestedDrawerPresenceChange;
+
+  // A parent can have several nested drawers at once (siblings). Each one reports under its own key
+  // so a sibling that closes doesn't clear what another open sibling reported.
+  const [nestedDrawerKey] = React.useState(() => ({}));
+  const notifyParentFrontmostHeightStable = useStableCallback((height: number) => {
+    parentDrawerRootContext?.onNestedFrontmostHeightChange(nestedDrawerKey, height);
+  });
+  const notifyParentHasNestedDrawerStable = useStableCallback((present: boolean) => {
+    parentDrawerRootContext?.onNestedDrawerPresenceChange(nestedDrawerKey, present);
+  });
+  const notifyParentFrontmostHeight = parentDrawerRootContext
+    ? notifyParentFrontmostHeightStable
+    : undefined;
+  const notifyParentHasNestedDrawer = parentDrawerRootContext
+    ? notifyParentHasNestedDrawerStable
+    : undefined;
 
   const [popupHeight, setPopupHeight] = React.useState(0);
   const [frontmostHeight, setFrontmostHeight] = React.useState(0);
@@ -73,7 +88,10 @@ export function DrawerRoot<Payload = unknown>(props: DrawerRoot.Props<Payload>) 
     state: 'snapPoint',
   });
 
-  const isNestedDrawerOpenRef = React.useRef(false);
+  // Frontmost height reported by each open nested drawer. Insertion order is opening order, so the
+  // last entry belongs to the most recently opened (frontmost) nested drawer.
+  const nestedFrontmostHeightsRef = useRefWithInit(() => new Map<object, number>());
+  const nestedDrawersPresentRef = useRefWithInit(() => new Set<object>());
   const swipeAreaActiveRef = React.useRef(false);
 
   const setActiveSnapPoint = useStableCallback(
@@ -106,22 +124,42 @@ export function DrawerRoot<Payload = unknown>(props: DrawerRoot.Props<Payload>) 
   const onPopupHeightChange = useStableCallback((height: number) => {
     setPopupHeight(height);
 
-    if (!isNestedDrawerOpenRef.current && height > 0) {
+    if (nestedFrontmostHeightsRef.current.size === 0 && height > 0) {
       setFrontmostHeight(height);
     }
   });
 
-  const onNestedFrontmostHeightChange = useStableCallback((height: number) => {
+  const onNestedFrontmostHeightChange = useStableCallback((nestedKey: object, height: number) => {
+    const heights = nestedFrontmostHeightsRef.current;
     if (height > 0) {
-      isNestedDrawerOpenRef.current = true;
-      setFrontmostHeight(height);
+      heights.set(nestedKey, height);
+    } else {
+      heights.delete(nestedKey);
+    }
+
+    let nestedFrontmostHeight = 0;
+    heights.forEach((nestedHeight) => {
+      nestedFrontmostHeight = nestedHeight;
+    });
+
+    if (nestedFrontmostHeight > 0) {
+      setFrontmostHeight(nestedFrontmostHeight);
       return;
     }
 
-    isNestedDrawerOpenRef.current = false;
     if (popupHeight > 0) {
       setFrontmostHeight(popupHeight);
     }
+  });
+
+  const onNestedDrawerPresenceChange = useStableCallback((nestedKey: object, present: boolean) => {
+    const presentDrawers = nestedDrawersPresentRef.current;
+    if (present) {
+      presentDrawers.add(nestedKey);
+    } else {
+      presentDrawers.delete(nestedKey);
+    }
+    setHasNestedDrawer(presentDrawers.size > 0);
   });
 
   const onNestedSwipeProgressChange = useStableCallback((progress: number) => {
@@ -168,7 +206,7 @@ export function DrawerRoot<Payload = unknown>(props: DrawerRoot.Props<Payload>) 
       hasNestedDrawer,
       nestedSwiping,
       nestedSwipeProgressStore,
-      onNestedDrawerPresenceChange: setHasNestedDrawer,
+      onNestedDrawerPresenceChange,
       onPopupHeightChange,
       onNestedFrontmostHeightChange,
       onNestedSwipingChange,
@@ -186,6 +224,7 @@ export function DrawerRoot<Payload = unknown>(props: DrawerRoot.Props<Payload>) 
       nestedSwipeProgressStore,
       notifyParentHasNestedDrawer,
       notifyParentSwipeProgressChange,
+      onNestedDrawerPresenceChange,
       notifyParentSwipingChange,
       notifyParentFrontmostHeight,
       onNestedFrontmostHeightChange,
