@@ -262,6 +262,13 @@ export const popupStoreSelectors = {
     openSelector(state) && !state.mounted ? null : state.positionerElement,
 
   anchor: (state: S) => state.anchorOverride ?? activeTriggerElementSelector(state),
+
+  // The rest of the keys the interaction hooks read through `PopupInteractionStore`.
+  anchorElement: (state: S) => state.anchorElement,
+  defaultPopupId: (state: S) => state.defaultPopupId,
+  popupTree: (state: S) => state.popupTree,
+  popupNodeId: (state: S) => state.popupNodeId,
+  popupParentNodeId: (state: S) => state.popupParentNodeId,
 };
 
 /**
@@ -661,7 +668,8 @@ export function getPressPopupInstantType(
  * be durable. Component handle-store views Pick these from their concrete store (preserving its
  * context and selectors) and add any component-specific trigger-invoked members such as `setOpen`.
  */
-export type PopupTriggerStoreKeys = 'context' | 'select' | 'set' | 'state' | 'update' | 'useState';
+export type PopupTriggerStoreKeys =
+  'context' | 'select' | 'set' | 'state' | 'update' | 'useState' | 'useField';
 
 /**
  * The subset of a popup store that trigger registration and data forwarding rely on. Narrow enough

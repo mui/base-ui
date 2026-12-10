@@ -32,16 +32,16 @@ export const ComboboxPopup = React.forwardRef(function ComboboxPopup(
   const store = useComboboxRootContext();
   const positioning = useComboboxPositionerContext();
 
-  const mounted = store.useState('mounted');
+  const mounted = store.useField('mounted');
   const open = store.useState('open');
-  const openMethod = store.useState('openMethod');
-  const instantType = store.useState('instantType');
-  const popupProps = store.useState('popupProps');
+  const openMethod = store.useField('openMethod');
+  const instantType = store.useField('instantType');
+  const popupProps = store.useField('popupProps');
   const transitionStatus = store.useState('transitionStatus');
-  const inputInsidePopup = store.useState('inputInsidePopup');
-  const inputElement = store.useState('inputElement');
-  const modal = store.useState('modal');
-  const rootId = store.useState('id');
+  const inputInsidePopup = store.useField('inputInsidePopup');
+  const inputElement = store.useField('inputElement');
+  const modal = store.useField('modal');
+  const rootId = store.useField('id');
 
   const empty = useListEmpty();
   const popupId = elementProps.id ?? (inputInsidePopup ? getComboboxPopupId(rootId) : undefined);

@@ -102,6 +102,8 @@ export type ComboboxStoreContext = ValuePopupContext<AriaCombobox.OpenChangeEven
 
 export const selectors = {
   ...valuePopupSelectors,
+  // Read by the shared positioner, where Popover and Menu derive it.
+  instantType: (state: State) => state.instantType,
   hasNullItemLabel: (state: State, enabled: boolean) =>
     enabled ? hasNullItemLabel(state.items) : false,
 

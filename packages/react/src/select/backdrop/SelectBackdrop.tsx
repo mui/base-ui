@@ -21,7 +21,7 @@ export const SelectBackdrop = React.forwardRef(function SelectBackdrop(
   const store = useSelectRootContext();
 
   const open = store.useState('open');
-  const mounted = store.useState('mounted');
+  const mounted = store.useField('mounted');
   const transitionStatus = store.useState('transitionStatus');
 
   const state: SelectBackdropState = {

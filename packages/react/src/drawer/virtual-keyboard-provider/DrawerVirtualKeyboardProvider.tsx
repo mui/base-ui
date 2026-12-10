@@ -85,10 +85,10 @@ export function DrawerVirtualKeyboardProvider(props: DrawerVirtualKeyboardProvid
   const store = useDialogRootContext();
 
   const open = store.useState('open');
-  const mounted = store.useState('mounted');
-  const modal = store.useState('modal');
-  const nestedOpenDialogCount = store.useState('nestedOpenDialogCount');
-  const viewportElement = store.useState('viewportElement');
+  const mounted = store.useField('mounted');
+  const modal = store.useField('modal');
+  const nestedOpenDialogCount = store.useField('nestedOpenDialogCount');
+  const viewportElement = store.useField('viewportElement');
 
   // The provider requires a `<Drawer.Viewport>` to act as the measurement and containment
   // root and to host the keyboard inset variable; `<Drawer.Popup>` already warns when the

@@ -157,7 +157,7 @@ function MenuFilterSubmenuNavigation(props: MenuFilterSubmenuNavigationProps) {
   const { store, orientation } = useMenuRootContext();
   const direction = useDirection();
 
-  const mounted = store.useState('mounted');
+  const mounted = store.useField('mounted');
 
   const wasMountedRef = React.useRef(false);
 
@@ -185,7 +185,7 @@ function MenuFilterSubmenuNavigation(props: MenuFilterSubmenuNavigationProps) {
     }
     const doc = ownerDocument(returnElement);
     const activeEl = activeElement(doc);
-    if (activeEl === doc.body || contains(store.select('popupElement'), activeEl)) {
+    if (activeEl === doc.body || contains(store.state.popupElement, activeEl)) {
       returnElement.focus({ preventScroll: true });
     }
   }, [mounted, store, parentStore, handleReturnFocus]);

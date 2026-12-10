@@ -39,19 +39,19 @@ export const DialogPopup = React.forwardRef(function DialogPopup(
   const store = useDialogRootContext();
   const onKeyDown = useDialogPopupKeyDown();
 
-  const descriptionElementId = store.useState('descriptionElementId');
-  const disablePointerDismissal = store.useState('disablePointerDismissal');
-  const rootPopupProps = store.useState('popupProps');
-  const modal = store.useState('modal');
-  const mounted = store.useState('mounted');
-  const nested = store.useState('nested');
-  const nestedOpenDialogCount = store.useState('nestedOpenDialogCount');
+  const descriptionElementId = store.useField('descriptionElementId');
+  const disablePointerDismissal = store.useField('disablePointerDismissal');
+  const rootPopupProps = store.useField('popupProps');
+  const modal = store.useField('modal');
+  const mounted = store.useField('mounted');
+  const nested = store.useField('nested');
+  const nestedOpenDialogCount = store.useField('nestedOpenDialogCount');
   const open = store.useState('open');
-  const openMethod = store.useState('openMethod');
-  const titleElementId = store.useState('titleElementId');
+  const openMethod = store.useField('openMethod');
+  const titleElementId = store.useField('titleElementId');
   const transitionStatus = store.useState('transitionStatus');
-  const role = store.useState('role');
-  const defaultPopupId = store.useState('defaultPopupId');
+  const role = store.useField('role');
+  const defaultPopupId = store.useField('defaultPopupId');
 
   useDialogPortalContext();
 

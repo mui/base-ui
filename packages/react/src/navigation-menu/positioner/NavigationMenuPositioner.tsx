@@ -112,7 +112,7 @@ export const NavigationMenuPositioner = React.forwardRef(function NavigationMenu
   });
   const interactionStore = floatingRootStore || fallbackRootStore;
 
-  const domReference = interactionStore.useState('anchorElement');
+  const domReference = interactionStore.useField('anchorElement');
 
   const positioning = useAnchorPositioning({
     anchor: anchor ?? domReference,

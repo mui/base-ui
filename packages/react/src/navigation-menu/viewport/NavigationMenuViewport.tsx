@@ -87,7 +87,7 @@ export const NavigationMenuViewport = React.forwardRef(function NavigationMenuVi
   } = useNavigationMenuRootContext();
 
   const hasPositioner = Boolean(useNavigationMenuPositionerContext(true));
-  const domReference = (floatingRootStore || EMPTY_ROOT_STORE).useState('anchorElement');
+  const domReference = (floatingRootStore || EMPTY_ROOT_STORE).useField('anchorElement');
 
   useIsoLayoutEffect(() => {
     if (domReference) {

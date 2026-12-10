@@ -40,7 +40,7 @@ export interface PopupViewportState {
   transitioning: boolean;
 }
 
-type PopupViewportStore = Pick<ReactStore<any, any, any>, 'useState' | 'set'>;
+type PopupViewportStore = Pick<ReactStore<any, any, any>, 'useState' | 'useField' | 'set'>;
 
 export interface UsePopupViewportParameters {
   /**
@@ -80,9 +80,9 @@ export function usePopupViewport(parameters: UsePopupViewportParameters): UsePop
   const activeTrigger = store.useState('activeTriggerElement');
   const activeTriggerId = store.useState('activeTriggerId');
   const open = store.useState('open');
-  const payload = store.useState('payload');
-  const mounted = store.useState('mounted');
-  const popupElement = store.useState('popupElement');
+  const payload = store.useField('payload');
+  const mounted = store.useField('mounted');
+  const popupElement = store.useField('popupElement');
   const positionerElement = store.useState('positionerElement');
 
   const previousActiveTrigger = usePreviousValue(open ? activeTrigger : null);

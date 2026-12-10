@@ -409,8 +409,8 @@ function DrawerProviderReporter() {
   const removeDrawer = providerContext?.removeDrawer;
 
   const open = store.useState('open');
-  const nestedOpenDialogCount = store.useState('nestedOpenDialogCount');
-  const popupElement = store.useState('popupElement');
+  const nestedOpenDialogCount = store.useField('nestedOpenDialogCount');
+  const popupElement = store.useField('popupElement');
 
   const isTopmost = nestedOpenDialogCount === 0;
 

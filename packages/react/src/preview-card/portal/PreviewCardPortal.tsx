@@ -19,7 +19,7 @@ export const PreviewCardPortal = React.forwardRef(function PreviewCardPortal(
   const { keepMounted = false, ...portalProps } = props;
 
   const store = usePreviewCardRootContext();
-  const mounted = store.useState('mounted');
+  const mounted = store.useField('mounted');
 
   if (!mounted && !keepMounted) {
     return null;

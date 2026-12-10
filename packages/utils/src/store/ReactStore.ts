@@ -6,7 +6,7 @@ import { useStableCallback } from '../useStableCallback';
 import { useIsoLayoutEffect } from '../useIsoLayoutEffect';
 import { NOOP } from '../empty';
 
-function selectStateKey<State extends object, Key extends keyof State>(
+function selectStateField<State extends object, Key extends keyof State>(
   state: State,
   key: Key,
 ): State[Key] {
@@ -40,14 +40,6 @@ export class ReactStore<
   declare readonly context: Context;
 
   declare private selectors: Selectors | undefined;
-
-  #getSelector(key: keyof Selectors | keyof State) {
-    const selectors = this.selectors;
-    // A raw state field can be named "constructor" or "toString".
-    return selectors && Object.hasOwn(selectors, key)
-      ? selectors[key as keyof Selectors]
-      : undefined;
-  }
 
   /**
    * Synchronizes a single external value into the store.
@@ -170,47 +162,53 @@ export class ReactStore<
   }
 
   /** Gets the current value from the store using a selector with the provided key.
+   * To read a state field directly, use `store.state[key]`.
    *
-   * @param key Key of the selector or state field to read.
+   * @param key Key of the selector to use.
    */
   select<Key extends keyof Selectors>(
     key: Key,
     ...args: SelectorArgs<Selectors[Key]>
   ): ReturnType<Selectors[Key]>;
 
-  select<Key extends keyof State | keyof Selectors>(
-    key: Exclude<Key, SelectorsRequiringArgs<Selectors>>,
-  ): FieldSelectorValue<State, Selectors, Key>;
-
-  select(key: keyof Selectors | keyof State, a1?: unknown, a2?: unknown, a3?: unknown) {
-    const selector = this.#getSelector(key);
-    return selector ? selector(this.state, a1, a2, a3) : this.state[key as keyof State];
+  select(key: keyof Selectors, a1?: unknown, a2?: unknown, a3?: unknown) {
+    const selector = this.selectors![key];
+    return selector(this.state, a1, a2, a3);
   }
 
   /**
    * Returns a value from the store's state using a selector function.
    * Used to subscribe to specific parts of the state.
    * This methods causes a rerender whenever the selected state changes.
+   * To subscribe to a state field directly, use `useField`.
    *
-   * @param key Key of the selector or state field to read.
+   * @param key Key of the selector to use.
    */
   useState<Key extends keyof Selectors>(
     key: Key,
     ...args: SelectorArgs<Selectors[Key]>
   ): ReturnType<Selectors[Key]>;
 
-  useState<Key extends keyof State | keyof Selectors>(
-    key: Exclude<Key, SelectorsRequiringArgs<Selectors>>,
-  ): FieldSelectorValue<State, Selectors, Key>;
-
-  useState(key: keyof Selectors | keyof State, a1?: unknown, a2?: unknown, a3?: unknown) {
+  useState(key: keyof Selectors, a1?: unknown, a2?: unknown, a3?: unknown) {
     if (process.env.NODE_ENV !== 'production') {
       // eslint-disable-next-line react-hooks/rules-of-hooks
       React.useDebugValue(key);
     }
-    const selector = this.#getSelector(key);
-    const read: SelectorFunction<State> = selector ?? selectStateKey;
-    return useStore(this, read, selector ? a1 : key, a2, a3);
+    return useStore(this, this.selectors![key], a1, a2, a3);
+  }
+
+  /**
+   * Returns the value of a state field and rerenders whenever it changes.
+   * Unlike `useState`, it never goes through a selector, even one with the same name.
+   *
+   * @param key Key of the state field to read.
+   */
+  useField<Key extends keyof State>(key: Key): State[Key] {
+    if (process.env.NODE_ENV !== 'production') {
+      // eslint-disable-next-line react-hooks/rules-of-hooks
+      React.useDebugValue(key);
+    }
+    return useStore(this, selectStateField<State, Key>, key);
   }
 
   /**
@@ -263,18 +261,13 @@ export class ReactStore<
     ) => void,
   ): () => void;
 
-  observe<Key extends Exclude<keyof State, keyof Selectors>>(
-    selector: Key,
-    listener: (newValue: State[Key], oldValue: State[Key], store: this) => void,
-  ): () => void;
-
   observe<Selector extends ObserveSelector<State>>(
     selector: Selector,
     listener: (newValue: ReturnType<Selector>, oldValue: ReturnType<Selector>, store: this) => void,
   ): () => void;
 
   observe(
-    selector: keyof Selectors | keyof State | ObserveSelector<State>,
+    selector: keyof Selectors | ObserveSelector<State>,
     listener: (newValue: any, oldValue: any, store: this) => void,
   ) {
     let selectFn: ObserveSelector<State>;
@@ -282,7 +275,7 @@ export class ReactStore<
     if (typeof selector === 'function') {
       selectFn = selector;
     } else {
-      selectFn = this.#getSelector(selector) ?? ((state) => state[selector as keyof State]);
+      selectFn = this.selectors![selector] as ObserveSelector<State>;
     }
 
     let prevValue = selectFn(this.state);
@@ -321,15 +314,3 @@ type Tail<T extends readonly any[]> = T extends readonly [any, ...infer Rest] ? 
 type SelectorArgs<Selector> = Selector extends (...params: infer Params) => any
   ? Tail<Params>
   : never;
-
-type FieldSelectorValue<State, Selectors, Key> = Key extends keyof Selectors
-  ? Selectors[Key] extends MaybeCallable
-    ? ReturnType<Selectors[Key]>
-    : never
-  : Key extends keyof State
-    ? State[Key]
-    : never;
-
-type SelectorsRequiringArgs<Selectors> = {
-  [Key in keyof Selectors]: [] extends SelectorArgs<Selectors[Key]> ? never : Key;
-}[keyof Selectors];

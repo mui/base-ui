@@ -26,7 +26,7 @@ export const TooltipViewport = React.forwardRef(function TooltipViewport(
   const store = useTooltipRootContext();
   const positioner = useTooltipPositionerContext();
 
-  const instantType = store.useState('instantType');
+  const instantType = store.useField('instantType');
 
   const { children: childrenToRender, state: viewportState } = usePopupViewport({
     store,

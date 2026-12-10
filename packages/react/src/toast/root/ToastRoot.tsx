@@ -103,7 +103,7 @@ export const ToastRoot = React.forwardRef(function ToastRoot(
   const domIndex = store.useState('toastIndex', toast.id);
   const visibleIndex = store.useState('toastVisibleIndex', toast.id);
   const offsetY = store.useState('toastOffsetY', toast.id);
-  const focused = store.useState('focused');
+  const focused = store.useField('focused');
   const expanded = store.useState('expanded');
 
   useOpenChangeComplete({

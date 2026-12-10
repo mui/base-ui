@@ -39,17 +39,17 @@ export const MenuPositioner = React.forwardRef(function MenuPositioner(
   const keepMounted = useMenuPortalContext();
   const contextMenuContext = useContextMenuRootContext(true);
 
-  const parent = store.useState('parent');
+  const parent = store.useField('parent');
   const floatingTreeRoot = store.useState('popupTree');
   const menuEvents = getMenuTreeEvents(floatingTreeRoot);
   const modal = store.useState('modal');
-  const openMethod = store.useState('openMethod');
+  const openMethod = store.useField('openMethod');
   const triggerElement = store.useState('activeTriggerElement');
   const positionerElement = store.useState('positionerElement');
   const lastOpenChangeReason = store.useState('lastOpenChangeReason');
-  const floatingNodeId = store.useState('popupNodeId');
+  const floatingNodeId = store.useField('popupNodeId');
   const floatingParentNodeId = store.useState('popupParentNodeId');
-  const domReference = store.useState('anchorElement');
+  const domReference = store.useField('anchorElement');
 
   let { anchor, side, sideOffset, align, alignOffset } = componentProps;
   if (parent.type !== undefined) {
@@ -166,7 +166,7 @@ export const MenuPositioner = React.forwardRef(function MenuPositioner(
       }
 
       if (event.target && triggerElement && triggerElement !== event.target) {
-        const delay = store.select('closeDelay');
+        const delay = store.state.closeDelay;
         if (delay > 0) {
           if (!closeTimeout.isStarted()) {
             closeTimeout.start(delay, () => {

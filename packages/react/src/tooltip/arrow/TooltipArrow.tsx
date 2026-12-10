@@ -23,7 +23,7 @@ export const TooltipArrow = React.forwardRef(function TooltipArrow(
   const { arrowRef, side, align, arrowUncentered, arrowStyles } = useTooltipPositionerContext();
 
   const open = store.useState('open');
-  const instantType = store.useState('instantType');
+  const instantType = store.useField('instantType');
 
   const state: TooltipArrowState = {
     open,

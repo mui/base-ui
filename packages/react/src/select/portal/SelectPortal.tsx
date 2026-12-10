@@ -16,8 +16,8 @@ export const SelectPortal = React.forwardRef(function SelectPortal(
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
   const store = useSelectRootContext();
-  const mounted = store.useState('mounted');
-  const forceMount = store.useState('forceMounted');
+  const mounted = store.useField('mounted');
+  const forceMount = store.useField('forceMounted');
 
   const shouldRender = mounted || forceMount;
   if (!shouldRender) {

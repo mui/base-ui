@@ -21,8 +21,8 @@ export const DialogBackdrop = React.forwardRef(function DialogBackdrop(
   const store = useDialogRootContext();
 
   const open = store.useState('open');
-  const nested = store.useState('nested');
-  const mounted = store.useState('mounted');
+  const nested = store.useField('nested');
+  const mounted = store.useField('mounted');
   const transitionStatus = store.useState('transitionStatus');
 
   const state: DialogBackdropState = {
