@@ -147,7 +147,7 @@
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@types/use-sync-external-store": "1.7.0",
-    "axe-core": "4.14.0",
+    "axe-core": "4.14.1",
     "clsx": "2.1.1",
     "date-fns": "4.4.0",
     "luxon": "3.7.2",

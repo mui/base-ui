@@ -16,7 +16,7 @@ export const SelectItemText = React.memo(
     componentProps: SelectItemText.Props,
     forwardedRef: React.ForwardedRef<HTMLDivElement>,
   ) {
-    const { index, textRef, selectedByFocus } = useSelectItemContext();
+    const { index, textRef } = useSelectItemContext();
     const store = useSelectRootContext();
 
     const { render, className, style, ...elementProps } = componentProps;
@@ -30,19 +30,14 @@ export const SelectItemText = React.memo(
         if (index === 0) {
           store.context.firstItemTextRef.current = node;
         }
-        if (selectedByFocus) {
-          store.context.selectedItemTextRef.current = node;
-        }
       },
-      [store, index, selectedByFocus],
+      [store, index],
     );
 
-    const element = useRenderElement('div', componentProps, {
+    return useRenderElement('div', componentProps, {
       ref: [localRef, forwardedRef, textRef],
       props: elementProps,
     });
-
-    return element;
   }),
 );
 

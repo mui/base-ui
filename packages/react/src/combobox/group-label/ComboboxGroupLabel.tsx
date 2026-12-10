@@ -17,7 +17,7 @@ export const ComboboxGroupLabel = React.forwardRef(function ComboboxGroupLabel(
 ) {
   const { render, className, style, id: idProp, ...elementProps } = componentProps;
 
-  const { setLabelId } = useComboboxGroupContext();
+  const setLabelId = useComboboxGroupContext();
 
   const id = useRegisteredLabelId(componentProps, setLabelId);
 

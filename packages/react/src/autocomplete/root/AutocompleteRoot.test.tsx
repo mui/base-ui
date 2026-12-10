@@ -345,6 +345,43 @@ describe('<Autocomplete.Root />', () => {
     });
   });
   describe('keyboard interactions', () => {
+    // Browsers report keyCode 229 for every keydown an IME handles, including the committing Enter.
+    it('does not fill the input with the highlighted item on an Enter that commits IME text', async () => {
+      const onValueChange = vi.fn();
+      const { user } = await render(
+        <Autocomplete.Root items={['apple', 'banana']} onValueChange={onValueChange}>
+          <Autocomplete.Input data-testid="input" />
+          <Autocomplete.Portal>
+            <Autocomplete.Positioner>
+              <Autocomplete.Popup>
+                <Autocomplete.List>
+                  {(item: string) => (
+                    <Autocomplete.Item key={item} value={item}>
+                      {item}
+                    </Autocomplete.Item>
+                  )}
+                </Autocomplete.List>
+              </Autocomplete.Popup>
+            </Autocomplete.Positioner>
+          </Autocomplete.Portal>
+        </Autocomplete.Root>,
+      );
+      const input = screen.getByTestId('input');
+      await act(async () => input.focus());
+      await user.keyboard('{ArrowDown}{ArrowDown}');
+      const apple = screen.getByRole('option', { name: 'apple' });
+      await waitFor(() => {
+        expect(apple).toHaveAttribute('data-highlighted');
+      });
+
+      fireEvent.keyDown(input, { key: 'Enter', keyCode: 229, which: 229 });
+      await flushMicrotasks();
+
+      expect(input).toHaveValue('');
+      expect(onValueChange).not.toHaveBeenCalled();
+      expect(input).toHaveAttribute('aria-expanded', 'true');
+    });
+
     it('closes popup on Tab after selecting with Enter and typing again', async () => {
       const { user } = await render(
         <Autocomplete.Root items={['alpha', 'alpine', 'beta']} autoHighlight>
@@ -786,6 +823,172 @@ describe('<Autocomplete.Root />', () => {
 
     expect(group).not.toHaveAttribute('data-placeholder');
     expect(trigger).not.toHaveAttribute('data-placeholder');
+  });
+
+  describe('highlight when items change', () => {
+    function TestAutocomplete(
+      props: Omit<Autocomplete.Root.Props<string>, 'items'> & { items: string[] },
+    ) {
+      return (
+        <Autocomplete.Root {...props}>
+          <Autocomplete.Input />
+          <Autocomplete.Portal>
+            <Autocomplete.Positioner>
+              <Autocomplete.Popup>
+                <Autocomplete.List>
+                  {(item: string) => (
+                    <Autocomplete.Item key={item} value={item}>
+                      {props.itemToStringValue?.(item) ?? item}
+                    </Autocomplete.Item>
+                  )}
+                </Autocomplete.List>
+              </Autocomplete.Popup>
+            </Autocomplete.Positioner>
+          </Autocomplete.Portal>
+        </Autocomplete.Root>
+      );
+    }
+
+    it.each([
+      { mode: 'inline', keepHighlight: false },
+      { mode: 'both', keepHighlight: false },
+      { mode: 'inline', keepHighlight: true },
+      { mode: 'both', keepHighlight: true },
+    ] as const)(
+      'preserves the typed input when a hovered item moves in $mode mode (keepHighlight=$keepHighlight)',
+      async ({ mode, keepHighlight }) => {
+        const onItemHighlighted = vi.fn();
+        const { user, setProps } = await render(
+          <TestAutocomplete
+            open
+            items={['Apple', 'Apricot', 'Avocado']}
+            mode={mode}
+            keepHighlight={keepHighlight}
+            onItemHighlighted={onItemHighlighted}
+          />,
+        );
+        const input = screen.getByRole('combobox');
+        await user.type(input, 'a');
+        const avocado = screen.getByRole('option', { name: 'Avocado' });
+        await user.hover(avocado);
+        expect(avocado).toHaveAttribute('data-highlighted');
+        expect(input).toHaveValue('a');
+        onItemHighlighted.mockClear();
+
+        await setProps({ items: keepHighlight ? ['Avocado'] : ['Avocado', 'Apple', 'Apricot'] });
+        if (keepHighlight) {
+          // Shrinking the list leaves the stationary pointer outside it.
+          await user.unhover(avocado);
+        }
+
+        expect(avocado).toHaveAttribute('data-highlighted');
+        expect(input).toHaveValue('a');
+        expect(onItemHighlighted.mock.calls).toEqual([
+          ['Avocado', expect.objectContaining({ index: 0, reason: REASONS.none })],
+        ]);
+
+        await user.keyboard('{Enter}');
+        expect(input).toHaveValue('Avocado');
+      },
+    );
+
+    it.each([{ mode: 'inline' as const }, { mode: 'both' as const }])(
+      'updates the $mode keyboard completion when a moved item changes its label',
+      async ({ mode }) => {
+        const { user, setProps } = await render(
+          <TestAutocomplete open mode={mode} items={['Apple', 'Apricot']} />,
+        );
+        const input = screen.getByRole('combobox');
+        await user.type(input, 'a');
+        await user.keyboard('{ArrowDown}{ArrowDown}');
+        expect(screen.getByRole('option', { name: 'Apricot' })).toHaveAttribute('data-highlighted');
+        expect(input).toHaveValue('Apricot');
+
+        await setProps({
+          items: ['Apricot', 'Apple'],
+          itemToStringValue: (item: string) => (item === 'Apricot' ? 'Ripe apricot' : item),
+        });
+
+        expect(screen.getByRole('option', { name: 'Ripe apricot' })).toHaveAttribute(
+          'data-highlighted',
+        );
+        expect(input).toHaveValue('Ripe apricot');
+      },
+    );
+
+    it.each([
+      { name: 'autoHighlight after typing', autoHighlight: true, defaultValue: 'a' },
+      {
+        name: 'autoHighlight="always" on open',
+        autoHighlight: 'always' as const,
+        defaultValue: 'ap',
+      },
+    ])('accepts the first async result with $name', async ({ autoHighlight, defaultValue }) => {
+      const { setProps, user } = await render(
+        <TestAutocomplete
+          open
+          defaultValue={defaultValue}
+          autoHighlight={autoHighlight}
+          items={['Apple', 'Avocado', 'Apricot']}
+          filter={null}
+        />,
+      );
+      const input = screen.getByRole('combobox');
+      await user.click(input);
+      if (defaultValue === 'a') {
+        await user.keyboard('p');
+      }
+      expect(input).toHaveValue('ap');
+      expect(screen.getByRole('option', { name: 'Apple' })).toHaveAttribute('data-highlighted');
+
+      await setProps({ items: ['Apricot', 'Apple'] });
+
+      expect(screen.getByRole('option', { name: 'Apricot' })).toHaveAttribute('data-highlighted');
+      await user.keyboard('{Enter}');
+      expect(input).toHaveValue('Apricot');
+    });
+
+    it('resets a keyboard highlight when typing restarts autoHighlight under the same trimmed query', async () => {
+      const { user, setProps } = await render(
+        <TestAutocomplete open autoHighlight items={['Apple', 'Apricot']} filter={null} />,
+      );
+      const input = screen.getByRole('combobox');
+      await user.type(input, 'ap');
+      await user.keyboard('{ArrowDown}{ArrowUp}');
+      const apple = screen.getByRole('option', { name: 'Apple' });
+      expect(apple).toHaveAttribute('data-highlighted');
+
+      // The input edit resets to the first match before fresh results arrive.
+      await user.keyboard(' ');
+      expect(input).toHaveValue('ap ');
+      expect(apple).toHaveAttribute('data-highlighted');
+      await setProps({ items: ['Apricot', 'Apple'] });
+
+      expect(screen.getByRole('option', { name: 'Apricot' })).toHaveAttribute('data-highlighted');
+    });
+
+    it.each([
+      { name: 'keeps the item under the same query', query: 'ap', expected: 'Apple' },
+      { name: 'keeps the index under a new query', query: 'a', expected: 'Apricot' },
+    ])('$name when refreshed results reorder the matches', async ({ query, expected }) => {
+      const { setProps, user } = await render(
+        <TestAutocomplete
+          open
+          mode="inline"
+          autoHighlight
+          value="ap"
+          items={['Apple', 'Apricot']}
+        />,
+      );
+      const input = screen.getByRole('combobox');
+      await user.click(input);
+      await user.keyboard('{ArrowDown}');
+      expect(screen.getByRole('option', { name: 'Apple' })).toHaveAttribute('data-highlighted');
+
+      await setProps({ value: query, items: ['Apricot', 'Apple'] });
+
+      expect(screen.getByRole('option', { name: expected })).toHaveAttribute('data-highlighted');
+    });
   });
 
   describe('prop: onItemHighlighted', () => {

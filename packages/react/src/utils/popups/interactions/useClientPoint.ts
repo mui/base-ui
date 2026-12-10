@@ -244,8 +244,5 @@ export function useClientPoint(
     };
   }, [handleReferenceEnterOrMove]);
 
-  return React.useMemo(
-    () => (enabled ? { reference, trigger: reference } : {}),
-    [enabled, reference],
-  );
+  return React.useMemo(() => (enabled ? { reference } : {}), [enabled, reference]);
 }

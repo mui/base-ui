@@ -63,8 +63,20 @@ You can avoid supplying a `nonce` if you disable inline `<style>` elements entir
   .base-ui-disable-scrollbar {
     scrollbar-width: none;
   }
-  .base-ui-disable-scrollbar::-webkit-scrollbar {
-    display: none;
+  @supports not (scrollbar-width: none) {
+    .base-ui-disable-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+  }
+  @supports (-webkit-backdrop-filter: none) {
+    @layer {
+      .base-ui-scroll-area-content {
+        --scroll-area-overflow-x-start: initial;
+        --scroll-area-overflow-x-end: initial;
+        --scroll-area-overflow-y-start: initial;
+        --scroll-area-overflow-y-end: initial;
+      }
+    }
   }
   .base-ui-hide-native-reveal::-ms-reveal {
     display: none;

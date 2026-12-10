@@ -20,20 +20,14 @@ export const NavigationMenuIcon = React.forwardRef(function NavigationMenuIcon(
   const { value: itemValue } = useNavigationMenuItemContext();
   const { open, value } = useNavigationMenuRootContext();
 
-  const isActiveItem = open && value === itemValue;
+  const state: NavigationMenuIconState = { open: open && value === itemValue };
 
-  const state: NavigationMenuIconState = {
-    open: isActiveItem,
-  };
-
-  const element = useRenderElement('span', componentProps, {
+  return useRenderElement('span', componentProps, {
     state,
     ref: forwardedRef,
     props: [{ 'aria-hidden': true, children: '▼' }, elementProps],
     stateAttributesMapping: triggerOpenStateMapping,
   });
-
-  return element;
 });
 
 export interface NavigationMenuIconState {

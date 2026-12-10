@@ -882,6 +882,7 @@ Renders a `<span>` element.
 
 | Attribute           | Type | Description                                     |
 | :------------------ | :--- | :---------------------------------------------- |
+| data-selected       | -    | Present when the select item is selected.       |
 | data-starting-style | -    | Present when the indicator begins animating in. |
 | data-ending-style   | -    | Present when the indicator is animating out.    |
 
@@ -1175,6 +1176,8 @@ Data attributes of [ItemIndicator](#itemindicator).
 
 ```typescript
 declare namespace SelectItemIndicatorDataAttributes {
+  /** Present when the select item is selected. */
+  const selected: 'data-selected';
   /** Present when the indicator begins animating in. */
   const startingStyle: 'data-starting-style';
   /** Present when the indicator is animating out. */

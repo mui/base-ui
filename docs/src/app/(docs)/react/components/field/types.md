@@ -387,9 +387,9 @@ type FieldValidityState = {
   };
   /** The transition status of the component. */
   transitionStatus: TransitionStatus;
-  errors: string[];
   value: unknown;
   error: string;
+  errors: string[];
   initialValue: unknown;
 };
 ```
