@@ -7,6 +7,7 @@ import type { BaseUIComponentProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
 import type { StateAttributesMapping } from '../../internals/getStateAttributesProps';
 import { useInitialLiveRegionTextMutation } from '../../internals/useInitialLiveRegionTextMutation';
+import { useRepeatedLiveRegionTextMutation } from '../../internals/useRepeatedLiveRegionTextMutation';
 import { TreeStatusPlugin } from '../plugins/TreeStatusPlugin';
 import { useTreeRootContext } from '../root/TreeRootContext';
 import type { TreeItemId, TreeState } from '../store/types';
@@ -84,6 +85,9 @@ export const TreeStatus = React.forwardRef(function TreeStatus(
   const message = getStatusMessage(change, hasEmpty);
 
   const statusRef = useInitialLiveRegionTextMutation<HTMLDivElement>();
+  // Each change is announced, even when its message repeats the previous one, such as
+  // "1 result." for another query.
+  useRepeatedLiveRegionTextMutation(statusRef, change);
 
   const state: TreeStatus.State = { change, message };
 

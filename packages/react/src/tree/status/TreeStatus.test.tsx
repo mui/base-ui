@@ -9,6 +9,11 @@ import { Tree } from '..';
 
 const { render, clock } = createRenderer();
 
+/** The text of a live region without the invisible marker that makes it change. */
+function getMessage(element: HTMLElement) {
+  return element.textContent!.replaceAll('\u2060', '');
+}
+
 interface Item {
   id: string;
   label: string;
@@ -95,6 +100,26 @@ describe('<Tree.Status />', () => {
 
       await view.setProps({ value: '' });
       expect(status).toBeEmptyDOMElement();
+    });
+
+    it('changes the text when the next query has as many matches, so that it is announced again', async () => {
+      const view = await render(<FilterableTree value="" />);
+      const status = screen.getByTestId('status');
+
+      await view.setProps({ value: 'notes' });
+      clock.tick(FILTER_ANNOUNCEMENT_DELAY);
+      expect(status.textContent).toBe('1 result.');
+
+      await view.setProps({ value: 'q1' });
+      clock.tick(FILTER_ANNOUNCEMENT_DELAY);
+      const second = status.textContent;
+      expect(second).not.toBe('1 result.');
+      expect(getMessage(status)).toBe('1 result.');
+
+      await view.setProps({ value: 'q2' });
+      clock.tick(FILTER_ANNOUNCEMENT_DELAY);
+      expect(status.textContent).not.toBe(second);
+      expect(getMessage(status)).toBe('1 result.');
     });
 
     it('does not announce the matches of the initial query', async () => {
@@ -273,6 +298,27 @@ describe('<Tree.Status />', () => {
 
       press('invoice-q2', 'a', { ctrlKey: true });
       expect(status.textContent).toBe('4 items selected.');
+    });
+
+    it('changes the text when the next change selects as many items, so that it is announced again', async () => {
+      await render(
+        <Tree.Root items={ITEMS} multiple="opt-in" defaultExpandedItems={['documents']}>
+          <Tree.List>{renderRow}</Tree.List>
+          <Tree.Status data-testid="status" />
+        </Tree.Root>,
+      );
+      const status = screen.getByTestId('status');
+
+      fireEvent.click(screen.getByTestId('invoice-q1'));
+      fireEvent.click(screen.getByTestId('invoice-q2'), { shiftKey: true });
+      expect(status.textContent).toBe('2 items selected.');
+
+      // The range from Invoice Q1 now goes up to Documents instead of down to Invoice Q2.
+      fireEvent.click(screen.getByTestId('documents'), { shiftKey: true });
+      expect(screen.getByTestId('documents')).toHaveAttribute('aria-selected', 'true');
+      expect(screen.getByTestId('invoice-q2')).toHaveAttribute('aria-selected', 'false');
+      expect(status.textContent).not.toBe('2 items selected.');
+      expect(getMessage(status)).toBe('2 items selected.');
     });
 
     it('names no item when a deselection removes several items', async () => {
