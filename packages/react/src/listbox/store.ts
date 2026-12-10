@@ -26,8 +26,8 @@ export type State = {
   itemFocused: boolean;
   /**
    * The item under the pointer. It's highlighted until a key press or focus leaving clears it.
-   * `-1` while the pointer is over content of the list that isn't an item, such as a group label,
-   * when nothing is highlighted.
+   * `-1` once the pointer moved off the items, onto other content of the list such as a group
+   * label or out of the list, when nothing is highlighted.
    */
   hoveredIndex: number | null;
   /**
@@ -74,10 +74,12 @@ const NO_ITEM = -1;
  * other content of the list or out of the list.
  */
 export function getHighlightedIndex(state: State) {
-  if (state.hoveredIndex === NO_ITEM) {
+  // The pointer has no say once hovering stops highlighting items.
+  const hoveredIndex = state.highlightItemOnHover ? state.hoveredIndex : null;
+  if (hoveredIndex === NO_ITEM) {
     return null;
   }
-  return state.hoveredIndex ?? (state.itemFocused ? state.activeIndex : null);
+  return hoveredIndex ?? (state.itemFocused ? state.activeIndex : null);
 }
 
 export const selectors = {

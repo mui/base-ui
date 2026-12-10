@@ -637,9 +637,10 @@ describe('<Listbox.Root />', () => {
       expect(
         handleItemHighlighted.mock.calls.map(([value, eventDetails]) => [
           value,
+          eventDetails.reason,
           eventDetails.index,
         ]),
-      ).toEqual([[undefined, -1]]);
+      ).toEqual([[undefined, 'pointer', -1]]);
     });
 
     it('keeps the highlight on the focused item when the pointer leaves the list and items are not highlighted on hover', async () => {
@@ -666,6 +667,49 @@ describe('<Listbox.Root />', () => {
 
       expect(itemA).toHaveFocus();
       expect(itemA).toHaveAttribute('data-highlighted');
+    });
+
+    it('highlights the focused item again when the pointer returns to it', async () => {
+      const { user } = await renderListWithOutsideButton();
+      const itemB = screen.getByRole('option', { name: 'b' });
+      await user.click(itemB);
+      fireEvent.mouseLeave(screen.getByRole('listbox'));
+      expect(itemB).not.toHaveAttribute('data-highlighted');
+
+      movePointerOver(itemB);
+
+      expect(itemB).toHaveAttribute('data-highlighted');
+    });
+
+    it('keeps the highlight hidden while only a modifier key is pressed after the pointer left the list', async () => {
+      const { user } = await renderListWithOutsideButton();
+      const itemB = screen.getByRole('option', { name: 'b' });
+      await user.click(itemB);
+      fireEvent.mouseLeave(screen.getByRole('listbox'));
+      expect(itemB).not.toHaveAttribute('data-highlighted');
+
+      fireEvent.keyDown(itemB, { key: 'Shift' });
+
+      expect(itemB).not.toHaveAttribute('data-highlighted');
+    });
+
+    it('highlights the focused item again when items stop being highlighted on hover', async () => {
+      const { user, setProps } = await render(
+        <Listbox.Root>
+          <Listbox.List>
+            <Listbox.Item value="a">a</Listbox.Item>
+            <Listbox.Item value="b">b</Listbox.Item>
+          </Listbox.List>
+        </Listbox.Root>,
+      );
+      const itemB = screen.getByRole('option', { name: 'b' });
+      await user.click(itemB);
+      fireEvent.mouseLeave(screen.getByRole('listbox'));
+      expect(itemB).not.toHaveAttribute('data-highlighted');
+
+      await setProps({ highlightItemOnHover: false });
+
+      expect(itemB).toHaveAttribute('data-highlighted');
     });
 
     it('highlights the item that receives focus after the pointer left the list', async () => {
@@ -1270,6 +1314,21 @@ describe('<Listbox.Root />', () => {
           expect(reports(handleItemHighlighted)).toEqual([[undefined, 'pointer', -1]]);
         },
       );
+
+      it('keeps highlighting no item when the pointer leaves the list', async () => {
+        const handleItemHighlighted = vi.fn();
+        await renderGroupedList({ multiple: 'opt-in', onItemHighlighted: handleItemHighlighted });
+        const apple = screen.getByRole('option', { name: 'Apple' });
+        await act(async () => apple.focus());
+        movePointerOver(screen.getByText('Fruits'));
+        expect(apple).not.toHaveAttribute('data-highlighted');
+        handleItemHighlighted.mockClear();
+
+        fireEvent.mouseLeave(screen.getByRole('listbox'));
+
+        expect(apple).not.toHaveAttribute('data-highlighted');
+        expect(handleItemHighlighted).not.toHaveBeenCalled();
+      });
 
       it.each([
         { name: 'a key that moves focus', key: 'ArrowDown', highlighted: 'Banana' },
