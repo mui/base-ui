@@ -2,6 +2,7 @@ import { expect, vi, describe, beforeEach, it } from 'vitest';
 import * as React from 'react';
 import { act, fireEvent, flushMicrotasks, screen } from '@mui/internal-test-utils';
 import { ContextMenu } from '@base-ui/react/context-menu';
+import { Menu } from '@base-ui/react/menu';
 import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
 
 describe('<ContextMenu.Trigger />', () => {
@@ -238,6 +239,48 @@ describe('<ContextMenu.Trigger />', () => {
 
     expect(onOpenChange.mock.calls).toHaveLength(1);
     expect(screen.queryByRole('menu')).not.toBe(null);
+  });
+
+  describe('a menu inside it', () => {
+    function NestedMenu() {
+      return (
+        <div>
+          <ContextMenu.Root>
+            <ContextMenu.Trigger>
+              <Menu.Root>
+                <Menu.Trigger>Open menu</Menu.Trigger>
+                <Menu.Portal>
+                  <Menu.Positioner>
+                    <Menu.Popup data-testid="menu-popup">
+                      <Menu.Item>Menu item</Menu.Item>
+                    </Menu.Popup>
+                  </Menu.Positioner>
+                </Menu.Portal>
+              </Menu.Root>
+            </ContextMenu.Trigger>
+            <ContextMenu.Portal>
+              <ContextMenu.Positioner>
+                <ContextMenu.Popup data-testid="context-menu-popup">
+                  <ContextMenu.Item>Context item</ContextMenu.Item>
+                </ContextMenu.Popup>
+              </ContextMenu.Positioner>
+            </ContextMenu.Portal>
+          </ContextMenu.Root>
+        </div>
+      );
+    }
+
+    it('opens on ArrowDown on its trigger', async () => {
+      await render(<NestedMenu />);
+      const trigger = screen.getByRole('button', { name: 'Open menu' });
+
+      await act(async () => trigger.focus());
+      fireEvent.keyDown(trigger, { key: 'ArrowDown' });
+      await flushMicrotasks();
+
+      expect(screen.getByTestId('menu-popup')).toBeVisible();
+      expect(screen.queryByTestId('context-menu-popup')).toBe(null);
+    });
   });
 
   describe('prop: disabled', () => {
