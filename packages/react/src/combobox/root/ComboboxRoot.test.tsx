@@ -3782,16 +3782,15 @@ describe('<Combobox.Root />', () => {
         expect(input).toHaveAttribute('aria-activedescendant', apple.id);
       });
 
-      it('resets selectedIndex when clearing all selections while open', async () => {
+      it('does not start navigation from selections cleared while open', async () => {
         const items = ['apple', 'banana', 'cherry'];
 
         function App() {
-          const [value, setValue] = React.useState(items.slice(0, 2));
+          const [value, setValue] = React.useState(items.slice(1, 3));
 
           return (
             <Combobox.Root items={items} multiple value={value} onValueChange={setValue}>
               <Combobox.Input data-testid="input" />
-              <SelectedIndexProbe />
               <button type="button" data-testid="clear" onClick={() => setValue([])}>
                 Clear
               </button>
@@ -3813,22 +3812,28 @@ describe('<Combobox.Root />', () => {
         }
 
         const { user } = await render(<App />);
+        const input = screen.getByTestId('input');
 
-        expect(screen.queryByRole('listbox')).toBe(null);
-
-        await user.click(screen.getByTestId('input'));
-
-        expect(await screen.findByRole('listbox')).not.toBe(null);
-        expect(screen.getByTestId('selected-index').textContent).toBe('0');
+        await user.click(input);
+        expect(await screen.findByRole('option', { name: 'banana' })).toHaveAttribute(
+          'data-highlighted',
+        );
 
         await user.click(screen.getByTestId('clear'));
-
         await waitFor(() => {
-          expect(screen.getByTestId('selected-index').textContent).toBe('null');
+          expect(screen.queryByRole('listbox')).toBe(null);
         });
+
+        await user.click(input);
+        expect(await screen.findByRole('listbox')).not.toBe(null);
+        expect(screen.getByRole('option', { name: 'banana' })).not.toHaveAttribute(
+          'data-highlighted',
+        );
+        await user.keyboard('{ArrowDown}');
+        expect(screen.getByRole('option', { name: 'apple' })).toHaveAttribute('data-highlighted');
       });
 
-      it('re-syncs selectedIndex after an external controlled update when closing', async () => {
+      it('starts navigation from an external controlled selection after closing', async () => {
         const items = ['apple', 'banana', 'cherry'];
 
         function App() {
@@ -3837,7 +3842,6 @@ describe('<Combobox.Root />', () => {
           return (
             <Combobox.Root items={items} multiple value={value} onValueChange={setValue}>
               <Combobox.Input data-testid="input" />
-              <SelectedIndexProbe />
               <button type="button" data-testid="set-external" onClick={() => setValue([items[2]])}>
                 Set external
               </button>
@@ -3862,26 +3866,21 @@ describe('<Combobox.Root />', () => {
 
         const input = screen.getByTestId('input');
         await user.click(input);
-        expect(await screen.findByRole('listbox')).not.toBe(null);
-
-        await waitFor(() => {
-          expect(screen.getByTestId('selected-index').textContent).toBe('0');
-        });
+        expect(await screen.findByRole('option', { name: 'apple' })).toHaveAttribute(
+          'data-highlighted',
+        );
 
         await user.click(screen.getByTestId('set-external'));
-        await waitFor(() => {
-          expect(screen.getByTestId('selected-index').textContent).toBe('2');
-        });
         await waitFor(() => {
           expect(screen.queryByRole('listbox')).toBe(null);
         });
 
         await user.click(input);
-        expect(await screen.findByRole('listbox')).not.toBe(null);
-
-        await waitFor(() => {
-          expect(screen.getByTestId('selected-index').textContent).toBe('2');
-        });
+        const cherry = await screen.findByRole('option', { name: 'cherry' });
+        expect(cherry).toHaveAttribute('data-highlighted');
+        expect(input).toHaveAttribute('aria-activedescendant', cherry.id);
+        await user.keyboard('{ArrowUp}');
+        expect(screen.getByRole('option', { name: 'banana' })).toHaveAttribute('data-highlighted');
       });
 
       it('clears selectedIndex when all values are removed externally while closed (no items prop)', async () => {
