@@ -2,6 +2,7 @@
 // https://github.com/theKashey/aria-hidden/blob/9220c8f4a4fd35f63bee5510a9f41a37264382d4/src/index.ts
 import { getNodeName, isShadowRoot } from '@floating-ui/utils/dom';
 import { ownerDocument } from '@base-ui/utils/owner';
+import { createAttribute } from '../createAttribute';
 
 type Undo = () => void;
 
@@ -11,6 +12,12 @@ interface MarkOthersOptions {
 }
 
 const markerName = 'data-base-ui-inert';
+
+/**
+ * Elements with this attribute, and their ancestors, are never `aria-hidden` by a modal popup.
+ * Components that must stay reachable while a modal is open, such as the toast viewport, set it.
+ */
+export const ARIA_HIDDEN_EXCLUDE_ATTRIBUTE = createAttribute('aria-hidden-exclude');
 
 let ariaHiddenCounterMap = new WeakMap<Element, number>();
 let uncontrolledElementsSet = new WeakSet<Element>();
@@ -101,11 +108,15 @@ export function markOthers(
 
   if (ariaHidden) {
     // `aria-live="off"` content is not a live region, so it is hidden like the rest of the page.
-    const ariaLiveElements = correctElements(
+    const excludedElements = correctElements(
       body,
-      Array.from(body.querySelectorAll('[aria-live]:not([aria-live="off" i])')),
+      Array.from(
+        body.querySelectorAll(
+          `[aria-live]:not([aria-live="off" i]), [${ARIA_HIDDEN_EXCLUDE_ATTRIBUTE}]`,
+        ),
+      ),
     );
-    const controlElements = avoidElements.concat(ariaLiveElements);
+    const controlElements = avoidElements.concat(excludedElements);
     const controlTargets = collectOutsideElements(
       body,
       buildKeepSet(controlElements),
