@@ -3486,118 +3486,44 @@ describe('<NavigationMenu.Root />', () => {
         }
       });
 
-      it('does not animate popup sizing when nested default content mounts during opening', async () => {
-        const previousAnimationsDisabled = globalThis.BASE_UI_ANIMATIONS_DISABLED;
+      it.skipIf(isJSDOM).each([
+        { name: 'nested default content mounts during opening', keepMountedContent: false },
+        {
+          name: 'kept nested default content first moves into the portal',
+          keepMountedContent: true,
+        },
+      ])('does not animate popup sizing when $name', async ({ keepMountedContent }) => {
         globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
+        const setPropertySpy = vi.spyOn(CSSStyleDeclaration.prototype, 'setProperty');
 
-        try {
-          await render(<TestInlineNestedNavigationMenu />);
-          const trigger1 = screen.getByTestId('trigger-1');
+        await render(<TestInlineNestedNavigationMenu keepMountedContent={keepMountedContent} />);
 
-          fireEvent.click(trigger1);
+        fireEvent.click(screen.getByTestId('trigger-1'));
+        await flushMicrotasks();
 
-          const popupRoot = screen.getByTestId('popup-root');
-          const positioner = screen.getByTestId('positioner');
+        const popupRoot = screen.getByTestId('popup-root');
+        const positioner = screen.getByTestId('positioner');
 
-          const popupHeightValues = [120, 220];
-          const popupWidth = 250;
-          let popupHeight = 220;
+        expect(screen.getByTestId('nested-popup-1')).not.toHaveAttribute('hidden');
+        await waitFor(() => {
+          expect(popupRoot.style.getPropertyValue('--popup-height')).toBe('auto');
+        });
 
-          Object.defineProperty(popupRoot, 'offsetWidth', {
-            configurable: true,
-            get: () => popupWidth,
-          });
-          Object.defineProperty(popupRoot, 'offsetHeight', {
-            configurable: true,
-            get: () => {
-              const nextHeight = popupHeightValues.shift();
-              if (nextHeight != null) {
-                popupHeight = nextHeight;
-              }
+        // The popup is sized after the nested default content mounted, and an opening popup
+        // sizes to its content right away, so it never animates from a smaller height.
+        const openHeight = positioner.style.getPropertyValue('--positioner-height');
+        expect(parseFloat(openHeight)).toBeCloseTo(popupRoot.getBoundingClientRect().height, 0);
 
-              return popupHeight;
-            },
-          });
+        const fixedPopupHeights = setPropertySpy.mock.calls
+          .filter(
+            ([property], index) =>
+              property === '--popup-height' &&
+              setPropertySpy.mock.contexts[index] === popupRoot.style,
+          )
+          .map(([, value]) => value)
+          .filter((value) => value !== 'auto');
 
-          await flushMicrotasks();
-
-          expect(screen.getByTestId('nested-popup-1')).not.toBe(null);
-          await waitFor(() => {
-            expect(getPopupSizeVars(popupRoot, positioner)).toEqual({
-              popupWidth: 'auto',
-              popupHeight: 'auto',
-              positionerWidth: '250px',
-              positionerHeight: '220px',
-            });
-          });
-        } finally {
-          globalThis.BASE_UI_ANIMATIONS_DISABLED = previousAnimationsDisabled;
-        }
-      });
-
-      it('does not animate popup sizing when kept nested default content first moves into the portal', async () => {
-        const previousAnimationsDisabled = globalThis.BASE_UI_ANIMATIONS_DISABLED;
-        globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
-
-        let setPopupPropertySpy: ReturnType<typeof vi.spyOn> | undefined;
-
-        try {
-          await render(<TestInlineNestedNavigationMenu keepMountedContent />);
-          const trigger1 = screen.getByTestId('trigger-1');
-
-          fireEvent.click(trigger1);
-
-          const popupRoot = screen.getByTestId('popup-root');
-          const positioner = screen.getByTestId('positioner');
-
-          setPopupPropertySpy = vi.spyOn(popupRoot.style, 'setProperty');
-
-          const popupHeightValues = [120, 220];
-          const popupWidth = 250;
-          let popupHeight = 220;
-
-          Object.defineProperty(popupRoot, 'offsetWidth', {
-            configurable: true,
-            get: () => popupWidth,
-          });
-          Object.defineProperty(popupRoot, 'offsetHeight', {
-            configurable: true,
-            get: () => {
-              const nextHeight = popupHeightValues.shift();
-              if (nextHeight != null) {
-                popupHeight = nextHeight;
-              }
-
-              return popupHeight;
-            },
-          });
-
-          await flushMicrotasks();
-
-          expect(screen.getByTestId('nested-popup-1')).not.toHaveAttribute('hidden');
-          await waitFor(() => {
-            expect(getPopupSizeVars(popupRoot, positioner)).toEqual({
-              popupWidth: 'auto',
-              popupHeight: 'auto',
-              positionerWidth: '250px',
-              positionerHeight: '220px',
-            });
-          });
-
-          const popupSetPropertyCalls = setPopupPropertySpy.mock.calls as Array<
-            [property: string, value: string, priority?: string]
-          >;
-          const fixedPopupHeightCalls = popupSetPropertyCalls
-            .filter((call) => call[0] === '--popup-height')
-            .map((call) => call[1])
-            .filter((value) => value !== 'auto' && value !== '0px');
-
-          expect(fixedPopupHeightCalls.length).toBeGreaterThan(0);
-          expect(fixedPopupHeightCalls.every((value) => value === '220px')).toBe(true);
-        } finally {
-          setPopupPropertySpy?.mockRestore();
-          globalThis.BASE_UI_ANIMATIONS_DISABLED = previousAnimationsDisabled;
-        }
+        expect(fixedPopupHeights).toEqual([]);
       });
 
       it('updates popup sizing when switching kept inline nested content', async () => {
@@ -3729,6 +3655,11 @@ describe('<NavigationMenu.Root />', () => {
 
           const popupRoot = screen.getByTestId('popup-root');
           const positioner = screen.getByTestId('positioner');
+          // Content changes while the popup is still starting size it to the content directly,
+          // so the mid-transition update below must happen after the popup has opened.
+          await waitFor(() => {
+            expect(popupRoot).not.toHaveAttribute('data-starting-style');
+          });
           const animations = mockAnimations(popupRoot);
 
           const popupWidth = 250;
@@ -3937,6 +3868,11 @@ describe('<NavigationMenu.Root />', () => {
               positionerWidth: '500px',
               positionerHeight: '180px',
             });
+          });
+
+          // The previous content hides once its exit finishes, which updates its state.
+          await waitFor(() => {
+            expect(screen.getByText('Product panel')).not.toBeVisible();
           });
         } finally {
           globalThis.BASE_UI_ANIMATIONS_DISABLED = previousAnimationsDisabled;
@@ -4221,6 +4157,7 @@ describe('<NavigationMenu.Root />', () => {
       });
 
       it('does not collapse auto-sized popup to zero on close if measurement temporarily returns 0', async () => {
+        globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
         await render(<TestInlineNestedNavigationMenuWithDynamicContent />);
         const trigger1 = screen.getByTestId('trigger-1');
 
@@ -4230,15 +4167,18 @@ describe('<NavigationMenu.Root />', () => {
         const popupRoot = screen.getByTestId('popup-root');
         const positioner = screen.getByTestId('positioner');
 
-        primeOpenPopupSize(popupRoot, positioner, 250, 120);
+        // jsdom has no layout, so it stands in an open size.
+        const openWidth = popupRoot.offsetWidth || 250;
+        const openHeight = popupRoot.offsetHeight || 120;
+        primeOpenPopupSize(popupRoot, positioner, openWidth, openHeight);
 
         Object.defineProperty(popupRoot, 'offsetWidth', {
           configurable: true,
-          get: () => (screen.queryByTestId('popup-1')?.hasAttribute('data-open') ? 250 : 0),
+          get: () => (screen.queryByTestId('popup-1')?.hasAttribute('data-open') ? openWidth : 0),
         });
         Object.defineProperty(popupRoot, 'offsetHeight', {
           configurable: true,
-          get: () => (screen.queryByTestId('popup-1')?.hasAttribute('data-open') ? 120 : 0),
+          get: () => (screen.queryByTestId('popup-1')?.hasAttribute('data-open') ? openHeight : 0),
         });
         Object.defineProperty(positioner, 'offsetWidth', {
           configurable: true,
@@ -4249,13 +4189,23 @@ describe('<NavigationMenu.Root />', () => {
           get: () => 0,
         });
 
+        // Keep the popup mounted through its exit transition, which animates from the frozen size.
+        const exitAnimation = mockAnimations(popupRoot).start();
+
         fireEvent.blur(trigger1, { relatedTarget: document.body });
         await flushMicrotasks();
 
-        expect(popupRoot.style.getPropertyValue('--popup-width')).toBe('250px');
-        expect(popupRoot.style.getPropertyValue('--popup-height')).toBe('120px');
-        expect(positioner.style.getPropertyValue('--positioner-width')).toBe('250px');
-        expect(positioner.style.getPropertyValue('--positioner-height')).toBe('120px');
+        expect(trigger1).toHaveAttribute('aria-expanded', 'false');
+
+        expect(popupRoot.style.getPropertyValue('--popup-width')).toBe(`${openWidth}px`);
+        expect(popupRoot.style.getPropertyValue('--popup-height')).toBe(`${openHeight}px`);
+        expect(positioner.style.getPropertyValue('--positioner-width')).toBe(`${openWidth}px`);
+        expect(positioner.style.getPropertyValue('--positioner-height')).toBe(`${openHeight}px`);
+
+        await act(async () => {
+          exitAnimation.resolveFinished?.();
+          await flushMicrotasks();
+        });
       });
 
       it('tabs from the last link of the last nested panel to the next top-level trigger', async () => {
