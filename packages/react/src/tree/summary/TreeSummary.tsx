@@ -57,7 +57,7 @@ export const TreeSummary = fastComponentRef(function TreeSummary(
     const update = () => setHasControls(grid.hasControls(itemValue));
     // A summary that mounts in a row already mounted reads its cells now. Otherwise the row
     // notifies it once its cells registered.
-    if (store.items.getItemDOMElement(itemValue) != null) {
+    if (store.rows.getItemDOMElement(itemValue) != null) {
       update();
     }
     return grid.subscribeToRow(itemValue, update);

@@ -91,7 +91,7 @@ export class TreeFocusPlugin<TItem = TreeDefaultItem> {
     if (getHighlightReason(event) === REASONS.keyboard) {
       this.store.expansion.settleItem(itemValue);
     }
-    const element = this.store.items.getItemDOMElement(itemValue);
+    const element = this.store.rows.getItemDOMElement(itemValue);
     if (element) {
       this.request = null;
       // The viewport brings the focused row into view (see `revealItem`).
@@ -135,7 +135,7 @@ export class TreeFocusPlugin<TItem = TreeDefaultItem> {
    */
   public actOnItem<T>(itemValue: TreeItemValue, event: React.KeyboardEvent, action: () => T): T {
     const result = action();
-    if (result !== false && this.store.items.getItemDOMElement(itemValue) == null) {
+    if (result !== false && this.store.rows.getItemDOMElement(itemValue) == null) {
       this.focusItem(itemValue, event.nativeEvent);
     }
     return result;
@@ -164,15 +164,15 @@ export class TreeFocusPlugin<TItem = TreeDefaultItem> {
         reveal &&
         previousFocusedItemId != null &&
         this.store.state.focusedItemValue === previousFocusedItemId &&
-        this.store.items.getItemDOMElement(previousFocusedItemId) === element
+        this.store.rows.getItemDOMElement(previousFocusedItemId) === element
       ) {
-        this.store.items.revealItem(previousFocusedItemId);
+        this.store.rows.revealItem(previousFocusedItemId);
       }
     }
     // Without the browser's focus scroll, which scrolls every ancestor: an element inside a
     // row can sit outside the visible part of the row, or the row may have been scrolled away.
     if (reveal && !element.hasAttribute(ITEM_KEY_ATTRIBUTE)) {
-      this.store.items.revealElement(element);
+      this.store.rows.revealElement(element);
     }
   }
 
@@ -184,7 +184,7 @@ export class TreeFocusPlugin<TItem = TreeDefaultItem> {
    */
   public settleFocusInRow = (): void => {
     const itemValue = this.store.state.focusedItemValue;
-    const row = itemValue == null ? null : this.store.items.getItemDOMElement(itemValue);
+    const row = itemValue == null ? null : this.store.rows.getItemDOMElement(itemValue);
     if (itemValue == null || row == null) {
       return;
     }
@@ -278,7 +278,7 @@ export class TreeFocusPlugin<TItem = TreeDefaultItem> {
       if (getHighlightReason(this.cause) === REASONS.pointer) {
         const focusedItemValue = this.store.state.focusedItemValue;
         if (focusedItemValue != null) {
-          this.store.items.getItemDOMElement(focusedItemValue)?.focus({ preventScroll: true });
+          this.store.rows.getItemDOMElement(focusedItemValue)?.focus({ preventScroll: true });
         }
         return;
       }

@@ -40,11 +40,11 @@ async function renderTree(viewport: TreeViewport) {
   );
   // Replaces the viewport of the list, which jsdom can't measure.
   act(() => {
-    storeRef.current!.items.attachViewport(viewport);
+    storeRef.current!.rows.attachViewport(viewport);
   });
 }
 
-describe('TreeItemsPlugin viewport', () => {
+describe('TreeRowsPlugin viewport', () => {
   it('brings the focused row into view through the viewport', async () => {
     const viewport = createViewport(3);
     await renderTree(viewport);

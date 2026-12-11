@@ -13,7 +13,7 @@ import type {
   TreeStoreParameters,
 } from './types';
 
-import { TreeItemsPlugin } from '../plugins/TreeItemsPlugin';
+import { TreeRowsPlugin } from '../plugins/TreeRowsPlugin';
 import { TreeItemMutationPlugin } from '../plugins/TreeItemMutationPlugin';
 import { TreeSelectionPlugin } from '../plugins/TreeSelectionPlugin';
 import { TreeExpansionPlugin } from '../plugins/TreeExpansionPlugin';
@@ -39,7 +39,7 @@ export class TreeStore<
   Multiple extends TreeMultiple | undefined = undefined,
   TItem = TreeDefaultItem,
 > extends ReactStore<TreeState<TItem>, TreeStoreContext<TItem>, typeof selectors> {
-  public items = new TreeItemsPlugin<TItem>(this);
+  public rows = new TreeRowsPlugin<TItem>(this);
 
   public itemMutation = new TreeItemMutationPlugin<TItem>(this);
 
@@ -221,7 +221,7 @@ export class TreeStore<
   }
 
   private actions: TreeRootActions<TItem> = {
-    ...this.items.actions,
+    ...this.rows.actions,
     ...this.itemMutation.actions,
     ...this.expansion.actions,
     ...this.selection.actions,

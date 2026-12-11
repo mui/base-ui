@@ -210,7 +210,7 @@ export class TreeItemMutationPlugin<TItem> {
       state,
       normalizeSelectedItems(state.selectedValue),
       { previousChildren, changedParentKeys },
-      (itemValue) => this.store.items.isCheckboxItem(itemValue),
+      (itemValue) => this.store.rows.isCheckboxItem(itemValue),
     );
     if (reconciled != null) {
       this.store.selection.value.adjust(reconciled, createChangeEventDetails(REASONS.none));

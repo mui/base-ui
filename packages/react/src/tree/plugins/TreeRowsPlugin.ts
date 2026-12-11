@@ -6,7 +6,11 @@ import { getItemKey } from '../utils/itemKey';
 import { getRowsPerPage } from '../utils/viewport';
 import type { TreeViewport } from '../utils/viewport';
 
-export class TreeItemsPlugin<TItem = TreeDefaultItem> {
+/**
+ * The rendered rows: their elements, which of them render a `Tree.Checkbox`, and the list
+ * that scrolls them into view. Also holds the actions that read the items.
+ */
+export class TreeRowsPlugin<TItem = TreeDefaultItem> {
   declare private store: TreeStore<TreeMultiple | undefined, TItem>;
 
   private elements = new Map<string, HTMLElement>();

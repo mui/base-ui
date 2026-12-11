@@ -157,7 +157,7 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
     const { shiftKey = false, ctrlKey = false, touch = false } = modifiers;
     const { multiple } = this.store.state;
     // Also known for a row that isn't rendered, such as in a virtualized list.
-    const toggle = this.store.items.isCheckboxItem(itemValue);
+    const toggle = this.store.rows.isCheckboxItem(itemValue);
     const replaceOnPress = multiple === 'opt-in' && !touch;
 
     if (shiftKey && multiple) {
@@ -199,7 +199,7 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
     event?: Event,
   ) => {
     // An item with a checkbox only changes through it, as with `multiple`.
-    if (this.store.items.isCheckboxItem(itemValue)) {
+    if (this.store.rows.isCheckboxItem(itemValue)) {
       return;
     }
     const anchor = { itemValue, focus: itemValue };

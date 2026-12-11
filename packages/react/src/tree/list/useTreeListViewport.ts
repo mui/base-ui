@@ -27,19 +27,19 @@ export function useTreeListViewport(listRef: React.RefObject<HTMLElement | null>
 
     // Rows are aligned with the nearest edge of the tree's own scroll container,
     // like Menu, Select and Combobox do.
-    return store.items.attachViewport({
+    return store.rows.attachViewport({
       // Rows can differ in height, so measure the row itself, or a rendered one while
       // a virtualized list doesn't render it.
       getRowHeight: (itemValue) =>
         (
-          store.items.getItemDOMElement(itemValue) ??
+          store.rows.getItemDOMElement(itemValue) ??
           listEl.querySelector<HTMLElement>(ITEM_SELECTOR)
         )?.offsetHeight ?? 0,
       getScrollportHeight: () => scrollContainer.clientHeight,
       scrollToItem: (itemValue) =>
         scrollIntoContainersView(
           scrollContainers,
-          store.items.getItemDOMElement(itemValue),
+          store.rows.getItemDOMElement(itemValue),
           'vertical',
         ),
       scrollElementIntoView: (element) => {

@@ -439,7 +439,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
           // A control that becomes disabled or hidden drops focus to the body, as a removed
           // one does, and the next Tab would start from it and reach another row. One that
           // can still take focus lost it to a click on the page, or to another frame.
-          const row = this.store.items.getItemDOMElement(cell.itemValue);
+          const row = this.store.rows.getItemDOMElement(cell.itemValue);
           if (
             !moved &&
             activeElement(doc) === doc.body &&
@@ -471,7 +471,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
     // The popup belongs to the row that rendered it, or else to the row with the tab stop,
     // which focus left for it.
     const itemValue = tab.itemValue ?? selectors.tabbableItemValue(this.store.state);
-    const row = itemValue == null ? null : this.store.items.getItemDOMElement(itemValue);
+    const row = itemValue == null ? null : this.store.rows.getItemDOMElement(itemValue);
     if (row != null && contains(row, target)) {
       return false;
     }
@@ -538,7 +538,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
    */
   private getLayout(
     itemValue: TreeItemValue,
-    itemElement = this.store.items.getItemDOMElement(itemValue),
+    itemElement = this.store.rows.getItemDOMElement(itemValue),
   ): RowLayout {
     if (itemElement == null) {
       return EMPTY_LAYOUT;
@@ -572,7 +572,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
    */
   private getLink(
     itemValue: TreeItemValue,
-    itemElement = this.store.items.getItemDOMElement(itemValue),
+    itemElement = this.store.rows.getItemDOMElement(itemValue),
     summary?: HTMLElement,
   ): HTMLElement | null {
     if (itemElement == null) {
@@ -612,7 +612,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
 
   /** Remembers the cell of `target` as focus leaves the grid from the row of `itemValue`. */
   public handleFocusLeave(itemValue: TreeItemValue, target: Element) {
-    const itemElement = this.store.items.getItemDOMElement(itemValue);
+    const itemElement = this.store.rows.getItemDOMElement(itemValue);
     const column = itemElement == null ? -1 : this.getColumn(itemValue, target, itemElement);
     this.lastFocusedCell = column === -1 ? null : { itemValue, column };
   }
@@ -627,7 +627,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
       return false;
     }
     // Without its cell, focus returns to the row, not to a summary that spans the column.
-    const itemElement = this.store.items.getItemDOMElement(cell.itemValue);
+    const itemElement = this.store.rows.getItemDOMElement(cell.itemValue);
     if (itemElement == null || this.getCells(cell.itemValue, itemElement)[cell.column] == null) {
       return false;
     }
@@ -801,7 +801,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
     // user hasn't seen.
     if (
       selectors.isItemDisabled(this.store.state, itemValue) ||
-      !this.store.items.hasRendered(itemValue)
+      !this.store.rows.hasRendered(itemValue)
     ) {
       return;
     }
@@ -820,7 +820,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
    * renders, with its cells, and `action` runs then.
    */
   private actOnCells(itemValue: TreeItemValue, event: React.KeyboardEvent, action: () => void) {
-    if (this.store.items.getItemDOMElement(itemValue) == null) {
+    if (this.store.rows.getItemDOMElement(itemValue) == null) {
       event.preventDefault();
       this.store.focus.focusItem(itemValue, event.nativeEvent, action);
     } else {

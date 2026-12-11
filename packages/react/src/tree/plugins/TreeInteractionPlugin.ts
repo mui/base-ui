@@ -229,7 +229,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
       return;
     }
     // Read before the row unmounts.
-    const rowElement = this.store.items.getItemDOMElement(itemValue);
+    const rowElement = this.store.rows.getItemDOMElement(itemValue);
     const isHeldByRow = () =>
       rowElement != null && contains(rowElement, activeElement(ownerDocument(rowElement)));
     const heldByRow = isHeldByRow();
@@ -380,7 +380,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
    * also added that row, it is focused once React has rendered it.
    */
   private focusRecoveryTarget(itemValue: TreeItemValue): void {
-    if (this.store.items.getItemDOMElement(itemValue) != null) {
+    if (this.store.rows.getItemDOMElement(itemValue) != null) {
       this.store.focus.focusItem(itemValue);
       return;
     }
@@ -638,7 +638,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     } else if ((key === 'PageDown' || key === 'PageUp') && !ctrlPressed && !event.shiftKey) {
       // Moves by as many rows as the scroll container shows, stopping at the
       // first or last row.
-      const pageSize = this.store.items.getPageSize(itemValue);
+      const pageSize = this.store.rows.getPageSize(itemValue);
       if (pageSize > 0) {
         const step = key === 'PageDown' ? getNextNavigableItem : getPreviousNavigableItem;
         let targetItem = itemValue;
@@ -704,7 +704,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
       return true;
     }
     event.preventDefault();
-    const element = this.store.items.getItemDOMElement(itemValue);
+    const element = this.store.rows.getItemDOMElement(itemValue);
     // While the list holds focus for a row that isn't rendered, the key acts on the item
     // directly, as in Listbox: the row's handlers don't run. Handle the key on the list to
     // opt out.
@@ -874,7 +874,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
       const rootElement = this.store.context.rootRef.current;
       if (rootElement != null) {
         const active = activeElement(ownerDocument(rootElement));
-        const itemElement = this.store.items.getItemDOMElement(itemValue);
+        const itemElement = this.store.rows.getItemDOMElement(itemValue);
         if (active !== itemElement) {
           (itemElement ?? rootElement).focus();
         }
@@ -929,7 +929,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
       if (focusedId == null) {
         return;
       }
-      const row = onList ? null : this.store.items.getItemDOMElement(focusedId);
+      const row = onList ? null : this.store.rows.getItemDOMElement(focusedId);
       // What the row renders outside it, such as a popup, keeps all of its keys.
       if (!onList && (row == null || !contains(row, target))) {
         return;
@@ -964,7 +964,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     }
     const itemValue = selectors.itemMetaLookup(this.store.state)[itemKey]?.value;
     // A nested tree's row is handled by its own root.
-    if (itemValue == null || this.store.items.getItemDOMElement(itemValue) !== target) {
+    if (itemValue == null || this.store.rows.getItemDOMElement(itemValue) !== target) {
       return false;
     }
     event.preventDefault();

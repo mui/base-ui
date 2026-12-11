@@ -99,7 +99,7 @@ export function useTreeItem(parameters: UseTreeItemParameters): UseTreeItemRetur
       unregisterRef.current = null;
       elementRef.current = element;
       if (element != null) {
-        unregisterRef.current = store.items.registerItemDOMElement(itemValue, element);
+        unregisterRef.current = store.rows.registerItemDOMElement(itemValue, element);
         store.focus.handleRowMount(itemValue, element);
         // The ref of the row attaches after the ones of its cells.
         store.grid?.handleRowMount(itemValue);

@@ -37,7 +37,7 @@ export const TreeCheckbox = fastComponentRef(function TreeCheckbox(
   const indeterminate = status === 'indeterminate';
 
   // The item selects like a checkbox while it renders one.
-  useIsoLayoutEffect(() => store.items.registerCheckbox(itemValue), [store, itemValue]);
+  useIsoLayoutEffect(() => store.rows.registerCheckbox(itemValue), [store, itemValue]);
 
   // The row announces what the checkbox shows, which its descendants can make checked.
   const checkedUnselected = checked && !selected;
