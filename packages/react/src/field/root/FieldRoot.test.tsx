@@ -1290,16 +1290,20 @@ describe('<Field.Root />', () => {
       expect(handleSubmit.mock.lastCall?.[0]).toEqual({});
     });
 
-    it('uses the Field.Control name fallback when the Field.Root name is removed', async () => {
+    it('uses the latest Field.Control name when the Field.Root name is removed', async () => {
       function App() {
         const [rootName, setRootName] = React.useState<string | undefined>('rootEmail');
+        const [controlName, setControlName] = React.useState('firstEmail');
 
         return (
           <Form errors={{ email: 'Email is already taken' }}>
             <Field.Root name={rootName}>
-              <Field.Control name="email" />
+              <Field.Control name={controlName} />
               <Field.Error data-testid="default-error" />
             </Field.Root>
+            <button type="button" onClick={() => setControlName('email')}>
+              Rename control
+            </button>
             <button type="button" onClick={() => setRootName(undefined)}>
               Clear root name
             </button>
@@ -1309,6 +1313,7 @@ describe('<Field.Root />', () => {
 
       await render(<App />);
 
+      fireEvent.click(screen.getByText('Rename control'));
       expect(screen.getByRole('textbox')).not.toHaveAttribute('aria-invalid');
       expect(screen.queryByTestId('default-error')).toBe(null);
 
