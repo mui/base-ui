@@ -122,12 +122,14 @@
   },
   "scripts": {
     "prebuild": "node ./scripts/stagePublishedDocs.mjs",
-    "build": "code-infra build --ignore \"**/*.template.js\" --copy .npmignore --copy \"published-docs/**:docs\" --copy \"skills/**:skills\" --copy \"published-claude-plugin/**:.claude-plugin\" --copy \"published-codex-plugin/**:.codex-plugin\" --tsgo",
+    "build": "code-infra build --ignore \"**/*.template.js\" --copy .npmignore --copy \"published-docs/**:docs\" --copy \"skills/**:skills\" --copy \".claude-plugin/**:.claude-plugin\" --copy \".codex-plugin/**:.codex-plugin\" --tsgo",
     "test:package": "publint --pack pnpm && attw --pack ./build --exclude-entrypoints package.json",
     "release": "pnpm build && pnpm publish",
     "test": "cross-env VITEST_ENV=jsdom vitest",
     "types:check": "api-extractor run --config api-extractor.json",
-    "typescript": "tsc -b tsconfig.json"
+    "typescript": "tsc -b tsconfig.json",
+    "lint": "node ./scripts/syncPluginVersion.mjs --check",
+    "version": "node ./scripts/syncPluginVersion.mjs"
   },
   "dependencies": {
     "@babel/runtime": "^7.29.7 || ^8.0.0",

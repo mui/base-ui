@@ -16,7 +16,7 @@ packages/react/
 skills.sh.json                    # tells `npx skills add` to look in packages/react/skills
 ```
 
-The package is the plugin: both marketplaces install `@base-ui/react` from npm, and the build publishes both manifests with the package version.
+The package is the plugin: both marketplaces install `@base-ui/react` from npm, and their `version` follows `package.json`: `lerna version` syncs it, and lint fails if it drifts.
 
 ## Distribution
 

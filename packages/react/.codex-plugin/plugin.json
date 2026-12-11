@@ -1,5 +1,6 @@
 {
   "name": "base-ui",
+  "version": "1.9.0",
   "description": "Base UI agent skills for building with @base-ui/react headless components.",
   "author": {
     "name": "MUI",
