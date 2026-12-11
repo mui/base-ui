@@ -21,6 +21,7 @@ import type {
 
 import type { TreeStore } from '../store/TreeStore';
 import { selectors } from '../store/selectors';
+import type { RowKey } from './TreeRowNavigation';
 import { isWithinInteractiveContent } from '../utils/isWithinInteractiveContent';
 import { getItemKey, ITEM_KEY_ATTRIBUTE } from '../utils/itemKey';
 import {
@@ -484,7 +485,16 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     }
   };
 
-  private handleKeyDown(event: React.KeyboardEvent, itemValue: TreeItemValue) {
+  /**
+   * Handles a key pressed on the row of the focused item, or that the row handles for content
+   * inside it. `inRow` puts focus at the same place in the row a key moves to, such as the cell
+   * in the same column.
+   */
+  private handleKeyDown(
+    event: React.KeyboardEvent,
+    itemValue: TreeItemValue,
+    inRow?: RowKey['inRow'],
+  ) {
     this.store.focus.handleKeyDown(event);
     const ctrlPressed = event.ctrlKey || event.metaKey;
     const key = event.key;
@@ -545,21 +555,8 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
         )
       ) {
         event.preventDefault();
-      } else if (
-        !this.activateItem(itemValue, event, ctrlPressed) &&
-        !selectors.isItemDisabled(this.store.state, itemValue) &&
-        this.store.items.hasRendered(itemValue)
-      ) {
-        // Without another action, Enter follows the item's link, as on a link
-        // that has focus itself, with the modifiers held. A disabled item doesn't forward it,
-        // nor does a row that never rendered, whose link the user hasn't seen.
-        this.store.focus.actOnCells(itemValue, event, () => {
-          const link = this.store.grid?.getLink(itemValue);
-          if (link != null) {
-            event.preventDefault();
-            dispatchClickWithModifiers(link, event);
-          }
-        });
+      } else if (!this.activateItem(itemValue, event, ctrlPressed)) {
+        this.store.rowNavigation.followLink(itemValue, event);
       }
     } else if (verticalArrow) {
       event.preventDefault();
@@ -568,7 +565,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
         itemValue,
       );
       if (targetItem != null) {
-        this.navigateTo(targetItem, event);
+        this.navigateTo(targetItem, event, inRow);
         // Shift extends the range from the item focus left.
         if (multiple && event.shiftKey) {
           this.store.selection.extendTo(
@@ -591,15 +588,12 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
           ),
         );
       } else {
-        this.store.focus.actOnCells(itemValue, event, () => {
-          if (
-            !this.store.grid?.focusFirstCell(itemValue) &&
-            selectors.isItemExpanded(this.store.state, itemValue)
-          ) {
-            const firstFocusableChild = getFirstNavigableChild(this.store.state, itemValue);
-            if (firstFocusableChild != null) {
-              this.navigateTo(firstFocusableChild, event);
-            }
+        this.store.rowNavigation.enter(itemValue, event, () => {
+          const firstFocusableChild = selectors.isItemExpanded(this.store.state, itemValue)
+            ? getFirstNavigableChild(this.store.state, itemValue)
+            : null;
+          if (firstFocusableChild != null) {
+            this.navigateTo(firstFocusableChild, event);
           }
         });
       }
@@ -638,7 +632,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
             event.nativeEvent,
           );
         }
-        this.navigateTo(edgeItem, event);
+        this.navigateTo(edgeItem, event, inRow);
       }
       event.preventDefault();
     } else if ((key === 'PageDown' || key === 'PageUp') && !ctrlPressed && !event.shiftKey) {
@@ -743,18 +737,22 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
   }
 
   /**
-   * Moves focus to an item the keyboard navigated to, and the selection with it.
-   * `focusInRow` focuses an element of the row instead, such as a cell, and returns whether
-   * it did. For a row that isn't rendered, it runs once the row renders and takes focus.
+   * Moves focus to an item the keyboard navigated to, and the selection with it. `inRow`
+   * focuses a place in the row instead, such as a cell, and returns whether it did. For a row
+   * that isn't rendered, it runs once the row renders and takes focus.
    */
-  public navigateTo(
+  private navigateTo(
     itemValue: TreeItemValue,
     event: React.KeyboardEvent,
-    focusInRow?: (cause?: Event) => boolean,
+    inRow?: RowKey['inRow'],
   ) {
     // A navigation key ends the search, so Space selects the row it reaches.
     this.typeahead?.endSession();
-    this.store.focus.focusItem(itemValue, event.nativeEvent, focusInRow);
+    this.store.focus.focusItem(
+      itemValue,
+      event.nativeEvent,
+      inRow && ((cause) => inRow(itemValue, cause)),
+    );
     this.moveSelectionWithFocus(itemValue, event);
   }
 
@@ -932,19 +930,14 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
       if (focusedId == null) {
         return;
       }
-      const itemElement = this.store.items.getItemDOMElement(focusedId);
-      if (target === itemElement || onList) {
-        this.handleKeyDown(event, focusedId);
+      const row = onList ? null : this.store.items.getItemDOMElement(focusedId);
+      // What the row renders outside it, such as a popup, keeps all of its keys.
+      if (!onList && (row == null || !contains(row, target))) {
         return;
       }
-      // In a grid, the cells share the row's navigation keys. Anything else, such as
-      // popups rendered from the row, keeps all of its keys.
-      if (
-        itemElement != null &&
-        contains(itemElement, target) &&
-        this.store.grid?.handleCellKeyDown(event, focusedId, itemElement, target)
-      ) {
-        this.handleKeyDown(event, focusedId);
+      const rowKey = this.store.rowNavigation.handleKeyDown(event, focusedId, row, target);
+      if (rowKey != null) {
+        this.handleKeyDown(event, focusedId, rowKey.inRow);
       }
     },
   };

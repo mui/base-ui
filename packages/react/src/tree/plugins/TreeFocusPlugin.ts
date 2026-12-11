@@ -154,21 +154,6 @@ export class TreeFocusPlugin<TItem = TreeDefaultItem> {
   }
 
   /**
-   * Runs `action`, which a key applies to the cells of the row of the item the keyboard is on,
-   * such as following its link. The cells register as the row renders, so while the list holds
-   * focus for a row that isn't rendered, the row takes focus once it renders, and `action`
-   * runs then.
-   */
-  public actOnCells(itemValue: TreeItemValue, event: React.KeyboardEvent, action: () => void) {
-    if (this.store.grid != null && this.store.items.getItemDOMElement(itemValue) == null) {
-      event.preventDefault();
-      this.focusItem(itemValue, event.nativeEvent, action);
-    } else {
-      action();
-    }
-  }
-
-  /**
    * Focuses a row, or an element inside it, so the row's focus handler reports `event` as the
    * cause, and brings it into view: the list reveals a row when focus moves to another one,
    * so this reveals a row focus comes back to, and an element inside a row along both axes.

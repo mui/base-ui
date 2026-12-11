@@ -6,7 +6,7 @@ import { activeElement, closest, contains, getTarget } from '@base-ui/utils/shad
 import { AnimationFrame } from '@base-ui/utils/useAnimationFrame';
 import { warn } from '@base-ui/utils/warn';
 import { isElement, isHTMLElement, isShadowRoot } from '@floating-ui/utils/dom';
-import type { TreeDefaultItem, TreeItemValue, TreeMultiple, TreeState } from '../../store/types';
+import type { TreeDefaultItem, TreeItemValue, TreeMultiple } from '../../store/types';
 import type { TreeStore } from '../../store/TreeStore';
 import { selectors } from '../../store/selectors';
 import {
@@ -15,7 +15,10 @@ import {
   sortInComposedOrder,
 } from '../../utils/focusability';
 import { getItemKey } from '../../utils/itemKey';
+import { ROW_KEY } from '../../plugins/TreeRowNavigation';
+import type { RowKey, TreeRowNavigation } from '../../plugins/TreeRowNavigation';
 import { isImeKeyDown } from '../../../internals/isImeKeyDown';
+import { dispatchClickWithModifiers } from '../../../utils/dispatchClickWithModifiers';
 import { createAttribute } from '../../../utils/popups/createAttribute';
 import {
   getComposedParentElement,
@@ -26,12 +29,6 @@ import {
   isTabbableRadio,
   tabbable,
 } from '../../../utils/popups/focus/tabbable';
-import {
-  getFirstNavigableItem,
-  getLastNavigableItem,
-  getNextNavigableItem,
-  getPreviousNavigableItem,
-} from '../../store/treeNavigation';
 import { getDefaultControlKeys } from '../utils/getDefaultControlKeys';
 import type { ControlKeys } from '../utils/getDefaultControlKeys';
 import { TreeGridFocusGuards } from '../TreeGridFocusGuards';
@@ -113,10 +110,12 @@ function keepsHorizontalArrow(element: Element, key: string): boolean {
  * tree grid pattern: the arrows move between a row and the stops of its cells, Up and
  * Down stay in the column, and each control keeps the keys it uses.
  */
-export class TreeGridPlugin<TItem = TreeDefaultItem> {
+export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigation {
   /** Adds the grid navigation to a store. Installed by `Tree.ActionProvider`. */
   static install(store: TreeStore<any, any>) {
-    store.grid = new TreeGridPlugin(store);
+    const grid = new TreeGridPlugin(store);
+    store.grid = grid;
+    store.rowNavigation = grid;
   }
 
   declare private store: TreeStore<TreeMultiple | undefined, TItem>;
@@ -570,7 +569,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
    * The link of an item's summary that can take focus, which Enter on the row follows.
    * `summary` limits it to the link of that summary.
    */
-  public getLink(
+  private getLink(
     itemValue: TreeItemValue,
     itemElement = this.store.items.getItemDOMElement(itemValue),
     summary?: HTMLElement,
@@ -705,17 +704,6 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
     return true;
   }
 
-  /** Focuses the first stop of an item. Returns whether the item has one. */
-  public focusFirstCell(itemValue: TreeItemValue): boolean {
-    this.store.expansion.settleItem(itemValue);
-    const stops = this.getLayout(itemValue).stops;
-    if (stops.length === 0) {
-      return false;
-    }
-    this.focusStop(stops[0]);
-    return true;
-  }
-
   /** Focuses the stop of the cell in `column` of an item's row. Returns whether it has one. */
   public focusCellAt(itemValue: TreeItemValue, column: number, event?: Event): boolean {
     const stop = this.getStopAt(itemValue, column);
@@ -728,8 +716,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
 
   /** The stop of the cell in `column` of an item's row, which a summary spanning it covers. */
   private getStopAt(itemValue: TreeItemValue, column: number): Stop | undefined {
-    this.store.expansion.settleItem(itemValue);
-    const layout = this.getLayout(itemValue);
+    const layout = this.getSettledLayout(itemValue);
     let cell = layout.cells[column];
     if (cell == null && column > 0 && this.spansRow(layout.cells)) {
       cell = layout.cells[0];
@@ -737,30 +724,109 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
     return cell == null ? undefined : layout.stops.find((candidate) => candidate.cell === cell);
   }
 
+  /**
+   * The layout of a row the keyboard moves into. The keyboard can move faster than a group
+   * expands: the row is put in its final place first, so it keeps focus once the transition
+   * ends.
+   */
+  private getSettledLayout(itemValue: TreeItemValue): RowLayout {
+    this.store.expansion.settleItem(itemValue);
+    return this.getLayout(itemValue);
+  }
+
   // ---------------------------------------------------------------------------
   // Keys
   // ---------------------------------------------------------------------------
 
   /**
-   * Keys pressed inside a cell. A control keeps every key it uses, and the other navigation keys
-   * move through the stops of the row and the column. Modified keys stay with the control and
-   * the browser, except Ctrl+Home and Ctrl+End. Returns whether the row should handle the key as
-   * if pressed on itself.
+   * Tab moves through the focused row, then out of the grid, and the keys pressed in a cell
+   * move through the stops of the row (see `handleCellKeyDown`).
    */
-  public handleCellKeyDown(
+  public handleKeyDown(
+    event: React.KeyboardEvent,
+    itemValue: TreeItemValue,
+    row: HTMLElement | null,
+    target: Element,
+  ): RowKey | null {
+    if (row != null && isTabMove(event) && this.moveTab(event, row, target)) {
+      return null;
+    }
+    if (row == null || target === row) {
+      return ROW_KEY;
+    }
+    return this.handleCellKeyDown(event, itemValue, row, target);
+  }
+
+  /**
+   * Arrow Right on a row focuses its first stop. The cells register as the row renders, so it
+   * waits for a row that isn't rendered.
+   */
+  public enter(itemValue: TreeItemValue, event: React.KeyboardEvent, fallback: () => void) {
+    this.actOnCells(itemValue, event, () => {
+      const stops = this.getSettledLayout(itemValue).stops;
+      if (stops.length > 0) {
+        this.focusStop(stops[0]);
+      } else {
+        fallback();
+      }
+    });
+  }
+
+  /**
+   * Enter on a row follows the link of its summary, as on a link that has focus itself, with
+   * the modifiers held.
+   */
+  public followLink(itemValue: TreeItemValue, event: React.KeyboardEvent) {
+    // A disabled item doesn't follow it, nor does a row that never rendered, whose link the
+    // user hasn't seen.
+    if (
+      selectors.isItemDisabled(this.store.state, itemValue) ||
+      !this.store.items.hasRendered(itemValue)
+    ) {
+      return;
+    }
+    this.actOnCells(itemValue, event, () => {
+      const link = this.getLink(itemValue);
+      if (link != null) {
+        event.preventDefault();
+        dispatchClickWithModifiers(link, event);
+      }
+    });
+  }
+
+  /**
+   * Runs `action`, which a key applies to the cells of the row of the item the keyboard is on.
+   * While the list holds focus for a row that isn't rendered, the row takes focus once it
+   * renders, with its cells, and `action` runs then.
+   */
+  private actOnCells(itemValue: TreeItemValue, event: React.KeyboardEvent, action: () => void) {
+    if (this.store.items.getItemDOMElement(itemValue) == null) {
+      event.preventDefault();
+      this.store.focus.focusItem(itemValue, event.nativeEvent, action);
+    } else {
+      action();
+    }
+  }
+
+  /**
+   * Keys pressed inside a cell. A control keeps every key it uses, and the other navigation keys
+   * move through the stops of the row, or to another row in the same column. Modified keys stay
+   * with the control and the browser, except Ctrl+Home and Ctrl+End.
+   */
+  private handleCellKeyDown(
     event: React.KeyboardEvent,
     itemValue: TreeItemValue,
     itemElement: HTMLElement,
     target: Element,
-  ): boolean {
+  ): RowKey | null {
     const key = event.key;
     const activation = key === ' ' || key === 'Enter';
     if (!activation && !NAVIGATION_KEYS.has(key)) {
-      return false;
+      return null;
     }
     const cell = this.findCell(target);
     if (cell == null || !contains(itemElement, cell.element)) {
-      return false;
+      return null;
     }
     const element = target as HTMLElement;
     let focus: 'cell' | 'link' | 'control';
@@ -769,25 +835,25 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
     } else if (cell.kind === 'control') {
       // The other elements of the cell, such as the inner buttons of a widget, keep their keys.
       if (element !== this.getControl(cell.element, itemElement)) {
-        return false;
+        return null;
       }
       focus = 'control';
     } else if (this.links.get(getItemKey(itemValue))?.has(element)) {
       focus = 'link';
     } else {
       // Other content of the summary, such as a nested widget, keeps its keys.
-      return false;
+      return null;
     }
 
     const modified = event.altKey || event.ctrlKey || event.metaKey || event.shiftKey;
     if (activation) {
       if (modified || event.defaultPrevented) {
-        return false;
+        return null;
       }
       // A cell has no action of its own, so it acts on its row. The browser clicks a link on
       // Enter only.
       if (focus === 'cell') {
-        return true;
+        return ROW_KEY;
       }
       if (focus === 'link' && key === ' ') {
         // Holding Space follows the link once, as the row ignores repeated keys.
@@ -796,7 +862,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
         }
         event.preventDefault();
       }
-      return false;
+      return null;
     }
     const columnEdgeKey =
       (key === 'Home' || key === 'End') &&
@@ -813,7 +879,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
       (modified && !columnEdgeKey) ||
       isImeKeyDown(event.nativeEvent)
     ) {
-      return false;
+      return null;
     }
     // The keys the focused element keeps: none for a cell, a link, or a disabled control.
     const available = focus === 'control' && !disabledFocusable;
@@ -826,7 +892,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
       case 'ArrowRight': {
         // A text field keeps the arrow that moves its caret.
         if (keys.horizontal === 'control' || (available && keepsHorizontalArrow(element, key))) {
-          return false;
+          return null;
         }
         // Bounded: backward from the first stop returns to the row, forward from the last one
         // stays put.
@@ -845,29 +911,18 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
       }
       case 'ArrowDown':
       case 'ArrowUp':
-        if (keys.vertical === 'control') {
-          return false;
-        }
-        this.moveInColumn(
-          event,
-          itemValue,
-          this.getColumnOf(itemValue, itemElement, element, cell),
-          key === 'ArrowDown' ? getNextNavigableItem : getPreviousNavigableItem,
-        );
-        break;
+        // The row moves to the next or previous row, in the same column.
+        return keys.vertical === 'control'
+          ? null
+          : this.keepColumn(itemValue, itemElement, element, cell);
       case 'Home':
       case 'End': {
         if (keys.homeEnd === 'control') {
-          return false;
+          return null;
         }
+        // Ctrl+Home and Ctrl+End move to the first or last row, in the same column.
         if (columnEdgeKey) {
-          this.moveInColumn(
-            event,
-            itemValue,
-            this.getColumnOf(itemValue, itemElement, element, cell),
-            key === 'Home' ? getFirstNavigableItem : getLastNavigableItem,
-          );
-          break;
+          return this.keepColumn(itemValue, itemElement, element, cell);
         }
         const stops = this.getLayout(itemValue, itemElement).stops;
         if (stops.length === 0) {
@@ -881,64 +936,53 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
         // Escape, which the row itself leaves to the containing UI. It stops at the row, so an
         // enclosing dialog stays open.
         if (keys.escape === 'control') {
-          return false;
+          return null;
         }
         event.stopPropagation();
         this.store.focus.focusElement(itemElement, event.nativeEvent);
         break;
     }
     event.preventDefault();
-    return false;
+    return null;
   }
 
   /**
-   * The column a move from `element`, which has focus in `cell`, goes on in: its own, or the
-   * one the last move came from while focus stays where it moved to.
+   * Hands a key that moves to another row, pressed on `element` in `cell`, back to the row,
+   * which focuses the stop in the same column of the row it moves to, or that row when it has
+   * none there. The column is the one of the cell, or the one the last move came from while
+   * focus stays where it moved to.
    */
-  private getColumnOf(
+  private keepColumn(
     itemValue: TreeItemValue,
     itemElement: HTMLElement,
     element: Element,
     cell: Cell,
-  ): number {
+  ): RowKey {
     const remembered = this.verticalColumn;
-    return remembered?.element === element
-      ? remembered.column
-      : this.getCells(itemValue, itemElement).indexOf(cell);
-  }
-
-  /**
-   * Moves from a cell to the row `getRow` finds, at the stop of the cell in `column`, or at the
-   * row when it has none there.
-   */
-  private moveInColumn(
-    event: React.KeyboardEvent,
-    itemValue: TreeItemValue,
-    column: number,
-    getRow: (state: TreeState, itemValue: TreeItemValue) => TreeItemValue | null,
-  ) {
-    const targetItem = getRow(this.store.state, itemValue);
-    if (targetItem == null) {
-      return;
-    }
-    this.store.interaction.navigateTo(targetItem, event, (cause) => {
-      const stop = this.getStopAt(targetItem, column);
-      if (stop == null) {
-        return false;
-      }
-      this.focusStop(stop, cause);
-      // After the focus, which forgets the column of the stop focus left.
-      this.verticalColumn = { element: stop.element, column };
-      return true;
-    });
+    const column =
+      remembered?.element === element
+        ? remembered.column
+        : this.getCells(itemValue, itemElement).indexOf(cell);
+    return {
+      inRow: (targetItem, cause) => {
+        const stop = this.getStopAt(targetItem, column);
+        if (stop == null) {
+          return false;
+        }
+        this.focusStop(stop, cause);
+        // After the focus, which forgets the column of the stop focus left.
+        this.verticalColumn = { element: stop.element, column };
+        return true;
+      },
+    };
   }
 
   // ---------------------------------------------------------------------------
   // Tab sequence
   // ---------------------------------------------------------------------------
   // The controls of every row stay in the tab order, so the tree moves Tab itself: through
-  // the focused row, then out of the grid. The guards `Tree.List` renders around the grid
-  // send the focus Tab brings in to the tab stop.
+  // the focused row (see `handleKeyDown`), then out of the grid. The guards `Tree.List`
+  // renders around the grid send the focus Tab brings in to the tab stop.
 
   /** Renders the guards around the list. Here, so a tree without controls doesn't bundle them. */
   public readonly FocusGuards = TreeGridFocusGuards;
@@ -952,16 +996,13 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
     this.popupKeyDown = { event, itemValue };
   }
 
-  /** Moves Tab and Shift+Tab pressed in the grid. Returns whether it handled the key. */
+  /**
+   * Moves Tab and Shift+Tab pressed on the list, which holds focus for a row that isn't
+   * rendered, out of the grid, and follows the ones pressed in popups. Returns whether it
+   * handled the key.
+   */
   public handleTabKeyDown(event: React.KeyboardEvent, target: Element): boolean {
-    if (
-      event.key !== 'Tab' ||
-      event.defaultPrevented ||
-      event.altKey ||
-      event.ctrlKey ||
-      event.metaKey ||
-      isImeKeyDown(event.nativeEvent)
-    ) {
+    if (!isTabMove(event)) {
       return false;
     }
     const backward = event.shiftKey;
@@ -981,14 +1022,16 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
       this.store.timeoutManager.start('grid-popup-tab', 0, () => {
         this.popupTab = null;
       });
-      return false;
     }
-    const itemValue = this.store.state.focusedItemValue;
-    const row = itemValue == null ? null : this.store.items.getItemDOMElement(itemValue);
-    // Other content rendered outside the row keeps its own tab order too.
-    if (row == null || !contains(row, target)) {
-      return false;
-    }
+    return false;
+  }
+
+  /**
+   * Moves Tab and Shift+Tab pressed on `target` in the focused row through the row, then out
+   * of the grid. Returns whether it handled the key.
+   */
+  private moveTab(event: React.KeyboardEvent, row: HTMLElement, target: Element): boolean {
+    const backward = event.shiftKey;
     const next = getAdjacentTabbable(row, target, backward);
     // Shift+Tab from the first control returns to the row.
     const destination = next ?? (backward && target !== row ? row : null);
@@ -1077,6 +1120,18 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
       }
     }
   }
+}
+
+/** Whether a key is a Tab or Shift+Tab that the tree moves. */
+function isTabMove(event: React.KeyboardEvent): boolean {
+  return (
+    event.key === 'Tab' &&
+    !event.defaultPrevented &&
+    !event.altKey &&
+    !event.ctrlKey &&
+    !event.metaKey &&
+    !isImeKeyDown(event.nativeEvent)
+  );
 }
 
 /**
