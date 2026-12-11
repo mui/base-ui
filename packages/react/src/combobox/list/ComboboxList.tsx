@@ -1,7 +1,7 @@
 'use client';
 import * as React from 'react';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
-import { EMPTY_ARRAY } from '@base-ui/utils/empty';
+import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
 import {
@@ -48,22 +48,24 @@ export const ComboboxList = React.forwardRef(function ComboboxList(
   // This part is the only writer of `itemValues`: the values of the rendered items at their list
   // index. Items with an explicit `index` can leave gaps, which hold `undefined`. `items` supplies
   // the values to the root instead.
-  function publishItemValues(map: ReadonlyMap<Element, CompositeMetadata<ComboboxItemMetadata>>) {
-    if (hasItems) {
-      return;
-    }
-    const publishedItems = [...map.values()];
-    const indexedValues = publishedItems.map((item) => [item.index, item.value] as const);
-    const valueByIndex = new Map(indexedValues);
-    const length = publishedItems.reduce((max, item) => Math.max(max, item.index + 1), 0);
-    const itemValues = Array.from({ length }, (_, index) => valueByIndex.get(index));
-    setItemValues(itemValues);
-  }
+  const publishItemValues = useStableCallback(
+    (map: ReadonlyMap<Element, CompositeMetadata<ComboboxItemMetadata>>) => {
+      if (hasItems) {
+        return;
+      }
+      const publishedItems = [...map.values()];
+      const indexedValues = publishedItems.map((item) => [item.index, item.value] as const);
+      const valueByIndex = new Map(indexedValues);
+      const length = publishedItems.reduce((max, item) => Math.max(max, item.index + 1), 0);
+      const itemValues = Array.from({ length }, (_, index) => valueByIndex.get(index));
+      setItemValues(itemValues);
+    },
+  );
 
-  // The composite list doesn't publish when it unmounts, so report that its items are gone, or
+  // The composite list doesn't publish when it unmounts, so publish that its items are gone, or
   // the root would keep starting navigation from where the selection was in the old list.
   // A Strict Mode replay publishes the mounted items again after this cleanup.
-  useIsoLayoutEffect(() => () => setItemValues(EMPTY_ARRAY), [setItemValues]);
+  useIsoLayoutEffect(() => () => publishItemValues(new Map()), [publishItemValues]);
 
   // Support "closed template" API: if children is a function, implicitly wrap it
   // with a Combobox.Collection that reads items from context/root.
