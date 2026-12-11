@@ -630,44 +630,58 @@ describe('<Autocomplete.Root />', () => {
     const input = screen.getByTestId<HTMLInputElement>('input');
     expect(input).toHaveAttribute('name', 'addressLine1');
 
+    fireEvent.input(input, { target: { value: '1 Test St' } });
+    expect(input).toHaveValue('1 Test St');
+
     // Browsers can classify the nameless hidden input as a neighboring field.
     const hidden = screen.getByRole<HTMLInputElement>('textbox', { hidden: true });
     expect(hidden).not.toHaveAttribute('name');
     fireEvent.change(hidden, { target: { value: 'Apt 4B' } });
     await flushMicrotasks();
 
-    expect(onValueChange).not.toHaveBeenCalled();
-    expect(input.value).toBe('');
-  });
-
-  it('ignores hidden-input autofill when readOnly', async () => {
-    const onValueChange = vi.fn();
-    await render(
-      <Autocomplete.Root name="search" readOnly onValueChange={onValueChange}>
-        <Autocomplete.Trigger>
-          <Autocomplete.Value />
-        </Autocomplete.Trigger>
-        <Autocomplete.Portal>
-          <Autocomplete.Positioner>
-            <Autocomplete.Popup>
-              <Autocomplete.Input />
-              <Autocomplete.List>
-                <Autocomplete.Item value="alpha">alpha</Autocomplete.Item>
-                <Autocomplete.Item value="beta">beta</Autocomplete.Item>
-              </Autocomplete.List>
-            </Autocomplete.Popup>
-          </Autocomplete.Positioner>
-        </Autocomplete.Portal>
-      </Autocomplete.Root>,
+    expect(input).toHaveValue('1 Test St');
+    expect(onValueChange).toHaveBeenCalledExactlyOnceWith(
+      '1 Test St',
+      expect.objectContaining({ reason: 'input-change' }),
     );
-
-    const hidden = screen.getByRole<HTMLInputElement>('textbox', { hidden: true });
-    fireEvent.change(hidden, { target: { value: 'beta' } });
-    await flushMicrotasks();
-
-    expect(onValueChange).not.toHaveBeenCalled();
-    expect(screen.getByRole('combobox').textContent).toBe('');
   });
+
+  it.each([{ name: 'readOnly' }, { name: 'disabled' }] as const)(
+    'ignores hidden-input autofill when $name',
+    async ({ name }) => {
+      const onValueChange = vi.fn();
+      await render(
+        <Autocomplete.Root
+          name="search"
+          readOnly={name === 'readOnly'}
+          disabled={name === 'disabled'}
+          onValueChange={onValueChange}
+        >
+          <Autocomplete.Trigger>
+            <Autocomplete.Value />
+          </Autocomplete.Trigger>
+          <Autocomplete.Portal>
+            <Autocomplete.Positioner>
+              <Autocomplete.Popup>
+                <Autocomplete.Input />
+                <Autocomplete.List>
+                  <Autocomplete.Item value="alpha">alpha</Autocomplete.Item>
+                  <Autocomplete.Item value="beta">beta</Autocomplete.Item>
+                </Autocomplete.List>
+              </Autocomplete.Popup>
+            </Autocomplete.Positioner>
+          </Autocomplete.Portal>
+        </Autocomplete.Root>,
+      );
+
+      const hidden = screen.getByRole<HTMLInputElement>('textbox', { hidden: true });
+      fireEvent.change(hidden, { target: { value: 'beta' } });
+      await flushMicrotasks();
+
+      expect(onValueChange).not.toHaveBeenCalled();
+      expect(screen.getByRole('combobox').textContent).toBe('');
+    },
+  );
 
   it('opens the list with the arrow keys but does not commit on item press when readOnly', async () => {
     const onValueChange = vi.fn();
@@ -770,35 +784,6 @@ describe('<Autocomplete.Root />', () => {
     );
 
     expect(screen.getByTestId('input')).toHaveAttribute('aria-autocomplete', 'none');
-  });
-
-  it('ignores hidden-input autofill when disabled', async () => {
-    const onValueChange = vi.fn();
-    await render(
-      <Autocomplete.Root name="search" disabled onValueChange={onValueChange}>
-        <Autocomplete.Trigger>
-          <Autocomplete.Value />
-        </Autocomplete.Trigger>
-        <Autocomplete.Portal>
-          <Autocomplete.Positioner>
-            <Autocomplete.Popup>
-              <Autocomplete.Input />
-              <Autocomplete.List>
-                <Autocomplete.Item value="alpha">alpha</Autocomplete.Item>
-                <Autocomplete.Item value="beta">beta</Autocomplete.Item>
-              </Autocomplete.List>
-            </Autocomplete.Popup>
-          </Autocomplete.Positioner>
-        </Autocomplete.Portal>
-      </Autocomplete.Root>,
-    );
-
-    const hidden = screen.getByRole<HTMLInputElement>('textbox', { hidden: true });
-    fireEvent.change(hidden, { target: { value: 'beta' } });
-    await flushMicrotasks();
-
-    expect(onValueChange).not.toHaveBeenCalled();
-    expect(screen.getByRole('combobox').textContent).toBe('');
   });
 
   it('should pass autoComplete to the visible input', async () => {
