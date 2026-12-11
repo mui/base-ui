@@ -95,18 +95,14 @@ function getInlineReferenceRect(
 
   const firstRect = lines[0];
   const lastRect = lines[lines.length - 1];
-  let left = firstRect.left;
-  let right = firstRect.right;
-  let bottom = firstRect.bottom;
-
-  for (const rect of lines) {
-    left = Math.min(left, rect.left);
-    right = Math.max(right, rect.right);
-    bottom = Math.max(bottom, rect.bottom);
-  }
 
   if (coords && lines.length === 2 && firstRect.left > lastRect.right) {
-    return createRect(left, firstRect.top, right, bottom);
+    return createRect(
+      lastRect.left,
+      firstRect.top,
+      firstRect.right,
+      Math.max(firstRect.bottom, lastRect.bottom),
+    );
   }
 
   const side = placement[0];
@@ -118,11 +114,15 @@ function getInlineReferenceRect(
   }
 
   const isLeft = side === 'l';
+  let left = firstRect.left;
+  let right = firstRect.right;
   let edge = isLeft ? Number.POSITIVE_INFINITY : Number.NEGATIVE_INFINITY;
   let targetFirstRect = firstRect;
   let targetLastRect = firstRect;
 
   for (const rect of lines) {
+    left = Math.min(left, rect.left);
+    right = Math.max(right, rect.right);
     const nextEdge = isLeft ? rect.left : rect.right;
 
     if ((isLeft && nextEdge < edge) || (!isLeft && nextEdge > edge)) {
