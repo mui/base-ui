@@ -258,6 +258,124 @@ describe('useSwipeDismiss', () => {
     },
   );
 
+  describe.skipIf(isJSDOM)('touch arbitration over scroll containers', () => {
+    function TouchSwipeBox(props: {
+      scrollAxis: 'x' | 'y';
+      onSwipeStart: (event: PointerEvent | TouchEvent) => void;
+    }) {
+      const { scrollAxis, onSwipeStart } = props;
+      const ref = React.useRef<HTMLDivElement>(null);
+      const swipe = useSwipeDismiss({
+        enabled: true,
+        directions: ['down'],
+        elementRef: ref,
+        movementCssVars: { x: '--x', y: '--y' },
+        onSwipeStart,
+      });
+      const isHorizontal = scrollAxis === 'x';
+
+      return (
+        <div
+          ref={ref}
+          style={{ ...swipe.getDragStyles(), position: 'fixed', top: 0, left: 0 }}
+          {...swipe.touchProps}
+        >
+          <div
+            data-testid="scroll"
+            style={{
+              width: 200,
+              height: 200,
+              overflowX: isHorizontal ? 'auto' : 'hidden',
+              overflowY: isHorizontal ? 'hidden' : 'auto',
+            }}
+          >
+            <div style={{ width: isHorizontal ? 1000 : 20, height: isHorizontal ? 20 : 1000 }} />
+          </div>
+        </div>
+      );
+    }
+
+    function touchScroll(scroll: HTMLElement, points: Array<{ clientX: number; clientY: number }>) {
+      const [startPoint, ...movePoints] = points;
+      fireEvent.touchStart(scroll, { touches: [createTouch(scroll, startPoint)] });
+      movePoints.forEach((point) => {
+        fireEvent.touchMove(scroll, { touches: [createTouch(scroll, point)] });
+      });
+    }
+
+    it('starts a vertical swipe over a horizontal scroller once the swipe axis passes the slop', async () => {
+      const onSwipeStart = vi.fn();
+      await render(<TouchSwipeBox scrollAxis="x" onSwipeStart={onSwipeStart} />);
+      const scroll = screen.getByTestId('scroll');
+
+      fireEvent.touchStart(scroll, {
+        touches: [createTouch(scroll, { clientX: 100, clientY: 100 })],
+      });
+      fireEvent.touchMove(scroll, {
+        touches: [createTouch(scroll, { clientX: 101, clientY: 103 })],
+      });
+
+      expect(onSwipeStart).not.toHaveBeenCalled();
+
+      fireEvent.touchMove(scroll, {
+        touches: [createTouch(scroll, { clientX: 101, clientY: 120 })],
+      });
+
+      expect(onSwipeStart).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not start a vertical swipe when a horizontal drag over a horizontal scroller wins the gesture', async () => {
+      const onSwipeStart = vi.fn();
+      await render(<TouchSwipeBox scrollAxis="x" onSwipeStart={onSwipeStart} />);
+      const scroll = screen.getByTestId('scroll');
+
+      touchScroll(scroll, [
+        { clientX: 100, clientY: 100 },
+        { clientX: 120, clientY: 101 },
+        { clientX: 140, clientY: 130 },
+      ]);
+
+      expect(onSwipeStart).not.toHaveBeenCalled();
+    });
+
+    it('starts the swipe from the start edge of a same-axis scroller on a move toward it', async () => {
+      const onSwipeStart = vi.fn();
+      await render(<TouchSwipeBox scrollAxis="y" onSwipeStart={onSwipeStart} />);
+      const scroll = screen.getByTestId('scroll');
+
+      expect(scroll.scrollTop).toBe(0);
+
+      fireEvent.touchStart(scroll, {
+        touches: [createTouch(scroll, { clientX: 100, clientY: 100 })],
+      });
+
+      expect(onSwipeStart).not.toHaveBeenCalled();
+
+      fireEvent.touchMove(scroll, {
+        touches: [createTouch(scroll, { clientX: 100, clientY: 130 })],
+      });
+
+      expect(onSwipeStart).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not start the swipe over a same-axis scroller away from its start edge', async () => {
+      const onSwipeStart = vi.fn();
+      await render(<TouchSwipeBox scrollAxis="y" onSwipeStart={onSwipeStart} />);
+      const scroll = screen.getByTestId('scroll');
+      scroll.scrollTop = 50;
+
+      expect(scroll.scrollTop).toBe(50);
+
+      touchScroll(scroll, [
+        { clientX: 100, clientY: 100 },
+        { clientX: 100, clientY: 130 },
+        { clientX: 100, clientY: 160 },
+      ]);
+
+      expect(onSwipeStart).not.toHaveBeenCalled();
+    });
+  });
+
   it('does not prevent touch scrolling during swipe interactions', async () => {
     await render(<SwipeBox />);
     const element = screen.getByTestId('el');
@@ -1284,7 +1402,7 @@ describe('useSwipeDismiss', () => {
 
   it('allows onRelease to override dismissal', async () => {
     const onDismiss = vi.fn();
-    const onRelease = vi.fn(() => false);
+    const onRelease = vi.fn((): false => false);
 
     function SwipeBoxReleaseOverride() {
       const ref = React.useRef<HTMLDivElement>(null);
@@ -1360,6 +1478,71 @@ describe('useSwipeDismiss', () => {
 
     expect(onRelease).toHaveBeenCalled();
     expect(onDismiss).not.toHaveBeenCalled();
+  });
+
+  it('dismisses in the direction onRelease returns when the gesture has no attributed direction', async () => {
+    const onDismiss = vi.fn();
+    const onRelease = vi.fn((): 'down' => 'down');
+
+    function SwipeBoxReleaseDirection() {
+      const ref = React.useRef<HTMLDivElement>(null);
+      const swipe = useSwipeDismiss({
+        enabled: true,
+        directions: ['up', 'down'],
+        elementRef: ref,
+        movementCssVars: { x: '--x', y: '--y' },
+        onDismiss,
+        onRelease,
+      });
+
+      return (
+        <div
+          data-testid="release"
+          ref={ref}
+          style={swipe.getDragStyles()}
+          {...swipe.pointerProps}
+        />
+      );
+    }
+
+    await render(<SwipeBoxReleaseDirection />);
+    const element = screen.getByTestId('release');
+
+    fireEvent.pointerDown(element, {
+      button: 0,
+      buttons: 1,
+      pointerId: 1,
+      clientX: 0,
+      clientY: 0,
+      bubbles: true,
+      pointerType: 'mouse',
+    });
+    fireEvent.pointerMove(element, {
+      pointerId: 1,
+      buttons: 1,
+      clientX: 0,
+      clientY: 0,
+      bubbles: true,
+    });
+    // Mostly horizontal, so neither `up` nor `down` is attributed.
+    fireEvent.pointerMove(element, {
+      pointerId: 1,
+      buttons: 1,
+      clientX: 60,
+      clientY: 5,
+      bubbles: true,
+    });
+    fireEvent.pointerUp(element, {
+      pointerId: 1,
+      clientX: 60,
+      clientY: 5,
+      bubbles: true,
+    });
+
+    expect(onRelease).toHaveBeenCalledTimes(1);
+    expect(onRelease.mock.calls[0]).toEqual([expect.objectContaining({ direction: undefined })]);
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+    expect(onDismiss).toHaveBeenCalledWith(expect.anything(), { direction: 'down' });
   });
 
   it('provides swipe velocity on release', async () => {

@@ -1,5 +1,6 @@
 import { expect, vi, describe, it } from 'vitest';
 import * as React from 'react';
+import * as ReactDOM from 'react-dom';
 import { act, fireEvent, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
 import { createRenderer, isJSDOM } from '#test-utils';
 import { DirectionProvider } from '../../../direction-provider';
@@ -15,13 +16,19 @@ describe('Composite', () => {
   const { render } = createRenderer();
   const gridItems = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
 
-  function IndexedItem(props: { index: number; active?: boolean; testId: string }) {
+  function IndexedItem(props: {
+    index: number;
+    active?: boolean;
+    disabled?: boolean;
+    testId: string;
+  }) {
     const { ref } = useCompositeListItem({ index: props.index });
     return (
       <div
         ref={ref}
         data-testid={props.testId}
         data-composite-item-active={props.active ? '' : undefined}
+        aria-disabled={props.disabled || undefined}
       />
     );
   }
@@ -153,6 +160,30 @@ describe('Composite', () => {
       );
 
       expect(onHighlightedIndexChange).toHaveBeenCalledWith(2);
+    });
+
+    // Portaled children still bubble React events to the root, but they aren't part of it.
+    it('ignores focus and arrow keys from children portaled outside the root', async () => {
+      await render(
+        <CompositeRoot>
+          <CompositeItem data-testid="1">1</CompositeItem>
+          <CompositeItem data-testid="2">2</CompositeItem>
+          {ReactDOM.createPortal(<input data-testid="portaled" defaultValue="ab" />, document.body)}
+        </CompositeRoot>,
+      );
+
+      const item2 = screen.getByTestId('2');
+      const input = screen.getByTestId<HTMLInputElement>('portaled');
+      input.setSelectionRange(2, 2);
+      act(() => input.focus());
+
+      expect(input.selectionStart).toBe(2);
+
+      fireEvent.keyDown(input, { key: 'ArrowRight' });
+      await flushMicrotasks();
+
+      expect(input).toHaveFocus();
+      expect(item2).toHaveAttribute('tabindex', '-1');
     });
 
     it('keeps native input behavior when the native target differs from the synthetic target', async () => {
@@ -1101,6 +1132,82 @@ describe('Composite', () => {
       await user.keyboard('[Tab]');
       expect(second).toHaveFocus();
     });
+
+    it('moves the initial tab stop from a disabled active item to the first enabled item', async () => {
+      await render(
+        <CompositeRoot>
+          <CompositeItem data-testid="1" aria-disabled="true" />
+          <CompositeItem data-testid="2" aria-disabled="true" data-composite-item-active="" />
+          <CompositeItem data-testid="3" />
+        </CompositeRoot>,
+      );
+
+      expect(screen.getByTestId('2')).toHaveAttribute('tabindex', '-1');
+      expect(screen.getByTestId('3')).toHaveAttribute('tabindex', '0');
+    });
+
+    it('keeps the initial tab stop on a disabled active item when every item is disabled', async () => {
+      await render(
+        <CompositeRoot>
+          <CompositeItem data-testid="1" aria-disabled="true" />
+          <CompositeItem data-testid="2" aria-disabled="true" data-composite-item-active="" />
+        </CompositeRoot>,
+      );
+
+      expect(screen.getByTestId('1')).toHaveAttribute('tabindex', '-1');
+      expect(screen.getByTestId('2')).toHaveAttribute('tabindex', '0');
+    });
+
+    it.each([{ active: 'enabled' }, { active: 'disabled' }])(
+      'resolves the initial tab stop by explicit index when the $active item is active',
+      async ({ active }) => {
+        const onHighlightedIndexChange = vi.fn();
+
+        await render(
+          <CompositeRoot highlightedIndex={0} onHighlightedIndexChange={onHighlightedIndexChange}>
+            <IndexedItem testId="one" index={1} active={active === 'enabled'} />
+            <IndexedItem testId="three" index={3} active={active === 'disabled'} disabled />
+          </CompositeRoot>,
+          { strict: false },
+        );
+
+        expect(onHighlightedIndexChange).toHaveBeenLastCalledWith(1);
+      },
+    );
+
+    it('finds a focusable item for the initial tab stop when the root has no box', async () => {
+      await render(
+        <CompositeRoot style={{ display: 'contents' }}>
+          <CompositeItem data-testid="1" aria-disabled="true" data-composite-item-active="" />
+          <CompositeItem data-testid="2" style={{ display: 'none' }} />
+          <CompositeItem data-testid="3" />
+        </CompositeRoot>,
+      );
+
+      expect(screen.getByTestId('1')).toHaveAttribute('tabindex', '-1');
+      expect(screen.getByTestId('2')).toHaveAttribute('tabindex', '-1');
+      expect(screen.getByTestId('3')).toHaveAttribute('tabindex', '0');
+    });
+
+    // jsdom does not compute visibility from ancestors.
+    it.skipIf(isJSDOM)(
+      'skips disabled and `hidden` items for the initial tab stop while an ancestor hides the composite',
+      async () => {
+        await render(
+          <div hidden>
+            <CompositeRoot>
+              <CompositeItem data-testid="1" aria-disabled="true" data-composite-item-active="" />
+              <CompositeItem data-testid="2" render={<div hidden />} />
+              <CompositeItem data-testid="3" />
+            </CompositeRoot>
+          </div>,
+        );
+
+        expect(screen.getByTestId('1')).toHaveAttribute('tabindex', '-1');
+        expect(screen.getByTestId('2')).toHaveAttribute('tabindex', '-1');
+        expect(screen.getByTestId('3')).toHaveAttribute('tabindex', '0');
+      },
+    );
 
     it('moves the tab stop to an item that mounts later with autoFocus', async () => {
       function App({ showSecond }: { showSecond: boolean }) {

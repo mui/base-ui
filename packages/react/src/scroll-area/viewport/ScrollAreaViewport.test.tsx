@@ -1,13 +1,20 @@
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
-import { expect, vi, describe, it, afterEach } from 'vitest';
+import { expect, vi, describe, it, afterEach, onTestFinished } from 'vitest';
 import type { CDPSession } from '@vitest/browser-playwright';
 import { platform } from '@base-ui/utils/platform';
 import { ownerDocument } from '@base-ui/utils/owner';
 import { ScrollArea } from '@base-ui/react/scroll-area';
 import { DirectionProvider } from '@base-ui/react/direction-provider';
 import { createRenderer, isJSDOM, describeConformance, waitSingleFrame } from '#test-utils';
-import { act, fireEvent, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
+import {
+  act,
+  fireEvent,
+  flushMicrotasks,
+  reactMajor,
+  screen,
+  waitFor,
+} from '@mui/internal-test-utils';
 import { SCROLL_TIMEOUT } from '../constants';
 
 describe('<ScrollArea.Viewport />', () => {
@@ -19,6 +26,42 @@ describe('<ScrollArea.Viewport />', () => {
       return render(<ScrollArea.Root>{node}</ScrollArea.Root>);
     },
   }));
+
+  // Properties register once per module instance. Only jsdom can load a fresh instance:
+  // `vi.resetModules` doesn't reload modules in browser mode. React 17 has no insertion effects.
+  it.skipIf(!isJSDOM || reactMajor < 18)(
+    'registers its CSS properties before layout effects in the same commit run',
+    async () => {
+      const registerProperty = vi.fn();
+      vi.stubGlobal('CSS', { registerProperty });
+      onTestFinished(() => {
+        vi.unstubAllGlobals();
+      });
+
+      vi.resetModules();
+      const { ScrollArea: FreshScrollArea } = await import('@base-ui/react/scroll-area');
+
+      let registeredBeforeLayoutEffects: number | undefined;
+      function LayoutEffectReader() {
+        React.useLayoutEffect(() => {
+          // Strict Mode replays layout effects after the whole tree has mounted.
+          registeredBeforeLayoutEffects ??= registerProperty.mock.calls.length;
+        }, []);
+        return null;
+      }
+
+      await render(
+        <React.Fragment>
+          <LayoutEffectReader />
+          <FreshScrollArea.Root>
+            <FreshScrollArea.Viewport />
+          </FreshScrollArea.Root>
+        </React.Fragment>,
+      );
+
+      expect(registeredBeforeLayoutEffects).toBe(4);
+    },
+  );
 
   it('only hides scrollbars with ::-webkit-scrollbar where scrollbar-width is unsupported', async () => {
     await render(
@@ -466,6 +509,48 @@ describe('<ScrollArea.Viewport />', () => {
           overflowYEnd: true,
         });
       });
+    });
+  });
+
+  describe.skipIf(isJSDOM)('viewport hidden at mount', () => {
+    it('reads no viewport layout inside a content-visibility: hidden parent and measures once it is revealed', async () => {
+      // Reading layout inside a skipped subtree forces the browser to lay it out.
+      const scrollHeightGetter = vi.spyOn(Element.prototype, 'scrollHeight', 'get');
+      const clientHeightGetter = vi.spyOn(Element.prototype, 'clientHeight', 'get');
+
+      await render(
+        <div data-testid="container" style={{ contentVisibility: 'hidden' }}>
+          <ScrollArea.Root style={{ width: 200, height: 200 }}>
+            <ScrollArea.Viewport data-testid="viewport" style={{ width: '100%', height: '100%' }}>
+              <ScrollArea.Content>
+                <div style={{ height: 1000 }} />
+              </ScrollArea.Content>
+            </ScrollArea.Viewport>
+            <ScrollArea.Scrollbar data-testid="scrollbar">
+              <ScrollArea.Thumb />
+            </ScrollArea.Scrollbar>
+          </ScrollArea.Root>
+        </div>,
+      );
+      await waitSingleFrame();
+
+      const viewport = screen.getByTestId('viewport');
+      const viewportReads = () =>
+        [...scrollHeightGetter.mock.contexts, ...clientHeightGetter.mock.contexts].filter(
+          (element) => element === viewport,
+        ).length;
+
+      expect(viewportReads()).toBe(0);
+      expect(viewport).not.toHaveAttribute('data-has-overflow-y');
+      expect(screen.queryByTestId('scrollbar')).toBe(null);
+
+      screen.getByTestId('container').style.contentVisibility = 'visible';
+
+      await waitFor(() => {
+        expect(viewport).toHaveAttribute('data-has-overflow-y');
+      });
+      expect(viewportReads()).toBeGreaterThan(0);
+      expect(screen.getByTestId('scrollbar')).toBeVisible();
     });
   });
 

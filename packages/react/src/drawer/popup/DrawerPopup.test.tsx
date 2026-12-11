@@ -5,8 +5,8 @@ import { Dialog } from '@base-ui/react/dialog';
 import { Drawer } from '@base-ui/react/drawer';
 import { SafeReact } from '@base-ui/utils/safeReact';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
-import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils';
-import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
+import { act, screen, waitFor } from '@mui/internal-test-utils';
+import { dialogPopupKeyTests, createRenderer, describeConformance, isJSDOM } from '#test-utils';
 import { useDialogRootContext } from '../../dialog/root/DialogRootContext';
 import { useDrawerRootContext } from '../root/DrawerRootContext';
 
@@ -29,6 +29,8 @@ function PopupHeightProbe() {
 
 describe('<Drawer.Popup />', () => {
   const { render } = createRenderer();
+
+  dialogPopupKeyTests(Drawer, render);
 
   describeConformance(<Drawer.Popup />, () => ({
     refInstanceof: window.HTMLDivElement,
@@ -140,31 +142,6 @@ describe('<Drawer.Popup />', () => {
       expect(screen.getByRole('dialog')).toBeVisible();
     });
     expect(trigger).toHaveFocus();
-  });
-
-  it('stops composite navigation keys from escaping the popup', async () => {
-    const handleKeyDown = vi.fn();
-    await render(
-      <div onKeyDown={handleKeyDown}>
-        <Drawer.Root open modal={false}>
-          <Drawer.Portal>
-            <Drawer.Viewport>
-              <Drawer.Popup>
-                <input aria-label="Field" />
-              </Drawer.Popup>
-            </Drawer.Viewport>
-          </Drawer.Portal>
-        </Drawer.Root>
-      </div>,
-    );
-
-    const field = screen.getByRole('textbox', { name: 'Field' });
-    field.focus();
-    fireEvent.keyDown(field, { key: 'ArrowDown' });
-    expect(handleKeyDown).not.toHaveBeenCalled();
-
-    fireEvent.keyDown(field, { key: 'a' });
-    expect(handleKeyDown).toHaveBeenCalled();
   });
 
   describe('prop: id', () => {

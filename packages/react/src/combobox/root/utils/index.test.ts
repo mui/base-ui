@@ -44,6 +44,13 @@ describe('Combobox root utilities', () => {
       expect(itemFilter('Banana', 'apple')).toBe(true);
     });
 
+    it('shows all items when the query matches a selected label with surrounding spaces', () => {
+      const itemFilter = createSingleSelectionCollatorFilter(filter, undefined, ' Apple ');
+
+      expect(itemFilter('Banana', 'apple')).toBe(true);
+      expect(itemFilter('Banana', ' Apple ')).toBe(true);
+    });
+
     it('otherwise filters the current item', () => {
       const itemFilter = createSingleSelectionCollatorFilter(filter, undefined, 'Apple');
 

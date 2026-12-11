@@ -9,7 +9,13 @@ import {
 } from '@mui/internal-test-utils';
 import { ContextMenu } from '@base-ui/react/context-menu';
 import { DirectionProvider } from '@base-ui/react/direction-provider';
-import { createRenderer, isJSDOM } from '#test-utils';
+import {
+  createRenderer,
+  isJSDOM,
+  popupConformanceTests,
+  popupDismissConformanceTests,
+} from '#test-utils';
+import type { PopupTestConfig } from '#test-utils';
 import { REASONS } from '../../internals/reasons';
 
 vi.mock('@base-ui/utils/platform', async () => {
@@ -483,5 +489,36 @@ describe('<ContextMenu.Root />', () => {
         expect(positioner.getAttribute('data-side')).toBe('top');
       });
     });
+  });
+
+  const popupConfig: PopupTestConfig = {
+    createComponent: (props) => (
+      // The suite never opens it with a press it cancels, the only reason without
+      // `preventUnmountOnClose()`.
+      <ContextMenu.Root {...(props.root as ContextMenu.Root.Props)}>
+        <ContextMenu.Trigger {...props.trigger}>Right-click here</ContextMenu.Trigger>
+        <ContextMenu.Portal {...props.portal}>
+          <ContextMenu.Positioner>
+            <ContextMenu.Popup {...props.popup}>
+              <ContextMenu.Item>Item</ContextMenu.Item>
+            </ContextMenu.Popup>
+          </ContextMenu.Positioner>
+        </ContextMenu.Portal>
+      </ContextMenu.Root>
+    ),
+    render,
+    triggerMouseAction: 'contextmenu',
+    expectedPopupRole: 'menu',
+    reportsTrigger: false,
+  };
+
+  popupConformanceTests(popupConfig);
+
+  popupDismissConformanceTests({
+    ...popupConfig,
+    outsidePressEvent: { mouse: 'sloppy', touch: 'sloppy' },
+    ignoresElementsAddedWhileOpen: true,
+    // Right-clicking elsewhere closes the open context menu before another one opens.
+    opensAlongsideOtherInstances: false,
   });
 });
