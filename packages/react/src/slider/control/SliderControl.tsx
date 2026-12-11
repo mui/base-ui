@@ -612,6 +612,15 @@ export const SliderControl = React.forwardRef(function SliderControl(
     }
   }, [disabled, stopListening]);
 
+  // End a range drag that no longer applies, such as after the number of thumbs changed,
+  // so its two-value range never replaces the current values.
+  React.useEffect(() => {
+    if (!draggableRange && rangeDragRef.current) {
+      rangeDragRef.current = null;
+      setRangeDragging(false);
+    }
+  }, [draggableRange, setRangeDragging]);
+
   return useRenderElement('div', componentProps, {
     state,
     ref: [forwardedRef, registerFieldControlRef, controlRef, setStylesRef],

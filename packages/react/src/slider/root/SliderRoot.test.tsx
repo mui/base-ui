@@ -694,6 +694,98 @@ describe('<Slider.Root />', () => {
       expect(root).not.toHaveAttribute('data-range-dragging');
     });
 
+    it.each([
+      { name: 'after a move', moveTo: 55, expected: [30, 70], committed: true },
+      {
+        name: 'before passing the tap threshold',
+        moveTo: null,
+        expected: [20, 60],
+        committed: false,
+      },
+    ])(
+      'ends a range drag on a pointermove with no buttons pressed $name, without moving it',
+      async ({ moveTo, expected, committed }) => {
+        const handleValueCommitted = vi.fn();
+        await render(
+          <TestRangeSlider
+            draggableRange
+            defaultValue={[20, 60]}
+            onValueCommitted={handleValueCommitted}
+          />,
+        );
+        mockRangeSliderLayout();
+
+        fireEvent.pointerDown(screen.getByTestId('control'), {
+          buttons: 1,
+          clientX: 45,
+          clientY: 5,
+        });
+        if (moveTo != null) {
+          fireEvent.pointerMove(document.body, { buttons: 1, clientX: moveTo, clientY: 5 });
+        }
+        // The `pointerup` went elsewhere, so this hover position isn't where the user released.
+        fireEvent.pointerMove(document.body, { buttons: 0, clientX: 80, clientY: 5 });
+        // The gesture has ended, so a later move changes nothing.
+        fireEvent.pointerMove(document.body, { buttons: 1, clientX: 90, clientY: 5 });
+
+        const [slider1, slider2] = screen.getAllByRole('slider');
+        expect(slider1).toHaveAttribute('aria-valuenow', String(expected[0]));
+        expect(slider2).toHaveAttribute('aria-valuenow', String(expected[1]));
+        expect(handleValueCommitted).toHaveBeenCalledTimes(committed ? 1 : 0);
+      },
+    );
+
+    it('moves a thumb on press after a range drag that never got its release', async () => {
+      const handleValueChange = vi.fn();
+      await render(
+        <TestRangeSlider
+          draggableRange
+          defaultValue={[20, 60]}
+          onValueChange={handleValueChange}
+        />,
+      );
+      mockRangeSliderLayout();
+
+      const control = screen.getByTestId('control');
+      fireEvent.pointerDown(control, { buttons: 1, clientX: 45, clientY: 5 });
+      // No release: the next press starts a new gesture outside the range.
+      fireEvent.pointerDown(control, { buttons: 1, clientX: 90, clientY: 5 });
+      fireEvent.pointerMove(document.body, { buttons: 1, clientX: 95, clientY: 5 });
+
+      expect(handleValueChange.mock.lastCall?.[0]).toEqual([20, 95]);
+      expect(handleValueChange.mock.lastCall?.[1].reason).toBe(REASONS.drag);
+      expect(handleValueChange.mock.lastCall?.[1].activeThumbIndex).toBe(1);
+    });
+
+    it('ends a range drag when draggableRange turns off during it', async () => {
+      const handleValueChange = vi.fn();
+      const handleValueCommitted = vi.fn();
+      const { setProps } = await render(
+        <TestRangeSlider
+          draggableRange
+          defaultValue={[20, 60]}
+          onValueChange={handleValueChange}
+          onValueCommitted={handleValueCommitted}
+        />,
+      );
+      mockRangeSliderLayout();
+
+      const root = screen.getByTestId('root');
+      fireEvent.pointerDown(screen.getByTestId('control'), { buttons: 1, clientX: 45, clientY: 5 });
+      fireEvent.pointerMove(document.body, { buttons: 1, clientX: 55, clientY: 5 });
+      expect(handleValueChange).toHaveBeenCalledTimes(1);
+      expect(root).toHaveAttribute('data-range-dragging');
+
+      await setProps({ draggableRange: false });
+      fireEvent.pointerMove(document.body, { buttons: 1, clientX: 75, clientY: 5 });
+      fireEvent.pointerUp(document.body, { clientX: 75, clientY: 5 });
+
+      expect(root).not.toHaveAttribute('data-range-dragging');
+      expect(handleValueChange).toHaveBeenCalledTimes(1);
+      expect(handleValueCommitted).toHaveBeenCalledTimes(1);
+      expect(handleValueCommitted.mock.calls[0][0]).toEqual([30, 70]);
+    });
+
     it('does not commit a canceled range drag', async () => {
       const handleValueCommitted = vi.fn();
       await render(
