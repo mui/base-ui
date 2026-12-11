@@ -5,25 +5,14 @@ Skills for people who build with Base UI. Skills for working on this repository
 ## Layout
 
 ```text
-packages/react/
-├── skills/                       # copied into @base-ui/react on build
-│   ├── <skill-name>/SKILL.md     # one folder per skill
-│   └── assets/logo.svg
-├── .claude-plugin/plugin.json    # Claude Code plugin manifest
-└── .codex-plugin/plugin.json     # Codex plugin manifest
-.claude-plugin/marketplace.json   # Claude Code marketplace, installs @base-ui/react from npm
-.agents/plugins/marketplace.json  # Codex marketplace, installs @base-ui/react from npm
-skills.sh.json                    # tells `npx skills add` to look in packages/react/skills
+packages/react/skills/       # copied into @base-ui/react on build
+└── <skill-name>/SKILL.md    # one folder per skill
+skills.sh.json               # tells `npx skills add` to look in packages/react/skills
 ```
-
-The package is the plugin: both marketplaces install `@base-ui/react` from npm, and their `version` follows `package.json`: `lerna version` syncs it, and lint fails if it drifts.
 
 ## Distribution
 
-This folder is the single source for every channel:
-
-- **npm:** copied into `@base-ui/react` at `skills/`. `npx skills sync` links it from `node_modules`, so the skill matches the installed version.
-- **Plugin marketplaces:** `claude plugin marketplace add mui/base-ui`, then `claude plugin install base-ui@base-ui`. Codex reads `.agents/plugins/marketplace.json`. Both install the published package, so they update with releases.
+- **npm:** copied into `@base-ui/react` at `skills/`. `npx skills sync` links it from `node_modules` into the project's agent folders (`.agents/skills/`, `.claude/skills/`, …), so the skill matches the installed version.
 - **`skills` CLI:** `npx skills add mui/base-ui` installs from the default branch, which can be ahead of the latest release.
 
 ## Guidelines
@@ -48,4 +37,4 @@ How to write them:
 
 ## Adding a skill
 
-Create `<kebab-case-name>/SKILL.md` in this folder with `name` and `description` frontmatter. Every channel picks it up without a manifest entry.
+Create `<kebab-case-name>/SKILL.md` in this folder with `name` and `description` frontmatter. Both channels pick it up without a manifest entry.
