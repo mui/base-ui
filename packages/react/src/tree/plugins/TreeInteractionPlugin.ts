@@ -540,10 +540,11 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
       !event.defaultPrevented
     ) {
       if (
-        this.store.expansion.toggleItemExpansion(itemValue, REASONS.itemPress, event.nativeEvent)
+        this.store.focus.actOnItem(itemValue, event, () =>
+          this.store.expansion.toggleItemExpansion(itemValue, REASONS.itemPress, event.nativeEvent),
+        )
       ) {
         event.preventDefault();
-        this.revealHeldItem(itemValue, event);
       } else if (
         !this.activateItem(itemValue, event, ctrlPressed) &&
         !selectors.isItemDisabled(this.store.state, itemValue) &&
@@ -552,7 +553,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
         // Without another action, Enter follows the item's link, as on a link
         // that has focus itself, with the modifiers held. A disabled item doesn't forward it,
         // nor does a row that never rendered, whose link the user hasn't seen.
-        this.actOnCells(itemValue, event, () => {
+        this.store.focus.actOnCells(itemValue, event, () => {
           const link = this.store.grid?.getLink(itemValue);
           if (link != null) {
             event.preventDefault();
@@ -581,15 +582,16 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     } else if (key === expandKey) {
       const expanded = selectors.isItemExpanded(this.store.state, itemValue);
       if (!expanded && this.store.expansion.canToggleItemExpansion(itemValue)) {
-        this.store.expansion.setItemExpansion(
-          itemValue,
-          true,
-          REASONS.listNavigation,
-          event.nativeEvent,
+        this.store.focus.actOnItem(itemValue, event, () =>
+          this.store.expansion.setItemExpansion(
+            itemValue,
+            true,
+            REASONS.listNavigation,
+            event.nativeEvent,
+          ),
         );
-        this.revealHeldItem(itemValue, event);
       } else {
-        this.actOnCells(itemValue, event, () => {
+        this.store.focus.actOnCells(itemValue, event, () => {
           if (
             !this.store.grid?.focusFirstCell(itemValue) &&
             selectors.isItemExpanded(this.store.state, itemValue)
@@ -607,13 +609,14 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
         this.store.expansion.canToggleItemExpansion(itemValue) &&
         selectors.isItemExpanded(this.store.state, itemValue)
       ) {
-        this.store.expansion.setItemExpansion(
-          itemValue,
-          false,
-          REASONS.listNavigation,
-          event.nativeEvent,
+        this.store.focus.actOnItem(itemValue, event, () =>
+          this.store.expansion.setItemExpansion(
+            itemValue,
+            false,
+            REASONS.listNavigation,
+            event.nativeEvent,
+          ),
         );
-        this.revealHeldItem(itemValue, event);
       } else {
         const parent = selectors.itemParentValue(this.store.state, itemValue);
         if (parent != null) {
@@ -656,8 +659,13 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
         event.preventDefault();
       }
     } else if (key === '*') {
-      this.store.expansion.expandAllSiblings(itemValue, REASONS.listNavigation, event.nativeEvent);
-      this.revealHeldItem(itemValue, event);
+      this.store.focus.actOnItem(itemValue, event, () =>
+        this.store.expansion.expandAllSiblings(
+          itemValue,
+          REASONS.listNavigation,
+          event.nativeEvent,
+        ),
+      );
       event.preventDefault();
     } else if (
       ctrlPressed &&
@@ -707,13 +715,14 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     // directly, as in Listbox: the row's handlers don't run. Handle the key on the list to
     // opt out.
     if (element == null) {
-      this.store.selection.press(
-        itemValue,
-        { shiftKey: event.shiftKey, ctrlKey: ctrlPressed || macToggle },
-        REASONS.itemPress,
-        event.nativeEvent,
+      this.store.focus.actOnItem(itemValue, event, () =>
+        this.store.selection.press(
+          itemValue,
+          { shiftKey: event.shiftKey, ctrlKey: ctrlPressed || macToggle },
+          REASONS.itemPress,
+          event.nativeEvent,
+        ),
       );
-      this.revealHeldItem(itemValue, event);
       return true;
     }
     // Otherwise the key presses the row through its click, as on a button, so the
@@ -731,30 +740,6 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
       this.keyboardClick = false;
     }
     return true;
-  }
-
-  /**
-   * Reports the item again after a key acted on it while the list holds focus for its row,
-   * which isn't rendered, so a virtualized list scrolls it back into view. The row then takes
-   * focus, and the user hears its new state.
-   */
-  private revealHeldItem(itemValue: TreeItemValue, event: React.KeyboardEvent) {
-    if (this.store.items.getItemDOMElement(itemValue) == null) {
-      this.store.focus.focusItem(itemValue, event.nativeEvent);
-    }
-  }
-
-  /**
-   * Runs `action`, which reaches the cells of a row. They register as the row
-   * renders, so for a row that isn't rendered, it runs once the row renders.
-   */
-  private actOnCells(itemValue: TreeItemValue, event: React.KeyboardEvent, action: () => void) {
-    if (this.store.grid != null && this.store.items.getItemDOMElement(itemValue) == null) {
-      event.preventDefault();
-      this.store.focus.focusItem(itemValue, event.nativeEvent, action);
-    } else {
-      action();
-    }
   }
 
   /**
