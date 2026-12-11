@@ -21,6 +21,7 @@ import { useSliderRootContext } from '../root/SliderRootContext';
 import { sliderStateAttributesMapping } from '../root/stateAttributesMapping';
 import type { SliderRootState } from '../root/SliderRoot';
 import { isTouchLikePointerType } from '../../internals/usePressAndHold';
+import { getDraggedRange } from '../utils/getDraggedRange';
 import { getMidpoint } from '../utils/getMidpoint';
 import { roundValueToStep } from '../utils/roundValueToStep';
 import { validateMinimumDistance } from '../utils/validateMinimumDistance';
@@ -28,6 +29,36 @@ import { resolveThumbCollision } from '../utils/resolveThumbCollision';
 import type { ResolveThumbCollisionResult } from '../utils/resolveThumbCollision';
 
 const INTENTIONAL_DRAG_COUNT_THRESHOLD = 2;
+// A press between the thumbs that moves less than this along the axis is a tap.
+const RANGE_DRAG_THRESHOLD_PX = 4;
+
+interface RangeDrag {
+  // The unsnapped value at the press. Moves are measured from it, so snapping can't build up.
+  startValue: number;
+  startRange: [number, number];
+  // The press position. Null once the pointer moves past the tap threshold.
+  tapCoords: Coords | null;
+}
+
+// Whether a press lands on a thumb, for deciding between a thumb press and a range drag.
+// Uses each thumb's own box, so the thumb's styled size decides what grabs it. A larger touch
+// area drawn outside the box, like a pseudo-element, doesn't count, so short ranges stay draggable.
+function isOnThumb(thumbElements: readonly (HTMLElement | null)[], fingerCoords: Coords) {
+  return thumbElements.some((thumbEl) => {
+    if (!isElement(thumbEl)) {
+      return false;
+    }
+
+    const { left, right, top, bottom } = thumbEl.getBoundingClientRect();
+
+    return (
+      fingerCoords.x >= left &&
+      fingerCoords.x <= right &&
+      fingerCoords.y >= top &&
+      fingerCoords.y <= bottom
+    );
+  });
+}
 
 // The border plus padding on one side of the control, or 0 where it can't be read.
 function getControlOffset(
@@ -73,6 +104,7 @@ export const SliderControl = React.forwardRef(function SliderControl(
   const { render: renderProp, className, style, ...elementProps } = componentProps;
 
   const {
+    draggableRange,
     inset,
     isArrayValue,
     lastChangeReasonRef,
@@ -83,6 +115,7 @@ export const SliderControl = React.forwardRef(function SliderControl(
     renderBeforeHydration,
     setActive,
     setDragging,
+    setRangeDragging,
     setValue,
     state,
     thumbCollisionBehavior,
@@ -116,6 +149,8 @@ export const SliderControl = React.forwardRef(function SliderControl(
   // doesn't restart it.
   const pointerGestureRef = React.useRef(false);
   const latestValuesRef = useValueAsRef(values);
+  // The range drag that the current press started, if any.
+  const rangeDragRef = React.useRef<RangeDrag | null>(null);
 
   function getThumbInput(el: Element | null | undefined) {
     return el?.querySelector<HTMLInputElement>('input[type="range"]');
@@ -142,14 +177,12 @@ export const SliderControl = React.forwardRef(function SliderControl(
     );
   }
 
-  function getFingerState(fingerCoords: Coords): ResolveThumbCollisionResult | null {
+  // The value at a position on the slider's axis, before clamping and snapping,
+  // so it can be beyond `min` or `max`.
+  function getRawValueAtFinger(fingerPosition: number) {
     const control = controlRef.current;
-    const thumbIndex = pressedThumbIndexRef.current;
 
-    if (!control || thumbIndex < 0 || thumbIndex >= values.length) {
-      if (thumbIndex >= values.length) {
-        currentInteractionValueRef.current = null;
-      }
+    if (!control) {
       return null;
     }
 
@@ -161,16 +194,35 @@ export const SliderControl = React.forwardRef(function SliderControl(
     const insetThumbOffset = insetThumbOffsetRef.current;
     const controlSize =
       (vertical ? height : width) - offsetStart - offsetEnd - insetThumbOffset * 2;
-    const fingerPosition =
-      fingerCoords[vertical ? 'y' : 'x'] - (pressedThumbCenterOffsetRef.current ?? 0);
 
     const valueSize = vertical
       ? bottom - fingerPosition - offsetEnd
       : (direction === 'rtl' ? right - fingerPosition : fingerPosition - left) - offsetStart;
-    // the value at the finger origin scaled down to fit the range [0, 1]
-    const valueRescaled = clamp((valueSize - insetThumbOffset) / controlSize, 0, 1);
+    // the value at the finger origin scaled down to the range [0, 1] of the control
+    const valueRescaled = (valueSize - insetThumbOffset) / controlSize;
 
-    const roundedValue = roundValueToStep((max - min) * valueRescaled + min, step, min);
+    return (max - min) * valueRescaled + min;
+  }
+
+  function getFingerState(fingerCoords: Coords): ResolveThumbCollisionResult | null {
+    const thumbIndex = pressedThumbIndexRef.current;
+
+    if (thumbIndex < 0 || thumbIndex >= values.length) {
+      if (thumbIndex >= values.length) {
+        currentInteractionValueRef.current = null;
+      }
+      return null;
+    }
+
+    const rawValue = getRawValueAtFinger(
+      fingerCoords[vertical ? 'y' : 'x'] - (pressedThumbCenterOffsetRef.current ?? 0),
+    );
+
+    if (rawValue == null) {
+      return null;
+    }
+
+    const roundedValue = roundValueToStep(clamp(rawValue, min, max), step, min);
     const newValue = clamp(roundedValue, min, max);
 
     if (!range) {
@@ -189,6 +241,18 @@ export const SliderControl = React.forwardRef(function SliderControl(
       step,
       minStepsBetweenValues,
     );
+  }
+
+  // Edge-aligned thumbs are inset by half their size at each end of the control.
+  // Measures the given thumb to keep the offset that `getRawValueAtFinger` subtracts up to date.
+  function updateInsetThumbOffset(thumbIndex: number) {
+    if (inset) {
+      const thumbEl = thumbRefs.current[thumbIndex];
+      if (isElement(thumbEl)) {
+        insetThumbOffsetRef.current =
+          thumbEl.getBoundingClientRect()[vertical ? 'height' : 'width'] / 2;
+      }
+    }
   }
 
   // Resolves the thumb the press targets, then returns the finger state for it.
@@ -229,15 +293,102 @@ export const SliderControl = React.forwardRef(function SliderControl(
       updatePressedThumb(closestThumbIndex);
     }
 
-    if (inset) {
-      const thumbEl = thumbRefs.current[closestThumbIndex];
-      if (isElement(thumbEl)) {
-        insetThumbOffsetRef.current =
-          thumbEl.getBoundingClientRect()[vertical ? 'height' : 'width'] / 2;
-      }
-    }
+    updateInsetThumbOffset(closestThumbIndex);
 
     return getFingerState(fingerCoords);
+  }
+
+  // Starts a range drag if `draggableRange` applies, no thumb is disabled, and the press lands
+  // between the thumbs but not on one. Saves the press value, range and position, and returns
+  // whether it started. The value doesn't change until the pointer moves or is released.
+  function startRangeDrag(fingerCoords: Coords) {
+    // A previous gesture may have ended without a release event.
+    rangeDragRef.current = null;
+
+    if (!draggableRange || thumbRefs.current.some((thumbEl) => getThumbInput(thumbEl)?.disabled)) {
+      return false;
+    }
+
+    updateInsetThumbOffset(0);
+
+    // The unsnapped value makes the draggable area end at the thumbs, even with coarse steps.
+    const rawValue = getRawValueAtFinger(fingerCoords[vertical ? 'y' : 'x']);
+
+    if (
+      rawValue == null ||
+      rawValue <= values[0] ||
+      rawValue >= values[1] ||
+      isOnThumb(thumbRefs.current, fingerCoords)
+    ) {
+      return false;
+    }
+
+    // The pressed thumb's own `pointerdown` may have set these.
+    resetPressedThumb();
+    pressedValuesRef.current = null;
+    currentInteractionValueRef.current = null;
+    rangeDragRef.current = {
+      startValue: rawValue,
+      startRange: [values[0], values[1]],
+      tapCoords: fingerCoords,
+    };
+
+    return true;
+  }
+
+  // Whether the range drag can still end as a tap: the pointer has stayed within the threshold
+  // of the press along the slider's axis since it started.
+  function isPendingTap(
+    rangeDrag: RangeDrag,
+    fingerCoords: Coords,
+  ): rangeDrag is RangeDrag & { tapCoords: Coords } {
+    const axis = vertical ? 'y' : 'x';
+    return (
+      rangeDrag.tapCoords != null &&
+      Math.abs(fingerCoords[axis] - rangeDrag.tapCoords[axis]) <= RANGE_DRAG_THRESHOLD_PX
+    );
+  }
+
+  // Moves the range by the distance from the press, snapped to steps and kept within bounds,
+  // once the pointer has passed the tap threshold. Reports both thumbs as active (index -1).
+  function moveRange(
+    rangeDrag: RangeDrag,
+    fingerCoords: Coords,
+    nativeEvent: TouchEvent | PointerEvent,
+  ) {
+    if (isPendingTap(rangeDrag, fingerCoords)) {
+      return;
+    }
+
+    if (rangeDrag.tapCoords != null) {
+      // No longer a tap, even if snapping keeps the range in place, so show drag feedback now.
+      rangeDrag.tapCoords = null;
+      setDragging(true);
+      setRangeDragging(true);
+    }
+
+    const rawValue = getRawValueAtFinger(fingerCoords[vertical ? 'y' : 'x']);
+
+    if (rawValue == null) {
+      return;
+    }
+
+    const nextRange = getDraggedRange(
+      rangeDrag.startRange,
+      rawValue - rangeDrag.startValue,
+      min,
+      max,
+      step,
+    );
+
+    const applied = setValue(
+      nextRange,
+      createChangeEventDetails(REASONS.drag, nativeEvent, undefined, { activeThumbIndex: -1 }),
+    );
+
+    if (applied) {
+      currentInteractionValueRef.current = nextRange;
+    }
   }
 
   function focusThumb(thumbIndex: number) {
@@ -290,6 +441,11 @@ export const SliderControl = React.forwardRef(function SliderControl(
       return;
     }
 
+    if (rangeDragRef.current) {
+      moveRange(rangeDragRef.current, fingerCoords, nativeEvent);
+      return;
+    }
+
     const finger = getFingerState(fingerCoords);
 
     if (finger == null) {
@@ -306,8 +462,29 @@ export const SliderControl = React.forwardRef(function SliderControl(
   });
 
   const handleTouchEnd = useStableCallback((nativeEvent: TouchEvent | PointerEvent) => {
-    if (getFingerCoords(nativeEvent, touchIdRef) == null) {
+    const fingerCoords = getFingerCoords(nativeEvent, touchIdRef);
+
+    if (fingerCoords == null) {
       return;
+    }
+
+    const rangeDrag = rangeDragRef.current;
+    // After a missed `pointerup`, the hover position isn't where the user released.
+    if (rangeDrag != null && nativeEvent.type !== 'pointermove') {
+      if (isPendingTap(rangeDrag, fingerCoords)) {
+        // A tap moves the closest thumb to the press, like a press outside the range.
+        // It's resolved on release, against the values at that point.
+        const finger = startPressing(rangeDrag.tapCoords);
+
+        if (finger != null) {
+          // Focus before `setActive(-1)` below, as a press outside the range does.
+          focusThumb(finger.thumbIndex);
+          setValueFromPointer(finger, REASONS.trackPress, nativeEvent);
+        }
+      } else {
+        // The release can be the first event past the tap threshold, like in a flick.
+        moveRange(rangeDrag, fingerCoords, nativeEvent);
+      }
     }
 
     setActive(-1);
@@ -376,14 +553,18 @@ export const SliderControl = React.forwardRef(function SliderControl(
     // The pointer handlers already started this gesture. Keep its state and only add the touch
     // listeners, which continue tracking the finger if the browser cancels the pointer.
     if (!startedByPointer) {
-      const finger = startPressing({ x: touch.clientX, y: touch.clientY });
+      const fingerCoords = { x: touch.clientX, y: touch.clientY };
 
-      if (finger == null) {
-        return;
+      if (!startRangeDrag(fingerCoords)) {
+        const finger = startPressing(fingerCoords);
+
+        if (finger == null) {
+          return;
+        }
+
+        focusThumb(finger.thumbIndex);
+        setValueFromPointer(finger, REASONS.trackPress, nativeEvent);
       }
-
-      focusThumb(finger.thumbIndex);
-      setValueFromPointer(finger, REASONS.trackPress, nativeEvent);
 
       moveCountRef.current = 0;
     }
@@ -406,6 +587,8 @@ export const SliderControl = React.forwardRef(function SliderControl(
     pressedValuesRef.current = null;
     currentInteractionValueRef.current = null;
     pointerGestureRef.current = false;
+    rangeDragRef.current = null;
+    setRangeDragging(false);
   });
 
   const focusFrame = useAnimationFrame();
@@ -426,6 +609,15 @@ export const SliderControl = React.forwardRef(function SliderControl(
       stopListening();
     }
   }, [disabled, stopListening]);
+
+  // End a range drag that no longer applies, such as after the number of thumbs changed,
+  // so its two-value range never replaces the current values.
+  React.useEffect(() => {
+    if (!draggableRange && rangeDragRef.current) {
+      rangeDragRef.current = null;
+      setRangeDragging(false);
+    }
+  }, [draggableRange, setRangeDragging]);
 
   return useRenderElement('div', componentProps, {
     state,
@@ -455,30 +647,38 @@ export const SliderControl = React.forwardRef(function SliderControl(
             return;
           }
 
-          const finger = startPressing({ x: event.clientX, y: event.clientY });
+          const fingerCoords = { x: event.clientX, y: event.clientY };
 
-          if (finger == null) {
-            return;
-          }
-
-          const pressedOnFocusedThumb = contains(
-            thumbRefs.current[finger.thumbIndex],
-            activeElement(ownerDocument(control)),
-          );
-
-          if (pressedOnFocusedThumb) {
+          if (startRangeDrag(fingerCoords)) {
+            // Keep focus where it is.
             event.preventDefault();
+            focusFrame.cancel();
           } else {
-            focusFrame.request(() => {
-              focusThumb(finger.thumbIndex);
-            });
-          }
+            const finger = startPressing(fingerCoords);
 
-          setDragging(true);
+            if (finger == null) {
+              return;
+            }
 
-          // Pressing on a thumb keeps its value until the pointer moves.
-          if (pressedThumbCenterOffsetRef.current == null) {
-            setValueFromPointer(finger, REASONS.trackPress, event.nativeEvent);
+            const pressedOnFocusedThumb = contains(
+              thumbRefs.current[finger.thumbIndex],
+              activeElement(ownerDocument(control)),
+            );
+
+            if (pressedOnFocusedThumb) {
+              event.preventDefault();
+            } else {
+              focusFrame.request(() => {
+                focusThumb(finger.thumbIndex);
+              });
+            }
+
+            setDragging(true);
+
+            // Pressing on a thumb keeps its value until the pointer moves.
+            if (pressedThumbCenterOffsetRef.current == null) {
+              setValueFromPointer(finger, REASONS.trackPress, event.nativeEvent);
+            }
           }
 
           if (event.nativeEvent.pointerId) {
