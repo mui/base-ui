@@ -158,7 +158,13 @@ export function getNumberLocaleDetails(
   return details;
 }
 
-export function parseNumber(
+export function parseNumber(...args: Parameters<typeof parseNumberInput>) {
+  return parseNumberInput(...args) ?? null;
+}
+
+// An invalid group (undefined) must revert on blur. Other unparseable text (null), such as a lone
+// sign, can remain in the input for the user to finish.
+export function parseNumberInput(
   formattedNumber: string,
   locale?: Intl.LocalesArgument,
   options?: Intl.NumberFormatOptions,
@@ -284,11 +290,17 @@ export function parseNumber(
     input = input.replaceAll(groupPattern, '');
   }
 
+  // Preserve the comma groups of an Indian-formatted paste (12,34,567.89 in a French field)
+  // before the field's decimal normalization turns those commas into dots.
+  input = input.replace(/^\s*\d{1,2}(?:,\d{2})+,\d{3}(?=\.\d)/, (integer) =>
+    integer.replaceAll(',', ''),
+  );
+
   for (const mark of decimals) {
     input = input.replaceAll(mark, '.');
   }
 
-  let unformatted = input
+  const unformatted = input
     .replace(/[．٫]/g, '.') // FULLWIDTH_DECIMAL, ARABIC DECIMAL SEPARATOR (U+066B)
     .replace(/[，٬]/g, '') // FULLWIDTH_GROUP, ARABIC THOUSANDS SEPARATOR
     // Drop dots left by an edited label (21,5 st.) after removing intervening symbols.
@@ -297,15 +309,18 @@ export function parseNumber(
     // separate the sign from the digits
     .trim();
 
-  // Mixed-locale safety: keep only the last '.' as decimal
-  unformatted = unformatted.replace(/\.(?=[^.]*\.)/g, '');
+  // Keep the final decimal in 1.234.567.89, but reject 1.2.3 rather than committing 12.3.
+  const collapsed = unformatted.replace(/\.(?=[^.]*\.)/g, '');
+  if (collapsed !== unformatted && !/^\d{1,3}(?:\.\d{3})+\.[^.]*$/.test(unformatted)) {
+    return undefined;
+  }
 
   // parseFloat otherwise accepts a numeric prefix before the infinity symbol.
   if (input.includes('∞')) {
     return null;
   }
 
-  let num = parseFloat((isNegative ? '-' : '') + unformatted);
+  let num = parseFloat((isNegative ? '-' : '') + collapsed);
 
   if (permille) {
     num = shiftDecimal(num, -3);
