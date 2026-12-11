@@ -30,6 +30,28 @@ const OnlyChild = React.forwardRef(function OnlyChild(
   );
 });
 
+const Slot = React.forwardRef(function Slot(
+  props: WrapperProps,
+  ref: React.ForwardedRef<HTMLDivElement>,
+) {
+  const { children, ...other } = props;
+  return React.cloneElement(
+    React.Children.only(children) as React.ReactElement<React.RefAttributes<HTMLDivElement>>,
+    { ...other, ref },
+  );
+});
+
+const DefaultSlot = React.forwardRef(function DefaultSlot(
+  props: WrapperProps,
+  ref: React.ForwardedRef<HTMLDivElement>,
+) {
+  const { children = <div />, ...other } = props;
+  return React.cloneElement(
+    React.Children.only(children) as React.ReactElement<React.RefAttributes<HTMLDivElement>>,
+    { ...other, ref },
+  );
+});
+
 const FixedMarkup = React.forwardRef(function FixedMarkup(
   props: WrapperProps,
   ref: React.ForwardedRef<HTMLDivElement>,
@@ -56,7 +78,8 @@ const Layout = React.forwardRef(function Layout(
 
 const ownChild = <span data-testid="own-child" />;
 
-// Every case renders the popup it receives as `children` once, as the `render` prop requires.
+// Every case renders the popup it receives as `children` once, or clones the element that
+// receives the portal props, as the `render` prop requires.
 const renderProps: Array<{
   name: string;
   render: PortalProps['render'];
@@ -106,6 +129,20 @@ const renderProps: Array<{
     name: 'a component that requires a single child',
     render: <OnlyChild>{ownChild}</OnlyChild>,
     hasOwnChild: true,
+  },
+  {
+    name: 'a component that clones its only child',
+    render: (
+      <Slot>
+        <div />
+      </Slot>
+    ),
+    hasOwnChild: false,
+  },
+  {
+    name: 'a component that clones a default child',
+    render: <DefaultSlot />,
+    hasOwnChild: false,
   },
 ];
 
@@ -855,6 +892,38 @@ export function portalConformanceTests(config: PortalConformanceTestsConfig) {
 
           // The popup never mounts in the default container, even temporarily.
           expect(parents).toEqual(new Set([screen.getByTestId('outer-portal')]));
+        });
+
+        it('mounts a nested popup only inside the live portal element when the element is replaced', async () => {
+          const attachments: Array<[ParentNode | null, boolean]> = [];
+
+          function Test(props: { render: PortalProps['render'] }) {
+            return (
+              <FloatingPortal data-testid="outer-portal" render={props.render}>
+                {createComponent({
+                  portal: {
+                    ref: (node: HTMLElement | null) => {
+                      if (node) {
+                        attachments.push([node.parentNode, node.isConnected]);
+                      }
+                    },
+                  },
+                })}
+              </FloatingPortal>
+            );
+          }
+
+          const { setProps } = await render(<Test render={<article />} />, { strict: false });
+          const article = screen.getByTestId('outer-portal');
+
+          await setProps({ render: <section /> });
+
+          const section = screen.getByTestId('outer-portal');
+          expect(section.tagName).toBe('SECTION');
+          expect(attachments).toEqual([
+            [article, true],
+            [section, true],
+          ]);
         });
       });
     }

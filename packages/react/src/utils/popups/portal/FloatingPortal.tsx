@@ -51,6 +51,28 @@ const attr = createAttribute('portal');
 // before this read commits.
 const flushContainerUpdates = createFlushBeforePaint();
 
+type HostProps = React.PropsWithChildren<React.RefAttributes<HTMLElement>>;
+
+// The children of the portal element: its own children, then the content. A `render` component
+// that clones its only child with the portal props (a slot) passes them here: the own element
+// receives them and hosts the content.
+const PortalChildren = React.forwardRef(function PortalChildren(
+  props: { own?: React.ReactNode; children?: React.ReactNode } & React.HTMLAttributes<HTMLElement>,
+  ref: React.ForwardedRef<HTMLElement>,
+) {
+  const { own, children, ...slotProps } = props;
+  if (attr in slotProps) {
+    const host = React.isValidElement<HostProps>(own) ? own : <div />;
+    return React.cloneElement(host, { ...slotProps, ref }, host.props.children, children);
+  }
+  return (
+    <React.Fragment>
+      {own}
+      {children}
+    </React.Fragment>
+  );
+});
+
 export interface UseFloatingPortalNodeProps {
   ref?: React.Ref<HTMLDivElement> | undefined;
   container?:
@@ -164,22 +186,29 @@ export function useFloatingPortalNode(
     props: [{ id: uniqueId, [attr]: '' }, elementProps, { children: content }],
   });
 
+  const committedElementRef = React.useRef<{ type: unknown; key: React.Key | null } | null>(null);
   const renderProp = unwrapLazyRenderProp(componentProps.render);
   if (typeof renderProp !== 'function') {
     // A `render` element's own children replace the `children` prop: keep them before the content.
-    // One fragment child keeps a component that calls `React.Children.only` working.
     const ownChildren = React.isValidElement<{ children?: React.ReactNode }>(renderProp)
       ? renderProp.props.children
       : undefined;
+    // An element of another type or key replaces the node: the content waits for the new one.
+    const committed = committedElementRef.current;
+    const replacing =
+      committed !== null &&
+      (committed.type !== portalElement.type || committed.key !== portalElement.key);
     portalElement = React.cloneElement(
       portalElement,
       undefined,
-      <React.Fragment>
-        {ownChildren}
-        {content}
-      </React.Fragment>,
+      <PortalChildren own={ownChildren}>{replacing ? undefined : content}</PortalChildren>,
     );
   }
+  useIsoLayoutEffect(() => {
+    committedElementRef.current = React.isValidElement(portalElement)
+      ? { type: portalElement.type, key: portalElement.key }
+      : null;
+  });
 
   const portalProps = React.isValidElement<React.HTMLAttributes<HTMLElement>>(portalElement)
     ? portalElement.props
