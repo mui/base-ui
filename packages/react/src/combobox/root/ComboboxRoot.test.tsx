@@ -9069,6 +9069,52 @@ describe('<Combobox.Root />', () => {
       },
     );
 
+    it.each([
+      { name: 'items prop', withItems: true },
+      { name: 'JSX items', withItems: false },
+    ])(
+      'highlights the selected item on reopen after the list changed while open ($name)',
+      async ({ withItems }) => {
+        function ChangingCombobox(props: { labels: string[] }) {
+          return (
+            <Combobox.Root defaultValue="B" items={withItems ? props.labels : undefined}>
+              <Combobox.Input />
+              <Combobox.Portal keepMounted>
+                <Combobox.Positioner>
+                  <Combobox.Popup>
+                    <Combobox.List>
+                      {props.labels.map((label) => (
+                        <Combobox.Item key={label} value={label}>
+                          {label}
+                        </Combobox.Item>
+                      ))}
+                    </Combobox.List>
+                  </Combobox.Popup>
+                </Combobox.Positioner>
+              </Combobox.Portal>
+            </Combobox.Root>
+          );
+        }
+
+        const { user, setProps } = await render(<ChangingCombobox labels={['A', 'B', 'C']} />);
+        const input = screen.getByRole('combobox');
+
+        await user.click(input);
+        expect(screen.getByRole('option', { name: 'B' })).toHaveAttribute('data-highlighted');
+
+        await setProps({ labels: ['X', 'A', 'B', 'C'] });
+        await user.keyboard('{Escape}');
+        await waitFor(() => {
+          expect(input).toHaveAttribute('aria-expanded', 'false');
+        });
+
+        await user.click(input);
+        expect(screen.getByRole('option', { name: 'B' })).toHaveAttribute('data-highlighted');
+        await user.keyboard('{ArrowDown}');
+        expect(screen.getByRole('option', { name: 'C' })).toHaveAttribute('data-highlighted');
+      },
+    );
+
     it('starts navigation from the first item after the selection is cleared while open', async () => {
       const { user } = await render(<ReorderableCombobox labels={['A', 'B', 'C']} />);
 

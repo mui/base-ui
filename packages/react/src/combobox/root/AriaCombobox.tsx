@@ -576,17 +576,24 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
   // The selection navigation starts from, and its index in `navigationValues`. Adjusted during
   // render (the only writer), so every part reads one index in the same commit:
   // - While closed it follows the value and the rendered list.
+  // - Opening or closing shows the list as it is now, so it moves to the selection in that list.
   // - While open it stays put, so selecting, a controlled change or results refreshing don't move
   //   the highlight. It moves only when the value changed and the list publishes an item that
   //   wasn't in it before and holds the new value, such as the selected option mounting after a
   //   controlled change, or when the list publishes its first items after mounting. An initial
   //   selection that resolves late in a populated list doesn't move it.
   const [selectionAnchor, setSelectionAnchor] = React.useState(() => ({
+    open,
     selection,
     values: navigationValues,
     index: findSelectionIndex(navigationValues, selection, isItemEqualToValue, multiple),
   }));
-  if (selectionAnchor.selection !== selection || selectionAnchor.values !== navigationValues) {
+  const openChanged = selectionAnchor.open !== open;
+  if (
+    openChanged ||
+    selectionAnchor.selection !== selection ||
+    selectionAnchor.values !== navigationValues
+  ) {
     // The selection changed while open and the list now publishes its item for the first time.
     const publishesSelectedItem =
       selectionAnchor.values !== navigationValues &&
@@ -596,8 +603,9 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
       findSelectionIndex(navigationValues, selection, isItemEqualToValue, multiple) !== null;
     // Individually rendered items publish their first values after the list mounts.
     const publishesFirstItems = selectionAnchor.values.length === 0;
-    if (!open || publishesFirstItems || publishesSelectedItem) {
+    if (!open || openChanged || publishesFirstItems || publishesSelectedItem) {
       setSelectionAnchor({
+        open,
         selection,
         values: navigationValues,
         index: findSelectionIndex(navigationValues, selection, isItemEqualToValue, multiple),
