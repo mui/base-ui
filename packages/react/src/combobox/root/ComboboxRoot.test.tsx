@@ -6210,6 +6210,105 @@ describe('<Combobox.Root />', () => {
       expect(input).toHaveValue('Banana');
     });
 
+    it('keeps the selected label when a controlled value ignores null on clear or closed Escape', async () => {
+      const items = ['Apple', 'Banana', 'Cherry'];
+
+      function App() {
+        const [value, setValue] = React.useState<string | null>('Banana');
+        return (
+          <Combobox.Root
+            items={items}
+            value={value}
+            onValueChange={(next) => {
+              if (next !== null) {
+                setValue(next);
+              }
+            }}
+          >
+            <Combobox.Input aria-label="Fruit" />
+            <Combobox.Clear>Clear</Combobox.Clear>
+            <Combobox.Portal>
+              <Combobox.Positioner>
+                <Combobox.Popup>
+                  <Combobox.List>
+                    {(item: string) => (
+                      <Combobox.Item key={item} value={item}>
+                        {item}
+                      </Combobox.Item>
+                    )}
+                  </Combobox.List>
+                </Combobox.Popup>
+              </Combobox.Positioner>
+            </Combobox.Portal>
+          </Combobox.Root>
+        );
+      }
+
+      const { user } = await render(<App />);
+
+      const input = screen.getByRole('combobox', { name: 'Fruit' });
+      expect(input).toHaveValue('Banana');
+
+      await user.click(input);
+      await waitFor(() => {
+        expect(screen.getByRole('listbox')).not.toBe(null);
+      });
+
+      await user.keyboard('{Escape}');
+      await waitFor(() => {
+        expect(screen.queryByRole('listbox')).toBe(null);
+      });
+      expect(input).toHaveValue('Banana');
+
+      await user.keyboard('{Escape}');
+      expect(input).toHaveValue('Banana');
+
+      await user.click(screen.getByRole('button', { name: 'Clear' }));
+      expect(input).toHaveValue('Banana');
+    });
+
+    it('clears the input when a controlled value accepts null on clear or closed Escape', async () => {
+      const items = ['Apple', 'Banana', 'Cherry'];
+
+      function App() {
+        const [value, setValue] = React.useState<string | null>('Banana');
+        return (
+          <Combobox.Root items={items} value={value} onValueChange={setValue}>
+            <Combobox.Input aria-label="Fruit" />
+            <Combobox.Clear>Clear</Combobox.Clear>
+            <Combobox.Portal>
+              <Combobox.Positioner>
+                <Combobox.Popup>
+                  <Combobox.List>
+                    {(item: string) => (
+                      <Combobox.Item key={item} value={item}>
+                        {item}
+                      </Combobox.Item>
+                    )}
+                  </Combobox.List>
+                </Combobox.Popup>
+              </Combobox.Positioner>
+            </Combobox.Portal>
+          </Combobox.Root>
+        );
+      }
+
+      const { user } = await render(<App />);
+
+      const input = screen.getByRole('combobox', { name: 'Fruit' });
+      expect(input).toHaveValue('Banana');
+
+      await user.click(screen.getByRole('button', { name: 'Clear' }));
+      expect(input).toHaveValue('');
+
+      await user.click(input);
+      await user.click(await screen.findByRole('option', { name: 'Apple' }));
+      expect(input).toHaveValue('Apple');
+
+      await user.keyboard('{Escape}');
+      expect(input).toHaveValue('');
+    });
+
     it.each([false, true])(
       'does not force-mount the list when controlled value changes externally (strict: %s)',
       async (strict) => {
