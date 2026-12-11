@@ -158,11 +158,12 @@ const getSelectedDescendantCounts = createSelectorMemoized(
 
 /**
  * What the checkbox of an item shows. A selected item is checked. Otherwise, its checkable
- * descendants decide: with `parents` propagation, it's checked while they're all selected, and
- * indeterminate while some are. Without it, it's indeterminate while any is.
+ * descendants decide: with `parents` propagation, it's checked while they're all selected, as
+ * `isCheckedThroughDescendants()` tells, and indeterminate while some are. Without it, it's
+ * indeterminate while any is.
  *
- * Every rendered checkbox reads it, so the descendant counts it reads are built once per
- * hierarchy and selection.
+ * Every rendered checkbox reads it, so it reads descendant counts built once per hierarchy and
+ * selection rather than walking the descendants.
  */
 export function getCheckboxStatus(
   hierarchy: CheckboxHierarchy,
@@ -198,15 +199,30 @@ export function getCheckboxStatus(
  * `undefined`: a toggle unchecks an item whose checkbox shows checked, which its descendants can
  * make it. The change spreads through the hierarchy following `checkboxSelectionPropagation`, and
  * the rest of the selection stays as it is, in its order.
+ *
+ * Without `propagate`, as for a press on an item without a checkbox, it selects or deselects the
+ * item only, and a toggle reads whether the item is selected. `selectedSet` is the selection as a
+ * set, when the caller keeps one.
  */
 export function setItemChecked(
   hierarchy: CheckboxHierarchy,
   selection: readonly TreeItemValue[],
   itemValue: TreeItemValue,
   checked: boolean | undefined,
+  {
+    propagate = true,
+    selectedSet = new Set(selection),
+  }: {
+    propagate?: boolean | undefined;
+    selectedSet?: ReadonlySet<TreeItemValue> | undefined;
+  } = {},
 ): TreeItemValue[] {
-  const selectedSet = new Set(selection);
-  const check = checked ?? getCheckboxStatus(hierarchy, selectedSet, itemValue) !== 'checked';
+  const propagates = propagate && canPropagate(hierarchy.checkboxSelectionPropagation);
+  const check =
+    checked ??
+    (propagates
+      ? getCheckboxStatus(hierarchy, selectedSet, itemValue) !== 'checked'
+      : !isItemSelected(hierarchy, selectedSet, itemValue));
   let next: TreeItemValue[];
   if (!check) {
     next = selection.filter((id) => id !== itemValue);
@@ -216,9 +232,7 @@ export function setItemChecked(
   } else {
     next = [...selection, itemValue];
   }
-  return canPropagate(hierarchy.checkboxSelectionPropagation)
-    ? propagateCheck(hierarchy, next, itemValue, check)
-    : next;
+  return propagates ? propagateCheck(hierarchy, next, itemValue, check) : next;
 }
 
 /**
@@ -279,8 +293,11 @@ export function reconcileCheckboxSelection(
         !isCheckboxItem(ownerId) ||
         !(
           draft.has(ownerId) ||
+          // Its checkbox showed checked before the change.
           (parents &&
-            wasCheckedThroughDescendants(hierarchy, previousChildren, ownerId, selectedSet))
+            isCheckedThroughDescendants(hierarchy, previousChildren, ownerId, (id) =>
+              selectedSet.has(id),
+            ))
         )
       ) {
         continue;
@@ -317,27 +334,40 @@ export function reconcileCheckboxSelection(
 }
 
 /**
- * Whether an item showed as checked through its descendants before the items changed: the ones
- * that stay and can be checked are all selected, and one is.
+ * Whether the checkbox of an unselected item shows checked through its descendants in
+ * `childrenLookup`, as it does with `parents` propagation: it has checkable descendants, and
+ * they're all selected. The descendants that can't be checked don't count, even selected, but
+ * theirs do. `getCheckboxStatus()` reads the same from counts.
+ *
+ * The descendants follow `childrenLookup`, such as the children before an items change, and
+ * whether they can be checked follows the hierarchy. `fullySelectedIds` lists items known to be
+ * selected or not checkable along with their whole subtree, which the walk skips.
  */
-function wasCheckedThroughDescendants(
+function isCheckedThroughDescendants(
   hierarchy: CheckboxHierarchy,
-  previousChildren: TreeParentKeyed<readonly TreeItemValue[]>,
+  childrenLookup: TreeParentKeyed<readonly TreeItemValue[]>,
   itemValue: TreeItemValue,
-  selectedSet: ReadonlySet<TreeItemValue>,
+  isSelected: (itemValue: TreeItemValue) => boolean,
+  fullySelectedIds?: ReadonlySet<TreeItemValue>,
 ): boolean {
-  let hasSelected = false;
-  const allSelected = forEachDescendant(previousChildren, itemValue, (descendantId) => {
-    // Like the checkbox status, ignore the descendants that can't be checked, even selected.
-    if (!isCheckable(hierarchy, descendantId)) {
-      return true;
-    }
-    if (selectedSet.has(descendantId)) {
-      hasSelected = true;
-    }
-    return selectedSet.has(descendantId);
-  });
-  return allSelected && hasSelected;
+  let hasCheckable = false;
+  const allSelected = forEachDescendant(
+    childrenLookup,
+    itemValue,
+    (descendantId) => {
+      if (!isCheckable(hierarchy, descendantId)) {
+        return true;
+      }
+      hasCheckable = true;
+      return isSelected(descendantId);
+    },
+    // A checkable root already counts the checkable items of a full subtree. Under one that
+    // can't be checked, the walk still looks for them.
+    fullySelectedIds &&
+      ((descendantId) =>
+        !fullySelectedIds.has(descendantId) || !isCheckable(hierarchy, descendantId)),
+  );
+  return allSelected && hasCheckable;
 }
 
 /**
@@ -416,10 +446,11 @@ function selectDescendants(
 }
 
 /**
- * Selects each of `parentValues` whose subtree is otherwise fully selected, deepest first, so a
- * parent sees the ones below it that this selected. Items that can't be checked don't count, but
- * a parent still needs a selected checkable descendant. `fullySelectedIds` lists items known to
- * be selected with their whole subtree. Returns whether it selected any.
+ * Selects each of `parentValues` whose checkbox shows checked through its descendants, deepest
+ * first, so a parent sees the ones below it that this selected. `fullySelectedIds` lists items
+ * known to be selected or not checkable along with their whole subtree, and gets the parents
+ * this selects: the selection only grows, so a full subtree stays full. Returns whether it
+ * selected any.
  */
 function selectFullySelectedParents(
   hierarchy: CheckboxHierarchy,
@@ -427,40 +458,7 @@ function selectFullySelectedParents(
   parentValues: Iterable<TreeItemValue>,
   fullySelectedIds: Set<TreeItemValue>,
 ): boolean {
-  const childrenLookup = hierarchy.itemOrderedChildValuesLookup;
-  // A non-checkable item is exempt itself, but its descendants still count, so a checkable
-  // subtree under a non-checkable folder isn't treated as complete.
-  const isSelectedOrExempt = (itemValue: TreeItemValue) =>
-    fullySelectedIds.has(itemValue) ||
-    selection.has(itemValue) ||
-    !isCheckable(hierarchy, itemValue);
-  // Only `true` is cached: the selection only grows, so a full subtree stays full.
-  const isFullySelected = (itemValue: TreeItemValue): boolean => {
-    if (fullySelectedIds.has(itemValue)) {
-      return true;
-    }
-    if (!isSelectedOrExempt(itemValue)) {
-      return false;
-    }
-    const result = forEachDescendant(
-      childrenLookup,
-      itemValue,
-      isSelectedOrExempt,
-      (descendantId) => !fullySelectedIds.has(descendantId),
-    );
-    if (result) {
-      fullySelectedIds.add(itemValue);
-    }
-    return result;
-  };
-  // Like the checkbox status, a selected descendant that can't be checked doesn't count.
-  const hasSelectedDescendant = (itemValue: TreeItemValue) =>
-    !forEachDescendant(
-      childrenLookup,
-      itemValue,
-      (descendantId) => !selection.has(descendantId) || !isCheckable(hierarchy, descendantId),
-    );
-
+  const isSelected = (itemValue: TreeItemValue) => selection.has(itemValue);
   let changed = false;
   // The ancestors of a checkable parent left unselected can't be fully selected.
   const blockedIds = new Set<TreeItemValue>();
@@ -475,13 +473,17 @@ function selectFullySelectedParents(
     ) {
       continue;
     }
-    const children = getChildValues(hierarchy, parentValue);
     if (
-      children.length > 0 &&
-      children.every(isFullySelected) &&
-      hasSelectedDescendant(parentValue)
+      isCheckedThroughDescendants(
+        hierarchy,
+        hierarchy.itemOrderedChildValuesLookup,
+        parentValue,
+        isSelected,
+        fullySelectedIds,
+      )
     ) {
       selection.add(parentValue);
+      fullySelectedIds.add(parentValue);
       changed = true;
     } else {
       collectAncestorIds(hierarchy, [parentValue], blockedIds);

@@ -506,6 +506,28 @@ describe('reconcileCheckboxSelection', () => {
       expected: ['b', 'c1', 'p', 'a'],
     },
     {
+      name: "checks a parent whose only checkable descendants are added under items that can't be checked",
+      before: [
+        { value: 'a', children: [{ value: 'f', locked: true, children: [{ value: 'x' }] }] },
+      ],
+      after: [
+        {
+          value: 'a',
+          children: [
+            {
+              value: 'f',
+              locked: true,
+              children: [{ value: 'g', locked: true, children: [{ value: 'g1' }] }],
+            },
+          ],
+        },
+        { value: 'x' },
+      ],
+      propagation: BOTH,
+      selection: ['x'],
+      expected: ['x', 'g1', 'a'],
+    },
+    {
       name: "leaves a parent unchecked once its only children left can't be checked",
       before: [...family({ value: 'c1', disabled: true }, { value: 'c2' }), { value: 'q' }],
       after: [...family({ value: 'c1', disabled: true }), { value: 'q' }],

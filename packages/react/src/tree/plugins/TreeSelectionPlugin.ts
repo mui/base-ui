@@ -104,20 +104,13 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
     let newSelected: TreeItemValue[] | TreeItemValue | null;
 
     if (state.multiple !== false) {
-      const selectedIds = normalizeSelectedItems(state.selectedValue);
-      if (propagate) {
-        newSelected = setItemChecked(state, selectedIds, itemValue, selected);
-      } else {
-        const isSelectedBefore = selectors.isItemSelected(state, itemValue);
-        const select = selected ?? !isSelectedBefore;
-        if (!select) {
-          newSelected = selectedIds.filter((id) => id !== itemValue);
-        } else if (isSelectedBefore) {
-          newSelected = selectedIds.slice();
-        } else {
-          newSelected = [...selectedIds, itemValue];
-        }
-      }
+      newSelected = setItemChecked(
+        state,
+        normalizeSelectedItems(state.selectedValue),
+        itemValue,
+        selected,
+        { propagate, selectedSet: selectors.selectedValueSet(state) },
+      );
     } else {
       const select = selected ?? !selectors.isItemSelected(state, itemValue);
       // Deselecting another item than the selected one leaves the selection as it is.
