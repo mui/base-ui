@@ -142,28 +142,30 @@ fruits.get(1);
 // @ts-expect-error -- objects go through `Listbox.createItems()`
 <Listbox.Root items={[{ value: 'a', label: 'Apple' }]} />;
 
-// `createItems` takes groups described by `createGroups`, and its accessors receive the items.
-const groupedFruits = Listbox.createItems(
-  Listbox.createGroups([{ label: 'Fruits', fruits: [{ id: 'a', name: 'Apple' }] }], {
-    getChildren: (group) => {
-      expectType<{ label: string; fruits: { id: string; name: string }[] }, typeof group>(group);
-      return group.fruits;
-    },
-  }),
-  {
-    getValue: (fruit) => {
-      expectType<{ id: string; name: string }, typeof fruit>(fruit);
-      return fruit.id;
-    },
-    getLabel: (fruit) => fruit.name,
+// `getGroup` receives an item, and `mapGroups` passes what it returned with the group's items.
+const groupedFruits = Listbox.createItems([{ id: 'a', name: 'Apple', kind: { label: 'Fruits' } }], {
+  getValue: (fruit) => fruit.id,
+  getLabel: (fruit) => fruit.name,
+  getGroup: (fruit) => {
+    expectType<{ id: string; name: string; kind: { label: string } }, typeof fruit>(fruit);
+    return fruit.kind;
   },
-);
+});
 <Listbox.Root items={groupedFruits} defaultValue="a" />;
+groupedFruits.mapGroups((group, groupItems, index) => {
+  expectType<{ label: string }, typeof group>(group);
+  expectType<readonly { id: string; name: string; kind: { label: string } }[], typeof groupItems>(
+    groupItems,
+  );
+  expectType<number, typeof index>(index);
+  return group.label;
+});
 
-// The groups aren't a collection.
-const fruitGroups = Listbox.createGroups([{ fruits: ['a'] }], { getChildren: (g) => g.fruits });
-// @ts-expect-error -- groups go through `Listbox.createItems()`
-<Listbox.Root items={fruitGroups} />;
+// Without `getGroup` the group is unknown.
+fruits.mapGroups((group) => {
+  expectType<unknown, typeof group>(group);
+  return null;
+});
 
 // `map` passes each item and its position.
 fruits.map((fruit, index) => {
@@ -174,19 +176,6 @@ fruits.map((fruit, index) => {
 
 // The list takes a function child.
 <Listbox.List>{(item: string) => <Listbox.Item value={item} />}</Listbox.List>;
-
-// An item can have an `items` field, since only `createGroups` makes the data grouped.
-const nestedItems = Listbox.createItems([{ id: 'a', items: ['x'] }], {
-  getValue: (item) => {
-    expectType<{ id: string; items: string[] }, typeof item>(item);
-    return item.id;
-  },
-  getLabel: (item) => item.id,
-});
-<Listbox.Root items={nestedItems} defaultValue="a" />;
-
-// @ts-expect-error -- a group's children are an array of items
-Listbox.createGroups([{ id: 'a' }], { getChildren: (group) => group.id });
 
 // An item needs a value.
 // @ts-expect-error -- `value` is required

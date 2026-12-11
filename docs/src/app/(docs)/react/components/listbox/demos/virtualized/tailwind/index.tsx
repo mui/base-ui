@@ -4,41 +4,48 @@ import { ListboxPreview as Listbox } from '@base-ui/react/listbox';
 import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual';
 import type { Range, VirtualItem } from '@tanstack/react-virtual';
 
+interface Album {
+  title: string;
+  size: number;
+}
+
 interface Track {
   id: number;
   title: string;
-}
-
-interface Album {
-  title: string;
-  tracks: Track[];
+  /** The track's position in its album. */
+  position: number;
+  album: Album;
 }
 
 const albums: Album[] = Array.from({ length: 100 }, (_, albumIndex) => ({
   title: `Album ${String(albumIndex + 1).padStart(3, '0')}`,
-  tracks: Array.from({ length: 30 }, (__, trackIndex) => {
-    const id = albumIndex * 30 + trackIndex + 1;
-    return { id, title: `Track ${String(id).padStart(4, '0')}` };
-  }),
+  size: 30,
 }));
+
+const tracks: Track[] = albums.flatMap((album, albumIndex) =>
+  Array.from({ length: album.size }, (_, trackIndex) => {
+    const id = albumIndex * album.size + trackIndex + 1;
+    return { id, title: `Track ${String(id).padStart(4, '0')}`, position: trackIndex + 1, album };
+  }),
+);
 
 // Every track, including those that aren't rendered, so keyboard navigation, typeahead and
 // selection reach them all.
-const items = Listbox.createItems(
-  Listbox.createGroups(albums, { getChildren: (album) => album.tracks }),
-  {
-    getValue: (track) => track.id,
-    getLabel: (track) => track.title,
-    // For the demo, every tenth track is disabled.
-    isDisabled: (track) => track.id % 10 === 0,
-  },
-);
+const items = Listbox.createItems(tracks, {
+  getValue: (track) => track.id,
+  getLabel: (track) => track.title,
+  // For the demo, every tenth track is disabled.
+  isDisabled: (track) => track.id % 10 === 0,
+  getGroup: (track) => track.album,
+});
 
 // The virtualizer lays out one row per album label and one per track.
-const rows = albums.flatMap((album) => [
-  { album, track: null },
-  ...album.tracks.map((track) => ({ album, track })),
-]);
+const rows = items
+  .mapGroups((album, albumTracks) => [
+    { album, track: null },
+    ...albumTracks.map((track) => ({ album, track })),
+  ])
+  .flat();
 
 // The row of each track, by its position in `items`.
 const trackRows = rows.flatMap((row, index) => (row.track ? [index] : []));
@@ -117,8 +124,8 @@ export default function ExampleListboxVirtualized() {
                       key={virtualRow.key}
                       value={track.id}
                       onFocus={() => setFocusedRow(virtualRow.index)}
-                      aria-setsize={album.tracks.length}
-                      aria-posinset={album.tracks.indexOf(track) + 1}
+                      aria-setsize={album.size}
+                      aria-posinset={track.position}
                       className="absolute top-0 left-0 grid h-8 w-full cursor-default grid-cols-[1rem_1fr] items-center gap-3 px-3.5 text-sm outline-0 select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-neutral-950 dark:focus-visible:outline-white data-highlighted:bg-neutral-100 dark:data-highlighted:bg-neutral-800 data-disabled:text-neutral-500 dark:data-disabled:text-neutral-400"
                       style={style}
                     >

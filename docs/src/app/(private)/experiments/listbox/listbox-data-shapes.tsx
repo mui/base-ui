@@ -87,51 +87,35 @@ const flatTracks: Track[] = nestedAlbums.flatMap((album) => album.tracks);
  * ---------------------------------------------------------------------------------------------- */
 
 // 1. Flat data without groups.
-const flatCollection = Listbox.createItems(flatTracks).withMetadata({
+const flatCollection = Listbox.createItems(flatTracks, {
   getValue: (track) => track.id,
   getLabel: (track) => track.title,
   isDisabled: (track) => track.explicit,
 });
 
-// 2. Flat rows that refer to their group. This API takes groups that hold their items, so the
-// application nests the rows first.
-const albumsFromRows = nestRows(trackRows, albumRows);
+// 2. Flat rows that refer to their group, passed as they are. The group is the album's ID, so the
+// application looks the album's title up when it renders the group.
+const rowCollection = Listbox.createItems(trackRows, {
+  getValue: (track) => track.id,
+  getLabel: (track) => track.title,
+  isDisabled: (track) => track.explicit,
+  getGroup: (track) => track.albumId,
+});
 
-const rowCollection = Listbox.createItems(albumsFromRows)
-  .withGroups({ getChildren: (album) => album.tracks })
-  .withMetadata({
-    getValue: (track) => track.id,
-    getLabel: (track) => track.title,
-    isDisabled: (track) => track.explicit,
-  });
+const albumTitles = new Map(albumRows.map((album) => [album.id, album.title]));
 
-// 3. Nested data, passed as it is.
-const nestedCollection = Listbox.createItems(nestedAlbums)
-  .withGroups({ getChildren: (album) => album.tracks })
-  .withMetadata({
-    getValue: (track) => track.id,
-    getLabel: (track) => track.title,
-    isDisabled: (track) => track.explicit,
-  });
+// 3. Nested data. This API takes a flat array whose items know their group, so the application
+// flattens the albums first and keeps a way from each track to its album.
+const albumOfTrack = new Map(
+  nestedAlbums.flatMap((album) => album.tracks.map((track) => [track, album] as const)),
+);
 
-/** What the application has to write to turn flat rows into groups. */
-function nestRows(tracks: TrackRow[], albums: AlbumRow[]) {
-  const titles = new Map(albums.map((album) => [album.id, album.title]));
-  const nested: { id: string; title: string; tracks: TrackRow[] }[] = [];
-  tracks.forEach((track) => {
-    const last = nested[nested.length - 1];
-    if (last?.id === track.albumId) {
-      last.tracks.push(track);
-    } else {
-      nested.push({
-        id: track.albumId,
-        title: titles.get(track.albumId) ?? '',
-        tracks: [track],
-      });
-    }
-  });
-  return nested;
-}
+const nestedCollection = Listbox.createItems(Array.from(albumOfTrack.keys()), {
+  getValue: (track) => track.id,
+  getLabel: (track) => track.title,
+  isDisabled: (track) => track.explicit,
+  getGroup: (track) => albumOfTrack.get(track)!,
+});
 
 /* ------------------------------------------------------------------------------------------------
  * Experiment
@@ -164,13 +148,15 @@ export default function ListboxDataShapesExperiment() {
         />
         <Example label="Flat rows, open" settings={settings} items={rowCollection}>
           <Listbox.List className={listboxClasses.List}>
-            {albumsFromRows.map((album) => renderGroup(album.id, album.title, album.tracks))}
+            {rowCollection.mapGroups((albumId, tracks) =>
+              renderGroup(albumId, albumTitles.get(albumId) ?? '', tracks),
+            )}
           </Listbox.List>
         </Example>
         <Example label="Flat rows, closed" closed settings={settings} items={rowCollection}>
           <Listbox.List className={listboxClasses.List}>
-            {(album: (typeof albumsFromRows)[number]) =>
-              renderGroup(album.id, album.title, album.tracks)
+            {(entry: { group: string; items: readonly TrackRow[] }) =>
+              renderGroup(entry.group, albumTitles.get(entry.group) ?? '', entry.items)
             }
           </Listbox.List>
         </Example>
@@ -183,7 +169,9 @@ export default function ListboxDataShapesExperiment() {
         </Example>
         <Example label="Nested, closed" closed settings={settings} items={nestedCollection}>
           <Listbox.List className={listboxClasses.List}>
-            {(album: Album) => renderGroup(album.id, album.title, album.tracks)}
+            {(entry: { group: Album; items: readonly Track[] }) =>
+              renderGroup(entry.group.id, entry.group.title, entry.items)
+            }
           </Listbox.List>
         </Example>
       </div>
@@ -202,7 +190,7 @@ function renderTrack(track: Track) {
   );
 }
 
-function renderGroup(id: string, title: string, tracks: Track[]) {
+function renderGroup(id: string, title: string, tracks: readonly Track[]) {
   return (
     <Listbox.Group key={id}>
       <Listbox.GroupLabel className={listboxClasses.GroupLabel}>{title}</Listbox.GroupLabel>

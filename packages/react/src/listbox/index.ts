@@ -33,10 +33,9 @@ export type {
   ListboxGroupLabelState as ListboxPreviewGroupLabelState,
 } from './group-label/ListboxGroupLabel';
 export type {
-  CreateListboxGroupsOptions,
   CreateListboxItemsOptions,
   ListboxItemCollection,
-  ListboxItemGroups,
+  ListboxItemGroup,
   ListboxPrimitiveValue,
 } from './items/createItems';
 

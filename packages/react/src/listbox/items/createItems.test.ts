@@ -88,70 +88,99 @@ describe('Listbox.createItems', () => {
 
       expect(items.map((fruit, index) => `${index}:${fruit.id}`)).toEqual(['0:apple', '1:banana']);
     });
-
-    it('visits the items of grouped data without their groups', () => {
-      const items = Listbox.createItems(
-        Listbox.createGroups(
-          [
-            { label: 'First', items: [fruits[0]] },
-            { label: 'Second', items: [fruits[1]] },
-          ],
-          { getChildren: (group) => group.items },
-        ),
-        {
-          getValue: (fruit) => fruit.id,
-          getLabel: (fruit) => fruit.name,
-        },
-      );
-
-      expect(items.map((fruit, index) => `${index}:${fruit.id}`)).toEqual(['0:apple', '1:banana']);
-    });
   });
 
-  describe('grouped data', () => {
-    it('reads an entry with an `items` field as an item without `createGroups`', () => {
-      const data = [{ id: 'a', items: ['x'] }];
-      const items = Listbox.createItems(data, {
-        getValue: (item) => item.id,
-        getLabel: (item) => item.id,
+  describe('option: getGroup', () => {
+    const tracks = [
+      { id: 't1', album: 'First' },
+      { id: 't2', album: 'First' },
+      { id: 't3', album: 'Second' },
+    ];
+
+    it('passes each group and its items to `mapGroups`, in order', () => {
+      const items = Listbox.createItems(tracks, {
+        getValue: (track) => track.id,
+        getLabel: (track) => track.id,
+        getGroup: (track) => track.album,
       });
 
-      expect(items.get('a')).toBe(data[0]);
+      expect(
+        items.mapGroups((album, albumTracks, index) => ({ album, albumTracks, index })),
+      ).toEqual([
+        { album: 'First', albumTracks: [tracks[0], tracks[1]], index: 0 },
+        { album: 'Second', albumTracks: [tracks[2]], index: 1 },
+      ]);
     });
 
-    it('logs an error and skips a group whose children are not an array', () => {
+    it('groups items by the identity of an object group', () => {
+      const first = { title: 'First' };
+      const second = { title: 'Second' };
+      const data = [
+        { id: 't1', album: first },
+        { id: 't2', album: second },
+        { id: 't3', album: second },
+      ];
+      const items = Listbox.createItems(data, {
+        getValue: (track) => track.id,
+        getLabel: (track) => track.id,
+        getGroup: (track) => track.album,
+      });
+
+      expect(items.mapGroups((album, albumTracks) => [album, albumTracks.length])).toEqual([
+        [first, 1],
+        [second, 2],
+      ]);
+    });
+
+    it('keeps the items in their order for `map` and `get`', () => {
+      const items = Listbox.createItems(tracks, {
+        getValue: (track) => track.id,
+        getLabel: (track) => track.id,
+        getGroup: (track) => track.album,
+      });
+
+      expect(items.map((track, index) => `${index}:${track.id}`)).toEqual(['0:t1', '1:t2', '2:t3']);
+      expect(items.get('t3')).toBe(tracks[2]);
+    });
+
+    it('returns no groups from `mapGroups` without `getGroup`', () => {
+      const items = Listbox.createItems(tracks, {
+        getValue: (track) => track.id,
+        getLabel: (track) => track.id,
+      });
+
+      expect(items.mapGroups((album) => album)).toEqual([]);
+    });
+
+    it('logs an error and starts another group when the items of a group are apart', () => {
       const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-      const items = Listbox.createItems(
-        Listbox.createGroups([{ fruits: undefined }, { fruits: [fruits[1]] }], {
-          getChildren: (group) => group.fruits as typeof fruits,
-        }),
-        {
-          getValue: (fruit) => fruit.id,
-          getLabel: (fruit) => fruit.name,
-        },
-      );
+      const data = [tracks[0], tracks[2], tracks[1]];
+      const items = Listbox.createItems(data, {
+        getValue: (track) => track.id,
+        getLabel: (track) => track.id,
+        getGroup: (track) => track.album,
+      });
 
-      expect(items.map((fruit) => fruit.id)).toEqual(['banana']);
+      expect(items.mapGroups((album, albumTracks) => [album, albumTracks.length])).toEqual([
+        ['First', 1],
+        ['Second', 1],
+        ['First', 1],
+      ]);
       expect(errorSpy).toHaveBeenCalledTimes(1);
-      expect(errorSpy.mock.calls[0][0]).toContain('`getChildren`');
+      expect(errorSpy.mock.calls[0][0]).toContain('not next to each other');
     });
 
-    it('returns an item of any group by its value', () => {
-      const items = Listbox.createItems(
-        Listbox.createGroups(
-          [
-            { label: 'First', items: [fruits[0]] },
-            { label: 'Second', items: [fruits[1]] },
-          ],
-          { getChildren: (group) => group.items },
-        ),
-        {
-          getValue: (fruit) => fruit.id,
-          getLabel: (fruit) => fruit.name,
-        },
-      );
+    it('does not log an error when the items of every group are together', () => {
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const items = Listbox.createItems(tracks, {
+        getValue: (track) => track.id,
+        getLabel: (track) => track.id,
+        getGroup: (track) => track.album,
+      });
 
-      expect(items.get('banana')).toBe(fruits[1]);
+      items.mapGroups((album) => album);
+
+      expect(errorSpy).not.toHaveBeenCalled();
     });
   });
 });

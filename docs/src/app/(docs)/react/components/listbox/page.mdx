@@ -180,7 +180,7 @@ import { DemoListboxGrouped } from './demos/grouped';
 
 Render large lists with a virtualization library such as `@tanstack/react-virtual`. Pass every item to `items` so that keyboard navigation, typeahead, and selection reach the items that aren't rendered, and scroll the highlighted item into view in `onItemHighlighted`. Keep the focused item rendered while it's scrolled out of view, so that it keeps focus and assistive technology can still read it.
 
-To pass grouped data to `items`, describe the groups with `Listbox.createGroups()`, whose `getChildren` returns the items of a group, and pass the result to [`Listbox.createItems()`](#custom-data) in place of an array of items.
+To group the items passed to `items`, return each item's group from the `getGroup` option of [`Listbox.createItems()`](#custom-data): the group's ID, or the group object itself. The items of a group must be next to each other in the data. The collection's `mapGroups()` then passes each group with its items, to render them by group.
 
 import { DemoListboxVirtualized } from './demos/virtualized';
 
@@ -246,12 +246,6 @@ import { TypesListbox } from './types';
 Creates a collection for the `items` prop of `<Listbox.Root>` from data of any shape.
 
 <TypesListbox.createItems hideDescription />
-
-## createGroups
-
-Describes grouped data of any shape for `Listbox.createItems()`.
-
-<TypesListbox.createGroups hideDescription />
 
 export const metadata = {
   keywords: [

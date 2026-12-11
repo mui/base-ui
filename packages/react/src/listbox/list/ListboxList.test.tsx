@@ -108,24 +108,26 @@ describe('<Listbox.List />', () => {
     });
 
     it('passes each group of grouped items to a function child', async () => {
-      const groups = [
-        { label: 'Fruits', items: ['Apple', 'Banana'] },
-        { label: 'Vegetables', items: ['Carrot'] },
+      const data = [
+        { name: 'Apple', kind: 'Fruits' },
+        { name: 'Banana', kind: 'Fruits' },
+        { name: 'Carrot', kind: 'Vegetables' },
       ];
-      const items = Listbox.createItems(
-        Listbox.createGroups(groups, { getChildren: (group) => group.items }),
-        { getValue: (item) => item, getLabel: (item) => item },
-      );
+      const items = Listbox.createItems(data, {
+        getValue: (item) => item.name,
+        getLabel: (item) => item.name,
+        getGroup: (item) => item.kind,
+      });
 
       await render(
         <Listbox.Root items={items}>
           <Listbox.List>
-            {(group: (typeof groups)[number]) => (
-              <Listbox.Group key={group.label}>
-                <Listbox.GroupLabel>{group.label}</Listbox.GroupLabel>
-                {group.items.map((item) => (
-                  <Listbox.Item key={item} value={item}>
-                    {item}
+            {(entry: { group: string; items: readonly (typeof data)[number][] }) => (
+              <Listbox.Group key={entry.group}>
+                <Listbox.GroupLabel>{entry.group}</Listbox.GroupLabel>
+                {entry.items.map((item) => (
+                  <Listbox.Item key={item.name} value={item.name}>
+                    {item.name}
                   </Listbox.Item>
                 ))}
               </Listbox.Group>

@@ -41,10 +41,14 @@ const itemOptions = {
 };
 
 const flatItems = Listbox.createItems(tracks, itemOptions);
-const groupedItems = Listbox.createItems(
-  Listbox.createGroups(albums, { getChildren: (album) => album.tracks }),
-  itemOptions,
+// The data is nested, and `getGroup` reads an item's group, so each track needs a way to its album.
+const albumOfTrack = new Map(
+  albums.flatMap((album) => album.tracks.map((track) => [track, album] as const)),
 );
+const groupedItems = Listbox.createItems(tracks, {
+  ...itemOptions,
+  getGroup: (track) => albumOfTrack.get(track)!,
+});
 
 // The virtualizer lays out one row per track, and with groups one per album label too.
 const flatRows: Row[] = tracks.map((track) => ({ album: null, track }));
