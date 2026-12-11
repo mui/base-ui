@@ -26,7 +26,7 @@ jobs:
       - name: Use Node.js 22.x
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '22.23.5'
+          node-version: '22.24.0'
           cache: 'pnpm' # https://github.com/actions/setup-node/blob/main/docs/advanced-usage.md#caching-packages-dependencies
       - run: pnpm install
       - run: pnpm release:build
@@ -48,7 +48,7 @@ jobs:
       - name: Use Node.js 22.x
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '22.23.5'
+          node-version: '22.24.0'
           cache: 'pnpm' # https://github.com/actions/setup-node/blob/main/docs/advanced-usage.md#caching-packages-dependencies
       - run: pnpm install
       - name: Extract Vale version
@@ -81,7 +81,7 @@ jobs:
       - name: Use Node.js 22.x
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '22.23.5'
+          node-version: '22.24.0'
           cache: 'pnpm'
       - run: pnpm install
       - run: pnpm test:screen-reader
@@ -99,7 +99,7 @@ jobs:
       - name: Prepare for publishing
         uses: mui/mui-public/.github/actions/publish-prepare@abb7a4212f5627f0359e2de0a3e3669ed11df62e # master
         with:
-          node-version: '22.23.5'
+          node-version: '22.24.0'
       - name: Dry run npm publishing
         env:
           IS_PUBLISH_TEST: 'true'

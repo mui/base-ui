@@ -119,6 +119,6 @@
   "packageManager": "pnpm@12.25.1",
   "engines": {
     "pnpm": "12.25.1",
-    "node": ">=22.23.5"
+    "node": ">=22.24.0"
   }
 }
