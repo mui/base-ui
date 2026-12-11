@@ -1,20 +1,23 @@
 import { areArraysEqual } from '@base-ui/utils/areArraysEqual';
 import { EMPTY_OBJECT, NOOP } from '@base-ui/utils/empty';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
-import type { BaseUIChangeEventDetails } from '../../internals/createBaseUIEventDetails';
+import type {
+  BaseUIChangeEventDetails,
+  ReasonToEvent,
+} from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import { haveSameMembers } from '../utils/haveSameMembers';
 import { normalizeSelectedItems, selectors } from './selectors';
 import type { TreeItemValue, TreeState } from './types';
 
 /** A selection or an expansion: its values, or one value or `null` with single selection. */
-export type TreeValueModel = readonly TreeItemValue[] | TreeItemValue | null;
+type TreeValueModel = readonly TreeItemValue[] | TreeItemValue | null;
 
 /** What a change callback receives: a copy, so it can't change the array the tree keeps. */
 type ReportedModel<Model> = Model extends readonly (infer Value)[] ? Value[] : Model;
 
 /** What a selection or an expansion does in its own domain. */
-export interface TreeControlledValueAdapter<Model extends TreeValueModel, Reason extends string> {
+interface TreeControlledValueAdapter<Model extends TreeValueModel, Reason extends string> {
   /** The key of the value in the state. The controlled prop is the same key with `Prop`. */
   key: 'selectedValue' | 'expandedValue';
   /** Calls the change callback. */
@@ -75,10 +78,15 @@ export class TreeControlledValue<
 
   private listeners = new Set<(change: TreeValueChange<Model, Payload>) => void>();
 
+  /** The key of the controlled prop in the state. */
+  declare private readonly propKey: 'selectedValueProp' | 'expandedValueProp';
+
   constructor(
     private readonly store: { readonly state: TreeState<any> },
     private readonly adapter: TreeControlledValueAdapter<Model, Reason>,
-  ) {}
+  ) {
+    this.propKey = `${adapter.key}Prop`;
+  }
 
   /**
    * Runs an action now, or, when called while a change is written, such as from its callback,
@@ -93,22 +101,30 @@ export class TreeControlledValue<
   }
 
   /**
-   * Proposes a change the user or the app makes: reports `model` with `details`, unless the
-   * parent would see no change. Unless the callback cancels it, `apply` writes what goes with
-   * the change, such as a filtered view's part of it, and the change takes effect.
+   * Proposes a change the user or the app makes: reports `model` with the `reason` and `event`
+   * of the change, unless the parent would see no change. Unless the callback cancels it,
+   * `apply` writes what goes with the change, such as a filtered view's part of it, and the
+   * change takes effect.
    */
   public propose(
     model: Model,
-    details: BaseUIChangeEventDetails<Reason>,
+    reason: Reason,
+    event?: ReasonToEvent<Reason>,
     payload?: Payload,
     apply?: () => void,
   ): void {
-    this.commit(model, details, payload, apply, true);
+    this.commit(model, createChangeEventDetails(reason, event), payload, apply, true);
   }
 
   /** Proposes a change the tree makes after an items change, which can't be canceled. */
-  public adjust(model: Model, details: BaseUIChangeEventDetails<Reason>): void {
-    this.commit(model, details, undefined, undefined, false);
+  public adjust(model: Model): void {
+    this.commit(
+      model,
+      createChangeEventDetails(REASONS.none as Reason),
+      undefined,
+      undefined,
+      false,
+    );
   }
 
   /**
@@ -122,6 +138,11 @@ export class TreeControlledValue<
     }
     const previous = this.getValue(this.store.state);
     let proposal: TreeValueProposal<Model, Payload> | null | undefined = this.pending;
+    // Without a pending proposal, only the listeners tell a copy of the value from a new one.
+    if (proposal == null && this.listeners.size === 0) {
+      this.adapter.write(prop, previous);
+      return;
+    }
     if (proposal != null && haveSameMembers(proposal.model, prop)) {
       this.pending = null;
     } else if (haveSameMembers(previous, prop)) {
@@ -283,7 +304,7 @@ export class TreeControlledValue<
   }
 
   private getProp(state: TreeState<any>): Model | undefined {
-    return state[`${this.adapter.key}Prop`] as Model | undefined;
+    return state[this.propKey] as Model | undefined;
   }
 
   private emit(change: TreeValueChange<Model, Payload>): void {

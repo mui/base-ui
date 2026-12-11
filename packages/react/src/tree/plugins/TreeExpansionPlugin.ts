@@ -1,7 +1,6 @@
 import * as ReactDOM from 'react-dom';
 import { areArraysEqual } from '@base-ui/utils/areArraysEqual';
 import { NOOP } from '@base-ui/utils/empty';
-import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import type {
   TreeItemValue,
@@ -192,10 +191,11 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
     }
 
     const oldExpanded = this.store.state.expandedValue;
-    this.commitExpansion(
+    this.value.propose(
       shouldBeExpanded ? [...oldExpanded, itemValue] : oldExpanded.filter((id) => id !== itemValue),
       reason,
       event,
+      undefined,
       applyView,
     );
   };
@@ -307,7 +307,7 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
         viewChange.apply();
         return;
       }
-      this.commitExpansion([], reason, event, viewChange.apply);
+      this.value.propose([], reason, event, undefined, viewChange.apply);
       return;
     }
 
@@ -327,10 +327,11 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
       viewChange.apply();
       return;
     }
-    this.commitExpansion(
+    this.value.propose(
       oldExpanded.filter((itemValue) => !collapsed.has(itemValue)),
       reason,
       event,
+      undefined,
       viewChange.apply,
     );
   };
@@ -362,24 +363,11 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
         : candidates.filter((itemValue) => modelItemIds.has(itemValue));
     if (toCommit.length > 0) {
       const newExpanded = [...this.store.state.expandedValue, ...toCommit];
-      this.commitExpansion(newExpanded, reason, event, applyView);
+      this.value.propose(newExpanded, reason, event, undefined, applyView);
     } else {
       applyView?.();
     }
   };
-
-  /**
-   * Proposes a new expansion. `applyView` writes a filtered view's part of the change, unless
-   * `onExpandedValueChange` cancels it.
-   */
-  private commitExpansion(
-    newExpanded: TreeItemValue[],
-    reason: TreeRootExpansionChangeEventReason,
-    event: Event | undefined,
-    applyView: (() => void) | undefined,
-  ): void {
-    this.value.propose(newExpanded, createChangeEventDetails(reason, event), undefined, applyView);
-  }
 
   public actions = {
     expandAll: () => this.value.run(() => this.expandAll(REASONS.imperativeAction)),

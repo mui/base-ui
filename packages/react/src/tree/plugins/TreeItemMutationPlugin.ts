@@ -211,7 +211,7 @@ export class TreeItemMutationPlugin<TItem> {
       (itemValue) => this.store.rows.isCheckboxItem(itemValue),
     );
     if (reconciled != null) {
-      this.store.selection.value.adjust(reconciled, createChangeEventDetails(REASONS.none));
+      this.store.selection.value.adjust(reconciled);
     }
   }
 

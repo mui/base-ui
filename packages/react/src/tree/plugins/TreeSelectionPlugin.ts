@@ -1,5 +1,4 @@
 import { EMPTY_ARRAY } from '@base-ui/utils/empty';
-import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import type {
   TreeItemValue,
@@ -128,7 +127,7 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
       newSelected = select ? itemValue : null;
     }
 
-    this.propose(newSelected, reason, event, { itemValue, focus: itemValue });
+    this.value.propose(newSelected, reason, event, { itemValue, focus: itemValue });
   };
 
   /**
@@ -167,7 +166,7 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
         return true;
       }
       if (replaceOnPress && ctrlKey && !toggle) {
-        this.propose(this.addRange(start, itemValue), reason, event, {
+        this.value.propose(this.addRange(start, itemValue), reason, event, {
           itemValue,
           focus: itemValue,
         });
@@ -182,7 +181,7 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
       return true;
     }
 
-    this.propose(multiple ? this.replaceWith([itemValue]) : itemValue, reason, event, {
+    this.value.propose(multiple ? this.replaceWith([itemValue]) : itemValue, reason, event, {
       itemValue,
       focus: itemValue,
     });
@@ -207,7 +206,7 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
       this.anchor = anchor;
       return;
     }
-    this.propose(this.replaceWith([itemValue]), reason, event, anchor);
+    this.value.propose(this.replaceWith([itemValue]), reason, event, anchor);
   };
 
   /**
@@ -243,7 +242,7 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
     if (multiple === true) {
       this.selectRange(itemValue, edgeItemId, false, reason, event);
     } else if (multiple) {
-      this.propose(this.addRange(itemValue, edgeItemId), reason, event, {
+      this.value.propose(this.addRange(itemValue, edgeItemId), reason, event, {
         itemValue: edgeItemId,
         focus: edgeItemId,
       });
@@ -292,7 +291,7 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
         itemValues.push(itemValue);
       }
     }
-    this.propose(itemValues, reason, event);
+    this.value.propose(itemValues, reason, event);
   };
 
   private isItemRendered(itemValue: TreeItemValue): boolean {
@@ -373,7 +372,7 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
   ) {
     const baseline = this.getRangeBaseline(continued);
     const result = this.replaceWith(this.addRange(anchor, itemValue, baseline));
-    this.propose(result, reason, event, {
+    this.value.propose(result, reason, event, {
       itemValue: anchor,
       focus: itemValue,
       range: { baseline, result },
@@ -416,16 +415,6 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
         }
       }),
   };
-
-  /** Proposes a selection, with the anchor it sets once it takes effect. */
-  private propose(
-    model: SelectionModel,
-    reason: TreeRootSelectionChangeEventReason,
-    event?: Event,
-    anchor?: SelectionAnchor,
-  ): void {
-    this.value.propose(model, createChangeEventDetails(reason, event), anchor);
-  }
 }
 
 export type SelectionModel = TreeState['selectedValue'];

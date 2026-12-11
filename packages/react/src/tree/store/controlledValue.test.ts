@@ -1,5 +1,4 @@
 import { describe, it, expect, vi } from 'vitest';
-import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import type { BaseUIChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import { buildItemsState } from './itemIndex';
@@ -66,7 +65,7 @@ function setup({
     getReports: () => callback.mock.calls.map(([model]) => model),
     getReasons: () => callback.mock.calls.map(([, details]) => details.reason),
     propose(model: Model, payload?: string) {
-      controlledValue.propose(model, createChangeEventDetails(REASONS.itemPress), payload);
+      controlledValue.propose(model, REASONS.itemPress, undefined, payload);
     },
     /** The parent passes a prop. */
     pass(prop: Model) {
@@ -149,7 +148,7 @@ describe('TreeControlledValue', () => {
     it('writes a change made after an items change even when the callback cancels it', () => {
       const tree = setup({ onChange: (_model, details) => details.cancel() });
 
-      tree.controlledValue.adjust(['a'], createChangeEventDetails(REASONS.none));
+      tree.controlledValue.adjust(['a']);
 
       expect(tree.getReports()).toEqual([['a']]);
       expect(tree.getValue()).toEqual(['a']);
