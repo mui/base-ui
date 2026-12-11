@@ -61,8 +61,7 @@ autoDedupe: true
 # Record resolution settings like autoDedupe in the lockfile, so installs can trust it and skip resolution.
 lockfile:
   includeResolutionSettings: true
-# Restore to true when swapping the @mui/internal-code-infra pkg.pr.new preview for a published canary.
-blockExoticSubdeps: false
+blockExoticSubdeps: true
 minimumReleaseAge: 4320
 minimumReleaseAgeExclude:
   - '@base-ui/*'
