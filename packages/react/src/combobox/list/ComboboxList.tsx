@@ -58,6 +58,14 @@ export const ComboboxList = React.forwardRef(function ComboboxList(
       const valueByIndex = new Map(indexedValues);
       const length = publishedItems.reduce((max, item) => Math.max(max, item.index + 1), 0);
       const itemValues = Array.from({ length }, (_, index) => valueByIndex.get(index));
+      // Re-rendering items publish the same values; skip those so the root doesn't re-render.
+      const previousValues = store.state.itemValues;
+      if (
+        itemValues.length === previousValues.length &&
+        itemValues.every((value, index) => Object.is(value, previousValues[index]))
+      ) {
+        return;
+      }
       setItemValues(itemValues);
     },
   );
@@ -133,7 +141,7 @@ export const ComboboxList = React.forwardRef(function ComboboxList(
     <CompositeList
       elementsRef={store.context.listRef}
       labelsRef={labelsRef}
-      onMapChange={publishItemValues}
+      onMapChange={hasItems ? undefined : publishItemValues}
     >
       {element}
     </CompositeList>
