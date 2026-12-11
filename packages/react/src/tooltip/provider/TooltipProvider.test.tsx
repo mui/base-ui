@@ -457,6 +457,33 @@ describe('<Tooltip.Provider />', () => {
       expect(screen.queryByText('Content One')).toBe(null);
     });
 
+    it('waits for the opening delay when the active trigger unmounts', async () => {
+      function Test({ showFirst }: { showFirst: boolean }) {
+        return (
+          <Tooltip.Provider delay={100} timeout={400}>
+            <Tooltip.Root>{showFirst && <Tooltip.Trigger>One</Tooltip.Trigger>}</Tooltip.Root>
+            <Tooltip.Root>
+              <Tooltip.Trigger>Two</Tooltip.Trigger>
+            </Tooltip.Root>
+          </Tooltip.Provider>
+        );
+      }
+
+      const { setProps } = await render(<Test showFirst />);
+      await hover('One');
+      await tick(100);
+      expect(screen.getByRole('button', { name: 'One' })).toHaveAttribute('data-popup-open');
+
+      await setProps({ showFirst: false });
+      expect(screen.queryByRole('button', { name: 'One' })).toBe(null);
+      const second = screen.getByRole('button', { name: 'Two' });
+      await hover('Two');
+      await tick(99);
+      expect(second).not.toHaveAttribute('data-popup-open');
+      await tick(1);
+      expect(second).toHaveAttribute('data-popup-open');
+    });
+
     it.each([
       { name: 'opens immediately', elapsed: 399, instant: true },
       { name: 'waits for the delay', elapsed: 400, instant: false },
@@ -497,7 +524,7 @@ describe('<Tooltip.Provider />', () => {
 
         await setProps({ mode: 'hidden' });
         expect(screen.queryByRole('button', { name: 'Two' })).toBe(null);
-        await tick(400);
+        await tick(1);
         await setProps({ mode: 'visible' });
 
         await hover('Two');
