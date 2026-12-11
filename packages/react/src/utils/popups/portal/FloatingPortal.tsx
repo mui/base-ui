@@ -3,10 +3,13 @@ import * as React from 'react';
 import * as ReactDOM from 'react-dom';
 import { isNode } from '@floating-ui/utils/dom';
 import { addEventListener } from '@base-ui/utils/addEventListener';
+import { getReactElementRef } from '@base-ui/utils/getReactElementRef';
 import { mergeCleanups } from '@base-ui/utils/mergeCleanups';
 import { useId } from '@base-ui/utils/useId';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
+import { useMergedRefs } from '@base-ui/utils/useMergedRefs';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
+import { mergeProps } from '../../../merge-props';
 import { FocusGuard } from '../focus/FocusGuard';
 import {
   enableFocusInside,
@@ -18,7 +21,7 @@ import {
 import { createChangeEventDetails } from '../../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../../internals/reasons';
 import { createAttribute } from '../createAttribute';
-import { useRenderElement } from '../../../internals/useRenderElement';
+import { useRenderElement, unwrapLazyRenderProp } from '../../../internals/useRenderElement';
 import type { UseRenderElementComponentProps } from '../../../internals/useRenderElement';
 import { ownerVisuallyHidden } from '../../../internals/constants';
 import type { BaseUIComponentProps } from '../../../internals/types';
@@ -51,15 +54,46 @@ const attr = createAttribute('portal');
 // before this read commits.
 const flushContainerUpdates = createFlushBeforePaint();
 
-function PortalContent(props: { node: HTMLElement | null; children: React.ReactNode }) {
-  const { node } = props;
-  // This mounts together with its portal element, whose ref sets `node` only after the commit.
-  // When the portal element is replaced (a new `render` element or container), this remounts
-  // while `node` still holds the old element, which is removed in the same commit. Portaling
-  // into it would mount `children` there and remount them once the new ref is set, so a
-  // `node` present at mount is skipped.
-  const [staleNode] = React.useState(node);
-  return node && node !== staleNode ? ReactDOM.createPortal(props.children, node) : null;
+type HostProps = React.PropsWithChildren<React.RefAttributes<HTMLElement>>;
+type PortalChildrenProps = {
+  own?: React.ReactNode;
+  children?: React.ReactNode;
+} & React.HTMLAttributes<HTMLElement>;
+
+// The own children of the portal element, then the content, which mounts one commit later: a
+// replaced portal node is live by then. A slot that clones this element with the portal props
+// passes them here: the own element receives them and hosts the content.
+const PortalChildren = React.forwardRef(function PortalChildren(
+  props: PortalChildrenProps,
+  ref: React.ForwardedRef<HTMLElement>,
+): React.ReactElement {
+  const { own, children, ...slotProps } = props;
+  const [mounted, setMounted] = React.useState(false);
+  useIsoLayoutEffect(() => {
+    setMounted(true);
+  }, []);
+  // Several own children, or none: a `div` hosts them and the content.
+  const host = React.isValidElement<HostProps>(own) ? own : <div>{own}</div>;
+  const hostRef = useMergedRefs(ref, getReactElementRef(host) as React.Ref<HTMLElement> | null);
+  const content = mounted ? children : undefined;
+  if (attr in slotProps) {
+    return React.cloneElement(
+      host,
+      { ...mergeProps<'div'>(slotProps, host.props), ref: hostRef },
+      portalChildren(host.props.children, content),
+    );
+  }
+  return (
+    <React.Fragment>
+      {own}
+      {content}
+    </React.Fragment>
+  );
+});
+
+// Outside the component: inside its render function, `PortalChildren` names the plain function.
+function portalChildren(own: React.ReactNode, content: React.ReactNode) {
+  return <PortalChildren own={own}>{content}</PortalChildren>;
 }
 
 export interface UseFloatingPortalNodeProps {
@@ -164,51 +198,38 @@ export function useFloatingPortalNode(
     };
   }, [containerProp, parentPortalNode]);
 
-  const portalElement = useRenderElement('div', componentProps, {
+  // The content mounts one commit after the element, once its ref set `portalNode`: nested portals
+  // and the focus manager read the node, and a popup mounts after its store synced `open`.
+  const content = portalNode ? children : undefined;
+
+  const renderProp = unwrapLazyRenderProp(componentProps.render);
+  const renderElement = React.isValidElement<{ children?: React.ReactNode }>(renderProp)
+    ? renderProp
+    : null;
+  const elementChildren = portalChildren(renderElement?.props.children, content);
+
+  // The content is the element's `children`, as in every other part: with one portal, React
+  // dispatches content events to the element and to the React ancestors once.
+  let portalElement = useRenderElement('div', componentProps, {
     ref: [ref, setPortalNodeRef],
-    props: [
-      {
-        id: uniqueId,
-        [attr]: '',
-      },
-      elementProps,
-    ],
+    props: [{ id: uniqueId, [attr]: '' }, elementProps, { children: elementChildren }],
   });
+  if (renderElement) {
+    // The own children of a `render` element replace the `children` prop in the merge: restore it.
+    portalElement = React.cloneElement(portalElement, undefined, elementChildren);
+  }
 
   const portalProps = React.isValidElement<React.HTMLAttributes<HTMLElement>>(portalElement)
     ? portalElement.props
     : null;
-
-  const content = <PortalContent node={portalNode}>{children}</PortalContent>;
-
-  let portalSubtree: React.ReactElement | null = null;
-  if (containerElement && portalElement) {
-    // This `createPortal` call injects `portalElement` into the `container`.
-    portalSubtree =
-      portalProps && typeof portalElement.type === 'string' && attr in portalProps ? (
-        ReactDOM.createPortal(
-          // The content is portaled from inside `portalElement`: from outside, React dispatches
-          // bubbling events to the ancestors twice. It is appended, as a `render` element's own
-          // children replace a `children` prop.
-          React.cloneElement(portalElement, undefined, portalProps.children, content),
-          containerElement,
-        )
-      ) : (
-        // Only a host element that received the portal props is known to render the content as
-        // its child, so the content stays outside anything else.
-        <React.Fragment>
-          {ReactDOM.createPortal(portalElement, containerElement)}
-          {content}
-        </React.Fragment>
-      );
-  }
 
   return {
     node: portalNode,
     // `id` and `render` props can override or remove the generated ID. Use the exact
     // rendered value so `aria-owns` never points at an ID absent from the DOM.
     nodeId: portalProps?.id,
-    subtree: portalSubtree,
+    // One portal: container > portal element > content.
+    subtree: containerElement ? ReactDOM.createPortal(portalElement, containerElement) : null,
   };
 }
 
