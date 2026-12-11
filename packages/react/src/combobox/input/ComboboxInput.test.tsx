@@ -502,6 +502,63 @@ describe('<Combobox.Input />', () => {
       });
     });
 
+    it('keeps the selected label when a controlled value rejects a closed Escape clear', async () => {
+      function ControlledCombobox() {
+        const [value, setValue] = React.useState<string | null>('Banana');
+        return (
+          <Combobox.Root
+            items={['Apple', 'Banana', 'Cherry']}
+            value={value}
+            onValueChange={(next) => {
+              if (next !== null) {
+                setValue(next);
+              }
+            }}
+          >
+            <Combobox.Input />
+            <Combobox.Clear />
+            <Combobox.Portal>
+              <Combobox.Positioner>
+                <Combobox.Popup>
+                  <Combobox.List>
+                    {(item: string) => (
+                      <Combobox.Item key={item} value={item}>
+                        {item}
+                      </Combobox.Item>
+                    )}
+                  </Combobox.List>
+                </Combobox.Popup>
+              </Combobox.Positioner>
+            </Combobox.Portal>
+          </Combobox.Root>
+        );
+      }
+
+      const { user } = await render(<ControlledCombobox />);
+
+      const input = screen.getByRole<HTMLInputElement>('combobox');
+      expect(input.value).toBe('Banana');
+
+      await user.click(input);
+
+      await waitFor(() => {
+        expect(screen.getByRole('listbox')).not.toBe(null);
+      });
+
+      await user.keyboard('{Escape}');
+
+      await waitFor(() => {
+        expect(screen.queryByRole('listbox')).toBe(null);
+      });
+      expect(input.value).toBe('Banana');
+
+      await user.keyboard('{Escape}');
+
+      await waitFor(() => {
+        expect(input.value).toBe('Banana');
+      });
+    });
+
     it('pressing Home moves caret to start', async () => {
       const { user } = await render(
         <Combobox.Root>
