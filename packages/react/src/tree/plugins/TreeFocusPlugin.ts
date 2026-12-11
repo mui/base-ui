@@ -1,12 +1,15 @@
 import type * as React from 'react';
 import { activeElement, closest, contains, getTarget } from '@base-ui/utils/shadowDom';
 import { ownerDocument } from '@base-ui/utils/owner';
+import { isHTMLElement } from '@floating-ui/utils/dom';
 import { REASONS } from '../../internals/reasons';
 import { getHighlightReason } from '../../utils/getHighlightReason';
 import type { TreeDefaultItem, TreeItemValue, TreeMultiple, TreeState } from '../store/types';
 import type { TreeStore } from '../store/TreeStore';
 import { selectors } from '../store/selectors';
+import { followChildPath, getChildPath } from '../utils/childPath';
 import { ITEM_KEY_ATTRIBUTE, ITEM_SELECTOR } from '../utils/itemKey';
+import type { RowKey } from './TreeRowNavigation';
 
 /** A row asked to take focus before it rendered, such as one scrolled away. */
 interface FocusRequest {
@@ -78,11 +81,7 @@ export class TreeFocusPlugin<TItem = TreeDefaultItem> {
    * one. `inRow` focuses a place in the row instead, such as a cell, and returns whether it did.
    * A row that isn't rendered takes focus once it renders, and `inRow` runs then.
    */
-  public focusItem(
-    itemValue: TreeItemValue,
-    event?: Event,
-    inRow?: (cause?: Event) => boolean | void,
-  ): void {
+  public focusItem(itemValue: TreeItemValue, event?: Event, inRow?: RowKey['inRow']): void {
     if (!selectors.isItemFocusTarget(this.store.state, itemValue)) {
       return;
     }
@@ -95,7 +94,7 @@ export class TreeFocusPlugin<TItem = TreeDefaultItem> {
     if (element) {
       this.request = null;
       // The viewport brings the focused row into view (see `revealItem`).
-      if (!inRow?.(event)) {
+      if (!inRow?.(itemValue, event)) {
         this.focusElement(element, event);
       }
       return;
@@ -112,7 +111,7 @@ export class TreeFocusPlugin<TItem = TreeDefaultItem> {
     this.request = {
       itemValue,
       activeElement: this.getActiveElement(),
-      then: inRow && (() => inRow()),
+      then: inRow && (() => inRow(itemValue)),
     };
   }
 
@@ -358,10 +357,7 @@ export class TreeFocusPlugin<TItem = TreeDefaultItem> {
       return;
     }
     // Read before the list takes focus, while the cells are still in the row.
-    const then =
-      active === element
-        ? undefined
-        : this.store.rowNavigation.rememberFocus(itemValue, element, active!);
+    const then = active === element ? undefined : this.rememberFocus(itemValue, element, active!);
     this.holdFocus();
     const request: FocusRequest = {
       itemValue,
@@ -376,6 +372,31 @@ export class TreeFocusPlugin<TItem = TreeDefaultItem> {
     } else {
       this.request = request;
     }
+  }
+
+  /**
+   * Remembers where focus is in the row of `itemValue`: on `element`, inside `row`, which
+   * detaches. Returns what puts focus back there once the row renders again: on the element at
+   * the same place, the same one when StrictMode reattaches the row with its elements, if the
+   * row navigation finds it's where focus was, or else on what the row navigation finds stands
+   * for it, such as the cell in the same column of a grid.
+   */
+  private rememberFocus(
+    itemValue: TreeItemValue,
+    row: HTMLElement,
+    element: Element,
+  ): (renderedRow: HTMLElement) => void {
+    const path = getChildPath(row, element);
+    const memory = this.store.rowNavigation.rememberFocus(itemValue, row, element);
+    return (renderedRow) => {
+      const target = followChildPath(renderedRow, path);
+      if (isHTMLElement(target) && (memory == null || memory.matches(target, renderedRow))) {
+        this.focusElement(target);
+      }
+      if (memory != null && activeElement(ownerDocument(renderedRow)) !== target) {
+        memory.fallback();
+      }
+    };
   }
 
   /**

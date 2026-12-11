@@ -748,11 +748,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
   ) {
     // A navigation key ends the search, so Space selects the row it reaches.
     this.typeahead?.endSession();
-    this.store.focus.focusItem(
-      itemValue,
-      event.nativeEvent,
-      inRow && ((cause) => inRow(itemValue, cause)),
-    );
+    this.store.focus.focusItem(itemValue, event.nativeEvent, inRow);
     this.moveSelectionWithFocus(itemValue, event);
   }
 
@@ -788,10 +784,8 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     const target = getTarget(event.nativeEvent);
     return (
       isElement(target) &&
-      isWithinInteractiveContent(
-        target,
-        event.currentTarget as Element,
-        (node) => this.store.grid?.ownsEvents(node) === true,
+      isWithinInteractiveContent(target, event.currentTarget as Element, (node) =>
+        this.store.rowNavigation.ownsEvents(node),
       )
     );
   }
@@ -913,11 +907,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
         return;
       }
       const target = getTarget(event.nativeEvent);
-      if (
-        !isElement(target) ||
-        this.handleExpansionAction(event, target) ||
-        this.store.grid?.handleTabKeyDown(event, target)
-      ) {
+      if (!isElement(target) || this.handleExpansionAction(event, target)) {
         return;
       }
       // The list holds focus for a row that isn't rendered, so it takes the row's keys.
@@ -926,16 +916,16 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
       const focusedId =
         this.store.state.focusedItemValue ??
         (onList ? selectors.tabbableItemValue(this.store.state) : null);
-      if (focusedId == null) {
-        return;
-      }
-      const row = onList ? null : this.store.rows.getItemDOMElement(focusedId);
+      const row = onList || focusedId == null ? null : this.store.rows.getItemDOMElement(focusedId);
       // What the row renders outside it, such as a popup, keeps all of its keys.
       if (!onList && (row == null || !contains(row, target))) {
+        if (!contains(event.currentTarget, target)) {
+          this.store.rowNavigation.handlePopupKeyDown(event, null);
+        }
         return;
       }
       const rowKey = this.store.rowNavigation.handleKeyDown(event, focusedId, row, target);
-      if (rowKey != null) {
+      if (rowKey != null && focusedId != null) {
         this.handleKeyDown(event, focusedId, rowKey.inRow);
       }
     },
@@ -1043,13 +1033,16 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
   };
 
   /**
-   * Tells the grid which row rendered a popup whose keys bubble through it, as React events
-   * do through portals, so Tab in it moves on from that row.
+   * Tells the row navigation which row rendered a popup whose keys bubble through it, as React
+   * events do through portals.
    */
   private readonly handleItemKeyDown = (event: React.KeyboardEvent) => {
+    if (!this.isEventFromOutsideItem(event)) {
+      return;
+    }
     const itemValue = this.getItemIdFromEvent(event);
-    if (itemValue != null && this.store.grid != null && this.isEventFromOutsideItem(event)) {
-      this.store.grid.handlePopupKeyDown(event.nativeEvent, itemValue);
+    if (itemValue != null) {
+      this.store.rowNavigation.handlePopupKeyDown(event, itemValue);
     }
   };
 

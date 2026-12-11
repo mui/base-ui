@@ -15,9 +15,9 @@ import {
   sortInComposedOrder,
 } from '../../utils/focusability';
 import { getItemKey } from '../../utils/itemKey';
-import { followChildPath, getChildPath } from '../../utils/childPath';
 import { ROW_KEY } from '../../plugins/TreeRowNavigation';
-import type { RowKey, TreeRowNavigation } from '../../plugins/TreeRowNavigation';
+import type { RowFocusMemory, RowKey, TreeRowNavigation } from '../../plugins/TreeRowNavigation';
+import { COMPOSITE_KEYS } from '../../../internals/composite/composite';
 import { isImeKeyDown } from '../../../internals/isImeKeyDown';
 import { dispatchClickWithModifiers } from '../../../utils/dispatchClickWithModifiers';
 import { createAttribute } from '../../../utils/popups/createAttribute';
@@ -60,15 +60,7 @@ const EMPTY_LAYOUT: RowLayout = { cells: [], stops: [] };
 const FOCUS_GUARD_ATTRIBUTE = createAttribute('focus-guard');
 
 /** The keys a cell can move focus with, besides Space and Enter, which can act on its row. */
-const NAVIGATION_KEYS = new Set([
-  'ArrowLeft',
-  'ArrowRight',
-  'ArrowUp',
-  'ArrowDown',
-  'Home',
-  'End',
-  'Escape',
-]);
+const NAVIGATION_KEYS = new Set([...COMPOSITE_KEYS, 'Escape']);
 
 // A control swapped while it has focus leaves its cell, or the shadow root it's in.
 const FOCUSED_CELL_OBSERVER_OPTIONS: MutationObserverInit = { childList: true, subtree: true };
@@ -592,21 +584,23 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
   }
 
   /**
-   * Remembers where focus is in a row: on the element at the same place in the row rendered
-   * again, only in the same column, as the row may render other content before it, or else on
-   * the cell in that column, as a cell can't take focus once it lost it.
+   * Remembers the column of the cell focus is in: focus goes back to the element at the same
+   * place in the row rendered again only in that column, as the row may render other content
+   * before it, or else to the cell in that column, as a cell can't take focus once it lost it.
    */
-  public rememberFocus(itemValue: TreeItemValue, row: HTMLElement, element: Element) {
-    const path = getChildPath(row, element);
+  public rememberFocus(
+    itemValue: TreeItemValue,
+    row: HTMLElement,
+    element: Element,
+  ): RowFocusMemory {
     const column = this.getColumn(itemValue, element, row);
-    return (renderedRow: HTMLElement) => {
-      const target = followChildPath(renderedRow, path);
-      if (isHTMLElement(target) && this.getColumn(itemValue, target, renderedRow) === column) {
-        this.store.focus.focusElement(target);
-      }
-      if (column !== -1 && activeElement(ownerDocument(renderedRow)) !== target) {
-        this.focusCellAt(itemValue, column);
-      }
+    return {
+      matches: (target, renderedRow) => this.getColumn(itemValue, target, renderedRow) === column,
+      fallback: () => {
+        if (column !== -1) {
+          this.focusCellAt(itemValue, column);
+        }
+      },
     };
   }
 
@@ -759,19 +753,23 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
   // ---------------------------------------------------------------------------
 
   /**
-   * Tab moves through the focused row, then out of the grid, and the keys pressed in a cell
-   * move through the stops of the row (see `handleCellKeyDown`).
+   * Tab moves through the focused row, then out of the grid, and out of the list that holds
+   * focus. The keys pressed in a cell move through the stops of the row (see
+   * `handleCellKeyDown`).
    */
   public handleKeyDown(
     event: React.KeyboardEvent,
-    itemValue: TreeItemValue,
+    itemValue: TreeItemValue | null,
     row: HTMLElement | null,
     target: Element,
   ): RowKey | null {
-    if (row != null && isTabMove(event) && this.moveTab(event, row, target)) {
+    if (
+      isTabMove(event) &&
+      (row == null ? this.leave(event.shiftKey) : this.moveTab(event, row, target))
+    ) {
       return null;
     }
-    if (row == null || target === row) {
+    if (itemValue == null || row == null || target === row) {
       return ROW_KEY;
     }
     return this.handleCellKeyDown(event, itemValue, row, target);
@@ -822,7 +820,11 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
   private actOnCells(itemValue: TreeItemValue, event: React.KeyboardEvent, action: () => void) {
     if (this.store.rows.getItemDOMElement(itemValue) == null) {
       event.preventDefault();
-      this.store.focus.focusItem(itemValue, event.nativeEvent, action);
+      // Runs as the row renders, once it took focus.
+      this.store.focus.focusItem(itemValue, event.nativeEvent, () => {
+        action();
+        return false;
+      });
     } else {
       action();
     }
@@ -1011,39 +1013,28 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
 
   public readonly afterGuardRef: React.RefObject<HTMLElement | null> = { current: null };
 
-  /** Called as a keydown from a popup bubbles through the row that rendered the popup. */
-  public handlePopupKeyDown(event: Event, itemValue: TreeItemValue) {
-    this.popupKeyDown = { event, itemValue };
-  }
-
   /**
-   * Moves Tab and Shift+Tab pressed on the list, which holds focus for a row that isn't
-   * rendered, out of the grid, and follows the ones pressed in popups. Returns whether it
-   * handled the key.
+   * Follows Tab and Shift+Tab pressed in a popup: it keeps its own tab order, but the focus it
+   * moves to another row goes past the grid (see `passFocusFromPopup`). The row that rendered
+   * the popup sees the key first.
    */
-  public handleTabKeyDown(event: React.KeyboardEvent, target: Element): boolean {
+  public handlePopupKeyDown(event: React.KeyboardEvent, itemValue: TreeItemValue | null) {
+    if (itemValue != null) {
+      this.popupKeyDown = { event: event.nativeEvent, itemValue };
+      return;
+    }
     if (!isTabMove(event)) {
-      return false;
+      return;
     }
-    const backward = event.shiftKey;
-    // The list holds focus for a row that isn't rendered.
-    if (target === event.currentTarget) {
-      return this.leave(backward);
-    }
-    // A popup opened from a row keeps its own tab order, but the focus it moves to another
-    // row goes past the grid (see `passFocusFromPopup`).
-    if (!contains(event.currentTarget, target)) {
-      const popupKeyDown = this.popupKeyDown;
-      this.popupKeyDown = null;
-      this.popupTab = {
-        backward,
-        itemValue: popupKeyDown?.event === event.nativeEvent ? popupKeyDown.itemValue : null,
-      };
-      this.store.timeoutManager.start('grid-popup-tab', 0, () => {
-        this.popupTab = null;
-      });
-    }
-    return false;
+    const popupKeyDown = this.popupKeyDown;
+    this.popupKeyDown = null;
+    this.popupTab = {
+      backward: event.shiftKey,
+      itemValue: popupKeyDown?.event === event.nativeEvent ? popupKeyDown.itemValue : null,
+    };
+    this.store.timeoutManager.start('grid-popup-tab', 0, () => {
+      this.popupTab = null;
+    });
   }
 
   /**

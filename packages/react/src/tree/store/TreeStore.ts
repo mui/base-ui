@@ -22,7 +22,7 @@ import { TreeFocusPlugin } from '../plugins/TreeFocusPlugin';
 import type { TreeFilteringPlugin } from '../plugins/TreeFilteringPlugin';
 import type { TreeGridPlugin } from '../grid/plugins/TreeGridPlugin';
 import type { TreeStatusPlugin } from '../plugins/TreeStatusPlugin';
-import { createPlainRowNavigation } from '../plugins/TreeRowNavigation';
+import { PLAIN_ROW_NAVIGATION } from '../plugins/TreeRowNavigation';
 import type { TreeRowNavigation } from '../plugins/TreeRowNavigation';
 import { selectors } from './selectors';
 import { buildItemsState } from './itemIndex';
@@ -63,7 +63,7 @@ export class TreeStore<
   public grid: TreeGridPlugin<TItem> | undefined;
 
   /** How the keyboard moves inside the rows: the grid's with `Tree.ActionProvider`. */
-  public rowNavigation: TreeRowNavigation = createPlainRowNavigation(this);
+  public rowNavigation: TreeRowNavigation = PLAIN_ROW_NAVIGATION;
 
   /** Installed lazily by `Tree.Status` so Root-only bundles exclude it. */
   public status: TreeStatusPlugin | undefined;

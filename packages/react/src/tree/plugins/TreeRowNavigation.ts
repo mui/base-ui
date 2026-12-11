@@ -1,9 +1,6 @@
 import type * as React from 'react';
 import { NOOP } from '@base-ui/utils/empty';
-import { isHTMLElement } from '@floating-ui/utils/dom';
 import type { TreeItemValue } from '../store/types';
-import type { TreeStore } from '../store/TreeStore';
-import { followChildPath, getChildPath } from '../utils/childPath';
 
 /** A key that the row handles as if it was pressed on the row itself. */
 export interface RowKey {
@@ -19,6 +16,20 @@ export interface RowKey {
 export const ROW_KEY: RowKey = {};
 
 /**
+ * Where focus was in a row that detached, besides the element at the same place in it, which
+ * takes focus back once the row renders again (see `TreeFocusPlugin.handleRowUnmount`).
+ */
+export interface RowFocusMemory {
+  /**
+   * Whether `target`, the element at the same place in `row`, the row rendered again, is where
+   * focus was, such as in the same column.
+   */
+  matches(target: Element, row: HTMLElement): boolean;
+  /** Focuses what stands for where focus was, as `target` didn't take focus back. */
+  fallback(): void;
+}
+
+/**
  * How the keyboard moves between a row and what's inside it, and where focus is in the row.
  * The tree hands it every key pressed in the row that has focus, and moves between the rows
  * itself.
@@ -30,16 +41,24 @@ export const ROW_KEY: RowKey = {};
 export interface TreeRowNavigation {
   /**
    * Handles a key pressed in the row of `itemValue`, the focused item: on `target`, the row or
-   * an element inside it, or the list that holds focus for the row while `row` is `null`.
-   * Returns the key when the row handles it, else `null`: the element keeps it, or focus moved
-   * within the row.
+   * an element inside it, or the list that holds focus for the row while `row` is `null`, or
+   * for none while `itemValue` is `null` too, such as in an empty tree. Returns the key when
+   * the row handles it, else `null`: the element keeps it, or focus moved.
    */
   handleKeyDown(
     event: React.KeyboardEvent,
-    itemValue: TreeItemValue,
+    itemValue: TreeItemValue | null,
     row: HTMLElement | null,
     target: Element,
   ): RowKey | null;
+  /**
+   * Called as a key pressed in content the tree renders outside the list, such as a popup,
+   * bubbles through it, as React events do through portals: through the row of `itemValue`
+   * that rendered it, then through the list, with `itemValue` `null`. The content keeps the key.
+   */
+  handlePopupKeyDown(event: React.KeyboardEvent, itemValue: TreeItemValue | null): void;
+  /** Whether `element`, inside a row, owns the events it receives instead of its row. */
+  ownsEvents(element: Element): boolean;
   /**
    * Arrow Right on a row that doesn't expand: focuses the first place inside the row, now or
    * once the row renders, or else runs `fallback`, which moves on to its first child.
@@ -53,33 +72,25 @@ export interface TreeRowNavigation {
   handleFocusLeave(itemValue: TreeItemValue, target: Element): void;
   /**
    * Remembers where focus is in the row of `itemValue`: on `element`, inside `row`, which
-   * detaches. Returns what puts focus back there once the row renders again: on the element at
-   * the same place, the same one when StrictMode reattaches the row with its elements.
+   * detaches. `null` when focus goes back to the element at the same place in the row rendered
+   * again, whatever it is.
    */
   rememberFocus(
     itemValue: TreeItemValue,
     row: HTMLElement,
     element: Element,
-  ): (row: HTMLElement) => void;
+  ): RowFocusMemory | null;
 }
 
 /** The rows of a plain tree. */
-export function createPlainRowNavigation(store: TreeStore<any, any>): TreeRowNavigation {
-  return {
-    handleKeyDown: (_event, _itemValue, row, target) =>
-      row == null || target === row ? ROW_KEY : null,
-    enter: (_itemValue, _event, fallback) => fallback(),
-    followLink: NOOP,
-    handleFocus: () => false,
-    handleFocusLeave: NOOP,
-    rememberFocus: (_itemValue, row, element) => {
-      const path = getChildPath(row, element);
-      return (renderedRow) => {
-        const target = followChildPath(renderedRow, path);
-        if (isHTMLElement(target)) {
-          store.focus.focusElement(target);
-        }
-      };
-    },
-  };
-}
+export const PLAIN_ROW_NAVIGATION: TreeRowNavigation = {
+  handleKeyDown: (_event, _itemValue, row, target) =>
+    row == null || target === row ? ROW_KEY : null,
+  handlePopupKeyDown: NOOP,
+  ownsEvents: () => false,
+  enter: (_itemValue, _event, fallback) => fallback(),
+  followLink: NOOP,
+  handleFocus: () => false,
+  handleFocusLeave: NOOP,
+  rememberFocus: () => null,
+};
