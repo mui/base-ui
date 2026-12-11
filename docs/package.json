@@ -64,7 +64,7 @@
     "@types/unist": "3.0.3",
     "cross-env": "10.1.0",
     "mdast-util-mdx-jsx": "3.2.2",
-    "motion": "14.14.0",
+    "motion": "15.0.1",
     "prettier": "3.10.1",
     "remark-stringify": "11.0.0",
     "serve": "14.2.8",

@@ -220,6 +220,31 @@ export function positionerConformanceTests(config: PositionerTestConfig) {
       expect(screen.getByTestId('positioner')).toHaveAttribute('data-side', defaultSide);
     });
 
+    it('marks the anchor hidden while a scrolling ancestor clips it', async () => {
+      await render(
+        <div data-testid="scroller" style={{ height: 60, overflow: 'auto' }}>
+          <div style={{ height: 300 }}>{prepareComponent({})}</div>
+        </div>,
+      );
+      const positioner = screen.getByTestId('positioner');
+      const scroller = screen.getByTestId('scroller');
+      expect(positioner).not.toHaveAttribute('data-anchor-hidden');
+
+      await act(async () => {
+        scroller.scrollTop = 200;
+      });
+      await waitFor(() => {
+        expect(positioner).toHaveAttribute('data-anchor-hidden');
+      });
+
+      await act(async () => {
+        scroller.scrollTop = 0;
+      });
+      await waitFor(() => {
+        expect(positioner).not.toHaveAttribute('data-anchor-hidden');
+      });
+    });
+
     describe('prop: collisionAvoidance', () => {
       // The popup fits neither above nor below the anchor, but fits beside it, so only a fallback to
       // the perpendicular axis moves it to the side.
