@@ -31,7 +31,8 @@ type Context = PopupStoreContext<DialogRoot.ChangeEventDetails> & {
   readonly backdropRef: React.RefObject<HTMLDivElement | null>;
   readonly internalBackdropRef: React.RefObject<HTMLDivElement | null>;
   readonly outsidePressEnabledRef: React.MutableRefObject<boolean>;
-  readonly onNestedDialogOpen?: ((dialogCount: number, drawerCount: number) => void) | undefined;
+  readonly onNestedDialogOpen?:
+    ((childStore: DialogStore<any>, dialogCount: number, drawerCount: number) => void) | undefined;
 };
 
 const selectors = {
