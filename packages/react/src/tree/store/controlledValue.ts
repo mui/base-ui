@@ -56,8 +56,8 @@ const NOTHING_PRUNED = { updates: EMPTY_OBJECT, dispatch: NOOP };
  * A value of the tree with its controlled prop, such as the selection and `selectedValue`. The
  * tree proposes a change through the change callback, which can cancel it. The tree then writes
  * the change while uncontrolled, or waits for the parent to pass it back, in any order, before
- * the change takes effect. A removal drops the removed items at once, and the values a
- * controlled parent still passes until it renders again aren't reported anymore.
+ * the change takes effect. A removal drops the removed items at once, and the removed values
+ * a controlled parent still passes aren't reported again until it passes a value without them.
  */
 export class TreeControlledValue<
   Model extends TreeValueModel,
@@ -116,8 +116,7 @@ export class TreeControlledValue<
    * parent replaced it with. A copy of the value, such as on a parent render, changes nothing.
    */
   public handlePropChange = (prop: Model | undefined): void => {
-    // The values a removal dropped were left out until this prop.
-    this.pruned = null;
+    this.keepPrunedValuesIn(prop);
     if (prop === undefined) {
       return;
     }
@@ -256,6 +255,24 @@ export class TreeControlledValue<
         selectors.hasItem(state, itemValue) ||
         ((kept == null || kept.has(itemValue)) && !pruned?.has(itemValue)),
     );
+  }
+
+  /**
+   * Keeps leaving out the values a removal dropped that a new prop still holds, such as a copy
+   * the parent passes as it renders again before applying the removal.
+   */
+  private keepPrunedValuesIn(prop: Model | undefined): void {
+    const pruned = this.pruned;
+    if (pruned == null) {
+      return;
+    }
+    const held = new Set<TreeItemValue>();
+    for (const itemValue of prop === undefined ? [] : normalizeSelectedItems(prop)) {
+      if (pruned.has(itemValue)) {
+        held.add(itemValue);
+      }
+    }
+    this.pruned = held.size > 0 ? held : null;
   }
 
   private getValue(state: TreeState<any>): Model {

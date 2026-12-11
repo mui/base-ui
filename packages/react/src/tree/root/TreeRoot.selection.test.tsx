@@ -294,6 +294,29 @@ describeTree('TreeRoot - Selection', ({ render }) => {
         ['2'],
       ]);
     });
+
+    it('does not report a removed item the controlled parent passes again before applying the removal', async () => {
+      const onSelectedValueChange = vi.fn();
+      const view = await render({
+        items: [{ value: '1' }, { value: '2' }],
+        uncontrolled: true,
+        multiple: true,
+        selectedValue: ['1'],
+        onSelectedValueChange,
+      });
+      await act(async () => {
+        await view.actionsRef.current!.applyTransaction((transaction) => transaction.remove('1'));
+      });
+
+      // The parent renders again, with a copy of the selection it had.
+      await view.setProps({ selectedValue: ['1'] });
+      act(() => view.actionsRef.current!.setItemSelection('2', true));
+
+      expect(onSelectedValueChange.mock.calls.map(([selectedValue]) => selectedValue)).toEqual([
+        [],
+        ['2'],
+      ]);
+    });
   });
 
   describe('items changes', () => {

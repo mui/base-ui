@@ -296,6 +296,17 @@ describe('TreeControlledValue', () => {
       expect(tree.getReports()).toEqual([['b', 'c'], ['c']]);
     });
 
+    it('does not report a removed value the parent passes again before applying the removal', () => {
+      const tree = setup({ value: ['a', 'b'], controlled: true });
+
+      tree.remove('a');
+      // The parent renders again, with a copy of the value it had.
+      tree.pass(['a', 'b']);
+      tree.propose(['a', 'b', 'c']);
+
+      expect(tree.getReports()).toEqual([['b'], ['b', 'c']]);
+    });
+
     it('reports a removed value again once the parent passed the value without it', () => {
       const tree = setup({ value: ['a', 'b'], controlled: true });
 
