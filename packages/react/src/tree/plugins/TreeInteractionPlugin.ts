@@ -815,8 +815,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
       return;
     }
     const target = getTarget(event.nativeEvent);
-    if (isElement(target) && this.store.grid?.handleFocus(target)) {
-      // The grid passed focus on.
+    if (isElement(target) && this.store.rowNavigation.handleFocus(target)) {
       return;
     }
 
@@ -896,7 +895,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
         const focusedItemValue = this.store.state.focusedItemValue;
         const target = getTarget(event.nativeEvent);
         if (focusedItemValue != null && isElement(target)) {
-          this.store.grid?.handleFocusLeave(focusedItemValue, target);
+          this.store.rowNavigation.handleFocusLeave(focusedItemValue, target);
         }
         this.store.update({
           focusedItemValue: null,

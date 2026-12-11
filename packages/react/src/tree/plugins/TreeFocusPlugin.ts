@@ -1,24 +1,12 @@
 import type * as React from 'react';
 import { activeElement, closest, contains, getTarget } from '@base-ui/utils/shadowDom';
 import { ownerDocument } from '@base-ui/utils/owner';
-import { isHTMLElement } from '@floating-ui/utils/dom';
 import { REASONS } from '../../internals/reasons';
 import { getHighlightReason } from '../../utils/getHighlightReason';
 import type { TreeDefaultItem, TreeItemValue, TreeMultiple, TreeState } from '../store/types';
 import type { TreeStore } from '../store/TreeStore';
 import { selectors } from '../store/selectors';
-import { followChildPath, getChildPath } from '../utils/childPath';
-import type { ChildPath } from '../utils/childPath';
 import { ITEM_KEY_ATTRIBUTE, ITEM_SELECTOR } from '../utils/itemKey';
-
-/**
- * Where focus is in a row: the path from the row to the element that has it, and in a grid,
- * the column of its cell, or `-1`.
- */
-interface RowPosition {
-  path: ChildPath | null;
-  column: number;
-}
 
 /** A row asked to take focus before it rendered, such as one scrolled away. */
 interface FocusRequest {
@@ -206,38 +194,6 @@ export class TreeFocusPlugin<TItem = TreeDefaultItem> {
     }
   };
 
-  /** Remembers where focus is in the row of `itemValue`: on `element`, inside `row`. */
-  private getRowPosition(
-    itemValue: TreeItemValue,
-    row: HTMLElement,
-    element: Element,
-  ): RowPosition {
-    return {
-      path: getChildPath(row, element),
-      column: this.store.grid?.getColumn(itemValue, element, row) ?? -1,
-    };
-  }
-
-  /**
-   * Puts focus back at `position` in the row of `itemValue`, rendered again: on the element at
-   * the same place, the same one when StrictMode reattaches the row with its elements, or else,
-   * in a grid, on the cell in the same column, as a cell can't take focus once it lost it.
-   */
-  private focusRowPosition(itemValue: TreeItemValue, row: HTMLElement, position: RowPosition) {
-    const grid = this.store.grid;
-    const target = followChildPath(row, position.path);
-    // In a grid, only in the same column, as the row may render other content before it.
-    if (
-      isHTMLElement(target) &&
-      (grid == null || grid.getColumn(itemValue, target, row) === position.column)
-    ) {
-      this.focusElement(target);
-    }
-    if (position.column !== -1 && activeElement(ownerDocument(row)) !== target) {
-      grid?.focusCellAt(itemValue, position.column);
-    }
-  }
-
   /**
    * Records a press that focuses a row, or the list, to report it as `pointer`. Cleared after
    * the event turn, since a press can move no focus at all (a row that already has it, a
@@ -402,12 +358,15 @@ export class TreeFocusPlugin<TItem = TreeDefaultItem> {
       return;
     }
     // Read before the list takes focus, while the cells are still in the row.
-    const position = active === element ? null : this.getRowPosition(itemValue, element, active!);
+    const then =
+      active === element
+        ? undefined
+        : this.store.rowNavigation.rememberFocus(itemValue, element, active!);
     this.holdFocus();
     const request: FocusRequest = {
       itemValue,
       activeElement: activeElement(ownerDocument(element)),
-      then: position == null ? undefined : (row) => this.focusRowPosition(itemValue, row, position),
+      then,
       renderedAgain: true,
     };
     // A `focusItem()` call waiting for its parent goes first: the row takes focus back if

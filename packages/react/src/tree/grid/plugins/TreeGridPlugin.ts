@@ -15,6 +15,7 @@ import {
   sortInComposedOrder,
 } from '../../utils/focusability';
 import { getItemKey } from '../../utils/itemKey';
+import { followChildPath, getChildPath } from '../../utils/childPath';
 import { ROW_KEY } from '../../plugins/TreeRowNavigation';
 import type { RowKey, TreeRowNavigation } from '../../plugins/TreeRowNavigation';
 import { isImeKeyDown } from '../../../internals/isImeKeyDown';
@@ -590,6 +591,25 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
     return null;
   }
 
+  /**
+   * Remembers where focus is in a row: on the element at the same place in the row rendered
+   * again, only in the same column, as the row may render other content before it, or else on
+   * the cell in that column, as a cell can't take focus once it lost it.
+   */
+  public rememberFocus(itemValue: TreeItemValue, row: HTMLElement, element: Element) {
+    const path = getChildPath(row, element);
+    const column = this.getColumn(itemValue, element, row);
+    return (renderedRow: HTMLElement) => {
+      const target = followChildPath(renderedRow, path);
+      if (isHTMLElement(target) && this.getColumn(itemValue, target, renderedRow) === column) {
+        this.store.focus.focusElement(target);
+      }
+      if (column !== -1 && activeElement(ownerDocument(renderedRow)) !== target) {
+        this.focusCellAt(itemValue, column);
+      }
+    };
+  }
+
   /** Remembers the cell of `target` as focus leaves the grid from the row of `itemValue`. */
   public handleFocusLeave(itemValue: TreeItemValue, target: Element) {
     const itemElement = this.store.items.getItemDOMElement(itemValue);
@@ -615,7 +635,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
   }
 
   /** The column of the cell that contains `element` in its row, or `-1`. */
-  public getColumn(itemValue: TreeItemValue, element: Element, itemElement: HTMLElement): number {
+  private getColumn(itemValue: TreeItemValue, element: Element, itemElement: HTMLElement): number {
     const cell = this.findCell(element);
     return cell == null ? -1 : this.getCells(itemValue, itemElement).indexOf(cell);
   }
@@ -705,7 +725,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
   }
 
   /** Focuses the stop of the cell in `column` of an item's row. Returns whether it has one. */
-  public focusCellAt(itemValue: TreeItemValue, column: number, event?: Event): boolean {
+  private focusCellAt(itemValue: TreeItemValue, column: number, event?: Event): boolean {
     const stop = this.getStopAt(itemValue, column);
     if (stop == null) {
       return false;
