@@ -570,35 +570,65 @@ describe('<Autocomplete.Root />', () => {
     });
   });
 
-  it('should handle browser autofill', async () => {
+  it('applies hidden-input autofill when the input is inside the popup', async () => {
+    const onValueChange = vi.fn();
     await render(
-      <Field.Root name="auto">
-        <Autocomplete.Root defaultValue="">
-          <Autocomplete.Input data-testid="input" />
-          <Autocomplete.Portal>
-            <Autocomplete.Positioner>
-              <Autocomplete.Popup>
-                <Autocomplete.List>
-                  <Autocomplete.Item value="alpha">alpha</Autocomplete.Item>
-                  <Autocomplete.Item value="beta">beta</Autocomplete.Item>
-                </Autocomplete.List>
-              </Autocomplete.Popup>
-            </Autocomplete.Positioner>
-          </Autocomplete.Portal>
-        </Autocomplete.Root>
-      </Field.Root>,
+      <Autocomplete.Root name="auto" defaultValue="" onValueChange={onValueChange}>
+        <Autocomplete.Trigger data-testid="trigger">
+          <Autocomplete.Value />
+        </Autocomplete.Trigger>
+        <Autocomplete.Portal keepMounted>
+          <Autocomplete.Positioner>
+            <Autocomplete.Popup aria-label="Commands">
+              <Autocomplete.Input data-testid="input" />
+              <Autocomplete.List>
+                <Autocomplete.Item value="alpha">alpha</Autocomplete.Item>
+                <Autocomplete.Item value="beta">beta</Autocomplete.Item>
+              </Autocomplete.List>
+            </Autocomplete.Popup>
+          </Autocomplete.Positioner>
+        </Autocomplete.Portal>
+      </Autocomplete.Root>,
     );
 
-    // Hidden inputs are rendered without a name for selectionMode='none', but Field provides the form input.
-    // Simulate browser autofill by changing the hidden field control input for this Field.
-    const hidden = screen.getByRole('textbox', {
-      hidden: true,
-    });
-    fireEvent.change(hidden!, { target: { value: 'beta' } });
+    const hiddenInput = document.querySelector<HTMLInputElement>('input[aria-hidden="true"]')!;
+    expect(hiddenInput).toHaveAttribute('name', 'auto');
+
+    fireEvent.change(hiddenInput, { target: { value: 'beta' } });
     await flushMicrotasks();
 
+    expect(onValueChange.mock.lastCall?.[0]).toBe('beta');
+    expect(screen.getByTestId('trigger')).toHaveTextContent('beta');
+  });
+
+  it('ignores hidden-input autofill when the visible input owns the form value', async () => {
+    const onValueChange = vi.fn();
+    await render(
+      <Autocomplete.Root name="addressLine1" defaultValue="" onValueChange={onValueChange}>
+        <Autocomplete.Input data-testid="input" autoComplete="address-line1" />
+        <Autocomplete.Portal>
+          <Autocomplete.Positioner>
+            <Autocomplete.Popup>
+              <Autocomplete.List>
+                <Autocomplete.Item value="alpha">alpha</Autocomplete.Item>
+                <Autocomplete.Item value="beta">beta</Autocomplete.Item>
+              </Autocomplete.List>
+            </Autocomplete.Popup>
+          </Autocomplete.Positioner>
+        </Autocomplete.Portal>
+      </Autocomplete.Root>,
+    );
+
     const input = screen.getByTestId<HTMLInputElement>('input');
-    expect(input.value).toBe('beta');
+    const hidden = screen.getByRole<HTMLInputElement>('textbox', { hidden: true });
+    expect(input).toHaveAttribute('name', 'addressLine1');
+    expect(hidden).not.toHaveAttribute('name');
+
+    fireEvent.change(hidden, { target: { value: 'Apt 4B' } });
+    await flushMicrotasks();
+
+    expect(onValueChange).not.toHaveBeenCalled();
+    expect(input.value).toBe('');
   });
 
   it('ignores hidden-input autofill when readOnly', async () => {
