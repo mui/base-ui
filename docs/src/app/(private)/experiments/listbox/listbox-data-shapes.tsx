@@ -19,10 +19,15 @@ interface Track {
   explicit: boolean;
 }
 
-/** A row that names its group, as rows from a database do. */
+/** A row that refers to its group by ID, as rows from a database do. */
 interface TrackRow extends Track {
   albumId: string;
-  albumTitle: string;
+}
+
+/** The group such a row refers to, which comes from a table of its own. */
+interface AlbumRow {
+  id: string;
+  title: string;
 }
 
 /** A group that holds its items. */
@@ -65,9 +70,11 @@ const nestedAlbums: Album[] = [
   },
 ];
 
-const flatRows: TrackRow[] = nestedAlbums.flatMap((album) =>
-  album.tracks.map((track) => ({ ...track, albumId: album.id, albumTitle: album.title })),
+const trackRows: TrackRow[] = nestedAlbums.flatMap((album) =>
+  album.tracks.map((track) => ({ ...track, albumId: album.id })),
 );
+
+const albumRows: AlbumRow[] = nestedAlbums.map((album) => ({ id: album.id, title: album.title }));
 
 const flatTracks: Track[] = nestedAlbums.flatMap((album) => album.tracks);
 
@@ -86,9 +93,9 @@ const flatCollection = Listbox.createItems(flatTracks).withMetadata({
   isDisabled: (track) => track.explicit,
 });
 
-// 2. Flat rows that name their group. This API takes groups that hold their items, so the
+// 2. Flat rows that refer to their group. This API takes groups that hold their items, so the
 // application nests the rows first.
-const albumsFromRows = nestRows(flatRows);
+const albumsFromRows = nestRows(trackRows, albumRows);
 
 const rowCollection = Listbox.createItems(albumsFromRows)
   .withGroups({ getChildren: (album) => album.tracks })
@@ -108,17 +115,22 @@ const nestedCollection = Listbox.createItems(nestedAlbums)
   });
 
 /** What the application has to write to turn flat rows into groups. */
-function nestRows(rows: TrackRow[]) {
-  const albums: { id: string; title: string; tracks: TrackRow[] }[] = [];
-  rows.forEach((row) => {
-    const last = albums[albums.length - 1];
-    if (last?.id === row.albumId) {
-      last.tracks.push(row);
+function nestRows(tracks: TrackRow[], albums: AlbumRow[]) {
+  const titles = new Map(albums.map((album) => [album.id, album.title]));
+  const nested: { id: string; title: string; tracks: TrackRow[] }[] = [];
+  tracks.forEach((track) => {
+    const last = nested[nested.length - 1];
+    if (last?.id === track.albumId) {
+      last.tracks.push(track);
     } else {
-      albums.push({ id: row.albumId, title: row.albumTitle, tracks: [row] });
+      nested.push({
+        id: track.albumId,
+        title: titles.get(track.albumId) ?? '',
+        tracks: [track],
+      });
     }
   });
-  return albums;
+  return nested;
 }
 
 /* ------------------------------------------------------------------------------------------------
@@ -148,7 +160,7 @@ export default function ListboxDataShapesExperiment() {
 
         <RowTitle
           title="Flat with a group field"
-          description="An array of rows, each naming its album."
+          description="An array of track rows with an album ID, and the albums in an array of their own."
         />
         <Example label="Flat rows, open" settings={settings} items={rowCollection}>
           <Listbox.List className={listboxClasses.List}>
