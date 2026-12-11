@@ -115,17 +115,9 @@ export const ComboboxClear = React.forwardRef(function ComboboxClear(
               Array.isArray(selectedValue) ? [] : null,
               createChangeEventDetails(REASONS.clearPress, event.nativeEvent),
             );
-            // A distinct object shape: `Store.update` iterates own keys, so passing an explicit
-            // `selectedIndex: undefined` would overwrite the state instead of leaving it alone.
-            store.context.setIndices({
-              activeIndex: null,
-              selectedIndex: null,
-              type,
-              event: event.nativeEvent,
-            });
-          } else {
-            store.context.setIndices({ activeIndex: null, type, event: event.nativeEvent });
           }
+
+          store.context.setIndices({ activeIndex: null, type, event: event.nativeEvent });
 
           store.context.inputRef.current?.focus();
         },

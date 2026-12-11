@@ -13,6 +13,11 @@ import type {
 
 export type State = ValuePopupState & {
   items: readonly any[] | undefined;
+  /**
+   * The values of the individually rendered items in list order, as the list last published them.
+   * Empty when the root receives `items`, which supply the values instead.
+   */
+  itemValues: readonly unknown[];
 
   inline: boolean;
 
@@ -25,7 +30,6 @@ export type State = ValuePopupState & {
     selectionMode: 'single' | 'multiple' | 'none';
     disabled: boolean;
     readOnly: boolean;
-    isItemEqualToValue: (itemValue: any, selectedValue: any) => boolean;
   };
 
   /**
@@ -85,10 +89,9 @@ export type ComboboxStoreContext = ValuePopupContext<AriaCombobox.OpenChangeEven
   setInputValue: (value: string, eventDetails: AriaCombobox.ChangeEventDetails) => void;
   /** Sets the selected value. */
   setSelectedValue: (value: any, eventDetails: AriaCombobox.ChangeEventDetails) => void;
-  /** Sets the active and/or selected index. */
+  /** Sets the active index. */
   setIndices: (indices: {
-    activeIndex?: number | null | undefined;
-    selectedIndex?: number | null | undefined;
+    activeIndex: number | null;
     type?: AriaCombobox.HighlightEventReason | undefined;
     event?: Event | undefined;
   }) => void;
@@ -103,6 +106,7 @@ export type ComboboxStoreContext = ValuePopupContext<AriaCombobox.OpenChangeEven
 export const selectors = {
   ...valuePopupSelectors,
   items: (state: State) => state.items,
+  itemValues: (state: State) => state.itemValues,
   hasNullItemLabel: (state: State, enabled: boolean) =>
     enabled ? hasNullItemLabel(state.items) : false,
 
