@@ -9,6 +9,7 @@ export const sliderStateAttributesMapping: StateAttributesMapping<SliderRootStat
   max: nullMapping,
   min: nullMapping,
   minStepsBetweenValues: nullMapping,
+  rangeDragging: (value) => (value ? { 'data-range-dragging': '' } : null),
   step: nullMapping,
   values: nullMapping,
   ...fieldValidityMapping,
