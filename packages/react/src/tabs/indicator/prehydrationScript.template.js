@@ -1,4 +1,5 @@
 (function prehydration() {
+  /* eslint-disable base-ui/no-global-realm-access, no-restricted-syntax, no-restricted-globals -- Use `document.currentScript`, native `closest()`, and global `setTimeout` before Base UI utilities are available. */
   const indicator = document.currentScript.previousElementSibling;
   if (!indicator) {
     return;

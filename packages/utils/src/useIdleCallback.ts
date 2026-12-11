@@ -7,9 +7,9 @@ const supportsIdleCallback = typeof requestIdleCallback === 'function';
 // Macrotask fallback for environments without `requestIdleCallback` (e.g. older Safari).
 // It runs after the current task (and thus the current commit), but — unlike
 // `requestIdleCallback` — is not guaranteed to run after the next paint.
-const requestCallback = supportsIdleCallback
-  ? requestIdleCallback
-  : (fn: () => void) => setTimeout(fn, 0);
+// eslint-disable-next-line no-restricted-globals -- Global `setTimeout` backs the idle callback utility when `requestIdleCallback` is unavailable.
+const fallbackCallback = (fn: () => void) => setTimeout(fn, 0);
+const requestCallback = supportsIdleCallback ? requestIdleCallback : fallbackCallback;
 const cancelCallback = supportsIdleCallback ? cancelIdleCallback : clearTimeout;
 
 export class IdleCallback {

@@ -30,6 +30,7 @@ export function useImageLoadingStatus(
     }
 
     let isMounted = true;
+    // eslint-disable-next-line base-ui/no-global-realm-access -- `window.Image` creates a detached image before there is a node to get a window from.
     const image = new window.Image();
 
     const updateStatus = (status: ImageLoadingStatus) => () => {

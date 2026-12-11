@@ -10,6 +10,7 @@ import { defineConfig, globalIgnores } from 'eslint/config';
 import * as path from 'node:path';
 import { fileURLToPath } from 'url';
 import remarkConfig from './.remarkrc.mjs';
+import baseUiSourceRules from './scripts/eslint/sourceRules.mjs';
 import baseUiTestRules from './scripts/eslint/testRules.mjs';
 
 const filename = fileURLToPath(import.meta.url);
@@ -38,6 +39,10 @@ if (baseRestrictedSyntax.length === 0) {
       'Its shape likely changed; update the extraction above before the overrides lose these rules.',
   );
 }
+
+const baseRestrictedGlobals = baseConfig.flatMap(
+  (entry) => entry.rules?.['no-restricted-globals']?.slice(1) ?? [],
+);
 
 const OneLevelImportMessage = [
   'Prefer one level nested imports to avoid bundling everything in dev mode or breaking CJS/ESM split.',
@@ -147,10 +152,52 @@ export default defineConfig(
         tsconfigRootDir: dirname,
       },
     },
+    plugins: {
+      'base-ui': baseUiSourceRules,
+    },
     rules: {
+      'base-ui/error-message-prefix': 'error',
+      'base-ui/no-global-realm-access': 'error',
+      'base-ui/no-native-node-contains': 'error',
       'mui/add-undef-to-optional': 'error',
       'mui/disallow-react-api-in-server-components': 'error',
       'mui/no-floating-cleanup': 'error',
+      'no-restricted-globals': [
+        'error',
+        ...baseRestrictedGlobals,
+        {
+          name: 'setTimeout',
+          message: 'Use `useTimeout` from `@base-ui/utils/useTimeout`.',
+        },
+        {
+          name: 'requestAnimationFrame',
+          message: 'Use `useAnimationFrame` from `@base-ui/utils/useAnimationFrame`.',
+        },
+      ],
+      'no-restricted-syntax': [
+        'error',
+        ...baseRestrictedSyntax.filter((entry) => !entry.message.includes('global setTimeout')),
+        {
+          selector: "MemberExpression[object.name='React'][property.name='useLayoutEffect']",
+          message: 'Use `useIsoLayoutEffect` from `@base-ui/utils/useIsoLayoutEffect`.',
+        },
+        {
+          selector: "MemberExpression[property.name='activeElement']",
+          message:
+            'Use `activeElement(doc)` from `@base-ui/utils/shadowDom`: it descends into shadow roots.',
+        },
+        {
+          selector: "CallExpression[callee.property.name='closest']",
+          message:
+            'Use `closest(node, selector)` from `@base-ui/utils/shadowDom`: it crosses shadow roots.',
+        },
+        {
+          selector:
+            "BinaryExpression[operator='instanceof'][right.name=/^(Node|Element|Document|Window|ShadowRoot|(HTML|SVG)\\w*Element)$/]",
+          message:
+            'Use the `is*` checks from `@floating-ui/utils/dom`: a global constructor is from the wrong realm inside iframes.',
+        },
+      ],
     },
   },
   {
