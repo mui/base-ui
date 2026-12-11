@@ -191,6 +191,36 @@ describe.skipIf(isJSDOM)('<Tree.GroupTransition /> focus preservation', () => {
     style.remove();
   });
 
+  /**
+   * Expands the parent row with a transition longer than any browser latency, so what the test
+   * does next lands while the group animates, and at its full height from the start, so its rows
+   * show right away. Returns the group once it's past its starting style.
+   */
+  async function startSlowExpand() {
+    style.textContent += '.TestGroupTransition { transition: height 60s steps(1, jump-start); }';
+    const parent = screen.getByTestId('row-parent');
+    act(() => parent.focus());
+    fireEvent.keyDown(parent, { key: 'ArrowRight' });
+    const group = screen.getByTestId('gt-parent');
+    await waitFor(() => {
+      expect(group).not.toHaveAttribute('data-starting-style');
+    });
+    return group;
+  }
+
+  /** Finishes the transition `startSlowExpand()` started, and waits for the group to go. */
+  async function finishExpand() {
+    act(() => {
+      screen
+        .queryByTestId('gt-parent')
+        ?.getAnimations()
+        .forEach((animation) => animation.finish());
+    });
+    await waitFor(() => {
+      expect(screen.queryByTestId('gt-parent')).toBe(null);
+    });
+  }
+
   it('forwards its ref to the animated group element', async () => {
     const actionsRef = React.createRef<Tree.Root.Actions>();
     const groupRef = React.createRef<HTMLDivElement>();
@@ -350,19 +380,9 @@ describe.skipIf(isJSDOM)('<Tree.GroupTransition /> focus preservation', () => {
     'keeps an input of a row pressed during the expand animation in $name',
     async ({ TestTree, shadow }) => {
       const { userEvent: browserUser } = await import('vitest/browser');
-      // Longer than any browser latency, so the press lands while the group animates,
-      // and at its full height from the start, so the input shows right away. The test
-      // then finishes the animation itself.
-      style.textContent += '.TestGroupTransition { transition: height 60s steps(1, jump-start); }';
       await render(<TestTree shadow={shadow} />);
-      const parent = screen.getByTestId('row-parent');
-      act(() => parent.focus());
-      fireEvent.keyDown(parent, { key: 'ArrowRight' });
-      const group = screen.getByTestId('gt-parent');
       // The press waits until the input shows in the growing group.
-      await waitFor(() => {
-        expect(group).not.toHaveAttribute('data-starting-style');
-      });
+      const group = await startSlowExpand();
       expect(contains(group, getRowInput(shadow))).toBe(true);
 
       await act(async () => {
@@ -371,15 +391,7 @@ describe.skipIf(isJSDOM)('<Tree.GroupTransition /> focus preservation', () => {
       await act(async () => {
         await browserUser.keyboard('X');
       });
-      act(() => {
-        screen
-          .queryByTestId('gt-parent')
-          ?.getAnimations()
-          .forEach((animation) => animation.finish());
-      });
-      await waitFor(() => {
-        expect(screen.queryByTestId('gt-parent')).toBe(null);
-      });
+      await finishExpand();
 
       const input = getRowInput(shadow);
       // `toHaveFocus` doesn't look into shadow roots.
@@ -392,16 +404,8 @@ describe.skipIf(isJSDOM)('<Tree.GroupTransition /> focus preservation', () => {
     'keeps an input of a row reached with Tab during the expand animation in $name',
     async ({ shadow }) => {
       const { userEvent: browserUser } = await import('vitest/browser');
-      // As above: the group animates at its full height until the test finishes it.
-      style.textContent += '.TestGroupTransition { transition: height 60s steps(1, jump-start); }';
       await render(<PlainControlTree shadow={shadow} />);
-      const parent = screen.getByTestId('row-parent');
-      act(() => parent.focus());
-      fireEvent.keyDown(parent, { key: 'ArrowRight' });
-      const group = screen.getByTestId('gt-parent');
-      await waitFor(() => {
-        expect(group).not.toHaveAttribute('data-starting-style');
-      });
+      const group = await startSlowExpand();
       expect(contains(group, getRowInput(shadow))).toBe(true);
 
       // Past the Edit button and the input of the parent's row, then the Edit button and the
@@ -409,15 +413,7 @@ describe.skipIf(isJSDOM)('<Tree.GroupTransition /> focus preservation', () => {
       await act(async () => {
         await browserUser.keyboard('{Tab}{Tab}{Tab}{Tab}X');
       });
-      act(() => {
-        screen
-          .queryByTestId('gt-parent')
-          ?.getAnimations()
-          .forEach((animation) => animation.finish());
-      });
-      await waitFor(() => {
-        expect(screen.queryByTestId('gt-parent')).toBe(null);
-      });
+      await finishExpand();
 
       const input = getRowInput(shadow);
       // `toHaveFocus` doesn't look into shadow roots.
@@ -428,17 +424,9 @@ describe.skipIf(isJSDOM)('<Tree.GroupTransition /> focus preservation', () => {
 
   it('clicks a button of a row pressed during the expand animation', async () => {
     const { userEvent: browserUser } = await import('vitest/browser');
-    // As above: the press lands while the group animates, at its full height.
-    style.textContent += '.TestGroupTransition { transition: height 60s steps(1, jump-start); }';
     const onEdit = vi.fn();
     await render(<PlainControlTree onEdit={onEdit} />);
-    const parent = screen.getByTestId('row-parent');
-    act(() => parent.focus());
-    fireEvent.keyDown(parent, { key: 'ArrowRight' });
-    const group = screen.getByTestId('gt-parent');
-    await waitFor(() => {
-      expect(group).not.toHaveAttribute('data-starting-style');
-    });
+    const group = await startSlowExpand();
     expect(group).toContainElement(screen.getByTestId('edit-child'));
 
     await act(async () => {
@@ -453,30 +441,14 @@ describe.skipIf(isJSDOM)('<Tree.GroupTransition /> focus preservation', () => {
 
   it('keeps focus on an element of a cell that is not its control, pressed during the expand animation', async () => {
     const { userEvent: browserUser } = await import('vitest/browser');
-    // As above: the press lands while the group animates, at its full height.
-    style.textContent += '.TestGroupTransition { transition: height 60s steps(1, jump-start); }';
     await render(<ControlTree />);
-    const parent = screen.getByTestId('row-parent');
-    act(() => parent.focus());
-    fireEvent.keyDown(parent, { key: 'ArrowRight' });
-    const group = screen.getByTestId('gt-parent');
-    await waitFor(() => {
-      expect(group).not.toHaveAttribute('data-starting-style');
-    });
+    const group = await startSlowExpand();
     expect(group).toContainElement(screen.getByTestId('clear-child'));
 
     await act(async () => {
       await browserUser.click(screen.getByTestId('clear-child'));
     });
-    act(() => {
-      screen
-        .queryByTestId('gt-parent')
-        ?.getAnimations()
-        .forEach((animation) => animation.finish());
-    });
-    await waitFor(() => {
-      expect(screen.queryByTestId('gt-parent')).toBe(null);
-    });
+    await finishExpand();
 
     expect(screen.getByTestId('clear-child')).toHaveFocus();
   });
