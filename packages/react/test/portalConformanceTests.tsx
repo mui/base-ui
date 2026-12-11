@@ -76,6 +76,15 @@ const Layout = React.forwardRef(function Layout(
   );
 });
 
+// Renders the tag of its `as` prop, as styled components do.
+const As = React.forwardRef(function As(
+  props: WrapperProps & { as: 'article' | 'section' },
+  ref: React.ForwardedRef<HTMLElement>,
+) {
+  const { as: Tag, ...other } = props;
+  return <Tag {...other} ref={ref} />;
+});
+
 const ownChild = <span data-testid="own-child" />;
 
 // Every case renders the popup it receives as `children` once, or clones the element that
@@ -142,6 +151,22 @@ const renderProps: Array<{
   {
     name: 'a component that clones a default child',
     render: <DefaultSlot />,
+    hasOwnChild: false,
+  },
+  {
+    name: 'a function that returns a component that clones a default child',
+    render: (props) => <DefaultSlot {...props} />,
+    hasOwnChild: false,
+  },
+  {
+    name: 'a component that clones its only child, nested in another',
+    render: (
+      <Slot>
+        <Slot>
+          <div />
+        </Slot>
+      </Slot>
+    ),
     hasOwnChild: false,
   },
 ];
@@ -873,6 +898,35 @@ export function portalConformanceTests(config: PortalConformanceTestsConfig) {
           expect(mounts).toEqual([true, true]);
         });
 
+        it('merges the portal props into the child of a slot and keeps its ref', async () => {
+          const childRef = React.createRef<HTMLDivElement>();
+          const childClick = vi.fn();
+          const portalClick = vi.fn();
+          const { user } = await render(
+            createComponent({
+              portal: {
+                'data-testid': 'portal',
+                className: 'portal',
+                onClick: portalClick,
+                render: (
+                  <Slot>
+                    <div ref={childRef} className="child" onClick={childClick} />
+                  </Slot>
+                ),
+              },
+            }),
+          );
+
+          const portal = screen.getByTestId('portal');
+          expect(childRef.current).toBe(portal);
+          expect(portal).toHaveClass('child', 'portal');
+
+          await user.click(getPopup());
+
+          expect(childClick).toHaveBeenCalledTimes(1);
+          expect(portalClick).toHaveBeenCalledTimes(1);
+        });
+
         it('mounts a popup directly inside the portal element of a render component it is rendered in', async () => {
           const parents = new Set<ParentNode | null>();
 
@@ -894,37 +948,48 @@ export function portalConformanceTests(config: PortalConformanceTestsConfig) {
           expect(parents).toEqual(new Set([screen.getByTestId('outer-portal')]));
         });
 
-        it('mounts a nested popup only inside the live portal element when the element is replaced', async () => {
-          const attachments: Array<[ParentNode | null, boolean]> = [];
+        it.each<{ name: string; before: PortalProps['render']; after: PortalProps['render'] }>([
+          { name: 'an element', before: <article />, after: <section /> },
+          {
+            name: 'a function',
+            before: (props) => <article {...props} />,
+            after: (props) => <section {...props} />,
+          },
+          { name: 'a component prop', before: <As as="article" />, after: <As as="section" /> },
+        ])(
+          'mounts a nested popup only inside the live portal element when $name replaces it',
+          async ({ before, after }) => {
+            const attachments: Array<[ParentNode | null, boolean]> = [];
 
-          function Test(props: { render: PortalProps['render'] }) {
-            return (
-              <FloatingPortal data-testid="outer-portal" render={props.render}>
-                {createComponent({
-                  portal: {
-                    ref: (node: HTMLElement | null) => {
-                      if (node) {
-                        attachments.push([node.parentNode, node.isConnected]);
-                      }
+            function Test(props: { render: PortalProps['render'] }) {
+              return (
+                <FloatingPortal data-testid="outer-portal" render={props.render}>
+                  {createComponent({
+                    portal: {
+                      ref: (node: HTMLElement | null) => {
+                        if (node) {
+                          attachments.push([node.parentNode, node.isConnected]);
+                        }
+                      },
                     },
-                  },
-                })}
-              </FloatingPortal>
-            );
-          }
+                  })}
+                </FloatingPortal>
+              );
+            }
 
-          const { setProps } = await render(<Test render={<article />} />, { strict: false });
-          const article = screen.getByTestId('outer-portal');
+            const { setProps } = await render(<Test render={before} />, { strict: false });
+            const article = screen.getByTestId('outer-portal');
 
-          await setProps({ render: <section /> });
+            await setProps({ render: after });
 
-          const section = screen.getByTestId('outer-portal');
-          expect(section.tagName).toBe('SECTION');
-          expect(attachments).toEqual([
-            [article, true],
-            [section, true],
-          ]);
-        });
+            const section = screen.getByTestId('outer-portal');
+            expect(section.tagName).toBe('SECTION');
+            expect(attachments).toEqual([
+              [article, true],
+              [section, true],
+            ]);
+          },
+        );
       });
     }
   });
@@ -935,6 +1000,7 @@ interface PortalProps {
   render?: React.ReactElement | ((props: React.HTMLAttributes<any>) => React.ReactElement);
   ref?: React.Ref<HTMLDivElement>;
   onClick?: React.MouseEventHandler;
+  className?: string;
   'data-testid'?: string;
 }
 
