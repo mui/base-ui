@@ -104,6 +104,10 @@ export type PopupStoreState<Payload> = {
    */
   positionerElement: HTMLElement | null;
   /**
+   * Whether the popup's viewport is transitioning between contents.
+   */
+  viewportTransitioning: boolean;
+  /**
    * A virtual anchor that overrides the active trigger, such as the cursor position of a tooltip
    * that follows it.
    */
@@ -146,6 +150,7 @@ export function createInitialPopupStoreState<Payload>(
     triggerIdProp: undefined,
     popupElement: null,
     positionerElement: null,
+    viewportTransitioning: false,
     anchorOverride: null,
     activeTriggerProps: EMPTY_OBJECT as HTMLProps,
     inactiveTriggerProps: EMPTY_OBJECT as HTMLProps,
@@ -269,6 +274,7 @@ export const popupStoreSelectors = {
   // it shows.
   positionerElement: (state: S) =>
     openSelector(state) && !state.mounted ? null : state.positionerElement,
+  viewportTransitioning: (state: S) => state.viewportTransitioning,
 
   // Reads of the interaction hooks' store (`PopupInteractionStore`).
   defaultPopupId: (state: S) => state.defaultPopupId,
