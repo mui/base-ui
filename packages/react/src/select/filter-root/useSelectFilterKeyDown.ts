@@ -20,7 +20,7 @@ export function useSelectFilterKeyDown(hasValue: boolean) {
 
   return useStableCallback((event: React.KeyboardEvent<HTMLElement>) => {
     // Like a plain select, ignore keys while the popup animates out with the input still focused.
-    if (!store.state.open) {
+    if (!store.select('open')) {
       return;
     }
     const activeItem = store.state.highlightedItem;
