@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { TreeState } from '../store/types';
 import { buildItemsState } from '../store/itemIndex';
+import { createStandardTreeItemCollection } from '../items/itemCollection';
 import { pruneDescendantIds } from './pruneDescendantIds';
 
 interface Item {
@@ -14,13 +15,7 @@ const ITEMS: Item[] = [
 ];
 
 function makeState(items: Item[]): TreeState {
-  const lookups = buildItemsState<Item>(items, {
-    itemToValue: (item) => item.value,
-    itemToStringLabel: (item) => item.value,
-    itemToChildren: (item) => item.children,
-    isItemDisabled: () => false,
-    isItemSelectionDisabled: () => false,
-  });
+  const lookups = buildItemsState(items, createStandardTreeItemCollection<Item>(undefined));
   return lookups as unknown as TreeState;
 }
 

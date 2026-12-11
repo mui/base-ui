@@ -10,25 +10,14 @@ import type { TreeItemsEdit } from './itemIndex';
 import { selectors } from './selectors';
 import { getTransactionEdit, recordItemsTransaction } from './itemsTransaction';
 import { TREE_VIEW_ROOT_PARENT_ID } from './types';
-import type { TreeDefaultItem, TreeItemTransaction, TreeState } from './types';
+import type { TreeItemTransaction, TreeState } from './types';
 import type { InternalTreeItemCollection } from '../items/itemCollection';
+import { TEST_COLLECTION } from './test-utils';
+import type { TestItem } from './test-utils';
 import { getItemKey } from '../utils/itemKey';
 
-interface TestItem extends TreeDefaultItem {
-  children?: TestItem[];
-  locked?: boolean;
-}
-
-const accessors = {
-  itemToValue: (item: TestItem) => item.value,
-  itemToStringLabel: (item: TestItem) => item.label,
-  itemToChildren: (item: TestItem) => item.children,
-  isItemDisabled: (item: TestItem) => item.disabled ?? false,
-  isItemSelectionDisabled: (item: TestItem) => item.locked ?? false,
-};
-
 function build(items: readonly TestItem[]) {
-  return buildItemsState(items, accessors);
+  return buildItemsState(items, TEST_COLLECTION);
 }
 
 describe('buildItemsState', () => {
@@ -160,13 +149,10 @@ describe('buildItemsState', () => {
 describe('item index edits', () => {
   type Item = TestItem;
 
-  const collection = {
-    ...accessors,
-    setItemChildren: (item: Item, children: readonly Item[]) => ({
-      ...item,
-      children: [...children],
-    }),
-  } as unknown as InternalTreeItemCollection<Item>;
+  const collection: InternalTreeItemCollection<Item> = {
+    ...TEST_COLLECTION,
+    setItemChildren: (item, children) => ({ ...item, children: [...children] }),
+  };
 
   const ITEMS: Item[] = [
     {

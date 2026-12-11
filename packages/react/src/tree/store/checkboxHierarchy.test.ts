@@ -3,23 +3,9 @@ import { buildItemsState, getChangedParentKeys } from './itemIndex';
 import { getCheckboxStatus, reconcileCheckboxSelection, setItemChecked } from './checkboxHierarchy';
 import type { CheckboxHierarchy, CheckboxSelectionStatus } from './checkboxHierarchy';
 import type { TreeCheckboxSelectionPropagation, TreeItemValue } from './types';
+import { TEST_COLLECTION } from './test-utils';
+import type { TestItem } from './test-utils';
 import { getItemKey } from '../utils/itemKey';
-
-interface TestItem {
-  value: string;
-  children?: TestItem[];
-  disabled?: boolean;
-  /** Whether the item doesn't support selection. */
-  locked?: boolean;
-}
-
-const readers = {
-  itemToValue: (item: TestItem) => item.value,
-  itemToStringLabel: (item: TestItem) => item.value,
-  itemToChildren: (item: TestItem) => item.children,
-  isItemDisabled: (item: TestItem) => item.disabled ?? false,
-  isItemSelectionDisabled: (item: TestItem) => item.locked ?? false,
-};
 
 const BOTH: TreeCheckboxSelectionPropagation = { parents: true, descendants: true };
 const PARENTS: TreeCheckboxSelectionPropagation = { parents: true, descendants: false };
@@ -30,7 +16,7 @@ function buildHierarchy(
   items: TestItem[],
   propagation: TreeCheckboxSelectionPropagation,
 ): CheckboxHierarchy {
-  return { ...buildItemsState(items, readers), checkboxSelectionPropagation: propagation };
+  return { ...buildItemsState(items, TEST_COLLECTION), checkboxSelectionPropagation: propagation };
 }
 
 /** A parent `p` with the children `c1` and `c2`, or the ones given. */
@@ -167,7 +153,7 @@ describe('getCheckboxStatus', () => {
 
     const disabled = buildItemsState(
       family({ value: 'c1' }, { value: 'c2', disabled: true }),
-      readers,
+      TEST_COLLECTION,
     );
     expect(
       getCheckboxStatus({ ...hierarchy, itemMetaLookup: disabled.itemMetaLookup }, selection, 'p'),
@@ -394,7 +380,7 @@ describe('reconcileCheckboxSelection', () => {
     /** Whether the items render a checkbox. */
     checkboxItems?: boolean;
   }) {
-    const previousChildren = buildItemsState(before, readers).itemOrderedChildValuesLookup;
+    const previousChildren = buildItemsState(before, TEST_COLLECTION).itemOrderedChildValuesLookup;
     const hierarchy = buildHierarchy(after, propagation);
     return reconcileCheckboxSelection(
       hierarchy,

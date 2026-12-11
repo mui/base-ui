@@ -1,19 +1,14 @@
 import { describe, it, expect, vi } from 'vitest';
 import type { BaseUIChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
+import { createStandardTreeItemCollection } from '../items/itemCollection';
 import { buildItemsState } from './itemIndex';
 import { EMPTY_SET } from './selectors';
 import { TreeControlledValue } from './controlledValue';
 import type { TreeValueChange } from './controlledValue';
 import type { TreeItemValue, TreeState } from './types';
 
-const readers = {
-  itemToValue: (item: { value: string }) => item.value,
-  itemToStringLabel: (item: { value: string }) => item.value,
-  itemToChildren: () => undefined,
-  isItemDisabled: () => false,
-  isItemSelectionDisabled: () => false,
-};
+const COLLECTION = createStandardTreeItemCollection<{ value: string }>(undefined);
 
 type Model = readonly TreeItemValue[];
 type Callback = (model: TreeItemValue[], details: BaseUIChangeEventDetails<string>) => void;
@@ -33,7 +28,7 @@ function setup({
   let state = {
     ...buildItemsState(
       items.map((itemValue) => ({ value: itemValue })),
-      readers,
+      COLLECTION,
     ),
     selectedValue: value,
     selectedValueProp: controlled ? value : undefined,
@@ -80,7 +75,7 @@ function setup({
         ...state,
         ...buildItemsState(
           items.map((itemValue) => ({ value: itemValue })),
-          readers,
+          COLLECTION,
         ),
         ...pruning.updates,
       };
