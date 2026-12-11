@@ -5,7 +5,6 @@ import { useTimeout } from '@base-ui/utils/useTimeout';
 import { EMPTY_OBJECT } from '@base-ui/utils/empty';
 import { getTarget } from '@base-ui/utils/shadowDom';
 import type { ElementProps, PopupInteractionStore } from '../types';
-import type { FloatingUIOpenChangeDetails } from '../../../internals/types';
 import { isTypeableElement } from '../element';
 import { isMouseLikePointerType, isVirtualPointerEvent } from '../event';
 import { createChangeEventDetails } from '../../../internals/createBaseUIEventDetails';
@@ -72,28 +71,11 @@ export function useClick(store: PopupInteractionStore, props: UseClickProps = {}
   const storeContext = store.context;
 
   const pointerTypeRef = React.useRef<'mouse' | 'pen' | 'touch' | 'virtual'>(undefined);
-  const touchPressDismissedRef = React.useRef<boolean | null>(null);
+  // A touch press's compatibility `mousedown` can arrive late on slow devices. Pointer events
+  // stay ordered, so only a key press on the reference can close the popup in between.
+  const touchPressRef = React.useRef<'pending' | 'interrupted' | null>(null);
   const frame = useAnimationFrame();
   const touchOpenTimeout = useTimeout();
-  const { events } = storeContext;
-
-  React.useEffect(() => {
-    if (!enabled) {
-      return undefined;
-    }
-
-    function handleOpenChange(details: FloatingUIOpenChangeDetails) {
-      // A touch press's compatibility mousedown can land after the popup was dismissed.
-      if (!details.open && touchPressDismissedRef.current === false) {
-        touchPressDismissedRef.current = true;
-      }
-    }
-
-    events.on('openChange', handleOpenChange);
-    return () => {
-      events.off('openChange', handleOpenChange);
-    };
-  }, [events, enabled]);
 
   const reference: ElementProps['reference'] = React.useMemo(() => {
     function setOpenWithTouchDelay(
@@ -156,16 +138,16 @@ export function useClick(store: PopupInteractionStore, props: UseClickProps = {}
           isVirtualPointerEvent(event.nativeEvent)
             ? 'virtual'
             : event.pointerType;
-        touchPressDismissedRef.current = event.pointerType === 'touch' ? false : null;
+        touchPressRef.current = event.pointerType === 'touch' ? 'pending' : null;
       },
       onMouseDown(event) {
         const pointerType = pointerTypeRef.current;
         const nativeEvent = event.nativeEvent;
         const open = store.select('open');
-        const touchPressDismissed = touchPressDismissedRef.current === true;
-        touchPressDismissedRef.current = null;
+        const touchPressInterrupted = touchPressRef.current === 'interrupted';
+        touchPressRef.current = null;
 
-        if (touchPressDismissed && !open) {
+        if (touchPressInterrupted && !open) {
           return;
         }
 
@@ -252,6 +234,9 @@ export function useClick(store: PopupInteractionStore, props: UseClickProps = {}
       },
       onKeyDown() {
         pointerTypeRef.current = undefined;
+        if (touchPressRef.current === 'pending') {
+          touchPressRef.current = 'interrupted';
+        }
       },
     };
   }, [
