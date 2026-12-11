@@ -20,6 +20,7 @@ import type { TreeItemsEdit } from '../store/itemIndex';
 import { getTransactionEdit, recordItemsTransaction } from '../store/itemsTransaction';
 import type { TreeItemsOperation } from '../store/itemsTransaction';
 import { TreeItemsProposals } from '../store/itemsProposals';
+import { canPropagate, reconcileCheckboxSelection } from '../store/checkboxHierarchy';
 import { areItemModelsEquivalent } from '../utils/areItemModelsEquivalent';
 
 export class TreeItemMutationPlugin<TItem> {
@@ -60,7 +61,11 @@ export class TreeItemMutationPlugin<TItem> {
 
   private getMutationState(): TreeState<TItem> {
     if (this.proposals.isStale()) {
-      this.acceptControlledItems(this.store.state.items);
+      // The store already holds the rendered items, so none of their children is new.
+      this.acceptControlledItems(
+        this.store.state.items,
+        this.store.state.itemOrderedChildValuesLookup,
+      );
     }
     return this.proposals.baseState ?? this.store.state;
   }
@@ -234,8 +239,9 @@ export class TreeItemMutationPlugin<TItem> {
   /**
    * Commits an items state and what follows from it, in the order the plugins
    * rely on: drops the removed items from the expansion and the selection, writes
-   * the state, reports the pruned models, then reconciles the selection with the
-   * new hierarchy.
+   * the state, reports the pruned models, then applies checkbox propagation again
+   * around the parents whose children changed, from `previousChildren`, the
+   * children before the change.
    *
    * `focusedItemValue` deliberately keeps pointing at a removed item. The
    * focus-recovery subscriber (see `TreeInteractionPlugin.setupFocusRecovery`)
@@ -246,6 +252,7 @@ export class TreeItemMutationPlugin<TItem> {
     nextState: TreeState<TItem>,
     removedValues: ReadonlySet<TreeItemValue> | undefined,
     changedParentKeys: ReadonlySet<TreeItemLookupKey>,
+    previousChildren: TreeState['itemOrderedChildValuesLookup'],
   ): void {
     const expansion = removedValues?.size
       ? this.store.expansion.pruneRemovedItems(removedValues, nextState)
@@ -259,8 +266,21 @@ export class TreeItemMutationPlugin<TItem> {
     }
     expansion?.dispatch();
     selection?.dispatch();
-    if (changedParentKeys.size > 0) {
-      this.store.selection.reconcileSelectionAfterItemsMutation(changedParentKeys, removedValues);
+    if (changedParentKeys.size === 0) {
+      return;
+    }
+    // Read after the dispatches, which a controlled parent can answer.
+    const { state } = this.store;
+    const reconciled = reconcileCheckboxSelection(
+      state,
+      normalizeSelectedItems(state.selectedValue),
+      { previousChildren, changedParentKeys, removedValues },
+      (itemValue) => this.store.items.isCheckboxItem(itemValue),
+    );
+    if (reconciled != null) {
+      this.store.selection.setSelectedItems(reconciled, REASONS.none, undefined, {
+        automatic: true,
+      });
     }
   }
 
@@ -307,15 +327,22 @@ export class TreeItemMutationPlugin<TItem> {
    * its lookups, then settles the controlled proposals against it.
    */
   public syncItems(items: readonly TItem[]): void {
+    const previousChildren = this.store.state.itemOrderedChildValuesLookup;
     this.store.update({
       items,
       ...this.prepareItemsState(items, this.store.state.itemCollection),
     });
-    this.acceptControlledItems(items);
+    this.acceptControlledItems(items, previousChildren);
   }
 
-  /** Settles the controlled proposals against rendered `items`, pruning what the accepted one removed. */
-  private acceptControlledItems(items: readonly TItem[]): void {
+  /**
+   * Settles the controlled proposals against rendered `items`, pruning what the accepted one
+   * removed. `previousChildren` are the children before the store installed `items`.
+   */
+  private acceptControlledItems(
+    items: readonly TItem[],
+    previousChildren: TreeState['itemOrderedChildValuesLookup'],
+  ): void {
     const acceptance = this.proposals.accept(items);
     if (acceptance == null) {
       return;
@@ -330,7 +357,12 @@ export class TreeItemMutationPlugin<TItem> {
     }
     // Against the current state: selection or expansion may have changed while
     // the parent was deciding.
-    this.commitItemsState(this.store.state, removedValues, acceptance.changedParentKeys);
+    this.commitItemsState(
+      this.store.state,
+      removedValues,
+      acceptance.changedParentKeys,
+      previousChildren,
+    );
   }
 
   /**
@@ -339,9 +371,10 @@ export class TreeItemMutationPlugin<TItem> {
    */
   private canReconcileSelection(itemsControlled: boolean): boolean {
     // The selection can change while a controlled parent decides on the items.
+    const { state } = this.store;
     return (
-      this.store.selection.canPropagate() &&
-      (itemsControlled || normalizeSelectedItems(this.store.state.selectedValue).length > 0)
+      canPropagate(state.checkboxSelectionPropagation) &&
+      (itemsControlled || normalizeSelectedItems(state.selectedValue).length > 0)
     );
   }
 
@@ -374,7 +407,8 @@ export class TreeItemMutationPlugin<TItem> {
     const details = createChangeEventDetails(reason, undefined, undefined, {
       changes: edit.changes,
     });
-    const itemsBeforeNotify = this.store.state.items;
+    const { items: itemsBeforeNotify, itemOrderedChildValuesLookup: childrenBeforeNotify } =
+      this.store.state;
     const base = this.proposals.latest;
     const notified = this.proposals.notify(newItems, () => {
       // A copy, so a handler that sorts it in place doesn't reorder the items the tree keeps.
@@ -421,7 +455,7 @@ export class TreeItemMutationPlugin<TItem> {
       });
       // A `flushSync` parent already answered from `onItemsChange`.
       if (this.store.state.items !== itemsBeforeNotify) {
-        this.acceptControlledItems(this.store.state.items);
+        this.acceptControlledItems(this.store.state.items, childrenBeforeNotify);
       }
       return true;
     }
@@ -430,6 +464,7 @@ export class TreeItemMutationPlugin<TItem> {
       { ...this.store.state, items: newItems, ...lookupUpdates },
       removedValues,
       changedParentKeys,
+      this.store.state.itemOrderedChildValuesLookup,
     );
     return true;
   }

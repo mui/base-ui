@@ -1153,29 +1153,46 @@ describe('removal selection/expansion pruning', () => {
     expect(onExpandedValueChange).toHaveBeenLastCalledWith([], expect.anything());
   });
 
-  it('checks the items added under a checked parent', async () => {
+  it.each([
+    { name: 'uncontrolled items', mode: 'uncontrolled' },
+    { name: 'controlled items passed back in a later render', mode: 'later' },
+    { name: 'controlled items passed back with flushSync', mode: 'sync' },
+  ] as const)('checks the items added under a checked parent with $name', async ({ mode }) => {
     const actionsRef = React.createRef<Tree.Root.Actions<Item>>();
     const onSelectedValueChange = vi.fn();
-    await render(
-      <Tree.Root
-        defaultItems={ITEMS}
-        actionsRef={actionsRef}
-        multiple="opt-in"
-        defaultSelectedValue={['a', 'a1']}
-        checkboxSelectionPropagation={{ descendants: true }}
-        onSelectedValueChange={onSelectedValueChange}
-      >
-        <Tree.List>
-          {(item) => (
-            <Tree.Item value={item.value}>
-              <Tree.Checkbox />
-              {item.label}
-            </Tree.Item>
-          )}
-        </Tree.List>
-      </Tree.Root>,
-    );
 
+    function App() {
+      const [items, setItems] = React.useState(ITEMS);
+      const controlled = mode !== 'uncontrolled';
+      return (
+        <Tree.Root
+          items={controlled ? items : undefined}
+          defaultItems={controlled ? undefined : ITEMS}
+          onItemsChange={
+            controlled
+              ? (next) =>
+                  mode === 'sync' ? ReactDOM.flushSync(() => setItems(next)) : setItems(next)
+              : undefined
+          }
+          actionsRef={actionsRef}
+          multiple="opt-in"
+          defaultSelectedValue={['a', 'a1']}
+          checkboxSelectionPropagation={{ descendants: true }}
+          onSelectedValueChange={onSelectedValueChange}
+        >
+          <Tree.List>
+            {(item) => (
+              <Tree.Item value={item.value}>
+                <Tree.Checkbox />
+                {item.label}
+              </Tree.Item>
+            )}
+          </Tree.List>
+        </Tree.Root>
+      );
+    }
+
+    await render(<App />);
     await act(() =>
       actionsRef.current!.applyTransaction((transaction) =>
         transaction.add(

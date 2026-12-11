@@ -12,9 +12,11 @@ import type {
 } from './types';
 
 import { TREE_VIEW_ROOT_PARENT_ID } from './types';
-import { buildChildrenIndexes, createLookup, getChildrenIndexes } from '../utils/lookup';
+import { buildChildrenIndexes, getChildrenIndexes } from '../utils/lookup';
 import { getItemKey, getParentKey } from '../utils/itemKey';
-import { forEachDescendant, getVisibleDescendants } from '../utils/forEachDescendant';
+import { getVisibleDescendants } from '../utils/forEachDescendant';
+import { getCheckboxStatus, isItemSelected } from './checkboxHierarchy';
+import type { CheckboxSelectionStatus } from './checkboxHierarchy';
 
 export const EMPTY_SET: ReadonlySet<never> = new Set<never>();
 
@@ -154,134 +156,13 @@ const isItemSelectionSupportedSelector = (state: TreeState, itemValue: TreeItemV
 const canItemBeSelectedSelector = (state: TreeState, itemValue: TreeItemValue): boolean =>
   isItemSelectionSupportedSelector(state, itemValue) && !isItemDisabledSelector(state, itemValue);
 
-/**
- * Whether a checkbox counts the item: it supports selection and is not disabled
- * on its own or through an ancestor. The tree-wide `disabled` state only pauses
- * interaction, so the checkboxes keep showing the selection.
- */
-function isMetaCheckable(meta: TreeItemMeta | undefined): boolean {
-  return meta != null && meta.selectable && !meta.resolvedDisabled;
-}
-
 const isItemSelectedSelector = (state: TreeState, itemValue: TreeItemValue): boolean =>
-  selectedItemsSetSelector(state).has(itemValue) &&
-  isItemSelectionSupportedSelector(state, itemValue);
-
-export type CheckboxSelectionStatus = 'checked' | 'indeterminate' | 'empty';
-
-/**
- * Selectable descendant totals only change with tree structure or disabled state.
- * A disabled tree keeps them, so its checkboxes still show the selection.
- */
-const selectableDescendantCountsSelector = createSelectorMemoized(
-  itemOrderedChildrenIdsLookupSelector,
-  itemMetaLookupSelector,
-  (childrenLookup, metaLookup): TreeParentKeyed<number> => {
-    const order: TreeItemValue[] = [];
-    forEachDescendant(childrenLookup, null, (itemValue) => {
-      order.push(itemValue);
-    });
-    // Backwards through the preorder, every subtree is totaled before its parent reads it.
-    const descendantCounts: TreeParentKeyed<number> = createLookup();
-    for (let index = order.length - 1; index >= 0; index -= 1) {
-      const key = getItemKey(order[index]);
-      const meta = metaLookup[key];
-      if (meta != null) {
-        const parentKey = getParentKey(meta.parentValue);
-        descendantCounts[parentKey] =
-          (descendantCounts[parentKey] ?? 0) +
-          (descendantCounts[key] ?? 0) +
-          (isMetaCheckable(meta) ? 1 : 0);
-      }
-    }
-    return descendantCounts;
-  },
-);
-
-/** Aggregate the union of selected ancestor paths so shared paths are walked once. */
-const selectedDescendantCountsSelector = createSelectorMemoized(
-  selectedItemsSetSelector,
-  itemMetaLookupSelector,
-  (selectedSet, metaLookup): TreeParentKeyed<number> => {
-    const counts: TreeParentKeyed<number> = createLookup();
-    const paths = new Map<
-      TreeItemValue,
-      { parentValue: TreeItemValue | null; selected: number; children: number; total: number }
-    >();
-    for (const itemValue of selectedSet) {
-      if (!isMetaCheckable(metaLookup[getItemKey(itemValue)])) {
-        continue;
-      }
-      let id: TreeItemValue | null = itemValue;
-      while (id != null && !paths.has(id)) {
-        const parentValue: TreeItemValue | null = metaLookup[getItemKey(id)]?.parentValue ?? null;
-        paths.set(id, { parentValue, selected: 0, children: 0, total: 0 });
-        id = parentValue;
-      }
-      paths.get(itemValue)!.selected = 1;
-    }
-    for (const entry of paths.values()) {
-      if (entry.parentValue != null) {
-        paths.get(entry.parentValue)!.children += 1;
-      }
-    }
-    const pending: TreeItemValue[] = [];
-    for (const [id, entry] of paths) {
-      if (entry.children === 0) {
-        pending.push(id);
-      }
-    }
-    while (pending.length > 0) {
-      const id = pending.pop()!;
-      const entry = paths.get(id)!;
-      counts[getItemKey(id)] = entry.total;
-      if (entry.parentValue != null) {
-        const parent = paths.get(entry.parentValue)!;
-        parent.total += entry.total + entry.selected;
-        parent.children -= 1;
-        if (parent.children === 0) {
-          pending.push(entry.parentValue);
-        }
-      }
-    }
-    return counts;
-  },
-);
+  isItemSelected(state, selectedItemsSetSelector(state), itemValue);
 
 const checkboxSelectionStatusSelector = (
   state: TreeState,
   itemValue: TreeItemValue,
-): CheckboxSelectionStatus => {
-  if (isItemSelectedSelector(state, itemValue)) {
-    return 'checked';
-  }
-
-  const total = selectableDescendantCountsSelector(state)[getItemKey(itemValue)] ?? 0;
-  if (total === 0) {
-    return 'empty';
-  }
-
-  const selected = selectedDescendantCountsSelector(state)[getItemKey(itemValue)] ?? 0;
-
-  const hasSelectedDescendant = selected > 0;
-  const hasUnSelectedDescendant = selected < total;
-
-  if (state.checkboxSelectionPropagation.parents) {
-    if (hasSelectedDescendant && hasUnSelectedDescendant) {
-      return 'indeterminate';
-    }
-    if (hasSelectedDescendant) {
-      return 'checked';
-    }
-    return 'empty';
-  }
-
-  if (hasSelectedDescendant) {
-    return 'indeterminate';
-  }
-
-  return 'empty';
-};
+): CheckboxSelectionStatus => getCheckboxStatus(state, selectedItemsSetSelector(state), itemValue);
 
 const isItemFocusedSelector = (state: TreeState, itemValue: TreeItemValue): boolean =>
   state.focusedItemValue === itemValue;
@@ -703,7 +584,6 @@ export const selectors = {
   canItemBeSelected: canItemBeSelectedSelector,
   isItemSelectionSupported: isItemSelectionSupportedSelector,
   checkboxSelectionStatus: checkboxSelectionStatusSelector,
-  checkboxSelectionPropagation: (state: TreeState) => state.checkboxSelectionPropagation,
   focusedItemValue: (state: TreeState): TreeItemValue | null => state.focusedItemValue,
   isItemFocused: isItemFocusedSelector,
   tabbableItemValue: tabbableItemValueSelector,
