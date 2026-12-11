@@ -51,7 +51,8 @@ function getLocaleDetails(
   const digits: string[] = [];
   const groups = new Set<string>();
   const decimals = new Set<string>();
-  let keys = '.,．，٫٬+＋﹢';
+  // Scientific notation is an entry shortcut independent of the display format.
+  let keys = '.,．，٫٬+＋﹢eE';
 
   function readParts(source: Intl.NumberFormat, sample: number, collectDigits = false) {
     let integer = '';
