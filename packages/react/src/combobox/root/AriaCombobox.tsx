@@ -1064,7 +1064,7 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
       return;
     }
 
-    const candidateItems = hasItemData ? flatFilteredValues : valuesRef.current;
+    const candidateItems = hasItemData ? flatFilteredValues : store.state.itemValues;
     const pendingHighlight = pendingQueryHighlightRef.current;
     if (pendingHighlight) {
       // A directly rendered list remains visible when the popup state is closed, while a
@@ -1084,8 +1084,8 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
           pendingQueryHighlightRef.current = null;
         } else if (
           listIsNavigable &&
-          // Individually rendered items register without re-running this effect, and their
-          // registry has holes mid-reindex, so resolve their request immediately.
+          // Individually rendered items publish their values without re-running this effect,
+          // so resolve their request immediately.
           (candidateItems[0] !== undefined || !hasItemData)
         ) {
           store.set('activeIndex', 0);

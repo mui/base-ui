@@ -9924,6 +9924,53 @@ describe('<Combobox.Root />', () => {
   });
 
   describe('prop: autoHighlight', () => {
+    it.each([
+      { name: 'strict', strict: true },
+      { name: 'non-strict', strict: false },
+    ])(
+      'highlights the first JSX item when results reappear after an empty query ($name)',
+      async ({ strict }) => {
+        const fruits = ['apple', 'banana', 'cherry'];
+
+        function FilteredCombobox() {
+          const [inputValue, setInputValue] = React.useState('');
+          const matches = fruits.filter((fruit) => fruit.includes(inputValue));
+          return (
+            <Combobox.Root
+              autoHighlight
+              filter={null}
+              inputValue={inputValue}
+              onInputValueChange={setInputValue}
+            >
+              <Combobox.Input />
+              <Combobox.Portal>
+                <Combobox.Positioner>
+                  <Combobox.Popup>
+                    <Combobox.List>
+                      {matches.map((fruit) => (
+                        <Combobox.Item key={fruit} value={fruit}>
+                          {fruit}
+                        </Combobox.Item>
+                      ))}
+                    </Combobox.List>
+                  </Combobox.Popup>
+                </Combobox.Positioner>
+              </Combobox.Portal>
+            </Combobox.Root>
+          );
+        }
+
+        const { user } = await render(<FilteredCombobox />, { strict });
+
+        await user.click(screen.getByRole('combobox'));
+        await user.keyboard('ax');
+        expect(screen.queryByRole('option')).toBe(null);
+
+        await user.keyboard('{Backspace}');
+        expect(screen.getByRole('option', { name: 'apple' })).toHaveAttribute('data-highlighted');
+      },
+    );
+
     it('keeps the first highlight when typing opens a kept-mounted list', async () => {
       const { user } = await render(
         <Combobox.Root items={['apple', 'apricot', 'banana']} autoHighlight>
