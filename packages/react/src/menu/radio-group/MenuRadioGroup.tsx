@@ -93,6 +93,8 @@ export const MenuRadioGroup = React.memo(
   }),
 ) as {
   <Value = any>(props: MenuRadioGroup.Props<Value>): React.JSX.Element;
+  // `React.ComponentProps` reads the last signature, so wrappers get `any` values instead of `unknown`.
+  (props: MenuRadioGroup.Props): React.JSX.Element;
 };
 
 export interface MenuRadioGroupProps<Value = any> extends BaseUIComponentProps<

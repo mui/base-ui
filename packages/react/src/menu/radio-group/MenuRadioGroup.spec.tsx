@@ -46,5 +46,26 @@ declare const groupRef: React.RefObject<HTMLDivElement | null>;
   }}
 />;
 
-// @ts-expect-error value must match the inferred group value type
-<Menu.RadioGroup value={sort} onValueChange={(value: 'other') => {}} />;
+function MenuRadioGroupWrapper(props: React.ComponentProps<typeof Menu.RadioGroup>) {
+  return <Menu.RadioGroup {...props} />;
+}
+
+<MenuRadioGroupWrapper
+  value={sort}
+  onValueChange={(value: Sort) => {
+    expectType<Sort, typeof value>(value);
+  }}
+/>;
+
+function ContextMenuRadioGroupWrapper(
+  props: React.ComponentPropsWithoutRef<typeof ContextMenu.RadioGroup>,
+) {
+  return <ContextMenu.RadioGroup {...props} />;
+}
+
+<ContextMenuRadioGroupWrapper
+  value={sort}
+  onValueChange={(value: Sort) => {
+    expectType<Sort, typeof value>(value);
+  }}
+/>;
