@@ -9,6 +9,7 @@ import {
 } from '@mui/internal-test-utils';
 import { ContextMenu } from '@base-ui/react/context-menu';
 import { DirectionProvider } from '@base-ui/react/direction-provider';
+import { Menubar } from '@base-ui/react/menubar';
 import {
   createRenderer,
   isJSDOM,
@@ -346,6 +347,29 @@ describe('<ContextMenu.Root />', () => {
       expect(screen.queryByRole('menu')).toBe(null);
     });
     expect(surface).toHaveFocus();
+  });
+
+  it('opens on right-click inside a Menubar', async () => {
+    await render(
+      <Menubar>
+        <ContextMenu.Root>
+          <ContextMenu.Trigger>Surface</ContextMenu.Trigger>
+          <ContextMenu.Portal>
+            <ContextMenu.Positioner>
+              <ContextMenu.Popup>
+                <ContextMenu.Item>Item</ContextMenu.Item>
+              </ContextMenu.Popup>
+            </ContextMenu.Positioner>
+          </ContextMenu.Portal>
+        </ContextMenu.Root>
+      </Menubar>,
+    );
+
+    expect(screen.queryByRole('menu')).toBe(null);
+    fireEvent.contextMenu(screen.getByText('Surface'), { clientX: 20, clientY: 20, button: 2 });
+    await waitFor(() => {
+      expect(screen.getByRole('menu')).toHaveFocus();
+    });
   });
 
   it.skipIf(isJSDOM)('positions the popup at the latest right-click', async () => {

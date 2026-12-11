@@ -80,10 +80,6 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
   );
 
   const hostParent: MenuParent = React.useMemo(() => {
-    if (menubarContext) {
-      return menubarContext.parent;
-    }
-
     // Ensure this is not a Menu nested inside ContextMenu.Trigger.
     // ContextMenu parentContext is always undefined as ContextMenu.Root is instantiated with
     // <MenuRootContext.Provider value={undefined}>
@@ -92,6 +88,10 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
         type: 'context-menu',
         context: contextMenuContext,
       };
+    }
+
+    if (menubarContext) {
+      return menubarContext.parent;
     }
 
     return {
