@@ -298,6 +298,7 @@ describe('<Tree.ActionProvider />', () => {
       const edit = screen.getByTestId('edit-documents');
       act(() => edit.focus());
       expect(fireEvent.keyDown(edit, { key: 'ArrowRight', metaKey: true })).toBe(true);
+      expect(fireEvent.keyDown(edit, { key: 'ArrowLeft', altKey: true })).toBe(true);
       expect(fireEvent.keyDown(edit, { key: 'ArrowDown', shiftKey: true })).toBe(true);
       expect(edit).toHaveFocus();
     });
@@ -469,6 +470,11 @@ describe('<Tree.ActionProvider />', () => {
         act(() => row.focus());
         press(row, 'ArrowRight');
         expect(summary).toHaveFocus();
+        // Shift leaves them to the browser.
+        expect(fireEvent.keyDown(summary, { key: 'End', ctrlKey: true, shiftKey: true })).toBe(
+          true,
+        );
+        expect(summary).toHaveFocus();
 
         press(summary, 'End', { ctrlKey: true });
         const last = screen.getByTestId('summary-d');
@@ -608,6 +614,23 @@ describe('<Tree.ActionProvider />', () => {
 
       expect(row).toHaveAttribute('aria-expanded', expanded);
       expect(row).toHaveAttribute('aria-selected', selected);
+    });
+
+    it('leaves Shift+Space on a row header to the browser', async () => {
+      await render(<TestTree />);
+
+      const row = screen.getByTestId('row-music');
+      const summary = screen.getByTestId('summary-music');
+      act(() => row.focus());
+      press(row, 'ArrowRight');
+      expect(summary).toHaveFocus();
+
+      expect(fireEvent.keyDown(summary, { key: ' ', shiftKey: true })).toBe(true);
+      expect(row).toHaveAttribute('aria-selected', 'false');
+
+      // Without Shift, it selects the row.
+      press(summary, ' ');
+      expect(row).toHaveAttribute('aria-selected', 'true');
     });
 
     it('keeps an enclosing dialog open when Escape returns to the row', async () => {
@@ -884,6 +907,9 @@ describe('<Tree.ActionProvider />', () => {
 
       press(edit, 'ArrowRight');
       expect(summary).toHaveFocus();
+
+      press(summary, 'ArrowRight');
+      expect(row).toHaveFocus();
     });
 
     it.skipIf(isJSDOM).each([

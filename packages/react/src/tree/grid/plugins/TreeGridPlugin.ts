@@ -6,7 +6,7 @@ import { activeElement, closest, contains, getTarget } from '@base-ui/utils/shad
 import { AnimationFrame } from '@base-ui/utils/useAnimationFrame';
 import { warn } from '@base-ui/utils/warn';
 import { isElement, isHTMLElement, isShadowRoot } from '@floating-ui/utils/dom';
-import type { TreeDefaultItem, TreeItemValue, TreeMultiple } from '../../store/types';
+import type { TreeDefaultItem, TreeItemValue, TreeMultiple, TreeState } from '../../store/types';
 import type { TreeStore } from '../../store/TreeStore';
 import { selectors } from '../../store/selectors';
 import {
@@ -26,8 +26,14 @@ import {
   isTabbableRadio,
   tabbable,
 } from '../../../utils/popups/focus/tabbable';
-import { getCellKeyIntent, isCellKey } from '../utils/getCellKeyIntent';
+import {
+  getFirstNavigableItem,
+  getLastNavigableItem,
+  getNextNavigableItem,
+  getPreviousNavigableItem,
+} from '../../store/treeNavigation';
 import { getDefaultControlKeys } from '../utils/getDefaultControlKeys';
+import type { ControlKeys } from '../utils/getDefaultControlKeys';
 import { TreeGridFocusGuards } from '../TreeGridFocusGuards';
 
 /** A cell of a row: its `Tree.Summary`, or one of its `Tree.Action` parts. */
@@ -54,6 +60,17 @@ interface RowLayout {
 const EMPTY_LAYOUT: RowLayout = { cells: [], stops: [] };
 
 const FOCUS_GUARD_ATTRIBUTE = createAttribute('focus-guard');
+
+/** The keys a cell can move focus with, besides Space and Enter, which can act on its row. */
+const NAVIGATION_KEYS = new Set([
+  'ArrowLeft',
+  'ArrowRight',
+  'ArrowUp',
+  'ArrowDown',
+  'Home',
+  'End',
+  'Escape',
+]);
 
 // A control swapped while it has focus leaves its cell, or the shadow root it's in.
 const FOCUSED_CELL_OBSERVER_OPTIONS: MutationObserverInit = { childList: true, subtree: true };
@@ -725,8 +742,10 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
   // ---------------------------------------------------------------------------
 
   /**
-   * Keys pressed inside a cell: applies what `getCellKeyIntent` decides. Returns whether the
-   * row should handle the key as if pressed on itself.
+   * Keys pressed inside a cell. A control keeps every key it uses, and the other navigation keys
+   * move through the stops of the row and the column. Modified keys stay with the control and
+   * the browser, except Ctrl+Home and Ctrl+End. Returns whether the row should handle the key as
+   * if pressed on itself.
    */
   public handleCellKeyDown(
     event: React.KeyboardEvent,
@@ -734,7 +753,9 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
     itemElement: HTMLElement,
     target: Element,
   ): boolean {
-    if (!isCellKey(event.key)) {
+    const key = event.key;
+    const activation = key === ' ' || key === 'Enter';
+    if (!activation && !NAVIGATION_KEYS.has(key)) {
       return false;
     }
     const cell = this.findCell(target);
@@ -758,77 +779,158 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
       return false;
     }
 
-    const state = this.store.state;
-    // Reading the row is costly, so only a key that moves between its stops does.
-    let stops: Stop[] | undefined;
-    const getStops = () => {
-      stops ??= this.getLayout(itemValue, itemElement).stops;
-      return stops;
-    };
+    const modified = event.altKey || event.ctrlKey || event.metaKey || event.shiftKey;
+    if (activation) {
+      if (modified || event.defaultPrevented) {
+        return false;
+      }
+      // A cell has no action of its own, so it acts on its row. The browser clicks a link on
+      // Enter only.
+      if (focus === 'cell') {
+        return true;
+      }
+      if (focus === 'link' && key === ' ') {
+        // Holding Space follows the link once, as the row ignores repeated keys.
+        if (!event.repeat) {
+          element.click();
+        }
+        event.preventDefault();
+      }
+      return false;
+    }
+    const columnEdgeKey =
+      (key === 'Home' || key === 'End') &&
+      (event.ctrlKey || event.metaKey) &&
+      !event.altKey &&
+      !event.shiftKey;
+    // A disabled control can't act on any key, so the navigation keys move focus away from it,
+    // including from one that stays focusable, which prevents every key to block its
+    // activation. An enabled control in a disabled row keeps them.
     const disabledFocusable =
       focus === 'control' && element.getAttribute('aria-disabled') === 'true';
-    // A disabled control can't act on any key, so the navigation keys move focus away from it,
-    // including from one that stays focusable. An enabled control in a disabled row keeps them.
+    if (
+      (event.defaultPrevented && !disabledFocusable) ||
+      (modified && !columnEdgeKey) ||
+      isImeKeyDown(event.nativeEvent)
+    ) {
+      return false;
+    }
+    // The keys the focused element keeps: none for a cell, a link, or a disabled control.
     const available = focus === 'control' && !disabledFocusable;
-    const intent = getCellKeyIntent(event, {
-      isRtl: state.direction === 'rtl',
-      focus,
-      disabledFocusable,
-      keys: available ? getDefaultControlKeys(element, cell.element) : EMPTY_OBJECT,
-      keepsCaret:
-        available &&
-        (event.key === 'ArrowLeft' || event.key === 'ArrowRight') &&
-        keepsHorizontalArrow(element, event.key),
-      getStops: () => ({
-        index: getStops().findIndex((stop) => stop.cell === cell),
-        count: getStops().length,
-      }),
-    });
-
-    switch (intent.type) {
-      case 'control':
-        return false;
-      case 'row':
-        return true;
-      case 'stop':
-        this.focusStop(getStops()[intent.index], event.nativeEvent);
-        break;
-      case 'click':
-        element.click();
-        break;
-      case 'focus-row':
-        if (intent.stopPropagation) {
-          event.stopPropagation();
+    const keys: ControlKeys = available
+      ? getDefaultControlKeys(element, cell.element)
+      : EMPTY_OBJECT;
+    const forwardKey = this.store.state.direction === 'rtl' ? 'ArrowLeft' : 'ArrowRight';
+    switch (key) {
+      case 'ArrowLeft':
+      case 'ArrowRight': {
+        // A text field keeps the arrow that moves its caret.
+        if (keys.horizontal === 'control' || (available && keepsHorizontalArrow(element, key))) {
+          return false;
         }
-        this.store.focus.focusElement(itemElement, event.nativeEvent);
+        // Bounded: backward from the first stop returns to the row, forward from the last one
+        // stays put.
+        const stops = this.getLayout(itemValue, itemElement).stops;
+        const index = stops.findIndex((stop) => stop.cell === cell);
+        if (key === forwardKey) {
+          if (index < stops.length - 1) {
+            this.focusStop(stops[index + 1], event.nativeEvent);
+          }
+        } else if (index > 0) {
+          this.focusStop(stops[index - 1], event.nativeEvent);
+        } else {
+          this.store.focus.focusElement(itemElement, event.nativeEvent);
+        }
         break;
-      case 'column': {
-        const targetItem = intent.row(state, itemValue);
-        if (targetItem != null) {
-          const remembered = this.verticalColumn;
-          const column =
-            remembered?.element === element
-              ? remembered.column
-              : this.getCells(itemValue, itemElement).indexOf(cell);
-          // Moves to the cell in the same column, or to the row when it has no stop there.
-          this.store.interaction.navigateTo(targetItem, event, (cause) => {
-            const stop = this.getStopAt(targetItem, column);
-            if (stop == null) {
-              return false;
-            }
-            this.focusStop(stop, cause);
-            // After the focus, which forgets the column of the stop focus left.
-            this.verticalColumn = { element: stop.element, column };
-            return true;
-          });
+      }
+      case 'ArrowDown':
+      case 'ArrowUp':
+        if (keys.vertical === 'control') {
+          return false;
+        }
+        this.moveInColumn(
+          event,
+          itemValue,
+          this.getColumnOf(itemValue, itemElement, element, cell),
+          key === 'ArrowDown' ? getNextNavigableItem : getPreviousNavigableItem,
+        );
+        break;
+      case 'Home':
+      case 'End': {
+        if (keys.homeEnd === 'control') {
+          return false;
+        }
+        if (columnEdgeKey) {
+          this.moveInColumn(
+            event,
+            itemValue,
+            this.getColumnOf(itemValue, itemElement, element, cell),
+            key === 'Home' ? getFirstNavigableItem : getLastNavigableItem,
+          );
+          break;
+        }
+        const stops = this.getLayout(itemValue, itemElement).stops;
+        if (stops.length === 0) {
+          this.store.focus.focusElement(itemElement, event.nativeEvent);
+        } else {
+          this.focusStop(stops[key === 'Home' ? 0 : stops.length - 1], event.nativeEvent);
         }
         break;
       }
       default:
+        // Escape, which the row itself leaves to the containing UI. It stops at the row, so an
+        // enclosing dialog stays open.
+        if (keys.escape === 'control') {
+          return false;
+        }
+        event.stopPropagation();
+        this.store.focus.focusElement(itemElement, event.nativeEvent);
         break;
     }
     event.preventDefault();
     return false;
+  }
+
+  /**
+   * The column a move from `element`, which has focus in `cell`, goes on in: its own, or the
+   * one the last move came from while focus stays where it moved to.
+   */
+  private getColumnOf(
+    itemValue: TreeItemValue,
+    itemElement: HTMLElement,
+    element: Element,
+    cell: Cell,
+  ): number {
+    const remembered = this.verticalColumn;
+    return remembered?.element === element
+      ? remembered.column
+      : this.getCells(itemValue, itemElement).indexOf(cell);
+  }
+
+  /**
+   * Moves from a cell to the row `getRow` finds, at the stop of the cell in `column`, or at the
+   * row when it has none there.
+   */
+  private moveInColumn(
+    event: React.KeyboardEvent,
+    itemValue: TreeItemValue,
+    column: number,
+    getRow: (state: TreeState, itemValue: TreeItemValue) => TreeItemValue | null,
+  ) {
+    const targetItem = getRow(this.store.state, itemValue);
+    if (targetItem == null) {
+      return;
+    }
+    this.store.interaction.navigateTo(targetItem, event, (cause) => {
+      const stop = this.getStopAt(targetItem, column);
+      if (stop == null) {
+        return false;
+      }
+      this.focusStop(stop, cause);
+      // After the focus, which forgets the column of the stop focus left.
+      this.verticalColumn = { element: stop.element, column };
+      return true;
+    });
   }
 
   // ---------------------------------------------------------------------------

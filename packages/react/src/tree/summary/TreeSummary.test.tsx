@@ -149,6 +149,22 @@ describe('<Tree.Summary />', () => {
       expect(music).not.toHaveAttribute('aria-colspan');
     });
 
+    it('returns focus to its row with Home once it no longer spans the row', async () => {
+      const { setProps } = await render(<ControlsTree controlsIn={['documents']} />);
+      const row = screen.getByRole('row', { name: 'Music' });
+      const summary = screen.getByTestId('summary-music');
+      act(() => row.focus());
+      fireEvent.keyDown(row, { key: 'ArrowRight' });
+      expect(summary).toHaveFocus();
+
+      await setProps({ controlsIn: [] });
+      expect(summary).not.toHaveAttribute('aria-colspan');
+      expect(summary).toHaveFocus();
+
+      fireEvent.keyDown(summary, { key: 'Home' });
+      expect(row).toHaveFocus();
+    });
+
     it('spans the row once it mounts again in a row already mounted', async () => {
       const { setProps } = await render(<ControlsTree controlsIn={['documents']} summaryKey="a" />);
       expect(screen.getByTestId('summary-music')).toHaveAttribute('aria-colspan', '3');

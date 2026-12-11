@@ -206,6 +206,49 @@ describe('<Tree.LinkAction />', () => {
     expect(onNavigate).toHaveBeenCalledTimes(1);
   });
 
+  it('leaves Enter on the link to the browser', async () => {
+    await render(<Example />);
+    const row = screen.getByTestId('about');
+    const link = screen.getByRole('link', { name: 'About' });
+    act(() => link.focus());
+
+    expect(fireEvent.keyDown(link, { key: 'Enter' })).toBe(true);
+    expect(row).toHaveAttribute('aria-selected', 'false');
+  });
+
+  it('does not follow the link on a Space its keydown handler prevents', async () => {
+    const onNavigate = vi.fn();
+    await render(
+      <Tree.ActionProvider>
+        <Tree.Root items={items}>
+          <Tree.List aria-label="Pages">
+            {(item) => (
+              <Tree.Item value={item.value}>
+                <Tree.Summary>
+                  <Tree.LinkAction
+                    href={`#${item.value}`}
+                    onClick={(event) => {
+                      event.preventDefault();
+                      onNavigate(item.value);
+                    }}
+                    onKeyDown={(event) => event.preventDefault()}
+                  >
+                    {item.label}
+                  </Tree.LinkAction>
+                </Tree.Summary>
+              </Tree.Item>
+            )}
+          </Tree.List>
+        </Tree.Root>
+      </Tree.ActionProvider>,
+    );
+    const link = screen.getByRole('link', { name: 'About' });
+    act(() => link.focus());
+
+    fireEvent.keyDown(link, { key: ' ' });
+    expect(onNavigate).not.toHaveBeenCalled();
+  });
+
   it('selects the item on Enter instead of following its link', async () => {
     const onNavigate = vi.fn();
     await render(<Example onNavigate={onNavigate} />);

@@ -422,6 +422,32 @@ describe('<Tree.Action />', () => {
       expect(enabled).toHaveFocus();
     });
 
+    it('leaves the keys of a composition to a text input', async () => {
+      await render(
+        <SingleRowTree>
+          <Tree.Action>
+            <input aria-label="Name" data-testid="input" defaultValue="Notes" />
+          </Tree.Action>
+          <Tree.Action>
+            <button type="button" data-testid="action">
+              Action
+            </button>
+          </Tree.Action>
+        </SingleRowTree>,
+      );
+
+      const input = screen.getByTestId<HTMLInputElement>('input');
+      act(() => input.focus());
+      input.setSelectionRange(5, 5);
+      expect(fireEvent.keyDown(input, { key: 'ArrowRight', isComposing: true })).toBe(true);
+      // Safari reports the Escape that ends a composition without `isComposing`.
+      expect(fireEvent.keyDown(input, { key: 'Escape', keyCode: 229 })).toBe(true);
+      expect(input).toHaveFocus();
+
+      press(input, 'Escape');
+      expect(screen.getByTestId('row-documents')).toHaveFocus();
+    });
+
     it('returns to the row with Escape unless a search field has a value', async () => {
       await render(
         <SingleRowTree>
@@ -466,6 +492,7 @@ describe('<Tree.Action />', () => {
       for (const key of ['ArrowLeft', 'ArrowRight', 'ArrowDown', 'Home', 'Escape']) {
         expect(fireEvent.keyDown(slider, { key })).toBe(true);
       }
+      expect(fireEvent.keyDown(slider, { key: 'End', ctrlKey: true })).toBe(true);
       expect(slider).toHaveFocus();
     });
 
