@@ -246,16 +246,22 @@ export const DrawerPopup = React.forwardRef(function DrawerPopup(
   }, [nestedSwipeProgressStore, popupRef]);
 
   useIsoLayoutEffect(() => {
-    if (!open) {
+    if (open) {
+      notifyParentFrontmostHeight?.(store, frontmostHeight);
+    }
+  }, [frontmostHeight, open, notifyParentFrontmostHeight, store]);
+
+  // Clear the report only on close, so a resize doesn't move this drawer to the front of the
+  // parent's opening order.
+  useIsoLayoutEffect(() => {
+    if (!open || !notifyParentFrontmostHeight) {
       return undefined;
     }
 
-    notifyParentFrontmostHeight?.(frontmostHeight);
-
     return () => {
-      notifyParentFrontmostHeight?.(0);
+      notifyParentFrontmostHeight(store, 0);
     };
-  }, [frontmostHeight, open, notifyParentFrontmostHeight]);
+  }, [open, notifyParentFrontmostHeight, store]);
 
   useIsoLayoutEffect(() => {
     if (!notifyParentHasNestedDrawer) {
@@ -263,12 +269,12 @@ export const DrawerPopup = React.forwardRef(function DrawerPopup(
     }
 
     const present = open || transitionStatus === 'ending';
-    notifyParentHasNestedDrawer(present);
+    notifyParentHasNestedDrawer(store, present);
 
     return () => {
-      notifyParentHasNestedDrawer(false);
+      notifyParentHasNestedDrawer(store, false);
     };
-  }, [notifyParentHasNestedDrawer, open, transitionStatus]);
+  }, [notifyParentHasNestedDrawer, open, store, transitionStatus]);
 
   useOpenChangeComplete({
     open,

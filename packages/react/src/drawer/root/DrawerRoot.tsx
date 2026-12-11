@@ -54,22 +54,8 @@ export function DrawerRoot<Payload = unknown>(props: DrawerRoot.Props<Payload>) 
 
   const notifyParentSwipeProgressChange = parentDrawerRootContext?.onNestedSwipeProgressChange;
   const notifyParentSwipingChange = parentDrawerRootContext?.onNestedSwipingChange;
-
-  // A parent can have several nested drawers at once (siblings). Each one reports under its own key
-  // so a sibling that closes doesn't clear what another open sibling reported.
-  const [nestedDrawerKey] = React.useState(() => ({}));
-  const notifyParentFrontmostHeightStable = useStableCallback((height: number) => {
-    parentDrawerRootContext?.onNestedFrontmostHeightChange(nestedDrawerKey, height);
-  });
-  const notifyParentHasNestedDrawerStable = useStableCallback((present: boolean) => {
-    parentDrawerRootContext?.onNestedDrawerPresenceChange(nestedDrawerKey, present);
-  });
-  const notifyParentFrontmostHeight = parentDrawerRootContext
-    ? notifyParentFrontmostHeightStable
-    : undefined;
-  const notifyParentHasNestedDrawer = parentDrawerRootContext
-    ? notifyParentHasNestedDrawerStable
-    : undefined;
+  const notifyParentFrontmostHeight = parentDrawerRootContext?.onNestedFrontmostHeightChange;
+  const notifyParentHasNestedDrawer = parentDrawerRootContext?.onNestedDrawerPresenceChange;
 
   const [popupHeight, setPopupHeight] = React.useState(0);
   const [frontmostHeight, setFrontmostHeight] = React.useState(0);

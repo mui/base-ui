@@ -382,17 +382,17 @@ describe('<Drawer.Popup />', () => {
         const notifyParentFrontmostHeight = context.notifyParentFrontmostHeight;
         const notifyParentHasNestedDrawer = context.notifyParentHasNestedDrawer;
 
-        context.notifyParentFrontmostHeight = (height) => {
+        context.notifyParentFrontmostHeight = (nestedKey, height) => {
           if (height > 0 && heightReportedBeforePassiveEffect === null) {
             heightReportedBeforePassiveEffect = !passiveEffectFlushed;
           }
-          notifyParentFrontmostHeight?.(height);
+          notifyParentFrontmostHeight?.(nestedKey, height);
         };
-        context.notifyParentHasNestedDrawer = (present) => {
+        context.notifyParentHasNestedDrawer = (nestedKey, present) => {
           if (present && presenceReportedBeforePassiveEffect === null) {
             presenceReportedBeforePassiveEffect = !passiveEffectFlushed;
           }
-          notifyParentHasNestedDrawer?.(present);
+          notifyParentHasNestedDrawer?.(nestedKey, present);
         };
       }
 
@@ -525,6 +525,53 @@ describe('<Drawer.Popup />', () => {
       expect(parent.style.getPropertyValue('--nested-drawers')).toBe('1');
       expect(hasNestedDrawer.textContent).toBe('true');
       expect(parent.style.getPropertyValue('--drawer-frontmost-height')).toBe('100px');
+    },
+  );
+
+  it.skipIf(isJSDOM)(
+    'keeps the newest nested drawer frontmost when an older sibling resizes',
+    async () => {
+      function App({ firstHeight }: { firstHeight: number }) {
+        return (
+          <Drawer.Root open modal={false}>
+            <Drawer.Portal>
+              <Drawer.Viewport>
+                <Drawer.Popup data-testid="parent" style={{ height: 300 }} />
+              </Drawer.Viewport>
+            </Drawer.Portal>
+            <Drawer.Root open modal={false}>
+              <Drawer.Portal>
+                <Drawer.Viewport>
+                  <Drawer.Popup data-testid="first" style={{ height: firstHeight }} />
+                </Drawer.Viewport>
+              </Drawer.Portal>
+            </Drawer.Root>
+            <Drawer.Root open modal={false}>
+              <Drawer.Portal>
+                <Drawer.Viewport>
+                  <Drawer.Popup data-testid="second" style={{ height: 150 }} />
+                </Drawer.Viewport>
+              </Drawer.Portal>
+            </Drawer.Root>
+          </Drawer.Root>
+        );
+      }
+
+      const { setProps } = await render(<App firstHeight={100} />);
+
+      const parent = screen.getByTestId('parent');
+      await waitFor(() => {
+        expect(parent.style.getPropertyValue('--drawer-frontmost-height')).toBe('150px');
+      });
+
+      await setProps({ firstHeight: 120 });
+
+      await waitFor(() => {
+        expect(
+          screen.getByTestId('first').style.getPropertyValue('--drawer-frontmost-height'),
+        ).toBe('120px');
+      });
+      expect(parent.style.getPropertyValue('--drawer-frontmost-height')).toBe('150px');
     },
   );
 
