@@ -142,14 +142,12 @@ export const SliderControl = React.forwardRef(function SliderControl(
     );
   }
 
-  function getFingerState(fingerCoords: Coords): ResolveThumbCollisionResult | null {
+  // The value at a position on the slider's axis, before clamping and snapping,
+  // so it can be beyond `min` or `max`.
+  function getRawValueAtFinger(fingerPosition: number) {
     const control = controlRef.current;
-    const thumbIndex = pressedThumbIndexRef.current;
 
-    if (!control || thumbIndex < 0 || thumbIndex >= values.length) {
-      if (thumbIndex >= values.length) {
-        currentInteractionValueRef.current = null;
-      }
+    if (!control) {
       return null;
     }
 
@@ -161,16 +159,35 @@ export const SliderControl = React.forwardRef(function SliderControl(
     const insetThumbOffset = insetThumbOffsetRef.current;
     const controlSize =
       (vertical ? height : width) - offsetStart - offsetEnd - insetThumbOffset * 2;
-    const fingerPosition =
-      fingerCoords[vertical ? 'y' : 'x'] - (pressedThumbCenterOffsetRef.current ?? 0);
 
     const valueSize = vertical
       ? bottom - fingerPosition - offsetEnd
       : (direction === 'rtl' ? right - fingerPosition : fingerPosition - left) - offsetStart;
-    // the value at the finger origin scaled down to fit the range [0, 1]
-    const valueRescaled = clamp((valueSize - insetThumbOffset) / controlSize, 0, 1);
+    // the value at the finger origin scaled down to the range [0, 1] of the control
+    const valueRescaled = (valueSize - insetThumbOffset) / controlSize;
 
-    const roundedValue = roundValueToStep((max - min) * valueRescaled + min, step, min);
+    return (max - min) * valueRescaled + min;
+  }
+
+  function getFingerState(fingerCoords: Coords): ResolveThumbCollisionResult | null {
+    const thumbIndex = pressedThumbIndexRef.current;
+
+    if (thumbIndex < 0 || thumbIndex >= values.length) {
+      if (thumbIndex >= values.length) {
+        currentInteractionValueRef.current = null;
+      }
+      return null;
+    }
+
+    const rawValue = getRawValueAtFinger(
+      fingerCoords[vertical ? 'y' : 'x'] - (pressedThumbCenterOffsetRef.current ?? 0),
+    );
+
+    if (rawValue == null) {
+      return null;
+    }
+
+    const roundedValue = roundValueToStep(clamp(rawValue, min, max), step, min);
     const newValue = clamp(roundedValue, min, max);
 
     if (!range) {
