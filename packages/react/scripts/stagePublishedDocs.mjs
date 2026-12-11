@@ -13,18 +13,20 @@ await fs.rm(STAGE_DIR, { recursive: true, force: true });
 // plugin is the released package. The version lets them detect updates; without it Claude Code
 // reports `unknown`. Staged under names without a leading dot, which the build's copy globs skip.
 const { version } = JSON.parse(await fs.readFile(path.join(PACKAGE_ROOT, 'package.json'), 'utf8'));
-for (const agent of ['claude', 'codex']) {
-  const stageDir = path.join(PACKAGE_ROOT, `published-${agent}-plugin`);
-  await fs.rm(stageDir, { recursive: true, force: true });
-  await fs.mkdir(stageDir);
-  const manifest = JSON.parse(
-    await fs.readFile(path.join(PACKAGE_ROOT, `.${agent}-plugin/plugin.json`), 'utf8'),
-  );
-  await fs.writeFile(
-    path.join(stageDir, 'plugin.json'),
-    `${JSON.stringify({ ...manifest, version }, null, 2)}\n`,
-  );
-}
+await Promise.all(
+  ['claude', 'codex'].map(async (agent) => {
+    const stageDir = path.join(PACKAGE_ROOT, `published-${agent}-plugin`);
+    await fs.rm(stageDir, { recursive: true, force: true });
+    await fs.mkdir(stageDir);
+    const manifest = JSON.parse(
+      await fs.readFile(path.join(PACKAGE_ROOT, `.${agent}-plugin/plugin.json`), 'utf8'),
+    );
+    await fs.writeFile(
+      path.join(stageDir, 'plugin.json'),
+      `${JSON.stringify({ ...manifest, version }, null, 2)}\n`,
+    );
+  }),
+);
 
 if (!process.env.BASE_UI_PUBLISH_DOCS) {
   console.log('[stage-docs] BASE_UI_PUBLISH_DOCS not set, skipping docs staging.');
