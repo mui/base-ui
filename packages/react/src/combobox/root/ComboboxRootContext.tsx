@@ -4,6 +4,7 @@ import type { ComboboxStore } from '../store';
 
 export interface ComboboxDerivedItemsContext {
   hasItems: boolean;
+  hasFilteredItemsProp: boolean;
   filteredItems: any[];
   /**
    * `filteredItems` flattened across groups and projected to selection values. Identical to the

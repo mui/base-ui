@@ -188,4 +188,65 @@ describe('<Combobox.List />', () => {
       expect(onValueChange).not.toHaveBeenCalled();
     },
   );
+
+  describe('data-empty', () => {
+    it.each([
+      {
+        name: 'Combobox',
+        element: (
+          <Combobox.Root defaultOpen>
+            <Combobox.List data-testid="list">
+              <Combobox.Item value="a">a</Combobox.Item>
+            </Combobox.List>
+          </Combobox.Root>
+        ),
+      },
+      {
+        name: 'Autocomplete',
+        element: (
+          <Autocomplete.Root defaultOpen>
+            <Autocomplete.List data-testid="list">
+              <Autocomplete.Item value="a">a</Autocomplete.Item>
+            </Autocomplete.List>
+          </Autocomplete.Root>
+        ),
+      },
+    ])('is not set on a $name list with JSX items and no items prop', async ({ element }) => {
+      await render(element);
+
+      expect(screen.getByRole('option')).toBeVisible();
+      expect(screen.getByTestId('list')).not.toHaveAttribute('data-empty');
+    });
+
+    it('is set when the JSX items are removed', async () => {
+      function App({ showItem }: { showItem: boolean }) {
+        return (
+          <Combobox.Root defaultOpen>
+            <Combobox.List data-testid="list">
+              {showItem && <Combobox.Item value="a">a</Combobox.Item>}
+            </Combobox.List>
+          </Combobox.Root>
+        );
+      }
+
+      const { setProps } = await render(<App showItem />);
+      expect(screen.getByTestId('list')).not.toHaveAttribute('data-empty');
+
+      await setProps({ showItem: false });
+      expect(screen.queryByRole('option')).toBe(null);
+      expect(screen.getByTestId('list')).toHaveAttribute('data-empty');
+    });
+
+    it('follows the items prop when it is provided', async () => {
+      await render(
+        <Combobox.Root defaultOpen items={[]}>
+          <Combobox.List data-testid="list">
+            <Combobox.Item value="a">a</Combobox.Item>
+          </Combobox.List>
+        </Combobox.Root>,
+      );
+
+      expect(screen.getByTestId('list')).toHaveAttribute('data-empty');
+    });
+  });
 });

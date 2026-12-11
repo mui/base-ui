@@ -1,5 +1,6 @@
 'use client';
 import * as React from 'react';
+import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
 import {
@@ -26,7 +27,7 @@ export const ComboboxList = React.forwardRef(function ComboboxList(
 
   const store = useComboboxRootContext();
   const hasPositionerContext = Boolean(useComboboxPositionerContext(true));
-  const { filteredItems, hasItems } = useComboboxDerivedItemsContext();
+  const { filteredItems, hasItems, hasFilteredItemsProp } = useComboboxDerivedItemsContext();
 
   const selectionMode = store.useState('selectionMode');
   const grid = store.useState('grid');
@@ -36,7 +37,15 @@ export const ComboboxList = React.forwardRef(function ComboboxList(
   const forceMounted = store.useState('forceMounted');
 
   const multiple = selectionMode === 'multiple';
-  const empty = filteredItems.length === 0;
+
+  // Without `items` or `filteredItems`, the options are JSX children, so emptiness follows the
+  // items registered in the list rather than the (absent) collection.
+  const [hasRenderedItems, setHasRenderedItems] = React.useState(true);
+  const handleMapChange = useStableCallback((map: Map<Element, unknown>) => {
+    setHasRenderedItems(map.size > 0);
+  });
+
+  const empty = hasItems || hasFilteredItemsProp ? filteredItems.length === 0 : !hasRenderedItems;
 
   const setPositionerElement = store.useStateSetter('positionerElement');
   const setListElement = store.useStateSetter('listElement');
@@ -104,7 +113,11 @@ export const ComboboxList = React.forwardRef(function ComboboxList(
   const labelsRef = hasItems && !forceMounted ? undefined : store.context.labelsRef;
 
   return (
-    <CompositeList elementsRef={store.context.listRef} labelsRef={labelsRef}>
+    <CompositeList
+      elementsRef={store.context.listRef}
+      labelsRef={labelsRef}
+      onMapChange={handleMapChange}
+    >
       {element}
     </CompositeList>
   );
