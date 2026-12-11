@@ -16,13 +16,13 @@ import type { TreeFilterExpansionPlan } from './TreeFilteringPlugin';
 import {
   areAncestorsExpanded,
   effectiveExpandedItemsSetSelector,
+  EMPTY_SET,
   selectors,
 } from '../store/selectors';
+import { TreeControlledValue } from '../store/controlledValue';
 import { cloneLookup } from '../utils/lookup';
 import { getItemKey } from '../utils/itemKey';
 import { forEachDescendant, getVisibleDescendants } from '../utils/forEachDescendant';
-import { haveSameMembers } from '../utils/haveSameMembers';
-import { NestedChanges } from '../utils/NestedChanges';
 
 export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
   declare private store: TreeStore<TreeMultiple | undefined, TItem>;
@@ -37,19 +37,36 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
   /** The latest event whose expansion change called `eventDetails.allowPropagation()`. */
   private propagationAllowedEvent: Event | undefined = undefined;
 
-  /** The actions called while a change is written, which run once it is. */
-  private nestedChanges = new NestedChanges();
-
   /**
-   * The ids a removal dropped from a controlled `expandedValue`, and the prop they were
-   * dropped from. The prop holds them until the parent applies the removal, so a change
-   * made meanwhile must not report them again.
+   * The expansion and `expandedValue`. A change to the expansion starts the transitions of
+   * the groups it expands or collapses once it takes effect: at once while uncontrolled, or
+   * once a controlled parent passes it back. Animating before would play a collapse the
+   * parent may never accept, leaving the children to snap back.
    */
-  private prunedIds: { prop: readonly TreeItemValue[]; ids: ReadonlySet<TreeItemValue> } | null =
-    null;
+  declare public value: TreeControlledValue<
+    readonly TreeItemValue[],
+    never,
+    TreeRootExpansionChangeEventReason
+  >;
 
   constructor(store: TreeStore<TreeMultiple | undefined, TItem>) {
     this.store = store;
+    this.value = new TreeControlledValue(store, {
+      key: 'expandedValue',
+      report: (model, details) => {
+        store.context.onExpandedValueChange?.(model, details);
+        if (details.isPropagationAllowed) {
+          this.propagationAllowedEvent = details.event;
+        }
+      },
+      write: (model, previous) => this.applyExpandedItems(previous, model),
+      // The expansion keeps the ids the tree doesn't have, such as an item to add, or one the
+      // filter leaves out, which must stay expanded once back. Only the ones a controlled
+      // parent passes are reported: a consumer storing the others would keep the ids of items
+      // it removed long ago.
+      getKeptMissingValues: (state) =>
+        state.expandedValueProp === undefined ? EMPTY_SET : selectors.expandedValueSet(state),
+    });
   }
 
   /**
@@ -179,7 +196,6 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
       shouldBeExpanded ? [...oldExpanded, itemValue] : oldExpanded.filter((id) => id !== itemValue),
       reason,
       event,
-      oldExpanded,
       applyView,
     );
   };
@@ -291,7 +307,7 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
         viewChange.apply();
         return;
       }
-      this.commitExpansion([], reason, event, undefined, viewChange.apply);
+      this.commitExpansion([], reason, event, viewChange.apply);
       return;
     }
 
@@ -315,7 +331,6 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
       oldExpanded.filter((itemValue) => !collapsed.has(itemValue)),
       reason,
       event,
-      undefined,
       viewChange.apply,
     );
   };
@@ -347,102 +362,30 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
         : candidates.filter((itemValue) => modelItemIds.has(itemValue));
     if (toCommit.length > 0) {
       const newExpanded = [...this.store.state.expandedValue, ...toCommit];
-      this.commitExpansion(newExpanded, reason, event, undefined, applyView);
+      this.commitExpansion(newExpanded, reason, event, applyView);
     } else {
       applyView?.();
     }
   };
 
   /**
-   * Commits a new `expandedValue` model: invokes `onExpandedValueChange`, then
-   * writes the store unless the change was canceled. Shared by single and bulk
-   * expansion changes.
-   *
-   * @param previousExpanded The model the group transitions start from. A single
-   * toggle captures it before `onExpandedValueChange`; a bulk change reads the
-   * model that callback leaves.
-   * @param applyView Writes a filtered view's part of the change, once the change
-   * is accepted.
+   * Proposes a new expansion. `applyView` writes a filtered view's part of the change, unless
+   * `onExpandedValueChange` cancels it.
    */
-  private commitExpansion = (
+  private commitExpansion(
     newExpanded: TreeItemValue[],
     reason: TreeRootExpansionChangeEventReason,
-    event?: Event,
-    previousExpanded?: readonly TreeItemValue[],
-    applyView?: () => void,
-  ) => {
-    // An action called from `onExpandedValueChange` waits for the write, which would
-    // overwrite it.
-    this.nestedChanges.write(() => {
-      const details = createChangeEventDetails(reason, event);
-      const reported = this.withoutDetachedIds(newExpanded);
-      // A change to items the tree doesn't have yet, such as expanding a folder
-      // added in the same handler, is kept below but leaves nothing to report.
-      if (!haveSameMembers(this.withoutDetachedIds(this.store.state.expandedValue), reported)) {
-        // A copy, so the handler can't mutate the tree's own array.
-        this.store.context.onExpandedValueChange?.([...reported], details);
-      }
-      if (details.isPropagationAllowed) {
-        this.propagationAllowedEvent = event;
-      }
-      if (details.isCanceled) {
-        return;
-      }
-      applyView?.();
-      // Only persist internally when uncontrolled; when `expandedValue` is
-      // controlled the prop drives the state (synced by the store observer), and
-      // the transition is started from there. Animating here would play a
-      // collapse the parent may never accept, leaving the children to snap back.
-      if (this.store.state.expandedValueProp === undefined) {
-        this.applyExpandedItems(previousExpanded ?? this.store.state.expandedValue, newExpanded);
-      }
-    });
-  };
-
-  /**
-   * @internal Drops removed items from the expansion of `state`. Returns the
-   * update to apply along with the removal, and a `dispatch` that reports the
-   * change once it is applied. The removal already happened, so the change
-   * can't be canceled.
-   */
-  public pruneRemovedItems(
-    removedValues: ReadonlySet<TreeItemValue>,
-    state: TreeState<TItem>,
-  ): { updates: Partial<TreeState<TItem>>; dispatch: () => void } {
-    const newExpanded = state.expandedValue.filter((id) => !removedValues.has(id));
-    if (newExpanded.length === state.expandedValue.length) {
-      return { updates: {}, dispatch: NOOP };
-    }
-    if (state.expandedValueProp !== undefined) {
-      const ids = new Set(
-        this.prunedIds?.prop === state.expandedValueProp ? this.prunedIds.ids : undefined,
-      );
-      for (const id of state.expandedValue) {
-        if (removedValues.has(id)) {
-          ids.add(id);
-        }
-      }
-      this.prunedIds = { prop: state.expandedValueProp, ids };
-    }
-    const { context } = this.store;
-    return {
-      updates: state.expandedValueProp === undefined ? { expandedValue: newExpanded } : {},
-      dispatch: () => {
-        context.onExpandedValueChange?.(
-          [...this.withoutDetachedIds(newExpanded)],
-          createChangeEventDetails(REASONS.missing),
-        );
-      },
-    };
+    event: Event | undefined,
+    applyView: (() => void) | undefined,
+  ): void {
+    this.value.propose(newExpanded, createChangeEventDetails(reason, event), undefined, applyView);
   }
 
   public actions = {
-    expandAll: () => this.nestedChanges.run(() => this.expandAll(REASONS.imperativeAction)),
-    collapseAll: () => this.nestedChanges.run(() => this.collapseAll(REASONS.imperativeAction)),
+    expandAll: () => this.value.run(() => this.expandAll(REASONS.imperativeAction)),
+    collapseAll: () => this.value.run(() => this.collapseAll(REASONS.imperativeAction)),
     setItemExpansion: (itemValue: TreeItemValue, expanded: boolean) =>
-      this.nestedChanges.run(() =>
-        this.setItemExpansion(itemValue, expanded, REASONS.imperativeAction),
-      ),
+      this.value.run(() => this.setItemExpansion(itemValue, expanded, REASONS.imperativeAction)),
     isItemExpanded: (itemValue: TreeItemValue) =>
       selectors.isItemExpanded(this.store.state, itemValue),
     isItemExpandable: (itemValue: TreeItemValue) =>
@@ -454,7 +397,7 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
    * between `oldExpanded` and it, whether the tree asked for it or a controlled
    * parent drove it from the outside. A filtered view never animates.
    */
-  public applyExpandedItems(
+  private applyExpandedItems(
     oldExpanded: readonly TreeItemValue[],
     newExpanded: readonly TreeItemValue[],
   ): void {
@@ -633,32 +576,5 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
       (itemValue) => expandedSet.has(itemValue),
     );
     return result;
-  }
-
-  /**
-   * Drop ids the tree no longer knows before handing the set to a consumer.
-   *
-   * Internal state deliberately keeps them: `items` legitimately shrinks and
-   * grows (filtering), and discarding expansion on every rebuild
-   * would collapse a row the moment it was filtered out. What must not happen is
-   * a *callback* reporting an id that is not in the tree — a consumer storing
-   * that payload would accumulate ids for items it removed long ago. The ids a
-   * controlled parent passed stay: it would lose them otherwise. Not the ones a
-   * removal dropped and the parent still passes because it hasn't re-rendered yet.
-   */
-  private withoutDetachedIds(itemValues: readonly TreeItemValue[]): readonly TreeItemValue[] {
-    const { state } = this.store;
-    const passedIds =
-      state.expandedValueProp === undefined ? null : selectors.expandedValueSet(state);
-    if (this.prunedIds != null && this.prunedIds.prop !== state.expandedValueProp) {
-      this.prunedIds = null;
-    }
-    const prunedIds = this.prunedIds?.ids;
-    const kept = itemValues.filter(
-      (itemValue) =>
-        selectors.itemMeta(state, itemValue) != null ||
-        (passedIds?.has(itemValue) && !prunedIds?.has(itemValue)),
-    );
-    return kept.length === itemValues.length ? itemValues : kept;
   }
 }

@@ -1,8 +1,9 @@
+import { REASONS } from '../../internals/reasons';
 import type { TreeItemValue, TreeState } from '../store/types';
 import type { TreeStore } from '../store/TreeStore';
+import type { TreeValueChange } from '../store/controlledValue';
 import type { TreeStatusChange, TreeStatusSelectionChange } from '../status/TreeStatus';
 import { normalizeSelectedItems, selectors } from '../store/selectors';
-import { haveSameMembers } from '../utils/haveSameMembers';
 import type { SelectionModel } from './TreeSelectionPlugin';
 
 /** How long the number of matches waits for the query to settle before it's announced. */
@@ -72,15 +73,6 @@ export class TreeStatusPlugin {
 
   private unsubscribe: (() => void) | null = null;
 
-  /** The selection the last announcement describes. */
-  private announcedSelection: SelectionModel = null;
-
-  /**
-   * The selection a press or a key proposed, announced once the tree selects
-   * it. `undefined` when there is none.
-   */
-  private userSelection: SelectionModel | undefined = undefined;
-
   constructor(private readonly store: TreeStore<any, any>) {}
 
   /** Counts a mounted `Tree.Status`, listening while there is one. Returns the disposer. */
@@ -106,51 +98,31 @@ export class TreeStatusPlugin {
   };
 
   /**
-   * Called before the tree proposes a selection: `model` for a press or a key,
-   * announced once the tree selects it, and `undefined` for a change made
-   * through `actionsRef`, which replaces the earlier proposal. Changes that
-   * follow a change to the items, or that a controlled parent applies instead
-   * of the proposal, are not announced either.
+   * Announces a selection the user made with a press or a key once it takes effect, such as
+   * once a controlled parent passes it back. A change made through `actionsRef` has its own
+   * feedback, and one that follows a change to the items would talk over it.
    */
-  public handleSelectionProposal(model: SelectionModel | undefined): void {
-    if (this.mountedCount > 0) {
-      this.userSelection = model;
-    }
-  }
-
-  /** Called when the proposal of `model` was canceled. */
-  public discardUserSelection(model: SelectionModel): void {
-    if (this.userSelection === model) {
-      this.userSelection = undefined;
-    }
-  }
-
-  /** Announces the selection once it changes. */
-  public handleSelectionChange = (): void => {
-    const { state } = this.store;
-    const model = state.selectedValue;
-    const previousModel = this.announcedSelection;
-    if (this.mountedCount === 0 || model === previousModel) {
+  private handleSelectionChange = ({
+    value,
+    previous,
+    proposal,
+  }: TreeValueChange<SelectionModel, unknown>): void => {
+    if (
+      value === previous ||
+      (proposal?.reason !== REASONS.itemPress && proposal?.reason !== REASONS.listNavigation)
+    ) {
       return;
     }
-    this.announcedSelection = model;
-    const userSelection = this.userSelection;
-    // Any other change supersedes the proposal, which a controlled parent ignored.
-    this.userSelection = undefined;
-    if (userSelection !== undefined && haveSameMembers(userSelection, model)) {
-      const change = getSelectionChange(state, previousModel, model);
-      if (change != null) {
-        this.setChange(change);
-      }
+    const change = getSelectionChange(this.store.state, previous, value);
+    if (change != null) {
+      this.setChange(change);
     }
   };
 
   private subscribe(): () => void {
     const { store } = this;
-    this.announcedSelection = store.state.selectedValue;
-    this.userSelection = undefined;
     const unsubscribers = [
-      store.observe((state) => state.selectedValue, this.handleSelectionChange),
+      store.selection.value.subscribe(this.handleSelectionChange),
       // Only a change to what decides the matches is announced: a count that
       // changes because the items did would talk over their own change.
       store.observe(

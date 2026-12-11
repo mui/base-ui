@@ -166,27 +166,15 @@ export class TreeStore<
       this.expansion.reconcileGroupTransitions,
     );
 
-    // Controlled `expandedValue`/`selectedValue`: the plugins never mutate the
-    // internal state while the corresponding prop is set, so drive it from the
-    // prop here whenever the controlled value changes.
+    // Controlled `expandedValue`/`selectedValue`: the plugins never write the value
+    // while the prop is set, so the prop drives it.
     void this.observe(
       (state: TreeState<TItem>) => state.expandedValueProp,
-      (newExpandedValue) => {
-        if (newExpandedValue !== undefined) {
-          // Animate what actually changed, now that the controlled value has.
-          this.expansion.applyExpandedItems(this.state.expandedValue, newExpandedValue);
-        }
-      },
+      this.expansion.value.handlePropChange,
     );
-
     void this.observe(
       (state: TreeState<TItem>) => state.selectedValueProp,
-      (newSelectedValue) => {
-        if (newSelectedValue !== undefined) {
-          this.selection.handleControlledSelectedItemsChange(newSelectedValue);
-          this.set('selectedValue', newSelectedValue);
-        }
-      },
+      this.selection.value.handlePropChange,
     );
 
     void this.observe(

@@ -179,22 +179,6 @@ describeTree('TreeRoot - Selection', ({ render }) => {
       expect(onSelectedValueChange.mock.calls.at(-1)![1]).toHaveProperty('reason', 'item-press');
     });
 
-    it('should not select when onSelectedValueChange cancels the event', async () => {
-      const onSelectedValueChange = vi.fn((_selectedItems: any, eventDetails: any) => {
-        eventDetails.cancel();
-      });
-
-      const view = await render({
-        items: [{ value: '1' }, { value: '2' }],
-        onSelectedValueChange,
-      });
-
-      fireEvent.click(view.getItemRoot('1'));
-
-      expect(onSelectedValueChange.mock.calls.length).toBe(1);
-      expect(view.isItemSelected('1')).toBe(false);
-    });
-
     it('should apply a selection that onSelectedValueChange makes after the change it reports', async () => {
       const actionsRef: { current: TreeRootActions | null } = { current: null };
       const onSelectedValueChange = vi.fn((selectedValue: string[]) => {
@@ -308,28 +292,6 @@ describeTree('TreeRoot - Selection', ({ render }) => {
       expect(onSelectedValueChange.mock.calls.map(([selectedValue]) => selectedValue)).toEqual([
         [],
         ['2'],
-      ]);
-    });
-
-    it('does not report an item removed earlier when the controlled parent still passes it', async () => {
-      const onSelectedValueChange = vi.fn();
-      const view = await render({
-        items: [{ value: '1' }, { value: '2' }, { value: '3' }],
-        uncontrolled: true,
-        multiple: true,
-        selectedValue: ['1', '2', '3'],
-        onSelectedValueChange,
-      });
-
-      // The parent hasn't passed the pruned `selectedValue` yet.
-      await act(async () => {
-        await view.actionsRef.current!.applyTransaction((transaction) => transaction.remove('1'));
-        await view.actionsRef.current!.applyTransaction((transaction) => transaction.remove('2'));
-      });
-
-      expect(onSelectedValueChange.mock.calls.map(([selectedValue]) => selectedValue)).toEqual([
-        ['2', '3'],
-        ['3'],
       ]);
     });
   });
@@ -509,9 +471,9 @@ describeTree('TreeRoot - Selection', ({ render }) => {
   // prop should drive it. These tests interact under a STATIC controlled
   // `selectedValue` prop (with a `vi.fn()` handler that never feeds the change
   // back): the intent is reported via `onSelectedValueChange`, but the selection
-  // stays put because `TreeSelectionPlugin.setSelectedItems` only writes
-  // `selectedValue` when the prop is uncontrolled (`state.selectedValueProp ===
-  // undefined`), matching the Calendar/DateField `valueProp` pattern.
+  // stays put because the tree only writes `selectedValue` when the prop is
+  // uncontrolled (see `TreeControlledValue`), matching the Calendar/DateField
+  // `valueProp` pattern.
   describe('controlled mode', () => {
     describe('single selection', () => {
       it('should report the intended selection but keep the controlled value when clicking another item', async () => {

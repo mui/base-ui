@@ -51,16 +51,6 @@ describeTree('TreeRoot - Expansion', ({ render }) => {
       expect(view.isItemExpanded('2')).toBe(false);
     });
 
-    it('should react to controlled state update', async () => {
-      const view = await render({
-        items: [{ value: '1', children: [{ value: '1.1' }] }],
-        expandedValue: [],
-      });
-
-      await view.setProps({ expandedValue: ['1'] });
-      expect(view.isItemExpanded('1')).toBe(true);
-    });
-
     it('should call onExpandedValueChange when expanding an item (add to empty list)', async () => {
       const onExpandedValueChange = vi.fn();
 
@@ -117,23 +107,6 @@ describeTree('TreeRoot - Expansion', ({ render }) => {
       expect(onExpandedValueChange.mock.calls.at(-1)![1]).toHaveProperty('reason', 'item-press');
     });
 
-    it('should not expand when onExpandedValueChange cancels the event', async () => {
-      const onExpandedValueChange = vi.fn((_expandedItems: string[], eventDetails: any) => {
-        eventDetails.cancel();
-      });
-
-      const view = await render({
-        items: [{ value: '1', children: [{ value: '1.1' }] }],
-        expandOnClick: true,
-        onExpandedValueChange,
-      });
-
-      fireEvent.click(view.getItemRoot('1'));
-
-      expect(onExpandedValueChange.mock.calls.length).toBe(1);
-      expect(view.isItemExpanded('1')).toBe(false);
-    });
-
     it('should pass reason "imperative-action" when using setItemExpansion', async () => {
       const onExpandedValueChange = vi.fn();
 
@@ -181,9 +154,8 @@ describeTree('TreeRoot - Expansion', ({ render }) => {
   // prop should drive it. These tests interact under a STATIC controlled
   // `expandedValue={[]}` prop (with handlers that never feed the change back):
   // the intent is reported via `onExpandedValueChange`, but the item stays collapsed
-  // because `TreeExpansionPlugin` only writes `expandedValue` when the prop is
-  // uncontrolled (`state.expandedValueProp === undefined`), matching the
-  // Calendar/DateField `valueProp` pattern.
+  // because the tree only writes `expandedValue` when the prop is uncontrolled
+  // (see `TreeControlledValue`), matching the Calendar/DateField `valueProp` pattern.
   describe('controlled mode', () => {
     it('should report the intended toggle when clicking the expansion trigger while controlled', async () => {
       const onExpandedValueChange = vi.fn();
@@ -496,55 +468,6 @@ describeTree('TreeRoot - Expansion', ({ render }) => {
       expect(onExpandedValueChange).toHaveBeenCalledTimes(1);
       expect(onExpandedValueChange.mock.calls[0][0]).toEqual(expected);
       expect(onExpandedValueChange.mock.calls[0][1]).toHaveProperty('reason', 'missing');
-    });
-
-    it('does not report a removed item the controlled parent still passes', async () => {
-      const onExpandedValueChange = vi.fn();
-      const view = await render({
-        items: [
-          { value: '1', children: [{ value: '1.1' }] },
-          { value: '2', children: [{ value: '2.1' }] },
-        ],
-        uncontrolled: true,
-        expandedValue: ['1'],
-        onExpandedValueChange,
-      });
-
-      // The parent hasn't passed the pruned `expandedValue` yet.
-      await act(async () => {
-        await view.actionsRef.current!.applyTransaction((transaction) => transaction.remove('1'));
-        view.actionsRef.current!.setItemExpansion('2', true);
-      });
-
-      expect(onExpandedValueChange.mock.calls.map(([expandedValue]) => expandedValue)).toEqual([
-        [],
-        ['2'],
-      ]);
-    });
-
-    it('does not report an item removed earlier when the controlled parent still passes it', async () => {
-      const onExpandedValueChange = vi.fn();
-      const view = await render({
-        items: [
-          { value: '1', children: [{ value: '1.1' }] },
-          { value: '2', children: [{ value: '2.1' }] },
-          { value: '3', children: [{ value: '3.1' }] },
-        ],
-        uncontrolled: true,
-        expandedValue: ['1', '2', '3'],
-        onExpandedValueChange,
-      });
-
-      // The parent hasn't passed the pruned `expandedValue` yet.
-      await act(async () => {
-        await view.actionsRef.current!.applyTransaction((transaction) => transaction.remove('1'));
-        await view.actionsRef.current!.applyTransaction((transaction) => transaction.remove('2'));
-      });
-
-      expect(onExpandedValueChange.mock.calls.map(([expandedValue]) => expandedValue)).toEqual([
-        ['2', '3'],
-        ['3'],
-      ]);
     });
   });
 

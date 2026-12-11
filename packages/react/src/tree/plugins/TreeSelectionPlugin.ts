@@ -1,5 +1,4 @@
-import { areArraysEqual } from '@base-ui/utils/areArraysEqual';
-import { EMPTY_ARRAY, NOOP } from '@base-ui/utils/empty';
+import { EMPTY_ARRAY } from '@base-ui/utils/empty';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import type {
@@ -18,8 +17,8 @@ import {
 } from '../store/selectors';
 import { getFirstNavigableItem } from '../store/treeNavigation';
 import { setItemChecked } from '../store/checkboxHierarchy';
+import { TreeControlledValue } from '../store/controlledValue';
 import { forEachDescendant } from '../utils/forEachDescendant';
-import { NestedChanges } from '../utils/NestedChanges';
 import { haveSameMembers } from '../utils/haveSameMembers';
 
 /** Which modifiers a press was made with. */
@@ -57,23 +56,36 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
    */
   private anchor: SelectionAnchor = NO_ANCHOR;
 
-  private pendingControlledAnchor: {
-    anchor: SelectionAnchor;
-    model: SelectionModel;
-  } | null = null;
-
   /**
-   * The ids a removal dropped from a controlled `selectedValue`, and the prop they were
-   * dropped from. The prop holds them until the parent applies the removal, so a change
-   * made meanwhile must not report them again.
+   * The selection and `selectedValue`. A change carries the anchor it sets once it takes
+   * effect: at once while uncontrolled, or once a controlled parent passes it back.
    */
-  private prunedIds: { prop: SelectionModel; ids: ReadonlySet<TreeItemValue> } | null = null;
-
-  /** The actions called while a change is written, which run once it is. */
-  private nestedChanges = new NestedChanges();
+  declare public value: TreeControlledValue<
+    SelectionModel,
+    SelectionAnchor,
+    TreeRootSelectionChangeEventReason
+  >;
 
   constructor(store: TreeStore<TreeMultiple | undefined, TItem>) {
     this.store = store;
+    this.value = new TreeControlledValue(store, {
+      key: 'selectedValue',
+      report: (model, details) => store.context.onSelectedValueChange?.(model, details),
+      write: (model) => store.set('selectedValue', model),
+      // The app can leave selected items out of the items, such as when it filters them itself.
+      getKeptMissingValues: () => null,
+    });
+    // For the lifetime of the store, like the value itself.
+    void this.value.subscribe(({ proposal }) => {
+      if (proposal == null) {
+        // The parent replaced the selection. An anchor from the previous one would make the
+        // next Shift interaction start from an item that no longer anchors the selection.
+        this.anchor = NO_ANCHOR;
+      } else if (proposal.payload !== undefined) {
+        // A change that sets none, such as Ctrl+A or a removal, keeps the current one.
+        this.anchor = proposal.payload;
+      }
+    });
   }
 
   /**
@@ -116,9 +128,7 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
       newSelected = select ? itemValue : null;
     }
 
-    this.setSelectedItems(newSelected, reason, event, {
-      anchor: { itemValue, focus: itemValue },
-    });
+    this.propose(newSelected, reason, event, { itemValue, focus: itemValue });
   };
 
   /**
@@ -157,8 +167,9 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
         return true;
       }
       if (replaceOnPress && ctrlKey && !toggle) {
-        this.setSelectedItems(this.addRange(start, itemValue), reason, event, {
-          anchor: { itemValue, focus: itemValue },
+        this.propose(this.addRange(start, itemValue), reason, event, {
+          itemValue,
+          focus: itemValue,
         });
       } else {
         this.selectRange(start, itemValue, anchor != null, reason, event);
@@ -171,8 +182,9 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
       return true;
     }
 
-    this.setSelectedItems(multiple ? this.replaceWith([itemValue]) : itemValue, reason, event, {
-      anchor: { itemValue, focus: itemValue },
+    this.propose(multiple ? this.replaceWith([itemValue]) : itemValue, reason, event, {
+      itemValue,
+      focus: itemValue,
     });
     return true;
   };
@@ -192,10 +204,10 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
     }
     const anchor = { itemValue, focus: itemValue };
     if (!selectors.canItemBeSelected(this.store.state, itemValue)) {
-      this.applyAnchor(anchor);
+      this.anchor = anchor;
       return;
     }
-    this.setSelectedItems(this.replaceWith([itemValue]), reason, event, { anchor });
+    this.propose(this.replaceWith([itemValue]), reason, event, anchor);
   };
 
   /**
@@ -231,8 +243,9 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
     if (multiple === true) {
       this.selectRange(itemValue, edgeItemId, false, reason, event);
     } else if (multiple) {
-      this.setSelectedItems(this.addRange(itemValue, edgeItemId), reason, event, {
-        anchor: { itemValue: edgeItemId, focus: edgeItemId },
+      this.propose(this.addRange(itemValue, edgeItemId), reason, event, {
+        itemValue: edgeItemId,
+        focus: edgeItemId,
       });
     }
   };
@@ -254,21 +267,6 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
       this.store.set('selectedValue', selectedValue[0] ?? null);
     }
   };
-
-  public handleControlledSelectedItemsChange(model: SelectionModel): void {
-    const pending = this.pendingControlledAnchor;
-    if (pending != null && haveSameMembers(pending.model, model)) {
-      this.pendingControlledAnchor = null;
-      this.applyAnchor(pending.anchor);
-    } else if (!haveSameMembers(this.store.state.selectedValue, model)) {
-      // The parent replaced the controlled model independently. Any anchor from
-      // the previous model would make the next Shift interaction start from an
-      // item that no longer anchors the selection.
-      this.pendingControlledAnchor = null;
-      this.applyAnchor(NO_ANCHOR);
-    }
-    // Otherwise, the parent passed a copy of the same selection, such as on a re-render.
-  }
 
   /**
    * Selects every item, in tree order, including the ones under collapsed parents. While
@@ -294,7 +292,7 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
         itemValues.push(itemValue);
       }
     }
-    this.setSelectedItems(itemValues, reason, event);
+    this.propose(itemValues, reason, event);
   };
 
   private isItemRendered(itemValue: TreeItemValue): boolean {
@@ -314,20 +312,6 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
   private getDefaultAnchor(): TreeItemValue | null {
     const state = this.store.state;
     return selectors.firstSelectedRow(state) ?? getFirstNavigableItem(state);
-  }
-
-  private applyAnchor(anchor: SelectionAnchor) {
-    this.anchor = anchor;
-  }
-
-  /**
-   * Records the anchor a controlled change sets once the parent accepts its model. A change
-   * that sets none, such as Ctrl+A or a removal, keeps the current one, as while uncontrolled.
-   */
-  private keepAnchorUntilAccepted(model: SelectionModel, anchor: SelectionAnchor | undefined) {
-    if (this.store.state.selectedValueProp !== undefined) {
-      this.pendingControlledAnchor = { anchor: anchor ?? this.anchor, model };
-    }
   }
 
   /**
@@ -389,8 +373,10 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
   ) {
     const baseline = this.getRangeBaseline(continued);
     const result = this.replaceWith(this.addRange(anchor, itemValue, baseline));
-    this.setSelectedItems(result, reason, event, {
-      anchor: { itemValue: anchor, focus: itemValue, range: { baseline, result } },
+    this.propose(result, reason, event, {
+      itemValue: anchor,
+      focus: itemValue,
+      range: { baseline, result },
     });
   }
 
@@ -421,7 +407,7 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
     // the selection alone. Single mode has nothing to keep — selecting one item
     // there does replace the selection.
     setItemSelection: (itemValue: TreeItemValue, selected: boolean) =>
-      this.nestedChanges.run(() => {
+      this.value.run(() => {
         // An unknown id may be an item added in the same handler, which renders later.
         // Unlike a press, the action still changes a disabled item.
         const meta = selectors.itemMeta(this.store.state, itemValue);
@@ -431,172 +417,15 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
       }),
   };
 
-  /**
-   * @internal Drops removed items from the selection of `state`. Returns the
-   * update to apply along with the removal, and a `dispatch` that reports the
-   * change once it is applied. The removal already happened, so the change
-   * can't be canceled.
-   */
-  public pruneRemovedItems(
-    removedValues: ReadonlySet<TreeItemValue>,
-    state: TreeState<TItem>,
-  ): { updates: Partial<TreeState<TItem>>; dispatch: () => void } {
-    const pruned = filterSelectionModel(state.selectedValue, (id) => !removedValues.has(id));
-    if (pruned === state.selectedValue) {
-      return { updates: {}, dispatch: NOOP };
-    }
-    if (state.selectedValueProp !== undefined) {
-      const ids = new Set(
-        this.prunedIds?.prop === state.selectedValueProp ? this.prunedIds.ids : undefined,
-      );
-      for (const id of normalizeSelectedItems(state.selectedValue)) {
-        if (removedValues.has(id)) {
-          ids.add(id);
-        }
-      }
-      this.prunedIds = { prop: state.selectedValueProp, ids };
-    }
-    const { context } = this.store;
-    return {
-      updates: state.selectedValueProp === undefined ? { selectedValue: pruned } : {},
-      dispatch: () => {
-        // The prop may still hold the ids earlier removals pruned too.
-        const reported = this.withoutPrunedIds(pruned);
-        this.keepAnchorUntilAccepted(reported, undefined);
-        context.onSelectedValueChange?.(
-          copySelectionModel(reported),
-          createChangeEventDetails(REASONS.missing),
-        );
-      },
-    };
-  }
-
-  /**
-   * The model without the removed ids a controlled parent still passes because it
-   * hasn't re-rendered since their removal. The other ids missing from the tree stay.
-   */
-  private withoutPrunedIds(
-    model: TreeItemValue[] | TreeItemValue | null,
-  ): TreeItemValue[] | TreeItemValue | null;
-  private withoutPrunedIds(model: SelectionModel): SelectionModel;
-  private withoutPrunedIds(model: SelectionModel): SelectionModel {
-    const { state } = this.store;
-    if (this.prunedIds != null && this.prunedIds.prop !== state.selectedValueProp) {
-      this.prunedIds = null;
-    }
-    const prunedIds = this.prunedIds?.ids;
-    if (prunedIds == null || model == null) {
-      return model;
-    }
-    return filterSelectionModel(
-      model,
-      (itemValue) => !prunedIds.has(itemValue) || selectors.hasItem(state, itemValue),
-    );
-  }
-
-  /**
-   * @internal Applies a new selection model, unless it's a no-op or
-   * `onSelectedValueChange` cancels it.
-   */
-  public setSelectedItems(
-    newModel: TreeItemValue[] | TreeItemValue | null,
+  /** Proposes a selection, with the anchor it sets once it takes effect. */
+  private propose(
+    model: SelectionModel,
     reason: TreeRootSelectionChangeEventReason,
     event?: Event,
-    options: {
-      /**
-       * The range anchor the change sets once committed: at once while
-       * uncontrolled, or once a controlled parent accepts the model.
-       */
-      anchor?: SelectionAnchor | undefined;
-      /** Whether the tree makes the change on its own, so it isn't announced and can't be canceled. */
-      automatic?: boolean | undefined;
-    } = {},
+    anchor?: SelectionAnchor,
   ): void {
-    const { anchor, automatic = false } = options;
-    newModel = this.withoutPrunedIds(newModel);
-
-    // No-op guard: don't fire onSelectedValueChange (or churn state) when the
-    // resulting model is identical to the current one — e.g. re-clicking the
-    // already-selected item in single-select mode. The anchor still moves, as the
-    // gesture that made it would have.
-    if (selectionModelsEqual(this.store.state.selectedValue, newModel)) {
-      if (anchor !== undefined) {
-        this.applyAnchor(anchor);
-      }
-      return;
-    }
-
-    // An action called from `onSelectedValueChange` waits for the write, which would
-    // overwrite it.
-    this.nestedChanges.write(() => {
-      this.keepAnchorUntilAccepted(newModel, anchor);
-
-      const details = createChangeEventDetails(reason, event);
-      // Recorded before the callback, which a controlled parent can apply synchronously.
-      const { status } = this.store;
-      status?.handleSelectionProposal(
-        automatic || reason === REASONS.imperativeAction ? undefined : newModel,
-      );
-      // Reports the model the tree stores, so controlled and uncontrolled trees agree.
-      this.store.context.onSelectedValueChange?.(copySelectionModel(newModel), details);
-      if (details.isCanceled && !automatic) {
-        if (this.pendingControlledAnchor?.model === newModel) {
-          this.pendingControlledAnchor = null;
-        }
-        status?.discardUserSelection(newModel);
-        return;
-      }
-      // Only persist internally when uncontrolled; when `selectedValue` is
-      // controlled the prop drives the state (synced by the store observer).
-      if (this.store.state.selectedValueProp === undefined) {
-        this.store.set('selectedValue', newModel);
-        // A canceled change leaves the anchor where it was.
-        if (anchor !== undefined) {
-          this.applyAnchor(anchor);
-        }
-      }
-    });
+    this.value.propose(model, createChangeEventDetails(reason, event), anchor);
   }
 }
 
-/**
- * Structural equality for selection models: scalar/null single-selection values,
- * and ordered arrays. Two arrays are equal only when they hold the same ids in the
- * same order (conservative — a reorder is reported as a change).
- */
-function selectionModelsEqual(a: SelectionModel, b: SelectionModel): boolean {
-  if (a === b) {
-    return true;
-  }
-  if (Array.isArray(a) && Array.isArray(b)) {
-    return areArraysEqual(a, b);
-  }
-  return false;
-}
-
-export type SelectionModel = readonly TreeItemValue[] | TreeItemValue | null;
-
-/** Copies an array model, so a change handler can't mutate the tree's own array. */
-function copySelectionModel(model: SelectionModel): TreeItemValue[] | TreeItemValue | null {
-  // Only an array is an object: the other models are ids or `null`.
-  return model !== null && typeof model === 'object' ? [...model] : model;
-}
-
-/**
- * The model without the ids `keep` rejects, keeping its shape: an array stays an
- * array, and a rejected single id becomes `null`. Returns the same model when it
- * keeps every id.
- */
-function filterSelectionModel(
-  model: SelectionModel,
-  keep: (itemValue: TreeItemValue) => boolean,
-): SelectionModel {
-  if (model == null) {
-    return model;
-  }
-  if (Array.isArray(model)) {
-    const kept = model.filter(keep);
-    return kept.length === model.length ? model : kept;
-  }
-  return keep(model as TreeItemValue) ? model : null;
-}
+export type SelectionModel = TreeState['selectedValue'];

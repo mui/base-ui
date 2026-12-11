@@ -255,10 +255,10 @@ export class TreeItemMutationPlugin<TItem> {
     previousChildren: TreeState['itemOrderedChildValuesLookup'],
   ): void {
     const expansion = removedValues?.size
-      ? this.store.expansion.pruneRemovedItems(removedValues, nextState)
+      ? this.store.expansion.value.prune(removedValues, nextState)
       : null;
     const selection = removedValues?.size
-      ? this.store.selection.pruneRemovedItems(removedValues, nextState)
+      ? this.store.selection.value.prune(removedValues, nextState)
       : null;
     const updates = { ...expansion?.updates, ...selection?.updates };
     if (nextState !== this.store.state || Object.keys(updates).length > 0) {
@@ -278,9 +278,7 @@ export class TreeItemMutationPlugin<TItem> {
       (itemValue) => this.store.items.isCheckboxItem(itemValue),
     );
     if (reconciled != null) {
-      this.store.selection.setSelectedItems(reconciled, REASONS.none, undefined, {
-        automatic: true,
-      });
+      this.store.selection.value.adjust(reconciled, createChangeEventDetails(REASONS.none));
     }
   }
 
