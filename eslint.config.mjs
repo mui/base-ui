@@ -158,20 +158,27 @@ export default defineConfig(
     rules: {
       'base-ui/error-message-prefix': 'error',
       'base-ui/no-global-realm-access': 'error',
+      'base-ui/no-global-dom-instanceof': 'error',
+      'base-ui/no-native-element-closest': 'error',
       'base-ui/no-native-node-contains': 'error',
       'mui/add-undef-to-optional': 'error',
       'mui/disallow-react-api-in-server-components': 'error',
       'mui/no-floating-cleanup': 'error',
       'no-restricted-globals': [
         'error',
-        ...baseRestrictedGlobals,
         {
-          name: 'setTimeout',
-          message: 'Use `useTimeout` from `@base-ui/utils/useTimeout`.',
-        },
-        {
-          name: 'requestAnimationFrame',
-          message: 'Use `useAnimationFrame` from `@base-ui/utils/useAnimationFrame`.',
+          checkGlobalObject: true,
+          globals: [
+            ...baseRestrictedGlobals,
+            {
+              name: 'setTimeout',
+              message: 'Use `useTimeout` from `@base-ui/utils/useTimeout`.',
+            },
+            {
+              name: 'requestAnimationFrame',
+              message: 'Use `useAnimationFrame` from `@base-ui/utils/useAnimationFrame`.',
+            },
+          ],
         },
       ],
       'no-restricted-syntax': [
@@ -185,17 +192,6 @@ export default defineConfig(
           selector: "MemberExpression[property.name='activeElement']",
           message:
             'Use `activeElement(doc)` from `@base-ui/utils/shadowDom`: it descends into shadow roots.',
-        },
-        {
-          selector: "CallExpression[callee.property.name='closest']",
-          message:
-            'Use `closest(node, selector)` from `@base-ui/utils/shadowDom`: it crosses shadow roots.',
-        },
-        {
-          selector:
-            "BinaryExpression[operator='instanceof'][right.name=/^(Node|Element|Document|Window|ShadowRoot|(HTML|SVG)\\w*Element)$/]",
-          message:
-            'Use the `is*` checks from `@floating-ui/utils/dom`: a global constructor is from the wrong realm inside iframes.',
         },
       ],
     },

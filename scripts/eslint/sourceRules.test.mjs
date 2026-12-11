@@ -74,4 +74,39 @@ describe('DOM source restrictions', () => {
     );
     expect(lines).toEqual([5, 6]);
   });
+  it('recommends the containment helper for documents and text nodes', async () => {
+    const lines = await diagnostics(
+      'export const check = (doc: Document, child: Text) => doc.contains(child);',
+      'Use `contains(parent, child)`',
+    );
+    expect(lines).toEqual([1]);
+  });
+
+  it('restricts native closest and allows unrelated methods', async () => {
+    const lines = await diagnostics(
+      'export const find = (element: Element) => element.closest("div");\n' +
+        'export const lookup = (index: { closest(n: number): number }) => index.closest(10);',
+      'Use `closest(node, selector)`',
+    );
+    expect(lines).toEqual([1]);
+  });
+
+  it('restricts global DOM constructors and allows supplied constructors', async () => {
+    const lines = await diagnostics(
+      'export const globalCheck = (value: unknown) => value instanceof HTMLElement;\n' +
+        'export const localCheck = (value: unknown, HTMLElement: typeof globalThis.HTMLElement) => value instanceof HTMLElement;',
+      'a global constructor is from the wrong realm',
+    );
+    expect(lines).toEqual([1]);
+  });
+
+  it('restricts both raw timers accessed through globalThis', async () => {
+    const code =
+      'export function schedule(fn: () => void) {\n' +
+      '  globalThis.setTimeout(fn, 0);\n' +
+      '  globalThis.requestAnimationFrame(fn);\n' +
+      '}';
+    expect(await diagnostics(code, 'Use `useTimeout`')).toEqual([2]);
+    expect(await diagnostics(code, 'Use `useAnimationFrame`')).toEqual([3]);
+  });
 });

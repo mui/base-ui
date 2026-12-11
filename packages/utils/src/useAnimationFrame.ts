@@ -10,6 +10,7 @@ type AnimationFrameId = number;
  * https://developer.mozilla.org/en-US/docs/Web/API/Window/requestAnimationFrame#return_value */
 const EMPTY = null;
 
+// eslint-disable-next-line no-restricted-globals -- Capture the native scheduler so fake timers can be detected.
 let LAST_RAF = globalThis.requestAnimationFrame;
 
 class Scheduler {
