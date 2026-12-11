@@ -294,6 +294,36 @@ describe('<Dialog.Root />', () => {
     expect(trigger2).not.toHaveAttribute('aria-controls');
   });
 
+  it('unmounts when the popup is removed as the dialog closes', async () => {
+    const onOpenChangeComplete = vi.fn();
+
+    function Test() {
+      const [open, setOpen] = React.useState(true);
+
+      return (
+        <Dialog.Root open={open} onOpenChange={setOpen} onOpenChangeComplete={onOpenChangeComplete}>
+          <Dialog.Portal data-testid="portal">
+            {open && (
+              <Dialog.Popup>
+                <Dialog.Close>Close</Dialog.Close>
+              </Dialog.Popup>
+            )}
+          </Dialog.Portal>
+        </Dialog.Root>
+      );
+    }
+
+    const { user } = await render(<Test />);
+    expect(screen.queryByTestId('portal')).not.toBe(null);
+
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+
+    await waitFor(() => {
+      expect(screen.queryByTestId('portal')).toBe(null);
+    });
+    expect(onOpenChangeComplete).toHaveBeenLastCalledWith(false);
+  });
+
   describe.for([
     { name: 'contained triggers', Component: ContainedTriggerDialog },
     { name: 'detached triggers', Component: DetachedTriggerDialog },
