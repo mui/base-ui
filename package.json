@@ -73,7 +73,7 @@
     "@guidepup/playwright": "0.21.0",
     "@guidepup/setup": "0.29.3",
     "@microsoft/api-extractor": "7.60.2",
-    "@mui/internal-code-infra": "0.1.1-canary.49",
+    "@mui/internal-code-infra": "0.1.1-canary.50",
     "@mui/internal-netlify-cache": "0.1.1-canary.3",
     "@mui/internal-test-utils": "2.1.1-canary.17",
     "@netlify/types": "3.3.1",

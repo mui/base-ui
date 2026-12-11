@@ -1582,8 +1582,10 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
   }, [fieldRawValue, itemToStringValue]);
 
   const hasMultipleSelection = multiple && Array.isArray(selectedValue) && selectedValue.length > 0;
-  const hiddenInputName =
-    multiple || (selectionMode === 'none' && inputOwnsFormValue) ? undefined : name;
+  // `multiple` submits through `hiddenInputs`, and the visible input owns the form value when
+  // it's outside the popup in `none` mode.
+  const hiddenInputOwnsValue = !multiple && !(selectionMode === 'none' && inputOwnsFormValue);
+  const hiddenInputName = hiddenInputOwnsValue ? name : undefined;
 
   const hiddenInputs = React.useMemo(() => {
     if (!multiple || !Array.isArray(selectedValue) || !name) {
@@ -1621,8 +1623,16 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
           },
           // Handle browser autofill.
           onChange(event: React.ChangeEvent<HTMLInputElement>) {
-            // Workaround for https://github.com/react/react/issues/9023
-            if (event.nativeEvent.defaultPrevented || disabled || readOnly) {
+            if (
+              // Browsers autofill the visible input directly when it owns the form value, but can
+              // classify this nameless one as another field (such as the next address line).
+              // Autofill only writes a single scalar value, so `multiple` ignores it.
+              !hiddenInputOwnsValue ||
+              // Workaround for https://github.com/react/react/issues/9023
+              event.nativeEvent.defaultPrevented ||
+              disabled ||
+              readOnly
+            ) {
               return;
             }
 
@@ -1638,11 +1648,6 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
               );
 
             function handleChange() {
-              // Browser autofill only writes a single scalar value.
-              if (multiple) {
-                return;
-              }
-
               if (selectionMode === 'none') {
                 setInputValue(nextValue, details);
                 return;
