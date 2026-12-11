@@ -17,6 +17,7 @@ Doesn't render its own HTML element.
 | revealed         | `boolean`                                                                                   | -       | Whether the password is currently revealed as plain text. To render an uncontrolled password field, use the `defaultRevealed` prop instead.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | onRevealedChange | `((revealed: boolean, eventDetails: PasswordFieldPreview.Root.ChangeEventDetails) => void)` | -       | Callback fired when the password visibility is requested to change.&#xA;Besides the toggle, submitting the owning form hides the password (`'form-submit'`), and&#xA;resetting it restores the initial visibility (`'form-reset'`). When `revealed` is controlled,&#xA;a submit or reset is reported even if the visibility already matches.&#xA;To submit from code, call `form.requestSubmit()`: `form.submit()` fires no `submit` event, so&#xA;the password stays revealed. To prevent either change, call `eventDetails.cancel()`. Calling&#xA;`preventDefault()` on the form's event only cancels what the browser does, such as resetting&#xA;the values. |
 | disabled         | `boolean`                                                                                   | `false` | Whether the component should ignore user interaction.&#xA;Applies to both the input and the toggle.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| readOnly         | `boolean`                                                                                   | `false` | Whether the user should be unable to change the field value.&#xA;The toggle can still reveal the password.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | id               | `string`                                                                                    | -       | The id of the input element.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | children         | `React.ReactNode`                                                                           | -       | The parts of the password field.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 
@@ -30,6 +31,8 @@ Re-export of [Root](#root) props.
 type PasswordFieldPreviewRootState = {
   /** Whether the password is currently revealed as plain text. */
   revealed: boolean;
+  /** Whether the user should be unable to change the field value. */
+  readOnly: boolean;
   /** Whether the component should ignore user interaction. */
   disabled: boolean;
   /** Whether the field has been touched. */
@@ -103,6 +106,7 @@ history.
 | :------------ | :--- | :-------------------------------------------------------------------------- |
 | data-revealed | -    | Present when the password is revealed as plain text.                        |
 | data-disabled | -    | Present when the input is disabled.                                         |
+| data-readonly | -    | Present when the password field is readonly.                                |
 | data-valid    | -    | Present when the input is in a valid state (when wrapped in Field.Root).    |
 | data-invalid  | -    | Present when the input is in an invalid state (when wrapped in Field.Root). |
 | data-dirty    | -    | Present when the input's value has changed (when wrapped in Field.Root).    |
@@ -120,6 +124,8 @@ Re-export of [Input](#input) props.
 type PasswordFieldPreviewInputState = {
   /** Whether the password is currently revealed as plain text. */
   revealed: boolean;
+  /** Whether the user should be unable to change the field value. */
+  readOnly: boolean;
   /** Whether the component should ignore user interaction. */
   disabled: boolean;
   /** Whether the field has been touched. */
@@ -191,6 +197,7 @@ Its pressed state is announced to screen readers, so don't change the label when
 | :------------ | :--- | :--------------------------------------------------- |
 | data-revealed | -    | Present when the password is revealed as plain text. |
 | data-disabled | -    | Present when the toggle is disabled.                 |
+| data-readonly | -    | Present when the password field is readonly.         |
 
 ### Toggle.Props
 
@@ -204,6 +211,8 @@ type PasswordFieldPreviewToggleState = {
   revealed: boolean;
   /** Whether the toggle should ignore user interaction. */
   disabled: boolean;
+  /** Whether the user should be unable to change the field value. */
+  readOnly: boolean;
 };
 ```
 
@@ -227,6 +236,7 @@ Renders a `<span>` element that is hidden from assistive technology.
 | :------------------ | :--- | :--------------------------------------------------- |
 | data-revealed       | -    | Present when the password is revealed as plain text. |
 | data-disabled       | -    | Present when the toggle is disabled.                 |
+| data-readonly       | -    | Present when the password field is readonly.         |
 | data-starting-style | -    | Present when the indicator is animating in.          |
 | data-ending-style   | -    | Present when the indicator is animating out.         |
 
@@ -242,6 +252,8 @@ type PasswordFieldPreviewToggleIndicatorState = {
   revealed: boolean;
   /** Whether the toggle should ignore user interaction. */
   disabled: boolean;
+  /** Whether the user should be unable to change the field value. */
+  readOnly: boolean;
   /** The transition status of the component. */
   transitionStatus: TransitionStatus;
 };
@@ -266,6 +278,7 @@ Renders a `<div>` element.
 | :------------ | :--- | :-------------------------------------------------------------------------- |
 | data-revealed | -    | Present when the password is revealed as plain text.                        |
 | data-disabled | -    | Present when the field is disabled.                                         |
+| data-readonly | -    | Present when the password field is readonly.                                |
 | data-valid    | -    | Present when the field is in a valid state (when wrapped in Field.Root).    |
 | data-invalid  | -    | Present when the field is in an invalid state (when wrapped in Field.Root). |
 | data-dirty    | -    | Present when the field's value has changed (when wrapped in Field.Root).    |
@@ -283,6 +296,8 @@ Re-export of [Group](#group) props.
 type PasswordFieldPreviewGroupState = {
   /** Whether the password is currently revealed as plain text. */
   revealed: boolean;
+  /** Whether the user should be unable to change the field value. */
+  readOnly: boolean;
   /** Whether the component should ignore user interaction. */
   disabled: boolean;
   /** Whether the field has been touched. */
@@ -331,6 +346,8 @@ type PasswordFieldGroupProps = {
 type PasswordFieldGroupState = {
   /** Whether the password is currently revealed as plain text. */
   revealed: boolean;
+  /** Whether the user should be unable to change the field value. */
+  readOnly: boolean;
   /** Whether the component should ignore user interaction. */
   disabled: boolean;
   /** Whether the field has been touched. */
@@ -431,6 +448,8 @@ type PasswordFieldInputProps = {
 type PasswordFieldInputState = {
   /** Whether the password is currently revealed as plain text. */
   revealed: boolean;
+  /** Whether the user should be unable to change the field value. */
+  readOnly: boolean;
   /** Whether the component should ignore user interaction. */
   disabled: boolean;
   /** Whether the field has been touched. */
@@ -456,6 +475,8 @@ declare namespace PasswordFieldPreviewGroupDataAttributes {
   const revealed: 'data-revealed';
   /** Present when the field is disabled. */
   const disabled: 'data-disabled';
+  /** Present when the password field is readonly. */
+  const readonly: 'data-readonly';
   /** Present when the field is in a valid state (when wrapped in Field.Root). */
   const valid: 'data-valid';
   /** Present when the field is in an invalid state (when wrapped in Field.Root). */
@@ -481,6 +502,8 @@ declare namespace PasswordFieldPreviewInputDataAttributes {
   const revealed: 'data-revealed';
   /** Present when the input is disabled. */
   const disabled: 'data-disabled';
+  /** Present when the password field is readonly. */
+  const readonly: 'data-readonly';
   /** Present when the input is in a valid state (when wrapped in Field.Root). */
   const valid: 'data-valid';
   /** Present when the input is in an invalid state (when wrapped in Field.Root). */
@@ -506,6 +529,8 @@ declare namespace PasswordFieldPreviewToggleDataAttributes {
   const revealed: 'data-revealed';
   /** Present when the toggle is disabled. */
   const disabled: 'data-disabled';
+  /** Present when the password field is readonly. */
+  const readonly: 'data-readonly';
 }
 ```
 
@@ -519,6 +544,8 @@ declare namespace PasswordFieldPreviewToggleIndicatorDataAttributes {
   const revealed: 'data-revealed';
   /** Present when the toggle is disabled. */
   const disabled: 'data-disabled';
+  /** Present when the password field is readonly. */
+  const readonly: 'data-readonly';
   /** Present when the indicator is animating in. */
   const startingStyle: 'data-starting-style';
   /** Present when the indicator is animating out. */
@@ -571,6 +598,12 @@ type PasswordFieldRootProps = {
    * @default false
    */
   disabled?: boolean;
+  /**
+   * Whether the user should be unable to change the field value.
+   * The toggle can still reveal the password.
+   * @default false
+   */
+  readOnly?: boolean;
   /** The parts of the password field. */
   children?: React.ReactNode;
 };
@@ -582,6 +615,8 @@ type PasswordFieldRootProps = {
 type PasswordFieldRootState = {
   /** Whether the password is currently revealed as plain text. */
   revealed: boolean;
+  /** Whether the user should be unable to change the field value. */
+  readOnly: boolean;
   /** Whether the component should ignore user interaction. */
   disabled: boolean;
   /** Whether the field has been touched. */
@@ -639,6 +674,8 @@ type PasswordFieldToggleIndicatorState = {
   revealed: boolean;
   /** Whether the toggle should ignore user interaction. */
   disabled: boolean;
+  /** Whether the user should be unable to change the field value. */
+  readOnly: boolean;
   /** The transition status of the component. */
   transitionStatus: TransitionStatus;
 };
@@ -690,6 +727,8 @@ type PasswordFieldToggleState = {
   revealed: boolean;
   /** Whether the toggle should ignore user interaction. */
   disabled: boolean;
+  /** Whether the user should be unable to change the field value. */
+  readOnly: boolean;
 };
 ```
 
