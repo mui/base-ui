@@ -82,6 +82,24 @@ describe('<Combobox.Popup />', () => {
     expect(popup).toHaveAttribute('data-open');
   });
 
+  it('has data-readonly only while the combobox is readOnly', async () => {
+    const { setProps } = await render(
+      <Combobox.Root readOnly defaultOpen>
+        <Combobox.Portal>
+          <Combobox.Positioner>
+            <Combobox.Popup data-testid="popup" />
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>,
+    );
+
+    const popup = screen.getByTestId('popup');
+    expect(popup).toHaveAttribute('data-readonly', '');
+
+    await setProps({ readOnly: false });
+    expect(popup).not.toHaveAttribute('data-readonly');
+  });
+
   it('sets role to presentation when input renders outside the popup', async () => {
     await render(
       <Combobox.Root defaultOpen items={['Apple']}>

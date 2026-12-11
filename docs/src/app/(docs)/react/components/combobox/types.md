@@ -393,6 +393,7 @@ Renders a `<button>` element.
 | :------------------ | :--- | :-------------------------------------------- |
 | data-popup-open     | -    | Present when the corresponding popup is open. |
 | data-disabled       | -    | Present when the button is disabled.          |
+| data-readonly       | -    | Present when the component is readonly.       |
 | data-visible        | -    | Present when the clear button is visible.     |
 | data-starting-style | -    | Present when the button begins animating in.  |
 | data-ending-style   | -    | Present when the button is animating out.     |
@@ -409,6 +410,8 @@ type ComboboxClearState = {
   open: boolean;
   /** Whether the component should ignore user interaction. */
   disabled: boolean;
+  /** Whether the user should be unable to clear the value. */
+  readOnly: boolean;
   /** Whether the clear button should be visible. */
   visible: boolean;
   /** The transition status of the component. */
@@ -430,6 +433,13 @@ Renders a `<div>` element.
 | style     | `React.CSSProperties \| ((state: Combobox.List.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
 | render    | `ReactElement \| ((props: HTMLProps, state: Combobox.List.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
 
+**List Data Attributes:**
+
+| Attribute     | Type | Description                             |
+| :------------ | :--- | :-------------------------------------- |
+| data-readonly | -    | Present when the component is readonly. |
+| data-empty    | -    | Present when the list is empty.         |
+
 ### List.Props
 
 Re-export of [List](#list) props.
@@ -440,6 +450,8 @@ Re-export of [List](#list) props.
 type ComboboxListState = {
   /** Whether the list is empty. */
   empty: boolean;
+  /** Whether the user should be unable to choose a different option from the popup. */
+  readOnly: boolean;
 };
 ```
 
@@ -629,6 +641,7 @@ Renders a `<div>` element.
 | :------------------ | :------------------------------------------------------------------------- | :-------------------------------------------------------------------- |
 | data-open           | -                                                                          | Present when the popup is open.                                       |
 | data-closed         | -                                                                          | Present when the popup is closed.                                     |
+| data-readonly       | -                                                                          | Present when the component is readonly.                               |
 | data-anchor-hidden  | -                                                                          | Present when the anchor is hidden.                                    |
 | data-align          | `'start' \| 'center' \| 'end'`                                             | Indicates how the popup is aligned relative to specified side.        |
 | data-empty          | -                                                                          | Present when the items list is empty.                                 |
@@ -659,6 +672,8 @@ type ComboboxPopupState = {
   empty: boolean;
   /** Whether transitions should be skipped. */
   instant: 'click' | 'dismiss' | undefined;
+  /** Whether the user should be unable to choose a different option from the popup. */
+  readOnly: boolean;
 };
 ```
 
@@ -725,11 +740,12 @@ Renders a `<div>` element.
 
 **Item Data Attributes:**
 
-| Attribute        | Type | Description                           |
-| :--------------- | :--- | :------------------------------------ |
-| data-selected    | -    | Present when the item is selected.    |
-| data-highlighted | -    | Present when the item is highlighted. |
-| data-disabled    | -    | Present when the item is disabled.    |
+| Attribute        | Type | Description                             |
+| :--------------- | :--- | :-------------------------------------- |
+| data-selected    | -    | Present when the item is selected.      |
+| data-highlighted | -    | Present when the item is highlighted.   |
+| data-disabled    | -    | Present when the item is disabled.      |
+| data-readonly    | -    | Present when the component is readonly. |
 
 ### Item.Props
 
@@ -741,6 +757,8 @@ Re-export of [Item](#item) props.
 type ComboboxItemState = {
   /** Whether the item should ignore user interaction. */
   disabled: boolean;
+  /** Whether the user should be unable to choose a different option from the popup. */
+  readOnly: boolean;
   /** Whether the item is selected. */
   selected: boolean;
   /** Whether the item is highlighted. */
@@ -1004,6 +1022,13 @@ Renders a `<div>` element.
 | style     | `React.CSSProperties \| ((state: Combobox.Chip.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
 | render    | `ReactElement \| ((props: HTMLProps, state: Combobox.Chip.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
 
+**Chip Data Attributes:**
+
+| Attribute     | Type | Description                             |
+| :------------ | :--- | :-------------------------------------- |
+| data-disabled | -    | Present when the chip is disabled.      |
+| data-readonly | -    | Present when the component is readonly. |
+
 ### Chip.Props
 
 Re-export of [Chip](#chip) props.
@@ -1014,6 +1039,8 @@ Re-export of [Chip](#chip) props.
 type ComboboxChipState = {
   /** Whether the component should ignore user interaction. */
   disabled: boolean;
+  /** Whether the user should be unable to remove the chip. */
+  readOnly: boolean;
 };
 ```
 
@@ -1031,6 +1058,13 @@ Renders a `<button>` element.
 | style        | `React.CSSProperties \| ((state: Combobox.ChipRemove.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
 | render       | `ReactElement \| ((props: HTMLProps, state: Combobox.ChipRemove.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
 
+**ChipRemove Data Attributes:**
+
+| Attribute     | Type | Description                             |
+| :------------ | :--- | :-------------------------------------- |
+| data-disabled | -    | Present when the button is disabled.    |
+| data-readonly | -    | Present when the component is readonly. |
+
 ### ChipRemove.Props
 
 Re-export of [ChipRemove](#chipremove) props.
@@ -1041,6 +1075,8 @@ Re-export of [ChipRemove](#chipremove) props.
 type ComboboxChipRemoveState = {
   /** Whether the component should ignore user interaction. */
   disabled: boolean;
+  /** Whether the user should be unable to remove the chip. */
+  readOnly: boolean;
 };
 ```
 
@@ -1257,6 +1293,32 @@ declare namespace ComboboxBackdropDataAttributes {
 }
 ```
 
+### ComboboxChipDataAttributes
+
+Data attributes of [Chip](#chip).
+
+```typescript
+declare namespace ComboboxChipDataAttributes {
+  /** Present when the chip is disabled. */
+  const disabled: 'data-disabled';
+  /** Present when the component is readonly. */
+  const readonly: 'data-readonly';
+}
+```
+
+### ComboboxChipRemoveDataAttributes
+
+Data attributes of [ChipRemove](#chipremove).
+
+```typescript
+declare namespace ComboboxChipRemoveDataAttributes {
+  /** Present when the button is disabled. */
+  const disabled: 'data-disabled';
+  /** Present when the component is readonly. */
+  const readonly: 'data-readonly';
+}
+```
+
 ### ComboboxClearDataAttributes
 
 Data attributes of [Clear](#clear).
@@ -1267,6 +1329,8 @@ declare namespace ComboboxClearDataAttributes {
   const popupOpen: 'data-popup-open';
   /** Present when the button is disabled. */
   const disabled: 'data-disabled';
+  /** Present when the component is readonly. */
+  const readonly: 'data-readonly';
   /** Present when the clear button is visible. */
   const visible: 'data-visible';
   /** Present when the button begins animating in. */
@@ -1399,6 +1463,8 @@ declare namespace ComboboxItemDataAttributes {
   const highlighted: 'data-highlighted';
   /** Present when the item is disabled. */
   const disabled: 'data-disabled';
+  /** Present when the component is readonly. */
+  const readonly: 'data-readonly';
 }
 ```
 
@@ -1414,6 +1480,19 @@ declare namespace ComboboxItemIndicatorDataAttributes {
   const startingStyle: 'data-starting-style';
   /** Present when the indicator is animating out. */
   const endingStyle: 'data-ending-style';
+}
+```
+
+### ComboboxListDataAttributes
+
+Data attributes of [List](#list).
+
+```typescript
+declare namespace ComboboxListDataAttributes {
+  /** Present when the list is empty. */
+  const empty: 'data-empty';
+  /** Present when the component is readonly. */
+  const readonly: 'data-readonly';
 }
 ```
 
@@ -1450,6 +1529,8 @@ declare namespace ComboboxPopupDataAttributes {
    * @type 'click' | 'dismiss'
    */
   const instant: 'data-instant';
+  /** Present when the component is readonly. */
+  const readonly: 'data-readonly';
 }
 ```
 
@@ -1671,7 +1752,7 @@ type Orientation = 'horizontal' | 'vertical';
 - `Combobox.useFilter`
 - `Combobox.useFilteredItems`
 - `Combobox.createItems`
-- `Default`: `ComboboxFilter`, `ComboboxFilterOptions`, `ComboboxPrimitiveValue`, `CreateComboboxItemsOptions`, `ComboboxItemCollection`, `ComboboxInputDataAttributes`, `ComboboxInputGroupDataAttributes`, `ComboboxTriggerDataAttributes`, `ComboboxBackdropDataAttributes`, `ComboboxPositionerCssVariables`, `ComboboxPositionerDataAttributes`, `ComboboxPopupDataAttributes`, `ComboboxArrowDataAttributes`, `ComboboxItemDataAttributes`, `ComboboxItemIndicatorDataAttributes`, `ComboboxClearDataAttributes`, `ComboboxSeparatorDataAttributes`, `ComboboxRootProps`, `ComboboxRootState`, `ComboboxRootActions`, `ComboboxRootOpenChangeEventDetails`, `ComboboxRootChangeEventReason`, `ComboboxRootChangeEventDetails`, `ComboboxRootHighlightEventReason`, `ComboboxRootHighlightEventDetails`, `ComboboxLabelState`, `ComboboxLabelProps`, `ComboboxTriggerState`, `ComboboxTriggerProps`, `ComboboxInputState`, `ComboboxInputProps`, `ComboboxInputGroupState`, `ComboboxInputGroupProps`, `ComboboxPopupState`, `ComboboxPopupProps`, `ComboboxPositionerState`, `ComboboxPositionerProps`, `ComboboxListState`, `ComboboxListProps`, `ComboboxItemState`, `ComboboxItemProps`, `ComboboxItemIndicatorProps`, `ComboboxItemIndicatorState`, `ComboboxValueState`, `ComboboxValueProps`, `ComboboxIconState`, `ComboboxIconProps`, `ComboboxArrowState`, `ComboboxArrowProps`, `ComboboxBackdropProps`, `ComboboxBackdropState`, `ComboboxPortalState`, `ComboboxPortalProps`, `ComboboxEmptyState`, `ComboboxEmptyProps`, `ComboboxGroupState`, `ComboboxGroupProps`, `ComboboxGroupLabelState`, `ComboboxGroupLabelProps`, `ComboboxRowState`, `ComboboxRowProps`, `ComboboxChipsState`, `ComboboxChipsProps`, `ComboboxChipState`, `ComboboxChipProps`, `ComboboxChipRemoveState`, `ComboboxChipRemoveProps`, `ComboboxClearState`, `ComboboxClearProps`, `ComboboxStatusState`, `ComboboxStatusProps`, `ComboboxCollectionState`, `ComboboxCollectionProps`, `ComboboxSeparatorProps`, `ComboboxSeparatorState`
+- `Default`: `ComboboxFilter`, `ComboboxFilterOptions`, `ComboboxPrimitiveValue`, `CreateComboboxItemsOptions`, `ComboboxItemCollection`, `ComboboxInputDataAttributes`, `ComboboxInputGroupDataAttributes`, `ComboboxTriggerDataAttributes`, `ComboboxBackdropDataAttributes`, `ComboboxPositionerCssVariables`, `ComboboxPositionerDataAttributes`, `ComboboxPopupDataAttributes`, `ComboboxArrowDataAttributes`, `ComboboxListDataAttributes`, `ComboboxItemDataAttributes`, `ComboboxChipDataAttributes`, `ComboboxChipRemoveDataAttributes`, `ComboboxItemIndicatorDataAttributes`, `ComboboxClearDataAttributes`, `ComboboxSeparatorDataAttributes`, `ComboboxRootProps`, `ComboboxRootState`, `ComboboxRootActions`, `ComboboxRootOpenChangeEventDetails`, `ComboboxRootChangeEventReason`, `ComboboxRootChangeEventDetails`, `ComboboxRootHighlightEventReason`, `ComboboxRootHighlightEventDetails`, `ComboboxLabelState`, `ComboboxLabelProps`, `ComboboxTriggerState`, `ComboboxTriggerProps`, `ComboboxInputState`, `ComboboxInputProps`, `ComboboxInputGroupState`, `ComboboxInputGroupProps`, `ComboboxPopupState`, `ComboboxPopupProps`, `ComboboxPositionerState`, `ComboboxPositionerProps`, `ComboboxListState`, `ComboboxListProps`, `ComboboxItemState`, `ComboboxItemProps`, `ComboboxItemIndicatorProps`, `ComboboxItemIndicatorState`, `ComboboxValueState`, `ComboboxValueProps`, `ComboboxIconState`, `ComboboxIconProps`, `ComboboxArrowState`, `ComboboxArrowProps`, `ComboboxBackdropProps`, `ComboboxBackdropState`, `ComboboxPortalState`, `ComboboxPortalProps`, `ComboboxEmptyState`, `ComboboxEmptyProps`, `ComboboxGroupState`, `ComboboxGroupProps`, `ComboboxGroupLabelState`, `ComboboxGroupLabelProps`, `ComboboxRowState`, `ComboboxRowProps`, `ComboboxChipsState`, `ComboboxChipsProps`, `ComboboxChipState`, `ComboboxChipProps`, `ComboboxChipRemoveState`, `ComboboxChipRemoveProps`, `ComboboxClearState`, `ComboboxClearProps`, `ComboboxStatusState`, `ComboboxStatusProps`, `ComboboxCollectionState`, `ComboboxCollectionProps`, `ComboboxSeparatorProps`, `ComboboxSeparatorState`
 
 ## Canonical Types
 

@@ -28,6 +28,24 @@ describe('<Select.Popup />', () => {
     },
   }));
 
+  it('has data-readonly only while the select is readOnly', async () => {
+    const { setProps } = await render(
+      <Select.Root open readOnly>
+        <Select.Portal>
+          <Select.Positioner>
+            <Select.Popup data-testid="popup" />
+          </Select.Positioner>
+        </Select.Portal>
+      </Select.Root>,
+    );
+
+    const popup = screen.getByTestId('popup');
+    expect(popup).toHaveAttribute('data-readonly', '');
+
+    await setProps({ readOnly: false });
+    expect(popup).not.toHaveAttribute('data-readonly');
+  });
+
   it('throws a descriptive error when rendered outside <Select.Positioner>', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 

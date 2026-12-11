@@ -88,6 +88,7 @@ export const ComboboxChip = React.forwardRef(function ComboboxChip(
 
   const state: ComboboxChipState = {
     disabled,
+    readOnly,
   };
 
   const element = useRenderElement('div', componentProps, {
@@ -124,6 +125,10 @@ export interface ComboboxChipState {
    * Whether the component should ignore user interaction.
    */
   disabled: boolean;
+  /**
+   * Whether the user should be unable to remove the chip.
+   */
+  readOnly: boolean;
 }
 
 export interface ComboboxChipProps extends BaseUIComponentProps<'div', ComboboxChipState> {}

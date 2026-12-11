@@ -35,6 +35,7 @@ export * as SelectBackdropDataAttributes from './backdrop/SelectBackdropDataAttr
 export * as SelectPositionerCssVariables from './positioner/SelectPositionerCssVars';
 export * as SelectPositionerDataAttributes from './positioner/SelectPositionerDataAttributes';
 export * as SelectPopupDataAttributes from './popup/SelectPopupDataAttributes';
+export * as SelectListDataAttributes from './list/SelectListDataAttributes';
 export * as SelectItemDataAttributes from './item/SelectItemDataAttributes';
 export * as SelectItemIndicatorDataAttributes from './item-indicator/SelectItemIndicatorDataAttributes';
 export * as SelectArrowDataAttributes from './arrow/SelectArrowDataAttributes';
