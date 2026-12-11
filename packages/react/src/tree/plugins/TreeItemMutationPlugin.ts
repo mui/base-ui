@@ -269,12 +269,13 @@ export class TreeItemMutationPlugin<TItem> {
     if (changedParentKeys.size === 0) {
       return;
     }
-    // Read after the dispatches, which a controlled parent can answer.
+    // Read after the dispatches, which a controlled parent can answer. A controlled selection
+    // can still hold the removed items, which the selection doesn't report.
     const { state } = this.store;
     const reconciled = reconcileCheckboxSelection(
       state,
       normalizeSelectedItems(state.selectedValue),
-      { previousChildren, changedParentKeys, removedValues },
+      { previousChildren, changedParentKeys },
       (itemValue) => this.store.items.isCheckboxItem(itemValue),
     );
     if (reconciled != null) {

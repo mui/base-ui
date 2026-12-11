@@ -382,7 +382,6 @@ describe('reconcileCheckboxSelection', () => {
     after,
     propagation,
     selection,
-    removedValues = [],
     changedParents,
     checkboxItems = true,
   }: {
@@ -390,7 +389,6 @@ describe('reconcileCheckboxSelection', () => {
     after: TestItem[];
     propagation: TreeCheckboxSelectionPropagation;
     selection: TreeItemValue[];
-    removedValues?: TreeItemValue[];
     /** The parents the change touched, which default to the ones whose children differ. */
     changedParents?: TreeItemValue[];
     /** Whether the items render a checkbox. */
@@ -407,7 +405,6 @@ describe('reconcileCheckboxSelection', () => {
           changedParents === undefined
             ? getChangedParentKeys(previousChildren, hierarchy.itemOrderedChildValuesLookup)
             : new Set(changedParents.map(getItemKey)),
-        removedValues: new Set(removedValues),
       },
       () => checkboxItems,
     );
@@ -419,7 +416,6 @@ describe('reconcileCheckboxSelection', () => {
     after: TestItem[];
     propagation: TreeCheckboxSelectionPropagation;
     selection: TreeItemValue[];
-    removedValues?: TreeItemValue[];
     changedParents?: TreeItemValue[];
     checkboxItems?: boolean;
     expected: TreeItemValue[] | null;
@@ -492,7 +488,6 @@ describe('reconcileCheckboxSelection', () => {
       after: family({ value: 'c1' }),
       propagation: DESCENDANTS,
       selection: ['p'],
-      removedValues: ['c2'],
       expected: null,
     },
     {
@@ -508,7 +503,6 @@ describe('reconcileCheckboxSelection', () => {
       ],
       propagation: BOTH,
       selection: ['b', 'c1'],
-      removedValues: ['c2'],
       expected: ['b', 'c1', 'p', 'a'],
     },
     {
@@ -517,17 +511,7 @@ describe('reconcileCheckboxSelection', () => {
       after: [...family({ value: 'c1', disabled: true }), { value: 'q' }],
       propagation: BOTH,
       selection: ['q'],
-      removedValues: ['c2'],
       expected: null,
-    },
-    {
-      name: 'leaves out the removed items a controlled selection still holds',
-      before: family({ value: 'c1' }, { value: 'c2' }, { value: 'c3' }),
-      after: family({ value: 'c2' }),
-      propagation: BOTH,
-      selection: ['c1', 'c2'],
-      removedValues: ['c1', 'c3'],
-      expected: ['c2', 'p'],
     },
     {
       name: 'leaves the parents the change did not touch',
@@ -553,7 +537,6 @@ describe('reconcileCheckboxSelection', () => {
       after: family({ value: 'c1' }),
       propagation: BOTH,
       selection: ['c1'],
-      removedValues: ['c2'],
       checkboxItems: false,
       expected: null,
     },

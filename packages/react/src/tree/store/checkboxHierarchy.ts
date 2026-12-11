@@ -36,8 +36,6 @@ export interface CheckboxItemsChange {
    * reconciled: the app may have changed others itself.
    */
   changedParentKeys: ReadonlySet<TreeItemLookupKey>;
-  /** The items the change removed, which a controlled selection can still hold. */
-  removedValues?: ReadonlySet<TreeItemValue> | undefined;
 }
 
 /**
@@ -233,17 +231,12 @@ export function reconcileCheckboxSelection(
   change: CheckboxItemsChange,
   isCheckboxItem: (itemValue: TreeItemValue) => boolean,
 ): TreeItemValue[] | null {
-  const { previousChildren, changedParentKeys, removedValues } = change;
-  // A controlled parent may not have applied the removal yet.
-  const selectedIds = removedValues?.size
-    ? selection.filter((id) => !removedValues.has(id))
-    : selection;
-  const propagation = hierarchy.checkboxSelectionPropagation;
+  const { previousChildren, changedParentKeys } = change;
   // Propagation only ever adds items next to existing ones.
-  if (!canPropagate(propagation) || selectedIds.length === 0) {
+  if (selection.length === 0) {
     return null;
   }
-  const selectedSet = new Set(selectedIds);
+  const selectedSet = new Set(selection);
 
   // A removed parent has no meta anymore.
   const changedParentIds: TreeItemValue[] = [];
@@ -257,7 +250,7 @@ export function reconcileCheckboxSelection(
     return null;
   }
 
-  const { descendants, parents } = propagation;
+  const { descendants, parents } = hierarchy.checkboxSelectionPropagation;
   const added = new Set<TreeItemValue>();
   const draft: SelectionDraft = {
     has: (itemValue) => selectedSet.has(itemValue) || added.has(itemValue),
@@ -316,7 +309,7 @@ export function reconcileCheckboxSelection(
     selectFullySelectedParents(hierarchy, draft, parentValues, walkedIds);
   }
 
-  return added.size === 0 ? null : [...selectedIds, ...added];
+  return added.size === 0 ? null : [...selection, ...added];
 }
 
 /**
