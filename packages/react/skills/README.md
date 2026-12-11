@@ -22,7 +22,7 @@ The package is the plugin: both marketplaces install `@base-ui/react` from npm, 
 
 This folder is the single source for every channel:
 
-- **npm:** copied into `@base-ui/react` at `skills/`. `npx skills experimental_sync` links it from `node_modules`, so the skill matches the installed version.
+- **npm:** copied into `@base-ui/react` at `skills/`. `npx skills sync` links it from `node_modules`, so the skill matches the installed version.
 - **Plugin marketplaces:** `claude plugin marketplace add mui/base-ui`, then `claude plugin install base-ui@base-ui`. Codex reads `.agents/plugins/marketplace.json`. Both install the published package, so they update with releases.
 - **`skills` CLI:** `npx skills add mui/base-ui` installs from the default branch, which can be ahead of the latest release.
 
