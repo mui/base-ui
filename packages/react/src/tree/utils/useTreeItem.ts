@@ -3,8 +3,6 @@ import * as React from 'react';
 import { useStore } from '@base-ui/utils/store';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { fastObjectShallowCompare } from '@base-ui/utils/fastObjectShallowCompare';
-import { activeElement, contains } from '@base-ui/utils/shadowDom';
-import { ownerDocument } from '@base-ui/utils/owner';
 import { error } from '@base-ui/utils/error';
 import type { TreeItemValue, TreeState } from '../store/types';
 
@@ -135,30 +133,6 @@ export function useTreeItem(parameters: UseTreeItemParameters): UseTreeItemRetur
       }
     }, [store, itemValue, hidden]);
   }
-
-  // Restore focus when the focused row remounts. A `Tree.GroupTransition`
-  // re-parenting a row on expand/collapse recreates its DOM node without a blur
-  // that clears `focusedItemValue`, so this effect runs on remount and puts focus back.
-  React.useEffect(() => {
-    const element = elementRef.current;
-    if (!element || !focused) {
-      return;
-    }
-    // Focus already lives inside this row (the row or a nested control such as
-    // the inline label editor); re-focusing the row would steal it.
-    if (contains(element, activeElement(ownerDocument(element)))) {
-      return;
-    }
-    // Restore only when focus was dropped (body/null) or is elsewhere in the
-    // tree; if the user moved focus out of the tree, leave it be.
-    if (
-      store.interaction.getFocusLocation(store.context.rootRef.current ?? element) !== 'outside'
-    ) {
-      // Suppress native focus scrolling so remounting a row doesn't scroll-jump;
-      // the list's focus observer owns scroll-into-view.
-      element.focus({ preventScroll: true });
-    }
-  }, [store, focused]);
 
   const state: TreeItemBaseState = {
     itemValue,

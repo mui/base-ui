@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { screen, fireEvent, waitFor, act } from '@mui/internal-test-utils';
 import { createRenderer, isJSDOM, waitSingleFrame } from '#test-utils';
 import { activeElement, contains } from '@base-ui/utils/shadowDom';
@@ -130,7 +130,7 @@ function ControlTree(props: { shadow?: boolean }) {
   );
 }
 
-function PlainControlTree(props: { shadow?: boolean }) {
+function PlainControlTree(props: { shadow?: boolean; onEdit?: (value: string) => void }) {
   return (
     <Tree.Root
       items={[{ value: 'parent', label: 'Parent', children: [{ value: 'child', label: 'Child' }] }]}
@@ -141,7 +141,13 @@ function PlainControlTree(props: { shadow?: boolean }) {
             <Tree.Item value={item.value} data-testid={`row-${item.value}`}>
               {item.label}
               <span>
-                <button type="button">Edit</button>
+                <button
+                  type="button"
+                  data-testid={`edit-${item.value}`}
+                  onClick={() => props.onEdit?.(item.value)}
+                >
+                  Edit
+                </button>
                 <RowInput item={item} shadow={props.shadow} />
               </span>
             </Tree.Item>
@@ -381,6 +387,69 @@ describe.skipIf(isJSDOM)('<Tree.GroupTransition /> focus preservation', () => {
       expect(input.value).toContain('X');
     },
   );
+
+  it.each([{ name: 'a plain tree' }, { name: 'a plain tree, inside a shadow root', shadow: true }])(
+    'keeps an input of a row reached with Tab during the expand animation in $name',
+    async ({ shadow }) => {
+      const { userEvent: browserUser } = await import('vitest/browser');
+      // As above: the group animates at its full height until the test finishes it.
+      style.textContent += '.TestGroupTransition { transition: height 60s steps(1, jump-start); }';
+      await render(<PlainControlTree shadow={shadow} />);
+      const parent = screen.getByTestId('row-parent');
+      act(() => parent.focus());
+      fireEvent.keyDown(parent, { key: 'ArrowRight' });
+      const group = screen.getByTestId('gt-parent');
+      await waitFor(() => {
+        expect(group).not.toHaveAttribute('data-starting-style');
+      });
+      expect(contains(group, getRowInput(shadow))).toBe(true);
+
+      // Past the Edit button and the input of the parent's row, then the Edit button and the
+      // input of the child's row.
+      await act(async () => {
+        await browserUser.keyboard('{Tab}{Tab}{Tab}{Tab}X');
+      });
+      act(() => {
+        screen
+          .queryByTestId('gt-parent')
+          ?.getAnimations()
+          .forEach((animation) => animation.finish());
+      });
+      await waitFor(() => {
+        expect(screen.queryByTestId('gt-parent')).toBe(null);
+      });
+
+      const input = getRowInput(shadow);
+      // `toHaveFocus` doesn't look into shadow roots.
+      expect(activeElement(document)).toBe(input);
+      expect(input.value).toContain('X');
+    },
+  );
+
+  it('clicks a button of a row pressed during the expand animation', async () => {
+    const { userEvent: browserUser } = await import('vitest/browser');
+    // As above: the press lands while the group animates, at its full height.
+    style.textContent += '.TestGroupTransition { transition: height 60s steps(1, jump-start); }';
+    const onEdit = vi.fn();
+    await render(<PlainControlTree onEdit={onEdit} />);
+    const parent = screen.getByTestId('row-parent');
+    act(() => parent.focus());
+    fireEvent.keyDown(parent, { key: 'ArrowRight' });
+    const group = screen.getByTestId('gt-parent');
+    await waitFor(() => {
+      expect(group).not.toHaveAttribute('data-starting-style');
+    });
+    expect(group).toContainElement(screen.getByTestId('edit-child'));
+
+    await act(async () => {
+      await browserUser.click(screen.getByTestId('edit-child'));
+    });
+
+    expect(onEdit).toHaveBeenCalledTimes(1);
+    expect(onEdit).toHaveBeenCalledWith('child');
+    expect(screen.queryByTestId('gt-parent')).toBe(null);
+    expect(screen.getByTestId('edit-child')).toHaveFocus();
+  });
 
   it('keeps focus on an element of a cell that is not its control, pressed during the expand animation', async () => {
     const { userEvent: browserUser } = await import('vitest/browser');

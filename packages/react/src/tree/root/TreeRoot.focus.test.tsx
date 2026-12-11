@@ -46,7 +46,7 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
         items: [{ value: '1' }, { value: '2' }, { value: '3' }],
       });
 
-      fireEvent.focus(view.getItemRoot('2'));
+      act(() => view.getItemRoot('2').focus());
       expect(view.getFocusedValue()).toBe('2');
 
       await view.setItems([{ value: '1' }, { value: '3' }]);
@@ -88,7 +88,7 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
         items: [{ value: '1' }, { value: '2' }, { value: '3' }],
       });
 
-      fireEvent.focus(view.getItemRoot('3'));
+      act(() => view.getItemRoot('3').focus());
       expect(view.getFocusedValue()).toBe('3');
 
       await view.setItems([{ value: '1' }, { value: '2' }]);
@@ -101,7 +101,7 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
         defaultExpandedValue: ['2'],
       });
 
-      fireEvent.focus(view.getItemRoot('2.1'));
+      act(() => view.getItemRoot('2.1').focus());
       expect(view.getFocusedValue()).toBe('2.1');
 
       await view.setItems([{ value: '1' }, { value: '2' }]);
@@ -117,7 +117,7 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
         defaultExpandedValue: ['2'],
       });
 
-      fireEvent.focus(view.getItemRoot('2.2'));
+      act(() => view.getItemRoot('2.2').focus());
       expect(view.getFocusedValue()).toBe('2.2');
 
       await view.setItems([

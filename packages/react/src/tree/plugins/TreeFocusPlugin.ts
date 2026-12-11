@@ -28,6 +28,11 @@ interface FocusRequest {
   /** What runs on the row once it takes focus, such as focusing one of its controls. */
   then?: ((row: HTMLElement) => void) | undefined;
   /**
+   * Whether the row had focus before it rendered again, which it takes back where it is,
+   * without scrolling, as the user may have scrolled since.
+   */
+  renderedAgain?: boolean | undefined;
+  /**
    * Whether the item waits to become a focus target through a controlled `items` or
    * `expandedValue`, such as one the same handler added or expanded into view.
    */
@@ -49,10 +54,10 @@ interface FocusRequest {
  * report, and brings what it focused into view.
  *
  * A row that isn't rendered takes focus once it renders, such as one a key moved to in a
- * virtualized list, or one the same handler added or expanded into view. Meanwhile, the list
- * holds focus for it, so keys keep acting on the item. A virtualized list unmounts the focused
- * row once it's scrolled away, and the row takes focus back as it renders again, on the element
- * inside it that had it.
+ * virtualized list, or one the same handler added or expanded into view. Meanwhile, a
+ * virtualized list holds focus for it, so keys keep acting on the item. The focused row takes
+ * focus back as it renders again, on the element inside it that had it, such as once a
+ * virtualized list scrolls back to it, or once an expand transition ends.
  */
 export class TreeFocusPlugin<TItem = TreeDefaultItem> {
   declare private store: TreeStore<TreeMultiple | undefined, TItem>;
@@ -167,8 +172,9 @@ export class TreeFocusPlugin<TItem = TreeDefaultItem> {
    * Focuses a row, or an element inside it, so the row's focus handler reports `event` as the
    * cause, and brings it into view: the list reveals a row when focus moves to another one,
    * so this reveals a row focus comes back to, and an element inside a row along both axes.
+   * Without `reveal`, it leaves the scroll as it is.
    */
-  public focusElement(element: HTMLElement, event?: Event): void {
+  public focusElement(element: HTMLElement, event?: Event, reveal = true): void {
     // Calling .focus() synchronously triggers the onFocus handler, which updates
     // focusedItemValue and calls onItemHighlighted with the cause set here — but only
     // when focus actually moves. A no-op focus() on the already active element
@@ -182,6 +188,7 @@ export class TreeFocusPlugin<TItem = TreeDefaultItem> {
       // back to the row from inside it, such as from a control, keeps the same
       // focused item, so the row is revealed here, in case it was scrolled away.
       if (
+        reveal &&
         previousFocusedItemId != null &&
         this.store.state.focusedItemValue === previousFocusedItemId &&
         this.store.items.getItemDOMElement(previousFocusedItemId) === element
@@ -191,16 +198,16 @@ export class TreeFocusPlugin<TItem = TreeDefaultItem> {
     }
     // Without the browser's focus scroll, which scrolls every ancestor: an element inside a
     // row can sit outside the visible part of the row, or the row may have been scrolled away.
-    if (!element.hasAttribute(ITEM_KEY_ATTRIBUTE)) {
+    if (reveal && !element.hasAttribute(ITEM_KEY_ATTRIBUTE)) {
       this.store.items.revealElement(element);
     }
   }
 
   /**
    * Puts the row that has focus in its final place when focus is on an element inside it, such
-   * as a control pressed while the group the row renders in expands, and focuses the same
-   * element of the row rendered there. Focus would otherwise fall back to the row once the
-   * transition ends, dropping what's typed meanwhile.
+   * as a control pressed while the group the row renders in expands. The row rendered there
+   * takes focus back on the same element (see `handleRowUnmount`), before anything is typed in
+   * the element that goes away once the transition ends.
    */
   public settleFocusInRow = (): void => {
     const itemValue = this.store.state.focusedItemValue;
@@ -209,14 +216,8 @@ export class TreeFocusPlugin<TItem = TreeDefaultItem> {
       return;
     }
     const active = activeElement(ownerDocument(row));
-    if (active == null || active === row || !contains(row, active)) {
-      return;
-    }
-    const position = this.getRowPosition(itemValue, row, active);
-    this.store.expansion.settleItem(itemValue);
-    const settledRow = this.store.items.getItemDOMElement(itemValue);
-    if (settledRow != null && settledRow !== row) {
-      this.focusRowPosition(itemValue, settledRow, position);
+    if (active !== row && contains(row, active)) {
+      this.store.expansion.settleItem(itemValue);
     }
   };
 
@@ -289,6 +290,15 @@ export class TreeFocusPlugin<TItem = TreeDefaultItem> {
     this.cause = undefined;
     // Another row took focus first.
     this.request = null;
+    // Focus the keyboard, or the app, moves inside a row settles it, as a press does once its
+    // click lands: settling on the press would replace what it pressed before the click. Right
+    // after this handler, which can run while React renders, such as for an `autoFocus` input.
+    if (
+      getTarget(event.nativeEvent) !== event.currentTarget &&
+      getHighlightReason(cause) !== REASONS.pointer
+    ) {
+      queueMicrotask(this.settleFocusInRow);
+    }
     return cause;
   }
 
@@ -379,19 +389,22 @@ export class TreeFocusPlugin<TItem = TreeDefaultItem> {
       return;
     }
     this.request = null;
+    const doc = ownerDocument(element);
     // Focus that moved meanwhile stays, so the list only passes on the focus it held for
-    // the row.
-    if (this.hasFocusStayed(request, ownerDocument(element))) {
-      this.focusElement(element);
+    // the row. So does focus still in the row, as when StrictMode reattaches it with its
+    // elements.
+    if (this.hasFocusStayed(request, doc) && !contains(element, activeElement(doc))) {
+      this.focusElement(element, undefined, !request.renderedAgain);
       request.then?.(element);
     }
   }
 
   /**
-   * Called as the element of a row detaches. A virtualized list unmounts the focused row
-   * once it's scrolled away: the list then holds focus, so keys keep acting on the item,
-   * and the row takes it back once it renders again (see `useTreeItem`). A row that left
-   * the view, such as a removed or collapsed one, goes through focus recovery instead.
+   * Called as the element of a row detaches. The focused row takes focus back once it renders
+   * again, on the element inside it that had it: a virtualized list unmounts it once it's
+   * scrolled away, and the list holds focus meanwhile, so keys keep acting on the item, and a
+   * row moved out of an expand transition renders again at once. A row that left the view,
+   * such as a removed or collapsed one, goes through focus recovery instead.
    */
   public handleRowUnmount(itemValue: TreeItemValue, element: HTMLElement): void {
     const state = this.store.state;
@@ -405,14 +418,19 @@ export class TreeFocusPlugin<TItem = TreeDefaultItem> {
     }
     // Read before the list takes focus, while the cells are still in the row.
     const position = active === element ? null : this.getRowPosition(itemValue, element, active!);
-    // A focused row takes focus back as it renders again (see `useTreeItem`), and passes it
-    // on to the element inside it that had it.
-    if (this.holdFocus() && position != null) {
-      this.request = {
-        itemValue,
-        activeElement: activeElement(ownerDocument(element)),
-        then: (row) => this.focusRowPosition(itemValue, row, position),
-      };
+    this.holdFocus();
+    const request: FocusRequest = {
+      itemValue,
+      activeElement: activeElement(ownerDocument(element)),
+      then: position == null ? undefined : (row) => this.focusRowPosition(itemValue, row, position),
+      renderedAgain: true,
+    };
+    // A `focusItem()` call waiting for its parent goes first: the row takes focus back if
+    // the call doesn't.
+    if (this.request?.awaitingParent) {
+      this.request.previous = request;
+    } else {
+      this.request = request;
     }
   }
 
