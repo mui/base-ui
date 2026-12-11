@@ -7,8 +7,8 @@ export const adaptiveOrigin: Middleware = {
   name: 'adaptiveOrigin',
   async fn(state) {
     const {
-      x: rawX,
-      y: rawY,
+      x: unroundedX,
+      y: unroundedY,
       rects: { floating: floatRect },
       elements: { floating },
       platform,
@@ -17,6 +17,10 @@ export const adaptiveOrigin: Middleware = {
     } = state;
 
     const win = ownerWindow(floating);
+    // These coordinates bypass `floatingStyles`, so round them to device pixels the same way.
+    const dpr = win.devicePixelRatio || 1;
+    const rawX = Math.round(unroundedX * dpr) / dpr;
+    const rawY = Math.round(unroundedY * dpr) / dpr;
     const styles = win.getComputedStyle(floating);
     const hasTransition = styles.transitionDuration !== '0s' && styles.transitionDuration !== '';
 
