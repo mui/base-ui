@@ -49,10 +49,12 @@ function syncTriggerCount(store: PopupTriggerDataStore<PopupStoreState<unknown>>
  *
  * @param id Id of the trigger.
  * @param store The Store instance where the trigger should be registered.
+ * @param onRegister Applies trigger-owned data after an attachment or migration.
  */
 export function useTriggerRegistration<State extends PopupStoreState<unknown>>(
   id: string | undefined,
   store: PopupTriggerDataStore<State>,
+  onRegister?: (element: Element) => void,
 ) {
   const registrationRef = React.useRef<{
     store: PopupTriggerDataStore<State>;
@@ -63,16 +65,10 @@ export function useTriggerRegistration<State extends PopupStoreState<unknown>>(
   return useStableCallback((element: Element | null) => {
     const registration = registrationRef.current;
 
-    if (registration !== null) {
-      if (
-        registration.element === element &&
-        registration.store === store &&
-        registration.id === id
-      ) {
-        // Already registered where it belongs, so the caller's migration effect is free on mount.
-        return;
-      }
-
+    if (
+      registration &&
+      (registration.element !== element || registration.store !== store || registration.id !== id)
+    ) {
       registrationRef.current = null;
       const registeredStore = registration.store;
       if (
@@ -83,10 +79,13 @@ export function useTriggerRegistration<State extends PopupStoreState<unknown>>(
       }
     }
 
-    if (element !== null && id !== undefined) {
-      registrationRef.current = { store, id, element };
-      store.context.triggerElements.add(id, element);
-      syncTriggerCount(store);
+    if (element !== null) {
+      if (id !== undefined && registrationRef.current === null) {
+        registrationRef.current = { store, id, element };
+        store.context.triggerElements.add(id, element);
+        syncTriggerCount(store);
+      }
+      onRegister?.(element);
     }
   });
 }
@@ -110,12 +109,7 @@ export function useTriggerDataForwarding<
 ) {
   const isMountedByThisTrigger = store.useState('isMountedByTrigger', triggerId);
 
-  const baseRegisterTrigger = useTriggerRegistration(triggerId, store);
-
-  // Applies trigger-owned state (active-trigger ownership and payload) when the trigger registers.
-  // Stable so payload/`stateUpdates` changes do not change the ref identity (which would needlessly
-  // churn registration); it reads the latest closure values when invoked.
-  const applyTriggerData = useStableCallback((element: Element) => {
+  const registerTrigger = useTriggerRegistration(triggerId, store, (element) => {
     const open = store.select('open');
     const activeTriggerId = store.select('activeTriggerId');
 
@@ -139,15 +133,6 @@ export function useTriggerDataForwarding<
         ...stateUpdates,
       } as Pick<Readonly<State>, Key | 'activeTriggerId' | 'activeTriggerElement'>;
       store.update(changes);
-    }
-  });
-
-  // Stable, so the merged ref on the rendered element keeps its identity for the trigger's whole
-  // lifetime.
-  const registerTrigger = useStableCallback((element: Element | null) => {
-    baseRegisterTrigger(element);
-    if (element) {
-      applyTriggerData(element);
     }
   });
 

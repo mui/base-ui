@@ -21,7 +21,7 @@ import {
 
 export type State<Payload> = PopupStoreState<Payload> & {
   disabled: boolean;
-  instantType: 'delay' | 'dismiss' | 'focus' | undefined;
+  instantType: 'dismiss' | 'focus' | undefined;
   isInstantPhase: boolean;
   trackCursorAxis: 'none' | 'x' | 'y' | 'both';
   disableHoverablePopup: boolean;
@@ -38,8 +38,14 @@ export type Context = PopupStoreContext<TooltipRoot.ChangeEventDetails> & {
 const selectors = {
   ...popupStoreSelectors,
   disabled: (state: State<unknown>) => state.disabled,
-  instantType: (state: State<unknown>) => state.instantType,
-  isInstantPhase: (state: State<unknown>) => state.isInstantPhase,
+  instantType: (state: State<unknown>) => {
+    // Adjacent tooltips enter instantly. Only a close caused by a sibling skips the exit transition.
+    const instant =
+      state.transitionStatus === 'ending'
+        ? state.openChangeReason === REASONS.none
+        : state.isInstantPhase;
+    return instant ? ('delay' as const) : state.instantType;
+  },
   trackCursorAxis: (state: State<unknown>) => state.trackCursorAxis,
   disableHoverablePopup: (state: State<unknown>) => state.disableHoverablePopup,
   lastOpenChangeReason: (state: State<unknown>) => state.openChangeReason,

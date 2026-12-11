@@ -2,7 +2,6 @@
 import * as React from 'react';
 import { getComputedStyle } from '@floating-ui/utils/dom';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
-import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { ownerDocument } from '@base-ui/utils/owner';
 import { clamp } from '@base-ui/utils/clamp';
 import { useDialogRootContext } from '../../dialog/root/DialogRootContext';
@@ -90,19 +89,22 @@ export function useDrawerSnapPoints() {
   const [viewportHeight, setViewportHeight] = React.useState(0);
   const [rootFontSize, setRootFontSize] = React.useState(16);
 
-  const measureViewportHeight = useStableCallback(() => {
-    const doc = ownerDocument(viewportElement);
-    const html = doc.documentElement;
-
-    setViewportHeight(viewportElement ? viewportElement.offsetHeight : html.clientHeight);
-
-    const fontSize = parseFloat(getComputedStyle(html).fontSize);
-    if (Number.isFinite(fontSize)) {
-      setRootFontSize(fontSize);
-    }
-  });
-
+  const hasSnapPoints = Boolean(snapPoints?.length);
   useIsoLayoutEffect(() => {
+    if (!hasSnapPoints) {
+      return undefined;
+    }
+
+    function measureViewportHeight() {
+      const html = ownerDocument(viewportElement).documentElement;
+      setViewportHeight(viewportElement ? viewportElement.offsetHeight : html.clientHeight);
+
+      const fontSize = parseFloat(getComputedStyle(html).fontSize);
+      if (Number.isFinite(fontSize)) {
+        setRootFontSize(fontSize);
+      }
+    }
+
     measureViewportHeight();
 
     if (!viewportElement || typeof ResizeObserver !== 'function') {
@@ -114,7 +116,7 @@ export function useDrawerSnapPoints() {
     return () => {
       resizeObserver.disconnect();
     };
-  }, [measureViewportHeight, viewportElement]);
+  }, [hasSnapPoints, viewportElement]);
 
   const resolvedSnapPoints = React.useMemo<ResolvedDrawerSnapPoint[]>(() => {
     if (!snapPoints || viewportHeight <= 0 || popupHeight <= 0) {

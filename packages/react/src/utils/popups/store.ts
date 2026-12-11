@@ -19,7 +19,7 @@ export type PopupStoreState<Payload> = {
   /**
    * Whether the popup is open (internal state).
    * When `openProp` is set, this holds the last open-change request since the prop last closed
-   * the popup instead (see `useOpenStateTransitions`).
+   * the popup instead. `applyOpenProp` reconciles that request when the controlled prop changes.
    */
   open: boolean;
   /**
@@ -170,6 +170,10 @@ export type PopupStoreContext<ChangeEventDetails> = PopupInteractionContext & {
    * Callback fired when the open state change animation completes.
    */
   onOpenChangeComplete: ((open: boolean) => void) | undefined;
+  /**
+   * Unmounts the popup immediately. Set while the popup is open or closing.
+   */
+  forceUnmount?: (() => void) | undefined;
   /**
    * Internal events for the interaction hooks, such as `openchange`.
    */
@@ -371,7 +375,11 @@ export type PopupUnmountState<State extends PopupStoreState<unknown>> = Partial<
 >;
 
 type PopupUnmountKey =
-  'activeTriggerId' | 'activeTriggerElement' | 'mounted' | 'preventUnmountingOnClose';
+  | 'activeTriggerId'
+  | 'activeTriggerElement'
+  | 'mounted'
+  | 'transitionStatus'
+  | 'preventUnmountingOnClose';
 
 /**
  * The store of a popup Root. It holds the state every popup shares and runs every open change in
@@ -555,7 +563,9 @@ export abstract class BasePopupStore<
    * transition is instant. The prop a popup mounts with is not a change.
    */
   applyOpenProp(openProp: boolean | undefined): void {
-    const changed = openProp !== this.appliedOpenProp;
+    if (openProp === this.appliedOpenProp) {
+      return;
+    }
     this.appliedOpenProp = openProp;
 
     if (openProp === undefined || openProp === this.state.open) {
@@ -563,7 +573,7 @@ export abstract class BasePopupStore<
     }
 
     this.update({
-      ...(changed ? this.prepareOpenPropChange() : undefined),
+      ...this.prepareOpenPropChange(),
       ...(openProp ? undefined : { open: false }),
     } as Pick<State, keyof State>);
   }
@@ -587,13 +597,11 @@ export abstract class BasePopupStore<
    * Clears what the open session left behind once the popup has finished closing and unmounted.
    */
   resetOnUnmount(): void {
-    // A trigger press during the exit writes the pressed trigger and `open: true` to the store, but
-    // a controlled `open` prop may not have committed yet (React 18 can run the exit completion in
-    // between). `state.open` is reset when the prop closes the popup (see
-    // `useOpenStateTransitions`), so `true` here means a request made since then: keep its trigger
-    // instead of clearing it.
+    // After reconciling the controlled prop, a pending open belongs to a newer request.
+    // Keep its trigger even if React commits the interrupted exit first.
     const unmountState: Partial<Pick<PopupStoreState<unknown>, PopupUnmountKey>> = {
       mounted: false,
+      transitionStatus: undefined,
       preventUnmountingOnClose: false,
     };
     if (!this.state.open) {

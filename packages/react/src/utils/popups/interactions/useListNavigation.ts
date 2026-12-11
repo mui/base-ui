@@ -4,6 +4,7 @@ import { useAnimationFrame } from '@base-ui/utils/useAnimationFrame';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { ownerDocument } from '@base-ui/utils/owner';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
+import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
 import { useValueAsRef } from '@base-ui/utils/useValueAsRef';
 import { platform } from '@base-ui/utils/platform';
 import { activeElement, contains, getTarget } from '@base-ui/utils/shadowDom';
@@ -57,7 +58,7 @@ export function isMainOrientationKey(
 export function isMainOrientationToEndKey(
   key: string,
   orientation: UseListNavigationProps['orientation'],
-  rtl: boolean,
+  rtl?: boolean,
 ) {
   const vertical = key === ARROW_DOWN;
   const horizontal = rtl ? key === ARROW_LEFT : key === ARROW_RIGHT;
@@ -69,7 +70,7 @@ export function isMainOrientationToEndKey(
 export function isCrossOrientationOpenKey(
   key: string,
   orientation: UseListNavigationProps['orientation'],
-  rtl: boolean,
+  rtl?: boolean,
 ) {
   const vertical = rtl ? key === ARROW_LEFT : key === ARROW_RIGHT;
   const horizontal = key === ARROW_DOWN;
@@ -79,8 +80,8 @@ export function isCrossOrientationOpenKey(
 export function isCrossOrientationCloseKey(
   key: string,
   orientation: UseListNavigationProps['orientation'],
-  rtl: boolean,
-  grid: boolean,
+  rtl?: boolean,
+  grid?: boolean,
 ) {
   const vertical = rtl ? key === ARROW_RIGHT : key === ARROW_LEFT;
   const horizontal = key === ARROW_UP;
@@ -225,6 +226,15 @@ export interface UseListNavigationProps {
   closeOnTab?: boolean | undefined;
 }
 
+type OpenTriggerHandler = (event: React.SyntheticEvent, isArrow?: boolean) => void;
+
+interface ListNavigationOpening {
+  focus: boolean | 'auto';
+  key: string | null;
+  pointer: boolean;
+  onTrigger: OpenTriggerHandler | undefined;
+}
+
 /**
  * Adds arrow key-based navigation of a list of items, either using real DOM
  * focus or virtual focus.
@@ -234,10 +244,147 @@ export function useListNavigation(
   store: PopupInteractionStore,
   props: UseListNavigationProps,
 ): ElementProps {
+  const triggerNavigation = useListNavigationTrigger(store, props, store.useState('open'));
+  return useListNavigationPopup(store, props, triggerNavigation);
+}
+
+/** Keeps the opening key and pointer modality available before the popup mounts. */
+export function useListNavigationTrigger(
+  store: PopupInteractionStore,
+  props: UseListNavigationProps,
+  open: boolean,
+) {
+  const {
+    enabled = true,
+    nested,
+    rtl,
+    virtual,
+    focusItemOnOpen = 'auto',
+    openOnArrowKeyDown = true,
+    orientation = 'vertical',
+    triggerOrientation = orientation,
+    parentOrientation,
+  } = props;
+
+  const opening = useRefWithInit<ListNavigationOpening>(() => ({
+    focus: focusItemOnOpen,
+    key: null,
+    pointer: true,
+    onTrigger: undefined,
+  })).current;
+
+  useIsoLayoutEffect(() => {
+    if (!open) {
+      opening.key = null;
+    }
+  }, [open, opening]);
+
+  const trigger: ElementProps['trigger'] = React.useMemo(() => {
+    function openOnNavigationKeyDown(event: React.KeyboardEvent) {
+      store.setOpen(
+        true,
+        createChangeEventDetails(
+          REASONS.listNavigation,
+          event.nativeEvent,
+          event.currentTarget as HTMLElement,
+        ),
+      );
+    }
+
+    function checkVirtualMouse(event: React.PointerEvent) {
+      if (focusItemOnOpen === 'auto' && isVirtualClick(event.nativeEvent)) {
+        opening.focus = !virtual;
+      }
+    }
+
+    function checkVirtualPointer(event: React.PointerEvent) {
+      // `pointerdown` fires first, reset the state then perform the checks.
+      opening.focus = focusItemOnOpen;
+      if (focusItemOnOpen === 'auto' && isVirtualPointerEvent(event.nativeEvent)) {
+        opening.focus = true;
+      }
+    }
+
+    return {
+      onKeyDown(event) {
+        // non-reactive open state (to prevent re-creation of the handler)
+        const currentOpen = store.select('open');
+        opening.pointer = false;
+
+        if (virtual && currentOpen && (!nested || isTypeableElement(event.currentTarget))) {
+          return opening.onTrigger?.(event);
+        }
+        if (!currentOpen && !openOnArrowKeyDown && event.key.startsWith('Arrow')) {
+          return undefined;
+        }
+        const parentAxis = nested ? getParentOrientation(store, parentOrientation) : undefined;
+        const isArrowKey = nested
+          ? isCrossOrientationOpenKey(event.key, parentAxis, rtl)
+          : isMainOrientationKey(event.key, currentOpen ? orientation : triggerOrientation);
+
+        if (isArrowKey || event.key === 'Enter' || event.key.trim() === '') {
+          opening.key = nested && isMainOrientationKey(event.key, parentAxis) ? null : event.key;
+        }
+
+        if (isArrowKey) {
+          stopEvent(event);
+          if (currentOpen) {
+            opening.onTrigger?.(event, true);
+          } else {
+            openOnNavigationKeyDown(event);
+          }
+        }
+
+        return undefined;
+      },
+      onFocus(event) {
+        if (event.target === event.currentTarget && store.select('open') && !virtual) {
+          opening.onTrigger?.(event);
+        }
+      },
+      onPointerDown: checkVirtualPointer,
+      onPointerEnter: checkVirtualPointer,
+      onMouseDown: checkVirtualMouse,
+      onClick: checkVirtualMouse,
+    };
+  }, [
+    focusItemOnOpen,
+    nested,
+    store,
+    openOnArrowKeyDown,
+    orientation,
+    triggerOrientation,
+    parentOrientation,
+    rtl,
+    opening,
+    virtual,
+  ]);
+
+  return { opening, open, trigger: enabled ? trigger : undefined };
+}
+
+function getParentOrientation(
+  store: PopupInteractionStore,
+  parentOrientation: UseListNavigationProps['orientation'],
+) {
+  return (
+    parentOrientation ??
+    store.select('popupTree')?.getNode(store.select('popupParentNodeId'))?.context?.rootStore
+      .context.orientation
+  );
+}
+
+/** Focus movement and item handlers are needed once the list is mounted. */
+export function useListNavigationPopup(
+  store: PopupInteractionStore,
+  props: UseListNavigationProps,
+  triggerNavigation: ReturnType<typeof useListNavigationTrigger>,
+): ElementProps {
+  const { opening, open, trigger } = triggerNavigation;
   const {
     listRef,
     activeIndex,
-    onNavigate: onNavigateProp = () => {},
+    onNavigate: onNavigateProp,
     enabled = true,
     selectedIndex = null,
     allowEscape = false,
@@ -247,8 +394,7 @@ export function useListNavigation(
     virtual = false,
     focusItemOnOpen = 'auto',
     focusItemOnHover = true,
-    openOnArrowKeyDown = true,
-    disabledIndices = undefined,
+    disabledIndices,
     orientation = 'vertical',
     triggerOrientation = orientation,
     parentOrientation,
@@ -280,29 +426,28 @@ export function useListNavigation(
     }
   }
 
-  const open = store.useState('open');
   const positionerElement = store.useState('positionerElement');
   const anchorElement = store.useState('anchorElement');
 
   const storeContext = store.context;
 
-  const floatingFocusElement = getFloatingFocusElement(positionerElement);
+  // Event handlers survive in the trigger's previous React render. Capture the mounted flag
+  // and resolve focus targets from the store only when an event needs them.
+  const hasPositioner = Boolean(positionerElement);
+  // Replacing an open positioner resynchronizes the list. Once closed, its presence alone
+  // matters, so the previous effect dependencies can release the exiting subtree.
+  const openPositioner = open ? positionerElement : null;
   const typeableComboboxReference = isTypeableCombobox(anchorElement);
-
-  const floatingFocusElementRef = useValueAsRef(floatingFocusElement);
 
   const tree = store.useState('popupTree');
 
-  const focusItemOnOpenRef = React.useRef(focusItemOnOpen);
   const indexRef = React.useRef(selectedIndex ?? -1);
-  const keyRef = React.useRef<null | string>(null);
-  const isPointerModalityRef = React.useRef(true);
 
   const onNavigate = useStableCallback((event?: React.SyntheticEvent) => {
-    onNavigateProp(indexRef.current === -1 ? null : indexRef.current, event);
+    onNavigateProp?.(indexRef.current === -1 ? null : indexRef.current, event);
   });
 
-  const previousMountedRef = React.useRef(!!positionerElement);
+  const previousMountedRef = React.useRef(hasPositioner);
   const previousOpenRef = React.useRef(open);
   const forceSyncFocusRef = React.useRef(false);
   const forceScrollIntoViewRef = React.useRef(false);
@@ -347,7 +492,7 @@ export function useListNavigation(
         runFocus(waitedItem);
       }
 
-      if (forceScrollIntoView || !isPointerModalityRef.current) {
+      if (forceScrollIntoView || !opening.pointer) {
         // JSDOM doesn't support `.scrollIntoView()` but it's widely supported
         // by all browsers.
         waitedItem.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
@@ -365,21 +510,13 @@ export function useListNavigation(
     storeContext.orientation = orientation;
   }, [storeContext, orientation]);
 
-  // Reset on its own: an explicit `focusItemOnOpen` can change one render before `open` does,
-  // which must not discard the key the trigger just recorded.
-  useIsoLayoutEffect(() => {
-    if (!open) {
-      keyRef.current = null;
-    }
-  }, [open]);
-
   useIsoLayoutEffect(() => {
     // Explicit values can change with the opening interaction. Keep an inferred 'auto' value
     // from the trigger event, but apply a boolean before the initial highlight is synchronized.
     if (!open || focusItemOnOpen !== 'auto') {
-      focusItemOnOpenRef.current = focusItemOnOpen;
+      opening.focus = focusItemOnOpen;
     }
-  }, [open, focusItemOnOpen]);
+  }, [open, focusItemOnOpen, opening]);
 
   // Sync `selectedIndex` to be the `activeIndex` upon opening the floating
   // element. Also, reset `activeIndex` upon closing the floating element.
@@ -388,9 +525,9 @@ export function useListNavigation(
       return;
     }
 
-    if (open && positionerElement) {
+    if (open && hasPositioner) {
       indexRef.current = selectedIndex ?? -1;
-      if (focusItemOnOpenRef.current && selectedIndex != null) {
+      if (opening.focus && selectedIndex != null) {
         // Regardless of the pointer modality, we want to ensure the selected
         // item comes into view when the floating element is opened.
         forceScrollIntoViewRef.current = true;
@@ -403,7 +540,7 @@ export function useListNavigation(
       indexRef.current = -1;
       onNavigate();
     }
-  }, [enabled, open, positionerElement, selectedIndex, onNavigate]);
+  }, [enabled, open, hasPositioner, openPositioner, selectedIndex, onNavigate, opening]);
 
   // Sync `activeIndex` to be the focused item while the floating element is
   // open.
@@ -415,7 +552,7 @@ export function useListNavigation(
       forceSyncFocusRef.current = false;
       return;
     }
-    if (!positionerElement) {
+    if (!openPositioner) {
       return;
     }
 
@@ -435,8 +572,8 @@ export function useListNavigation(
       // Initial sync.
       if (
         (!previousOpenRef.current || !previousMountedRef.current) &&
-        focusItemOnOpenRef.current &&
-        (keyRef.current != null || focusItemOnOpenRef.current === true)
+        opening.focus &&
+        (opening.key != null || opening.focus === true)
       ) {
         let runs = 0;
         const waitForListPopulated = () => {
@@ -457,12 +594,12 @@ export function useListNavigation(
             // would regress that behavior (see mui/base-ui#2604).
             // The key came from the trigger, so it is read on the trigger's orientation.
             indexRef.current =
-              keyRef.current == null ||
-              isMainOrientationToEndKey(keyRef.current, triggerOrientation, rtl) ||
+              opening.key == null ||
+              isMainOrientationToEndKey(opening.key, triggerOrientation, rtl) ||
               nested
                 ? getMinListIndex(listRef)
                 : getMaxListIndex(listRef);
-            keyRef.current = null;
+            opening.key = null;
             onNavigate();
           }
         };
@@ -477,7 +614,7 @@ export function useListNavigation(
   }, [
     enabled,
     open,
-    positionerElement,
+    openPositioner,
     activeIndex,
     selectedIndexRef,
     nested,
@@ -487,12 +624,13 @@ export function useListNavigation(
     onNavigate,
     focusItem,
     waitForListPopulatedFrame,
+    opening,
   ]);
 
   // Ensure the parent floating element has focus when a nested child closes
   // to allow arrow key navigation to work after the pointer leaves the child.
   useIsoLayoutEffect(() => {
-    if (!enabled || positionerElement || !tree || virtual || !previousMountedRef.current) {
+    if (!enabled || hasPositioner || !tree || virtual || !previousMountedRef.current) {
       return;
     }
 
@@ -505,17 +643,15 @@ export function useListNavigation(
       contains(node.context?.elements.floating, activeEl),
     );
 
-    if (parent && !treeContainsActiveEl && isPointerModalityRef.current) {
+    if (parent && !treeContainsActiveEl && opening.pointer) {
       parent.focus({ preventScroll: true });
     }
-  }, [enabled, positionerElement, anchorElement, tree, store, virtual]);
+  }, [enabled, hasPositioner, anchorElement, tree, store, virtual, opening]);
 
   useIsoLayoutEffect(() => {
     previousOpenRef.current = open;
-    previousMountedRef.current = !!positionerElement;
+    previousMountedRef.current = hasPositioner;
   });
-
-  const hasActiveIndex = activeIndex != null;
 
   const syncCurrentTarget = useStableCallback((event: React.SyntheticEvent<any>) => {
     if (!latestOpenRef.current) {
@@ -529,19 +665,8 @@ export function useListNavigation(
     }
   });
 
-  const getParentOrientation = useStableCallback(() => {
-    return (
-      parentOrientation ??
-      tree?.getNode(store.select('popupParentNodeId'))?.context?.rootStore.context.orientation
-    );
-  });
-
-  const getMinEnabledIndex = useStableCallback(() => {
-    return getMinListIndex(listRef, disabledIndicesRef.current);
-  });
-
   const commonOnKeyDown = useStableCallback((event: React.KeyboardEvent) => {
-    isPointerModalityRef.current = false;
+    opening.pointer = false;
     forceSyncFocusRef.current = true;
 
     // When composing a character, Chrome fires ArrowDown twice. Firefox/Safari
@@ -555,14 +680,14 @@ export function useListNavigation(
     // If the floating element is animating out, ignore navigation. Otherwise,
     // the `activeIndex` gets set to 0 despite not being open so the next time
     // the user ArrowDowns, the first item won't be focused.
-    if (!latestOpenRef.current && event.currentTarget === floatingFocusElementRef.current) {
+    if (!latestOpenRef.current && event.currentTarget === getPopupFocusElement(store)) {
       return;
     }
 
     if (nested && isCrossOrientationCloseKey(event.key, orientation, rtl, isGrid)) {
       // If the nested list's close key is also the parent navigation key,
       // let the parent navigate. Otherwise, stop propagating the event.
-      if (!isMainOrientationKey(event.key, getParentOrientation())) {
+      if (!isMainOrientationKey(event.key, getParentOrientation(store, parentOrientation))) {
         stopEvent(event);
       }
 
@@ -644,7 +769,9 @@ export function useListNavigation(
         open &&
         !virtual &&
         contains(event.currentTarget, focusedElement) &&
-        !listRef.current.some((item) => item != null && contains(item, focusedElement))
+        // Focus normally follows the highlighted item, even near the end of a long list.
+        !contains(listRef.current[currentIndex], focusedElement) &&
+        !listRef.current.some((item) => contains(item, focusedElement))
       ) {
         indexRef.current = isMainOrientationToEndKey(event.key, orientation, rtl)
           ? minIndex
@@ -676,6 +803,36 @@ export function useListNavigation(
     }
   });
 
+  const handleOpenTrigger = useStableCallback<OpenTriggerHandler>((event, isArrow) => {
+    if (!isArrow && event.type !== 'focus') {
+      commonOnKeyDown(event as React.KeyboardEvent);
+      return;
+    }
+    if (!isArrow) {
+      indexRef.current = -1;
+    } else if (nested) {
+      indexRef.current = getMinListIndex(listRef, disabledIndicesRef.current);
+    } else {
+      if (selectedIndexRef.current != null) {
+        indexRef.current = selectedIndexRef.current;
+      }
+      commonOnKeyDown(event as React.KeyboardEvent);
+    }
+    onNavigate(event);
+    if (isArrow && nested && virtual) {
+      getPopupFocusElement(store)?.focus();
+    }
+  });
+
+  // A child's layout effect can focus the trigger before this hook's layout effect runs.
+  opening.onTrigger = handleOpenTrigger;
+  useIsoLayoutEffect(() => {
+    opening.onTrigger = handleOpenTrigger;
+    return () => {
+      opening.onTrigger = undefined;
+    };
+  }, [opening, handleOpenTrigger]);
+
   const item = React.useMemo(() => {
     const itemProps: ElementProps['item'] = {
       onFocus(event) {
@@ -693,11 +850,7 @@ export function useListNavigation(
         }
       },
       onPointerLeave(event) {
-        if (
-          !latestOpenRef.current ||
-          !isPointerModalityRef.current ||
-          event.pointerType === 'touch'
-        ) {
+        if (!latestOpenRef.current || !opening.pointer || event.pointerType === 'touch') {
           return;
         }
 
@@ -719,7 +872,7 @@ export function useListNavigation(
         onNavigate(event);
 
         if (!virtual) {
-          const floatingFocusEl = floatingFocusElementRef.current;
+          const floatingFocusEl = getPopupFocusElement(store);
           const activeEl = activeElement(ownerDocument(floatingFocusEl));
           if (floatingFocusEl && contains(floatingFocusEl, activeEl)) {
             floatingFocusEl.focus({ preventScroll: true });
@@ -731,8 +884,9 @@ export function useListNavigation(
     return itemProps;
   }, [
     syncCurrentTarget,
+    store,
     latestOpenRef,
-    floatingFocusElementRef,
+    opening,
     focusItemOnHover,
     listRef,
     onNavigate,
@@ -740,15 +894,15 @@ export function useListNavigation(
     virtual,
   ]);
 
-  const ariaActiveDescendantProp = React.useMemo(() => {
-    return (
+  const ariaActiveDescendantProp = React.useMemo(
+    () =>
       virtual &&
       open &&
-      hasActiveIndex && {
+      activeIndex != null && {
         'aria-activedescendant': `${id}-${activeIndex}`,
-      }
-    );
-  }, [virtual, open, hasActiveIndex, id, activeIndex]);
+      },
+    [virtual, open, id, activeIndex],
+  );
 
   const floating: ElementProps['floating'] = React.useMemo(() => {
     return {
@@ -760,7 +914,7 @@ export function useListNavigation(
           // within the menu), don't close the menu. The nested element has its own focus
           // management and should handle the Tab key.
           const target = getTarget(event.nativeEvent) as Element | null;
-          if (target && !contains(floatingFocusElementRef.current, target)) {
+          if (target && !contains(getPopupFocusElement(store), target)) {
             return;
           }
 
@@ -768,7 +922,7 @@ export function useListNavigation(
           const details = createChangeEventDetails(REASONS.focusOut, event.nativeEvent);
           store.setOpen(false, details);
 
-          const returnElement = nestedReturnFocusRef?.current ?? anchorElement;
+          const returnElement = nestedReturnFocusRef?.current ?? store.select('anchorElement');
           if (!details.isCanceled && isHTMLElement(returnElement)) {
             returnElement.focus();
           }
@@ -782,163 +936,32 @@ export function useListNavigation(
         if (isStationaryWebKitPointer(event)) {
           return;
         }
-        isPointerModalityRef.current = true;
+        opening.pointer = true;
       },
     };
   }, [
     ariaActiveDescendantProp,
     commonOnKeyDown,
-    floatingFocusElementRef,
     typeableComboboxReference,
     store,
     open,
     virtual,
-    anchorElement,
     nestedReturnFocusRef,
     closeOnTab,
+    opening,
   ]);
 
-  const trigger: ElementProps['trigger'] = React.useMemo(() => {
-    function openOnNavigationKeyDown(event: React.KeyboardEvent) {
-      store.setOpen(
-        true,
-        createChangeEventDetails(
-          REASONS.listNavigation,
-          event.nativeEvent,
-          event.currentTarget as HTMLElement,
-        ),
-      );
-    }
-
-    function checkVirtualMouse(event: React.PointerEvent) {
-      if (focusItemOnOpen === 'auto' && isVirtualClick(event.nativeEvent)) {
-        focusItemOnOpenRef.current = !virtual;
-      }
-    }
-
-    function checkVirtualPointer(event: React.PointerEvent) {
-      // `pointerdown` fires first, reset the state then perform the checks.
-      focusItemOnOpenRef.current = focusItemOnOpen;
-      if (focusItemOnOpen === 'auto' && isVirtualPointerEvent(event.nativeEvent)) {
-        focusItemOnOpenRef.current = true;
-      }
-    }
-
-    return {
-      onKeyDown(event) {
-        // non-reactive open state (to prevent re-creation of the handler)
-        const currentOpen = store.select('open');
-        isPointerModalityRef.current = false;
-
-        const isArrowKey = event.key.startsWith('Arrow');
-        const isParentCrossOpenKey = isCrossOrientationOpenKey(
-          event.key,
-          getParentOrientation(),
-          rtl,
-        );
-        const isMainKey = isMainOrientationKey(
-          event.key,
-          currentOpen ? orientation : triggerOrientation,
-        );
-        const isNavigationKey =
-          (nested ? isParentCrossOpenKey : isMainKey) ||
-          event.key === 'Enter' ||
-          event.key.trim() === '';
-
-        if (virtual && currentOpen && (!nested || isTypeableElement(event.currentTarget))) {
-          return commonOnKeyDown(event);
-        }
-
-        // If a floating element should not open on arrow key down, avoid
-        // setting `activeIndex` while it's closed.
-        if (!currentOpen && !openOnArrowKeyDown && isArrowKey) {
-          return undefined;
-        }
-
-        if (isNavigationKey) {
-          const isParentMainKey = isMainOrientationKey(event.key, getParentOrientation());
-          keyRef.current = nested && isParentMainKey ? null : event.key;
-        }
-
-        if (nested) {
-          if (isParentCrossOpenKey) {
-            stopEvent(event);
-
-            if (currentOpen) {
-              indexRef.current = getMinEnabledIndex();
-              onNavigate(event);
-              if (virtual) {
-                floatingFocusElementRef.current?.focus();
-              }
-            } else {
-              openOnNavigationKeyDown(event);
-            }
-          }
-
-          return undefined;
-        }
-
-        if (isMainKey) {
-          if (selectedIndexRef.current != null) {
-            indexRef.current = selectedIndexRef.current;
-          }
-
-          stopEvent(event);
-
-          if (!currentOpen && openOnArrowKeyDown) {
-            openOnNavigationKeyDown(event);
-          } else {
-            commonOnKeyDown(event);
-          }
-
-          if (currentOpen) {
-            onNavigate(event);
-          }
-        }
-
-        return undefined;
-      },
-      onFocus(event) {
-        if (event.target !== event.currentTarget) {
-          return;
-        }
-
-        if (store.select('open') && !virtual) {
-          indexRef.current = -1;
-          onNavigate(event);
-        }
-      },
-      onPointerDown: checkVirtualPointer,
-      onPointerEnter: checkVirtualPointer,
-      onMouseDown: checkVirtualMouse,
-      onClick: checkVirtualMouse,
-    };
-  }, [
-    commonOnKeyDown,
-    focusItemOnOpen,
-    getMinEnabledIndex,
-    nested,
-    onNavigate,
-    store,
-    openOnArrowKeyDown,
-    orientation,
-    triggerOrientation,
-    getParentOrientation,
-    rtl,
-    selectedIndexRef,
-    virtual,
-    floatingFocusElementRef,
-  ]);
-
-  const reference: ElementProps['reference'] = React.useMemo(() => {
-    return {
-      ...ariaActiveDescendantProp,
-      ...trigger,
-    };
-  }, [ariaActiveDescendantProp, trigger]);
+  const reference: ElementProps['reference'] = React.useMemo(
+    () => (ariaActiveDescendantProp ? { ...ariaActiveDescendantProp, ...trigger } : trigger),
+    [ariaActiveDescendantProp, trigger],
+  );
 
   return React.useMemo(
     () => (enabled ? { reference, floating, item, trigger } : {}),
     [enabled, reference, floating, trigger, item],
   );
+}
+
+function getPopupFocusElement(store: PopupInteractionStore) {
+  return getFloatingFocusElement(store.select('positionerElement'));
 }

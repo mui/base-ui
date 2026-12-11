@@ -103,6 +103,7 @@ type Context = PopupStoreContext<MenuRoot.ChangeEventDetails> & {
    * Set only while the Root is mounted, so open changes requested while it isn't are dropped.
    */
   getCommittedOpenState: (() => MenuCommittedOpenState) | undefined;
+  dismissOnKeyDown?: React.KeyboardEventHandler | undefined;
 };
 
 /**

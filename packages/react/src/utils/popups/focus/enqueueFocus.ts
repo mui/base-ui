@@ -26,12 +26,14 @@ export function enqueueFocus(el: FocusableElement | null, options: Options) {
     return NOOP;
   }
 
-  const currentRafId = requestAnimationFrame(exec);
-  rafId = currentRafId;
-  return () => {
-    if (rafId === currentRafId) {
-      cancelAnimationFrame(currentRafId);
-      rafId = 0;
-    }
-  };
+  rafId = requestAnimationFrame(exec);
+  // The caller keeps the cancellation function after the frame runs. Capture only its id.
+  return cancelFocus.bind(null, rafId);
+}
+
+function cancelFocus(id: number) {
+  if (rafId === id) {
+    cancelAnimationFrame(id);
+    rafId = 0;
+  }
 }

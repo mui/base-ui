@@ -389,6 +389,39 @@ export function detachedTriggersConformanceTests(config: DetachedTriggersTestCon
             expectActiveTrigger(2, 3);
           });
 
+          it('clears the active trigger when a controlled close and unmount are batched', async () => {
+            const handle = getHandle();
+            const actionsRef = React.createRef<{ unmount(): void }>();
+            let setOpenExternal!: (open: boolean) => void;
+
+            function Controlled() {
+              const [open, setOpen] = React.useState(false);
+              setOpenExternal = setOpen;
+              return (
+                <Fixture
+                  mode={mode}
+                  handle={handle}
+                  rootProps={{ open, onOpenChange: setOpen, actionsRef }}
+                />
+              );
+            }
+
+            const { user } = await render(<Controlled />);
+            await openWith(primaryInteraction, user, getTrigger(1));
+            await waitForContent('1');
+            expectActiveTrigger(1);
+
+            await act(async () => {
+              setOpenExternal(false);
+              actionsRef.current!.unmount();
+            });
+            expect(screen.queryByTestId('popup')).toBeNull();
+
+            await act(async () => setOpenExternal(true));
+            expect(await screen.findByTestId('popup')).toBeVisible();
+            expectActiveTrigger(null);
+          });
+
           it('allows controlling the open state and active trigger programmatically', async () => {
             const handle = getHandle();
 

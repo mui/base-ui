@@ -11734,6 +11734,31 @@ describe('<Combobox.Root />', () => {
       expect(screen.queryByRole('option', { name: 'blueberry' })).toBe(null);
     });
 
+    it('leaves later groups unread once earlier groups fill the limit', async () => {
+      const laterItems = vi.fn(() => ['c']);
+      const groups = [
+        { items: ['a', 'b'] },
+        {
+          get items() {
+            return laterItems();
+          },
+        },
+      ];
+
+      function Results() {
+        const matches = Combobox.useFilteredItems<{ items: string[] }>();
+        return <output>{matches.flatMap((group) => group.items).join(',')}</output>;
+      }
+
+      await render(
+        <Combobox.Root items={groups} limit={2}>
+          <Results />
+        </Combobox.Root>,
+      );
+      expect(screen.getByRole('status')).toHaveTextContent('a,b');
+      expect(laterItems).not.toHaveBeenCalled();
+    });
+
     it('stops filtering grouped items once the limit is reached', async () => {
       const items = [
         {

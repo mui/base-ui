@@ -44,6 +44,33 @@ describe('<Popover.Root />', () => {
 
   const { render, clock } = createRenderer();
 
+  it('releases the transition callback after the popup finishes closing', async () => {
+    let store: ReturnType<typeof usePopoverRootContext>;
+    function ReadStore() {
+      store = usePopoverRootContext();
+      return null;
+    }
+
+    const onOpenChangeComplete = vi.fn();
+    const { user } = await render(
+      <Popover.Root defaultOpen onOpenChangeComplete={onOpenChangeComplete}>
+        <ReadStore />
+        <Popover.Trigger>Toggle</Popover.Trigger>
+        <Popover.Portal>
+          <Popover.Positioner>
+            <Popover.Popup>Content</Popover.Popup>
+          </Popover.Positioner>
+        </Popover.Portal>
+      </Popover.Root>,
+    );
+    expect(store!.context.forceUnmount).toBeTypeOf('function');
+    await user.click(screen.getByRole('button', { name: 'Toggle' }));
+    await waitFor(() => {
+      expect(onOpenChangeComplete).toHaveBeenCalledWith(false);
+    });
+    expect(store!.context.forceUnmount).toBeUndefined();
+  });
+
   describe('closing before the popup attaches', () => {
     it.skipIf(isJSDOM)('waits for the closing animation once the popup attaches', async () => {
       globalThis.BASE_UI_ANIMATIONS_DISABLED = false;

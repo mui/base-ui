@@ -138,7 +138,7 @@ describe('<Menu.Trigger />', () => {
       await screen.findByRole('menu', { hidden: false });
 
       const mouseUpListener = addEventListenerSpy.mock.calls.find(
-        (call) => call[0] === 'mouseup',
+        ([type, , options]) => type === 'mouseup' && typeof options === 'object' && options?.once,
       )?.[1];
       expect(mouseUpListener).toBeTypeOf('function');
 

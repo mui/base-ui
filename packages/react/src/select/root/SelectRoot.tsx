@@ -171,7 +171,7 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
     },
   );
 
-  const { store, open } = useSingleAnchorPopupRoot(
+  const { store, open, transitions } = useSingleAnchorPopupRoot(
     {
       open: openProp,
       defaultOpen,
@@ -615,6 +615,7 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
         suppressHydrationWarning
       />
       {hiddenInputs}
+      {transitions}
     </SelectRootContext.Provider>
   );
 }

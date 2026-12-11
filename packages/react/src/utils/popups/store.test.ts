@@ -306,6 +306,18 @@ describe('BasePopupStore', () => {
       expect(store.state.extra).toBe(-2);
     });
 
+    it('preserves a newer open request when the same controlled close is applied again', () => {
+      const store = new TestPopupStore(() => {}, { open: true, openProp: true });
+      store.applyOpenProp(false);
+      expect(store.state.open).toBe(false);
+
+      store.setOpen(true, createDetails(REASONS.triggerPress));
+      expect(store.state.open).toBe(true);
+      store.applyOpenProp(false);
+
+      expect(store.state.open).toBe(true);
+    });
+
     it('drops the state of the last request when the prop opens the popup by itself', () => {
       const store = new TestPopupStore(() => {}, { open: true, openProp: true });
       store.setOpen(false, createDetails(REASONS.escapeKey));

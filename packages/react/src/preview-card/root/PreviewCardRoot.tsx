@@ -16,7 +16,7 @@ import type { PreviewCardHandle } from '../store/PreviewCardHandle';
 function PreviewCardRootComponent<Payload>(props: PreviewCardRoot.Props<Payload>) {
   const { handle, children } = props;
 
-  const { store, open, mounted, payload } = usePopupRoot(
+  const { store, open, mounted, payload, transitions } = usePopupRoot(
     props,
     (initialState, defaultPopupId) => new PreviewCardStore<Payload>(initialState, defaultPopupId),
     { closeOnActiveTriggerUnmount: true, ownsTreeNode: true },
@@ -40,6 +40,7 @@ function PreviewCardRootComponent<Payload>(props: PreviewCardRoot.Props<Payload>
       {renderPopupRootChildren({
         store,
         handle,
+        transitions,
         interactions: shouldRenderInteractions && <PreviewCardInteractions store={store} />,
         children,
         payload,

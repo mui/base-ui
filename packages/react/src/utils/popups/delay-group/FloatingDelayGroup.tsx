@@ -162,9 +162,7 @@ export function useDelayGroup(
 
   useIsoLayoutEffect(() => {
     openRef.current = open;
-  }, [open]);
 
-  useIsoLayoutEffect(() => {
     function unset() {
       currentContextRef.current?.setIsInstantPhase(false);
       currentIdRef.current = null;
@@ -268,13 +266,5 @@ export function useDelayGroup(
     };
   }, [currentContextRef, currentIdRef, delayRef, defaultPopupId, initialDelayRef, timeout]);
 
-  return React.useMemo(
-    () => ({
-      activeIdRef: currentIdRef,
-      hasProvider,
-      delayRef,
-      isInstantPhase,
-    }),
-    [currentIdRef, hasProvider, delayRef, isInstantPhase],
-  );
+  return { activeIdRef: currentIdRef, hasProvider, delayRef, isInstantPhase };
 }

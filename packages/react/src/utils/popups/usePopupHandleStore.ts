@@ -18,19 +18,12 @@ export function usePopupHandleStore<HandleStore>(
   handle: PopupHandleStoreProvider<HandleStore> | undefined,
 ): HandleStore | undefined {
   const subscribe = React.useCallback(
-    (listener: () => void) => {
-      if (handle === undefined) {
-        return NOOP;
-      }
-
-      return handle.subscribeStore(listener);
-    },
+    (listener: () => void) => (handle ? handle.subscribeStore(listener) : NOOP),
     [handle],
   );
-
-  const getSnapshot = React.useCallback(() => {
-    return handle === undefined ? undefined : handle.store;
-  }, [handle]);
-
-  return useSyncExternalStore(subscribe, getSnapshot, () => handle?.serverStore);
+  return useSyncExternalStore(
+    subscribe,
+    () => handle?.store,
+    () => handle?.serverStore,
+  );
 }
