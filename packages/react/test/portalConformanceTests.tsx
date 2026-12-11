@@ -927,6 +927,28 @@ export function portalConformanceTests(config: PortalConformanceTestsConfig) {
           expect(portalClick).toHaveBeenCalledTimes(1);
         });
 
+        it('hosts several own children of a slot and the popup in a fallback element', async () => {
+          await render(
+            createComponent({
+              portal: {
+                'data-testid': 'portal',
+                render: (
+                  <Slot>
+                    {ownChild}
+                    <article data-testid="article" />
+                  </Slot>
+                ),
+              },
+            }),
+          );
+
+          const portal = screen.getByTestId('portal');
+          expect(portal.tagName).toBe('DIV');
+          expect(portal.children[0]).toBe(screen.getByTestId('own-child'));
+          expect(portal.children[1]).toBe(screen.getByTestId('article'));
+          expect(portal).toContainElement(getPopup());
+        });
+
         it('mounts a popup directly inside the portal element of a render component it is rendered in', async () => {
           const parents = new Set<ParentNode | null>();
 

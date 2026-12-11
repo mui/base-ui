@@ -72,7 +72,8 @@ const PortalChildren = React.forwardRef(function PortalChildren(
   useIsoLayoutEffect(() => {
     setMounted(true);
   }, []);
-  const host = React.isValidElement<HostProps>(own) ? own : <div />;
+  // Several own children, or none: a `div` hosts them and the content.
+  const host = React.isValidElement<HostProps>(own) ? own : <div>{own}</div>;
   const hostRef = useMergedRefs(ref, getReactElementRef(host) as React.Ref<HTMLElement> | null);
   const content = mounted ? children : undefined;
   if (attr in slotProps) {
