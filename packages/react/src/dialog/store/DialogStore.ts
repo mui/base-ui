@@ -31,7 +31,13 @@ type Context = PopupStoreContext<DialogRoot.ChangeEventDetails> & {
   readonly backdropRef: React.RefObject<HTMLDivElement | null>;
   readonly internalBackdropRef: React.RefObject<HTMLDivElement | null>;
   readonly outsidePressEnabledRef: React.MutableRefObject<boolean>;
-  readonly onNestedDialogOpen?: ((dialogCount: number, drawerCount: number) => void) | undefined;
+  /**
+   * Called by each nested root with its own counts while it is open, and with zeroed counts when it
+   * closes or unmounts. `childStore` identifies the reporting root, so sibling roots don't overwrite
+   * each other's reports.
+   */
+  readonly onNestedDialogOpen?:
+    ((childStore: DialogStore<any>, dialogCount: number, drawerCount: number) => void) | undefined;
 };
 
 const selectors = {

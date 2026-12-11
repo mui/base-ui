@@ -65,11 +65,11 @@ export interface DrawerRootContext {
   /**
    * Called by a nested drawer to report whether it is still present (open or transitioning out).
    */
-  onNestedDrawerPresenceChange: (present: boolean) => void;
+  onNestedDrawerPresenceChange: (nestedKey: object, present: boolean) => void;
   /**
    * Called by a nested drawer to report the frontmost height of its own stack.
    */
-  onNestedFrontmostHeightChange: (height: number) => void;
+  onNestedFrontmostHeightChange: (nestedKey: object, height: number) => void;
   /**
    * Called by a nested drawer to report whether it's being swiped.
    */
@@ -81,7 +81,7 @@ export interface DrawerRootContext {
   /**
    * Provided to nested drawers so they can report their frontmost height to the parent drawer.
    */
-  notifyParentFrontmostHeight?: ((height: number) => void) | undefined;
+  notifyParentFrontmostHeight?: ((nestedKey: object, height: number) => void) | undefined;
   /**
    * Provided to nested drawers so they can report swiping to the parent drawer.
    */
@@ -94,7 +94,7 @@ export interface DrawerRootContext {
    * Provided to nested drawers so they can report whether they are still present (open or
    * transitioning out) to the parent drawer.
    */
-  notifyParentHasNestedDrawer?: ((present: boolean) => void) | undefined;
+  notifyParentHasNestedDrawer?: ((nestedKey: object, present: boolean) => void) | undefined;
 }
 
 export const DrawerRootContext = React.createContext<DrawerRootContext | undefined>(undefined);

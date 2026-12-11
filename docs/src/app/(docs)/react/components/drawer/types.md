@@ -319,7 +319,7 @@ Renders a `<div>` element.
 | `--drawer-swipe-movement-x`  | `CSS`    | The swipe movement on the X axis.                                            |
 | `--drawer-swipe-movement-y`  | `CSS`    | The swipe movement on the Y axis.                                            |
 | `--drawer-swipe-strength`    | `number` | A scalar (0.1-1) used to scale the swipe release transition duration in CSS. |
-| `--nested-drawers`           | `number` | The number of nested drawers that are currently open.                        |
+| `--nested-drawers`           | `number` | How many levels of open nested drawers are stacked above this one.           |
 
 ### Popup.Props
 
@@ -718,7 +718,7 @@ CSS variables of [Popup](#popup).
 ```typescript
 declare namespace DrawerPopupCssVariables {
   /**
-   * The number of nested drawers that are currently open.
+   * How many levels of open nested drawers are stacked above this one.
    * @type number
    */
   const nestedDrawers: '--nested-drawers';
