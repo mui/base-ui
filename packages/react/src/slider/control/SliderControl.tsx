@@ -31,8 +31,6 @@ import type { ResolveThumbCollisionResult } from '../utils/resolveThumbCollision
 const INTENTIONAL_DRAG_COUNT_THRESHOLD = 2;
 // A press between the thumbs that moves less than this along the axis is a tap.
 const RANGE_DRAG_THRESHOLD_PX = 4;
-// The WCAG 2.5.8 minimum target size.
-const MIN_THUMB_HIT_SIZE_PX = 24;
 
 interface RangeDrag {
   // The unsnapped value at the press. Moves are measured from it, so snapping can't build up.
@@ -43,21 +41,21 @@ interface RangeDrag {
 }
 
 // Whether a press lands on a thumb, for deciding between a thumb press and a range drag.
-// Uses each thumb's own box, not a larger touch area styled on it, so a short range can still be
-// dragged. The box grows to at least 24px so small thumbs stay easy to grab.
+// Uses each thumb's own box, so the thumb's styled size decides what grabs it. A larger touch
+// area drawn outside the box, like a pseudo-element, doesn't count, so short ranges stay draggable.
 function isOnThumb(thumbElements: readonly (HTMLElement | null)[], fingerCoords: Coords) {
   return thumbElements.some((thumbEl) => {
     if (!isElement(thumbEl)) {
       return false;
     }
 
-    const rect = thumbEl.getBoundingClientRect();
-    const halfWidth = Math.max(rect.width, MIN_THUMB_HIT_SIZE_PX) / 2;
-    const halfHeight = Math.max(rect.height, MIN_THUMB_HIT_SIZE_PX) / 2;
+    const { left, right, top, bottom } = thumbEl.getBoundingClientRect();
 
     return (
-      Math.abs(fingerCoords.x - (rect.left + rect.width / 2)) <= halfWidth &&
-      Math.abs(fingerCoords.y - (rect.top + rect.height / 2)) <= halfHeight
+      fingerCoords.x >= left &&
+      fingerCoords.x <= right &&
+      fingerCoords.y >= top &&
+      fingerCoords.y <= bottom
     );
   });
 }

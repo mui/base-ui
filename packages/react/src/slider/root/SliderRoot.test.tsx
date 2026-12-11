@@ -490,7 +490,9 @@ describe('<Slider.Root />', () => {
   });
 
   describe('prop: draggableRange', () => {
-    function mockRangeSliderLayout(thumbSize = 20, orientation: Orientation = 'horizontal') {
+    // A 100px control that maps 1px to 1 unit, with 20px square thumbs centered on their values.
+    function mockRangeSliderLayout(orientation: Orientation = 'horizontal') {
+      const thumbSize = 20;
       const vertical = orientation === 'vertical';
       vi.spyOn(screen.getByTestId('control'), 'getBoundingClientRect').mockImplementation(() =>
         vertical ? new DOMRect(0, 0, 10, 100) : getHorizontalSliderRect(),
@@ -605,7 +607,7 @@ describe('<Slider.Root />', () => {
             onValueCommitted={handleValueCommitted}
           />,
         );
-        mockRangeSliderLayout(20, orientation);
+        mockRangeSliderLayout(orientation);
 
         // The pointer coordinates of a value. Vertical sliders have `min` at the bottom.
         const at = (value: number) =>
@@ -812,7 +814,7 @@ describe('<Slider.Root />', () => {
       expect(slider2).toHaveAttribute('aria-valuenow', '95');
     });
 
-    it('does not change the value on press just outside the 24px box of a small thumb', async () => {
+    it('does not change the value on press just outside a thumb', async () => {
       const handleValueChange = vi.fn();
       await render(
         <TestRangeSlider
@@ -821,10 +823,10 @@ describe('<Slider.Root />', () => {
           onValueChange={handleValueChange}
         />,
       );
-      // With 12px thumbs, the box around the thumb at 60 grows to 48–72, so 47 starts a range drag.
-      mockRangeSliderLayout(12);
+      mockRangeSliderLayout();
 
-      fireEvent.pointerDown(screen.getByTestId('control'), { buttons: 1, clientX: 47, clientY: 5 });
+      // The thumb at 60 spans 50–70, so a press at 49 starts a range drag.
+      fireEvent.pointerDown(screen.getByTestId('control'), { buttons: 1, clientX: 49, clientY: 5 });
 
       expect(handleValueChange).not.toHaveBeenCalled();
     });
@@ -843,11 +845,10 @@ describe('<Slider.Root />', () => {
         clientX: 90,
       },
       {
-        // With 12px thumbs, the box around the thumb at 60 grows to 48–72.
-        name: 'inside the 24px box of a small thumb',
+        // The thumb at 60 spans 50–70.
+        name: 'just inside a thumb',
         element: <TestRangeSlider draggableRange defaultValue={[20, 60]} />,
-        clientX: 49,
-        thumbSize: 12,
+        clientX: 51,
       },
       {
         name: 'with a single thumb',
@@ -874,10 +875,10 @@ describe('<Slider.Root />', () => {
         ),
         clientX: 45,
       },
-    ])('moves a thumb on press $name', async ({ element, clientX, thumbSize }) => {
+    ])('moves a thumb on press $name', async ({ element, clientX }) => {
       const handleValueChange = vi.fn();
       await render(React.cloneElement(element, { onValueChange: handleValueChange }));
-      mockRangeSliderLayout(thumbSize);
+      mockRangeSliderLayout();
 
       fireEvent.pointerDown(screen.getByTestId('control'), { buttons: 1, clientX, clientY: 5 });
 
