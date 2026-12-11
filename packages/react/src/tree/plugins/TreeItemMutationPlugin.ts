@@ -189,27 +189,25 @@ export class TreeItemMutationPlugin<TItem> {
    * there is none. Clearing it here ran first and left focus on `<body>`.
    */
   public applyItemsEffect(effect: TreeItemsEffect<TreeState<TItem>>): void {
-    const { state: nextState, removedValues, changedParentKeys, previousChildren } = effect;
-    const expansion =
-      removedValues.size > 0 ? this.store.expansion.value.prune(removedValues, nextState) : null;
-    const selection =
-      removedValues.size > 0 ? this.store.selection.value.prune(removedValues, nextState) : null;
-    const updates = { ...expansion?.updates, ...selection?.updates };
+    const { state: nextState, removedValues } = effect;
+    const expansion = this.store.expansion.value.prune(removedValues, nextState);
+    const selection = this.store.selection.value.prune(removedValues, nextState);
+    const updates = { ...expansion.updates, ...selection.updates };
     if (nextState !== this.store.state || Object.keys(updates).length > 0) {
       this.store.setState({ ...nextState, ...updates });
     }
-    expansion?.dispatch();
-    selection?.dispatch();
+    expansion.dispatch();
+    selection.dispatch();
     // Read after the dispatches, which a controlled parent can answer. A controlled selection
     // can still hold the removed items, which the selection doesn't report.
     const { state } = this.store;
-    if (changedParentKeys.size === 0 || !canPropagate(state.checkboxSelectionPropagation)) {
+    if (!canPropagate(state.checkboxSelectionPropagation)) {
       return;
     }
     const reconciled = reconcileCheckboxSelection(
       state,
       normalizeSelectedItems(state.selectedValue),
-      { previousChildren, changedParentKeys },
+      effect,
       (itemValue) => this.store.rows.isCheckboxItem(itemValue),
     );
     if (reconciled != null) {

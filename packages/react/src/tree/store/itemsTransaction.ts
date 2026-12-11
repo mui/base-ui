@@ -9,6 +9,7 @@ import type {
   TreeState,
 } from './types';
 import { selectors } from './selectors';
+import { getLookups } from './itemLookups';
 import { getItemKey } from '../utils/itemKey';
 import {
   createInsertableItemFilter,
@@ -134,11 +135,10 @@ function applyOperations<TItem>(
     return { edit: null };
   }
 
-  const { itemModelLookup, itemMetaLookup, itemOrderedChildValuesLookup } = next;
   return {
     edit: {
       items: next.items,
-      lookups: { itemModelLookup, itemMetaLookup, itemOrderedChildValuesLookup },
+      lookups: getLookups(next),
       changes,
       removedValues,
     },

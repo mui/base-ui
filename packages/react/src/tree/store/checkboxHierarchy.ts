@@ -1,5 +1,4 @@
 import { createSelectorMemoized } from '@base-ui/utils/store';
-import { EMPTY_ARRAY } from '@base-ui/utils/empty';
 import type {
   TreeCheckboxSelectionPropagation,
   TreeItemLookupKey,
@@ -11,7 +10,14 @@ import type {
 import { createLookup } from '../utils/lookup';
 import { getItemKey, getParentKey } from '../utils/itemKey';
 import { forEachDescendant } from '../utils/forEachDescendant';
-import { collectAncestorIds, getParentValue, isInSubtreeOf } from '../utils/pruneDescendantIds';
+import { collectAncestorIds, isInSubtreeOf } from '../utils/pruneDescendantIds';
+import {
+  getChildValues,
+  getItemLevel,
+  getItemMeta,
+  getParentValue,
+  isItemSelectionSupported,
+} from './itemLookups';
 
 /*
  * The checkbox hierarchy: what the checkbox of an item shows, what checking an item selects,
@@ -28,7 +34,7 @@ export type CheckboxHierarchy = Pick<
 export type CheckboxSelectionStatus = 'checked' | 'indeterminate' | 'empty';
 
 /** An items change the selection follows. */
-export interface CheckboxItemsChange {
+interface CheckboxItemsChange {
   /** The children of each item before the change. */
   previousChildren: TreeParentKeyed<readonly TreeItemValue[]>;
   /**
@@ -49,7 +55,7 @@ function isMetaCheckable(meta: TreeItemMeta | undefined): boolean {
 }
 
 function isCheckable(hierarchy: CheckboxHierarchy, itemValue: TreeItemValue): boolean {
-  return isMetaCheckable(hierarchy.itemMetaLookup[getItemKey(itemValue)]);
+  return isMetaCheckable(getItemMeta(hierarchy, itemValue));
 }
 
 /**
@@ -61,10 +67,7 @@ export function isItemSelected(
   selection: ReadonlySet<TreeItemValue>,
   itemValue: TreeItemValue,
 ): boolean {
-  return (
-    selection.has(itemValue) &&
-    (hierarchy.itemMetaLookup[getItemKey(itemValue)]?.selectable ?? false)
-  );
+  return selection.has(itemValue) && isItemSelectionSupported(hierarchy, itemValue);
 }
 
 /** Whether checking an item spreads through the hierarchy. It never does with single selection. */
@@ -106,19 +109,20 @@ const getCheckableDescendantCounts = createSelectorMemoized(
  */
 const getSelectedDescendantCounts = createSelectorMemoized(
   (hierarchy: CheckboxHierarchy) => hierarchy.itemMetaLookup,
-  (metaLookup, selection: ReadonlySet<TreeItemValue>): TreeParentKeyed<number> => {
+  (itemMetaLookup, selection: ReadonlySet<TreeItemValue>): TreeParentKeyed<number> => {
+    const lookups = { itemMetaLookup };
     const counts: TreeParentKeyed<number> = createLookup();
     const paths = new Map<
       TreeItemValue,
       { parentValue: TreeItemValue | null; selected: number; children: number; total: number }
     >();
     for (const itemValue of selection) {
-      if (!isMetaCheckable(metaLookup[getItemKey(itemValue)])) {
+      if (!isMetaCheckable(getItemMeta(lookups, itemValue))) {
         continue;
       }
       let id: TreeItemValue | null = itemValue;
       while (id != null && !paths.has(id)) {
-        const parentValue: TreeItemValue | null = metaLookup[getItemKey(id)]?.parentValue ?? null;
+        const parentValue = getParentValue(lookups, id);
         paths.set(id, { parentValue, selected: 0, children: 0, total: 0 });
         id = parentValue;
       }
@@ -231,11 +235,11 @@ export function reconcileCheckboxSelection(
   change: CheckboxItemsChange,
   isCheckboxItem: (itemValue: TreeItemValue) => boolean,
 ): TreeItemValue[] | null {
-  const { previousChildren, changedParentKeys } = change;
   // Propagation only ever adds items next to existing ones.
   if (selection.length === 0) {
     return null;
   }
+  const { previousChildren, changedParentKeys } = change;
   const selectedSet = new Set(selection);
 
   // A removed parent has no meta anymore.
@@ -260,7 +264,7 @@ export function reconcileCheckboxSelection(
   const walkedIds = new Set<TreeItemValue>();
   if (descendants) {
     // Shallowest first, so a walk covers the changed parents below it.
-    changedParentIds.sort((a, b) => getLevel(hierarchy, a) - getLevel(hierarchy, b));
+    changedParentIds.sort((a, b) => getItemLevel(hierarchy, a) - getItemLevel(hierarchy, b));
     for (const parentValue of changedParentIds) {
       if (isInSubtreeOf(hierarchy, parentValue, walkedIds)) {
         continue;
@@ -282,7 +286,7 @@ export function reconcileCheckboxSelection(
         continue;
       }
       const previousChildIds = new Set(previousChildren[getParentKey(parentValue)]);
-      for (const childValue of getChildren(hierarchy, parentValue)) {
+      for (const childValue of getChildValues(hierarchy, parentValue)) {
         if (previousChildIds.has(childValue)) {
           continue;
         }
@@ -460,7 +464,9 @@ function selectFullySelectedParents(
   let changed = false;
   // The ancestors of a checkable parent left unselected can't be fully selected.
   const blockedIds = new Set<TreeItemValue>();
-  const byDepth = [...parentValues].sort((a, b) => getLevel(hierarchy, b) - getLevel(hierarchy, a));
+  const byDepth = [...parentValues].sort(
+    (a, b) => getItemLevel(hierarchy, b) - getItemLevel(hierarchy, a),
+  );
   for (const parentValue of byDepth) {
     if (
       blockedIds.has(parentValue) ||
@@ -469,7 +475,7 @@ function selectFullySelectedParents(
     ) {
       continue;
     }
-    const children = getChildren(hierarchy, parentValue);
+    const children = getChildValues(hierarchy, parentValue);
     if (
       children.length > 0 &&
       children.every(isFullySelected) &&
@@ -478,25 +484,8 @@ function selectFullySelectedParents(
       selection.add(parentValue);
       changed = true;
     } else {
-      for (
-        let id = getParentValue(hierarchy, parentValue);
-        id != null && !blockedIds.has(id);
-        id = getParentValue(hierarchy, id)
-      ) {
-        blockedIds.add(id);
-      }
+      collectAncestorIds(hierarchy, [parentValue], blockedIds);
     }
   }
   return changed;
-}
-
-function getLevel(hierarchy: CheckboxHierarchy, itemValue: TreeItemValue): number {
-  return hierarchy.itemMetaLookup[getItemKey(itemValue)]?.level ?? 1;
-}
-
-function getChildren(
-  hierarchy: CheckboxHierarchy,
-  itemValue: TreeItemValue,
-): readonly TreeItemValue[] {
-  return hierarchy.itemOrderedChildValuesLookup[getParentKey(itemValue)] ?? EMPTY_ARRAY;
 }

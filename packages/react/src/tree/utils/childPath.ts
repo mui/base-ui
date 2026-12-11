@@ -10,7 +10,7 @@ interface ChildPathStep {
 }
 
 /** The steps from an element down to one inside it. */
-export type ChildPath = ChildPathStep[];
+type ChildPath = ChildPathStep[];
 
 /**
  * The steps leading from `ancestor` down to `element`, through open shadow roots.

@@ -146,7 +146,10 @@ export class TreeControlledValue<
     state: TreeState<any>,
   ): { updates: Partial<TreeState<any>>; dispatch: () => void } {
     const value = this.getValue(state);
-    const next = filterModel(value, (itemValue) => !removedValues.has(itemValue));
+    const next =
+      removedValues.size === 0
+        ? value
+        : filterModel(value, (itemValue) => !removedValues.has(itemValue));
     if (next === value) {
       return NOTHING_PRUNED;
     }

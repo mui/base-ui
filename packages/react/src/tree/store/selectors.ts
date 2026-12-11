@@ -7,16 +7,25 @@ import type {
   FlatListEntry,
   TreeItemMeta,
   TreeItemKeyed,
-  TreeParentKeyed,
   TreeView,
 } from './types';
 
 import { TREE_VIEW_ROOT_PARENT_ID } from './types';
-import { buildChildrenIndexes, getChildrenIndexes } from '../utils/lookup';
+import { buildChildrenIndexes } from '../utils/lookup';
 import { getItemKey, getParentKey } from '../utils/itemKey';
 import { getVisibleDescendants } from '../utils/forEachDescendant';
 import { getCheckboxStatus, isItemSelected } from './checkboxHierarchy';
 import type { CheckboxSelectionStatus } from './checkboxHierarchy';
+import {
+  getChildValues,
+  getItemIndex,
+  getItemLevel,
+  getItemMeta,
+  getParentValue,
+  getSiblingIndex,
+  hasItem,
+  isItemSelectionSupported,
+} from './itemLookups';
 
 export const EMPTY_SET: ReadonlySet<never> = new Set<never>();
 
@@ -40,12 +49,6 @@ const itemModelLookupSelector = (state: TreeState) => state.itemModelLookup;
 
 const itemOrderedChildrenIdsLookupSelector = (state: TreeState) =>
   state.itemOrderedChildValuesLookup;
-
-const itemOrderedChildValuesSelector = (
-  state: TreeState,
-  itemValue: TreeItemValue | null,
-): TreeItemValue[] =>
-  itemOrderedChildrenIdsLookupSelector(state)[getParentKey(itemValue)] ?? EMPTY_ARRAY;
 
 const isItemDisabledSelector = (state: TreeState, itemValue: TreeItemValue): boolean => {
   if (state.disabled) {
@@ -102,18 +105,6 @@ const projectedItemOrderedChildValuesSelector = (
 ): TreeItemValue[] =>
   projectedChildrenLookupSelector(state)[getParentKey(itemValue)] ?? EMPTY_ARRAY;
 
-/** The index of an item among its siblings in a children lookup, or `-1`. */
-function getSiblingIndex(
-  childrenLookup: TreeParentKeyed<readonly TreeItemValue[]>,
-  meta: TreeItemMeta | undefined,
-): number {
-  if (meta == null) {
-    return -1;
-  }
-  const siblings = childrenLookup[getParentKey(meta.parentValue)];
-  return siblings == null ? -1 : (getChildrenIndexes(siblings)[getItemKey(meta.value)] ?? -1);
-}
-
 const projectedItemIndexSelector = (state: TreeState, itemValue: TreeItemValue): number =>
   getSiblingIndex(
     projectedChildrenLookupSelector(state),
@@ -141,20 +132,8 @@ const selectedItemsSetSelector = createSelectorMemoized(
   (raw): ReadonlySet<TreeItemValue> => new Set(normalizeSelectedItems(raw)),
 );
 
-/**
- * Whether the item *supports* selection at all, disabled or not.
- *
- * Distinct from {@link canItemBeSelectedSelector}, which also answers whether it
- * can be selected right now. WAI-ARIA requires every focusable item of a tree
- * that supports selection to carry `aria-selected`, including a disabled row (and
- * every row while the whole tree is disabled) — a selected row that goes disabled
- * must keep announcing that it is selected.
- */
-const isItemSelectionSupportedSelector = (state: TreeState, itemValue: TreeItemValue): boolean =>
-  itemMetaLookupSelector(state)[getItemKey(itemValue)]?.selectable ?? false;
-
 const canItemBeSelectedSelector = (state: TreeState, itemValue: TreeItemValue): boolean =>
-  isItemSelectionSupportedSelector(state, itemValue) && !isItemDisabledSelector(state, itemValue);
+  isItemSelectionSupported(state, itemValue) && !isItemDisabledSelector(state, itemValue);
 
 const isItemSelectedSelector = (state: TreeState, itemValue: TreeItemValue): boolean =>
   isItemSelected(state, selectedItemsSetSelector(state), itemValue);
@@ -508,15 +487,14 @@ const ancestorValuesSelector = (
   state: TreeState,
   itemValue: TreeItemValue,
 ): readonly TreeItemValue[] => {
-  const metaLookup = itemMetaLookupSelector(state);
-  let current = metaLookup[getItemKey(itemValue)]?.parentValue ?? null;
+  let current = getParentValue(state, itemValue);
   if (current == null) {
     return EMPTY_ARRAY;
   }
   const result: TreeItemValue[] = [];
   while (current != null) {
     result.push(current);
-    current = metaLookup[getItemKey(current)]?.parentValue ?? null;
+    current = getParentValue(state, current);
   }
   return result.reverse();
 };
@@ -525,24 +503,16 @@ export const selectors = {
   itemsConfiguration: itemsConfigurationSelector,
   itemMetaLookup: itemMetaLookupSelector,
   itemMeta: (state: TreeState, itemValue: TreeItemValue | null): TreeItemMeta | null =>
-    itemValue == null ? null : (itemMetaLookupSelector(state)[getItemKey(itemValue)] ?? null),
-  /** Whether the tree has an item with this id. */
-  hasItem: (state: TreeState, itemValue: TreeItemValue): boolean =>
-    itemMetaLookupSelector(state)[getItemKey(itemValue)] != null,
+    itemValue == null ? null : (getItemMeta(state, itemValue) ?? null),
+  hasItem,
   itemModel: (state: TreeState, itemValue: TreeItemValue) =>
     itemModelLookupSelector(state)[getItemKey(itemValue)],
-  itemOrderedChildValues: itemOrderedChildValuesSelector,
+  itemOrderedChildValues: getChildValues,
   /** The children the view shows, without the ones the filter hides. */
   projectedItemOrderedChildValues: projectedItemOrderedChildValuesSelector,
-  itemIndex: (state: TreeState, itemValue: TreeItemValue): number =>
-    getSiblingIndex(
-      itemOrderedChildrenIdsLookupSelector(state),
-      itemMetaLookupSelector(state)[getItemKey(itemValue)],
-    ),
-  itemParentValue: (state: TreeState, itemValue: TreeItemValue): TreeItemValue | null =>
-    itemMetaLookupSelector(state)[getItemKey(itemValue)]?.parentValue ?? null,
-  itemLevel: (state: TreeState, itemValue: TreeItemValue): number =>
-    itemMetaLookupSelector(state)[getItemKey(itemValue)]?.level ?? 1,
+  itemIndex: getItemIndex,
+  itemParentValue: getParentValue,
+  itemLevel: getItemLevel,
   isItemDisabled: isItemDisabledSelector,
   canItemBeFocused: canItemBeFocusedSelector,
   isItemExpanded: isItemExpandedSelector,
@@ -582,7 +552,7 @@ export const selectors = {
   firstSelectedRow,
   isItemSelected: isItemSelectedSelector,
   canItemBeSelected: canItemBeSelectedSelector,
-  isItemSelectionSupported: isItemSelectionSupportedSelector,
+  isItemSelectionSupported,
   checkboxSelectionStatus: checkboxSelectionStatusSelector,
   focusedItemValue: (state: TreeState): TreeItemValue | null => state.focusedItemValue,
   isItemFocused: isItemFocusedSelector,

@@ -8,7 +8,7 @@ import type { TreeViewport } from '../utils/viewport';
 
 /**
  * The rendered rows: their elements, which of them render a `Tree.Checkbox`, and the list
- * that scrolls them into view. Also holds the actions that read the items.
+ * that scrolls them into view.
  */
 export class TreeRowsPlugin<TItem = TreeDefaultItem> {
   declare private store: TreeStore<TreeMultiple | undefined, TItem>;
@@ -138,29 +138,4 @@ export class TreeRowsPlugin<TItem = TreeDefaultItem> {
       ? 0
       : getRowsPerPage(viewport.getScrollportHeight(), viewport.getRowHeight(itemValue));
   }
-
-  public actions = {
-    hasItem: (itemValue: TreeItemValue) => selectors.hasItem(this.store.state, itemValue),
-    getItemModels: (itemValues: Iterable<TreeItemValue>) => {
-      const models: TItem[] = [];
-      for (const id of itemValues) {
-        const model = selectors.itemModel(this.store.state, id);
-        if (model != null) {
-          models.push(model);
-        }
-      }
-      return models;
-    },
-    getItemIndex: (itemValue: TreeItemValue) => selectors.itemIndex(this.store.state, itemValue),
-    isItemDisabled: (itemValue: TreeItemValue) =>
-      selectors.isItemDisabled(this.store.state, itemValue),
-    getItemModel: (itemValue: TreeItemValue) => selectors.itemModel(this.store.state, itemValue),
-    getChildValues: (itemValue: TreeItemValue | null) =>
-      selectors.itemOrderedChildValues(this.store.state, itemValue).slice(),
-    getItemDOMElement: (itemValue: TreeItemValue) => this.getItemDOMElement(itemValue),
-    getParentValue: (itemValue: TreeItemValue) =>
-      selectors.itemParentValue(this.store.state, itemValue),
-    getAncestorValues: (itemValue: TreeItemValue): TreeItemValue[] =>
-      selectors.ancestorValues(this.store.state, itemValue).slice(),
-  };
 }

@@ -6,7 +6,7 @@ import type { InternalTreeItemCollection } from '../items/itemCollection';
 import { buildItemsState, getChangedParentKeys } from './itemIndex';
 import type { TreeItemsEdit } from './itemIndex';
 import { EMPTY_SET } from './selectors';
-import { getItemKey } from '../utils/itemKey';
+import { getLookups, hasItem } from './itemLookups';
 import { areItemModelsEquivalent } from '../utils/areItemModelsEquivalent';
 
 /*
@@ -29,7 +29,7 @@ export interface TreeItemsSourceState<TItem> extends TreeItemsState<TItem> {
 }
 
 /** The store of the items: the source reads its state and writes the items it installs. */
-export interface TreeItemsSourceHost<TItem, State extends TreeItemsSourceState<TItem>> {
+interface TreeItemsSourceHost<TItem, State extends TreeItemsSourceState<TItem>> {
   readonly state: State;
   update(changes: Partial<TreeItemsSourceState<TItem>>): void;
 }
@@ -40,15 +40,15 @@ export interface TreeItemsEffect<State> {
   state: State;
   /** The items it removed, with their descendants. The items it added back don't count. */
   removedValues: ReadonlySet<TreeItemValue>;
-  /** The parents whose set of children it changed. */
-  changedParentKeys: ReadonlySet<TreeItemLookupKey>;
+  /** The parents whose set of children it changed, found once read. */
+  readonly changedParentKeys: ReadonlySet<TreeItemLookupKey>;
   /** The children of each parent before the change. */
   previousChildren: TreeItemsState['itemOrderedChildValuesLookup'];
 }
 
 export interface TreeItemsSource<TItem, State extends TreeItemsSourceState<TItem>> {
   /**
-   * The lookups of `items` read with `collection`. The root prepares controlled items as it
+   * The lookups of controlled `items` read with `collection`. The root prepares them as it
    * renders, so that its rows render them in the commit that passes them, and `receive()`
    * installs the same lookups.
    */
@@ -76,22 +76,14 @@ export interface TreeItemsSource<TItem, State extends TreeItemsSourceState<TItem
 }
 
 /** The items of a tree without an `items` prop: it commits their edits at once. */
-class OwnedItems<TItem, State extends TreeItemsSourceState<TItem>> implements TreeItemsSource<
-  TItem,
-  State
+class OwnedItems<TItem, State extends TreeItemsSourceState<TItem>> implements Omit<
+  TreeItemsSource<TItem, State>,
+  'prepare'
 > {
   constructor(
     private readonly host: TreeItemsSourceHost<TItem, State>,
     private readonly apply: (effect: TreeItemsEffect<State>) => void,
   ) {}
-
-  /** Nothing reuses them, and keeping them would keep the items removed since in memory. */
-  public prepare(
-    items: readonly TItem[],
-    collection: InternalTreeItemCollection<TItem>,
-  ): TreeItemsState<TItem> {
-    return buildItemsState(items, collection);
-  }
 
   public receive(items: readonly TItem[]): void {
     this.host.update({ items, ...buildItemsState(items, this.host.state.itemCollection) });
@@ -114,12 +106,14 @@ class OwnedItems<TItem, State extends TreeItemsSourceState<TItem>> implements Tr
       return false;
     }
     const next = { ...state, items: edit.items, ...edit.lookups };
-    this.apply({
-      state: next,
-      removedValues: getRemovedValues(edit.removedValues, next),
-      changedParentKeys: getEditedParentKeys(base, edit),
-      previousChildren: state.itemOrderedChildValuesLookup,
-    });
+    this.apply(
+      createEffect(
+        next,
+        getRemovedValues(edit.removedValues, next),
+        readEditedParentKeys(base, edit),
+        state.itemOrderedChildValuesLookup,
+      ),
+    );
     return true;
   }
 }
@@ -134,8 +128,8 @@ interface Proposal<TItem, State> {
   snapshot: { state: State; hostLookups: TreeItemsState<TItem> } | null;
   /** The items this proposal and the ones it builds on removed. */
   removedValues: ReadonlySet<TreeItemValue>;
-  /** The parents whose children this proposal and the ones it builds on changed. */
-  changedParentKeys: ReadonlySet<TreeItemLookupKey>;
+  /** Finds the parents whose children this proposal and the ones it builds on changed. */
+  readChangedParentKeys: () => ReadonlySet<TreeItemLookupKey>;
 }
 
 /**
@@ -261,8 +255,13 @@ class ControlledItems<TItem, State extends TreeItemsSourceState<TItem>> implemen
     const chained = latest != null && this.proposals.includes(latest) ? latest : null;
     const removedValues = new Set(chained?.removedValues);
     edit.removedValues?.forEach((id) => removedValues.add(id));
-    const changedParentKeys = new Set(chained?.changedParentKeys);
-    getEditedParentKeys(base, edit).forEach((key) => changedParentKeys.add(key));
+    const readChainedKeys = chained?.readChangedParentKeys;
+    const readEditedKeys = readEditedParentKeys(base, edit);
+    const readChangedParentKeys = once(() => {
+      const keys = new Set(readChainedKeys?.());
+      readEditedKeys().forEach((key) => keys.add(key));
+      return keys;
+    });
     const previous = this.proposals.at(-1);
     if (previous != null) {
       // Only the latest proposal is built on, or has its lookups reused.
@@ -272,10 +271,10 @@ class ControlledItems<TItem, State extends TreeItemsSourceState<TItem>> implemen
       items: edit.items,
       snapshot: {
         state: { ...base, items: edit.items, ...edit.lookups },
-        hostLookups: this.host.state,
+        hostLookups: getLookups(this.host.state),
       },
       removedValues,
-      changedParentKeys,
+      readChangedParentKeys,
     });
   }
 
@@ -318,12 +317,14 @@ class ControlledItems<TItem, State extends TreeItemsSourceState<TItem>> implemen
       return;
     }
     const { state } = this.host;
-    this.apply({
-      state,
-      removedValues: getRemovedValues(accepted.removedValues, state),
-      changedParentKeys: accepted.changedParentKeys,
-      previousChildren,
-    });
+    this.apply(
+      createEffect(
+        state,
+        getRemovedValues(accepted.removedValues, state),
+        accepted.readChangedParentKeys,
+        previousChildren,
+      ),
+    );
   }
 
   /**
@@ -333,7 +334,7 @@ class ControlledItems<TItem, State extends TreeItemsSourceState<TItem>> implemen
    */
   private accept(
     items: readonly TItem[],
-  ): Pick<Proposal<TItem, State>, 'removedValues' | 'changedParentKeys'> | null {
+  ): Pick<Proposal<TItem, State>, 'removedValues' | 'readChangedParentKeys'> | null {
     const matches = (expected: readonly TItem[]) =>
       areItemModelsEquivalent(items, expected, this.host.state.itemCollection);
     if (this.notifyingItems != null && matches(this.notifyingItems)) {
@@ -346,7 +347,7 @@ class ControlledItems<TItem, State extends TreeItemsSourceState<TItem>> implemen
     }
     if (acceptedIndex === -1) {
       this.proposals = [];
-      return { removedValues: EMPTY_SET, changedParentKeys: EMPTY_SET };
+      return { removedValues: EMPTY_SET, readChangedParentKeys: () => EMPTY_SET };
     }
     // The later proposals build on the accepted one, so the parent can still pass them back.
     this.proposals = proposals.slice(acceptedIndex + 1);
@@ -356,7 +357,8 @@ class ControlledItems<TItem, State extends TreeItemsSourceState<TItem>> implemen
 
 /**
  * Creates the source of the items in `host`, which hands each change that takes effect to
- * `apply`. The props of `host` tell whether the parent or the tree owns the items.
+ * `apply`. The props of `host` tell whether the parent or the tree owns the items, except for
+ * `prepare()`, which only the root calls, and only for controlled items.
  */
 export function createTreeItemsSource<TItem, State extends TreeItemsSourceState<TItem>>(
   host: TreeItemsSourceHost<TItem, State>,
@@ -366,26 +368,49 @@ export function createTreeItemsSource<TItem, State extends TreeItemsSourceState<
   const controlled = new ControlledItems(host, apply);
   const current = () => (host.state.itemsProp === undefined ? owned : controlled);
   return {
-    prepare: (items, collection) => current().prepare(items, collection),
+    prepare: (items, collection) => controlled.prepare(items, collection),
     receive: (items) => current().receive(items),
     submit: (build, notify) => current().submit(build, notify),
   };
 }
 
-function getLookups<TItem>(state: TreeItemsState<TItem>): TreeItemsState<TItem> {
-  const { itemModelLookup, itemMetaLookup, itemOrderedChildValuesLookup } = state;
-  return { itemModelLookup, itemMetaLookup, itemOrderedChildValuesLookup };
+/**
+ * An effect whose `changedParentKeys` are found once read: the selection only reads them to
+ * reconcile checkbox propagation.
+ */
+function createEffect<State>(
+  state: State,
+  removedValues: ReadonlySet<TreeItemValue>,
+  readChangedParentKeys: () => ReadonlySet<TreeItemLookupKey>,
+  previousChildren: TreeItemsState['itemOrderedChildValuesLookup'],
+): TreeItemsEffect<State> {
+  return {
+    state,
+    removedValues,
+    get changedParentKeys() {
+      return readChangedParentKeys();
+    },
+    previousChildren,
+  };
 }
 
-/** The parents whose set of children `edit` changed in `base`. */
-function getEditedParentKeys<TItem>(
+/** Calls `read` once, on the first call, and returns its result from then on. */
+function once<T>(read: () => T): () => T {
+  let result: { value: T } | null = null;
+  return () => {
+    result ??= { value: read() };
+    return result.value;
+  };
+}
+
+/** Finds the parents whose set of children `edit` changed in `base`, once called. */
+function readEditedParentKeys<TItem>(
   base: TreeItemsState<TItem>,
   edit: TreeItemsEdit<TItem>,
-): ReadonlySet<TreeItemLookupKey> {
-  const children = edit.lookups.itemOrderedChildValuesLookup;
-  return children == null
-    ? EMPTY_SET
-    : getChangedParentKeys(base.itemOrderedChildValuesLookup, children);
+): () => ReadonlySet<TreeItemLookupKey> {
+  const before = base.itemOrderedChildValuesLookup;
+  const after = edit.lookups.itemOrderedChildValuesLookup;
+  return after == null ? () => EMPTY_SET : once(() => getChangedParentKeys(before, after));
 }
 
 /** The values of `removedValues` that `state` doesn't hold, such as an item added back. */
@@ -393,14 +418,17 @@ function getRemovedValues(
   removedValues: ReadonlySet<TreeItemValue> | undefined,
   state: TreeItemsState,
 ): ReadonlySet<TreeItemValue> {
-  if (removedValues == null || removedValues.size === 0) {
+  if (removedValues == null) {
     return EMPTY_SET;
   }
-  const removed = new Set<TreeItemValue>();
+  // Copied only when an item came back.
+  let removed: Set<TreeItemValue> | null = null;
   for (const id of removedValues) {
-    if (state.itemMetaLookup[getItemKey(id)] == null) {
-      removed.add(id);
+    if (hasItem(state, id)) {
+      removed ??= new Set(removedValues);
+      removed.delete(id);
     }
   }
-  return removed;
+  const result = removed ?? removedValues;
+  return result.size === 0 ? EMPTY_SET : result;
 }

@@ -155,10 +155,15 @@ describe('createTreeItemsSource', () => {
       expect(labels(host.state.items)).toEqual(['Z', 'B']);
     });
 
-    it('does not keep the lookups it prepares, which would keep removed items in memory', () => {
-      const { source } = createTree({ controlled: false });
+    it('installs the lookups the root prepared as it rendered the items it starts to control', () => {
+      const { source, host, render } = createTree({ controlled: false });
+      const items = [...ITEMS, { value: 'c', label: 'C' }];
 
-      expect(source.prepare(ITEMS, COLLECTION)).not.toBe(source.prepare(ITEMS, COLLECTION));
+      // The root renders the `items` prop before the store holds it.
+      const prepared = source.prepare(items, COLLECTION);
+      render(items);
+
+      expect(host.state.itemMetaLookup).toBe(prepared.itemMetaLookup);
     });
   });
 

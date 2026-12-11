@@ -221,7 +221,24 @@ export class TreeStore<
   }
 
   private actions: TreeRootActions<TItem> = {
-    ...this.rows.actions,
+    hasItem: (itemValue) => selectors.hasItem(this.state, itemValue),
+    getItemModels: (itemValues) => {
+      const models: TItem[] = [];
+      for (const id of itemValues) {
+        const model = selectors.itemModel(this.state, id);
+        if (model != null) {
+          models.push(model);
+        }
+      }
+      return models;
+    },
+    getItemIndex: (itemValue) => selectors.itemIndex(this.state, itemValue),
+    isItemDisabled: (itemValue) => selectors.isItemDisabled(this.state, itemValue),
+    getItemModel: (itemValue) => selectors.itemModel(this.state, itemValue),
+    getChildValues: (itemValue) => selectors.itemOrderedChildValues(this.state, itemValue).slice(),
+    getItemDOMElement: (itemValue) => this.rows.getItemDOMElement(itemValue),
+    getParentValue: (itemValue) => selectors.itemParentValue(this.state, itemValue),
+    getAncestorValues: (itemValue) => selectors.ancestorValues(this.state, itemValue).slice(),
     ...this.itemMutation.actions,
     ...this.expansion.actions,
     ...this.selection.actions,
