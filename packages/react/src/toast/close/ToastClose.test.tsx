@@ -54,4 +54,22 @@ describe('<Toast.Close />', () => {
 
     expect(screen.queryByTestId('title')).toBe(null);
   });
+
+  it('is exposed to assistive technology while the viewport is collapsed', async () => {
+    const { user } = await render(
+      <Toast.Provider>
+        <Toast.Viewport>
+          <List />
+        </Toast.Viewport>
+        <Button />
+      </Toast.Provider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'add' }));
+
+    const closeButton = screen.getByRole('button', { name: 'close-press' });
+
+    expect(closeButton).not.toHaveAttribute('aria-hidden');
+    expect(closeButton).toHaveAttribute('tabindex', '0');
+  });
 });
