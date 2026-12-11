@@ -149,13 +149,12 @@ export const CheckboxGroup = React.forwardRef(function CheckboxGroup(
     () => ({
       allValues,
       value,
-      setValue,
       parent,
       disabled,
       validation,
       registerControlId,
     }),
-    [allValues, value, setValue, parent, disabled, validation, registerControlId],
+    [allValues, value, parent, disabled, validation, registerControlId],
   );
 
   const element = useRenderElement('div', componentProps, {

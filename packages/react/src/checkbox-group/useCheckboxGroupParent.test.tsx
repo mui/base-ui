@@ -339,6 +339,41 @@ describe('useCheckboxGroupParent', () => {
     expect(noValue.nextElementSibling).toHaveAttribute('id', 'standalone');
   });
 
+  it('lets a child without a value toggle its own state', async () => {
+    await render(
+      <CheckboxGroup allValues={['a']}>
+        <Checkbox.Root parent data-testid="parent" />
+        <Checkbox.Root data-testid="no-value" />
+        <Checkbox.Root value="a" data-testid="checkbox-a" />
+      </CheckboxGroup>,
+    );
+
+    const noValue = screen.getByTestId('no-value');
+    expect(noValue).toHaveAttribute('aria-checked', 'false');
+
+    fireEvent.click(noValue);
+
+    expect(noValue).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByTestId('checkbox-a')).toHaveAttribute('aria-checked', 'false');
+    expect(screen.getByTestId('parent')).toHaveAttribute('aria-checked', 'false');
+  });
+
+  it('unchecks a child whose value appears more than once in the group value', async () => {
+    const handleValueChange = vi.fn();
+    await render(
+      <CheckboxGroup value={['a', 'a']} onValueChange={handleValueChange} allValues={allValues}>
+        <Checkbox.Root parent />
+        <Checkbox.Root value="a" data-testid="a" />
+      </CheckboxGroup>,
+    );
+
+    expect(screen.getByTestId('a')).toHaveAttribute('aria-checked', 'true');
+
+    fireEvent.click(screen.getByTestId('a'));
+
+    expect(handleValueChange.mock.calls[0][0]).toEqual([]);
+  });
+
   it('preserves initial state if mixed when parent is clicked', async () => {
     function App() {
       const [value, setValue] = React.useState<string[]>([]);
@@ -626,6 +661,34 @@ describe('useCheckboxGroupParent', () => {
       expect(getCheckedValues()).toEqual(['a', 'b']);
     });
   });
+
+  it.each([
+    { name: 'disabled one first', disabledFirst: true },
+    { name: 'disabled one last', disabledFirst: false },
+  ])(
+    'keeps a value checked while any checkbox sharing it is disabled ($name)',
+    async ({ disabledFirst }) => {
+      const disabledB = <Checkbox.Root value="b" disabled data-testid="disabled-b" />;
+      await render(
+        <CheckboxGroup defaultValue={['b']} allValues={['a', 'b']}>
+          <Checkbox.Root parent data-testid="parent" />
+          {disabledFirst && disabledB}
+          <Checkbox.Root value="a" data-testid="a" />
+          <Checkbox.Root value="b" data-testid="b" />
+          {!disabledFirst && disabledB}
+        </CheckboxGroup>,
+      );
+
+      const parent = screen.getByTestId('parent');
+      fireEvent.click(parent);
+      expect(screen.getByTestId('a')).toHaveAttribute('aria-checked', 'true');
+
+      fireEvent.click(parent);
+
+      expect(screen.getByTestId('a')).toHaveAttribute('aria-checked', 'false');
+      expect(screen.getByTestId('disabled-b')).toHaveAttribute('aria-checked', 'true');
+    },
+  );
 
   it('checks every child once a child is enabled after checking all from an empty group', async () => {
     function App() {
@@ -1313,6 +1376,46 @@ describe('useCheckboxGroupParent', () => {
         await user.click(land);
         expect(getCheckedValues()).toEqual(checkedValues);
       }
+    });
+  });
+
+  describe('allValues set after mount', () => {
+    function App(props: { allValues?: string[] | undefined; showParent?: boolean | undefined }) {
+      const [value, setValue] = React.useState<string[]>(['a', 'b']);
+      return (
+        <CheckboxGroup value={value} onValueChange={setValue} allValues={props.allValues}>
+          {props.showParent !== false && <Checkbox.Root parent data-testid="parent" />}
+          <Checkbox.Root value="a" data-testid="a" />
+          <Checkbox.Root value="b" data-testid="b" />
+        </CheckboxGroup>
+      );
+    }
+
+    it('checks a mounted parent once every child is checked', async () => {
+      const { rerender } = await render(<App />);
+      const parent = screen.getByTestId('parent');
+      expect(getCheckedValues(['a', 'b'])).toEqual(['a', 'b']);
+      expect(parent).toHaveAttribute('aria-checked', 'false');
+
+      await rerender(<App allValues={['a', 'b']} />);
+
+      expect(parent).toHaveAttribute('aria-checked', 'true');
+    });
+
+    it('returns to a child selection made before the parent was added', async () => {
+      const { rerender, user } = await render(<App showParent={false} />);
+      await user.click(screen.getByTestId('b'));
+      expect(getCheckedValues(['a', 'b'])).toEqual(['a']);
+
+      await rerender(<App allValues={['a', 'b']} />);
+      const parent = screen.getByTestId('parent');
+
+      await user.click(parent);
+      expect(getCheckedValues(['a', 'b'])).toEqual(['a', 'b']);
+      await user.click(parent);
+      expect(getCheckedValues(['a', 'b'])).toEqual([]);
+      await user.click(parent);
+      expect(getCheckedValues(['a', 'b'])).toEqual(['a']);
     });
   });
 
