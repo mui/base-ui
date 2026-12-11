@@ -19,11 +19,11 @@ const MenuRadioItemPlain = React.forwardRef(function MenuRadioItemPlain(
   const {
     render,
     className,
-    id: idProp,
+    id,
     label,
-    nativeButton = false,
-    disabled: disabledProp = false,
-    closeOnClick = false,
+    nativeButton,
+    disabled: disabledProp,
+    closeOnClick,
     value,
     style,
     ...elementProps
@@ -38,8 +38,10 @@ const MenuRadioItemPlain = React.forwardRef(function MenuRadioItemPlain(
   } = useMenuRadioGroupContext();
 
   const { disabled, highlighted, itemProps, getItemProps, ref } = useRegularMenuItem(
-    { label, id: idProp, disabled: disabledProp || groupDisabled, closeOnClick, nativeButton },
+    componentProps,
     forwardedRef,
+    false,
+    groupDisabled,
   );
   const checked = selectedValue === value;
 
