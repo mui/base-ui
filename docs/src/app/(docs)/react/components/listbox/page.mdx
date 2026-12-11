@@ -1,0 +1,260 @@
+# Listbox
+
+<Subtitle>An always-visible list for selecting one or more options.</Subtitle>
+<Meta
+  name="description"
+  content="A high-quality, unstyled React listbox component for selecting options from an always-visible list."
+/>
+
+> **Note:** Listbox is currently in preview. Its API may change before it becomes stable.
+
+import { DemoListboxHero } from './demos/hero';
+
+<DemoListboxHero />
+
+## Usage guidelines
+
+- **Prefer Select for forms**: Listbox doesn't submit its value with a form or integrate with Field. Use [Select](/react/components/select) for selection in forms.
+- **Provide an accessible name**: Prefer `<Listbox.Label>`, or provide an `aria-label` on `<Listbox.List>` when no visible label is rendered. See [Labeling a listbox](#labeling-a-listbox).
+- **Avoid interactive content in items**: Assistive technology reads an item's content as plain text, so buttons, links, and inputs inside `<Listbox.Item>` aren't accessible.
+- **Remove filtered items instead of hiding them**: Hidden items aren't supported. Keyboard navigation and selection don't skip an item hidden with CSS or the `hidden` attribute, so filter a list by not rendering the items that don't match.
+
+## Anatomy
+
+Import the component and assemble its parts:
+
+```jsx title="Anatomy"
+import { ListboxPreview as Listbox } from '@base-ui/react/listbox';
+
+<Listbox.Root>
+  <Listbox.Label />
+  <Listbox.List>
+    <Listbox.Item>
+      <Listbox.ItemIndicator />
+    </Listbox.Item>
+    <Listbox.Group>
+      <Listbox.GroupLabel />
+      <Listbox.Item />
+    </Listbox.Group>
+  </Listbox.List>
+</Listbox.Root>;
+```
+
+## Examples
+
+### Labeling a listbox
+
+Use `<Listbox.Label>` to provide a visible label for the listbox:
+
+```tsx title="Using Listbox.Label to label a listbox"
+<Listbox.Root>
+  {/* @highlight */}
+  <Listbox.Label>Fonts</Listbox.Label>
+  <Listbox.List>{/* ... */}</Listbox.List>
+</Listbox.Root>
+```
+
+`<Listbox.Label>` renders a `<div>`. Clicking it moves focus to the listbox.
+
+When no visible label is rendered, provide an `aria-label` on `<Listbox.List>`:
+
+```tsx title="Using aria-label to label a listbox"
+<Listbox.Root>
+  {/* @highlight */}
+  <Listbox.List aria-label="Fonts">{/* ... */}</Listbox.List>
+</Listbox.Root>
+```
+
+### Typed wrapper component
+
+The following example shows a typed wrapper around the Listbox component with correct type inference and type safety:
+
+```tsx title="Specifying generic type parameters"
+import * as React from 'react';
+import { ListboxPreview as Listbox } from '@base-ui/react/listbox';
+
+export function MyListbox<Value, Multiple extends boolean | 'opt-in' | undefined = false>(
+  props: Listbox.Root.Props<Value, Multiple>,
+): React.JSX.Element {
+  return <Listbox.Root {...props}>{/* ... */}</Listbox.Root>;
+}
+```
+
+### Multiple selection
+
+Add the `multiple` prop to `<Listbox.Root>` to allow multiple selections. The value is then an array of the selected values.
+
+import { DemoListboxMultiSelection } from './demos/multi-selection';
+
+<DemoListboxMultiSelection />
+
+### Opt-in multiple selection
+
+Use `multiple="opt-in"` when a click or an arrow key should select a single item, and users hold a modifier key to select more, as in a file manager.
+
+- <kbd>Ctrl</kbd>+click (<kbd>Cmd</kbd>+click on macOS) adds or removes an item.
+- <kbd>Shift</kbd>+click selects a range.
+
+On touch devices, which have no modifier keys, a tap adds or removes an item, the same as `multiple`.
+
+See [Keyboard interactions](#keyboard-interactions) for the keyboard shortcuts.
+
+import { DemoListboxOptInSelection } from './demos/opt-in-selection';
+
+<DemoListboxOptInSelection />
+
+### Items
+
+Pass `items` to `<Listbox.Root>` when the rendered `<Listbox.Item>` parts don't represent every item in the list, such as in a [virtualized](#virtualized) list. In a filtered list, pass only the items that match the filter.
+
+```jsx title="Passing items"
+const fonts = ['Sans-serif', 'Serif', 'Monospace'];
+
+<Listbox.Root items={fonts}>
+  <Listbox.List>
+    {(font) => (
+      <Listbox.Item key={font} value={font}>
+        {font}
+      </Listbox.Item>
+    )}
+  </Listbox.List>
+</Listbox.Root>;
+```
+
+The listbox reads each item's value, label, and disabled state from `items` instead of the rendered `<Listbox.Item>` parts. Primitive items, such as strings and numbers, are used as both value and label. Object items require [`Listbox.createItems()`](#custom-data) to define their value, label, and disabled state.
+
+### Custom data
+
+Use `Listbox.createItems()` with `getValue` and `getLabel` to derive each item's value, such as an ID, and typeahead label from your objects. Add `isDisabled` to disable items. Pass the derived value to the `value` prop of `<Listbox.Item>`:
+
+```tsx title="Custom data"
+interface User {
+  id: string;
+  name: string;
+  active: boolean;
+}
+
+function UserList({ users }: { users: User[] }) {
+  const [value, setValue] = React.useState<string | null>(null);
+  // @highlight-start
+  const items = React.useMemo(
+    () =>
+      Listbox.createItems(users, {
+        getValue: (user) => user.id,
+        getLabel: (user) => user.name,
+        isDisabled: (user) => !user.active,
+      }),
+    [users],
+  );
+  // @highlight-end
+  const selectedUser = value === null ? undefined : items.get(value);
+
+  return (
+    <div>
+      <Listbox.Root items={items} value={value} onValueChange={setValue}>
+        <Listbox.List>
+          {items.map((user) => (
+            <Listbox.Item key={user.id} value={user.id}>
+              {user.name}
+            </Listbox.Item>
+          ))}
+        </Listbox.List>
+      </Listbox.Root>
+      <p>Selected: {selectedUser?.name}</p>
+    </div>
+  );
+}
+```
+
+Selection uses the derived values, and `items.get()` returns the object for a value.
+
+### Grouped
+
+Organize related items with `<Listbox.Group>` and `<Listbox.GroupLabel>` to add section headings to the list.
+
+import { DemoListboxGrouped } from './demos/grouped';
+
+<DemoListboxGrouped />
+
+### Virtualized
+
+Render large lists with a virtualization library such as `@tanstack/react-virtual`. Pass every item to `items` so that keyboard navigation, typeahead, and selection reach the items that aren't rendered, and scroll the highlighted item into view in `onItemHighlighted`. Keep the focused item rendered while it's scrolled out of view, so that it keeps focus and assistive technology can still read it.
+
+To group the items passed to `items`, return each item's group from the `getGroup` option of [`Listbox.createItems()`](#custom-data): the group's ID, or the group object itself. The items of a group must be next to each other in the data. The collection's `mapGroups()` then passes each group with its items, to render them by group.
+
+import { DemoListboxVirtualized } from './demos/virtualized';
+
+<DemoListboxVirtualized />
+
+## Keyboard interactions
+
+<KeyboardTable>
+
+| Key                                                                                                                                                             | Description                                                                                                   |
+| :-------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------ |
+| <kbd>↓</kbd> / <kbd>↑</kbd>                                                                                                                                     | Moves focus to the next or previous item. With `orientation="horizontal"`, use <kbd>→</kbd> and <kbd>←</kbd>. |
+| <kbd>Home</kbd> / <kbd>End</kbd>                                                                                                                                | Moves focus to the first or last item.                                                                        |
+| Characters                                                                                                                                                      | Moves focus to the next item that starts with the typed characters.                                           |
+| <kbd>Space</kbd> / <kbd>Enter</kbd>                                                                                                                             | Selects the focused item. With `multiple`, toggles it.                                                        |
+| <kbd>Tab</kbd>                                                                                                                                                  | Moves focus into the listbox, to the selected item or the first item.                                         |
+| <kbd>Shift</kbd> + <kbd>↓</kbd> / <kbd>Shift</kbd> + <kbd>↑</kbd>                                                                                               | With `multiple`, selects a range.                                                                             |
+| <kbd>Shift</kbd> + <kbd>Space</kbd>                                                                                                                             | With `multiple`, selects a range up to the focused item.                                                      |
+| <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Home</kbd><br /><kbd>Cmd</kbd> + <kbd>Shift</kbd> + <kbd>Home</kbd> <small>(macOS)</small>                            | With `multiple`, selects up to the first item.                                                                |
+| <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>End</kbd><br /><kbd>Cmd</kbd> + <kbd>Shift</kbd> + <kbd>End</kbd> <small>(macOS)</small>                              | With `multiple`, selects up to the last item.                                                                 |
+| <kbd>Ctrl</kbd> + <kbd>A</kbd><br /><kbd>Cmd</kbd> + <kbd>A</kbd> <small>(macOS)</small>                                                                        | With `multiple`, selects every item.                                                                          |
+| <kbd>Ctrl</kbd> + <kbd>↓</kbd> / <kbd>Ctrl</kbd> + <kbd>↑</kbd><br /><kbd>Option</kbd> + <kbd>↓</kbd> / <kbd>Option</kbd> + <kbd>↑</kbd> <small>(macOS)</small> | With `multiple="opt-in"`, moves focus without changing the selection.                                         |
+| <kbd>Ctrl</kbd> + <kbd>Space</kbd><br /><kbd>Option</kbd> + <kbd>Space</kbd> <small>(macOS)</small>                                                             | With `multiple="opt-in"`, toggles the focused item.                                                           |
+
+</KeyboardTable>
+
+With `multiple="opt-in"`, moving focus also moves the selection. Disabled items are skipped by selection.
+
+## API reference
+
+import { TypesListbox } from './types';
+
+### Root
+
+<TypesListbox.Root />
+
+### Label
+
+<TypesListbox.Label />
+
+### List
+
+<TypesListbox.List />
+
+### Item
+
+<TypesListbox.Item />
+
+### ItemIndicator
+
+<TypesListbox.ItemIndicator />
+
+### Group
+
+<TypesListbox.Group />
+
+### GroupLabel
+
+<TypesListbox.GroupLabel />
+
+## createItems
+
+Creates a collection for the `items` prop of `<Listbox.Root>` from data of any shape.
+
+<TypesListbox.createItems hideDescription />
+
+export const metadata = {
+  keywords: [
+    'React Listbox Component',
+    'Listbox',
+    'Option List',
+    'Multi Select',
+    'Accessible Listbox',
+    'Headless React Components',
+    'Base UI',
+  ],
+};
