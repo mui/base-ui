@@ -1,0 +1,752 @@
+# Tree
+
+<Subtitle>A hierarchical list of items that expand to reveal their children.</Subtitle>
+
+<Meta
+  name="description"
+  content="Build a React tree view of files or nested data, with single, multiple, or checkbox selection, filtering, links and controls in items, and virtualization."
+/>
+
+> **Note:** Tree is currently in preview. Its API may change before it becomes stable.
+
+import { DemoTreeHero } from './demos/hero';
+
+<DemoTreeHero />
+
+## Usage guidelines
+
+- **Add the action provider only when items contain controls**: Wrap `<Tree.Root>` in `<Tree.ActionProvider>` when items hold buttons, inputs, or links, as [Controls inside items](#controls-inside-items) describes. Without the provider, these controls are separate tab stops that the arrow keys don't reach, and screen readers don't announce them with the item.
+- **Avoid for tabular data**: Use a data grid when users compare values across items. A tree has a single column, and doesn't sort, edit, or page through its items.
+- **Avoid for site navigation**: Prefer links grouped under disclosure buttons, such as [Collapsible](/react/components/collapsible), since the [WAI-ARIA Authoring Practices](https://www.w3.org/WAI/ARIA/apg/patterns/treeview/examples/treeview-navigation/) caution against trees for site navigation. To use a tree anyway, follow the [Links](#links) example.
+- **Provide an accessible name**: Prefer `<Tree.Label>`, or provide an `aria-label` on `<Tree.List>` when no visible label is rendered. See [Labeling a tree](#labeling-a-tree).
+- **Name every control**: Give `<Tree.Input>` a visible `<label>`, and give each control inside an item a name that includes the item's label, such as "Remove Wireframes". To translate the English names of `<Tree.ItemExpansionTrigger>` and `<Tree.Clear>`, pass `aria-label`, and set it from `state.expanded` in a [render function](/react/handbook/composition#render-function) for the trigger.
+- **Support touch screen readers**: Render `<Tree.ItemExpansionTrigger>` to let VoiceOver on iOS and TalkBack users expand items by tapping, since they can't press arrow keys.
+
+## Anatomy
+
+Import the component and assemble its parts:
+
+```jsx title="Anatomy"
+import { Tree } from '@base-ui/react/tree';
+
+<Tree.FilterProvider>
+  <Tree.Root>
+    <Tree.Label />
+    <Tree.Input />
+    <Tree.Clear />
+    <Tree.Status />
+    <Tree.Empty />
+
+    <Tree.List>
+      <Tree.Item>
+        <Tree.ItemIndentGuide />
+        <Tree.Checkbox>
+          <Tree.CheckboxIndicator />
+        </Tree.Checkbox>
+        <Tree.Summary>
+          <Tree.ItemExpansionTrigger />
+          <Tree.ItemGroupIndicator />
+        </Tree.Summary>
+      </Tree.Item>
+      <Tree.GroupTransition />
+
+      <Tree.Group>
+        <Tree.GroupLabel />
+      </Tree.Group>
+    </Tree.List>
+  </Tree.Root>
+</Tree.FilterProvider>;
+```
+
+Wrap `<Tree.Root>` in `<Tree.ActionProvider>` to let items hold links and controls:
+
+```jsx title="Anatomy with controls"
+<Tree.ActionProvider>
+  <Tree.Root>
+    <Tree.List>
+      <Tree.Item>
+        <Tree.Summary>
+          <Tree.ItemExpansionTrigger />
+          <Tree.LinkAction />
+        </Tree.Summary>
+        <Tree.Action />
+      </Tree.Item>
+    </Tree.List>
+  </Tree.Root>
+</Tree.ActionProvider>
+```
+
+## Item models
+
+By default, each item is an object with a `value`, a `label`, and optional `children` and `disabled` fields.
+To add fields, extend `Tree.DefaultItem` and redeclare `children` with your own type:
+
+```tsx title="Extending the standard item"
+interface Folder extends Tree.DefaultItem {
+  color: string;
+  children?: Folder[];
+}
+```
+
+For any other item model, use `Tree.createItems()` to read each item's value, label, and children.
+To add, move, or remove nested items, as in [Updating items](#updating-items), add the `setChildren` option.
+
+```tsx title="Custom item model"
+const items = Tree.createItems(nodes, {
+  getValue: (node) => node.key,
+  getLabel: (node) => node.name,
+  getChildren: (node) => node.nodes,
+  setChildren: (node, children) => ({ ...node, nodes: [...children] }),
+});
+
+<Tree.Root items={items}>
+  <Tree.List>{(node: Node) => <Row node={node} />}</Tree.List>
+</Tree.Root>;
+```
+
+Annotate the item parameter of the functions you pass to `<Tree.List>` and the providers, as `(node: Node)` does.
+Unlike `<Tree.Root>`, which infers the item type from `items`, they type items as `any`.
+
+## Rendering items
+
+Pass a function to `<Tree.List>` to render each item, and pass the item's value to the `value` prop of `<Tree.Item>`:
+
+```jsx title="Rendering items with a function"
+<Tree.Root items={items}>
+  <Tree.List>
+    {(item) => (
+      <Tree.Item value={item.value}>
+        <Tree.Summary>
+          <Tree.ItemExpansionTrigger />
+          {item.label}
+        </Tree.Summary>
+      </Tree.Item>
+    )}
+  </Tree.List>
+</Tree.Root>
+```
+
+To map over the data yourself, render a `<Tree.Item>` for each item as children of `<Tree.List>`:
+
+```jsx title="Rendering items as children"
+function TreeItems({ items }) {
+  return items.map((item) => (
+    <React.Fragment key={item.value}>
+      <Tree.Item value={item.value}>
+        <Tree.Summary>
+          <Tree.ItemExpansionTrigger />
+          {item.label}
+        </Tree.Summary>
+      </Tree.Item>
+      {item.children && <TreeItems items={item.children} />}
+    </React.Fragment>
+  ));
+}
+
+<Tree.Root items={items}>
+  <Tree.List>
+    <TreeItems items={items} />
+  </Tree.List>
+</Tree.Root>;
+```
+
+A `<Tree.Item>` rendered as a child renders nothing while a collapsed ancestor or the filter hides it.
+When you render the items this way:
+
+- **Render every item, in order**: Render a `<Tree.Item>` for each item in `items`, collapsed ones included, with its children right after it. Keyboard navigation can't reach an item that isn't rendered.
+- **Make `<Tree.Item>` the outer element**: Use its `render` prop to change the element. Content around `<Tree.Item>` stays visible while the item hides.
+- **Render the data you pass to `items`**: Pass `items` and update it in `onItemsChange`, rather than passing `defaultItems`. With `defaultItems`, the items that `applyTransaction()` adds don't render, since they aren't in your data.
+- **Prefer a function for large or animated trees**: A function renders only the items whose ancestors are expanded, and only a function can animate branches with `<Tree.GroupTransition>`.
+
+To render only the items scrolled into view, see [Virtualized](#virtualized).
+
+## Examples
+
+### Controls inside items
+
+Wrap `<Tree.Root>` in `<Tree.ActionProvider>` to render links, buttons, inputs, or other controls inside items, following the [tree grid pattern](https://www.w3.org/WAI/ARIA/apg/patterns/treegrid/).
+Keep the provider rendered for the tree's whole lifetime: adding or removing it remounts the tree.
+
+Render the content of each item in cells:
+
+- `<Tree.Summary>` holds the name of the item. Render it once in each item, with the item's label as its text. It can also hold a `<Tree.LinkAction>` to the item's page, and the `<Tree.ItemExpansionTrigger>`.
+- `<Tree.Action>` holds a single control, such as a button, an input, a switch, or a select trigger. Render one for each control, after the summary.
+
+Hide anything else in an item from assistive technology, as `<Tree.Checkbox>` and `<Tree.ItemIndentGuide>` already are.
+
+import { DemoTreeControls } from './demos/controls';
+
+<DemoTreeControls />
+
+```tsx title="Controls inside an item"
+<Tree.ActionProvider>
+  <Tree.Root items={tasks}>
+    <Tree.List>
+      {(task) => (
+        <Tree.Item value={task.value} aria-description="Press Tab to reach the task controls">
+          <Tree.Summary>
+            <Tree.ItemExpansionTrigger />
+            <Tree.LinkAction href={task.url}>{task.label}</Tree.LinkAction>
+          </Tree.Summary>
+          <Tree.Action>
+            <input aria-label={`Estimate for ${task.label}`} />
+          </Tree.Action>
+          <Tree.Action>
+            <Menu.Root>
+              <Menu.Trigger aria-label={`Actions for ${task.label}`} />
+              <Menu.Portal>{/* Compose the rest of the menu */}</Menu.Portal>
+            </Menu.Root>
+          </Tree.Action>
+        </Tree.Item>
+      )}
+    </Tree.List>
+  </Tree.Root>
+</Tree.ActionProvider>
+```
+
+Keyboard users move from item to item within a column, and the columns follow the order of the cells.
+Keep the same controls in the same order in each item, and render an empty `<Tree.Action>` where an item lacks one of them.
+
+An item without any control needs no empty cells, since its `<Tree.Summary>` spans the columns.
+Use the `[data-spanning]` selector to style the summary so that it covers them.
+
+Screen readers announce the label of a focused item, not its controls or the rest of its content:
+
+- Describe how to reach the controls with `aria-description` on the items that have them, or once on `<Tree.List>` when most items do.
+- Pass secondary content, such as a count or a status, to `aria-describedby` on `<Tree.Item>`.
+
+Browsers ignore `aria-description` on an element that has `aria-describedby`.
+To give an item both, render the hint once as hidden text, and add its `id` to the item's `aria-describedby`:
+
+```tsx title="A hint and a status on an item"
+<Tree.Root items={tasks}>
+  <span id="controls-hint" hidden>
+    Press Tab to reach the task controls
+  </span>
+  <Tree.List>
+    {(task) => (
+      <Tree.Item value={task.value} aria-describedby={`${task.value}-status controls-hint`}>
+        {/* Compose the rest of the item, including its status */}
+      </Tree.Item>
+    )}
+  </Tree.List>
+</Tree.Root>
+```
+
+Disable the controls that shouldn't be used while their item is disabled.
+They keep working, and screen readers don't announce them as disabled with the item.
+
+In a disabled tree, or a disabled item with `itemFocusableWhenDisabled={false}`, disable every control, since the keyboard can't reach them.
+
+See [Items with controls](#items-with-controls) for the keyboard shortcuts.
+
+### Typed wrapper component
+
+The following example shows a typed wrapper around the Tree component with correct type inference and type safety:
+
+```tsx title="Specifying generic type parameters"
+import * as React from 'react';
+import { Tree } from '@base-ui/react/tree';
+
+export function MyTree<Item, Multiple extends boolean | 'opt-in' | undefined = false>(
+  props: Tree.Root.Props<Item, Multiple>,
+): React.JSX.Element {
+  return <Tree.Root {...props}>{/* ... */}</Tree.Root>;
+}
+```
+
+### Labeling a tree
+
+Use `<Tree.Label>` to provide a visible label for the tree:
+
+```tsx title="Using Tree.Label to label a tree"
+<Tree.Root items={items}>
+  {/* @highlight */}
+  <Tree.Label>Files</Tree.Label>
+  <Tree.List>{/* ... */}</Tree.List>
+</Tree.Root>
+```
+
+`<Tree.Label>` renders a `<div>`.
+Clicking it moves focus to the tree.
+
+When no visible label is rendered, provide an `aria-label` on `<Tree.List>`:
+
+```tsx title="Using aria-label to label a tree"
+<Tree.Root items={items}>
+  {/* @highlight */}
+  <Tree.List aria-label="Files">{/* ... */}</Tree.List>
+</Tree.Root>
+```
+
+### Multiple selection
+
+Add the `multiple` prop to `<Tree.Root>` to allow multiple selections.
+The selection is then an array of item values.
+
+A click adds or removes an item, and <kbd>Shift</kbd>+click adds a range of items.
+
+import { DemoTreeMultipleSelection } from './demos/multiple-selection';
+
+<DemoTreeMultipleSelection />
+
+Render a visually hidden `<Tree.Status>`, as the demo does, to announce how many items are selected.
+Screen readers otherwise announce only the focused item, not the other items that a range or [selection propagation](#selection-propagation) selects.
+
+### Opt-in multiple selection
+
+Use `multiple="opt-in"` when a click or an arrow key should select a single item, and users hold a modifier key to select more, as in a file manager.
+
+- <kbd>Ctrl</kbd>+click (<kbd>Cmd</kbd>+click on macOS) adds or removes an item.
+- <kbd>Shift</kbd>+click selects a range.
+- <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+click (<kbd>Cmd</kbd>+<kbd>Shift</kbd>+click on macOS) adds a
+  range to the selection.
+
+On touch devices, which have no modifier keys, a tap adds or removes an item, the same as `multiple`.
+So does a double tap with VoiceOver on iOS or TalkBack.
+
+A click on an item with a `<Tree.Checkbox>` always adds or removes it, as with `multiple`.
+
+See [Keyboard interactions](#keyboard-interactions) for the keyboard shortcuts.
+
+import { DemoTreeOptInSelection } from './demos/opt-in-selection';
+
+<DemoTreeOptInSelection />
+
+### Checkbox selection
+
+Render `<Tree.Checkbox>` inside `<Tree.Item>` to select items with checkboxes, and `<Tree.CheckboxIndicator>` inside it to show the check mark.
+Add the `multiple` prop to `<Tree.Root>` as well, since checking an item in single selection unchecks the others.
+
+A press on the item or on its checkbox toggles it.
+An unselected parent with checked descendants gets the `data-indeterminate` attribute on its checkbox and indicator.
+
+import { DemoTreeCheckboxSelection } from './demos/checkbox-selection';
+
+<DemoTreeCheckboxSelection />
+
+### Selection propagation
+
+Use the `checkboxSelectionPropagation` prop on `<Tree.Root>` to choose how checking an item affects related items.
+It applies to items with a `<Tree.Checkbox>`, and to the `setItemSelection()` method of `actionsRef`.
+
+By default, both of its options are `true`:
+
+- `descendants`: checking a parent selects its whole branch.
+- `parents`: checking all the selectable children of a parent selects the parent.
+
+import { DemoTreeSelectionPropagation } from './demos/selection-propagation';
+
+<DemoTreeSelectionPropagation />
+
+### Grouped
+
+Organize related items with `<Tree.Group>` and `<Tree.GroupLabel>` to add section headings to the tree.
+
+To describe grouped items with the `items` prop, pass an array of groups, each with an `items` array, to [`Tree.createItems()`](#createitems).
+Then render the items as children of `<Tree.List>`, and wrap the items of each group, each followed by its descendants, in a `<Tree.Group>` that receives the group's `items`.
+
+To add, move, or remove the items of a group, update your groups and pass a new collection.
+`applyTransaction()` only changes their descendants.
+
+To keep your groups up to date, apply the `eventDetails.changes` of `onItemsChange` to them.
+The items that `onItemsChange` receives are the items of all the groups in a single array, without the groups.
+
+import { DemoTreeGrouped } from './demos/grouped';
+
+<DemoTreeGrouped />
+
+### Links
+
+Render `<Tree.LinkAction>` inside the `<Tree.Summary>` of an item to link it to its page, and add the `active` prop to the current page's link.
+Links need the action provider from [Controls inside items](#controls-inside-items), which also lets items hold controls, such as buttons to add or delete a page.
+
+Return `true` from the `isSelectionDisabled` option of [`Tree.createItems()`](#createitems) to turn selection off, since `active` marks the current page instead.
+See [Items with controls](#items-with-controls) for the keyboard shortcuts.
+
+import { DemoTreeLinks } from './demos/links';
+
+<DemoTreeLinks />
+
+### Indent guides
+
+Render `<Tree.ItemIndentGuide>` inside an item to draw a line for each of its ancestors.
+
+Each line holds the ancestor's level in the `--tree-indent-guide-level` CSS variable, from `1` for the root items.
+Use it to place the line under the ancestor's expansion trigger.
+
+import { DemoTreeIndentGuides } from './demos/indent-guides';
+
+<DemoTreeIndentGuides />
+
+### Sticky ancestors
+
+To keep the ancestors of the items at the top visible while scrolling, render copies of them above the list.
+With a fixed item height, the scroll position tells which item each copy covers, and `actionsRef` gives that item's ancestors.
+
+Hide the copies from assistive technology.
+In `onItemHighlighted`, scroll a highlighted item out from under them.
+
+import { DemoTreeStickyAncestors } from './demos/sticky-ancestors';
+
+<DemoTreeStickyAncestors />
+
+### Animated expansion
+
+Render `<Tree.GroupTransition>` after each item to animate expanding and collapsing branches.
+Use the `--tree-group-transition-height` CSS variable with the `[data-starting-style]` and `[data-ending-style]` selectors to animate the group's height.
+
+import { DemoTreeAnimated } from './demos/animated';
+
+<DemoTreeAnimated />
+
+### Filtering
+
+To let users filter the items, wrap `<Tree.Root>` in `<Tree.FilterProvider>` and render `<Tree.Input>` inside `<Tree.Root>`.
+Keep the provider rendered, and pass an empty `value` to turn filtering off: adding or removing it remounts the tree.
+
+import { DemoTreeFiltering } from './demos/filtering';
+
+<DemoTreeFiltering />
+
+Use the `mode` prop of `<Tree.FilterProvider>` to choose how the items that don't match are shown.
+A match always keeps its ancestors visible.
+
+Render `<Tree.Empty>` to show a message when nothing matches or the tree has no items.
+
+While the tree is filtered, changes that replace the selection keep the selected items that the filter hides.
+
+#### Matching items
+
+By default, an item matches when its label contains the query, ignoring case, accents, and punctuation.
+
+Style matching items with the `[data-filter-match]` selector, and describe them to screen readers with `aria-description`, as the demo does.
+On an item that has `aria-describedby`, add the description there instead, since browsers then ignore `aria-description`.
+
+Pass a function to the `filter` prop of `<Tree.FilterProvider>` to replace the matching.
+It receives each item's label, the trimmed query, and the item, and keeps the item when it returns `true`.
+
+```jsx title="Custom matching"
+// Outside the component, so the function stays the same across renders.
+function matchItem(text, query, item) {
+  return text.startsWith(query) || item.tags.includes(query);
+}
+
+<Tree.FilterProvider filter={matchItem}>
+  <Tree.Root items={items}>{/* tree parts */}</Tree.Root>
+</Tree.FilterProvider>;
+```
+
+`Tree.useFilter()` provides the same locale-aware comparisons:
+
+```jsx title="Locale-aware prefix matching"
+const { startsWith } = Tree.useFilter();
+
+<Tree.FilterProvider filter={startsWith}>
+  <Tree.Root items={items}>{/* tree parts */}</Tree.Root>
+</Tree.FilterProvider>;
+```
+
+#### External filtering
+
+To match items on a server, pass the matches to the `filteredItems` prop of `<Tree.FilterProvider>`.
+The tree still shows their ancestors and applies `mode`.
+
+Every match must also be in the tree's items.
+Pass `undefined` while there's no query, since an empty array matches nothing.
+
+```jsx title="Server-side matches"
+<Tree.FilterProvider
+  value={query}
+  onValueChange={setQuery}
+  filteredItems={query ? matches : undefined}
+>
+  <Tree.Root items={items}>{/* tree parts */}</Tree.Root>
+</Tree.FilterProvider>
+```
+
+To render the results yourself, pass `filter={null}` and give `<Tree.Root>` the filtered items.
+Selected items you leave out stay selected when a press toggles another item, but a change that replaces the selection, or selecting every item, drops them.
+
+### Status messages
+
+Render `<Tree.Status>` to announce the number of filter matches and of selected items to screen readers.
+Keep it mounted and hide it visually, as the demos above do: screen readers don't reliably announce a live region that appears with its message.
+
+With `filter={null}`, pass your own message as `children`, since the tree doesn't know the matches.
+
+To translate the messages or write your own, pass the content as `children`, or a function that receives the latest `change` and its default `message`:
+
+```jsx title="Custom status messages"
+<Tree.Status>
+  {({ change, message }) =>
+    // Leaves a filter without matches to the default message.
+    change?.type === 'filter' && change.matchCount > 0
+      ? `${change.matchCount} files found.`
+      : message
+  }
+</Tree.Status>
+```
+
+### Updating items
+
+Pass an `actionsRef` to `<Tree.Root>` and call its `applyTransaction()` method to add, update, move, or remove items without rebuilding `items` yourself.
+The operations apply in the order they're called, as a single change, and each one sees the items as the earlier ones left them.
+
+import { DemoTreeUpdatingItems } from './demos/updating-items';
+
+<DemoTreeUpdatingItems />
+
+To apply the same changes to another copy of the items, such as on a server, read `eventDetails.changes` in `onItemsChange`.
+It lists the changes in the order they applied.
+
+With a controlled `items`, inserted items render once you pass them back.
+Calling the `focusItem()` method in the same handler focuses them when they do.
+
+Pass the items from `onItemsChange` back right away, not in a transition or after an async step.
+Otherwise, apply `eventDetails.changes` to your own items instead.
+
+### High-frequency updates
+
+Set the `transactionThrottle` prop on `<Tree.Root>` to commit the transactions of a short window together.
+
+import { DemoTreeHighFrequencyUpdates } from './demos/high-frequency-updates';
+
+<DemoTreeHighFrequencyUpdates />
+
+### Virtualized
+
+Render large trees with a virtualization library such as `@tanstack/react-virtual`.
+Because only some of the items are rendered, a virtualized tree needs the following:
+
+- **Render the items in view from `Tree.useVisibleItems()`**: Call it in a component inside `<Tree.Root>`, and render a `<Tree.Item>` for each virtual row as a child of `<Tree.List>`.
+- **Scroll the highlighted item into view**: In `onItemHighlighted`, scroll to `eventDetails.index`, unless the reason is `'pointer'` or the index is `-1`. The item takes focus once it renders.
+- **Keep the focused item rendered**: Keep rendering its row while it's scrolled out of view, such as with the `rangeExtractor` option of `@tanstack/react-virtual`. It then keeps focus, and assistive technology can still read it. Find its index by value, since expanding or collapsing the items above it moves it.
+- **With `<Tree.ActionProvider>`, give the rows their position**: Set `aria-rowcount` on `<Tree.List>` to the number of rows in view, counting each `<Tree.GroupLabel>`, and `aria-rowindex` on each `<Tree.Item>` to its index plus 1. Screen readers then announce the position of an item among all of them.
+- **Keep a focus indicator on the list**: Keep a focus style on `<Tree.List>`, which holds focus while the highlighted item isn't rendered. A key pressed meanwhile selects or expands the item without calling its `onClick`.
+
+import { DemoTreeVirtualized } from './demos/virtualized';
+
+<DemoTreeVirtualized />
+
+## Keyboard interactions
+
+<KeyboardTable>
+
+| Key                                                                                                                                                             | Description                                                                                                                        |
+| :-------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------- |
+| <kbd>↓</kbd> / <kbd>↑</kbd>                                                                                                                                     | Moves focus to the next or previous item.                                                                                          |
+| <kbd>→</kbd>                                                                                                                                                    | Expands a collapsed item, or moves focus to the first child of an expanded item.                                                   |
+| <kbd>←</kbd>                                                                                                                                                    | Collapses an expanded item, or moves focus to the parent item.                                                                     |
+| <kbd>Home</kbd> / <kbd>End</kbd>                                                                                                                                | Moves focus to the first or last item.                                                                                             |
+| <kbd>Page Up</kbd> / <kbd>Page Down</kbd>                                                                                                                       | Moves focus up or down by as many items as fit in the scroll container.                                                            |
+| Characters                                                                                                                                                      | Moves focus to the next item that starts with the typed characters. With a `<Tree.Input>`, the characters go to the input instead. |
+| <kbd>Space</kbd>                                                                                                                                                | Selects the focused item. With `multiple`, toggles it.                                                                             |
+| <kbd>Enter</kbd>                                                                                                                                                | Expands or collapses the focused item. On an item that can't expand, acts as <kbd>Space</kbd>.                                     |
+| <kbd>\*</kbd>                                                                                                                                                   | Expands every sibling of the focused item.                                                                                         |
+| <kbd>Tab</kbd>                                                                                                                                                  | Moves focus into the tree, to the selected item, the item that links to the current page, or the first item.                       |
+| <kbd>Shift</kbd> + <kbd>↓</kbd> / <kbd>Shift</kbd> + <kbd>↑</kbd>                                                                                               | With `multiple`, selects a range.                                                                                                  |
+| <kbd>Shift</kbd> + <kbd>Space</kbd>                                                                                                                             | With `multiple`, selects a range up to the focused item.                                                                           |
+| <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Home</kbd><br /><kbd>Cmd</kbd> + <kbd>Shift</kbd> + <kbd>Home</kbd> <small>(macOS)</small>                            | With `multiple`, selects up to the first item.                                                                                     |
+| <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>End</kbd><br /><kbd>Cmd</kbd> + <kbd>Shift</kbd> + <kbd>End</kbd> <small>(macOS)</small>                              | With `multiple`, selects up to the last item.                                                                                      |
+| <kbd>Ctrl</kbd> + <kbd>A</kbd><br /><kbd>Cmd</kbd> + <kbd>A</kbd> <small>(macOS)</small>                                                                        | With `multiple`, selects every item.                                                                                               |
+| <kbd>Ctrl</kbd> + <kbd>↓</kbd> / <kbd>Ctrl</kbd> + <kbd>↑</kbd><br /><kbd>Option</kbd> + <kbd>↓</kbd> / <kbd>Option</kbd> + <kbd>↑</kbd> <small>(macOS)</small> | With `multiple="opt-in"`, moves focus without changing the selection.                                                              |
+| <kbd>Ctrl</kbd> + <kbd>Space</kbd><br /><kbd>Option</kbd> + <kbd>Space</kbd> <small>(macOS)</small>                                                             | With `multiple="opt-in"`, toggles the focused item.                                                                                |
+| <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Space</kbd><br /><kbd>Option</kbd> + <kbd>Shift</kbd> + <kbd>Space</kbd> <small>(macOS)</small>                       | With `multiple="opt-in"`, adds a range up to the focused item to the selection.                                                    |
+
+</KeyboardTable>
+
+With `multiple="opt-in"`, moving focus also moves the selection, and <kbd>Shift</kbd>+arrow keys and <kbd>Shift</kbd>+<kbd>Space</kbd> replace the selection with the range instead of adding to it.
+Items with a `<Tree.Checkbox>` work as with `multiple`.
+
+Disabled items are skipped by selection and don't expand or collapse.
+
+In right-to-left layouts, <kbd>→</kbd> and <kbd>←</kbd> swap when a [`<DirectionProvider direction="rtl">`](/react/utils/direction-provider) wraps the tree.
+The `dir="rtl"` attribute alone doesn't swap them.
+
+In `<Tree.Input>`:
+
+<KeyboardTable>
+
+| Key                         | Description                             |
+| :-------------------------- | :-------------------------------------- |
+| <kbd>↓</kbd> / <kbd>↑</kbd> | Moves focus to the first or last match. |
+| <kbd>Enter</kbd>            | Moves focus to the first match.         |
+| <kbd>Esc</kbd>              | Clears the query.                       |
+
+</KeyboardTable>
+
+### Items with controls
+
+With `<Tree.ActionProvider>`, the keys work as above on an item, except:
+
+<KeyboardTable>
+
+| Key                               | Description                                                                    |
+| :-------------------------------- | :----------------------------------------------------------------------------- |
+| <kbd>→</kbd>                      | Expands a collapsed item, or moves focus to the first cell of any other item.  |
+| <kbd>Tab</kbd>                    | Moves focus from the item through its link and controls, then out of the tree. |
+| <kbd>Shift</kbd> + <kbd>Tab</kbd> | Moves focus from the first link or control back to the item.                   |
+| <kbd>Enter</kbd>                  | Follows the `<Tree.LinkAction>` of an item that can't expand or be selected.   |
+
+</KeyboardTable>
+
+Focus that comes back into the tree with <kbd>Tab</kbd> or <kbd>Shift</kbd>+<kbd>Tab</kbd> returns to the item, link, or control it left from, while that item is still shown.
+
+In a cell, for the keys its control doesn't keep:
+
+<KeyboardTable>
+
+| Key                                                                                                                                                                 | Description                                                                                               |
+| :------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :-------------------------------------------------------------------------------------------------------- |
+| <kbd>→</kbd> / <kbd>←</kbd>                                                                                                                                         | Moves focus to the next or previous cell. From the first cell, <kbd>←</kbd> moves focus back to the item. |
+| <kbd>↓</kbd> / <kbd>↑</kbd>                                                                                                                                         | Moves focus to the same cell of the next or previous item.                                                |
+| <kbd>Home</kbd> / <kbd>End</kbd>                                                                                                                                    | Moves focus to the first or last cell of the item.                                                        |
+| <kbd>Ctrl</kbd> + <kbd>Home</kbd> / <kbd>Ctrl</kbd> + <kbd>End</kbd><br /><kbd>Cmd</kbd> + <kbd>Home</kbd> / <kbd>Cmd</kbd> + <kbd>End</kbd> <small>(macOS)</small> | Moves focus to the same cell of the first or last item.                                                   |
+| <kbd>Esc</kbd>                                                                                                                                                      | Moves focus back to the item, and a popup or dialog around the tree stays open.                           |
+| <kbd>Space</kbd> / <kbd>Enter</kbd>                                                                                                                                 | Acts on the item from its summary, or from a cell whose control can't take focus.                         |
+
+</KeyboardTable>
+
+Typed characters, and <kbd>Space</kbd> and <kbd>Enter</kbd> on a control, always belong to the control.
+On a `<Tree.LinkAction>`, both keys follow the link.
+
+A control also keeps the other keys it uses:
+
+- A text input keeps <kbd>Home</kbd> and <kbd>End</kbd>, and <kbd>←</kbd> and <kbd>→</kbd> until the caret reaches the start or end of its text. It also keeps <kbd>↑</kbd> and <kbd>↓</kbd>, unless it's a single-line field. Email, number, and date inputs always keep <kbd>←</kbd> and <kbd>→</kbd>.
+- A popup trigger, such as a menu or select trigger, keeps <kbd>↑</kbd> and <kbd>↓</kbd>.
+- A select, an editable element, and a widget that uses the arrow keys, such as a slider or a radio group, keep every key.
+- Other controls, such as buttons, links, checkboxes, and switches, leave the arrow keys, <kbd>Home</kbd>, <kbd>End</kbd>, and <kbd>Esc</kbd> to the tree.
+
+The control of a cell is its first element that can take focus and is in the tab order.
+Its other elements, such as the inner buttons of a combobox, keep their own keys.
+
+Leave the controls of every item in the tab order, since <kbd>Tab</kbd> only walks those of the focused item.
+A control that leaves the tab order with `tabIndex={-1}` stays out of it, and the arrow keys still reach it.
+
+## API reference
+
+import { TypesTree, TypesTreeAdditional } from './types';
+
+### FilterProvider
+
+<TypesTree.FilterProvider />
+
+### Root
+
+<TypesTree.Root />
+
+### Label
+
+<TypesTree.Label />
+
+### Input
+
+<TypesTree.Input />
+
+### Clear
+
+<TypesTree.Clear />
+
+### Status
+
+<TypesTree.Status />
+
+### Empty
+
+<TypesTree.Empty />
+
+### List
+
+<TypesTree.List />
+
+### Item
+
+<TypesTree.Item />
+
+### Summary
+
+<TypesTree.Summary />
+
+### Checkbox
+
+<TypesTree.Checkbox />
+
+### CheckboxIndicator
+
+<TypesTree.CheckboxIndicator />
+
+### ItemIndentGuide
+
+<TypesTree.ItemIndentGuide />
+
+### ItemExpansionTrigger
+
+<TypesTree.ItemExpansionTrigger />
+
+### ItemGroupIndicator
+
+<TypesTree.ItemGroupIndicator />
+
+### GroupTransition
+
+<TypesTree.GroupTransition />
+
+### Group
+
+<TypesTree.Group />
+
+### GroupLabel
+
+<TypesTree.GroupLabel />
+
+### ActionProvider
+
+<TypesTree.ActionProvider />
+
+### Action
+
+<TypesTree.Action />
+
+### LinkAction
+
+<TypesTree.LinkAction />
+
+## useFilter
+
+Matches items against a query using `Intl.Collator` for robust string matching.
+Call its methods inside the `filter` prop of `<Tree.FilterProvider>` to customize how items match.
+
+<TypesTree.useFilter hideDescription />
+
+## useVisibleItems
+
+Returns the items in view: the items whose ancestors are expanded and that the filter shows, in order.
+Call it in a component inside `<Tree.Root>` to render only some of the items, such as in a [virtualized](#virtualized) tree.
+
+<TypesTree.useVisibleItems hideDescription />
+
+## createItems
+
+Creates a collection for the `items` prop of `<Tree.Root>` from data of any shape.
+Create static collections at module scope, and memoize dynamic collections by their data and every value their accessors read.
+
+<TypesTree.createItems hideDescription />
+
+[//]: # '@exclude-table-of-contents'
+
+## Additional types
+
+<TypesTreeAdditional showAdditionalTypes={['defaultitem', 'itemchange', 'itemtransaction']} />
+
+export const metadata = {
+  keywords: [
+    'Tree View',
+    'File Tree',
+    'Folder Tree',
+    'Nested List',
+    'Hierarchical List',
+    'Outline View',
+    'Treegrid',
+  ],
+};

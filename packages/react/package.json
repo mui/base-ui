@@ -69,6 +69,7 @@
     "./toggle-group": "./src/toggle-group/index.ts",
     "./toolbar": "./src/toolbar/index.ts",
     "./tooltip": "./src/tooltip/index.ts",
+    "./tree": "./src/tree/index.ts",
     "./types": "./src/types/index.ts",
     "./unstable-use-media-query": "./src/unstable-use-media-query/index.ts",
     "./use-render": "./src/use-render/index.ts",
@@ -110,6 +111,8 @@
   },
   "imports": {
     "#test-utils": "./test/index.ts",
+    "#test-utils/describeTree": "./test/describeTree/describeTree.tsx",
+    "#test-utils/TreeStoreTap": "./test/describeTree/TreeStoreTap.tsx",
     "#formatErrorMessage": "@base-ui/utils/formatErrorMessage",
     "#prehydration/tabs/indicator": {
       "browser": "./src/internals/prehydrationScript.stub.ts",
@@ -144,6 +147,7 @@
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@types/use-sync-external-store": "1.7.0",
+    "axe-core": "4.14.1",
     "clsx": "2.1.1",
     "date-fns": "4.4.0",
     "luxon": "3.7.2",

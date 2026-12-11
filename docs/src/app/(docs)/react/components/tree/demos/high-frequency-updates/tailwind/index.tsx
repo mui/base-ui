@@ -1,0 +1,155 @@
+'use client';
+import * as React from 'react';
+import { Tree } from '@base-ui/react/tree';
+
+interface Service extends Tree.DefaultItem {
+  requests?: number;
+  children?: Service[];
+}
+
+const REGIONS = ['Europe', 'North America', 'Asia Pacific'];
+const SERVICES = ['API', 'Auth', 'Search', 'Payments'];
+
+const items: Service[] = REGIONS.map((region) => ({
+  value: region,
+  label: region,
+  children: SERVICES.map((service, index) => ({
+    value: `${region}/${service}`,
+    label: service,
+    requests: 120 + index * 40,
+  })),
+}));
+
+const SERVICE_VALUES = items.flatMap((region) => region.children!.map((service) => service.value));
+const UPDATE_INTERVAL = 50;
+const UPDATES_PER_INTERVAL = 6;
+
+const BUTTON_CLASS =
+  'flex h-8 items-center justify-center gap-2 rounded-none border border-neutral-950 bg-white px-3 text-sm leading-none whitespace-nowrap font-normal text-neutral-950 select-none hover:bg-neutral-100 active:bg-neutral-200 focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-neutral-950 dark:focus-visible:outline-white dark:border-white dark:bg-neutral-950 dark:text-white dark:hover:bg-neutral-800 dark:active:bg-neutral-700';
+
+const ITEM_CLASS =
+  'flex items-center gap-2 py-1 pe-2 select-none text-sm/[1.5] text-neutral-950 ' +
+  'ps-[calc(0.5rem+1.5rem*(var(--tree-item-level)-1)+var(--leaf-offset))] ' +
+  '[--leaf-offset:0rem] not-data-expandable:[--leaf-offset:3.25rem] ' +
+  'hover:bg-neutral-100 ' +
+  'data-selected:bg-neutral-200 focus-visible:outline-2 focus-visible:-outline-offset-1 ' +
+  'focus-visible:outline-neutral-950 dark:text-white dark:hover:bg-neutral-800 ' +
+  'dark:data-selected:bg-neutral-700 dark:focus-visible:outline-white ' +
+  'border-s-2 border-transparent data-selected:border-neutral-950 dark:data-selected:border-white ' +
+  'forced-colors:border-[color:Canvas] forced-colors:data-selected:border-[color:Highlight]';
+
+const CONTROL_CLASS =
+  'relative after:absolute after:-inset-0.5 ' +
+  'inline-flex size-5 shrink-0 items-center justify-center border-0 bg-transparent p-0 ' +
+  'text-neutral-500 focus-visible:outline-2 focus-visible:outline-neutral-950 ' +
+  'dark:text-neutral-400 dark:focus-visible:outline-white [&_svg]:size-3';
+
+export default function ExampleTreeHighFrequencyUpdates() {
+  const actionsRef = React.useRef<Tree.Root.Actions<Service>>(null);
+  const [liveUpdates, setLiveUpdates] = React.useState(false);
+
+  // For demo purposes, change the traffic of random services on an interval.
+  React.useEffect(() => {
+    if (!liveUpdates) {
+      return undefined;
+    }
+    const interval = setInterval(() => {
+      // @highlight-start
+      void actionsRef.current?.applyTransaction((transaction) => {
+        for (let index = 0; index < UPDATES_PER_INTERVAL; index += 1) {
+          const value = SERVICE_VALUES[Math.floor(Math.random() * SERVICE_VALUES.length)];
+          transaction.update(value, { requests: Math.round(50 + Math.random() * 450) });
+        }
+      });
+      // @highlight-end
+    }, UPDATE_INTERVAL);
+    return () => clearInterval(interval);
+  }, [liveUpdates]);
+
+  const toggleLiveUpdates = () => {
+    if (liveUpdates) {
+      // @highlight-start
+      // Shows the latest traffic now rather than at the end of the window.
+      actionsRef.current?.flushTransactions();
+      // @highlight-end
+    }
+    setLiveUpdates(!liveUpdates);
+  };
+
+  return (
+    <div className="flex flex-col items-start gap-3">
+      <button type="button" className={BUTTON_CLASS} onClick={toggleLiveUpdates}>
+        {liveUpdates ? 'Stop live updates' : 'Start live updates'}
+      </button>
+      <Tree.Root
+        defaultItems={items}
+        defaultExpandedValue={REGIONS}
+        actionsRef={actionsRef}
+        // @highlight-start @focus @padding 3
+        transactionThrottle={250}
+        // @highlight-end
+      >
+        <Tree.List
+          aria-label="Service traffic"
+          className="box-content w-68 border border-neutral-200 bg-white p-1 text-neutral-950 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white"
+        >
+          {(item: Service) => <ServiceItem item={item} />}
+        </Tree.List>
+      </Tree.Root>
+    </div>
+  );
+}
+
+function ServiceItem({ item }: { item: Service }) {
+  const requestsId = React.useId();
+
+  return (
+    <Tree.Item
+      value={item.value}
+      className={ITEM_CLASS}
+      // The item is named by its label, so the rate goes in its description.
+      aria-describedby={item.requests != null ? requestsId : undefined}
+    >
+      <Tree.Summary className="flex min-w-0 flex-1 items-center gap-2">
+        <Tree.ItemExpansionTrigger className={`${CONTROL_CLASS} data-expanded:[&_svg]:rotate-90`}>
+          <ChevronIcon />
+        </Tree.ItemExpansionTrigger>
+        <Tree.ItemGroupIndicator className="inline-flex shrink-0 text-neutral-500 dark:text-neutral-400 [&_svg]:size-4">
+          <FolderIcon />
+        </Tree.ItemGroupIndicator>
+        <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap">
+          {item.label}
+        </span>
+      </Tree.Summary>
+      {item.requests != null && (
+        <span
+          id={requestsId}
+          className="shrink-0 text-neutral-600 tabular-nums dark:text-neutral-300"
+        >
+          {item.requests} req/s
+        </span>
+      )}
+    </Tree.Item>
+  );
+}
+
+function ChevronIcon() {
+  return (
+    <svg viewBox="0 0 12 12" aria-hidden="true">
+      <path d="M4.5 2 8.5 6l-4 4" fill="none" stroke="currentColor" strokeWidth="1.5" />
+    </svg>
+  );
+}
+
+function FolderIcon() {
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden="true">
+      <path
+        d="M1.5 4.5A1.5 1.5 0 0 1 3 3h3.4l1.8 1.7H13a1.5 1.5 0 0 1 1.5 1.5v5.3A1.5 1.5 0 0 1 13 13H3a1.5 1.5 0 0 1-1.5-1.5Z"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.25"
+      />
+    </svg>
+  );
+}
