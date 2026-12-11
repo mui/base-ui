@@ -1216,6 +1216,86 @@ describe('<Combobox.Trigger />', () => {
         expect(trigger).toHaveTextContent('blueberry');
       });
     });
+
+    it('skips disabled items and commits the next match via typeahead on a closed trigger', async () => {
+      const onValueChange = vi.fn();
+      const { user } = await render(
+        <Combobox.Root defaultValue="banana" onValueChange={onValueChange}>
+          <Combobox.Trigger data-testid="trigger">
+            <Combobox.Value />
+          </Combobox.Trigger>
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  <Combobox.Item value="apple" disabled>
+                    Apple
+                  </Combobox.Item>
+                  <Combobox.Item value="apricot">Apricot</Combobox.Item>
+                  <Combobox.Item value="banana">Banana</Combobox.Item>
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>,
+      );
+
+      const trigger = screen.getByTestId('trigger');
+
+      expect(trigger).toHaveTextContent('banana');
+
+      // "Apple" and "Apricot" both start with "a", but "Apple" is disabled. A single "a"
+      // keypress must skip the disabled "Apple" and land on "Apricot" — like native `<select>`
+      // and arrow-key navigation — not select the disabled item.
+      await act(async () => {
+        trigger.focus();
+      });
+      await user.keyboard('a');
+
+      expect(trigger).toHaveTextContent('apricot');
+      expect(onValueChange).toHaveBeenCalledTimes(1);
+      expect(onValueChange).toHaveBeenCalledWith(
+        'apricot',
+        expect.objectContaining({ reason: REASONS.none }),
+      );
+    });
+
+    it('commits nothing when the only typeahead match is disabled (closed trigger)', async () => {
+      const onValueChange = vi.fn();
+      const { user } = await render(
+        <Combobox.Root onValueChange={onValueChange}>
+          <Combobox.Trigger data-testid="trigger">
+            <Combobox.Value />
+          </Combobox.Trigger>
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  <Combobox.Item value="cherry">cherry</Combobox.Item>
+                  <Combobox.Item value="banana" disabled>
+                    banana
+                  </Combobox.Item>
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>,
+      );
+
+      const trigger = screen.getByTestId('trigger');
+
+      expect(trigger).toHaveTextContent('');
+
+      // "banana" is the only "b" item and it's disabled, so there is no selectable match and
+      // the value must stay unchanged.
+      await act(async () => {
+        trigger.focus();
+      });
+      await user.keyboard('b');
+
+      expect(trigger).toHaveTextContent('');
+      expect(onValueChange).not.toHaveBeenCalled();
+    });
   });
 
   describe('data state attributes', () => {
