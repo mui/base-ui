@@ -576,50 +576,78 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
   // The selection navigation starts from, and its index in `navigationValues`. Adjusted during
   // render (the only writer), so every part reads one index in the same commit:
   // - While closed it follows the value and the rendered list.
-  // - Opening or closing shows the list as it is now, so it moves to the selection in that list.
+  // - Opening, closing or releasing the frozen close query shows the list as it is now, so it
+  //   moves to the selection in that list.
   // - While open it stays put, so selecting, a controlled change or results refreshing don't move
-  //   the highlight. It moves only when the value changed and the list publishes an item that
-  //   wasn't in it before and holds the new value, such as the selected option mounting after a
-  //   controlled change, or when the list publishes its first items after mounting. An initial
-  //   selection that resolves late in a populated list doesn't move it.
+  //   a highlight the user chose. It moves when the highlight is on the selected item and
+  //   individually rendered items move it, when the value changed and the list publishes an item that wasn't in it
+  //   before and holds the new value, such as the selected option mounting after a controlled
+  //   change, or when an empty list publishes items. An initial selection that resolves late in a
+  //   populated list doesn't move it.
   const [selectionAnchor, setSelectionAnchor] = React.useState(() => ({
     open,
+    closeQuery,
     selection,
     values: navigationValues,
     index: findSelectionIndex(navigationValues, selection, isItemEqualToValue, multiple),
+    // The user changed the selection since the popup opened or closed.
+    edited: false,
   }));
-  const openChanged = selectionAnchor.open !== open;
-  if (
-    openChanged ||
-    selectionAnchor.selection !== selection ||
-    selectionAnchor.values !== navigationValues
-  ) {
+  const openChanged = selectionAnchor.open !== open || selectionAnchor.closeQuery !== closeQuery;
+  const valuesChanged = selectionAnchor.values !== navigationValues;
+  if (openChanged || selectionAnchor.selection !== selection || valuesChanged) {
+    const selectionDirty = isSelectedValueDirty(
+      selection,
+      selectionAnchor.selection,
+      isItemEqualToValue,
+    );
     // The selection changed while open and the list now publishes its item for the first time.
     const publishesSelectedItem =
-      selectionAnchor.values !== navigationValues &&
-      isSelectedValueDirty(selection, selectionAnchor.selection, isItemEqualToValue) &&
+      valuesChanged &&
+      selectionDirty &&
       findSelectionIndex(selectionAnchor.values, selection, isItemEqualToValue, multiple) ===
         null &&
       findSelectionIndex(navigationValues, selection, isItemEqualToValue, multiple) !== null;
-    // Individually rendered items publish their first values after the list mounts.
+    // The list was empty, such as before its items mounted, while items load, or when nothing
+    // matched the query.
     const publishesFirstItems = selectionAnchor.values.length === 0;
-    if (!open || openChanged || publishesFirstItems || publishesSelectedItem) {
+    // The highlight is on the unchanged selection, so it stays on that item when individually
+    // rendered items move it. Lists with item data move the highlight to the new order themselves.
+    const highlightFollowsSelection =
+      valuesChanged &&
+      !hasItemData &&
+      !selectionAnchor.edited &&
+      !selectionDirty &&
+      activeIndex !== null &&
+      activeIndex ===
+        findSelectionIndex(selectionAnchor.values, selection, isItemEqualToValue, multiple);
+    if (
+      !open ||
+      openChanged ||
+      publishesFirstItems ||
+      publishesSelectedItem ||
+      highlightFollowsSelection
+    ) {
       setSelectionAnchor({
         open,
+        closeQuery,
         selection,
         values: navigationValues,
         index: findSelectionIndex(navigationValues, selection, isItemEqualToValue, multiple),
+        edited: false,
       });
-    } else if (selectionAnchor.values !== navigationValues) {
-      setSelectionAnchor({ ...selectionAnchor, values: navigationValues });
+    } else if (valuesChanged || (selectionDirty && !selectionAnchor.edited)) {
+      setSelectionAnchor({
+        ...selectionAnchor,
+        values: navigationValues,
+        edited: selectionAnchor.edited || selectionDirty,
+      });
     }
   }
   // Navigation starts from the selection only until the user edits the query or the selection
-  // while open; after that it starts from the list's edge, as an unselected list does.
-  const selectionEditedWhileOpen =
-    open &&
-    (queryChangedAfterOpen ||
-      isSelectedValueDirty(selection, selectionAnchor.selection, isItemEqualToValue));
+  // while open, even when a later edit restores the selection; after that it starts from the
+  // list's edge, as an unselected list does.
+  const selectionEditedWhileOpen = open && (queryChangedAfterOpen || selectionAnchor.edited);
   const selectedIndex =
     selectionMode === 'none' || selectionEditedWhileOpen ? null : selectionAnchor.index;
 
