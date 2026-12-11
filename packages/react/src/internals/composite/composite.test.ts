@@ -16,6 +16,10 @@ describe('Composite', () => {
       containerStyle?: Partial<CSSStyleDeclaration> | undefined;
       item?: Record<string, number> | undefined;
       itemStyle?: Partial<CSSStyleDeclaration> | undefined;
+      // When 'body', the item's `offsetParent` is `document.body` and the scroll container is
+      // static (not positioned), so it is not an `offsetParent` of the item. The container's
+      // own `offsetLeft`/`offsetTop` (via `container`) is then its distance from the page.
+      itemOffsetParent?: 'container' | 'body' | undefined;
     }
 
     interface Case extends Fixture {
@@ -50,6 +54,7 @@ describe('Composite', () => {
         scrollLeft: 100,
         scrollTop: 100,
         ...options.container,
+        ...(options.itemOffsetParent === 'body' ? { offsetParent: document.body } : {}),
         scrollTo,
       });
       define(item, {
@@ -58,7 +63,7 @@ describe('Composite', () => {
         offsetWidth: 20,
         offsetHeight: 20,
         ...options.item,
-        offsetParent: scrollContainer,
+        offsetParent: options.itemOffsetParent === 'body' ? document.body : scrollContainer,
         scrollTo: vi.fn(),
       });
 
@@ -158,6 +163,33 @@ describe('Composite', () => {
         container: { scrollWidth: 100, scrollHeight: 100 },
         item: { offsetLeft: 190, offsetTop: 190 },
         expected: { left: 100, top: 100 },
+      },
+      {
+        name: 'does not include a static scroll container distance from the page',
+        // The list sits 400px from the page and the first item 4px into it. The old code
+        // summed the item offset past the static list (404) and scrolled to the end (324).
+        container: { offsetLeft: 400 },
+        item: { offsetLeft: 404 },
+        itemOffsetParent: 'body',
+        orientation: 'horizontal',
+        expected: { left: 4, top: 100 },
+      },
+      {
+        name: 'does not include a static scroll container distance from the page vertically',
+        container: { offsetTop: 400 },
+        item: { offsetTop: 404 },
+        itemOffsetParent: 'body',
+        orientation: 'vertical',
+        expected: { left: 100, top: 4 },
+      },
+      {
+        name: 'measures the same offset when the scroll container is positioned',
+        // Negative control: with a positioned container the item offset is already relative
+        // to it, so the container page distance must be ignored exactly as before.
+        container: { offsetLeft: 400 },
+        item: { offsetLeft: 4 },
+        orientation: 'horizontal',
+        expected: { left: 4, top: 100 },
       },
     ])('$name', ({ direction = 'ltr', orientation = 'both', expected, ...options }) => {
       const { item, scrollTo } = setup(options);
