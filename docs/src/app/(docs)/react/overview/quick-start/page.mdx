@@ -5,6 +5,20 @@
 
 import { InstallationBlock } from 'docs/src/components/InstallationBlock';
 
+## Get started with a coding agent
+
+Paste this prompt into your coding agent to set up Base UI in your project:
+
+```
+Set up Base UI in this project.
+
+1. Install @base-ui/react with the project's package manager. If a release-age policy blocks the install, stop and ask me instead of changing it.
+2. Add a note to AGENTS.md, creating it if needed: before writing Base UI code, read node_modules/@base-ui/react/docs/index.md and follow its links. These docs match the installed version.
+3. Set up the Base UI agent skills: install `skills` as a dev dependency, add "prepare": "skills sync -y" to the scripts in package.json, and run `skills sync -y` through the package manager.
+```
+
+To set it up yourself, follow the steps below.
+
 ## Install the library
 
 Install Base UI using a package manager.
@@ -68,6 +82,24 @@ Take a look at the [Community](/react/overview/community) page to see more style
 For those of you working with LLMs, each docs page has a "View as Markdown" link at the top, which can be shared with AI chat assistants to help them understand Base UI concepts and component APIs.
 
 Additionally, there is an ["llms.txt"](/llms.txt) link in the "Handbook" section of the navigation sidebar, which you can feed to AI chat assistants to help them navigate the docs.
+
+`@base-ui/react` also ships agent skills for coding agents.
+In a project with it installed, run:
+
+```bash
+npx skills sync
+```
+
+This links the skills that ship with `@base-ui/react` from `node_modules` into your coding agent's skills folder, so they match your installed version, also after upgrades.
+To run sync after dependency installation, add a `prepare` script:
+
+```json title="package.json"
+{
+  "scripts": {
+    "prepare": "skills sync -y"
+  }
+}
+```
 
 ## Next steps
 
