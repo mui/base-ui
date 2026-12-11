@@ -112,6 +112,10 @@ function ControlTree(props: { shadow?: boolean }) {
                 <Tree.Summary>{item.label}</Tree.Summary>
                 <Tree.Action>
                   <RowInput item={item} shadow={props.shadow} />
+                  {/* One of the other elements of the cell, out of the tab order as in a combobox. */}
+                  <button type="button" tabIndex={-1} data-testid={`clear-${item.value}`}>
+                    Clear
+                  </button>
                 </Tree.Action>
               </Tree.Item>
               <Tree.GroupTransition
@@ -377,4 +381,34 @@ describe.skipIf(isJSDOM)('<Tree.GroupTransition /> focus preservation', () => {
       expect(input.value).toContain('X');
     },
   );
+
+  it('keeps focus on an element of a cell that is not its control, pressed during the expand animation', async () => {
+    const { userEvent: browserUser } = await import('vitest/browser');
+    // As above: the press lands while the group animates, at its full height.
+    style.textContent += '.TestGroupTransition { transition: height 60s steps(1, jump-start); }';
+    await render(<ControlTree />);
+    const parent = screen.getByTestId('row-parent');
+    act(() => parent.focus());
+    fireEvent.keyDown(parent, { key: 'ArrowRight' });
+    const group = screen.getByTestId('gt-parent');
+    await waitFor(() => {
+      expect(group).not.toHaveAttribute('data-starting-style');
+    });
+    expect(group).toContainElement(screen.getByTestId('clear-child'));
+
+    await act(async () => {
+      await browserUser.click(screen.getByTestId('clear-child'));
+    });
+    act(() => {
+      screen
+        .queryByTestId('gt-parent')
+        ?.getAnimations()
+        .forEach((animation) => animation.finish());
+    });
+    await waitFor(() => {
+      expect(screen.queryByTestId('gt-parent')).toBe(null);
+    });
+
+    expect(screen.getByTestId('clear-child')).toHaveFocus();
+  });
 });

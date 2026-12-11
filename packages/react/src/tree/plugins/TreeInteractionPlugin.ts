@@ -3,7 +3,7 @@ import { AnimationFrame } from '@base-ui/utils/useAnimationFrame';
 import { activeElement, closest, contains, getTarget } from '@base-ui/utils/shadowDom';
 import { ownerDocument } from '@base-ui/utils/owner';
 import { platform } from '@base-ui/utils/platform';
-import { isElement } from '@floating-ui/utils/dom';
+import { isElement, isHTMLElement } from '@floating-ui/utils/dom';
 import { createGenericEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import type { MaybeBaseUIEvent } from '../../internals/types';
@@ -23,6 +23,7 @@ import type { TreeStore } from '../store/TreeStore';
 import { selectors } from '../store/selectors';
 import { isWithinInteractiveContent } from '../utils/isWithinInteractiveContent';
 import { getItemKey, ITEM_KEY_ATTRIBUTE, ITEM_SELECTOR } from '../utils/itemKey';
+import { followChildPath, getChildPath } from '../utils/childPath';
 import {
   getFirstNavigableChild,
   getFirstNavigableItem,
@@ -697,27 +698,47 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
       return;
     }
     // Read before the list takes focus, while the cells are still in the row.
-    const column =
-      active === element ? -1 : (this.store.grid?.getColumn(itemValue, active!, element) ?? -1);
-    // A focused row takes focus back as it renders again (see `useTreeItem`).
-    if (this.holdFocus() && active !== element) {
+    const restoreFocus =
+      active === element ? null : this.rememberFocusInRow(itemValue, element, active!);
+    // A focused row takes focus back as it renders again (see `useTreeItem`), and passes it
+    // on to the element inside it that had it.
+    if (this.holdFocus() && restoreFocus != null) {
       this.pendingFocus = {
         itemValue,
         activeElement: activeElement(ownerDocument(element)),
-        action: (row) => {
-          // StrictMode detaches and reattaches the ref of a row that just mounted, with the
-          // same elements: focus goes back to the element that had it. A row rendered again
-          // has new elements, and a cell can't take focus once it lost it, so focus goes back
-          // to the same cell.
-          if (contains(row, active)) {
-            this.focusElement(active as HTMLElement);
-          }
-          if (column !== -1 && activeElement(ownerDocument(row)) !== active) {
-            this.store.grid?.focusCellAt(itemValue, column);
-          }
-        },
+        action: restoreFocus,
       };
     }
+  }
+
+  /**
+   * Remembers where focus is in the row of `itemValue`: on `active`, an element inside `row`.
+   * Returns what puts focus back there once the row renders again: on the element at the same
+   * place, the same one when StrictMode reattaches the row with its elements, or else, in a
+   * grid, on the cell in the same column, as a cell can't take focus once it lost it.
+   */
+  public rememberFocusInRow(
+    itemValue: TreeItemValue,
+    row: HTMLElement,
+    active: Element,
+  ): (renderedRow: HTMLElement) => void {
+    const path = getChildPath(row, active);
+    const grid = this.store.grid;
+    const column = grid?.getColumn(itemValue, active, row) ?? -1;
+    return (renderedRow) => {
+      const target = followChildPath(renderedRow, path);
+      // In a grid, only in the same column, as the row may render other content before it.
+      if (
+        isHTMLElement(target) &&
+        (grid == null || grid.getColumn(itemValue, target, renderedRow) === column)
+      ) {
+        this.focusElement(target);
+        this.store.items.revealElement(target);
+      }
+      if (column !== -1 && activeElement(ownerDocument(renderedRow)) !== target) {
+        grid?.focusCellAt(itemValue, column);
+      }
+    };
   }
 
   /**

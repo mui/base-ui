@@ -6,7 +6,6 @@ import { AnimationFrame } from '@base-ui/utils/useAnimationFrame';
 import { inertValue } from '@base-ui/utils/inertValue';
 import { activeElement, contains } from '@base-ui/utils/shadowDom';
 import { ownerDocument } from '@base-ui/utils/owner';
-import { isHTMLElement, isShadowRoot } from '@floating-ui/utils/dom';
 import { useAnimationsFinished } from '../../internals/useAnimationsFinished';
 import { transitionStatusMapping } from '../../internals/stateAttributesMapping';
 import type { StateAttributesMapping } from '../../internals/getStateAttributesProps';
@@ -159,18 +158,11 @@ function TreeGroupTransitionInner(
     if (active == null || active === row || !contains(row, active) || !contains(panel, row)) {
       return;
     }
-    const grid = store.grid;
-    if (grid != null) {
-      grid.focusCellAt(itemValue, grid.getColumn(itemValue, active, row));
-      return;
-    }
-    // A plain tree has no cells: find the element by its path from the row, which
-    // renders the same elements again, through the shadow roots of their hosts.
-    const path = getChildPath(row, active);
+    const restoreFocus = store.interaction.rememberFocusInRow(itemValue, row, active);
     store.expansion.settleItem(itemValue);
-    const target = followChildPath(store.items.getItemDOMElement(itemValue), path);
-    if (isHTMLElement(target) && target !== active) {
-      target.focus();
+    const settledRow = store.items.getItemDOMElement(itemValue);
+    if (settledRow != null) {
+      restoreFocus(settledRow);
     }
   };
 
@@ -215,51 +207,6 @@ function TreeGroupTransitionInner(
   });
 
   return element;
-}
-
-/**
- * A step down from an element: to one of its children, or to one of the children of
- * its shadow root.
- */
-interface ChildPathStep {
-  index: number;
-  shadow: boolean;
-}
-
-/**
- * The steps leading from `ancestor` down to `element`, through open shadow roots.
- * `null` when `element` isn't inside `ancestor`.
- */
-function getChildPath(ancestor: Element, element: Element): ChildPathStep[] | null {
-  const path: ChildPathStep[] = [];
-  let node: Element = element;
-  while (node !== ancestor) {
-    const parent = node.parentElement;
-    const root = node.getRootNode();
-    if (parent != null) {
-      path.unshift({ index: Array.prototype.indexOf.call(parent.children, node), shadow: false });
-      node = parent;
-    } else if (isShadowRoot(root)) {
-      // At the top of a shadow tree: step out to its host.
-      path.unshift({ index: Array.prototype.indexOf.call(root.children, node), shadow: true });
-      node = root.host;
-    } else {
-      return null;
-    }
-  }
-  return path;
-}
-
-function followChildPath(root: Element | null, path: ChildPathStep[] | null): Element | null {
-  if (path == null) {
-    return null;
-  }
-  let node: Element | null = root;
-  for (const step of path) {
-    const parent = step.shadow ? node?.shadowRoot : node;
-    node = parent?.children[step.index] ?? null;
-  }
-  return node;
 }
 
 export interface TreeGroupTransitionState {

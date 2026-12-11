@@ -72,6 +72,11 @@ function withLinks(onLinkClick: React.MouseEventHandler<HTMLAnchorElement>) {
   };
 }
 
+/** Renders an Edit button after the summary of each row. */
+const renderEditButton = (item: Tree.DefaultItem) => (
+  <button type="button">Edit {item.label}</button>
+);
+
 /** Renders a cell with an Edit button after the summary of each row. */
 const renderEditControl = (item: Tree.DefaultItem) => (
   <Tree.Action>
@@ -79,7 +84,23 @@ const renderEditControl = (item: Tree.DefaultItem) => (
   </Tree.Action>
 );
 
+/**
+ * Renders a cell with a field after the summary of each row. The field is the control of the
+ * cell, and its Clear button, out of the tab order as in a combobox, one of its other elements.
+ */
+const renderClearableFieldControl = (item: Tree.DefaultItem) => (
+  <Tree.Action>
+    <input aria-label={`Tag ${item.label}`} />
+    <button type="button" tabIndex={-1}>
+      Clear {item.label}
+    </button>
+  </Tree.Action>
+);
+
 describeTree('TreeRoot - Virtualization', ({ renderElement, parts, controls }) => {
+  // In a cell with the action provider.
+  const renderRowEditButton = controls ? renderEditControl : renderEditButton;
+
   // Renders the rows of the items in view from `start`, like a virtualizer.
   function WindowedItems(props: {
     initialStart: number;
@@ -628,45 +649,85 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts, controls }) =
       },
     );
 
+    it('puts focus back on the control that had it once the row renders again', async () => {
+      const view = await renderWindowedTree({ renderControls: renderRowEditButton });
+      act(() => getButton('Edit Banana').focus());
+      expect(getButton('Edit Banana')).toHaveFocus();
+
+      await view.scrollTo(5);
+      expect(view.getRoot()).toHaveFocus();
+      expect(view.getAllTreeItemIds()).not.toContain('banana');
+
+      await view.scrollTo(0);
+      expect(getButton('Edit Banana')).toHaveFocus();
+    });
+
     it.skipIf(!controls)(
-      'puts focus back in the same cell once the row renders again',
+      'puts focus back on an element of a cell that is not its control once the row renders again',
       async () => {
-        const view = await renderWindowedTree({ renderControls: renderEditControl });
-        act(() => getButton('Edit Banana').focus());
-        expect(getButton('Edit Banana')).toHaveFocus();
+        const view = await renderWindowedTree({ renderControls: renderClearableFieldControl });
+        act(() => getButton('Clear Banana').focus());
+        expect(getButton('Clear Banana')).toHaveFocus();
 
         await view.scrollTo(5);
         expect(view.getRoot()).toHaveFocus();
         expect(view.getAllTreeItemIds()).not.toContain('banana');
 
         await view.scrollTo(0);
-        expect(getButton('Edit Banana')).toHaveFocus();
+        expect(getButton('Clear Banana')).toHaveFocus();
       },
     );
 
     it.skipIf(!controls)(
-      'puts focus back in the same cell once the row renders again after a focusItem() call that waits for the parent',
+      'puts focus back in the same cell once the row renders again with other content before it',
       async () => {
+        function renderCells(item: Tree.DefaultItem, badge: boolean) {
+          return (
+            <React.Fragment>
+              {badge && <span>New</span>}
+              {renderEditControl(item)}
+              <Tree.Action>
+                <button type="button">Delete {item.label}</button>
+              </Tree.Action>
+            </React.Fragment>
+          );
+        }
         const view = await renderWindowedTree({
-          renderControls: renderEditControl,
-          defaultItems: withChild('lemon'),
-          expandedValue: [],
-          onExpandedValueChange: () => {},
+          renderControls: (item) => renderCells(item, false),
         });
-        act(() => getButton('Edit Banana').focus());
+        act(() => getButton('Delete Banana').focus());
         await view.scrollTo(5);
         expect(view.getRoot()).toHaveFocus();
 
-        // The parent doesn't pass the expansion back, so the item stays hidden.
-        act(() => {
-          view.actions.setItemExpansion('lemon', true);
-          view.actions.focusItem('lemon-seed');
+        await view.setProps({
+          renderControls: (item: Tree.DefaultItem) => renderCells(item, true),
         });
         await view.scrollTo(0);
 
-        expect(getButton('Edit Banana')).toHaveFocus();
+        expect(getButton('Delete Banana')).toHaveFocus();
       },
     );
+
+    it('puts focus back on the control that had it once the row renders again after a focusItem() call that waits for the parent', async () => {
+      const view = await renderWindowedTree({
+        renderControls: renderRowEditButton,
+        defaultItems: withChild('lemon'),
+        expandedValue: [],
+        onExpandedValueChange: () => {},
+      });
+      act(() => getButton('Edit Banana').focus());
+      await view.scrollTo(5);
+      expect(view.getRoot()).toHaveFocus();
+
+      // The parent doesn't pass the expansion back, so the item stays hidden.
+      act(() => {
+        view.actions.setItemExpansion('lemon', true);
+        view.actions.focusItem('lemon-seed');
+      });
+      await view.scrollTo(0);
+
+      expect(getButton('Edit Banana')).toHaveFocus();
+    });
 
     it('moves focus to the next item when the item is removed', async () => {
       const view = await renderScrolledAway('banana');
