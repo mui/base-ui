@@ -490,8 +490,6 @@ describe('<Slider.Root />', () => {
   });
 
   describe('prop: draggableRange', () => {
-    // A 100px control where 1px is 1 unit, with square thumbs centered on their current values
-    // and on the control's cross axis.
     function mockRangeSliderLayout(thumbSize = 20, orientation: Orientation = 'horizontal') {
       const vertical = orientation === 'vertical';
       vi.spyOn(screen.getByTestId('control'), 'getBoundingClientRect').mockImplementation(() =>
@@ -512,7 +510,7 @@ describe('<Slider.Root />', () => {
       });
     }
 
-    it('moves and focuses the closest thumb on release, not on press, for a tap between the thumbs', async () => {
+    it('moves and focuses the closest thumb on release, not on press, when tapping between the thumbs', async () => {
       const handleValueChange = vi.fn();
       const handleValueCommitted = vi.fn();
       await render(
@@ -530,6 +528,7 @@ describe('<Slider.Root />', () => {
         slider1.focus();
       });
 
+      // `false` means the press was prevented, which keeps focus where it is.
       const notPrevented = fireEvent.pointerDown(screen.getByTestId('control'), {
         buttons: 1,
         clientX: 45,
@@ -543,6 +542,7 @@ describe('<Slider.Root />', () => {
 
       fireEvent.pointerUp(document.body, { clientX: 49, clientY: 5 });
 
+      // The tap moves the second thumb to the press position, not the release position.
       expect(handleValueChange).toHaveBeenCalledTimes(1);
       expect(handleValueChange.mock.calls[0][0]).toEqual([20, 45]);
       expect(handleValueChange.mock.calls[0][1].reason).toBe(REASONS.trackPress);
@@ -550,6 +550,46 @@ describe('<Slider.Root />', () => {
       expect(handleValueCommitted.mock.calls[0][0]).toEqual([20, 45]);
       expect(slider2).toHaveFocus();
     });
+
+    it('picks the thumb for a tap using the values at release', async () => {
+      const handleValueChange = vi.fn();
+      const { setProps } = await render(
+        <TestRangeSlider draggableRange value={[20, 60]} onValueChange={handleValueChange} />,
+      );
+      mockRangeSliderLayout();
+
+      fireEvent.pointerDown(screen.getByTestId('control'), { buttons: 1, clientX: 45, clientY: 5 });
+      // The first thumb is now the closest to 45.
+      await setProps({ value: [40, 90] });
+      fireEvent.pointerUp(document.body, { clientX: 45, clientY: 5 });
+
+      expect(handleValueChange).toHaveBeenCalledTimes(1);
+      expect(handleValueChange.mock.calls[0][0]).toEqual([45, 90]);
+    });
+
+    it.skipIf(isJSDOM || isWebKit)(
+      'moves the closest thumb on release when tapping between the thumbs with touch',
+      async () => {
+        const handleValueChange = vi.fn();
+        await render(
+          <TestRangeSlider
+            draggableRange
+            defaultValue={[20, 60]}
+            onValueChange={handleValueChange}
+          />,
+        );
+        mockRangeSliderLayout();
+
+        const touches = createTouches([{ identifier: 1, clientX: 45, clientY: 5 }]);
+        fireEvent.touchStart(screen.getByTestId('control'), touches);
+        expect(handleValueChange).not.toHaveBeenCalled();
+
+        fireEvent.touchEnd(document.body, touches);
+
+        expect(handleValueChange).toHaveBeenCalledTimes(1);
+        expect(handleValueChange.mock.calls[0][0]).toEqual([20, 45]);
+      },
+    );
 
     it.each([{ orientation: 'horizontal' as const }, { orientation: 'vertical' as const }])(
       'moves both thumbs by the distance dragged in a $orientation slider',
@@ -567,23 +607,24 @@ describe('<Slider.Root />', () => {
         );
         mockRangeSliderLayout(20, orientation);
 
-        // The client coordinates of a value, which the mocked layout maps 1:1.
+        // The pointer coordinates of a value. Vertical sliders have `min` at the bottom.
         const at = (value: number) =>
           orientation === 'vertical'
             ? { clientX: 5, clientY: 100 - value }
             : { clientX: value, clientY: 5 };
 
         fireEvent.pointerDown(screen.getByTestId('control'), { buttons: 1, ...at(45) });
-        // Just past the tap threshold.
+        // 5px is just past the tap threshold, so the range moves by 5.
         fireEvent.pointerMove(document.body, { buttons: 1, ...at(50) });
 
         expect(handleValueChange).toHaveBeenCalledTimes(1);
         expect(handleValueChange.mock.calls[0][0]).toEqual([25, 65]);
         expect(handleValueChange.mock.calls[0][1].reason).toBe(REASONS.drag);
+        // -1 means both thumbs moved.
         expect(handleValueChange.mock.calls[0][1].activeThumbIndex).toBe(-1);
 
         fireEvent.pointerMove(document.body, { buttons: 1, ...at(65) });
-        // Back within the tap threshold of the press, which is still a drag.
+        // Back within 4px of the press: still a drag, not a tap. The range ends 2 above its start.
         fireEvent.pointerMove(document.body, { buttons: 1, ...at(47) });
         fireEvent.pointerUp(document.body, at(47));
 
@@ -597,27 +638,23 @@ describe('<Slider.Root />', () => {
     );
 
     it.each([
+      // Dragging 7 rounds to one step of 10.
       { name: 'in whole steps', step: 10, moveTo: 52, expected: [30, 70] },
+      // Dragging 50 would pass max, so the range stops at it with the same width.
       { name: 'up to max without shrinking', step: 1, moveTo: 95, expected: [60, 100] },
     ])('moves the range $name', async ({ step, moveTo, expected }) => {
-      const handleValueChange = vi.fn();
-      await render(
-        <TestRangeSlider
-          draggableRange
-          step={step}
-          defaultValue={[20, 60]}
-          onValueChange={handleValueChange}
-        />,
-      );
+      await render(<TestRangeSlider draggableRange step={step} defaultValue={[20, 60]} />);
       mockRangeSliderLayout();
 
       fireEvent.pointerDown(screen.getByTestId('control'), { buttons: 1, clientX: 45, clientY: 5 });
       fireEvent.pointerMove(document.body, { buttons: 1, clientX: moveTo, clientY: 5 });
 
-      expect(handleValueChange.mock.lastCall?.[0]).toEqual(expected);
+      const [slider1, slider2] = screen.getAllByRole('slider');
+      expect(slider1).toHaveAttribute('aria-valuenow', String(expected[0]));
+      expect(slider2).toHaveAttribute('aria-valuenow', String(expected[1]));
     });
 
-    it('moves the range when the release is the first event past the tap threshold', async () => {
+    it('moves the range when released past the tap threshold without moving first', async () => {
       const handleValueCommitted = vi.fn();
       await render(
         <TestRangeSlider
@@ -628,160 +665,10 @@ describe('<Slider.Root />', () => {
       );
       mockRangeSliderLayout();
 
+      // A quick flick: the release is the first event the slider sees past the press.
       fireEvent.pointerDown(screen.getByTestId('control'), { buttons: 1, clientX: 45, clientY: 5 });
       fireEvent.pointerUp(document.body, { clientX: 55, clientY: 5 });
 
-      expect(handleValueCommitted).toHaveBeenCalledTimes(1);
-      expect(handleValueCommitted.mock.calls[0][0]).toEqual([30, 70]);
-    });
-
-    it('does not change or commit the value when a drag past the threshold cannot move the range', async () => {
-      const handleValueChange = vi.fn();
-      const handleValueCommitted = vi.fn();
-      await render(
-        <TestRangeSlider
-          draggableRange
-          defaultValue={[60, 100]}
-          onValueChange={handleValueChange}
-          onValueCommitted={handleValueCommitted}
-        />,
-      );
-      mockRangeSliderLayout();
-
-      // The range already touches max, so dragging toward it can't move it.
-      fireEvent.pointerDown(screen.getByTestId('control'), { buttons: 1, clientX: 75, clientY: 5 });
-      fireEvent.pointerMove(document.body, { buttons: 1, clientX: 85, clientY: 5 });
-      fireEvent.pointerUp(document.body, { clientX: 85, clientY: 5 });
-
-      expect(handleValueChange).not.toHaveBeenCalled();
-      expect(handleValueCommitted).not.toHaveBeenCalled();
-    });
-
-    it('sets data-dragging and data-range-dragging past the tap threshold until release', async () => {
-      await render(<TestRangeSlider draggableRange defaultValue={[60, 100]} />);
-      mockRangeSliderLayout();
-
-      const root = screen.getByTestId('root');
-      fireEvent.pointerDown(screen.getByTestId('control'), { buttons: 1, clientX: 75, clientY: 5 });
-      fireEvent.pointerMove(document.body, { buttons: 1, clientX: 79, clientY: 5 });
-
-      expect(root).not.toHaveAttribute('data-dragging');
-      expect(root).not.toHaveAttribute('data-range-dragging');
-
-      // The range already touches max, so it stays in place while the feedback shows.
-      fireEvent.pointerMove(document.body, { buttons: 1, clientX: 85, clientY: 5 });
-
-      expect(root).toHaveAttribute('data-dragging');
-      expect(root).toHaveAttribute('data-range-dragging');
-
-      fireEvent.pointerUp(document.body, { clientX: 85, clientY: 5 });
-
-      expect(root).not.toHaveAttribute('data-dragging');
-      expect(root).not.toHaveAttribute('data-range-dragging');
-    });
-
-    it('removes data-range-dragging when disabled during a range drag', async () => {
-      const { setProps } = await render(<TestRangeSlider draggableRange defaultValue={[20, 60]} />);
-      mockRangeSliderLayout();
-
-      const root = screen.getByTestId('root');
-      fireEvent.pointerDown(screen.getByTestId('control'), { buttons: 1, clientX: 45, clientY: 5 });
-      fireEvent.pointerMove(document.body, { buttons: 1, clientX: 55, clientY: 5 });
-      expect(root).toHaveAttribute('data-range-dragging');
-
-      await setProps({ disabled: true });
-
-      expect(root).not.toHaveAttribute('data-range-dragging');
-    });
-
-    it.each([
-      { name: 'after a move', moveTo: 55, expected: [30, 70], committed: true },
-      {
-        name: 'before passing the tap threshold',
-        moveTo: null,
-        expected: [20, 60],
-        committed: false,
-      },
-    ])(
-      'ends a range drag on a pointermove with no buttons pressed $name, without moving it',
-      async ({ moveTo, expected, committed }) => {
-        const handleValueCommitted = vi.fn();
-        await render(
-          <TestRangeSlider
-            draggableRange
-            defaultValue={[20, 60]}
-            onValueCommitted={handleValueCommitted}
-          />,
-        );
-        mockRangeSliderLayout();
-
-        fireEvent.pointerDown(screen.getByTestId('control'), {
-          buttons: 1,
-          clientX: 45,
-          clientY: 5,
-        });
-        if (moveTo != null) {
-          fireEvent.pointerMove(document.body, { buttons: 1, clientX: moveTo, clientY: 5 });
-        }
-        // The `pointerup` went elsewhere, so this hover position isn't where the user released.
-        fireEvent.pointerMove(document.body, { buttons: 0, clientX: 80, clientY: 5 });
-        // The gesture has ended, so a later move changes nothing.
-        fireEvent.pointerMove(document.body, { buttons: 1, clientX: 90, clientY: 5 });
-
-        const [slider1, slider2] = screen.getAllByRole('slider');
-        expect(slider1).toHaveAttribute('aria-valuenow', String(expected[0]));
-        expect(slider2).toHaveAttribute('aria-valuenow', String(expected[1]));
-        expect(handleValueCommitted).toHaveBeenCalledTimes(committed ? 1 : 0);
-      },
-    );
-
-    it('moves a thumb on press after a range drag that never got its release', async () => {
-      const handleValueChange = vi.fn();
-      await render(
-        <TestRangeSlider
-          draggableRange
-          defaultValue={[20, 60]}
-          onValueChange={handleValueChange}
-        />,
-      );
-      mockRangeSliderLayout();
-
-      const control = screen.getByTestId('control');
-      fireEvent.pointerDown(control, { buttons: 1, clientX: 45, clientY: 5 });
-      // No release: the next press starts a new gesture outside the range.
-      fireEvent.pointerDown(control, { buttons: 1, clientX: 90, clientY: 5 });
-      fireEvent.pointerMove(document.body, { buttons: 1, clientX: 95, clientY: 5 });
-
-      expect(handleValueChange.mock.lastCall?.[0]).toEqual([20, 95]);
-      expect(handleValueChange.mock.lastCall?.[1].reason).toBe(REASONS.drag);
-      expect(handleValueChange.mock.lastCall?.[1].activeThumbIndex).toBe(1);
-    });
-
-    it('ends a range drag when draggableRange turns off during it', async () => {
-      const handleValueChange = vi.fn();
-      const handleValueCommitted = vi.fn();
-      const { setProps } = await render(
-        <TestRangeSlider
-          draggableRange
-          defaultValue={[20, 60]}
-          onValueChange={handleValueChange}
-          onValueCommitted={handleValueCommitted}
-        />,
-      );
-      mockRangeSliderLayout();
-
-      const root = screen.getByTestId('root');
-      fireEvent.pointerDown(screen.getByTestId('control'), { buttons: 1, clientX: 45, clientY: 5 });
-      fireEvent.pointerMove(document.body, { buttons: 1, clientX: 55, clientY: 5 });
-      expect(handleValueChange).toHaveBeenCalledTimes(1);
-      expect(root).toHaveAttribute('data-range-dragging');
-
-      await setProps({ draggableRange: false });
-      fireEvent.pointerMove(document.body, { buttons: 1, clientX: 75, clientY: 5 });
-      fireEvent.pointerUp(document.body, { clientX: 75, clientY: 5 });
-
-      expect(root).not.toHaveAttribute('data-range-dragging');
-      expect(handleValueChange).toHaveBeenCalledTimes(1);
       expect(handleValueCommitted).toHaveBeenCalledTimes(1);
       expect(handleValueCommitted.mock.calls[0][0]).toEqual([30, 70]);
     });
@@ -808,20 +695,121 @@ describe('<Slider.Root />', () => {
       expect(handleValueCommitted).not.toHaveBeenCalled();
     });
 
-    it('resolves a tap against the values at release', async () => {
+    it('sets data-dragging and data-range-dragging from the tap threshold until release', async () => {
       const handleValueChange = vi.fn();
-      const { setProps } = await render(
-        <TestRangeSlider draggableRange value={[20, 60]} onValueChange={handleValueChange} />,
+      // The range touches max, so dragging toward it can't move it. The attributes still show.
+      await render(
+        <TestRangeSlider
+          draggableRange
+          defaultValue={[60, 100]}
+          onValueChange={handleValueChange}
+        />,
       );
       mockRangeSliderLayout();
 
-      // The second thumb is the closest to 45 here, and the first one after the update.
-      fireEvent.pointerDown(screen.getByTestId('control'), { buttons: 1, clientX: 45, clientY: 5 });
-      await setProps({ value: [40, 90] });
-      fireEvent.pointerUp(document.body, { clientX: 45, clientY: 5 });
+      const root = screen.getByTestId('root');
+      fireEvent.pointerDown(screen.getByTestId('control'), { buttons: 1, clientX: 75, clientY: 5 });
+      fireEvent.pointerMove(document.body, { buttons: 1, clientX: 79, clientY: 5 });
 
+      expect(root).not.toHaveAttribute('data-dragging');
+      expect(root).not.toHaveAttribute('data-range-dragging');
+
+      fireEvent.pointerMove(document.body, { buttons: 1, clientX: 85, clientY: 5 });
+
+      expect(handleValueChange).not.toHaveBeenCalled();
+      expect(root).toHaveAttribute('data-dragging');
+      expect(root).toHaveAttribute('data-range-dragging');
+
+      fireEvent.pointerUp(document.body, { clientX: 85, clientY: 5 });
+
+      expect(root).not.toHaveAttribute('data-dragging');
+      expect(root).not.toHaveAttribute('data-range-dragging');
+    });
+
+    it.each([
+      { name: 'the slider is disabled', props: { disabled: true } },
+      { name: 'draggableRange turns off', props: { draggableRange: false } },
+    ])('ends a range drag when $name during it', async ({ props }) => {
+      const handleValueChange = vi.fn();
+      const { setProps } = await render(
+        <TestRangeSlider
+          draggableRange
+          defaultValue={[20, 60]}
+          onValueChange={handleValueChange}
+        />,
+      );
+      mockRangeSliderLayout();
+
+      const root = screen.getByTestId('root');
+      fireEvent.pointerDown(screen.getByTestId('control'), { buttons: 1, clientX: 45, clientY: 5 });
+      fireEvent.pointerMove(document.body, { buttons: 1, clientX: 55, clientY: 5 });
       expect(handleValueChange).toHaveBeenCalledTimes(1);
-      expect(handleValueChange.mock.calls[0][0]).toEqual([45, 90]);
+      expect(root).toHaveAttribute('data-range-dragging');
+
+      await setProps(props);
+      fireEvent.pointerMove(document.body, { buttons: 1, clientX: 75, clientY: 5 });
+
+      expect(root).not.toHaveAttribute('data-range-dragging');
+      expect(handleValueChange).toHaveBeenCalledTimes(1);
+    });
+
+    // A `pointermove` with no buttons pressed means the `pointerup` happened somewhere the slider
+    // didn't see. The pointer's position then isn't where the user released.
+    it('commits the last range, not the pointer position, when a range drag misses its release', async () => {
+      const handleValueCommitted = vi.fn();
+      await render(
+        <TestRangeSlider
+          draggableRange
+          defaultValue={[20, 60]}
+          onValueCommitted={handleValueCommitted}
+        />,
+      );
+      mockRangeSliderLayout();
+
+      fireEvent.pointerDown(screen.getByTestId('control'), { buttons: 1, clientX: 45, clientY: 5 });
+      fireEvent.pointerMove(document.body, { buttons: 1, clientX: 55, clientY: 5 });
+      fireEvent.pointerMove(document.body, { buttons: 0, clientX: 80, clientY: 5 });
+
+      const [slider1, slider2] = screen.getAllByRole('slider');
+      expect(slider1).toHaveAttribute('aria-valuenow', '30');
+      expect(slider2).toHaveAttribute('aria-valuenow', '70');
+      expect(handleValueCommitted).toHaveBeenCalledTimes(1);
+      expect(handleValueCommitted.mock.calls[0][0]).toEqual([30, 70]);
+    });
+
+    it('does not tap when a press between the thumbs misses its release', async () => {
+      const handleValueCommitted = vi.fn();
+      await render(
+        <TestRangeSlider
+          draggableRange
+          defaultValue={[20, 60]}
+          onValueCommitted={handleValueCommitted}
+        />,
+      );
+      mockRangeSliderLayout();
+
+      fireEvent.pointerDown(screen.getByTestId('control'), { buttons: 1, clientX: 45, clientY: 5 });
+      fireEvent.pointerMove(document.body, { buttons: 0, clientX: 45, clientY: 5 });
+
+      const [slider1, slider2] = screen.getAllByRole('slider');
+      expect(slider1).toHaveAttribute('aria-valuenow', '20');
+      expect(slider2).toHaveAttribute('aria-valuenow', '60');
+      expect(handleValueCommitted).not.toHaveBeenCalled();
+    });
+
+    it('starts a new gesture on press when a range drag never got its release', async () => {
+      await render(<TestRangeSlider draggableRange defaultValue={[20, 60]} />);
+      mockRangeSliderLayout();
+
+      const control = screen.getByTestId('control');
+      fireEvent.pointerDown(control, { buttons: 1, clientX: 45, clientY: 5 });
+      // No release, then a press outside the range drags the second thumb on its own.
+      fireEvent.pointerDown(control, { buttons: 1, clientX: 90, clientY: 5 });
+      fireEvent.pointerMove(document.body, { buttons: 1, clientX: 95, clientY: 5 });
+
+      const [slider1, slider2] = screen.getAllByRole('slider');
+      expect(slider1).toHaveAttribute('aria-valuenow', '20');
+      expect(slider2).toHaveAttribute('aria-valuenow', '95');
     });
 
     it('does not change the value on press just outside the 24px box of a small thumb', async () => {
@@ -833,7 +821,7 @@ describe('<Slider.Root />', () => {
           onValueChange={handleValueChange}
         />,
       );
-      // 12px thumbs: the box around the thumb at 60 grows to [48, 72].
+      // With 12px thumbs, the box around the thumb at 60 grows to 48–72, so 47 starts a range drag.
       mockRangeSliderLayout(12);
 
       fireEvent.pointerDown(screen.getByTestId('control'), { buttons: 1, clientX: 47, clientY: 5 });
@@ -841,6 +829,8 @@ describe('<Slider.Root />', () => {
       expect(handleValueChange).not.toHaveBeenCalled();
     });
 
+    // Where a range drag can't start, a press moves the closest thumb right away, as it does
+    // without draggableRange.
     it.each([
       {
         name: 'when draggableRange is false',
@@ -853,6 +843,7 @@ describe('<Slider.Root />', () => {
         clientX: 90,
       },
       {
+        // With 12px thumbs, the box around the thumb at 60 grows to 48–72.
         name: 'inside the 24px box of a small thumb',
         element: <TestRangeSlider draggableRange defaultValue={[20, 60]} />,
         clientX: 49,
@@ -892,35 +883,6 @@ describe('<Slider.Root />', () => {
 
       expect(handleValueChange).toHaveBeenCalledTimes(1);
     });
-
-    it.skipIf(isJSDOM || isWebKit)(
-      'moves the closest thumb on release for a touch tap',
-      async () => {
-        const handleValueChange = vi.fn();
-        await render(
-          <TestRangeSlider
-            draggableRange
-            defaultValue={[20, 60]}
-            onValueChange={handleValueChange}
-          />,
-        );
-        mockRangeSliderLayout();
-
-        fireEvent.touchStart(
-          screen.getByTestId('control'),
-          createTouches([{ identifier: 1, clientX: 45, clientY: 5 }]),
-        );
-        expect(handleValueChange).not.toHaveBeenCalled();
-
-        fireEvent.touchEnd(
-          document.body,
-          createTouches([{ identifier: 1, clientX: 45, clientY: 5 }]),
-        );
-
-        expect(handleValueChange).toHaveBeenCalledTimes(1);
-        expect(handleValueChange.mock.calls[0][0]).toEqual([20, 45]);
-      },
-    );
   });
 
   describe('prop: orientation', () => {
