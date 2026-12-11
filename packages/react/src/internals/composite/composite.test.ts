@@ -166,8 +166,7 @@ describe('Composite', () => {
       },
       {
         name: 'does not include a static scroll container distance from the page',
-        // The list sits 400px from the page and the first item 4px into it. The old code
-        // summed the item offset past the static list (404) and scrolled to the end (324).
+        // The list sits 400px from the page and the first item 4px into it.
         container: { offsetLeft: 400 },
         item: { offsetLeft: 404 },
         itemOffsetParent: 'body',
@@ -184,8 +183,7 @@ describe('Composite', () => {
       },
       {
         name: 'measures the same offset when the scroll container is positioned',
-        // Negative control: with a positioned container the item offset is already relative
-        // to it, so the container page distance must be ignored exactly as before.
+        // With a positioned container, the item offset is already relative to it.
         container: { offsetLeft: 400 },
         item: { offsetLeft: 4 },
         orientation: 'horizontal',

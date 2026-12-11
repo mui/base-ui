@@ -82,7 +82,7 @@ function getScrollTarget(
   const clientSize = scrollContainer[`client${size}` as const];
 
   if (enabled && clientSize < scrollContainer[`scroll${size}` as const]) {
-    const offset = getOffset(scrollContainer, element, isHorizontal ? 'left' : 'top');
+    const offset = getLayoutOffset(element, scrollContainer)[isHorizontal ? 'left' : 'top'];
     const containerStyles = getComputedStyle(scrollContainer);
     const elementStyles = getComputedStyle(element);
     const paddingStart = parseFloat(containerStyles[`scrollPadding${start}` as const]) || 0;
@@ -105,52 +105,47 @@ function getScrollTarget(
   return scroll;
 }
 
-function getOffset(ancestor: HTMLElement, element: HTMLElement, side: 'left' | 'top') {
-  // `offsetLeft`/`offsetTop` are relative to the nearest positioned ancestor (`offsetParent`),
-  // so summing them up the chain only stops at the scroll container when the container is
-  // positioned. A static container is never an `offsetParent`, and the sum runs past it and
-  // includes the container's own distance from the page, which scrolls the list to the end on
-  // mount. Measure both nodes from the same origin instead, the way `TabsIndicator`'s
-  // `getLayoutOffset` does, and subtract the container's border width to land on its padding
-  // box, which is what `offsetLeft`/`offsetTop` are relative to when it is positioned.
-  const propName = side === 'left' ? 'offsetLeft' : 'offsetTop';
-  const scrollProp = side === 'left' ? 'scrollLeft' : 'scrollTop';
-  const clientProp = side === 'left' ? 'clientLeft' : 'clientTop';
+/**
+ * The element's layout offset from the ancestor's padding box. Measures both from the top of their
+ * `offsetParent` chains, so it works whether or not the ancestor is positioned.
+ */
+export function getLayoutOffset(element: HTMLElement, ancestor: HTMLElement) {
+  const elementOffset = getCumulativeOffset(element);
+  const ancestorOffset = getCumulativeOffset(ancestor);
 
-  let result =
-    getCumulativeOffset(element, propName) -
-    getCumulativeOffset(ancestor, propName) -
-    ancestor[clientProp];
+  let left = elementOffset.left - ancestorOffset.left - ancestor.clientLeft;
+  let top = elementOffset.top - ancestorOffset.top - ancestor.clientTop;
 
-  // Scrolling a container between the element and the scroll container moves the element on
-  // screen while its layout slot stays put, so subtract that scroll to keep the offset
-  // comparable with the scroll container's scroll position. The scroll container's own scroll
-  // is excluded: the element scrolls along with it.
+  // Layout offsets ignore scrolling, so subtract the scroll of containers between the element and
+  // the ancestor (`getParentNode` crosses shadow boundaries). The ancestor's own scroll is left
+  // out: the element scrolls along with it.
   let node: Node | null = getParentNode(element);
   while (isHTMLElement(node) && node !== ancestor && !isLastTraversableNode(node)) {
-    result -= node[scrollProp];
+    left -= node.scrollLeft;
+    top -= node.scrollTop;
     node = getParentNode(node);
   }
 
-  return result;
+  return { left, top };
 }
 
-function getCumulativeOffset(element: HTMLElement, propName: 'offsetLeft' | 'offsetTop') {
-  const clientProp = propName === 'offsetLeft' ? 'clientLeft' : 'clientTop';
-
-  let result = 0;
+function getCumulativeOffset(element: HTMLElement) {
+  let left = 0;
+  let top = 0;
   let currentElement: HTMLElement | null = element;
 
   while (currentElement != null) {
-    result += currentElement[propName];
+    left += currentElement.offsetLeft;
+    top += currentElement.offsetTop;
 
     const offsetParent = currentElement.offsetParent as HTMLElement | null;
     if (offsetParent != null) {
-      result += offsetParent[clientProp];
+      left += offsetParent.clientLeft;
+      top += offsetParent.clientTop;
     }
 
     currentElement = offsetParent;
   }
 
-  return result;
+  return { left, top };
 }
