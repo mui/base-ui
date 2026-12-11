@@ -40,10 +40,11 @@ const itemOptions = {
   isDisabled: (track: Track) => track.id % 10 === 0,
 };
 
-const flatItems = Listbox.createItems(tracks).withMetadata(itemOptions);
-const groupedItems = Listbox.createItems(albums)
-  .withGroups({ getChildren: (album) => album.tracks })
-  .withMetadata(itemOptions);
+const flatItems = Listbox.createItems(tracks, itemOptions);
+const groupedItems = Listbox.createItems(
+  Listbox.createGroups(albums, { getChildren: (album) => album.tracks }),
+  itemOptions,
+);
 
 // The virtualizer lays out one row per track, and with groups one per album label too.
 const flatRows: Row[] = tracks.map((track) => ({ album: null, track }));

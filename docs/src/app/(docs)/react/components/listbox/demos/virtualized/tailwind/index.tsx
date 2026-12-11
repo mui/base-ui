@@ -24,14 +24,15 @@ const albums: Album[] = Array.from({ length: 100 }, (_, albumIndex) => ({
 
 // Every track, including those that aren't rendered, so keyboard navigation, typeahead and
 // selection reach them all.
-const items = Listbox.createItems(albums)
-  .withGroups({ getChildren: (album) => album.tracks })
-  .withMetadata({
+const items = Listbox.createItems(
+  Listbox.createGroups(albums, { getChildren: (album) => album.tracks }),
+  {
     getValue: (track) => track.id,
     getLabel: (track) => track.title,
     // For the demo, every tenth track is disabled.
     isDisabled: (track) => track.id % 10 === 0,
-  });
+  },
+);
 
 // The virtualizer lays out one row per album label and one per track.
 const rows = albums.flatMap((album) => [

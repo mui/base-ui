@@ -32,8 +32,55 @@ export interface CreateListboxGroupsOptions<Group, Item> {
 }
 
 /**
- * A collection created by `Listbox.createItems(data).withMetadata()`. Pass it to the root's
- * `items` prop.
+ * Groups of items created by `Listbox.createGroups()`. Pass them to `Listbox.createItems()`.
+ */
+export declare class ListboxItemGroups<out Group, out Item> {
+  private constructor();
+  private readonly __listboxItemGroupsBrand: () => [Group, Item];
+}
+
+/** The internal shape of the groups, read by `Listbox.createItems()`. */
+interface ListboxGroups<Group, Item> {
+  groups: readonly Group[];
+  /** Every item, in order, without the groups. */
+  list: readonly Item[];
+}
+
+/**
+ * Describes grouped data of any shape for `Listbox.createItems()`, which takes the result in
+ * place of an array of items. A group's items are the array `getChildren` returns.
+ *
+ * Documentation: [Base UI Listbox](https://base-ui.com/react/components/listbox)
+ *
+ * @param data The groups, or `undefined` while they are loading.
+ * @param options The accessor for a group's items.
+ */
+export function createListboxGroups<Group, Item>(
+  /** @type readonly Group[] | undefined */
+  data: readonly Group[] | undefined,
+  /** @type CreateListboxGroupsOptions<Group, Item> */
+  options: CreateListboxGroupsOptions<Group, Item>,
+): ListboxItemGroups<Group, Item> {
+  const groups = data ?? [];
+  const list = groups.flatMap((group) => {
+    const children: unknown = options.getChildren(group);
+    if (Array.isArray(children)) {
+      return children as Item[];
+    }
+    if (process.env.NODE_ENV !== 'production') {
+      error(
+        'The `getChildren` option of `Listbox.createGroups()` returned a value that is not an ' +
+          "array, so the group has no items. Return each group's items as an array.",
+      );
+    }
+    return [];
+  });
+  const result: ListboxGroups<Group, Item> = { groups, list };
+  return result as unknown as ListboxItemGroups<Group, Item>;
+}
+
+/**
+ * A collection created by `Listbox.createItems()`. Pass it to the root's `items` prop.
  *
  * `Value` is the type `getValue` returns, which is what an item's `value` is.
  */
@@ -77,49 +124,10 @@ export interface ListboxItems<Item = any, Key extends ListboxPrimitiveValue = an
 }
 
 /**
- * Grouped data whose items `withMetadata()` still has to describe. Returned by `withGroups()`.
- */
-export declare class ListboxItemsMetadataBuilder<in out Item> {
-  private constructor();
-  private readonly __listboxItemsMetadataBuilderBrand: (item: Item) => Item;
-  /**
-   * Sets how the listbox reads an item's value, label and disabled state, and returns the
-   * collection to pass to the root's `items` prop.
-   */
-  withMetadata<Key extends ListboxPrimitiveValue>(
-    options: CreateListboxItemsOptions<Item, Key>,
-  ): ListboxItemCollection<Item, Key>;
-}
-
-/**
- * The result of `Listbox.createItems()`. It becomes a collection once `withMetadata()` is called.
- */
-export declare class ListboxItemsBuilder<in out Item> {
-  private constructor();
-  private readonly __listboxItemsBuilderBrand: (item: Item) => Item;
-  /**
-   * Treats the data as groups of items. A group's items are the array `getChildren` returns, and
-   * `withMetadata()` then describes those items.
-   */
-  withGroups<Child>(
-    options: CreateListboxGroupsOptions<Item, Child>,
-  ): ListboxItemsMetadataBuilder<Child>;
-  /**
-   * Sets how the listbox reads an item's value, label and disabled state, and returns the
-   * collection to pass to the root's `items` prop.
-   */
-  withMetadata<Key extends ListboxPrimitiveValue>(
-    options: CreateListboxItemsOptions<Item, Key>,
-  ): ListboxItemCollection<Item, Key>;
-}
-
-/**
- * Starts a collection for the root's `items` prop from data of any shape. Call `withMetadata()`
- * on the result to say how an item's value and label are read, which returns the collection.
- * Items are identified by the value `getValue` returns, and a virtualized list reaches items that
- * aren't rendered.
+ * Creates a collection for the root's `items` prop from data of any shape. Items are identified
+ * by the value `getValue` returns, and a virtualized list reaches items that aren't rendered.
  *
- * For groups of items, call `withGroups()` first.
+ * The data is an array of items, or groups of items described with `Listbox.createGroups()`.
  *
  * Create static collections at module scope, and wrap dynamic ones in `React.useMemo()` keyed by
  * their data.
@@ -127,50 +135,22 @@ export declare class ListboxItemsBuilder<in out Item> {
  * Documentation: [Base UI Listbox](https://base-ui.com/react/components/listbox)
  *
  * @param data The items or the groups of items, or `undefined` while they are loading.
+ * @param options Accessors for an item's value, label and disabled state.
  */
-export function createListboxItems<Item>(
-  /** @type readonly Item[] | undefined */
-  data: readonly Item[] | undefined,
-): ListboxItemsBuilder<Item> {
-  const source = data ?? [];
-
-  function withGroups<Child>(groupOptions: CreateListboxGroupsOptions<Item, Child>) {
-    const list = source.flatMap((group): readonly Child[] => {
-      const children: unknown = groupOptions.getChildren(group);
-      if (Array.isArray(children)) {
-        return children;
-      }
-      if (process.env.NODE_ENV !== 'production') {
-        error(
-          'The `getChildren` option of `withGroups()` returned a value that is not an array, ' +
-            "so the group has no items. Return each group's items as an array.",
-        );
-      }
-      return [];
-    });
-    const grouped = {
-      withMetadata: <Key extends ListboxPrimitiveValue>(
-        options: CreateListboxItemsOptions<Child, Key>,
-      ) => createCollection(list, source, options),
-    };
-    return grouped as unknown as ListboxItemsMetadataBuilder<Child>;
-  }
-
-  const builder = {
-    withGroups,
-    withMetadata: <Key extends ListboxPrimitiveValue>(
-      options: CreateListboxItemsOptions<Item, Key>,
-    ) => createCollection(source, undefined, options),
-  };
-  return builder as unknown as ListboxItemsBuilder<Item>;
-}
-
-function createCollection<Item, Key extends ListboxPrimitiveValue>(
-  source: readonly Item[],
-  groups: readonly unknown[] | undefined,
+export function createListboxItems<Item, Key extends ListboxPrimitiveValue>(
+  /** @type readonly Item[] | ListboxItemGroups<any, Item> | undefined */
+  data: readonly Item[] | ListboxItemGroups<any, Item> | undefined,
+  /** @type CreateListboxItemsOptions<Item, Key> */
   options: CreateListboxItemsOptions<Item, Key>,
 ): ListboxItemCollection<Item, Key> {
   const { getValue, getLabel, isDisabled } = options;
+  let source: readonly Item[] = [];
+  let groups: readonly unknown[] | undefined;
+  if (Array.isArray(data)) {
+    source = data;
+  } else if (data != null) {
+    ({ groups, list: source } = data as unknown as ListboxGroups<unknown, Item>);
+  }
 
   // Built on first lookup, which a list makes as soon as it renders an item, so only a collection
   // that's never rendered skips deriving every key. It's a memo of `data`, which doesn't change,

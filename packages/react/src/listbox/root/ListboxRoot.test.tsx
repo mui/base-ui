@@ -922,7 +922,7 @@ describe('<Listbox.Root />', () => {
         { value: 'c', disabled: false },
         { value: 'd', disabled: false },
       ];
-      const dataItems = Listbox.createItems(data).withMetadata({
+      const dataItems = Listbox.createItems(data, {
         getValue: (item) => item.value,
         getLabel: (item) => item.value,
         isDisabled: (item) => item.disabled,
@@ -2644,7 +2644,7 @@ describe('<Listbox.Root />', () => {
 
     it('keeps a selected disabled item selected when Shift+Click replaces the selection, with `items` that mark it disabled', async () => {
       const handleValueChange = vi.fn();
-      const items = Listbox.createItems(['a', 'b', 'c', 'd']).withMetadata({
+      const items = Listbox.createItems(['a', 'b', 'c', 'd'], {
         getValue: (name) => name,
         getLabel: (name) => name,
         isDisabled: (name) => name === 'b',
@@ -3648,7 +3648,7 @@ describe('<Listbox.Root />', () => {
       } = props;
       const items = React.useMemo(
         () =>
-          Listbox.createItems(names).withMetadata({
+          Listbox.createItems(names, {
             getValue: (name) => name,
             getLabel: (name) => name,
           }),
@@ -3728,7 +3728,7 @@ describe('<Listbox.Root />', () => {
 
     it('does not look the selection up again when other items render', async () => {
       const numbers = Array.from({ length: 1000 }, (_, index) => index);
-      const items = Listbox.createItems(numbers).withMetadata({
+      const items = Listbox.createItems(numbers, {
         getValue: (number) => number,
         getLabel: (number) => String(number),
       });
@@ -3980,7 +3980,7 @@ describe('<Listbox.Root />', () => {
         const { rows = objectRows, ...rootProps } = props;
         const items = React.useMemo(
           () =>
-            Listbox.createItems(rows).withMetadata({
+            Listbox.createItems(rows, {
               getValue: (row) => row.id,
               getLabel: (row) => row.name,
             }),
@@ -4079,7 +4079,7 @@ describe('<Listbox.Root />', () => {
     });
 
     describe('key presses while the list holds focus for an item that is not rendered', () => {
-      const items = Listbox.createItems(['a', 'b', 'c']).withMetadata({
+      const items = Listbox.createItems(['a', 'b', 'c'], {
         getValue: (item) => item,
         getLabel: (item) => item,
         isDisabled: (item) => item === 'b',
@@ -4156,15 +4156,18 @@ describe('<Listbox.Root />', () => {
     });
 
     describe('with a collection of objects', () => {
-      const fruits = Listbox.createItems([
-        { id: 'apple', name: 'Apple' },
-        { id: 'banana', name: 'Banana', unavailable: true },
-        { id: 'fruit-3', name: 'Cherry' },
-      ]).withMetadata({
-        getValue: (fruit) => fruit.id,
-        getLabel: (fruit) => fruit.name,
-        isDisabled: (fruit) => fruit.unavailable === true,
-      });
+      const fruits = Listbox.createItems(
+        [
+          { id: 'apple', name: 'Apple' },
+          { id: 'banana', name: 'Banana', unavailable: true },
+          { id: 'fruit-3', name: 'Cherry' },
+        ],
+        {
+          getValue: (fruit) => fruit.id,
+          getLabel: (fruit) => fruit.name,
+          isDisabled: (fruit) => fruit.unavailable === true,
+        },
+      );
 
       // Renders only the first item.
       function FruitList(props: Omit<Listbox.Root.Props<string, true>, 'items'>) {
@@ -4206,10 +4209,13 @@ describe('<Listbox.Root />', () => {
     describe('with a label that is not a string', () => {
       it('matches it as text and warns', async () => {
         const consoleWarnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-        const items = Listbox.createItems([
-          { value: 'one', label: 'One' },
-          { value: 'two', label: 2 as unknown as string },
-        ]).withMetadata({ getValue: (item) => item.value, getLabel: (item) => item.label });
+        const items = Listbox.createItems(
+          [
+            { value: 'one', label: 'One' },
+            { value: 'two', label: 2 as unknown as string },
+          ],
+          { getValue: (item) => item.value, getLabel: (item) => item.label },
+        );
 
         const { user } = await render(
           <Listbox.Root items={items}>
@@ -4231,16 +4237,20 @@ describe('<Listbox.Root />', () => {
     });
 
     describe('with groups', () => {
-      const groupedItems = Listbox.createItems([
-        { label: 'Fruits', items: ['Apple', 'Banana'] },
-        { label: 'Vegetables', items: ['Carrot', 'Daikon', 'Endive'] },
-      ])
-        .withGroups({ getChildren: (group) => group.items })
-        .withMetadata({
+      const groupedItems = Listbox.createItems(
+        Listbox.createGroups(
+          [
+            { label: 'Fruits', items: ['Apple', 'Banana'] },
+            { label: 'Vegetables', items: ['Carrot', 'Daikon', 'Endive'] },
+          ],
+          { getChildren: (group) => group.items },
+        ),
+        {
           getValue: (item) => item,
           getLabel: (item) => item,
           isDisabled: (item) => item === 'Daikon',
-        });
+        },
+      );
 
       // Renders only the first group.
       function GroupedList(props: Omit<Listbox.Root.Props<string, true>, 'items'>) {
@@ -4309,7 +4319,7 @@ describe('<Listbox.Root />', () => {
         function LoadingList(props: { names: string[] | undefined }) {
           const items = React.useMemo(
             () =>
-              Listbox.createItems(props.names).withMetadata({
+              Listbox.createItems(props.names, {
                 getValue: (name) => name,
                 getLabel: (name) => name,
               }),
@@ -4589,7 +4599,7 @@ describe('<Listbox.Root />', () => {
 
       it('takes the disabled state from `isDisabled`, ignoring the `disabled` prop', async () => {
         const consoleWarnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-        const items = Listbox.createItems(names).withMetadata({
+        const items = Listbox.createItems(names, {
           getValue: (name) => name,
           getLabel: (name) => name,
           isDisabled: (name) => name === 'Item 0',
@@ -4624,10 +4634,13 @@ describe('<Listbox.Root />', () => {
       it('takes the typeahead label from `getLabel`, ignoring the `label` prop', async () => {
         const consoleWarnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
-        const items = Listbox.createItems([
-          { id: 'first', name: 'Apple' },
-          { id: 'second', name: 'Cherry' },
-        ]).withMetadata({ getValue: (item) => item.id, getLabel: (item) => item.name });
+        const items = Listbox.createItems(
+          [
+            { id: 'first', name: 'Apple' },
+            { id: 'second', name: 'Cherry' },
+          ],
+          { getValue: (item) => item.id, getLabel: (item) => item.name },
+        );
 
         try {
           const { user } = await render(
