@@ -95,7 +95,6 @@
     "./internals/stateAttributesMapping": "./src/internals/stateAttributesMapping.ts",
     "./internals/temporal": "./src/internals/temporal/index.ts",
     "./internals/temporal-adapter-date-fns": "./src/internals/temporal-adapter-date-fns/index.ts",
-    "./internals/temporal-adapter-luxon": "./src/internals/temporal-adapter-luxon/index.ts",
     "./internals/TimeoutManager": "./src/internals/TimeoutManager.ts",
     "./internals/types": "./src/internals/types.ts",
     "./internals/use-button": "./src/internals/use-button/index.ts",
@@ -122,7 +121,7 @@
   },
   "scripts": {
     "prebuild": "node ./scripts/stagePublishedDocs.mjs",
-    "build": "code-infra build --ignore \"**/*.template.js\" --copy .npmignore --copy \"published-docs/**:docs\" --tsgo",
+    "build": "code-infra build --ignore \"**/*.template.js\" --ignore \"src/internals/temporal-adapter-luxon/**\" --copy .npmignore --copy \"published-docs/**:docs\" --tsgo",
     "test:package": "publint --pack pnpm && attw --pack ./build --exclude-entrypoints package.json",
     "release": "pnpm build && pnpm publish",
     "test": "cross-env VITEST_ENV=jsdom vitest",
@@ -155,10 +154,8 @@
   },
   "peerDependencies": {
     "@date-fns/tz": "^1.2.0",
-    "@types/luxon": "^3.0.0",
     "@types/react": "^17 || ^18 || ^19",
     "date-fns": "^4.0.0",
-    "luxon": "^3.0.0",
     "react": "^17 || ^18 || ^19",
     "react-dom": "^17 || ^18 || ^19"
   },
@@ -166,16 +163,10 @@
     "@date-fns/tz": {
       "optional": true
     },
-    "@types/luxon": {
-      "optional": true
-    },
     "@types/react": {
       "optional": true
     },
     "date-fns": {
-      "optional": true
-    },
-    "luxon": {
       "optional": true
     }
   },

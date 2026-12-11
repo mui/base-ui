@@ -7,5 +7,7 @@
     "stripInternal": false,
     "outDir": "build-typecheck"
   },
+  // Unlike the build, keeps the unpublished luxon adapter type-checked.
+  "exclude": ["src/**/*.spec.ts*", "src/**/*.test.ts*"],
   "references": [{ "path": "../utils/tsconfig.build.json" }]
 }
