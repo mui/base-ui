@@ -15,6 +15,7 @@ import {
   sortInComposedOrder,
 } from '../../utils/focusability';
 import { getItemKey } from '../../utils/itemKey';
+import { getFocusLocation } from '../../plugins/TreeFocusPlugin';
 import { ROW_KEY } from '../../plugins/TreeRowNavigation';
 import type { RowFocusMemory, RowKey, TreeRowNavigation } from '../../plugins/TreeRowNavigation';
 import { COMPOSITE_KEYS } from '../../../internals/composite/composite';
@@ -483,7 +484,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
       return;
     }
     this.unwatchFocusedControl();
-    if (this.store.interaction.getFocusLocation(focused.cell.element) === 'lost') {
+    if (getFocusLocation(focused.cell.element) === 'lost') {
       this.store.interaction.recoverFocusFromRemovedControl(focused.cell.itemValue, () =>
         this.focusCellStop(focused.cell),
       );

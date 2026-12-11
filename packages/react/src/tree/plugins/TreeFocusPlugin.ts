@@ -1,4 +1,5 @@
 import type * as React from 'react';
+import { addEventListener } from '@base-ui/utils/addEventListener';
 import { activeElement, closest, contains, getTarget } from '@base-ui/utils/shadowDom';
 import { ownerDocument } from '@base-ui/utils/owner';
 import { isHTMLElement } from '@floating-ui/utils/dom';
@@ -9,7 +10,21 @@ import type { TreeStore } from '../store/TreeStore';
 import { selectors } from '../store/selectors';
 import { followChildPath, getChildPath } from '../utils/childPath';
 import { ITEM_KEY_ATTRIBUTE, ITEM_SELECTOR } from '../utils/itemKey';
+import { hasEntries } from '../utils/lookup';
 import type { RowKey } from './TreeRowNavigation';
+
+/** Where focus is relative to an element: lost to `<body>`, inside the element, or elsewhere. */
+export type FocusLocation = 'lost' | 'inside' | 'outside';
+
+/** Where focus is relative to `element`, such as the list of the tree. */
+export function getFocusLocation(element: Element): FocusLocation {
+  const doc = ownerDocument(element);
+  const active = activeElement(doc);
+  if (active == null || active === doc.body) {
+    return 'lost';
+  }
+  return contains(element, active) ? 'inside' : 'outside';
+}
 
 /** A row asked to take focus before it rendered, such as one scrolled away. */
 interface FocusRequest {
@@ -234,17 +249,13 @@ export class TreeFocusPlugin<TItem = TreeDefaultItem> {
     // click lands: settling on the press would replace what it pressed before the click. Right
     // after this handler, which can run while React renders, such as for an `autoFocus` input.
     if (
+      hasEntries(this.store.state.animatingGroups) &&
       getTarget(event.nativeEvent) !== event.currentTarget &&
       getHighlightReason(cause) !== REASONS.pointer
     ) {
       queueMicrotask(this.settleFocusInRow);
     }
     return cause;
-  }
-
-  /** Drops the request of a row that isn't rendered, such as once focus leaves the tree. */
-  public dropRequest(): void {
-    this.request = null;
   }
 
   /** A later key wins over an action waiting for its row to render, such as following a link. */
@@ -265,6 +276,12 @@ export class TreeFocusPlugin<TItem = TreeDefaultItem> {
     // Captured, so a handler in the tree that calls `focusItem` for the key or press waits.
     onKeyDownCapture: this.dropParentWait,
     onPointerDownCapture: this.dropParentWait,
+    onBlur: (event: React.FocusEvent) => {
+      // A row that renders once focus left the tree doesn't pull focus back in.
+      if (!contains(event.currentTarget, event.relatedTarget as Element | null)) {
+        this.request = null;
+      }
+    },
     onFocus: (event: React.FocusEvent) => {
       // Only handle focus if it's on the root element itself (not bubbled from
       // children), and give it to the row that carries the tab stop. A row that
@@ -329,11 +346,13 @@ export class TreeFocusPlugin<TItem = TreeDefaultItem> {
       return;
     }
     this.request = null;
-    const doc = ownerDocument(element);
     // Focus that moved meanwhile stays, so the list only passes on the focus it held for
     // the row. So does focus still in the row, as when StrictMode reattaches it with its
     // elements.
-    if (this.hasFocusStayed(request, doc) && !contains(element, activeElement(doc))) {
+    if (
+      this.hasFocusStayed(request, element) &&
+      !contains(element, activeElement(ownerDocument(element)))
+    ) {
       this.focusElement(element, undefined, !request.renderedAgain);
       request.then?.(element);
     }
@@ -446,7 +465,7 @@ export class TreeFocusPlugin<TItem = TreeDefaultItem> {
     const rootElement = this.store.context.rootRef.current;
     return request.parentAnswered &&
       rootElement != null &&
-      this.hasFocusStayed(request, ownerDocument(rootElement))
+      this.hasFocusStayed(request, rootElement)
       ? request.itemValue
       : null;
   }
@@ -473,15 +492,15 @@ export class TreeFocusPlugin<TItem = TreeDefaultItem> {
   }
 
   /**
-   * Whether focus is where it was when a row was asked to take it. Focus lost to `<body>`
-   * counts as unmoved when the element that had it was removed, such as a closed menu's item.
+   * Whether focus is where it was when a row was asked to take it, in the document of
+   * `element`. Focus lost to `<body>` counts as unmoved when the element that had it was
+   * removed, such as a closed menu's item.
    */
-  private hasFocusStayed(request: FocusRequest, doc: Document): boolean {
-    const active = activeElement(doc);
+  private hasFocusStayed(request: FocusRequest, element: Element): boolean {
     const previous = request.activeElement;
     return (
-      active === previous ||
-      ((active == null || active === doc.body) && previous != null && !previous.isConnected)
+      activeElement(ownerDocument(element)) === previous ||
+      (previous != null && !previous.isConnected && getFocusLocation(element) === 'lost')
     );
   }
 
@@ -522,15 +541,17 @@ export class TreeFocusPlugin<TItem = TreeDefaultItem> {
       const rootElement = this.store.context.rootRef.current;
       if (rootElement != null) {
         // The first focus move drops the call for good, even one that comes back to where
-        // focus was, such as tabbing away and back.
-        const doc = ownerDocument(rootElement);
-        // Only the latest call has a listener, which goes even when the call ended already.
-        const handleFocusIn = () => {
-          this.stopWatchingParentWait();
-          this.endParentWait(request);
-        };
-        doc.addEventListener('focusin', handleFocusIn, true);
-        this.parentWaitCleanup = () => doc.removeEventListener('focusin', handleFocusIn, true);
+        // focus was, such as tabbing away and back. Only the latest call has a listener, which
+        // goes even when the call ended already.
+        this.parentWaitCleanup = addEventListener(
+          ownerDocument(rootElement),
+          'focusin',
+          () => {
+            this.stopWatchingParentWait();
+            this.endParentWait(request);
+          },
+          true,
+        );
       }
     },
     getFocusedValue: (): TreeItemValue | null => selectors.focusedItemValue(this.store.state),

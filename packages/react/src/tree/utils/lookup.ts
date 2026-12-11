@@ -9,6 +9,15 @@ export function createLookup<V>(): Record<PropertyKey, V> {
   return {};
 }
 
+/** Whether a lookup has an entry, read without listing them. */
+export function hasEntries(lookup: object): boolean {
+  // eslint-disable-next-line guard-for-in, @typescript-eslint/naming-convention
+  for (const _ in lookup) {
+    return true;
+  }
+  return false;
+}
+
 /** Copies a lookup. */
 export function cloneLookup<T extends object>(lookup: T): T {
   return { ...lookup };

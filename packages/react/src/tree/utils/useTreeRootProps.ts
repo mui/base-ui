@@ -5,6 +5,7 @@ import { useStore } from '@base-ui/utils/store';
 import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useBaseUiId } from '../../internals/useBaseUiId';
+import { mergeProps } from '../../merge-props';
 import { resolveRenderedId } from '../../internals/resolveRenderedId';
 import { TYPEAHEAD_RESET_MS } from '../../internals/constants';
 import { useTypeahead } from '../../utils/popups/interactions/useTypeahead';
@@ -96,6 +97,13 @@ export function useTreeRootProps(props: {
     [store, typeahead.onKeyDown, typeahead.endSession],
   );
 
+  // The focus plugin handles the events it shares with the interaction plugin first, such as
+  // dropping the focus a row asked for as focus leaves the tree.
+  const eventHandlers = React.useMemo(
+    () => mergeProps<'div'>(store.interaction.rootEventHandlers, store.focus.rootEventHandlers),
+    [store],
+  );
+
   const rootProps = {
     id,
     role: store.grid == null ? 'tree' : 'treegrid',
@@ -106,8 +114,7 @@ export function useTreeRootProps(props: {
     // The roving tab stop normally lives on a row. The container takes it when
     // there is no focusable row, or the row that has it isn't rendered.
     tabIndex,
-    ...store.focus.rootEventHandlers,
-    ...store.interaction.rootEventHandlers,
+    ...eventHandlers,
   };
 
   const rootRef = useRefWithInit(() => (node: HTMLElement | null) => {

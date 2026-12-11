@@ -22,6 +22,8 @@ import type {
 import type { TreeStore } from '../store/TreeStore';
 import { selectors } from '../store/selectors';
 import type { RowKey } from './TreeRowNavigation';
+import { getFocusLocation } from './TreeFocusPlugin';
+import type { FocusLocation } from './TreeFocusPlugin';
 import { isWithinInteractiveContent } from '../utils/isWithinInteractiveContent';
 import { getItemKey, ITEM_KEY_ATTRIBUTE } from '../utils/itemKey';
 import {
@@ -31,9 +33,6 @@ import {
   getNextNavigableItem,
   getPreviousNavigableItem,
 } from '../store/treeNavigation';
-
-/** Where DOM focus sits relative to the tree container. */
-export type FocusLocation = 'lost' | 'inside' | 'outside';
 
 /** The part of the typeahead that the tree's key handler uses. */
 type TreeTypeahead = Pick<UseTypeaheadReturnValue, 'onKeyDown' | 'endSession'>;
@@ -148,7 +147,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
         const rootElement = this.store.context.rootRef.current;
         // A filter input commonly lives outside the tree. Its focus must not
         // be stolen merely because the tree's logical focused item vanished.
-        if (rootElement != null && this.getFocusLocation(rootElement) !== 'outside') {
+        if (rootElement != null && getFocusLocation(rootElement) !== 'outside') {
           const target =
             this.store.filtering?.getFocusableMatch(newState, 'first') ??
             getFirstNavigableItem(newState);
@@ -234,7 +233,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
       rowElement != null && contains(rowElement, activeElement(ownerDocument(rowElement)));
     const heldByRow = isHeldByRow();
     // Focus already lost before this update, or elsewhere in the tree, didn't leave with the row.
-    if (this.getFocusLocation(rootElement) !== 'outside' && !heldByRow) {
+    if (getFocusLocation(rootElement) !== 'outside' && !heldByRow) {
       return;
     }
     this.scheduleFocusRecovery((root, location) => {
@@ -391,16 +390,6 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     });
   }
 
-  /** Where DOM focus is relative to the tree root. */
-  public getFocusLocation(rootElement: HTMLElement): FocusLocation {
-    const doc = ownerDocument(rootElement);
-    const active = activeElement(doc);
-    if (active == null || active === doc.body) {
-      return 'lost';
-    }
-    return contains(rootElement, active) ? 'inside' : 'outside';
-  }
-
   /**
    * Runs `callback` on the next frame, once React has committed the rows the
    * recovery targets. Rapid successive changes keep only the latest callback so
@@ -413,7 +402,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     frame.request(() => {
       const rootElement = this.store.context.rootRef.current;
       if (rootElement != null) {
-        callback(rootElement, this.getFocusLocation(rootElement));
+        callback(rootElement, getFocusLocation(rootElement));
       }
     });
   }
@@ -882,10 +871,8 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
       // first selected row, or the first row, where focus returns when it comes back in.
       const rootElement = this.store.context.rootRef.current;
       if (rootElement && !contains(rootElement, event.relatedTarget as Element)) {
-        // Typing after coming back starts a new search, and a row that renders
-        // later doesn't pull focus back in.
+        // Typing after coming back starts a new search.
         this.typeahead?.endSession();
-        this.store.focus.dropRequest();
         const focusedItemValue = this.store.state.focusedItemValue;
         const target = getTarget(event.nativeEvent);
         if (focusedItemValue != null && isElement(target)) {
@@ -973,7 +960,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     // Focus follows the screen reader to the row, unless it is outside the tree, such
     // as in a filter input.
     const rootElement = this.store.context.rootRef.current;
-    if (rootElement != null && this.getFocusLocation(rootElement) !== 'outside') {
+    if (rootElement != null && getFocusLocation(rootElement) !== 'outside') {
       this.store.focus.focusItem(itemValue, event.nativeEvent);
     }
     return true;
