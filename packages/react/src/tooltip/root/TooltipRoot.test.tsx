@@ -2120,77 +2120,80 @@ describe('nested tooltips', () => {
     expect(screen.getByTestId('outer-popup')).not.toBe(null);
   });
 
-  it('should not re-announce an open outer tooltip when the pending reopen fires', async () => {
-    const delay = 100;
-    const onOpenChange = vi.fn();
+  it.each([{ strict: true }, { strict: false }])(
+    'should not re-announce an open outer tooltip when the pending reopen fires (strict: $strict)',
+    async ({ strict }) => {
+      const delay = 100;
+      const onOpenChange = vi.fn();
 
-    function App() {
-      const [open, setOpen] = React.useState(false);
+      function App() {
+        const [open, setOpen] = React.useState(false);
 
-      return (
-        <div>
-          <button data-testid="open-outer" onClick={() => setOpen(true)} type="button" />
-          <Tooltip.Provider delay={delay}>
-            <Tooltip.Root
-              open={open}
-              onOpenChange={(nextOpen, eventDetails) => {
-                onOpenChange(nextOpen, eventDetails);
-                setOpen(nextOpen);
-              }}
-            >
-              <Tooltip.Trigger data-testid="outer-trigger" render={<span />}>
-                <span data-testid="outer-area">Outer</span>
-                <Tooltip.Root>
-                  <Tooltip.Trigger data-testid="inner-trigger" delay={delay * 10}>
-                    Inner
-                  </Tooltip.Trigger>
-                  <Tooltip.Portal>
-                    <Tooltip.Positioner>
-                      <Tooltip.Popup data-testid="inner-popup">Inner tooltip</Tooltip.Popup>
-                    </Tooltip.Positioner>
-                  </Tooltip.Portal>
-                </Tooltip.Root>
-              </Tooltip.Trigger>
-              <Tooltip.Portal>
-                <Tooltip.Positioner>
-                  <Tooltip.Popup data-testid="outer-popup">Outer tooltip</Tooltip.Popup>
-                </Tooltip.Positioner>
-              </Tooltip.Portal>
-            </Tooltip.Root>
-          </Tooltip.Provider>
-        </div>
-      );
-    }
+        return (
+          <div>
+            <button data-testid="open-outer" onClick={() => setOpen(true)} type="button" />
+            <Tooltip.Provider delay={delay}>
+              <Tooltip.Root
+                open={open}
+                onOpenChange={(nextOpen, eventDetails) => {
+                  onOpenChange(nextOpen, eventDetails);
+                  setOpen(nextOpen);
+                }}
+              >
+                <Tooltip.Trigger data-testid="outer-trigger" render={<span />}>
+                  <span data-testid="outer-area">Outer</span>
+                  <Tooltip.Root>
+                    <Tooltip.Trigger data-testid="inner-trigger" delay={delay * 10}>
+                      Inner
+                    </Tooltip.Trigger>
+                    <Tooltip.Portal>
+                      <Tooltip.Positioner>
+                        <Tooltip.Popup data-testid="inner-popup">Inner tooltip</Tooltip.Popup>
+                      </Tooltip.Positioner>
+                    </Tooltip.Portal>
+                  </Tooltip.Root>
+                </Tooltip.Trigger>
+                <Tooltip.Portal>
+                  <Tooltip.Positioner>
+                    <Tooltip.Popup data-testid="outer-popup">Outer tooltip</Tooltip.Popup>
+                  </Tooltip.Positioner>
+                </Tooltip.Portal>
+              </Tooltip.Root>
+            </Tooltip.Provider>
+          </div>
+        );
+      }
 
-    await render(<App />);
+      await render(<App />, { strict });
 
-    const outerTrigger = screen.getByTestId('outer-trigger');
-    const innerTrigger = screen.getByTestId('inner-trigger');
-    const outerArea = screen.getByTestId('outer-area');
+      const outerTrigger = screen.getByTestId('outer-trigger');
+      const innerTrigger = screen.getByTestId('inner-trigger');
+      const outerArea = screen.getByTestId('outer-area');
 
-    fireEvent.pointerEnter(outerTrigger, { pointerType: 'mouse', clientX: 10, clientY: 10 });
-    fireEvent.mouseEnter(outerTrigger);
-    fireEvent.pointerEnter(innerTrigger, { pointerType: 'mouse', clientX: 50, clientY: 10 });
-    fireEvent.mouseEnter(innerTrigger);
-    fireEvent.mouseOver(innerTrigger);
-    fireEvent.mouseMove(innerTrigger, { clientX: 50, clientY: 10 });
+      fireEvent.pointerEnter(outerTrigger, { pointerType: 'mouse', clientX: 10, clientY: 10 });
+      fireEvent.mouseEnter(outerTrigger);
+      fireEvent.pointerEnter(innerTrigger, { pointerType: 'mouse', clientX: 50, clientY: 10 });
+      fireEvent.mouseEnter(innerTrigger);
+      fireEvent.mouseOver(innerTrigger);
+      fireEvent.mouseMove(innerTrigger, { clientX: 50, clientY: 10 });
 
-    // Move back to the parent area so the local reopen is scheduled but not yet due.
-    fireEvent.mouseOut(innerTrigger, { relatedTarget: outerArea });
-    fireEvent.mouseOver(outerArea);
+      // Move back to the parent area so the local reopen is scheduled but not yet due.
+      fireEvent.mouseOut(innerTrigger, { relatedTarget: outerArea });
+      fireEvent.mouseOver(outerArea);
 
-    // The tooltip is opened from the outside before the pending reopen fires.
-    fireEvent.click(screen.getByTestId('open-outer'));
-    await flushMicrotasks();
+      // The tooltip is opened from the outside before the pending reopen fires.
+      fireEvent.click(screen.getByTestId('open-outer'));
+      await flushMicrotasks();
 
-    expect(screen.getByTestId('outer-popup')).not.toBe(null);
+      expect(screen.getByTestId('outer-popup')).not.toBe(null);
 
-    clock.tick(delay);
-    await flushMicrotasks();
+      clock.tick(delay);
+      await flushMicrotasks();
 
-    expect(screen.getByTestId('outer-popup')).not.toBe(null);
-    expect(onOpenChange).not.toHaveBeenCalled();
-  });
+      expect(screen.getByTestId('outer-popup')).not.toBe(null);
+      expect(onOpenChange).not.toHaveBeenCalled();
+    },
+  );
 
   it('should support nested triggers inside a detached parent trigger', async () => {
     const delay = 100;
