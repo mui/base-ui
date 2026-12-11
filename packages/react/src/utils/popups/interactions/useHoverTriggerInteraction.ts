@@ -2,6 +2,7 @@
 import * as React from 'react';
 import { addEventListener } from '@base-ui/utils/addEventListener';
 import { mergeCleanups } from '@base-ui/utils/mergeCleanups';
+import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useValueAsRef } from '@base-ui/utils/useValueAsRef';
 import { contains } from '@base-ui/utils/shadowDom';
@@ -75,6 +76,8 @@ export function useHoverTriggerInteraction(
 
   const intent = getHoverIntent(store);
   const isHoverCloseActiveRef = React.useRef(false);
+  // Moves the native listeners to another element. Set while the listener effect is active.
+  const moveListenersRef = React.useRef<((trigger: Element) => void) | null>(null);
 
   const handleCloseRef = useValueAsRef(handleClose);
   const delayRef = useValueAsRef(delay);
@@ -123,16 +126,17 @@ export function useHoverTriggerInteraction(
     };
   }, [enabled, events, intent]);
 
+  // A ref change does not re-render, so after each commit move the listeners to the element the
+  // trigger renders now (for example, after a `render` change). This schedules no render.
+  useIsoLayoutEffect(() => {
+    const trigger = triggerElementRef.current;
+    if (trigger) {
+      moveListenersRef.current?.(trigger);
+    }
+  });
+
   React.useEffect(() => {
     if (!enabled) {
-      return undefined;
-    }
-
-    const trigger =
-      (triggerElementRef.current as HTMLElement | null) ??
-      (isActiveTrigger ? (store.select('anchorElement') as HTMLElement | null) : null);
-
-    if (!isElement(trigger)) {
       return undefined;
     }
 
@@ -156,20 +160,40 @@ export function useHoverTriggerInteraction(
       intent.onTriggerMouseLeave(event, options);
     }
 
-    // Backup cancellation for Chrome's dropped `mouseleave` — see `guardStaleOpen`.
-    function onMouseOut(event: MouseEvent) {
-      if (contains(trigger, event.relatedTarget as Element | null)) {
-        return; // moved within the trigger's own subtree
+    function addListeners(trigger: Element) {
+      // Backup cancellation for Chrome's dropped `mouseleave` — see `guardStaleOpen`.
+      function onMouseOut(event: MouseEvent) {
+        if (contains(trigger, event.relatedTarget as Element | null)) {
+          return; // moved within the trigger's own subtree
+        }
+        intent.cancelPendingOpen();
       }
-      intent.cancelPendingOpen();
+
+      return mergeCleanups(
+        move && addEventListener(trigger, 'mousemove', onMouseEnter, { once: true }),
+        addEventListener(trigger, 'mouseenter', onMouseEnter),
+        addEventListener(trigger, 'mouseleave', onMouseLeave),
+        guardStaleOpen && addEventListener(trigger, 'mouseout', onMouseOut),
+      );
     }
 
-    return mergeCleanups(
-      move && addEventListener(trigger, 'mousemove', onMouseEnter, { once: true }),
-      addEventListener(trigger, 'mouseenter', onMouseEnter),
-      addEventListener(trigger, 'mouseleave', onMouseLeave),
-      guardStaleOpen && addEventListener(trigger, 'mouseout', onMouseOut),
-    );
+    let listenerTarget =
+      triggerElementRef.current ?? (isActiveTrigger ? store.select('anchorElement') : null);
+    let removeListeners = isElement(listenerTarget) ? addListeners(listenerTarget) : undefined;
+
+    moveListenersRef.current = (trigger) => {
+      if (trigger === listenerTarget) {
+        return;
+      }
+      removeListeners?.();
+      listenerTarget = trigger;
+      removeListeners = addListeners(trigger);
+    };
+
+    return () => {
+      moveListenersRef.current = null;
+      removeListeners?.();
+    };
   }, [
     delayRef,
     store,

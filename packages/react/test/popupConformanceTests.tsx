@@ -12,15 +12,33 @@ import {
 import type { createRenderer } from '#test-utils';
 import { enterWithMouse, isJSDOM, tapWithTouch, wait } from '#test-utils';
 import { REASONS } from '../src/internals/reasons';
+import type { HTMLProps } from '../src/internals/types';
 
 // StrictMode replays effects in development, which reports an instant open completion twice.
 // These tests render without it so they assert the real contract: one call per transition.
 const NON_STRICT = { strict: false };
 
+// A component type created during render makes React replace the DOM node on each render.
+function renderNewElementType(props: HTMLProps) {
+  const NewElementType = React.forwardRef<HTMLButtonElement, HTMLProps>(
+    function NewElementType(elementProps, ref) {
+      return <button type="button" {...elementProps} ref={ref} />;
+    },
+  );
+  return <NewElementType {...props} />;
+}
+
+const OptionalButton = React.forwardRef<HTMLButtonElement, HTMLProps & { visible: boolean }>(
+  function OptionalButton({ visible, ...props }, ref) {
+    return visible ? <button type="button" {...props} ref={ref} /> : null;
+  },
+);
+
 export function popupConformanceTests(config: PopupTestConfig) {
   const {
     createComponent,
     triggerMouseAction,
+    hoverTriggerProps,
     render,
     expectedPopupRole,
     expectedAriaHasPopupValue = expectedPopupRole,
@@ -477,6 +495,145 @@ export function popupConformanceTests(config: PopupTestConfig) {
       );
     });
 
+    if (triggerMouseAction === 'hover' || hoverTriggerProps) {
+      describe('hover', () => {
+        it('opens on hover after the trigger renders a new element', async () => {
+          const trigger = { ...hoverTriggerProps, delay: 0 };
+          const { rerender } = await render(prepareComponent({ trigger }));
+          const initialTrigger = getTrigger();
+
+          // A new key makes React replace the trigger's DOM node.
+          await rerender(
+            prepareComponent({
+              trigger: { ...trigger, render: <button type="button" key="new-element" /> },
+            }),
+          );
+          const newTrigger = getTrigger();
+          expect(newTrigger).not.toBe(initialTrigger);
+          expect(getPopup()).toBe(null);
+
+          enterWithMouse(newTrigger);
+          await flushMicrotasks();
+
+          expect(getPopup()).not.toBe(null);
+        });
+
+        it('opens on hover when each render creates a new trigger element', async () => {
+          const trigger = { ...hoverTriggerProps, delay: 0, render: renderNewElementType };
+          const { rerender } = await render(prepareComponent({ trigger }));
+          const initialTrigger = getTrigger();
+
+          // A parent update renders the trigger again, which replaces its DOM node.
+          await rerender(prepareComponent({ trigger }));
+          const newTrigger = getTrigger();
+          expect(newTrigger).not.toBe(initialTrigger);
+
+          enterWithMouse(newTrigger);
+          await flushMicrotasks();
+
+          expect(getPopup()).not.toBe(null);
+        });
+
+        it('opens on hover when the trigger renders its element after mount', async () => {
+          const trigger = { ...hoverTriggerProps, delay: 0 };
+          const { rerender } = await render(
+            prepareComponent({
+              trigger: { ...trigger, render: <OptionalButton visible={false} /> },
+            }),
+          );
+          expect(screen.queryByTestId('trigger')).toBe(null);
+
+          await rerender(
+            prepareComponent({ trigger: { ...trigger, render: <OptionalButton visible /> } }),
+          );
+          expect(getPopup()).toBe(null);
+
+          enterWithMouse(getTrigger());
+          await flushMicrotasks();
+
+          expect(getPopup()).not.toBe(null);
+        });
+
+        it('does not open from a replaced trigger element when the hover delay ends', async () => {
+          const handleOpenChange = vi.fn();
+          const trigger = { ...hoverTriggerProps, delay: 100 };
+          const { rerender } = await render(
+            prepareComponent({ root: { onOpenChange: handleOpenChange }, trigger }),
+          );
+
+          enterWithMouse(getTrigger());
+          await rerender(
+            prepareComponent({
+              root: { onOpenChange: handleOpenChange },
+              trigger: { ...trigger, render: <button type="button" key="new-element" /> },
+            }),
+          );
+          await act(async () => {
+            await wait(200);
+          });
+
+          expect(handleOpenChange).not.toHaveBeenCalled();
+          expect(getPopup()).toBe(null);
+        });
+
+        it('does not open from a trigger element that renders null during the hover delay', async () => {
+          const handleOpenChange = vi.fn();
+          const trigger = { ...hoverTriggerProps, delay: 100 };
+          const { rerender } = await render(
+            prepareComponent({
+              root: { onOpenChange: handleOpenChange },
+              trigger: { ...trigger, render: <OptionalButton visible /> },
+            }),
+          );
+
+          enterWithMouse(getTrigger());
+          await rerender(
+            prepareComponent({
+              root: { onOpenChange: handleOpenChange },
+              trigger: { ...trigger, render: <OptionalButton visible={false} /> },
+            }),
+          );
+          expect(screen.queryByTestId('trigger')).toBe(null);
+          await act(async () => {
+            await wait(200);
+          });
+
+          expect(handleOpenChange).not.toHaveBeenCalled();
+          expect(getPopup()).toBe(null);
+        });
+
+        it('keeps a pending hover close when the trigger renders a new element', async () => {
+          const handleOpenChange = vi.fn();
+          const trigger = { ...hoverTriggerProps, delay: 0, closeDelay: 100 };
+          const { rerender } = await render(
+            prepareComponent({ root: { onOpenChange: handleOpenChange }, trigger }),
+          );
+
+          enterWithMouse(getTrigger());
+          await flushMicrotasks();
+          expect(getPopup()).not.toBe(null);
+          handleOpenChange.mockClear();
+
+          fireEvent.mouseLeave(getTrigger());
+          await rerender(
+            prepareComponent({
+              root: { onOpenChange: handleOpenChange },
+              trigger: { ...trigger, render: <button type="button" key="new-element" /> },
+            }),
+          );
+          expect(handleOpenChange).not.toHaveBeenCalled();
+          await act(async () => {
+            await wait(200);
+          });
+
+          expect(handleOpenChange).toHaveBeenCalledWith(
+            false,
+            expect.objectContaining({ reason: REASONS.triggerHover }),
+          );
+        });
+      });
+    }
+
     describe('trigger DOM node', () => {
       // A new node loses the listeners that were attached to the old one, such as the hover listeners.
       function createTriggerNodeRecorder() {
@@ -931,6 +1088,11 @@ export interface PopupTestConfig {
    */
   triggerMouseAction: 'click' | 'hover' | 'contextmenu';
   /**
+   * Trigger props that make a click trigger also open the popup on hover, such as
+   * `{ openOnHover: true }`. Runs the hover tests for that trigger.
+   */
+  hoverTriggerProps?: TriggerProps;
+  /**
    * Render function returned from `createRenderer`.
    */
   render: ReturnType<typeof createRenderer>['render'];
@@ -990,9 +1152,12 @@ export interface RootProps {
 
 interface TriggerProps {
   'data-testid'?: string;
+  closeDelay?: number;
   delay?: number;
   id?: string;
+  openOnHover?: boolean;
   ref?: React.RefCallback<HTMLElement>;
+  render?: React.ReactElement | ((props: HTMLProps) => React.ReactElement);
 }
 
 interface PopupProps {

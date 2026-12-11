@@ -209,6 +209,7 @@ describe('<Menu.Root />', () => {
     ),
     render,
     triggerMouseAction: 'click',
+    hoverTriggerProps: { openOnHover: true },
     expectedPopupRole: 'menu',
     modal: true,
   };
