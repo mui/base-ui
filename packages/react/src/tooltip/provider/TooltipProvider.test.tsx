@@ -1,7 +1,7 @@
-import { expect, describe, beforeEach, it } from 'vitest';
+import { expect, describe, beforeEach, it, vi } from 'vitest';
 import * as React from 'react';
 import { Tooltip } from '@base-ui/react/tooltip';
-import { screen, fireEvent, flushMicrotasks } from '@mui/internal-test-utils';
+import { act, screen, fireEvent, flushMicrotasks } from '@mui/internal-test-utils';
 import { advanceReactClock, createRenderer, resetBrowserPointer } from '#test-utils';
 import { OPEN_DELAY } from '../utils/constants';
 
@@ -15,6 +15,82 @@ describe('<Tooltip.Provider />', () => {
   async function tick(ms: number) {
     await advanceReactClock(clock, ms);
   }
+
+  it.each([
+    { name: 'moves from a standalone trigger', reopen: false },
+    { name: 'reopens during the previous group timeout', reopen: true },
+  ])('keeps the new group independent when a shared tooltip $name', async ({ reopen }) => {
+    const handle = Tooltip.createHandle();
+    const firstGroup = (
+      <React.Fragment>
+        <Tooltip.Trigger handle={handle}>First</Tooltip.Trigger>
+        <Tooltip.Root>
+          <Tooltip.Trigger delay={0}>Other</Tooltip.Trigger>
+        </Tooltip.Root>
+      </React.Fragment>
+    );
+    const { user } = await render(
+      <React.Fragment>
+        {reopen ? <Tooltip.Provider timeout={30000}>{firstGroup}</Tooltip.Provider> : firstGroup}
+        <Tooltip.Provider>
+          <Tooltip.Trigger handle={handle}>Second</Tooltip.Trigger>
+        </Tooltip.Provider>
+        <Tooltip.Root handle={handle} />
+      </React.Fragment>,
+    );
+    const first = screen.getByRole('button', { name: 'First' });
+    const second = screen.getByRole('button', { name: 'Second' });
+    const other = screen.getByRole('button', { name: 'Other' });
+
+    await act(() => first.focus());
+    expect(first).toHaveAttribute('data-popup-open');
+    if (reopen) {
+      await act(() => handle.close());
+    }
+    expect(handle.isOpen).toBe(!reopen);
+
+    await act(() => second.focus());
+    expect(first).not.toHaveAttribute('data-popup-open');
+    expect(second).toHaveAttribute('data-popup-open');
+
+    await user.hover(other);
+    expect(other).toHaveAttribute('data-popup-open');
+    expect(second).toHaveAttribute('data-popup-open');
+  });
+
+  it('does not re-render an unrelated trigger when another tooltip takes over the group', async () => {
+    const onRender = vi.fn();
+    const { user } = await render(
+      <Tooltip.Provider delay={0}>
+        {['One', 'Two'].map((name) => (
+          <Tooltip.Root key={name}>
+            <Tooltip.Trigger>{name}</Tooltip.Trigger>
+          </Tooltip.Root>
+        ))}
+        <Tooltip.Root>
+          <Tooltip.Trigger
+            render={(props) => {
+              onRender();
+              return <button {...props} />;
+            }}
+          >
+            Three
+          </Tooltip.Trigger>
+        </Tooltip.Root>
+      </Tooltip.Provider>,
+    );
+    const first = screen.getByRole('button', { name: 'One' });
+    const second = screen.getByRole('button', { name: 'Two' });
+    expect(onRender).toHaveBeenCalled();
+    onRender.mockClear();
+
+    await user.hover(first);
+    expect(first).toHaveAttribute('data-popup-open');
+    await user.hover(second);
+    expect(second).toHaveAttribute('data-popup-open');
+    expect(first).not.toHaveAttribute('data-popup-open');
+    expect(onRender).not.toHaveBeenCalled();
+  });
 
   describe('prop: delay', () => {
     clock.withFakeTimers();
@@ -381,21 +457,26 @@ describe('<Tooltip.Provider />', () => {
       expect(screen.queryByText('Content One')).toBe(null);
     });
 
-    it('keeps the group active until the timeout after the last open tooltip unmounts', async () => {
+    it.each([
+      { name: 'opens immediately', elapsed: 399, instant: true },
+      { name: 'waits for the delay', elapsed: 400, instant: false },
+    ])('$name $elapsed ms after the last closed tooltip unmounts', async ({ elapsed, instant }) => {
       const { setProps } = await render(<GroupedTooltips names={['One', 'Two']} />);
 
       await hover('One');
       await tick(100);
+      expect(screen.getByText('Content One')).toBeInTheDocument();
       await unhover('One');
       await tick(0);
       expect(screen.queryByText('Content One')).toBe(null);
 
       await setProps({ names: ['Two'] });
-
+      await tick(elapsed);
       await hover('Two');
       await tick(0);
-
-      expect(screen.queryByText('Content Two')).not.toBe(null);
+      expect(screen.queryByText('Content Two') !== null).toBe(instant);
+      await tick(100);
+      expect(screen.getByText('Content Two')).toBeInTheDocument();
     });
 
     it('marks a tooltip opened from an adjacent one as instant until the group resets in Strict Mode', async () => {

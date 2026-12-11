@@ -31,8 +31,8 @@ export const TooltipProvider: React.FC<TooltipProvider.Props> = function Tooltip
 
     if (group.timeout !== timeout) {
       group.timeout = timeout;
-      if (group.current && !group.current.select('open')) {
-        scheduleTooltipDelayGroupReset(group, group.current);
+      if (group.timer.isStarted()) {
+        scheduleTooltipDelayGroupReset(group);
       }
     }
   }, [group, delay, closeDelay, timeout]);

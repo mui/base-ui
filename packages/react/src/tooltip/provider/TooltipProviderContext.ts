@@ -14,9 +14,9 @@ export interface TooltipDelayGroup {
   timeout: number;
   timer: Timeout;
   /**
-   * The store of the tooltip keeping the group active.
+   * The trigger session keeping the group active, including the timeout after it closes.
    */
-  current: TooltipHandleStore<unknown> | null;
+  current: { store: TooltipHandleStore<unknown> } | null;
 }
 
 /**
@@ -33,15 +33,9 @@ export const DEFAULT_DELAY_GROUP: TooltipDelayGroup = {
 
 export const TooltipProviderContext = React.createContext(DEFAULT_DELAY_GROUP);
 
-export function scheduleTooltipDelayGroupReset(
-  group: TooltipDelayGroup,
-  store: TooltipHandleStore<unknown>,
-) {
+export function scheduleTooltipDelayGroupReset(group: TooltipDelayGroup) {
   const reset = () => {
-    // Another trigger of the same tooltip may have opened it meanwhile.
-    if (group.current === store && !store.select('open')) {
-      group.current = null;
-    }
+    group.current = null;
   };
 
   if (group.timeout) {
@@ -59,37 +53,41 @@ export function scheduleTooltipDelayGroupReset(
  */
 export function useTooltipDelayGroup(store: TooltipHandleStore<unknown>, open: boolean) {
   const group = React.useContext(TooltipProviderContext);
-  const openRef = React.useRef(false);
 
   useIsoLayoutEffect(() => {
-    openRef.current = open;
-    const { current, timer } = group;
-    if (open) {
-      // Moving from another tooltip in the group skips the transitions of both.
-      const instant = current != null && current !== store;
-      timer.clear();
-      group.current = store;
-      store.set('isInstantPhase', instant);
-      current?.set('isInstantPhase', instant);
-      if (instant) {
-        current.closeForSibling();
-      }
-    } else if (current === store) {
-      store.set('isInstantPhase', false);
-      scheduleTooltipDelayGroupReset(group, store);
+    if (!open) {
+      return undefined;
     }
-  }, [group, store, open]);
 
-  // A closed tooltip that unmounts keeps the group active until the timeout.
-  useIsoLayoutEffect(
-    () => () => {
-      if (openRef.current && group.current === store) {
-        group.current = null;
-        group.timer.clear();
+    // A shared tooltip can move to another trigger without closing its store.
+    const session = { store };
+    const previous = group.current?.store;
+    // During the timeout, the previous tooltip may already have reopened in another group.
+    const reopened = group.timer.isStarted() && previous?.select('open');
+    group.timer.clear();
+    group.current = session;
+
+    const instant = previous != null && previous !== store;
+    store.set('isInstantPhase', instant);
+    if (instant && !reopened) {
+      previous.set('isInstantPhase', true);
+      previous.closeForSibling();
+    }
+
+    return () => {
+      if (group.current !== session) {
+        return;
       }
-    },
-    [group, store],
-  );
+
+      if (store.select('open')) {
+        // The trigger unmounted or the open tooltip moved to another trigger.
+        group.current = null;
+      } else {
+        store.set('isInstantPhase', false);
+        scheduleTooltipDelayGroupReset(group);
+      }
+    };
+  }, [group, store, open]);
 
   return group;
 }
