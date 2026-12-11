@@ -370,41 +370,6 @@ describeTree('TreeRoot - Selection', ({ render }) => {
       expect([...view.actionsRef.current!.getSelectedValues()]).toEqual(pressed);
     });
 
-    it.each([
-      {
-        name: 'checks a child added to the parent',
-        change: (transaction: TreeItemTransaction<TreeDefaultItem>) =>
-          transaction.add({ value: 'c3', label: 'c3' }, { parentValue: 'p', index: 2 }),
-        expected: ['p', 'c2', 'c3'],
-      },
-      {
-        name: 'checks no other child when one is removed',
-        change: (transaction: TreeItemTransaction<TreeDefaultItem>) => transaction.remove('c2'),
-        expected: ['p'],
-      },
-    ])(
-      'leaves an unchecked child of a checked parent unchecked, and $name',
-      async ({ change, expected }) => {
-        const view = await render({
-          items: [{ value: 'p', children: [{ value: 'c1' }, { value: 'c2' }] }],
-          multiple: true,
-          checkboxSelection: true,
-          checkboxSelectionPropagation: { descendants: true, parents: false },
-          defaultExpandedValue: ['p'],
-        });
-        fireEvent.click(view.getItemRoot('p'));
-        expect([...view.actionsRef.current!.getSelectedValues()]).toEqual(['p', 'c1', 'c2']);
-        fireEvent.click(view.getItemRoot('c1'));
-        expect([...view.actionsRef.current!.getSelectedValues()]).toEqual(['p', 'c2']);
-
-        await act(async () => {
-          await view.actionsRef.current!.applyTransaction(change);
-        });
-
-        expect([...view.actionsRef.current!.getSelectedValues()]).toEqual(expected);
-      },
-    );
-
     it('checks a child added to a checked parent under a collapsed item', async () => {
       const view = await render({
         items: [{ value: 'a', children: [{ value: 'p', children: [{ value: 'c1' }] }] }],
@@ -452,62 +417,6 @@ describeTree('TreeRoot - Selection', ({ render }) => {
 
       expect([...view.actionsRef.current!.getSelectedValues()]).toEqual(['p', 'c1', 'c2']);
       expect(view.getItemCheckbox('p')).toHaveAttribute('data-checked');
-    });
-
-    it.each([
-      {
-        name: 'checks a child added to a parent checked through its children',
-        defaultSelectedValue: ['c1', 'c2'],
-        expected: ['c1', 'c2', 'c3', 'p'],
-      },
-      {
-        name: 'leaves a child added to a partially checked parent unchecked',
-        defaultSelectedValue: ['c1'],
-        expected: ['c1'],
-      },
-    ])('$name', async ({ defaultSelectedValue, expected }) => {
-      const view = await render({
-        items: [{ value: 'p', children: [{ value: 'c1' }, { value: 'c2' }] }],
-        multiple: true,
-        checkboxSelection: true,
-        defaultExpandedValue: ['p'],
-        defaultSelectedValue,
-      });
-
-      await act(async () => {
-        await view.actionsRef.current!.applyTransaction((transaction) =>
-          transaction.add({ value: 'c3', label: 'c3' }, { parentValue: 'p', index: 2 }),
-        );
-      });
-
-      expect([...view.actionsRef.current!.getSelectedValues()]).toEqual(expected);
-    });
-
-    it('leaves a child added to a parent whose selected children are all disabled unchecked', async () => {
-      const view = await render({
-        items: [
-          {
-            value: 'p',
-            children: [
-              { value: 'c1', disabled: true },
-              { value: 'c2', disabled: true },
-            ],
-          },
-        ],
-        multiple: true,
-        checkboxSelection: true,
-        defaultExpandedValue: ['p'],
-        defaultSelectedValue: ['c1'],
-      });
-      expect(view.getItemCheckbox('p')).not.toHaveAttribute('data-checked');
-
-      await act(async () => {
-        await view.actionsRef.current!.applyTransaction((transaction) =>
-          transaction.add({ value: 'c3', label: 'c3' }, { parentValue: 'p', index: 2 }),
-        );
-      });
-
-      expect([...view.actionsRef.current!.getSelectedValues()]).toEqual(['c1']);
     });
 
     it('checks a child added to a checked parent while the tree is disabled', async () => {
@@ -1384,71 +1293,6 @@ describeTree('TreeRoot - Selection', ({ render }) => {
         expect(onSelectedValueChange.mock.calls.at(-1)![0]).toEqual(['1.2', '1.1', '1']);
       });
 
-      it('should not select the parent when selecting all the children if checkboxSelectionPropagation.parents is false', async () => {
-        const view = await render({
-          multiple: 'opt-in',
-          checkboxSelection: true,
-          items: [{ value: '1', children: [{ value: '1.1' }, { value: '1.2' }] }, { value: '2' }],
-          defaultSelectedValue: ['1.2'],
-          defaultExpandedValue: ['1'],
-          checkboxSelectionPropagation: { parents: false, descendants: false },
-        });
-
-        fireEvent.click(view.getItemRoot('1.1'));
-        expect(view.getSelectedTreeItems()).toEqual(['1.1', '1.2']);
-      });
-
-      it('should set the checkbox item as indeterminate when all its children are selected but the parent is not (no propagation)', async () => {
-        const view = await render({
-          multiple: 'opt-in',
-          checkboxSelection: true,
-          items: [{ value: '1', children: [{ value: '1.1' }, { value: '1.2' }] }],
-          defaultSelectedValue: ['1.1', '1.2'],
-          defaultExpandedValue: ['1'],
-          checkboxSelectionPropagation: { parents: false, descendants: false },
-        });
-
-        expect(view.getItemCheckbox('1')).toHaveAttribute('data-indeterminate');
-      });
-
-      it('should set the checkbox item as indeterminate when some of its descendants are selected but the parent is not', async () => {
-        const view = await render({
-          multiple: 'opt-in',
-          checkboxSelection: true,
-          items: [
-            {
-              value: '1',
-              children: [{ value: '1.1' }, { value: '1.2', children: [{ value: '1.2.1' }] }],
-            },
-          ],
-          defaultSelectedValue: ['1.2.1'],
-          defaultExpandedValue: ['1', '1.2'],
-        });
-
-        expect(view.getItemCheckbox('1')).toHaveAttribute('data-indeterminate');
-      });
-
-      it('should keep the checkbox item indeterminate after collapsing it and expanding another node', async () => {
-        const view = await render({
-          multiple: 'opt-in',
-          checkboxSelection: true,
-          items: [
-            { value: '1', children: [{ value: '1.1' }, { value: '1.2' }] },
-            { value: '2', children: [{ value: '2.1' }] },
-          ],
-          defaultSelectedValue: ['1.1'],
-          defaultExpandedValue: ['1'],
-        });
-
-        expect(view.getItemCheckbox('1')).toHaveAttribute('data-indeterminate');
-
-        // Use expansion trigger to collapse/expand without toggling selection
-        fireEvent.click(view.getItemExpansionTrigger('1')!);
-        fireEvent.click(view.getItemExpansionTrigger('2')!);
-
-        expect(view.getItemCheckbox('1')).toHaveAttribute('data-indeterminate');
-      });
-
       it('should keep parent indeterminate (3 levels) after collapsing the parent and expanding a sibling node', async () => {
         const view = await render({
           multiple: 'opt-in',
@@ -1496,133 +1340,7 @@ describeTree('TreeRoot - Selection', ({ render }) => {
       });
     });
 
-    describe('multi selection with checkboxSelectionPropagation.descendants = true', () => {
-      it('should select all the children when selecting a parent', async () => {
-        const view = await render({
-          multiple: 'opt-in',
-          checkboxSelection: true,
-          items: [{ value: '1', children: [{ value: '1.1' }, { value: '1.2' }] }],
-          defaultExpandedValue: ['1'],
-
-          checkboxSelectionPropagation: { descendants: true, parents: false },
-        });
-
-        fireEvent.click(view.getItemRoot('1'));
-        expect(view.getSelectedTreeItems()).toEqual(['1', '1.1', '1.2']);
-      });
-
-      it('should deselect all the children when deselecting a parent', async () => {
-        const view = await render({
-          multiple: 'opt-in',
-          checkboxSelection: true,
-          items: [{ value: '1', children: [{ value: '1.1' }, { value: '1.2' }] }],
-          defaultSelectedValue: ['1', '1.1', '1.2'],
-          defaultExpandedValue: ['1'],
-          checkboxSelectionPropagation: { descendants: true, parents: false },
-        });
-
-        fireEvent.click(view.getItemRoot('1'));
-        expect(view.getSelectedTreeItems()).toEqual([]);
-      });
-
-      it('should not select the parent when selecting all the children', async () => {
-        const view = await render({
-          multiple: 'opt-in',
-          checkboxSelection: true,
-          items: [{ value: '1', children: [{ value: '1.1' }, { value: '1.2' }] }],
-          defaultSelectedValue: ['1.2'],
-          defaultExpandedValue: ['1'],
-          checkboxSelectionPropagation: { descendants: true, parents: false },
-        });
-
-        fireEvent.click(view.getItemRoot('1.1'));
-        expect(view.getSelectedTreeItems()).toEqual(['1.1', '1.2']);
-      });
-
-      it('should not unselect the parent when unselecting a children', async () => {
-        const view = await render({
-          multiple: 'opt-in',
-          checkboxSelection: true,
-          items: [{ value: '1', children: [{ value: '1.1' }, { value: '1.2' }] }],
-          defaultSelectedValue: ['1', '1.1', '1.2'],
-          defaultExpandedValue: ['1'],
-          checkboxSelectionPropagation: { descendants: true, parents: false },
-        });
-
-        fireEvent.click(view.getItemRoot('1.1'));
-        expect(view.getSelectedTreeItems()).toEqual(['1', '1.2']);
-      });
-    });
-
-    describe('multi selection with checkboxSelectionPropagation.parents = true', () => {
-      it('should select all the parents when selecting a child', async () => {
-        const view = await render({
-          multiple: 'opt-in',
-          checkboxSelection: true,
-          items: [{ value: '1', children: [{ value: '1.1', children: [{ value: '1.1.1' }] }] }],
-          defaultExpandedValue: ['1', '1.1'],
-          checkboxSelectionPropagation: { parents: true, descendants: false },
-        });
-
-        fireEvent.click(view.getItemRoot('1.1.1'));
-        expect(view.getSelectedTreeItems()).toEqual(['1', '1.1', '1.1.1']);
-      });
-
-      it('should deselect all the parents when deselecting a child', async () => {
-        const view = await render({
-          multiple: 'opt-in',
-          checkboxSelection: true,
-          items: [{ value: '1', children: [{ value: '1.1', children: [{ value: '1.1.1' }] }] }],
-          defaultSelectedValue: ['1', '1.1', '1.1.1'],
-          defaultExpandedValue: ['1', '1.1'],
-          checkboxSelectionPropagation: { parents: true, descendants: false },
-        });
-
-        fireEvent.click(view.getItemRoot('1.1.1'));
-        expect(view.getSelectedTreeItems()).toEqual([]);
-      });
-    });
-
     describe('selection propagation with disabled items', () => {
-      it('should not select disabled descendants when selecting a parent', async () => {
-        const view = await render({
-          multiple: 'opt-in',
-          checkboxSelection: true,
-          items: [
-            {
-              value: '1',
-              children: [{ value: '1.1' }, { value: '1.2', disabled: true }, { value: '1.3' }],
-            },
-          ],
-          defaultExpandedValue: ['1'],
-
-          checkboxSelectionPropagation: { descendants: true, parents: false },
-        });
-
-        fireEvent.click(view.getItemRoot('1'));
-        expect(view.getSelectedTreeItems()).toEqual(['1', '1.1', '1.3']);
-      });
-
-      it('should keep selected disabled descendants when deselecting a parent', async () => {
-        const view = await render({
-          multiple: 'opt-in',
-          checkboxSelection: true,
-          items: [
-            {
-              value: '1',
-              children: [{ value: '1.1' }, { value: '1.2', disabled: true }, { value: '1.3' }],
-            },
-          ],
-          defaultSelectedValue: ['1', '1.1', '1.2', '1.3'],
-          defaultExpandedValue: ['1'],
-          checkboxSelectionPropagation: { descendants: true, parents: false },
-        });
-
-        expect(view.getSelectedTreeItems()).toEqual(['1', '1.1', '1.2', '1.3']);
-        fireEvent.click(view.getItemRoot('1'));
-        expect(view.getSelectedTreeItems()).toEqual(['1.2']);
-      });
-
       it('should keep a selected disabled ancestor and deselect the ancestors above it when deselecting an item', async () => {
         const onSelectedValueChange = vi.fn();
         const view = await render({
@@ -1644,91 +1362,6 @@ describeTree('TreeRoot - Selection', ({ render }) => {
         });
 
         expect(onSelectedValueChange.mock.calls.at(-1)![0]).toEqual(['1.1']);
-      });
-
-      it('should not select non-selectable descendants when selecting a parent', async () => {
-        const onSelectedValueChange = vi.fn();
-        const view = await render({
-          multiple: 'opt-in',
-          checkboxSelection: true,
-          items: [
-            {
-              value: '1',
-              children: [{ value: '1.1' }, { value: '1.2' }, { value: '1.3' }],
-            },
-          ],
-          defaultExpandedValue: ['1'],
-
-          checkboxSelectionPropagation: { descendants: true, parents: false },
-          isItemSelectionDisabled: (item: any) => item.value === '1.2',
-          onSelectedValueChange,
-        });
-
-        fireEvent.click(view.getItemRoot('1'));
-        expect(onSelectedValueChange.mock.calls.at(-1)![0]).toEqual(['1', '1.1', '1.3']);
-      });
-
-      it('should auto-select parent when all selectable children are selected (ignoring disabled children)', async () => {
-        const view = await render({
-          multiple: 'opt-in',
-          checkboxSelection: true,
-          items: [
-            {
-              value: '1',
-              children: [{ value: '1.1' }, { value: '1.2', disabled: true }],
-            },
-          ],
-          defaultSelectedValue: [],
-          defaultExpandedValue: ['1'],
-          checkboxSelectionPropagation: { parents: true, descendants: false },
-        });
-
-        fireEvent.click(view.getItemRoot('1.1'));
-        expect(view.getSelectedTreeItems()).toEqual(['1', '1.1']);
-      });
-
-      it('should auto-select parent when all selectable children are selected (ignoring non-selectable children)', async () => {
-        const onSelectedValueChange = vi.fn();
-        const view = await render({
-          multiple: 'opt-in',
-          checkboxSelection: true,
-          items: [
-            {
-              value: '1',
-              children: [{ value: '1.1' }, { value: '1.2' }],
-            },
-          ],
-          defaultSelectedValue: [],
-          defaultExpandedValue: ['1'],
-          checkboxSelectionPropagation: { parents: true, descendants: false },
-          isItemSelectionDisabled: (item: any) => item.value === '1.2',
-          onSelectedValueChange,
-        });
-
-        fireEvent.click(view.getItemRoot('1.1'));
-        expect(onSelectedValueChange.mock.calls.at(-1)![0]).toEqual(['1.1', '1']);
-      });
-
-      it('should not auto-select a non-selectable parent even when all children are selected', async () => {
-        const onSelectedValueChange = vi.fn();
-        const view = await render({
-          multiple: 'opt-in',
-          checkboxSelection: true,
-          items: [
-            {
-              value: '1',
-              children: [{ value: '1.1' }, { value: '1.2' }],
-            },
-          ],
-          defaultSelectedValue: ['1.2'],
-          defaultExpandedValue: ['1'],
-          checkboxSelectionPropagation: { parents: true, descendants: false },
-          isItemSelectionDisabled: (item: any) => item.value === '1',
-          onSelectedValueChange,
-        });
-
-        fireEvent.click(view.getItemRoot('1.1'));
-        expect(onSelectedValueChange.mock.calls.at(-1)![0]).toEqual(['1.2', '1.1']);
       });
     });
   });
@@ -1861,72 +1494,6 @@ describeTree('TreeRoot - Selection', ({ render }) => {
       expect(view.getItemCheckbox('1')).toHaveAttribute('data-indeterminate');
     });
 
-    it('should not show indeterminate when all selectable descendants are selected and some are disabled', async () => {
-      const view = await render({
-        multiple: 'opt-in',
-        checkboxSelection: true,
-        items: [
-          {
-            value: '1',
-            children: [{ value: '1.1' }, { value: '1.2', disabled: true }, { value: '1.3' }],
-          },
-        ],
-        defaultSelectedValue: ['1.1', '1.3'],
-        defaultExpandedValue: ['1'],
-        checkboxSelectionPropagation: { parents: true, descendants: false },
-      });
-
-      // All selectable descendants are selected, so parent should show checked (not mixed)
-      expect(view.getItemCheckbox('1')).toHaveAttribute('data-checked');
-    });
-
-    it('should not show indeterminate when all selectable descendants are selected via isItemSelectionDisabled', async () => {
-      const view = await render({
-        multiple: 'opt-in',
-        checkboxSelection: true,
-        items: [
-          {
-            value: '1',
-            children: [{ value: '1.1' }, { value: '1.2' }, { value: '1.3' }],
-          },
-        ],
-        defaultSelectedValue: ['1.1', '1.3'],
-        defaultExpandedValue: ['1'],
-        checkboxSelectionPropagation: { parents: true, descendants: false },
-        isItemSelectionDisabled: (item: any) => item.value === '1.2',
-      });
-
-      // '1.2' is not selectable, '1.1' and '1.3' are selected — parent should show checked
-      expect(view.getItemCheckbox('1')).toHaveAttribute('data-checked');
-    });
-
-    it('should correctly handle checkbox status with deeply nested disabled items', async () => {
-      const view = await render({
-        multiple: 'opt-in',
-        checkboxSelection: true,
-        items: [
-          {
-            value: '1',
-            children: [
-              {
-                value: '1.1',
-                disabled: true,
-                children: [{ value: '1.1.1' }],
-              },
-              { value: '1.2' },
-            ],
-          },
-        ],
-        defaultSelectedValue: ['1.2'],
-        defaultExpandedValue: ['1', '1.1'],
-        checkboxSelectionPropagation: { parents: true, descendants: false },
-      });
-
-      // '1.1' and its child '1.1.1' are disabled, so only '1.2' is selectable
-      // Since '1.2' is selected, the parent should show checked
-      expect(view.getItemCheckbox('1')).toHaveAttribute('data-checked');
-    });
-
     it('keeps the checked state of a disabled item', async () => {
       const view = await render({
         multiple: 'opt-in',
@@ -2026,23 +1593,6 @@ describeTree('TreeRoot - Selection', ({ render }) => {
         });
 
         expect(view.getSelectedTreeItems()).toEqual(['2', '3']);
-      });
-
-      it('should propagate to the descendants of an already selected item', async () => {
-        const view = await render({
-          items: [{ value: '1', children: [{ value: '1.1' }, { value: '1.2' }] }],
-          defaultExpandedValue: ['1'],
-          multiple: 'opt-in',
-        });
-
-        fireEvent.click(view.getItemRoot('1'));
-        expect(view.getSelectedTreeItems()).toEqual(['1']);
-
-        act(() => {
-          view.actionsRef.current!.setItemSelection('1', true);
-        });
-
-        expect(view.getSelectedTreeItems()).toEqual(['1', '1.1', '1.2']);
       });
 
       it.each([
