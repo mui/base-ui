@@ -1769,6 +1769,27 @@ describe('<NumberField />', () => {
   });
 
   describe('prop: allowWheelScrub', () => {
+    it('steps on wheel from typed text whose change was canceled', async () => {
+      const onValueChange = vi.fn((_value, details) => {
+        if (details.reason === REASONS.inputChange) {
+          details.cancel();
+        }
+      });
+      await render(<NumberField defaultValue={1} allowWheelScrub onValueChange={onValueChange} />);
+      const input = screen.getByRole('textbox');
+      await act(async () => input.focus());
+
+      fireEvent.change(input, { target: { value: '5' } });
+      expect(onValueChange.mock.calls.map((call) => call[0])).toEqual([5]);
+      expect(input).toHaveValue('5');
+      onValueChange.mockClear();
+
+      fireEvent.wheel(input, { deltaY: -1 });
+
+      expect(onValueChange.mock.calls.map((call) => call[0])).toEqual([6]);
+      expect(input).toHaveValue('6');
+    });
+
     it('does not scrub on wheel when disabled', async () => {
       const onValueChange = vi.fn();
       await render(

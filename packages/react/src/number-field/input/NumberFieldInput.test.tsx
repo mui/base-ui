@@ -321,7 +321,7 @@ describe('<NumberField.Input />', () => {
     const input = screen.getByRole('textbox');
     await act(async () => input.focus());
 
-    // A prior committed keyboard step populates the internal `lastChangedValueRef` (1).
+    // A prior committed keyboard step (1).
     fireEvent.keyDown(input, { key: 'ArrowUp' });
     expect(onValueCommitted.mock.calls.length).toBe(1);
     expect(onValueCommitted.mock.lastCall?.[0]).toBe(1);
@@ -329,8 +329,8 @@ describe('<NumberField.Input />', () => {
     // The controlled value changes externally to 10.
     fireEvent.click(screen.getByText('external'));
 
-    // Canceling the next keyboard step must not commit the stale earlier value (1): the synced
-    // path now refreshes the commit ref to the current value before stepping.
+    // Canceling the next keyboard step must not commit the stale earlier value (1): a canceled
+    // step reports the current value as unchanged.
     cancelNextChange = true;
     fireEvent.keyDown(input, { key: 'ArrowUp' });
 
@@ -376,7 +376,7 @@ describe('<NumberField.Input />', () => {
     fireEvent.change(input, { target: { value: '1.5' } });
     fireEvent.keyDown(input, { key: 'ArrowLeft' });
 
-    // The button commits the dirty text before stepping, so it must step from 1.5, not 0.
+    // The button steps from the dirty text, so it must step from 1.5, not 0.
     fireEvent.click(screen.getByLabelText('Increase'));
     expect(onValueChange.mock.lastCall?.[0]).toBe(2.5);
   });
@@ -1314,7 +1314,8 @@ describe('<NumberField.Input />', () => {
 
     expect(onValueChange).not.toHaveBeenCalled();
     expect(onValueCommitted).not.toHaveBeenCalled();
-    expect(input).toHaveValue(formattedOverflow);
+    // The field stays empty, so the uncommitted text is replaced by the stored (empty) value.
+    expect(input).toHaveValue('');
   });
 
   it('should not commit a canceled blur change', async () => {
@@ -1340,10 +1341,76 @@ describe('<NumberField.Input />', () => {
       input.focus();
     });
     fireEvent.change(input, { target: { value: '1.239' } });
+    expect(input).toHaveValue('1.239');
     fireEvent.blur(input);
 
     expect(onValueCommitted).not.toHaveBeenCalled();
-    expect(input).toHaveValue('1.239');
+    expect(input).toHaveValue(
+      new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(0),
+    );
+  });
+
+  it.each([
+    { name: 'on its own', withField: false },
+    { name: 'inside Field.Root', withField: true },
+  ])('shows the stored value after a canceled blur change $name', async ({ withField }) => {
+    const onValueChange = vi.fn((_nextValue, details) => {
+      details.cancel();
+    });
+    const numberField = (
+      <NumberField.Root defaultValue={5} onValueChange={onValueChange}>
+        <NumberField.Input />
+      </NumberField.Root>
+    );
+
+    await render(withField ? <Field.Root>{numberField}</Field.Root> : numberField);
+
+    const input = screen.getByRole('textbox');
+    await act(async () => input.focus());
+    fireEvent.change(input, { target: { value: '7' } });
+    expect(input).toHaveValue('7');
+    onValueChange.mockClear();
+    await act(async () => input.blur());
+
+    expect(onValueChange.mock.calls.map((call) => call[1].reason)).toEqual([REASONS.inputBlur]);
+    expect(input).toHaveValue(new Intl.NumberFormat().format(5));
+  });
+
+  it('reports a change when typing a trailing decimal separator over the stored value', async () => {
+    const onValueChange = vi.fn();
+    await render(
+      <NumberField.Root defaultValue={5} locale="en-US" onValueChange={onValueChange}>
+        <NumberField.Input />
+      </NumberField.Root>,
+    );
+
+    const input = screen.getByRole('textbox');
+    await act(async () => input.focus());
+    fireEvent.change(input, { target: { value: '5.' } });
+
+    expect(onValueChange.mock.calls.map((call) => call[0])).toEqual([5]);
+    expect(input).toHaveValue('5.');
+  });
+
+  it('keeps typed text across a controlled value change while editing', async () => {
+    function Controlled() {
+      const [value, setValue] = React.useState<number | null>(1);
+      return (
+        <NumberField.Root value={value} locale="en-US" onValueChange={setValue}>
+          <NumberField.Input />
+        </NumberField.Root>
+      );
+    }
+
+    await render(<Controlled />);
+
+    const input = screen.getByRole('textbox');
+    await act(async () => input.focus());
+    fireEvent.change(input, { target: { value: '2.50' } });
+    expect(input).toHaveValue('2.50');
+
+    await act(async () => input.blur());
+    expect(input).toHaveValue('2.5');
   });
 
   it('should preserve default numeric precision while formatting display on blur', async () => {
@@ -1958,7 +2025,7 @@ describe('<NumberField.Input />', () => {
     { name: 'with a value', defaultValue: 5, expected: new Intl.NumberFormat().format(5) },
     { name: 'when empty', defaultValue: undefined, expected: '' },
   ])(
-    'reformats text left unparsed by an earlier blur on the next blur ($name)',
+    'shows the stored value after a blur leaves unparseable text, without re-parsing it on the next blur ($name)',
     async ({ defaultValue, expected }) => {
       const onValueChange = vi.fn();
 
@@ -1971,8 +2038,9 @@ describe('<NumberField.Input />', () => {
       const input = screen.getByRole<HTMLInputElement>('textbox');
       await act(async () => input.focus());
       fireEvent.change(input, { target: { value: '-' } });
-      fireEvent.blur(input);
       expect(input).toHaveValue('-');
+      fireEvent.blur(input);
+      expect(input).toHaveValue(expected);
 
       await act(async () => input.focus());
       fireEvent.blur(input);
