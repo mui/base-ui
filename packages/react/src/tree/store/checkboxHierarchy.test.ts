@@ -514,6 +514,14 @@ describe('reconcileCheckboxSelection', () => {
       expected: null,
     },
     {
+      name: "leaves a parent unchecked once its only children left are selected but can't be checked",
+      before: family({ value: 'c1', disabled: true }, { value: 'c2' }),
+      after: family({ value: 'c1', disabled: true }),
+      propagation: BOTH,
+      selection: ['c1'],
+      expected: null,
+    },
+    {
       name: 'leaves the parents the change did not touch',
       before: family(),
       after: family({ value: 'c1' }),

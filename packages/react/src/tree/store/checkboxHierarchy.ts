@@ -414,8 +414,8 @@ function selectDescendants(
 /**
  * Selects each of `parentValues` whose subtree is otherwise fully selected, deepest first, so a
  * parent sees the ones below it that this selected. Items that can't be checked don't count, but
- * a parent still needs a selected descendant. `fullySelectedIds` lists items known to be selected
- * with their whole subtree. Returns whether it selected any.
+ * a parent still needs a selected checkable descendant. `fullySelectedIds` lists items known to
+ * be selected with their whole subtree. Returns whether it selected any.
  */
 function selectFullySelectedParents(
   hierarchy: CheckboxHierarchy,
@@ -449,8 +449,13 @@ function selectFullySelectedParents(
     }
     return result;
   };
+  // Like the checkbox status, a selected descendant that can't be checked doesn't count.
   const hasSelectedDescendant = (itemValue: TreeItemValue) =>
-    !forEachDescendant(childrenLookup, itemValue, (descendantId) => !selection.has(descendantId));
+    !forEachDescendant(
+      childrenLookup,
+      itemValue,
+      (descendantId) => !selection.has(descendantId) || !isCheckable(hierarchy, descendantId),
+    );
 
   let changed = false;
   // The ancestors of a checkable parent left unselected can't be fully selected.
