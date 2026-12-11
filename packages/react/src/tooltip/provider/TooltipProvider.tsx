@@ -1,6 +1,7 @@
 'use client';
 import type * as React from 'react';
-import { useTimeout } from '@base-ui/utils/useTimeout';
+import { Timeout } from '@base-ui/utils/useTimeout';
+import { useOnMount } from '@base-ui/utils/useOnMount';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
 import { scheduleTooltipDelayGroupReset, TooltipProviderContext } from './TooltipProviderContext';
@@ -15,14 +16,19 @@ import type { TooltipDelayGroup } from './TooltipProviderContext';
 export const TooltipProvider: React.FC<TooltipProvider.Props> = function TooltipProvider(props) {
   const { delay, closeDelay, timeout = 400 } = props;
 
-  const timer = useTimeout();
   const group = useRefWithInit((): TooltipDelayGroup => ({
     delay,
     closeDelay,
     timeout,
-    timer,
+    timer: new Timeout(),
     current: null,
   })).current;
+
+  useOnMount(() => () => {
+    // Activity preserves the group when it disconnects effects. Release the session with its timer.
+    group.timer.clear();
+    group.current = null;
+  });
 
   // Triggers read these when the pointer enters or leaves, so updating them doesn't re-render.
   useIsoLayoutEffect(() => {

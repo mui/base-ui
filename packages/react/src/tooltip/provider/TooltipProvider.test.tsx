@@ -479,6 +479,35 @@ describe('<Tooltip.Provider />', () => {
       expect(screen.getByText('Content Two')).toBeInTheDocument();
     });
 
+    it.skipIf(!React.Activity)(
+      'waits for the opening delay after an Activity hides the provider during its timeout',
+      async () => {
+        const { setProps } = await render(
+          <React.Activity mode="visible">
+            <TwoTooltips timeout={400} />
+          </React.Activity>,
+        );
+
+        await hover('One');
+        await tick(100);
+        expect(screen.getByText('Content One')).toBeInTheDocument();
+        await unhover('One');
+        await tick(0);
+        expect(screen.queryByText('Content One')).toBe(null);
+
+        await setProps({ mode: 'hidden' });
+        expect(screen.queryByRole('button', { name: 'Two' })).toBe(null);
+        await tick(400);
+        await setProps({ mode: 'visible' });
+
+        await hover('Two');
+        await tick(99);
+        expect(screen.queryByText('Content Two')).toBe(null);
+        await tick(1);
+        expect(screen.getByText('Content Two')).toBeInTheDocument();
+      },
+    );
+
     it('marks a tooltip opened from an adjacent one as instant until the group resets in Strict Mode', async () => {
       await render(
         <React.StrictMode>
