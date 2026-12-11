@@ -31,7 +31,10 @@ describeTree('Tree.List group transitions', ({ renderElement, parts }) => {
                 <Tree.ItemExpansionTrigger data-testid={`trigger-${item.value}`} />
                 {item.label}
               </parts.Item>
-              <Tree.GroupTransition className="TestGroupTransition" data-testid={`gt-${item.value}`} />
+              <Tree.GroupTransition
+                className="TestGroupTransition"
+                data-testid={`gt-${item.value}`}
+              />
             </React.Fragment>
           )}
         </parts.List>

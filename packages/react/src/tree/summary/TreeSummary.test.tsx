@@ -207,7 +207,9 @@ describe('<Tree.Summary />', () => {
           <Tree.List>
             {(item) => (
               <Tree.Item value={item.value}>
-                <Tree.Summary>{item.value === 'music' ? 'Songs' : ` ${item.label}  (3)`}</Tree.Summary>
+                <Tree.Summary>
+                  {item.value === 'music' ? 'Songs' : ` ${item.label}  (3)`}
+                </Tree.Summary>
               </Tree.Item>
             )}
           </Tree.List>
