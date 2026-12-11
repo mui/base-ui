@@ -30,9 +30,9 @@ export const TooltipPopup = React.forwardRef(function TooltipPopup(
   const open = store.useState('open');
   const instantType = store.useState('instantType');
   const transitionStatus = store.useState('transitionStatus');
-  const popupProps = store.useState('popupProps');
-  const disabled = store.useState('disabled');
-  const closeDelay = store.useState('closeDelay');
+  const popupProps = store.useField('popupProps');
+  const disabled = store.useField('disabled');
+  const closeDelay = store.useField('closeDelay');
 
   useOpenChangeComplete({
     open,

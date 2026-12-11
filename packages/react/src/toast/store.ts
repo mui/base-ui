@@ -94,15 +94,12 @@ function applyLimited(toasts: StoredToast[], limit: number): StoredToast[] {
 }
 
 export const selectors = {
-  toasts: (state: State) => state.toasts,
   toast: (state: State, id: string) => state.toastMetadata.get(id)?.value,
   toastIndex: (state: State, id: string) => state.toastMetadata.get(id)?.domIndex ?? -1,
   toastOffsetY: (state: State, id: string) => state.toastMetadata.get(id)?.offsetY ?? 0,
   toastVisibleIndex: (state: State, id: string) => state.toastMetadata.get(id)?.visibleIndex ?? -1,
-  focused: (state: State) => state.focused,
   expanded: (state: State) => state.hovering || state.focused,
   expandedOrOutOfFocus: (state: State) => state.hovering || state.focused || !state.isWindowFocused,
-  prevFocusElement: (state: State) => state.prevFocusElement,
 };
 
 export class ToastStore extends ReactStore<State, {}, typeof selectors> {

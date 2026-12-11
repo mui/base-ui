@@ -32,7 +32,7 @@ const MenuLinkItemPlain = React.forwardRef(function MenuLinkItemPlain(
   const id = useBaseUiId(idProp);
 
   const highlighted = store.useState('isActive', listItem.index);
-  const itemProps = store.useState('itemProps');
+  const itemProps = store.useField('itemProps');
 
   const { getButtonProps, buttonRef } = useButton({
     native: false,

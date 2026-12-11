@@ -3927,9 +3927,9 @@ describe('<Popover.Root />', () => {
       function Membership({ level }: { level: number }) {
         const store = usePopoverRootContext();
         stores[level] ??= {
-          tree: store.select('popupTree'),
-          nodeId: store.select('popupNodeId'),
-          parentNodeId: store.select('popupParentNodeId'),
+          tree: store.state.popupTree,
+          nodeId: store.state.popupNodeId,
+          parentNodeId: store.state.popupParentNodeId,
         };
         return null;
       }

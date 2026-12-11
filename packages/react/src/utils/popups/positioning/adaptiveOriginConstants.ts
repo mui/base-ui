@@ -10,3 +10,9 @@ export type AdaptiveOriginMiddleware = {
   name: string;
   fn: (...args: any[]) => any;
 };
+
+export function selectAdaptiveOrigin(state: {
+  adaptiveOrigin: AdaptiveOriginMiddleware | undefined;
+}) {
+  return state.adaptiveOrigin;
+}

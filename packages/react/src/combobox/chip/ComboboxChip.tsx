@@ -29,9 +29,9 @@ export const ComboboxChip = React.forwardRef(function ComboboxChip(
   const chipsRef = useComboboxChipsContext()!;
   const direction = useDirection();
 
-  const disabled = store.useState('disabled');
-  const readOnly = store.useState('readOnly');
-  const selectedValue = store.useState('selectedValue');
+  const disabled = store.useField('disabled');
+  const readOnly = store.useField('readOnly');
+  const selectedValue = store.useField('selectedValue');
 
   const { ref, index } = useCompositeListItem();
 

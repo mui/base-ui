@@ -3,6 +3,7 @@ import { compareItemEquality } from '../internals/itemEquality';
 import { hasNullItemLabel } from '../internals/resolveValueLabel';
 import type { AriaCombobox } from './root/AriaCombobox';
 import type { AdaptiveOriginMiddleware } from '../utils/popups/positioning/adaptiveOriginConstants';
+import { selectAdaptiveOrigin } from '../utils/popups/positioning/adaptiveOriginConstants';
 import type { PopupInteractionReader, PositioningInteractionStore } from '../utils/popups/types';
 import { popupStoreSelectors } from '../utils/popups/store';
 import { ValuePopupStore, valuePopupSelectors } from '../utils/popups/value-popup/ValuePopupStore';
@@ -102,7 +103,9 @@ export type ComboboxStoreContext = ValuePopupContext<AriaCombobox.OpenChangeEven
 
 export const selectors = {
   ...valuePopupSelectors,
-  items: (state: State) => state.items,
+  // Read by the shared positioner, where Popover and Menu derive it.
+  instantType: (state: State) => state.instantType,
+  adaptiveOrigin: selectAdaptiveOrigin,
   hasNullItemLabel: (state: State, enabled: boolean) =>
     enabled ? hasNullItemLabel(state.items) : false,
 
@@ -122,8 +125,6 @@ export const selectors = {
     return true;
   },
 
-  inline: (state: State) => state.inline,
-
   isSelected: (state: State, itemValue: any) => {
     const comparer = state.isItemEqualToValue;
     const selectedValue = state.selectedValue;
@@ -135,28 +136,11 @@ export const selectors = {
     return compareItemEquality(itemValue, selectedValue, comparer);
   },
 
-  listProps: (state: State) => state.listProps,
-  inputProps: (state: State) => state.inputProps,
-  itemRoot: (state: State) => state.itemRoot,
-
-  popupElementId: (state: State) => state.popupElementId,
-  inputElement: (state: State) => state.inputElement,
-  inputGroupElement: (state: State) => state.inputGroupElement,
   // See `interactions`.
   interactionOpen: (state: State) => popupStoreSelectors.open(state) || state.inline,
   // The shared selector hides the positioner while an opening popup mounts, which list navigation
   // reads as the list going away, resetting the highlight that typing just set.
   interactionPositionerElement: (state: State) => state.positionerElement,
-
-  inputInsidePopup: (state: State) => state.inputInsidePopup,
-  inputOwnsFormValue: (state: State) => state.inputOwnsFormValue,
-
-  name: (state: State) => state.name,
-  form: (state: State) => state.form,
-  grid: (state: State) => state.grid,
-  virtualized: (state: State) => state.virtualized,
-  autoHighlight: (state: State) => state.autoHighlight,
-  adaptiveOrigin: (state: State) => state.adaptiveOrigin,
 };
 
 export class ComboboxStore extends ValuePopupStore<
@@ -192,7 +176,7 @@ type InteractionKey =
   'open' | 'transitionStatus' | 'anchorElement' | 'anchor' | 'positionerElement' | 'defaultPopupId';
 
 function createInteractionView(store: ComboboxStore): PositioningInteractionStore {
-  const getKey = (key: InteractionKey): keyof typeof selectors => {
+  const getKey = (key: InteractionKey) => {
     if (key === 'open') {
       return 'interactionOpen';
     }

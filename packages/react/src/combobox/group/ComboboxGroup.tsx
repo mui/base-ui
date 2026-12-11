@@ -19,7 +19,7 @@ export const ComboboxGroup = React.forwardRef(function ComboboxGroup(
   const { render, className, style, items, ...elementProps } = componentProps;
 
   const store = useComboboxRootContext();
-  const grid = store.useState('grid');
+  const grid = store.useField('grid');
 
   const [labelId, setLabelId] = React.useState<string | undefined>();
 

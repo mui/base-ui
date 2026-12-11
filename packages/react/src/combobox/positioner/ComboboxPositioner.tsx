@@ -30,13 +30,13 @@ export const ComboboxPositioner = React.forwardRef(function ComboboxPositioner(
   const store = useComboboxRootContext();
   const keepMounted = useComboboxPortalContext();
 
-  const modal = store.useState('modal');
-  const openMethod = store.useState('openMethod');
+  const modal = store.useField('modal');
+  const openMethod = store.useField('openMethod');
   const positionerElement = store.useState('positionerElement');
-  const triggerElement = store.useState('triggerElement');
-  const inputElement = store.useState('inputElement');
-  const inputGroupElement = store.useState('inputGroupElement');
-  const inputInsidePopup = store.useState('inputInsidePopup');
+  const triggerElement = store.useField('triggerElement');
+  const inputElement = store.useField('inputElement');
+  const inputGroupElement = store.useField('inputGroupElement');
+  const inputInsidePopup = store.useField('inputInsidePopup');
 
   const empty = useListEmpty();
 

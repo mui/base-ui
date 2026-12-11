@@ -6,13 +6,20 @@ import { useStableCallback } from '../useStableCallback';
 import { useIsoLayoutEffect } from '../useIsoLayoutEffect';
 import { NOOP } from '../empty';
 
+function selectStateField<State extends object, Key extends keyof State>(
+  state: State,
+  key: Key,
+): State[Key] {
+  return state[key];
+}
+
 /**
  * A Store that supports controlled state keys, non-reactive values and provides utility methods for React.
  */
 export class ReactStore<
   State extends object,
-  Context = Record<string, never>,
-  Selectors extends Record<string, SelectorFunction<State>> = Record<string, never>,
+  Context = Record<never, never>,
+  Selectors extends Record<string, SelectorFunction<State>> = Record<never, never>,
 > extends Store<State> {
   /**
    * Creates a new ReactStore instance.
@@ -41,7 +48,10 @@ export class ReactStore<
    * by `useState` is updated before the next render (similarly to React's `useState`).
    */
   useSyncedValue<Key extends keyof State>(key: Key, value: State[Key]) {
-    React.useDebugValue(key);
+    if (process.env.NODE_ENV !== 'production') {
+      // eslint-disable-next-line react-hooks/rules-of-hooks
+      React.useDebugValue(key);
+    }
     // eslint-disable-next-line consistent-this
     const store = this;
     useIsoLayoutEffect(() => {
@@ -119,7 +129,10 @@ export class ReactStore<
    * is non-undefined, the store's state at `key` is updated to match `controlled`.
    */
   useControlledProp<Key extends keyof State>(key: Key, controlled: State[Key] | undefined): void {
-    React.useDebugValue(key);
+    if (process.env.NODE_ENV !== 'production') {
+      // eslint-disable-next-line react-hooks/rules-of-hooks
+      React.useDebugValue(key);
+    }
     // eslint-disable-next-line consistent-this
     const store = this;
     const isControlled = controlled !== undefined;
@@ -149,6 +162,7 @@ export class ReactStore<
   }
 
   /** Gets the current value from the store using a selector with the provided key.
+   * To read a state field directly, use `store.state[key]`.
    *
    * @param key Key of the selector to use.
    */
@@ -166,6 +180,7 @@ export class ReactStore<
    * Returns a value from the store's state using a selector function.
    * Used to subscribe to specific parts of the state.
    * This methods causes a rerender whenever the selected state changes.
+   * To subscribe to a state field directly, use `useField`.
    *
    * @param key Key of the selector to use.
    */
@@ -175,8 +190,26 @@ export class ReactStore<
   ): ReturnType<Selectors[Key]>;
 
   useState(key: keyof Selectors, a1?: unknown, a2?: unknown, a3?: unknown) {
-    React.useDebugValue(key);
+    if (process.env.NODE_ENV !== 'production') {
+      // eslint-disable-next-line react-hooks/rules-of-hooks
+      React.useDebugValue(key);
+    }
     return useStore(this, this.selectors![key], a1, a2, a3);
+  }
+
+  /**
+   * Returns the value of a state field and rerenders whenever it changes.
+   * Fields that have a selector of the same name must be read with `useState`, so adding
+   * such a selector later turns every `useField` read of that key into a type error.
+   *
+   * @param key Key of the state field to read.
+   */
+  useField<Key extends keyof State>(key: Key extends keyof Selectors ? never : Key): State[Key] {
+    if (process.env.NODE_ENV !== 'production') {
+      // eslint-disable-next-line react-hooks/rules-of-hooks
+      React.useDebugValue(key);
+    }
+    return useStore(this, selectStateField<State, Key>, key);
   }
 
   /**
@@ -190,7 +223,10 @@ export class ReactStore<
     key: Key,
     fn: ContextFunction<Context, Key> | undefined,
   ) {
-    React.useDebugValue(key);
+    if (process.env.NODE_ENV !== 'production') {
+      // eslint-disable-next-line react-hooks/rules-of-hooks
+      React.useDebugValue(key);
+    }
     const stableFunction = useStableCallback(fn ?? (NOOP as ContextFunction<Context, Key>));
     (this.context as Record<Key, ContextFunction<Context, Key>>)[key] = stableFunction;
   }

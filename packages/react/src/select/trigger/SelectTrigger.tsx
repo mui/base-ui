@@ -65,20 +65,20 @@ export const SelectTrigger = React.forwardRef(function SelectTrigger(
   } = useFieldRootContext();
   const { labelId: fieldLabelId } = useLabelableContext();
   const store = useSelectRootContext();
-  const readOnly = store.useState('readOnly');
-  const required = store.useState('required');
+  const readOnly = store.useField('readOnly');
+  const required = store.useField('required');
   const selectDisabled = useSelectDisabledContext();
   const disabled = fieldDisabled || selectDisabled || disabledProp;
 
   const open = store.useState('open');
   const mounted = store.useState('mounted');
-  const value = store.useState('selectedValue');
+  const value = store.useField('selectedValue');
   const triggerProps = store.useState('triggerProps', true);
   const positionerElement = store.useState('positionerElement');
-  const listElement = store.useState('listElement');
-  const popupSideValue = store.useState('popupSide');
-  const rootId = store.useState('id');
-  const selectLabelId = store.useState('labelId');
+  const listElement = store.useField('listElement');
+  const popupSideValue = store.useField('popupSide');
+  const rootId = store.useField('id');
+  const selectLabelId = store.useField('labelId');
   const hasSelectedValue = store.useState('hasSelectedValue');
   const popupSide = mounted && positionerElement ? popupSideValue : null;
 

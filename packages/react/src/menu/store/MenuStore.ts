@@ -8,6 +8,7 @@ import { PopupTreeRegistry } from '../../utils/popups/tree/PopupTreeRegistry';
 import type { PopupNodeType } from '../../utils/popups/tree/PopupTreeRegistry';
 import type { HTMLProps } from '../../internals/types';
 import { NullStore } from '../../utils/popups/NullStore';
+import { selectAdaptiveOrigin } from '../../utils/popups/positioning/adaptiveOriginConstants';
 import type { AdaptiveOriginMiddleware } from '../../utils/popups/positioning/adaptiveOriginConstants';
 import { REASONS } from '../../internals/reasons';
 import type {
@@ -116,6 +117,7 @@ export interface MenuCommittedOpenState {
 
 const selectors = {
   ...popupStoreSelectors,
+  adaptiveOrigin: selectAdaptiveOrigin,
   disabled: (state: State<unknown>) =>
     state.parent.type === 'menubar'
       ? state.parent.context.disabled || state.disabled
@@ -123,12 +125,7 @@ const selectors = {
   modal: (state: State<unknown>) =>
     (state.parent.type === undefined || state.parent.type === 'context-menu') &&
     (state.modal ?? true),
-  openMethod: (state: State<unknown>) => state.openMethod,
-  keyboardOpen: (state: State<unknown>) => state.keyboardOpen,
 
-  allowMouseEnter: (state: State<unknown>) => state.allowMouseEnter,
-  highlightItemOnHover: (state: State<unknown>) => state.highlightItemOnHover,
-  parent: (state: State<unknown>) => state.parent,
   rootId: (state: State<unknown>): string | undefined => {
     if (state.parent.type === 'menu') {
       return state.parent.store.select('rootId');
@@ -136,15 +133,11 @@ const selectors = {
 
     return state.parent.type !== undefined ? state.parent.context.rootId : state.rootId;
   },
-  activeIndex: (state: State<unknown>) => state.activeIndex,
-  listElement: (state: State<unknown>) => state.listElement,
   /** The trigger's `aria-controls`: the list when one holds the `menu` role, else the popup. */
   triggerControlsId: (state: State<unknown>, triggerId: string | undefined) => {
     const popupId = popupStoreSelectors.triggerPopupId(state, triggerId);
     return popupId ? state.listElement?.id || popupId : undefined;
   },
-  filterTriggerProps: (state: State<unknown>) => state.filterTriggerProps,
-  inputProps: (state: State<unknown>) => state.inputProps,
   // `aria-selected` is invalid on `menuitem`, but Safari VoiceOver needs it for arrow-key
   // navigation. Limit it to WebKit while the input has focus so normal VoiceOver navigation
   // does not encounter the invalid attribute.
@@ -154,7 +147,6 @@ const selectors = {
   isActive: (state: State<unknown>, itemIndex: number) => state.activeIndex === itemIndex,
   highlightedWhileOpen: (state: State<unknown>, highlighted: boolean) =>
     highlighted && popupStoreSelectors.open(state),
-  hoverEnabled: (state: State<unknown>) => state.hoverEnabled,
   // `trigger-change` describes a popup moving between triggers, which only has
   // meaning while it is open. Dropping it once closed keeps a late or stale
   // restoration from marking a closing popup instant and skipping its exit
@@ -176,10 +168,6 @@ const selectors = {
     state.activeTriggerElement && state.triggerParentNodeId !== undefined
       ? state.triggerParentNodeId
       : state.popupParentNodeId,
-  itemProps: (state: State<unknown>) => state.itemProps,
-  closeDelay: (state: State<unknown>) => state.closeDelay,
-  adaptiveOrigin: (state: State<unknown>): AdaptiveOriginMiddleware | undefined =>
-    state.adaptiveOrigin,
   keyboardEventRelay: (state: State<unknown>): React.KeyboardEventHandler<any> | undefined => {
     if (state.keyboardEventRelay) {
       return state.keyboardEventRelay;
@@ -217,13 +205,16 @@ export class MenuStore<Payload> extends BasePopupStore<
 
     // Share the mouse-up trigger ref of the parent menu, if any. This observes the store's own
     // state, so the subscription lives exactly as long as the store and needs no cleanup.
-    void this.observe('parent', (parent) => {
-      if (parent.type === 'menu') {
-        this.context.allowMouseUpTriggerRef = parent.store.context.allowMouseUpTriggerRef;
-      } else if (parent.type !== undefined) {
-        this.context.allowMouseUpTriggerRef = parent.context.allowMouseUpTriggerRef;
-      }
-    });
+    void this.observe(
+      (state) => state.parent,
+      (parent) => {
+        if (parent.type === 'menu') {
+          this.context.allowMouseUpTriggerRef = parent.store.context.allowMouseUpTriggerRef;
+        } else if (parent.type !== undefined) {
+          this.context.allowMouseUpTriggerRef = parent.context.allowMouseUpTriggerRef;
+        }
+      },
+    );
   }
 
   /**

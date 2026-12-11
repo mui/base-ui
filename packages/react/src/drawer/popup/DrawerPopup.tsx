@@ -117,18 +117,18 @@ export const DrawerPopup = React.forwardRef(function DrawerPopup(
     notifyParentHasNestedDrawer,
   } = useDrawerRootContext();
 
-  const descriptionElementId = store.useState('descriptionElementId');
-  const disablePointerDismissal = store.useState('disablePointerDismissal');
-  const rootPopupProps = store.useState('popupProps');
-  const modal = store.useState('modal');
+  const descriptionElementId = store.useField('descriptionElementId');
+  const disablePointerDismissal = store.useField('disablePointerDismissal');
+  const rootPopupProps = store.useField('popupProps');
+  const modal = store.useField('modal');
   const mounted = store.useState('mounted');
-  const nested = store.useState('nested');
-  const nestedOpenDrawerCount = store.useState('nestedOpenDrawerCount');
+  const nested = store.useField('nested');
+  const nestedOpenDrawerCount = store.useField('nestedOpenDrawerCount');
   const transitionStatus = store.useState('transitionStatus');
   const open = store.useState('open');
-  const openMethod = store.useState('openMethod');
-  const titleElementId = store.useState('titleElementId');
-  const role = store.useState('role');
+  const openMethod = store.useField('openMethod');
+  const titleElementId = store.useField('titleElementId');
+  const role = store.useField('role');
   const defaultPopupId = store.useState('defaultPopupId');
 
   const popupId = idProp ?? defaultPopupId;

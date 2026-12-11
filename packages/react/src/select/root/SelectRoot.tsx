@@ -244,11 +244,11 @@ export function SelectRootInternal<Value, Multiple extends boolean | undefined =
 
   const { openMethod, triggerProps: interactionTypeProps } = useOpenInteractionType(open);
 
-  const activeIndex = store.useState('activeIndex');
-  const selectedIndex = store.useState('selectedIndex');
-  const keyboardOpen = store.useState('keyboardOpen');
-  const navigateFromSelected = store.useState('navigateFromSelected');
-  const triggerElement = store.useState('triggerElement');
+  const activeIndex = store.useField('activeIndex');
+  const selectedIndex = store.useField('selectedIndex');
+  const keyboardOpen = store.useField('keyboardOpen');
+  const navigateFromSelected = store.useField('navigateFromSelected');
+  const triggerElement = store.useField('triggerElement');
 
   const previousOpenMethod = usePreviousValue(openMethod);
   const renderedOpenMethod = openMethod ?? previousOpenMethod;

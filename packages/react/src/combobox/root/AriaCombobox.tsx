@@ -590,16 +590,16 @@ export function AriaCombobox<Value = any, Mode extends SelectionMode = 'none', I
     return stringifyAsValue(selectedValue, itemToStringValue);
   }, [fieldRawValue, itemToStringValue, selectionMode, selectedValue]);
 
-  const activeIndex = store.useState('activeIndex');
-  const selectedIndex = store.useState('selectedIndex');
+  const activeIndex = store.useField('activeIndex');
+  const selectedIndex = store.useField('selectedIndex');
   const positionerElement = store.useState('positionerElement');
-  const listElement = store.useState('listElement');
-  const triggerElement = store.useState('triggerElement');
-  const inputElement = store.useState('inputElement');
-  const inputGroupElement = store.useState('inputGroupElement');
-  const inline = store.useState('inline');
-  const inputInsidePopup = store.useState('inputInsidePopup');
-  const inputOwnsFormValue = store.useState('inputOwnsFormValue');
+  const listElement = store.useField('listElement');
+  const triggerElement = store.useField('triggerElement');
+  const inputElement = store.useField('inputElement');
+  const inputGroupElement = store.useField('inputGroupElement');
+  const inline = store.useField('inline');
+  const inputInsidePopup = store.useField('inputInsidePopup');
+  const inputOwnsFormValue = store.useField('inputOwnsFormValue');
   const inputTracksSelection = single && !hasInputValue && !inputInsidePopup;
   const syncLabelOnItemsChange = inputTracksSelection && !queryChangedAfterOpen;
   // An items refresh can also replace an uncontrolled input's text with the new selected label.

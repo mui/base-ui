@@ -224,18 +224,18 @@ function triggerOwnsOpenPopupOrIsOnlyTrigger(state: S, triggerId: string | undef
 }
 
 export const popupStoreSelectors = {
-  open: openSelector,
+  // Shared popup hooks read these through the concrete store's selectors.
   mounted: (state: S) => state.mounted,
+  payload: (state: S) => state.payload,
+  triggerCount: (state: S) => state.triggerCount,
+  preventUnmountingOnClose: (state: S) => state.preventUnmountingOnClose,
+  popupElement: (state: S) => state.popupElement,
+
+  open: openSelector,
   // `open` is written synchronously on an open change; `mounted`/`transitionStatus` sync in a
   // layout effect. Match useTransitionStatus so a retained popup does not miss its starting phase.
   transitionStatus: (state: S) =>
     openSelector(state) && !state.mounted ? 'starting' : state.transitionStatus,
-  triggerCount: (state: S) => state.triggerCount,
-  popupTree: (state: S) => state.popupTree,
-  popupNodeId: (state: S) => state.popupNodeId,
-  popupParentNodeId: (state: S) => state.popupParentNodeId,
-  preventUnmountingOnClose: (state: S) => state.preventUnmountingOnClose,
-  payload: (state: S) => state.payload,
 
   activeTriggerId: activeTriggerIdSelector,
   activeTriggerElement: activeTriggerElementSelector,
@@ -261,19 +261,21 @@ export const popupStoreSelectors = {
    */
   triggerPopupId: (state: S, triggerId: string | undefined) =>
     triggerOwnsOpenPopupOrIsOnlyTrigger(state, triggerId) ? popupIdSelector(state) : undefined,
-  popupProps: (state: S) => state.popupProps,
 
-  popupElement: (state: S) => state.popupElement,
   // A `keepMounted` positioner is reported while the popup is closed, but not while an opening
   // popup is still hidden: the interaction hooks would otherwise try to focus or measure it before
   // it shows.
   positionerElement: (state: S) =>
     openSelector(state) && !state.mounted ? null : state.positionerElement,
 
-  // Reads of the interaction hooks' store (`PopupInteractionStore`).
-  defaultPopupId: (state: S) => state.defaultPopupId,
-  anchorElement: (state: S) => state.anchorElement,
   anchor: (state: S) => state.anchorOverride ?? activeTriggerElementSelector(state),
+
+  // The rest of the keys the interaction hooks read through `PopupInteractionStore`.
+  anchorElement: (state: S) => state.anchorElement,
+  defaultPopupId: (state: S) => state.defaultPopupId,
+  popupTree: (state: S) => state.popupTree,
+  popupNodeId: (state: S) => state.popupNodeId,
+  popupParentNodeId: (state: S) => state.popupParentNodeId,
 };
 
 /**
@@ -673,7 +675,8 @@ export function getPressPopupInstantType(
  * be durable. Component handle-store views Pick these from their concrete store (preserving its
  * context and selectors) and add any component-specific trigger-invoked members such as `setOpen`.
  */
-export type PopupTriggerStoreKeys = 'context' | 'select' | 'set' | 'state' | 'update' | 'useState';
+export type PopupTriggerStoreKeys =
+  'context' | 'select' | 'set' | 'state' | 'update' | 'useState' | 'useField';
 
 /**
  * The subset of a popup store that trigger registration and data forwarding rely on. Narrow enough
@@ -681,5 +684,5 @@ export type PopupTriggerStoreKeys = 'context' | 'select' | 'set' | 'state' | 'up
  */
 export type PopupTriggerDataStore<State extends PopupStoreState<unknown>> = Pick<
   ReactStore<Readonly<State>, PopupStoreContext<never>, PopupStoreSelectors>,
-  PopupTriggerStoreKeys
+  Exclude<PopupTriggerStoreKeys, 'useField'>
 >;

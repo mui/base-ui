@@ -49,7 +49,7 @@ describe('<ContextMenu.Root />', () => {
       const rootOnOpenChange = vi.fn();
       const submenuOnOpenChange = vi.fn();
 
-      const { user } = await render(
+      await render(
         <ContextMenu.Root onOpenChange={rootOnOpenChange}>
           <ContextMenu.Trigger data-testid="context-trigger">Surface</ContextMenu.Trigger>
           <ContextMenu.Portal>
@@ -81,9 +81,6 @@ describe('<ContextMenu.Root />', () => {
       await flushMicrotasks();
 
       await screen.findByTestId('context-root-popup');
-
-      const submenuTrigger = screen.getByTestId('context-submenu-trigger');
-      await user.hover(submenuTrigger);
 
       await screen.findByTestId('context-submenu-popup');
 
