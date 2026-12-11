@@ -657,6 +657,43 @@ describe('<Slider.Root />', () => {
       expect(handleValueCommitted).not.toHaveBeenCalled();
     });
 
+    it('sets data-dragging and data-range-dragging past the tap threshold until release', async () => {
+      await render(<TestRangeSlider draggableRange defaultValue={[60, 100]} />);
+      mockRangeSliderLayout();
+
+      const root = screen.getByTestId('root');
+      fireEvent.pointerDown(screen.getByTestId('control'), { buttons: 1, clientX: 75, clientY: 5 });
+      fireEvent.pointerMove(document.body, { buttons: 1, clientX: 79, clientY: 5 });
+
+      expect(root).not.toHaveAttribute('data-dragging');
+      expect(root).not.toHaveAttribute('data-range-dragging');
+
+      // The range already touches max, so it stays in place while the feedback shows.
+      fireEvent.pointerMove(document.body, { buttons: 1, clientX: 85, clientY: 5 });
+
+      expect(root).toHaveAttribute('data-dragging');
+      expect(root).toHaveAttribute('data-range-dragging');
+
+      fireEvent.pointerUp(document.body, { clientX: 85, clientY: 5 });
+
+      expect(root).not.toHaveAttribute('data-dragging');
+      expect(root).not.toHaveAttribute('data-range-dragging');
+    });
+
+    it('removes data-range-dragging when disabled during a range drag', async () => {
+      const { setProps } = await render(<TestRangeSlider draggableRange defaultValue={[20, 60]} />);
+      mockRangeSliderLayout();
+
+      const root = screen.getByTestId('root');
+      fireEvent.pointerDown(screen.getByTestId('control'), { buttons: 1, clientX: 45, clientY: 5 });
+      fireEvent.pointerMove(document.body, { buttons: 1, clientX: 55, clientY: 5 });
+      expect(root).toHaveAttribute('data-range-dragging');
+
+      await setProps({ disabled: true });
+
+      expect(root).not.toHaveAttribute('data-range-dragging');
+    });
+
     it('does not commit a canceled range drag', async () => {
       const handleValueCommitted = vi.fn();
       await render(

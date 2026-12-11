@@ -117,6 +117,7 @@ export const SliderControl = React.forwardRef(function SliderControl(
     renderBeforeHydration,
     setActive,
     setDragging,
+    setRangeDragging,
     setValue,
     state,
     thumbCollisionBehavior,
@@ -361,8 +362,12 @@ export const SliderControl = React.forwardRef(function SliderControl(
       return;
     }
 
-    // No longer a tap, even if snapping keeps the range in place.
-    rangeDrag.tapCoords = null;
+    if (rangeDrag.tapCoords != null) {
+      // No longer a tap, even if snapping keeps the range in place, so show drag feedback now.
+      rangeDrag.tapCoords = null;
+      setDragging(true);
+      setRangeDragging(true);
+    }
 
     const rawValue = getRawValueAtFinger(fingerCoords[vertical ? 'y' : 'x']);
 
@@ -585,6 +590,7 @@ export const SliderControl = React.forwardRef(function SliderControl(
     currentInteractionValueRef.current = null;
     pointerGestureRef.current = false;
     rangeDragRef.current = null;
+    setRangeDragging(false);
   });
 
   const focusFrame = useAnimationFrame();

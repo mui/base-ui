@@ -264,8 +264,6 @@ export const SliderRoot = React.forwardRef(function SliderRoot<
     if (active !== -1) {
       setActive(-1);
     }
-
-    setRangeDragging(false);
   }, [active, disabled, setActive]);
 
   const state: SliderRootState = React.useMemo(
