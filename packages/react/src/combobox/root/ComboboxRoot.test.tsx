@@ -427,6 +427,117 @@ describe('<Combobox.Root />', () => {
     expect(calls).toEqual(['inputValueChange:', 'openChangeComplete:false']);
   });
 
+  describe('controlled open request during the exit animation', () => {
+    // Types a filter, closes the popup through the `open` prop while its exit animates, and presses
+    // the trigger during the exit. 'commit after the exit' queues the reopen only after the exit
+    // animation's completion callback has run, the way React 18 can commit a parent's response
+    // after it. 'ignore' never reopens.
+    async function requestOpenDuringExit(response: 'commit after the exit' | 'ignore') {
+      globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
+
+      let finishExit!: () => void;
+      const exitFinished = new Promise<void>((resolve) => {
+        finishExit = resolve;
+      });
+      let setOpenExternal!: (open: boolean) => void;
+      let exiting = false;
+      let requestedOpen: boolean | null = null;
+      const calls: string[] = [];
+
+      function App() {
+        const [open, setOpen] = React.useState(false);
+        setOpenExternal = setOpen;
+
+        return (
+          <Combobox.Root
+            open={open}
+            onOpenChange={(nextOpen) => {
+              calls.push(`change:${nextOpen}`);
+              if (exiting) {
+                requestedOpen = nextOpen;
+                return;
+              }
+              setOpen(nextOpen);
+            }}
+            onOpenChangeComplete={(nextOpen) => calls.push(`complete:${nextOpen}`)}
+          >
+            <Combobox.Input data-testid="input" />
+            <Combobox.Trigger data-testid="trigger" />
+            <Combobox.Portal keepMounted>
+              <Combobox.Positioner data-testid="positioner">
+                <Combobox.Popup data-testid="popup">
+                  <Combobox.List>
+                    <Combobox.Item value="apple">apple</Combobox.Item>
+                    <Combobox.Item value="banana">banana</Combobox.Item>
+                  </Combobox.List>
+                </Combobox.Popup>
+              </Combobox.Positioner>
+            </Combobox.Portal>
+          </Combobox.Root>
+        );
+      }
+
+      const { user } = await render(<App />);
+      const input = screen.getByTestId('input');
+      const popup = screen.getByTestId('popup');
+      const positioner = screen.getByTestId('positioner');
+
+      await user.type(input, 'ap');
+      await waitFor(() => {
+        expect(popup).toHaveAttribute('data-open');
+      });
+      expect(input).toHaveValue('ap');
+
+      Object.defineProperty(popup, 'getAnimations', {
+        value: () => [{ finished: exitFinished }],
+        configurable: true,
+      });
+
+      await act(async () => setOpenExternal(false));
+      expect(popup).toHaveAttribute('data-ending-style');
+
+      exiting = true;
+      await user.click(screen.getByTestId('trigger'));
+      await waitFor(() => {
+        expect(requestedOpen).toBe(true);
+      });
+
+      await act(async () => {
+        finishExit();
+        // Let the exit complete and unmount the popup before the parent's response is queued.
+        while (!positioner.hasAttribute('hidden')) {
+          // eslint-disable-next-line no-await-in-loop
+          await new Promise((resolve) => {
+            setTimeout(resolve);
+          });
+        }
+        // An app queues its answer in `onOpenChange`, before the exit completes. This queues it
+        // after the exit completion has queued its own check, and relies on `act` rendering both in
+        // one batch, so the check still renders together with the answer.
+        if (response === 'commit after the exit') {
+          setOpenExternal(true);
+        }
+      });
+
+      return { input, popup, calls };
+    }
+
+    it('keeps the typed filter and reports no completed close when the reopen commits', async () => {
+      const { input, popup, calls } = await requestOpenDuringExit('commit after the exit');
+
+      expect(popup).toHaveAttribute('data-open');
+      expect(input).toHaveValue('ap');
+      expect(calls.slice(calls.lastIndexOf('change:true'))).not.toContain('complete:false');
+    });
+
+    it('resets the typed filter and reports the completed close when the request is ignored', async () => {
+      const { input, calls } = await requestOpenDuringExit('ignore');
+
+      expect(input).toHaveValue('');
+      expect(calls.at(-1)).toBe('complete:false');
+    });
+  });
+
   describe('manual unmount lifecycle', () => {
     function Popup(
       props: Pick<

@@ -846,6 +846,49 @@ describe('<Tooltip.Root />', () => {
         expect(screen.queryByText('Content')).not.toBe(null);
       });
 
+      it('reports the completed close when disabled while controlled open, even if the disabled close was canceled', async () => {
+        const onOpenChangeComplete = vi.fn();
+        let setDisabledExternal!: (disabled: boolean) => void;
+
+        function App() {
+          const [open, setOpen] = React.useState(false);
+          const [disabled, setDisabled] = React.useState(false);
+          setDisabledExternal = setDisabled;
+          return (
+            <TestTooltip
+              rootProps={{
+                open,
+                disabled,
+                onOpenChangeComplete,
+                onOpenChange: (nextOpen, details) => {
+                  if (!nextOpen && details.reason === REASONS.disabled) {
+                    details.cancel();
+                    return;
+                  }
+                  setOpen(nextOpen);
+                },
+              }}
+              triggerProps={{ delay: 0 }}
+            />
+          );
+        }
+
+        await render(<App />);
+        const trigger = screen.getByRole('button', { name: 'Toggle' });
+
+        await act(async () => trigger.focus());
+        await waitFor(() => {
+          expect(screen.queryByText('Content')).not.toBe(null);
+        });
+        onOpenChangeComplete.mockClear();
+
+        await act(async () => setDisabledExternal(true));
+        expect(screen.queryByText('Content')).toBe(null);
+        await waitFor(() => {
+          expect(onOpenChangeComplete).toHaveBeenCalledWith(false);
+        });
+      });
+
       it('does not report the open completion again when it toggles on a kept-mounted open tooltip', async () => {
         const onOpenChangeComplete = vi.fn();
         const { setProps } = await render(
