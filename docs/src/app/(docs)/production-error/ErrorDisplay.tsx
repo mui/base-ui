@@ -1,7 +1,7 @@
 'use client';
 import * as React from 'react';
 import { useSearchParams } from 'next/navigation';
-import codes from 'docs/data/errors/error-codes.json';
+import codes from 'docs/src/error-codes.json';
 
 function ErrorMessageWithArgs() {
   const searchParams = useSearchParams();

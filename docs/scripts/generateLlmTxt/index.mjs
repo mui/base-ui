@@ -20,7 +20,7 @@ const PROJECT_ROOT = path.resolve(import.meta.dirname, '../..');
 const MDX_SOURCE_DIR = path.join(PROJECT_ROOT, 'src/app/(docs)/react');
 const OUTPUT_BASE_DIR = path.join(PROJECT_ROOT, 'public');
 const OUTPUT_REACT_DIR = path.join(OUTPUT_BASE_DIR, 'react');
-const ERROR_CODES_PATH = path.join(PROJECT_ROOT, 'data/errors/error-codes.json');
+const ERROR_CODES_PATH = path.join(PROJECT_ROOT, 'src/error-codes.json');
 
 const NETLIFY_DEPLOYMENT_URL =
   process.env.PULL_REQUEST === 'true' ? process.env.DEPLOY_PRIME_URL : process.env.URL;

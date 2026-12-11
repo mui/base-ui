@@ -22,7 +22,7 @@
     "docs:generate-llms": "pnpm --filter docs run generate-llms",
     "docs:infra": "pnpm --filter docs run docs-infra",
     "docs:validate": "pnpm --filter docs run internal-validate --command \"pnpm docs:validate\"",
-    "extract-error-codes": "code-infra extract-error-codes --errorCodesPath docs/data/errors/error-codes.json --detection opt-out",
+    "extract-error-codes": "code-infra extract-error-codes --errorCodesPath docs/src/error-codes.json --detection opt-out",
     "eslint": "pnpm test:lint-rules && pnpm -r --if-present lint && eslint . --cache --report-unused-disable-directives --max-warnings 0",
     "eslint:ci": "pnpm test:lint-rules && pnpm -r --if-present lint && eslint . --report-unused-disable-directives --max-warnings 0",
     "stylelint": "stylelint --report-invalid-scope-disables --report-needless-disables \"docs/**/*.{js,ts,tsx}\" \"**/*.css\" --ignore-path .lintignore",
