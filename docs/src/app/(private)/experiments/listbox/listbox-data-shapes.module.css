@@ -1,0 +1,61 @@
+.Page {
+  box-sizing: border-box;
+  padding: 1.5rem;
+  font-family: system-ui, sans-serif;
+  color: oklch(14.5% 0 0deg);
+}
+
+.Title {
+  margin: 0 0 1.5rem;
+  font-size: 1.25rem;
+  line-height: 1.75rem;
+  font-weight: 700;
+}
+
+.Grid {
+  display: grid;
+  grid-template-columns: 12rem repeat(2, 16rem);
+  gap: 1.5rem 2rem;
+  align-items: start;
+}
+
+.ColumnTitle {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 700;
+}
+
+.RowTitle {
+  padding-block-start: 0.75rem;
+}
+
+.RowName {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 700;
+}
+
+.RowDescription {
+  margin: 0.25rem 0 0;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  color: oklch(43.9% 0 0deg);
+}
+
+.Example {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-inline-size: 0;
+}
+
+.Value {
+  margin: 0;
+  font-family: ui-monospace, monospace;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  color: oklch(43.9% 0 0deg);
+  overflow-wrap: anywhere;
+}
