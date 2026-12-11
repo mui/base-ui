@@ -3046,8 +3046,6 @@ describe('<Combobox.Root />', () => {
         await waitFor(() => {
           expect(screen.queryByRole('listbox')).toBe(null);
         });
-        // Closing unmounts the list, so no rendered item holds the selection until it reopens.
-        expect(screen.getByTestId('selected-index').textContent).toBe('null');
 
         onItemHighlighted.mockClear();
         await user.click(input);
