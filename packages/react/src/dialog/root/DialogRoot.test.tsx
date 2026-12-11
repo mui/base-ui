@@ -60,6 +60,34 @@ describe('<Dialog.Root />', () => {
     stacksWithOtherInstances: false,
   });
 
+  describe.each([
+    {
+      name: 'modal={false}',
+      modal: false,
+      outsidePressEvent: { mouse: 'intentional', touch: 'sloppy' },
+    },
+    // Pressing outside removes `aria-hidden` from the page right away, so it doesn't wait for a click.
+    {
+      name: 'modal="trap-focus"',
+      modal: 'trap-focus',
+      outsidePressEvent: { mouse: 'sloppy', touch: 'sloppy' },
+    },
+  ] as const)('$name', ({ modal, outsidePressEvent }) => {
+    popupDismissConformanceTests({
+      ...popupConfig,
+      createComponent: (props) => (
+        <Dialog.Root {...props.root} modal={modal}>
+          <Dialog.Trigger {...props.trigger}>Open dialog</Dialog.Trigger>
+          <Dialog.Portal {...props.portal}>
+            <Dialog.Popup {...props.popup}>Dialog</Dialog.Popup>
+          </Dialog.Portal>
+        </Dialog.Root>
+      ),
+      outsidePressEvent,
+      ignoresElementsAddedWhileOpen: true,
+    });
+  });
+
   it.skipIf(isJSDOM || !platform.engine.blink)(
     'ignores a native click whose pointerdown opened the dialog',
     async () => {
