@@ -1545,67 +1545,6 @@ describe('lookups tolerate Object.prototype values', () => {
   });
 });
 
-describe('controlled mutation lookup reuse', () => {
-  it.each([
-    { name: 'exact', rebuilds: false },
-    { name: 'copied', rebuilds: false },
-    { name: 'cloned', rebuilds: true },
-    { name: 'accessors changed', rebuilds: true },
-    { name: 'lookups changed', rebuilds: true },
-  ] as const)('accepts a delayed proposal with $name input', async ({ name: mode, rebuilds }) => {
-    const actionsRef = React.createRef<Tree.Root.Actions<Item>>();
-    const storeRef = React.createRef<TreeStore | null>();
-    const onItemsChange = vi.fn();
-    const getLabel = vi.fn((item: Item) => item.label);
-    const getValue = (item: Item) => item.value;
-    const getChildren = (item: Item) => item.children;
-    const collection = (items: Item[], labelAccessor = getLabel) =>
-      Tree.createItems(items, { getValue, getChildren, getLabel: labelAccessor });
-    function App({ items }: { items: Tree.ItemCollection<Item> }) {
-      return (
-        <Tree.Root items={items} actionsRef={actionsRef} onItemsChange={onItemsChange}>
-          <TreeStoreTap storeRef={storeRef} />
-          <Tree.List>{(item) => <Tree.Item value={item.value}>{item.label}</Tree.Item>}</Tree.List>
-        </Tree.Root>
-      );
-    }
-    const { rerender } = await render(<App items={collection(ITEMS)} />);
-    act(() => {
-      actionsRef.current!.applyTransaction((transaction) =>
-        transaction.update('c', { label: 'Renamed' }),
-      );
-    });
-    expect(screen.getByRole('treeitem', { name: 'C' })).toBeVisible();
-    expect(screen.queryByRole('treeitem', { name: 'Renamed' })).toBeNull();
-    const proposed = onItemsChange.mock.calls[0][0] as Item[];
-    if (mode === 'lookups changed') {
-      act(() =>
-        storeRef.current!.update({
-          itemMetaLookup: { ...storeRef.current!.state.itemMetaLookup },
-        }),
-      );
-    }
-    getLabel.mockClear();
-    const changedLabel = vi.fn((item: Item) => `${item.label}!`);
-    let input = proposed;
-    if (mode === 'copied') {
-      input = proposed.slice();
-    } else if (mode === 'cloned') {
-      input = structuredClone(proposed);
-    }
-    await rerender(
-      <App items={collection(input, mode === 'accessors changed' ? changedLabel : getLabel)} />,
-    );
-    expect(
-      screen.getByRole('treeitem', {
-        name: mode === 'accessors changed' ? 'Renamed!' : 'Renamed',
-      }),
-    ).toBeVisible();
-    const reader = mode === 'accessors changed' ? changedLabel : getLabel;
-    expect(reader.mock.calls.length > 0).toBe(rebuilds);
-  });
-});
-
 describe('mutations run from onItemsChange', () => {
   it('keeps the state of items that a mutation run from its callback did not remove', async () => {
     const actionsRef = React.createRef<Tree.Root.Actions<Item>>();

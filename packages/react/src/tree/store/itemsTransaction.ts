@@ -134,13 +134,6 @@ function applyOperations<TItem>(
     return { edit: null };
   }
 
-  // An item removed and added again is the same item, so it stays selected and expanded.
-  for (const id of removedValues) {
-    if (selectors.itemMeta(next, id) != null) {
-      removedValues.delete(id);
-    }
-  }
-
   const { itemModelLookup, itemMetaLookup, itemOrderedChildValuesLookup } = next;
   return {
     edit: {

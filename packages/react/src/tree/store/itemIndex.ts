@@ -41,8 +41,8 @@ export interface TreeItemsEdit<TItem> {
   /** The changes, in the order they applied. */
   changes: TreeItemChange<TItem>[];
   /**
-   * The removed items and their descendants. The transaction drops the ones it adds
-   * back, and selection and expansion forget the others.
+   * The removed items and their descendants. Once the change takes effect, selection and
+   * expansion forget the ones the items don't hold, such as an item added back.
    */
   removedValues?: ReadonlySet<TreeItemValue> | undefined;
 }

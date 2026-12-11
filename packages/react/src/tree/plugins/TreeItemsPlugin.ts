@@ -135,17 +135,6 @@ export class TreeItemsPlugin<TItem = TreeDefaultItem> {
       : getRowsPerPage(viewport.getScrollportHeight(), viewport.getRowHeight(itemValue));
   }
 
-  /** Rebuilds all lookup tables from `state.items` and the current accessors. */
-  public rebuildItemsState(): void {
-    // The root already prepared them while rendering controlled items.
-    this.store.update(
-      this.store.itemMutation.prepareItemsState(
-        this.store.state.items,
-        this.store.state.itemCollection,
-      ),
-    );
-  }
-
   public actions = {
     hasItem: (itemValue: TreeItemValue) => selectors.hasItem(this.store.state, itemValue),
     getItemModels: (itemValues: Iterable<TreeItemValue>) => {

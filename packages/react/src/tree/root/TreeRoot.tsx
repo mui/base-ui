@@ -164,9 +164,7 @@ export function TreeRoot<
   // previous model would reset a controlled input in it, moving its caret to the end.
   const itemModels = React.useMemo(
     () =>
-      itemsControlled
-        ? store.itemMutation.prepareItemsState(itemData, itemCollection).itemModelLookup
-        : null,
+      itemsControlled ? store.itemsSource.prepare(itemData, itemCollection).itemModelLookup : null,
     [store, itemsControlled, itemData, itemCollection],
   );
 

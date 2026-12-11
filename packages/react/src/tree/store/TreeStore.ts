@@ -26,6 +26,7 @@ import { createPlainRowNavigation } from '../plugins/TreeRowNavigation';
 import type { TreeRowNavigation } from '../plugins/TreeRowNavigation';
 import { selectors } from './selectors';
 import { buildItemsState } from './itemIndex';
+import { createTreeItemsSource } from './itemsSource';
 
 /**
  * How many accessor-driven rebuilds to tolerate before warning. High enough that a
@@ -41,6 +42,11 @@ export class TreeStore<
   public items = new TreeItemsPlugin<TItem>(this);
 
   public itemMutation = new TreeItemMutationPlugin<TItem>(this);
+
+  /** Where the items come from: the parent that controls them, or the tree. */
+  public itemsSource = createTreeItemsSource<TItem, TreeState<TItem>>(this, (effect) =>
+    this.itemMutation.applyItemsEffect(effect),
+  );
 
   public selection = new TreeSelectionPlugin<TItem>(this);
 
@@ -136,27 +142,21 @@ export class TreeStore<
     // The `void`s below: these are store-lifetime subscriptions — the store
     // subscribes to its own state, so the two die together and there is nothing
     // to unsubscribe from.
+    // `itemsProp` and the collection descriptor arrive in one synchronized update, so
+    // the lookups are rebuilt once from the final pair.
     void this.observe(selectors.itemsConfiguration, (next, previous) => {
-      const collectionChanged = next.itemCollection !== previous.itemCollection;
       const nextItems = next.itemsProp ?? this.state.items;
-
-      // `itemsProp` and the collection descriptor arrive in one synchronized
-      // update. Sync `items` only after both are current, so the lookups are
-      // rebuilt once from the final pair.
-      if (nextItems !== this.state.items) {
-        this.itemMutation.syncItems(nextItems);
-        return;
+      if (nextItems === this.state.items) {
+        if (next.itemCollection === previous.itemCollection) {
+          return;
+        }
+        // A collection normally changes because its source data changed. That is
+        // the documented memoization pattern, not accessor churn.
+        if (next.itemCollection.data === previous.itemCollection.data) {
+          this.warnOnAccessorChurn();
+        }
       }
-      if (!collectionChanged) {
-        return;
-      }
-
-      // A collection normally changes because its source data changed. That is
-      // the documented memoization pattern, not accessor churn.
-      if (next.itemCollection.data === previous.itemCollection.data) {
-        this.warnOnAccessorChurn();
-      }
-      this.items.rebuildItemsState();
+      this.itemsSource.receive(nextItems);
     });
 
     // Moved and removed rows must leave the running group transitions, whether
