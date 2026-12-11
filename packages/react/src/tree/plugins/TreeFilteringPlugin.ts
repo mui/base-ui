@@ -517,7 +517,7 @@ export class TreeFilteringPlugin<TItem = TreeDefaultItem> {
     if (target == null) {
       return false;
     }
-    this.store.interaction.focusItem(target, event);
+    this.store.focus.focusItem(target, event);
     return true;
   }
 

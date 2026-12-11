@@ -18,6 +18,7 @@ import { TreeItemMutationPlugin } from '../plugins/TreeItemMutationPlugin';
 import { TreeSelectionPlugin } from '../plugins/TreeSelectionPlugin';
 import { TreeExpansionPlugin } from '../plugins/TreeExpansionPlugin';
 import { TreeInteractionPlugin } from '../plugins/TreeInteractionPlugin';
+import { TreeFocusPlugin } from '../plugins/TreeFocusPlugin';
 import type { TreeFilteringPlugin } from '../plugins/TreeFilteringPlugin';
 import type { TreeGridPlugin } from '../grid/plugins/TreeGridPlugin';
 import type { TreeStatusPlugin } from '../plugins/TreeStatusPlugin';
@@ -44,6 +45,8 @@ export class TreeStore<
   public expansion = new TreeExpansionPlugin<TItem>(this);
 
   public interaction = new TreeInteractionPlugin<TItem>(this);
+
+  public focus = new TreeFocusPlugin<TItem>(this);
 
   /** Installed by `Tree.FilterProvider`. */
   public filtering: TreeFilteringPlugin<TItem> | undefined;
@@ -229,7 +232,7 @@ export class TreeStore<
     ...this.itemMutation.actions,
     ...this.expansion.actions,
     ...this.selection.actions,
-    ...this.interaction.actions,
+    ...this.focus.actions,
   };
 
   /** Adds `delta` to an item's count in a counter lookup, dropping the entry at zero. */

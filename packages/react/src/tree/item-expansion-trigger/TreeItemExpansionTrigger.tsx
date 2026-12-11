@@ -66,7 +66,7 @@ export const TreeItemExpansionTrigger = fastComponentRef(function TreeItemExpans
     // Keep pointer focus on the row that owns the roving tab stop.
     onPointerDown: (event: React.PointerEvent) => {
       event.preventDefault();
-      store.interaction.focusItem(itemValue, event.nativeEvent);
+      store.focus.focusItem(itemValue, event.nativeEvent);
     },
     onClick: (event: React.MouseEvent) => {
       // Alt-click (Option-click on macOS) also toggles the descendants, as in

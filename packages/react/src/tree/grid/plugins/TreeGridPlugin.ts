@@ -608,12 +608,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
   // Focus
   // ---------------------------------------------------------------------------
 
-  /**
-   * Focuses a stop without the browser's focus scroll, which scrolls every
-   * ancestor. The list only reveals a row when focus moves to another one, so
-   * bring the stop itself into view: it can sit outside the visible part of its
-   * row, or the row may have been scrolled away.
-   */
+  /** Focuses a stop, and brings it into view (see `TreeFocusPlugin.focusElement`). */
   private focusStop(stop: Stop, event?: Event) {
     const element = stop.element;
     if (element === stop.cell.element) {
@@ -680,8 +675,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
         );
       }
     }
-    this.store.interaction.focusElement(element, event);
-    this.store.items.revealElement(element);
+    this.store.focus.focusElement(element, event);
   }
 
   /** Focuses the stop of a cell. Returns whether it has one. */
@@ -806,7 +800,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
         if (intent.stopPropagation) {
           event.stopPropagation();
         }
-        this.store.interaction.focusElement(itemElement, event.nativeEvent);
+        this.store.focus.focusElement(itemElement, event.nativeEvent);
         break;
       case 'column': {
         const targetItem = intent.row(state, itemValue);
@@ -900,8 +894,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
       return this.leave(backward);
     }
     event.preventDefault();
-    this.store.interaction.focusElement(destination, event.nativeEvent);
-    this.store.items.revealElement(destination);
+    this.store.focus.focusElement(destination, event.nativeEvent);
     return true;
   }
 
@@ -945,10 +938,10 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> {
     // Focus coming back from a popup returns to the row that opened it.
     const popupItemId = popupTab?.itemValue;
     if (popupItemId != null && selectors.isItemFocusTarget(this.store.state, popupItemId)) {
-      this.store.interaction.focusItem(popupItemId);
+      this.store.focus.focusItem(popupItemId);
     } else if (
       !this.focusLastFocusedCell() &&
-      !this.store.interaction.focusTabStop() &&
+      !this.store.focus.focusTabStop() &&
       root.tabIndex >= 0
     ) {
       // The list is the tab stop while no row can take focus, such as in an empty tree.

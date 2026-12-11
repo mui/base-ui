@@ -102,11 +102,11 @@ export function useTreeItem(parameters: UseTreeItemParameters): UseTreeItemRetur
       elementRef.current = element;
       if (element != null) {
         unregisterRef.current = store.items.registerItemDOMElement(itemValue, element);
-        store.interaction.handleItemMount(itemValue, element);
+        store.focus.handleRowMount(itemValue, element);
         // The ref of the row attaches after the ones of its cells.
         store.grid?.handleRowMount(itemValue);
       } else if (previousElement != null) {
-        store.interaction.handleItemUnmount(itemValue, previousElement);
+        store.focus.handleRowUnmount(itemValue, previousElement);
       }
     },
     [store, itemValue],

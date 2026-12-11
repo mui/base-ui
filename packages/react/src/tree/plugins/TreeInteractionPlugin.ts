@@ -1,9 +1,9 @@
 import type * as React from 'react';
 import { AnimationFrame } from '@base-ui/utils/useAnimationFrame';
-import { activeElement, closest, contains, getTarget } from '@base-ui/utils/shadowDom';
+import { activeElement, contains, getTarget } from '@base-ui/utils/shadowDom';
 import { ownerDocument } from '@base-ui/utils/owner';
 import { platform } from '@base-ui/utils/platform';
-import { isElement, isHTMLElement } from '@floating-ui/utils/dom';
+import { isElement } from '@floating-ui/utils/dom';
 import { createGenericEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import type { MaybeBaseUIEvent } from '../../internals/types';
@@ -22,8 +22,7 @@ import type {
 import type { TreeStore } from '../store/TreeStore';
 import { selectors } from '../store/selectors';
 import { isWithinInteractiveContent } from '../utils/isWithinInteractiveContent';
-import { getItemKey, ITEM_KEY_ATTRIBUTE, ITEM_SELECTOR } from '../utils/itemKey';
-import { followChildPath, getChildPath } from '../utils/childPath';
+import { getItemKey, ITEM_KEY_ATTRIBUTE } from '../utils/itemKey';
 import {
   getFirstNavigableChild,
   getFirstNavigableItem,
@@ -38,39 +37,12 @@ export type FocusLocation = 'lost' | 'inside' | 'outside';
 /** The part of the typeahead that the tree's key handler uses. */
 type TreeTypeahead = Pick<UseTypeaheadReturnValue, 'onKeyDown' | 'endSession'>;
 
-/** A row asked to take focus before it rendered, and the element that had focus then. */
-interface PendingFocus {
-  itemValue: TreeItemValue;
-  activeElement: Element | null;
-  /** What runs on the row once it takes focus, such as focusing one of its controls. */
-  action?: ((element: HTMLElement) => void) | undefined;
-  /**
-   * Whether the item waits to become a focus target through a controlled `items` or
-   * `expandedValue`, such as one the same handler added or expanded into view.
-   */
-  awaitingParent?: boolean | undefined;
-  /** Whether the parent passed back a controlled change since. */
-  parentAnswered?: boolean | undefined;
-  /**
-   * The pending row this one replaced while it waits for the parent, such as a focused row
-   * scrolled away, which still takes focus back if this one doesn't take it.
-   */
-  previous?: PendingFocus | null | undefined;
-}
-
 function isPrintableKey(key: string): boolean {
   return key.length === 1 && !!key.match(/\S/);
 }
 
 export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
   declare private store: TreeStore<TreeMultiple | undefined, TItem>;
-
-  /**
-   * The keydown or press that moves focus next, which the highlight reason derives
-   * from. `undefined` when nothing the tree saw caused it, such as tabbing into the
-   * tree or focus recovery, so the focus event itself is reported.
-   */
-  private focusCause: Event | undefined = undefined;
 
   /** The typeahead of the element with the tree role, which `useTreeRootProps` sets up. */
   private typeahead: TreeTypeahead | null = null;
@@ -79,15 +51,6 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
   private typing = false;
 
   private focusRecoveryCleanup: (() => void) | null = null;
-
-  /**
-   * The row `focusItem` targeted before it rendered, which takes focus once it mounts.
-   * Dropped once something else takes focus.
-   */
-  private pendingFocus: PendingFocus | null = null;
-
-  /** Stops watching focus for the `focusItem` call waiting for its parent. */
-  private awaitingFocusCleanup: (() => void) | null = null;
 
   /** The items in view as `useVisibleItems` last rendered them. */
   private renderedVisibleItems: readonly unknown[] | null = null;
@@ -112,9 +75,6 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
   /** Whether the click a row is handling comes from Space or Enter. */
   private keyboardClick = false;
 
-  /** Whether the list is taking focus to hold it for a row, which its focus handler ignores. */
-  private holdingFocus = false;
-
   constructor(store: TreeStore<TreeMultiple | undefined, TItem>) {
     this.store = store;
   }
@@ -129,108 +89,15 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     let previousState = this.store.state;
 
     this.focusRecoveryCleanup = this.store.subscribe((newState) => {
-      const answeredItemId = this.updatePendingFocus(newState, previousState);
+      const answeredItemId = this.store.focus.updateRequest(newState, previousState);
       this.recoverFocus(newState, previousState);
       previousState = newState;
       // Last, as focusing updates the state again.
       if (answeredItemId != null) {
-        this.focusItem(answeredItemId);
+        this.store.focus.focusItem(answeredItemId);
       }
     });
   };
-
-  /**
-   * Drops the pending row once it can't take focus. Returns the item that a controlled
-   * change it waited for made a focus target, to focus now.
-   */
-  private updatePendingFocus(
-    newState: TreeState<TItem>,
-    previousState: TreeState<TItem>,
-  ): TreeItemValue | null {
-    const pending = this.pendingFocus;
-    if (pending == null) {
-      return null;
-    }
-    const isTarget = selectors.isItemFocusTarget(newState, pending.itemValue);
-    if (!pending.awaitingParent) {
-      // A pending row that went away, or can't take focus anymore, doesn't take it later.
-      if (!isTarget) {
-        this.pendingFocus = null;
-      }
-      return null;
-    }
-    // The row it replaced takes focus back later only while it can.
-    if (
-      pending.previous != null &&
-      !selectors.isItemFocusTarget(newState, pending.previous.itemValue)
-    ) {
-      pending.previous = null;
-    }
-    if (
-      !pending.parentAnswered &&
-      (newState.itemsProp !== previousState.itemsProp ||
-        newState.expandedValueProp !== previousState.expandedValueProp)
-    ) {
-      pending.parentAnswered = true;
-      // The props a parent render passes back sync one after another, so the item gets
-      // until they all have.
-      queueMicrotask(() => this.endAwaitingFocus(pending));
-    }
-    if (!isTarget) {
-      return null;
-    }
-    this.stopWatchingAwaitingFocus();
-    this.pendingFocus = pending.previous ?? null;
-    // A change the tree made after the call doesn't count, as without a controlled prop.
-    const rootElement = this.store.context.rootRef.current;
-    return pending.parentAnswered &&
-      rootElement != null &&
-      this.hasFocusStayed(pending, ownerDocument(rootElement))
-      ? pending.itemValue
-      : null;
-  }
-
-  /**
-   * Ends the wait of a `focusItem` call for its parent, giving back the pending row it
-   * replaced if that row can still take focus.
-   */
-  private endAwaitingFocus(pending: PendingFocus): void {
-    if (this.pendingFocus !== pending) {
-      return;
-    }
-    this.stopWatchingAwaitingFocus();
-    const previous = pending.previous;
-    this.pendingFocus =
-      previous != null && selectors.isItemFocusTarget(this.store.state, previous.itemValue)
-        ? previous
-        : null;
-  }
-
-  private stopWatchingAwaitingFocus(): void {
-    this.awaitingFocusCleanup?.();
-    this.awaitingFocusCleanup = null;
-  }
-
-  /** The user acting again in the tree supersedes a `focusItem` call waiting for its parent. */
-  private readonly dropAwaitingFocus = () => {
-    if (this.pendingFocus?.awaitingParent) {
-      this.endAwaitingFocus(this.pendingFocus);
-    }
-  };
-
-  /**
-   * Whether focus is where it was when a pending row was asked to take it. Focus lost to
-   * `<body>` counts as unmoved when the element that had it was removed, such as a closed
-   * menu's item.
-   */
-  private hasFocusStayed(pending: PendingFocus, doc: Document): boolean {
-    const active = activeElement(doc);
-    const previous = pending.activeElement;
-    return (
-      active === previous ||
-      ((active == null || active === doc.body) && previous != null && !previous.isConnected)
-    );
-  }
 
   private recoverFocus(newState: TreeState<TItem>, previousState: TreeState<TItem>): void {
     const newMetaLookup = newState.itemMetaLookup;
@@ -289,7 +156,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
           } else {
             this.scheduleFocusRecovery((_rootElement, focusLocation) => {
               if (focusLocation !== 'outside') {
-                this.focusItem(target);
+                this.store.focus.focusItem(target);
               }
             });
           }
@@ -339,7 +206,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
         ? itemToFocusId
         : getFirstNavigableItem(state);
       if (target != null) {
-        this.focusItem(target);
+        this.store.focus.focusItem(target);
       } else {
         this.clearFocusedItem();
         rootElement.focus({ preventScroll: true });
@@ -385,10 +252,10 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
               .find((ancestorId) => !selectors.isItemExpanded(state, ancestorId)) ?? null);
       const lastFocusedId = state.lastFocusedItemValue;
       if (ancestor != null && selectors.isItemFocusTarget(state, ancestor)) {
-        this.focusItem(ancestor);
+        this.store.focus.focusItem(ancestor);
       } else if (lastFocusedId != null && selectors.isItemFocusTarget(state, lastFocusedId)) {
-        this.focusItem(lastFocusedId);
-      } else if (!this.focusTabStop()) {
+        this.store.focus.focusItem(lastFocusedId);
+      } else if (!this.store.focus.focusTabStop()) {
         root.focus({ preventScroll: true });
       }
     });
@@ -454,7 +321,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
         target != null &&
         (focusLocation === 'lost' || activeElement(ownerDocument(root)) === root)
       ) {
-        this.focusItem(target);
+        this.store.focus.focusItem(target);
       }
     });
   }
@@ -469,7 +336,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
   }
 
   /** Calls `onItemHighlighted` with the index of the item among the items in view. */
-  private reportHighlight(
+  public reportHighlight(
     itemValue: TreeItemValue | undefined,
     reason: TreeRootHighlightEventReason,
     event?: Event,
@@ -494,28 +361,6 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
   }
 
   /**
-   * Moves focus to the list, which holds it for a row that isn't rendered, while a component
-   * renders the items in view itself, such as a virtualized list. Returns whether the list has
-   * focus.
-   */
-  private holdFocus(): boolean {
-    const rootElement = this.store.context.rootRef.current;
-    if (rootElement == null || !selectors.rendersVisibleItems(this.store.state)) {
-      return false;
-    }
-    const doc = ownerDocument(rootElement);
-    if (activeElement(doc) !== rootElement) {
-      this.holdingFocus = true;
-      try {
-        rootElement.focus({ preventScroll: true });
-      } finally {
-        this.holdingFocus = false;
-      }
-    }
-    return activeElement(doc) === rootElement;
-  }
-
-  /**
    * Clears the focused item once no row can take focus, and moves DOM focus to
    * the tree container on the next frame unless it is outside the tree, or,
    * with `onlyWhenLost`, anywhere at all.
@@ -535,12 +380,12 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
    */
   private focusRecoveryTarget(itemValue: TreeItemValue): void {
     if (this.store.items.getItemDOMElement(itemValue) != null) {
-      this.focusItem(itemValue);
+      this.store.focus.focusItem(itemValue);
       return;
     }
     this.scheduleFocusRecovery((_rootElement, focusLocation) => {
       if (focusLocation !== 'outside') {
-        this.focusItem(itemValue);
+        this.store.focus.focusItem(itemValue);
       }
     });
   }
@@ -575,8 +420,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
   public cleanupFocusRecovery = () => {
     this.focusRecoveryCleanup?.();
     this.focusRecoveryCleanup = null;
-    this.pendingFocus = null;
-    this.stopWatchingAwaitingFocus();
+    this.store.focus.reset();
     this.pendingHighlight = null;
     this.focusRecoveryFrame.cancel();
     this.controlRecoveryFrame.cancel();
@@ -593,58 +437,11 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
       // Leave focus alone when something already took it deliberately.
       if (focusLocation === 'lost' && selectors.canItemBeFocused(this.store.state, itemValue)) {
         if (!recover?.()) {
-          this.focusItem(itemValue);
+          this.store.focus.focusItem(itemValue);
         }
       }
     }, this.controlRecoveryFrame);
   }
-
-  /** Focuses the row with the tab stop, and returns `false` when there's none. */
-  public focusTabStop(event?: Event): boolean {
-    const tabbableItemValue = selectors.tabbableItemValue(this.store.state);
-    if (tabbableItemValue == null) {
-      return false;
-    }
-    this.focusItem(tabbableItemValue, event);
-    return true;
-  }
-
-  /**
-   * Focuses a row. `event` is the keydown or press that moves focus, when there's one.
-   * A row that hasn't rendered yet, such as one the same handler added or expanded
-   * into view, takes focus once it mounts.
-   */
-  public focusItem = (itemValue: TreeItemValue, event?: Event) => {
-    if (!selectors.isItemFocusTarget(this.store.state, itemValue)) {
-      return;
-    }
-    // The keyboard can move faster than a group expands: put the row in its final
-    // place first, so it keeps focus once the transition ends.
-    if (getHighlightReason(event) === REASONS.keyboard) {
-      this.store.expansion.settleItem(itemValue);
-    }
-    const element = this.store.items.getItemDOMElement(itemValue);
-    if (element) {
-      this.pendingFocus = null;
-      // The viewport brings the focused row into view (see `revealItem`).
-      this.focusElement(element, event);
-      return;
-    }
-    // A virtualized list renders the row once the app scrolls to the index it reports.
-    // Meanwhile, the list holds focus, and keys act on the item. The index is reported even
-    // for the item already highlighted, such as one scrolled away, so the app scrolls back to it.
-    if (this.holdFocus()) {
-      this.store.set('focusedItemValue', itemValue);
-      this.reportHighlight(itemValue, getHighlightReason(event), event);
-    }
-    // Without `event`: by the time the row mounts, it may no longer be the cause. Read
-    // after holding focus, so the row takes the focus the list holds.
-    const rootElement = this.store.context.rootRef.current;
-    this.pendingFocus = {
-      itemValue,
-      activeElement: rootElement == null ? null : activeElement(ownerDocument(rootElement)),
-    };
-  };
 
   /** Called once `useVisibleItems` committed the items in view, and the app's refs are set. */
   public handleVisibleItemsCommit(visibleItems: readonly unknown[]): void {
@@ -658,156 +455,6 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
       this.reportHighlight(pending.itemValue, pending.reason, pending.event);
     }
   }
-
-  /** Gives focus to a row that `focusItem` targeted before it rendered, now that it has. */
-  public handleItemMount(itemValue: TreeItemValue, element: HTMLElement): void {
-    // A row still waiting for its parent isn't a focus target yet, but the one it replaced is.
-    const pending = this.pendingFocus?.awaitingParent
-      ? this.pendingFocus.previous
-      : this.pendingFocus;
-    if (
-      pending == null ||
-      pending.itemValue !== itemValue ||
-      !selectors.isItemFocusTarget(this.store.state, itemValue)
-    ) {
-      return;
-    }
-    this.pendingFocus = null;
-    // Focus that moved meanwhile stays, so the list only passes on the focus it held for
-    // the row.
-    if (this.hasFocusStayed(pending, ownerDocument(element))) {
-      this.focusElement(element);
-      pending.action?.(element);
-    }
-  }
-
-  /**
-   * Called as the element of a row detaches. A virtualized list unmounts the focused row
-   * once it's scrolled away: the list then holds focus, so keys keep acting on the item,
-   * and the row takes it back once it renders again (see `useTreeItem`). A row that left
-   * the view, such as a removed or collapsed one, goes through focus recovery instead.
-   */
-  public handleItemUnmount(itemValue: TreeItemValue, element: HTMLElement): void {
-    const state = this.store.state;
-    const active = activeElement(ownerDocument(element));
-    if (
-      state.focusedItemValue !== itemValue ||
-      !selectors.isItemFocusTarget(state, itemValue) ||
-      !contains(element, active)
-    ) {
-      return;
-    }
-    // Read before the list takes focus, while the cells are still in the row.
-    const restoreFocus =
-      active === element ? null : this.rememberFocusInRow(itemValue, element, active!);
-    // A focused row takes focus back as it renders again (see `useTreeItem`), and passes it
-    // on to the element inside it that had it.
-    if (this.holdFocus() && restoreFocus != null) {
-      this.pendingFocus = {
-        itemValue,
-        activeElement: activeElement(ownerDocument(element)),
-        action: restoreFocus,
-      };
-    }
-  }
-
-  /**
-   * Remembers where focus is in the row of `itemValue`: on `active`, an element inside `row`.
-   * Returns what puts focus back there once the row renders again: on the element at the same
-   * place, the same one when StrictMode reattaches the row with its elements, or else, in a
-   * grid, on the cell in the same column, as a cell can't take focus once it lost it.
-   */
-  public rememberFocusInRow(
-    itemValue: TreeItemValue,
-    row: HTMLElement,
-    active: Element,
-  ): (renderedRow: HTMLElement) => void {
-    const path = getChildPath(row, active);
-    const grid = this.store.grid;
-    const column = grid?.getColumn(itemValue, active, row) ?? -1;
-    return (renderedRow) => {
-      const target = followChildPath(renderedRow, path);
-      // In a grid, only in the same column, as the row may render other content before it.
-      if (
-        isHTMLElement(target) &&
-        (grid == null || grid.getColumn(itemValue, target, renderedRow) === column)
-      ) {
-        this.focusElement(target);
-        this.store.items.revealElement(target);
-      }
-      if (column !== -1 && activeElement(ownerDocument(renderedRow)) !== target) {
-        grid?.focusCellAt(itemValue, column);
-      }
-    };
-  }
-
-  /**
-   * Focuses a row, or a control inside it, so the row's focus handler reports
-   * `event` as the cause.
-   */
-  public focusElement(element: HTMLElement, event?: Event) {
-    // Calling .focus() synchronously triggers the onFocus handler, which updates
-    // focusedItemValue and calls onItemHighlighted with the cause set here — but only
-    // when focus actually moves. A no-op focus() on the already active element
-    // fires no onFocus event, so setting the cause would leave it stale for the
-    // next genuine focus.
-    if (element !== activeElement(ownerDocument(element))) {
-      this.focusCause = event;
-      const previousFocusedItemId = this.store.state.focusedItemValue;
-      element.focus({ preventScroll: true });
-      // The viewport reveals a row when focus moves to another one. Focus coming
-      // back to the row from inside it, such as from a control, keeps the same
-      // focused item, so the row is revealed here, in case it was scrolled away.
-      if (
-        previousFocusedItemId != null &&
-        this.store.state.focusedItemValue === previousFocusedItemId &&
-        this.store.items.getItemDOMElement(previousFocusedItemId) === element
-      ) {
-        this.store.items.revealItem(previousFocusedItemId);
-      }
-    }
-  }
-
-  public actions = {
-    focusItem: (itemValue: TreeItemValue) => {
-      const state = this.store.state;
-      if (
-        selectors.isItemFocusTarget(state, itemValue) ||
-        (state.itemsProp === undefined && state.expandedValueProp === undefined)
-      ) {
-        this.focusItem(itemValue);
-        return;
-      }
-      // A controlled change, such as adding the item or expanding its parent, reaches the
-      // tree once the parent passes it back, which can take a while, such as in a transition.
-      // The call is dropped once the user acts again in the tree, focus moves, or the parent
-      // passes back a value without the item, so it doesn't take focus on some later change.
-      const rootElement = this.store.context.rootRef.current;
-      const pending: PendingFocus = {
-        itemValue,
-        activeElement: rootElement == null ? null : activeElement(ownerDocument(rootElement)),
-        awaitingParent: true,
-        previous: this.pendingFocus?.awaitingParent
-          ? this.pendingFocus.previous
-          : this.pendingFocus,
-      };
-      this.pendingFocus = pending;
-      this.stopWatchingAwaitingFocus();
-      if (rootElement != null) {
-        // The first focus move drops the call for good, even one that comes back to where
-        // focus was, such as tabbing away and back.
-        const doc = ownerDocument(rootElement);
-        // Only the latest call has a listener, which goes even when the call ended already.
-        const handleFocusIn = () => {
-          this.stopWatchingAwaitingFocus();
-          this.endAwaitingFocus(pending);
-        };
-        doc.addEventListener('focusin', handleFocusIn, true);
-        this.awaitingFocusCleanup = () => doc.removeEventListener('focusin', handleFocusIn, true);
-      }
-    },
-    getFocusedValue: (): TreeItemValue | null => selectors.focusedItemValue(this.store.state),
-  };
 
   /** Gives the tree the typeahead that its key handler sends typed keys to. */
   public registerTypeahead(typeahead: TreeTypeahead) {
@@ -830,7 +477,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     // The key did something, so it doesn't also trigger a shortcut outside the tree.
     stopEvent(event);
     const itemValue = selectors.flatList(this.store.state)[index];
-    this.focusItem(itemValue, event.nativeEvent);
+    this.store.focus.focusItem(itemValue, event.nativeEvent);
     // A held Shift types an uppercase letter here, so the selection still follows.
     if (this.store.state.multiple === 'opt-in') {
       this.store.selection.moveTo(itemValue, REASONS.listNavigation, event.nativeEvent);
@@ -838,10 +485,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
   };
 
   private handleKeyDown(event: React.KeyboardEvent, itemValue: TreeItemValue) {
-    // A later key wins over an action waiting for its row to render, such as following a link.
-    if (!event.repeat && this.pendingFocus?.action !== undefined) {
-      this.pendingFocus.action = undefined;
-    }
+    this.store.focus.handleKeyDown(event);
     const ctrlPressed = event.ctrlKey || event.metaKey;
     const key = event.key;
     const { multiple } = this.store.state;
@@ -1096,26 +740,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
    */
   private revealHeldItem(itemValue: TreeItemValue, event: React.KeyboardEvent) {
     if (this.store.items.getItemDOMElement(itemValue) == null) {
-      this.focusItem(itemValue, event.nativeEvent);
-    }
-  }
-
-  /**
-   * Focuses the row, then runs `action` on it. The list holds focus for a row that isn't
-   * rendered: the action runs once the row renders and takes focus, if nothing else took
-   * focus first.
-   */
-  private focusItemThen(
-    itemValue: TreeItemValue,
-    event: React.KeyboardEvent,
-    action: (element: HTMLElement) => void,
-  ) {
-    this.focusItem(itemValue, event.nativeEvent);
-    const element = this.store.items.getItemDOMElement(itemValue);
-    if (element != null) {
-      action(element);
-    } else if (this.pendingFocus?.itemValue === itemValue) {
-      this.pendingFocus.action = action;
+      this.store.focus.focusItem(itemValue, event.nativeEvent);
     }
   }
 
@@ -1126,7 +751,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
   private actOnCells(itemValue: TreeItemValue, event: React.KeyboardEvent, action: () => void) {
     if (this.store.grid != null && this.store.items.getItemDOMElement(itemValue) == null) {
       event.preventDefault();
-      this.focusItemThen(itemValue, event, action);
+      this.store.focus.focusItem(itemValue, event.nativeEvent, action);
     } else {
       action();
     }
@@ -1144,14 +769,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
   ) {
     // A navigation key ends the search, so Space selects the row it reaches.
     this.typeahead?.endSession();
-    if (focusInRow == null) {
-      this.focusItem(itemValue, event.nativeEvent);
-    } else if (this.store.items.getItemDOMElement(itemValue) == null) {
-      // By the time the row renders, the key may no longer be the cause.
-      this.focusItemThen(itemValue, event, () => focusInRow());
-    } else if (!focusInRow(event.nativeEvent)) {
-      this.focusItem(itemValue, event.nativeEvent);
-    }
+    this.store.focus.focusItem(itemValue, event.nativeEvent, focusInRow);
     this.moveSelectionWithFocus(itemValue, event);
   }
 
@@ -1209,24 +827,11 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     if (itemValue == null || this.isEventFromOutsideItem(event)) {
       return;
     }
-    const target = getTarget(event.nativeEvent);
-    // A focus handler below the row can move focus on, such as the focus guard of a popup
-    // opened from a control. The event then reaches the row stale, after the element that
-    // has focus now updated the tree.
-    const doc = ownerDocument(event.currentTarget as Element);
-    const active = activeElement(doc);
-    if (active != null && active !== doc.body && active !== target) {
-      // The cause was for this focus: a later one, such as tabbing back in, has its own.
-      this.focusCause = undefined;
+    const cause = this.store.focus.handleRowFocus(event);
+    if (cause == null) {
       return;
     }
-    const cause = this.focusCause ?? event.nativeEvent;
-    // A focus event consumes the pending cause even when focus only moved from
-    // a control back to its existing row. Otherwise that press leaks into the
-    // next item reached with the keyboard.
-    this.focusCause = undefined;
-    // Another row took focus first.
-    this.pendingFocus = null;
+    const target = getTarget(event.nativeEvent);
     if (isElement(target) && this.store.grid?.handleFocus(target)) {
       // The grid passed focus on.
       return;
@@ -1240,21 +845,6 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
       this.reportHighlight(itemValue, getHighlightReason(cause), cause);
     }
   };
-
-  /**
-   * Reports the focus a press moves as `pointer`. Cleared after the event
-   * turn, since a press can move no focus at all (a row that already has it, a
-   * disabled control, a prevented default), and the next focus, such as
-   * tabbing back into the tree, would then be misreported as a press.
-   */
-  private setPressFocusCause(event: MouseEvent): void {
-    this.focusCause = event;
-    this.store.timeoutManager.start('press-focus-reason', 0, () => {
-      if (this.focusCause === event) {
-        this.focusCause = undefined;
-      }
-    });
-  }
 
   private readonly handleItemMouseDown = (event: React.MouseEvent) => {
     const itemValue = this.getItemIdFromEvent(event);
@@ -1272,7 +862,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     // follows it, and the latched press would then be read by whatever moved
     // focus next — tabbing to another row reported `pointer`.
     if (!itemDisabled) {
-      this.setPressFocusCause(event.nativeEvent);
+      this.store.focus.recordPress(event.nativeEvent);
     }
 
     const fromInteractiveDescendant = this.isEventFromInteractiveDescendant(event);
@@ -1311,40 +901,6 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
   };
 
   public readonly rootEventHandlers = {
-    // Captured, so a handler in the tree that calls `focusItem` for the key or press waits.
-    onKeyDownCapture: this.dropAwaitingFocus,
-    onPointerDownCapture: this.dropAwaitingFocus,
-    onFocus: (event: React.FocusEvent) => {
-      // Only handle focus if it's on the root element itself (not bubbled from
-      // children), and give it to the row that carries the tab stop. A row that
-      // isn't rendered gets it once it renders.
-      if (getTarget(event.nativeEvent) !== event.currentTarget || this.holdingFocus) {
-        return;
-      }
-      // A press on the list outside the rows, such as on its scrollbar, leaves it where it's
-      // scrolled to: focus goes back to the highlighted row without revealing it, or stays.
-      if (getHighlightReason(this.focusCause) === REASONS.pointer) {
-        const focusedItemValue = this.store.state.focusedItemValue;
-        if (focusedItemValue != null) {
-          this.store.items.getItemDOMElement(focusedItemValue)?.focus({ preventScroll: true });
-        }
-        return;
-      }
-      const tabbableId = selectors.tabbableItemValue(this.store.state);
-      if (tabbableId != null) {
-        this.focusItem(tabbableId);
-      }
-    },
-    onMouseDown: (event: React.MouseEvent) => {
-      // Marks a press outside the rows, which focuses the list. Only a virtualized list can
-      // take focus while a row has the tab stop.
-      if (
-        selectors.rendersVisibleItems(this.store.state) &&
-        closest(getTarget(event.nativeEvent) as Node | null, ITEM_SELECTOR) == null
-      ) {
-        this.setPressFocusCause(event.nativeEvent);
-      }
-    },
     onBlur: (event: React.FocusEvent) => {
       // Check if focus moved outside the tree entirely. The tab stop goes back to the
       // first selected row, or the first row, where focus returns when it comes back in.
@@ -1353,7 +909,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
         // Typing after coming back starts a new search, and a row that renders
         // later doesn't pull focus back in.
         this.typeahead?.endSession();
-        this.pendingFocus = null;
+        this.store.focus.dropRequest();
         const focusedItemValue = this.store.state.focusedItemValue;
         const target = getTarget(event.nativeEvent);
         if (focusedItemValue != null && isElement(target)) {
@@ -1451,7 +1007,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     // as in a filter input.
     const rootElement = this.store.context.rootRef.current;
     if (rootElement != null && this.getFocusLocation(rootElement) !== 'outside') {
-      this.focusItem(itemValue, event.nativeEvent);
+      this.store.focus.focusItem(itemValue, event.nativeEvent);
     }
     return true;
   }

@@ -4,8 +4,6 @@ import { fastComponentRef } from '@base-ui/utils/fastHooks';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { AnimationFrame } from '@base-ui/utils/useAnimationFrame';
 import { inertValue } from '@base-ui/utils/inertValue';
-import { activeElement, contains } from '@base-ui/utils/shadowDom';
-import { ownerDocument } from '@base-ui/utils/owner';
 import { useAnimationsFinished } from '../../internals/useAnimationsFinished';
 import { transitionStatusMapping } from '../../internals/stateAttributesMapping';
 import type { StateAttributesMapping } from '../../internals/getStateAttributesProps';
@@ -144,28 +142,6 @@ function TreeGroupTransitionInner(
     };
   }, [transitionReady, runOnceAnimationsFinish, parentValue, store, animation]);
 
-  // Focus a press leaves in a row's control would fall back to the row once the rows
-  // leave the wrapper, dropping what's typed meanwhile. Settle them now, as the
-  // keyboard does, and focus the same element again.
-  const handleClick = () => {
-    const panel = panelRef.current;
-    const itemValue = store.state.focusedItemValue;
-    const row = itemValue == null ? null : store.items.getItemDOMElement(itemValue);
-    if (panel == null || itemValue == null || row == null) {
-      return;
-    }
-    const active = activeElement(ownerDocument(panel));
-    if (active == null || active === row || !contains(row, active) || !contains(panel, row)) {
-      return;
-    }
-    const restoreFocus = store.interaction.rememberFocusInRow(itemValue, row, active);
-    store.expansion.settleItem(itemValue);
-    const settledRow = store.items.getItemDOMElement(itemValue);
-    if (settledRow != null) {
-      restoreFocus(settledRow);
-    }
-  };
-
   let transitionStatus: TransitionStatus;
   if (isExpanding && !transitionReady) {
     transitionStatus = 'starting';
@@ -184,7 +160,9 @@ function TreeGroupTransitionInner(
       {
         role: 'presentation',
         children: context.children,
-        onClick: isExpanding ? handleClick : undefined,
+        // Focus a press leaves in a row's control would fall back to the row once the rows
+        // leave the wrapper, dropping what's typed meanwhile.
+        onClick: isExpanding ? store.focus.settleFocusInRow : undefined,
         style: {
           overflow: 'hidden',
           ...((height !== undefined && {

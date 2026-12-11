@@ -106,6 +106,7 @@ export function useTreeRootProps(props: {
     // The roving tab stop normally lives on a row. The container takes it when
     // there is no focusable row, or the row that has it isn't rendered.
     tabIndex,
+    ...store.focus.rootEventHandlers,
     ...store.interaction.rootEventHandlers,
   };
 

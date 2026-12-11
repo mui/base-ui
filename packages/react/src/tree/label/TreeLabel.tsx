@@ -41,10 +41,7 @@ export const TreeLabel = React.forwardRef(function TreeLabel(
       const pressEvent = event.detail > 0 ? pressEventRef.current : null;
       pressEventRef.current = null;
       // A disabled tree has no tab stop. Without a row to hold it, the container does.
-      if (
-        !store.state.disabled &&
-        !store.interaction.focusTabStop(pressEvent ?? event.nativeEvent)
-      ) {
+      if (!store.state.disabled && !store.focus.focusTabStop(pressEvent ?? event.nativeEvent)) {
         const rootElement = store.context.rootRef.current;
         if (rootElement != null) {
           focusElementWithVisible(rootElement);
