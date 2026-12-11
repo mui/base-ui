@@ -9,6 +9,7 @@ import {
 } from '@mui/internal-test-utils';
 import { ContextMenu } from '@base-ui/react/context-menu';
 import { DirectionProvider } from '@base-ui/react/direction-provider';
+import { Menubar } from '@base-ui/react/menubar';
 import {
   createRenderer,
   isJSDOM,
@@ -346,6 +347,67 @@ describe('<ContextMenu.Root />', () => {
       expect(screen.queryByRole('menu')).toBe(null);
     });
     expect(surface).toHaveFocus();
+  });
+
+  it('opens on right-click inside a Menubar', async () => {
+    await render(
+      <Menubar>
+        <ContextMenu.Root>
+          <ContextMenu.Trigger>Surface</ContextMenu.Trigger>
+          <ContextMenu.Portal>
+            <ContextMenu.Positioner>
+              <ContextMenu.Popup>
+                <ContextMenu.Item>Item</ContextMenu.Item>
+              </ContextMenu.Popup>
+            </ContextMenu.Positioner>
+          </ContextMenu.Portal>
+        </ContextMenu.Root>
+      </Menubar>,
+    );
+
+    expect(screen.queryByRole('menu')).toBe(null);
+    fireEvent.contextMenu(screen.getByText('Surface'), { clientX: 20, clientY: 20, button: 2 });
+    await waitFor(() => {
+      expect(screen.getByRole('menu')).toHaveFocus();
+    });
+  });
+
+  it.skipIf(isJSDOM)('positions the popup at the latest right-click', async () => {
+    const { user } = await render(
+      <ContextMenu.Root>
+        <ContextMenu.Trigger style={{ width: 400, height: 400 }}>Surface</ContextMenu.Trigger>
+        <ContextMenu.Portal>
+          <ContextMenu.Positioner data-testid="positioner">
+            <ContextMenu.Popup>
+              <ContextMenu.Item>Item</ContextMenu.Item>
+            </ContextMenu.Popup>
+          </ContextMenu.Positioner>
+        </ContextMenu.Portal>
+      </ContextMenu.Root>,
+    );
+
+    const surface = screen.getByText('Surface');
+    const { left, top } = surface.getBoundingClientRect();
+
+    fireEvent.contextMenu(surface, { clientX: left + 20, clientY: top + 20, button: 2 });
+    await waitFor(() => {
+      expect(screen.getByRole('menu')).toHaveFocus();
+    });
+    const firstRect = screen.getByTestId('positioner').getBoundingClientRect();
+
+    await user.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(screen.queryByRole('menu')).toBe(null);
+    });
+
+    fireEvent.contextMenu(surface, { clientX: left + 170, clientY: top + 120, button: 2 });
+    await waitFor(() => {
+      expect(screen.getByRole('menu')).toHaveFocus();
+    });
+    const secondRect = screen.getByTestId('positioner').getBoundingClientRect();
+
+    expect(secondRect.left - firstRect.left).toBeCloseTo(150, 0);
+    expect(secondRect.top - firstRect.top).toBeCloseTo(100, 0);
   });
 
   describe.each([

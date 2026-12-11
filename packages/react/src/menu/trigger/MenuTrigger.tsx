@@ -90,7 +90,8 @@ export const MenuTrigger = fastComponentRef(function MenuTrigger(
     {
       payload,
       closeDelay,
-      parent,
+      // The only writer of `triggerParent`; the store decides when it applies.
+      triggerParent: parent,
       triggerTree: tree,
       triggerParentNodeId: parentNodeId,
       // Only a Menubar navigates between menus with keys pressed inside them.

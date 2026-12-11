@@ -98,7 +98,7 @@ export function useMenuFilterKeyDown(hasValue: boolean) {
         // its untabbable trigger when the parent is filterable too.
         stopEvent(event);
         const returnElement =
-          (store.state.parent.type === 'menu' && submenuContext?.getReturnElement?.()) ||
+          (store.select('parent').type === 'menu' && submenuContext?.getReturnElement?.()) ||
           store.state.activeTriggerElement;
         const details = createChangeEventDetails(REASONS.focusOut, event.nativeEvent);
         store.setOpen(false, details);
