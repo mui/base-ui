@@ -45,7 +45,7 @@ export const NavigationMenuPopup = React.forwardRef(function NavigationMenuPopup
 
   return useRenderElement('nav', componentProps, {
     state,
-    ref: [forwardedRef, setPopupElement],
+    ref: [forwardedRef, setPopupElement, positioning.popupSizeRef],
     props: [
       {
         id,

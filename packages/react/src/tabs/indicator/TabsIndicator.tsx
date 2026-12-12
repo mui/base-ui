@@ -1,6 +1,5 @@
 'use client';
 import * as React from 'react';
-import { getParentNode, isHTMLElement, isLastTraversableNode } from '@floating-ui/utils/dom';
 import { useForcedRerendering } from '@base-ui/utils/useForcedRerendering';
 import { ownerWindow } from '@base-ui/utils/owner';
 import { script as prehydrationScript } from '#prehydration/tabs/indicator';
@@ -8,6 +7,7 @@ import { PrehydrationScript } from '../../internals/PrehydrationScript';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { getCssDimensions } from '../../utils/getCssDimensions';
 import { getElementTransform } from '../../utils/getElementTransform';
+import { getLayoutOffset } from '../../internals/composite/composite';
 import type { BaseUIComponentProps } from '../../internals/types';
 import type { TabsRoot, TabsRootState } from '../root/TabsRoot';
 import { useTabsRootContext } from '../root/TabsRootContext';
@@ -55,22 +55,15 @@ export const TabsIndicator = React.forwardRef(function TabsIndicator(
     return registerIndicatorUpdateListener(rerender);
   }, [registerIndicatorUpdateListener, rerender]);
 
-  let left = 0;
-  let right = 0;
-  let top = 0;
-  let bottom = 0;
-  let width = 0;
-  let height = 0;
-
-  let isTabSelected = false;
+  let activeTabPosition: TabsTab.Position | null = null;
+  let activeTabSize: TabsTab.Size | null = null;
+  let style: React.CSSProperties | undefined;
 
   if (value != null && tabsListElement != null) {
     const activeTab = getTabElementBySelectedValue(value);
 
     if (activeTab != null) {
-      isTabSelected = true;
-
-      const { width: computedWidth, height: computedHeight } = getCssDimensions(activeTab);
+      const { width, height } = getCssDimensions(activeTab);
       const { width: tabListWidth, height: tabListHeight } = getCssDimensions(tabsListElement);
       const tabRect = activeTab.getBoundingClientRect();
       const tabsListRect = tabsListElement.getBoundingClientRect();
@@ -78,9 +71,7 @@ export const TabsIndicator = React.forwardRef(function TabsIndicator(
       const scaleY = tabListHeight > 0 ? tabsListRect.height / tabListHeight : 1;
 
       // Layout offsets are immune to transforms, but lose sub-pixel precision.
-      const layoutOffset = getLayoutOffset(activeTab, tabsListElement);
-      left = layoutOffset.left;
-      top = layoutOffset.top;
+      let { left, top } = getLayoutOffset(activeTab, tabsListElement);
 
       const rectLeft =
         (tabRect.left - tabsListRect.left) / scaleX +
@@ -112,29 +103,24 @@ export const TabsIndicator = React.forwardRef(function TabsIndicator(
         top = rectTop;
       }
 
-      width = computedWidth;
-      height = computedHeight;
-      right = tabsListElement.scrollWidth - left - width;
-      bottom = tabsListElement.scrollHeight - top - height;
-    }
-  }
+      const right = tabsListElement.scrollWidth - left - width;
+      const bottom = tabsListElement.scrollHeight - top - height;
 
-  const activeTabPosition = isTabSelected ? { left, right, top, bottom } : null;
-
-  const activeTabSize = isTabSelected ? { width, height } : null;
-
-  const style: React.CSSProperties | undefined = isTabSelected
-    ? ({
+      activeTabPosition = { left, right, top, bottom };
+      activeTabSize = { width, height };
+      style = {
         [TabsIndicatorCssVars.activeTabLeft]: `${left}px`,
         [TabsIndicatorCssVars.activeTabRight]: `${right}px`,
         [TabsIndicatorCssVars.activeTabTop]: `${top}px`,
         [TabsIndicatorCssVars.activeTabBottom]: `${bottom}px`,
         [TabsIndicatorCssVars.activeTabWidth]: `${width}px`,
         [TabsIndicatorCssVars.activeTabHeight]: `${height}px`,
-      } as React.CSSProperties)
-    : undefined;
+      } as React.CSSProperties;
+    }
+  }
 
-  const displayIndicator = isTabSelected && width > 0 && height > 0;
+  const displayIndicator =
+    activeTabSize != null && activeTabSize.width > 0 && activeTabSize.height > 0;
 
   const state: TabsIndicatorState = {
     orientation,
@@ -201,53 +187,6 @@ export namespace TabsIndicator {
   export type Props = TabsIndicatorProps;
 }
 
-function getLayoutOffset(element: HTMLElement, ancestor: HTMLElement) {
-  const elementOffset = getCumulativeOffset(element);
-  const ancestorOffset = getCumulativeOffset(ancestor);
-
-  let left = elementOffset.left - ancestorOffset.left - ancestor.clientLeft;
-  let top = elementOffset.top - ancestorOffset.top - ancestor.clientTop;
-
-  // `offsetLeft`/`offsetTop` describe layout, and scrolling doesn't change layout: a scroll
-  // container between the tab and the list moves the tab on screen while its layout slot stays
-  // put. Subtract that scroll so this offset remains comparable with the rect-based one below —
-  // otherwise the difference reads as transform distortion, the rect offset is rejected, and the
-  // indicator is left behind by the full scroll amount. The list's own scroll is deliberately
-  // excluded: the indicator sits inside it and scrolls along with the tab.
-  //
-  // `getParentNode` crosses shadow boundaries (and slots), so a tab inside a shadow root still
-  // reaches the scroll containers between it and the list.
-  let node: Node | null = getParentNode(element);
-  while (isHTMLElement(node) && node !== ancestor && !isLastTraversableNode(node)) {
-    left -= node.scrollLeft;
-    top -= node.scrollTop;
-    node = getParentNode(node);
-  }
-
-  return { left, top };
-}
-
-function getCumulativeOffset(element: HTMLElement) {
-  let left = 0;
-  let top = 0;
-  let currentElement: HTMLElement | null = element;
-
-  while (currentElement != null) {
-    left += currentElement.offsetLeft;
-    top += currentElement.offsetTop;
-
-    const offsetParent = currentElement.offsetParent as HTMLElement | null;
-    if (offsetParent != null) {
-      left += offsetParent.clientLeft;
-      top += offsetParent.clientTop;
-    }
-
-    currentElement = offsetParent;
-  }
-
-  return { left, top };
-}
-
 // Returns the active tab's own 2D translation, in CSS pixels: the translation component of
 // the computed `transform` matrix plus the `translate` longhand. CSS composes the two as
 // `translate → rotate → scale → transform`, so adding them is only exact when no rotation or
@@ -256,9 +195,7 @@ function getCumulativeOffset(element: HTMLElement) {
 // slot is used instead.
 function getActiveTabTranslation(element: HTMLElement) {
   const computedStyle = ownerWindow(element).getComputedStyle(element);
-  const { x, y } = getElementTransform(element, computedStyle);
-  let translateX = x;
-  let translateY = y;
+  let { x, y } = getElementTransform(element, computedStyle);
 
   // The `translate` longhand is a separate property and is not reflected in the
   // computed `transform` matrix that `getElementTransform` reads. `getComputedStyle`
@@ -267,11 +204,11 @@ function getActiveTabTranslation(element: HTMLElement) {
   const { translate } = computedStyle;
   if (translate && translate !== 'none') {
     const parts = translate.split(' ');
-    translateX += resolveTranslateLength(parts[0], element.offsetWidth);
-    translateY += resolveTranslateLength(parts[1], element.offsetHeight);
+    x += resolveTranslateLength(parts[0], element.offsetWidth);
+    y += resolveTranslateLength(parts[1], element.offsetHeight);
   }
 
-  return { x: translateX, y: translateY };
+  return { x, y };
 }
 
 // Resolves a single `translate` longhand component to pixels. Percentages resolve against
