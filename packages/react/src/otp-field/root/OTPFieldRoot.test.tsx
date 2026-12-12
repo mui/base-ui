@@ -635,21 +635,25 @@ describe('<OTPField.Root />', () => {
       expect(label).toHaveAttribute('for', firstInput.id);
     });
 
-    it('applies the Field description to the group', async () => {
+    it('combines external and Field descriptions in order without repeating IDs', async () => {
       await render(
         <Field.Root>
+          <p id="external-description">Use your backup phone.</p>
           <Field.Label data-testid="label">Verification code</Field.Label>
-          <Field.Description data-testid="description">Enter the code.</Field.Description>
-          <OTPField aria-describedby="external-description" />
+          <Field.Description id="説明">Enter the code.</Field.Description>
+          <Field.Description id="expiry">It expires in five minutes.</Field.Description>
+          <OTPField aria-describedby={'\t external-description\n説明  external-description '} />
         </Field.Root>,
       );
 
       const label = screen.getByTestId('label');
-      const description = screen.getByTestId('description');
-      const group = screen.getByRole('group', { name: 'Verification code' });
+      const group = screen.getByRole('group', {
+        name: 'Verification code',
+        description: 'Use your backup phone. Enter the code. It expires in five minutes.',
+      });
 
       expect(group).toHaveAttribute('aria-labelledby', label.id);
-      expect(group).toHaveAttribute('aria-describedby', `external-description ${description.id}`);
+      expect(group).toHaveAttribute('aria-describedby', 'external-description 説明 expiry');
     });
 
     it('validates the latest value only after focus leaves the OTP field in onBlur mode', async () => {
@@ -690,6 +694,15 @@ describe('<OTPField.Root />', () => {
       await render(<OTPField aria-describedby="description-id" />);
 
       expect(screen.getByRole('group')).toHaveAttribute('aria-describedby', 'description-id');
+    });
+
+    it('omits aria-describedby when there are no description IDs', async () => {
+      const { rerender } = await render(<OTPField />);
+      const group = screen.getByRole('group');
+      expect(group).not.toHaveAttribute('aria-describedby');
+
+      await rerender(<OTPField aria-describedby={' \t\n '} />);
+      expect(group).not.toHaveAttribute('aria-describedby');
     });
 
     it('forwards root `aria-labelledby` to the group only', async () => {

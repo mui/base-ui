@@ -128,10 +128,12 @@ export const OTPFieldRoot = React.forwardRef(function OTPFieldRoot(
   const id = useLabelableId({ id: idProp });
   const ariaLabelledBy = useAriaLabelledBy(ariaLabelledByProp, labelId, firstInputRef, true, id);
   const inputAriaLabelledBy = ariaLabelledByProp == null ? ariaLabelledBy : undefined;
-  const ariaDescribedBy = mergeAriaIds(
-    ariaDescribedByProp,
-    getDescriptionProps({})['aria-describedby'],
-  );
+  const descriptionIds = [ariaDescribedByProp, getDescriptionProps({})['aria-describedby']]
+    .join(' ')
+    .match(/\S+/g);
+  const ariaDescribedBy = descriptionIds
+    ? Array.from(new Set(descriptionIds)).join(' ')
+    : undefined;
   const validationConfig = getOTPValidationConfig(validationType);
   const pattern = validationConfig?.slotPattern;
   const hiddenInputPattern = validationConfig?.getRootPattern(length);
@@ -644,9 +646,4 @@ export namespace OTPFieldRoot {
   export type InvalidEventDetails = OTPFieldRootInvalidEventDetails;
   export type CompleteEventReason = OTPFieldRootCompleteEventReason;
   export type CompleteEventDetails = OTPFieldRootCompleteEventDetails;
-}
-
-function mergeAriaIds(...values: Array<string | undefined>) {
-  const ids = values.flatMap((value) => value?.split(/\s+/).filter(Boolean) ?? []);
-  return ids.length > 0 ? Array.from(new Set(ids)).join(' ') : undefined;
 }
