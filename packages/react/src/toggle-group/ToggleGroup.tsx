@@ -38,7 +38,6 @@ export const ToggleGroup = React.forwardRef(function ToggleGroup<Value extends s
   const toolbarContext = useToolbarRootContext(true);
   const toolbarGroupDisabled = React.useContext(ToolbarGroupDisabledContext);
 
-  const defaultValue = defaultValueProp ?? EMPTY_ARRAY;
   // Use the raw prop to distinguish an omitted value from the empty default.
   const isValueInitialized = valueProp !== undefined || defaultValueProp !== undefined;
 
@@ -46,7 +45,7 @@ export const ToggleGroup = React.forwardRef(function ToggleGroup<Value extends s
 
   const [groupValue, setValueState] = useControlled({
     controlled: valueProp,
-    default: defaultValue,
+    default: defaultValueProp ?? EMPTY_ARRAY,
     name: 'ToggleGroup',
     state: 'value',
   });

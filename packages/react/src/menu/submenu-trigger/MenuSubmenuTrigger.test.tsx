@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, vi, expect, describe, it } from 'vitest';
 import { act, fireEvent, flushMicrotasks, waitFor, screen } from '@mui/internal-test-utils';
-import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
+import { createRenderer, describeConformance, isJSDOM, wait } from '#test-utils';
 import { DirectionProvider } from '@base-ui/react/direction-provider';
 import { Menu } from '@base-ui/react/menu';
 import { SafeReact } from '@base-ui/utils/safeReact';
@@ -438,6 +438,45 @@ describe('<Menu.SubmenuTrigger />', () => {
 
     await waitFor(() => {
       expect(screen.getByTestId('submenu-trigger')).toHaveFocus();
+    });
+  });
+
+  it('does not open under a pointer resting over it after a keyboard open, until the pointer moves', async () => {
+    await render(
+      <Menu.Root>
+        <Menu.Trigger>Open</Menu.Trigger>
+        <Menu.Portal>
+          <Menu.Positioner>
+            <Menu.Popup>
+              <Menu.SubmenuRoot>
+                <Menu.SubmenuTrigger delay={10}>More</Menu.SubmenuTrigger>
+                <Menu.Portal>
+                  <Menu.Positioner>
+                    <Menu.Popup data-testid="submenu">
+                      <Menu.Item>Nested</Menu.Item>
+                    </Menu.Popup>
+                  </Menu.Positioner>
+                </Menu.Portal>
+              </Menu.SubmenuRoot>
+            </Menu.Popup>
+          </Menu.Positioner>
+        </Menu.Portal>
+      </Menu.Root>,
+    );
+    const trigger = screen.getByRole('button', { name: 'Open' });
+    await act(async () => trigger.focus());
+    fireEvent.keyDown(trigger, { key: 'Enter' });
+    fireEvent.click(trigger, { detail: 0 });
+    const submenuTrigger = await screen.findByRole('menuitem', { name: 'More' });
+
+    // The popup appears under the resting pointer, which enters without moving.
+    fireEvent.mouseEnter(submenuTrigger);
+    await act(() => wait(50));
+    expect(screen.queryByTestId('submenu')).toBe(null);
+
+    fireEvent.mouseMove(submenuTrigger);
+    await waitFor(() => {
+      expect(screen.queryByTestId('submenu')).not.toBe(null);
     });
   });
 

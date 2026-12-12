@@ -85,10 +85,7 @@ export function useFilterContextForList(
   listRef: React.RefObject<Array<HTMLElement | null>> | null,
 ) {
   let context = React.useContext(FilterDropdownItemContext);
-  if (listRef === null) {
-    return null;
-  }
-
+  // No root owns a `null` list, so the walk runs off the outermost root and returns `null`.
   while (context !== null && context.listRef !== listRef) {
     context = context.parent;
   }

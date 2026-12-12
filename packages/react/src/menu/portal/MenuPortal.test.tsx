@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as React from 'react';
 import { Menu } from '@base-ui/react/menu';
 import { screen, waitFor } from '@mui/internal-test-utils';
-import { createRenderer, describeConformance } from '#test-utils';
+import { createRenderer, describeConformance, portalConformanceTests } from '#test-utils';
 
 describe('<Menu.Portal />', () => {
   const { render } = createRenderer();
@@ -13,6 +13,64 @@ describe('<Menu.Portal />', () => {
       return render(<Menu.Root>{node}</Menu.Root>);
     },
   }));
+
+  portalConformanceTests({
+    render,
+    createComponent: (props) => (
+      <Menu.Root open>
+        <Menu.Portal {...props.portal}>
+          <Menu.Positioner>
+            <Menu.Popup data-testid="popup">{props.children}</Menu.Popup>
+          </Menu.Positioner>
+        </Menu.Portal>
+      </Menu.Root>
+    ),
+  });
+
+  describe('prop: id', () => {
+    it('points the aria-owns relationship at the portal with that id', async () => {
+      await render(
+        <Menu.Root open>
+          <Menu.Trigger>Open</Menu.Trigger>
+          <Menu.Portal id="custom-portal">
+            <Menu.Positioner>
+              <Menu.Popup>
+                <Menu.Item>Item</Menu.Item>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>,
+      );
+
+      const owner = document.querySelector('[aria-owns]');
+      expect(owner).toHaveAttribute('aria-owns', 'custom-portal');
+      expect(document.getElementById('custom-portal')).toContainElement(screen.getByRole('menu'));
+    });
+  });
+
+  describe('prop: render', () => {
+    it.each([
+      { name: 'replaces', id: 'rendered-portal' },
+      { name: 'removes', id: undefined },
+    ])('points aria-owns only at an id that the rendered portal $name', async ({ id }) => {
+      await render(
+        <Menu.Root open>
+          <Menu.Trigger>Open</Menu.Trigger>
+          <Menu.Portal data-testid="portal" render={(props) => <div {...props} id={id} />}>
+            <Menu.Positioner>
+              <Menu.Popup>
+                <Menu.Item>Item</Menu.Item>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>,
+      );
+      expect(screen.getByTestId('portal').id).toBe(id ?? '');
+
+      const owns = document.querySelector('[aria-owns]')?.getAttribute('aria-owns');
+      expect(owns ?? null).toBe(id ?? null);
+    });
+  });
 
   describe('prop: container', () => {
     it.each([
