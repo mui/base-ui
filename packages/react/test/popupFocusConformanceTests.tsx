@@ -904,6 +904,23 @@ export function popupFocusConformanceTests(config: PopupFocusConformanceTestsCon
       });
 
       it.skipIf(isJSDOM)(
+        'does not move focus when an element that already lost focus is removed',
+        async () => {
+          await renderWithRemovable();
+          const remove = screen.getByText('Remove');
+          await act(async () => remove.blur());
+          expect(document.body).toHaveFocus();
+
+          fireEvent.click(remove);
+          await flushMicrotasks();
+          await act(() => waitSingleFrame());
+
+          expect(screen.queryByText('Remove')).toBe(null);
+          expect(document.body).toHaveFocus();
+        },
+      );
+
+      it.skipIf(isJSDOM)(
         'moves focus to the popup when the focused element inside it is removed',
         async () => {
           const { user } = await render(<Test content={<RemovedOnClick />} />);
