@@ -3,7 +3,6 @@ import * as React from 'react';
 import { isHTMLElement } from '@floating-ui/utils/dom';
 import { useControlled } from '@base-ui/utils/useControlled';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { ownerDocument } from '@base-ui/utils/owner';
 import { activeElement, contains } from '@base-ui/utils/shadowDom';
 import {
@@ -19,15 +18,12 @@ import {
   NavigationMenuTreeContext,
   useNavigationMenuRootContext,
 } from './NavigationMenuRootContext';
-import type { NavigationMenuPopupAutoSizeResetState } from './NavigationMenuRootContext';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
 import { useUnmountAfterClose } from '../../internals/useUnmountAfterClose';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import type { BaseUIChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
-import * as NavigationMenuPositionerCssVars from '../positioner/NavigationMenuPositionerCssVars';
-import { setSharedFixedSize } from '../utils/setSharedFixedSize';
 
 const blockedReturnFocusReasons = new Set<string | undefined>([
   REASONS.triggerHover,
@@ -60,8 +56,9 @@ export const NavigationMenuRoot = React.forwardRef(function NavigationMenuRoot<V
     ...elementProps
   } = componentProps;
 
-  const nested = usePopupParentNodeId() != null;
   const parentRootContext = useNavigationMenuRootContext(true);
+  const nested = parentRootContext != null;
+  const popupParentNodeId = usePopupParentNodeId();
 
   const [value, setValueUnwrapped] = useControlled({
     controlled: valueParam,
@@ -95,12 +92,6 @@ export const NavigationMenuRoot = React.forwardRef(function NavigationMenuRoot<V
   const afterInsideRef = React.useRef<HTMLSpanElement | null>(null);
   const beforeOutsideRef = React.useRef<HTMLSpanElement | null>(null);
   const afterOutsideRef = React.useRef<HTMLSpanElement | null>(null);
-  // Shared across triggers so a newly active trigger can cancel a stale
-  // popup auto-size reset scheduled by the previously active trigger.
-  const popupAutoSizeResetRef = React.useRef<NavigationMenuPopupAutoSizeResetState>({
-    abortController: null,
-    owner: null,
-  });
 
   const [preventUnmountOnClose, setPreventUnmountOnClose] = React.useState(false);
   const {
@@ -148,30 +139,6 @@ export const NavigationMenuRoot = React.forwardRef(function NavigationMenuRoot<V
     },
   });
 
-  useIsoLayoutEffect(() => {
-    if (open || !positionerElement || !popupElement) {
-      return;
-    }
-
-    // Read the last fixed positioner size rather than measuring the popup now:
-    // during a controlled close, the popup can already be in its exit render and
-    // report 0 before the closing transition gets a stable size to animate from.
-    const { style } = positionerElement;
-    const width = parseFloat(
-      style.getPropertyValue(NavigationMenuPositionerCssVars.positionerWidth),
-    );
-    const height = parseFloat(
-      style.getPropertyValue(NavigationMenuPositionerCssVars.positionerHeight),
-    );
-
-    // No cleanup is needed for this fixed size: if the popup unmounts, the inline
-    // styles are removed with it. If it stays mounted, reopening runs the trigger's
-    // sizing logic which clears these vars via `measureWithoutFixedSizes`/`setAutoSizes`.
-    if (width > 0 && height > 0) {
-      setSharedFixedSize(popupElement, positionerElement, width, height);
-    }
-  }, [open, popupElement, positionerElement]);
-
   React.useEffect(() => {
     setViewportInert(false);
   }, [value]);
@@ -212,12 +179,7 @@ export const NavigationMenuRoot = React.forwardRef(function NavigationMenuRoot<V
 
       setValueUnwrapped(nextValue);
 
-      if (
-        nested &&
-        nextValue == null &&
-        eventDetails.reason === REASONS.linkPress &&
-        parentRootContext
-      ) {
+      if (parentRootContext && nextValue == null && eventDetails.reason === REASONS.linkPress) {
         parentRootContext.setValue(null, eventDetails);
       }
     },
@@ -261,7 +223,6 @@ export const NavigationMenuRoot = React.forwardRef(function NavigationMenuRoot<V
       beforeOutsideRef,
       afterOutsideRef,
       prevTriggerElementRef,
-      popupAutoSizeResetRef,
       delay,
       closeDelay,
       orientation,
@@ -298,8 +259,8 @@ export const NavigationMenuRoot = React.forwardRef(function NavigationMenuRoot<V
     </NavigationMenuRootContext.Provider>
   );
 
-  // PopupTree provides context to nested menus
-  return nested ? jsx : <PopupTree>{jsx}</PopupTree>;
+  // Reuse the popup tree for nested menus and menus inside other popups.
+  return nested || popupParentNodeId != null ? jsx : <PopupTree>{jsx}</PopupTree>;
 }) as {
   <Value = any>(props: NavigationMenuRoot.Props<Value>): React.JSX.Element;
 };

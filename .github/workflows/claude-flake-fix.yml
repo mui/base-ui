@@ -28,7 +28,7 @@ jobs:
       contents: write # push the fix branch (publish job)
       pull-requests: write # open the draft PR (publish job)
       issues: write # tracking issue report (publish job)
-    uses: mui/mui-public/.github/workflows/claude-flake-fix-workflow.yml@5dacf6db070f5fa8a5cf05f27e0153767c26741a # master
+    uses: mui/mui-public/.github/workflows/claude-flake-fix-workflow.yml@88b3f13241b6ec2e96bf3623b327a6945eb15b4e # master
     with:
       dry-run: ${{ inputs.dry-run || false }}
       model: ${{ inputs.model }} # blank falls through to mui-public's central default

@@ -123,7 +123,7 @@ export interface UseToastManagerReturnValue<Data extends object = any> {
 
 export interface ToastManagerAddOptions<Data extends object> extends Omit<
   ToastObject<Data>,
-  'id' | 'animation' | 'height' | 'ref' | 'limited' | 'updateKey'
+  'id' | 'transitionStatus' | 'height' | 'ref' | 'limited' | 'updateKey'
 > {
   /**
    * The unique identifier for the toast. Adding a toast with an existing ID

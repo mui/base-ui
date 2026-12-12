@@ -479,6 +479,7 @@ An input combined with a list of predefined items to select.
     - Data Attributes: data-disabled, data-ending-style, data-popup-open, data-starting-style, data-visible
   - Combobox - List
     - Props: children, className, render, style
+    - Data Attributes: data-empty
   - Combobox - Portal
     - Props: className, container, keepMounted, render, style
   - Combobox - Backdrop
@@ -518,11 +519,13 @@ An input combined with a list of predefined items to select.
     - Props: className, render, style
   - Combobox - Chip
     - Props: className, render, style
+    - Data Attributes: data-disabled
   - Combobox - ChipRemove
     - Props: className, nativeButton, render, style
+    - Data Attributes: data-disabled
   - Combobox - ItemIndicator
     - Props: children, className, keepMounted, render, style
-    - Data Attributes: data-ending-style, data-starting-style
+    - Data Attributes: data-ending-style, data-selected, data-starting-style
   - Combobox - createItems
     - Parameters: data, options
   - Combobox - InputGroup
@@ -1674,7 +1677,7 @@ A common form component for choosing a predefined value in a dropdown menu.
     - Props: className, render, style
   - Select - ItemIndicator
     - Props: children, className, keepMounted, render, style
-    - Data Attributes: data-ending-style, data-starting-style
+    - Data Attributes: data-ending-style, data-selected, data-starting-style
   - Select - ScrollUpArrow
     - Props: className, keepMounted, render, style
     - Data Attributes: data-direction, data-ending-style, data-side, data-starting-style, data-visible

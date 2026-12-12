@@ -70,6 +70,20 @@ export function pressWithTouch(element: HTMLElement) {
 }
 
 /**
+ * Taps an element the way a touch screen does: touch pointer and touch events, then the
+ * compatibility mouse events and the click.
+ */
+export function tapWithTouch(element: Element) {
+  fireEvent.pointerDown(element, { pointerType: 'touch' });
+  fireEvent.touchStart(element);
+  fireEvent.pointerUp(element, { pointerType: 'touch' });
+  fireEvent.touchEnd(element);
+  fireEvent.mouseDown(element);
+  fireEvent.mouseUp(element);
+  fireEvent.click(element, { detail: 1 });
+}
+
+/**
  * Presses an element the way Chrome performs a screen reader activation (TalkBack, VoiceOver,
  * NVDA): a zero-pressure 1x1 mouse press with no buttons, followed by a `detail: 0` click.
  */
