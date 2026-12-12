@@ -1,9 +1,10 @@
 'use client';
 import * as React from 'react';
 
-export interface ScrollAreaViewportContext {
-  computeThumbPosition: () => void;
-}
+/**
+ * Recomputes the scrollbar measurements from the viewport's current geometry.
+ */
+export type ScrollAreaViewportContext = () => void;
 
 export const ScrollAreaViewportContext = React.createContext<ScrollAreaViewportContext | undefined>(
   undefined,

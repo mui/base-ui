@@ -250,7 +250,11 @@ export const SelectPopupPlain = React.forwardRef(function SelectPopup(
     const restoreTransformStyles = unsetTransformStyles(popupElement);
 
     try {
-      let textElement = store.context.selectedItemTextRef.current;
+      const { selectedIndex } = store.state;
+      let textElement =
+        selectedIndex === null
+          ? null
+          : (store.context.itemTextRefsRef.current[selectedIndex]?.current ?? null);
 
       if (!textElement?.isConnected) {
         const hasSelectedValue = store.select('hasSelectedValue');
@@ -476,6 +480,7 @@ export const SelectPopupPlain = React.forwardRef(function SelectPopup(
         initialFocus={initialFocus}
         returnFocus={finalFocus}
         restoreFocus
+        previousFocusableElement={triggerElement}
       >
         {element}
       </FloatingFocusManager>

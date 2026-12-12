@@ -11,6 +11,7 @@ export {
   moveMouse,
   pressWithScreenReader,
   pressWithTouch,
+  tapWithTouch,
 } from './pointer';
 export { resetBrowserPointer } from './resetBrowserPointer';
 export { isScrollLocked } from './scrollLock';
@@ -21,14 +22,18 @@ export { waitForPositioned } from './waitForPositioned';
 // Shared suites
 export { describeConformance } from './describeConformance';
 export { detachedTriggersConformanceTests } from './detachedTriggersConformanceTests';
+export { dialogPopupKeyTests } from './dialogPopupKeyTests';
 export { dialogRootSharedTests } from './dialogRootSharedTests';
 export { fieldControlConformanceTests } from './fieldControlConformanceTests';
 export { hiddenInputSizeTests } from './hiddenInputSizeTests';
 export { filterablePopupConformanceTests } from './filterablePopupConformanceTests';
 export { hiddenInputTypeTests } from './hiddenInputTypeTests';
 export { popupConformanceTests } from './popupConformanceTests';
-export { popupFocusPropsTests } from './popupFocusPropsTests';
+export type { PopupTestConfig } from './popupConformanceTests';
+export { popupDismissConformanceTests } from './popupDismissConformanceTests';
+export { popupFocusConformanceTests } from './popupFocusConformanceTests';
 export { popupListConformanceTests } from './popupListConformanceTests';
+export { portalConformanceTests } from './portalConformanceTests';
 export { positionerConformanceTests } from './positionerConformanceTests';
 export { viewportConformanceTests } from './viewportConformanceTests';
 
