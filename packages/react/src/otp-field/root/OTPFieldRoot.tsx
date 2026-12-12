@@ -35,9 +35,9 @@ import { handleHiddenInputInvalid } from '../../internals/handleHiddenInputInval
 import { OTPFieldRootContext } from './OTPFieldRootContext';
 import { rootStateAttributesMapping } from '../utils/stateAttributesMapping';
 import {
-  getOTPValidationConfig,
   normalizeOTPValue,
   normalizeOTPValueWithDetails,
+  OTP_VALIDATION_CONFIG,
 } from '../utils/otp';
 import type { OTPValidationType } from '../utils/otp';
 
@@ -132,9 +132,9 @@ export const OTPFieldRoot = React.forwardRef(function OTPFieldRoot(
     ariaDescribedByProp,
     getDescriptionProps({})['aria-describedby'],
   );
-  const validationConfig = getOTPValidationConfig(validationType);
-  const pattern = validationConfig?.slotPattern;
-  const hiddenInputPattern = validationConfig?.getRootPattern(length);
+  const validationConfig = OTP_VALIDATION_CONFIG[validationType];
+  const pattern = validationConfig?.getPattern(1);
+  const hiddenInputPattern = validationConfig?.getPattern(length);
   const inputMode = inputModeProp ?? validationConfig?.inputMode;
   const hasValidLength = Number.isInteger(length) && length > 0;
 
