@@ -7,7 +7,7 @@
   "devDependencies": {
     "@base-ui/react": "workspace:*",
     "@base-ui/utils": "workspace:*",
-    "@playwright/test": "1.65.1",
+    "@playwright/test": "1.65.2",
     "@testing-library/dom": "10.4.2",
     "@testing-library/jest-dom": "8.0.0",
     "@types/react": "19.3.3",
@@ -20,6 +20,6 @@
     "react-router": "8.5.3",
     "util": "0.12.5",
     "webpack": "5.113.0",
-    "yargs": "18.2.0"
+    "yargs": "18.2.1"
   }
 }
