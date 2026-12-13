@@ -124,17 +124,18 @@ describe('<Combobox.Chip />', () => {
   });
 
   describe('prop: readOnly', () => {
-    it('should render aria-readonly attribute when readOnly', async () => {
+    it('does not set aria-readonly on the chip when readOnly', async () => {
       await render(
         <Combobox.Root multiple readOnly>
+          <Combobox.Input data-testid="input" />
           <Combobox.Chips>
             <Combobox.Chip data-testid="chip">apple</Combobox.Chip>
           </Combobox.Chips>
         </Combobox.Root>,
       );
 
-      const chip = screen.getByTestId('chip');
-      expect(chip).toHaveAttribute('aria-readonly', 'true');
+      expect(screen.getByTestId('chip')).not.toHaveAttribute('aria-readonly');
+      expect(screen.getByTestId('input')).toHaveAttribute('aria-readonly', 'true');
     });
 
     it('should prevent deletion when readOnly', async () => {

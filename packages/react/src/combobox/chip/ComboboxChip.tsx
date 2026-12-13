@@ -97,7 +97,6 @@ export const ComboboxChip = React.forwardRef(function ComboboxChip(
       {
         tabIndex: -1,
         'aria-disabled': disabled || undefined,
-        'aria-readonly': readOnly || undefined,
         onKeyDown(event) {
           if (disabled || readOnly) {
             return;

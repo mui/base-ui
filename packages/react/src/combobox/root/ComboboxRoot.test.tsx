@@ -4048,7 +4048,8 @@ describe('<Combobox.Root />', () => {
         const chipA = screen.getByTestId('chip-a');
         const removeA = screen.getByTestId('remove-a');
 
-        expect(chipA).toHaveAttribute('aria-readonly', 'true');
+        expect(chipA).not.toHaveAttribute('aria-readonly');
+        expect(screen.getByTestId('input')).toHaveAttribute('aria-readonly', 'true');
 
         await user.click(removeA);
         expect(screen.getByTestId('chip-a')).not.toBe(null);
