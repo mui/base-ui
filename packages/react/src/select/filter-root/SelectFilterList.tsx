@@ -22,6 +22,7 @@ import type { HTMLProps } from '../../internals/types';
 import { useSelectRootContext } from '../root/SelectRootContext';
 import type { SelectListProps } from '../list/SelectList';
 import { useSelectFilterKeyDown } from './useSelectFilterKeyDown';
+import { getNavigationKey } from '../../utils/popups/event';
 
 /**
  * The option list of a filterable select: a listbox inside the popup dialog that holds the
@@ -68,7 +69,11 @@ export const SelectFilterList = React.forwardRef(function SelectFilterList(
     // through the focused list's `aria-activedescendant`. Navigate in place there, like a
     // standalone listbox, until the highlight steps back out to the input.
     if (getTarget(event.nativeEvent) === event.currentTarget) {
-      const { key } = event;
+      const key = getNavigationKey(event);
+      // Control on its own starts the Ctrl+N and Ctrl+P chords, which navigate in place too.
+      if (key === 'Control') {
+        return;
+      }
       if (key === 'ArrowDown' || key === 'ArrowUp' || key === 'Home' || key === 'End') {
         event.stopPropagation();
         store.state.inputProps.onKeyDown?.(event as React.KeyboardEvent<any>);

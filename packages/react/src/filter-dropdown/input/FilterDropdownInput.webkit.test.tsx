@@ -1,9 +1,11 @@
 import * as React from 'react';
 import { screen, waitFor } from '@mui/internal-test-utils';
-import { vi, describe, it, expect, beforeEach } from 'vitest';
+import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { createRenderer, resetBrowserPointer } from '#test-utils';
 import { Menu } from '@base-ui/react/menu';
 import { Select } from '@base-ui/react/select';
+
+const platformOverride = vi.hoisted(() => ({ apple: undefined as boolean | undefined }));
 
 // Kept in a separate file so the module mock doesn't leak into other tests.
 vi.mock('@base-ui/utils/platform', async () => {
@@ -14,6 +16,9 @@ vi.mock('@base-ui/utils/platform', async () => {
     platform: {
       ...actual.platform,
       engine: { ...actual.platform.engine, webkit: true },
+      os: Object.defineProperty({ ...actual.platform.os }, 'apple', {
+        get: () => platformOverride.apple ?? actual.platform.os.apple,
+      }),
     },
   };
 });
@@ -63,14 +68,21 @@ function MenuTest() {
 describe('FilterDropdownInput (WebKit)', () => {
   beforeEach(resetBrowserPointer);
 
+  afterEach(() => {
+    platformOverride.apple = undefined;
+  });
+
   const { render } = createRenderer();
 
   it.each([
-    { name: 'Select', Component: SelectTest },
-    { name: 'Menu', Component: MenuTest },
+    { name: 'Select', Component: SelectTest, key: 'ArrowUp', keys: '[ArrowUp]' },
+    { name: 'Menu', Component: MenuTest, key: 'ArrowUp', keys: '[ArrowUp]' },
+    { name: 'Select', Component: SelectTest, key: 'Ctrl+P', keys: '{Control>}p{/Control}' },
+    { name: 'Menu', Component: MenuTest, key: 'Ctrl+P', keys: '{Control>}p{/Control}' },
   ])(
-    '$name: passes focus through the popup when an arrow key returns to the input',
-    async ({ Component }) => {
+    '$name: passes focus through the popup when $key returns to the input',
+    async ({ Component, keys }) => {
+      platformOverride.apple = true;
       const { user } = await render(<Component />);
       const input = screen.getByRole('searchbox', { name: 'Filter' });
       await waitFor(() => {
@@ -86,7 +98,7 @@ describe('FilterDropdownInput (WebKit)', () => {
       popup.addEventListener('focusin', (event) => focused.push(event.target as Element));
 
       // Safari VoiceOver doesn't follow a removed `aria-activedescendant` back to the input.
-      await user.keyboard('[ArrowUp]');
+      await user.keyboard(keys);
 
       expect(input).not.toHaveAttribute('aria-activedescendant');
       expect(focused).toEqual([popup, input]);

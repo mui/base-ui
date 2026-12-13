@@ -4,6 +4,7 @@ import {
   isIndexOutOfListBounds,
 } from '../../../internals/composite/listIndex';
 import type { DisabledIndices } from '../../../internals/composite/listIndex';
+import { getNavigationKey } from '../event';
 
 /**
  * Positional arguments are deliberate: property names of an options object
@@ -31,6 +32,7 @@ export function gridNavigation(
 ): number | undefined {
   const nextIndex = getGridNavigatedIndex(listRef.current, {
     event,
+    key: getNavigationKey(event),
     orientation,
     loopFocus,
     rtl,

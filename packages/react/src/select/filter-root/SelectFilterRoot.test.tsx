@@ -12,6 +12,23 @@ import {
 } from '#test-utils';
 import { REASONS } from '../../internals/reasons';
 
+const platformOverride = vi.hoisted(() => ({ apple: undefined as boolean | undefined }));
+
+vi.mock('@base-ui/utils/platform', async () => {
+  const actual =
+    await vi.importActual<typeof import('@base-ui/utils/platform')>('@base-ui/utils/platform');
+
+  return {
+    ...actual,
+    platform: {
+      ...actual.platform,
+      os: Object.defineProperty({ ...actual.platform.os }, 'apple', {
+        get: () => platformOverride.apple ?? actual.platform.os.apple,
+      }),
+    },
+  };
+});
+
 const countries = [
   { value: 'au', label: 'Australia' },
   { value: 'fr', label: 'France' },
@@ -67,6 +84,9 @@ describe('<Select.FilterProvider><Select.Root/></Select.FilterProvider>', () => 
   filterablePopupConformanceTests({
     render,
     itemRole: 'option',
+    setApplePlatform: (apple) => {
+      platformOverride.apple = apple;
+    },
     createComponent: (props) => (
       <Select.FilterProvider {...props.providerProps}>
         <Select.Root {...props.rootProps}>
@@ -1479,6 +1499,29 @@ describe('<Select.FilterProvider><Select.Root/></Select.FilterProvider>', () => 
       expect(list).toHaveAttribute(
         'aria-activedescendant',
         screen.getByRole('option', { name: 'France' }).id,
+      );
+    });
+
+    it('moves the highlight in place with Ctrl+N and Ctrl+P on Apple platforms', async () => {
+      platformOverride.apple = true;
+      onTestFinished(() => {
+        platformOverride.apple = undefined;
+      });
+      const { user, list } = await focusList();
+      expect(list).not.toHaveAttribute('aria-activedescendant');
+
+      await user.keyboard('{Control>}n{/Control}');
+      expect(list).toHaveFocus();
+      expect(list).toHaveAttribute(
+        'aria-activedescendant',
+        screen.getByRole('option', { name: 'Australia' }).id,
+      );
+
+      await user.keyboard('{Control>}n{/Control}{Control>}p{/Control}');
+      expect(list).toHaveFocus();
+      expect(list).toHaveAttribute(
+        'aria-activedescendant',
+        screen.getByRole('option', { name: 'Australia' }).id,
       );
     });
 

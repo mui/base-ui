@@ -15,6 +15,7 @@ import {
   useFilterDropdownValueContext,
 } from '../root/FilterDropdownRootContext';
 import { refocusOwner, isRefocusingOwner } from '../utils/refocusOwner';
+import { getNavigationKey } from '../../utils/popups/event';
 
 const NO_FORM_ID = 'base-ui-filter-input-no-form';
 
@@ -136,7 +137,7 @@ export const FilterDropdownInput = React.forwardRef(function FilterDropdownInput
         },
         onKeyDown(event) {
           context.setKeyboardModality(true);
-          arrowKeyPressedRef.current = event.key.startsWith('Arrow');
+          arrowKeyPressedRef.current = getNavigationKey(event).startsWith('Arrow');
         },
         onPointerDown() {
           context.setKeyboardModality(false);
