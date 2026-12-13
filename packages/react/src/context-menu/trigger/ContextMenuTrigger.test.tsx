@@ -580,14 +580,82 @@ describe('<ContextMenu.Trigger />', () => {
       );
 
       const trigger = screen.getByTestId('trigger');
-      fireEvent.touchStart(trigger, {
-        touches: [new Touch({ identifier: 0, target: trigger, clientX: 100, clientY: 100 })],
-      });
+      const touch = new Touch({ identifier: 0, target: trigger, clientX: 100, clientY: 100 });
+      fireEvent.touchStart(trigger, { touches: [touch] });
       clock.tick(500);
 
       fireEvent.mouseDown(document.body);
       expect(screen.queryByRole('menu')).not.toBe(null);
 
+      fireEvent.touchEnd(trigger, { changedTouches: [touch], touches: [] });
+      clock.tick(500);
+      fireEvent.mouseDown(document.body);
+      expect(screen.queryByRole('menu')).toBe(null);
+    });
+
+    it('keeps the menu open when the opening touch lifts after a long hold', async () => {
+      await render(
+        <ContextMenu.Root>
+          <ContextMenu.Trigger data-testid="trigger">Long press me</ContextMenu.Trigger>
+          <ContextMenu.Portal>
+            <ContextMenu.Positioner>
+              <ContextMenu.Popup />
+            </ContextMenu.Positioner>
+          </ContextMenu.Portal>
+        </ContextMenu.Root>,
+      );
+
+      const trigger = screen.getByTestId('trigger');
+      const touch = new Touch({ identifier: 0, target: trigger, clientX: 100, clientY: 100 });
+      fireEvent.touchStart(trigger, { touches: [touch] });
+      clock.tick(500);
+
+      expect(screen.queryByRole('menu')).not.toBe(null);
+
+      // Keep the opening contact down past the outside-press grace period, then lift it.
+      // The compatibility `mousedown` that follows the lift must not dismiss the menu.
+      clock.tick(800);
+      fireEvent.touchEnd(trigger, { changedTouches: [touch], touches: [] });
+      fireEvent.mouseDown(document.body);
+      expect(screen.queryByRole('menu')).not.toBe(null);
+
+      // A subsequent outside press still dismisses it.
+      clock.tick(500);
+      fireEvent.mouseDown(document.body);
+      expect(screen.queryByRole('menu')).toBe(null);
+    });
+
+    it('does not start outside-press dismissal when a different touch ends', async () => {
+      await render(
+        <ContextMenu.Root>
+          <ContextMenu.Trigger data-testid="trigger">Long press me</ContextMenu.Trigger>
+          <ContextMenu.Portal>
+            <ContextMenu.Positioner>
+              <ContextMenu.Popup />
+            </ContextMenu.Positioner>
+          </ContextMenu.Portal>
+        </ContextMenu.Root>,
+      );
+
+      const trigger = screen.getByTestId('trigger');
+      const touch = new Touch({ identifier: 0, target: trigger, clientX: 100, clientY: 100 });
+      fireEvent.touchStart(trigger, { touches: [touch] });
+      clock.tick(500);
+
+      expect(screen.queryByRole('menu')).not.toBe(null);
+
+      const otherTouch = new Touch({
+        identifier: 1,
+        target: trigger,
+        clientX: 120,
+        clientY: 100,
+      });
+      fireEvent.touchEnd(trigger, { changedTouches: [otherTouch], touches: [touch] });
+      clock.tick(500);
+      fireEvent.mouseDown(document.body);
+      expect(screen.queryByRole('menu')).not.toBe(null);
+
+      fireEvent.touchEnd(trigger, { changedTouches: [touch], touches: [] });
       clock.tick(500);
       fireEvent.mouseDown(document.body);
       expect(screen.queryByRole('menu')).toBe(null);
