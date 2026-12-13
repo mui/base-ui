@@ -50,8 +50,9 @@ export type State = ValuePopupState & {
   /** The values of the mounted items in list order, as the list last published them. */
   itemValues: readonly unknown[];
   /**
-   * The value `selectedIndex` locates. It follows `selectedValue` while closed. While open it
-   * only moves when the list publishes new items, so selecting an item doesn't move navigation.
+   * The value `selectedIndex` locates. It follows `selectedValue` while closed and opening. Once
+   * open it only moves when the list publishes new items, so selecting an item doesn't move
+   * navigation.
    */
   selectionAnchor: unknown;
 };
@@ -168,9 +169,12 @@ export class SelectStore extends ValuePopupStore<
   // update that changes them, so every reader in a commit sees one consistent index.
   override setState(newState: Readonly<State>): void {
     const previous = this.state;
-    const selectionAnchor: unknown = popupStoreSelectors.open(newState)
-      ? newState.selectionAnchor
-      : newState.selectedValue;
+    // A value set as the popup opens, such as from `onOpenChange`, can land a render after it.
+    const selectionAnchor: unknown =
+      popupStoreSelectors.open(newState) &&
+      popupStoreSelectors.transitionStatus(newState) !== 'starting'
+        ? newState.selectionAnchor
+        : newState.selectedValue;
     const selectionInputsUnchanged =
       selectionAnchor === previous.selectionAnchor &&
       newState.itemValues === previous.itemValues &&

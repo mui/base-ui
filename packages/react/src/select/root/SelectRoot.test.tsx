@@ -1036,6 +1036,65 @@ describe('<Select.Root />', () => {
         expect(screen.getByRole('option', { name: 'b' })).toHaveAttribute('data-highlighted');
       });
     });
+
+    it.each([
+      { name: 'string', toValue: (id: string): string | { id: string } => id },
+      { name: 'object', toValue: (id: string): string | { id: string } => ({ id }) },
+    ])(
+      'opens on the $name value that onOpenChange sets as the popup opens',
+      async ({ toValue }) => {
+        const onValueChange = vi.fn();
+
+        function Test() {
+          const [value, setValue] = React.useState(() => toValue('alice'));
+          return (
+            <Select.Root<string | { id: string }>
+              value={value}
+              onValueChange={onValueChange}
+              onOpenChange={(nextOpen) => {
+                if (nextOpen) {
+                  setValue(toValue('carol'));
+                }
+              }}
+              isItemEqualToValue={(item, selected) =>
+                JSON.stringify(item) === JSON.stringify(selected)
+              }
+              itemToStringLabel={(item) => (typeof item === 'string' ? item : item.id)}
+            >
+              <Select.Trigger data-testid="trigger">
+                <Select.Value data-testid="value" />
+              </Select.Trigger>
+              <Select.Portal>
+                <Select.Positioner>
+                  <Select.Popup>
+                    {['alice', 'bob', 'carol'].map((id) => (
+                      <Select.Item key={id} value={toValue(id)}>
+                        {id}
+                      </Select.Item>
+                    ))}
+                  </Select.Popup>
+                </Select.Positioner>
+              </Select.Portal>
+            </Select.Root>
+          );
+        }
+
+        const { user } = await render(<Test />);
+        expect(screen.getByTestId('value').textContent).toBe('alice');
+
+        screen.getByTestId('trigger').focus();
+        await user.keyboard('{ArrowDown}');
+
+        await waitFor(() => {
+          expect(screen.getByRole('option', { name: 'carol' })).toHaveFocus();
+        });
+        expect(screen.getByRole('option', { name: 'carol' })).toHaveAttribute('data-highlighted');
+        expect(screen.getByTestId('value').textContent).toBe('carol');
+
+        await user.keyboard('{Enter}');
+        expect(onValueChange.mock.calls[0][0]).toEqual(toValue('carol'));
+      },
+    );
   });
 
   describe('prop: itemToStringValue', () => {
