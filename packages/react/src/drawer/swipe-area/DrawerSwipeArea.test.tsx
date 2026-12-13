@@ -67,6 +67,25 @@ type SwipeOptions = {
   startTimeMs?: number;
 };
 
+// `fireEvent` drops `timeStamp`, and WebKit can't construct `Touch`, so build a plain event.
+async function dispatchTimedTouch(
+  target: Element,
+  type: 'touchstart' | 'touchmove' | 'touchend',
+  point: { clientX: number; clientY: number },
+  timeStamp: number,
+) {
+  const touch = { identifier: 1, target, ...point };
+  const event = new Event(type, { bubbles: true, cancelable: true });
+  Object.defineProperties(event, {
+    touches: { value: type === 'touchend' ? [] : [touch] },
+    changedTouches: { value: [touch] },
+    timeStamp: { value: timeStamp },
+  });
+  await act(async () => {
+    target.dispatchEvent(event);
+  });
+}
+
 function createTouch(target: EventTarget, point: { clientX: number; clientY: number }) {
   if (typeof Touch === 'function') {
     return new Touch({
@@ -1639,6 +1658,91 @@ describe('<Drawer.SwipeArea />', () => {
       await flushMicrotasks();
 
       expect(swipeArea).toHaveAttribute('data-open', '');
+    },
+  );
+
+  it.skipIf(isJSDOM).each([
+    { name: 'a cross-axis scroll container', axis: 'x' },
+    { name: 'a scroll container at its edge', axis: 'y' },
+  ])('keeps the velocity of a single touch move flick inside $name', async ({ axis }) => {
+    const horizontal = axis === 'x';
+    await render(
+      <Drawer.Root>
+        <div
+          data-testid="scroll"
+          style={
+            horizontal ? { width: 200, overflowX: 'auto' } : { height: 200, overflowY: 'auto' }
+          }
+        >
+          <div style={horizontal ? { width: 1000 } : { height: 1000 }}>
+            <Drawer.SwipeArea
+              data-testid="swipe-area"
+              style={{ height: horizontal ? 200 : 1000 }}
+            />
+          </div>
+        </div>
+      </Drawer.Root>,
+    );
+
+    const scroll = screen.getByTestId('scroll');
+    const swipeArea = screen.getByTestId('swipe-area');
+    // Only the same-axis container can scroll to the edge the swipe leaves from.
+    scroll.scrollTop = scroll.scrollHeight;
+    expect(scroll.scrollTop > 0).toBe(!horizontal);
+
+    // A 20px flick stays below the 40px distance threshold, so only its velocity can open it.
+    await dispatchTimedTouch(swipeArea, 'touchstart', { clientX: 10, clientY: 150 }, 1);
+    await dispatchTimedTouch(swipeArea, 'touchmove', { clientX: 10, clientY: 130 }, 17);
+    expect(swipeArea).toHaveAttribute('data-open', '');
+
+    await dispatchTimedTouch(swipeArea, 'touchend', { clientX: 10, clientY: 130 }, 33);
+
+    expect(swipeArea).toHaveAttribute('data-open', '');
+  });
+
+  it.skipIf(isJSDOM).each([
+    {
+      name: 'opens from the left edge',
+      swipeDirection: 'left',
+      scrollLeft: -800,
+      dx: 20,
+      open: true,
+    },
+    {
+      name: 'opens from the right edge',
+      swipeDirection: 'right',
+      scrollLeft: 0,
+      dx: -20,
+      open: true,
+    },
+    { name: 'stays closed midway', swipeDirection: 'left', scrollLeft: -400, dx: 20, open: false },
+  ] as const)(
+    '$name of an RTL scroll container on a flick',
+    async ({ swipeDirection, scrollLeft, dx, open }) => {
+      await render(
+        <Drawer.Root swipeDirection={swipeDirection}>
+          <div data-testid="scroll" dir="rtl" style={{ width: 200, overflowX: 'auto' }}>
+            <div style={{ width: 1000 }}>
+              <Drawer.SwipeArea data-testid="swipe-area" style={{ height: 200 }} />
+            </div>
+          </div>
+        </Drawer.Root>,
+      );
+
+      const scroll = screen.getByTestId('scroll');
+      const swipeArea = screen.getByTestId('swipe-area');
+      scroll.scrollLeft = scrollLeft;
+      expect(scroll.scrollLeft).toBe(scrollLeft);
+
+      const rect = scroll.getBoundingClientRect();
+      const x = rect.left + 100;
+      const y = rect.top + 100;
+      // A 20px flick stays below the 40px distance threshold, so only its velocity can open it.
+      await dispatchTimedTouch(swipeArea, 'touchstart', { clientX: x, clientY: y }, 1);
+      await dispatchTimedTouch(swipeArea, 'touchmove', { clientX: x + dx, clientY: y }, 17);
+      await dispatchTimedTouch(swipeArea, 'touchend', { clientX: x + dx, clientY: y }, 33);
+
+      expect(swipeArea.hasAttribute('data-open')).toBe(open);
     },
   );
 
