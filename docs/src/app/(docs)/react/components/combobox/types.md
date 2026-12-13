@@ -1012,9 +1012,10 @@ Renders a `<div>` element.
 
 **Chip Data Attributes:**
 
-| Attribute     | Type | Description                        |
-| :------------ | :--- | :--------------------------------- |
-| data-disabled | -    | Present when the chip is disabled. |
+| Attribute     | Type | Description                             |
+| :------------ | :--- | :-------------------------------------- |
+| data-disabled | -    | Present when the chip is disabled.      |
+| data-readonly | -    | Present when the component is readonly. |
 
 ### Chip.Props
 
@@ -1026,6 +1027,8 @@ Re-export of [Chip](#chip) props.
 type ComboboxChipState = {
   /** Whether the component should ignore user interaction. */
   disabled: boolean;
+  /** Whether the user should be unable to remove the chip. */
+  readOnly: boolean;
 };
 ```
 
@@ -1283,6 +1286,8 @@ Data attributes of [Chip](#chip).
 declare namespace ComboboxChipDataAttributes {
   /** Present when the chip is disabled. */
   const disabled: 'data-disabled';
+  /** Present when the component is readonly. */
+  const readonly: 'data-readonly';
 }
 ```
 
