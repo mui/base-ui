@@ -1,6 +1,5 @@
 'use client';
 import * as React from 'react';
-import { useMergedRefs } from '@base-ui/utils/useMergedRefs';
 import { MenuRootContext } from '../root/MenuRootContext';
 import type { HTMLProps } from '../../internals/types';
 import type { MenuFilterPopup } from './MenuFilterPopup';
@@ -36,9 +35,11 @@ export interface MenuFilterImpl {
   Group: typeof MenuFilterGroup;
   RadioGroup: typeof MenuFilterRadioGroup;
   /** Registers an item with the filter and reports whether it matches the query. */
-  useItem: (params: MenuFilterItemParams) => MenuFilterItemResult;
-  /** Like `useItem` for a submenu trigger, which is an item of the parent list. */
-  useSubmenuTrigger: (params: MenuFilterItemParams) => MenuFilterItemResult;
+  useItem: (
+    params: MenuFilterItemParams,
+    forwardedRef: React.ForwardedRef<HTMLElement>,
+    scope: MenuFilterPartScope,
+  ) => MenuFilterItemResult;
   /** Hands focus and the highlight back to a filterable parent when a plain submenu closes. */
   useParentHandoff: (
     store: MenuStore<unknown>,
@@ -95,10 +96,11 @@ export function useMenuFilterPart(part: string) {
   }
 }
 
-const UNFILTERED: MenuFilterItemResult = { visible: true, ref: null };
-
-function useUnfilteredItem(): MenuFilterItemResult {
-  return UNFILTERED;
+function useUnfilteredItem(
+  _params: MenuFilterItemParams,
+  ref: React.ForwardedRef<HTMLElement>,
+): MenuFilterItemResult {
+  return { visible: true, ref };
 }
 
 /**
@@ -110,12 +112,6 @@ export function useMenuFilterItem(
   forwardedRef: React.ForwardedRef<HTMLElement>,
   scope: MenuFilterPartScope = 'root',
 ): MenuFilterItemResult {
-  const impl = useMenuFilterImpl(scope);
-
-  const useItem =
-    (scope === 'submenu-trigger' ? impl?.useSubmenuTrigger : impl?.useItem) ?? useUnfilteredItem;
-  const item = useItem({ label: props.label, children: props.children, render: props.render });
-  const ref = useMergedRefs(forwardedRef, item.ref);
-
-  return { visible: item.visible, ref, props: item.props };
+  const useItem = useMenuFilterImpl(scope)?.useItem ?? useUnfilteredItem;
+  return useItem(props, forwardedRef, scope);
 }

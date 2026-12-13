@@ -51,10 +51,8 @@ export function useMenuItemCommonProps(params: UseMenuItemCommonPropsParameters)
   const listStore =
     isSubmenuTrigger && rootContext.parent.type === 'menu' ? rootContext.parent.store : store;
   const ariaSelected = listStore.useState('webkitAriaSelected', highlighted);
-  const nodeId = listStore.useState('popupNodeId');
   const typingRef = listStore.context.typingRef;
 
-  const menuEvents = getMenuTreeEvents(store.useState('popupTree'));
   const highlightedWhileOpen = store.useState('highlightedWhileOpen', highlighted);
 
   // `-1` rather than omitting it, which leaves links and buttons in the tab order.
@@ -73,20 +71,24 @@ export function useMenuItemCommonProps(params: UseMenuItemCommonPropsParameters)
       }
     },
     onMouseMove(event: React.MouseEvent) {
+      const nodeId = listStore.select('popupNodeId');
       if (!nodeId) {
         return;
       }
 
       // Inform the floating tree that a menu item within this menu was hovered/moved over
       // so unrelated descendant submenus can be closed.
-      menuEvents.emit('nodeItemHover', {
+      getMenuTreeEvents(store.select('popupTree')).emit('nodeItemHover', {
         nodeId,
         target: event.currentTarget,
       });
     },
     onClick(event: React.MouseEvent) {
       if (closeOnClick) {
-        menuEvents.emit('treeClose', { domEvent: event.nativeEvent, reason: REASONS.itemPress });
+        getMenuTreeEvents(store.select('popupTree')).emit('treeClose', {
+          domEvent: event.nativeEvent,
+          reason: REASONS.itemPress,
+        });
       }
     },
     onMouseUp(event: React.MouseEvent) {

@@ -1,11 +1,12 @@
 'use client';
 import * as React from 'react';
+import { fastComponentRef } from '@base-ui/utils/fastHooks';
 import { useMenuFilterItem } from '../filter-root/MenuFilterContext';
 import { useRegularMenuItem } from './useMenuItem';
 import { useRenderElement } from '../../internals/useRenderElement';
 import type { BaseUIComponentProps, NonNativeButtonProps } from '../../internals/types';
 
-const MenuItemPlain = React.forwardRef(function MenuItemPlain(
+const MenuItemPlain = fastComponentRef(function MenuItemPlain(
   componentProps: MenuItem.Props,
   forwardedRef: React.ForwardedRef<HTMLElement>,
 ) {
