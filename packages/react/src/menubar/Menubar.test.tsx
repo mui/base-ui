@@ -1110,6 +1110,29 @@ describe('<Menubar />', () => {
         await user.click(fileTrigger);
         expect(screen.queryByTestId('file-menu')).toBe(null);
       });
+
+      it.each([
+        { name: 'Strict Mode', strict: true },
+        { name: 'no Strict Mode', strict: false },
+      ])(
+        'opens a menu with ArrowDown once the menubar is enabled after mount ($name)',
+        async ({ strict }) => {
+          const { setProps, user } = await render(<TestMenubar disabled />, { strict });
+
+          await setProps({ disabled: false });
+
+          const fileTrigger = screen.getByTestId('file-trigger');
+          await act(async () => {
+            fileTrigger.focus();
+          });
+          expect(fileTrigger).toHaveFocus();
+          expect(screen.queryByTestId('file-menu')).toBe(null);
+
+          await user.keyboard('[ArrowDown]');
+
+          await screen.findByTestId('file-menu');
+        },
+      );
     });
 
     it.skipIf(isJSDOM)(
@@ -1306,6 +1329,25 @@ describe('<Menubar />', () => {
 
     const fileMenu = await screen.findByTestId('file-menu');
     expect(fileMenu).toHaveAttribute('data-instant', 'group');
+  });
+
+  describe('prop: orientation', () => {
+    it('opens a menu with ArrowRight once the menubar becomes vertical', async () => {
+      const { setProps, user } = await render(<ContainedTriggerMenubar />);
+
+      await setProps({ orientation: 'vertical' });
+
+      const fileTrigger = screen.getByTestId('file-trigger');
+      await act(async () => {
+        fileTrigger.focus();
+      });
+      expect(screen.getByRole('menubar')).toHaveAttribute('aria-orientation', 'vertical');
+      expect(screen.queryByTestId('file-menu')).toBe(null);
+
+      await user.keyboard('[ArrowRight]');
+
+      await screen.findByTestId('file-menu');
+    });
   });
 
   describe('disabled state', () => {
