@@ -6,7 +6,16 @@ import {
   DrawerTriggerDataAttributes,
 } from '@base-ui/react/drawer';
 import { act, fireEvent, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
-import { createRenderer, firePointer, isJSDOM, waitSingleFrame } from '#test-utils';
+import {
+  createRenderer,
+  detachedTriggersConformanceTests,
+  firePointer,
+  isJSDOM,
+  popupConformanceTests,
+  popupDismissConformanceTests,
+  waitSingleFrame,
+} from '#test-utils';
+import type { PopupTestConfig } from '#test-utils';
 import { REASONS } from '../../internals/reasons';
 import { useDrawerProviderContext } from '../provider/DrawerProviderContext';
 import { useDrawerRootContext } from './DrawerRootContext';
@@ -574,8 +583,88 @@ function MissingRootContextConsumer() {
   return null;
 }
 
+// The popup must be rendered inside the viewport.
+const PopupInViewport = React.forwardRef(function PopupInViewport(
+  props: Drawer.Popup.Props,
+  ref: React.ForwardedRef<HTMLDivElement>,
+) {
+  return (
+    <Drawer.Viewport>
+      <Drawer.Popup {...props} ref={ref} />
+    </Drawer.Viewport>
+  );
+});
+
 describe('<Drawer.Root />', () => {
   const { render } = createRenderer();
+
+  const popupConfig: PopupTestConfig = {
+    createComponent: (props) => (
+      <Drawer.Root {...props.root}>
+        <Drawer.Trigger {...props.trigger}>Open drawer</Drawer.Trigger>
+        <Drawer.Portal {...props.portal}>
+          <PopupInViewport {...props.popup}>Drawer</PopupInViewport>
+        </Drawer.Portal>
+      </Drawer.Root>
+    ),
+    render,
+    triggerMouseAction: 'click',
+    expectedPopupRole: 'dialog',
+    modal: true,
+  };
+
+  popupConformanceTests(popupConfig);
+
+  popupDismissConformanceTests({
+    ...popupConfig,
+    outsidePressEvent: { mouse: 'intentional', touch: 'intentional' },
+    // A modal drawer only closes on presses that land on its backdrop.
+    getOutsideTarget: () => document.querySelector('[role="presentation"]')!,
+    stacksWithOtherInstances: false,
+    swipeGesture: true,
+  });
+
+  describe.each([
+    {
+      name: 'modal={false}',
+      modal: false,
+      outsidePressEvent: { mouse: 'intentional', touch: 'sloppy' },
+    },
+    // Pressing outside removes `aria-hidden` from the page right away, so it doesn't wait for a click.
+    {
+      name: 'modal="trap-focus"',
+      modal: 'trap-focus',
+      outsidePressEvent: { mouse: 'sloppy', touch: 'sloppy' },
+    },
+  ] as const)('$name', ({ modal, outsidePressEvent }) => {
+    popupDismissConformanceTests({
+      ...popupConfig,
+      createComponent: (props) => (
+        <Drawer.Root {...props.root} modal={modal}>
+          <Drawer.Trigger {...props.trigger}>Open drawer</Drawer.Trigger>
+          <Drawer.Portal {...props.portal}>
+            <PopupInViewport {...props.popup}>Drawer</PopupInViewport>
+          </Drawer.Portal>
+        </Drawer.Root>
+      ),
+      outsidePressEvent,
+      ignoresElementsAddedWhileOpen: true,
+      swipeGesture: true,
+    });
+  });
+
+  detachedTriggersConformanceTests({
+    render,
+    createHandle: Drawer.createHandle,
+    Root: Drawer.Root,
+    Trigger: Drawer.Trigger,
+    Portal: Drawer.Portal,
+    Popup: PopupInViewport,
+    Close: Drawer.Close,
+    openInteractions: ['click'],
+    ariaExpanded: true,
+    throwOnMissingTrigger: false,
+  });
 
   it('exposes the attributes rendered by borrowed trigger and close parts', async () => {
     const { user } = await render(

@@ -319,6 +319,72 @@ describe('<Combobox.Root />', () => {
     listEnd: 'escape',
   });
 
+  describe('prop: modal', () => {
+    const modalConfig: PopupTestConfig = {
+      ...popupConfig,
+      createComponent: (props) => (
+        <Combobox.Root {...props.root} modal>
+          <Combobox.Input {...props.trigger} />
+          <Combobox.Portal {...props.portal}>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List {...props.popup}>
+                  <Combobox.Item value="item">Item</Combobox.Item>
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+      ),
+      modal: true,
+    };
+
+    popupConformanceTests(modalConfig);
+
+    popupDismissConformanceTests({
+      ...modalConfig,
+      outsidePressEvent: { mouse: 'sloppy', touch: 'intentional' },
+      ignoresElementsAddedWhileOpen: true,
+    });
+
+    popupListConformanceTests({
+      createComponent: ({ root, items, disabledItems, scrollerStyle, itemStyle, onItemClick }) => (
+        <Combobox.Root items={items} modal {...root}>
+          <Combobox.Input data-testid="trigger" />
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup data-testid="popup">
+                <Combobox.List data-testid="scroller" style={scrollerStyle}>
+                  {(item: string) => (
+                    <Combobox.Item
+                      key={item}
+                      value={item}
+                      disabled={disabledItems.includes(item)}
+                      style={itemStyle}
+                      onClick={onItemClick}
+                    >
+                      <span>{item}</span>
+                    </Combobox.Item>
+                  )}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+      ),
+      render,
+      itemRole: 'option',
+      focusModel: 'virtual',
+      homeEnd: false,
+      selectable: true,
+      enterSpaceOpen: false,
+      typeahead: false,
+      modal: true,
+      triggerClickCloses: false,
+      listEnd: 'escape',
+    });
+  });
+
   describe('IME composition', () => {
     // Browsers report keyCode 229 for every keydown an IME handles, including the committing Enter.
     it('does not select the highlighted item with an Enter that commits IME text', async () => {

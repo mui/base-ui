@@ -133,6 +133,27 @@ describe('<Dialog.Popup />', () => {
     });
   });
 
+  describe('modal="trap-focus"', () => {
+    popupFocusConformanceTests({
+      render,
+      focusTrap: true,
+      restoreFocus: 'popup',
+      // The current trigger defers screen reader focus by one frame.
+      immediateScreenReaderFocus: false,
+      createComponent: ({ children, open, onOpenChange, keepMounted, ...focusProps }) => (
+        <Dialog.Root open={open} onOpenChange={onOpenChange} modal="trap-focus">
+          <Dialog.Trigger>Open</Dialog.Trigger>
+          <Dialog.Portal keepMounted={keepMounted}>
+            <Dialog.Popup {...focusProps}>
+              {children}
+              <Dialog.Close>Close</Dialog.Close>
+            </Dialog.Popup>
+          </Dialog.Portal>
+        </Dialog.Root>
+      ),
+    });
+  });
+
   describe('non-modal', () => {
     popupFocusConformanceTests({
       render,

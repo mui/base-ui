@@ -10,6 +10,17 @@ import {
   isJSDOM,
   popupFocusConformanceTests,
 } from '#test-utils';
+import { ClosePartContext } from '../utils/closePart';
+
+// Closes the popover like `<Popover.Close>`, but doesn't count as one, as a custom close button
+// wouldn't.
+function UnregisteredClose(props: Popover.Close.Props) {
+  return (
+    <ClosePartContext.Provider value={undefined}>
+      <Popover.Close {...props} />
+    </ClosePartContext.Provider>
+  );
+}
 
 describe('<Popover.Popup />', () => {
   const { render, clock } = createRenderer();
@@ -98,12 +109,15 @@ describe('<Popover.Popup />', () => {
   });
 
   describe.each([
-    { name: 'non-modal', modal: false },
-    { name: 'modal', modal: true },
-  ])('$name', ({ modal }) => {
+    { name: 'non-modal', modal: false, focusTrap: false, closePart: true },
+    { name: 'modal', modal: true, focusTrap: true, closePart: true },
+    { name: 'modal="trap-focus"', modal: 'trap-focus', focusTrap: true, closePart: true },
+    // Focus is trapped only once a `<Popover.Close>` is rendered inside the popup.
+    { name: 'modal without a close part', modal: true, focusTrap: false, closePart: false },
+  ] as const)('$name', ({ modal, focusTrap, closePart }) => {
     popupFocusConformanceTests({
       render,
-      focusTrap: modal,
+      focusTrap,
       restoreFocus: 'popup',
       // The current trigger defers screen reader focus by one frame.
       immediateScreenReaderFocus: false,
@@ -114,7 +128,11 @@ describe('<Popover.Popup />', () => {
             <Popover.Positioner>
               <Popover.Popup {...focusProps}>
                 {children}
-                <Popover.Close>Close</Popover.Close>
+                {closePart ? (
+                  <Popover.Close>Close</Popover.Close>
+                ) : (
+                  <UnregisteredClose>Close</UnregisteredClose>
+                )}
               </Popover.Popup>
             </Popover.Positioner>
           </Popover.Portal>
@@ -167,6 +185,56 @@ describe('<Popover.Popup />', () => {
       });
       expect(focusSpy.mock.lastCall?.[0]?.focusVisible).toBe(true);
       expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    });
+  });
+
+  describe('prop: tabIndex', () => {
+    it('keeps a tabIndex set on the popup', async () => {
+      const { user } = await render(
+        <Popover.Root>
+          <Popover.Trigger>Open</Popover.Trigger>
+          <Popover.Portal>
+            <Popover.Positioner>
+              <Popover.Popup data-testid="popup" tabIndex={0}>
+                <button>Inside</button>
+              </Popover.Popup>
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>,
+      );
+
+      await user.click(screen.getByText('Open'));
+      await waitFor(() => {
+        expect(screen.getByText('Inside')).toHaveFocus();
+      });
+
+      expect(screen.getByTestId('popup')).toHaveAttribute('tabindex', '0');
+    });
+
+    it.each([
+      { name: 'in the Tab order while nothing inside it is tabbable', tabbable: false },
+      { name: 'out of the Tab order while something inside it is tabbable', tabbable: true },
+    ])('keeps a popup without a tabIndex $name', async ({ tabbable }) => {
+      const { user } = await render(
+        <Popover.Root>
+          <Popover.Trigger>Open</Popover.Trigger>
+          <Popover.Portal>
+            <Popover.Positioner>
+              <Popover.Popup data-testid="popup" tabIndex={undefined} initialFocus={false}>
+                {tabbable ? <button>Inside</button> : 'Text'}
+              </Popover.Popup>
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>,
+      );
+      const trigger = screen.getByText('Open');
+      await user.click(trigger);
+      const popup = await screen.findByTestId('popup');
+      expect(trigger).toHaveFocus();
+
+      expect(popup).toHaveAttribute('tabindex', tabbable ? '-1' : '0');
+      await user.tab();
+      expect(tabbable ? screen.getByText('Inside') : popup).toHaveFocus();
     });
   });
 

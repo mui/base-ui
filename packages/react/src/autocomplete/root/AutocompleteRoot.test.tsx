@@ -1,7 +1,18 @@
 import { expect, vi, describe, beforeEach, it } from 'vitest';
 import * as React from 'react';
 import { act, fireEvent, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
-import { createFormDataSpy, createRenderer, isJSDOM } from '#test-utils';
+import {
+  createFormDataSpy,
+  createRenderer,
+  isJSDOM,
+  popupConformanceTests,
+  popupDismissConformanceTests,
+  popupFocusConformanceTests,
+  popupListConformanceTests,
+  portalConformanceTests,
+  positionerConformanceTests,
+} from '#test-utils';
+import type { PopupTestConfig } from '#test-utils';
 import { Autocomplete, AutocompleteSeparatorDataAttributes } from '@base-ui/react/autocomplete';
 import { Field } from '@base-ui/react/field';
 import { Form } from '@base-ui/react/form';
@@ -14,6 +25,145 @@ describe('<Autocomplete.Root />', () => {
   });
 
   const { render, renderToString } = createRenderer();
+
+  const popupConfig: PopupTestConfig = {
+    createComponent: (props) => (
+      <Autocomplete.Root openOnInputClick {...props.root}>
+        <Autocomplete.Input {...props.trigger} />
+        <Autocomplete.Portal {...props.portal}>
+          <Autocomplete.Positioner>
+            <Autocomplete.Popup>
+              <Autocomplete.List {...props.popup}>
+                <Autocomplete.Item value="item">Item</Autocomplete.Item>
+              </Autocomplete.List>
+            </Autocomplete.Popup>
+          </Autocomplete.Positioner>
+        </Autocomplete.Portal>
+      </Autocomplete.Root>
+    ),
+    render,
+    triggerMouseAction: 'click',
+    expectedPopupRole: 'listbox',
+    combobox: true,
+    openReason: REASONS.inputPress,
+    // The `popup` props go to the List (it carries the listbox role), which has no exit state.
+    exitAnimation: false,
+  };
+
+  popupConformanceTests(popupConfig);
+
+  popupDismissConformanceTests({
+    ...popupConfig,
+    outsidePressEvent: { mouse: 'sloppy', touch: 'intentional' },
+    ignoresElementsAddedWhileOpen: true,
+  });
+
+  popupListConformanceTests({
+    createComponent: ({ root, items, disabledItems, scrollerStyle, itemStyle, onItemClick }) => (
+      <Autocomplete.Root items={items} openOnInputClick {...root}>
+        <Autocomplete.Input data-testid="trigger" />
+        <Autocomplete.Portal>
+          <Autocomplete.Positioner>
+            <Autocomplete.Popup data-testid="popup">
+              <Autocomplete.List data-testid="scroller" style={scrollerStyle}>
+                {(item: string) => (
+                  <Autocomplete.Item
+                    key={item}
+                    value={item}
+                    disabled={disabledItems.includes(item)}
+                    style={itemStyle}
+                    onClick={onItemClick}
+                  >
+                    <span>{item}</span>
+                  </Autocomplete.Item>
+                )}
+              </Autocomplete.List>
+            </Autocomplete.Popup>
+          </Autocomplete.Positioner>
+        </Autocomplete.Portal>
+      </Autocomplete.Root>
+    ),
+    render,
+    itemRole: 'option',
+    focusModel: 'virtual',
+    homeEnd: false,
+    enterSpaceOpen: false,
+    // An item is highlighted on opening only with `autoHighlight`.
+    keyboardOpenHighlights: false,
+    typeahead: false,
+    modal: false,
+    triggerClickCloses: false,
+    listEnd: 'escape',
+  });
+
+  // Only an input inside the popup moves focus: with the input outside, focus stays on it.
+  describe('input inside the popup', () => {
+    popupFocusConformanceTests({
+      render,
+      triggerRole: 'combobox',
+      // The input inside the popup takes focus on open.
+      initialFocus: false,
+      // Focusing the trigger mounts the list so typeahead works while closed.
+      alwaysMounted: true,
+      focusTrap: false,
+      createComponent: ({
+        children,
+        open,
+        onOpenChange,
+        keepMounted,
+        initialFocus,
+        finalFocus,
+        'data-testid': testId,
+      }) => (
+        <Autocomplete.Root open={open} onOpenChange={onOpenChange}>
+          <Autocomplete.Trigger>Open</Autocomplete.Trigger>
+          <Autocomplete.Portal keepMounted={keepMounted}>
+            <Autocomplete.Positioner>
+              <Autocomplete.Popup
+                data-testid={testId}
+                initialFocus={initialFocus}
+                finalFocus={finalFocus}
+              >
+                {children}
+                <Autocomplete.Input aria-label="Filter" />
+                <Autocomplete.List>
+                  <Autocomplete.Item value="close">Close</Autocomplete.Item>
+                </Autocomplete.List>
+              </Autocomplete.Popup>
+            </Autocomplete.Positioner>
+          </Autocomplete.Portal>
+        </Autocomplete.Root>
+      ),
+    });
+  });
+
+  portalConformanceTests({
+    render,
+    createComponent: (props) => (
+      <Autocomplete.Root open>
+        <Autocomplete.Portal {...props.portal}>
+          <Autocomplete.Positioner>
+            <Autocomplete.Popup data-testid="popup">{props.children}</Autocomplete.Popup>
+          </Autocomplete.Positioner>
+        </Autocomplete.Portal>
+      </Autocomplete.Root>
+    ),
+  });
+
+  positionerConformanceTests({
+    render,
+    stableState: false,
+    createComponent: ({ root, trigger, positioner, popup }) => (
+      <Autocomplete.Root {...root}>
+        <Autocomplete.Input {...trigger} />
+        <Autocomplete.Portal>
+          <Autocomplete.Positioner {...positioner}>
+            <Autocomplete.Popup {...popup}>Popup</Autocomplete.Popup>
+          </Autocomplete.Positioner>
+        </Autocomplete.Portal>
+      </Autocomplete.Root>
+    ),
+  });
 
   it('exposes the orientation attribute rendered by Separator', async () => {
     await render(<Autocomplete.Separator orientation="vertical" />);

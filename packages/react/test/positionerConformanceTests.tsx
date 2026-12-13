@@ -48,6 +48,7 @@ const callbackDataCases: Array<{
   key: 'side' | 'align';
   direction: 'ltr' | 'rtl';
   expected: string;
+  flipsSide: boolean;
 }> = [
   {
     description: 'the latest side after a flip',
@@ -55,6 +56,7 @@ const callbackDataCases: Array<{
     key: 'side',
     direction: 'ltr',
     expected: 'right',
+    flipsSide: true,
   },
   {
     description: 'the latest align after a flip',
@@ -62,6 +64,7 @@ const callbackDataCases: Array<{
     key: 'align',
     direction: 'ltr',
     expected: 'end',
+    flipsSide: false,
   },
   {
     description: 'the logical side after a flip',
@@ -69,6 +72,7 @@ const callbackDataCases: Array<{
     key: 'side',
     direction: 'ltr',
     expected: 'inline-end',
+    flipsSide: true,
   },
   {
     description: 'the logical side in RTL mode',
@@ -76,6 +80,7 @@ const callbackDataCases: Array<{
     key: 'side',
     direction: 'rtl',
     expected: 'inline-start',
+    flipsSide: false,
   },
 ];
 
@@ -91,7 +96,19 @@ export function positionerConformanceTests(config: PositionerTestConfig) {
     defaultSide = 'bottom',
     defaultCollisionAvoidance = 'dropdown',
     stableState = true,
+    flipsSide = true,
+    topLeftPositioning = false,
   } = config;
+
+  function expectPositionedAt(positioner: HTMLElement, x: number, y: number) {
+    if (topLeftPositioning) {
+      expect(positioner.style.left).toBe(`${x}px`);
+      expect(positioner.style.top).toBe(`${y}px`);
+    } else {
+      expect(positioner.style.transform).toBe(`translate(${x}px, ${y}px)`);
+    }
+    expect(positioner.getBoundingClientRect()).toMatchObject({ x, y });
+  }
 
   function prepareComponent(options: {
     positioner?: Partial<PositionerTestProps>;
@@ -118,8 +135,7 @@ export function positionerConformanceTests(config: PositionerTestConfig) {
 
           const positioner = screen.getByTestId('positioner');
           const { x, y } = numberPosition(offset);
-          expect(positioner.style.transform).toBe(`translate(${x}px, ${y}px)`);
-          expect(positioner.getBoundingClientRect()).toMatchObject({ x, y });
+          expectPositionedAt(positioner, x, y);
         });
 
         it('offsets the positioner when a function is specified', async () => {
@@ -127,11 +143,10 @@ export function positionerConformanceTests(config: PositionerTestConfig) {
 
           const positioner = screen.getByTestId('positioner');
           const { x, y } = functionPosition;
-          expect(positioner.style.transform).toBe(`translate(${x}px, ${y}px)`);
-          expect(positioner.getBoundingClientRect()).toMatchObject({ x, y });
+          expectPositionedAt(positioner, x, y);
         });
 
-        it.each(callbackDataCases)(
+        it.each(callbackDataCases.filter((testCase) => flipsSide || !testCase.flipsSide))(
           'reads $description inside the function',
           async ({ positioner, key, direction, expected }) => {
             let value = 'none';
@@ -155,7 +170,7 @@ export function positionerConformanceTests(config: PositionerTestConfig) {
     );
 
     // https://github.com/mui/base-ui/issues/5131
-    it('rests exactly at collisionPadding from the colliding edge', async () => {
+    it.skipIf(!flipsSide)('rests exactly at collisionPadding from the colliding edge', async () => {
       const collisionPadding = 12;
       let setOpen!: React.Dispatch<React.SetStateAction<boolean>>;
 
@@ -260,7 +275,7 @@ export function positionerConformanceTests(config: PositionerTestConfig) {
         );
       });
 
-      it('uses the prop over the default', async () => {
+      it.skipIf(!flipsSide)('uses the prop over the default', async () => {
         const other =
           collisionDefaults[defaultCollisionAvoidance === 'popup' ? 'dropdown' : 'popup'];
         await render(prepareTallPopup(other.collisionAvoidance));
@@ -299,7 +314,7 @@ export function positionerConformanceTests(config: PositionerTestConfig) {
       },
     );
 
-    it('uses transform positioning without Viewport', async () => {
+    it.skipIf(topLeftPositioning)('uses transform positioning without Viewport', async () => {
       await render(prepareComponent({}));
 
       const positioner = screen.getByTestId('positioner');
@@ -428,4 +443,15 @@ export interface PositionerTestConfig {
    * @default true
    */
   stableState?: boolean;
+  /**
+   * Whether the Positioner flips the popup to the opposite side when it collides. When `false`, it
+   * shifts the popup across the anchor instead.
+   * @default true
+   */
+  flipsSide?: boolean;
+  /**
+   * Whether the Positioner places the popup with top/left even without a Viewport.
+   * @default false
+   */
+  topLeftPositioning?: boolean;
 }

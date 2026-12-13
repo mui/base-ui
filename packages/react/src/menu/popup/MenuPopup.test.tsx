@@ -2,7 +2,14 @@ import { expect, vi, describe, it } from 'vitest';
 import * as React from 'react';
 import { Dialog } from '@base-ui/react/dialog';
 import { Menu } from '@base-ui/react/menu';
-import { createRenderer, describeConformance, popupFocusConformanceTests, wait } from '#test-utils';
+import {
+  createRenderer,
+  describeConformance,
+  enterWithMouse,
+  popupFocusConformanceTests,
+  wait,
+  waitSingleFrame,
+} from '#test-utils';
 import { act, fireEvent, flushMicrotasks, waitFor, screen } from '@mui/internal-test-utils';
 
 describe('<Menu.Popup />', () => {
@@ -370,6 +377,72 @@ describe('<Menu.Popup />', () => {
         expect(screen.queryByText('Close')).toBe(null);
       });
       expect(finalFocus).toHaveBeenLastCalledWith('mouse');
+    });
+  });
+
+  describe('focus return after a hover opening', () => {
+    async function renderOpenOnHover() {
+      const view = await render(
+        <Menu.Root>
+          <Menu.Trigger openOnHover delay={0}>
+            Open
+          </Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup>
+                <Menu.Item>Close</Menu.Item>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>,
+      );
+      const trigger = screen.getByText('Open');
+      enterWithMouse(trigger);
+      const item = await screen.findByText('Close');
+      await act(async () => item.focus());
+      expect(item).toHaveFocus();
+      return { ...view, trigger, item };
+    }
+
+    it('returns focus to the trigger when Escape closes the menu', async () => {
+      const { user, trigger } = await renderOpenOnHover();
+
+      await user.keyboard('[Escape]');
+
+      await waitFor(() => {
+        expect(screen.queryByText('Close')).toBe(null);
+      });
+      await waitFor(() => {
+        expect(trigger).toHaveFocus();
+      });
+    });
+
+    it('returns focus to the trigger when an item closes the menu', async () => {
+      const { user, trigger, item } = await renderOpenOnHover();
+
+      await user.click(item);
+
+      await waitFor(() => {
+        expect(screen.queryByText('Close')).toBe(null);
+      });
+      await waitFor(() => {
+        expect(trigger).toHaveFocus();
+      });
+    });
+
+    it('does not return focus to the trigger when the pointer leaves and closes the menu', async () => {
+      const { trigger } = await renderOpenOnHover();
+
+      fireEvent.mouseLeave(trigger, { relatedTarget: document.body });
+
+      await waitFor(() => {
+        expect(screen.queryByText('Close')).toBe(null);
+      });
+      await act(async () => {
+        await waitSingleFrame();
+        await waitSingleFrame();
+      });
+      expect(trigger).not.toHaveFocus();
     });
   });
 
