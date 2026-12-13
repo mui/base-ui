@@ -941,7 +941,8 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
           // respected: https://github.com/floating-ui/floating-ui/issues/2607
           (hasExplicitReturnFocus ||
             tabbableReturnElement === activeEl ||
-            activeEl === doc.body ||
+            // Another popup can restore focus between cleanup and this microtask.
+            (activeEl === doc.body && activeElement(doc) === doc.body) ||
             // The focused element was removed with the popup's portal.
             (isFocusInsidePortal && !floatingPortal?.isConnected) ||
             isFocusInsideFloatingTree)
