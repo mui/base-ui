@@ -6,6 +6,7 @@ import { ownerDocument, ownerWindow } from '@base-ui/utils/owner';
 import { useAnimationFrame } from '@base-ui/utils/useAnimationFrame';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useValueAsRef } from '@base-ui/utils/useValueAsRef';
+import { areArraysEqual } from '@base-ui/utils/areArraysEqual';
 import { clamp } from '@base-ui/utils/clamp';
 import { activeElement, contains, getTarget } from '@base-ui/utils/shadowDom';
 import type { Coords } from '@floating-ui/react-dom';
@@ -36,6 +37,8 @@ interface RangeDrag {
   // The unsnapped value at the press. Moves are measured from it, so snapping can't build up.
   startValue: number;
   startRange: [number, number];
+  // The last range sent to `onValueChange`. A controlled parent may not have applied it yet.
+  lastRange: readonly number[];
   // The press position. Null once the pointer moves past the tap threshold.
   tapCoords: Coords | null;
 }
@@ -327,9 +330,11 @@ export const SliderControl = React.forwardRef(function SliderControl(
     resetPressedThumb();
     pressedValuesRef.current = null;
     currentInteractionValueRef.current = null;
+    const startRange: [number, number] = [values[0], values[1]];
     rangeDragRef.current = {
       startValue: rawValue,
-      startRange: [values[0], values[1]],
+      startRange,
+      lastRange: startRange,
       tapCoords: fingerCoords,
     };
 
@@ -380,6 +385,13 @@ export const SliderControl = React.forwardRef(function SliderControl(
       max,
       step,
     );
+
+    // Report each range once, even if a controlled parent hasn't applied the last one yet.
+    if (areArraysEqual(nextRange, rangeDrag.lastRange)) {
+      return;
+    }
+
+    rangeDrag.lastRange = nextRange;
 
     const applied = setValue(
       nextRange,
@@ -469,8 +481,10 @@ export const SliderControl = React.forwardRef(function SliderControl(
     }
 
     const rangeDrag = rangeDragRef.current;
-    // After a missed `pointerup`, the hover position isn't where the user released.
-    if (rangeDrag != null && nativeEvent.type !== 'pointermove') {
+    // Only a real release resolves a tap or moves the range one last time. A cancel, or a
+    // `pointermove` after a missed `pointerup`, ends the gesture where it is.
+    const released = nativeEvent.type === 'pointerup' || nativeEvent.type === 'touchend';
+    if (rangeDrag != null && released) {
       if (isPendingTap(rangeDrag, fingerCoords)) {
         // A tap moves the closest thumb to the press, like a press outside the range.
         // It's resolved on release, against the values at that point.

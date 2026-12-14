@@ -697,6 +697,22 @@ describe('<Slider.Root />', () => {
       expect(handleValueCommitted).not.toHaveBeenCalled();
     });
 
+    it('reports each range once when a controlled parent has not applied it yet', async () => {
+      const handleValueChange = vi.fn();
+      // The parent never applies the change, so the value stays [20, 60].
+      await render(
+        <TestRangeSlider draggableRange value={[20, 60]} onValueChange={handleValueChange} />,
+      );
+      mockRangeSliderLayout();
+
+      fireEvent.pointerDown(screen.getByTestId('control'), { buttons: 1, clientX: 45, clientY: 5 });
+      fireEvent.pointerMove(document.body, { buttons: 1, clientX: 55, clientY: 5 });
+      fireEvent.pointerUp(document.body, { clientX: 55, clientY: 5 });
+
+      expect(handleValueChange).toHaveBeenCalledTimes(1);
+      expect(handleValueChange.mock.calls[0][0]).toEqual([30, 70]);
+    });
+
     it('sets data-dragging and data-range-dragging from the tap threshold until release', async () => {
       const handleValueChange = vi.fn();
       // The range touches max, so dragging toward it can't move it. The attributes still show.
@@ -755,49 +771,76 @@ describe('<Slider.Root />', () => {
       expect(handleValueChange).toHaveBeenCalledTimes(1);
     });
 
-    // A `pointermove` with no buttons pressed means the `pointerup` happened somewhere the slider
-    // didn't see. The pointer's position then isn't where the user released.
-    it('commits the last range, not the pointer position, when a range drag misses its release', async () => {
-      const handleValueCommitted = vi.fn();
-      await render(
-        <TestRangeSlider
-          draggableRange
-          defaultValue={[20, 60]}
-          onValueCommitted={handleValueCommitted}
-        />,
-      );
-      mockRangeSliderLayout();
+    // Endings that aren't a real release. A `pointermove` with no buttons pressed means the
+    // `pointerup` happened somewhere the slider didn't see. In both cases the pointer's position
+    // isn't where the user released.
+    const interruptedEndings = [
+      {
+        name: 'misses its release',
+        end: (clientX: number) =>
+          fireEvent.pointerMove(document.body, { buttons: 0, clientX, clientY: 5 }),
+      },
+      {
+        name: 'is canceled',
+        end: (clientX: number) => fireEvent.pointerCancel(document.body, { clientX, clientY: 5 }),
+      },
+    ];
 
-      fireEvent.pointerDown(screen.getByTestId('control'), { buttons: 1, clientX: 45, clientY: 5 });
-      fireEvent.pointerMove(document.body, { buttons: 1, clientX: 55, clientY: 5 });
-      fireEvent.pointerMove(document.body, { buttons: 0, clientX: 80, clientY: 5 });
+    it.each(interruptedEndings)(
+      'commits the last range, not the pointer position, when a range drag $name',
+      async ({ end }) => {
+        const handleValueCommitted = vi.fn();
+        await render(
+          <TestRangeSlider
+            draggableRange
+            defaultValue={[20, 60]}
+            onValueCommitted={handleValueCommitted}
+          />,
+        );
+        mockRangeSliderLayout();
 
-      const [slider1, slider2] = screen.getAllByRole('slider');
-      expect(slider1).toHaveAttribute('aria-valuenow', '30');
-      expect(slider2).toHaveAttribute('aria-valuenow', '70');
-      expect(handleValueCommitted).toHaveBeenCalledTimes(1);
-      expect(handleValueCommitted.mock.calls[0][0]).toEqual([30, 70]);
-    });
+        fireEvent.pointerDown(screen.getByTestId('control'), {
+          buttons: 1,
+          clientX: 45,
+          clientY: 5,
+        });
+        fireEvent.pointerMove(document.body, { buttons: 1, clientX: 55, clientY: 5 });
+        end(80);
 
-    it('does not tap when a press between the thumbs misses its release', async () => {
-      const handleValueCommitted = vi.fn();
-      await render(
-        <TestRangeSlider
-          draggableRange
-          defaultValue={[20, 60]}
-          onValueCommitted={handleValueCommitted}
-        />,
-      );
-      mockRangeSliderLayout();
+        const [slider1, slider2] = screen.getAllByRole('slider');
+        expect(slider1).toHaveAttribute('aria-valuenow', '30');
+        expect(slider2).toHaveAttribute('aria-valuenow', '70');
+        expect(handleValueCommitted).toHaveBeenCalledTimes(1);
+        expect(handleValueCommitted.mock.calls[0][0]).toEqual([30, 70]);
+      },
+    );
 
-      fireEvent.pointerDown(screen.getByTestId('control'), { buttons: 1, clientX: 45, clientY: 5 });
-      fireEvent.pointerMove(document.body, { buttons: 0, clientX: 45, clientY: 5 });
+    it.each(interruptedEndings)(
+      'does not tap when a press between the thumbs $name',
+      async ({ end }) => {
+        const handleValueCommitted = vi.fn();
+        await render(
+          <TestRangeSlider
+            draggableRange
+            defaultValue={[20, 60]}
+            onValueCommitted={handleValueCommitted}
+          />,
+        );
+        mockRangeSliderLayout();
 
-      const [slider1, slider2] = screen.getAllByRole('slider');
-      expect(slider1).toHaveAttribute('aria-valuenow', '20');
-      expect(slider2).toHaveAttribute('aria-valuenow', '60');
-      expect(handleValueCommitted).not.toHaveBeenCalled();
-    });
+        fireEvent.pointerDown(screen.getByTestId('control'), {
+          buttons: 1,
+          clientX: 45,
+          clientY: 5,
+        });
+        end(45);
+
+        const [slider1, slider2] = screen.getAllByRole('slider');
+        expect(slider1).toHaveAttribute('aria-valuenow', '20');
+        expect(slider2).toHaveAttribute('aria-valuenow', '60');
+        expect(handleValueCommitted).not.toHaveBeenCalled();
+      },
+    );
 
     it('starts a new gesture on press when a range drag never got its release', async () => {
       await render(<TestRangeSlider draggableRange defaultValue={[20, 60]} />);
