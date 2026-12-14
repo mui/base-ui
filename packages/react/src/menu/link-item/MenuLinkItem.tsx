@@ -1,6 +1,5 @@
 'use client';
 import * as React from 'react';
-import { fastComponentRef } from '@base-ui/utils/fastHooks';
 import { useMenuFilterItem } from '../filter-root/MenuFilterContext';
 import { useMenuRootContext } from '../root/MenuRootContext';
 import { useRenderElement } from '../../internals/useRenderElement';
@@ -11,7 +10,7 @@ import { useMenuItemCommonProps } from '../item/useMenuItemCommonProps';
 import { useButton } from '../../internals/use-button';
 import { mergeProps } from '../../merge-props';
 
-const MenuLinkItemPlain = fastComponentRef(function MenuLinkItemPlain(
+const MenuLinkItemPlain = React.forwardRef(function MenuLinkItemPlain(
   componentProps: MenuLinkItem.Props,
   forwardedRef: React.ForwardedRef<Element>,
 ) {
