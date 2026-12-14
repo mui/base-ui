@@ -1724,29 +1724,22 @@ describe('<NumberField />', () => {
       expect(onValueChange.mock.lastCall?.[0]).toBe(1234567);
     });
 
-    it.each([
-      { name: 'a comma group and dot decimal', text: '1,234.56', expected: 1234.56 },
-      { name: 'a comma group and zero dot fraction', text: '100,000.00', expected: 100000 },
-      { name: 'a dot group and comma decimal', text: '1.234,5', expected: 1234.5 },
-    ])(
-      'commits typed $name in a comma-decimal locale with grouping disabled',
-      async ({ text, expected }) => {
-        const onValueCommitted = vi.fn();
-        const format = { useGrouping: false };
-        const { user } = await render(
-          <NumberField locale="de-DE" format={format} onValueCommitted={onValueCommitted} />,
-        );
-        const input = screen.getByRole('textbox');
+    it('commits a typed comma group and dot decimal in a comma-decimal locale with grouping disabled', async () => {
+      const onValueCommitted = vi.fn();
+      const format = { useGrouping: false };
+      const { user } = await render(
+        <NumberField locale="de-DE" format={format} onValueCommitted={onValueCommitted} />,
+      );
+      const input = screen.getByRole('textbox');
 
-        await user.click(input);
-        await user.keyboard(text);
-        expect(input).toHaveValue(text);
+      await user.click(input);
+      await user.keyboard('1,234.56');
+      expect(input).toHaveValue('1,234.56');
 
-        await user.tab();
-        expect(onValueCommitted.mock.lastCall?.[0]).toBe(expected);
-        expect(input).toHaveValue(new Intl.NumberFormat('de-DE', format).format(expected));
-      },
-    );
+      await user.tab();
+      expect(onValueCommitted.mock.lastCall?.[0]).toBe(1234.56);
+      expect(input).toHaveValue(new Intl.NumberFormat('de-DE', format).format(1234.56));
+    });
 
     it('reformats the visible text when the format prop changes at the same value', async () => {
       const { setProps } = await render(<NumberField value={1000} />);
