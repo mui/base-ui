@@ -56,6 +56,9 @@ export function useCollapsiblePanel(
   }, [registeredId, setPanelIdState]);
 
   const panelRef = React.useRef<HTMLDivElement | null>(null);
+  // `null` until the first open or close transition needs the animation type.
+  // Detecting it reads the computed style, so an idle mount leaves it unknown
+  // instead of forcing a style recalculation of the page during the commit.
   const animationTypeRef = React.useRef<AnimationType | null>(null);
   const [dimensions, setDimensions] = React.useState<Dimensions>(EMPTY_DIMENSIONS);
   const lastMeasuredDimensionsRef = React.useRef<Dimensions>(EMPTY_DIMENSIONS);
@@ -99,6 +102,9 @@ export function useCollapsiblePanel(
     dimensions.width === undefined
       ? lastMeasuredDimensionsRef.current
       : dimensions;
+  // An unknown animation type (no transition has run yet) persists the
+  // starting style like a transition panel does. The `beforematch` handler
+  // removes it synchronously before the browser measures the reveal.
   const shouldPersistHiddenTransitionStyles =
     hiddenUntilFound && hidden && animationTypeRef.current !== 'css-animation';
 
@@ -157,6 +163,23 @@ export function useCollapsiblePanel(
       restorePendingTemporaryStyle();
     }
 
+    // Only an open or close transition needs the animation type. Reading it
+    // calls `getComputedStyle`, which forces the browser to recalculate the
+    // style of the whole page inside this layout effect, so an idle panel
+    // (open and settled, or closed and kept mounted) skips the read and
+    // detects the type lazily when `open` next changes. The first close of an
+    // initially open panel still starts from a measured pixel size: the close
+    // branch below measures and caches the dimensions in this same layout
+    // effect, before the ending styles are applied in the next frame.
+    const needsAnimationType =
+      (open && transitionStatus === 'starting') ||
+      (!open && mounted && (transitionStatus === 'idle' || transitionStatus === 'starting')) ||
+      (mounted && transitionStatus === 'ending');
+
+    if (!needsAnimationType) {
+      return undefined;
+    }
+
     const animationType = getAnimationType(panel, shouldPreventOpenAnimation);
     animationTypeRef.current = animationType;
 
@@ -194,24 +217,14 @@ export function useCollapsiblePanel(
       return restoreLayoutStyles;
     }
 
-    if (
-      open &&
-      transitionStatus === 'idle' &&
-      shouldPreventMountAnimationRef.current &&
-      animationType === 'css-animation'
-    ) {
-      // Initially open keyframe panels skip their first paint animation to avoid
-      // layout shift, but we still need to cache the expanded size so the first
-      // close animation can start from pixels instead of `auto`.
-      lastMeasuredDimensionsRef.current = getDimensions(panel);
-    } else if (
-      !open &&
-      mounted &&
-      (transitionStatus === 'idle' || transitionStatus === 'starting')
-    ) {
+    if (!open && mounted && (transitionStatus === 'idle' || transitionStatus === 'starting')) {
       // Capture the current size as soon as close is requested, before the
       // deferred ending phase applies closed styles. This keeps close transitions
-      // starting from a measured pixel value, including interrupted opens.
+      // starting from a measured pixel value, including interrupted opens and the
+      // first close of an initially open panel, whose size is measured here
+      // instead of being cached on mount. `setMeasuredDimensions` also caches
+      // the size in `lastMeasuredDimensionsRef` for the rendered-dimensions
+      // fallback used by keyframe closes.
       if (animationType === 'none') {
         setDimensions(EMPTY_DIMENSIONS);
         setMounted(false);
