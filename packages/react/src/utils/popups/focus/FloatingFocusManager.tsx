@@ -228,6 +228,13 @@ export interface FloatingFocusManagerProps {
    */
   restoreFocus?: boolean | 'popup' | undefined;
   /**
+   * Whether a close caused by the pointer leaving still returns focus when focus is inside the
+   * floating element. Otherwise a pointer-leave close never moves focus, and focus inside is lost
+   * to the body once the floating element unmounts.
+   * @default false
+   */
+  returnFocusOnHoverClose?: boolean | undefined;
+  /**
    * Determines if focus is “modal”, meaning focus is fully trapped inside the
    * floating element and outside content cannot be accessed. This includes
    * screen reader virtual cursors.
@@ -276,6 +283,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
     returnFocus = true,
     explicitReturnFocus,
     restoreFocus = false,
+    returnFocusOnHoverClose = false,
     modal = true,
     closeOnFocusOut = true,
     openInteractionType = '',
@@ -301,6 +309,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
 
   const initialFocusRef = useValueAsRef(initialFocus);
   const returnFocusRef = useValueAsRef(returnFocus);
+  const returnFocusOnHoverCloseRef = useValueAsRef(returnFocusOnHoverClose);
   // Read through a ref so a mid-open change can't re-run the return-focus effect, whose cleanup
   // would move focus while the floating element is still open.
   const explicitReturnFocusRef = useValueAsRef(explicitReturnFocus);
@@ -822,7 +831,9 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
       if (
         (details.reason === REASONS.focusOut &&
           details.triggerElement?.hasAttribute(createAttribute('focus-guard'))) ||
-        (details.reason === REASONS.triggerHover && details.nativeEvent.type === 'mouseleave')
+        (details.reason === REASONS.triggerHover &&
+          details.nativeEvent.type === 'mouseleave' &&
+          !(returnFocusOnHoverCloseRef.current && contains(floating, activeElement(doc))))
       ) {
         preventReturnFocusRef.current = true;
       }
@@ -962,6 +973,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
     floating,
     floatingFocusElement,
     returnFocusRef,
+    returnFocusOnHoverCloseRef,
     explicitReturnFocusRef,
     openInteractionTypeRef,
     events,

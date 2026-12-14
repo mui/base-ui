@@ -4,7 +4,6 @@ import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
 import { isHTMLElement } from '@floating-ui/utils/dom';
 import { FloatingFocusManager } from '../../utils/popups/focus/FloatingFocusManager';
 import { useHoverPopupInteraction } from '../../utils/popups/interactions/useHoverPopupInteraction';
-import { getHoverIntent } from '../../utils/popups/interactions/hoverIntent';
 import { usePopoverRootContext } from '../root/PopoverRootContext';
 import { usePopoverPositionerContext } from '../positioner/PopoverPositionerContext';
 import type { Side, Align } from '../../internals/useAnchorPositioning';
@@ -106,12 +105,11 @@ export const PopoverPopup = React.forwardRef(function PopoverPopup(
         'aria-labelledby': titleId,
         'aria-describedby': descriptionId,
         onFocus() {
-          // Once focus moves into a hover-opened popup, it behaves like a click-opened one: it
-          // manages focus and stays open when the pointer leaves. Otherwise a hover close would
-          // unmount the focused element and drop focus to the body.
+          // Focus moving into a hover-opened popup hands it to the focus manager, which returns
+          // it when the popup closes, including on hover. Before that, the popup is a preview
+          // that leaves focus and tab order alone.
           if (store.select('isPassiveHoverOpen')) {
             store.set('hoverFocusEngaged', true);
-            getHoverIntent(store).markInteractedInside();
           }
         },
         onKeyDown(event) {
@@ -139,6 +137,7 @@ export const PopoverPopup = React.forwardRef(function PopoverPopup(
       initialFocus={resolvedInitialFocus}
       returnFocus={finalFocus}
       restoreFocus="popup"
+      returnFocusOnHoverClose
       getInsideElements={() => [store.context.beforeTriggerFocusGuardRef.current]}
       previousFocusableElement={
         isHTMLElement(activeTriggerElement) ? activeTriggerElement : undefined

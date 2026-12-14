@@ -29,7 +29,7 @@ export type State<Payload> = PopupStoreState<Payload> & {
   openChangeReason: PopoverRoot.ChangeEventReason | null;
   /**
    * Whether focus has moved into a popup opened by hover. Until then, the popup is a preview that
-   * leaves focus alone; from then on, it manages focus and stays open like a click-opened one.
+   * leaves focus alone; from then on, its focus manager runs.
    */
   hoverFocusEngaged: boolean;
   titleElementId: string | undefined;
