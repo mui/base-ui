@@ -11,8 +11,7 @@ import { useDismiss } from '../../utils/popups/interactions/useDismiss';
 import { useListNavigation } from '../../utils/popups/interactions/useListNavigation';
 import { useTypeahead } from '../../utils/popups/interactions/useTypeahead';
 import { MenuDisabledContext, MenuRootContext, useMenuRootContext } from './MenuRootContext';
-import type { MenubarContext } from '../../menubar/MenubarContext';
-import { useMenubarContext } from '../../menubar/MenubarContext';
+import { MenubarContext } from '../../menubar/MenubarContext';
 import { TYPEAHEAD_RESET_MS } from '../../internals/constants';
 import { useDirection } from '../../internals/direction-context/DirectionContext';
 import { useOpenInteractionType } from '../../utils/popups/interactions/useOpenInteractionType';
@@ -65,7 +64,7 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
 
   const contextMenuContext = useContextMenuRootContext(true);
   const parentMenuRootContext = useMenuRootContext(true);
-  const menubarContext = useMenubarContext(true);
+  const menubarContext = React.useContext(MenubarContext);
 
   // Depend on the stable pieces rather than the parent context object, so a parent context
   // invalidation doesn't cascade into every descendant root's context.
@@ -81,10 +80,7 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
     }
 
     if (menubarContext) {
-      return {
-        type: 'menubar',
-        context: menubarContext,
-      };
+      return menubarContext.parent;
     }
 
     // Ensure this is not a Menu nested inside ContextMenu.Trigger.
