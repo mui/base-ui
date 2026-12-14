@@ -431,7 +431,8 @@ function isInDocumentOrder(sortedNodes: readonly HTMLElement[]) {
 function getCommonAncestor(firstNode: Element, lastNode: Element) {
   let ancestor = firstNode.parentElement;
 
-  // eslint-disable-next-line base-ui/no-native-node-contains -- Native `contains()` is sufficient because the `parentElement` walk stays within one root.
+  // The `parentElement` walk cannot cross shadow boundaries, so the native
+  // `contains` is sufficient here.
   while (ancestor && !ancestor.contains(lastNode)) {
     ancestor = ancestor.parentElement;
   }

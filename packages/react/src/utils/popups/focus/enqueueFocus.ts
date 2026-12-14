@@ -26,7 +26,6 @@ export function enqueueFocus(el: FocusableElement | null, options: Options) {
     return NOOP;
   }
 
-  // eslint-disable-next-line no-restricted-globals -- Global `requestAnimationFrame` schedules a queue shared across components.
   const currentRafId = requestAnimationFrame(exec);
   rafId = currentRafId;
   return () => {
