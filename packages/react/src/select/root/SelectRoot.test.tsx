@@ -1053,7 +1053,8 @@ describe('<Select.Root />', () => {
               onValueChange={onValueChange}
               onOpenChange={(nextOpen) => {
                 if (nextOpen) {
-                  setValue(toValue('carol'));
+                  const nextValue = toValue('carol');
+                  setValue(nextValue);
                 }
               }}
               isItemEqualToValue={(item, selected) =>
@@ -1080,19 +1081,23 @@ describe('<Select.Root />', () => {
         }
 
         const { user } = await render(<Test />);
-        expect(screen.getByTestId('value').textContent).toBe('alice');
+        const selectValue = screen.getByTestId('value');
+        expect(selectValue.textContent).toBe('alice');
 
-        screen.getByTestId('trigger').focus();
+        const trigger = screen.getByTestId('trigger');
+        trigger.focus();
         await user.keyboard('{ArrowDown}');
 
+        const carol = await screen.findByRole('option', { name: 'carol' });
         await waitFor(() => {
-          expect(screen.getByRole('option', { name: 'carol' })).toHaveFocus();
+          expect(carol).toHaveFocus();
         });
-        expect(screen.getByRole('option', { name: 'carol' })).toHaveAttribute('data-highlighted');
-        expect(screen.getByTestId('value').textContent).toBe('carol');
+        expect(carol).toHaveAttribute('data-highlighted');
+        expect(selectValue.textContent).toBe('carol');
 
         await user.keyboard('{Enter}');
-        expect(onValueChange.mock.calls[0][0]).toEqual(toValue('carol'));
+        const expectedValue = toValue('carol');
+        expect(onValueChange.mock.calls[0][0]).toEqual(expectedValue);
       },
     );
 
@@ -1143,22 +1148,26 @@ describe('<Select.Root />', () => {
         const trigger = screen.getByTestId('trigger');
         trigger.focus();
         await user.keyboard('{ArrowDown}');
+        const carol = await screen.findByRole('option', { name: 'carol' });
         await waitFor(() => {
-          expect(screen.getByRole('option', { name: 'carol' })).toHaveFocus();
+          expect(carol).toHaveFocus();
         });
 
         await user.keyboard('{Escape}');
+        const listbox = screen.getByRole('listbox');
         await waitFor(() => {
-          expect(screen.getByRole('listbox')).toHaveAttribute('data-ending-style');
+          expect(listbox).toHaveAttribute('data-ending-style');
         });
         trigger.focus();
         await user.keyboard('{ArrowDown}');
 
+        const bob = screen.getByRole('option', { name: 'bob' });
         await waitFor(() => {
-          expect(screen.getByRole('option', { name: 'bob' })).toHaveFocus();
+          expect(bob).toHaveFocus();
         });
-        expect(screen.getByRole('option', { name: 'bob' })).toHaveAttribute('data-highlighted');
-        expect(screen.getByTestId('value').textContent).toBe('bob');
+        expect(bob).toHaveAttribute('data-highlighted');
+        const selectValue = screen.getByTestId('value');
+        expect(selectValue.textContent).toBe('bob');
 
         await user.keyboard('{Enter}');
         expect(onValueChange.mock.calls[0][0]).toBe('bob');
