@@ -69,6 +69,7 @@ export const PreviewCardTrigger = fastComponentRef(function PreviewCardTrigger(
   const hoverProps = useHoverTriggerInteraction(store, {
     mouseOnly: true,
     move: false,
+    preserveTriggerOnApproach: true,
     handleClose: safePolygon(),
     delay: () => ({ open: delayWithDefault, close: closeDelayWithDefault }),
     triggerElementRef,

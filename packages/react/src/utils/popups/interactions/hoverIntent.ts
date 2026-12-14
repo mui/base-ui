@@ -65,6 +65,8 @@ class HoverIntent {
 
   private interactedInside = false;
 
+  private triggerPoint: { trigger: Element; x: number; y: number } | undefined;
+
   private safePolygonHandler: ((event: MouseEvent) => void) | undefined = undefined;
 
   private blockMouseMove = true;
@@ -88,6 +90,49 @@ class HoverIntent {
     store.context.events.on('droppedClose', () => this.cancel());
   }
 
+  trackTrigger(event: MouseEvent, trigger: Element) {
+    if (this.store.context.triggerElements.size < 2) {
+      return;
+    }
+    this.triggerPoint = { trigger, x: event.clientX, y: event.clientY };
+  }
+
+  isHeadingToPopup(event: MouseEvent, trigger: Element) {
+    const point = this.triggerPoint;
+    if (
+      !point ||
+      point.trigger === trigger ||
+      !this.store.select('open') ||
+      point.trigger !== this.store.select('anchorElement')
+    ) {
+      return false;
+    }
+
+    const popup = this.store.select('positionerElement');
+    if (!popup) {
+      return false;
+    }
+
+    // Project the path from the active trigger onto the near edge of the popup.
+    // The intersection must still be ahead of the pointer and within that edge.
+    const { left, right, top, bottom } = popup.getBoundingClientRect();
+    const dx = event.clientX - point.x;
+    const dy = event.clientY - point.y;
+    if (dx !== 0 && (point.x < left || point.x > right)) {
+      const distance = ((point.x < left ? left : right) - point.x) / dx;
+      const y = point.y + distance * dy;
+      if (distance >= 1 && y >= top && y <= bottom) {
+        return true;
+      }
+    }
+    if (dy !== 0 && (point.y < top || point.y > bottom)) {
+      const distance = ((point.y < top ? top : bottom) - point.y) / dy;
+      const x = point.x + distance * dx;
+      return distance >= 1 && x >= left && x <= right;
+    }
+    return false;
+  }
+
   private isClickLikeOpen() {
     return isClickLikeOpenEvent(this.store.context.openEvent?.type, this.interactedInside);
   }
@@ -106,6 +151,7 @@ class HoverIntent {
    * and rest detection. Mouse movement can't open the popup until a trigger is entered again.
    */
   cancel() {
+    this.triggerPoint = undefined;
     this.stopSafePolygon();
     this.cancelPendingOpen();
     this.blockMouseMove = true;
@@ -264,7 +310,7 @@ class HoverIntent {
     }
   }
 
-  onTriggerMouseLeave(event: MouseEvent, options: HoverIntentTriggerOptions) {
+  onTriggerMouseLeave(event: MouseEvent, options: HoverIntentTriggerOptions, deferred = false) {
     const { store } = this;
 
     if (this.isClickLikeOpen()) {
@@ -293,7 +339,7 @@ class HoverIntent {
         this.openChangeTimeout.clear();
       }
 
-      const currentTrigger = options.triggerElementRef.current;
+      const currentTrigger = deferred ? anchorElement : options.triggerElementRef.current;
       const tree = store.select('popupTree');
 
       this.safePolygonHandler = handleClose({
@@ -446,6 +492,7 @@ class HoverIntent {
   }
 
   onPopupMouseEnter() {
+    this.triggerPoint = undefined;
     this.openChangeTimeout.clear();
     this.restoreOutsidePointerEvents();
   }
