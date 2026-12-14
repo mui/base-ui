@@ -2732,6 +2732,67 @@ describe('<Drawer.Viewport />', () => {
     );
   });
 
+  it('dismisses from a top-edge scroll container on a fast flick after a held press', async () => {
+    const handleOpenChange = vi.fn();
+
+    await render(
+      <Drawer.Root open onOpenChange={handleOpenChange} swipeDirection="down">
+        <Drawer.Portal>
+          <Drawer.Backdrop data-testid="backdrop" />
+          <Drawer.Viewport>
+            <Drawer.Popup data-testid="popup">
+              <div data-testid="scroll" style={{ overflowY: 'auto', maxHeight: 40 }}>
+                <div style={{ height: 120 }}>Scrollable content</div>
+              </div>
+            </Drawer.Popup>
+          </Drawer.Viewport>
+        </Drawer.Portal>
+      </Drawer.Root>,
+    );
+
+    const scroll = screen.getByTestId('scroll');
+    const backdrop = screen.getByTestId('backdrop');
+    const popup = screen.getByTestId('popup');
+    Object.defineProperty(scroll, 'scrollHeight', { value: 120, configurable: true });
+    Object.defineProperty(scroll, 'clientHeight', { value: 40, configurable: true });
+    scroll.scrollTop = 0;
+
+    Object.defineProperty(popup, 'offsetHeight', { value: 300, configurable: true });
+
+    // `fireEvent` drops `timeStamp`, so build the events with their own.
+    function dispatchTouch(type: string, clientY: number, timeStamp: number) {
+      const touch = { identifier: 1, target: scroll, clientX: 0, clientY };
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      Object.defineProperties(event, {
+        touches: { value: type === 'touchend' ? [] : [touch] },
+        changedTouches: { value: [touch] },
+        timeStamp: { value: timeStamp },
+      });
+      fireEvent(scroll, event);
+    }
+
+    const originalElementFromPoint = document.elementFromPoint;
+    document.elementFromPoint = () => scroll;
+
+    try {
+      // The finger rests for 200ms before a 50px flick, below half the 300px popup.
+      dispatchTouch('touchstart', 0, 1000);
+      dispatchTouch('touchmove', 25, 1200);
+      expect(backdrop).toHaveAttribute('data-swiping', '');
+
+      dispatchTouch('touchmove', 50, 1232);
+      dispatchTouch('touchend', 50, 1248);
+      await flushMicrotasks();
+    } finally {
+      document.elementFromPoint = originalElementFromPoint;
+    }
+
+    expect(handleOpenChange).toHaveBeenCalledWith(
+      false,
+      expect.objectContaining({ reason: 'swipe' }),
+    );
+  });
+
   it('dismisses from a bottom-edge scroll container with a touch swipe up', async () => {
     const handleOpenChange = vi.fn();
 
