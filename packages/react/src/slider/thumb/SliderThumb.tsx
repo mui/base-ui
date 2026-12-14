@@ -442,7 +442,8 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
       step,
       style: {
         ...visuallyHidden,
-        // So that VoiceOver's focus indicator matches the thumb's dimensions
+        // So that VoiceOver's focus indicator matches the thumb's position and dimensions
+        top: 0,
         width: '100%',
         height: '100%',
         writingMode: cssWritingMode,
