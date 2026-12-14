@@ -67,6 +67,21 @@ describe('adaptiveOriginMiddleware', () => {
     const result = await adaptiveOrigin.fn(createState(71.5, 10.3, 'top', '0.2s'));
 
     expect(result.data?.sideY).toBe('bottom');
+    expect(result.x).toBe(72);
     expect(offsetParentSize.height - (result.y ?? 0) - floatingRect.height).toBeCloseTo(10, 10);
+  });
+
+  it('keeps the left edge on a device pixel when a left placement is converted to right', async () => {
+    vi.spyOn(window, 'devicePixelRatio', 'get').mockReturnValue(2);
+    const state = createState(71.3, 10.3, 'left', '0.2s');
+    state.rects.floating = { ...floatingRect, width: 324.3 };
+
+    const result = await adaptiveOrigin.fn(state);
+
+    expect(result.data?.sideX).toBe('right');
+    expect(offsetParentSize.width - (result.x ?? 0) - state.rects.floating.width).toBeCloseTo(
+      71.5,
+      10,
+    );
   });
 });
