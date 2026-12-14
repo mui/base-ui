@@ -2,7 +2,7 @@
 import * as React from 'react';
 import { clamp } from '@base-ui/utils/clamp';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
-import { ownerDocument } from '@base-ui/utils/owner';
+import { ownerDocument, ownerWindow } from '@base-ui/utils/owner';
 import { closest, getTarget } from '@base-ui/utils/shadowDom';
 import { findScrollableAncestor } from './scrollable';
 import type { ScrollAxis } from './scrollable';
@@ -208,6 +208,7 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
   const isFirstPointerMoveRef = React.useRef(false);
   // Non-null while a press is waiting to activate the swipe on a later move.
   const pendingSwipeStartPosRef = React.useRef<{ x: number; y: number } | null>(null);
+  const pendingSwipeStartTimeRef = React.useRef<number | null>(null);
   const touchGestureRef = React.useRef<TouchGesture | null>(null);
   const sawPrimaryButtonsOnMoveRef = React.useRef(false);
   const elementSizeRef = React.useRef({ width: 0, height: 0 });
@@ -620,6 +621,7 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
     }
 
     pendingSwipeStartPosRef.current = startPos;
+    pendingSwipeStartTimeRef.current = getValidTimeStamp(event.timeStamp);
     sawPrimaryButtonsOnMoveRef.current = !('touches' in event);
 
     const touchGesture = createTouchGesture(event, startPos);
@@ -919,6 +921,15 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
             swipeCancelBaselineRef.current = pendingStartPos;
             lastMovePosRef.current = pendingStartPos;
             isFirstPointerMoveRef.current = false;
+            // Without a dragged element only the release velocity matters, so the travel since the
+            // press also keeps its duration. A dragged element decides on average velocity, which a
+            // pause before the flick would dilute.
+            const pressTime = pendingSwipeStartTimeRef.current;
+            const startSample = lastDragSampleRef.current;
+            if (!trackDrag && pressTime !== null && startSample) {
+              swipeStartTimeRef.current = pressTime;
+              lastDragSampleRef.current = { ...startSample, time: pressTime };
+            }
           }
         }
       }
@@ -1160,7 +1171,9 @@ function getScrollMetrics(scrollTarget: HTMLElement, axis: ScrollAxis) {
   }
 
   const max = Math.max(0, scrollTarget.scrollWidth - scrollTarget.clientWidth);
-  return { offset: scrollTarget.scrollLeft, max };
+  // RTL scrollers count `scrollLeft` from 0 at the right edge down to `-max` at the left edge.
+  const isRtl = ownerWindow(scrollTarget).getComputedStyle(scrollTarget).direction === 'rtl';
+  return { offset: isRtl ? max + scrollTarget.scrollLeft : scrollTarget.scrollLeft, max };
 }
 
 // A swipe toward `down`/`right` leaves a scroll container from its start edge, `up`/`left` from its
