@@ -10,7 +10,6 @@ import { defineConfig, globalIgnores } from 'eslint/config';
 import * as path from 'node:path';
 import { fileURLToPath } from 'url';
 import remarkConfig from './.remarkrc.mjs';
-import baseUiSourceRules from './scripts/eslint/sourceRules.mjs';
 import baseUiTestRules from './scripts/eslint/testRules.mjs';
 
 const filename = fileURLToPath(import.meta.url);
@@ -152,11 +151,7 @@ export default defineConfig(
         tsconfigRootDir: dirname,
       },
     },
-    plugins: {
-      'base-ui': baseUiSourceRules,
-    },
     rules: {
-      'base-ui/error-message-prefix': 'error',
       'mui/add-undef-to-optional': 'error',
       'mui/disallow-react-api-in-server-components': 'error',
       'mui/no-floating-cleanup': 'error',

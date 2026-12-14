@@ -67,6 +67,7 @@ Every error message must:
 
 Format:
 
+- Prefix with `Base UI:`
 - Use string concatenation for readability
 - Include a documentation link when applicable (`https://base-ui.com/...`)
 

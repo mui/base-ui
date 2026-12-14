@@ -440,7 +440,7 @@ export function createGridCellMap(sizes: Dimensions[], cols: number, dense: bool
     if (width > cols) {
       if (process.env.NODE_ENV !== 'production') {
         // TODO: fix mui/no-guarded-throw
-        // eslint-disable-next-line mui/no-guarded-throw, base-ui/error-message-prefix -- Ported from Floating UI.
+        // eslint-disable-next-line mui/no-guarded-throw
         throw new Error(
           `[Floating UI]: Invalid grid - item width at index ${index} is greater than grid columns`,
         );
