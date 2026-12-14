@@ -1,7 +1,7 @@
 import { isElement, isShadowRoot } from '@floating-ui/utils/dom';
 
 export function activeElement(doc: Document) {
-  /* eslint-disable no-restricted-syntax -- The shadow DOM-safe implementation. */
+  /* eslint-disable no-restricted-syntax -- Read native `.activeElement` at each level to walk into nested shadow roots. */
   let element = doc.activeElement;
 
   while (element?.shadowRoot?.activeElement != null) {
@@ -12,27 +12,26 @@ export function activeElement(doc: Document) {
   return element;
 }
 
-export function contains(parent?: Element | null, child?: Element | null) {
+export function contains(parent?: Node | null, child?: Node | null) {
   if (!parent || !child) {
     return false;
   }
 
   const rootNode = child.getRootNode?.();
 
-  // First, attempt with the faster native method.
-  // eslint-disable-next-line no-restricted-syntax
+  // eslint-disable-next-line base-ui/no-native-node-contains -- Try the faster native `contains()` before traversing shadow boundaries.
   if (parent.contains(child)) {
     return true;
   }
 
   // Then fall back to traversing out of shadow roots when needed.
   if (rootNode && isShadowRoot(rootNode)) {
-    let next = child;
+    let next: Node | null = child;
     while (next) {
       if (parent === next) {
         return true;
       }
-      next = (next.parentNode as Element) || (next as unknown as ShadowRoot).host;
+      next = next.parentNode ?? (isShadowRoot(next) ? next.host : null);
     }
   }
 

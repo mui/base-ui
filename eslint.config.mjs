@@ -10,6 +10,7 @@ import { defineConfig, globalIgnores } from 'eslint/config';
 import * as path from 'node:path';
 import { fileURLToPath } from 'url';
 import remarkConfig from './.remarkrc.mjs';
+import baseUiSourceRules from './scripts/eslint/sourceRules.mjs';
 import baseUiTestRules from './scripts/eslint/testRules.mjs';
 
 const filename = fileURLToPath(import.meta.url);
@@ -151,20 +152,32 @@ export default defineConfig(
         tsconfigRootDir: dirname,
       },
     },
+    plugins: {
+      'base-ui': baseUiSourceRules,
+    },
     rules: {
+      'base-ui/no-global-realm-access': 'error',
+      'base-ui/no-global-dom-instanceof': 'error',
+      'base-ui/no-native-element-closest': 'error',
+      'base-ui/no-native-node-contains': 'error',
       'mui/add-undef-to-optional': 'error',
       'mui/disallow-react-api-in-server-components': 'error',
       'mui/no-floating-cleanup': 'error',
       'no-restricted-globals': [
         'error',
-        ...baseRestrictedGlobals,
         {
-          name: 'setTimeout',
-          message: 'Use `useTimeout` from `@base-ui/utils/useTimeout`.',
-        },
-        {
-          name: 'requestAnimationFrame',
-          message: 'Use `useAnimationFrame` from `@base-ui/utils/useAnimationFrame`.',
+          checkGlobalObject: true,
+          globals: [
+            ...baseRestrictedGlobals,
+            {
+              name: 'setTimeout',
+              message: 'Use `useTimeout` from `@base-ui/utils/useTimeout`.',
+            },
+            {
+              name: 'requestAnimationFrame',
+              message: 'Use `useAnimationFrame` from `@base-ui/utils/useAnimationFrame`.',
+            },
+          ],
         },
       ],
       'no-restricted-syntax': [
@@ -175,33 +188,9 @@ export default defineConfig(
           message: 'Use `useIsoLayoutEffect` from `@base-ui/utils/useIsoLayoutEffect`.',
         },
         {
-          selector: 'MemberExpression[object.name=/^(document|window)$/]',
-          message:
-            'Use `ownerDocument(node)` or `ownerWindow(node)` from `@base-ui/utils/owner`: ' +
-            'the global points at the wrong realm inside iframes.',
-        },
-        {
           selector: "MemberExpression[property.name='activeElement']",
           message:
             'Use `activeElement(doc)` from `@base-ui/utils/shadowDom`: it descends into shadow roots.',
-        },
-        {
-          selector: "CallExpression[callee.property.name='closest']",
-          message:
-            'Use `closest(node, selector)` from `@base-ui/utils/shadowDom`: it crosses shadow roots.',
-        },
-        {
-          // One argument matches `Node.contains`; `classList.contains` and the collator filter differ.
-          selector:
-            "CallExpression[callee.property.name='contains'][arguments.length=1][callee.object.property.name!='classList']",
-          message:
-            'Use `contains(parent, child)` from `@base-ui/utils/shadowDom`: it crosses shadow roots.',
-        },
-        {
-          selector:
-            "BinaryExpression[operator='instanceof'][right.name=/^(Node|Element|Document|Window|ShadowRoot|(HTML|SVG)\\w*Element)$/]",
-          message:
-            'Use the `is*` checks from `@floating-ui/utils/dom`: a global constructor is from the wrong realm inside iframes.',
         },
       ],
     },

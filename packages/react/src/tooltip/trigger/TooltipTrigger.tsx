@@ -13,16 +13,14 @@ import { usePopupHandleStore } from '../../utils/popups/usePopupHandleStore';
 import { useTriggerDataForwarding } from '../../utils/popups/popupStoreUtils';
 import { useBaseUiId } from '../../internals/useBaseUiId';
 import type { TooltipHandle } from '../store/TooltipHandle';
-import { TooltipProviderContext } from '../provider/TooltipProviderContext';
+import { DEFAULT_DELAY_GROUP, useTooltipDelayGroup } from '../provider/TooltipProviderContext';
 import { safePolygon } from '../../utils/popups/interactions/safePolygon';
-import { useDelayGroup } from '../../utils/popups/delay-group/FloatingDelayGroup';
 import { useFocus } from '../../utils/popups/interactions/useFocus';
 import { useHoverTriggerInteraction } from '../../utils/popups/interactions/useHoverTriggerInteraction';
 import { isMouseLikePointerType } from '../../utils/popups/event';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import { getHoverIntent } from '../../utils/popups/interactions/hoverIntent';
-import { getDelay } from '../../utils/popups/interactions/useHoverShared';
 import * as TooltipTriggerDataAttributes from './TooltipTriggerDataAttributes';
 
 import { OPEN_DELAY } from '../utils/constants';
@@ -84,13 +82,8 @@ export const TooltipTrigger = fastComponentRef(function TooltipTrigger(
     },
   );
 
-  const providerDelay = React.useContext(TooltipProviderContext);
-  const { activeIdRef, delayRef, isInstantPhase, hasProvider } = useDelayGroup(store, {
-    open: isOpenedByThisTrigger,
-  });
+  const group = useTooltipDelayGroup(store, isOpenedByThisTrigger);
   const hoverIntent = getHoverIntent(store);
-
-  store.useSyncedValue('isInstantPhase', isInstantPhase);
 
   const rootDisabled = store.useState('disabled');
   const disabled = disabledProp || rootDisabled;
@@ -105,10 +98,10 @@ export const TooltipTrigger = fastComponentRef(function TooltipTrigger(
 
   function getOpenDelay() {
     // Adjacent tooltips open instantly while the group is active.
-    if (hasProvider && activeIdRef.current != null) {
+    if (group !== DEFAULT_DELAY_GROUP && group.current) {
       return 0;
     }
-    return delay ?? providerDelay ?? OPEN_DELAY;
+    return delay ?? group.delay ?? OPEN_DELAY;
   }
 
   function isEnabledNestedTriggerTarget(target: Element | null) {
@@ -124,9 +117,7 @@ export const TooltipTrigger = fastComponentRef(function TooltipTrigger(
     move: false,
     handleClose: !disableHoverablePopup && trackCursorAxis !== 'both' ? safePolygon() : null,
     restMs: getOpenDelay,
-    delay: () => ({
-      close: closeDelay ?? (hasProvider ? getDelay(delayRef.current, 'close') : 0),
-    }),
+    delay: () => ({ close: closeDelay ?? group.closeDelay }),
     triggerElementRef,
     isActiveTrigger: isTriggerActive,
     shouldOpen() {

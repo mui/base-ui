@@ -59,13 +59,13 @@ type Selectors = typeof selectors;
  * The store view that detached handle-backed triggers read from. Both the real `TooltipStore` and
  * the inert fallback store satisfy it, so a trigger can read from whichever store the handle
  * currently exposes. Narrowed to the members a trigger actually uses — the trigger-data members plus
- * `setOpen`/`cancelPendingOpen` (called by the trigger), `closeForSibling` (called by the delay group)
- * and `useSyncedValue` — so the exposed surface can't bypass the open-change pipeline; on the
- * detached fallback store every one of these mutations is a no-op.
+ * `setOpen`/`cancelPendingOpen` (called by the trigger) and `closeForSibling` (called by the delay
+ * group) — so the exposed surface can't bypass the open-change pipeline; on the detached fallback
+ * store every one of these mutations is a no-op.
  */
 export type TooltipHandleStore<Payload> = Pick<
   TooltipStore<Payload>,
-  PopupTriggerStoreKeys | 'setOpen' | 'cancelPendingOpen' | 'closeForSibling' | 'useSyncedValue'
+  PopupTriggerStoreKeys | 'setOpen' | 'cancelPendingOpen' | 'closeForSibling'
 >;
 
 export class TooltipStore<Payload> extends BasePopupStore<

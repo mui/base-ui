@@ -13,7 +13,7 @@ permissions: {}
 
 jobs:
   claude-review:
-    uses: mui/mui-public/.github/workflows/claude-review.yml@abb7a4212f5627f0359e2de0a3e3669ed11df62e # master
+    uses: mui/mui-public/.github/workflows/claude-review.yml@88b3f13241b6ec2e96bf3623b327a6945eb15b4e # master
     permissions:
       contents: read # read the repo (checkout + git diff)
       id-token: write # mint the GitHub OIDC token exchanged for a Claude token via WIF
