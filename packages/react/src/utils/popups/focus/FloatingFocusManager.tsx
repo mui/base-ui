@@ -931,6 +931,27 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
           // eslint-disable-next-line react-hooks/exhaustive-deps
           explicitReturnFocusRef.current ?? typeof returnFocusValueOrFn !== 'boolean';
 
+        // The closing commit may have moved focus after the cleanup read `activeEl`, for
+        // example an item focusing a new element while unmounting the popup and its trigger.
+        // An implicit return must not steal that focus. Focus that moved inside the closing
+        // tree still returns, since that element is going away or being hidden with the popup.
+        const currentActiveElement = activeElement(doc);
+        const focusMovedOutsideDuringClose =
+          currentActiveElement != null &&
+          currentActiveElement !== activeEl &&
+          currentActiveElement !== doc.body &&
+          currentActiveElement.isConnected &&
+          !contains(floating, currentActiveElement) &&
+          !insideElements.some((element) => contains(element, currentActiveElement)) &&
+          !tree?.descendantContains(
+            store.select('popupNodeId'),
+            currentActiveElement,
+            /* includeClosed */ true,
+          );
+        if (focusMovedOutsideDuringClose && !hasExplicitReturnFocus) {
+          tabbableReturnElement = null;
+        }
+
         if (
           !job.cancelled &&
           returnFocusValueOrFn &&
