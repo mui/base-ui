@@ -169,14 +169,15 @@ export class SelectStore extends ValuePopupStore<
   // update that changes them, so every reader in a commit sees one consistent index.
   override setState(newState: Readonly<State>): void {
     const previous = this.state;
-    // A value set as the popup opens, such as from `onOpenChange`, can land a render after it.
-    // Freeze only once the open transition settles: a reopen during the exit animation goes
-    // from `'ending'` straight to settled, without `'starting'`.
-    const selectionAnchor: unknown =
+    // A value set as the popup opens, such as from `onOpenChange`, can land a render after it, so
+    // the anchor freezes only once the open transition settles. A reopen during the exit
+    // animation goes from `'ending'` straight to settled, without `'starting'`.
+    const hasOpenTransitionSettled =
       popupStoreSelectors.open(newState) &&
-      popupStoreSelectors.transitionStatus(newState) === undefined
-        ? newState.selectionAnchor
-        : newState.selectedValue;
+      popupStoreSelectors.transitionStatus(newState) === undefined;
+    const selectionAnchor: unknown = hasOpenTransitionSettled
+      ? newState.selectionAnchor
+      : newState.selectedValue;
     const selectionInputsUnchanged =
       selectionAnchor === previous.selectionAnchor &&
       newState.itemValues === previous.itemValues &&
