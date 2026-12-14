@@ -1095,6 +1095,75 @@ describe('<Select.Root />', () => {
         expect(onValueChange.mock.calls[0][0]).toEqual(toValue('carol'));
       },
     );
+
+    it.skipIf(isJSDOM)(
+      'opens on the value that onOpenChange sets when reopened during the exit animation',
+      async () => {
+        globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
+        const onValueChange = vi.fn();
+
+        function Test() {
+          const [value, setValue] = React.useState('alice');
+          return (
+            <React.Fragment>
+              <style>
+                {
+                  '@keyframes select-exit{to{opacity:0}}[role="listbox"][data-ending-style]{animation:select-exit 10s linear}'
+                }
+              </style>
+              <Select.Root
+                value={value}
+                onValueChange={onValueChange}
+                onOpenChange={(nextOpen) => {
+                  if (nextOpen) {
+                    setValue((previous) => (previous === 'carol' ? 'bob' : 'carol'));
+                  }
+                }}
+              >
+                <Select.Trigger data-testid="trigger">
+                  <Select.Value data-testid="value" />
+                </Select.Trigger>
+                <Select.Portal>
+                  <Select.Positioner>
+                    <Select.Popup>
+                      {['alice', 'bob', 'carol'].map((id) => (
+                        <Select.Item key={id} value={id}>
+                          {id}
+                        </Select.Item>
+                      ))}
+                    </Select.Popup>
+                  </Select.Positioner>
+                </Select.Portal>
+              </Select.Root>
+            </React.Fragment>
+          );
+        }
+
+        const { user } = await render(<Test />);
+        const trigger = screen.getByTestId('trigger');
+        trigger.focus();
+        await user.keyboard('{ArrowDown}');
+        await waitFor(() => {
+          expect(screen.getByRole('option', { name: 'carol' })).toHaveFocus();
+        });
+
+        await user.keyboard('{Escape}');
+        await waitFor(() => {
+          expect(screen.getByRole('listbox')).toHaveAttribute('data-ending-style');
+        });
+        trigger.focus();
+        await user.keyboard('{ArrowDown}');
+
+        await waitFor(() => {
+          expect(screen.getByRole('option', { name: 'bob' })).toHaveFocus();
+        });
+        expect(screen.getByRole('option', { name: 'bob' })).toHaveAttribute('data-highlighted');
+        expect(screen.getByTestId('value').textContent).toBe('bob');
+
+        await user.keyboard('{Enter}');
+        expect(onValueChange.mock.calls[0][0]).toBe('bob');
+      },
+    );
   });
 
   describe('prop: itemToStringValue', () => {

@@ -170,9 +170,11 @@ export class SelectStore extends ValuePopupStore<
   override setState(newState: Readonly<State>): void {
     const previous = this.state;
     // A value set as the popup opens, such as from `onOpenChange`, can land a render after it.
+    // Freeze only once the open transition settles: a reopen during the exit animation goes
+    // from `'ending'` straight to settled, without `'starting'`.
     const selectionAnchor: unknown =
       popupStoreSelectors.open(newState) &&
-      popupStoreSelectors.transitionStatus(newState) !== 'starting'
+      popupStoreSelectors.transitionStatus(newState) === undefined
         ? newState.selectionAnchor
         : newState.selectedValue;
     const selectionInputsUnchanged =
