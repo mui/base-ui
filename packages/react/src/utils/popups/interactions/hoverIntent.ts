@@ -112,6 +112,16 @@ class HoverIntent {
   }
 
   /**
+   * Treats the open popup as engaged, like a click: a pointer leaving no longer closes it.
+   */
+  markInteractedInside() {
+    this.interactedInside = true;
+    this.stopSafePolygon();
+    this.openChangeTimeout.clear();
+    this.restoreOutsidePointerEvents();
+  }
+
+  /**
    * Forgets the interaction once the popup has closed.
    */
   reset() {

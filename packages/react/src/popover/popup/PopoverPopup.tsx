@@ -4,6 +4,7 @@ import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
 import { isHTMLElement } from '@floating-ui/utils/dom';
 import { FloatingFocusManager } from '../../utils/popups/focus/FloatingFocusManager';
 import { useHoverPopupInteraction } from '../../utils/popups/interactions/useHoverPopupInteraction';
+import { getHoverIntent } from '../../utils/popups/interactions/hoverIntent';
 import { usePopoverRootContext } from '../root/PopoverRootContext';
 import { usePopoverPositionerContext } from '../positioner/PopoverPositionerContext';
 import type { Side, Align } from '../../internals/useAnchorPositioning';
@@ -80,6 +81,7 @@ export const PopoverPopup = React.forwardRef(function PopoverPopup(
     initialFocus === undefined ? createDefaultInitialFocus(store.context.popupRef) : initialFocus;
 
   const focusManagerModal = modal !== false && hasClosePart;
+  const isPassiveHoverOpen = store.useState('isPassiveHoverOpen');
   store.useSyncedValue('focusManagerModal', focusManagerModal);
 
   const setPopupElement = store.useStateSetter('popupElement');
@@ -103,6 +105,15 @@ export const PopoverPopup = React.forwardRef(function PopoverPopup(
         ...FOCUSABLE_POPUP_PROPS,
         'aria-labelledby': titleId,
         'aria-describedby': descriptionId,
+        onFocus() {
+          // Once focus moves into a hover-opened popup, it behaves like a click-opened one: it
+          // manages focus and stays open when the pointer leaves. Otherwise a hover close would
+          // unmount the focused element and drop focus to the body.
+          if (store.select('isPassiveHoverOpen')) {
+            store.set('hoverFocusEngaged', true);
+            getHoverIntent(store).markInteractedInside();
+          }
+        },
         onKeyDown(event) {
           // A portal `container` inside the toolbar puts the popup in its DOM, where the toolbar
           // can't tell the popup's keys apart from its own.
@@ -121,8 +132,10 @@ export const PopoverPopup = React.forwardRef(function PopoverPopup(
     <FloatingFocusManager
       store={store}
       openInteractionType={openMethod}
-      modal={focusManagerModal}
-      disabled={!mounted || openReason === REASONS.triggerHover}
+      // Modality follows how the popup opened (see `PopoverPositioner`), so moving focus into a
+      // hover-opened popup doesn't trap focus.
+      modal={focusManagerModal && openReason !== REASONS.triggerHover}
+      disabled={!mounted || isPassiveHoverOpen}
       initialFocus={resolvedInitialFocus}
       returnFocus={finalFocus}
       restoreFocus="popup"

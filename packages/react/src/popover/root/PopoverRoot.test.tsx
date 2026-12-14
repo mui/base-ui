@@ -1339,6 +1339,103 @@ describe('<Popover.Root />', () => {
         expect(lastInput).toHaveFocus();
       });
 
+      describe.skipIf(isJSDOM)('when focus moves into a hover-opened popup', () => {
+        beforeEach(() => {
+          ignoreActWarnings();
+        });
+
+        function Content() {
+          return (
+            <div>
+              <button type="button">Before</button>
+              <TestPopover
+                triggerProps={{ openOnHover: true, delay: 0, closeDelay: 0 }}
+                afterTrigger={<button type="button">After</button>}
+                positionerProps={{ sideOffset: 8, style: { zIndex: 1 } }}
+                popupProps={{
+                  children: (
+                    <React.Fragment>
+                      <button type="button">Copy</button>
+                      <Popover.Close>Close</Popover.Close>
+                    </React.Fragment>
+                  ),
+                }}
+              />
+              <div data-testid="away" style={{ marginTop: 200, height: 40 }} />
+            </div>
+          );
+        }
+
+        async function focusInsideHoverOpenedPopup() {
+          const { userEvent: user } = await import('vitest/browser');
+          const trigger = screen.getByTestId('trigger');
+          await user.hover(trigger);
+          await waitFor(() => {
+            expect(screen.queryByTestId('popover-popup')).not.toBe(null);
+          });
+          const copy = screen.getByRole('button', { name: 'Copy' });
+          await user.click(copy);
+          await waitFor(() => {
+            expect(screen.getByTestId('popover-popup')).toContainElement(
+              document.activeElement as HTMLElement,
+            );
+          });
+          return { user, trigger, copy };
+        }
+
+        it('keeps the popup open when the pointer leaves', async () => {
+          await render(<Content />);
+          const { user } = await focusInsideHoverOpenedPopup();
+
+          await user.hover(screen.getByTestId('away'));
+          await wait(100);
+
+          expect(screen.getByTestId('popover-popup')).toContainElement(
+            document.activeElement as HTMLElement,
+          );
+        });
+
+        it('moves focus to the element after the trigger and closes when tabbing out', async () => {
+          await render(<Content />);
+          const { user } = await focusInsideHoverOpenedPopup();
+          await act(async () => screen.getByRole('button', { name: 'Close' }).focus());
+
+          await user.tab();
+
+          expect(screen.getByRole('button', { name: 'After' })).toHaveFocus();
+          await waitFor(() => {
+            expect(screen.queryByTestId('popover-popup')).toBe(null);
+          });
+        });
+
+        it('keeps focus within a modal dialog around the popover', async () => {
+          await render(
+            <Dialog.Root defaultOpen>
+              <Dialog.Portal>
+                <Dialog.Popup style={{ position: 'relative' }}>
+                  <Content />
+                </Dialog.Popup>
+              </Dialog.Portal>
+            </Dialog.Root>,
+          );
+          const { user, trigger, copy } = await focusInsideHoverOpenedPopup();
+          await act(async () => copy.focus());
+
+          await user.tab({ shift: true });
+          expect(trigger).toHaveFocus();
+
+          await user.hover(screen.getByTestId('popover-popup'));
+          await act(async () => copy.focus());
+          await user.keyboard('{Escape}');
+
+          await waitFor(() => {
+            expect(screen.queryByTestId('popover-popup')).toBe(null);
+          });
+          expect(trigger).toHaveFocus();
+          expect(screen.getByRole('dialog')).toBeVisible();
+        });
+      });
+
       describe('with the popup following immediately the only trigger', () => {
         it('moves focus to the element following the trigger, excluding the popup, when tabbing forward from the open popup', async () => {
           const { user } = await render(
@@ -3799,7 +3896,7 @@ describe('<Popover.Root />', () => {
       });
     });
 
-    it('currently closes a hover-opened popover when the pointer leaves it for a select popup opened inside it', async () => {
+    it('keeps a hover-opened popover open when the pointer leaves it for a select popup opened inside it', async () => {
       await render(
         <Popover.Root>
           <Popover.Trigger openOnHover delay={0} closeDelay={0}>
@@ -3836,16 +3933,18 @@ describe('<Popover.Root />', () => {
       expect(screen.getByTestId('popover-popup')).toBeVisible();
 
       const selectPopup = screen.getByTestId('select-popup');
+      await waitFor(() => {
+        expect(selectPopup).toContainElement(document.activeElement as HTMLElement);
+      });
       fireEvent.mouseLeave(screen.getByTestId('popover-positioner'), {
         relatedTarget: selectPopup,
       });
       fireEvent.mouseEnter(selectPopup);
 
-      // A known limitation: a select reads its interaction data through its own store and doesn't
-      // join the popup tree, so its popup doesn't count as part of the popover.
-      await waitFor(() => {
-        expect(screen.queryByTestId('popover-popup')).toBe(null);
-      });
+      // Opening the select moves focus into the popover's React tree, which keeps it open like a
+      // click-opened popover.
+      await flushMicrotasks();
+      expect(screen.getByTestId('popover-popup')).toBeVisible();
     });
 
     function renderPopoverWithMenuTriggers(onOpenChange?: Popover.Root.Props['onOpenChange']) {

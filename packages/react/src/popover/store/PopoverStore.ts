@@ -27,6 +27,11 @@ export type State<Payload> = PopupStoreState<Payload> & {
   focusManagerModal: boolean;
   openMethod: InteractionType | null;
   openChangeReason: PopoverRoot.ChangeEventReason | null;
+  /**
+   * Whether focus has moved into a popup opened by hover. Until then, the popup is a preview that
+   * leaves focus alone; from then on, it manages focus and stays open like a click-opened one.
+   */
+  hoverFocusEngaged: boolean;
   titleElementId: string | undefined;
   descriptionElementId: string | undefined;
   openOnHover: boolean;
@@ -42,6 +47,10 @@ type Context = PopupStoreContext<PopoverRoot.ChangeEventDetails> & {
   // Only read when a trigger is pressed, so it isn't reactive state.
   stickIfOpen: boolean;
 };
+
+function isPassiveHoverOpen(state: State<unknown>) {
+  return state.openChangeReason === REASONS.triggerHover && !state.hoverFocusEngaged;
+}
 
 const selectors = {
   ...popupStoreSelectors,
@@ -64,12 +73,13 @@ const selectors = {
   // changes don't re-render every inactive trigger.
   isTouchPressOpen: (state: State<unknown>, openOnHover: boolean) =>
     openOnHover && state.openMethod === 'touch' && state.openChangeReason === REASONS.triggerPress,
-  // A hover-opened popover disables its focus manager, so there's nothing for the guards to
-  // forward focus to; native tab order applies instead.
+  // A passive hover-opened popover disables its focus manager, so there's nothing for the guards
+  // to forward focus to; native tab order applies instead.
   hasTriggerFocusGuards: (state: State<unknown>, triggerId: string | undefined) =>
     popupStoreSelectors.isOpenedByTrigger(state, triggerId) &&
     !state.focusManagerModal &&
-    state.openChangeReason !== REASONS.triggerHover,
+    !isPassiveHoverOpen(state),
+  isPassiveHoverOpen: (state: State<unknown>) => isPassiveHoverOpen(state),
   modal: (state: State<unknown>) => state.modal,
   titleElementId: (state: State<unknown>) => state.titleElementId,
   descriptionElementId: (state: State<unknown>) => state.descriptionElementId,
@@ -124,6 +134,13 @@ export class PopoverStore<Payload> extends BasePopupStore<
         ? 'focus'
         : getPressPopupInstantType(nextOpen, reason, eventDetails.event);
 
+    if (nextOpen && reason === REASONS.triggerHover && !this.state.open) {
+      // Hover opens are mouse-only. Recording it keeps a missing value from reading as a
+      // programmatic open, and a stale one from an earlier press.
+      const openMethod: InteractionType = 'mouse';
+      return { instantType, openMethod, hoverFocusEngaged: false };
+    }
+
     return { instantType };
   }
 
@@ -133,7 +150,7 @@ export class PopoverStore<Payload> extends BasePopupStore<
 
   protected prepareUnmount() {
     this.context.stickIfOpen = true;
-    return { openChangeReason: null };
+    return { openChangeReason: null, hoverFocusEngaged: false };
   }
 }
 
@@ -164,6 +181,7 @@ function createInitialState<Payload>(
     instantType: undefined,
     openMethod: null,
     openChangeReason: null,
+    hoverFocusEngaged: false,
     titleElementId: undefined,
     descriptionElementId: undefined,
     openOnHover: false,
