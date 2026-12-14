@@ -265,11 +265,13 @@ export function parseNumber(
 
   for (const separator of groups) {
     const index = textWithGroups.indexOf(separator);
+    // Unless the field displays dot groups, a lone dot after every decimal mark is the decimal
+    // (1,234.56 in an ungrouped de-DE field), since a group can't follow the decimal.
     const isDecimal =
       index >= 0 &&
       index === textWithGroups.lastIndexOf(separator) &&
       (index === lastDecimal ||
-        (lastDecimal < 0 && separator === '.' && separator !== displayGroup)) &&
+        (lastDecimal < index && separator === '.' && separator !== displayGroup)) &&
       (separator === decimal || separator !== labeledGroup);
     if (isDecimal) {
       continue;
