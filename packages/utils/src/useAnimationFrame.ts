@@ -10,6 +10,7 @@ type AnimationFrameId = number;
  * https://developer.mozilla.org/en-US/docs/Web/API/Window/requestAnimationFrame#return_value */
 const EMPTY = null;
 
+// eslint-disable-next-line mui/no-global-timers -- Capture the native scheduler so fake timers can be detected.
 let LAST_RAF = globalThis.requestAnimationFrame;
 
 class Scheduler {
@@ -58,6 +59,7 @@ class Scheduler {
     /* In a test environment with fake timers, a fake `requestAnimationFrame` can be called
      * but there's no guarantee that the animation frame will actually run before the fake
      * timers are teared, which leaves `isScheduled` set, but won't run our `tick()`. */
+    /* eslint-disable mui/no-global-timers -- The scheduler calls global `requestAnimationFrame` and detects when tests replace it. */
     const didRAFChange =
       process.env.NODE_ENV !== 'production' &&
       LAST_RAF !== requestAnimationFrame &&
@@ -67,6 +69,7 @@ class Scheduler {
       requestAnimationFrame(this.tick);
       this.isScheduled = true;
     }
+    /* eslint-enable mui/no-global-timers */
     return id;
   }
 

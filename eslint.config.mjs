@@ -20,6 +20,7 @@ const baseConfig = createBaseConfig({
   baseDirectory: dirname,
   markdown: true,
   consistentTypeImports: true,
+  baseUiUtils: true,
 });
 
 // Flat config replaces rule options rather than merging them, so any block that sets
@@ -27,6 +28,7 @@ const baseConfig = createBaseConfig({
 // Re-including these keeps the shared restrictions (React namespace imports, `throw Error()`,
 // the `window.setTimeout` family) in force wherever an override adds an entry of its own.
 const baseRestrictedSyntax = baseConfig
+  .filter((entry) => !entry.name?.endsWith('mui-base/base-ui-utils'))
   .flatMap((entry) => entry.rules?.['no-restricted-syntax'] ?? [])
   .filter((entry) => typeof entry === 'object');
 
