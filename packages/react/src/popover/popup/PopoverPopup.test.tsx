@@ -2,8 +2,14 @@ import { expect, vi, describe, it } from 'vitest';
 import * as React from 'react';
 import { Popover } from '@base-ui/react/popover';
 import { Toolbar } from '@base-ui/react/toolbar';
-import { act, fireEvent, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
-import { createRenderer, describeConformance, isJSDOM, popupFocusPropsTests } from '#test-utils';
+import { act, fireEvent, flushMicrotasks, screen, waitFor, within } from '@mui/internal-test-utils';
+import userEvent from '@testing-library/user-event';
+import {
+  createRenderer,
+  describeConformance,
+  isJSDOM,
+  popupFocusConformanceTests,
+} from '#test-utils';
 
 describe('<Popover.Popup />', () => {
   const { render, clock } = createRenderer();
@@ -91,21 +97,180 @@ describe('<Popover.Popup />', () => {
     });
   });
 
-  popupFocusPropsTests({
-    render,
-    createComponent: ({ children, ...focusProps }) => (
-      <Popover.Root>
-        <Popover.Trigger>Open</Popover.Trigger>
-        <Popover.Portal>
-          <Popover.Positioner>
-            <Popover.Popup {...focusProps}>
-              {children}
-              <Popover.Close>Close</Popover.Close>
-            </Popover.Popup>
-          </Popover.Positioner>
-        </Popover.Portal>
-      </Popover.Root>
-    ),
+  describe.each([
+    { name: 'non-modal', modal: false },
+    { name: 'modal', modal: true },
+  ])('$name', ({ modal }) => {
+    popupFocusConformanceTests({
+      render,
+      focusTrap: modal,
+      restoreFocus: 'popup',
+      // The current trigger defers screen reader focus by one frame.
+      immediateScreenReaderFocus: false,
+      createComponent: ({ children, open, onOpenChange, keepMounted, ...focusProps }) => (
+        <Popover.Root open={open} onOpenChange={onOpenChange} modal={modal}>
+          <Popover.Trigger>Open</Popover.Trigger>
+          <Popover.Portal keepMounted={keepMounted}>
+            <Popover.Positioner>
+              <Popover.Popup {...focusProps}>
+                {children}
+                <Popover.Close>Close</Popover.Close>
+              </Popover.Popup>
+            </Popover.Positioner>
+          </Popover.Portal>
+        </Popover.Root>
+      ),
+    });
+  });
+
+  describe('focus return', () => {
+    it('shows the focus ring of the trigger after a keyboard close when a keepMounted popup reopens before focus returns', async () => {
+      function App() {
+        const [open, setOpen] = React.useState(false);
+        const [reopenOnClose, setReopenOnClose] = React.useState(false);
+
+        React.useLayoutEffect(() => {
+          if (!open && reopenOnClose) {
+            setReopenOnClose(false);
+            setOpen(true);
+          }
+        }, [open, reopenOnClose]);
+
+        return (
+          <Popover.Root open={open} onOpenChange={setOpen}>
+            <Popover.Trigger>Open</Popover.Trigger>
+            <Popover.Portal keepMounted>
+              <Popover.Positioner>
+                <Popover.Popup>
+                  <button onClick={() => setReopenOnClose(true)}>Reopen on close</button>
+                </Popover.Popup>
+              </Popover.Positioner>
+            </Popover.Portal>
+          </Popover.Root>
+        );
+      }
+
+      const { user } = await render(<App />);
+      const trigger = screen.getByRole('button', { name: 'Open' });
+      await user.click(trigger);
+      const reopen = await screen.findByRole('button', { name: 'Reopen on close' });
+      await waitFor(() => {
+        expect(reopen).toHaveFocus();
+      });
+      fireEvent.click(reopen);
+      const focusSpy = vi.spyOn(trigger, 'focus');
+
+      await user.keyboard('[Escape]');
+
+      await waitFor(() => {
+        expect(focusSpy).toHaveBeenCalledTimes(1);
+      });
+      expect(focusSpy.mock.lastCall?.[0]?.focusVisible).toBe(true);
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    });
+  });
+
+  describe('Tab order', () => {
+    it('skips the content of a closed keepMounted popup', async () => {
+      function App() {
+        const container = React.useRef<HTMLDivElement>(null);
+        return (
+          <div>
+            <Popover.Root>
+              <Popover.Trigger>Open</Popover.Trigger>
+              <Popover.Portal keepMounted container={container}>
+                <Popover.Positioner>
+                  <Popover.Popup>
+                    <button>Inside</button>
+                  </Popover.Popup>
+                </Popover.Positioner>
+              </Popover.Portal>
+            </Popover.Root>
+            {/* Puts the popup between the trigger and the next element in DOM order. */}
+            <div ref={container} />
+            <button>After</button>
+          </div>
+        );
+      }
+
+      const { user } = await render(<App />);
+      const trigger = screen.getByText('Open');
+
+      await act(async () => trigger.focus());
+      await user.tab();
+      expect(screen.getByText('After')).toHaveFocus();
+
+      await user.click(trigger);
+      await waitFor(() => {
+        expect(screen.getByText('Inside')).toHaveFocus();
+      });
+      // Tabbing out of a non-modal popover closes it.
+      await user.tab();
+      expect(screen.getByText('After')).toHaveFocus();
+      await waitFor(() => {
+        expect(trigger).toHaveAttribute('aria-expanded', 'false');
+      });
+
+      await user.tab({ shift: true });
+      expect(trigger).toHaveFocus();
+    });
+
+    describe.skipIf(!isJSDOM)('inside an iframe', () => {
+      it.each([
+        {
+          name: 'moves focus from the end of the popup to the element after the trigger on Tab',
+          keys: '[Tab][Tab]',
+          to: 'After',
+        },
+        {
+          name: 'moves focus from the start of the popup back to the trigger on Shift+Tab',
+          keys: '{Shift>}[Tab]{/Shift}',
+          to: 'Open',
+        },
+      ])('$name', async ({ keys, to }) => {
+        const iframe = document.createElement('iframe');
+        document.body.append(iframe);
+        const iframeDocument = iframe.contentDocument!;
+        const container = iframeDocument.createElement('div');
+        iframeDocument.body.append(container);
+
+        try {
+          await render(
+            <div>
+              <a href="#">Before</a>
+              <Popover.Root>
+                <Popover.Trigger>Open</Popover.Trigger>
+                <Popover.Portal container={container}>
+                  <Popover.Positioner>
+                    <Popover.Popup>
+                      <a href="#">First</a>
+                      <a href="#">Last</a>
+                    </Popover.Popup>
+                  </Popover.Positioner>
+                </Popover.Portal>
+              </Popover.Root>
+              <a href="#">After</a>
+            </div>,
+            { container },
+          );
+          const view = within(iframeDocument.body);
+          // The renderer's `user` is bound to the top-level document.
+          // eslint-disable-next-line base-ui-test/no-standalone-user-event-setup
+          const user = userEvent.setup({ document: iframeDocument });
+
+          await user.click(view.getByText('Open'));
+          // `toHaveFocus` reads the focus of the top-level document.
+          await waitFor(() => {
+            expect(iframeDocument.activeElement).toBe(view.getByText('First'));
+          });
+          await user.keyboard(keys);
+
+          expect(iframeDocument.activeElement).toBe(view.getByText(to));
+        } finally {
+          iframe.remove();
+        }
+      });
+    });
   });
 
   it.skipIf(isJSDOM)('focuses the popup when the active element becomes display:none', async () => {

@@ -119,6 +119,8 @@ describe('<Combobox.ItemIndicator />', () => {
     const indicator = screen.getByTestId('indicator');
 
     expect(indicator).not.toHaveAttribute('data-selected');
+    // Styles hide it instead, so they can animate it.
+    expect(indicator).not.toHaveAttribute('hidden');
 
     await setProps({ value: 'a' });
 
@@ -132,6 +134,7 @@ describe('<Combobox.ItemIndicator />', () => {
     await waitFor(() => {
       expect(indicator).not.toHaveAttribute('data-ending-style');
     });
+    expect(indicator).not.toHaveAttribute('hidden');
 
     await setProps({ value: 'a' });
 

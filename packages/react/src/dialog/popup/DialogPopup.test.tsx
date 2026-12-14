@@ -11,7 +11,7 @@ import {
   describeConformance,
   createRenderer,
   isJSDOM,
-  popupFocusPropsTests,
+  popupFocusConformanceTests,
 } from '#test-utils';
 
 describe('<Dialog.Popup />', () => {
@@ -112,12 +112,16 @@ describe('<Dialog.Popup />', () => {
   // A modal dialog traps focus and marks the rest of the page inert, so it resolves the focus props
   // through a different path than a non-modal one.
   describe('modal', () => {
-    popupFocusPropsTests({
+    popupFocusConformanceTests({
       render,
-      createComponent: ({ children, ...focusProps }) => (
-        <Dialog.Root>
+      focusTrap: true,
+      restoreFocus: 'popup',
+      // The current trigger defers screen reader focus by one frame.
+      immediateScreenReaderFocus: false,
+      createComponent: ({ children, open, onOpenChange, keepMounted, ...focusProps }) => (
+        <Dialog.Root open={open} onOpenChange={onOpenChange}>
           <Dialog.Trigger>Open</Dialog.Trigger>
-          <Dialog.Portal>
+          <Dialog.Portal keepMounted={keepMounted}>
             <Dialog.Backdrop />
             <Dialog.Popup {...focusProps}>
               {children}
@@ -130,12 +134,16 @@ describe('<Dialog.Popup />', () => {
   });
 
   describe('non-modal', () => {
-    popupFocusPropsTests({
+    popupFocusConformanceTests({
       render,
-      createComponent: ({ children, ...focusProps }) => (
-        <Dialog.Root modal={false}>
+      focusTrap: false,
+      restoreFocus: 'popup',
+      // The current trigger defers screen reader focus by one frame.
+      immediateScreenReaderFocus: false,
+      createComponent: ({ children, open, onOpenChange, keepMounted, ...focusProps }) => (
+        <Dialog.Root open={open} onOpenChange={onOpenChange} modal={false}>
           <Dialog.Trigger>Open</Dialog.Trigger>
-          <Dialog.Portal>
+          <Dialog.Portal keepMounted={keepMounted}>
             <Dialog.Popup {...focusProps}>
               {children}
               <Dialog.Close>Close</Dialog.Close>
@@ -144,30 +152,66 @@ describe('<Dialog.Popup />', () => {
         </Dialog.Root>
       ),
     });
+
+    describe('Tab order of the popup content after focus leaves it', () => {
+      async function openWithInsideButton() {
+        await render(
+          <div>
+            <button data-testid="outside" />
+            <Dialog.Root modal={false} defaultOpen>
+              <Dialog.Portal>
+                <Dialog.Popup>
+                  <button data-testid="inside" />
+                </Dialog.Popup>
+              </Dialog.Portal>
+            </Dialog.Root>
+          </div>,
+        );
+        return screen.getByTestId('inside');
+      }
+
+      it('restores it when focus returns without a related target', async () => {
+        const inside = await openWithInsideButton();
+        fireEvent.focusOut(inside, { relatedTarget: screen.getByTestId('outside') });
+        expect(inside).toHaveAttribute('tabindex', '-1');
+
+        // As when a popup in a sibling portal returns focus after its focused element was removed.
+        fireEvent.focusIn(inside, { relatedTarget: null });
+
+        expect(inside).not.toHaveAttribute('tabindex');
+      });
+
+      it('keeps it when focus leaves without a related target', async () => {
+        const inside = await openWithInsideButton();
+
+        fireEvent.focusOut(inside, { relatedTarget: null });
+
+        expect(inside).not.toHaveAttribute('tabindex');
+      });
+    });
   });
 
-  describe('prop: initialFocus', () => {
-    it('focuses the popup itself rather than inner content when opened by touch', async () => {
-      await render(
-        <Dialog.Root modal={false}>
+  describe('initial focus', () => {
+    it('focuses the popup and keeps focus on it on Tab when it has nothing tabbable', async () => {
+      const { user } = await render(
+        <Dialog.Root>
           <Dialog.Trigger>Open</Dialog.Trigger>
           <Dialog.Portal>
-            <Dialog.Popup data-testid="dialog">
-              <input data-testid="input" />
-            </Dialog.Popup>
+            <Dialog.Popup data-testid="dialog">Content</Dialog.Popup>
           </Dialog.Portal>
         </Dialog.Root>,
       );
 
-      const trigger = screen.getByText('Open');
-      fireEvent.pointerDown(trigger, { pointerType: 'touch' });
-      fireEvent.click(trigger, { detail: 1 });
-
-      // On touch the default focuses the popup to avoid opening the virtual keyboard.
+      await user.click(screen.getByText('Open'));
+      const dialog = screen.getByTestId('dialog');
       await waitFor(() => {
-        expect(screen.getByTestId('dialog')).toHaveFocus();
+        expect(dialog).toHaveFocus();
       });
-      expect(screen.getByTestId('input')).not.toHaveFocus();
+
+      await user.tab();
+      expect(dialog).toHaveFocus();
+      await user.tab({ shift: true });
+      expect(dialog).toHaveFocus();
     });
   });
 
