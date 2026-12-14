@@ -123,12 +123,37 @@ describe('<Avatar.Fallback />', () => {
 
       await renderFakeTimers(
         <Avatar.Root>
-          <Avatar.Image />
+          <Avatar.Image src="avatar.png" />
           <Avatar.Fallback delay={100}>AC</Avatar.Fallback>
         </Avatar.Root>,
       );
 
       // No timers are advanced: a failed image must not wait for the delay.
+      expect(screen.queryByText('AC')).not.toBe(null);
+    });
+
+    it('shows the fallback immediately when a loading image fails', async () => {
+      mockLoadingStatus((src) => (src === 'bad.png' ? 'error' : 'loading'));
+
+      function Test(props: { src?: string }) {
+        return (
+          <Avatar.Root>
+            <Avatar.Image src={props.src} />
+            <Avatar.Fallback delay={100}>AC</Avatar.Fallback>
+          </Avatar.Root>
+        );
+      }
+
+      const { setProps } = await renderFakeTimers(<Test src="avatar.png" />);
+
+      expect(screen.queryByText('AC')).toBe(null);
+
+      clock.tick(50);
+      expect(screen.queryByText('AC')).toBe(null);
+
+      // The request fails halfway through the delay: the fallback shows without
+      // waiting for the remaining 50 ms.
+      await setProps({ src: 'bad.png' });
       expect(screen.queryByText('AC')).not.toBe(null);
     });
 
@@ -149,7 +174,7 @@ describe('<Avatar.Fallback />', () => {
       expect(screen.queryByText('AC')).not.toBe(null);
     });
 
-    it('hides the fallback again if a new image starts loading within the delay', async () => {
+    it('keeps the fallback hidden when the src arrives after mount until the delay elapses', async () => {
       mockLoadingStatus((src) => (src ? 'loading' : 'error'));
 
       function Test(props: { src?: string }) {
@@ -163,15 +188,21 @@ describe('<Avatar.Fallback />', () => {
 
       const { setProps } = await renderFakeTimers(<Test />);
 
-      // The failed image shows the fallback without waiting for the delay.
-      expect(screen.queryByText('AC')).not.toBe(null);
+      // No request has started yet, so the missing `src` must not skip the delay
+      // and flash the fallback before the source arrives.
+      expect(screen.queryByText('AC')).toBe(null);
 
-      // A new request within the original delay waits for the remaining delay.
+      clock.tick(50);
+      expect(screen.queryByText('AC')).toBe(null);
+
       await setProps({ src: 'avatar.png' });
       expect(screen.queryByText('AC')).toBe(null);
 
-      clock.tick(100);
+      // The delay is measured from mount, not restarted by the source change.
+      clock.tick(49);
+      expect(screen.queryByText('AC')).toBe(null);
 
+      clock.tick(1);
       expect(screen.queryByText('AC')).not.toBe(null);
     });
 
