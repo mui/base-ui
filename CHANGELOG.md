@@ -22,6 +22,8 @@ _Dec 16, 2026_
 - Complete closing once when `unmount()` runs twice in one commit (#5898) by @michaldudak
 - Deduplicate popup store and handle helpers (#6155) by @hoanle0126
 - Avoid detached arrow measurements and share placement calculations (#6553) by @atomiks
+- Fix events from portaled popups reaching React ancestors twice (#6198) by @TIMMLOPK
+- Avoid a compositor layer per hidden input without a name (#6049) by @flaviendelangle
 
 ### Accordion
 
@@ -80,10 +82,6 @@ _Dec 16, 2026_
 - Use a hidden input type outside of forms (#5999) by @Psycarlo
 - Enable the trigger in the commit that re-enables the root (#6465) by @aliassar
 
-### Composite
-
-- Keep the tab stop on an item focused on mount (#6360) by @jjenzz
-
 ### Context Menu
 
 - Close the open menu on Tab (#6072) by @rohits2501
@@ -129,19 +127,15 @@ _Dec 16, 2026_
 
 - Register the rendered id of labels, titles, and descriptions (#6358) by @LukasTy
 
-### Form
-
-- Avoid a compositor layer per hidden input without a name (#6049) by @flaviendelangle
-
 ### Menu
 
+- Add generic value typing to `<Menu.RadioGroup>` (#6103) by @sai6855
 - Register the rendered id of labels, titles, and descriptions (#6358) by @LukasTy
 - Ignore keys from portaled popups (#6070) by @flaviendelangle
 - Highlight the last item when ArrowUp opens a filterable menu (#5964) by @lyzno1
 - Keep the filter query until the popup finishes closing (#5966) by @maricastroc
 - Focus list items before click activation (#5931) by @jjenzz
 - Avoid re-rendering every item when the popup closes (#6160) by @mdm317
-- Add generic value typing to `<Menu.RadioGroup>` (#6103) by @sai6855
 - Preserve focus when a dialog opens in Strict Mode (#6435) by @LukasTy
 - Keep menubar trigger behavior out of standalone menus (#6550) by @atomiks
 - Handle Space and Left/Right based on input text (#5997) by @jjenzz
@@ -204,11 +198,6 @@ _Dec 16, 2026_
 - Wait for container refs before mounting (#5963) by @LukasTy
 - Ignore presses inside layers opened later (#6108) by @jjenzz
 
-### Portal
-
-- Fix events from portaled popups reaching React ancestors twice (#6198) by @TIMMLOPK
-- Wait for container refs before mounting (#5963) by @LukasTy
-
 ### Preview Card
 
 - Ignore keys from portaled popups (#6070) by @flaviendelangle
@@ -223,6 +212,7 @@ _Dec 16, 2026_
 
 ### Radio Group
 
+- Respect a render element's `aria-label` over associated labels (#5982) by @henryqdineen
 - Skip the tab stop when the group is disabled (#6022) by @rohits2501
 - Skip a disabled checked radio for the tab stop (#6193) by @helloigig
 

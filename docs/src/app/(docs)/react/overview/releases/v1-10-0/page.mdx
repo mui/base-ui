@@ -19,6 +19,8 @@
 - Complete closing once when `unmount()` runs twice in one commit ([#5898](https://github.com/mui/base-ui/pull/5898))
 - Deduplicate popup store and handle helpers ([#6155](https://github.com/mui/base-ui/pull/6155))
 - Avoid detached arrow measurements and share placement calculations ([#6553](https://github.com/mui/base-ui/pull/6553))
+- Fix events from portaled popups reaching React ancestors twice ([#6198](https://github.com/mui/base-ui/pull/6198))
+- Avoid a compositor layer per hidden input without a name ([#6049](https://github.com/mui/base-ui/pull/6049))
 
 ## Accordion
 
@@ -77,10 +79,6 @@
 - Use a hidden input type outside of forms ([#5999](https://github.com/mui/base-ui/pull/5999))
 - Enable the trigger in the commit that re-enables the root ([#6465](https://github.com/mui/base-ui/pull/6465))
 
-## Composite
-
-- Keep the tab stop on an item focused on mount ([#6360](https://github.com/mui/base-ui/pull/6360))
-
 ## Context Menu
 
 - Close the open menu on Tab ([#6072](https://github.com/mui/base-ui/pull/6072))
@@ -126,19 +124,15 @@
 
 - Register the rendered id of labels, titles, and descriptions ([#6358](https://github.com/mui/base-ui/pull/6358))
 
-## Form
-
-- Avoid a compositor layer per hidden input without a name ([#6049](https://github.com/mui/base-ui/pull/6049))
-
 ## Menu
 
+- Add generic value typing to `<Menu.RadioGroup>` ([#6103](https://github.com/mui/base-ui/pull/6103))
 - Register the rendered id of labels, titles, and descriptions ([#6358](https://github.com/mui/base-ui/pull/6358))
 - Ignore keys from portaled popups ([#6070](https://github.com/mui/base-ui/pull/6070))
 - Highlight the last item when ArrowUp opens a filterable menu ([#5964](https://github.com/mui/base-ui/pull/5964))
 - Keep the filter query until the popup finishes closing ([#5966](https://github.com/mui/base-ui/pull/5966))
 - Focus list items before click activation ([#5931](https://github.com/mui/base-ui/pull/5931))
 - Avoid re-rendering every item when the popup closes ([#6160](https://github.com/mui/base-ui/pull/6160))
-- Add generic value typing to `<Menu.RadioGroup>` ([#6103](https://github.com/mui/base-ui/pull/6103))
 - Preserve focus when a dialog opens in Strict Mode ([#6435](https://github.com/mui/base-ui/pull/6435))
 - Keep menubar trigger behavior out of standalone menus ([#6550](https://github.com/mui/base-ui/pull/6550))
 - Handle Space and Left/Right based on input text ([#5997](https://github.com/mui/base-ui/pull/5997))
@@ -201,11 +195,6 @@
 - Wait for container refs before mounting ([#5963](https://github.com/mui/base-ui/pull/5963))
 - Ignore presses inside layers opened later ([#6108](https://github.com/mui/base-ui/pull/6108))
 
-## Portal
-
-- Fix events from portaled popups reaching React ancestors twice ([#6198](https://github.com/mui/base-ui/pull/6198))
-- Wait for container refs before mounting ([#5963](https://github.com/mui/base-ui/pull/5963))
-
 ## Preview Card
 
 - Ignore keys from portaled popups ([#6070](https://github.com/mui/base-ui/pull/6070))
@@ -220,6 +209,7 @@
 
 ## Radio Group
 
+- Respect a render element's `aria-label` over associated labels ([#5982](https://github.com/mui/base-ui/pull/5982))
 - Skip the tab stop when the group is disabled ([#6022](https://github.com/mui/base-ui/pull/6022))
 - Skip a disabled checked radio for the tab stop ([#6193](https://github.com/mui/base-ui/pull/6193))
 
