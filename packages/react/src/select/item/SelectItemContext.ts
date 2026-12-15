@@ -5,7 +5,6 @@ export interface SelectItemContext {
   selected: boolean;
   index: number;
   textRef: React.RefObject<HTMLElement | null>;
-  selectedByFocus: boolean;
 }
 
 export const SelectItemContext = React.createContext<SelectItemContext | undefined>(undefined);

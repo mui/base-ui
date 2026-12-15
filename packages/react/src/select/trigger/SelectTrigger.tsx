@@ -4,7 +4,7 @@ import { ownerDocument } from '@base-ui/utils/owner';
 import { useTimeout } from '@base-ui/utils/useTimeout';
 import { useValueAsRef } from '@base-ui/utils/useValueAsRef';
 import { contains, getTarget } from '@base-ui/utils/shadowDom';
-import { useSelectRootContext } from '../root/SelectRootContext';
+import { useSelectDisabledContext, useSelectRootContext } from '../root/SelectRootContext';
 import type { BaseUIComponentProps, HTMLProps, NativeButtonProps } from '../../internals/types';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';
 import { useSetFieldFocused } from '../../internals/field-root-context/useSetFieldFocused';
@@ -67,7 +67,7 @@ export const SelectTrigger = React.forwardRef(function SelectTrigger(
   const store = useSelectRootContext();
   const readOnly = store.useState('readOnly');
   const required = store.useState('required');
-  const selectDisabled = store.useState('disabled');
+  const selectDisabled = useSelectDisabledContext();
   const disabled = fieldDisabled || selectDisabled || disabledProp;
 
   const open = store.useState('open');
@@ -113,9 +113,7 @@ export const SelectTrigger = React.forwardRef(function SelectTrigger(
         store.context.selectionRef.current.allowSelectedMouseUp = true;
       });
 
-      return () => {
-        selectedDelayTimeout.clear();
-      };
+      return selectedDelayTimeout.clear;
     }
 
     store.context.selectionRef.current = {

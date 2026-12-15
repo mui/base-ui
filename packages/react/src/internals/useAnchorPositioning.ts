@@ -1,8 +1,15 @@
 'use client';
 import * as React from 'react';
-import { getSide, getAlignment, getSideAxis } from '@floating-ui/utils';
+import {
+  evaluate,
+  getSide,
+  getAlignment,
+  getAlignmentAxis,
+  getPaddingObject,
+  getSideAxis,
+} from '@floating-ui/utils';
 import type { Rect } from '@floating-ui/utils';
-import { ownerDocument, ownerWindow } from '@base-ui/utils/owner';
+import { ownerWindow } from '@base-ui/utils/owner';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useValueAsRef } from '@base-ui/utils/useValueAsRef';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
@@ -29,7 +36,6 @@ import type {
   PositioningInteractionStore,
   PopupPositioningContext,
 } from '../utils/popups/types';
-import type { FloatingTreeStore } from '../utils/popups/tree/FloatingTreeStore';
 import { useBaseUIFloating } from '../utils/popups/positioning/useFloating';
 import { useDirection } from './direction-context/DirectionContext';
 import { arrow } from '../utils/popups/positioning/arrow';
@@ -46,17 +52,23 @@ const AVAILABLE_WIDTH_VAR = CommonPositionerCssVars.availableWidth;
 const AVAILABLE_HEIGHT_VAR = CommonPositionerCssVars.availableHeight;
 
 function getLogicalSide(sideParam: Side, renderedSide: PhysicalSide, isRtl: boolean): Side {
-  const isLogicalSideParam = sideParam === 'inline-start' || sideParam === 'inline-end';
-  const logicalRight = isRtl ? 'inline-start' : 'inline-end';
-  const logicalLeft = isRtl ? 'inline-end' : 'inline-start';
-  return (
-    {
-      top: 'top',
-      right: isLogicalSideParam ? logicalRight : 'right',
-      bottom: 'bottom',
-      left: isLogicalSideParam ? logicalLeft : 'left',
-    } satisfies Record<PhysicalSide, Side>
-  )[renderedSide];
+  if (
+    (sideParam === 'inline-start' || sideParam === 'inline-end') &&
+    (renderedSide === 'right' || renderedSide === 'left')
+  ) {
+    return (renderedSide === 'right') === isRtl ? 'inline-start' : 'inline-end';
+  }
+  return renderedSide;
+}
+
+function getPhysicalSide(side: Side, isRtl: boolean): PhysicalSide {
+  if (side === 'inline-start') {
+    return isRtl ? 'right' : 'left';
+  }
+  if (side === 'inline-end') {
+    return isRtl ? 'left' : 'right';
+  }
+  return side;
 }
 
 function getOffsetData(state: MiddlewareState, sideParam: Side, isRtl: boolean) {
@@ -151,28 +163,25 @@ export function useAnchorPositioning(
     disableAnchorTracking = false,
     inline: inlineMiddleware,
     // Private parameters
-    keepMounted = false,
+    keepMounted,
     interactionStore,
     mounted,
     collisionAvoidance,
     shift,
-    nodeId,
     adaptiveOrigin,
-    lazyFlip = false,
-    externalTree,
+    lazyFlip,
   } = params;
 
   const collisionAvoidanceSide = collisionAvoidance.side || 'flip';
   const collisionAvoidanceAlign = collisionAvoidance.align || 'flip';
   const collisionAvoidanceFallbackAxisSide = collisionAvoidance.fallbackAxisSide || 'end';
-  const shiftCrossAxis = shift?.crossAxis ?? false;
+  const shiftCrossAxis = shift?.crossAxis;
   const shiftRootBoundary = shift?.rootBoundary;
 
-  const anchorFn = typeof anchor === 'function' ? anchor : undefined;
-  const anchorFnCallback = useStableCallback(anchorFn);
-  const anchorDep = anchorFn ? anchorFnCallback : anchor;
-  const anchorValueRef = useValueAsRef(anchor);
-  const mountedRef = useValueAsRef(mounted);
+  // A new function identity alone does not change the anchor. Track switches
+  // between a getter, an element or ref, and the default anchor.
+  const anchorDep = typeof anchor === 'function' ? true : anchor;
+  const latest = useValueAsRef({ anchor, mounted, sideOffset, alignOffset });
 
   const direction = useDirection();
   const isRtl = direction === 'rtl';
@@ -186,55 +195,30 @@ export function useAnchorPositioning(
   const lockAlign = lazyFlip === 'placement';
   const mountSide = mountPlacement ? getSide(mountPlacement) : null;
   const mountAlign = mountPlacement && lockAlign ? getAlignment(mountPlacement) || 'center' : null;
-  const side =
-    mountSide ||
-    (
-      {
-        top: 'top',
-        right: 'right',
-        bottom: 'bottom',
-        left: 'left',
-        'inline-end': isRtl ? 'left' : 'right',
-        'inline-start': isRtl ? 'right' : 'left',
-      } satisfies Record<Side, PhysicalSide>
-    )[sideParam];
+  const side = mountSide || getPhysicalSide(sideParam, isRtl);
 
   const placementAlign = mountAlign || align;
   const placement = placementAlign === 'center' ? side : (`${side}-${placementAlign}` as Placement);
 
-  let collisionPadding = collisionPaddingParam as {
-    top: number;
-    right: number;
-    bottom: number;
-    left: number;
-  };
+  const collisionPadding = getPaddingObject(0);
+  const flipPadding = getPaddingObject(0);
 
-  if (typeof collisionPadding === 'number') {
-    collisionPadding = {
-      top: collisionPadding,
-      right: collisionPadding,
-      bottom: collisionPadding,
-      left: collisionPadding,
-    };
-  } else if (collisionPadding) {
-    collisionPadding = {
-      top: collisionPadding.top || 0,
-      right: collisionPadding.right || 0,
-      bottom: collisionPadding.bottom || 0,
-      left: collisionPadding.left || 0,
-    };
+  // Keep the requested padding for shift and size. Give flip one extra pixel on every
+  // edge to let capped popups flip, and another on the opposite edge to favor the
+  // requested side when the iOS keyboard centers the input in the viewport.
+  function setPadding(edge: PhysicalSide, opposite: PhysicalSide) {
+    const padding =
+      typeof collisionPaddingParam === 'number'
+        ? collisionPaddingParam
+        : collisionPaddingParam[edge] || 0;
+    collisionPadding[edge] = padding;
+    flipPadding[edge] = padding + 1 + (sideParam === opposite ? 1 : 0);
   }
 
-  // Create a bias to the preferred side.
-  // On iOS, when the mobile software keyboard opens, the input is exactly centered
-  // in the viewport, but this can cause it to flip to the top undesirably.
-  // The bias is only applied to `flip()` so it doesn't shift the resting position
-  // computed by `shift()` and `size()` away from the requested `collisionPadding`.
-  const bias = 1;
-  const biasTop = sideParam === 'bottom' ? bias : 0;
-  const biasBottom = sideParam === 'top' ? bias : 0;
-  const biasLeft = sideParam === 'right' ? bias : 0;
-  const biasRight = sideParam === 'left' ? bias : 0;
+  setPadding('top', 'bottom');
+  setPadding('right', 'left');
+  setPadding('bottom', 'top');
+  setPadding('left', 'right');
 
   const commonCollisionProps = {
     boundary: collisionBoundary === 'clipping-ancestors' ? 'clippingAncestors' : collisionBoundary,
@@ -244,8 +228,6 @@ export function useAnchorPositioning(
   const arrowElementRef = React.useRef<Element | null>(null);
 
   // Keep these reactive if they're not functions
-  const sideOffsetRef = useValueAsRef(sideOffset);
-  const alignOffsetRef = useValueAsRef(alignOffset);
   const sideOffsetDep = typeof sideOffset !== 'function' ? sideOffset : 0;
   const alignOffsetDep = typeof alignOffset !== 'function' ? alignOffset : 0;
 
@@ -258,22 +240,14 @@ export function useAnchorPositioning(
   middleware.push(
     offset(
       (state) => {
-        const data = getOffsetData(state, sideParam, isRtl);
+        let { sideOffset: mainAxis, alignOffset: crossAxis } = latest.current;
+        if (typeof mainAxis === 'function' || typeof crossAxis === 'function') {
+          const data = getOffsetData(state, sideParam, isRtl);
+          mainAxis = evaluate(mainAxis, data);
+          crossAxis = evaluate(crossAxis, data);
+        }
 
-        const sideAxis =
-          typeof sideOffsetRef.current === 'function'
-            ? sideOffsetRef.current(data)
-            : sideOffsetRef.current;
-        const alignAxis =
-          typeof alignOffsetRef.current === 'function'
-            ? alignOffsetRef.current(data)
-            : alignOffsetRef.current;
-
-        return {
-          mainAxis: sideAxis,
-          crossAxis: alignAxis,
-          alignmentAxis: alignAxis,
-        };
+        return { mainAxis, crossAxis, alignmentAxis: crossAxis };
       },
       [sideOffsetDep, alignOffsetDep, isRtl, sideParam],
     ),
@@ -285,14 +259,7 @@ export function useAnchorPositioning(
 
   const flipOptions = {
     ...commonCollisionProps,
-    // Ensure the popup flips if it's been limited by its --available-height and it resizes.
-    // Since the size() padding is smaller than the flip() padding, flip() will take precedence.
-    padding: {
-      top: collisionPadding.top + bias + biasTop,
-      right: collisionPadding.right + bias + biasRight,
-      bottom: collisionPadding.bottom + bias + biasBottom,
-      left: collisionPadding.left + bias + biasLeft,
-    },
+    padding: flipPadding,
     mainAxis: !shiftCrossAxis && collisionAvoidanceSide === 'flip',
     crossAxis: collisionAvoidanceAlign === 'flip' ? ('alignment' as const) : false,
     fallbackAxisSideDirection: collisionAvoidanceFallbackAxisSide,
@@ -323,7 +290,7 @@ export function useAnchorPositioning(
                     return {};
                   }
                   const { width, height } = arrowElementRef.current.getBoundingClientRect();
-                  const sideAxis = getSideAxis(getSide(limitData.placement));
+                  const sideAxis = getSideAxis(limitData.placement);
                   const arrowSize = sideAxis === 'y' ? width : height;
                   const offsetAmount =
                     sideAxis === 'y'
@@ -361,7 +328,7 @@ export function useAnchorPositioning(
     size({
       ...commonCollisionProps,
       apply({ elements: { floating }, availableWidth, availableHeight, rects }) {
-        if (!mountedRef.current) {
+        if (!latest.current.mounted) {
           return;
         }
 
@@ -379,17 +346,7 @@ export function useAnchorPositioning(
         floatingStyle.setProperty(CommonPositionerCssVars.anchorHeight, `${anchorHeight}px`);
       },
     }),
-    arrow(
-      (state) => ({
-        // `transform-origin` calculations rely on an element existing. If the arrow hasn't been set,
-        // we'll create a fake element.
-        element:
-          arrowElementRef.current || ownerDocument(state.elements.floating).createElement('div'),
-        // No padding for the fake arrow: it would displace aligned popups on narrow anchors.
-        padding: arrowElementRef.current ? arrowPadding : 0,
-      }),
-      [arrowPadding],
-    ),
+    arrow(arrowElementRef, arrowPadding),
     {
       name: 'transformOrigin',
       fn(state) {
@@ -404,7 +361,8 @@ export function useAnchorPositioning(
 
         const renderedSide = getSide(renderedPlacement);
         const renderedAlign = getAlignment(renderedPlacement);
-        const isVertical = getSideAxis(renderedSide) === 'y';
+        const crossAxis = getAlignmentAxis(renderedPlacement);
+        const isVertical = crossAxis === 'x';
         const arrowEl = arrowElementRef.current;
 
         const sideOffsetValue =
@@ -413,23 +371,17 @@ export function useAnchorPositioning(
             : sideOffset;
 
         // An aligned arrowless popup grows from its aligned edge, until a shift (beyond subpixel)
-        // breaks its alignment with the anchor. Everything else grows from the arrow, real or fake.
+        // breaks its alignment with the anchor. Otherwise it grows from the arrow position.
         let crossOrigin: string;
-        if (
-          !arrowEl &&
-          renderedAlign &&
-          Math.abs(isVertical ? middlewareData.shift?.x || 0 : middlewareData.shift?.y || 0) <= 1
-        ) {
+        if (!arrowEl && renderedAlign && Math.abs(middlewareData.shift?.[crossAxis] || 0) <= 1) {
           // The platform direction, not `isRtl`: it must match what Floating UI placed with.
           crossOrigin =
             (renderedAlign === 'start') === (isVertical && platform.isRTL?.(floating) === true)
               ? '100%'
               : '0%';
         } else {
-          const arrowOffset = isVertical
-            ? middlewareData.arrow?.x || 0
-            : middlewareData.arrow?.y || 0;
-          const arrowSize = isVertical ? arrowEl?.clientWidth || 0 : arrowEl?.clientHeight || 0;
+          const arrowOffset = middlewareData.arrow?.[crossAxis] || 0;
+          const arrowSize = arrowEl?.[isVertical ? 'clientWidth' : 'clientHeight'] || 0;
           crossOrigin = `${arrowOffset + arrowSize / 2}px`;
         }
 
@@ -495,8 +447,6 @@ export function useAnchorPositioning(
     whileElementsMounted: keepMounted
       ? undefined
       : (...args) => autoUpdate(...args, autoUpdateOptions),
-    nodeId,
-    externalTree,
   });
 
   // An arrow that mounts or unmounts after the popup is positioned doesn't resize the positioner, so
@@ -556,24 +506,22 @@ export function useAnchorPositioning(
       return;
     }
 
-    const anchorValue = anchorValueRef.current;
+    const anchorValue = latest.current.anchor;
     const resolvedAnchor = typeof anchorValue === 'function' ? anchorValue() : anchorValue;
-    const unwrappedElement =
-      (isRef(resolvedAnchor) ? resolvedAnchor.current : resolvedAnchor) || null;
-    const finalAnchor = unwrappedElement || null;
+    const finalAnchor = (isRef(resolvedAnchor) ? resolvedAnchor.current : resolvedAnchor) || null;
 
     if (finalAnchor !== registeredPositionReferenceRef.current) {
       refs.setPositionReference(finalAnchor);
       registeredPositionReferenceRef.current = finalAnchor;
     }
-  }, [mounted, refs, anchorDep, anchorValueRef]);
+  }, [mounted, refs, anchorDep, latest]);
 
   React.useEffect(() => {
     if (!mounted) {
       return;
     }
 
-    const anchorValue = anchorValueRef.current;
+    const anchorValue = latest.current.anchor;
 
     // Refs from parent components are set after useLayoutEffect runs and are available in useEffect.
     // Therefore, if the anchor is a ref, we need to update the position reference in useEffect.
@@ -585,7 +533,7 @@ export function useAnchorPositioning(
       refs.setPositionReference(anchorValue.current);
       registeredPositionReferenceRef.current = anchorValue.current;
     }
-  }, [mounted, refs, anchorDep, anchorValueRef]);
+  }, [mounted, refs, anchorDep, latest]);
 
   React.useEffect(() => {
     if (keepMounted && mounted && elements.reference && elements.floating) {
@@ -827,7 +775,6 @@ export interface UseAnchorPositioningParameters extends UseAnchorPositioningShar
    */
   interactionStore: PositioningInteractionStore;
   mounted: boolean;
-  nodeId?: string | undefined;
   adaptiveOrigin?: Middleware | undefined;
   collisionAvoidance: CollisionAvoidance;
   shift?:
@@ -841,7 +788,6 @@ export interface UseAnchorPositioningParameters extends UseAnchorPositioningShar
    * popup. `true` locks the side only; `'placement'` also locks the alignment.
    */
   lazyFlip?: boolean | 'placement' | undefined;
-  externalTree?: FloatingTreeStore | undefined;
   /**
    * Optional middleware that can replace the measured reference rect before offsets and collision
    * middleware run. Used by Preview Card to position against a specific inline line box.

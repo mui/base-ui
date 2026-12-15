@@ -1,10 +1,12 @@
-import { expect, vi, describe, it } from 'vitest';
+import { expect, vi, describe, it, beforeEach } from 'vitest';
 import { PreviewCard } from '@base-ui/react/preview-card';
 import { fireEvent, screen, waitFor } from '@mui/internal-test-utils';
-import { createRenderer, describeConformance, wait } from '#test-utils';
+import { createRenderer, describeConformance, resetBrowserPointer, wait } from '#test-utils';
 
 describe('<PreviewCard.Trigger />', () => {
   const { render } = createRenderer();
+
+  beforeEach(resetBrowserPointer);
 
   describeConformance(<PreviewCard.Trigger />, () => ({
     refInstanceof: window.HTMLAnchorElement,

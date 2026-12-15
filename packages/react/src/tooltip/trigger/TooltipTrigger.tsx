@@ -13,16 +13,14 @@ import { usePopupHandleStore } from '../../utils/popups/usePopupHandleStore';
 import { useTriggerDataForwarding } from '../../utils/popups/popupStoreUtils';
 import { useBaseUiId } from '../../internals/useBaseUiId';
 import type { TooltipHandle } from '../store/TooltipHandle';
-import { useTooltipProviderContext } from '../provider/TooltipProviderContext';
+import { DEFAULT_DELAY_GROUP, useTooltipDelayGroup } from '../provider/TooltipProviderContext';
 import { safePolygon } from '../../utils/popups/interactions/safePolygon';
-import { useDelayGroup } from '../../utils/popups/delay-group/FloatingDelayGroup';
 import { useFocus } from '../../utils/popups/interactions/useFocus';
 import { useHoverTriggerInteraction } from '../../utils/popups/interactions/useHoverTriggerInteraction';
 import { isMouseLikePointerType } from '../../utils/popups/event';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import { getHoverIntent } from '../../utils/popups/interactions/hoverIntent';
-import { getDelay } from '../../utils/popups/interactions/useHoverShared';
 import * as TooltipTriggerDataAttributes from './TooltipTriggerDataAttributes';
 
 import { OPEN_DELAY } from '../utils/constants';
@@ -73,8 +71,6 @@ export const TooltipTrigger = fastComponentRef(function TooltipTrigger(
 
   const triggerElementRef = React.useRef<Element | null>(null);
 
-  const closeDelayWithDefault = closeDelay ?? 0;
-
   const { registerTrigger, isMountedByThisTrigger } = useTriggerDataForwarding(
     thisTriggerId,
     triggerElementRef,
@@ -82,17 +78,12 @@ export const TooltipTrigger = fastComponentRef(function TooltipTrigger(
     {
       payload,
       closeOnClick,
-      closeDelay: closeDelayWithDefault,
+      closeDelay: closeDelay ?? 0,
     },
   );
 
-  const providerDelay = useTooltipProviderContext();
-  const { activeIdRef, delayRef, isInstantPhase, hasProvider } = useDelayGroup(store, {
-    open: isOpenedByThisTrigger,
-  });
+  const group = useTooltipDelayGroup(store, isOpenedByThisTrigger);
   const hoverIntent = getHoverIntent(store);
-
-  store.useSyncedValue('isInstantPhase', isInstantPhase);
 
   const rootDisabled = store.useState('disabled');
   const disabled = disabledProp || rootDisabled;
@@ -107,33 +98,17 @@ export const TooltipTrigger = fastComponentRef(function TooltipTrigger(
 
   function getOpenDelay() {
     // Adjacent tooltips open instantly while the group is active.
-    if (hasProvider && activeIdRef.current != null) {
+    if (group !== DEFAULT_DELAY_GROUP && group.current) {
       return 0;
     }
-    return delay ?? providerDelay ?? OPEN_DELAY;
+    return delay ?? group.delay ?? OPEN_DELAY;
   }
 
   function isEnabledNestedTriggerTarget(target: Element | null) {
     const triggerEl = triggerElementRef.current;
-    if (!triggerEl || !target) {
-      return false;
-    }
-
     const nearestTrigger = closest(target, `[${TOOLTIP_TRIGGER_IDENTIFIER}]`);
-    return (
-      nearestTrigger !== null && nearestTrigger !== triggerEl && contains(triggerEl, nearestTrigger)
-    );
-  }
-
-  function detectNestedTriggerHover(target: Element | null) {
-    const nestedTriggerHovered = isEnabledNestedTriggerTarget(target);
-
-    isNestedTriggerHoveredRef.current = nestedTriggerHovered;
-    if (nestedTriggerHovered) {
-      hoverIntent.cancelPendingOpen();
-      nestedTriggerOpenTimeout.clear();
-    }
-    return nestedTriggerHovered;
+    // `contains` is false when either element is missing.
+    return nearestTrigger !== triggerEl && contains(triggerEl, nearestTrigger);
   }
 
   const hoverProps = useHoverTriggerInteraction(store, {
@@ -142,12 +117,7 @@ export const TooltipTrigger = fastComponentRef(function TooltipTrigger(
     move: false,
     handleClose: !disableHoverablePopup && trackCursorAxis !== 'both' ? safePolygon() : null,
     restMs: getOpenDelay,
-    delay() {
-      if (closeDelay == null && hasProvider) {
-        return { close: getDelay(delayRef.current, 'close') };
-      }
-      return { close: closeDelayWithDefault };
-    },
+    delay: () => ({ close: closeDelay ?? group.closeDelay }),
     triggerElementRef,
     isActiveTrigger: isTriggerActive,
     shouldOpen() {
@@ -160,28 +130,28 @@ export const TooltipTrigger = fastComponentRef(function TooltipTrigger(
   const handleNestedTriggerHover = (event: MouseEvent) => {
     const wasNestedTriggerHovered = isNestedTriggerHoveredRef.current;
     const target = getTargetElement(event);
-    const nestedTriggerHovered = detectNestedTriggerHover(target);
+    const nestedTriggerHovered = isEnabledNestedTriggerTarget(target);
     const triggerEl = triggerElementRef.current as HTMLElement | null;
-    const targetInsideTrigger = triggerEl && target && contains(triggerEl, target);
 
-    // Only close hover-opened parents. Focus/click-like opens remain owned by
-    // their original interaction and should not be clobbered by nested hover.
-    if (
-      nestedTriggerHovered &&
-      store.select('open') &&
-      store.select('lastOpenChangeReason') === REASONS.triggerHover
-    ) {
-      store.setOpen(false, createChangeEventDetails(REASONS.triggerHover, event));
+    isNestedTriggerHoveredRef.current = nestedTriggerHovered;
+    if (nestedTriggerHovered) {
+      hoverIntent.cancelPendingOpen();
+      nestedTriggerOpenTimeout.clear();
+
+      // Only close hover-opened parents. Focus/click-like opens remain owned by
+      // their original interaction and should not be clobbered by nested hover.
+      if (store.select('open') && store.select('lastOpenChangeReason') === REASONS.triggerHover) {
+        store.setOpen(false, createChangeEventDetails(REASONS.triggerHover, event));
+      }
       return;
     }
 
     if (
       wasNestedTriggerHovered &&
-      !nestedTriggerHovered &&
-      targetInsideTrigger &&
+      triggerEl &&
+      contains(triggerEl, target) &&
       !disabledRef.current &&
       !store.select('open') &&
-      triggerEl &&
       // Match the hover hook's non-strict mouse fallback for mouse-only event sequences.
       isMouseLikePointerType(pointerTypeRef.current)
     ) {

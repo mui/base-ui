@@ -534,6 +534,7 @@ Renders a `<div>` element.
 | data-closed        | -                                                                                    | Present when the select popup is closed.                              |
 | data-anchor-hidden | -                                                                                    | Present when the anchor is hidden.                                    |
 | data-align         | `'start' \| 'center' \| 'end'`                                                       | Indicates how the popup is aligned relative to specified side.        |
+| data-instant       | `'click' \| 'dismiss'`                                                               | Present if animations should be instant.                              |
 | data-side          | `'none' \| 'top' \| 'bottom' \| 'left' \| 'right' \| 'inline-end' \| 'inline-start'` | Indicates which side the popup is positioned relative to the trigger. |
 
 **Positioner CSS Variables:**
@@ -562,6 +563,8 @@ type SelectPositionerState = {
   align: Align;
   /** Whether the anchor element is hidden. */
   anchorHidden: boolean;
+  /** Whether CSS transitions should be disabled. */
+  instant: 'click' | 'dismiss' | undefined;
 };
 ```
 
@@ -587,6 +590,7 @@ Renders a `<div>` element.
 | data-open           | -                                                                                    | Present when the select is open.                                      |
 | data-closed         | -                                                                                    | Present when the select is closed.                                    |
 | data-align          | `'start' \| 'center' \| 'end'`                                                       | Indicates how the popup is aligned relative to specified side.        |
+| data-instant        | `'click' \| 'dismiss'`                                                               | Present if animations should be instant.                              |
 | data-side           | `'none' \| 'top' \| 'bottom' \| 'left' \| 'right' \| 'inline-end' \| 'inline-start'` | Indicates which side the popup is positioned relative to the trigger. |
 | data-starting-style | -                                                                                    | Present when the select begins animating in.                          |
 | data-ending-style   | -                                                                                    | Present when the select is animating out.                             |
@@ -607,6 +611,8 @@ type SelectPopupState = {
   open: boolean;
   /** The transition status of the component. */
   transitionStatus: TransitionStatus;
+  /** Whether transitions should be skipped. */
+  instant: 'click' | 'dismiss' | undefined;
 };
 ```
 
@@ -876,6 +882,7 @@ Renders a `<span>` element.
 
 | Attribute           | Type | Description                                     |
 | :------------------ | :--- | :---------------------------------------------- |
+| data-selected       | -    | Present when the select item is selected.       |
 | data-starting-style | -    | Present when the indicator begins animating in. |
 | data-ending-style   | -    | Present when the indicator is animating out.    |
 
@@ -1169,6 +1176,8 @@ Data attributes of [ItemIndicator](#itemindicator).
 
 ```typescript
 declare namespace SelectItemIndicatorDataAttributes {
+  /** Present when the select item is selected. */
+  const selected: 'data-selected';
   /** Present when the indicator begins animating in. */
   const startingStyle: 'data-starting-style';
   /** Present when the indicator is animating out. */
@@ -1200,6 +1209,11 @@ declare namespace SelectPopupDataAttributes {
    * @type 'start' | 'center' | 'end'
    */
   const align: 'data-align';
+  /**
+   * Present if animations should be instant.
+   * @type 'click' | 'dismiss'
+   */
+  const instant: 'data-instant';
 }
 ```
 
@@ -1259,6 +1273,11 @@ declare namespace SelectPositionerDataAttributes {
    * @type 'start' | 'center' | 'end'
    */
   const align: 'data-align';
+  /**
+   * Present if animations should be instant.
+   * @type 'click' | 'dismiss'
+   */
+  const instant: 'data-instant';
 }
 ```
 

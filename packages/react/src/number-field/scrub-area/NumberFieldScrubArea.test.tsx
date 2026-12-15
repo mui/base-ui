@@ -184,6 +184,40 @@ describe('<NumberField.ScrubArea />', () => {
     expect(input).toHaveValue('-7');
   });
 
+  it.each([
+    { name: 'through zero', start: 0.3, step: 0.1, movementX: -3, expected: 0 },
+    {
+      name: 'at high precision',
+      start: 0.8,
+      step: 1e-16,
+      movementX: 5,
+      expected: 0.8000000000000005,
+    },
+  ])(
+    'applies the full pointer movement when scrubbing $name',
+    async ({ start, step, movementX, expected }) => {
+      const onValueChange = vi.fn();
+
+      await render(
+        <NumberField.Root defaultValue={start} step={step} onValueChange={onValueChange}>
+          <NumberField.Input />
+          <NumberField.ScrubArea data-testid="scrub-area">
+            <NumberField.ScrubAreaCursor />
+          </NumberField.ScrubArea>
+        </NumberField.Root>,
+      );
+
+      const scrubArea = screen.getByTestId('scrub-area');
+
+      await act(async () => {
+        scrubArea.dispatchEvent(createPointerDownEvent(scrubArea));
+        scrubArea.dispatchEvent(createPointerMoveEvent({ movementX }));
+      });
+
+      expect(onValueChange.mock.lastCall?.[0]).toBe(expected);
+    },
+  );
+
   it('tracks visual viewport scale and removes scrub listeners after pointer lock exits', async () => {
     const visualViewport = window.visualViewport;
     if (!visualViewport) {

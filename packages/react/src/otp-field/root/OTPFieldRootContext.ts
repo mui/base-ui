@@ -1,33 +1,31 @@
 'use client';
 import * as React from 'react';
 import type { OTPFieldRoot, OTPFieldRootState } from './OTPFieldRoot';
-import type { OTPFieldInputState } from '../input/OTPFieldInput';
 
 export interface OTPFieldRootContext {
   activeIndex: number;
   autoComplete: string | undefined;
-  disabled: boolean;
   form: string | undefined;
   focusInput: (index: number) => void;
-  queueFocusInput: (index: number, value: string) => void;
-  getInputId: (index: number) => string | undefined;
   handleInputBlur: (event: React.FocusEvent<HTMLInputElement>) => void;
   handleInputFocus: (index: number, event: React.FocusEvent<HTMLInputElement>) => void;
+  id: string | undefined;
   inputMode: React.HTMLAttributes<HTMLInputElement>['inputMode'];
   inputAriaLabelledBy: string | undefined;
   invalid: boolean | undefined;
-  length: number;
   mask: boolean;
   pattern: string | undefined;
-  reportValueInvalid: (value: string, details: OTPFieldRoot.InvalidEventDetails) => void;
-  readOnly: boolean;
-  required: boolean;
+  normalizeInput: (value: string, reason: OTPFieldRoot.InvalidEventReason, event: Event) => string;
   normalizeValue: ((value: string) => string) | undefined;
   setFocused: React.Dispatch<React.SetStateAction<boolean>>;
-  setValue: (value: string, details: OTPFieldRoot.ChangeEventDetails) => string | null;
+  setValue: (
+    value: string,
+    reason: OTPFieldRoot.ChangeEventReason,
+    event: Event,
+    focusIndex?: number,
+  ) => string | null;
   state: OTPFieldRootState;
   validationType: OTPFieldRoot.ValidationType;
-  value: string;
 }
 
 export const OTPFieldRootContext = React.createContext<OTPFieldRootContext | undefined>(undefined);
@@ -42,17 +40,4 @@ export function useOTPFieldRootContext() {
   }
 
   return context;
-}
-
-export function getOTPFieldInputState(
-  state: OTPFieldRootState,
-  value: string,
-  index: number,
-): OTPFieldInputState {
-  return {
-    ...state,
-    value,
-    index,
-    filled: value !== '',
-  };
 }

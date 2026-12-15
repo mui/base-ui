@@ -397,6 +397,40 @@ describe('<CheckboxGroup />', () => {
       expect(group).not.toHaveAttribute('data-dirty');
     });
 
+    it('[data-dirty] is removed when the parent checkbox returns to the initial value', async () => {
+      await render(
+        <Field.Root name="fruits">
+          <CheckboxGroup
+            defaultValue={['banana', 'apple']}
+            allValues={['apple', 'banana', 'cherry']}
+          >
+            <Checkbox.Root parent data-testid="parent" />
+            <Field.Item>
+              <Checkbox.Root value="apple" />
+            </Field.Item>
+            <Field.Item>
+              <Checkbox.Root value="banana" />
+            </Field.Item>
+            <Field.Item>
+              <Checkbox.Root value="cherry" />
+            </Field.Item>
+          </CheckboxGroup>
+        </Field.Root>,
+      );
+
+      const group = screen.getByRole('group');
+      const parent = screen.getByTestId('parent');
+
+      fireEvent.click(parent);
+      fireEvent.click(parent);
+
+      expect(group).toHaveAttribute('data-dirty', '');
+
+      fireEvent.click(parent);
+
+      expect(group).not.toHaveAttribute('data-dirty');
+    });
+
     it('[data-filled] follows the group value even without a matching rendered checkbox', async () => {
       await render(
         <Field.Root name="fruits">

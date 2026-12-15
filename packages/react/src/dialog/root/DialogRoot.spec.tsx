@@ -26,3 +26,8 @@ const triggerWithInvalidPayload = (
   // @ts-expect-error The handle requires a number payload, not a string.
   <Dialog.Trigger handle={numberPayloadHandle} payload={'invalid'} />
 );
+
+() => numberPayloadHandle.open('id');
+() => numberPayloadHandle.open(null);
+// @ts-expect-error Dialog handles do not accept undefined trigger ids.
+() => numberPayloadHandle.open(undefined);

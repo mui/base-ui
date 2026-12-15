@@ -1,19 +1,12 @@
 'use client';
 import * as React from 'react';
 
-export interface ComboboxGroupContext {
-  labelId: string | undefined;
-  setLabelId: React.Dispatch<React.SetStateAction<string | undefined>>;
-  /**
-   * Optional list of items that belong to this group. Used by nested
-   * collections to render group-specific items.
-   */
-  items?: readonly any[] | undefined;
-}
-
-export const ComboboxGroupContext = React.createContext<ComboboxGroupContext | undefined>(
-  undefined,
-);
+/**
+ * Registers the id of the group's label.
+ */
+export const ComboboxGroupContext = React.createContext<
+  React.Dispatch<React.SetStateAction<string | undefined>> | undefined
+>(undefined);
 
 export function useComboboxGroupContext() {
   const context = React.useContext(ComboboxGroupContext);

@@ -11,6 +11,7 @@ import remarkParse from 'remark-parse';
 import remarkGfm from 'remark-gfm';
 import remarkStringify from 'remark-stringify';
 import { visit } from 'unist-util-visit';
+import { errorCodesToMarkdown } from '@mui/internal-code-infra/error-codes';
 import { createFileContent } from './createFileContent.mjs';
 import { mdxToMarkdown } from './mdxToMarkdown.mjs';
 import { resolveUrl, isAbsoluteUrl } from './resolver.mjs';
@@ -19,6 +20,7 @@ const PROJECT_ROOT = path.resolve(import.meta.dirname, '../..');
 const MDX_SOURCE_DIR = path.join(PROJECT_ROOT, 'src/app/(docs)/react');
 const OUTPUT_BASE_DIR = path.join(PROJECT_ROOT, 'public');
 const OUTPUT_REACT_DIR = path.join(OUTPUT_BASE_DIR, 'react');
+const ERROR_CODES_PATH = path.join(PROJECT_ROOT, 'src/error-codes.json');
 
 const NETLIFY_DEPLOYMENT_URL =
   process.env.PULL_REQUEST === 'true' ? process.env.DEPLOY_PRIME_URL : process.env.URL;
@@ -207,6 +209,20 @@ async function generateLlmsTxt() {
     await processSection('components');
     await processSection('utils');
 
+    const errorCodes = JSON.parse(await fs.readFile(ERROR_CODES_PATH, 'utf-8'));
+    const errorsMarkdown = errorCodesToMarkdown(errorCodes);
+    await fs.writeFile(path.join(OUTPUT_BASE_DIR, 'errors.md'), errorsMarkdown, 'utf-8');
+    totalFiles += 1;
+    const errorsPage = {
+      id: 'errors',
+      title: 'Error codes',
+      subtitle: '',
+      description: 'The full message of each error code that production builds throw.',
+      urlPath: '/errors',
+      mdUrlPath: '/errors.md',
+      fullMarkdown: errorsMarkdown,
+    };
+
     // Build shared preamble for both files
     const preamble = [
       '# Base UI',
@@ -265,6 +281,10 @@ async function generateLlmsTxt() {
         {
           title: 'Utilities',
           pages: mapOrderToMetadata(utilsOrder, metadataBySection.utils),
+        },
+        {
+          title: 'Troubleshooting',
+          pages: [errorsPage],
         },
       ],
     };

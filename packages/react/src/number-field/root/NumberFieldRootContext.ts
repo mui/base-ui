@@ -12,7 +12,7 @@ export interface NumberFieldRootContext {
   form: string | undefined;
   setValue: (value: number | null, details: NumberFieldRoot.ChangeEventDetails) => boolean;
   getStepAmount: (event?: EventWithOptionalKeyState) => number;
-  incrementValue: (amount: number, params: IncrementValueParameters) => boolean;
+  incrementValue: (params: IncrementValueParameters) => boolean;
   inputRef: React.RefObject<HTMLInputElement | null>;
   focusInput: () => void;
   allowInputSyncRef: React.RefObject<boolean | null>;
@@ -23,7 +23,7 @@ export interface NumberFieldRootContext {
   name: string | undefined;
   nameProp: string | undefined;
   inputMode: InputMode;
-  getAllowedNonNumericKeys: () => Set<string>;
+  allowNegative: boolean;
   min: number | undefined;
   max: number | undefined;
   setInputValue: React.Dispatch<React.SetStateAction<string>>;

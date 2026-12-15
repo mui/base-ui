@@ -2,7 +2,7 @@ import { expect, describe, it } from 'vitest';
 import * as React from 'react';
 import { Tooltip } from '@base-ui/react/tooltip';
 import { screen } from '@mui/internal-test-utils';
-import { createRenderer, describeConformance } from '#test-utils';
+import { createRenderer, describeConformance, portalConformanceTests } from '#test-utils';
 
 describe('<Tooltip.Portal />', () => {
   const { render } = createRenderer();
@@ -13,6 +13,20 @@ describe('<Tooltip.Portal />', () => {
       return render(<Tooltip.Root open>{node}</Tooltip.Root>);
     },
   }));
+
+  portalConformanceTests({
+    render,
+    exhaustive: true,
+    createComponent: (props) => (
+      <Tooltip.Root open>
+        <Tooltip.Portal {...props.portal}>
+          <Tooltip.Positioner>
+            <Tooltip.Popup data-testid="popup">{props.children}</Tooltip.Popup>
+          </Tooltip.Positioner>
+        </Tooltip.Portal>
+      </Tooltip.Root>
+    ),
+  });
 
   describe('prop: keepMounted', () => {
     function ClosedTooltip({ keepMounted }: { keepMounted?: boolean }) {

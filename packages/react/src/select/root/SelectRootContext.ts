@@ -11,6 +11,11 @@ export const SelectSelectionContext = React.createContext<{
   multiple: boolean;
 } | null>(null);
 
+// The store syncs `disabled` in a layout effect, so the trigger would keep the previous value for
+// one commit and stay disabled while effects in the same commit try to focus it.
+// https://github.com/mui/base-ui/issues/6464
+export const SelectDisabledContext = React.createContext(false);
+
 export function useSelectRootContext() {
   const store = React.useContext(SelectRootContext);
   if (store === undefined) {
@@ -29,4 +34,8 @@ export function useSelectSelectionContext() {
     );
   }
   return selection;
+}
+
+export function useSelectDisabledContext() {
+  return React.useContext(SelectDisabledContext);
 }

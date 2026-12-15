@@ -21,6 +21,10 @@ export interface MenuRootContext<Payload = unknown> {
 
 export const MenuRootContext = React.createContext<MenuRootContext | undefined>(undefined);
 
+// The store syncs `disabled` in a layout effect, one commit late. The trigger reads this instead
+// so it is enabled before effects in the commit that re-enables the menu try to focus it.
+export const MenuDisabledContext = React.createContext(false);
+
 export function useMenuRootContext(optional?: false): MenuRootContext;
 export function useMenuRootContext(optional: true): MenuRootContext | undefined;
 export function useMenuRootContext(optional?: boolean) {

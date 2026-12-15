@@ -34,19 +34,20 @@ export interface PopupHandleStoreProvider<HandleStore> {
 }
 
 /**
- * Store shape holding a trigger registry, required by `BasePopupHandle.openByTrigger` to resolve a
- * trigger element by id on both the attached root's store and the fallback store.
+ * Store shape holding a trigger registry, required by `BasePopupHandle.open` to resolve a trigger
+ * element by id on both the attached root's store and the fallback store.
  */
 export interface PopupHandleStoreWithTriggers {
   readonly context: { readonly triggerElements: PopupTriggerMap };
 }
 
 /**
- * Store shape required by `BasePopupHandle.openByTrigger`/`closePopup` to drive open/close state.
- * Only the root-owned `Store` needs this — the `HandleStore` view exposed to detached triggers may
- * omit `setOpen` entirely (as Dialog and PreviewCard's do) since it is never called while detached.
+ * Store shape required by `BasePopupHandle.open`/`close`/`isOpen`.
+ * Only the root-owned `Store` must implement it; the fallback `HandleStore` used while detached
+ * does not need to satisfy this contract.
  */
 export interface PopupHandleStoreWithOpen extends PopupHandleStoreWithTriggers {
+  select(key: 'open'): boolean;
   setOpen(
     open: boolean,
     eventDetails: BaseUIChangeEventDetails<typeof REASONS.imperativeAction>,
@@ -56,16 +57,18 @@ export interface PopupHandleStoreWithOpen extends PopupHandleStoreWithTriggers {
 /**
  * Shared implementation for popup handles that coordinate detached triggers with a mounted root.
  *
- * Subclasses provide the component-specific imperative methods, while this base class owns the
- * fallback store, root store attachment stack, subscriber notifications, and development warning for
- * overlapping roots.
+ * Subclasses can add component-specific methods such as `openWithPayload`, while this base class
+ * owns `open`, `close`, `isOpen`, the fallback store, root store attachment stack, subscriber
+ * notifications, and the development warning for overlapping roots.
  *
  * @template HandleStore Store shape exposed to detached triggers.
  * @template Store Root-owned store attached by the component root.
+ * @template TriggerId Trigger ID type accepted by `open()`.
  */
 export class BasePopupHandle<
   HandleStore extends PopupHandleStoreWithTriggers,
   Store extends HandleStore & PopupHandleStoreWithOpen,
+  TriggerId extends string | null | undefined = string,
 > {
   /**
    * Stores of every root currently using this handle, in attach order. A handle is meant to be used
@@ -198,14 +201,40 @@ export class BasePopupHandle<
   }
 
   /**
-   * Opens the attached root's store and associates it with the trigger with the given id, or a
-   * no-op (with a dev warning) while no root is attached. Shared by every concrete handle's public
-   * `open()` method, which only narrows the parameter type.
-   *
-   * When a trigger id is given but no matching trigger is registered, anchored popups throw (see
-   * `throwOnMissingTrigger`); Dialog opens unassociated with a dev warning instead.
+   * Opens the popup and associates it with the trigger with the given ID.
+   * If the handle's `open()` accepts null, passing it opens the popup without an associated trigger.
    *
    * This method should only be called in an event handler or an effect (not during rendering).
+   *
+   * @param triggerId ID of the trigger to associate with the popup. The trigger must have this handle passed to its `handle` prop.
+   */
+  open(triggerId: TriggerId) {
+    this.openByTrigger(triggerId);
+  }
+
+  /**
+   * Closes the popup.
+   *
+   * This method should only be called in an event handler or an effect (not during rendering).
+   */
+  close() {
+    this.closePopup();
+  }
+
+  /**
+   * Whether the popup is currently open. Returns `false` while no root is attached to the handle.
+   */
+  get isOpen() {
+    return this.attachedStore?.select('open') ?? false;
+  }
+
+  /**
+   * Implementation of `open()` and override point for subclasses.
+   * Opens the attached root's store and associates it with the trigger with the given ID, or a
+   * no-op (with a dev warning) while no root is attached.
+   *
+   * When a trigger ID is given but no matching trigger is registered, anchored popups throw (see
+   * `throwOnMissingTrigger`); otherwise the popup opens unassociated with a dev warning.
    *
    * @param triggerId ID of the trigger to associate with the popup, or `null`/`undefined` to open
    * without associating any trigger.
@@ -263,10 +292,8 @@ export class BasePopupHandle<
   }
 
   /**
-   * Closes the popup by setting the attached root's store to closed, or a no-op (with a dev warning)
-   * while no root is attached. Shared by every concrete handle's public `close()` method.
-   *
-   * This method should only be called in an event handler or an effect (not during rendering).
+   * Implementation of `close()` and override point for subclasses.
+   * Closes the attached root's store, or a no-op (with a dev warning) while no root is attached.
    */
   protected closePopup() {
     const attachedStore = this.attachedStore;

@@ -25,29 +25,18 @@ import { getMidpoint } from '../utils/getMidpoint';
 import { roundValueToStep } from '../utils/roundValueToStep';
 import { validateMinimumDistance } from '../utils/validateMinimumDistance';
 import { resolveThumbCollision } from '../utils/resolveThumbCollision';
+import type { ResolveThumbCollisionResult } from '../utils/resolveThumbCollision';
 
 const INTENTIONAL_DRAG_COUNT_THRESHOLD = 2;
 
-function getControlOffset(styles: CSSStyleDeclaration | null, vertical: boolean) {
-  if (!styles) {
-    return {
-      start: 0,
-      end: 0,
-    };
-  }
-
-  function parseSize(value: string | null | undefined) {
-    const parsed = value != null ? parseFloat(value) : 0;
-    return Number.isNaN(parsed) ? 0 : parsed;
-  }
-
-  const start = !vertical ? 'InlineStart' : 'Top';
-  const end = !vertical ? 'InlineEnd' : 'Bottom';
-
-  return {
-    start: parseSize(styles[`border${start}Width`]) + parseSize(styles[`padding${start}`]),
-    end: parseSize(styles[`border${end}Width`]) + parseSize(styles[`padding${end}`]),
-  };
+// The border plus padding on one side of the control, or 0 where it can't be read.
+function getControlOffset(
+  styles: CSSStyleDeclaration | null,
+  side: 'InlineStart' | 'InlineEnd' | 'Top' | 'Bottom',
+) {
+  return styles
+    ? (parseFloat(styles[`border${side}Width`]) || 0) + (parseFloat(styles[`padding${side}`]) || 0)
+    : 0;
 }
 
 function getFingerCoords(
@@ -60,10 +49,7 @@ function getFingerCoords(
     for (let i = 0; i < touchEvent.changedTouches.length; i += 1) {
       const touch = touchEvent.changedTouches[i];
       if (touch.identifier === touchIdRef.current) {
-        return {
-          x: touch.clientX,
-          y: touch.clientY,
-        };
+        return { x: touch.clientX, y: touch.clientY };
       }
     }
 
@@ -71,10 +57,7 @@ function getFingerCoords(
   }
 
   // The event is PointerEvent
-  return {
-    x: (event as PointerEvent).clientX,
-    y: (event as PointerEvent).clientY,
-  };
+  return { x: (event as PointerEvent).clientX, y: (event as PointerEvent).clientY };
 }
 
 /**
@@ -90,30 +73,22 @@ export const SliderControl = React.forwardRef(function SliderControl(
   const { render: renderProp, className, style, ...elementProps } = componentProps;
 
   const {
-    disabled,
-    dragging,
     inset,
     isArrayValue,
     lastChangeReasonRef,
-    max,
-    min,
-    minStepsBetweenValues,
     onValueCommitted,
-    orientation,
     pressedThumbCenterOffsetRef,
     pressedThumbIndexRef,
-    pressedValuesRef,
     registerFieldControlRef,
     renderBeforeHydration,
     setActive,
     setDragging,
     setValue,
     state,
-    step,
     thumbCollisionBehavior,
     thumbRefs,
-    values,
   } = useSliderRootContext();
+  const { disabled, dragging, max, min, minStepsBetweenValues, orientation, step, values } = state;
 
   const direction = useDirection();
   const range = values.length > 1;
@@ -135,6 +110,8 @@ export const SliderControl = React.forwardRef(function SliderControl(
   // This value should be equal to the radius or half the width/height of the thumb.
   const insetThumbOffsetRef = React.useRef(0);
   const currentInteractionValueRef = React.useRef<number | number[] | null>(null);
+  // The values when the current drag interaction started.
+  const pressedValuesRef = React.useRef<readonly number[] | null>(null);
   // Whether `pointerdown` started the current gesture, so the `touchstart` that follows it
   // doesn't restart it.
   const pointerGestureRef = React.useRef(false);
@@ -157,20 +134,15 @@ export const SliderControl = React.forwardRef(function SliderControl(
   }
 
   function isTargetDisabledThumb(target: EventTarget | null) {
-    if (!isElement(target)) {
-      return false;
-    }
-
-    return thumbRefs.current.some((thumbEl) => {
-      if (!isElement(thumbEl) || !contains(thumbEl, target)) {
-        return false;
-      }
-
-      return getThumbInput(thumbEl)?.disabled === true;
-    });
+    return (
+      isElement(target) &&
+      thumbRefs.current.some(
+        (thumbEl) => contains(thumbEl, target) && getThumbInput(thumbEl)?.disabled === true,
+      )
+    );
   }
 
-  function getFingerState(fingerCoords: Coords): FingerState | null {
+  function getFingerState(fingerCoords: Coords): ResolveThumbCollisionResult | null {
     const control = controlRef.current;
     const thumbIndex = pressedThumbIndexRef.current;
 
@@ -183,30 +155,26 @@ export const SliderControl = React.forwardRef(function SliderControl(
 
     const { width, height, bottom, left, right } = control.getBoundingClientRect();
 
-    const controlOffset = getControlOffset(stylesRef.current, vertical);
+    const styles = stylesRef.current;
+    const offsetStart = getControlOffset(styles, vertical ? 'Top' : 'InlineStart');
+    const offsetEnd = getControlOffset(styles, vertical ? 'Bottom' : 'InlineEnd');
     const insetThumbOffset = insetThumbOffsetRef.current;
     const controlSize =
-      (vertical ? height : width) - controlOffset.start - controlOffset.end - insetThumbOffset * 2;
-    const thumbCenterOffset = pressedThumbCenterOffsetRef.current ?? 0;
-    const fingerX = fingerCoords.x - thumbCenterOffset;
-    const fingerY = fingerCoords.y - thumbCenterOffset;
+      (vertical ? height : width) - offsetStart - offsetEnd - insetThumbOffset * 2;
+    const fingerPosition =
+      fingerCoords[vertical ? 'y' : 'x'] - (pressedThumbCenterOffsetRef.current ?? 0);
 
     const valueSize = vertical
-      ? bottom - fingerY - controlOffset.end
-      : (direction === 'rtl' ? right - fingerX : fingerX - left) - controlOffset.start;
+      ? bottom - fingerPosition - offsetEnd
+      : (direction === 'rtl' ? right - fingerPosition : fingerPosition - left) - offsetStart;
     // the value at the finger origin scaled down to fit the range [0, 1]
     const valueRescaled = clamp((valueSize - insetThumbOffset) / controlSize, 0, 1);
 
-    let newValue = (max - min) * valueRescaled + min;
-    newValue = roundValueToStep(newValue, step, min);
-    newValue = clamp(newValue, min, max);
+    const roundedValue = roundValueToStep((max - min) * valueRescaled + min, step, min);
+    const newValue = clamp(roundedValue, min, max);
 
     if (!range) {
-      return {
-        value: isArrayValue ? [newValue] : newValue,
-        thumbIndex,
-        didSwap: false,
-      };
+      return { value: isArrayValue ? [newValue] : newValue, thumbIndex, didSwap: false };
     }
 
     return resolveThumbCollision(
@@ -223,6 +191,7 @@ export const SliderControl = React.forwardRef(function SliderControl(
     );
   }
 
+  // Resolves the thumb the press targets, then returns the finger state for it.
   function startPressing(fingerCoords: Coords) {
     pressedValuesRef.current = range ? values.slice() : null;
     currentInteractionValueRef.current = null;
@@ -232,14 +201,9 @@ export const SliderControl = React.forwardRef(function SliderControl(
     let closestThumbIndex = pressedThumbIndex;
 
     if (pressedThumbIndex > -1 && pressedThumbIndex < values.length) {
-      if (values[pressedThumbIndex] === max) {
-        let candidateIndex = pressedThumbIndex;
-
-        while (candidateIndex > 0 && values[candidateIndex - 1] === max) {
-          candidateIndex -= 1;
-        }
-
-        closestThumbIndex = candidateIndex;
+      // `values` is sorted and clamped, so a previous thumb at `max` means this one is too.
+      while (closestThumbIndex > 0 && values[closestThumbIndex - 1] === max) {
+        closestThumbIndex -= 1;
       }
     } else {
       // pressed on control
@@ -251,8 +215,7 @@ export const SliderControl = React.forwardRef(function SliderControl(
       for (let i = 0; i < thumbRefs.current.length; i += 1) {
         const thumbEl = thumbRefs.current[i];
         if (isElement(thumbEl) && !getThumbInput(thumbEl)?.disabled) {
-          const midpoint = getMidpoint(thumbEl, vertical);
-          const distance = Math.abs(fingerCoords[axis] - midpoint);
+          const distance = Math.abs(fingerCoords[axis] - getMidpoint(thumbEl, vertical));
 
           if (minDistance === undefined || distance <= minDistance) {
             closestThumbIndex = i;
@@ -269,20 +232,16 @@ export const SliderControl = React.forwardRef(function SliderControl(
     if (inset) {
       const thumbEl = thumbRefs.current[closestThumbIndex];
       if (isElement(thumbEl)) {
-        const thumbRect = thumbEl.getBoundingClientRect();
-        const side = !vertical ? 'width' : 'height';
-        insetThumbOffsetRef.current = thumbRect[side] / 2;
+        insetThumbOffsetRef.current =
+          thumbEl.getBoundingClientRect()[vertical ? 'height' : 'width'] / 2;
       }
     }
+
+    return getFingerState(fingerCoords);
   }
 
   function focusThumb(thumbIndex: number) {
-    const input = getThumbInput(thumbRefs.current?.[thumbIndex]);
-    if (!input) {
-      return;
-    }
-
-    input.focus({
+    getThumbInput(thumbRefs.current[thumbIndex])?.focus({
       preventScroll: true,
       // Prevent pointer-driven focus rings in browsers that support this option.
       // Supported in Chrome from 144+.
@@ -291,7 +250,7 @@ export const SliderControl = React.forwardRef(function SliderControl(
   }
 
   function setValueFromPointer(
-    finger: FingerState,
+    finger: ResolveThumbCollisionResult,
     reason: typeof REASONS.trackPress | typeof REASONS.drag,
     nativeEvent: TouchEvent | PointerEvent,
   ) {
@@ -313,8 +272,6 @@ export const SliderControl = React.forwardRef(function SliderControl(
         focusThumb(finger.thumbIndex);
       }
     }
-
-    return applied;
   }
 
   const handleTouchMove = useStableCallback((nativeEvent: TouchEvent | PointerEvent) => {
@@ -359,18 +316,16 @@ export const SliderControl = React.forwardRef(function SliderControl(
     pressedThumbCenterOffsetRef.current = null;
 
     // If the value array shrank or grew mid-drag, the cached interaction value no longer
-    // matches the current thumbs (the pressed index can still be in range), so dropping it
+    // matches the current thumbs (the pressed index can still be in range), so skipping it
     // keeps a stale or malformed array from being committed on release.
     const interactionValue = currentInteractionValueRef.current;
-    if (Array.isArray(interactionValue) && interactionValue.length !== values.length) {
-      currentInteractionValueRef.current = null;
-    }
-
-    if (currentInteractionValueRef.current != null) {
-      const commitReason = lastChangeReasonRef.current;
+    if (
+      interactionValue != null &&
+      (!Array.isArray(interactionValue) || interactionValue.length === values.length)
+    ) {
       onValueCommitted(
-        currentInteractionValueRef.current,
-        createGenericEventDetails(commitReason, nativeEvent),
+        interactionValue,
+        createGenericEventDetails(lastChangeReasonRef.current, nativeEvent),
       );
     }
 
@@ -421,10 +376,7 @@ export const SliderControl = React.forwardRef(function SliderControl(
     // The pointer handlers already started this gesture. Keep its state and only add the touch
     // listeners, which continue tracking the finger if the browser cancels the pointer.
     if (!startedByPointer) {
-      const fingerCoords = { x: touch.clientX, y: touch.clientY };
-      startPressing(fingerCoords);
-
-      const finger = getFingerState(fingerCoords);
+      const finger = startPressing({ x: touch.clientX, y: touch.clientY });
 
       if (finger == null) {
         return;
@@ -460,21 +412,14 @@ export const SliderControl = React.forwardRef(function SliderControl(
 
   React.useEffect(() => {
     const control = controlRef.current;
-    if (!control) {
-      return () => stopListening();
-    }
-
-    const unsubscribeTouchStart = addEventListener(control, 'touchstart', handleTouchStart, {
-      passive: true,
-    });
+    const unsubscribeTouchStart =
+      control && addEventListener(control, 'touchstart', handleTouchStart, { passive: true });
 
     return () => {
-      unsubscribeTouchStart();
-      focusFrame.cancel();
-
+      unsubscribeTouchStart?.();
       stopListening();
     };
-  }, [stopListening, handleTouchStart, controlRef, focusFrame]);
+  }, [stopListening, handleTouchStart, controlRef]);
 
   React.useEffect(() => {
     if (disabled) {
@@ -482,7 +427,7 @@ export const SliderControl = React.forwardRef(function SliderControl(
     }
   }, [disabled, stopListening]);
 
-  const element = useRenderElement('div', componentProps, {
+  return useRenderElement('div', componentProps, {
     state,
     ref: [forwardedRef, registerFieldControlRef, controlRef, setStylesRef],
     props: [
@@ -510,10 +455,7 @@ export const SliderControl = React.forwardRef(function SliderControl(
             return;
           }
 
-          const fingerCoords = { x: event.clientX, y: event.clientY };
-          startPressing(fingerCoords);
-
-          const finger = getFingerState(fingerCoords);
+          const finger = startPressing({ x: event.clientX, y: event.clientY });
 
           if (finger == null) {
             return;
@@ -534,8 +476,8 @@ export const SliderControl = React.forwardRef(function SliderControl(
 
           setDragging(true);
 
-          const pressedOnAnyThumb = pressedThumbCenterOffsetRef.current != null;
-          if (!pressedOnAnyThumb) {
+          // Pressing on a thumb keeps its value until the pointer moves.
+          if (pressedThumbCenterOffsetRef.current == null) {
             setValueFromPointer(finger, REASONS.trackPress, event.nativeEvent);
           }
 
@@ -556,15 +498,7 @@ export const SliderControl = React.forwardRef(function SliderControl(
     ],
     stateAttributesMapping: sliderStateAttributesMapping,
   });
-
-  return element;
 });
-
-interface FingerState {
-  value: number | number[];
-  thumbIndex: number;
-  didSwap: boolean;
-}
 
 export interface SliderControlState extends SliderRootState {}
 
