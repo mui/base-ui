@@ -13,7 +13,7 @@ export interface ListKeyContext {
   rtl: boolean;
   /** The index of the item that holds the tab stop. */
   currentIndex: number | null;
-  /** How many items the list has. */
+  /** How many items the list has, including those that aren't rendered. */
   count: number;
   multiple: boolean | 'opt-in';
   activateOnFocus: boolean;
@@ -49,6 +49,24 @@ export function isMacToggleKey(key: ListKey, context: Pick<ListKeyContext, 'mult
     !key.metaKey &&
     key.code === 'Space'
   );
+}
+
+/**
+ * Resolves a key press to the modifiers it presses the focused item with, or `null` when the key
+ * doesn't press it. Used when the item can't handle the key itself, because it isn't rendered.
+ */
+export function resolveItemKeyPress(
+  key: ListKey,
+  context: Pick<ListKeyContext, 'multiple' | 'mac'>,
+): { shiftKey: boolean; ctrlKey: boolean } | null {
+  if (isMacToggleKey(key, context)) {
+    return { shiftKey: key.shiftKey, ctrlKey: true };
+  }
+  // An item's button presses on these keys whatever modifiers are held, so the list does too.
+  if (key.key === ' ' || key.key === 'Enter') {
+    return { shiftKey: key.shiftKey, ctrlKey: key.ctrlKey || key.metaKey };
+  }
+  return null;
 }
 
 /**

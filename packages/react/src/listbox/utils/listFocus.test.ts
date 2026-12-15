@@ -4,6 +4,19 @@ import type { ListFocusStore } from './listFocus';
 
 const EVENT = 'event';
 
+/** Records the calls that scroll an item into view. JSDOM has no `scrollIntoView` of its own. */
+function mockScrollIntoView() {
+  const original = Element.prototype.scrollIntoView;
+  const scrollIntoView = vi.fn();
+  Element.prototype.scrollIntoView = scrollIntoView;
+  return {
+    scrollIntoView,
+    restore() {
+      Element.prototype.scrollIntoView = original;
+    },
+  };
+}
+
 function createFocusable(parent: HTMLElement) {
   const element = document.createElement('div');
   element.tabIndex = -1;
@@ -11,11 +24,14 @@ function createFocusable(parent: HTMLElement) {
   return element;
 }
 
-/** A list that renders an item for each of `values`. */
-function setup(options: { values?: string[] } = {}) {
-  const values = options.values ?? ['a', 'b', 'c'];
+/**
+ * A list over `values`, of which only the positions in `rendered` have an element, like a
+ * virtualized list.
+ */
+function setup(options: { values?: string[]; rendered?: number[] } = {}) {
+  let values = options.values ?? Array.from({ length: 30 }, (_, index) => `item ${index}`);
   const list = createFocusable(document.body);
-  const elements = new Map<string, HTMLElement>();
+  let elements = new Map<string, HTMLElement>();
   const elementsRef: { current: Array<HTMLElement | null> } = { current: [] };
 
   function syncElementsRef() {
@@ -28,18 +44,28 @@ function setup(options: { values?: string[] } = {}) {
     });
   }
 
+  let activeValue: string | undefined;
   const state: {
     itemFocused: boolean;
-    activeIndex: number | null;
     listElement: HTMLElement | null;
+    items: { readonly size: number } | undefined;
   } = {
     itemFocused: false,
-    activeIndex: null,
     listElement: list,
+    items: {
+      get size() {
+        return values.length;
+      },
+    },
   };
 
+  function getActiveIndex() {
+    const index = activeValue === undefined ? -1 : values.indexOf(activeValue);
+    return index === -1 ? null : index;
+  }
+
   const highlight = vi.fn((index: number) => {
-    state.activeIndex = index;
+    activeValue = values[index];
     state.itemFocused = true;
   });
 
@@ -48,19 +74,25 @@ function setup(options: { values?: string[] } = {}) {
     context: { elementsRef },
     getValueAt: (index) => values[index],
     indexOfValue: (value) => values.indexOf(value),
+    getActiveIndex,
     highlightItem: highlight,
     unhighlightItem() {
       state.itemFocused = false;
     },
     setActiveIndex: (index) => {
-      state.activeIndex = index;
+      activeValue = values[index];
     },
     getTabStopIndex: () => 0,
   };
 
   const focus = new ListFocus<string>(store);
 
-  /** Renders the item at a position. */
+  function getIndex(element: Element) {
+    const entry = [...elements].find(([, itemElement]) => itemElement === element);
+    return entry ? values.indexOf(entry[0]) : undefined;
+  }
+
+  /** Renders the item at a position, the way a virtualizer does after scrolling to it. */
   function mountItem(index: number) {
     const value = values[index];
     const element = createFocusable(list);
@@ -75,12 +107,36 @@ function setup(options: { values?: string[] } = {}) {
     return element;
   }
 
-  values.forEach((_, index) => mountItem(index));
+  /** Stops rendering the item at a position. */
+  function unmountItem(index: number) {
+    const value = values[index];
+    const element = elements.get(value)!;
+    focus.itemUnmounting(element, value);
+    elements.delete(value);
+    syncElementsRef();
+    element.remove();
+  }
+
+  /** Replaces the data, keeping the elements of the items that are still in it. */
+  function setValues(nextValues: string[]) {
+    values = nextValues;
+    elements = new Map([...elements].filter(([value]) => nextValues.includes(value)));
+    syncElementsRef();
+    focus.itemsChanged(getIndex);
+  }
+
+  for (const index of options.rendered ?? [0, 1, 2]) {
+    mountItem(index);
+  }
 
   return {
     list,
     element: (index: number) => elements.get(values[index])!,
+    getActiveIndex,
     focus,
+    mountItem,
+    unmountItem,
+    setValues,
   };
 }
 
@@ -89,20 +145,120 @@ describe('ListFocus', () => {
     document.body.replaceChildren();
   });
 
-  describe('the position of an item that receives focus', () => {
-    it('is the position focus moves to, which the item may not have rendered with yet', () => {
+  describe('moving focus to an item that is not rendered', () => {
+    it('scrolls to the item it gives focus to', () => {
+      const { focus, mountItem } = setup();
+      focus.moveTo(10, EVENT);
+      const { scrollIntoView, restore } = mockScrollIntoView();
+
+      try {
+        const item = mountItem(10);
+
+        expect(scrollIntoView.mock.contexts).toEqual([item]);
+      } finally {
+        restore();
+      }
+    });
+
+    it('does not take focus from a control inside the list', () => {
+      const { list, focus, mountItem } = setup();
+      // Focus leaving the list stops the wait, but focus on a control inside it doesn't.
+      const control = createFocusable(list);
+      focus.moveTo(10, EVENT);
+      control.focus();
+
+      mountItem(10);
+
+      expect(control).toHaveFocus();
+      expect(focus.isPending()).toBe(true);
+    });
+
+    it('waits for the latest item when focus moves again', () => {
+      const { list, focus, mountItem } = setup();
+      focus.moveTo(10, EVENT);
+      focus.moveTo(20, EVENT);
+
+      mountItem(10);
+      expect(list).toHaveFocus();
+      const item = mountItem(20);
+
+      expect(item).toHaveFocus();
+    });
+
+    it('stops waiting when another item receives focus', () => {
       const { element, focus } = setup();
-      let focusedIndex: number | undefined;
-      // The item still reports the position it rendered with.
-      element(1).addEventListener('focus', () => {
-        focusedIndex = focus.getFocusedIndex(0);
+      focus.moveTo(10, EVENT);
+      expect(focus.isPending()).toBe(true);
+
+      element(1).focus();
+
+      expect(focus.isPending()).toBe(false);
+    });
+
+    it('follows the item when items are added before it while the list waits', () => {
+      const { focus, mountItem, setValues, getActiveIndex } = setup({
+        values: ['a', 'b', 'c', 'd', 'e'],
+        rendered: [0],
       });
+      focus.moveTo(3, EVENT);
 
-      focus.moveTo(1, EVENT);
+      setValues(['new', 'a', 'b', 'c', 'd', 'e']);
+      expect(getActiveIndex()).toBe(4);
 
-      expect(focusedIndex).toBe(1);
-      // Once the move has ended, the item's own position counts again.
-      expect(focus.getFocusedIndex(0)).toBe(0);
+      // The item that took the old position doesn't take focus.
+      mountItem(3);
+      expect(focus.isPending()).toBe(true);
+
+      const item = mountItem(4);
+      expect(item).toHaveFocus();
+    });
+  });
+
+  describe('removing an item that is not rendered while the list waits for it', () => {
+    it('moves to the item that took its position, after items were added before it', () => {
+      const { focus, setValues, getActiveIndex } = setup({
+        values: ['a', 'b', 'c', 'd', 'e'],
+        rendered: [0],
+      });
+      focus.moveTo(3, EVENT);
+      setValues(['new', 'a', 'b', 'c', 'd', 'e']);
+      expect(getActiveIndex()).toBe(4);
+
+      setValues(['new', 'a', 'b', 'c', 'e']);
+
+      expect(getActiveIndex()).toBe(4);
+    });
+  });
+
+  describe('an item that stops rendering', () => {
+    it('holds nothing when the item did not have focus', () => {
+      const { element, focus, unmountItem } = setup();
+      element(0).focus();
+
+      unmountItem(1);
+
+      expect(element(0)).toHaveFocus();
+      expect(focus.isPending()).toBe(false);
+    });
+  });
+
+  describe('when the items change', () => {
+    it('gives focus to the item the list waits for when it rendered while a control inside the list had focus', () => {
+      const { list, focus, mountItem, setValues } = setup({
+        values: ['a', 'b', 'c', 'd', 'e'],
+        rendered: [0],
+      });
+      const control = createFocusable(list);
+      focus.moveTo(3, EVENT);
+      control.focus();
+      const item = mountItem(3);
+      expect(control).toHaveFocus();
+      list.focus();
+      expect(list).toHaveFocus();
+
+      setValues(['a', 'b', 'c', 'd', 'e']);
+
+      expect(item).toHaveFocus();
     });
   });
 });

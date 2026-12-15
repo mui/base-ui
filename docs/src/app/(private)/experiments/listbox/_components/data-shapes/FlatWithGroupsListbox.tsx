@@ -5,8 +5,8 @@ import { albumRows, trackRows } from './data';
 import { TrackItem } from './TrackItem';
 import type { DemoProps } from './DemoProps';
 
-// Flat rows that refer to their group. The application joins each album with its rows and
-// renders them by album.
+// Flat rows that refer to their group. Every track is rendered, so the application joins each
+// album with its rows itself and renders them by album.
 const albums = albumRows.map((album) => ({
   ...album,
   tracks: trackRows.filter((track) => track.albumId === album.id),
