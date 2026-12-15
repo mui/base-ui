@@ -17,8 +17,7 @@ export interface DrawerRootContext {
    * Whether `Drawer.SwipeArea` is currently driving an open gesture (writing the popup's
    * swipe-movement vars imperatively). The viewport reads this to skip resetting them on open.
    */
-  // eslint-disable-next-line @typescript-eslint/no-deprecated -- React 18 needs a writable ref type here.
-  swipeAreaActiveRef: React.MutableRefObject<boolean>;
+  swipeAreaActiveRef: { current: boolean };
   /**
    * Whether to disable velocity-based snap skipping.
    */

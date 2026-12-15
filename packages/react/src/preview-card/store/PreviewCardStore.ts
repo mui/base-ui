@@ -1,4 +1,3 @@
-import type * as React from 'react';
 import type {
   PopupStoreContext,
   PopupStoreState,
@@ -26,8 +25,7 @@ export type State<Payload> = PopupStoreState<Payload> & {
 };
 
 export type Context = PopupStoreContext<PreviewCardRoot.ChangeEventDetails> & {
-  // eslint-disable-next-line @typescript-eslint/no-deprecated -- React 18 needs a writable ref type here.
-  inlineRectCoordsRef: React.MutableRefObject<InlineRectCoords | undefined>;
+  inlineRectCoordsRef: { current: InlineRectCoords | undefined };
 };
 
 const selectors = {
