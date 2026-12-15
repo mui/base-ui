@@ -1724,6 +1724,48 @@ describe('<NumberField />', () => {
       expect(onValueChange.mock.lastCall?.[0]).toBe(1234567);
     });
 
+    it('commits a typed comma group and dot decimal in a comma-decimal locale with grouping disabled', async () => {
+      const onValueCommitted = vi.fn();
+      const format = { useGrouping: false };
+      const { user } = await render(
+        <NumberField locale="de-DE" format={format} onValueCommitted={onValueCommitted} />,
+      );
+      const input = screen.getByRole('textbox');
+
+      await user.click(input);
+      await user.keyboard('1,234.56');
+      expect(input).toHaveValue('1,234.56');
+
+      await user.tab();
+      expect(onValueCommitted.mock.lastCall?.[0]).toBe(1234.56);
+      expect(input).toHaveValue(new Intl.NumberFormat('de-DE', format).format(1234.56));
+    });
+
+    it('keeps the thousands when the fraction is deleted after a US decimal in de-DE', async () => {
+      const onValueCommitted = vi.fn();
+      const { user } = await render(
+        <form data-testid="form">
+          <NumberField
+            name="amount"
+            locale="de-DE"
+            format={{ useGrouping: false }}
+            onValueCommitted={onValueCommitted}
+          />
+        </form>,
+      );
+      const input = screen.getByRole('textbox');
+      const form = screen.getByTestId<HTMLFormElement>('form');
+      await user.type(input, '100,000.00');
+      expect(new FormData(form).get('amount')).toBe('100000');
+
+      await user.keyboard('{Backspace}{Backspace}');
+      expect(input).toHaveValue('100,000.');
+      await user.tab();
+
+      expect(onValueCommitted.mock.lastCall?.[0]).toBe(100000);
+      expect(new FormData(form).get('amount')).toBe('100000');
+    });
+
     it('reformats the visible text when the format prop changes at the same value', async () => {
       const { setProps } = await render(<NumberField value={1000} />);
       const input = screen.getByRole('textbox');
