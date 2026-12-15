@@ -6,6 +6,7 @@ import { ownerDocument, ownerWindow } from '@base-ui/utils/owner';
 import { closest, getTarget } from '@base-ui/utils/shadowDom';
 import { findScrollableAncestor } from './scrollable';
 import type { ScrollAxis } from './scrollable';
+import { getMaxScrollOffset, SCROLL_EDGE_TOLERANCE_PX } from './scrollEdges';
 import { getElementAtPoint } from './getElementAtPoint';
 import { getElementTransform } from './getElementTransform';
 import { BASE_UI_SWIPE_IGNORE_ATTRIBUTE } from '../internals/constants';
@@ -595,7 +596,7 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
       return 'swipe';
     }
 
-    if (getScrollMetrics(scrollTarget, scrollAxis).max <= 0) {
+    if (getMaxScroll(scrollTarget, scrollAxis) <= 0) {
       return 'none';
     }
 
@@ -1164,25 +1165,32 @@ export interface UseSwipeDismissReturnValue {
   reset: () => void;
 }
 
-function getScrollMetrics(scrollTarget: HTMLElement, axis: ScrollAxis) {
-  if (axis === 'vertical') {
-    const max = Math.max(0, scrollTarget.scrollHeight - scrollTarget.clientHeight);
-    return { offset: scrollTarget.scrollTop, max };
-  }
-
-  const max = Math.max(0, scrollTarget.scrollWidth - scrollTarget.clientWidth);
-  // RTL scrollers count `scrollLeft` from 0 at the right edge down to `-max` at the left edge.
-  const isRtl = ownerWindow(scrollTarget).getComputedStyle(scrollTarget).direction === 'rtl';
-  return { offset: isRtl ? max + scrollTarget.scrollLeft : scrollTarget.scrollLeft, max };
+function getMaxScroll(scrollTarget: HTMLElement, axis: ScrollAxis) {
+  return axis === 'vertical'
+    ? getMaxScrollOffset(scrollTarget.scrollHeight, scrollTarget.clientHeight)
+    : getMaxScrollOffset(scrollTarget.scrollWidth, scrollTarget.clientWidth);
 }
 
 // A swipe toward `down`/`right` leaves a scroll container from its start edge, `up`/`left` from its
 // end edge.
 function isAtSwipeStartEdge(scrollTarget: HTMLElement, direction: SwipeDirection): boolean {
-  const axis: ScrollAxis =
-    direction === 'left' || direction === 'right' ? 'horizontal' : 'vertical';
-  const { offset, max } = getScrollMetrics(scrollTarget, axis);
-  return direction === 'down' || direction === 'right' ? offset <= 0 : offset >= max;
+  if (direction === 'down' || direction === 'up') {
+    return direction === 'down'
+      ? scrollTarget.scrollTop <= 0
+      : scrollTarget.scrollTop >= getMaxScroll(scrollTarget, 'vertical');
+  }
+
+  const { scrollLeft } = scrollTarget;
+  const max = getMaxScroll(scrollTarget, 'horizontal');
+  const style = ownerWindow(scrollTarget).getComputedStyle(scrollTarget);
+  const reversed = style.flexDirection === 'row-reverse' && style.display.includes('flex');
+  const originOnRight = (style.direction === 'rtl') !== reversed;
+  const offset = originOnRight ? -scrollLeft : scrollLeft;
+  // Rounded dimensions can put either far edge 1px short of max. Never count the
+  // origin as the far edge, even when the entire scroll range is 1px.
+  return direction === (originOnRight ? 'left' : 'right')
+    ? offset <= 0
+    : offset > 0 && max - offset <= SCROLL_EDGE_TOLERANCE_PX;
 }
 
 function canTouchGestureStartSwipe(gesture: TouchGesture | null): boolean {

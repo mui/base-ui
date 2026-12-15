@@ -1701,28 +1701,64 @@ describe('<Drawer.SwipeArea />', () => {
   });
 
   it.skipIf(isJSDOM).each([
+    { name: 'opens from the left edge', scrollLeft: -800, dx: 20, open: true },
     {
-      name: 'opens from the left edge',
-      swipeDirection: 'left',
+      name: 'opens from the left edge with fractional content',
+      width: 999.5,
       scrollLeft: -800,
       dx: 20,
       open: true,
     },
+    { name: 'opens from the right edge', scrollLeft: 0, dx: -20, open: true },
     {
-      name: 'opens from the right edge',
-      swipeDirection: 'right',
+      name: 'stays closed at the opposite edge with 1px of overflow',
+      width: 201,
       scrollLeft: 0,
+      dx: 20,
+      open: false,
+    },
+    { name: 'stays closed midway', scrollLeft: -400, dx: 20, open: false },
+    {
+      name: 'opens at the left edge of a reversed row',
+      reverse: true,
+      scrollLeft: 0,
+      dx: 20,
+      open: true,
+    },
+    {
+      name: 'opens at the fractional right edge of a reversed row',
+      reverse: true,
+      // Make the positive scroll limit fractional in Chromium too.
+      zoom: 1.25,
+      width: 999.5,
+      scrollLeft: 800,
       dx: -20,
       open: true,
     },
-    { name: 'stays closed midway', swipeDirection: 'left', scrollLeft: -400, dx: 20, open: false },
-  ] as const)(
-    '$name of an RTL scroll container on a flick',
-    async ({ swipeDirection, scrollLeft, dx, open }) => {
+    {
+      name: 'stays closed midway through a reversed row',
+      reverse: true,
+      scrollLeft: 400,
+      dx: -20,
+      open: false,
+    },
+  ])(
+    'on a flick in an RTL scroll container, $name',
+    async ({ width = 1000, reverse, zoom, scrollLeft, dx, open }) => {
       await render(
-        <Drawer.Root swipeDirection={swipeDirection}>
-          <div data-testid="scroll" dir="rtl" style={{ width: 200, overflowX: 'auto' }}>
-            <div style={{ width: 1000 }}>
+        <Drawer.Root swipeDirection={dx > 0 ? 'left' : 'right'}>
+          <div
+            data-testid="scroll"
+            dir="rtl"
+            style={{
+              width: 200,
+              overflowX: 'auto',
+              display: reverse ? 'flex' : 'block',
+              zoom,
+              flexDirection: 'row-reverse',
+            }}
+          >
+            <div style={{ width, flexShrink: 0 }}>
               <Drawer.SwipeArea data-testid="swipe-area" style={{ height: 200 }} />
             </div>
           </div>
@@ -1732,7 +1768,11 @@ describe('<Drawer.SwipeArea />', () => {
       const scroll = screen.getByTestId('scroll');
       const swipeArea = screen.getByTestId('swipe-area');
       scroll.scrollLeft = scrollLeft;
-      expect(scroll.scrollLeft).toBe(scrollLeft);
+      // Chromium can clamp scrollLeft to -799 even when the reported scroll range is 800.
+      const tolerance = Number.isInteger(width) ? 0 : 1;
+      expect(Math.abs(scroll.scrollLeft - scrollLeft)).toBeLessThanOrEqual(tolerance);
+      expect(swipeArea).not.toHaveAttribute('data-open');
+      expect(swipeArea.style.touchAction).toBe('pan-y');
 
       const rect = scroll.getBoundingClientRect();
       const x = rect.left + 100;
