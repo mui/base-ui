@@ -63,6 +63,19 @@ describe('adaptiveOriginMiddleware', () => {
     expect(result.y).toBeCloseTo(expected.y, 10);
   });
 
+  it.each([{ name: 'bottom' }, { name: 'right' }] as const)(
+    'skips offset parent measurement for a transitioning $name placement',
+    async ({ name }) => {
+      vi.spyOn(window, 'devicePixelRatio', 'get').mockReturnValue(1);
+      const state = createState(71.5, 10.3, name, '0.2s');
+
+      const result = await adaptiveOrigin.fn(state);
+
+      expect(result).toEqual({ x: 72, y: 10, data: { sideX: 'left', sideY: 'top' } });
+      expect(state.platform.getOffsetParent).not.toHaveBeenCalled();
+    },
+  );
+
   it('keeps the top edge on a device pixel when a top placement is converted to bottom', async () => {
     vi.spyOn(window, 'devicePixelRatio', 'get').mockReturnValue(1);
 
