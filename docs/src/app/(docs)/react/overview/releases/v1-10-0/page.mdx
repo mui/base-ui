@@ -1,0 +1,295 @@
+# v1.10.0
+
+<Subtitle>Dec 16, 2026</Subtitle>
+<Meta name="description" content="v1.10.0 release notes. Dec 16, 2026." />
+
+## General changes
+
+- Batch animation lookups for elements closing together ([#5987](https://github.com/mui/base-ui/pull/5987))
+- Keep a lazy render element's key when unwrapping it ([#6439](https://github.com/mui/base-ui/pull/6439))
+- Share the event wrapper for single and chained handlers ([#6543](https://github.com/mui/base-ui/pull/6543))
+- Skip hidden return-focus targets inside closed keepMounted popups ([#5971](https://github.com/mui/base-ui/pull/5971))
+- Focus the trigger before a screen reader press opens it ([#6016](https://github.com/mui/base-ui/pull/6016))
+- Keep focus inside modal popups when Tab is pressed faster than a frame ([#6036](https://github.com/mui/base-ui/pull/6036))
+- Center an arrow that mounts after the popup is positioned ([#6035](https://github.com/mui/base-ui/pull/6035))
+- Flip capped popups to the larger side after they grow ([#6046](https://github.com/mui/base-ui/pull/6046))
+- Apply the same open-change rules to every popup ([#6111](https://github.com/mui/base-ui/pull/6111))
+- Ignore outside presses stopped before reaching their target ([#6165](https://github.com/mui/base-ui/pull/6165))
+- Fall back to portal focus guards when the next or previous focusable ref is empty ([#6258](https://github.com/mui/base-ui/pull/6258))
+- Complete closing once when `unmount()` runs twice in one commit ([#5898](https://github.com/mui/base-ui/pull/5898))
+- Deduplicate popup store and handle helpers ([#6155](https://github.com/mui/base-ui/pull/6155))
+- Avoid detached arrow measurements and share placement calculations ([#6553](https://github.com/mui/base-ui/pull/6553))
+
+## Accordion
+
+- Reflect the part's own `disabled` in `data-disabled` ([#6067](https://github.com/mui/base-ui/pull/6067))
+- Register the rendered id of labels, titles, and descriptions ([#6358](https://github.com/mui/base-ui/pull/6358))
+
+## Alert Dialog
+
+- Register the rendered id of labels, titles, and descriptions ([#6358](https://github.com/mui/base-ui/pull/6358))
+- Keep the trigger that reopens a popup during its exit animation ([#5896](https://github.com/mui/base-ui/pull/5896))
+- Dismiss after dropped IME compositions ([#5978](https://github.com/mui/base-ui/pull/5978))
+- Wait for container refs before mounting ([#5963](https://github.com/mui/base-ui/pull/5963))
+- Ignore presses inside layers opened later ([#6108](https://github.com/mui/base-ui/pull/6108))
+
+## Autocomplete
+
+- Fix update depth error and lost keystrokes when controlled ([#6001](https://github.com/mui/base-ui/pull/6001))
+- Ignore hidden input autofill when the input owns the form value ([#6507](https://github.com/mui/base-ui/pull/6507))
+- Submit the owning form when used outside a Field ([#6008](https://github.com/mui/base-ui/pull/6008))
+- Remove unused `query` from the derived items context ([#6060](https://github.com/mui/base-ui/pull/6060))
+- Keep input labels exposed while the popup is open ([#6317](https://github.com/mui/base-ui/pull/6317))
+- Preserve keyboard and pointer highlights when results refresh ([#6376](https://github.com/mui/base-ui/pull/6376))
+- Handle Space and Left/Right based on input text ([#5997](https://github.com/mui/base-ui/pull/5997))
+- Run on the shared popup store and root ([#6014](https://github.com/mui/base-ui/pull/6014))
+- Apply `data-instant` to the popup ([#6117](https://github.com/mui/base-ui/pull/6117))
+- Use a hidden input type outside of forms ([#5999](https://github.com/mui/base-ui/pull/5999))
+
+## Checkbox
+
+- Respect a render element's `aria-label` over associated labels ([#5982](https://github.com/mui/base-ui/pull/5982))
+
+## Checkbox Group
+
+- Fix parent checkbox cycle with disabled children and outside value changes ([#6414](https://github.com/mui/base-ui/pull/6414))
+
+## Collapsible
+
+- Reflect the part's own `disabled` in `data-disabled` ([#6067](https://github.com/mui/base-ui/pull/6067))
+
+## Combobox
+
+- Register the rendered id of labels, titles, and descriptions ([#6358](https://github.com/mui/base-ui/pull/6358))
+- Remove unused `query` from the derived items context ([#6060](https://github.com/mui/base-ui/pull/6060))
+- Ignore presses in nested portals ([#6164](https://github.com/mui/base-ui/pull/6164))
+- Avoid an extra commit when the popup unmounts on close ([#6238](https://github.com/mui/base-ui/pull/6238))
+- Show all options on open when selected label has surrounding spaces ([#6445](https://github.com/mui/base-ui/pull/6445))
+- Highlight the first item when ArrowDown reopens during the exit transition ([#6447](https://github.com/mui/base-ui/pull/6447))
+- Remove `aria-readonly` from `<Combobox.Chip>` ([#6544](https://github.com/mui/base-ui/pull/6544))
+- Keep input labels exposed while the popup is open ([#6317](https://github.com/mui/base-ui/pull/6317))
+- Preserve keyboard and pointer highlights when results refresh ([#6376](https://github.com/mui/base-ui/pull/6376))
+- Scope interactive element checks to the boundary ([#6395](https://github.com/mui/base-ui/pull/6395))
+- Handle Space and Left/Right based on input text ([#5997](https://github.com/mui/base-ui/pull/5997))
+- Keep highlight when pointer moves onto nested item content ([#6199](https://github.com/mui/base-ui/pull/6199))
+- Run on the shared popup store and root ([#6014](https://github.com/mui/base-ui/pull/6014))
+- Apply `data-instant` to the popup ([#6117](https://github.com/mui/base-ui/pull/6117))
+- Use a hidden input type outside of forms ([#5999](https://github.com/mui/base-ui/pull/5999))
+- Enable the trigger in the commit that re-enables the root ([#6465](https://github.com/mui/base-ui/pull/6465))
+
+## Composite
+
+- Keep the tab stop on an item focused on mount ([#6360](https://github.com/mui/base-ui/pull/6360))
+
+## Context Menu
+
+- Close the open menu on Tab ([#6072](https://github.com/mui/base-ui/pull/6072))
+- Keep the menu open when pressing the submenu close key on a top-level item ([#6391](https://github.com/mui/base-ui/pull/6391))
+
+## Dialog
+
+- Register the rendered id of labels, titles, and descriptions ([#6358](https://github.com/mui/base-ui/pull/6358))
+- Fix outside press crash when the target is the document ([#6057](https://github.com/mui/base-ui/pull/6057))
+- Let portaled popup keys reach document listeners ([#6426](https://github.com/mui/base-ui/pull/6426))
+- Keep generated ids when `id` is `undefined` ([#6343](https://github.com/mui/base-ui/pull/6343))
+- Keep the trigger that reopens a popup during its exit animation ([#5896](https://github.com/mui/base-ui/pull/5896))
+- Dismiss after dropped IME compositions ([#5978](https://github.com/mui/base-ui/pull/5978))
+- Skip the focus-out close for a popup that already closed ([#6088](https://github.com/mui/base-ui/pull/6088))
+- Hide `aria-live="off"` content outside modal popups ([#6312](https://github.com/mui/base-ui/pull/6312))
+- Wait for container refs before mounting ([#5963](https://github.com/mui/base-ui/pull/5963))
+- Close only the topmost layer when Escape reaches the document ([#5992](https://github.com/mui/base-ui/pull/5992))
+- Ignore presses inside layers opened later ([#6108](https://github.com/mui/base-ui/pull/6108))
+
+## Drawer
+
+- Register the rendered id of labels, titles, and descriptions ([#6358](https://github.com/mui/base-ui/pull/6358))
+- Let portaled popup keys reach document listeners ([#6426](https://github.com/mui/base-ui/pull/6426))
+- Keep generated ids when `id` is `undefined` ([#6343](https://github.com/mui/base-ui/pull/6343))
+- Reopen the keyboard after native dismissal on iOS 27 ([#5897](https://github.com/mui/base-ui/pull/5897))
+- Keep native taps on a focused input on Android ([#6110](https://github.com/mui/base-ui/pull/6110))
+- Avoid repeated keyboard alignment scrolls on Android ([#6069](https://github.com/mui/base-ui/pull/6069))
+- Detect keyboards that resize the layout viewport on Android ([#6121](https://github.com/mui/base-ui/pull/6121))
+- Apply the swipe release strength to `<Drawer.Backdrop>` ([#6362](https://github.com/mui/base-ui/pull/6362))
+- Resolve and deduplicate snap points in one pass ([#6422](https://github.com/mui/base-ui/pull/6422))
+- Ignore pointerdown events from portaled descendants ([#6450](https://github.com/mui/base-ui/pull/6450))
+- Keep the flick velocity of a `<Drawer.SwipeArea>` swipe inside a scroller ([#6548](https://github.com/mui/base-ui/pull/6548))
+- Fix swipes at fractional and reversed horizontal scroll edges ([#6559](https://github.com/mui/base-ui/pull/6559))
+- Keep the trigger that reopens a popup during its exit animation ([#5896](https://github.com/mui/base-ui/pull/5896))
+- Wait for container refs before mounting ([#5963](https://github.com/mui/base-ui/pull/5963))
+- Deduplicate swipe dismissal math ([#6153](https://github.com/mui/base-ui/pull/6153))
+
+## Field
+
+- Register the rendered id of labels, titles, and descriptions ([#6358](https://github.com/mui/base-ui/pull/6358))
+
+## Fieldset
+
+- Register the rendered id of labels, titles, and descriptions ([#6358](https://github.com/mui/base-ui/pull/6358))
+
+## Form
+
+- Avoid a compositor layer per hidden input without a name ([#6049](https://github.com/mui/base-ui/pull/6049))
+
+## Menu
+
+- Register the rendered id of labels, titles, and descriptions ([#6358](https://github.com/mui/base-ui/pull/6358))
+- Ignore keys from portaled popups ([#6070](https://github.com/mui/base-ui/pull/6070))
+- Highlight the last item when ArrowUp opens a filterable menu ([#5964](https://github.com/mui/base-ui/pull/5964))
+- Keep the filter query until the popup finishes closing ([#5966](https://github.com/mui/base-ui/pull/5966))
+- Focus list items before click activation ([#5931](https://github.com/mui/base-ui/pull/5931))
+- Avoid re-rendering every item when the popup closes ([#6160](https://github.com/mui/base-ui/pull/6160))
+- Add generic value typing to `<Menu.RadioGroup>` ([#6103](https://github.com/mui/base-ui/pull/6103))
+- Preserve focus when a dialog opens in Strict Mode ([#6435](https://github.com/mui/base-ui/pull/6435))
+- Keep menubar trigger behavior out of standalone menus ([#6550](https://github.com/mui/base-ui/pull/6550))
+- Handle Space and Left/Right based on input text ([#5997](https://github.com/mui/base-ui/pull/5997))
+- Keep focus when tabbing out during the exit animation ([#6337](https://github.com/mui/base-ui/pull/6337))
+- Keep the trigger mounted on React 17 ([#6359](https://github.com/mui/base-ui/pull/6359))
+- Keep the popup open when the press is released inside a shadow root ([#6064](https://github.com/mui/base-ui/pull/6064))
+- Reset filter input keyboard modality on reopen ([#6401](https://github.com/mui/base-ui/pull/6401))
+- Keep popover content tabbable after a nested menu closes ([#6339](https://github.com/mui/base-ui/pull/6339))
+- Keep highlight when pointer moves onto nested item content ([#6199](https://github.com/mui/base-ui/pull/6199))
+- Keep the trigger that reopens a popup during its exit animation ([#5896](https://github.com/mui/base-ui/pull/5896))
+- Mark arrow-key open and close as instant ([#5957](https://github.com/mui/base-ui/pull/5957))
+- Wait for container refs before mounting ([#5963](https://github.com/mui/base-ui/pull/5963))
+- Enable the trigger in the commit that re-enables the root ([#6465](https://github.com/mui/base-ui/pull/6465))
+
+## Menubar
+
+- Keep menubar trigger behavior out of standalone menus ([#6550](https://github.com/mui/base-ui/pull/6550))
+
+## Meter
+
+- Register the rendered id of labels, titles, and descriptions ([#6358](https://github.com/mui/base-ui/pull/6358))
+- Fix SSR hydration mismatch on formatted values ([#5985](https://github.com/mui/base-ui/pull/5985))
+
+## Navigation Menu
+
+- Fix top-level menus inside popups ([#6424](https://github.com/mui/base-ui/pull/6424))
+- Make the popup the single owner of its size transitions ([#6463](https://github.com/mui/base-ui/pull/6463))
+
+## Number Field
+
+- Fix parsing of formatted negatives, unit labels and non-Latin digits ([#5973](https://github.com/mui/base-ui/pull/5973))
+- Fix native form ownership ([#5810](https://github.com/mui/base-ui/pull/5810))
+- Fix decimal stepping and grouped number parsing ([#6432](https://github.com/mui/base-ui/pull/6432))
+- Read a space between digits as grouping in every locale ([#6453](https://github.com/mui/base-ui/pull/6453))
+- Read a dot after the decimal comma as the decimal in ungrouped fields ([#6562](https://github.com/mui/base-ui/pull/6562))
+
+## OTP Field
+
+- Submit the owning form when used outside a Field ([#6008](https://github.com/mui/base-ui/pull/6008))
+- Move focus to the first empty slot when the value shrinks externally ([#5969](https://github.com/mui/base-ui/pull/5969))
+
+## Password Field
+
+- Add the Password Field component (preview) ([#5114](https://github.com/mui/base-ui/pull/5114))
+
+## Popover
+
+- Register the rendered id of labels, titles, and descriptions ([#6358](https://github.com/mui/base-ui/pull/6358))
+- Ignore keys from portaled popups ([#6070](https://github.com/mui/base-ui/pull/6070))
+- Keep generated ids when `id` is `undefined` ([#6343](https://github.com/mui/base-ui/pull/6343))
+- Keep focus when tabbing out during the exit animation ([#6337](https://github.com/mui/base-ui/pull/6337))
+- Keep the trigger mounted on React 17 ([#6359](https://github.com/mui/base-ui/pull/6359))
+- Fix Tab from a hover-opened trigger stopping on a focus guard ([#5970](https://github.com/mui/base-ui/pull/5970))
+- Keep focus that moved elsewhere before the deferred focus restore ([#6015](https://github.com/mui/base-ui/pull/6015))
+- Close on leave after hovering another trigger following a click ([#6218](https://github.com/mui/base-ui/pull/6218))
+- Keep popover content tabbable after a nested menu closes ([#6339](https://github.com/mui/base-ui/pull/6339))
+- Keep the trigger that reopens a popup during its exit animation ([#5896](https://github.com/mui/base-ui/pull/5896))
+- Dismiss after dropped IME compositions ([#5978](https://github.com/mui/base-ui/pull/5978))
+- Skip the focus-out close for a popup that already closed ([#6088](https://github.com/mui/base-ui/pull/6088))
+- Wait for container refs before mounting ([#5963](https://github.com/mui/base-ui/pull/5963))
+- Ignore presses inside layers opened later ([#6108](https://github.com/mui/base-ui/pull/6108))
+
+## Portal
+
+- Fix events from portaled popups reaching React ancestors twice ([#6198](https://github.com/mui/base-ui/pull/6198))
+- Wait for container refs before mounting ([#5963](https://github.com/mui/base-ui/pull/5963))
+
+## Preview Card
+
+- Ignore keys from portaled popups ([#6070](https://github.com/mui/base-ui/pull/6070))
+- Keep the trigger that reopens a popup during its exit animation ([#5896](https://github.com/mui/base-ui/pull/5896))
+- Wait for container refs before mounting ([#5963](https://github.com/mui/base-ui/pull/5963))
+- Simplify the delay group and inline rect ([#6509](https://github.com/mui/base-ui/pull/6509))
+
+## Progress
+
+- Register the rendered id of labels, titles, and descriptions ([#6358](https://github.com/mui/base-ui/pull/6358))
+- Fix SSR hydration mismatch on formatted values ([#5985](https://github.com/mui/base-ui/pull/5985))
+
+## Radio Group
+
+- Skip the tab stop when the group is disabled ([#6022](https://github.com/mui/base-ui/pull/6022))
+- Skip a disabled checked radio for the tab stop ([#6193](https://github.com/mui/base-ui/pull/6193))
+
+## Scroll Area
+
+- Fix `<ScrollArea.Viewport>` when `getAnimations()` is not available ([#6268](https://github.com/mui/base-ui/pull/6268))
+- Fix slow scrolling in Safari with large content ([#6390](https://github.com/mui/base-ui/pull/6390))
+- Avoid forcing layout inside `content-visibility: hidden` on mount ([#6485](https://github.com/mui/base-ui/pull/6485))
+- Register CSS properties before layout effects read styles ([#6486](https://github.com/mui/base-ui/pull/6486))
+
+## Select
+
+- Add filtering with `<Select.FilterProvider>`, `<Select.Input>`, `<Select.Clear>`, and `<Select.Empty>` (preview) ([#5741](https://github.com/mui/base-ui/pull/5741))
+- Register the rendered id of labels, titles, and descriptions ([#6358](https://github.com/mui/base-ui/pull/6358))
+- Keep the popup open when the press is released inside a shadow root ([#6064](https://github.com/mui/base-ui/pull/6064))
+- Reset filter input keyboard modality on reopen ([#6401](https://github.com/mui/base-ui/pull/6401))
+- Keep highlight when pointer moves onto nested item content ([#6199](https://github.com/mui/base-ui/pull/6199))
+- Wait for container refs before mounting ([#5963](https://github.com/mui/base-ui/pull/5963))
+- Avoid re-rendering every item when the popup closes ([#6024](https://github.com/mui/base-ui/pull/6024))
+- Keep controlled value current during item updates ([#5903](https://github.com/mui/base-ui/pull/5903))
+- Ignore unrelated mouseup after a fast trigger click ([#6048](https://github.com/mui/base-ui/pull/6048))
+- Send focus to the trigger when shift-tabbing out of a closing popup ([#6491](https://github.com/mui/base-ui/pull/6491))
+- Open on the value set as the popup opens ([#6549](https://github.com/mui/base-ui/pull/6549))
+- Run on the shared popup store and root ([#6014](https://github.com/mui/base-ui/pull/6014))
+- Apply `data-instant` to the popup ([#6117](https://github.com/mui/base-ui/pull/6117))
+- Use a hidden input type outside of forms ([#5999](https://github.com/mui/base-ui/pull/5999))
+- Enable the trigger in the commit that re-enables the root ([#6465](https://github.com/mui/base-ui/pull/6465))
+
+## Slider
+
+- Reflect the part's own `disabled` in `data-disabled` ([#6067](https://github.com/mui/base-ui/pull/6067))
+- Register the rendered id of labels, titles, and descriptions ([#6358](https://github.com/mui/base-ui/pull/6358))
+- Fix SSR hydration mismatch on formatted values ([#5985](https://github.com/mui/base-ui/pull/5985))
+- Fix edge-aligned thumbs not re-measuring after resize ([#6000](https://github.com/mui/base-ui/pull/6000))
+- Simplify range thumb collisions ([#6402](https://github.com/mui/base-ui/pull/6402))
+- Keep the hidden input aligned with the thumb ([#6561](https://github.com/mui/base-ui/pull/6561))
+
+## Switch
+
+- Respect a render element's `aria-label` over associated labels ([#5982](https://github.com/mui/base-ui/pull/5982))
+
+## Tabs
+
+- Register the rendered id of labels, titles, and descriptions ([#6358](https://github.com/mui/base-ui/pull/6358))
+- Fix mount scroll of a scrollable `<Tabs.List>` with a static list ([#6526](https://github.com/mui/base-ui/pull/6526))
+
+## Toast
+
+- Register the rendered id of labels, titles, and descriptions ([#6358](https://github.com/mui/base-ui/pull/6358))
+- Wait for container refs before mounting ([#5963](https://github.com/mui/base-ui/pull/5963))
+- Resume auto-dismiss timers when a hidden provider is revealed ([#5952](https://github.com/mui/base-ui/pull/5952))
+- Fix focus traps and timer resets during keyboard and pointer interaction ([#5972](https://github.com/mui/base-ui/pull/5972))
+- Fix passing `id` to loading options ([#6129](https://github.com/mui/base-ui/pull/6129))
+- Collapse the viewport when the pointer leaves after closing the hovered toast ([#6201](https://github.com/mui/base-ui/pull/6201))
+- Exclude `transitionStatus` from `add()` options ([#6433](https://github.com/mui/base-ui/pull/6433))
+- Restore focus after closing a toast with the pointer ([#6352](https://github.com/mui/base-ui/pull/6352))
+- Deduplicate swipe dismissal math ([#6153](https://github.com/mui/base-ui/pull/6153))
+
+## Toggle Group
+
+- Ignore keys from portaled popups ([#6070](https://github.com/mui/base-ui/pull/6070))
+
+## Toolbar
+
+- Ignore keys from portaled popups ([#6070](https://github.com/mui/base-ui/pull/6070))
+- Keep the tab stop on an item focused on mount ([#6360](https://github.com/mui/base-ui/pull/6360))
+
+## Tooltip
+
+- Keep the trigger that reopens a popup during its exit animation ([#5896](https://github.com/mui/base-ui/pull/5896))
+- Wait for container refs before mounting ([#5963](https://github.com/mui/base-ui/pull/5963))
+- Keep the trigger disabled when the root is disabled ([#6066](https://github.com/mui/base-ui/pull/6066))
+- Simplify the delay group and inline rect ([#6509](https://github.com/mui/base-ui/pull/6509))
