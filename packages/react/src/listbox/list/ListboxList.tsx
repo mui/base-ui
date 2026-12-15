@@ -1,6 +1,5 @@
 'use client';
 import * as React from 'react';
-import { error } from '@base-ui/utils/error';
 import { platform } from '@base-ui/utils/platform';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
@@ -16,11 +15,7 @@ import { useTypeahead } from '../../utils/popups/interactions/useTypeahead';
 import { useListboxRootContext } from '../root/ListboxRootContext';
 import { getHighlightedIndex } from '../store';
 import { isEventFromCurrentTarget } from '../../utils/popups/element';
-import {
-  isMacToggleKey,
-  resolveItemKeyPress,
-  resolveListKeyCommand,
-} from '../utils/listKeyCommand';
+import { isMacToggleKey, resolveListKeyCommand } from '../utils/listKeyCommand';
 import type { RenderedItem } from '../utils/renderedItems';
 
 const KEYS_THAT_KEEP_HOVER = new Set(['Shift', 'Control', 'Meta', 'Alt', 'AltGraph', 'Tab']);
@@ -44,10 +39,6 @@ export const ListboxList = React.forwardRef(function ListboxList(
   const orientation = store.useState('orientation');
   const disabled = store.useState('disabled');
   const multiple = store.useState('multiple');
-  const items = store.useState('items');
-  // With `items`, the list knows every item, including those that aren't rendered.
-  const itemCount = items?.size;
-  const activeItemRendered = store.useState('activeItemRendered');
   const direction = useDirection();
   const { elementsRef } = store.context;
   // Whether a typeahead search is in progress, in which Space continues it.
@@ -87,15 +78,6 @@ export const ListboxList = React.forwardRef(function ListboxList(
 
   const setListElement = store.useStateSetter('listElement');
 
-  // In a virtualized list, the item that holds the tab stop may not be rendered, so the list takes
-  // its place in the tab order until it renders.
-  let tabIndex: number | undefined = -1;
-  if (disabled) {
-    tabIndex = undefined;
-  } else if (itemCount != null && itemCount > 0 && !activeItemRendered) {
-    tabIndex = 0;
-  }
-
   const state: ListboxListState = {
     disabled,
     orientation,
@@ -108,7 +90,8 @@ export const ListboxList = React.forwardRef(function ListboxList(
     'aria-multiselectable': multiple ? true : undefined,
     'aria-disabled': disabled || undefined,
     'aria-orientation': orientation,
-    tabIndex,
+    // Takes focus from a label press or a press between items, to pass it on to an item.
+    tabIndex: disabled ? undefined : -1,
     onFocus(event) {
       if (event.target === event.currentTarget) {
         store.focusList(event.nativeEvent, pointerPressedRef.current);
@@ -130,7 +113,7 @@ export const ListboxList = React.forwardRef(function ListboxList(
       typeahead.endSession();
       store.leaveList(
         {
-          // Focus left while the list held it for an item that isn't rendered.
+          // Focus left the list itself, which no item took it from.
           unhighlight: event.target === event.currentTarget,
           // When the window loses focus, the document keeps its focused element, which gets focus
           // back with the window, so the tab stop stays where it is.
@@ -228,20 +211,6 @@ export const ListboxList = React.forwardRef(function ListboxList(
       // for something else. An item's own button does the same for Enter and Space.
       const prevented = (event as BaseUIEvent<React.KeyboardEvent>).baseUIHandlerPrevented === true;
 
-      // The list holds focus for an item that isn't rendered, so it takes the item's key presses.
-      if (event.target === event.currentTarget && store.isHoldingFocus()) {
-        const modifiers = resolveItemKeyPress(event, { multiple, mac: platform.os.mac });
-        if (modifiers) {
-          event.preventDefault();
-          // Holding the key presses the item once, not on every repeat.
-          if (!prevented && !event.repeat) {
-            typeahead.endSession();
-            store.pressHeldItem(modifiers, event.nativeEvent);
-          }
-          return;
-        }
-      }
-
       // Typeahead runs after those handlers. A key that matches no item carries on to handlers
       // outside the list. A key that pressed an item, or that an item's handler used for something
       // else, ends the search.
@@ -276,8 +245,8 @@ export const ListboxList = React.forwardRef(function ListboxList(
     },
   };
 
-  // Keeps the tab stop on an item that exists. Runs when the selection, the rendered items or
-  // `items` change.
+  // Keeps the tab stop on an item that exists. Runs when the selection or the rendered items
+  // change.
   const value = store.useState('value');
   const syncActiveItem = useStableCallback(
     (map?: Map<Element, RenderedItem & { index: number }>) => {
@@ -286,35 +255,12 @@ export const ListboxList = React.forwardRef(function ListboxList(
   );
   useIsoLayoutEffect(() => {
     syncActiveItem();
-  }, [value, items, syncActiveItem]);
-
-  const hasFunctionChild = typeof children === 'function';
-  if (process.env.NODE_ENV !== 'production') {
-    // The build-time environment never changes during a component's lifetime.
-    // eslint-disable-next-line react-hooks/rules-of-hooks
-    React.useEffect(() => {
-      if (hasFunctionChild && items == null) {
-        error(
-          'A function child of <Listbox.List> renders the `items` of <Listbox.Root>, which has ' +
-            'none, so nothing is rendered. Pass `items` to <Listbox.Root>.',
-        );
-      }
-    }, [hasFunctionChild, items]);
-  }
-
-  // A function child renders each of the root's `items`.
-  const resolvedChildren = React.useMemo(
-    () =>
-      typeof children === 'function'
-        ? (items?.groups ?? items?.list ?? []).map(children)
-        : children,
-    [children, items],
-  );
+  }, [value, syncActiveItem]);
 
   const element = useRenderElement('div', componentProps, {
     ref: [forwardedRef, setListElement],
     state,
-    props: [defaultProps, { children: resolvedChildren }, elementProps],
+    props: [defaultProps, { children }, elementProps],
   });
 
   return (
@@ -335,16 +281,7 @@ export interface ListboxListState {
   orientation: 'vertical' | 'horizontal';
 }
 
-export interface ListboxListProps extends Omit<
-  BaseUIComponentProps<'div', ListboxListState>,
-  'children'
-> {
-  /**
-   * The items of the list. A function renders each of the root's `items`: it receives an item, or
-   * a group when the items are grouped, and its index.
-   */
-  children?: React.ReactNode | ((item: any, index: number) => React.ReactNode);
-}
+export interface ListboxListProps extends BaseUIComponentProps<'div', ListboxListState> {}
 
 export namespace ListboxList {
   export type Props = ListboxListProps;

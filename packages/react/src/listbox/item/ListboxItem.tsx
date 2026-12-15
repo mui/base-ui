@@ -4,8 +4,6 @@ import { platform } from '@base-ui/utils/platform';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
 import { ownerDocument } from '@base-ui/utils/owner';
-import { error } from '@base-ui/utils/error';
-import { warn } from '@base-ui/utils/warn';
 import { activeElement, contains } from '@base-ui/utils/shadowDom';
 import type {
   BaseUIComponentProps,
@@ -47,11 +45,6 @@ export const ListboxItem = React.memo(
     } = componentProps;
 
     const store = useListboxRootContext();
-    const items = store.useState('items');
-
-    // With `items`, the item's position comes from its value, since a virtualized list renders
-    // only some of the items and their order in the DOM doesn't match their position.
-    const indexFromItems = items ? items.indexOf(itemValue) : undefined;
 
     // Registered along with the item's position, so that the list reads the value, label and
     // disabled state of every rendered item at the moment their positions change.
@@ -64,7 +57,6 @@ export const ListboxItem = React.memo(
 
     const listItem = useCompositeListItem({
       guess: true,
-      index: indexFromItems,
       metadata,
     });
 
@@ -75,33 +67,9 @@ export const ListboxItem = React.memo(
 
     const index = listItem.index;
     const hasRegistered = index !== -1;
-    // With `items`, the data decides whether an item is disabled, so the answer doesn't depend on
-    // whether the item is rendered.
-    const itemDisabled = items ? hasRegistered && items.isDisabled(index) : ownDisabled;
-    const disabled = rootDisabled || itemDisabled;
+    const disabled = rootDisabled || ownDisabled;
 
     if (process.env.NODE_ENV !== 'production') {
-      if (items && (disabledProp !== undefined || label !== undefined)) {
-        warn(
-          '<Listbox.Item> ignores the `disabled` and `label` props when <Listbox.Root> has `items`, ' +
-            "because the list must know every item's state and label, including those that aren't " +
-            'rendered. Set them in the data instead, with the `isDisabled` and `getLabel` options ' +
-            'of `withMetadata()`.',
-        );
-      }
-      // Checked after the commit against the root's current `items`, which this render may not
-      // have seen yet when the items and the data change together.
-      // eslint-disable-next-line react-hooks/rules-of-hooks
-      React.useEffect(() => {
-        if (store.state.items?.indexOf(itemValue) === -1) {
-          error(
-            `A <Listbox.Item> has the value ${String(itemValue)}, which is not in the \`items\` passed to ` +
-              "<Listbox.Root>, so it can't be highlighted or selected. Give each <Listbox.Item> " +
-              'the value of its item in `items`: the item itself, or what `getValue` returns for it.',
-          );
-        }
-      }, [items, itemValue, store]);
-
       // Items that register are checked for duplicate values together. A value that changes
       // afterward is checked here, once every item that changed in the same commit is recorded.
       // eslint-disable-next-line react-hooks/rules-of-hooks
@@ -132,17 +100,16 @@ export const ListboxItem = React.memo(
       store.itemPropsChanged(index, props);
     }, [hasRegistered, index, itemValue, ownDisabled, label, metadata, store]);
 
-    // The list holds focus while it waits for this item to render, such as after an arrow key
-    // moved past the rendered items of a virtualized list. Take focus from it.
+    // The list holds focus for an item that stopped rendering. When this is that item, rendered
+    // again, it takes focus back.
     useIsoLayoutEffect(() => {
       if (hasRegistered) {
         store.itemMounted(index, itemRef.current);
       }
     }, [hasRegistered, index, store]);
 
-    // The focused item stops rendering when a virtualized list scrolls it out of view, or when
-    // it's removed. The list takes focus in its place, so the keyboard keeps working, and gives it
-    // back once the item renders again, or to another item when it's gone.
+    // The list takes focus in place of a focused item that stops rendering, so focus stays in
+    // the list, and gives it back once the item renders again, or to another item when it's gone.
     useIsoLayoutEffect(() => {
       const element = itemRef.current;
       return () => {
@@ -197,7 +164,7 @@ export const ListboxItem = React.memo(
         // The key's release goes to whatever has focus next, so the repeat ends here.
         repeatedPressRef.current = false;
         // Moving focus to another item keeps the highlight; it moves with focus instead. So does
-        // the list holding focus for an item that isn't rendered yet.
+        // the list holding focus for an item that stopped rendering.
         const listElement = store.state.listElement;
         const nextTarget = event.relatedTarget;
         if (
@@ -244,7 +211,7 @@ export const ListboxItem = React.memo(
         repeatedPressRef.current =
           event.repeat && (event.key === ' ' || event.code === 'Space' || event.key === 'Enter');
         // A disabled item's button ignores key presses, so they're handled here.
-        if (itemDisabled && !rootDisabled) {
+        if (ownDisabled && !rootDisabled) {
           handleItemKeyDown(event);
         }
       },
@@ -347,9 +314,6 @@ export interface ListboxItemProps
   value: any;
   /**
    * Whether the component should ignore user interaction.
-   *
-   * Ignored when the root has `items`. Use the `isDisabled` option of `withMetadata()`
-   * instead.
    * @default false
    */
   disabled?: boolean | undefined;
@@ -357,9 +321,6 @@ export interface ListboxItemProps
    * Specifies the text label to use when the item is matched during keyboard text navigation.
    *
    * Defaults to the item text content if not provided.
-   *
-   * Ignored when the root has `items`. Use the `getLabel` option of `withMetadata()`
-   * instead.
    */
   label?: string | undefined;
 }

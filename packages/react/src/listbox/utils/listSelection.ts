@@ -215,24 +215,15 @@ function replaceWith(currentValue: any[], store: ListboxStore, values: any[]): a
   if (store.state.multiple === false || currentValue.length === 0) {
     return values;
   }
-  let isDisabledValue: (value: any) => boolean;
-  if (store.state.items) {
-    isDisabledValue = (value) => {
-      const index = store.indexOfValue(value);
-      return index !== -1 && store.isItemDisabled(index);
-    };
-  } else {
-    // Looking each selected value up would scan the items every time, so they're walked once.
-    const disabledValues = new Set<any>();
-    const count = store.getCount();
-    for (let i = 0; i < count; i += 1) {
-      if (store.isItemDisabled(i)) {
-        disabledValues.add(store.getValueAt(i));
-      }
+  // Looking each selected value up would scan the items every time, so they're walked once.
+  const disabledValues = new Set<any>();
+  const count = store.getCount();
+  for (let i = 0; i < count; i += 1) {
+    if (store.isItemDisabled(i)) {
+      disabledValues.add(store.getValueAt(i));
     }
-    isDisabledValue = (value) => disabledValues.has(value);
   }
-  const selectedDisabled = currentValue.filter(isDisabledValue);
+  const selectedDisabled = currentValue.filter((value) => disabledValues.has(value));
   return selectedDisabled.length === 0 ? values : [...values, ...selectedDisabled];
 }
 

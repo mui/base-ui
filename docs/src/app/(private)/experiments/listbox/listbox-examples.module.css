@@ -473,26 +473,6 @@
   }
 }
 
-/* File browser */
-
-.FileName {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.VirtualContent {
-  position: relative;
-  inline-size: 100%;
-}
-
-.VirtualRow {
-  position: absolute;
-  inset-block-start: 0;
-  inset-inline-start: 0;
-  inline-size: 100%;
-}
-
 .StatusBar {
   display: flex;
   align-items: center;

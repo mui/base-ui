@@ -1,7 +1,6 @@
 import type * as React from 'react';
 import { ReactStore } from '@base-ui/utils/store';
 import type { ListboxRoot } from './root/ListboxRoot';
-import type { ListboxItems } from './items/createItems';
 import { createChangeEventDetails } from '../internals/createBaseUIEventDetails';
 import { ListFocus } from './utils/listFocus';
 import type { ListKeyCommand } from './utils/listKeyCommand';
@@ -30,13 +29,6 @@ export type State = {
    * label or out of the list, when nothing is highlighted.
    */
   hoveredIndex: number | null;
-  /**
-   * Every item, including those that aren't rendered, when they're passed to `Listbox.Root`.
-   */
-  items: ListboxItems | undefined;
-  /** Whether the item that holds the tab stop is rendered. */
-  activeItemRendered: boolean;
-
   listElement: HTMLElement | null;
 
   orientation: 'vertical' | 'horizontal';
@@ -48,7 +40,7 @@ export type State = {
 /** The part of the state that the root owns and keeps in sync with its props. */
 type RootState = Pick<
   State,
-  'id' | 'multiple' | 'value' | 'orientation' | 'disabled' | 'highlightItemOnHover' | 'items'
+  'id' | 'multiple' | 'value' | 'orientation' | 'disabled' | 'highlightItemOnHover'
 >;
 
 export type Context = {
@@ -57,11 +49,10 @@ export type Context = {
   /** The event that caused the current `activeIndex` update, read by `onItemHighlighted`. */
   highlightEvent: Event | undefined;
   /**
-   * Reports the highlighted item to `onItemHighlighted` when it changed, or even when it didn't
-   * with `again`. Called once the rendered items have registered, which a report made while they
-   * change waits for.
+   * Reports the highlighted item to `onItemHighlighted` when it changed. Called once the rendered
+   * items have registered, which a report made while they change waits for.
    */
-  reportHighlightedItem: ((again?: boolean) => void) | undefined;
+  reportHighlightedItem: (() => void) | undefined;
   /** The rendered items' elements, by position. */
   elementsRef: React.RefObject<Array<HTMLElement | null>>;
 };
@@ -94,9 +85,6 @@ export const selectors = {
 
   isSelected: (state: State, itemValue: any) => getSelectedValueSet(state.value).has(itemValue),
 
-  items: (state: State) => state.items,
-  activeItemRendered: (state: State) => state.activeItemRendered,
-
   orientation: (state: State) => state.orientation,
 
   disabled: (state: State) => state.disabled,
@@ -111,7 +99,6 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
         activeIndex: null,
         itemFocused: false,
         hoveredIndex: null,
-        activeItemRendered: false,
         listElement: null,
       },
       createInitialContext(),
@@ -119,18 +106,13 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
     );
   }
 
-  /** The rendered items, which are the list's data when the root has no `items`. */
+  /** The value, disabled state and label of each item, by position. */
   private rendered = new RenderedItems();
-
-  /** Every item's value and disabled state, from `items` or else from the rendered items. */
-  private get data() {
-    return this.state.items ?? this.rendered;
-  }
 
   /** The selection gestures. They commit the next selected values through `commitSelection`. */
   private selection = new ListSelection(this);
 
-  /** Moves focus to items, waiting for those that aren't rendered yet. */
+  /** Moves focus to items, and keeps it in the list when the focused item stops rendering. */
   private focus = new ListFocus<Event>(this);
 
   /**
@@ -138,12 +120,7 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
    * Returns `false` when the change was canceled.
    */
   commitSelection(nextValue: any[], reason: SelectionReason, event: MouseEvent | KeyboardEvent) {
-    const accepted = this.context.setValue(nextValue, createChangeEventDetails(reason, event));
-    if (accepted) {
-      // The selection no longer follows focus to an item the list is still waiting for.
-      this.focus.forgetNavigation();
-    }
-    return accepted;
+    return this.context.setValue(nextValue, createChangeEventDetails(reason, event));
   }
 
   /**
@@ -161,11 +138,9 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
    * that isn't disabled when nothing is selected, as the APG listbox pattern describes.
    */
   getTabStopIndex(): number {
-    const { items, value } = this.state;
+    const { value } = this.state;
     let tabStopIndex = -1;
-    if (items) {
-      tabStopIndex = this.getFirstSelectedIndex(items, value);
-    } else if (value.length > 0) {
+    if (value.length > 0) {
       const selectedValues = getSelectedValueSet(value);
       tabStopIndex = this.rendered.findIndex((itemValue) => selectedValues.has(itemValue));
     }
@@ -175,54 +150,29 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
     const count = this.getCount();
     for (let index = 0; index < count; index += 1) {
       // A position without an item isn't one that can hold the tab stop.
-      if (this.hasItemAt(index) && !this.data.isDisabled(index)) {
+      if (this.hasItemAt(index) && !this.rendered.isDisabled(index)) {
         return index;
       }
     }
     return 0;
   }
 
-  private firstSelected: { items: ListboxItems; value: any[]; index: number } | undefined;
-
   /**
-   * The position in `items` of the first selected item, or `-1`. It's kept for the same items and
-   * selection, since a virtualized list asks for it whenever the rendered items change, and
-   * finding it looks up every selected value.
-   */
-  private getFirstSelectedIndex(items: ListboxItems, value: any[]): number {
-    const cached = this.firstSelected;
-    if (cached?.items === items && cached.value === value) {
-      return cached.index;
-    }
-    let index = -1;
-    for (const selectedValue of value) {
-      const selectedIndex = items.indexOf(selectedValue);
-      if (selectedIndex !== -1 && (index === -1 || selectedIndex < index)) {
-        index = selectedIndex;
-      }
-    }
-    this.firstSelected = { items, value, index };
-    return index;
-  }
-
-  /**
-   * A rendered item's value, disabled state or label changed. Updates the rendered record when the
-   * root has no `items`, moves the tab stop back to the item that should hold it unless an item
-   * has focus, and reports the highlighted item when it has another value now.
+   * An item's value, disabled state or label changed. Records it, moves the tab stop back to the
+   * item that should hold it unless an item has focus, and reports the highlighted item when it
+   * has another value now.
    */
   itemPropsChanged(index: number, item: RenderedItem) {
-    if (!this.state.items) {
-      this.rendered.set(index, item);
-    }
+    this.rendered.set(index, item);
     if (!this.state.itemFocused) {
       this.setActiveIndex(this.getTabStopIndex());
     }
     this.context.reportHighlightedItem?.();
   }
 
-  /** Logs a development error when another connected rendered item has the same value. */
+  /** Logs a development error when another connected item has the same value. */
   reportDuplicateValue(index: number) {
-    if (process.env.NODE_ENV !== 'production' && !this.state.items) {
+    if (process.env.NODE_ENV !== 'production') {
       this.rendered.reportDuplicateOf(
         index,
         (otherIndex) => this.context.elementsRef.current[otherIndex]?.isConnected === true,
@@ -235,24 +185,15 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
    * caused it, so `onItemHighlighted` can report the reason.
    */
   setActiveIndex(index: number | null, event?: Event) {
-    this.updateWithEvent(
-      { activeIndex: index, activeItemRendered: this.isItemRendered(index) },
-      event,
-    );
+    this.updateWithEvent({ activeIndex: index }, event);
   }
 
-  /**
-   * Whether the item at a position is disabled, by the root or on its own. With `items`, the data
-   * decides, so the answer is the same whether or not the item is rendered.
-   */
+  /** Whether the item at a position is disabled, by the root or on its own. */
   isItemDisabled(index: number): boolean {
-    return this.state.disabled || this.data.isDisabled(index);
+    return this.state.disabled || this.rendered.isDisabled(index);
   }
 
-  /**
-   * A press on an item, from a pointer or the keyboard, whether the item handled it or the list
-   * did while holding focus for it. A disabled item ignores it.
-   */
+  /** A press on an item, from a pointer or the keyboard. A disabled item ignores it. */
   pressItem(index: number, modifiers: PressModifiers, event: MouseEvent | KeyboardEvent) {
     if (!this.isItemDisabled(index)) {
       this.selection.press(index, modifiers, event);
@@ -261,29 +202,24 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
 
   /** The value of the item at a position. */
   getValueAt(index: number): any {
-    return this.data.valueAt(index);
+    return this.rendered.valueAt(index);
   }
 
-  /** Whether there's an item at a position, rendered or not. */
+  /** Whether there's an item at a position. */
   hasItemAt(index: number): boolean {
-    const { items } = this.state;
-    return items ? index >= 0 && index < items.size : this.rendered.has(index);
+    return this.rendered.has(index);
   }
 
-  /** How many items the list has, including those that aren't rendered. */
+  /** How many items the list has. */
   getCount(): number {
-    return this.data.size;
+    return this.rendered.size;
   }
 
   /**
-   * The label of the item at a position, used by typeahead. Without `items`, it's the item's
-   * `label`, or else its current text, which changes as the item renders other content.
+   * The label of the item at a position, used by typeahead: the item's `label`, or else its
+   * current text, which changes as the item renders other content.
    */
   getLabelAt(index: number): string | null {
-    const { items } = this.state;
-    if (items) {
-      return items.getLabel(index);
-    }
     return this.rendered.getLabel(index) ?? getItemText(this.context.elementsRef.current[index]);
   }
 
@@ -299,10 +235,10 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
 
   /** The position of the item with a value, or `-1`. */
   indexOfValue(value: any): number {
-    return this.data.indexOf(value);
+    return this.rendered.indexOf(value);
   }
 
-  /** Whether the list holds focus for an item that isn't rendered. */
+  /** Whether the list holds focus for an item that stopped rendering. */
   isHoldingFocus(): boolean {
     return this.state.activeIndex !== null && this.focus.isPending();
   }
@@ -340,26 +276,6 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
     this.focus.navigateTo(index, event);
   }
 
-  /**
-   * Handles Space, Enter, or Option+Space while the list holds focus for an item that isn't
-   * rendered. Reports the item as highlighted again so a virtualized list scrolls it into view.
-   */
-  pressHeldItem(modifiers: PressModifiers, event: KeyboardEvent) {
-    const heldIndex = this.state.activeIndex;
-    if (heldIndex === null) {
-      return;
-    }
-    // The item is reported as highlighted again to have it scrolled into view, where it takes
-    // focus, so that the user can tell which item the key pressed. Taking the highlight back from
-    // a hovered item reports it too.
-    if (getHighlightedIndex(this.state) === heldIndex) {
-      this.reportHighlightedItemAgain(event);
-    } else {
-      this.hoverItem(null, event);
-    }
-    this.pressItem(heldIndex, modifiers, event);
-  }
-
   /** The list element received focus; passes it on to the tab stop item. */
   focusList(event: Event, fromPress: boolean) {
     this.focus.listFocused(event, fromPress);
@@ -380,7 +296,7 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
   focusItem(index: number, value: any, event: Event) {
     const focusedIndex = this.focus.getFocusedIndex(this.getItemIndex(index, value));
     this.highlightItem(focusedIndex, event);
-    this.focus.itemFocused(focusedIndex);
+    this.focus.itemFocused();
   }
 
   /**
@@ -432,16 +348,14 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
   }
 
   /**
-   * Synchronizes the store with the rendered items, data, and selection.
-   * Called from `CompositeList`'s `onMapChange` (with `map`) and when `value` or `items` change.
+   * Synchronizes the store with the rendered items and the selection.
+   * Called from `CompositeList`'s `onMapChange` (with `map`) and when `value` changes.
    */
   syncRenderedItems(map?: Map<Element, RenderedItem & { index: number }>) {
-    // Without `items`, the rendered items are the data.
-    if (map && !this.state.items) {
+    if (map) {
       this.rendered.replaceAll(map.values());
     }
     this.focus.itemsChanged((element) => map?.get(element)?.index);
-    this.set('activeItemRendered', this.isItemRendered(this.state.activeIndex));
     this.context.reportHighlightedItem?.();
   }
 
@@ -460,15 +374,7 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
    * so the hovered item is forgotten until the pointer moves again.
    */
   highlightItem(index: number, event?: Event) {
-    this.updateWithEvent(
-      {
-        activeIndex: index,
-        activeItemRendered: this.isItemRendered(index),
-        itemFocused: true,
-        hoveredIndex: null,
-      },
-      event,
-    );
+    this.updateWithEvent({ activeIndex: index, itemFocused: true, hoveredIndex: null }, event);
   }
 
   /**
@@ -485,20 +391,6 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
    */
   unhighlightItem(event?: Event) {
     this.updateWithEvent({ itemFocused: false, hoveredIndex: null }, event);
-  }
-
-  /**
-   * Reports the highlighted item to `onItemHighlighted` again though it didn't change, so that a
-   * virtualized list scrolls an item that isn't rendered into view.
-   */
-  private reportHighlightedItemAgain(event: Event) {
-    this.context.highlightEvent = event;
-    this.context.reportHighlightedItem?.(true);
-    this.context.highlightEvent = undefined;
-  }
-
-  private isItemRendered(index: number | null): boolean {
-    return index !== null && this.context.elementsRef.current[index]?.isConnected === true;
   }
 
   /** Updates the state while `onItemHighlighted` can read the event that caused the change. */

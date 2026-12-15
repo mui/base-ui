@@ -49,8 +49,8 @@ export function useHighlightChangeNotifier<Value>(params: {
   // highlighted item is tracked without a listener too, so one added later starts from it.
   useIsoLayoutEffect(() => {
     // `settled` is `false` while rendered items may be registering, when the highlighted position
-    // can briefly have no item. `again` reports an item that was already reported.
-    function report(settled: boolean, again = false) {
+    // can briefly have no item.
+    function report(settled: boolean) {
       let index = getHighlightedIndex(store.state) ?? -1;
       const last = lastReportedRef.current;
       // The collection can change before focus follows the item to its new index.
@@ -68,7 +68,7 @@ export function useHighlightChangeNotifier<Value>(params: {
       const value = store.getValueAt(index);
       // The item at a position can change without the position changing, so the value is compared
       // too.
-      if (!again && index === last.index && Object.is(value, last.value)) {
+      if (index === last.index && Object.is(value, last.value)) {
         return;
       }
       lastReportedRef.current = { index, value };
@@ -77,7 +77,7 @@ export function useHighlightChangeNotifier<Value>(params: {
 
     // An item highlighted earlier in this commit, such as by a layout effect inside the listbox.
     report(true);
-    store.context.reportHighlightedItem = (again) => report(true, again);
+    store.context.reportHighlightedItem = () => report(true);
     const unsubscribe = store.subscribe(() => report(false));
     return () => {
       unsubscribe();
