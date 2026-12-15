@@ -4,6 +4,7 @@ import * as ReactDOMServer from 'react-dom/server';
 import { act, createRenderer } from '@mui/internal-test-utils';
 import { useSyncExternalStoreWithSelector as useSyncExternalStoreWithSelectorShim } from 'use-sync-external-store/shim/with-selector';
 import { useSyncExternalStore, useSyncExternalStoreWithSelector } from './useSyncExternalStore';
+import { isJSDOM } from './testUtils';
 
 type Module = typeof import('./useSyncExternalStore');
 
@@ -30,7 +31,8 @@ describe('useSyncExternalStore', () => {
   });
 });
 
-describe('useSyncExternalStoreWithSelector with Preact', () => {
+// Browser mode can't mock a module that is already loaded.
+describe.skipIf(!isJSDOM)('useSyncExternalStoreWithSelector with Preact', () => {
   const { render } = createRenderer();
   let withSelector: Module['useSyncExternalStoreWithSelector'];
 

@@ -8,8 +8,13 @@ import { SafeReact } from './safeReact';
 // `preact/compat`, ESM server renders load a second, CommonJS copy of Preact for it whose hooks
 // crash, so these hooks must come from the `react` import instead.
 
-export const useSyncExternalStore: typeof useSyncExternalStoreShim =
-  SafeReact.useSyncExternalStore ?? useSyncExternalStoreShim;
+// Spelled out because `typeof useSyncExternalStoreShim` would make the published types depend on
+// `@types/use-sync-external-store`, which consumers don't have.
+export const useSyncExternalStore: <Snapshot>(
+  subscribe: (onStoreChange: () => void) => () => void,
+  getSnapshot: () => Snapshot,
+  getServerSnapshot?: (() => Snapshot) | undefined,
+) => Snapshot = SafeReact.useSyncExternalStore ?? useSyncExternalStoreShim;
 
 // Preact replaces useInsertionEffect with useLayoutEffect.
 const isPreact =
