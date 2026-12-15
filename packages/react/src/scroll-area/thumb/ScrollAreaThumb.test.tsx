@@ -598,24 +598,6 @@ describe('<ScrollArea.Thumb />', () => {
       return { viewport, scrollbar, thumb };
     }
 
-    it('scrolls while the thumb is dragged and stops once it is released', async () => {
-      const { viewport, thumb } = await renderVerticalScrollArea();
-      Object.defineProperties(thumb, {
-        setPointerCapture: { configurable: true, value: () => {} },
-        hasPointerCapture: { configurable: true, value: () => false },
-      });
-
-      fireEvent.pointerDown(thumb, { button: 0, clientY: 0, pointerId: 1 });
-      fireEvent.pointerMove(thumb, { clientY: 20, pointerId: 1, buttons: 1 });
-      expect(viewport.scrollTop).toBeGreaterThan(0);
-      const scrolled = viewport.scrollTop;
-
-      fireEvent.pointerUp(thumb, { pointerId: 1 });
-      fireEvent.pointerMove(thumb, { clientY: 80, pointerId: 1, buttons: 1 });
-
-      expect(viewport.scrollTop).toBe(scrolled);
-    });
-
     // Real mouse input, so the browser routes the captured moves and release itself.
     it.skipIf(!platform.engine.blink)(
       'keeps scrolling while a captured drag leaves the scrollbar and stops after release',

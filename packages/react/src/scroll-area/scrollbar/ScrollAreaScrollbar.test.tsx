@@ -277,7 +277,7 @@ describe('<ScrollArea.Scrollbar />', () => {
       expect(viewport.style.scrollSnapType).toBe('y mandatory');
     });
 
-    it('ignores thumb clicks when the native path differs from the synthetic target', async () => {
+    it('starts a thumb drag rather than a track jump when the native path differs from the synthetic target', async () => {
       await render(
         <ScrollArea.Root style={{ width: 200, height: 200 }}>
           <ScrollArea.Viewport data-testid="viewport" style={{ width: '100%', height: '100%' }}>
