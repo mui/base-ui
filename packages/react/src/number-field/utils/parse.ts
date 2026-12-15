@@ -274,6 +274,11 @@ export function parseNumber(
         (lastDecimal < index && separator === '.' && separator !== displayGroup)) &&
       (separator === decimal || separator !== labeledGroup);
     if (isDecimal) {
+      // Keep a trailing US decimal after deleting the fraction (100,000.).
+      // Otherwise the label cleanup below drops the dot and the comma wins.
+      if (lastDecimal >= 0 && index > lastDecimal) {
+        input = input.replace(/(\d)\.\s*$/, '$1.0');
+      }
       continue;
     }
 
