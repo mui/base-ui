@@ -151,6 +151,16 @@ describe('mergeProps', () => {
     expect(prevented).toBe(true);
   });
 
+  it('leaves functions with non-event prop names unwrapped', () => {
+    const props = { isActive: vi.fn(), OnClick: vi.fn(), on: vi.fn(), onchange: vi.fn() };
+    const merged = mergeProps<React.ComponentType<typeof props>>(props, undefined);
+
+    expect(merged.isActive).toBe(props.isActive);
+    expect(merged.OnClick).toBe(props.OnClick);
+    expect(merged.on).toBe(props.on);
+    expect(merged.onchange).toBe(props.onchange);
+  });
+
   it('merges styles', () => {
     const theirProps = {
       style: { color: 'red' },
@@ -312,6 +322,7 @@ describe('mergeProps', () => {
     { name: 'a number', eventArgument: 13 },
     { name: 'a string', eventArgument: 'newValue' },
     { name: 'an object', eventArgument: { key: 'value' } },
+    { name: 'an object with a prevention flag', eventArgument: { baseUIHandlerPrevented: true } },
     { name: 'an array', eventArgument: ['value'] },
     { name: 'a function', eventArgument: () => 'value' },
   ])('handles non-standard event handlers called with $name', ({ eventArgument }) => {
@@ -351,7 +362,7 @@ describe('mergeProps', () => {
     expect(handler).toHaveBeenCalledWith(true, eventDetails);
   });
 
-  it('forwards all arguments for merged non-standard event handlers', () => {
+  it('forwards all arguments and returns the rightmost non-standard handler result', () => {
     const log: Array<[string, boolean, { reason: string }]> = [];
     const eventDetails = { reason: 'test' };
 
@@ -359,16 +370,18 @@ describe('mergeProps', () => {
       {
         onOpenChange(open: boolean, details: { reason: string }) {
           log.push(['ours', open, details]);
+          return 'ours';
         },
       },
       {
         onOpenChange(open: boolean, details: { reason: string }) {
           log.push(['theirs', open, details]);
+          return 'theirs';
         },
       },
     );
 
-    mergedProps.onOpenChange?.(true, eventDetails);
+    expect(mergedProps.onOpenChange?.(true, eventDetails)).toBe('theirs');
 
     expect(log).toEqual([
       ['theirs', true, eventDetails],
