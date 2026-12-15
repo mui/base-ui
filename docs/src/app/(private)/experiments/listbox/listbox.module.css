@@ -48,6 +48,19 @@
   }
 }
 
+.VirtualList {
+  block-size: 20rem;
+
+  &[data-orientation='horizontal'] {
+    block-size: 32rem;
+  }
+}
+
+.Content {
+  position: relative;
+  inline-size: 100%;
+}
+
 .Item {
   box-sizing: border-box;
   display: grid;
@@ -100,6 +113,13 @@
   color: oklch(14.5% 0 0deg);
   -webkit-user-select: none;
   user-select: none;
+}
+
+.Row {
+  position: absolute;
+  top: 0;
+  left: 0;
+  inline-size: 100%;
 }
 
 .Value {

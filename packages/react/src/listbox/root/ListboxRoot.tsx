@@ -9,10 +9,24 @@ import type {
 } from '../../internals/createBaseUIEventDetails';
 import type { REASONS } from '../../internals/reasons';
 import { useBaseUiId } from '../../internals/useBaseUiId';
+import { createListboxItems } from '../items/createItems';
+import type {
+  CreateListboxItemsOptions,
+  ListboxItemCollection,
+  ListboxItems,
+  ListboxPrimitiveValue,
+} from '../items/createItems';
 import { ListboxRootContext } from './ListboxRootContext';
 import { ListboxStore } from '../store';
 import { getSelectedValueSet } from '../utils/listSelection';
 import { useHighlightChangeNotifier } from '../utils/useHighlightChangeNotifier';
+
+// A plain array is a collection of primitives, which are their own value and label.
+const PLAIN_ITEM_OPTIONS: CreateListboxItemsOptions<ListboxPrimitiveValue, ListboxPrimitiveValue> =
+  {
+    getValue: (item) => item,
+    getLabel: String,
+  };
 
 /**
  * Groups all parts of the listbox.
@@ -32,8 +46,34 @@ export function ListboxRoot<Value, Multiple extends boolean | 'opt-in' | undefin
     orientation = 'vertical',
     highlightItemOnHover = true,
     onItemHighlighted,
+    items: itemsProp,
     children,
   } = props;
+
+  // An array of items holds primitives, so an object as its first item marks data that needs
+  // `createItems()`.
+  const isReadable = Array.isArray(itemsProp)
+    ? typeof itemsProp[0] !== 'object'
+    : typeof itemsProp === 'object' &&
+      typeof (itemsProp as Partial<ListboxItems>).isDisabled === 'function';
+
+  if (itemsProp != null && !isReadable) {
+    throw new Error(
+      'Base UI: <Listbox.Root> received `items` that are neither an array of strings or numbers ' +
+        'nor a collection, so its items cannot be read. Pass an array of strings or numbers, ' +
+        'or the result of `Listbox.createItems()` for any other data. ' +
+        'See https://base-ui.com/react/components/listbox#items',
+    );
+  }
+
+  // The collection's internal shape, which is opaque to consumers. An array is wrapped in one.
+  const items = React.useMemo(
+    () =>
+      (Array.isArray(itemsProp)
+        ? createListboxItems(itemsProp as readonly ListboxPrimitiveValue[], PLAIN_ITEM_OPTIONS)
+        : itemsProp) as unknown as ListboxItems | undefined,
+    [itemsProp],
+  );
 
   const generatedId = useBaseUiId();
 
@@ -82,6 +122,7 @@ export function ListboxRoot<Value, Multiple extends boolean | 'opt-in' | undefin
     orientation,
     disabled,
     highlightItemOnHover,
+    items,
   };
 
   const store = useRefWithInit(() => new ListboxStore(rootState)).current;
@@ -188,6 +229,9 @@ export interface ListboxRootProps<Value, Multiple extends boolean | 'opt-in' | u
    *   rather than a `PointerEvent`.
    * - `'none'`: the highlight changed for another reason, such as an item receiving or losing focus.
    *
+   * With `items`, the highlighted item may not be rendered yet, so scroll it into view. It's
+   * reported again when the user presses Space or Enter after it scrolled out of the rendered
+   * items.
    * `eventDetails.index` is `-1` when no item is highlighted.
    */
   onItemHighlighted?:
@@ -196,6 +240,17 @@ export interface ListboxRootProps<Value, Multiple extends boolean | 'opt-in' | u
         eventDetails: ListboxRootHighlightEventDetails,
       ) => void)
     | undefined;
+  /**
+   * Every item in the list, including those that aren't rendered, so keyboard navigation,
+   * typeahead and selection can reach them in a virtualized list.
+   * Can be an array of strings or numbers, each of which is an item's value and label, or a
+   * collection created by `Listbox.createItems()` for objects or groups of items.
+   * Pass the same array or collection on every render, since a new one makes every item render again.
+   *
+   * @type readonly Value[] | ListboxItemCollection<any, Value>
+   */
+  items?:
+    readonly (Value & ListboxPrimitiveValue)[] | ListboxItemCollection<any, Value> | undefined;
 }
 
 export interface ListboxRootState {}

@@ -1,7 +1,5 @@
 import { REASONS } from '../../internals/reasons';
 import type { ListboxStore } from '../store';
-import { createItemReference, resolveItemReference } from './itemReference';
-import type { ItemReference } from './itemReference';
 
 /** Which modifiers were held during a press, and whether it was a touch. */
 export interface PressModifiers {
@@ -32,6 +30,11 @@ export function getSelectedValueSet(value: any[]) {
 
 type SelectionEvent = MouseEvent | KeyboardEvent;
 
+/** An item remembered by its value, so it's found again after the items around it change. */
+interface Anchor {
+  value: any;
+}
+
 /**
  * The selection gestures of a list of options, as the APG listbox pattern describes them. Turns
  * presses and keyboard commands into the next selected values, and remembers the item that
@@ -41,10 +44,10 @@ export class ListSelection {
   declare private readonly store: ListboxStore;
 
   /** The last pressed or selected item, which Shift+press extends a range from. */
-  private pressAnchor: ItemReference | null = null;
+  private pressAnchor: Anchor | null = null;
 
   /** The item that had focus when `pressAnchor` was last set or kept. */
-  private anchorFocus: ItemReference | null = null;
+  private anchorFocus: Anchor | null = null;
 
   constructor(store: ListboxStore) {
     this.store = store;
@@ -89,16 +92,13 @@ export class ListSelection {
   }
 
   /** Remembers the item at a position as an anchor. */
-  private createAnchor(index: number): ItemReference {
-    return createItemReference(this.store, index);
+  private createAnchor(index: number): Anchor {
+    return { value: this.store.getValueAt(index) };
   }
 
   /** Where an anchor's item is now, or `null` when there's no anchor or its item is gone. */
-  private resolveAnchor(anchor: ItemReference | null): number | null {
-    if (anchor === null) {
-      return null;
-    }
-    const index = resolveItemReference(this.store, anchor);
+  private resolveAnchor(anchor: Anchor | null): number | null {
+    const index = anchor === null ? -1 : this.store.indexOfValue(anchor.value);
     return index === -1 ? null : index;
   }
 
@@ -215,15 +215,10 @@ function replaceWith(currentValue: any[], store: ListboxStore, values: any[]): a
   if (store.state.multiple === false || currentValue.length === 0) {
     return values;
   }
-  // Looking each selected value up would scan the items every time, so they're walked once.
-  const disabledValues = new Set<any>();
-  const count = store.getCount();
-  for (let i = 0; i < count; i += 1) {
-    if (store.isItemDisabled(i)) {
-      disabledValues.add(store.getValueAt(i));
-    }
-  }
-  const selectedDisabled = currentValue.filter((value) => disabledValues.has(value));
+  const selectedDisabled = currentValue.filter((value) => {
+    const index = store.indexOfValue(value);
+    return index !== -1 && store.isItemDisabled(index);
+  });
   return selectedDisabled.length === 0 ? values : [...values, ...selectedDisabled];
 }
 
