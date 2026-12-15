@@ -12,6 +12,7 @@ export function createFormatErrorMessage(
     if (process.env.NODE_ENV !== 'production') {
       // In development, the plugin passes the message template after the runtime values, with a
       // `%s` for each value.
+      // Without a template, return '' rather than throw while an error is being constructed.
       const template = args[args.length - 1] ?? '';
       let index = -1;
       return template.replace(/%s/g, () => {
