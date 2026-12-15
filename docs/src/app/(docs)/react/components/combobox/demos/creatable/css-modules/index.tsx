@@ -201,14 +201,17 @@ export default function ExampleCreatableCombobox() {
         <Dialog.Portal>
           <Dialog.Backdrop className={styles.Backdrop} />
           <Dialog.Popup className={styles.DialogPopup} initialFocus={createInputRef}>
-            <Dialog.Title className={styles.Title}>Create new label</Dialog.Title>
-            <Dialog.Description className={styles.Description}>
-              Add a new label to select.
-            </Dialog.Description>
+            <div className={styles.Intro}>
+              <Dialog.Title className={styles.Title}>Create new label</Dialog.Title>
+              <Dialog.Description className={styles.Description}>
+                Add a new label to select.
+              </Dialog.Description>
+            </div>
             <form onSubmit={handleCreateSubmit}>
               <input
                 ref={createInputRef}
                 className={styles.TextField}
+                aria-label="Label name"
                 placeholder="Label name"
                 defaultValue={pendingQueryRef.current}
               />

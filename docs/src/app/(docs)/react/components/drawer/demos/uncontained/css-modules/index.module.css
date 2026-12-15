@@ -232,6 +232,10 @@
   -webkit-user-select: none;
   user-select: none;
 
+  @media (prefers-color-scheme: dark) {
+    color: oklch(70.4% 0.191 22.216deg);
+  }
+
   @media (hover: hover) {
     &:hover {
       background-color: oklch(97% 0 0deg);

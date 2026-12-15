@@ -293,37 +293,13 @@
   }
 }
 
-/* Creatable option styling */
-.CreateButton {
-  box-sizing: border-box;
-  width: 100%;
-  display: grid;
-  grid-template-columns: 1rem 1fr;
-  align-items: center;
-  gap: 0.5rem;
-  border: none;
-  background: none;
-  text-align: left;
-  color: oklch(14.5% 0 0deg);
-  padding: 0.5rem;
-  cursor: default;
-
-  @media (prefers-color-scheme: dark) {
-    color: white;
-  }
-}
-
-.CreateText {
-  grid-column-start: 2;
-}
-
 /* Dialog styles (reused from dialog hero demo) */
 .Backdrop {
   position: fixed;
   inset: 0;
   background-color: black;
   opacity: 0.2;
-  transition: opacity 150ms cubic-bezier(0.45, 1.005, 0, 1.005);
+  transition: opacity 150ms;
 
   /* iOS 26+: Ensure the backdrop covers the entire visible viewport. */
   @supports (-webkit-touch-callout: none) {
@@ -332,7 +308,7 @@
   }
 
   @media (prefers-color-scheme: dark) {
-    opacity: 0.7;
+    opacity: 0.5;
   }
 
   &[data-starting-style],
@@ -343,6 +319,9 @@
 
 .DialogPopup {
   box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
   position: fixed;
   top: 50%;
   left: 50%;
@@ -350,12 +329,14 @@
   width: 24rem;
   max-width: calc(100% - 3rem);
   margin-top: -2rem;
-  padding: 1.5rem;
+  padding: 1rem;
   border: 1px solid oklch(14.5% 0 0deg);
   background-color: white;
   color: oklch(14.5% 0 0deg);
   box-shadow: 0.25rem 0.25rem 0 rgb(0 0 0 / 12%);
-  transition: all 150ms;
+  transition:
+    transform 100ms ease-out,
+    opacity 100ms ease-out;
 
   @media (prefers-color-scheme: dark) {
     border: 1px solid white;
@@ -367,19 +348,25 @@
   &[data-starting-style],
   &[data-ending-style] {
     opacity: 0;
-    transform: translate(-50%, -50%) scale(0.9);
+    transform: translate(-50%, -50%) scale(0.98);
   }
+}
+
+.Intro {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
 }
 
 .Title {
   margin: 0;
-  font-size: 0.875rem;
-  line-height: 1.25rem;
+  font-size: 1rem;
+  line-height: 1.5rem;
   font-weight: 700;
 }
 
 .Description {
-  margin: 0 0 1rem;
+  margin: 0;
   font-size: 0.875rem;
   line-height: 1.25rem;
   color: oklch(43.9% 0 0deg);
