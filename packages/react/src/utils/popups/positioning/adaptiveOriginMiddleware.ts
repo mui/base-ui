@@ -43,10 +43,20 @@ export const adaptiveOrigin: Middleware = {
         height: win.visualViewport.height,
       };
     } else if (offsetParent === win) {
-      const doc = ownerDocument(floating);
+      const { clientWidth, clientHeight } = ownerDocument(floating).documentElement;
+      const visualViewport = win.visualViewport;
+      // `client*` is rounded, which moves the converted edge off the device pixel when the
+      // viewport is fractional (display scaling, browser zoom). The visual viewport keeps the
+      // fraction but shrinks under pinch zoom or a virtual keyboard, so only trust it when close.
       offsetDimensions = {
-        width: doc.documentElement.clientWidth,
-        height: doc.documentElement.clientHeight,
+        width:
+          visualViewport && Math.abs(visualViewport.width - clientWidth) < 1
+            ? visualViewport.width
+            : clientWidth,
+        height:
+          visualViewport && Math.abs(visualViewport.height - clientHeight) < 1
+            ? visualViewport.height
+            : clientHeight,
       };
     } else if (await platform.isElement?.(offsetParent)) {
       offsetDimensions = await platform.getDimensions(offsetParent);

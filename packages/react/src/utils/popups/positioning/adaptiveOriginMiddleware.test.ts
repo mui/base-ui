@@ -46,6 +46,8 @@ function createState(
 describe('adaptiveOriginMiddleware', () => {
   afterEach(() => {
     document.body.replaceChildren();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
 
   it.each([
@@ -83,5 +85,35 @@ describe('adaptiveOriginMiddleware', () => {
       71.5,
       10,
     );
+  });
+
+  it.each([
+    {
+      name: 'the fractional visual viewport size',
+      visualViewport: { width: 1001.6, height: 1003.2 },
+      expected: { width: 1001.6, height: 1003.2 },
+    },
+    {
+      name: 'the layout viewport size when the visual viewport is pinch-zoomed',
+      visualViewport: { width: 500, height: 501 },
+      expected: { width: 1002, height: 1003 },
+    },
+  ])('converts to the window edges using $name', async ({ visualViewport, expected }) => {
+    vi.spyOn(window, 'devicePixelRatio', 'get').mockReturnValue(1.25);
+    vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(1002);
+    vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(1003);
+    vi.stubGlobal('visualViewport', visualViewport);
+    const state = createState(72, 92, 'top', '0.2s');
+    state.platform.getOffsetParent = vi.fn(async () => window);
+
+    const result = await adaptiveOrigin.fn(state);
+
+    expect(result.data?.sideY).toBe('bottom');
+    expect(expected.height - (result.y ?? 0) - floatingRect.height).toBeCloseTo(92, 10);
+
+    const leftResult = await adaptiveOrigin.fn({ ...state, placement: 'left' });
+
+    expect(leftResult.data?.sideX).toBe('right');
+    expect(expected.width - (leftResult.x ?? 0) - floatingRect.width).toBeCloseTo(72, 10);
   });
 });
