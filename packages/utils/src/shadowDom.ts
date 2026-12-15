@@ -1,8 +1,8 @@
 import { isElement, isShadowRoot } from '@floating-ui/utils/dom';
 
-export function activeElement(doc: Document) {
+export function activeElement(root: Document | ShadowRoot) {
   /* eslint-disable @typescript-eslint/no-deprecated -- Read native `.activeElement` at each level to walk into nested shadow roots. */
-  let element = doc.activeElement;
+  let element = root.activeElement;
 
   while (element?.shadowRoot?.activeElement != null) {
     element = element.shadowRoot.activeElement;

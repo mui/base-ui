@@ -1,5 +1,5 @@
 import { expect, describe, it, afterEach, vi } from 'vitest';
-import { closest, contains, getTarget } from './shadowDom';
+import { activeElement, closest, contains, getTarget } from './shadowDom';
 
 afterEach(() => {
   document.body.innerHTML = '';
@@ -16,6 +16,22 @@ describe('shadow DOM utilities', () => {
     expect(contains(document, target)).toBe(false);
     document.body.appendChild(outerHost);
     expect(contains(document, target)).toBe(true);
+  });
+
+  it('finds focus starting inside a closed shadow root', () => {
+    const outerHost = document.body.appendChild(document.createElement('div'));
+    const root = outerHost.attachShadow({ mode: 'closed' });
+    const innerHost = root.appendChild(document.createElement('div'));
+    const input = innerHost
+      .attachShadow({ mode: 'open' })
+      .appendChild(document.createElement('input'));
+
+    expect(activeElement(root)).toBeNull();
+
+    input.focus();
+
+    expect(activeElement(document)).toBe(outerHost);
+    expect(activeElement(root)).toBe(input);
   });
 
   describe('closest', () => {
