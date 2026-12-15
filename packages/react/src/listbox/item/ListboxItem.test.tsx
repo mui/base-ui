@@ -174,6 +174,30 @@ describe('<Listbox.Item />', () => {
   });
 
   describe('prop: disabled', () => {
+    it('only prevents activation and handled navigation keys on a disabled item', async () => {
+      await render(
+        <Listbox.Root>
+          <Listbox.List>
+            <Listbox.Item value="a" disabled>
+              Apple
+            </Listbox.Item>
+            <Listbox.Item value="b">Banana</Listbox.Item>
+          </Listbox.List>
+        </Listbox.Root>,
+      );
+      const [apple, banana] = screen.getAllByRole('option');
+      await act(async () => apple.focus());
+      expect(apple).toHaveFocus();
+      expect(fireEvent.keyDown(apple, { key: 'PageDown' })).toBe(true);
+      expect(fireEvent.keyDown(apple, { key: 'f', ctrlKey: true })).toBe(true);
+      expect(fireEvent.keyDown(apple, { key: 'f', metaKey: true })).toBe(true);
+      expect(fireEvent.keyDown(apple, { key: 'x' })).toBe(true);
+      expect(fireEvent.keyDown(apple, { key: ' ' })).toBe(false);
+      expect(fireEvent.keyDown(apple, { key: 'Enter' })).toBe(false);
+      expect(fireEvent.keyDown(apple, { key: 'ArrowDown' })).toBe(false);
+      expect(banana).toHaveFocus();
+    });
+
     it('allows the default action of a control portaled from a disabled option', async () => {
       const { user } = await render(
         <Listbox.Root>

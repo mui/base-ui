@@ -246,11 +246,14 @@ describe('useButton', () => {
       { name: 'pointerdown', fire: fireEvent.pointerDown },
       { name: 'keydown', fire: fireKeyDown },
     ])('prevents the default action of a $name on the button', async ({ fire }) => {
-      await render(<TestButton />);
+      await render(
+        <TestButton>
+          <span tabIndex={-1}>Nested</span>
+        </TestButton>,
+      );
 
-      const notPrevented = fire(screen.getByRole('button'));
-
-      expect(notPrevented).toBe(false);
+      expect(fire(screen.getByRole('button'))).toBe(false);
+      expect(fire(screen.getByText('Nested'))).toBe(false);
     });
 
     it.each([

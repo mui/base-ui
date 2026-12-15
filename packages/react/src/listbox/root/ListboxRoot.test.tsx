@@ -3,7 +3,8 @@ import * as React from 'react';
 import { ListboxPreview as Listbox } from '@base-ui/react/listbox';
 import { DirectionProvider } from '@base-ui/react/direction-provider';
 import { act, fireEvent, flushMicrotasks, screen } from '@mui/internal-test-utils';
-import { createRenderer, isJSDOM } from '#test-utils';
+import { createRenderer, isJSDOM, resetBrowserPointer } from '#test-utils';
+import { ListboxStore } from '../store';
 import type { BaseUIEvent } from '../../internals/types';
 
 // The shortcuts differ on macOS, which `ListboxItem.mac.test.tsx` covers.
@@ -20,6 +21,74 @@ function movePointerOver(element: HTMLElement) {
 
 describe('<Listbox.Root />', () => {
   const { render } = createRenderer();
+
+  it('stores a function item value without invoking it on selection', async () => {
+    const value = vi.fn();
+    const { user } = await render(
+      <Listbox.Root>
+        <Listbox.List>
+          <Listbox.Item value={value}>Apple</Listbox.Item>
+        </Listbox.List>
+      </Listbox.Root>,
+    );
+    const item = screen.getByRole('option');
+    expect(item).not.toHaveAttribute('data-selected');
+    await user.click(item);
+    expect(value).not.toHaveBeenCalled();
+    expect(item).toHaveAttribute('data-selected');
+  });
+
+  it('keeps a function value when switching to single selection', async () => {
+    const value = vi.fn();
+    function App({ multiple }: { multiple: boolean }) {
+      return (
+        <Listbox.Root multiple={multiple} defaultValue={[value]}>
+          <Listbox.List>
+            <Listbox.Item value={value}>Apple</Listbox.Item>
+          </Listbox.List>
+        </Listbox.Root>
+      );
+    }
+    const { setProps } = await render(<App multiple />);
+    expect(screen.getByRole('option')).toHaveAttribute('data-selected');
+    await setProps({ multiple: false });
+    expect(value).not.toHaveBeenCalled();
+    expect(screen.getByRole('option')).toHaveAttribute('data-selected');
+  });
+
+  it('recomputes the tab stop once for a batch of disabled changes and skips label changes', async () => {
+    function App({ disabled, label }: { disabled: boolean; label: string }) {
+      return (
+        <Listbox.Root>
+          <Listbox.List>
+            {['a', 'b', 'c'].map((value) => (
+              <Listbox.Item
+                key={value}
+                value={value}
+                label={label + value}
+                disabled={disabled && value !== 'c'}
+              >
+                {value}
+              </Listbox.Item>
+            ))}
+          </Listbox.List>
+        </Listbox.Root>
+      );
+    }
+    const { setProps, user } = await render(<App disabled={false} label="fruit" />);
+    const [first, second, last] = screen.getAllByRole('option');
+    expect(first.tabIndex).toBe(0);
+    const getTabStop = vi.spyOn(ListboxStore.prototype, 'getTabStopIndex');
+    await setProps({ disabled: true });
+    expect(last.tabIndex).toBe(0);
+    expect(getTabStop).toHaveBeenCalledTimes(1);
+    getTabStop.mockClear();
+    await setProps({ disabled: true, label: 'new' });
+    expect(getTabStop).not.toHaveBeenCalled();
+    await act(async () => last.focus());
+    await user.keyboard('newb');
+    expect(second).toHaveFocus();
+  });
 
   describe('prop: defaultValue', () => {
     it('should select the item by default', async () => {
@@ -1236,6 +1305,28 @@ describe('<Listbox.Root />', () => {
         ]);
       }
 
+      it.skipIf(isJSDOM)(
+        'keeps the highlight off items when pressing a group label',
+        async ({ onTestFinished }) => {
+          const { userEvent } = await import('vitest/browser');
+          onTestFinished(resetBrowserPointer);
+          const handleItemHighlighted = vi.fn();
+          await renderGroupedList({ onItemHighlighted: handleItemHighlighted });
+          const apple = screen.getByRole('option', { name: 'Apple' });
+          await act(async () => screen.getByRole('button').focus());
+          // Browser clicks run outside Testing Library's act.
+          // eslint-disable-next-line testing-library/no-unnecessary-act
+          await act(async () => userEvent.click(screen.getByText('Fruits')));
+          expect(apple).toHaveFocus();
+          expect(apple).not.toHaveAttribute('data-highlighted');
+          expect(handleItemHighlighted).not.toHaveBeenCalled();
+          fireEvent.keyDown(apple, { key: 'ArrowDown' });
+          expect(screen.getByRole('option', { name: 'Banana' })).toHaveAttribute(
+            'data-highlighted',
+          );
+        },
+      );
+
       it.each([
         { name: 'a group label', getTarget: () => screen.getByText('Fruits') },
         { name: 'a gap between items', getTarget: () => screen.getByRole('group') },
@@ -2246,35 +2337,37 @@ describe('<Listbox.Root />', () => {
       ]);
     });
 
-    it('Shift+Arrow starts a new range after an arrow key moved focus without Shift', async () => {
-      const handleValueChange = vi.fn();
+    it.each([
+      { name: 'moves away', keys: '{ArrowDown}', range: ['c', 'd'] },
+      { name: 'moves away and returns', keys: '{ArrowDown}{ArrowUp}', range: ['b', 'c'] },
+    ])(
+      'Shift+Arrow starts a new range after focus $name without Shift',
+      async ({ keys, range }) => {
+        const handleValueChange = vi.fn();
 
-      await render(
-        <Listbox.Root multiple defaultValue={['a']} onValueChange={handleValueChange}>
-          <Listbox.List>
-            <Listbox.Item value="a">a</Listbox.Item>
-            <Listbox.Item value="b">b</Listbox.Item>
-            <Listbox.Item value="c">c</Listbox.Item>
-            <Listbox.Item value="d">d</Listbox.Item>
-          </Listbox.List>
-        </Listbox.Root>,
-      );
+        const { user } = await render(
+          <Listbox.Root multiple defaultValue={['a']} onValueChange={handleValueChange}>
+            <Listbox.List>
+              <Listbox.Item value="a">a</Listbox.Item>
+              <Listbox.Item value="b">b</Listbox.Item>
+              <Listbox.Item value="c">c</Listbox.Item>
+              <Listbox.Item value="d">d</Listbox.Item>
+            </Listbox.List>
+          </Listbox.Root>,
+        );
 
-      const option = (name: string) => screen.getByRole('option', { name });
-      await act(async () => option('a').focus());
+        const option = (name: string) => screen.getByRole('option', { name });
+        await act(async () => option('a').focus());
 
-      fireEvent.keyDown(option('a'), { key: 'ArrowDown', shiftKey: true });
-      await flushMicrotasks();
-      fireEvent.keyDown(option('b'), { key: 'ArrowDown' });
-      await flushMicrotasks();
-      fireEvent.keyDown(option('c'), { key: 'ArrowDown', shiftKey: true });
-      await flushMicrotasks();
+        await user.keyboard('{Shift>}{ArrowDown}{/Shift}');
+        expect(option('b')).toHaveFocus();
+        await user.keyboard(keys);
+        expect(option(range[0])).toHaveFocus();
+        await user.keyboard('{Shift>}{ArrowDown}{/Shift}');
 
-      expect(handleValueChange.mock.calls.map((call) => call[0])).toEqual([
-        ['a', 'b'],
-        ['c', 'd'],
-      ]);
-    });
+        expect(handleValueChange.mock.calls.map((call) => call[0])).toEqual([['a', 'b'], range]);
+      },
+    );
 
     it('Shift+Arrow starts from the item the selection moved to by typing, in opt-in mode', async () => {
       const handleValueChange = vi.fn();
@@ -2740,25 +2833,39 @@ describe('<Listbox.Root />', () => {
   });
 
   describe('prop: disabled', () => {
-    it('removes the highlight from the focused item when the listbox becomes disabled', async () => {
-      function App(props: { disabled: boolean }) {
+    it.each([
+      { name: 'stays on an item', start: 1 },
+      { name: 'moves between items', start: 0 },
+    ])('restores the highlight and tab stop when focus $name while disabled', async ({ start }) => {
+      function App(props: { disabled: boolean; value: string }) {
         return (
-          <Listbox.Root disabled={props.disabled}>
+          <Listbox.Root {...props}>
             <Listbox.List>
               <Listbox.Item value="a">a</Listbox.Item>
               <Listbox.Item value="b">b</Listbox.Item>
+              <Listbox.Item value="c">c</Listbox.Item>
             </Listbox.List>
           </Listbox.Root>
         );
       }
 
-      const { setProps } = await render(<App disabled={false} />);
-      await act(async () => screen.getByRole('option', { name: 'b' }).focus());
-      expect(screen.getByRole('option', { name: 'b' })).toHaveAttribute('data-highlighted');
-
+      const { setProps, user } = await render(<App disabled={false} value="a" />);
+      const items = screen.getAllByRole('option');
+      const [, b, c] = items;
+      await act(async () => items[start].focus());
+      expect(items[start]).toHaveAttribute('data-highlighted');
       await setProps({ disabled: true });
-
-      expect(screen.getByRole('option', { name: 'b' })).not.toHaveAttribute('data-highlighted');
+      expect(items[start]).not.toHaveAttribute('data-highlighted');
+      await act(async () => b.focus());
+      expect(b).not.toHaveAttribute('data-highlighted');
+      expect(b.tabIndex).toBe(-1);
+      await setProps({ disabled: true, value: 'c' });
+      await setProps({ disabled: false, value: 'c' });
+      expect(b).toHaveFocus();
+      expect(b).toHaveAttribute('data-highlighted');
+      expect(b.tabIndex).toBe(0);
+      await user.keyboard('{ArrowDown}');
+      expect(c).toHaveFocus();
     });
 
     function renderDisabledList(props: Partial<Listbox.Root.Props<string, true>> = {}) {
@@ -3096,19 +3203,71 @@ describe('<Listbox.Root />', () => {
         expect(screen.getByRole('option', { name: 'Bacon' })).toHaveFocus();
       });
 
-      it('continues the search with Space instead of selecting', async () => {
+      it('selects with Space even when it could continue a multi-word search', async () => {
         const handleValueChange = vi.fn();
         await renderFruits({ onValueChange: handleValueChange });
         await act(async () => screen.getByRole('option', { name: 'Apple' }).focus());
 
-        for (const key of ['b', 'a', 'n', 'a', 'n', 'a', ' ', 's']) {
+        for (const key of 'banana') {
           // eslint-disable-next-line no-await-in-loop
           await type(key);
         }
-
-        expect(screen.getByRole('option', { name: 'Banana split' })).toHaveFocus();
-        expect(handleValueChange).not.toHaveBeenCalled();
+        const banana = screen.getByRole('option', { name: 'Banana' });
+        expect(banana).toHaveFocus();
+        await type(' ');
+        fireEvent.keyUp(banana, { key: ' ' });
+        expect(handleValueChange.mock.calls.map((call) => call[0])).toEqual(['banana']);
+        await type('c');
+        expect(screen.getByRole('option', { name: 'Cherry' })).toHaveFocus();
       });
+
+      it('cycles through matches even when another label starts with a different doubled letter', async () => {
+        await renderFakeTimers(
+          <Listbox.Root>
+            <Listbox.List>
+              <Listbox.Item value="aaron">Aaron</Listbox.Item>
+              <Listbox.Item value="bob">Bob</Listbox.Item>
+              <Listbox.Item value="bill">Bill</Listbox.Item>
+            </Listbox.List>
+          </Listbox.Root>,
+        );
+        await act(async () => screen.getByRole('option', { name: 'Aaron' }).focus());
+        await type('b');
+        expect(screen.getByRole('option', { name: 'Bob' })).toHaveFocus();
+        await type('b');
+        expect(screen.getByRole('option', { name: 'Bill' })).toHaveFocus();
+      });
+
+      it.each([
+        { name: 'propagates', allow: true, calls: 1 },
+        { name: 'stops', allow: false, calls: 0 },
+      ])(
+        '$name a matching key in opt-in mode when allowPropagation is called: $allow',
+        async ({ allow, calls }) => {
+          const onKeyDown = vi.fn();
+          await renderFakeTimers(
+            <div onKeyDown={onKeyDown}>
+              <Listbox.Root
+                multiple="opt-in"
+                onValueChange={(_, details) => {
+                  if (allow) {
+                    details.allowPropagation();
+                  }
+                }}
+              >
+                <Listbox.List>
+                  <Listbox.Item value="a">Apple</Listbox.Item>
+                  <Listbox.Item value="b">Banana</Listbox.Item>
+                </Listbox.List>
+              </Listbox.Root>
+            </div>,
+          );
+          await act(async () => screen.getByRole('option', { name: 'Apple' }).focus());
+          await type('b');
+          expect(screen.getByRole('option', { name: 'Banana' })).toHaveAttribute('data-selected');
+          expect(onKeyDown).toHaveBeenCalledTimes(calls);
+        },
+      );
 
       it('starts a new search after Enter pressed the match', async () => {
         const handleValueChange = vi.fn();

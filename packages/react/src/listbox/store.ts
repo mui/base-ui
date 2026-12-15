@@ -44,8 +44,9 @@ type RootState = Pick<
 >;
 
 export type Context = {
-  /** Returns `false` when the change was canceled. */
-  setValue: (nextValue: any, eventDetails: ListboxRoot.ChangeEventDetails) => boolean;
+  /** A pointer press on the list can pass focus to an item without hovering it. */
+  pointerPressed: boolean;
+  setValue: (nextValue: any[], eventDetails: ListboxRoot.ChangeEventDetails) => void;
   /** The event that caused the current `activeIndex` update, read by `onItemHighlighted`. */
   highlightEvent: Event | undefined;
   /**
@@ -53,6 +54,8 @@ export type Context = {
    * items have registered, which a report made while they change waits for.
    */
   reportHighlightedItem: (() => void) | undefined;
+  /** Schedules a single list render when item props change independently of the list. */
+  requestItemSync: () => void;
   /** The rendered items' elements, by position. */
   elementsRef: React.RefObject<Array<HTMLElement | null>>;
 };
@@ -67,7 +70,7 @@ const NO_ITEM = -1;
 export function getHighlightedIndex(state: State) {
   // The pointer has no say once hovering stops highlighting items.
   const hoveredIndex = state.highlightItemOnHover ? state.hoveredIndex : null;
-  if (hoveredIndex === NO_ITEM) {
+  if (state.disabled || hoveredIndex === NO_ITEM) {
     return null;
   }
   return hoveredIndex ?? (state.itemFocused ? state.activeIndex : null);
@@ -117,20 +120,11 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
 
   /**
    * Passes the next selected values to the root, even when they're the same as the current ones.
-   * Returns `false` when the change was canceled.
    */
   commitSelection(nextValue: any[], reason: SelectionReason, event: MouseEvent | KeyboardEvent) {
-    return this.context.setValue(nextValue, createChangeEventDetails(reason, event));
-  }
-
-  /**
-   * An item that the user navigated to has focus. In opt-in mode, the selection follows focus (the
-   * APG alternative multiple selection model), however the user navigated to the item.
-   */
-  itemNavigated(index: number, event: Event) {
-    if (this.state.multiple === 'opt-in') {
-      this.selection.moveTo(index, event as MouseEvent | KeyboardEvent);
-    }
+    const details = createChangeEventDetails(reason, event);
+    this.context.setValue(nextValue, details);
+    return details;
   }
 
   /**
@@ -157,26 +151,20 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
     return 0;
   }
 
-  /**
-   * An item's value, disabled state or label changed. Records it, moves the tab stop back to the
-   * item that should hold it unless an item has focus, and reports the highlighted item when it
-   * has another value now.
-   */
-  itemPropsChanged(index: number, item: RenderedItem) {
+  private itemsDirty = false;
+
+  /** Record props immediately for typeahead, but recalculate the tab stop only once per commit. */
+  itemPropsChanged(index: number, item: RenderedItem, affectsTabStop: boolean) {
     this.rendered.set(index, item);
-    if (!this.state.itemFocused) {
-      this.setActiveIndex(this.getTabStopIndex());
+    if (affectsTabStop && !this.itemsDirty) {
+      this.itemsDirty = true;
+      this.context.requestItemSync();
     }
-    this.context.reportHighlightedItem?.();
   }
 
-  /** Logs a development error when another connected item has the same value. */
-  reportDuplicateValue(index: number) {
-    if (process.env.NODE_ENV !== 'production') {
-      this.rendered.reportDuplicateOf(
-        index,
-        (otherIndex) => this.context.elementsRef.current[otherIndex]?.isConnected === true,
-      );
+  flushItemChanges() {
+    if (this.itemsDirty) {
+      this.syncRenderedItems();
     }
   }
 
@@ -250,14 +238,14 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
         if (command.focusOnly) {
           this.focus.moveTo(command.index, event);
         } else {
-          this.focus.navigateTo(command.index, event);
+          this.navigateToItem(command.index, event);
         }
         break;
       case 'extend': {
         // The command extends from the item that has focus, so there is one.
-        const focusedIndex = this.state.activeIndex as number;
+        const anchor = this.selection.getRangeAnchor(this.state.activeIndex as number);
         this.focus.moveTo(command.index, event);
-        this.selection.extendTo(command.index, focusedIndex, event);
+        this.selection.extendTo(command.index, anchor, event);
         break;
       }
       case 'selectRange':
@@ -272,13 +260,16 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
   }
 
   /** Moves focus to an item the user navigated to, such as by typing. */
-  navigateToItem(index: number, event: Event) {
-    this.focus.navigateTo(index, event);
+  navigateToItem(index: number, event: KeyboardEvent) {
+    if (this.focus.moveTo(index, event) && this.state.multiple === 'opt-in') {
+      return this.selection.moveTo(index, event);
+    }
+    return undefined;
   }
 
-  /** The list element received focus; passes it on to the tab stop item. */
-  focusList(event: Event, fromPress: boolean) {
-    this.focus.listFocused(event, fromPress);
+  /** Passes focus from the list to its tab stop. */
+  focusList() {
+    this.focus.listFocused(this.context.pointerPressed);
   }
 
   /** Focus left the list. Cancels any pending handoff and updates highlight and tab stop. */
@@ -293,9 +284,12 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
   }
 
   /** An item received DOM focus. */
-  focusItem(index: number, value: any, event: Event) {
+  focusItem(index: number, value: any, event: FocusEvent) {
     const focusedIndex = this.focus.getFocusedIndex(this.getItemIndex(index, value));
-    this.highlightItem(focusedIndex, event);
+    // A press on a gap or group label passes focus through the list without hovering an item.
+    const fromListPress =
+      this.context.pointerPressed && event.relatedTarget === this.state.listElement;
+    this.highlightItem(focusedIndex, event, fromListPress ? NO_ITEM : null);
     this.focus.itemFocused();
   }
 
@@ -355,6 +349,10 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
     if (map) {
       this.rendered.replaceAll(map.values());
     }
+    if (process.env.NODE_ENV !== 'production' && (map || this.itemsDirty)) {
+      this.rendered.reportDuplicates();
+    }
+    this.itemsDirty = false;
     this.focus.itemsChanged((element) => map?.get(element)?.index);
     this.context.reportHighlightedItem?.();
   }
@@ -373,8 +371,11 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
    * Highlights the item that has focus, or is about to receive it. The highlight moves with focus,
    * so the hovered item is forgotten until the pointer moves again.
    */
-  highlightItem(index: number, event?: Event) {
-    this.updateWithEvent({ activeIndex: index, itemFocused: true, hoveredIndex: null }, event);
+  highlightItem(index: number, event?: Event, hoveredIndex: number | null = null) {
+    if (index !== this.state.activeIndex) {
+      this.selection.endKeyboardRange();
+    }
+    this.updateWithEvent({ activeIndex: index, itemFocused: true, hoveredIndex }, event);
   }
 
   /**
@@ -432,7 +433,9 @@ function collectVisibleText(node: Node): string {
 
 function createInitialContext(): Context {
   return {
-    setValue: () => true,
+    pointerPressed: false,
+    requestItemSync: () => {},
+    setValue: () => {},
     highlightEvent: undefined,
     reportHighlightedItem: undefined,
     elementsRef: { current: [] },

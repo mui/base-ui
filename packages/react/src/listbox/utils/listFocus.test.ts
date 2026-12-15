@@ -42,7 +42,6 @@ function setup(options: { values?: string[] } = {}) {
     state.activeIndex = index;
     state.itemFocused = true;
   });
-  const onNavigate = vi.fn();
 
   const store: ListFocusStore<string> = {
     state,
@@ -50,7 +49,6 @@ function setup(options: { values?: string[] } = {}) {
     getValueAt: (index) => values[index],
     indexOfValue: (value) => values.indexOf(value),
     highlightItem: highlight,
-    itemNavigated: onNavigate,
     setActiveIndex: (index) => {
       state.activeIndex = index;
     },

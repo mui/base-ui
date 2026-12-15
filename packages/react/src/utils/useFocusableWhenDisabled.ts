@@ -9,6 +9,7 @@ export function useFocusableWhenDisabled(
     focusableWhenDisabled,
     disabled,
     composite = false,
+    disabledKeys = 'all',
     tabIndex: tabIndexProp = 0,
     isNativeButton,
   } = parameters;
@@ -20,12 +21,13 @@ export function useFocusableWhenDisabled(
   // would otherwise prevent subsequently merged props from setting them
   const props = React.useMemo(() => {
     const additionalProps = {
-      // allow Tabbing away from focusableWhenDisabled elements
+      // Tab always moves focus away. Some composites also handle navigation themselves.
       onKeyDown(event: React.KeyboardEvent) {
         if (
           disabled &&
           focusableWhenDisabled &&
           event.key !== 'Tab' &&
+          (disabledKeys === 'all' || event.key === ' ' || event.key === 'Enter') &&
           isEventFromCurrentTarget(event)
         ) {
           event.preventDefault();
@@ -56,6 +58,7 @@ export function useFocusableWhenDisabled(
   }, [
     composite,
     disabled,
+    disabledKeys,
     focusableWhenDisabled,
     isFocusableComposite,
     isNonFocusableComposite,
@@ -79,6 +82,8 @@ export interface UseFocusableWhenDisabledParameters {
    * When `undefined`, composite items are focusable when disabled by default.
    */
   focusableWhenDisabled?: boolean | undefined;
+  /** Which keys to prevent by default when the disabled item has focus. */
+  disabledKeys?: 'all' | 'activation' | undefined;
   /**
    * The disabled state of the component.
    */

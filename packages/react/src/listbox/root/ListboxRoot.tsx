@@ -60,7 +60,7 @@ export function ListboxRoot<Value, Multiple extends boolean | 'opt-in' | undefin
       if (multiple) {
         setValueUnwrapped(value == null ? EMPTY_ARRAY : [value]);
       } else if (Array.isArray(value)) {
-        setValueUnwrapped(value[0] ?? null);
+        setValueUnwrapped(() => value[0] ?? null);
       }
     }
   }
@@ -93,24 +93,24 @@ export function ListboxRoot<Value, Multiple extends boolean | 'opt-in' | undefin
       // Nothing changes when the selection is the same, such as when the focused item is
       // disabled or every item is already selected.
       if (isSameSelection(nextSelectedValues, store.state.value)) {
-        return true;
+        return;
       }
 
       const nextValue = multiple ? nextSelectedValues : (nextSelectedValues[0] ?? null);
       onValueChange?.(nextValue, eventDetails);
 
       if (eventDetails.isCanceled) {
-        return false;
+        return;
       }
 
-      setValueUnwrapped(nextValue);
-      return true;
+      // A function can itself be an item value.
+      setValueUnwrapped(() => nextValue);
     },
   );
 
   store.useSyncedValues(rootState);
 
-  useHighlightChangeNotifier<Value>({
+  useHighlightChangeNotifier<ListboxItemValue<Value, Multiple>>({
     store,
     onItemHighlighted,
   });
@@ -127,6 +127,8 @@ type ListboxOutputValue<Value, Multiple extends boolean | 'opt-in' | undefined> 
   true | 'opt-in'
   ? Value[]
   : Value;
+
+type ListboxItemValue<Value, Multiple> = Multiple extends true | 'opt-in' ? Value : Value | null;
 
 export interface ListboxRootProps<Value, Multiple extends boolean | 'opt-in' | undefined = false> {
   children?: React.ReactNode;
@@ -181,7 +183,8 @@ export interface ListboxRootProps<Value, Multiple extends boolean | 'opt-in' | u
     | undefined;
   /**
    * Callback fired when an item is highlighted or unhighlighted.
-   * Receives the highlighted item value (or `undefined` if no item is highlighted) and event details with a `reason` property describing why the highlight changed.
+   * Receives the highlighted item's value, which can be `null` in single selection mode,
+   * or `undefined` if no item is highlighted. The event details describe why the highlight changed.
    * The `reason` can be:
    * - `'keyboard'`: the highlight changed due to keyboard navigation or typeahead.
    * - `'pointer'`: the highlight changed due to pointer hovering. The event may be a `MouseEvent`
@@ -192,7 +195,7 @@ export interface ListboxRootProps<Value, Multiple extends boolean | 'opt-in' | u
    */
   onItemHighlighted?:
     | ((
-        highlightedValue: Value | undefined,
+        highlightedValue: ListboxItemValue<Value, Multiple> | undefined,
         eventDetails: ListboxRootHighlightEventDetails,
       ) => void)
     | undefined;

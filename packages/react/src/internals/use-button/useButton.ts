@@ -28,6 +28,7 @@ export function useButton(parameters: UseButtonParameters = {}): UseButtonReturn
 
   const { props: focusableWhenDisabledProps } = useFocusableWhenDisabled({
     focusableWhenDisabled,
+    disabledKeys: parameters.disabledKeys,
     disabled,
     composite: isCompositeItem,
     tabIndex,
@@ -276,6 +277,8 @@ export interface UseButtonParameters {
    * @default false
    */
   focusableWhenDisabled?: boolean | undefined;
+  /** Which keys to prevent by default when the disabled button has focus. */
+  disabledKeys?: 'all' | 'activation' | undefined;
   tabIndex?: NonNullable<React.HTMLAttributes<any>['tabIndex']> | undefined;
   /**
    * Whether the component is being rendered as a native button.

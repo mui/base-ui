@@ -16,8 +16,6 @@ export interface ListFocusStore<E> extends ItemReferenceSource {
   };
   /** Highlights the item that is about to receive focus. */
   highlightItem: (index: number, event: E | undefined) => void;
-  /** Called once an item that the user navigated to has focus. */
-  itemNavigated: (index: number, event: E) => void;
   setActiveIndex: (index: number) => void;
   /** The item that receives focus when the list does. */
   getTabStopIndex: () => number;
@@ -50,28 +48,16 @@ export class ListFocus<E = Event> {
     this.store = store;
   }
 
-  /** Moves focus to an item the user navigated to, such as with an arrow key or by typing. */
-  navigateTo(index: number, event: E) {
-    this.focusItem(index, event, true);
-  }
-
-  /** Moves focus to an item without it counting as navigation. */
+  /** Moves focus to the item if it exists. */
   moveTo(index: number, event: E | undefined) {
-    this.focusItem(index, event, false);
-  }
-
-  private focusItem(index: number, event: E | undefined, navigation: boolean) {
-    const { store } = this;
     const element = this.getElement(index);
     if (!element) {
-      return;
+      return false;
     }
     this.pending = null;
-    store.highlightItem(index, event);
+    this.store.highlightItem(index, event);
     this.focusElement(element, index);
-    if (navigation) {
-      store.itemNavigated(index, event as E);
-    }
+    return true;
   }
 
   /**
@@ -79,7 +65,7 @@ export class ListFocus<E = Event> {
    * items. Focus passes on to the item that holds the tab stop. A press leaves the list where it's
    * scrolled to.
    */
-  listFocused(event: E, fromPress: boolean) {
+  listFocused(fromPress: boolean) {
     // The list holds focus until the items have registered again.
     if (this.pending) {
       return;

@@ -50,33 +50,16 @@ export class RenderedItems {
     this.items[index] = { value: item.value, disabled: item.disabled, label: item.label };
   }
 
-  /**
-   * Logs an error in development when another item has the value of the item at a position. Used
-   * after an item's value changed, once every item that changed with it is recorded. An item
-   * removed in the same commit stays recorded until the list registers its items again, so
-   * `isRendered` tells whether the item at a position is still in the list.
-   */
-  reportDuplicateOf(index: number, isRendered: (index: number) => boolean) {
-    if (process.env.NODE_ENV !== 'production') {
-      const item = this.items[index];
-      if (
-        item !== undefined &&
-        this.findIndex(
-          (value, otherIndex) =>
-            otherIndex !== index && Object.is(value, item.value) && isRendered(otherIndex),
-        ) !== -1
-      ) {
-        reportDuplicateValue(item.value);
-      }
-    }
-  }
-
   /** Replaces every item when items are added, removed or reordered. */
   replaceAll(items: Iterable<RenderedItem & { index: number }>) {
     this.items = [];
     for (const item of items) {
       this.set(item.index, item);
     }
+  }
+
+  /** Check the completed batch so items can swap values without a temporary duplicate. */
+  reportDuplicates() {
     if (process.env.NODE_ENV !== 'production') {
       const seenValues = new Set();
       for (const item of this.items) {

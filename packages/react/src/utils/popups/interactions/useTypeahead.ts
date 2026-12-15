@@ -177,25 +177,9 @@ export function useTypeahead(props: UseTypeaheadProps): UseTypeaheadReturnValue 
       prevIndexRef.current = selectedIndex ?? getActiveIndex() ?? -1;
     }
 
-    // Bail out if the list contains a word like "llama" or "aaron". TODO:
-    // allow it in this case, too. Unavailable items are skipped while matching, so
-    // they must be ignored here as well — otherwise a hidden or disabled double-letter
-    // label would block rapid cycling through the available items.
-    // Only checked when the same letter is typed again, so the other keys don't read every label.
-    const allowRapidSuccessionOfFirstLetter = () => {
-      const count = getCount();
-      for (let index = 0; index < count; index += 1) {
-        const text = getLabel(index);
-        if (text && text[0]?.toLowerCase() === text[1]?.toLowerCase() && isItemAvailable(index)) {
-          return false;
-        }
-      }
-      return true;
-    };
-
-    // Allows the user to cycle through items that start with the same letter
-    // in rapid succession.
-    if (stringRef.current === event.key && allowRapidSuccessionOfFirstLetter()) {
+    // Cycle on a repeated letter unless the doubled prefix itself matches an available
+    // item. For example, "aa" finds Aaron, but Aaron doesn't prevent cycling with "bb".
+    if (stringRef.current === event.key && getMatchingIndex(event.key + event.key) === -1) {
       stringRef.current = '';
       prevIndexRef.current = matchIndexRef.current;
     }

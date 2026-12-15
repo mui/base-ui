@@ -48,7 +48,7 @@ function ControlledMultiple() {
 <Listbox.Root multiple="opt-in" defaultValue="a" />;
 <Listbox.Root<string>
   onItemHighlighted={(itemValue, eventDetails) => {
-    expectType<string | undefined, typeof itemValue>(itemValue);
+    expectType<string | null | undefined, typeof itemValue>(itemValue);
     expectType<number, typeof eventDetails.index>(eventDetails.index);
     if (eventDetails.reason === 'pointer') {
       expectType<MouseEvent | PointerEvent, typeof eventDetails.event>(eventDetails.event);

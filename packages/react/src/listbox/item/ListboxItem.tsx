@@ -20,8 +20,6 @@ import { isMacToggleKey } from '../utils/listKeyCommand';
 import { useListboxRootContext } from '../root/ListboxRootContext';
 import { ListboxItemContext } from './ListboxItemContext';
 
-const PROP_NAMES = ['value', 'disabled', 'label'] as const;
-
 /**
  * An individual option in the listbox.
  * Renders a `<div>` element.
@@ -69,35 +67,19 @@ export const ListboxItem = React.memo(
     const hasRegistered = index !== -1;
     const disabled = rootDisabled || ownDisabled;
 
-    if (process.env.NODE_ENV !== 'production') {
-      // Items that register are checked for duplicate values together. A value that changes
-      // afterward is checked here, once every item that changed in the same commit is recorded.
-      // eslint-disable-next-line react-hooks/rules-of-hooks
-      const checkedValueRef = React.useRef(itemValue);
-      // eslint-disable-next-line react-hooks/rules-of-hooks
-      React.useEffect(() => {
-        if (Object.is(checkedValueRef.current, itemValue)) {
-          return;
-        }
-        checkedValueRef.current = itemValue;
-        if (listItem.index !== -1) {
-          store.reportDuplicateValue(listItem.index);
-        }
-      }, [itemValue, listItem.index, store]);
-    }
-
     const itemRef = React.useRef<HTMLDivElement | null>(null);
     useIsoLayoutEffect(() => {
-      const props = { value: itemValue, disabled: ownDisabled, label };
-      const changed = PROP_NAMES.some((name) => !Object.is(metadata[name], props[name]));
-      Object.assign(metadata, props);
-
-      // The list records the items and places the tab stop when they register. Afterward, the tab
-      // stop moves when an item's `value` or `disabled` prop changes.
-      if (!hasRegistered || !changed) {
+      const affectsTabStop =
+        !Object.is(metadata.value, itemValue) || metadata.disabled !== ownDisabled;
+      if (!affectsTabStop && metadata.label === label) {
         return;
       }
-      store.itemPropsChanged(index, props);
+      metadata.value = itemValue;
+      metadata.disabled = ownDisabled;
+      metadata.label = label;
+      if (hasRegistered) {
+        store.itemPropsChanged(index, metadata, affectsTabStop);
+      }
     }, [hasRegistered, index, itemValue, ownDisabled, label, metadata, store]);
 
     // The list holds focus for an item that stopped rendering. When this is that item, rendered
@@ -132,6 +114,7 @@ export const ListboxItem = React.memo(
     const { getButtonProps, buttonRef } = useButton({
       disabled,
       focusableWhenDisabled: true,
+      disabledKeys: 'activation',
       native: nativeButton,
       composite: true,
     });
@@ -153,7 +136,8 @@ export const ListboxItem = React.memo(
       'aria-selected': selected,
       tabIndex: active && !rootDisabled ? 0 : -1,
       onFocus(event) {
-        if (!rootDisabled && isEventFromCurrentTarget(event)) {
+        // Track DOM focus even while disabled, so the tab stop is correct on re-enable.
+        if (isEventFromCurrentTarget(event)) {
           store.focusItem(index, itemValue, event.nativeEvent);
         }
       },
@@ -310,6 +294,7 @@ export interface ListboxItemProps
   children?: React.ReactNode;
   /**
    * A unique value that identifies this listbox item.
+   * Keep the value stable across renders. For objects, reuse the same reference or pass a unique ID.
    */
   value: any;
   /**

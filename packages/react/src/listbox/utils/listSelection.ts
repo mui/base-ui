@@ -80,7 +80,7 @@ export class ListSelection {
     }
 
     // A rejected change leaves the anchor where it was, with the selection it belongs to.
-    if (!this.store.commitSelection(nextValue, REASONS.itemPress, event)) {
+    if (this.store.commitSelection(nextValue, REASONS.itemPress, event).isCanceled) {
       return;
     }
 
@@ -107,11 +107,16 @@ export class ListSelection {
    * item that set or kept it, so Shift+Arrow continues a range, and the focused item once focus
    * has moved another way, such as by typing or hovering.
    */
-  private getRangeAnchor(focusedIndex: number): number {
+  getRangeAnchor(focusedIndex: number): number {
     const pressIndex = this.resolveAnchor(this.pressAnchor);
     return pressIndex !== null && this.resolveAnchor(this.anchorFocus) === focusedIndex
       ? pressIndex
       : focusedIndex;
+  }
+
+  /** Moving focus ends Shift+Arrow continuation but keeps the anchor for Shift+press. */
+  endKeyboardRange() {
+    this.anchorFocus = null;
   }
 
   /**
@@ -121,34 +126,30 @@ export class ListSelection {
   moveTo(index: number, event: SelectionEvent) {
     const { store } = this;
     const itemValue = enabledValueAt(store, index);
-    if (
-      itemValue !== undefined &&
-      !this.store.commitSelection(
-        replaceWith(store.state.value, store, [itemValue]),
-        REASONS.listNavigation,
-        event,
-      )
-    ) {
-      return;
+    const details =
+      itemValue === undefined
+        ? undefined
+        : store.commitSelection(
+            replaceWith(store.state.value, store, [itemValue]),
+            REASONS.listNavigation,
+            event,
+          );
+    if (!details?.isCanceled) {
+      this.pressAnchor = this.createAnchor(index);
+      this.anchorFocus = this.pressAnchor;
     }
-    this.pressAnchor = this.createAnchor(index);
-    this.anchorFocus = this.createAnchor(index);
+    return details;
   }
 
-  /**
-   * Selects the range from the anchor to an item as focus moves to it from `focusedIndex`,
-   * replacing the rest of the selection, so the range grows and shrinks as the item changes.
-   * Shift+press extends from the same anchor.
-   */
-  extendTo(index: number, focusedIndex: number, event: SelectionEvent) {
-    const anchorIndex = this.getRangeAnchor(focusedIndex);
+  /** Replaces the selection with the keyboard range, keeping its anchor for Shift+press. */
+  extendTo(index: number, anchorIndex: number, event: SelectionEvent) {
     const { store } = this;
     if (
-      !this.store.commitSelection(
+      store.commitSelection(
         replaceWithRange(store.state.value, store, anchorIndex, index),
         REASONS.listNavigation,
         event,
-      )
+      ).isCanceled
     ) {
       return;
     }
@@ -160,11 +161,11 @@ export class ListSelection {
   selectRange(from: number, to: number, anchorIndex: number, event: SelectionEvent) {
     const { store } = this;
     if (
-      !this.store.commitSelection(
+      store.commitSelection(
         addRange(store.state.value, store, from, to),
         REASONS.listNavigation,
         event,
-      )
+      ).isCanceled
     ) {
       return;
     }
