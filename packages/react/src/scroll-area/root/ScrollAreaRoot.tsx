@@ -114,13 +114,13 @@ export const ScrollAreaRoot = React.forwardRef(function ScrollAreaRoot(
   // pointer is released; restoring the value re-snaps the viewport. The
   // save is guarded so a second pointer during an active drag can't
   // clobber the saved value with `none`.
-  const disableViewportSnap = useStableCallback(() => {
+  function disableViewportSnap() {
     const viewportEl = viewportRef.current;
     if (viewportEl && savedSnapTypeRef.current === null) {
       savedSnapTypeRef.current = viewportEl.style.scrollSnapType;
       viewportEl.style.scrollSnapType = 'none';
     }
-  });
+  }
 
   const handlePointerDown = useStableCallback((event: React.PointerEvent, vertical: boolean) => {
     if (event.button !== 0) {
@@ -165,6 +165,9 @@ export const ScrollAreaRoot = React.forwardRef(function ScrollAreaRoot(
       return;
     }
 
+    // Disable snapping before the jump-to-click assignment, or the
+    // assigned position quantizes to the nearest snap point and the thumb
+    // stays offset from the pointer for the whole drag.
     disableViewportSnap();
 
     if (pressedTrack) {
