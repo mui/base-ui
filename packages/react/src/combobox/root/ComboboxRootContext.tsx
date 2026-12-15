@@ -31,7 +31,7 @@ export function useComboboxRootContext() {
   const context = React.useContext(ComboboxRootContext) as ComboboxStore | undefined;
   if (!context) {
     throw new Error(
-      'Base UI: ComboboxRootContext is missing. Combobox parts must be placed within <Combobox.Root>.',
+      'ComboboxRootContext is missing. Combobox parts must be placed within <Combobox.Root>.',
     );
   }
   return context;
@@ -41,7 +41,7 @@ export function useComboboxDerivedItemsContext() {
   const context = React.useContext(ComboboxDerivedItemsContext);
   if (!context) {
     throw new Error(
-      'Base UI: ComboboxItemsContext is missing. Combobox parts must be placed within <Combobox.Root>.',
+      'ComboboxItemsContext is missing. Combobox parts must be placed within <Combobox.Root>.',
     );
   }
   return context;

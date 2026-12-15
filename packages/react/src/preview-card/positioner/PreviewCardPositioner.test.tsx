@@ -99,7 +99,7 @@ describe('<PreviewCard.Positioner />', () => {
             <PreviewCard.Positioner />
           </PreviewCard.Root>,
         ),
-      ).rejects.toThrow('Base UI: <PreviewCard.Portal> is missing.');
+      ).rejects.toThrow('<PreviewCard.Portal> is missing.');
     } finally {
       errorSpy.mockRestore();
     }

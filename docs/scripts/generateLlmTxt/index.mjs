@@ -210,7 +210,9 @@ async function generateLlmsTxt() {
     await processSection('utils');
 
     const errorCodes = JSON.parse(await fs.readFile(ERROR_CODES_PATH, 'utf-8'));
-    const errorsMarkdown = errorCodesToMarkdown(errorCodes);
+    const errorsMarkdown = errorCodesToMarkdown(errorCodes, {
+      formatError: (code, message) => `Base UI error #${code}: ${message}`,
+    });
     await fs.writeFile(path.join(OUTPUT_BASE_DIR, 'errors.md'), errorsMarkdown, 'utf-8');
     totalFiles += 1;
     const errorsPage = {

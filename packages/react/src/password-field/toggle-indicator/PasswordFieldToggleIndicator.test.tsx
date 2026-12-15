@@ -19,7 +19,7 @@ describe('<PasswordField.ToggleIndicator />', () => {
 
     try {
       await expect(render(<PasswordField.ToggleIndicator />)).rejects.toThrow(
-        'Base UI: PasswordFieldRootContext is missing. PasswordField parts must be placed within <PasswordField.Root>.',
+        'PasswordFieldRootContext is missing. PasswordField parts must be placed within <PasswordField.Root>.',
       );
     } finally {
       errorSpy.mockRestore();
