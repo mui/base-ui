@@ -9,11 +9,12 @@ import {
   waitFor,
 } from '@mui/internal-test-utils';
 import { Menu } from '@base-ui/react/menu';
+import { Menubar } from '@base-ui/react/menubar';
 import { Popover } from '@base-ui/react/popover';
 import { Toggle } from '@base-ui/react/toggle';
 import { ToggleGroup } from '@base-ui/react/toggle-group';
 import { Toolbar } from '@base-ui/react/toolbar';
-import { describeConformance, createRenderer, isJSDOM } from '#test-utils';
+import { describeConformance, createRenderer, isJSDOM, waitSingleFrame } from '#test-utils';
 import { PATIENT_CLICK_THRESHOLD } from '../../internals/constants';
 
 describe('<Menu.Trigger />', () => {
@@ -38,6 +39,55 @@ describe('<Menu.Trigger />', () => {
     } finally {
       errorSpy.mockRestore();
     }
+  });
+
+  it('allows a composed menubar trigger to prevent a press without losing its tab stop', async () => {
+    const onOpenChange = vi.fn();
+    const ref = React.createRef<HTMLButtonElement>();
+    const renderRef = React.createRef<HTMLButtonElement>();
+    let prevent = true;
+    const { user } = await render(
+      <Menubar>
+        <Menu.Root onOpenChange={onOpenChange}>
+          <Menu.Trigger
+            ref={ref}
+            render={<button ref={renderRef} type="button" />}
+            onMouseDown={(event) => {
+              if (prevent) {
+                event.preventBaseUIHandler();
+              }
+            }}
+          >
+            File
+          </Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Positioner>
+              <Menu.Popup>
+                <Menu.Item>New</Menu.Item>
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      </Menubar>,
+    );
+
+    const trigger = screen.getByRole('menuitem', { name: 'File' });
+    expect(ref.current).toBe(trigger);
+    expect(renderRef.current).toBe(trigger);
+    expect(trigger).toHaveAttribute('tabindex', '0');
+
+    await user.click(trigger);
+    await act(async () => {
+      await waitSingleFrame();
+    });
+    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(trigger).toHaveAttribute('tabindex', '0');
+
+    prevent = false;
+    await user.click(trigger);
+    expect(await screen.findByRole('menu')).toBeVisible();
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    expect(ref.current).toBe(trigger);
   });
 
   describe.skipIf(isJSDOM)('tabbing backward from the open trigger', () => {
