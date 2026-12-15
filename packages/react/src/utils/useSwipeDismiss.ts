@@ -1186,11 +1186,11 @@ function isAtSwipeStartEdge(scrollTarget: HTMLElement, direction: SwipeDirection
   const reversed = style.flexDirection === 'row-reverse' && style.display.includes('flex');
   const originOnRight = (style.direction === 'rtl') !== reversed;
   const offset = originOnRight ? -scrollLeft : scrollLeft;
-  // Rounded dimensions can put either far edge 1px short of max. Never count the
-  // origin as the far edge, even when the entire scroll range is 1px.
+  // At fractional zoom, the far edge can fall just under 2px short of the rounded range.
+  // Round up before allowing 1px of error, but never count the origin as the far edge.
   return direction === (originOnRight ? 'left' : 'right')
     ? offset <= 0
-    : offset > 0 && max - offset <= SCROLL_EDGE_TOLERANCE_PX;
+    : offset > 0 && max - Math.ceil(offset) <= SCROLL_EDGE_TOLERANCE_PX;
 }
 
 function canTouchGestureStartSwipe(gesture: TouchGesture | null): boolean {

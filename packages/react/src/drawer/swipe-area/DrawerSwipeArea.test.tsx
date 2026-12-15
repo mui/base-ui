@@ -1701,25 +1701,29 @@ describe('<Drawer.SwipeArea />', () => {
   });
 
   it.skipIf(isJSDOM).each([
-    { name: 'opens from the left edge', scrollLeft: -800, dx: 20, open: true },
+    { name: 'opens from the left edge', dir: 'rtl', scrollLeft: -800, dx: 20, open: true },
     {
       name: 'opens from the left edge with fractional content',
+      dir: 'rtl',
       width: 999.5,
       scrollLeft: -800,
+      tolerance: 1,
       dx: 20,
       open: true,
     },
-    { name: 'opens from the right edge', scrollLeft: 0, dx: -20, open: true },
+    { name: 'opens from the right edge', dir: 'rtl', scrollLeft: 0, dx: -20, open: true },
     {
       name: 'stays closed at the opposite edge with 1px of overflow',
+      dir: 'rtl',
       width: 201,
       scrollLeft: 0,
       dx: 20,
       open: false,
     },
-    { name: 'stays closed midway', scrollLeft: -400, dx: 20, open: false },
+    { name: 'stays closed midway', dir: 'rtl', scrollLeft: -400, dx: 20, open: false },
     {
       name: 'opens at the left edge of a reversed row',
+      dir: 'rtl',
       reverse: true,
       scrollLeft: 0,
       dx: 20,
@@ -1727,31 +1731,69 @@ describe('<Drawer.SwipeArea />', () => {
     },
     {
       name: 'opens at the fractional right edge of a reversed row',
+      dir: 'rtl',
       reverse: true,
-      // Make the positive scroll limit fractional in Chromium too.
+      // Chromium reports an 800px range but clamps scrollLeft to about 798.4px.
       zoom: 1.25,
+      containerWidth: 200.4,
       width: 999.5,
       scrollLeft: 800,
+      tolerance: 2,
       dx: -20,
       open: true,
     },
     {
+      name: 'stays closed 2px before the right edge of a reversed row',
+      dir: 'rtl',
+      reverse: true,
+      scrollLeft: 798,
+      dx: -20,
+      open: false,
+    },
+    {
       name: 'stays closed midway through a reversed row',
+      dir: 'rtl',
       reverse: true,
       scrollLeft: 400,
       dx: -20,
       open: false,
     },
+    {
+      name: 'opens at the right edge of a reversed row',
+      dir: 'ltr',
+      reverse: true,
+      scrollLeft: 0,
+      dx: -20,
+      open: true,
+    },
+    {
+      name: 'stays closed midway through a reversed row',
+      dir: 'ltr',
+      reverse: true,
+      scrollLeft: -400,
+      dx: 20,
+      open: false,
+    },
   ])(
-    'on a flick in an RTL scroll container, $name',
-    async ({ width = 1000, reverse, zoom, scrollLeft, dx, open }) => {
+    '$name on a flick in a scroll container with dir="$dir"',
+    async ({
+      dir,
+      containerWidth = 200,
+      width = 1000,
+      reverse,
+      zoom,
+      scrollLeft,
+      tolerance = 0,
+      dx,
+      open,
+    }) => {
       await render(
         <Drawer.Root swipeDirection={dx > 0 ? 'left' : 'right'}>
           <div
             data-testid="scroll"
-            dir="rtl"
+            dir={dir}
             style={{
-              width: 200,
+              width: containerWidth,
               overflowX: 'auto',
               display: reverse ? 'flex' : 'block',
               zoom,
@@ -1768,8 +1810,6 @@ describe('<Drawer.SwipeArea />', () => {
       const scroll = screen.getByTestId('scroll');
       const swipeArea = screen.getByTestId('swipe-area');
       scroll.scrollLeft = scrollLeft;
-      // Chromium can clamp scrollLeft to -799 even when the reported scroll range is 800.
-      const tolerance = Number.isInteger(width) ? 0 : 1;
       expect(Math.abs(scroll.scrollLeft - scrollLeft)).toBeLessThanOrEqual(tolerance);
       expect(swipeArea).not.toHaveAttribute('data-open');
       expect(swipeArea.style.touchAction).toBe('pan-y');
