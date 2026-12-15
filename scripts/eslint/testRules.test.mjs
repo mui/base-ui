@@ -232,7 +232,14 @@ ruleTester.run('no-standalone-user-event-setup', rules['no-standalone-user-event
   ],
 });
 
-const eslint = new ESLint();
+const eslint = new ESLint({
+  overrideConfig: {
+    languageOptions: {
+      // In CI, single-run inference can read the on-disk file instead of the lintText fixture.
+      parserOptions: { disallowAutomaticSingleRunInference: true },
+    },
+  },
+});
 const code = 'export const focused = (root: ShadowRoot) => root.activeElement;';
 const [source] = await eslint.lintText(code, { filePath: 'packages/utils/src/shadowDom.ts' });
 const [test] = await eslint.lintText(code, { filePath: 'packages/utils/src/shadowDom.test.ts' });
