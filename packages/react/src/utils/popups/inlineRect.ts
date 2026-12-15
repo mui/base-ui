@@ -1,5 +1,5 @@
 import type * as React from 'react';
-import type { Middleware, VirtualElement } from '@floating-ui/react-dom';
+import type { Middleware } from '@floating-ui/react-dom';
 import { isElement } from '@floating-ui/utils/dom';
 
 // Floating UI ships an `inline()` middleware. This local version mirrors its line-rect
@@ -45,7 +45,13 @@ function createRect(left: number, top: number, right: number, bottom: number) {
   };
 }
 
-function getLineRects(rects: ArrayLike<RectLike>) {
+function getLineRects(reference: ClientRectsReference) {
+  const rects = reference.getClientRects();
+  // A single client rect can't wrap. Skip copying and sorting it on every pointer move.
+  if (rects.length < 2) {
+    return [];
+  }
+
   const lines: LineRect[] = [];
   let previousRect: RectLike | undefined;
 
@@ -80,7 +86,7 @@ function getInlineReferenceRect(
   placement: string,
   coords: InlineRectCoords | undefined,
 ) {
-  const lines = getLineRects(reference.getClientRects());
+  const lines = getLineRects(reference);
 
   if (lines.length < 2) {
     return null;
@@ -114,35 +120,21 @@ function getInlineReferenceRect(
   }
 
   const isLeft = side === 'l';
-  let left = firstRect.left;
-  let right = firstRect.right;
-  let edge = isLeft ? Number.POSITIVE_INFINITY : Number.NEGATIVE_INFINITY;
-  let targetFirstRect = firstRect;
-  let targetLastRect = firstRect;
+  let { left, right, top, bottom } = firstRect;
 
   for (const rect of lines) {
+    // Start a new span when a line reaches farther out. Ties only extend the bottom.
+    if (isLeft ? rect.left < left : rect.right > right) {
+      top = rect.top;
+    }
     left = Math.min(left, rect.left);
     right = Math.max(right, rect.right);
-    const nextEdge = isLeft ? rect.left : rect.right;
-
-    if ((isLeft && nextEdge < edge) || (!isLeft && nextEdge > edge)) {
-      edge = nextEdge;
-      targetFirstRect = rect;
-      targetLastRect = rect;
-    } else if (nextEdge === edge) {
-      targetLastRect = rect;
+    if (isLeft ? rect.left === left : rect.right === right) {
+      bottom = rect.bottom;
     }
   }
 
-  return createRect(left, targetFirstRect.top, right, targetLastRect.bottom);
-}
-
-function getContextElement(reference: Element | VirtualElement): Element | undefined {
-  if ('contextElement' in reference && reference.contextElement) {
-    return reference.contextElement;
-  }
-
-  return isElement(reference) ? reference : undefined;
+  return createRect(left, top, right, bottom);
 }
 
 export function getInlineRectTriggerProps(
@@ -170,7 +162,7 @@ export function updateInlineRectCoords(
   clientX: number,
   clientY: number,
 ) {
-  const lines = getLineRects(element.getClientRects());
+  const lines = getLineRects(element);
   const lineIndex = findLineIndex(lines, clientX, clientY);
 
   coordsRef.current =
@@ -198,7 +190,9 @@ export function createInlineMiddleware(
         return {};
       }
 
-      const contextElement = getContextElement(reference);
+      const contextElement =
+        ('contextElement' in reference && reference.contextElement) ||
+        (isElement(reference) ? reference : undefined);
       const coords = coordsRef.current;
       const currentCoords =
         coords?.element === reference || coords?.element === contextElement ? coords : undefined;
@@ -223,11 +217,13 @@ export function createInlineMiddleware(
         strategy: state.strategy,
       });
 
+      const current = state.rects.reference;
+      const next = resetRects.reference;
       if (
-        state.rects.reference.x === resetRects.reference.x &&
-        state.rects.reference.y === resetRects.reference.y &&
-        state.rects.reference.width === resetRects.reference.width &&
-        state.rects.reference.height === resetRects.reference.height
+        current.x === next.x &&
+        current.y === next.y &&
+        current.width === next.width &&
+        current.height === next.height
       ) {
         return {};
       }
