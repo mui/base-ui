@@ -72,6 +72,7 @@ export const PasswordFieldInput = React.forwardRef(function PasswordFieldInput(
   // The input's form is read when the events fire, so a late or changed form owner is followed.
   const handleFormEvent = useStableCallback((event: Event) => {
     const input = inputRef.current;
+    // eslint-disable-next-line mui/no-event-target -- Compare the event as seen by the form listener with the current form owner.
     if (input && event.target === input.form) {
       requestRevealed(event.type === 'submit' ? REASONS.formSubmit : REASONS.formReset, event);
     }

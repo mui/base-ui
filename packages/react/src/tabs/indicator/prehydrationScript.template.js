@@ -5,7 +5,7 @@
     return;
   }
 
-  // eslint-disable-next-line mui/no-native-element-closest -- The ancestor is in the same tree and the shadow DOM utility is unavailable before hydration.
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- The ancestor is in the same tree and the shadow DOM utility is unavailable before hydration.
   const tabsList = indicator.closest('[role="tablist"]');
   if (!tabsList) {
     return;

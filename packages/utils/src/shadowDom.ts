@@ -1,13 +1,13 @@
 import { isElement, isShadowRoot } from '@floating-ui/utils/dom';
 
 export function activeElement(doc: Document) {
-  /* eslint-disable mui/no-native-active-element -- Read native `.activeElement` at each level to walk into nested shadow roots. */
+  /* eslint-disable @typescript-eslint/no-deprecated -- Read native `.activeElement` at each level to walk into nested shadow roots. */
   let element = doc.activeElement;
 
   while (element?.shadowRoot?.activeElement != null) {
     element = element.shadowRoot.activeElement;
   }
-  /* eslint-enable mui/no-native-active-element */
+  /* eslint-enable @typescript-eslint/no-deprecated */
 
   return element;
 }
@@ -19,7 +19,7 @@ export function contains(parent?: Node | null, child?: Node | null) {
 
   const rootNode = child.getRootNode?.();
 
-  // eslint-disable-next-line mui/no-native-node-contains -- Try the faster native `contains()` before traversing shadow boundaries.
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- Try the faster native `contains()` before traversing shadow boundaries.
   if (parent.contains(child)) {
     return true;
   }
@@ -75,10 +75,12 @@ export function getTarget(event: Event) {
   if ('composedPath' in event) {
     // The composed path is empty once the event is no longer being dispatched,
     // so fall back to `target` for handlers running after dispatch completes.
+    // eslint-disable-next-line mui/no-event-target -- The target helper needs the native fallback when the composed path is unavailable.
     return event.composedPath()[0] ?? event.target;
   }
 
   // TS assumes `composedPath()` always exists, but older browsers without
   // shadow DOM support still fall back to `target`.
+  // eslint-disable-next-line mui/no-event-target -- The target helper needs the native fallback when the composed path is unavailable.
   return (event as Event).target;
 }

@@ -31,9 +31,11 @@ export const AccordionRoot = React.forwardRef(function AccordionRoot<Value = any
     disabled = false,
     hiddenUntilFound: hiddenUntilFoundProp,
     keepMounted: keepMountedProp,
+    // eslint-disable-next-line @typescript-eslint/no-deprecated -- Keep reading the deprecated prop for existing Accordion callers.
     loopFocus,
     onValueChange,
     multiple = false,
+    // eslint-disable-next-line @typescript-eslint/no-deprecated -- Keep reading the deprecated prop for existing Accordion callers.
     orientation = 'vertical',
     value: valueProp,
     defaultValue: defaultValueProp,

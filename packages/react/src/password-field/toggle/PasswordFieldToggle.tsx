@@ -64,11 +64,11 @@ export const PasswordFieldToggle = React.forwardRef(function PasswordFieldToggle
           // The input's own root reports its focus even inside a closed shadow root, which a
           // traversal from the document can't enter.
           const root = input.getRootNode();
-          /* eslint-disable mui/no-native-active-element -- Read `.activeElement` directly to check the input's own root. */
+          /* eslint-disable @typescript-eslint/no-deprecated -- Read `.activeElement` directly to check the input's own root. */
           const activeElement = isShadowRoot(root)
             ? root.activeElement
             : ownerDocument(input).activeElement;
-          /* eslint-enable mui/no-native-active-element */
+          /* eslint-enable @typescript-eslint/no-deprecated */
 
           if (activeElement === input) {
             event.preventDefault();

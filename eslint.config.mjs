@@ -21,6 +21,7 @@ const baseConfig = createBaseConfig({
   markdown: true,
   consistentTypeImports: true,
   baseUiUtils: true,
+  baseUiUtilsProject: './tsconfig.eslint.json',
 });
 
 // Flat config replaces rule options rather than merging them, so any block that sets
@@ -145,7 +146,8 @@ export default defineConfig(
     ignores: [`**/*${EXTENSION_TEST_FILE}`, `**/*.spec${EXTENSION_TS}`, `test/**/*${EXTENSION_TS}`],
     languageOptions: {
       parserOptions: {
-        projectService: true,
+        projectService: false,
+        project: './tsconfig.eslint.json',
         tsconfigRootDir: dirname,
       },
     },

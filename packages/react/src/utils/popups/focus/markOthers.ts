@@ -28,14 +28,14 @@ function unwrapHost(node: Node | null): Element | null {
 const correctElements = (parent: HTMLElement, targets: Element[]): Element[] =>
   targets
     .map((target) => {
-      // eslint-disable-next-line mui/no-native-node-contains -- Native `contains()` stops at shadow boundaries so the target can be mapped to its host below.
+      // eslint-disable-next-line @typescript-eslint/no-deprecated -- Native `contains()` stops at shadow boundaries so the target can be mapped to its host below.
       if (parent.contains(target)) {
         return target;
       }
 
       const correctedTarget = unwrapHost(target);
 
-      // eslint-disable-next-line mui/no-native-node-contains -- Native `contains()` checks the resolved host in the parent's tree.
+      // eslint-disable-next-line @typescript-eslint/no-deprecated -- Native `contains()` checks the resolved host in the parent's tree.
       if (parent.contains(correctedTarget)) {
         return correctedTarget;
       }
