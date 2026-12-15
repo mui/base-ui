@@ -10,6 +10,7 @@ export interface ListFocusStore<E> extends ItemReferenceSource {
     activeIndex: number | null;
     itemFocused: boolean;
     listElement: HTMLElement | null;
+    disabled?: boolean | undefined;
   }>;
   readonly context: {
     readonly elementsRef: React.RefObject<Array<HTMLElement | null>>;
@@ -41,6 +42,9 @@ export class ListFocus<E = Event> {
 
   private pending: PendingFocus | null = null;
 
+  /** Whether the list received focus before any item was available to take it. */
+  private awaitingItem: { fromPress: boolean } | null = null;
+
   /** The position of the item that focus is being moved to, while its element takes focus. */
   private focusingIndex: number | null = null;
 
@@ -55,6 +59,7 @@ export class ListFocus<E = Event> {
       return false;
     }
     this.pending = null;
+    this.awaitingItem = null;
     this.store.highlightItem(index, event);
     this.focusElement(element, index);
     return true;
@@ -73,7 +78,10 @@ export class ListFocus<E = Event> {
     const index = this.store.state.activeIndex ?? this.store.getTabStopIndex();
     const element = this.getElement(index);
     if (element) {
+      this.awaitingItem = null;
       focusAndReveal(element, fromPress);
+    } else if (!this.store.state.disabled) {
+      this.awaitingItem = { fromPress };
     }
   }
 
@@ -127,6 +135,7 @@ export class ListFocus<E = Event> {
     // without holding it, and passes it on to the tab stop when the window gets focus back.
     if (!this.store.state.itemFocused) {
       listElement.focus({ preventScroll: true });
+      this.awaitingItem = null;
       return;
     }
     const index = this.store.indexOfValue(value);
@@ -146,11 +155,13 @@ export class ListFocus<E = Event> {
   /** An item received focus, however it got there. */
   itemFocused() {
     this.pending = null;
+    this.awaitingItem = null;
   }
 
   /** Stops waiting for an item, such as when focus leaves the list. */
   cancel() {
     this.pending = null;
+    this.awaitingItem = null;
   }
 
   /**
@@ -164,7 +175,21 @@ export class ListFocus<E = Event> {
     const focusedElement = listElement ? activeElement(ownerDocument(listElement)) : null;
 
     if (!store.state.itemFocused) {
-      store.setActiveIndex(store.getTabStopIndex());
+      const tabStopIndex = store.getTabStopIndex();
+      store.setActiveIndex(tabStopIndex);
+      if (
+        this.awaitingItem &&
+        !store.state.disabled &&
+        listElement != null &&
+        focusedElement === listElement
+      ) {
+        const element = this.getElement(tabStopIndex);
+        if (element) {
+          const { fromPress } = this.awaitingItem;
+          this.awaitingItem = null;
+          this.focusElement(element, tabStopIndex, fromPress);
+        }
+      }
       return;
     }
 

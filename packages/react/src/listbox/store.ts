@@ -56,6 +56,8 @@ export type Context = {
   reportHighlightedItem: (() => void) | undefined;
   /** Schedules a single list render when item props change independently of the list. */
   requestItemSync: () => void;
+  /** Runs list-level keydown cleanup after an item handles a key with `preventBaseUIHandler()`. */
+  finishPreventedKeyDown: (event: KeyboardEvent) => void;
   /** The rendered items' elements, by position. */
   elementsRef: React.RefObject<Array<HTMLElement | null>>;
 };
@@ -435,6 +437,7 @@ function createInitialContext(): Context {
   return {
     pointerPressed: false,
     requestItemSync: () => {},
+    finishPreventedKeyDown: () => {},
     setValue: () => {},
     highlightEvent: undefined,
     reportHighlightedItem: undefined,

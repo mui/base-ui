@@ -193,5 +193,126 @@ describe('<Listbox.List />', () => {
       expect(screen.getByRole('option', { name: 'item 0' })).toHaveFocus();
       expect(list.scrollTop).toBe(400);
     });
+
+    it.each([
+      { name: 'the first item', rootProps: {}, expected: 'a' },
+      { name: 'the selected item', rootProps: { defaultValue: 'c' }, expected: 'c' },
+    ])(
+      'moves focus to $name when focused during mount before items register',
+      async ({ rootProps, expected }) => {
+        await render(
+          <Listbox.Root {...rootProps}>
+            <Listbox.List
+              ref={(node) => {
+                node?.focus();
+              }}
+            >
+              <Listbox.Item value="a">a</Listbox.Item>
+              <Listbox.Item value="b">b</Listbox.Item>
+              <Listbox.Item value="c">c</Listbox.Item>
+            </Listbox.List>
+          </Listbox.Root>,
+        );
+
+        const item = screen.getByRole('option', { name: expected });
+        expect(item).toHaveFocus();
+        expect(item).toHaveAttribute('data-highlighted');
+      },
+    );
+
+    it('moves focus to the tab stop when items mount into a focused empty list', async () => {
+      function App(props: { names: string[] }) {
+        return (
+          <Listbox.Root defaultValue="b">
+            <Listbox.List>
+              {props.names.map((name) => (
+                <Listbox.Item key={name} value={name}>
+                  {name}
+                </Listbox.Item>
+              ))}
+            </Listbox.List>
+          </Listbox.Root>
+        );
+      }
+
+      const { setProps } = await render(<App names={[]} />);
+      const list = screen.getByRole('listbox');
+      await act(async () => list.focus());
+      expect(list).toHaveFocus();
+
+      await setProps({ names: ['a', 'b'] });
+
+      const itemB = screen.getByRole('option', { name: 'b' });
+      expect(itemB).toHaveFocus();
+      expect(itemB).toHaveAttribute('data-highlighted');
+    });
+
+    it('does not steal focus when items mount after focus left an empty list', async () => {
+      function App(props: { names: string[] }) {
+        return (
+          <React.Fragment>
+            <button type="button">Outside</button>
+            <Listbox.Root>
+              <Listbox.List>
+                {props.names.map((name) => (
+                  <Listbox.Item key={name} value={name}>
+                    {name}
+                  </Listbox.Item>
+                ))}
+              </Listbox.List>
+            </Listbox.Root>
+          </React.Fragment>
+        );
+      }
+
+      const { setProps } = await render(<App names={[]} />);
+      const list = screen.getByRole('listbox');
+      const outside = screen.getByRole('button', { name: 'Outside' });
+      await act(async () => list.focus());
+      expect(list).toHaveFocus();
+      await act(async () => outside.focus());
+      expect(outside).toHaveFocus();
+
+      await setProps({ names: ['a', 'b'] });
+
+      expect(outside).toHaveFocus();
+      expect(screen.getByRole('option', { name: 'a' })).not.toHaveAttribute('data-highlighted');
+    });
+  });
+
+  describe('prop: onKeyDown', () => {
+    it.each([
+      { name: 'onKeyDown prop', key: ' ', useRender: false },
+      { name: 'onKeyDown prop', key: 'Enter', useRender: false },
+      { name: 'render prop onKeyDown', key: ' ', useRender: true },
+      { name: 'render prop onKeyDown', key: 'Enter', useRender: true },
+    ])('clears hover on $key when the list has $name', async ({ key, useRender }) => {
+      const handleKeyDown = vi.fn();
+      await render(
+        <Listbox.Root multiple="opt-in">
+          <Listbox.List
+            onKeyDown={useRender ? undefined : handleKeyDown}
+            render={useRender ? <div onKeyDown={handleKeyDown} /> : undefined}
+          >
+            <Listbox.Item value="a">a</Listbox.Item>
+            <Listbox.Item value="b">b</Listbox.Item>
+          </Listbox.List>
+        </Listbox.Root>,
+      );
+
+      const itemA = screen.getByRole('option', { name: 'a' });
+      const itemB = screen.getByRole('option', { name: 'b' });
+      await act(async () => itemA.focus());
+      fireEvent.mouseMove(itemB);
+      expect(itemB).toHaveAttribute('data-highlighted');
+      expect(itemA).not.toHaveAttribute('data-highlighted');
+
+      fireEvent.keyDown(itemA, { key });
+      fireEvent.keyUp(itemA, { key });
+
+      expect(handleKeyDown).toHaveBeenCalledTimes(1);
+      expect(itemA).toHaveAttribute('data-highlighted');
+      expect(itemB).not.toHaveAttribute('data-highlighted');
+    });
   });
 });

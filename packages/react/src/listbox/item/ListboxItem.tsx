@@ -267,7 +267,20 @@ export const ListboxItem = React.memo(
     const element = useRenderElement('div', componentProps, {
       ref: [buttonRef, forwardedRef, listItem.ref, itemRef],
       state,
-      props: [defaultProps, elementProps, getButtonProps],
+      props: [
+        defaultProps,
+        elementProps,
+        getButtonProps,
+        (otherProps) => ({
+          ...otherProps,
+          onKeyDown(event: BaseUIEvent<React.KeyboardEvent<HTMLDivElement>>) {
+            otherProps.onKeyDown?.(event);
+            if (!rootDisabled && event.baseUIHandlerPrevented && isEventFromCurrentTarget(event)) {
+              store.context.finishPreventedKeyDown(event.nativeEvent);
+            }
+          },
+        }),
+      ],
     });
 
     return <ListboxItemContext.Provider value={selected}>{element}</ListboxItemContext.Provider>;

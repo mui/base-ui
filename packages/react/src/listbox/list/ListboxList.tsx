@@ -8,6 +8,7 @@ import { ownerDocument } from '@base-ui/utils/owner';
 import { activeElement, contains, getTarget } from '@base-ui/utils/shadowDom';
 import type { BaseUIComponentProps, BaseUIEvent, HTMLProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
+import { makeEventPreventable } from '../../merge-props';
 import { useDirection } from '../../internals/direction-context';
 import { TYPEAHEAD_RESET_MS } from '../../internals/constants';
 import { CompositeList } from '../../internals/composite/list/CompositeList';
@@ -20,6 +21,7 @@ import { resolveListKeyCommand } from '../utils/listKeyCommand';
 import type { RenderedItem } from '../utils/renderedItems';
 
 const KEYS_THAT_KEEP_HOVER = new Set(['Shift', 'Control', 'Meta', 'Alt', 'AltGraph', 'Tab']);
+const KEYS_THAT_KEEP_TYPING = new Set(['Shift', 'CapsLock', 'AltGraph', 'Dead']);
 
 /**
  * A container for the listbox items.
@@ -169,45 +171,64 @@ export const ListboxList = React.forwardRef(function ListboxList(
         store.context.pointerPressed = false;
       }
     },
-    onKeyDown(event: React.KeyboardEvent) {
-      if (disabled || !isEventFromCurrentTarget(event)) {
-        return;
-      }
-
-      store.context.pointerPressed = false;
-
-      // A handler passed to an item or the list can call `preventBaseUIHandler()` to use a key
-      // for something else. An item's own button does the same for Enter and Space.
-      const prevented = (event as BaseUIEvent<React.KeyboardEvent>).baseUIHandlerPrevented === true;
-
-      // Space always presses the focused item, even during a multi-word search.
-      if (prevented || event.key === ' ') {
-        endSession();
-      } else {
-        handleTypeahead(event);
-      }
-
-      const command = resolveListKeyCommand(event, {
-        orientation,
-        rtl: direction === 'rtl',
-        currentIndex: store.state.activeIndex,
-        count: store.getCount(),
-        multiple,
-        mac: platform.os.mac,
-      });
-      if (command && !prevented) {
-        event.preventDefault();
-        store.runKeyCommand(command, event.nativeEvent);
-      }
-
-      // The keyboard takes over from the pointer, so the highlight returns to the focused item
-      // until the pointer moves again. A modifier held for a click leaves the highlight under the
-      // pointer, and so does Tab, which moves focus out of the list.
-      if (!KEYS_THAT_KEEP_HOVER.has(event.key)) {
-        store.clearHover(event.nativeEvent);
-      }
-    },
   };
+
+  const finishPreventedKeyDown = useStableCallback((event: KeyboardEvent) => {
+    store.context.pointerPressed = false;
+    endSession();
+    if (!KEYS_THAT_KEEP_HOVER.has(event.key)) {
+      store.clearHover(event);
+    }
+  });
+  store.useContextCallback('finishPreventedKeyDown', finishPreventedKeyDown);
+
+  function handleKeyDown(event: React.KeyboardEvent) {
+    if (disabled || !isEventFromCurrentTarget(event)) {
+      return;
+    }
+
+    store.context.pointerPressed = false;
+
+    // A handler passed to an item or the list can call `preventBaseUIHandler()` to use a key
+    // for something else. An item's own button does the same for Enter and Space.
+    const prevented = (event as BaseUIEvent<React.KeyboardEvent>).baseUIHandlerPrevented === true;
+
+    const isCharacterKey =
+      event.key.length === 1 &&
+      event.key !== ' ' &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.altKey;
+
+    // Space always presses the focused item, even during a multi-word search.
+    // Non-typing keys (commands, Escape, Enter on a disabled item, modified keys) also end the
+    // search so the next typed letter starts a fresh one.
+    if (prevented || (!isCharacterKey && !KEYS_THAT_KEEP_TYPING.has(event.key))) {
+      endSession();
+    } else if (isCharacterKey) {
+      handleTypeahead(event);
+    }
+
+    const command = resolveListKeyCommand(event, {
+      orientation,
+      rtl: direction === 'rtl',
+      currentIndex: store.state.activeIndex,
+      count: store.getCount(),
+      multiple,
+      mac: platform.os.mac,
+    });
+    if (command && !prevented) {
+      event.preventDefault();
+      store.runKeyCommand(command, event.nativeEvent);
+    }
+
+    // The keyboard takes over from the pointer, so the highlight returns to the focused item
+    // until the pointer moves again. A modifier held for a click leaves the highlight under the
+    // pointer, and so does Tab, which moves focus out of the list.
+    if (!KEYS_THAT_KEEP_HOVER.has(event.key)) {
+      store.clearHover(event.nativeEvent);
+    }
+  }
 
   // Keeps the tab stop on an item that exists. Runs when the selection or the rendered items
   // change.
@@ -230,7 +251,19 @@ export const ListboxList = React.forwardRef(function ListboxList(
   const element = useRenderElement('div', componentProps, {
     ref: [forwardedRef, setListElement],
     state,
-    props: [defaultProps, { children }, elementProps],
+    props: [
+      defaultProps,
+      { children },
+      elementProps,
+      (otherProps) => ({
+        ...otherProps,
+        onKeyDown(event: BaseUIEvent<React.KeyboardEvent<HTMLDivElement>>) {
+          makeEventPreventable(event);
+          otherProps.onKeyDown?.(event);
+          handleKeyDown(event);
+        },
+      }),
+    ],
   });
 
   return (

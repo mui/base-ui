@@ -3288,6 +3288,121 @@ describe('<Listbox.Root />', () => {
       });
 
       it.each([
+        { name: 'onKeyDown prop', useRender: false },
+        { name: 'render prop onKeyDown', useRender: true },
+      ])(
+        'starts a new search after an item handler prevents a key when the list has $name',
+        async ({ useRender }) => {
+          const handleListKeyDown = vi.fn();
+          await renderFakeTimers(
+            <Listbox.Root>
+              <Listbox.List
+                onKeyDown={useRender ? undefined : handleListKeyDown}
+                render={useRender ? <div onKeyDown={handleListKeyDown} /> : undefined}
+              >
+                <Listbox.Item value="apple">Apple</Listbox.Item>
+                <Listbox.Item
+                  value="banana"
+                  onKeyDown={(event) => {
+                    if (event.key === 'x') {
+                      event.preventBaseUIHandler();
+                    }
+                  }}
+                >
+                  Banana
+                </Listbox.Item>
+              </Listbox.List>
+            </Listbox.Root>,
+          );
+          await act(async () => screen.getByRole('option', { name: 'Apple' }).focus());
+
+          await type('b');
+          const banana = screen.getByRole('option', { name: 'Banana' });
+          expect(banana).toHaveFocus();
+
+          await type('x');
+          expect(handleListKeyDown).toHaveBeenCalled();
+
+          // Without ending the session on "x", "ba" would keep Banana.
+          await type('a');
+          expect(screen.getByRole('option', { name: 'Apple' })).toHaveFocus();
+        },
+      );
+
+      it.each([
+        {
+          name: 'Ctrl+A',
+          keyEvent: { key: 'a', ctrlKey: true },
+          disabledApple: false,
+        },
+        {
+          name: 'ArrowUp at the first item',
+          keyEvent: { key: 'ArrowUp' },
+          disabledApple: false,
+        },
+        {
+          name: 'Home at the first item',
+          keyEvent: { key: 'Home' },
+          disabledApple: false,
+        },
+        {
+          name: 'Escape',
+          keyEvent: { key: 'Escape' },
+          disabledApple: false,
+        },
+        {
+          name: 'Enter on a disabled item',
+          keyEvent: { key: 'Enter' },
+          disabledApple: true,
+        },
+      ])(
+        'starts a new search after $name keeps focus on the match',
+        async ({ keyEvent, disabledApple }) => {
+          await renderFakeTimers(
+            <Listbox.Root multiple>
+              <Listbox.List>
+                <Listbox.Item value="apple" disabled={disabledApple}>
+                  Apple
+                </Listbox.Item>
+                <Listbox.Item value="banana">Banana</Listbox.Item>
+                <Listbox.Item value="cherry">Cherry</Listbox.Item>
+              </Listbox.List>
+            </Listbox.Root>,
+          );
+          const apple = screen.getByRole('option', { name: 'Apple' });
+          const banana = screen.getByRole('option', { name: 'Banana' });
+          await act(async () => banana.focus());
+
+          await type('a');
+          expect(apple).toHaveFocus();
+
+          fireEvent.keyDown(apple, keyEvent);
+          await flushMicrotasks();
+          expect(apple).toHaveFocus();
+
+          // Without ending the session, "ab" would fail to match Banana.
+          await type('b');
+          expect(banana).toHaveFocus();
+        },
+      );
+
+      it('keeps the typing session across Shift when typing an uppercase letter', async () => {
+        await renderFruits();
+        await act(async () => screen.getByRole('option', { name: 'Apple' }).focus());
+
+        await type('b');
+        const banana = screen.getByRole('option', { name: 'Banana' });
+        expect(banana).toHaveFocus();
+
+        fireEvent.keyDown(banana, { key: 'Shift', shiftKey: true });
+        fireEvent.keyDown(banana, { key: 'A', shiftKey: true });
+        await flushMicrotasks();
+
+        // "bA" continues matching Banana instead of jumping to Apple.
+        expect(banana).toHaveFocus();
+      });
+
+      it.each([
         {
           name: 'Enter',
           press: (item: HTMLElement) => {
