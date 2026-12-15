@@ -326,6 +326,11 @@ describe('<ScrollArea.Scrollbar />', () => {
         configurable: true,
         value: 40,
       });
+      const setPointerCapture = vi.fn();
+      Object.defineProperty(thumb, 'setPointerCapture', {
+        configurable: true,
+        value: setPointerCapture,
+      });
 
       const event = new MouseEvent('pointerdown', {
         bubbles: true,
@@ -341,6 +346,8 @@ describe('<ScrollArea.Scrollbar />', () => {
       fireEvent(verticalScrollbar, event);
 
       expect(viewport.scrollTop).toBe(0);
+      // The press is a thumb drag start, not a track jump.
+      expect(setPointerCapture).toHaveBeenCalledTimes(1);
     });
 
     it('marks the scroll area as scrolling when pressing the track', async () => {
@@ -643,6 +650,59 @@ describe('<ScrollArea.Scrollbar />', () => {
       // Releasing restores snapping, which re-snaps to the nearest snap point.
       fireEvent.pointerUp(scrollbar, { pointerId: 1 });
       await waitFor(() => expect(viewport.scrollLeft % 200).toBe(0));
+    });
+
+    it('keeps snapping disabled while the thumb is dragged on from a track press', async () => {
+      await render(
+        <ScrollArea.Root style={{ width: 200, height: 200 }}>
+          <ScrollArea.Viewport
+            data-testid="viewport"
+            style={{ width: '100%', height: '100%', scrollSnapType: 'y mandatory' }}
+          >
+            {Array.from({ length: 10 }, (_, index) => (
+              <div key={index} style={{ height: 100, scrollSnapAlign: 'start' }} />
+            ))}
+          </ScrollArea.Viewport>
+          <ScrollArea.Scrollbar
+            orientation="vertical"
+            data-testid="scrollbar"
+            keepMounted
+            style={{ width: 10, height: 200 }}
+          >
+            <ScrollArea.Thumb data-testid="thumb" />
+          </ScrollArea.Scrollbar>
+        </ScrollArea.Root>,
+      );
+
+      const viewport = screen.getByTestId('viewport');
+      const scrollbar = screen.getByTestId('scrollbar');
+      const thumb = screen.getByTestId('thumb');
+      await waitFor(() => expect(thumb.offsetHeight).toBeGreaterThan(0));
+      Object.defineProperties(thumb, {
+        setPointerCapture: { configurable: true, value: () => {} },
+        hasPointerCapture: { configurable: true, value: () => false },
+      });
+
+      // Aim mid-way between the 600 and 700 snap points (100px items).
+      const targetScroll = 650;
+      const maxScroll = viewport.scrollHeight - viewport.clientHeight;
+      const maxThumbOffset = scrollbar.offsetHeight - thumb.offsetHeight;
+      const rect = scrollbar.getBoundingClientRect();
+      const clickY =
+        rect.top + (targetScroll / maxScroll) * maxThumbOffset + thumb.offsetHeight / 2;
+
+      fireEvent.pointerDown(scrollbar, { button: 0, clientY: clickY, pointerId: 1 });
+      expect(Math.abs(viewport.scrollTop - targetScroll)).toBeLessThanOrEqual(1);
+      expect(viewport.style.scrollSnapType).toBe('none');
+
+      // A captured drag continues from the jumped position without snapping.
+      fireEvent.pointerMove(thumb, { clientY: clickY + 2, pointerId: 1, buttons: 1 });
+      expect(viewport.scrollTop).toBeGreaterThan(targetScroll + 1);
+      expect(viewport.scrollTop % 100).not.toBe(0);
+      expect(viewport.style.scrollSnapType).toBe('none');
+
+      fireEvent.pointerUp(thumb, { pointerId: 1 });
+      expect(viewport.style.scrollSnapType).toBe('y mandatory');
     });
   });
 
