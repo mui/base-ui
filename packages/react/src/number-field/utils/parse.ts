@@ -274,10 +274,10 @@ export function parseNumber(
         (lastDecimal < index && separator === '.' && separator !== displayGroup)) &&
       (separator === decimal || separator !== labeledGroup);
     if (isDecimal) {
-      // Keep a trailing US decimal after deleting the fraction (100,000.).
-      // Otherwise the label cleanup below drops the dot and the comma wins.
+      // Preserve a trailing decimal after a complete US group (100,000.).
+      // After a native fraction (12,50.) the period is punctuation.
       if (lastDecimal >= 0 && index > lastDecimal) {
-        input = input.replace(/(\d)\.\s*$/, '$1.0');
+        input = input.replace(/(,\d{3})\.\s*$/, '$1.0');
       }
       continue;
     }
