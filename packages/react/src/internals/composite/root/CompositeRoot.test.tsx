@@ -325,6 +325,34 @@ describe('Composite', () => {
       },
     );
 
+    it.skipIf(isJSDOM)(
+      'scrolls the active item into view on mount when the root is not positioned',
+      async () => {
+        await render(
+          <CompositeRoot
+            data-testid="root"
+            orientation="horizontal"
+            style={{ overflowX: 'auto', width: 100, marginLeft: 400, border: '4px solid' }}
+          >
+            <div style={{ display: 'flex', position: 'relative', borderLeft: '6px solid' }}>
+              {['1', '2', '3', '4', '5', '6'].map((item) => (
+                <CompositeItem
+                  key={item}
+                  data-composite-item-active={item === '3' ? '' : undefined}
+                  style={{ flexShrink: 0, width: 80 }}
+                >
+                  {item}
+                </CompositeItem>
+              ))}
+            </div>
+          </CompositeRoot>,
+        );
+
+        // The third item ends 246px into the content: the 6px wrapper border plus 3 × 80px.
+        expect(screen.getByTestId('root').scrollLeft).toBe(146);
+      },
+    );
+
     describe('Home and End keys', () => {
       it('Home key moves focus to the first item', async () => {
         await render(

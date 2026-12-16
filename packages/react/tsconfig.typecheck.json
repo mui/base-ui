@@ -7,5 +7,8 @@
     "stripInternal": false,
     "outDir": "build-typecheck"
   },
+  // Unlike the build, keeps the unpublished luxon adapter in this project so its tests, which
+  // reference this project, can still import it.
+  "exclude": ["src/**/*.spec.ts*", "src/**/*.test.ts*"],
   "references": [{ "path": "../utils/tsconfig.build.json" }]
 }

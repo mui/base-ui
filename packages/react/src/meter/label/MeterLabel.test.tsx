@@ -51,7 +51,7 @@ describe('<Meter.Label />', () => {
 
     try {
       await expect(render(<Meter.Label />)).rejects.toThrow(
-        'Base UI: MeterRootContext is missing. Meter parts must be placed within <Meter.Root>.',
+        'MeterRootContext is missing. Meter parts must be placed within <Meter.Root>.',
       );
     } finally {
       errorSpy.mockRestore();

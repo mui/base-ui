@@ -720,7 +720,7 @@ describe('<ScrollArea.Viewport />', () => {
 
     try {
       await expect(render(<ScrollArea.Viewport />)).rejects.toThrow(
-        'Base UI: ScrollAreaRootContext is missing. ScrollArea parts must be placed within <ScrollArea.Root>.',
+        'ScrollAreaRootContext is missing. ScrollArea parts must be placed within <ScrollArea.Root>.',
       );
     } finally {
       errorSpy.mockRestore();

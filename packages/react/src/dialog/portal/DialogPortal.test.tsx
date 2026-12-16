@@ -36,7 +36,7 @@ describe('<Dialog.Portal />', () => {
             <Dialog.Viewport />
           </Dialog.Root>,
         ),
-      ).rejects.toThrow('Base UI: <Dialog.Portal> is missing.');
+      ).rejects.toThrow('<Dialog.Portal> is missing.');
     } finally {
       errorSpy.mockRestore();
     }

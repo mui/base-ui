@@ -20,7 +20,7 @@ export function useSelectRootContext() {
   const store = React.useContext(SelectRootContext);
   if (store === undefined) {
     throw new Error(
-      'Base UI: SelectRootContext is missing. Select parts must be placed within <Select.Root>.',
+      'SelectRootContext is missing. Select parts must be placed within <Select.Root>.',
     );
   }
   return store;
@@ -30,7 +30,7 @@ export function useSelectSelectionContext() {
   const selection = React.useContext(SelectSelectionContext);
   if (selection === null) {
     throw new Error(
-      'Base UI: SelectRootContext is missing. Select parts must be placed within <Select.Root>.',
+      'SelectRootContext is missing. Select parts must be placed within <Select.Root>.',
     );
   }
   return selection;

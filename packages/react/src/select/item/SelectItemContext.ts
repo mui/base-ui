@@ -13,7 +13,7 @@ export function useSelectItemContext() {
   const context = React.useContext(SelectItemContext);
   if (!context) {
     throw new Error(
-      'Base UI: SelectItemContext is missing. SelectItem parts must be placed within <Select.Item>.',
+      'SelectItemContext is missing. SelectItem parts must be placed within <Select.Item>.',
     );
   }
   return context;
