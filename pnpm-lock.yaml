@@ -186,6 +186,9 @@ settings:
   linkWorkspacePackages: false
 
 overrides:
+  '@mui/internal-code-infra>@mui/internal-babel-plugin-display-name': 2.0.1-canary.6
+  '@mui/internal-code-infra>@mui/internal-babel-plugin-minify-errors': 3.0.1-canary.8
+  '@mui/internal-code-infra>@mui/internal-babel-plugin-resolve-imports': 3.0.1-canary.9
   '@guidepup/setup>@guidepup/record': '-'
   brace-expansion@1: 1.1.22
   brace-expansion@2: 2.1.8
@@ -213,9 +216,6 @@ importers:
       '@arethetypeswrong/cli':
         specifier: 0.18.5
         version: 0.18.5
-      '@babel/plugin-transform-react-constant-elements':
-        specifier: 8.1.4
-        version: 8.1.4(@babel/core@8.1.5)
       '@base-ui/monorepo-tests':
         specifier: workspace:*
         version: link:test
@@ -232,8 +232,8 @@ importers:
         specifier: 7.60.2
         version: 7.60.2(@types/node@22.20.8)
       '@mui/internal-code-infra':
-        specifier: 0.1.1-canary.55
-        version: 0.1.1-canary.55(@arethetypeswrong/core@0.18.5)(@next/eslint-plugin-next@16.4.6(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2)))(@octokit/core@7.0.8)(@types/node@22.20.8)(@typescript-eslint/eslint-plugin@8.75.0(@typescript-eslint/parser@8.75.0(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2))(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2))(@typescript-eslint/parser@8.75.0(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2))(@typescript/typescript6@6.0.2)(bluebird@3.7.2)(eslint-import-resolver-node@0.3.10(supports-color@10.2.2))(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(postcss@8.5.34)(prettier@3.10.1)(stylelint@18.1.0)(supports-color@10.2.2)(tsx@4.23.15)(typescript@7.0.2)(vitest@5.1.2)
+        specifier: https://pkg.pr.new/mui/mui-public/@mui/internal-code-infra@bc483bc
+        version: https://pkg.pr.new/mui/mui-public/@mui/internal-code-infra@bc483bc(@arethetypeswrong/core@0.18.5)(@next/eslint-plugin-next@16.4.6(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2)))(@octokit/core@7.0.8)(@types/node@22.20.8)(@typescript-eslint/eslint-plugin@8.75.0(@typescript-eslint/parser@8.75.0(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2))(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2))(@typescript-eslint/parser@8.75.0(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2))(@typescript/typescript6@6.0.2)(bluebird@3.7.2)(eslint-import-resolver-node@0.3.10(supports-color@10.2.2))(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(postcss@8.5.34)(prettier@3.10.1)(stylelint@18.1.0)(supports-color@10.2.2)(tsx@4.23.15)(typescript@7.0.2)(vitest@5.1.2)
       '@mui/internal-netlify-cache':
         specifier: 0.1.1-canary.3
         version: 0.1.1-canary.3
@@ -1328,8 +1328,8 @@ packages:
     peerDependencies:
       '@babel/core': ^8.0.0
 
-  '@babel/plugin-transform-react-constant-elements@8.1.4':
-    resolution: {integrity: sha512-qbcxShb0rSFO3G3wiYep0opC/c9CewIFveC8MicVvyPIvCUe5on81rlZPV6zyIRQCDgXKbKRaeFwdn1341ByVw==}
+  '@babel/plugin-transform-react-constant-elements@8.1.5':
+    resolution: {integrity: sha512-YVej+CbbHDldrrklK4OW2uJm4HxNyWD2KG6xDIEO07JlvtRC0B2ICUWw8+CMd6N9WjrWMmHsh25735h5R6Et2w==}
     engines: {node: ^22.18.0 || >=24.11.0}
     peerDependencies:
       '@babel/core': ^8.0.0
@@ -2421,8 +2421,9 @@ packages:
     resolution: {integrity: sha512-uxcG8qmmwJWhPEyD7tCC4SpC5O8x/Cg6CL8P/yhABaTP35qvOx0ZTHv3RzUDNO7aZsh0fUV8Gr6n7VObd4Sfgw==}
     hasBin: true
 
-  '@mui/internal-code-infra@0.1.1-canary.55':
-    resolution: {integrity: sha512-BX0mifW+tb7tYE8p1HE0CTWusM5e51LQ2ex/6Bo7OJcpr/5+PCZTkMKV8uxtm/7YLsyXvjssOeoVNCoF7c/phQ==}
+  '@mui/internal-code-infra@https://pkg.pr.new/mui/mui-public/@mui/internal-code-infra@bc483bc':
+    resolution: {integrity: sha512-6mrELJA0pGNkAIcDhIpfX3obB936C7On4EFVSkYwPnxLvEVX1E7xz+6Al+hS4eL5Wr8KQGyW8QFkPmFxGkyo3w==, tarball: https://pkg.pr.new/mui/mui-public/@mui/internal-code-infra@bc483bc}
+    version: 0.1.0
     hasBin: true
     peerDependencies:
       '@next/eslint-plugin-next': '*'
@@ -10562,7 +10563,7 @@ snapshots:
       '@babel/core': 8.1.5
       '@babel/helper-plugin-utils': 8.1.5(@babel/core@8.1.5)
 
-  '@babel/plugin-transform-react-constant-elements@8.1.4(@babel/core@8.1.5)':
+  '@babel/plugin-transform-react-constant-elements@8.1.5(@babel/core@8.1.5)':
     dependencies:
       '@babel/core': 8.1.5
       '@babel/helper-plugin-utils': 8.1.5(@babel/core@8.1.5)
@@ -11635,7 +11636,7 @@ snapshots:
       - tsx
       - yaml
 
-  '@mui/internal-code-infra@0.1.1-canary.55(@arethetypeswrong/core@0.18.5)(@next/eslint-plugin-next@16.4.6(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2)))(@octokit/core@7.0.8)(@types/node@22.20.8)(@typescript-eslint/eslint-plugin@8.75.0(@typescript-eslint/parser@8.75.0(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2))(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2))(@typescript-eslint/parser@8.75.0(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2))(@typescript/typescript6@6.0.2)(bluebird@3.7.2)(eslint-import-resolver-node@0.3.10(supports-color@10.2.2))(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(postcss@8.5.34)(prettier@3.10.1)(stylelint@18.1.0)(supports-color@10.2.2)(tsx@4.23.15)(typescript@7.0.2)(vitest@5.1.2)':
+  '@mui/internal-code-infra@https://pkg.pr.new/mui/mui-public/@mui/internal-code-infra@bc483bc(@arethetypeswrong/core@0.18.5)(@next/eslint-plugin-next@16.4.6(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2)))(@octokit/core@7.0.8)(@types/node@22.20.8)(@typescript-eslint/eslint-plugin@8.75.0(@typescript-eslint/parser@8.75.0(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2))(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2))(@typescript-eslint/parser@8.75.0(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2))(@typescript/typescript6@6.0.2)(bluebird@3.7.2)(eslint-import-resolver-node@0.3.10(supports-color@10.2.2))(eslint@10.16.0(jiti@2.7.0)(supports-color@10.2.2))(postcss@8.5.34)(prettier@3.10.1)(stylelint@18.1.0)(supports-color@10.2.2)(tsx@4.23.15)(typescript@7.0.2)(vitest@5.1.2)':
     dependencies:
       '@argos-ci/core': 7.1.1(@types/node@22.20.8)(supports-color@10.2.2)
       '@babel/cli': 8.1.5(@babel/core@8.1.5)
@@ -11643,6 +11644,7 @@ snapshots:
       '@babel/helper-compilation-targets': 8.1.5
       '@babel/plugin-syntax-jsx': 8.1.5(@babel/core@8.1.5)
       '@babel/plugin-syntax-typescript': 8.1.5(@babel/core@8.1.5)
+      '@babel/plugin-transform-react-constant-elements': 8.1.5(@babel/core@8.1.5)
       '@babel/plugin-transform-react-pure-annotations': 8.1.5(@babel/core@8.1.5)
       '@babel/plugin-transform-runtime': 8.1.6(@babel/core@8.1.5)
       '@babel/preset-env': 8.1.5(@babel/core@8.1.5)
