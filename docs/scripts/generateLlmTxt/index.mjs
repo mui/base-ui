@@ -121,13 +121,10 @@ async function generateLlmsTxt() {
       '> The package was previously published as `@base-ui-components/react` and has since been renamed to `@base-ui/react`. Use `@base-ui/react` in all imports and installation instructions, regardless of any older references you may have seen.',
     ].join('\n');
 
-    // globby returns files in a different order on every run.
-    const mdxFiles = (
-      await globby('**/*/page.mdx', {
-        cwd: MDX_SOURCE_DIR,
-        absolute: true,
-      })
-    ).sort();
+    const mdxFiles = await globby('**/*/page.mdx', {
+      cwd: MDX_SOURCE_DIR,
+      absolute: true,
+    });
 
     const mdxFilesInfo = mdxFiles.map((mdxFile) => {
       const relativePath = path.relative(MDX_SOURCE_DIR, mdxFile);
@@ -271,8 +268,13 @@ async function generateLlmsTxt() {
     const mapOrderToMetadata = (orderArray, metadataObject) => {
       const metadataList = Object.values(metadataObject);
       const orderMap = new Map(orderArray.map((id, index) => [id, index]));
+      // Pages missing from the order list go last, by id, so the result doesn't depend on the
+      // order globby returns the files in.
       return metadataList.sort((a, b) => {
-        return (orderMap.get(a.id) ?? Infinity) - (orderMap.get(b.id) ?? Infinity);
+        return (
+          (orderMap.get(a.id) ?? Infinity) - (orderMap.get(b.id) ?? Infinity) ||
+          a.id.localeCompare(b.id)
+        );
       });
     };
 
