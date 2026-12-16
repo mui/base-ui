@@ -114,7 +114,6 @@ _Dec 16, 2026_
 - Apply the swipe release strength to `<Drawer.Backdrop>` (#6362) by @SirajChokshi
 - Resolve and deduplicate snap points in one pass (#6422) by @sqa2022
 - Ignore pointerdown events from portaled descendants (#6450) by @chuganzy
-- Keep the flick velocity of a `<Drawer.SwipeArea>` swipe inside a scroller (#6548) by @atomiks
 - Fix swipes at fractional and reversed horizontal scroll edges (#6559) by @atomiks
 - Keep the trigger that reopens a popup during its exit animation (#5896) by @michaldudak
 - Wait for container refs before mounting (#5963) by @LukasTy
@@ -171,7 +170,6 @@ _Dec 16, 2026_
 - Fix native form ownership (#5810) by @lyzno1
 - Fix decimal stepping and grouped number parsing (#6432) by @atomiks
 - Read a space between digits as grouping in every locale (#6453) by @aliassar
-- Read a dot after the decimal comma as the decimal in ungrouped fields (#6562) by @jjenzz
 
 ### OTP Field
 
@@ -236,7 +234,6 @@ _Dec 16, 2026_
 - Keep controlled value current during item updates (#5903) by @jjenzz
 - Ignore unrelated mouseup after a fast trigger click (#6048) by @atomiks
 - Send focus to the trigger when shift-tabbing out of a closing popup (#6491) by @Zabeeh-Ullah-Dev
-- Open on the value set as the popup opens (#6549) by @atomiks
 - Run on the shared popup store and root (#6014) by @michaldudak
 - Apply `data-instant` to the popup (#6117) by @michaldudak
 - Use a hidden input type outside of forms (#5999) by @Psycarlo
@@ -249,7 +246,6 @@ _Dec 16, 2026_
 - Fix SSR hydration mismatch on formatted values (#5985) by @cpruijsen
 - Fix edge-aligned thumbs not re-measuring after resize (#6000) by @atomiks
 - Simplify range thumb collisions (#6402) by @sqa2022
-- Keep the hidden input aligned with the thumb (#6561) by @jjenzz
 
 ### Switch
 
