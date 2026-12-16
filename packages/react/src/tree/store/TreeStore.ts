@@ -193,10 +193,10 @@ export class TreeStore<
   /** Starts focus recovery. Runs in a layout effect once `actionsRef` is set. */
   public layoutMountEffect = () => {
     this.mounted = true;
-    this.interaction.setupFocusRecovery();
+    const cleanupFocus = this.focus.mount();
     return () => {
       this.mounted = false;
-      this.interaction.cleanupFocusRecovery();
+      cleanupFocus();
     };
   };
 

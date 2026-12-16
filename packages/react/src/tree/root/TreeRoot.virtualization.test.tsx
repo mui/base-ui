@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import * as React from 'react';
+import * as ReactDOM from 'react-dom';
 import { act, fireEvent, screen } from '@mui/internal-test-utils';
 import { isJSDOM, waitSingleFrame } from '#test-utils';
 import { describeTree } from '#test-utils/describeTree';
@@ -285,6 +286,26 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts, controls }) =
 
       expect(view.getItemRoot('date')).toHaveFocus();
       expect(view.onItemHighlighted).toHaveBeenCalledTimes(1);
+    });
+
+    it('focuses a row rendered synchronously by onItemHighlighted without reporting it twice', async () => {
+      const windowRef = React.createRef<WindowHandle>();
+      const onItemHighlighted = vi.fn<NonNullable<Tree.Root.Props['onItemHighlighted']>>(
+        (_, { index }) => ReactDOM.flushSync(() => windowRef.current!.scrollToIndex(index)),
+      );
+      const view = await renderWindowedTree({ autoScroll: false, windowRef, onItemHighlighted });
+      act(() => view.getItemRoot('cherry').focus());
+      expect(view.getAllTreeItemIds()).not.toContain('date');
+      onItemHighlighted.mockClear();
+
+      fireEvent.keyDown(view.getItemRoot('cherry'), { key: 'ArrowDown' });
+
+      expect(view.getItemRoot('date')).toHaveFocus();
+      expect(onItemHighlighted).toHaveBeenCalledTimes(1);
+      expect(onItemHighlighted.mock.lastCall).toEqual([
+        'date',
+        expect.objectContaining({ reason: 'keyboard', index: 3 }),
+      ]);
     });
 
     it('leaves focus where it moved before the row renders', async () => {

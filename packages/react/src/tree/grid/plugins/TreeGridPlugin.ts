@@ -221,7 +221,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
    */
   private recoverFocusFrom(itemValue: TreeItemValue, element: HTMLElement) {
     if (contains(element, activeElement(ownerDocument(element)))) {
-      this.store.interaction.recoverFocusFromRemovedControl(itemValue);
+      this.store.focus.recoverFocusFromRemovedControl(itemValue);
     }
   }
 
@@ -439,7 +439,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
             row != null &&
             !(isFocusableCandidate(target) && isControlFocusable(target as HTMLElement, row))
           ) {
-            this.store.interaction.recoverFocusFromRemovedControl(cell.itemValue, () =>
+            this.store.focus.recoverFocusFromRemovedControl(cell.itemValue, () =>
               this.focusCellStop(cell),
             );
           }
@@ -485,7 +485,7 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
     }
     this.unwatchFocusedControl();
     if (getFocusLocation(focused.cell.element) === 'lost') {
-      this.store.interaction.recoverFocusFromRemovedControl(focused.cell.itemValue, () =>
+      this.store.focus.recoverFocusFromRemovedControl(focused.cell.itemValue, () =>
         this.focusCellStop(focused.cell),
       );
     }

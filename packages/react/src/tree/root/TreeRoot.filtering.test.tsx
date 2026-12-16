@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { act, fireEvent } from '@mui/internal-test-utils';
+import { waitSingleFrame } from '#test-utils';
 import { describeTree } from '#test-utils/describeTree';
 import type { DescribeTreeRendererUtils } from '#test-utils/describeTree';
 import { Tree } from '..';
@@ -350,13 +351,41 @@ describeTree('TreeRoot - Filtering', ({ render, renderElement, parts }) => {
     act(() => view.getItemRoot('alpha').focus());
 
     await view.setProps({ filterValue: 'notes' });
-    await act(async () => {
-      await new Promise<void>((resolve) => {
-        requestAnimationFrame(() => resolve());
-      });
-    });
+    await act(waitSingleFrame);
 
     expect(view.getFocusedValue()).toBe('notes');
+  });
+
+  it('keeps focus on a match chosen before filter recovery runs', async () => {
+    const actionsRef = React.createRef<Tree.Root.Actions>();
+    const onItemHighlighted = vi.fn();
+    let setQuery!: (query: string) => void;
+    function App() {
+      const [query, setValue] = React.useState('');
+      setQuery = setValue;
+      return (
+        <Tree.FilterProvider value={query}>
+          <parts.Root items={items} actionsRef={actionsRef} onItemHighlighted={onItemHighlighted}>
+            <parts.List>
+              {(item) => <parts.Item value={item.value}>{item.label}</parts.Item>}
+            </parts.List>
+          </parts.Root>
+        </Tree.FilterProvider>
+      );
+    }
+    const view = await renderElement(<App />);
+    act(() => view.getItemRoot('readme').focus());
+    expect(view.getFocusedValue()).toBe('readme');
+
+    act(() => setQuery('o'));
+    expect(view.getAllTreeItemIds()).not.toContain('readme');
+    act(() => actionsRef.current!.focusItem('documents'));
+    expect(view.getFocusedValue()).toBe('documents');
+    onItemHighlighted.mockClear();
+    await act(waitSingleFrame);
+
+    expect(view.getFocusedValue()).toBe('documents');
+    expect(onItemHighlighted).not.toHaveBeenCalled();
   });
 
   it('moves DOM focus to the tree when filtering removes every row', async () => {
@@ -364,11 +393,7 @@ describeTree('TreeRoot - Filtering', ({ render, renderElement, parts }) => {
     act(() => view.getItemRoot('alpha').focus());
 
     await view.setProps({ filterValue: 'no match' });
-    await act(async () => {
-      await new Promise<void>((resolve) => {
-        requestAnimationFrame(() => resolve());
-      });
-    });
+    await act(waitSingleFrame);
 
     expect(view.getRoot()).toHaveFocus();
   });

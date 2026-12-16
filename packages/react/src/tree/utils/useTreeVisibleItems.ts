@@ -32,7 +32,7 @@ export function useTreeVisibleItems<TItem = any>(): TItem[] {
   // A passive effect, so a highlight reported here reaches the app after its layout effects
   // run, such as the one that sets the ref to its virtualizer.
   React.useEffect(() => {
-    store.interaction.handleVisibleItemsCommit(visibleItems);
+    store.focus.handleVisibleItemsCommit(visibleItems);
   }, [store, visibleItems]);
   // Controlled items reach the store after the items in view render.
   return React.useMemo(

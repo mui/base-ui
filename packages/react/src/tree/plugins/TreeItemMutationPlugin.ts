@@ -184,7 +184,7 @@ export class TreeItemMutationPlugin<TItem> {
    * children changed.
    *
    * `focusedItemValue` deliberately keeps pointing at a removed item. The
-   * focus-recovery subscriber (see `TreeInteractionPlugin.setupFocusRecovery`)
+   * focus-recovery subscriber (see `TreeFocusPlugin.mount`)
    * needs it to work out which neighbour to move to, and clears it itself when
    * there is none. Clearing it here ran first and left focus on `<body>`.
    */
