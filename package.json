@@ -118,8 +118,7 @@
   "code-infra": {
     "build": {
       "error-codes": {
-        "path": "docs/src/error-codes.json",
-        "detection": "opt-out"
+        "path": "docs/src/error-codes.json"
       }
     }
   },
