@@ -9,6 +9,7 @@ import { makeEventPreventable, mergeProps } from '../../merge-props';
 import { useCompositeRootContext } from '../composite/root/CompositeRootContext';
 import type { BaseUIEvent, HTMLProps } from '../types';
 import { useFocusableWhenDisabled } from '../../utils/useFocusableWhenDisabled';
+import { isEventFromCurrentTarget } from '../../utils/popups/element';
 import { dispatchClickWithModifiers } from '../../utils/dispatchClickWithModifiers';
 
 export function useButton(parameters: UseButtonParameters = {}): UseButtonReturnValue {
@@ -103,7 +104,9 @@ export function useButton(parameters: UseButtonParameters = {}): UseButtonReturn
         {
           onClick(event: React.MouseEvent) {
             if (disabled) {
-              event.preventDefault();
+              if (isEventFromCurrentTarget(event)) {
+                event.preventDefault();
+              }
               return;
             }
             externalOnClick?.(event);
@@ -216,7 +219,9 @@ export function useButton(parameters: UseButtonParameters = {}): UseButtonReturn
           },
           onPointerDown(event: React.PointerEvent) {
             if (disabled) {
-              event.preventDefault();
+              if (isEventFromCurrentTarget(event)) {
+                event.preventDefault();
+              }
               return;
             }
             externalOnPointerDown?.(event);

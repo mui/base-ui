@@ -1,5 +1,6 @@
 'use client';
 import * as React from 'react';
+import { isEventFromCurrentTarget } from './popups/element';
 
 export function useFocusableWhenDisabled(
   parameters: UseFocusableWhenDisabledParameters,
@@ -21,7 +22,12 @@ export function useFocusableWhenDisabled(
     const additionalProps = {
       // allow Tabbing away from focusableWhenDisabled elements
       onKeyDown(event: React.KeyboardEvent) {
-        if (disabled && focusableWhenDisabled && event.key !== 'Tab') {
+        if (
+          disabled &&
+          focusableWhenDisabled &&
+          event.key !== 'Tab' &&
+          isEventFromCurrentTarget(event)
+        ) {
           event.preventDefault();
         }
       },
