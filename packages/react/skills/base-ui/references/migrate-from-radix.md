@@ -10,19 +10,19 @@ Migrate one component at a time, keeping the app working in between.
 
 ## Components
 
-| Radix | Base UI |
-| --- | --- |
-| `DropdownMenu` | `Menu` |
-| `HoverCard` | `PreviewCard` |
-| `Label` | `Field.Label` inside `Field.Root` |
-| `Form` | `Form` with `Field` |
-| `RadioGroup` with `RadioGroup.Item` | `RadioGroup` with `Radio.Root` |
-| `ToggleGroup` with `ToggleGroup.Item` | `ToggleGroup` with `Toggle` |
-| `Tabs.Trigger`, `Tabs.Content` | `Tabs.Tab`, `Tabs.Panel` |
-| `Collapsible.Content`, `Accordion.Content` | `Collapsible.Panel`, `Accordion.Panel` |
-| `Slider.Range` | `Slider.Indicator`, inside `Slider.Control` |
-| `Slot`, `asChild` | `render` prop, or `useRender` for your own components |
-| `AspectRatio`, `VisuallyHidden`, `AccessibleIcon` | None |
+| Radix                                             | Base UI                                               |
+| ------------------------------------------------- | ----------------------------------------------------- |
+| `DropdownMenu`                                    | `Menu`                                                |
+| `HoverCard`                                       | `PreviewCard`                                         |
+| `Label`                                           | `Field.Label` inside `Field.Root`                     |
+| `Form`                                            | `Form` with `Field`                                   |
+| `RadioGroup` with `RadioGroup.Item`               | `RadioGroup` with `Radio.Root`                        |
+| `ToggleGroup` with `ToggleGroup.Item`             | `ToggleGroup` with `Toggle`                           |
+| `Tabs.Trigger`, `Tabs.Content`                    | `Tabs.Tab`, `Tabs.Panel`                              |
+| `Collapsible.Content`, `Accordion.Content`        | `Collapsible.Panel`, `Accordion.Panel`                |
+| `Slider.Range`                                    | `Slider.Indicator`, inside `Slider.Control`           |
+| `Slot`, `asChild`                                 | `render` prop, or `useRender` for your own components |
+| `AspectRatio`, `VisuallyHidden`, `AccessibleIcon` | None                                                  |
 
 Other primitives keep their name: `Accordion`, `AlertDialog`, `Avatar`, `Checkbox`, `ContextMenu`, `Dialog`, `Menubar`, `NavigationMenu`, `Popover`, `Progress`, `ScrollArea`, `Select`, `Separator`, `Switch`, `Toast`, `Toolbar`, `Tooltip`. Their parts and props still differ: check each page.
 
@@ -47,19 +47,19 @@ Other primitives keep their name: `Accordion`, `AlertDialog`, `Avatar`, `Checkbo
 
 ## Styles
 
-| Radix | Base UI |
-| --- | --- |
-| `[data-state="open"]`, `[data-state="closed"]` on popups and panels | `[data-open]`, `[data-closed]` |
-| `[data-state="open"]` on a trigger | `[data-popup-open]`, or `[data-panel-open]` for Accordion and Collapsible |
-| `[data-state="checked"]`, `"unchecked"`, `"indeterminate"` | `[data-checked]`, `[data-unchecked]`, `[data-indeterminate]` |
-| `[data-state="on"]` (Toggle) | `[data-pressed]` |
-| `[data-state="active"]` (Tabs) | `[data-active]` |
-| `[data-state="checked"]` (Select item) | `[data-selected]` |
-| `--radix-*-trigger-width` | `--anchor-width` |
-| `--radix-*-content-available-height` | `--available-height` |
-| `--radix-*-content-transform-origin` | `--transform-origin` |
-| `--radix-accordion-content-height` | `--accordion-panel-height` |
-| `--radix-collapsible-content-height` | `--collapsible-panel-height` |
+| Radix                                                               | Base UI                                                                   |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `[data-state="open"]`, `[data-state="closed"]` on popups and panels | `[data-open]`, `[data-closed]`                                            |
+| `[data-state="open"]` on a trigger                                  | `[data-popup-open]`, or `[data-panel-open]` for Accordion and Collapsible |
+| `[data-state="checked"]`, `"unchecked"`, `"indeterminate"`          | `[data-checked]`, `[data-unchecked]`, `[data-indeterminate]`              |
+| `[data-state="on"]` (Toggle)                                        | `[data-pressed]`                                                          |
+| `[data-state="active"]` (Tabs)                                      | `[data-active]`                                                           |
+| `[data-state="checked"]` (Select item)                              | `[data-selected]`                                                         |
+| `--radix-*-trigger-width`                                           | `--anchor-width`                                                          |
+| `--radix-*-content-available-height`                                | `--available-height`                                                      |
+| `--radix-*-content-transform-origin`                                | `--transform-origin`                                                      |
+| `--radix-accordion-content-height`                                  | `--accordion-panel-height`                                                |
+| `--radix-collapsible-content-height`                                | `--collapsible-panel-height`                                              |
 
 `data-highlighted`, `data-disabled`, `data-side`, `data-align`, `data-orientation` and `data-placeholder` keep their names. Accordion items and panels have `data-open` but no `data-closed`.
 
