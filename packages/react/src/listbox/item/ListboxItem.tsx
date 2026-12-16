@@ -86,9 +86,9 @@ export const ListboxItem = React.memo(
     // again, it takes focus back.
     useIsoLayoutEffect(() => {
       if (hasRegistered) {
-        store.itemMounted(index, itemRef.current);
+        store.itemMounted(itemRef.current, itemValue);
       }
-    }, [hasRegistered, index, store]);
+    }, [hasRegistered, index, itemValue, store]);
 
     // The list takes focus in place of a focused item that stops rendering, so focus stays in
     // the list, and gives it back once the item renders again, or to another item when it's gone.

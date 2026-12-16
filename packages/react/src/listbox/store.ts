@@ -360,8 +360,8 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
   }
 
   /** An item rendered. It takes focus when the list held it for that item. */
-  itemMounted(index: number, element: HTMLElement | null) {
-    this.focus.itemMounted(index, element);
+  itemMounted(element: HTMLElement | null, value: any) {
+    this.focus.itemMounted(element, value);
   }
 
   /** An item is about to stop rendering. Holds focus in the list if it was focused. */

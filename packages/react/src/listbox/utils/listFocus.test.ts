@@ -68,7 +68,7 @@ function setup(options: { values?: string[] } = {}) {
       highlight(values.indexOf(value));
       focus.itemFocused();
     });
-    focus.itemMounted(index, element);
+    focus.itemMounted(element, value);
     return element;
   }
 

@@ -91,10 +91,15 @@ export class ListFocus<E = Event> {
   }
 
   /** An item rendered. It takes focus when the list held it for that item. */
-  itemMounted(index: number, element: HTMLElement | null) {
+  itemMounted(element: HTMLElement | null, value: any) {
     const pending = this.pending;
-    // Another item may have taken the position of the one the list holds focus for.
-    if (!pending || this.resolvePending(pending) !== index || !element) {
+    // The item is matched by its value, not its position: while items mount, an item can report
+    // a position it doesn't end up at, such as during React 18's Strict Mode double render.
+    if (!pending || !element || !Object.is(pending.item.value, value)) {
+      return;
+    }
+    const index = this.resolvePending(pending);
+    if (index === -1) {
       return;
     }
     const listElement = this.store.state.listElement;
@@ -220,7 +225,7 @@ export class ListFocus<E = Event> {
         }
       } else if (pendingIndex !== store.state.activeIndex) {
         store.setActiveIndex(pendingIndex);
-        this.itemMounted(pendingIndex, this.getElement(pendingIndex) ?? null);
+        this.itemMounted(this.getElement(pendingIndex) ?? null, pending.item.value);
         return;
       }
     }
