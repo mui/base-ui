@@ -9,7 +9,9 @@ import {
   isJSDOM,
   popupConformanceTests,
   resetBrowserPointer,
+  popupDismissConformanceTests,
 } from '#test-utils';
+import type { PopupTestConfig } from '#test-utils';
 import { REASONS } from '../../internals/reasons';
 import { CLOSE_DELAY, OPEN_DELAY } from '../utils/constants';
 
@@ -79,7 +81,7 @@ describe('<PreviewCard.Root />', () => {
     await advanceReactClock(clock, ms);
   }
 
-  popupConformanceTests({
+  const popupConfig: PopupTestConfig = {
     createComponent: (props) => (
       <PreviewCard.Root {...props.root}>
         <PreviewCard.Trigger href="#" {...props.trigger}>
@@ -94,6 +96,13 @@ describe('<PreviewCard.Root />', () => {
     ),
     render,
     triggerMouseAction: 'hover',
+  };
+
+  popupConformanceTests(popupConfig);
+
+  popupDismissConformanceTests({
+    ...popupConfig,
+    outsidePressEvent: { mouse: 'sloppy', touch: 'sloppy' },
   });
 
   describe('data-instant', () => {

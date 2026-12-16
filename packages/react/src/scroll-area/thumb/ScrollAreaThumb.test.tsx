@@ -32,7 +32,7 @@ describe('<ScrollArea.Thumb />', () => {
           </ScrollArea.Root>,
         ),
       ).rejects.toThrow(
-        'Base UI: ScrollAreaScrollbarContext is missing. ScrollAreaScrollbar parts must be placed within <ScrollArea.Scrollbar>.',
+        'ScrollAreaScrollbarContext is missing. ScrollAreaScrollbar parts must be placed within <ScrollArea.Scrollbar>.',
       );
     } finally {
       errorSpy.mockRestore();

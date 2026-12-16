@@ -323,7 +323,7 @@ export const NumberFieldScrubArea = React.forwardRef(function NumberFieldScrubAr
           // "The root document of this element is not valid for pointer lock."
           await ownerDocument(scrubAreaRef.current).body.requestPointerLock();
           setIsPointerLockDenied(false);
-        } catch (error) {
+        } catch {
           setIsPointerLockDenied(true);
         } finally {
           // `onScrubbingChange` already wraps its state updates in `flushSync`, so re-emit the

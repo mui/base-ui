@@ -1,6 +1,23 @@
 import * as React from 'react';
 import { Menu } from '@base-ui/react/menu';
+import type { MenuParent } from '@base-ui/react/menu';
 import { expectType } from '#test-utils';
+
+// A menubar parent describes the menu's environment without requiring its trigger component.
+const menubarParent: MenuParent = {
+  type: 'menubar',
+  context: {
+    modal: true,
+    disabled: false,
+    contentElement: null,
+    setContentElement() {},
+    hasSubmenuOpen: false,
+    setHasSubmenuOpen() {},
+    orientation: 'horizontal',
+    allowMouseUpTriggerRef: { current: false },
+    rootId: undefined,
+  },
+};
 
 <Menu.Root
   onItemHighlighted={(item, details) => {

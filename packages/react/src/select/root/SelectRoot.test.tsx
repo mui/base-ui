@@ -24,7 +24,9 @@ import {
   pressWithTouch,
   wait,
   waitSingleFrame,
+  popupDismissConformanceTests,
 } from '#test-utils';
+import type { PopupTestConfig } from '#test-utils';
 import { Field } from '@base-ui/react/field';
 import { Form } from '@base-ui/react/form';
 import { REASONS } from '../../internals/reasons';
@@ -439,7 +441,7 @@ describe('<Select.Root />', () => {
       ignoreActWarnings();
     });
 
-    popupConformanceTests({
+    const popupConfig: PopupTestConfig = {
       createComponent: (props) => (
         <Select.Root {...props.root}>
           <Select.Trigger {...props.trigger}>
@@ -457,7 +459,16 @@ describe('<Select.Root />', () => {
       render,
       triggerMouseAction: 'click',
       expectedPopupRole: 'listbox',
+      modal: true,
       alwaysMounted: 'only-after-open',
+    };
+
+    popupConformanceTests(popupConfig);
+
+    popupDismissConformanceTests({
+      ...popupConfig,
+      outsidePressEvent: { mouse: 'sloppy', touch: 'sloppy' },
+      ignoresElementsAddedWhileOpen: true,
     });
 
     // The suite owns the scroller geometry, which item-aligned positioning would override.
@@ -1025,6 +1036,143 @@ describe('<Select.Root />', () => {
         expect(screen.getByRole('option', { name: 'b' })).toHaveAttribute('data-highlighted');
       });
     });
+
+    it.each([
+      { name: 'string', toValue: (id: string): string | { id: string } => id },
+      { name: 'object', toValue: (id: string): string | { id: string } => ({ id }) },
+    ])(
+      'opens on the $name value that onOpenChange sets as the popup opens',
+      async ({ toValue }) => {
+        const onValueChange = vi.fn();
+
+        function Test() {
+          const [value, setValue] = React.useState(() => toValue('alice'));
+          return (
+            <Select.Root<string | { id: string }>
+              value={value}
+              onValueChange={onValueChange}
+              onOpenChange={(nextOpen) => {
+                if (nextOpen) {
+                  const nextValue = toValue('carol');
+                  setValue(nextValue);
+                }
+              }}
+              isItemEqualToValue={(item, selected) =>
+                JSON.stringify(item) === JSON.stringify(selected)
+              }
+              itemToStringLabel={(item) => (typeof item === 'string' ? item : item.id)}
+            >
+              <Select.Trigger data-testid="trigger">
+                <Select.Value data-testid="value" />
+              </Select.Trigger>
+              <Select.Portal>
+                <Select.Positioner>
+                  <Select.Popup>
+                    {['alice', 'bob', 'carol'].map((id) => (
+                      <Select.Item key={id} value={toValue(id)}>
+                        {id}
+                      </Select.Item>
+                    ))}
+                  </Select.Popup>
+                </Select.Positioner>
+              </Select.Portal>
+            </Select.Root>
+          );
+        }
+
+        const { user } = await render(<Test />);
+        const selectValue = screen.getByTestId('value');
+        expect(selectValue.textContent).toBe('alice');
+
+        const trigger = screen.getByTestId('trigger');
+        trigger.focus();
+        await user.keyboard('{ArrowDown}');
+
+        const carol = await screen.findByRole('option', { name: 'carol' });
+        await waitFor(() => {
+          expect(carol).toHaveFocus();
+        });
+        expect(carol).toHaveAttribute('data-highlighted');
+        expect(selectValue.textContent).toBe('carol');
+
+        await user.keyboard('{Enter}');
+        const expectedValue = toValue('carol');
+        expect(onValueChange.mock.calls[0][0]).toEqual(expectedValue);
+      },
+    );
+
+    it.skipIf(isJSDOM)(
+      'opens on the value that onOpenChange sets when reopened during the exit animation',
+      async () => {
+        globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
+        const onValueChange = vi.fn();
+
+        function Test() {
+          const [value, setValue] = React.useState('alice');
+          return (
+            <React.Fragment>
+              <style>
+                {
+                  '@keyframes select-exit{to{opacity:0}}[role="listbox"][data-ending-style]{animation:select-exit 10s linear}'
+                }
+              </style>
+              <Select.Root
+                value={value}
+                onValueChange={onValueChange}
+                onOpenChange={(nextOpen) => {
+                  if (nextOpen) {
+                    setValue((previous) => (previous === 'carol' ? 'bob' : 'carol'));
+                  }
+                }}
+              >
+                <Select.Trigger data-testid="trigger">
+                  <Select.Value data-testid="value" />
+                </Select.Trigger>
+                <Select.Portal>
+                  <Select.Positioner>
+                    <Select.Popup>
+                      {['alice', 'bob', 'carol'].map((id) => (
+                        <Select.Item key={id} value={id}>
+                          {id}
+                        </Select.Item>
+                      ))}
+                    </Select.Popup>
+                  </Select.Positioner>
+                </Select.Portal>
+              </Select.Root>
+            </React.Fragment>
+          );
+        }
+
+        const { user } = await render(<Test />);
+        const trigger = screen.getByTestId('trigger');
+        trigger.focus();
+        await user.keyboard('{ArrowDown}');
+        const carol = await screen.findByRole('option', { name: 'carol' });
+        await waitFor(() => {
+          expect(carol).toHaveFocus();
+        });
+
+        await user.keyboard('{Escape}');
+        const listbox = screen.getByRole('listbox');
+        await waitFor(() => {
+          expect(listbox).toHaveAttribute('data-ending-style');
+        });
+        trigger.focus();
+        await user.keyboard('{ArrowDown}');
+
+        const bob = screen.getByRole('option', { name: 'bob' });
+        await waitFor(() => {
+          expect(bob).toHaveFocus();
+        });
+        expect(bob).toHaveAttribute('data-highlighted');
+        const selectValue = screen.getByTestId('value');
+        expect(selectValue.textContent).toBe('bob');
+
+        await user.keyboard('{Enter}');
+        expect(onValueChange.mock.calls[0][0]).toBe('bob');
+      },
+    );
   });
 
   describe('prop: itemToStringValue', () => {

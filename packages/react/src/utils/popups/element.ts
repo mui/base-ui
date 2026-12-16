@@ -90,7 +90,7 @@ export function matchesFocusVisible(element: Element | null) {
   }
   try {
     return element.matches(':focus-visible');
-  } catch (_e) {
+  } catch {
     return true;
   }
 }

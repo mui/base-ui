@@ -314,7 +314,7 @@ describe('BasePopupHandle', () => {
       handle.attachStore(rootStore);
 
       expect(() => handle.open('missing')).toThrow(
-        'Base UI: TestHandle.open() was called with the trigger id "missing", ' +
+        'TestHandle.open() was called with the trigger id "missing", ' +
           'but no matching trigger is registered with this handle. ' +
           'An anchored popup cannot open without a trigger to anchor to. ' +
           'Pass the id of a mounted Test.Trigger that has this handle set on its "handle" prop.',

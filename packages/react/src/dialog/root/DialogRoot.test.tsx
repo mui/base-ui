@@ -11,7 +11,9 @@ import {
   isJSDOM,
   popupConformanceTests,
   wait,
+  popupDismissConformanceTests,
 } from '#test-utils';
+import type { PopupTestConfig } from '#test-utils';
 import { Menu } from '@base-ui/react/menu';
 import { Popover } from '@base-ui/react/popover';
 import { Select } from '@base-ui/react/select';
@@ -33,7 +35,7 @@ describe('<Dialog.Root />', () => {
     globalThis.BASE_UI_ANIMATIONS_DISABLED = true;
   });
 
-  popupConformanceTests({
+  const popupConfig: PopupTestConfig = {
     createComponent: (props) => (
       <Dialog.Root {...props.root}>
         <Dialog.Trigger {...props.trigger}>Open dialog</Dialog.Trigger>
@@ -45,6 +47,17 @@ describe('<Dialog.Root />', () => {
     render,
     triggerMouseAction: 'click',
     expectedPopupRole: 'dialog',
+    modal: true,
+  };
+
+  popupConformanceTests(popupConfig);
+
+  popupDismissConformanceTests({
+    ...popupConfig,
+    outsidePressEvent: { mouse: 'intentional', touch: 'intentional' },
+    // A modal dialog only closes on presses that land on its backdrop.
+    getOutsideTarget: () => document.querySelector('[role="presentation"]')!,
+    stacksWithOtherInstances: false,
   });
 
   it.skipIf(isJSDOM || !platform.engine.blink)(
@@ -576,6 +589,32 @@ describe('<Dialog.Root />', () => {
           expect(screen.queryByRole('dialog') === null).toBe(expectDismissed);
         },
       );
+
+      it.each([
+        { disablePointerDismissal: true, expectDismissed: false, outcome: 'does not close' },
+        { disablePointerDismissal: false, expectDismissed: true, outcome: 'closes' },
+      ])(
+        '$outcome a non-modal dialog when Tab moves focus out of it if disablePointerDismissal=$disablePointerDismissal',
+        async ({ disablePointerDismissal, expectDismissed }) => {
+          const { user } = await render(
+            <React.Fragment>
+              <TestDialog rootProps={{ modal: false, disablePointerDismissal }} />
+              <button>After</button>
+            </React.Fragment>,
+          );
+
+          await user.click(screen.getByTestId('trigger'));
+          const close = await screen.findByRole('button', { name: 'Close' });
+          await act(async () => close.focus());
+          expect(close).toHaveFocus();
+
+          await user.tab();
+          await flushMicrotasks();
+
+          expect(screen.getByRole('button', { name: 'After' })).toHaveFocus();
+          expect(screen.queryByRole('dialog') === null).toBe(expectDismissed);
+        },
+      );
     });
 
     describe('outside press event with backdrops', () => {
@@ -596,28 +635,6 @@ describe('<Dialog.Root />', () => {
         expect(handleOpenChange.mock.calls.length).toBe(0);
 
         fireEvent.click(backdrop);
-        await waitFor(() => {
-          expect(screen.queryByRole('dialog')).toBe(null);
-        });
-        expect(handleOpenChange.mock.calls.length).toBe(1);
-      });
-
-      it('uses intentional outside press with internal backdrop (modal=true): closes on click, not on mousedown', async () => {
-        const handleOpenChange = vi.fn();
-
-        await render(
-          <TestDialog
-            rootProps={{ defaultOpen: true, onOpenChange: handleOpenChange, modal: true }}
-          />,
-        );
-
-        const internalBackdrop = screen.getByRole('presentation', { hidden: true });
-
-        fireEvent.mouseDown(internalBackdrop);
-        expect(screen.queryByRole('dialog')).not.toBe(null);
-        expect(handleOpenChange.mock.calls.length).toBe(0);
-
-        fireEvent.click(internalBackdrop);
         await waitFor(() => {
           expect(screen.queryByRole('dialog')).toBe(null);
         });

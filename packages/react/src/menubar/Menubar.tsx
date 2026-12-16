@@ -8,7 +8,9 @@ import {
 } from '../utils/popups/tree/PopupTree';
 import type { MenuRoot } from '../menu/root/MenuRoot';
 import type { BaseUIComponentProps } from '../internals/types';
-import { MenubarContext, useMenubarContext } from './MenubarContext';
+import { MenubarContext } from './MenubarContext';
+import type { MenubarProviderValue } from './MenubarContext';
+import { MenubarTrigger } from './MenubarTrigger';
 import { CompositeRoot } from '../internals/composite/root/CompositeRoot';
 import { useBaseUiId } from '../internals/useBaseUiId';
 import { getMenuTreeEvents } from '../menu/utils/menuTreeEvents';
@@ -57,17 +59,23 @@ export const Menubar = React.forwardRef(function Menubar(
 
   const allowMouseUpTriggerRef = React.useRef(false);
 
-  const context: MenubarContext = React.useMemo(
+  const context = React.useMemo<MenubarProviderValue>(
     () => ({
-      contentElement,
-      setContentElement,
-      setHasSubmenuOpen,
-      hasSubmenuOpen,
-      modal,
-      disabled,
-      orientation,
-      allowMouseUpTriggerRef,
-      rootId: id,
+      Trigger: MenubarTrigger,
+      parent: {
+        type: 'menubar',
+        context: {
+          contentElement,
+          setContentElement,
+          setHasSubmenuOpen,
+          hasSubmenuOpen,
+          modal,
+          disabled,
+          orientation,
+          allowMouseUpTriggerRef,
+          rootId: id,
+        },
+      },
     }),
     [contentElement, hasSubmenuOpen, modal, disabled, orientation, id],
   );
@@ -75,7 +83,7 @@ export const Menubar = React.forwardRef(function Menubar(
   return (
     <MenubarContext.Provider value={context}>
       <PopupTree>
-        <MenubarContent>
+        <MenubarContent setHasSubmenuOpen={setHasSubmenuOpen}>
           <CompositeRoot
             render={render}
             className={className}
@@ -95,10 +103,12 @@ export const Menubar = React.forwardRef(function Menubar(
   );
 });
 
-function MenubarContent(props: React.PropsWithChildren<{}>) {
+function MenubarContent(
+  props: React.PropsWithChildren<{ setHasSubmenuOpen: (open: boolean) => void }>,
+) {
+  const { setHasSubmenuOpen } = props;
   const nodeId = usePopupNodeId();
   const menuEvents = getMenuTreeEvents(usePopupTree()!);
-  const { setHasSubmenuOpen } = useMenubarContext();
 
   React.useEffect(() => {
     function onSubmenuOpenChange(details: MenuNodeOpenChangeDetails) {
