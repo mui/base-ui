@@ -1,6 +1,7 @@
 import { expect, vi, describe, it } from 'vitest';
 import * as React from 'react';
 import { Combobox } from '@base-ui/react/combobox';
+import { Dialog } from '@base-ui/react/dialog';
 import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
 import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils';
 import { Field } from '@base-ui/react/field';
@@ -919,6 +920,50 @@ describe('<Combobox.Input />', () => {
       await user.click(input);
 
       expect(input).not.toHaveAttribute('aria-activedescendant');
+    });
+
+    it('lets Escape close the dialog without clearing the selection once the popup is closed', async () => {
+      const onValueChange = vi.fn();
+      const onInputValueChange = vi.fn();
+      const { user } = await render(
+        <Dialog.Root defaultOpen>
+          <Dialog.Portal>
+            <Dialog.Popup>
+              <Combobox.Root
+                defaultValue="apple"
+                onValueChange={onValueChange}
+                onInputValueChange={onInputValueChange}
+              >
+                <Combobox.Input />
+                <Combobox.Portal>
+                  <Combobox.Positioner>
+                    <Combobox.Popup>
+                      <Combobox.List>
+                        <Combobox.Item value="apple">apple</Combobox.Item>
+                      </Combobox.List>
+                    </Combobox.Popup>
+                  </Combobox.Positioner>
+                </Combobox.Portal>
+              </Combobox.Root>
+            </Dialog.Popup>
+          </Dialog.Portal>
+        </Dialog.Root>,
+      );
+
+      const input = screen.getByRole('combobox');
+      await user.click(input);
+      expect(input).toHaveAttribute('aria-expanded', 'true');
+
+      await user.keyboard('{Escape}');
+      expect(input).toHaveAttribute('aria-expanded', 'false');
+      expect(input).toHaveFocus();
+      expect(input).toHaveValue('apple');
+      expect(screen.getByRole('dialog')).toBeVisible();
+
+      await user.keyboard('{Escape}');
+      expect(onValueChange).not.toHaveBeenCalled();
+      expect(onInputValueChange).not.toHaveBeenCalled();
+      expect(screen.queryByRole('dialog')).toBe(null);
     });
 
     it('clears a closed multiple value on Escape and stops propagation', async () => {

@@ -12,6 +12,7 @@ import {
   useComboboxRootContext,
 } from '../root/ComboboxRootContext';
 import { triggerStateAttributesMapping } from '../utils/stateAttributesMapping';
+import { DialogPortalContext } from '../../dialog/portal/DialogPortalContext';
 import type { FieldRootState } from '../../field/root/FieldRoot';
 import {
   DEFAULT_FIELD_ROOT_CONTEXT,
@@ -64,6 +65,7 @@ export const ComboboxInput = React.forwardRef(function ComboboxInput(
     validation,
   } = useFieldRootContext();
   const { labelId: fieldLabelId } = useLabelableContext();
+  const insideDialog = React.useContext(DialogPortalContext) !== undefined;
   const chipsRef = useComboboxChipsContext();
   const positioning = useComboboxPositionerContext(true);
   const hasPositionerParent = Boolean(positioning);
@@ -328,6 +330,11 @@ export const ComboboxInput = React.forwardRef(function ComboboxInput(
           }
 
           if (!mounted && event.key === 'Escape') {
+            // Let the dialog handle Escape without clearing the combobox selection.
+            if (insideDialog && selectionMode !== 'none') {
+              return;
+            }
+
             const isClear =
               selectionMode === 'multiple' && Array.isArray(selectedValue)
                 ? selectedValue.length === 0
