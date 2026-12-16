@@ -1,6 +1,7 @@
 import { expect, vi, describe, beforeEach, it } from 'vitest';
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
+import { platform } from '@floating-ui/react-dom';
 import { act, screen, waitFor } from '@mui/internal-test-utils';
 import { createRenderer, isJSDOM, waitSingleFrame } from '#test-utils';
 import { useAnchorPositioning, useFloatingRootStore } from './useAnchorPositioning';
@@ -22,7 +23,9 @@ vi.mock('@floating-ui/react-dom', async () => {
   };
 });
 
-function TestUseAnchorPositioning(props: { shift?: UseAnchorPositioningParameters['shift'] }) {
+function TestUseAnchorPositioning(
+  props: Pick<UseAnchorPositioningParameters, 'shift' | 'collisionPadding'>,
+) {
   const anchorRef = React.useRef<HTMLDivElement>(null);
 
   const rootStore = useFloatingRootStore({});
@@ -35,7 +38,7 @@ function TestUseAnchorPositioning(props: { shift?: UseAnchorPositioningParameter
     sideOffset: 0,
     alignOffset: 0,
     collisionBoundary: 'clipping-ancestors',
-    collisionPadding: 5,
+    collisionPadding: props.collisionPadding ?? 5,
     sticky: false,
     arrowPadding: 5,
     disableAnchorTracking: false,
@@ -298,6 +301,16 @@ describe('useAnchorPositioning', () => {
     expect(shiftSpy.mock.calls[0]?.[0].rootBoundary).toBe(undefined);
   });
 
+  it('updates per-side padding without applying the flip bias to shift', async () => {
+    const { setProps } = await render(
+      <TestUseAnchorPositioning collisionPadding={{ top: 3, left: 12 }} />,
+    );
+    expect(shiftSpy.mock.lastCall?.[0].padding).toEqual({ top: 3, right: 0, bottom: 0, left: 12 });
+
+    await setProps({ collisionPadding: { right: 4, bottom: 0.5, left: NaN } });
+    expect(shiftSpy.mock.lastCall?.[0].padding).toEqual({ top: 0, right: 4, bottom: 0.5, left: 0 });
+  });
+
   it.each([
     { shift: { rootBoundary: 'layoutViewport' } as const, crossAxis: false },
     { shift: { crossAxis: true, rootBoundary: 'layoutViewport' } as const, crossAxis: true },
@@ -500,6 +513,23 @@ describe('useAnchorPositioning', () => {
       expect(floating).toHaveAttribute('data-side', 'bottom');
     });
   });
+
+  it.skipIf(isJSDOM)(
+    'computes an arrowless origin without measuring a detached element',
+    async () => {
+      const dimensions = vi.spyOn(platform, 'getDimensions');
+      await render(<TestLateArrow />);
+
+      const floating = screen.getByTestId('floating');
+      await waitFor(() => {
+        expect(floating).toHaveAttribute('data-positioned');
+      });
+
+      expect(floating.style.getPropertyValue('--transform-origin')).toBe('100px calc(100% + 0px)');
+      expect(dimensions).toHaveBeenCalledWith(floating);
+      expect(dimensions.mock.calls.filter(([element]) => !element.isConnected)).toHaveLength(0);
+    },
+  );
 
   it.skipIf(isJSDOM)('centers an arrow that mounts after the popup is positioned', async () => {
     const { user } = await render(<TestLateArrow />);

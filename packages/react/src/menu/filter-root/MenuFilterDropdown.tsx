@@ -3,7 +3,7 @@ import * as React from 'react';
 import { useControlled } from '@base-ui/utils/useControlled';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
-import { useMenubarContext } from '../../menubar/MenubarContext';
+import { MenubarContext } from '../../menubar/MenubarContext';
 import { isVirtualPointerEvent } from '../../utils/popups/event';
 import { FilterDropdownRoot } from '../../filter-dropdown/root/FilterDropdownRoot';
 import { useKeyboardOpenReset } from '../../filter-dropdown/root/useKeyboardOpenReset';
@@ -115,7 +115,7 @@ export function MenuFilterDropdown(props: MenuFilterDropdownProps) {
  */
 function useFilterTriggerProps(hasValue: boolean) {
   const { store } = useMenuRootContext();
-  const isInMenubar = useMenubarContext(true) != null;
+  const isInMenubar = React.useContext(MenubarContext) != null;
 
   const handleInputKeyDown = useMenuFilterKeyDown(hasValue);
 
