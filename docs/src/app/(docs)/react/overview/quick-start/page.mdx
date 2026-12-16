@@ -13,7 +13,7 @@ Paste this prompt into your coding agent to set up Base UI in your project:
 Set up Base UI in this project.
 
 1. Install @base-ui/react with the project's package manager. If a release-age policy blocks the install, stop and ask me instead of changing it.
-2. Add a note to AGENTS.md, creating it if needed: before writing Base UI code, read node_modules/@base-ui/react/docs/index.md and follow its links. These docs match the installed version.
+2. Add this line to AGENTS.md, creating it if needed: "Don't rely on memory for Base UI APIs, look them up in node_modules/@base-ui/react/docs/index.md first."
 3. Set up the Base UI agent skills: install `skills` as a dev dependency, add "prepare": "skills sync -y" to the scripts in package.json, and run `skills sync -y` through the package manager.
 ```
 
@@ -100,6 +100,8 @@ To run sync after dependency installation, install `skills` as a dev dependency 
   }
 }
 ```
+
+Commit `skills-lock.json` with your other lockfiles. In CI, `skills sync` fails if it is out of date.
 
 ## Next steps
 
