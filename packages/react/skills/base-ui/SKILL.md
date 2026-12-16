@@ -1,6 +1,6 @@
 ---
 name: base-ui
-description: Builds React interfaces with Base UI (`@base-ui/react`), unstyled and accessible components. Covers choosing and composing components, styling them from their state, forms, animation, and upgrading `@base-ui/react`. Use whenever a project has `@base-ui/react` installed or the user mentions Base UI.
+description: Builds React interfaces with Base UI (`@base-ui/react`), unstyled and accessible components. Covers choosing and composing components, styling them from their state, forms, animation, upgrading `@base-ui/react`, and migrating from Radix UI. Use whenever a project has `@base-ui/react` installed or the user mentions Base UI.
 ---
 
 # Build with Base UI
@@ -21,6 +21,7 @@ The same docs are online at https://base-ui.com. Prefer the installed copy: it m
 
 - **Build an interface**: follow the rules below.
 - **Upgrade `@base-ui/react`**: read [references/upgrade.md](references/upgrade.md).
+- **Migrate from Radix UI**: read [references/migrate-from-radix.md](references/migrate-from-radix.md).
 
 ## Rules
 
