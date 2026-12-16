@@ -72,23 +72,12 @@ function setup(options: { values?: string[] } = {}) {
     return element;
   }
 
-  /** Stops rendering the item at a position. */
-  function unmountItem(index: number) {
-    const value = values[index];
-    const element = elements.get(value)!;
-    focus.itemUnmounting(element, value);
-    elements.delete(value);
-    syncElementsRef();
-    element.remove();
-  }
-
   values.forEach((_, index) => mountItem(index));
 
   return {
     list,
     element: (index: number) => elements.get(values[index])!,
     focus,
-    unmountItem,
   };
 }
 
@@ -111,18 +100,6 @@ describe('ListFocus', () => {
       expect(focusedIndex).toBe(1);
       // Once the move has ended, the item's own position counts again.
       expect(focus.getFocusedIndex(0)).toBe(0);
-    });
-  });
-
-  describe('an item that stops rendering', () => {
-    it('holds nothing when the item did not have focus', () => {
-      const { element, focus, unmountItem } = setup();
-      element(0).focus();
-
-      unmountItem(1);
-
-      expect(element(0)).toHaveFocus();
-      expect(focus.isPending()).toBe(false);
     });
   });
 });

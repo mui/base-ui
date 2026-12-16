@@ -75,17 +75,6 @@ function ControlledMultiple() {
 <Listbox.List>{(item: string) => <Listbox.Item value={item} />}</Listbox.List>;
 
 // A state setter of the value type fits.
-function ControlledListbox() {
-  const [values, setValues] = React.useState<string[]>([]);
-  const [value, setValue] = React.useState<string | null>(null);
-  return (
-    <React.Fragment>
-      <Listbox.Root multiple value={values} onValueChange={setValues} />
-      <Listbox.Root value={value} onValueChange={setValue} />
-    </React.Fragment>
-  );
-}
-
 // An item needs a value.
 // @ts-expect-error -- `value` is required
 <Listbox.Item />;

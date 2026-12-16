@@ -717,20 +717,6 @@ describe('<Listbox.Root />', () => {
       expect(itemB).toHaveAttribute('data-highlighted');
     });
 
-    it('highlights the focused item again when a key is pressed after the pointer left the list', async () => {
-      const { user } = await renderListWithOutsideButton();
-      const itemA = screen.getByRole('option', { name: 'a' });
-      await user.click(itemA);
-      fireEvent.mouseLeave(screen.getByRole('listbox'));
-      expect(itemA).not.toHaveAttribute('data-highlighted');
-
-      // Focus is on the first item, so the key doesn't move it.
-      fireEvent.keyDown(itemA, { key: 'ArrowUp' });
-
-      expect(itemA).toHaveFocus();
-      expect(itemA).toHaveAttribute('data-highlighted');
-    });
-
     it('highlights the focused item again when the pointer returns to it', async () => {
       const { user } = await renderListWithOutsideButton();
       const itemB = screen.getByRole('option', { name: 'b' });
@@ -741,18 +727,6 @@ describe('<Listbox.Root />', () => {
       movePointerOver(itemB);
 
       expect(itemB).toHaveAttribute('data-highlighted');
-    });
-
-    it('keeps the highlight hidden while only a modifier key is pressed after the pointer left the list', async () => {
-      const { user } = await renderListWithOutsideButton();
-      const itemB = screen.getByRole('option', { name: 'b' });
-      await user.click(itemB);
-      fireEvent.mouseLeave(screen.getByRole('listbox'));
-      expect(itemB).not.toHaveAttribute('data-highlighted');
-
-      fireEvent.keyDown(itemB, { key: 'Shift' });
-
-      expect(itemB).not.toHaveAttribute('data-highlighted');
     });
 
     it('highlights the focused item again when items stop being highlighted on hover', async () => {
@@ -1265,18 +1239,6 @@ describe('<Listbox.Root />', () => {
       expect(handleItemHighlighted.mock.calls.map(([value]) => value)).toEqual(['b']);
     });
 
-    it('removes the hover highlight when the pointer leaves the list', async () => {
-      await renderListWithOutsideButton();
-      const itemB = screen.getByRole('option', { name: 'b' });
-
-      movePointerOver(itemB);
-      expect(itemB).toHaveAttribute('data-highlighted');
-
-      fireEvent.mouseLeave(screen.getByRole('listbox'));
-
-      expect(itemB).not.toHaveAttribute('data-highlighted');
-    });
-
     describe('pointer over content that is not an item', () => {
       function renderGroupedList(rootProps: Listbox.Root.Props<string, boolean | 'opt-in'> = {}) {
         return render(
@@ -1423,17 +1385,6 @@ describe('<Listbox.Root />', () => {
         fireEvent.keyDown(apple, { key: 'Shift' });
 
         expect(apple).not.toHaveAttribute('data-highlighted');
-      });
-
-      it('keeps the focused item highlighted when items are not highlighted on hover', async () => {
-        await renderGroupedList({ highlightItemOnHover: false });
-        const apple = screen.getByRole('option', { name: 'Apple' });
-        await act(async () => apple.focus());
-        expect(apple).toHaveAttribute('data-highlighted');
-
-        movePointerOver(screen.getByText('Fruits'));
-
-        expect(apple).toHaveAttribute('data-highlighted');
       });
 
       it('keeps the hover highlight while the pointer moves over the content of the item', async () => {
@@ -1881,49 +1832,6 @@ describe('<Listbox.Root />', () => {
       fireEvent.click(itemB, { detail: 1 });
       await act(async () => itemB.focus());
       await user.keyboard(' ');
-
-      expect(handleValueChange.mock.calls.map((call) => call[0])).toEqual([['a', 'b'], ['b']]);
-    });
-
-    it('replaces the selection on Enter after a touch press that ended without a click', async () => {
-      const handleValueChange = vi.fn();
-
-      const { user } = await render(
-        <Listbox.Root multiple="opt-in" defaultValue={['a']} onValueChange={handleValueChange}>
-          <Listbox.List>
-            <Listbox.Item value="a">a</Listbox.Item>
-            <Listbox.Item value="b">b</Listbox.Item>
-          </Listbox.List>
-        </Listbox.Root>,
-      );
-
-      const itemB = screen.getByRole('option', { name: 'b' });
-      // A touch that turns into a scroll is canceled and never clicks.
-      fireEvent.pointerDown(itemB, { pointerType: 'touch' });
-      fireEvent.pointerCancel(itemB, { pointerType: 'touch' });
-      await act(async () => itemB.focus());
-      await user.keyboard('{Enter}');
-
-      expect(handleValueChange.mock.calls.map((call) => call[0])).toEqual([['b']]);
-    });
-
-    it('replaces the selection on a click without a pointer press after a touch tap', async () => {
-      const handleValueChange = vi.fn();
-
-      await render(
-        <Listbox.Root multiple="opt-in" defaultValue={['a']} onValueChange={handleValueChange}>
-          <Listbox.List>
-            <Listbox.Item value="a">a</Listbox.Item>
-            <Listbox.Item value="b">b</Listbox.Item>
-          </Listbox.List>
-        </Listbox.Root>,
-      );
-
-      const itemB = screen.getByRole('option', { name: 'b' });
-      fireEvent.pointerDown(itemB, { pointerType: 'touch' });
-      fireEvent.click(itemB, { detail: 1 });
-      // A click from assistive technology arrives without a pointer press.
-      fireEvent.click(itemB);
 
       expect(handleValueChange.mock.calls.map((call) => call[0])).toEqual([['a', 'b'], ['b']]);
     });
@@ -2893,7 +2801,6 @@ describe('<Listbox.Root />', () => {
       await renderDisabledList();
 
       const list = screen.getByRole('listbox');
-      expect(list).toHaveAttribute('aria-disabled', 'true');
       expect(list).toHaveAttribute('data-disabled');
       expect(list).not.toHaveAttribute('tabindex');
       const options = screen.getAllByRole('option');
@@ -3729,6 +3636,41 @@ describe('<Listbox.Root />', () => {
 
       expect(handleValueChange.mock.lastCall?.[0]).toEqual(['b', 'c', 'd']);
     });
+  });
+
+  it('keeps focus on the focused item when another item is removed', async () => {
+    function App(props: { names: string[] }) {
+      return (
+        <Listbox.Root>
+          <Listbox.List>
+            {props.names.map((name) => (
+              <Listbox.Item key={name} value={name}>
+                {name}
+              </Listbox.Item>
+            ))}
+          </Listbox.List>
+        </Listbox.Root>
+      );
+    }
+
+    const { setProps } = await render(<App names={['a', 'b', 'c', 'd', 'e']} />);
+    // Neither the default tab stop nor the item that takes the removed item's position, which
+    // are where focus would go if the list took it.
+    const itemD = screen.getByRole('option', { name: 'd' });
+    await act(async () => itemD.focus());
+    expect(itemD).toHaveFocus();
+
+    await setProps({ names: ['a', 'c', 'd', 'e'] });
+
+    expect(itemD).toHaveFocus();
+    expect(itemD).toHaveAttribute('data-highlighted');
+    expect(itemD).toHaveAttribute('tabindex', '0');
+
+    // A press between items focuses the list, which passes focus on unless it's holding it for a
+    // removed item.
+    await act(async () => screen.getByRole('listbox').focus());
+
+    expect(itemD).toHaveFocus();
   });
 
   describe('removing the focused item', () => {

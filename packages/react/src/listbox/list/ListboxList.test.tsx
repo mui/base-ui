@@ -280,7 +280,7 @@ describe('<Listbox.List />', () => {
     });
   });
 
-  describe('prop: onKeyDown', () => {
+  describe('a custom onKeyDown handler', () => {
     it.each([
       { name: 'onKeyDown prop', key: ' ', useRender: false },
       { name: 'onKeyDown prop', key: 'Enter', useRender: false },

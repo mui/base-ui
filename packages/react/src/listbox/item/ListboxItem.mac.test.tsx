@@ -167,7 +167,10 @@ describe('<Listbox.Item /> on macOS', () => {
     const option = (name: string) => screen.getByRole('option', { name });
     fireEvent.click(option('c'));
     await act(async () => option('a').focus());
-    fireEvent.keyDown(option('a'), { key: '\u00a0', code: 'Space', altKey: true });
+    // The non-breaking space Option+Space types on macOS, which `disabledKeys` doesn't block.
+    expect(fireEvent.keyDown(option('a'), { key: '\u00a0', code: 'Space', altKey: true })).toBe(
+      false,
+    );
     fireEvent.keyUp(option('a'), { key: '\u00a0', code: 'Space', altKey: true });
     await flushMicrotasks();
     fireEvent.click(option('d'), { shiftKey: true });
