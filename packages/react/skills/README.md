@@ -1,6 +1,6 @@
 # Base UI agent skills
 
-Skills for people who build with Base UI. Skills for working on this repository (review, release) live in `.agents/skills/`, are marked `metadata.internal: true`, and are never published.
+Skills for people who build with Base UI. Skills for working on this repository live in `.agents/skills/` and are never published.
 
 ## Layout
 
