@@ -1,4 +1,5 @@
 import * as React from 'react';
+import * as ReactDOM from 'react-dom';
 import { describe, it, expect, vi } from 'vitest';
 import { act, fireEvent } from '@mui/internal-test-utils';
 import { waitSingleFrame } from '#test-utils';
@@ -587,6 +588,47 @@ describeTree('TreeRoot - Filtering', ({ render, renderElement, parts }) => {
         void view.actionsRef.current!.expandAll();
       });
       expect(view.getAllTreeItemIds()).toEqual(['projects', 'archive', 'old']);
+    });
+
+    it('keeps a controlled collapse out of the new filter set by its change handler', async () => {
+      function App({ clear = false }: { clear?: boolean }) {
+        const [expanded, setExpanded] = React.useState<readonly Tree.ItemValue[]>([
+          'projects',
+          'archive',
+        ]);
+        const [query, setQuery] = React.useState('old');
+        return (
+          <Tree.FilterProvider value={clear ? '' : query}>
+            <parts.Root
+              items={items}
+              expandedValue={expanded}
+              onExpandedValueChange={(next) => {
+                ReactDOM.flushSync(() => {
+                  setExpanded(next);
+                  setQuery('ol');
+                });
+              }}
+            >
+              <parts.List>
+                {(item) => (
+                  <parts.Item value={item.value}>
+                    <Tree.ItemExpansionTrigger />
+                    {item.label}
+                  </parts.Item>
+                )}
+              </parts.List>
+            </parts.Root>
+          </Tree.FilterProvider>
+        );
+      }
+      const view = await renderElement(<App />);
+      expect(view.isItemExpanded('archive')).toBe(true);
+
+      fireEvent.click(view.getItemExpansionTrigger('archive')!);
+
+      expect(view.getAllTreeItemIds()).toContain('old');
+      await view.setProps({ clear: true });
+      expect(view.isItemExpanded('archive')).toBe(false);
     });
 
     it('discards the expansion changes when the filter changes', async () => {

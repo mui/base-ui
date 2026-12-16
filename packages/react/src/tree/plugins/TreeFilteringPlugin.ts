@@ -1,5 +1,5 @@
 import { createSelectorMemoized, createSelectorMemoizedWithOptions } from '@base-ui/utils/store';
-import { EMPTY_ARRAY, EMPTY_OBJECT, NOOP } from '@base-ui/utils/empty';
+import { EMPTY_ARRAY, EMPTY_OBJECT } from '@base-ui/utils/empty';
 import { activeElement } from '@base-ui/utils/shadowDom';
 import { ownerDocument } from '@base-ui/utils/owner';
 import { warn } from '@base-ui/utils/warn';
@@ -214,7 +214,7 @@ const filterResultSelector = createSelectorMemoized(
 );
 
 /** A visible expansion change planned by {@link TreeFilteringPlugin.planItemsExpansion}. */
-export interface TreeFilterExpansionPlan {
+interface TreeFilterExpansionPlan {
   /** The items whose expansion model must also change. */
   modelItemIds: TreeItemValue[];
   /** Writes the filter's part of the change. */
@@ -423,12 +423,13 @@ export class TreeFilteringPlugin<TItem = TreeDefaultItem> {
   public planItemsExpansion(
     itemValues: readonly TreeItemValue[],
     isExpanded: boolean,
-  ): TreeFilterExpansionPlan {
+  ): TreeFilterExpansionPlan | undefined {
     const { state } = this.store;
     const result = filterResultSelector(state);
     if (!result.active) {
-      return { modelItemIds: itemValues.slice(), apply: NOOP };
+      return undefined;
     }
+    const session = filterSessionSelector(state);
     const modelDriven = result.mode !== 'collapse-non-matches';
     const current = getSessionOverrides(state);
     // The override each row gets, or `null` to remove it.
@@ -465,7 +466,11 @@ export class TreeFilteringPlugin<TItem = TreeDefaultItem> {
       }
     }
     const apply = () => {
-      if (updates.length === 0 && modelCollapses.length === 0) {
+      // A controlled parent can switch filters synchronously in onExpandedValueChange.
+      if (
+        (updates.length === 0 && modelCollapses.length === 0) ||
+        session !== filterSessionSelector(this.store.state)
+      ) {
         return;
       }
       const previous = getSessionOverrides(this.store.state);
@@ -486,7 +491,7 @@ export class TreeFilteringPlugin<TItem = TreeDefaultItem> {
         }
       }
       this.store.set('filterExpansionOverrides', {
-        session: filterSessionSelector(this.store.state),
+        session,
         values,
         modelCollapsedIds,
       });

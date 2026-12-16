@@ -1,6 +1,5 @@
 import * as ReactDOM from 'react-dom';
 import { areArraysEqual } from '@base-ui/utils/areArraysEqual';
-import { NOOP } from '@base-ui/utils/empty';
 import { REASONS } from '../../internals/reasons';
 import type {
   TreeItemValue,
@@ -11,7 +10,6 @@ import type {
 } from '../store/types';
 
 import type { TreeStore } from '../store/TreeStore';
-import type { TreeFilterExpansionPlan } from './TreeFilteringPlugin';
 import {
   areAncestorsExpanded,
   effectiveExpandedItemsSetSelector,
@@ -102,41 +100,45 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
     reason: TreeRootExpansionChangeEventReason,
     event?: Event,
   ) => {
-    const isExpandedBefore = selectors.isItemModelExpanded(this.store.state, itemValue);
-    // A toggle flips what the user sees, which differs from the model while a
-    // filter forces rows open or, in `collapse-non-matches` mode, closed.
-    const cleanShouldBeExpanded =
-      shouldBeExpanded ?? !selectors.isItemExpanded(this.store.state, itemValue);
-
-    const viewChange = this.planVisibleExpansion([itemValue], cleanShouldBeExpanded);
-    const commitModel = viewChange.modelItemIds.length > 0;
-    if (commitModel && isExpandedBefore === cleanShouldBeExpanded) {
-      viewChange.apply();
-      return;
-    }
-
-    if (commitModel) {
-      this.applyItemExpansion(itemValue, cleanShouldBeExpanded, reason, event, viewChange.apply);
-    } else {
-      viewChange.apply();
-    }
+    // A toggle flips what the user sees, which can differ from the model while filtering.
+    const expanded = shouldBeExpanded ?? !selectors.isItemExpanded(this.store.state, itemValue);
+    this.changeExpansion([itemValue], expanded, reason, event);
   };
 
   /**
-   * Plans a change to the visible expansion. While filtering, the filter decides
-   * part of it, writes that part with `apply` once the change is accepted, and
-   * returns the rows whose model must change too; otherwise the model is all of it.
+   * A filter can handle some rows entirely in the view. A bulk action also changes
+   * the whole model, including rows the filter already shows in the requested state.
+   * Apply the view change immediately only when there is no model change to cancel.
    */
-  private planVisibleExpansion(
-    itemValues: TreeItemValue[],
-    isExpanded: boolean,
-  ): TreeFilterExpansionPlan {
-    return (
-      this.store.filtering?.planItemsExpansion(itemValues, isExpanded) ?? {
-        modelItemIds: itemValues,
-        apply: NOOP,
-      }
+  private changeExpansion(
+    itemValues: readonly TreeItemValue[],
+    expanded: boolean,
+    reason: TreeRootExpansionChangeEventReason,
+    event?: Event,
+    bulkItems?: readonly TreeItemValue[],
+  ): void {
+    const { state } = this.store;
+    const plan = this.store.filtering?.planItemsExpansion(itemValues, expanded);
+    const modelItems = bulkItems ?? plan?.modelItemIds ?? itemValues;
+    const changed = modelItems.filter(
+      (id) => selectors.isItemModelExpanded(state, id) !== expanded,
     );
+    if (changed.length === 0) {
+      plan?.apply();
+      return;
+    }
+
+    const previous = state.expandedValue;
+    let next: TreeItemValue[];
+    if (expanded) {
+      next = [...previous, ...changed];
+    } else if (changed.length === previous.length) {
+      next = [];
+    } else {
+      const removed = new Set(changed);
+      next = previous.filter((id) => !removed.has(id));
+    }
+    this.value.propose(next, reason, event, undefined, plan?.apply);
   }
 
   /** Whether the expansion change caused by `event` called `eventDetails.allowPropagation()`. */
@@ -175,29 +177,6 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
       this.expandAll(reason, itemValue, event);
     }
     return true;
-  };
-
-  private applyItemExpansion = (
-    itemValue: TreeItemValue,
-    shouldBeExpanded: boolean,
-    reason: TreeRootExpansionChangeEventReason,
-    event?: Event,
-    applyView?: () => void,
-  ) => {
-    // No-op when the item is already in the target state.
-    if (selectors.isItemModelExpanded(this.store.state, itemValue) === shouldBeExpanded) {
-      applyView?.();
-      return;
-    }
-
-    const oldExpanded = this.store.state.expandedValue;
-    this.value.propose(
-      shouldBeExpanded ? [...oldExpanded, itemValue] : oldExpanded.filter((id) => id !== itemValue),
-      reason,
-      event,
-      undefined,
-      applyView,
-    );
   };
 
   /**
@@ -248,8 +227,7 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
         this.canToggleItemExpansion(child) && !selectors.isItemExpanded(this.store.state, child),
     );
 
-    const viewChange = this.planVisibleExpansion(candidates, true);
-    this.expandItems(candidates, reason, event, new Set(viewChange.modelItemIds), viewChange.apply);
+    this.changeExpansion(candidates, true, reason, event);
   };
 
   /**
@@ -262,7 +240,6 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
     event?: Event,
   ): void => {
     const { state } = this.store;
-    const expandedSet = selectors.expandedValueSet(state);
     const expandable: TreeItemValue[] = [];
     if (rootId === undefined) {
       for (const meta of Object.values(selectors.itemMetaLookup(state))) {
@@ -277,19 +254,13 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
         }
       }
     }
-    // While filtering, the rows the filter shows collapsed expand in its view too.
-    const viewChange = this.planVisibleExpansion(
-      expandable.filter((itemValue) => !selectors.isItemExpanded(state, itemValue)),
+    const collapsed = expandable.filter((id) => !selectors.isItemExpanded(state, id));
+    this.changeExpansion(
+      collapsed,
       true,
-    );
-    this.expandItems(
-      expandable.filter((itemValue) => !expandedSet.has(itemValue)),
       reason,
       event,
-      // A subtree toggle is a user interaction, so like a single toggle it leaves
-      // the model alone where the filter view decides the expansion.
-      rootId === undefined ? undefined : new Set(viewChange.modelItemIds),
-      viewChange.apply,
+      rootId === undefined ? expandable : undefined,
     );
   };
 
@@ -299,41 +270,17 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
     rootId?: TreeItemValue,
     event?: Event,
   ) => {
-    const oldExpanded = this.store.state.expandedValue;
-    const effectiveExpanded = [...effectiveExpandedItemsSetSelector(this.store.state)];
+    const { state } = this.store;
+    const expanded = effectiveExpandedItemsSetSelector(state);
     if (rootId === undefined) {
-      const viewChange = this.planVisibleExpansion(effectiveExpanded, false);
-      if (oldExpanded.length === 0) {
-        viewChange.apply();
-        return;
-      }
-      this.value.propose([], reason, event, undefined, viewChange.apply);
+      // Also drop expanded values for missing items.
+      this.changeExpansion([...expanded], false, reason, event, state.expandedValue);
       return;
     }
-
-    const subtree = new Set(this.getSubtreeIds(rootId));
-    const isInSubtree = (itemValue: TreeItemValue) => subtree.has(itemValue);
-    // The subtree only holds items the tree has, so this drops the detached ids too.
-    const expandedInSubtree = oldExpanded.filter(isInSubtree);
-    const viewChange = this.planVisibleExpansion(
-      [...new Set([...effectiveExpanded.filter(isInSubtree), ...expandedInSubtree])],
-      false,
+    const subtree = this.getSubtreeIds(rootId).filter(
+      (id) => expanded.has(id) || selectors.isItemModelExpanded(state, id),
     );
-    // Like a single toggle, a subtree toggle leaves the model alone where the
-    // filter view decides the expansion.
-    const modelItemIds = new Set(viewChange.modelItemIds);
-    const collapsed = new Set(expandedInSubtree.filter((itemValue) => modelItemIds.has(itemValue)));
-    if (collapsed.size === 0) {
-      viewChange.apply();
-      return;
-    }
-    this.value.propose(
-      oldExpanded.filter((itemValue) => !collapsed.has(itemValue)),
-      reason,
-      event,
-      undefined,
-      viewChange.apply,
-    );
+    this.changeExpansion(subtree, false, reason, event);
   };
 
   /** The item and its descendants, in tree order. */
@@ -344,30 +291,6 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
     });
     return ids;
   }
-
-  /**
-   * Expands a batch of candidate items in one change. `modelItemIds` limits the
-   * committed items when a filter view expanded the others itself. `applyView`
-   * writes that view's part once the change is accepted.
-   */
-  private expandItems = (
-    candidates: TreeItemValue[],
-    reason: TreeRootExpansionChangeEventReason,
-    event?: Event,
-    modelItemIds?: ReadonlySet<TreeItemValue>,
-    applyView?: () => void,
-  ): void => {
-    const toCommit =
-      modelItemIds == null
-        ? candidates
-        : candidates.filter((itemValue) => modelItemIds.has(itemValue));
-    if (toCommit.length > 0) {
-      const newExpanded = [...this.store.state.expandedValue, ...toCommit];
-      this.value.propose(newExpanded, reason, event, undefined, applyView);
-    } else {
-      applyView?.();
-    }
-  };
 
   public actions = {
     expandAll: () => this.value.run(() => this.expandAll(REASONS.imperativeAction)),
