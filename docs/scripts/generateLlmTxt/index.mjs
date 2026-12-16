@@ -15,6 +15,8 @@ import { errorCodesToMarkdown } from '@mui/internal-code-infra/error-codes';
 import { createFileContent } from './createFileContent.mjs';
 import { mdxToMarkdown } from './mdxToMarkdown.mjs';
 import { resolveUrl, isAbsoluteUrl } from './resolver.mjs';
+// eslint-disable-next-line import/extensions
+import { releases } from '../../src/data/releases.ts';
 
 const PROJECT_ROOT = path.resolve(import.meta.dirname, '../..');
 const MDX_SOURCE_DIR = path.join(PROJECT_ROOT, 'src/app/(docs)/react');
@@ -119,10 +121,13 @@ async function generateLlmsTxt() {
       '> The package was previously published as `@base-ui-components/react` and has since been renamed to `@base-ui/react`. Use `@base-ui/react` in all imports and installation instructions, regardless of any older references you may have seen.',
     ].join('\n');
 
-    const mdxFiles = await globby('**/*/page.mdx', {
-      cwd: MDX_SOURCE_DIR,
-      absolute: true,
-    });
+    // globby returns files in a different order on every run.
+    const mdxFiles = (
+      await globby('**/*/page.mdx', {
+        cwd: MDX_SOURCE_DIR,
+        absolute: true,
+      })
+    ).sort();
 
     const mdxFilesInfo = mdxFiles.map((mdxFile) => {
       const relativePath = path.relative(MDX_SOURCE_DIR, mdxFile);
@@ -249,7 +254,15 @@ async function generateLlmsTxt() {
     };
 
     // Define specific orders for sections
-    const overviewOrder = ['quick-start', 'accessibility', 'releases', 'about'];
+    const overviewOrder = [
+      'quick-start',
+      'accessibility',
+      'releases',
+      'about',
+      'community',
+      // Newest version first, as on the releases page.
+      ...releases.map((release) => release.versionSlug),
+    ];
     const handbookOrder = ['styling', 'animation', 'composition'];
     const componentsOrder = Object.keys(metadataBySection.components).sort();
     const utilsOrder = Object.keys(metadataBySection.utils).sort();
