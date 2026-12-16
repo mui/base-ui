@@ -37,7 +37,7 @@ describe('<NumberField.Input />', () => {
 
     try {
       await expect(render(<NumberField.Input />)).rejects.toThrow(
-        'Base UI: NumberFieldRootContext is missing. NumberField parts must be placed within <NumberField.Root>.',
+        'NumberFieldRootContext is missing. NumberField parts must be placed within <NumberField.Root>.',
       );
     } finally {
       errorSpy.mockRestore();

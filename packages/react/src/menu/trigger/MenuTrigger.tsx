@@ -63,7 +63,7 @@ export const MenuTrigger = fastComponentRef(function MenuTrigger(
   const store = handleStore ?? rootContext?.store;
   if (!store) {
     throw new Error(
-      'Base UI: <Menu.Trigger> must be either used within a <Menu.Root> component or provided with a handle.',
+      '<Menu.Trigger> must be either used within a <Menu.Root> component or provided with a handle.',
     );
   }
 

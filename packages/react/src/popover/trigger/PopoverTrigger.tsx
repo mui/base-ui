@@ -53,7 +53,7 @@ export const PopoverTrigger = fastComponentRef(function PopoverTrigger(
   const store = handleStore ?? rootStore;
   if (!store) {
     throw new Error(
-      'Base UI: <Popover.Trigger> must be either used within a <Popover.Root> component or provided with a handle.',
+      '<Popover.Trigger> must be either used within a <Popover.Root> component or provided with a handle.',
     );
   }
 

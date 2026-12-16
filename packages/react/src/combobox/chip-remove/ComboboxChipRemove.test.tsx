@@ -33,7 +33,7 @@ describe('<Combobox.ChipRemove />', () => {
           </Combobox.Root>,
         ),
       ).rejects.toThrow(
-        'Base UI: ComboboxChipContext is missing. ComboboxChip parts must be placed within <Combobox.Chip>.',
+        'ComboboxChipContext is missing. ComboboxChip parts must be placed within <Combobox.Chip>.',
       );
     } finally {
       errorSpy.mockRestore();

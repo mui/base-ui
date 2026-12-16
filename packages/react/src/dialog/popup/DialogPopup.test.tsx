@@ -35,7 +35,7 @@ describe('<Dialog.Popup />', () => {
 
     try {
       await expect(render(<Dialog.Popup />)).rejects.toThrow(
-        'Base UI: DialogRootContext is missing. Dialog parts must be placed within <Dialog.Root>.',
+        'DialogRootContext is missing. Dialog parts must be placed within <Dialog.Root>.',
       );
     } finally {
       errorSpy.mockRestore();
