@@ -12,7 +12,6 @@ import {
   useComboboxRootContext,
 } from '../root/ComboboxRootContext';
 import { triggerStateAttributesMapping } from '../utils/stateAttributesMapping';
-import { DialogPortalContext } from '../../dialog/portal/DialogPortalContext';
 import type { FieldRootState } from '../../field/root/FieldRoot';
 import {
   DEFAULT_FIELD_ROOT_CONTEXT,
@@ -24,6 +23,7 @@ import { DEFAULT_FIELD_STATE_ATTRIBUTES } from '../../internals/field-constants/
 import { useLabelableContext } from '../../internals/labelable-provider/LabelableContext';
 import { useComboboxChipsContext } from '../chips/ComboboxChipsContext';
 import { stopEvent } from '../../utils/popups/event';
+import { isEscapeKeyClaimed } from '../../utils/popups/interactions/useDismiss';
 import { useComboboxPositionerContext } from '../positioner/ComboboxPositionerContext';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
@@ -65,7 +65,6 @@ export const ComboboxInput = React.forwardRef(function ComboboxInput(
     validation,
   } = useFieldRootContext();
   const { labelId: fieldLabelId } = useLabelableContext();
-  const insideDialog = React.useContext(DialogPortalContext) !== undefined;
   const chipsRef = useComboboxChipsContext();
   const positioning = useComboboxPositionerContext(true);
   const hasPositionerParent = Boolean(positioning);
@@ -330,8 +329,8 @@ export const ComboboxInput = React.forwardRef(function ComboboxInput(
           }
 
           if (!mounted && event.key === 'Escape') {
-            // Let the dialog handle Escape without clearing the combobox selection.
-            if (insideDialog && selectionMode !== 'none') {
+            // Let the open popup handle Escape without clearing the combobox selection.
+            if (selectionMode !== 'none' && isEscapeKeyClaimed(event.nativeEvent)) {
               return;
             }
 
