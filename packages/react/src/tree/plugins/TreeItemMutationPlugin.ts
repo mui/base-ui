@@ -10,6 +10,12 @@ import type { TreeItemsOperation } from '../store/itemsTransaction';
 import type { TreeItemsEffect } from '../store/itemsSource';
 import { canPropagate, reconcileCheckboxSelection } from '../store/checkboxHierarchy';
 
+interface PendingTransaction<TItem> {
+  operations: TreeItemsOperation<TItem>[];
+  resolve: (changed: boolean) => void;
+  reject: (error: unknown) => void;
+}
+
 export class TreeItemMutationPlugin<TItem> {
   declare private store: TreeStore<TreeMultiple | undefined, TItem>;
 
@@ -17,14 +23,10 @@ export class TreeItemMutationPlugin<TItem> {
     this.store = store;
   }
 
-  /** The operations of the throttled transactions waiting for their window to end. */
-  private pendingOperations: TreeItemsOperation<TItem>[] = [];
+  private mounted = false;
 
-  /** Settle the throttled transactions with the outcome of the batch they joined. */
-  private pendingSettlements: Array<{
-    resolve: (changed: boolean) => void;
-    reject: (error: unknown) => void;
-  }> = [];
+  /** Transactions that share the next commit when the throttle window ends. */
+  private throttled: PendingTransaction<TItem>[] = [];
 
   /** When the last transaction committed, which starts a `transactionThrottle` window. */
   private lastTransactionTime = -Infinity;
@@ -34,7 +36,22 @@ export class TreeItemMutationPlugin<TItem> {
    * change that called it commits. Applied first, they would be built on the items before
    * it, and the change would then be dropped.
    */
-  private heldTransactions: Array<() => void> | null = null;
+  private heldTransactions: PendingTransaction<TItem>[] | null = null;
+
+  /** An unmounted tree must settle its queued transactions without notifying the parent. */
+  public mount(): () => void {
+    this.mounted = true;
+    return () => {
+      this.mounted = false;
+      this.store.timeoutManager.clear('transaction-throttle');
+      this.throttled.forEach(({ resolve }) => resolve(false));
+      this.throttled = [];
+      if (this.heldTransactions != null) {
+        this.heldTransactions.forEach(({ resolve }) => resolve(false));
+        this.heldTransactions.length = 0;
+      }
+    };
+  }
 
   /**
    * Applies the operations a callback records as a single items change, or adds
@@ -45,63 +62,37 @@ export class TreeItemMutationPlugin<TItem> {
   public applyTransaction = (
     callback: (transaction: TreeItemTransaction<TItem>) => void,
   ): Promise<boolean> => {
-    // A throttle window turns an error into a rejection, so every error rejects.
-    try {
-      return this.startTransaction(callback);
-    } catch (error) {
-      return Promise.reject(error);
-    }
+    return new Promise((resolve, reject) => {
+      if (!this.mounted) {
+        resolve(false);
+        return;
+      }
+      // Record the whole transaction first so a callback that throws applies nothing.
+      const operations = recordItemsTransaction(
+        callback,
+        this.store.state.itemCollection.itemToValue,
+      );
+      this.scheduleTransaction({ operations, resolve, reject });
+    });
   };
 
-  private startTransaction(
-    callback: (transaction: TreeItemTransaction<TItem>) => void,
-  ): Promise<boolean> {
-    // An unmounted tree renders nothing, so a change would only reach `onItemsChange`.
-    if (!this.store.mounted) {
-      return Promise.resolve(false);
+  /** A nested edit re-enters here after the outer edit opens its throttle window. */
+  private scheduleTransaction(transaction: PendingTransaction<TItem>): void {
+    if (!this.mounted || transaction.operations.length === 0) {
+      transaction.resolve(false);
+      return;
     }
-    // Recorded in full before anything is applied, so a callback that throws applies nothing.
-    const operations = recordItemsTransaction(
-      callback,
-      this.store.state.itemCollection.itemToValue,
-    );
-    if (operations.length === 0) {
-      return Promise.resolve(false);
+    if (this.heldTransactions != null && !selectors.isItemsControlled(this.store.state)) {
+      this.heldTransactions.push(transaction);
+      return;
     }
-    const held = this.heldTransactions;
-    if (held != null && !selectors.isItemsControlled(this.store.state)) {
-      return new Promise((resolve, reject) => {
-        held.push(() => {
-          try {
-            resolve(this.scheduleOperations(operations));
-          } catch (error) {
-            reject(error);
-          }
-        });
-      });
-    }
-    return this.scheduleOperations(operations);
-  }
-
-  /** Commits the operations, or adds them to the batch of the current `transactionThrottle` window. */
-  private scheduleOperations(operations: readonly TreeItemsOperation<TItem>[]): Promise<boolean> {
     const remaining = this.getRemainingWindow();
-    const opensBatch = this.pendingOperations.length === 0;
-    if (opensBatch && remaining <= 0) {
-      return this.commitOperations(operations);
-    }
-    for (const operation of operations) {
-      this.pendingOperations.push(operation);
-    }
-    const settled = new Promise<boolean>((resolve, reject) => {
-      this.pendingSettlements.push({ resolve, reject });
-    });
+    this.throttled.push(transaction);
     if (remaining <= 0) {
       this.flushTransactions();
-    } else if (opensBatch) {
+    } else if (this.throttled.length === 1) {
       this.store.timeoutManager.start('transaction-throttle', remaining, this.flushWhenDue);
     }
-    return settled;
   }
 
   private getRemainingWindow(): number {
@@ -121,52 +112,32 @@ export class TreeItemMutationPlugin<TItem> {
   /** Commits the throttled transactions waiting for their window to end. */
   public flushTransactions = (): void => {
     this.store.timeoutManager.clear('transaction-throttle');
-    if (this.pendingOperations.length === 0) {
+    const batch = this.throttled;
+    if (batch.length === 0) {
       return;
     }
-    const operations = this.pendingOperations;
-    const settlements = this.pendingSettlements;
-    this.pendingOperations = [];
-    this.pendingSettlements = [];
-    let committed: Promise<boolean>;
-    try {
-      committed = this.commitOperations(operations);
-    } catch (error) {
-      committed = Promise.reject(error);
-    }
-    committed.then(
-      (changed) => settlements.forEach(({ resolve }) => resolve(changed)),
-      (error) => settlements.forEach(({ reject }) => reject(error)),
-    );
-  };
-
-  /** @internal Drops the throttled transactions of a tree that unmounted. */
-  public discardPendingTransactions(): void {
-    const settlements = this.pendingSettlements;
-    this.pendingOperations = [];
-    this.pendingSettlements = [];
-    settlements.forEach(({ resolve }) => resolve(false));
-  }
-
-  private commitOperations(operations: readonly TreeItemsOperation<TItem>[]): Promise<boolean> {
+    this.throttled = [];
     const previouslyHeld = this.heldTransactions;
-    const held: Array<() => void> = [];
+    const held: PendingTransaction<TItem>[] = [];
     this.heldTransactions = held;
-    let committed = false;
     try {
-      committed = this.store.itemsSource.submit(
+      const operations =
+        batch.length === 1 ? batch[0].operations : batch.flatMap((tx) => tx.operations);
+      const committed = this.store.itemsSource.submit(
         (state) => getGroupedTransactionEdit(state, operations),
         this.notifyItemsChange,
       );
       if (committed) {
         this.lastTransactionTime = performance.now();
       }
+      batch.forEach(({ resolve }) => resolve(committed));
+    } catch (error) {
+      batch.forEach(({ reject }) => reject(error));
     } finally {
       this.heldTransactions = previouslyHeld;
-      held.forEach((run) => run());
+      held.forEach((transaction) => this.scheduleTransaction(transaction));
     }
-    return Promise.resolve(committed);
-  }
+  };
 
   /** Reports an items change to `onItemsChange`. Returns whether it wasn't canceled. */
   private notifyItemsChange = (items: TItem[], edit: TreeItemsEdit<TItem>): boolean => {

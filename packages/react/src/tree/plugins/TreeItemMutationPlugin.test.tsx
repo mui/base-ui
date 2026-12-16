@@ -1588,6 +1588,30 @@ describe('mutations run from onItemsChange', () => {
     expect([...actionsRef.current!.getSelectedValues()]).toEqual(['b']);
   });
 
+  it('cancels a nested transaction when onItemsChange unmounts the tree', async () => {
+    const actionsRef = React.createRef<Tree.Root.Actions<Item>>();
+    const onItemsChange = vi.fn();
+    const { unmount } = await render(
+      <Tree.Root defaultItems={ITEMS} actionsRef={actionsRef} onItemsChange={onItemsChange}>
+        <TreeRows />
+      </Tree.Root>,
+    );
+    let nested: Promise<boolean> | undefined;
+    onItemsChange.mockImplementationOnce(() => {
+      nested = actionsRef.current!.applyTransaction((transaction) => transaction.remove('c'));
+      unmount();
+    });
+
+    await act(() =>
+      actionsRef.current!.applyTransaction((transaction) =>
+        transaction.update('a', { label: 'Renamed' }),
+      ),
+    );
+
+    expect(await nested).toBe(false);
+    expect(onItemsChange).toHaveBeenCalledTimes(1);
+  });
+
   it('applies a mutation run from the callback of an uncontrolled tree on top of the change', async () => {
     const actionsRef = React.createRef<Tree.Root.Actions<Item>>();
     const reported: string[][] = [];
