@@ -86,35 +86,28 @@ describe('useTypeahead', () => {
     expect(onMatch.mock.calls.map(([index]) => index)).toEqual([0, 0]);
   });
 
-  describe('endSession', () => {
-    it('starts a new search with the next key', async () => {
+  it.each([{ name: 'endSession' as const }, { name: 'reset' as const }])(
+    '$name starts a new search with the next key',
+    async ({ name }) => {
       const { onMatch, actions } = await renderList();
 
       type('a');
-      actions.endSession();
+      actions[name]();
       type('b');
 
       expect(onMatch.mock.calls.map(([index]) => index)).toEqual([0, 1]);
-    });
+    },
+  );
 
+  describe('endSession', () => {
     it('reports that typing stopped', async () => {
-      const { onTyping, actions } = await renderList();
+      const { onTyping, actions } = await renderList({ stopTypingKeys: true });
+      type('a');
+      expect(onTyping).toHaveBeenLastCalledWith(true);
 
       actions.endSession();
 
       expect(onTyping).toHaveBeenLastCalledWith(false);
-    });
-  });
-
-  describe('reset', () => {
-    it('starts a new search with the next key', async () => {
-      const { onMatch, actions } = await renderList();
-
-      type('a');
-      actions.reset();
-      type('b');
-
-      expect(onMatch.mock.calls.map(([index]) => index)).toEqual([0, 1]);
     });
   });
 });
