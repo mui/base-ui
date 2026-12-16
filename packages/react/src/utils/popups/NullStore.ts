@@ -1,3 +1,4 @@
+'use client';
 import { ReactStore } from '@base-ui/utils/store';
 
 type SelectorFunction<State> = (state: State, ...args: any[]) => any;

@@ -1,3 +1,4 @@
+'use client';
 import * as React from 'react';
 import { addEventListener } from '@base-ui/utils/addEventListener';
 import { useSyncExternalStore } from 'use-sync-external-store/shim';
