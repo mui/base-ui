@@ -4,9 +4,6 @@ import { useTimeout } from '@base-ui/utils/useTimeout';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
-import { addEventListener } from '@base-ui/utils/addEventListener';
-import { mergeCleanups } from '@base-ui/utils/mergeCleanups';
-import { ownerDocument } from '@base-ui/utils/owner';
 import { EMPTY_ARRAY, EMPTY_OBJECT } from '@base-ui/utils/empty';
 import { fastComponent } from '@base-ui/utils/fastHooks';
 import { PopupTreeContext } from '../../utils/popups/tree/PopupTree';
@@ -264,63 +261,19 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
     }
 
     if (parent.type !== 'context-menu') {
-      return undefined;
+      return;
     }
 
     if (!open) {
       allowOutsidePressDismissalTimeout.clear();
       allowOutsidePressDismissalRef.current = false;
-      return undefined;
+      return;
     }
 
-    // With `mousedown` outside press events and long press touch input, there
-    // needs to be a grace period after opening to ensure the dismissal event
-    // doesn't fire immediately after open.
-    function startGracePeriod() {
-      allowOutsidePressDismissalTimeout.start(500, () => {
-        allowOutsidePressDismissalRef.current = true;
-      });
-    }
-
-    const openingEvent = store.context.lastOpenChangeEvent;
-    if (openingEvent?.type !== 'touchstart') {
-      startGracePeriod();
-      return undefined;
-    }
-
-    // A long press opens while the opening contact is still down. If it stays
-    // down past the grace period, lifting it fires a compatibility `mousedown`
-    // that would dismiss the menu, so only start the grace period once that
-    // contact ends.
-    const openingTouch = (openingEvent as TouchEvent).touches[0];
-    const doc = ownerDocument(store.select('positionerElement'));
-
-    let cleanup = () => {};
-    function handleOpeningTouchEnd(event: TouchEvent) {
-      const changedTouches = event.changedTouches;
-      if (
-        openingTouch &&
-        changedTouches.length > 0 &&
-        !Array.from(changedTouches).some((touch) => touch.identifier === openingTouch.identifier)
-      ) {
-        return;
-      }
-      cleanup();
-      startGracePeriod();
-    }
-
-    cleanup = mergeCleanups(
-      addEventListener(doc, 'touchend', handleOpeningTouchEnd, {
-        capture: true,
-        passive: true,
-      }),
-      addEventListener(doc, 'touchcancel', handleOpeningTouchEnd, {
-        capture: true,
-        passive: true,
-      }),
-    );
-
-    return cleanup;
+    // Keep the grace period for openings without a known trigger gesture.
+    allowOutsidePressDismissalTimeout.start(500, () => {
+      allowOutsidePressDismissalRef.current = true;
+    });
   }, [allowOutsidePressDismissalTimeout, open, parent.type, store]);
 
   React.useEffect(() => store.context.allowTouchToCloseTimeout.disposeEffect(), [store]);
@@ -363,12 +316,16 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
   const dismiss = useDismiss(store, {
     enabled: !disabled,
     bubbles: { escapeKey: closeParentOnEsc && parent.type === 'menu' },
-    outsidePress() {
-      if (
-        parent.type !== 'context-menu' ||
-        store.context.lastOpenChangeEvent?.type === 'contextmenu'
-      ) {
+    outsidePress(event, sawPressWhileOpen) {
+      const openingEventType = store.context.lastOpenChangeEvent?.type;
+      if (parent.type !== 'context-menu' || openingEventType === 'contextmenu') {
         return true;
+      }
+
+      // Lifting the opening finger can send a compatibility mousedown to the backdrop,
+      // however long the press lasted. A new tap starts with its own pointerdown.
+      if (openingEventType === 'touchstart') {
+        return event.type !== 'mousedown' || sawPressWhileOpen;
       }
 
       return allowOutsidePressDismissalRef.current;

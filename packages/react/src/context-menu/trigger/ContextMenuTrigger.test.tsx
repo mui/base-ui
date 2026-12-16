@@ -1,9 +1,10 @@
 import { expect, vi, describe, beforeEach, it } from 'vitest';
 import * as React from 'react';
-import { act, fireEvent, flushMicrotasks, screen } from '@mui/internal-test-utils';
+import { act, fireEvent, flushMicrotasks, screen, within } from '@mui/internal-test-utils';
+import { ownerWindow } from '@base-ui/utils/owner';
 import { ContextMenu } from '@base-ui/react/context-menu';
 import { Menu } from '@base-ui/react/menu';
-import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
+import { createRenderer, describeConformance, pressWithTouch } from '#test-utils';
 
 describe('<ContextMenu.Trigger />', () => {
   beforeEach(() => {
@@ -402,296 +403,213 @@ describe('<ContextMenu.Trigger />', () => {
     expect(event.defaultPrevented).toBe(true);
   });
 
-  describe.skipIf(isJSDOM)('long press', () => {
-    it('should open menu on long press on touchscreen devices', async () => {
-      await render(
-        <ContextMenu.Root>
-          <ContextMenu.Trigger data-testid="trigger">Long press me</ContextMenu.Trigger>
-          <ContextMenu.Portal>
+  describe('long press', () => {
+    function LongPressMenu({
+      container,
+      triggerContent = 'Long press me',
+      ...props
+    }: ContextMenu.Root.Props & { container?: HTMLElement; triggerContent?: React.ReactNode }) {
+      return (
+        <ContextMenu.Root {...props}>
+          <ContextMenu.Trigger data-testid="trigger">{triggerContent}</ContextMenu.Trigger>
+          <ContextMenu.Portal container={container}>
             <ContextMenu.Positioner>
               <ContextMenu.Popup />
             </ContextMenu.Positioner>
           </ContextMenu.Portal>
-        </ContextMenu.Root>,
+        </ContextMenu.Root>
       );
+    }
 
-      const trigger = screen.getByTestId('trigger');
+    // Desktop WebKit and Firefox don't expose a constructible Touch.
+    function fireTouch(
+      target: HTMLElement,
+      type: 'touchstart' | 'touchmove' | 'touchend' | 'touchcancel',
+      touches: TouchInit[],
+      changedTouches = touches,
+    ) {
+      const win = ownerWindow(target);
+      const event = new win.Event(type, { bubbles: true, cancelable: true });
+      fireEvent(target, Object.assign(event, { touches, changedTouches }));
+    }
 
-      const touchObj = new Touch({
-        identifier: 0,
-        target: trigger,
-        clientX: 100,
-        clientY: 100,
-      });
+    function startTouch(target: HTMLElement) {
+      const touch = { identifier: 0, target, clientX: 100, clientY: 100 };
+      fireTouch(target, 'touchstart', [touch]);
+      return touch;
+    }
 
-      fireEvent.touchStart(trigger, {
-        touches: [touchObj],
-      });
-
+    it('should open menu on long press on touchscreen devices', async () => {
+      await render(<LongPressMenu />);
+      startTouch(screen.getByTestId('trigger'));
       clock.tick(500);
-
-      expect(screen.queryByRole('menu')).not.toBe(null);
+      expect(screen.getByRole('menu')).toBeVisible();
     });
 
     it('should cancel long press when touch moves beyond threshold', async () => {
       const onOpenChange = vi.fn();
-
-      await render(
-        <ContextMenu.Root onOpenChange={onOpenChange}>
-          <ContextMenu.Trigger data-testid="trigger">Long press me</ContextMenu.Trigger>
-          <ContextMenu.Portal>
-            <ContextMenu.Positioner>
-              <ContextMenu.Popup />
-            </ContextMenu.Positioner>
-          </ContextMenu.Portal>
-        </ContextMenu.Root>,
-      );
-
+      await render(<LongPressMenu onOpenChange={onOpenChange} />);
       const trigger = screen.getByTestId('trigger');
-
-      const touchStartObj = new Touch({
-        identifier: 0,
-        target: trigger,
-        clientX: 100,
-        clientY: 100,
-      });
-
-      fireEvent.touchStart(trigger, {
-        touches: [touchStartObj],
-      });
-
-      // Simulate touch move (more than 10px movement)
-      // This should cancel the long press
-      const touchMoveObj = new Touch({
-        identifier: 0,
-        target: trigger,
-        clientX: 120,
-        clientY: 100,
-      });
-
-      fireEvent.touchMove(trigger, {
-        touches: [touchMoveObj],
-      });
-
+      const touch = startTouch(trigger);
+      fireTouch(trigger, 'touchmove', [{ ...touch, clientX: 120 }]);
       clock.tick(500);
-
       expect(screen.queryByRole('menu')).toBe(null);
-      expect(onOpenChange.mock.calls.length).toBe(0);
+      expect(onOpenChange).not.toHaveBeenCalled();
     });
 
     it('keeps a pending long press when touch movement stays within the threshold', async () => {
-      await render(
-        <ContextMenu.Root>
-          <ContextMenu.Trigger data-testid="trigger">Long press me</ContextMenu.Trigger>
-          <ContextMenu.Portal>
-            <ContextMenu.Positioner>
-              <ContextMenu.Popup />
-            </ContextMenu.Positioner>
-          </ContextMenu.Portal>
-        </ContextMenu.Root>,
-      );
-
+      await render(<LongPressMenu />);
       const trigger = screen.getByTestId('trigger');
-      fireEvent.touchStart(trigger, {
-        touches: [new Touch({ identifier: 0, target: trigger, clientX: 100, clientY: 100 })],
-      });
-      fireEvent.touchMove(trigger, {
-        touches: [new Touch({ identifier: 0, target: trigger, clientX: 105, clientY: 105 })],
-      });
-
+      const touch = startTouch(trigger);
+      fireTouch(trigger, 'touchmove', [{ ...touch, clientX: 105, clientY: 105 }]);
       clock.tick(500);
-
-      expect(screen.queryByRole('menu')).not.toBe(null);
+      expect(screen.getByRole('menu')).toBeVisible();
     });
 
-    it('cancels a pending long press when the touch ends', async () => {
+    it.each([{ name: 'touchend' }, { name: 'touchcancel' }] as const)(
+      'cancels a pending long press on $name',
+      async ({ name }) => {
+        const onOpenChange = vi.fn();
+        await render(<LongPressMenu onOpenChange={onOpenChange} />);
+        const trigger = screen.getByTestId('trigger');
+        const touch = startTouch(trigger);
+        fireTouch(trigger, name, [], [touch]);
+        clock.tick(500);
+        expect(onOpenChange).not.toHaveBeenCalled();
+        expect(screen.queryByRole('menu')).toBe(null);
+      },
+    );
+
+    it.each([{ name: 'touchmove' }, { name: 'touchstart' }] as const)(
+      'cancels a pending long press on multi-touch $name',
+      async ({ name }) => {
+        const onOpenChange = vi.fn();
+        await render(<LongPressMenu onOpenChange={onOpenChange} />);
+        const trigger = screen.getByTestId('trigger');
+        const touch = startTouch(trigger);
+        fireTouch(trigger, name, [touch, { ...touch, identifier: 1, clientX: 120 }]);
+        fireTouch(trigger, 'touchmove', [touch]);
+        clock.tick(500);
+        expect(onOpenChange).not.toHaveBeenCalled();
+        expect(screen.queryByRole('menu')).toBe(null);
+      },
+    );
+
+    it.each([
+      { name: 'just after opening', hold: 0 },
+      { name: 'after a long hold', hold: 800 },
+    ])(
+      'ignores the opening touch lifting $name but dismisses on the next tap',
+      async ({ hold }) => {
+        await render(<LongPressMenu />);
+        const trigger = screen.getByTestId('trigger');
+        const touch = startTouch(trigger);
+        clock.tick(500);
+        expect(screen.getByRole('menu')).toBeVisible();
+
+        clock.tick(hold);
+        fireTouch(trigger, 'touchend', [], [touch]);
+        // Chromium sends a compatibility mousedown to the backdrop on lift.
+        fireEvent.mouseDown(document.body);
+        expect(screen.getByRole('menu')).toBeVisible();
+
+        pressWithTouch(document.body);
+        expect(screen.queryByRole('menu')).toBe(null);
+      },
+    );
+
+    it('ignores the release of a different touch while the opening finger is down', async () => {
+      await render(<LongPressMenu />);
+      const trigger = screen.getByTestId('trigger');
+      const touch = startTouch(trigger);
+      clock.tick(500);
+      expect(screen.getByRole('menu')).toBeVisible();
+
+      fireTouch(trigger, 'touchend', [touch], [{ ...touch, identifier: 1 }]);
+      clock.tick(500);
+      fireEvent.mouseDown(document.body);
+      expect(screen.getByRole('menu')).toBeVisible();
+
+      fireTouch(trigger, 'touchend', [], [touch]);
+      pressWithTouch(document.body);
+      expect(screen.queryByRole('menu')).toBe(null);
+    });
+
+    it('allows outside dismissal when a controlled menu opens after the finger lifts', async () => {
       const onOpenChange = vi.fn();
-
-      await render(
-        <ContextMenu.Root onOpenChange={onOpenChange}>
-          <ContextMenu.Trigger data-testid="trigger">Long press me</ContextMenu.Trigger>
-          <ContextMenu.Portal>
-            <ContextMenu.Positioner>
-              <ContextMenu.Popup />
-            </ContextMenu.Positioner>
-          </ContextMenu.Portal>
-        </ContextMenu.Root>,
-      );
-
+      const { rerender } = await render(<LongPressMenu open={false} onOpenChange={onOpenChange} />);
       const trigger = screen.getByTestId('trigger');
-      fireEvent.touchStart(trigger, {
-        touches: [new Touch({ identifier: 0, target: trigger, clientX: 100, clientY: 100 })],
-      });
-      fireEvent.touchEnd(trigger);
+      const touch = startTouch(trigger);
       clock.tick(500);
+      expect(onOpenChange.mock.lastCall?.[0]).toBe(true);
+      fireTouch(trigger, 'touchend', [], [touch]);
 
-      expect(onOpenChange).not.toHaveBeenCalled();
+      await rerender(<LongPressMenu open onOpenChange={onOpenChange} />);
+      expect(screen.getByRole('menu')).toBeVisible();
+      clock.tick(1000);
+      pressWithTouch(document.body);
+      expect(onOpenChange).toHaveBeenLastCalledWith(
+        false,
+        expect.objectContaining({ reason: 'outside-press' }),
+      );
+    });
+
+    it('allows outside dismissal when opening replaces the original touch target', async () => {
+      const { rerender } = await render(<LongPressMenu triggerContent={<span>Row</span>} />);
+      const row = screen.getByText('Row');
+      const touch = startTouch(row);
+      clock.tick(500);
+      await rerender(<LongPressMenu triggerContent="Selected row" />);
+      expect(row).not.toBeInTheDocument();
+      expect(screen.getByRole('menu')).toBeVisible();
+
+      fireTouch(row, 'touchend', [], [touch]);
+      clock.tick(1000);
+      pressWithTouch(document.body);
       expect(screen.queryByRole('menu')).toBe(null);
     });
 
-    it('cancels a pending long press when the gesture becomes multi-touch', async () => {
+    it('allows outside dismissal after a long press in an iframe', async () => {
+      const frame = document.createElement('iframe');
+      document.body.append(frame);
+      const body = frame.contentDocument!.body;
+      const container = body.appendChild(frame.contentDocument!.createElement('div'));
+      try {
+        const { unmount } = await render(<LongPressMenu container={body} />, { container });
+        const view = within(body);
+        const trigger = view.getByTestId('trigger');
+        const touch = startTouch(trigger);
+        clock.tick(500);
+        expect(view.getByRole('menu')).toBeVisible();
+
+        fireTouch(trigger, 'touchend', [], [touch]);
+        clock.tick(1000);
+        pressWithTouch(body);
+        expect(view.queryByRole('menu')).toBe(null);
+        unmount();
+      } finally {
+        frame.remove();
+      }
+    });
+
+    it('cancels a pending long press when the menu becomes disabled', async () => {
       const onOpenChange = vi.fn();
-
-      await render(
-        <ContextMenu.Root onOpenChange={onOpenChange}>
-          <ContextMenu.Trigger data-testid="trigger">Long press me</ContextMenu.Trigger>
-          <ContextMenu.Portal>
-            <ContextMenu.Positioner>
-              <ContextMenu.Popup />
-            </ContextMenu.Positioner>
-          </ContextMenu.Portal>
-        </ContextMenu.Root>,
-      );
-
-      const trigger = screen.getByTestId('trigger');
-      const firstTouch = new Touch({ identifier: 0, target: trigger, clientX: 100, clientY: 100 });
-      const touches = [
-        firstTouch,
-        new Touch({ identifier: 1, target: trigger, clientX: 120, clientY: 100 }),
-      ];
-
-      fireEvent.touchStart(trigger, { touches: [firstTouch] });
-      fireEvent.touchMove(trigger, { touches });
-      fireEvent.touchMove(trigger, { touches: [firstTouch] });
-      clock.tick(500);
-
+      const { rerender } = await render(<LongPressMenu onOpenChange={onOpenChange} />);
+      startTouch(screen.getByTestId('trigger'));
+      clock.tick(250);
+      await rerender(<LongPressMenu disabled onOpenChange={onOpenChange} />);
+      clock.tick(300);
       expect(onOpenChange).not.toHaveBeenCalled();
-      expect(screen.queryByRole('menu')).toBe(null);
-
-      fireEvent.touchEnd(trigger);
-      fireEvent.touchStart(trigger, { touches: [firstTouch] });
-      fireEvent.touchStart(trigger, { touches });
-      clock.tick(500);
-
-      expect(onOpenChange).not.toHaveBeenCalled();
-      expect(screen.queryByRole('menu')).toBe(null);
-    });
-
-    it('delays outside-press dismissal after opening from a long press', async () => {
-      await render(
-        <ContextMenu.Root>
-          <ContextMenu.Trigger data-testid="trigger">Long press me</ContextMenu.Trigger>
-          <ContextMenu.Portal>
-            <ContextMenu.Positioner>
-              <ContextMenu.Popup />
-            </ContextMenu.Positioner>
-          </ContextMenu.Portal>
-        </ContextMenu.Root>,
-      );
-
-      const trigger = screen.getByTestId('trigger');
-      const touch = new Touch({ identifier: 0, target: trigger, clientX: 100, clientY: 100 });
-      fireEvent.touchStart(trigger, { touches: [touch] });
-      clock.tick(500);
-
-      fireEvent.mouseDown(document.body);
-      expect(screen.queryByRole('menu')).not.toBe(null);
-
-      fireEvent.touchEnd(trigger, { changedTouches: [touch], touches: [] });
-      clock.tick(500);
-      fireEvent.mouseDown(document.body);
-      expect(screen.queryByRole('menu')).toBe(null);
-    });
-
-    it('keeps the menu open when the opening touch lifts after a long hold', async () => {
-      await render(
-        <ContextMenu.Root>
-          <ContextMenu.Trigger data-testid="trigger">Long press me</ContextMenu.Trigger>
-          <ContextMenu.Portal>
-            <ContextMenu.Positioner>
-              <ContextMenu.Popup />
-            </ContextMenu.Positioner>
-          </ContextMenu.Portal>
-        </ContextMenu.Root>,
-      );
-
-      const trigger = screen.getByTestId('trigger');
-      const touch = new Touch({ identifier: 0, target: trigger, clientX: 100, clientY: 100 });
-      fireEvent.touchStart(trigger, { touches: [touch] });
-      clock.tick(500);
-
-      expect(screen.queryByRole('menu')).not.toBe(null);
-
-      // Keep the opening contact down past the outside-press grace period, then lift it.
-      // The compatibility `mousedown` that follows the lift must not dismiss the menu.
-      clock.tick(800);
-      fireEvent.touchEnd(trigger, { changedTouches: [touch], touches: [] });
-      fireEvent.mouseDown(document.body);
-      expect(screen.queryByRole('menu')).not.toBe(null);
-
-      // A subsequent outside press still dismisses it.
-      clock.tick(500);
-      fireEvent.mouseDown(document.body);
-      expect(screen.queryByRole('menu')).toBe(null);
-    });
-
-    it('does not start outside-press dismissal when a different touch ends', async () => {
-      await render(
-        <ContextMenu.Root>
-          <ContextMenu.Trigger data-testid="trigger">Long press me</ContextMenu.Trigger>
-          <ContextMenu.Portal>
-            <ContextMenu.Positioner>
-              <ContextMenu.Popup />
-            </ContextMenu.Positioner>
-          </ContextMenu.Portal>
-        </ContextMenu.Root>,
-      );
-
-      const trigger = screen.getByTestId('trigger');
-      const touch = new Touch({ identifier: 0, target: trigger, clientX: 100, clientY: 100 });
-      fireEvent.touchStart(trigger, { touches: [touch] });
-      clock.tick(500);
-
-      expect(screen.queryByRole('menu')).not.toBe(null);
-
-      const otherTouch = new Touch({
-        identifier: 1,
-        target: trigger,
-        clientX: 120,
-        clientY: 100,
-      });
-      fireEvent.touchEnd(trigger, { changedTouches: [otherTouch], touches: [touch] });
-      clock.tick(500);
-      fireEvent.mouseDown(document.body);
-      expect(screen.queryByRole('menu')).not.toBe(null);
-
-      fireEvent.touchEnd(trigger, { changedTouches: [touch], touches: [] });
-      clock.tick(500);
-      fireEvent.mouseDown(document.body);
       expect(screen.queryByRole('menu')).toBe(null);
     });
 
     it('does not open on long press when disabled', async () => {
       const onOpenChange = vi.fn();
-
-      await render(
-        <ContextMenu.Root disabled onOpenChange={onOpenChange}>
-          <ContextMenu.Trigger data-testid="trigger">Long press me</ContextMenu.Trigger>
-          <ContextMenu.Portal>
-            <ContextMenu.Positioner>
-              <ContextMenu.Popup data-testid="popup" />
-            </ContextMenu.Positioner>
-          </ContextMenu.Portal>
-        </ContextMenu.Root>,
-      );
-
-      const trigger = screen.getByTestId('trigger');
-
-      const touchObj = new Touch({
-        identifier: 0,
-        target: trigger,
-        clientX: 100,
-        clientY: 100,
-      });
-
-      fireEvent.touchStart(trigger, {
-        touches: [touchObj],
-      });
-
+      await render(<LongPressMenu disabled onOpenChange={onOpenChange} />);
+      startTouch(screen.getByTestId('trigger'));
       clock.tick(500);
-
-      expect(screen.queryByTestId('popup')).toBe(null);
-      expect(onOpenChange.mock.calls.length).toBe(0);
+      expect(screen.queryByRole('menu')).toBe(null);
+      expect(onOpenChange).not.toHaveBeenCalled();
     });
   });
 
