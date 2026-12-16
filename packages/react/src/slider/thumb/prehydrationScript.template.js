@@ -1,9 +1,11 @@
 (function prehydration() {
+  // eslint-disable-next-line mui/no-global-realm-access -- The inline script reads its own element before the owner utility is available.
   const firstThumb = document.currentScript?.parentElement;
   if (!firstThumb) {
     return;
   }
 
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- The ancestor is in the same tree and the shadow DOM utility is unavailable before hydration.
   const control = firstThumb.closest('[data-base-ui-slider-control]');
   if (!control) {
     return;

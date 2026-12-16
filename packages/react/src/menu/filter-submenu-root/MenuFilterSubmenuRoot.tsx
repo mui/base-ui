@@ -279,6 +279,7 @@ function MenuFilterSubmenuNavigation(props: MenuFilterSubmenuNavigationProps) {
 
   const handlePopupKeyDown = useStableCallback((event: React.KeyboardEvent) => {
     // A key that composes text in the input must not close the submenu.
+    // eslint-disable-next-line @typescript-eslint/no-deprecated -- Key code 229 handles IME key events that do not reliably report isComposing.
     if (event.which === 229) {
       return;
     }

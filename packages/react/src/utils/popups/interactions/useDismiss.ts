@@ -191,6 +191,7 @@ export function useDismiss(
 
       const native = isReactEvent(event) ? event.nativeEvent : event;
       // Key code 229 indicates that an IME is processing the key event.
+      // eslint-disable-next-line @typescript-eslint/no-deprecated -- Key code 229 handles IME key events that do not reliably report isComposing.
       const isImeKey = native.keyCode === 229;
 
       // Wait until IME is settled. Pressing `Escape` while composing should

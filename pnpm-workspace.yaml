@@ -24,6 +24,13 @@ allowBuilds:
 #
 # Remove each entry once the parent dependency ships the fixed version on its own.
 overrides:
+  # Keep the existing MDX plugin until the preview's minimum version clears minimumReleaseAge.
+  '@mui/internal-code-infra>eslint-plugin-mdx': '3.10.1'
+  # The code-infra preview references preview Babel plugins. Use the existing registry
+  # versions so installs can keep blockExoticSubdeps enabled.
+  '@mui/internal-code-infra>@mui/internal-babel-plugin-display-name': '2.0.1-canary.6'
+  '@mui/internal-code-infra>@mui/internal-babel-plugin-minify-errors': '3.0.1-canary.7'
+  '@mui/internal-code-infra>@mui/internal-babel-plugin-resolve-imports': '3.0.1-canary.8'
   # Screen recording is not needed for the tests and pulls in ffmpeg-static.
   '@guidepup/setup>@guidepup/record': '-'
   # via lerna -> minimatch, eslint-plugin-* -> minimatch (GHSA-3jxr-9vmj-r5cp)

@@ -30,7 +30,7 @@ export type State<Payload> = PopupStoreState<Payload> & {
 type Context = PopupStoreContext<DialogRoot.ChangeEventDetails> & {
   readonly backdropRef: React.RefObject<HTMLDivElement | null>;
   readonly internalBackdropRef: React.RefObject<HTMLDivElement | null>;
-  readonly outsidePressEnabledRef: React.MutableRefObject<boolean>;
+  readonly outsidePressEnabledRef: { current: boolean };
   readonly onNestedDialogOpen?: ((dialogCount: number, drawerCount: number) => void) | undefined;
 };
 

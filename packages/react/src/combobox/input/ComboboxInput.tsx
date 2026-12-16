@@ -381,6 +381,7 @@ export const ComboboxInput = React.forwardRef(function ComboboxInput(
           }
 
           // event.isComposing
+          // eslint-disable-next-line @typescript-eslint/no-deprecated -- Key code 229 handles IME key events that do not reliably report isComposing.
           if (event.which === 229) {
             return;
           }

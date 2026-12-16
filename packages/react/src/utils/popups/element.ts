@@ -39,6 +39,7 @@ export function isEventTargetWithin(event: Event, node: Node | null | undefined)
 
   // TS thinks `event` is of type never as it assumes all browsers support composedPath, but browsers without shadow dom don't
   const eventAgain = event as Event;
+  // eslint-disable-next-line mui/no-event-target -- Browsers without composedPath require the native target fallback.
   return eventAgain.target != null && contains(node as Element, eventAgain.target as Element);
 }
 
@@ -82,7 +83,7 @@ export function matchesFocusVisible(element: Element | null) {
   }
   try {
     return element.matches(':focus-visible');
-  } catch (_e) {
+  } catch {
     return true;
   }
 }

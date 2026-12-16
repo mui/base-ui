@@ -3,7 +3,8 @@
  * Run with `pnpm test:lint-rules` (Vitest doesn't collect `scripts/`). It also runs before ESLint in
  * `pnpm eslint` and `pnpm eslint:ci`, so CI's Linting job catches rule regressions.
  */
-import { RuleTester } from 'eslint';
+import assert from 'node:assert/strict';
+import { ESLint, RuleTester } from 'eslint';
 import baseUiTestRules from './testRules.mjs';
 
 // RuleTester registers its cases through `describe`/`it` when a test framework provides them.
@@ -231,4 +232,28 @@ ruleTester.run('no-standalone-user-event-setup', rules['no-standalone-user-event
   ],
 });
 
-process.stdout.write('base-ui-test rules: all RuleTester cases passed.\n');
+const eslint = new ESLint({
+  overrideConfig: {
+    languageOptions: {
+      // In CI, single-run inference can read the on-disk file instead of the lintText fixture.
+      parserOptions: { disallowAutomaticSingleRunInference: true },
+    },
+  },
+});
+const code = 'export const focused = (root: ShadowRoot) => root.activeElement;';
+const [source] = await eslint.lintText(code, { filePath: 'packages/utils/src/shadowDom.ts' });
+const [test] = await eslint.lintText(code, { filePath: 'packages/utils/src/shadowDom.test.ts' });
+
+assert.deepEqual(
+  source.messages.map(({ ruleId, message }) => ({ ruleId, message })),
+  [
+    {
+      ruleId: '@typescript-eslint/no-deprecated',
+      message:
+        '`activeElement` is deprecated. Use activeElement(doc) from `@base-ui/utils/shadowDom`.',
+    },
+  ],
+);
+assert.deepEqual(test.messages, []);
+
+process.stdout.write('Base UI lint rule and configuration checks passed.\n');

@@ -17,7 +17,7 @@ export interface DrawerRootContext {
    * Whether `Drawer.SwipeArea` is currently driving an open gesture (writing the popup's
    * swipe-movement vars imperatively). The viewport reads this to skip resetting them on open.
    */
-  swipeAreaActiveRef: React.MutableRefObject<boolean>;
+  swipeAreaActiveRef: { current: boolean };
   /**
    * Whether to disable velocity-based snap skipping.
    */

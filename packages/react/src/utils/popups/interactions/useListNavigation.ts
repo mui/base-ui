@@ -548,6 +548,7 @@ export function useListNavigation(
     // don't appear to suffer from this. `event.isComposing` is avoided due to
     // Safari not supporting it properly (although it's not needed in the first
     // place for Safari, just avoiding any possible issues).
+    // eslint-disable-next-line @typescript-eslint/no-deprecated -- Key code 229 handles IME key events that do not reliably report isComposing.
     if (event.which === 229) {
       return;
     }

@@ -1,35 +1,37 @@
 import { isElement, isShadowRoot } from '@floating-ui/utils/dom';
 
-export function activeElement(doc: Document) {
-  let element = doc.activeElement;
+export function activeElement(root: Document | ShadowRoot) {
+  /* eslint-disable @typescript-eslint/no-deprecated -- Read native `.activeElement` at each level to walk into nested shadow roots. */
+  let element = root.activeElement;
 
   while (element?.shadowRoot?.activeElement != null) {
     element = element.shadowRoot.activeElement;
   }
+  /* eslint-enable @typescript-eslint/no-deprecated */
 
   return element;
 }
 
-export function contains(parent?: Element | null, child?: Element | null) {
+export function contains(parent?: Node | null, child?: Node | null) {
   if (!parent || !child) {
     return false;
   }
 
   const rootNode = child.getRootNode?.();
 
-  // First, attempt with the faster native method.
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- Try the faster native `contains()` before traversing shadow boundaries.
   if (parent.contains(child)) {
     return true;
   }
 
   // Then fall back to traversing out of shadow roots when needed.
   if (rootNode && isShadowRoot(rootNode)) {
-    let next = child;
+    let next: Node | null = child;
     while (next) {
       if (parent === next) {
         return true;
       }
-      next = (next.parentNode as Element) || (next as unknown as ShadowRoot).host;
+      next = next.parentNode ?? (isShadowRoot(next) ? next.host : null);
     }
   }
 
@@ -73,10 +75,12 @@ export function getTarget(event: Event) {
   if ('composedPath' in event) {
     // The composed path is empty once the event is no longer being dispatched,
     // so fall back to `target` for handlers running after dispatch completes.
+    // eslint-disable-next-line mui/no-event-target -- The target helper needs the native fallback when the composed path is unavailable.
     return event.composedPath()[0] ?? event.target;
   }
 
   // TS assumes `composedPath()` always exists, but older browsers without
   // shadow DOM support still fall back to `target`.
+  // eslint-disable-next-line mui/no-event-target -- The target helper needs the native fallback when the composed path is unavailable.
   return (event as Event).target;
 }
