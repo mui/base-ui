@@ -24,6 +24,7 @@ _Dec 16, 2026_
 - Avoid detached arrow measurements and share placement calculations (#6553) by @atomiks
 - Fix events from portaled popups reaching React ancestors twice (#6198) by @TIMMLOPK
 - Avoid a compositor layer per hidden input without a name (#6049) by @flaviendelangle
+- Round Viewport popup positions to device pixels (#6535) by @Saurinpatel20
 
 ### Accordion
 
@@ -287,7 +288,7 @@ _Dec 16, 2026_
 - Keep the trigger disabled when the root is disabled (#6066) by @flaviendelangle
 - Simplify the delay group and inline rect (#6509) by @atomiks
 
-All contributors of this release in alphabetical order: @aliassar, @atomiks, @bernardobelchior, @chuganzy, @cpruijsen, @cristianchiriac, @danish975, @EnesKartal, @flaviendelangle, @helloigig, @henryqdineen, @hoanle0126, @itisrmk, @jasleenkaur-qed42, @jjenzz, @l1219377438-sys, @ljjunh, @lord-0011, @LukasTy, @lyzno1, @maricastroc, @mdm317, @michaldudak, @mkantautas, @nikhil-304, @okeken, @pingshengyanyuren-a11y, @Psycarlo, @rohits2501, @romansp, @romgrk, @sai6855, @SirajChokshi, @skrabe, @sqa2022, @TIMMLOPK, @willhoney7, @XeTrinity, @Zabeeh-Ullah-Dev
+All contributors of this release in alphabetical order: @aliassar, @atomiks, @bernardobelchior, @chuganzy, @cpruijsen, @cristianchiriac, @danish975, @EnesKartal, @flaviendelangle, @helloigig, @henryqdineen, @hoanle0126, @itisrmk, @jasleenkaur-qed42, @jjenzz, @l1219377438-sys, @ljjunh, @lord-0011, @LukasTy, @lyzno1, @maricastroc, @mdm317, @michaldudak, @mkantautas, @nikhil-304, @okeken, @pingshengyanyuren-a11y, @Psycarlo, @rohits2501, @romansp, @romgrk, @sai6855, @Saurinpatel20, @SirajChokshi, @skrabe, @sqa2022, @TIMMLOPK, @willhoney7, @XeTrinity, @Zabeeh-Ullah-Dev
 
 ## v1.9.0
 
