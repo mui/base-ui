@@ -3246,7 +3246,41 @@ describe('<Listbox.Root />', () => {
         expect(screen.getByRole('option', { name: 'Bacon' })).toHaveFocus();
       });
 
-      it('selects with Space even when it could continue a multi-word search', async () => {
+      it('continues a multi-word search without selecting the focused item on Space', async () => {
+        const handleValueChange = vi.fn();
+        const handleClick = vi.fn();
+        await renderFakeTimers(
+          <Listbox.Root defaultValue="chicago" onValueChange={handleValueChange}>
+            <Listbox.List>
+              <Listbox.Item value="chicago">Chicago</Listbox.Item>
+              <Listbox.Item value="new-york" onClick={handleClick}>
+                New York
+              </Listbox.Item>
+              <Listbox.Item value="new-jersey">New Jersey</Listbox.Item>
+              <Listbox.Item value="japan">Japan</Listbox.Item>
+            </Listbox.List>
+          </Listbox.Root>,
+        );
+        const chicago = screen.getByRole('option', { name: 'Chicago' });
+        await act(async () => chicago.focus());
+        expect(chicago).toHaveAttribute('aria-selected', 'true');
+
+        await type('n');
+        await type('e');
+        await type('w');
+        const newYork = screen.getByRole('option', { name: 'New York' });
+        expect(newYork).toHaveFocus();
+        await type(' ');
+        fireEvent.keyUp(newYork, { key: ' ' });
+        await type('j');
+
+        expect(screen.getByRole('option', { name: 'New Jersey' })).toHaveFocus();
+        expect(chicago).toHaveAttribute('aria-selected', 'true');
+        expect(handleClick).not.toHaveBeenCalled();
+        expect(handleValueChange).not.toHaveBeenCalled();
+      });
+
+      it('moves focus on Space when only a longer label matches the search', async () => {
         const handleValueChange = vi.fn();
         await renderFruits({ onValueChange: handleValueChange });
         await act(async () => screen.getByRole('option', { name: 'Apple' }).focus());
@@ -3255,13 +3289,12 @@ describe('<Listbox.Root />', () => {
           // eslint-disable-next-line no-await-in-loop
           await type(key);
         }
-        const banana = screen.getByRole('option', { name: 'Banana' });
-        expect(banana).toHaveFocus();
+        expect(screen.getByRole('option', { name: 'Banana' })).toHaveFocus();
         await type(' ');
-        fireEvent.keyUp(banana, { key: ' ' });
-        expect(handleValueChange.mock.calls.map((call) => call[0])).toEqual(['banana']);
-        await type('c');
-        expect(screen.getByRole('option', { name: 'Cherry' })).toHaveFocus();
+        fireEvent.keyUp(document.activeElement as HTMLElement, { key: ' ' });
+
+        expect(screen.getByRole('option', { name: 'Banana split' })).toHaveFocus();
+        expect(handleValueChange).not.toHaveBeenCalled();
       });
 
       it('cycles through matches even when another label starts with a different doubled letter', async () => {

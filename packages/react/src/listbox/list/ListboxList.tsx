@@ -48,7 +48,11 @@ export const ListboxList = React.forwardRef(function ListboxList(
 
   // Typeahead, like Select and Menu: keys typed in quick succession build one search, which resets
   // after a pause, and typing the same letter again cycles through the items that start with it.
-  const { onKeyDown: handleTypeahead, endSession } = useTypeahead({
+  const {
+    onKeyDown: handleTypeahead,
+    isTyping,
+    endSession,
+  } = useTypeahead({
     getLabel: (index) => store.getLabelAt(index),
     getCount: () => store.getCount(),
     elementsRef,
@@ -80,6 +84,16 @@ export const ListboxList = React.forwardRef(function ListboxList(
     orientation,
   };
 
+  function isTypeaheadKey(event: React.KeyboardEvent) {
+    return (
+      event.key.length === 1 &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.altKey &&
+      (event.key !== ' ' || (!event.shiftKey && isTyping()))
+    );
+  }
+
   const defaultProps: HTMLProps = {
     id: id ? `${id}-list` : undefined,
     role: 'listbox',
@@ -89,6 +103,18 @@ export const ListboxList = React.forwardRef(function ListboxList(
     'aria-orientation': orientation,
     // Takes focus from a label press or a press between items, to pass it on to an item.
     tabIndex: disabled ? undefined : -1,
+    onKeyDownCapture(event) {
+      // Suppress the item's Space activation before useButton runs. The search itself
+      // stays in the bubble phase so item and list handlers can prevent it.
+      if (
+        !disabled &&
+        event.key === ' ' &&
+        isTypeaheadKey(event) &&
+        isEventFromCurrentTarget(event)
+      ) {
+        event.preventDefault();
+      }
+    },
     onFocus(event) {
       if (event.target === event.currentTarget) {
         store.focusList();
@@ -193,20 +219,10 @@ export const ListboxList = React.forwardRef(function ListboxList(
     // for something else. An item's own button does the same for Enter and Space.
     const prevented = (event as BaseUIEvent<React.KeyboardEvent>).baseUIHandlerPrevented === true;
 
-    const isCharacterKey =
-      event.key.length === 1 &&
-      event.key !== ' ' &&
-      !event.ctrlKey &&
-      !event.metaKey &&
-      !event.altKey;
-
-    // Space always presses the focused item, even during a multi-word search.
-    // Non-typing keys (commands, Escape, Enter on a disabled item, modified keys) also end the
-    // search so the next typed letter starts a fresh one.
-    if (prevented || (!isCharacterKey && !KEYS_THAT_KEEP_TYPING.has(event.key))) {
-      endSession();
-    } else if (isCharacterKey) {
+    if (!prevented && isTypeaheadKey(event)) {
       handleTypeahead(event);
+    } else if (prevented || !KEYS_THAT_KEEP_TYPING.has(event.key)) {
+      endSession();
     }
 
     const command = resolveListKeyCommand(event, {

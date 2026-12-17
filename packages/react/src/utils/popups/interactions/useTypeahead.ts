@@ -69,6 +69,8 @@ export interface UseTypeaheadReturnValue {
    * Handles a key press, matching the typed string against the list.
    */
   onKeyDown: (event: React.KeyboardEvent) => void;
+  /** Whether a key would continue an existing search. */
+  isTyping: () => boolean;
   /**
    * Ends the typing session, so the next key press starts a new search from the active item.
    */
@@ -104,6 +106,8 @@ export function useTypeahead(props: UseTypeaheadProps): UseTypeaheadReturnValue 
   const stringRef = React.useRef('');
   const prevIndexRef = React.useRef<number | null>(-1);
   const matchIndexRef = React.useRef<number | null>(null);
+
+  const isTyping = useStableCallback(() => stringRef.current !== '');
 
   const onKeyDown = useStableCallback((event: React.KeyboardEvent) => {
     function getElement(index: number) {
@@ -227,5 +231,5 @@ export function useTypeahead(props: UseTypeaheadProps): UseTypeaheadReturnValue 
     }
   });
 
-  return { onKeyDown, endSession, reset };
+  return { onKeyDown, isTyping, endSession, reset };
 }
