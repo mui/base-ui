@@ -41,7 +41,7 @@ function Tile(props: {
   );
 }
 
-/* Inbox: a master-detail list. The selection follows focus, and modifier keys select more. */
+/* Inbox: a master-detail list. A click selects one message, and modifier keys select more. */
 
 interface Message {
   id: string;

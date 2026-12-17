@@ -170,20 +170,19 @@ export const ListboxItem = React.memo(
           return;
         }
         const element = itemRef.current;
-        const focusedElement = element ? activeElement(ownerDocument(element)) : null;
-        if (
-          store.hoverItemByPointer(
-            index,
-            {
-              isFocused: focusedElement === element,
-              focusInList: Boolean(element && contains(store.state.listElement, focusedElement)),
-            },
-            event.nativeEvent,
-          )
-        ) {
-          // The pointer is already over the item, so the list doesn't scroll to it. Focus moved by
-          // the pointer doesn't show a focus ring, even after the keyboard was used.
-          element?.focus({ preventScroll: true, focusVisible: false });
+        if (!element) {
+          return;
+        }
+        const focusedElement = activeElement(ownerDocument(element));
+        if (focusedElement === element) {
+          return;
+        }
+        if (contains(store.state.listElement, focusedElement)) {
+          // Record the pointer as the cause before focus moves. The item is already in view.
+          store.highlightItem(index, event.nativeEvent);
+          element.focus({ preventScroll: true, focusVisible: false });
+        } else {
+          store.hoverItem(index, event.nativeEvent);
         }
       },
       onKeyDownCapture(event: BaseUIEvent<React.KeyboardEvent>) {
@@ -276,7 +275,7 @@ export const ListboxItem = React.memo(
           onKeyDown(event: BaseUIEvent<React.KeyboardEvent<HTMLDivElement>>) {
             otherProps.onKeyDown?.(event);
             if (!rootDisabled && event.baseUIHandlerPrevented && isEventFromCurrentTarget(event)) {
-              store.context.finishPreventedKeyDown(event.nativeEvent);
+              store.context.finishPreventedKeyDown();
             }
           },
         }),

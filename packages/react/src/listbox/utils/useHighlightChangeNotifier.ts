@@ -11,9 +11,7 @@ import type { ListboxRoot } from '../root/ListboxRoot';
 /**
  * Calls `onItemHighlighted` when the highlighted item changes.
  *
- * Subscribes to the store's highlighted item (the hovered item, or the focused item when the pointer
- * hasn't taken the highlight away), resolves its value, and derives the reason from the event
- * recorded by the store.
+ * Resolves the highlighted item's value and derives the reason from the event recorded by the store.
  */
 export function useHighlightChangeNotifier<Value>(params: {
   store: ListboxStore;

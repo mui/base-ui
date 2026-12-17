@@ -56,13 +56,12 @@ export class ListFocus<E = Event> {
   moveTo(index: number, event: E | undefined) {
     const element = this.getElement(index);
     if (!element) {
-      return false;
+      return;
     }
     this.pending = null;
     this.awaitingItem = null;
     this.store.highlightItem(index, event);
     this.focusElement(element, index);
-    return true;
   }
 
   /**

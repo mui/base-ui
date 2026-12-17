@@ -15,12 +15,10 @@ import { CompositeList } from '../../internals/composite/list/CompositeList';
 import { isStationaryWebKitPointer } from '../../utils/popups/event';
 import { useTypeahead } from '../../utils/popups/interactions/useTypeahead';
 import { useListboxRootContext } from '../root/ListboxRootContext';
-import { getHighlightedIndex } from '../store';
 import { isEventFromCurrentTarget } from '../../utils/popups/element';
 import { resolveListKeyCommand } from '../utils/listKeyCommand';
 import type { RenderedItem } from '../utils/renderedItems';
 
-const KEYS_THAT_KEEP_HOVER = new Set(['Shift', 'Control', 'Meta', 'Alt', 'AltGraph', 'Tab']);
 const KEYS_THAT_KEEP_TYPING = new Set(['Shift', 'CapsLock', 'AltGraph', 'Dead']);
 
 /**
@@ -61,11 +59,9 @@ export const ListboxList = React.forwardRef(function ListboxList(
     onMatch(index, event) {
       event.preventDefault();
       matchedItemRef.current = elementsRef.current[index];
-      const details = store.navigateToItem(index, event.nativeEvent);
+      store.navigateToItem(index, event.nativeEvent);
       matchedItemRef.current = null;
-      if (!details?.isPropagationAllowed) {
-        event.stopPropagation();
-      }
+      event.stopPropagation();
     },
   });
 
@@ -145,35 +141,21 @@ export const ListboxList = React.forwardRef(function ListboxList(
       );
     },
     onMouseMove(event) {
+      // An item handles the move first. Clear its hover highlight over a gap or group label.
+      const { hoveredIndex } = store.state;
       if (
-        !store.state.highlightItemOnHover ||
-        disabled ||
-        // The list scrolled under a resting pointer, such as during keyboard navigation.
-        isStationaryWebKitPointer(event) ||
-        !isEventFromCurrentTarget(event)
+        hoveredIndex !== null &&
+        !isStationaryWebKitPointer(event) &&
+        isEventFromCurrentTarget(event) &&
+        !contains(elementsRef.current[hoveredIndex], getTarget(event.nativeEvent) as Element | null)
       ) {
-        return;
-      }
-      // The pointer is over content of the list that isn't an item, such as a group label or a
-      // gap between items, so no item is highlighted. An item under the pointer has already
-      // taken the highlight, since its own handler runs first.
-      const highlightedIndex = getHighlightedIndex(store.state);
-      if (
-        highlightedIndex !== null &&
-        !contains(
-          elementsRef.current[highlightedIndex],
-          getTarget(event.nativeEvent) as Element | null,
-        )
-      ) {
-        store.hoverNoItem(event.nativeEvent);
+        store.clearHover(event.nativeEvent);
       }
     },
     onMouseLeave(event) {
-      if (!store.state.highlightItemOnHover || disabled || !isEventFromCurrentTarget(event)) {
-        return;
+      if (isEventFromCurrentTarget(event)) {
+        store.clearHover(event.nativeEvent);
       }
-      // The highlight follows the pointer, so it doesn't stay behind on the focused item.
-      store.hoverNoItem(event.nativeEvent);
     },
     onClick(event) {
       // A click in the list ends the search, so the next key starts a new one and Space presses
@@ -199,12 +181,9 @@ export const ListboxList = React.forwardRef(function ListboxList(
     },
   };
 
-  const finishPreventedKeyDown = useStableCallback((event: KeyboardEvent) => {
+  const finishPreventedKeyDown = useStableCallback(() => {
     store.context.pointerPressed = false;
     endSession();
-    if (!KEYS_THAT_KEEP_HOVER.has(event.key)) {
-      store.clearHover(event);
-    }
   });
   store.useContextCallback('finishPreventedKeyDown', finishPreventedKeyDown);
 
@@ -236,13 +215,6 @@ export const ListboxList = React.forwardRef(function ListboxList(
     if (command && !prevented) {
       event.preventDefault();
       store.runKeyCommand(command, event.nativeEvent);
-    }
-
-    // The keyboard takes over from the pointer, so the highlight returns to the focused item
-    // until the pointer moves again. A modifier held for a click leaves the highlight under the
-    // pointer, and so does Tab, which moves focus out of the list.
-    if (!KEYS_THAT_KEEP_HOVER.has(event.key)) {
-      store.clearHover(event.nativeEvent);
     }
   }
 

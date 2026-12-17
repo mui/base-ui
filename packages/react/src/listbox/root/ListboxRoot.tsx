@@ -139,9 +139,10 @@ export interface ListboxRootProps<Value, Multiple extends boolean | 'opt-in' | u
   disabled?: boolean | undefined;
   /**
    * Whether multiple items can be selected, and how selecting an item affects the current selection.
+   * Moving focus leaves the selection unchanged. Space and Enter act like a click.
    * - `false`: only one item can be selected.
    * - `true`: each item is toggled independently.
-   * - `'opt-in'`: selecting an item moves the current selection to it, and users hold a modifier key
+   * - `'opt-in'`: clicking an item replaces the selection, and users hold a modifier key
    *   to select more than one item. On touch devices, where there are no modifier keys, it behaves
    *   like `true`.
    * @default false
@@ -154,10 +155,10 @@ export interface ListboxRootProps<Value, Multiple extends boolean | 'opt-in' | u
   orientation?: 'vertical' | 'horizontal' | undefined;
   /**
    * Whether moving the pointer over items should highlight them.
-   * No item is highlighted once the pointer moves off the items, until a key is pressed or focus moves.
-   * Disabling this prop allows CSS `:hover` to be differentiated from the `:focus` (`data-highlighted`) state.
-   * While focus is in the listbox, the hovered item also receives focus, except with `multiple="opt-in"`.
-   * The pointer never takes focus from outside the listbox.
+   * When focus is inside the listbox, the hovered item receives focus and stays highlighted
+   * when the pointer leaves. When focus is outside, the item is highlighted only while hovered
+   * and focus stays where it is.
+   * Set to `false` to highlight only the focused item and style hover separately with CSS `:hover`.
    * @default true
    */
   highlightItemOnHover?: boolean | undefined;

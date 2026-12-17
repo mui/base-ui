@@ -23,11 +23,7 @@ export type State = {
   activeIndex: number | null;
   /** Whether an item has focus. Only then is the active item highlighted. */
   itemFocused: boolean;
-  /**
-   * The item under the pointer. It's highlighted until a key press or focus leaving clears it.
-   * `-1` once the pointer moved off the items, onto other content of the list such as a group
-   * label or out of the list, when nothing is highlighted.
-   */
+  /** The item highlighted by the pointer while focus is outside the list. */
   hoveredIndex: number | null;
   listElement: HTMLElement | null;
 
@@ -57,25 +53,19 @@ export type Context = {
   /** Schedules a single list render when item props change independently of the list. */
   requestItemSync: () => void;
   /** Runs list-level keydown cleanup after an item handles a key with `preventBaseUIHandler()`. */
-  finishPreventedKeyDown: (event: KeyboardEvent) => void;
+  finishPreventedKeyDown: () => void;
   /** The rendered items' elements, by position. */
   elementsRef: React.RefObject<Array<HTMLElement | null>>;
 };
 
-const NO_ITEM = -1;
-
-/**
- * The highlighted item: the item under the pointer, or the focused item when the pointer hasn't
- * taken the highlight away. Nothing is highlighted once the pointer moved off the items, onto
- * other content of the list or out of the list.
- */
 export function getHighlightedIndex(state: State) {
-  // The pointer has no say once hovering stops highlighting items.
-  const hoveredIndex = state.highlightItemOnHover ? state.hoveredIndex : null;
-  if (state.disabled || hoveredIndex === NO_ITEM) {
+  if (state.disabled) {
     return null;
   }
-  return hoveredIndex ?? (state.itemFocused ? state.activeIndex : null);
+  if (state.itemFocused) {
+    return state.activeIndex;
+  }
+  return state.highlightItemOnHover ? state.hoveredIndex : null;
 }
 
 export const selectors = {
@@ -237,11 +227,7 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
   runKeyCommand(command: ListKeyCommand, event: KeyboardEvent) {
     switch (command.type) {
       case 'move':
-        if (command.focusOnly) {
-          this.focus.moveTo(command.index, event);
-        } else {
-          this.navigateToItem(command.index, event);
-        }
+        this.navigateToItem(command.index, event);
         break;
       case 'extend': {
         // The command extends from the item that has focus, so there is one.
@@ -263,10 +249,7 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
 
   /** Moves focus to an item the user navigated to, such as by typing. */
   navigateToItem(index: number, event: KeyboardEvent) {
-    if (this.focus.moveTo(index, event) && this.state.multiple === 'opt-in') {
-      return this.selection.moveTo(index, event);
-    }
-    return undefined;
+    this.focus.moveTo(index, event);
   }
 
   /** Passes focus from the list to its tab stop. */
@@ -288,58 +271,18 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
   /** An item received DOM focus. */
   focusItem(index: number, value: any, event: FocusEvent) {
     const focusedIndex = this.focus.getFocusedIndex(this.getItemIndex(index, value));
-    // A press on a gap or group label passes focus through the list without hovering an item.
-    const fromListPress =
-      this.context.pointerPressed && event.relatedTarget === this.state.listElement;
-    this.highlightItem(focusedIndex, event, fromListPress ? NO_ITEM : null);
+    this.highlightItem(focusedIndex, event);
     this.focus.itemFocused();
   }
 
-  /**
-   * Records pointer movement over an item. Returns `true` when the item should also take focus
-   * (focus is already inside the list and selection isn't opt-in).
-   */
-  hoverItemByPointer(
-    index: number,
-    options: { isFocused: boolean; focusInList: boolean },
-    event: MouseEvent,
-  ): boolean {
-    const { multiple, hoveredIndex, itemFocused, activeIndex } = this.state;
-    // The pointer moved within the item that already has focus and the highlight.
-    if (
-      options.isFocused &&
-      multiple !== 'opt-in' &&
-      hoveredIndex === null &&
-      itemFocused &&
-      activeIndex === index
-    ) {
-      return false;
-    }
-    // Hovering only moves focus once focus is in the list, so it never takes focus from another
-    // control. Until then, the hovered item is highlighted without focus. Opt-in mode never moves
-    // focus on hover, since arrow keys move the selection from the focused item.
-    if (options.focusInList && multiple !== 'opt-in') {
-      this.highlightItem(index, event);
-      return true;
-    }
-    this.hoverItem(index, event);
-    return false;
+  /** Highlights the item under the pointer without taking focus from outside the list. */
+  hoverItem(index: number, event: MouseEvent) {
+    this.updateWithEvent({ hoveredIndex: index }, event);
   }
 
-  /**
-   * The pointer moved off the items, onto other content of the list or out of the list, so no
-   * item is highlighted until the pointer reaches one, a key is pressed, or focus moves.
-   */
-  hoverNoItem(event: Event) {
-    if (getHighlightedIndex(this.state) !== null) {
-      this.hoverItem(NO_ITEM, event);
-    }
-  }
-
-  /** Returns the highlight to the focused item if the pointer changed it. */
   clearHover(event?: Event) {
     if (this.state.hoveredIndex !== null) {
-      this.hoverItem(null, event);
+      this.updateWithEvent({ hoveredIndex: null }, event);
     }
   }
 
@@ -373,19 +316,11 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
    * Highlights the item that has focus, or is about to receive it. The highlight moves with focus,
    * so the hovered item is forgotten until the pointer moves again.
    */
-  highlightItem(index: number, event?: Event, hoveredIndex: number | null = null) {
+  highlightItem(index: number, event?: Event) {
     if (index !== this.state.activeIndex) {
       this.selection.endKeyboardRange();
     }
-    this.updateWithEvent({ activeIndex: index, itemFocused: true, hoveredIndex }, event);
-  }
-
-  /**
-   * Records the item under the pointer, `NO_ITEM` when the pointer moved off the items, or `null`
-   * when the focused item has the highlight.
-   */
-  private hoverItem(index: number | null, event?: Event) {
-    this.updateWithEvent({ hoveredIndex: index }, event);
+    this.updateWithEvent({ activeIndex: index, itemFocused: true, hoveredIndex: null }, event);
   }
 
   /**
