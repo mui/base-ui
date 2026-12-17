@@ -99,13 +99,13 @@ import { DemoListboxMultiSelection } from './demos/multi-selection';
 
 ### Opt-in multiple selection
 
-Use `multiple="opt-in"` when clicking an item should replace the selection. Hold a modifier key to select more than one item.
+Use `multiple="opt-in"` when clicking or tapping an item should replace the selection. Hold a modifier key to select more than one item.
 
 - <kbd>Ctrl</kbd>+click (<kbd>Cmd</kbd>+click on macOS) adds or removes an item.
 - <kbd>Shift</kbd>+click works as in [multiple selection](#multiple-selection).
 - Hovering an item while the listbox has focus moves focus without changing the selection. The next arrow key moves from the hovered item.
 
-On touch devices, which have no modifier keys, a tap adds or removes an item, the same as `multiple`.
+Use `multiple={true}` to let users select multiple items by tapping them without a modifier key.
 
 This example also sets `activateOnFocus` so [keyboard navigation](#keyboard-interactions) replaces the selection, as in a file manager.
 

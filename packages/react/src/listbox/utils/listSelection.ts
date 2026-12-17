@@ -3,13 +3,11 @@ import type { ListboxStore } from '../store';
 import { createItemReference, resolveItemReference } from './itemReference';
 import type { ItemReference } from './itemReference';
 
-/** Which modifiers were held during a press, and whether it was a touch. */
+/** Which modifiers were held during a press. */
 export interface PressModifiers {
   shiftKey?: boolean | undefined;
   /** Ctrl, or Cmd on macOS. */
   ctrlKey?: boolean | undefined;
-  /** Touch has no modifier keys, so opt-in multiple selection toggles on tap. */
-  touch?: boolean | undefined;
 }
 
 /** What caused a selection change. */
@@ -61,7 +59,7 @@ export class ListSelection {
 
   /** A click, tap, or Enter/Space on an item. */
   press(index: number, modifiers: PressModifiers, event: SelectionEvent) {
-    const { shiftKey = false, ctrlKey = false, touch = false } = modifiers;
+    const { shiftKey = false, ctrlKey = false } = modifiers;
     const { store } = this;
     const { multiple, value } = store.state;
 
@@ -95,7 +93,7 @@ export class ListSelection {
       if (nextValue === value) {
         return;
       }
-    } else if (multiple && (multiple === true || ctrlKey || touch)) {
+    } else if (multiple === true || (multiple === 'opt-in' && ctrlKey)) {
       // `multiple` toggles on every press; opt-in mode toggles with Ctrl/Cmd.
       nextValue = toggle(value, store, index);
     } else {

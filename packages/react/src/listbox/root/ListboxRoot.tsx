@@ -143,8 +143,8 @@ export interface ListboxRootProps<Value, Multiple extends boolean | 'opt-in' | u
    * Space and Enter act like a click. During typeahead, Space continues the search.
    * - `false`: only one item can be selected.
    * - `true`: each item is toggled independently.
-   * - `'opt-in'`: clicking an item replaces the selection. Hold a modifier key to select
-   *   more than one item. A touch tap toggles the item.
+   * - `'opt-in'`: clicking or tapping an item replaces the selection. Hold a modifier key
+   *   to select more than one item.
    * @default false
    */
   multiple?: Multiple | undefined;

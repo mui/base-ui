@@ -1233,6 +1233,48 @@ describe('<Listbox.Root />', () => {
   });
 
   describe('multiple selection', () => {
+    it.each([
+      {
+        name: 'replaces the selection in opt-in mode',
+        multiple: 'opt-in' as const,
+        expected: [['c']],
+      },
+      {
+        name: 'toggles the item in multiple mode',
+        multiple: true as const,
+        expected: [
+          ['a', 'b', 'c'],
+          ['a', 'b'],
+        ],
+      },
+    ])('tapping an item twice $name', async ({ multiple, expected }) => {
+      const handleValueChange = vi.fn();
+      const { user } = await render(
+        <Listbox.Root
+          multiple={multiple}
+          defaultValue={['a', 'b']}
+          onValueChange={handleValueChange}
+        >
+          <Listbox.List>
+            <Listbox.Item value="a">a</Listbox.Item>
+            <Listbox.Item value="b">b</Listbox.Item>
+            <Listbox.Item value="c">c</Listbox.Item>
+          </Listbox.List>
+        </Listbox.Root>,
+      );
+
+      const [a, b, c] = screen.getAllByRole('option');
+      const selected = () => screen.getAllByRole('option', { selected: true });
+      expect(selected()).toEqual([a, b]);
+
+      await user.pointer({ target: c, keys: '[TouchA]' });
+      expect(selected()).toEqual(multiple === true ? [a, b, c] : [c]);
+
+      await user.pointer({ target: c, keys: '[TouchA]' });
+      expect(selected()).toEqual(multiple === true ? [a, b] : [c]);
+      expect(handleValueChange.mock.calls.map(([value]) => value)).toEqual(expected);
+    });
+
     it('should toggle items on click', async () => {
       const handleValueChange = vi.fn();
 
@@ -1631,86 +1673,6 @@ describe('<Listbox.Root />', () => {
       await flushMicrotasks();
 
       expect(handleValueChange.mock.calls.map((call) => call[0])).toEqual([['c', 'b']]);
-    });
-
-    it('toggles items on touch tap, like multiple', async () => {
-      const handleValueChange = vi.fn();
-
-      await render(
-        <Listbox.Root multiple="opt-in" defaultValue={['a', 'b']} onValueChange={handleValueChange}>
-          <Listbox.List>
-            <Listbox.Item value="a">a</Listbox.Item>
-            <Listbox.Item value="b">b</Listbox.Item>
-            <Listbox.Item value="c">c</Listbox.Item>
-          </Listbox.List>
-        </Listbox.Root>,
-      );
-
-      const itemC = screen.getByRole('option', { name: 'c' });
-      fireEvent.pointerDown(itemC, { pointerType: 'touch' });
-      fireEvent.click(itemC, { detail: 1 });
-
-      const itemA = screen.getByRole('option', { name: 'a' });
-      fireEvent.pointerDown(itemA, { pointerType: 'touch' });
-      fireEvent.click(itemA, { detail: 1 });
-
-      expect(handleValueChange).toHaveBeenCalledTimes(2);
-      expect(handleValueChange.mock.calls[0][0]).toEqual(['a', 'b', 'c']);
-      expect(handleValueChange.mock.calls[1][0]).toEqual(['b', 'c']);
-    });
-
-    it('replaces the selection on Space after a touch tap on the same item', async () => {
-      const handleValueChange = vi.fn();
-
-      const { user } = await render(
-        <Listbox.Root multiple="opt-in" defaultValue={['a']} onValueChange={handleValueChange}>
-          <Listbox.List>
-            <Listbox.Item value="a">a</Listbox.Item>
-            <Listbox.Item value="b">b</Listbox.Item>
-          </Listbox.List>
-        </Listbox.Root>,
-      );
-
-      const itemB = screen.getByRole('option', { name: 'b' });
-      fireEvent.pointerDown(itemB, { pointerType: 'touch' });
-      fireEvent.click(itemB, { detail: 1 });
-      await act(async () => itemB.focus());
-      await user.keyboard(' ');
-
-      expect(handleValueChange.mock.calls.map((call) => call[0])).toEqual([['a', 'b'], ['b']]);
-    });
-
-    it.each([
-      {
-        name: 'replaces the selection on a click without a press count after a touch press that ended without a click',
-        // The first click comes from assistive technology, since the touch press never clicked.
-        clicks: [{ detail: 0 }],
-        expected: [['b']],
-      },
-      {
-        name: 'replaces the selection on a second click that has no pointer press of its own after a touch tap',
-        clicks: [{ detail: 1 }, { detail: 1 }],
-        expected: [['a', 'b'], ['b']],
-      },
-    ])('$name', async ({ clicks, expected }) => {
-      const handleValueChange = vi.fn();
-
-      await render(
-        <Listbox.Root multiple="opt-in" defaultValue={['a']} onValueChange={handleValueChange}>
-          <Listbox.List>
-            <Listbox.Item value="a">a</Listbox.Item>
-            <Listbox.Item value="b">b</Listbox.Item>
-          </Listbox.List>
-        </Listbox.Root>,
-      );
-
-      const itemB = screen.getByRole('option', { name: 'b' });
-      fireEvent.pointerDown(itemB, { pointerType: 'touch' });
-      clicks.forEach((click) => {
-        fireEvent.click(itemB, click);
-      });
-
-      expect(handleValueChange.mock.calls.map((call) => call[0])).toEqual(expected);
     });
 
     it('Ctrl+Shift+Click adds a range without moving its anchor in opt-in mode', async () => {

@@ -14,7 +14,7 @@ import type {
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useButton } from '../../internals/use-button';
 import { useCompositeListItem } from '../../internals/composite/list/useCompositeListItem';
-import { isStationaryWebKitPointer, isVirtualPointerEvent } from '../../utils/popups/event';
+import { isStationaryWebKitPointer } from '../../utils/popups/event';
 import { isEventFromCurrentTarget } from '../../utils/popups/element';
 import { isMacToggleKey } from '../utils/listKeyCommand';
 import { useListboxRootContext } from '../root/ListboxRootContext';
@@ -106,8 +106,6 @@ export const ListboxItem = React.memo(
       highlighted,
     };
 
-    // Mobile screen readers can dispatch a mouse-like press followed by a zero-detail click.
-    const touchPressRef = React.useRef<'touch' | 'virtual' | null>(null);
     // Whether the key being held is a repeat of Space or Enter.
     const repeatedPressRef = React.useRef(false);
 
@@ -189,7 +187,6 @@ export const ListboxItem = React.memo(
         if (!isEventFromCurrentTarget(event)) {
           return;
         }
-        touchPressRef.current = null;
         // Holding Space or Enter presses the item once, not on every repeat of the key.
         repeatedPressRef.current =
           event.repeat && (event.key === ' ' || event.code === 'Space' || event.key === 'Enter');
@@ -206,21 +203,6 @@ export const ListboxItem = React.memo(
       onKeyUp(event) {
         if (isEventFromCurrentTarget(event)) {
           repeatedPressRef.current = false;
-        }
-      },
-      onPointerDown(event) {
-        if (!isEventFromCurrentTarget(event)) {
-          return;
-        }
-        if ((platform.os.android || platform.os.ios) && isVirtualPointerEvent(event.nativeEvent)) {
-          touchPressRef.current = 'virtual';
-        } else {
-          touchPressRef.current = event.pointerType === 'touch' ? 'touch' : null;
-        }
-      },
-      onPointerCancel(event) {
-        if (isEventFromCurrentTarget(event)) {
-          touchPressRef.current = null;
         }
       },
       // Handled while capturing, since a disabled item's button ignores presses.
@@ -242,11 +224,6 @@ export const ListboxItem = React.memo(
         if (!isEventFromCurrentTarget(event)) {
           return;
         }
-        const touch =
-          touchPressRef.current === 'virtual' ||
-          (touchPressRef.current === 'touch' && event.detail > 0);
-        touchPressRef.current = null;
-
         if (repeatedPressRef.current) {
           return;
         }
@@ -256,7 +233,6 @@ export const ListboxItem = React.memo(
           {
             shiftKey: event.shiftKey,
             ctrlKey: event.ctrlKey || event.metaKey,
-            touch,
           },
           event.nativeEvent,
         );
