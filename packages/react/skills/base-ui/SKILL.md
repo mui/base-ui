@@ -1,10 +1,6 @@
 ---
 name: base-ui
-<<<<<<< HEAD
 description: Builds React interfaces with Base UI (`@base-ui/react`), unstyled and accessible components. Covers choosing and composing components, styling them from their state, forms, animation, upgrading `@base-ui/react`, and migrating from Radix UI. Use whenever a project has `@base-ui/react` installed or the user mentions Base UI.
-=======
-description: Builds React interfaces with Base UI (`@base-ui/react`), unstyled and accessible components. Covers choosing and composing components, styling them from their state, forms, animation, and upgrading `@base-ui/react`. Use whenever a project has `@base-ui/react` installed or the user mentions Base UI.
->>>>>>> origin/code-infra/agent-skills
 ---
 
 # Build with Base UI
