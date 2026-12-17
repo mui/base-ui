@@ -3,6 +3,7 @@ import type {
   TreeCheckboxSelectionPropagation,
   TreeItemLookupKey,
   TreeItemMeta,
+  TreeItemsState,
   TreeItemValue,
   TreeParentKeyed,
   TreeState,
@@ -35,8 +36,8 @@ export type CheckboxSelectionStatus = 'checked' | 'indeterminate' | 'empty';
 
 /** An items change the selection follows. */
 interface CheckboxItemsChange {
-  /** The children of each item before the change. */
-  previousChildren: TreeParentKeyed<readonly TreeItemValue[]>;
+  /** The hierarchy before the change, including which items could be checked. */
+  previousItems: TreeItemsState;
   /**
    * The items whose children the change added or removed. Only they and their ancestors are
    * reconciled: the app may have changed others itself.
@@ -54,7 +55,10 @@ function isMetaCheckable(meta: TreeItemMeta | undefined): boolean {
   return meta != null && meta.selectable && !meta.resolvedDisabled;
 }
 
-function isCheckable(hierarchy: CheckboxHierarchy, itemValue: TreeItemValue): boolean {
+function isCheckable(
+  hierarchy: Pick<CheckboxHierarchy, 'itemMetaLookup'>,
+  itemValue: TreeItemValue,
+): boolean {
   return isMetaCheckable(getItemMeta(hierarchy, itemValue));
 }
 
@@ -158,9 +162,8 @@ const getSelectedDescendantCounts = createSelectorMemoized(
 
 /**
  * What the checkbox of an item shows. A selected item is checked. Otherwise, its checkable
- * descendants decide: with `parents` propagation, it's checked while they're all selected, as
- * `isCheckedThroughDescendants()` tells, and indeterminate while some are. Without it, it's
- * indeterminate while any is.
+ * descendants decide. Only derive a checked state when a press can also uncheck
+ * the descendants. Otherwise the user couldn't toggle the parent independently.
  *
  * Every rendered checkbox reads it, so it reads descendant counts built once per hierarchy and
  * selection rather than walking the descendants.
@@ -181,17 +184,11 @@ export function getCheckboxStatus(
   }
 
   const selected = getSelectedDescendantCounts(hierarchy, selection)[key] ?? 0;
-  const hasSelectedDescendant = selected > 0;
-  const hasUnselectedDescendant = selected < total;
-
-  if (hierarchy.checkboxSelectionPropagation.parents) {
-    if (hasSelectedDescendant && hasUnselectedDescendant) {
-      return 'indeterminate';
-    }
-    return hasSelectedDescendant ? 'checked' : 'empty';
+  const { parents, descendants } = hierarchy.checkboxSelectionPropagation;
+  if (parents && descendants && selected === total) {
+    return 'checked';
   }
-
-  return hasSelectedDescendant ? 'indeterminate' : 'empty';
+  return selected > 0 ? 'indeterminate' : 'empty';
 }
 
 /**
@@ -248,13 +245,14 @@ export function reconcileCheckboxSelection(
   selection: readonly TreeItemValue[],
   change: CheckboxItemsChange,
   isCheckboxItem: (itemValue: TreeItemValue) => boolean,
+  selectionBeforeRemoval?: ReadonlySet<TreeItemValue>,
 ): TreeItemValue[] | null {
-  // Propagation only ever adds items next to existing ones.
-  if (selection.length === 0) {
+  if (selection.length === 0 && !selectionBeforeRemoval?.size) {
     return null;
   }
-  const { previousChildren, changedParentKeys } = change;
+  const { previousItems, changedParentKeys } = change;
   const selectedSet = new Set(selection);
+  const previousSelection = selectionBeforeRemoval ?? selectedSet;
 
   // A removed parent has no meta anymore.
   const changedParentIds: TreeItemValue[] = [];
@@ -295,14 +293,12 @@ export function reconcileCheckboxSelection(
           draft.has(ownerId) ||
           // Its checkbox showed checked before the change.
           (parents &&
-            isCheckedThroughDescendants(hierarchy, previousChildren, ownerId, (id) =>
-              selectedSet.has(id),
-            ))
+            isCheckedThroughDescendants(previousItems, ownerId, (id) => previousSelection.has(id)))
         )
       ) {
         continue;
       }
-      const previousChildIds = new Set(previousChildren[getParentKey(parentValue)]);
+      const previousChildIds = new Set(getChildValues(previousItems, parentValue));
       for (const childValue of getChildValues(hierarchy, parentValue)) {
         if (previousChildIds.has(childValue)) {
           continue;
@@ -334,25 +330,19 @@ export function reconcileCheckboxSelection(
 }
 
 /**
- * Whether the checkbox of an unselected item shows checked through its descendants in
- * `childrenLookup`, as it does with `parents` propagation: it has checkable descendants, and
- * they're all selected. The descendants that can't be checked don't count, even selected, but
- * theirs do. `getCheckboxStatus()` reads the same from counts.
- *
- * The descendants follow `childrenLookup`, such as the children before an items change, and
- * whether they can be checked follows the hierarchy. `fullySelectedIds` lists items known to be
- * selected or not checkable along with their whole subtree, which the walk skips.
+ * Whether the item has checkable descendants and they're all selected. A descendant that
+ * can't be checked doesn't count, but its own descendants do.
+ * The walk skips subtrees in `fullySelectedIds` since their checkable items are all selected.
  */
 function isCheckedThroughDescendants(
-  hierarchy: CheckboxHierarchy,
-  childrenLookup: TreeParentKeyed<readonly TreeItemValue[]>,
+  hierarchy: Pick<CheckboxHierarchy, 'itemMetaLookup' | 'itemOrderedChildValuesLookup'>,
   itemValue: TreeItemValue,
   isSelected: (itemValue: TreeItemValue) => boolean,
   fullySelectedIds?: ReadonlySet<TreeItemValue>,
 ): boolean {
   let hasCheckable = false;
   const allSelected = forEachDescendant(
-    childrenLookup,
+    hierarchy.itemOrderedChildValuesLookup,
     itemValue,
     (descendantId) => {
       if (!isCheckable(hierarchy, descendantId)) {
@@ -473,15 +463,7 @@ function selectFullySelectedParents(
     ) {
       continue;
     }
-    if (
-      isCheckedThroughDescendants(
-        hierarchy,
-        hierarchy.itemOrderedChildValuesLookup,
-        parentValue,
-        isSelected,
-        fullySelectedIds,
-      )
-    ) {
+    if (isCheckedThroughDescendants(hierarchy, parentValue, isSelected, fullySelectedIds)) {
       selection.add(parentValue);
       fullySelectedIds.add(parentValue);
       changed = true;

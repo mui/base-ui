@@ -202,6 +202,43 @@ describeTree('TreeRoot - Selection', ({ render }) => {
       expect(view.getSelectedTreeItems()).toEqual(['1', '2']);
     });
 
+    it('composes controlled selection actions until the handler ends', async () => {
+      const onSelectedValueChange = vi.fn((value: string[], details: { cancel(): void }) => {
+        if (value.includes('3')) {
+          details.cancel();
+        }
+      });
+      const view = await render({
+        items: [{ value: '1' }, { value: '2' }, { value: '3' }],
+        multiple: true,
+        selectedValue: [],
+        onSelectedValueChange,
+      });
+      const actions = view.actionsRef.current!;
+      act(() => {
+        actions.setItemSelection('1', true);
+        actions.setItemSelection('2', true);
+        actions.setItemSelection('3', true);
+        actions.setItemSelection('1', false);
+        actions.setItemSelection('2', false);
+        actions.setItemSelection('2', true);
+      });
+      expect(onSelectedValueChange.mock.calls.map(([value]) => value)).toEqual([
+        ['1'],
+        ['1', '2'],
+        ['1', '2', '3'], // Canceled.
+        ['2'],
+        [],
+        ['2'],
+      ]);
+      expect(view.getSelectedTreeItems()).toEqual([]);
+
+      // The parent ignored the batch. The next action starts from the rendered selection.
+      await Promise.resolve();
+      act(() => actions.setItemSelection('1', true));
+      expect(onSelectedValueChange.mock.lastCall![0]).toEqual(['1']);
+    });
+
     it('should pass reason "imperative-action" when using setItemSelection', async () => {
       const onSelectedValueChange = vi.fn();
 
@@ -354,6 +391,36 @@ describeTree('TreeRoot - Selection', ({ render }) => {
 
       expect([...view.actionsRef.current!.getSelectedValues()]).toEqual(pressed);
     });
+
+    it.each([
+      { name: 'mixed', attribute: 'data-indeterminate', selected: ['c1'], expected: ['c1'] },
+      {
+        name: 'checked',
+        attribute: 'data-checked',
+        selected: ['c1', 'c2'],
+        expected: ['p', 'c1', 'c3'],
+      },
+    ])(
+      'keeps a $name branch in that state when a child is replaced',
+      async ({ attribute, selected, expected }) => {
+        const view = await render({
+          items: [{ value: 'p', children: [{ value: 'c1' }, { value: 'c2' }] }],
+          multiple: true,
+          checkboxSelection: true,
+          defaultSelectedValue: selected,
+          defaultExpandedValue: ['p'],
+        });
+        expect(view.getItemCheckbox('p')).toHaveAttribute(attribute);
+        await act(() =>
+          view.actionsRef.current!.applyTransaction((transaction) => {
+            transaction.remove('c2');
+            transaction.add({ value: 'c3', label: 'c3' }, { parentValue: 'p', index: 1 });
+          }),
+        );
+        expect(view.getItemCheckbox('p')).toHaveAttribute(attribute);
+        expect(view.actionsRef.current!.getSelectedValues()).toEqual(new Set(expected));
+      },
+    );
 
     it('checks a child added to a checked parent under a collapsed item', async () => {
       const view = await render({
@@ -1325,6 +1392,23 @@ describeTree('TreeRoot - Selection', ({ render }) => {
       });
     });
 
+    it('can uncheck and recheck a parent without changing its children', async () => {
+      const view = await render({
+        items: [{ value: '1', children: [{ value: '1.1' }] }],
+        multiple: true,
+        defaultExpandedValue: ['1'],
+        checkboxSelection: true,
+        checkboxSelectionPropagation: { descendants: false },
+      });
+      await view.user.click(view.getItemRoot('1.1'));
+      expect(view.getSelectedTreeItems()).toEqual(['1', '1.1']);
+      await view.user.click(view.getItemRoot('1'));
+      expect(view.getSelectedTreeItems()).toEqual(['1.1']);
+      expect(view.getItemCheckbox('1')).toHaveAttribute('data-indeterminate');
+      await view.user.click(view.getItemRoot('1'));
+      expect(view.actionsRef.current!.getSelectedValues()).toEqual(new Set(['1', '1.1']));
+    });
+
     describe('selection propagation with disabled items', () => {
       it('should keep a selected disabled ancestor and deselect the ancestors above it when deselecting an item', async () => {
         const onSelectedValueChange = vi.fn();
@@ -1745,6 +1829,43 @@ describeTree('TreeRoot - Selection', ({ render }) => {
     });
 
     describe('with multi selection', () => {
+      it('omits a selected file once it becomes a non-selectable folder', async () => {
+        const onSelectedValueChange = vi.fn();
+        const view = await render({
+          items: [{ value: '1' }, { value: '2' }],
+          multiple: 'opt-in',
+          isItemSelectionDisabled: (item: TreeDefaultItem) => Boolean(item.children),
+          onSelectedValueChange,
+        });
+        await view.user.click(view.getItemRoot('1'));
+        expect(view.actionsRef.current!.getSelectedValues()).toEqual(new Set(['1']));
+        await view.setItems([{ value: '1', children: [{ value: '1.1' }] }, { value: '2' }]);
+        expect(view.getItemRoot('1')).not.toHaveAttribute('aria-selected');
+        expect(view.actionsRef.current!.getSelectedValues()).toEqual(new Set());
+        await view.user.click(view.getItemRoot('2'));
+        expect(onSelectedValueChange.mock.lastCall![0]).toEqual(['2']);
+      });
+
+      it('omits a non-selectable item when a transaction removes another selected item', async () => {
+        const onSelectedValueChange = vi.fn();
+        const view = await render({
+          items: [{ value: '1' }, { value: '2' }],
+          multiple: true,
+          defaultSelectedValue: ['1', '2'],
+          isItemSelectionDisabled: (item: TreeDefaultItem) => Boolean(item.children?.length),
+          onSelectedValueChange,
+        });
+        expect(view.getSelectedTreeItems()).toEqual(['1', '2']);
+        await act(() =>
+          view.actionsRef.current!.applyTransaction((transaction) => {
+            transaction.add({ value: '1.1', label: 'New file' }, { parentValue: '1', index: 0 });
+            transaction.remove('2');
+          }),
+        );
+        expect(view.getSelectedTreeItems()).toEqual([]);
+        expect(onSelectedValueChange.mock.lastCall![0]).toEqual([]);
+      });
+
       it('should not include non-selectable items when selecting a range', async () => {
         const onSelectedValueChange = vi.fn();
         const view = await render({

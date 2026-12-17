@@ -40,6 +40,41 @@ describe('TreeItemModelProvider', () => {
     expect(screen.getByRole('treeitem', { name: 'Renamed' })).toBeVisible();
   });
 
+  it.each([
+    { name: 'Tree.List', virtualized: false },
+    { name: 'Tree.useVisibleItems', virtualized: true },
+  ])('omits deleted IDs from $name as soon as the parent removes them', async ({ virtualized }) => {
+    function VisibleRows({ children }: { children: (id: string) => React.ReactNode }) {
+      return <Tree.List>{Tree.useVisibleItems<string>().map(children)}</Tree.List>;
+    }
+
+    function Files({ files }: { files: Record<string, { name: string }> }) {
+      const items = Tree.createItems(Object.keys(files), {
+        getValue: (id) => id,
+        getLabel: (id) => id,
+      });
+      const List = virtualized ? VisibleRows : Tree.List;
+      return (
+        <Tree.Root items={items}>
+          <List>
+            {(id: string) => (
+              <Tree.Item key={id} value={id}>
+                {files[id].name}
+              </Tree.Item>
+            )}
+          </List>
+        </Tree.Root>
+      );
+    }
+
+    const remaining = { b: { name: 'B' } };
+    const { rerender } = await render(<Files files={{ a: { name: 'A' }, ...remaining }} />);
+    expect(screen.getByText('A')).toBeVisible();
+    await rerender(<Files files={remaining} />);
+    expect(screen.queryByText('A')).toBeNull();
+    expect(screen.getByText('B')).toBeVisible();
+  });
+
   it('updates rows when the render callback changes', async () => {
     const items = [{ value: 'a', label: 'A' }];
     const item = (label: string) =>

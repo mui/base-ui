@@ -414,6 +414,16 @@ export class TreeFocusPlugin<TItem = TreeDefaultItem> {
   public handleRowUnmount(itemValue: TreeItemValue, element: HTMLElement): void {
     const state = this.store.state;
     const active = activeElement(ownerDocument(element));
+    // A background window can leave DOM focus in a blurred row. Controlled
+    // items can unmount that row before the store sees the removal.
+    if (
+      state.focusedItemValue == null &&
+      state.lastFocusedItemValue === itemValue &&
+      contains(element, active)
+    ) {
+      this.recoverFocusLeavingWithItem(itemValue, element);
+      return;
+    }
     if (
       state.focusedItemValue !== itemValue ||
       !selectors.isItemFocusTarget(state, itemValue) ||
@@ -608,7 +618,7 @@ export class TreeFocusPlugin<TItem = TreeDefaultItem> {
           selectors.isItemVisible(previousState, lastFocusedId) &&
           !selectors.isItemVisible(newState, lastFocusedId)
         ) {
-          this.recoverFocusLeavingWithItem(lastFocusedId, removed);
+          this.recoverFocusLeavingWithItem(lastFocusedId);
         }
       }
       this.recoverFocusFromContainer(newState, previousState);
@@ -708,13 +718,14 @@ export class TreeFocusPlugin<TItem = TreeDefaultItem> {
    * DOM focus while the window was in the background, whose blur left the tree
    * without a focused row.
    */
-  private recoverFocusLeavingWithItem(itemValue: TreeItemValue, removed: boolean): void {
+  private recoverFocusLeavingWithItem(
+    itemValue: TreeItemValue,
+    rowElement = this.store.rows.getItemDOMElement(itemValue),
+  ): void {
     const rootElement = this.store.context.rootRef.current;
     if (rootElement == null) {
       return;
     }
-    // Read before the row unmounts.
-    const rowElement = this.store.rows.getItemDOMElement(itemValue);
     const isHeldByRow = () =>
       rowElement != null && contains(rowElement, activeElement(ownerDocument(rowElement)));
     const heldByRow = isHeldByRow();
@@ -731,7 +742,7 @@ export class TreeFocusPlugin<TItem = TreeDefaultItem> {
       const state = this.store.state;
       // As for a focused row, a collapse hands focus to the shallowest collapsed ancestor.
       const ancestor =
-        removed || selectors.isItemFilteredOut(state, itemValue)
+        !selectors.hasItem(state, itemValue) || selectors.isItemFilteredOut(state, itemValue)
           ? null
           : (selectors
               .ancestorValues(state, itemValue)

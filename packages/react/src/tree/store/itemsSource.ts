@@ -42,8 +42,8 @@ export interface TreeItemsEffect<State> {
   removedValues: ReadonlySet<TreeItemValue>;
   /** The parents whose set of children it changed, found once read. */
   readonly changedParentKeys: ReadonlySet<TreeItemLookupKey>;
-  /** The children of each parent before the change. */
-  previousChildren: TreeItemsState['itemOrderedChildValuesLookup'];
+  /** The hierarchy before the change, including the metadata of removed items. */
+  previousItems: TreeItemsState;
 }
 
 export interface TreeItemsSource<TItem, State extends TreeItemsSourceState<TItem>> {
@@ -111,7 +111,7 @@ class OwnedItems<TItem, State extends TreeItemsSourceState<TItem>> implements Om
         next,
         getRemovedValues(edit.removedValues, next),
         readEditedParentKeys(base, edit),
-        state.itemOrderedChildValuesLookup,
+        state,
       ),
     );
     return true;
@@ -187,7 +187,7 @@ class ControlledItems<TItem, State extends TreeItemsSourceState<TItem>> implemen
     const { state } = this.host;
     this.host.update({ items, ...this.prepare(items, state.itemCollection) });
     if (items !== state.items) {
-      this.settle(items, state.itemOrderedChildValuesLookup);
+      this.settle(items, state);
     }
   }
 
@@ -198,7 +198,7 @@ class ControlledItems<TItem, State extends TreeItemsSourceState<TItem>> implemen
     if (!this.batchOpen && this.proposals.length > 0) {
       // A later task doesn't build on the proposals the parent ignored. The host already
       // holds the rendered items, so none of their children is new.
-      this.settle(this.host.state.items, this.host.state.itemOrderedChildValuesLookup);
+      this.settle(this.host.state.items, this.host.state);
     }
     const latest = this.proposals.at(-1) ?? null;
     const base = latest?.snapshot?.state ?? this.host.state;
@@ -217,7 +217,7 @@ class ControlledItems<TItem, State extends TreeItemsSourceState<TItem>> implemen
       }
       return false;
     }
-    const { items: itemsBefore, itemOrderedChildValuesLookup: childrenBefore } = this.host.state;
+    const before = this.host.state;
     const previousNotifyingItems = this.notifyingItems;
     this.notifyingItems = edit.items;
     let notified: boolean;
@@ -232,8 +232,8 @@ class ControlledItems<TItem, State extends TreeItemsSourceState<TItem>> implemen
     }
     this.propose(latest, base, edit);
     // A `flushSync` parent already passed the items back from `onItemsChange`.
-    if (this.host.state.items !== itemsBefore) {
-      this.settle(this.host.state.items, childrenBefore);
+    if (this.host.state.items !== before.items) {
+      this.settle(this.host.state.items, before);
     }
     return true;
   }
@@ -305,13 +305,9 @@ class ControlledItems<TItem, State extends TreeItemsSourceState<TItem>> implemen
   }
 
   /**
-   * Settles the proposals against the items the host holds, which replaced the ones with
-   * `previousChildren`, and applies what the accepted one did.
+   * Settles the proposals against the items the host holds and applies the accepted edit.
    */
-  private settle(
-    items: readonly TItem[],
-    previousChildren: TreeItemsState['itemOrderedChildValuesLookup'],
-  ): void {
+  private settle(items: readonly TItem[], previousItems: TreeItemsState): void {
     const accepted = this.accept(items);
     if (accepted == null) {
       return;
@@ -322,7 +318,7 @@ class ControlledItems<TItem, State extends TreeItemsSourceState<TItem>> implemen
         state,
         getRemovedValues(accepted.removedValues, state),
         accepted.readChangedParentKeys,
-        previousChildren,
+        previousItems,
       ),
     );
   }
@@ -335,8 +331,18 @@ class ControlledItems<TItem, State extends TreeItemsSourceState<TItem>> implemen
   private accept(
     items: readonly TItem[],
   ): Pick<Proposal<TItem, State>, 'removedValues' | 'readChangedParentKeys'> | null {
-    const matches = (expected: readonly TItem[]) =>
-      areItemModelsEquivalent(items, expected, this.host.state.itemCollection);
+    const matches = (expected: readonly TItem[]) => {
+      if (areItemModelsEquivalent(items, expected, this.host.state.itemCollection)) {
+        return true;
+      }
+      // A parent can sort the top-level items before passing them back. Their order
+      // changes the lookups, but the edit's removals and changed parents still apply.
+      if (items.length !== expected.length) {
+        return false;
+      }
+      const remaining = new Set(expected);
+      return items.every((item) => remaining.delete(item));
+    };
     if (this.notifyingItems != null && matches(this.notifyingItems)) {
       return null;
     }
@@ -382,7 +388,7 @@ function createEffect<State>(
   state: State,
   removedValues: ReadonlySet<TreeItemValue>,
   readChangedParentKeys: () => ReadonlySet<TreeItemLookupKey>,
-  previousChildren: TreeItemsState['itemOrderedChildValuesLookup'],
+  previousItems: TreeItemsState,
 ): TreeItemsEffect<State> {
   return {
     state,
@@ -390,7 +396,7 @@ function createEffect<State>(
     get changedParentKeys() {
       return readChangedParentKeys();
     },
-    previousChildren,
+    previousItems,
   };
 }
 

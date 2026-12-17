@@ -168,25 +168,27 @@ describe('<Tree.ItemExpansionTrigger />', () => {
       expect(screen.queryByRole('treeitem', { name: 'B1' })).toBeNull();
     });
 
-    it('collapses the item with its descendants', async () => {
+    it('collapses only the descendants that can be toggled', async () => {
       const onExpandedValueChange = vi.fn();
       await render(
         <AltClickTree
-          defaultExpandedValue={['a', 'a1', 'b']}
+          defaultExpandedValue={['a', 'a1', 'a2', 'b']}
           onExpandedValueChange={onExpandedValueChange}
         />,
       );
 
+      expect(screen.getByRole('treeitem', { name: 'A2X' })).toBeVisible();
       fireEvent.click(screen.getByTestId('trigger-a'), { altKey: true });
 
       expect(onExpandedValueChange).toHaveBeenCalledTimes(1);
-      expect(onExpandedValueChange.mock.calls[0][0]).toEqual(['b']);
+      expect(onExpandedValueChange.mock.calls[0][0]).toEqual(['a2', 'b']);
       expect(screen.queryByRole('treeitem', { name: 'A1' })).toBeNull();
 
-      // Expanding it again shows its children collapsed.
+      // The disabled child stays expanded when its parent reopens.
       fireEvent.click(screen.getByTestId('trigger-a'));
       expect(screen.getByRole('treeitem', { name: 'A1' })).toBeVisible();
       expect(screen.queryByRole('treeitem', { name: 'A1X' })).toBeNull();
+      expect(screen.getByRole('treeitem', { name: 'A2X' })).toBeVisible();
     });
   });
 

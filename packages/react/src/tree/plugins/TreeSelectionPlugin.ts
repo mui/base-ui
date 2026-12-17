@@ -10,6 +10,7 @@ import type {
 
 import type { TreeStore } from '../store/TreeStore';
 import {
+  getSelectedValues,
   normalizeSelectedItems,
   projectedChildrenLookupSelector,
   selectors,
@@ -69,7 +70,15 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
     this.store = store;
     this.value = new TreeControlledValue(store, {
       key: 'selectedValue',
-      report: (model, details) => store.context.onSelectedValueChange?.(model, details),
+      report: (model, details) => {
+        // Pruning starts from the old selection. The same transaction can also
+        // change which of the remaining items support selection.
+        const selection =
+          details.reason === REASONS.missing && Array.isArray(model)
+            ? getSelectedValues(store.state, model)
+            : model;
+        store.context.onSelectedValueChange?.(selection, details);
+      },
       write: (model) => store.set('selectedValue', model),
       // The app can leave selected items out of the items, such as when it filters them itself.
       getKeptMissingValues: () => null,
@@ -100,17 +109,14 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
     reason: TreeRootSelectionChangeEventReason,
     event?: Event,
   ) => {
-    const { state } = this.store;
+    const state = this.value.getActionState(this.store.state, reason);
     let newSelected: TreeItemValue[] | TreeItemValue | null;
 
     if (state.multiple !== false) {
-      newSelected = setItemChecked(
-        state,
-        normalizeSelectedItems(state.selectedValue),
-        itemValue,
-        selected,
-        { propagate, selectedSet: selectors.selectedValueSet(state) },
-      );
+      newSelected = setItemChecked(state, getSelectedValues(state), itemValue, selected, {
+        propagate,
+        selectedSet: selectors.selectedValueSet(state),
+      });
     } else {
       const select = selected ?? !selectors.isItemSelected(state, itemValue);
       // Deselecting another item than the selected one leaves the selection as it is.
@@ -158,7 +164,7 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
       if (start == null) {
         return true;
       }
-      if (replaceOnPress && ctrlKey && !toggle) {
+      if (replaceOnPress && ctrlKey) {
         this.value.propose(this.addRange(start, itemValue), reason, event, {
           itemValue,
           focus: itemValue,
@@ -270,16 +276,18 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
     if (state.disabled || !state.multiple) {
       return;
     }
-    const selectedSet = selectors.selectedValueSet(state);
     const itemValues: TreeItemValue[] = [];
-    // Selected items that can't be selected keep their place in tree order.
+    // Selected disabled items keep their place in tree order.
     forEachDescendant(projectedChildrenLookupSelector(state), null, (itemValue) => {
-      if (selectedSet.has(itemValue) || selectors.canItemBeSelected(state, itemValue)) {
+      if (
+        selectors.canItemBeSelected(state, itemValue) ||
+        selectors.isItemSelected(state, itemValue)
+      ) {
         itemValues.push(itemValue);
       }
     });
     // The walk has every selected item the filter shows, so only the hidden ones are left.
-    for (const itemValue of normalizeSelectedItems(state.selectedValue)) {
+    for (const itemValue of getSelectedValues(state)) {
       if (selectors.hasItem(state, itemValue) && selectors.isItemFilteredOut(state, itemValue)) {
         itemValues.push(itemValue);
       }
@@ -308,14 +316,14 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
 
   /**
    * Replaces the selection with `itemValues`. Selected items that users can't deselect stay
-   * selected: the ones that can't be selected anymore, such as disabled ones, and the ones
-   * the filter hides. Ids the tree doesn't know are dropped.
+   * selected while disabled or hidden by the filter. Unknown IDs and items that
+   * no longer support selection are dropped.
    */
   private replaceWith(itemValues: TreeItemValue[]): TreeItemValue[] {
     const state = this.store.state;
     const kept = normalizeSelectedItems(state.selectedValue).filter(
       (id) =>
-        selectors.hasItem(state, id) &&
+        selectors.isItemSelectionSupported(state, id) &&
         (!selectors.canItemBeSelected(state, id) || selectors.isItemFilteredOut(state, id)),
     );
     if (kept.length === 0) {
@@ -347,7 +355,7 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
   private addRange(
     from: TreeItemValue,
     to: TreeItemValue,
-    baseline: readonly TreeItemValue[] = normalizeSelectedItems(this.store.state.selectedValue),
+    baseline: readonly TreeItemValue[] = getSelectedValues(this.store.state),
   ): TreeItemValue[] {
     return [...new Set([...baseline, ...this.selectableRowsBetween(from, to)])];
   }
@@ -386,13 +394,13 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
     }
     const { range } = this.anchor;
     return continued && range != null && haveSameMembers(range.result, selectedValue)
-      ? range.baseline
-      : normalizeSelectedItems(selectedValue);
+      ? getSelectedValues(this.store.state, range.baseline)
+      : getSelectedValues(this.store.state);
   }
 
   public actions = {
     // A copy, so the caller can't change the tree's own set.
-    getSelectedValues: () => new Set(selectors.selectedValueSet(this.store.state)),
+    getSelectedValues: () => new Set(getSelectedValues(this.store.state)),
     isItemSelected: (itemValue: TreeItemValue) =>
       selectors.isItemSelected(this.store.state, itemValue),
     // Toggle this one item: in multiple mode the action must leave the rest of

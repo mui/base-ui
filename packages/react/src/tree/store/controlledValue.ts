@@ -70,6 +70,9 @@ export class TreeControlledValue<
   /** The latest change proposed to a controlled parent, until it passes the change back. */
   private pending: TreeValueProposal<Model, Payload> | null = null;
 
+  /** Consecutive actions in one handler build on the last uncanceled proposal. */
+  private actionDraft: Model | undefined;
+
   /** The values a removal dropped that the controlled prop still holds. */
   private pruned: ReadonlySet<TreeItemValue> | null = null;
 
@@ -86,6 +89,14 @@ export class TreeControlledValue<
     private readonly adapter: TreeControlledValueAdapter<Model, Reason>,
   ) {
     this.propKey = `${adapter.key}Prop`;
+  }
+
+  /** Only imperative actions see the draft. Rendering and queries still read the prop. */
+  public getActionState<State extends TreeState>(state: State, reason: Reason): State {
+    if (reason !== REASONS.imperativeAction || this.actionDraft === undefined) {
+      return state;
+    }
+    return { ...state, [this.adapter.key]: this.actionDraft };
   }
 
   /**
@@ -132,6 +143,7 @@ export class TreeControlledValue<
    * parent replaced it with. A copy of the value, such as on a parent render, changes nothing.
    */
   public handlePropChange = (prop: Model | undefined): void => {
+    this.actionDraft = undefined;
     this.keepPrunedValuesIn(prop);
     if (prop === undefined) {
       return;
@@ -222,15 +234,17 @@ export class TreeControlledValue<
       const proposal = { model: this.getReported(model, state), reason: details.reason, payload };
       // A change the parent can't see, such as expanding an item added in the same handler,
       // isn't reported, and takes effect at once.
-      const visible = !areModelsEqual(
-        this.getReported(this.getValue(state), state),
-        proposal.model,
-      );
+      const current =
+        details.reason === REASONS.imperativeAction && this.actionDraft !== undefined
+          ? this.actionDraft
+          : this.getValue(state);
+      const visible = !areModelsEqual(this.getReported(current, state), proposal.model);
       if (visible) {
+        const previousPending = this.pending;
         this.report(proposal, details);
         if (details.isCanceled && cancelable) {
           if (this.pending === proposal) {
-            this.pending = null;
+            this.pending = previousPending;
           }
           return;
         }
@@ -238,6 +252,14 @@ export class TreeControlledValue<
       apply?.();
       const controlled = this.getProp(this.store.state) !== undefined;
       if (visible && controlled) {
+        if (details.reason === REASONS.imperativeAction && this.pending === proposal) {
+          if (this.actionDraft === undefined) {
+            queueMicrotask(() => {
+              this.actionDraft = undefined;
+            });
+          }
+          this.actionDraft = proposal.model;
+        }
         return;
       }
       const previous = this.getValue(this.store.state);

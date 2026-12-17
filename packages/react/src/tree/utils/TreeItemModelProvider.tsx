@@ -10,7 +10,7 @@ export const TreeItemModelProvider = React.memo(function TreeItemModelProvider(p
   itemValue: TreeItemValue;
   /**
    * The model of controlled `items`, which reaches the store after the rows render.
-   * `undefined` for uncontrolled items, and for an item the new `items` removed.
+   * `undefined` for uncontrolled items.
    */
   model: unknown;
   children: (item: any) => React.ReactNode;

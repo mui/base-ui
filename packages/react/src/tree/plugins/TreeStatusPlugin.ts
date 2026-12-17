@@ -3,23 +3,13 @@ import type { TreeItemValue, TreeState } from '../store/types';
 import type { TreeStore } from '../store/TreeStore';
 import type { TreeValueChange } from '../store/controlledValue';
 import type { TreeStatusChange, TreeStatusSelectionChange } from '../status/TreeStatus';
-import { normalizeSelectedItems, selectors } from '../store/selectors';
+import { getSelectedValues, selectors } from '../store/selectors';
 import type { SelectionModel } from './TreeSelectionPlugin';
 
 /** How long the number of matches waits for the query to settle before it's announced. */
 export const FILTER_ANNOUNCEMENT_DELAY = 500;
 
 const FILTER_ANNOUNCEMENT_TIMEOUT = 'status-filter-announcement';
-
-/**
- * The items a selection model selects, leaving out those that don't support selection.
- * Ids missing from the items count, such as the ones the app filters out itself.
- */
-function getSelectedValues(state: TreeState, model: SelectionModel): readonly TreeItemValue[] {
-  return normalizeSelectedItems(model).filter(
-    (id) => selectors.itemMeta(state, id)?.selectable ?? true,
-  );
-}
 
 /**
  * Describes a selection change: names the item when a single one is selected or

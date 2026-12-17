@@ -78,9 +78,9 @@ describe('getCheckboxStatus', () => {
       expected: 'indeterminate',
     },
     {
-      name: 'a parent whose descendants are all selected is checked with parents propagation',
+      name: 'a parent whose descendants are all selected is checked with propagation in both directions',
       items: family(),
-      propagation: PARENTS,
+      propagation: BOTH,
       selection: ['c1', 'c2'],
       itemValue: 'p',
       expected: 'checked',
@@ -104,7 +104,7 @@ describe('getCheckboxStatus', () => {
     {
       name: 'a parent ignores its disabled children',
       items: family({ value: 'c1' }, { value: 'c2', disabled: true }),
-      propagation: PARENTS,
+      propagation: BOTH,
       selection: ['c1'],
       itemValue: 'p',
       expected: 'checked',
@@ -112,7 +112,7 @@ describe('getCheckboxStatus', () => {
     {
       name: "a parent ignores its children that don't support selection",
       items: family({ value: 'c1' }, { value: 'c2', locked: true }),
-      propagation: PARENTS,
+      propagation: BOTH,
       selection: ['c1'],
       itemValue: 'p',
       expected: 'checked',
@@ -120,7 +120,7 @@ describe('getCheckboxStatus', () => {
     {
       name: 'a parent ignores the descendants a disabled child disables',
       items: family({ value: 'a', disabled: true, children: [{ value: 'a1' }] }, { value: 'b' }),
-      propagation: PARENTS,
+      propagation: BOTH,
       selection: ['b'],
       itemValue: 'p',
       expected: 'checked',
@@ -140,14 +140,14 @@ describe('getCheckboxStatus', () => {
   });
 
   it('counts again for another selection', () => {
-    const hierarchy = buildHierarchy(family(), PARENTS);
+    const hierarchy = buildHierarchy(family(), BOTH);
     expect(getCheckboxStatus(hierarchy, new Set(['c1']), 'p')).toBe('indeterminate');
 
     expect(getCheckboxStatus(hierarchy, new Set(['c1', 'c2']), 'p')).toBe('checked');
   });
 
   it('counts again when an item gets disabled without a change of the hierarchy', () => {
-    const hierarchy = buildHierarchy(family(), PARENTS);
+    const hierarchy = buildHierarchy(family(), BOTH);
     const selection = new Set(['c1']);
     expect(getCheckboxStatus(hierarchy, selection, 'p')).toBe('indeterminate');
 
@@ -380,16 +380,19 @@ describe('reconcileCheckboxSelection', () => {
     /** Whether the items render a checkbox. */
     checkboxItems?: boolean;
   }) {
-    const previousChildren = buildItemsState(before, TEST_COLLECTION).itemOrderedChildValuesLookup;
+    const previousItems = buildItemsState(before, TEST_COLLECTION);
     const hierarchy = buildHierarchy(after, propagation);
     return reconcileCheckboxSelection(
       hierarchy,
       selection,
       {
-        previousChildren,
+        previousItems,
         changedParentKeys:
           changedParents === undefined
-            ? getChangedParentKeys(previousChildren, hierarchy.itemOrderedChildValuesLookup)
+            ? getChangedParentKeys(
+                previousItems.itemOrderedChildValuesLookup,
+                hierarchy.itemOrderedChildValuesLookup,
+              )
             : new Set(changedParents.map(getItemKey)),
       },
       () => checkboxItems,

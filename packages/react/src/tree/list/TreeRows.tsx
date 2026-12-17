@@ -31,6 +31,10 @@ export function TreeRows(props: TreeRows.Props): React.JSX.Element {
     contextValue: TreeGroupTransitionContextValue = itemValue,
   ) => {
     const key = getItemKey(itemValue);
+    // The store's visible rows can still include items the parent just removed.
+    if (itemModels != null && !(key in itemModels)) {
+      return null;
+    }
     return (
       <TreeGroupTransitionContext.Provider key={key} value={contextValue}>
         <TreeItemModelProvider store={store} itemValue={itemValue} model={itemModels?.[key]}>

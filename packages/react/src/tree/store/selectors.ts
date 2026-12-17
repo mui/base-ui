@@ -127,6 +127,14 @@ export function normalizeSelectedItems(
   return [];
 }
 
+/**
+ * Omit items that no longer support selection. Keep disabled items and IDs
+ * that are missing, for example when the app filters the items itself.
+ */
+export function getSelectedValues(state: TreeState, model = state.selectedValue): TreeItemValue[] {
+  return normalizeSelectedItems(model).filter((id) => getItemMeta(state, id)?.selectable !== false);
+}
+
 const selectedItemsSetSelector = createSelectorMemoized(
   (state: TreeState) => state.selectedValue,
   (raw): ReadonlySet<TreeItemValue> => new Set(normalizeSelectedItems(raw)),
@@ -256,6 +264,7 @@ function firstSelectedRow(
     if (
       index !== undefined &&
       index < firstIndex &&
+      isItemSelectionSupported(state, itemValue) &&
       (isEligible == null || isEligible(itemValue))
     ) {
       first = itemValue;

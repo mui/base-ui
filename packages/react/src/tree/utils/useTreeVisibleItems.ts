@@ -35,13 +35,17 @@ export function useTreeVisibleItems<TItem = any>(): TItem[] {
     store.focus.handleVisibleItemsCommit(visibleItems);
   }, [store, visibleItems]);
   // Controlled items reach the store after the items in view render.
-  return React.useMemo(
-    () =>
-      itemModels == null || itemModels === storeItemModels
-        ? visibleItems
-        : flatList.map(
-            (itemValue, index) => itemModels[getItemKey(itemValue)] ?? visibleItems[index],
-          ),
-    [itemModels, storeItemModels, flatList, visibleItems],
-  );
+  return React.useMemo(() => {
+    if (itemModels == null || itemModels === storeItemModels) {
+      return visibleItems;
+    }
+    const items: TItem[] = [];
+    for (const itemValue of flatList) {
+      const key = getItemKey(itemValue);
+      if (key in itemModels) {
+        items.push(itemModels[key]);
+      }
+    }
+    return items;
+  }, [itemModels, storeItemModels, flatList, visibleItems]);
 }

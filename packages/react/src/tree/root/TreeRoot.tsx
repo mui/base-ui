@@ -168,14 +168,13 @@ export function TreeRoot<
     [store, itemsControlled, itemData, itemCollection],
   );
 
-  // Sync controlled props. Selection/expansion sync into a dedicated `*Prop`
-  // slot so the plugins can tell whether they are controlled and avoid
-  // self-mutating internal state.
-  // Items and provider options sync first, so a controlled change in the same
-  // render already sees them.
+  // Sync these together so a removal prunes the selection and expansion the
+  // parent passes with its new items. The store installs the items first.
   store.useSyncedValues({
     disabled,
     itemsProp: itemsControlled ? itemData : undefined,
+    expandedValueProp: expandedValue,
+    selectedValueProp,
     itemCollection,
     expandOnClick,
     transactionThrottle,
@@ -186,8 +185,14 @@ export function TreeRoot<
     hasItemsChangeHandler: onItemsChange != null,
     ...featureState,
   });
-  store.useControlledProp('expandedValueProp', expandedValue);
-  store.useControlledProp('selectedValueProp', selectedValueProp);
+
+  if (process.env.NODE_ENV !== 'production') {
+    // The values are already synced together. Keep the store's warnings for changes of mode.
+    // eslint-disable-next-line react-hooks/rules-of-hooks
+    store.useControlledProp('expandedValueProp', expandedValue);
+    // eslint-disable-next-line react-hooks/rules-of-hooks
+    store.useControlledProp('selectedValueProp', selectedValueProp);
+  }
 
   store.useContextCallback('onExpandedValueChange', onExpandedValueChange);
   store.useContextCallback(
@@ -316,8 +321,8 @@ export interface TreeRootProps<
    * - `false`: only one item can be selected.
    * - `true`: each item is toggled independently.
    * - `'opt-in'`: selecting an item moves the current selection to it, and users hold a modifier key
-   *   to select more than one item. It behaves like `true` on touch devices, where there are no
-   *   modifier keys, and for items with a checkbox.
+   *   to select more than one item. A tap toggles any item. A plain click or Space also
+   *   toggles an item with a checkbox. Shift still selects a range on these items.
    * @default false
    */
   multiple?: Multiple | undefined;

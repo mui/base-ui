@@ -413,7 +413,17 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
 
       const ITEMS: Tree.DefaultItem[] = [
         { value: '1', label: 'One', children: [{ value: '1.1', label: 'One one' }] },
-        { value: '2', label: 'Two', children: [{ value: '2.1', label: 'Two one' }] },
+        {
+          value: '2',
+          label: 'Two',
+          children: [
+            {
+              value: '2.1',
+              label: 'Two one',
+              children: [{ value: '2.1.1', label: 'Two one one' }],
+            },
+          ],
+        },
       ];
 
       // The tree has a change once the parent passes it back. A parent given
@@ -474,6 +484,15 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
         );
 
       it.each([
+        {
+          name: 'an item whose ancestors the same handler expanded',
+          itemValue: '2.1.1',
+          onPress: (actions: Tree.Root.Actions) => {
+            actions.setItemExpansion('2', true);
+            actions.setItemExpansion('2.1', true);
+            actions.focusItem('2.1.1');
+          },
+        },
         {
           name: 'an item whose parent the same handler expanded',
           itemValue: '2.1',

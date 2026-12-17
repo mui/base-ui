@@ -686,11 +686,9 @@ export interface TreeStoreParameters<
    * With items passed in groups to `Tree.createItems()`, it receives the top-level items of every
    * group in one array, without the groups.
    *
-   * With a controlled `items`, pass the items back right away, not in a transition or after an
-   * async step.
-   * A change made before they render applies to the items rendered at that time.
-   * The items it then passes leave out the earlier change.
-   * To keep both, apply `eventDetails.changes` to your own items.
+   * With controlled `items`, pass the items back right away. Consecutive transactions in the
+   * same handler build on one another. A later transaction starts from the rendered items.
+   * If you defer an update, apply `eventDetails.changes` to your own items to keep both changes.
    */
   onItemsChange?:
     ((items: TItem[], eventDetails: TreeRootItemsChangeEventDetails<TItem>) => void) | undefined;

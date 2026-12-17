@@ -128,7 +128,10 @@ function applyOperations<TItem>(
       continue;
     }
     next = { ...next, items: edit.items, ...edit.lookups };
-    changes.push(...edit.changes);
+    // A replacement run can exceed the engine's argument limit.
+    for (const change of edit.changes) {
+      changes.push(change);
+    }
     edit.removedValues?.forEach((id) => removedValues.add(id));
   }
   if (next === state) {

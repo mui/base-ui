@@ -305,7 +305,7 @@ Use `multiple="opt-in"` when a click or an arrow key should select a single item
 On touch devices, which have no modifier keys, a tap adds or removes an item, the same as `multiple`.
 So does a double tap with VoiceOver on iOS or TalkBack.
 
-A click on an item with a `<Tree.Checkbox>` always adds or removes it, as with `multiple`.
+A click without modifiers on an item with a `<Tree.Checkbox>` toggles it. The same range shortcuts apply to these items.
 
 See [Keyboard interactions](#keyboard-interactions) for the keyboard shortcuts.
 
@@ -557,7 +557,7 @@ import { DemoTreeVirtualized } from './demos/virtualized';
 </KeyboardTable>
 
 With `multiple="opt-in"`, moving focus also moves the selection, and <kbd>Shift</kbd>+arrow keys and <kbd>Shift</kbd>+<kbd>Space</kbd> replace the selection with the range instead of adding to it.
-Items with a `<Tree.Checkbox>` work as with `multiple`.
+On items with a `<Tree.Checkbox>`, moving focus leaves the selection unchanged and <kbd>Space</kbd> toggles the item. The range shortcuts still apply.
 
 Disabled items are skipped by selection and don't expand or collapse.
 

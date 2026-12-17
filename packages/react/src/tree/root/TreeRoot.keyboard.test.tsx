@@ -1683,6 +1683,21 @@ describeTree('TreeRoot - Keyboard', ({ render, renderElement, parts }) => {
     });
 
     describe('opt-in multiple selection', () => {
+      it('adds a checkbox range with Ctrl+Shift+Space', async () => {
+        const view = await render({
+          items: [{ value: '1' }, { value: '2' }, { value: '3' }],
+          multiple: 'opt-in',
+          checkboxSelection: true,
+        });
+        await view.user.click(view.getItemRoot('1'));
+        await view.user.click(view.getItemRoot('2'));
+        fireEvent.keyDown(view.getItemRoot('2'), { key: 'ArrowDown' });
+        expect(view.getFocusedValue()).toBe('3');
+        expect(view.getSelectedTreeItems()).toEqual(['1', '2']);
+        fireEvent.keyDown(view.getItemRoot('3'), { key: ' ', ctrlKey: true, shiftKey: true });
+        expect(view.getSelectedTreeItems()).toEqual(['1', '2', '3']);
+      });
+
       it.each([
         { name: 'opt-in mode moves', multiple: 'opt-in' as const, expected: ['3'] },
         { name: 'toggle mode keeps', multiple: true as const, expected: ['1', '2'] },

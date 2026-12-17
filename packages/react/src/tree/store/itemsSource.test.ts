@@ -138,7 +138,7 @@ describe('createTreeItemsSource', () => {
       expect(effects).toHaveLength(1);
       expect(effects[0].removedValues).toEqual(new Set(['a1']));
       expect(effects[0].changedParentKeys).toEqual(new Set([getItemKey('a')]));
-      expect(effects[0].previousChildren).toBe(childrenBefore);
+      expect(effects[0].previousItems.itemOrderedChildValuesLookup).toBe(childrenBefore);
     });
 
     it('keeps its order when onItemsChange sorts the items it receives in place', () => {
@@ -183,7 +183,7 @@ describe('createTreeItemsSource', () => {
       expect(effects).toHaveLength(1);
       expect(effects[0].removedValues).toEqual(new Set(['a1']));
       expect(effects[0].changedParentKeys).toEqual(new Set([getItemKey('a')]));
-      expect(effects[0].previousChildren).toBe(childrenBefore);
+      expect(effects[0].previousItems.itemOrderedChildValuesLookup).toBe(childrenBefore);
     });
 
     it('accepts an equivalent copy of the items', () => {

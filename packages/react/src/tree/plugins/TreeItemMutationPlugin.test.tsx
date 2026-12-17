@@ -1055,11 +1055,12 @@ describe('removal selection/expansion pruning', () => {
   });
 
   it.each([
-    { name: 'in a later render', sync: false },
-    { name: 'with flushSync', sync: true },
+    { name: 'in a later render', sync: false, sort: false },
+    { name: 'with flushSync', sync: true, sort: false },
+    { name: 'after sorting the result', sync: false, sort: true },
   ])(
     'prunes interaction state when controlled items accept the proposal $name',
-    async ({ sync }) => {
+    async ({ sync, sort }) => {
       const actionsRef = React.createRef<Tree.Root.Actions<Item>>();
       const onSelectedValueChange = vi.fn();
       const onExpandedValueChange = vi.fn();
@@ -1069,9 +1070,16 @@ describe('removal selection/expansion pruning', () => {
         return (
           <Tree.Root
             items={items}
-            onItemsChange={(next) =>
-              sync ? ReactDOM.flushSync(() => setItems(next)) : setItems(next)
-            }
+            onItemsChange={(next) => {
+              if (sort) {
+                next.sort((a, b) => b.label.localeCompare(a.label));
+              }
+              if (sync) {
+                ReactDOM.flushSync(() => setItems(next));
+              } else {
+                setItems(next);
+              }
+            }}
             actionsRef={actionsRef}
             multiple="opt-in"
             defaultSelectedValue={['a']}
@@ -1106,6 +1114,40 @@ describe('removal selection/expansion pruning', () => {
       );
     },
   );
+
+  it('keeps the selection and expansion the parent sets when accepting a removal', async () => {
+    const actionsRef = React.createRef<Tree.Root.Actions<Item>>();
+    function App() {
+      const [items, setItems] = React.useState(ITEMS);
+      const [selected, setSelected] = React.useState<Tree.ItemValue | null>('a');
+      const [expanded, setExpanded] = React.useState<Tree.ItemValue[]>(['a']);
+      return (
+        <Tree.Root
+          items={items}
+          actionsRef={actionsRef}
+          selectedValue={selected}
+          onSelectedValueChange={setSelected}
+          expandedValue={expanded}
+          onExpandedValueChange={setExpanded}
+          onItemsChange={(next) => {
+            setItems(next);
+            setSelected('b');
+            setExpanded(['b']);
+          }}
+        >
+          <TreeRows />
+        </Tree.Root>
+      );
+    }
+
+    await render(<App />);
+    expect(screen.getByTestId('item-a')).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByTestId('item-a1')).toBeVisible();
+    await act(() => actionsRef.current!.applyTransaction((tx) => tx.remove('a')));
+    expect(screen.queryByTestId('item-a')).toBeNull();
+    expect(screen.getByTestId('item-b')).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByTestId('item-b1')).toBeVisible();
+  });
 
   it('accepts a controlled proposal returned as equivalent cloned models', async () => {
     const actionsRef = React.createRef<Tree.Root.Actions<Item>>();
@@ -2101,7 +2143,7 @@ describe('selection pruning', () => {
 });
 
 describe('wide item mutations', () => {
-  it('adds and moves more siblings than a call accepts as arguments', async () => {
+  it('adds, moves and updates more siblings than a call accepts as arguments', async () => {
     const width = 200_000;
     const wide = Array.from({ length: width }, (_, index) => ({
       value: `wide-${index}`,
@@ -2138,6 +2180,13 @@ describe('wide item mutations', () => {
     expect(children).toHaveLength(width + 1);
     expect(children[0]).toBe('kept');
     expect(children[width]).toBe(`wide-${width - 1}`);
+
+    await act(async () => {
+      await actionsRef.current!.applyTransaction((transaction) =>
+        wide.forEach((item) => transaction.update(item.value, { label: 'Updated' })),
+      );
+    });
+    expect(actionsRef.current!.getItemModels([children[width]])[0].label).toBe('Updated');
   }, 20_000);
 });
 

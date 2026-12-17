@@ -117,7 +117,7 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
     event?: Event,
     bulkItems?: readonly TreeItemValue[],
   ): void {
-    const { state } = this.store;
+    const state = this.value.getActionState(this.store.state, reason);
     const plan = this.store.filtering?.planItemsExpansion(itemValues, expanded);
     const modelItems = bulkItems ?? plan?.modelItemIds ?? itemValues;
     const changed = modelItems.filter(
@@ -239,7 +239,7 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
     rootId?: TreeItemValue,
     event?: Event,
   ): void => {
-    const { state } = this.store;
+    const state = this.value.getActionState(this.store.state, reason);
     const expandable: TreeItemValue[] = [];
     if (rootId === undefined) {
       for (const meta of Object.values(selectors.itemMetaLookup(state))) {
@@ -270,7 +270,7 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
     rootId?: TreeItemValue,
     event?: Event,
   ) => {
-    const { state } = this.store;
+    const state = this.value.getActionState(this.store.state, reason);
     const expanded = effectiveExpandedItemsSetSelector(state);
     if (rootId === undefined) {
       // Also drop expanded values for missing items.
@@ -278,7 +278,9 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
       return;
     }
     const subtree = this.getSubtreeIds(rootId).filter(
-      (id) => expanded.has(id) || selectors.isItemModelExpanded(state, id),
+      (id) =>
+        this.canToggleItemExpansion(id) &&
+        (expanded.has(id) || selectors.isItemModelExpanded(state, id)),
     );
     this.changeExpansion(subtree, false, reason, event);
   };

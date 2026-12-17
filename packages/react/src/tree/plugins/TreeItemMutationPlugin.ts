@@ -3,7 +3,7 @@ import { createChangeEventDetails } from '../../internals/createBaseUIEventDetai
 import { REASONS } from '../../internals/reasons';
 import type { TreeMultiple, TreeState, TreeItemTransaction } from '../store/types';
 import type { TreeStore } from '../store/TreeStore';
-import { normalizeSelectedItems, selectors } from '../store/selectors';
+import { getSelectedValues, selectors } from '../store/selectors';
 import type { TreeItemsEdit } from '../store/itemIndex';
 import { getTransactionEdit, recordItemsTransaction } from '../store/itemsTransaction';
 import type { TreeItemsOperation } from '../store/itemsTransaction';
@@ -177,9 +177,12 @@ export class TreeItemMutationPlugin<TItem> {
     }
     const reconciled = reconcileCheckboxSelection(
       state,
-      normalizeSelectedItems(state.selectedValue),
+      getSelectedValues(state),
       effect,
       (itemValue) => this.store.rows.isCheckboxItem(itemValue),
+      // A replacement follows a previously checked branch, even if pruning
+      // already dropped the selected item it replaced.
+      removedValues.size > 0 ? selectors.selectedValueSet(nextState) : undefined,
     );
     if (reconciled != null) {
       this.store.selection.value.adjust(reconciled);
