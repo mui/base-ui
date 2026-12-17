@@ -3,14 +3,14 @@
 Migrate one component at a time, keeping the app working in between.
 
 1. Install `@base-ui/react` with the project's package manager. If a release-age policy blocks the install, stop and ask the user instead of changing it.
-2. List the `@radix-ui/*` imports in the project (shadcn/ui components import them too). Map each primitive with the table below. Primitives without a Base UI equivalent stay on Radix.
+2. List the `@radix-ui/*` imports in the project (shadcn/ui components import them too). Map each primitive with the table below. Primitives without a Base UI equivalent stay on Radix.
 3. For each component, read its page in `node_modules/@base-ui/react/docs/react/components/` and rewrite it: parts, props, then styles. Use the page for the current API; the tables below only say where to look.
 4. Type-check and run the tests after each component.
 5. Remove a `@radix-ui/*` package once nothing imports it.
 
 ## Components
 
-| Radix                                             | Base UI                                               |
+| Radix                                             | Base UI                                               |
 | ------------------------------------------------- | ----------------------------------------------------- |
 | `DropdownMenu`                                    | `Menu`                                                |
 | `HoverCard`                                       | `PreviewCard`                                         |
@@ -47,7 +47,7 @@ Other primitives keep their name: `Accordion`, `AlertDialog`, `Avatar`, `Checkbo
 
 ## Styles
 
-| Radix                                                               | Base UI                                                                   |
+| Radix                                                               | Base UI                                                                   |
 | ------------------------------------------------------------------- | ------------------------------------------------------------------------- |
 | `[data-state="open"]`, `[data-state="closed"]` on popups and panels | `[data-open]`, `[data-closed]`                                            |
 | `[data-state="open"]` on a trigger                                  | `[data-popup-open]`, or `[data-panel-open]` for Accordion and Collapsible |
