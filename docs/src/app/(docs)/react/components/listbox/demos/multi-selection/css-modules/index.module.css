@@ -94,34 +94,8 @@
   }
 }
 
-.Checkbox {
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 1rem;
-  height: 1rem;
-  border: 1px solid oklch(14.5% 0 0deg);
-  background-color: white;
-  color: white;
-
-  @media (prefers-color-scheme: dark) {
-    border-color: white;
-    background-color: oklch(14.5% 0 0deg);
-    color: oklch(14.5% 0 0deg);
-  }
-
-  .Item[data-selected] & {
-    background-color: oklch(14.5% 0 0deg);
-
-    @media (prefers-color-scheme: dark) {
-      background-color: white;
-    }
-  }
-}
-
 .ItemIndicator {
-  display: flex;
+  grid-column-start: 1;
 }
 
 .ItemText {

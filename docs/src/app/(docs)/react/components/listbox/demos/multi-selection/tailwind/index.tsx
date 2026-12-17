@@ -31,13 +31,11 @@ export default function ExampleListboxMultiSelection() {
             <Listbox.Item
               key={itemValue}
               value={itemValue}
-              className="group grid cursor-default grid-cols-[1rem_1fr] items-center gap-3 px-3.5 py-1.5 text-sm outline-0 select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-neutral-950 dark:focus-visible:outline-white data-highlighted:bg-neutral-100 dark:data-highlighted:bg-neutral-800 data-disabled:text-neutral-500 dark:data-disabled:text-neutral-400"
+              className="grid cursor-default grid-cols-[1rem_1fr] items-center gap-3 px-3.5 py-1.5 text-sm outline-0 select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-neutral-950 dark:focus-visible:outline-white data-highlighted:bg-neutral-100 dark:data-highlighted:bg-neutral-800 data-disabled:text-neutral-500 dark:data-disabled:text-neutral-400"
             >
-              <span className="flex size-4 items-center justify-center border border-neutral-950 bg-white text-white group-data-selected:bg-neutral-950 dark:border-white dark:bg-neutral-950 dark:text-neutral-950 dark:group-data-selected:bg-white">
-                <Listbox.ItemIndicator className="flex">
-                  <CheckIcon />
-                </Listbox.ItemIndicator>
-              </span>
+              <Listbox.ItemIndicator className="col-start-1">
+                <CheckIcon />
+              </Listbox.ItemIndicator>
               <span className="col-start-2">{label}</span>
             </Listbox.Item>
           ))}
