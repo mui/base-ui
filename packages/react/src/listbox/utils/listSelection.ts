@@ -74,15 +74,23 @@ export class ListSelection {
       nextAnchor = anchor ?? store.getTabStopIndex();
       const range = enabledValuesBetween(store, nextAnchor, index);
       const previousEnd = this.activeRange && this.resolveAnchor(this.activeRange.end);
+      let retained = value;
+      rangeStartValue = ctrlKey ? null : value;
       if (!ctrlKey && anchor !== null && previousEnd !== null && previousEnd !== index) {
         // Moving the endpoint can shrink the range even when the new range is fully selected.
-        const previousRange = enabledValuesBetween(store, anchor, previousEnd);
-        nextValue = resizeRange(value, previousRange, range);
+        const removed = new Set(enabledValuesBetween(store, anchor, previousEnd));
+        for (const item of range) {
+          removed.delete(item);
+        }
         rangeStartValue = this.activeRange?.initialValue ?? value;
-      } else {
-        nextValue = addRange(value, range);
-        rangeStartValue = ctrlKey ? null : value;
+        if (removed.size > 0) {
+          // Shift+Arrow should only preserve earlier selections that survived Shift+click.
+          const keep = (item: any) => !removed.has(item);
+          retained = value.filter(keep);
+          rangeStartValue = rangeStartValue.filter(keep);
+        }
       }
+      nextValue = addRange(retained, range);
       // A press that changes nothing mustn't start or reset the active range.
       if (nextValue === value) {
         return;
@@ -271,16 +279,6 @@ function toggle(currentValue: any[], store: ListboxStore, index: number): any[] 
   }
   const nextValue = currentValue.filter((v) => !Object.is(v, itemValue));
   return nextValue.length === currentValue.length ? [...currentValue, itemValue] : nextValue;
-}
-
-/** Remove items that left the range, including ones selected before the range began. */
-function resizeRange(currentValue: any[], previousRange: any[], range: any[]): any[] {
-  const removed = new Set(previousRange);
-  for (const item of range) {
-    removed.delete(item);
-  }
-  const retained = removed.size ? currentValue.filter((item) => !removed.has(item)) : currentValue;
-  return addRange(retained, range);
 }
 
 function addRange(currentValue: any[], range: any[]): any[] {

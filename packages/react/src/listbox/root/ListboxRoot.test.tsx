@@ -2240,6 +2240,44 @@ describe('<Listbox.Root />', () => {
       expect(handleValueChange.mock.lastCall?.[0]).toEqual(['Cherry', 'Date']);
     });
 
+    it.each(multipleModes)(
+      'Shift+Arrow only preserves earlier selections that survived Shift+click in $name mode',
+      async ({ multiple }) => {
+        const { user } = await render(
+          <Listbox.Root multiple={multiple} defaultValue={['b', 'd']}>
+            <Listbox.List>
+              {['a', 'b', 'c', 'd', 'e'].map((value) => (
+                <Listbox.Item key={value} value={value}>
+                  {value}
+                </Listbox.Item>
+              ))}
+            </Listbox.List>
+          </Listbox.Root>,
+        );
+        const [anchor, retained, near, removed, far] = screen.getAllByRole('option');
+        const selected = () => screen.getAllByRole('option', { selected: true });
+
+        expect(selected()).toEqual([retained, removed]);
+        await user.keyboard('{Control>}');
+        await user.click(anchor);
+        await user.keyboard('{/Control}{Shift>}');
+        await user.click(far);
+        expect(selected()).toEqual([anchor, retained, near, removed, far]);
+        await user.click(near);
+        expect(selected()).toEqual([anchor, retained, near]);
+
+        // The keyboard can add and remove the item that Shift+click deselected.
+        await user.keyboard('{ArrowDown}');
+        expect(selected()).toEqual([anchor, retained, near, removed]);
+        await user.keyboard('{ArrowUp}');
+        expect(selected()).toEqual([anchor, retained, near]);
+
+        await user.keyboard('{ArrowUp}{ArrowUp}{/Shift}');
+        expect(anchor).toHaveFocus();
+        expect(selected()).toEqual([anchor, retained]);
+      },
+    );
+
     it('Shift+Arrow continues a range made with Shift+Click', async () => {
       const handleValueChange = vi.fn();
 
