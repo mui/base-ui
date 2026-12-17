@@ -59,7 +59,13 @@ export const TreeList = React.forwardRef(function TreeList(
 
   const grid = store.grid;
   // Tab enters the grid at its tab stop through the guards, whatever controls other rows hold.
-  return grid == null ? element : <grid.FocusGuards grid={grid}>{element}</grid.FocusGuards>;
+  return grid == null ? (
+    element
+  ) : (
+    <grid.FocusGuards grid={grid} disabled={state.disabled}>
+      {element}
+    </grid.FocusGuards>
+  );
 });
 
 export interface TreeListState {

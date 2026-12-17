@@ -84,6 +84,21 @@ describe.skipIf(isJSDOM)('<Tree.List /> keyboard scroll-into-view', () => {
     return rowRect.top >= scrollerRect.top - 1 && rowRect.bottom <= scrollerRect.bottom + 1;
   }
 
+  it('reveals the focused row when the list becomes scrollable after mount', async () => {
+    await render(
+      <Tree.Root items={ITEMS}>
+        <Tree.List style={{ height: VIEWPORT_HEIGHT }}>{renderSizedItem}</Tree.List>
+      </Tree.Root>,
+    );
+    const list = screen.getByRole('tree');
+    list.style.overflow = 'auto';
+    act(() => screen.getByRole('treeitem', { name: 'Item 0' }).focus());
+    expect(list.scrollTop).toBe(0);
+    await press('End');
+    expect(focusedRow().dataset.itemValue).toBe('item99');
+    expect(rowIsWithinViewport(focusedRow(), list)).toBe(true);
+  });
+
   it('pins focus to the bottom edge on End and back to the top on Home', async () => {
     const { scroller } = await renderTree();
     await settle();

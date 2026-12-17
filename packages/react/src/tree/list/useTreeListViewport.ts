@@ -1,7 +1,7 @@
 'use client';
 import type * as React from 'react';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
-import { findScrollContainers } from '../utils/findScrollContainer';
+import { findScrollContainer, findScrollContainers } from '../utils/findScrollContainer';
 import { scrollIntoContainersView } from '../utils/viewport';
 import { ITEM_SELECTOR } from '../utils/itemKey';
 import { useTreeRootContext } from '../root/TreeRootContext';
@@ -19,14 +19,8 @@ export function useTreeListViewport(listRef: React.RefObject<HTMLElement | null>
     if (!listEl) {
       return undefined;
     }
-    const scrollContainers = findScrollContainers(listEl, 'vertical');
-    const scrollContainer = scrollContainers[0];
-    // A wrapper can scroll along one axis only, such as `overflow-x: auto` with
-    // `overflow-y: hidden`, so each axis has its own containers.
-    const horizontalScrollContainers = findScrollContainers(listEl, 'horizontal');
-
-    // Rows are aligned with the nearest edge of the tree's own scroll container,
-    // like Menu, Select and Combobox do.
+    // A breakpoint can change which ancestors scroll along either axis without
+    // rendering the list again. Resolve them when measuring or revealing a row.
     return store.rows.attachViewport({
       // Rows can differ in height, so measure the row itself, or a rendered one while
       // a virtualized list doesn't render it.
@@ -35,16 +29,16 @@ export function useTreeListViewport(listRef: React.RefObject<HTMLElement | null>
           store.rows.getItemDOMElement(itemValue) ??
           listEl.querySelector<HTMLElement>(ITEM_SELECTOR)
         )?.offsetHeight ?? 0,
-      getScrollportHeight: () => scrollContainer.clientHeight,
+      getScrollportHeight: () => findScrollContainer(listEl, 'vertical').clientHeight,
       scrollToItem: (itemValue) =>
         scrollIntoContainersView(
-          scrollContainers,
+          findScrollContainers(listEl, 'vertical'),
           store.rows.getItemDOMElement(itemValue),
           'vertical',
         ),
       scrollElementIntoView: (element) => {
-        scrollIntoContainersView(scrollContainers, element, 'vertical');
-        scrollIntoContainersView(horizontalScrollContainers, element, 'horizontal');
+        scrollIntoContainersView(findScrollContainers(listEl, 'vertical'), element, 'vertical');
+        scrollIntoContainersView(findScrollContainers(listEl, 'horizontal'), element, 'horizontal');
       },
     });
   }, [store, listRef]);

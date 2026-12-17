@@ -664,6 +664,34 @@ describe('<Tree.ActionProvider />', () => {
       expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything());
     });
 
+    it.skipIf(isJSDOM)(
+      'lets Escape clear a search field before leaving its cell or dismissing a dialog',
+      async () => {
+        const { userEvent: browserUser } = await import('vitest/browser');
+        await render(
+          <Dialog.Root defaultOpen>
+            <Dialog.Portal>
+              <Dialog.Popup>
+                <SingleRowTree>
+                  <Tree.Action>
+                    <input type="search" defaultValue="query" />
+                  </Tree.Action>
+                </SingleRowTree>
+              </Dialog.Popup>
+            </Dialog.Portal>
+          </Dialog.Root>,
+        );
+        const input = screen.getByRole('searchbox');
+        act(() => input.focus());
+        expect(input).toHaveValue('query');
+        await act(async () => browserUser.keyboard('{Escape}'));
+        expect(input).toHaveFocus();
+        expect(input).toHaveValue('');
+        await act(async () => browserUser.keyboard('{Escape}'));
+        expect(screen.getByTestId('row-documents')).toHaveFocus();
+      },
+    );
+
     it('leaves Escape to a control that handles it', async () => {
       await render(
         <SingleRowTree>
@@ -1996,7 +2024,7 @@ describe('<Tree.ActionProvider />', () => {
     });
 
     it('leaves a disabled tree out of the tab sequence', async () => {
-      const { user } = await render(<DisabledTree disabled items={FLAT_ITEMS} />);
+      const { user, rerender } = await render(<DisabledTree disabled items={FLAT_ITEMS} />);
       expect(screen.getByTestId('cell-documents')).toHaveAttribute('data-disabled');
       act(() => screen.getByRole('button', { name: 'Before' }).focus());
 
@@ -2004,15 +2032,49 @@ describe('<Tree.ActionProvider />', () => {
       expect(screen.getByRole('button', { name: 'After' })).toHaveFocus();
       await user.tab({ shift: true });
       expect(screen.getByRole('button', { name: 'Before' })).toHaveFocus();
+
+      await rerender(<DisabledTree items={FLAT_ITEMS} />);
+      await user.tab();
+      expect(screen.getByTestId('row-documents')).toHaveFocus();
+      await user.tab();
+      expect(screen.getByTestId('action-documents')).toHaveFocus();
     });
 
-    it('stops passing focus between disabled trees when nothing else takes it', async () => {
+    it.skipIf(isJSDOM).each([
+      { name: 'enabled', disabled: false },
+      { name: 'disabled', disabled: true },
+    ])(
+      'lets Tab leave the document past a disabled tree when the control is $name',
+      async ({ disabled }) => {
+        const { userEvent: browserUser } = await import('vitest/browser');
+        await render(
+          <React.Fragment>
+            <button type="button">Start</button>
+            <button type="button">End</button>
+            <SingleRowTree root={{ disabled: true }}>
+              <Tree.Action>
+                <button type="button" disabled={disabled}>
+                  Action
+                </button>
+              </Tree.Action>
+            </SingleRowTree>
+          </React.Fragment>,
+        );
+        const end = screen.getByText('End');
+        act(() => end.focus());
+        expect(end).toHaveFocus();
+        await act(async () => browserUser.keyboard('{Tab}'));
+        expect(document.activeElement).toBe(document.body);
+      },
+    );
+
+    it('stops passing focus between hidden trees when nothing else takes it', async () => {
       await render(
         <React.Fragment>
           {[0, 1].map((index) => (
             <Tree.ActionProvider key={index}>
-              <Tree.Root items={FLAT_ITEMS} disabled>
-                <Tree.List aria-label={`Files ${index}`}>
+              <Tree.Root items={FLAT_ITEMS}>
+                <Tree.List hidden aria-label={`Files ${index}`}>
                   {(item: TreeDefaultItem) => (
                     <Tree.Item value={item.value}>
                       <Tree.Summary>{item.label}</Tree.Summary>
@@ -2024,7 +2086,8 @@ describe('<Tree.ActionProvider />', () => {
           ))}
         </React.Fragment>,
       );
-      const guard = screen.getAllByRole('treegrid')[0].previousElementSibling as HTMLElement;
+      const guard = screen.getAllByRole('treegrid', { hidden: true })[0]
+        .previousElementSibling as HTMLElement;
       const handleFocus = vi.fn();
       document.addEventListener('focusin', handleFocus);
 

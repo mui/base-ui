@@ -959,6 +959,11 @@ export class TreeGridPlugin<TItem = TreeDefaultItem> implements TreeRowNavigatio
         // Escape, which the row itself leaves to the containing UI. It stops at the row, so an
         // enclosing dialog stays open.
         if (keys.escape === 'control') {
+          // A nonempty search input clears on Escape as a browser default action.
+          // Let it do so before an enclosing dialog can dismiss and prevent it.
+          if (element.matches('input[type="search"]')) {
+            event.stopPropagation();
+          }
           return null;
         }
         event.stopPropagation();
