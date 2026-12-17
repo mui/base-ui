@@ -139,6 +139,29 @@ export class ListSelection {
     this.anchorFocus = null;
   }
 
+  /**
+   * Moves the selection to an item, as focus moves to it in opt-in mode. A disabled item can't be
+   * selected, so the selection stays where it was while focus is on one.
+   */
+  moveTo(index: number, event: SelectionEvent) {
+    const { store } = this;
+    const itemValue = enabledValueAt(store, index);
+    const details =
+      itemValue === undefined
+        ? undefined
+        : store.commitSelection(
+            replaceWith(store.state.value, store, [itemValue]),
+            REASONS.listNavigation,
+            event,
+          );
+    if (!details?.isCanceled) {
+      this.pressAnchor = this.createAnchor(index);
+      this.anchorFocus = this.pressAnchor;
+      this.activeRange = null;
+    }
+    return details;
+  }
+
   /** Extends the keyboard range, keeping its anchor for Shift+press. */
   extendTo(index: number, range: KeyboardRange, event: SelectionEvent) {
     const { store } = this;
@@ -215,14 +238,13 @@ function enabledValuesBetween(store: ListboxStore, from: number, to: number): an
   return values;
 }
 
-/** Replaces the selection with the pressed item, keeping disabled selections in multiple mode. */
-function select(currentValue: any[], store: ListboxStore, index: number): any[] {
-  const itemValue = enabledValueAt(store, index);
-  if (itemValue === undefined) {
-    return currentValue;
-  }
+/**
+ * Replaces the selection with `values`, which are never disabled. With multiple selection, the
+ * selected disabled items stay selected, since users can't deselect them.
+ */
+function replaceWith(currentValue: any[], store: ListboxStore, values: any[]): any[] {
   if (store.state.multiple === false || currentValue.length === 0) {
-    return [itemValue];
+    return values;
   }
   // Looking each selected value up would scan the items every time, so they're walked once.
   const disabledValues = new Set<any>();
@@ -232,7 +254,14 @@ function select(currentValue: any[], store: ListboxStore, index: number): any[] 
       disabledValues.add(store.getValueAt(i));
     }
   }
-  return [itemValue, ...currentValue.filter((value) => disabledValues.has(value))];
+  const selectedDisabled = currentValue.filter((value) => disabledValues.has(value));
+  return selectedDisabled.length === 0 ? values : [...values, ...selectedDisabled];
+}
+
+/** Makes an item the selection. Nothing changes when it can't be selected. */
+function select(currentValue: any[], store: ListboxStore, index: number): any[] {
+  const itemValue = enabledValueAt(store, index);
+  return itemValue === undefined ? currentValue : replaceWith(currentValue, store, [itemValue]);
 }
 
 function toggle(currentValue: any[], store: ListboxStore, index: number): any[] {

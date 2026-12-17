@@ -35,6 +35,7 @@ describe('resolveListKeyCommand', () => {
       expect(resolve(key, { orientation: 'horizontal', rtl })).toEqual({
         type: 'move',
         index,
+        focusOnly: false,
       });
     });
 
@@ -58,6 +59,7 @@ describe('resolveListKeyCommand', () => {
       expect(resolve('ArrowDown', { currentIndex: null })).toEqual({
         type: 'move',
         index: 1,
+        focusOnly: false,
       });
     });
 

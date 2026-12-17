@@ -139,12 +139,12 @@ export interface ListboxRootProps<Value, Multiple extends boolean | 'opt-in' | u
   disabled?: boolean | undefined;
   /**
    * Whether multiple items can be selected, and how selecting an item affects the current selection.
-   * Moving focus leaves the selection unchanged. Space and Enter act like a click.
+   * Space and Enter act like a click. During typeahead, Space continues the search.
    * - `false`: only one item can be selected.
    * - `true`: each item is toggled independently.
-   * - `'opt-in'`: clicking an item replaces the selection, and users hold a modifier key
-   *   to select more than one item. On touch devices, where there are no modifier keys, it behaves
-   *   like `true`.
+   * - `'opt-in'`: clicking an item or navigating with arrow keys, Home, End, or typeahead
+   *   replaces the selection. Hold a modifier key to select more than one item.
+   *   A touch tap toggles the item.
    * @default false
    */
   multiple?: Multiple | undefined;

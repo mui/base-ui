@@ -21,7 +21,11 @@ export interface ListKeyContext {
 }
 
 export type ListKeyCommand =
-  | { type: 'move'; index: number }
+  /**
+   * Moves focus to an item. With `focusOnly`, the user asked to move focus without it counting as
+   * navigation that the selection can follow.
+   */
+  | { type: 'move'; index: number; focusOnly: boolean }
   /** Moves focus to an item and selects the range from the range anchor to it. */
   | { type: 'extend'; index: number }
   /** Selects a range and moves focus to `focusIndex`, which also becomes the range anchor. */
@@ -79,7 +83,7 @@ export function resolveListKeyCommand(
     if (index === fromIndex) {
       return { type: 'none' };
     }
-    return { type: 'move', index };
+    return { type: 'move', index, focusOnly: false };
   }
 
   const ctrlOrMeta = ctrlKey || metaKey;
@@ -90,11 +94,12 @@ export function resolveListKeyCommand(
     return shiftArrow ? { type: 'none' } : null;
   }
 
-  // In opt-in mode, also accept Ctrl+Arrow (Option+Arrow on macOS) for navigation.
-  const navigationModifier = mac ? altKey && !ctrlOrMeta : ctrlOrMeta && !altKey;
-  if (optIn && navigationModifier && !shiftKey && step !== 0 && currentIndex != null) {
+  // Opt-in mode: Ctrl+Arrow moves focus without changing the selection. macOS reserves
+  // Ctrl+Arrow and uses Cmd+Arrow to jump to the ends, so Option+Arrow does it there.
+  const moveWithoutSelecting = mac ? altKey && !ctrlOrMeta : ctrlOrMeta && !altKey;
+  if (optIn && moveWithoutSelecting && !shiftKey && step !== 0 && currentIndex != null) {
     const index = currentIndex + step;
-    return isInList(index, count) ? { type: 'move', index } : { type: 'none' };
+    return isInList(index, count) ? { type: 'move', index, focusOnly: true } : { type: 'none' };
   }
 
   if (shiftArrow) {

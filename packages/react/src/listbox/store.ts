@@ -227,7 +227,11 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
   runKeyCommand(command: ListKeyCommand, event: KeyboardEvent) {
     switch (command.type) {
       case 'move':
-        this.navigateToItem(command.index, event);
+        if (command.focusOnly) {
+          this.focus.moveTo(command.index, event);
+        } else {
+          this.navigateToItem(command.index, event);
+        }
         break;
       case 'extend': {
         // The command extends from the item that has focus, so there is one.
@@ -249,7 +253,10 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
 
   /** Moves focus to an item the user navigated to, such as by typing. */
   navigateToItem(index: number, event: KeyboardEvent) {
-    this.focus.moveTo(index, event);
+    if (this.focus.moveTo(index, event) && this.state.multiple === 'opt-in') {
+      return this.selection.moveTo(index, event);
+    }
+    return undefined;
   }
 
   /** Passes focus from the list to its tab stop. */

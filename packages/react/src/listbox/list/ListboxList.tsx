@@ -59,9 +59,11 @@ export const ListboxList = React.forwardRef(function ListboxList(
     onMatch(index, event) {
       event.preventDefault();
       matchedItemRef.current = elementsRef.current[index];
-      store.navigateToItem(index, event.nativeEvent);
+      const details = store.navigateToItem(index, event.nativeEvent);
       matchedItemRef.current = null;
-      event.stopPropagation();
+      if (!details?.isPropagationAllowed) {
+        event.stopPropagation();
+      }
     },
   });
 

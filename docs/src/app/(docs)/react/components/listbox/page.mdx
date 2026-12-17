@@ -99,10 +99,11 @@ import { DemoListboxMultiSelection } from './demos/multi-selection';
 
 ### Opt-in multiple selection
 
-Use `multiple="opt-in"` when clicking an item should replace the selection and users hold a modifier key to select more, as in a file manager.
+Use `multiple="opt-in"` when clicking an item or navigating with the keyboard should replace the selection, as in a file manager. Hold a modifier key to select more than one item.
 
 - <kbd>Ctrl</kbd>+click (<kbd>Cmd</kbd>+click on macOS) adds or removes an item.
 - <kbd>Shift</kbd>+click works as in [multiple selection](#multiple-selection).
+- Hovering an item while the listbox has focus moves focus without changing the selection. The next arrow key moves from the hovered item.
 
 On touch devices, which have no modifier keys, a tap adds or removes an item, the same as `multiple`.
 
@@ -122,7 +123,10 @@ import { DemoListboxGrouped } from './demos/grouped';
 
 ## Keyboard interactions
 
-In all selection modes, arrow keys, <kbd>Home</kbd>, <kbd>End</kbd>, and typing move focus without changing the selection.
+Arrow keys, <kbd>Home</kbd>, <kbd>End</kbd>, and typing move focus without changing the selection in single and plain multiple selection modes.
+With `multiple="opt-in"`, moving to an enabled item with these keys selects it and clears other enabled selections.
+To move focus alone, use <kbd>Ctrl</kbd>+arrow keys (<kbd>Option</kbd>+arrow keys on macOS).
+
 Press <kbd>Space</kbd> or <kbd>Enter</kbd> to perform the same action as clicking the focused item.
 
 <KeyboardTable>
