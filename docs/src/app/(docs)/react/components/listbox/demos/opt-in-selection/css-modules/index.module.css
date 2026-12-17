@@ -92,21 +92,14 @@
     }
   }
 
-  &[data-selected][data-highlighted] {
-    background-color: oklch(43.9% 0 0deg);
-
-    @media (prefers-color-scheme: dark) {
-      background-color: oklch(70.8% 0 0deg);
-    }
+  &[data-selected]:focus:not(:focus-visible, :hover) {
+    outline: 1px solid currentColor;
+    outline-offset: -3px;
   }
 
   &[data-selected]:focus-visible {
-    outline: 2px solid white;
+    outline: 2px solid currentColor;
     outline-offset: -4px;
-
-    @media (prefers-color-scheme: dark) {
-      outline-color: oklch(14.5% 0 0deg);
-    }
   }
 
   &[data-disabled] {
