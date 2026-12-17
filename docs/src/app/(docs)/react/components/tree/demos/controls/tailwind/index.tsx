@@ -74,6 +74,10 @@ const THUMB_CLASS =
 export default function ExampleTreeControls() {
   const actionsRef = React.useRef<Tree.Root.Actions<Task>>(null);
 
+  function updateTask(value: Tree.ItemValue, patch: Partial<Task>) {
+    void actionsRef.current?.applyTransaction((transaction) => transaction.update(value, patch));
+  }
+
   return (
     <div className="flex flex-col items-start gap-1">
       {/* @focus-start */}
@@ -120,7 +124,10 @@ export default function ExampleTreeControls() {
                   <React.Fragment>
                     <Tree.Action className="flex shrink-0 items-center gap-1">
                       <input
-                        defaultValue={task.estimate}
+                        value={task.estimate ?? ''}
+                        onChange={(event) =>
+                          updateTask(task.value, { estimate: event.target.value })
+                        }
                         aria-label={`Estimate for ${task.label}, in hours`}
                         className={INPUT_CLASS}
                       />
@@ -129,7 +136,8 @@ export default function ExampleTreeControls() {
                     <Tree.Action>
                       <label className="flex shrink-0 items-center gap-1.5">
                         <Switch.Root
-                          defaultChecked={task.done}
+                          checked={task.done ?? false}
+                          onCheckedChange={(done) => updateTask(task.value, { done })}
                           aria-label={`Mark ${task.label} as done`}
                           className={SWITCH_CLASS}
                         >

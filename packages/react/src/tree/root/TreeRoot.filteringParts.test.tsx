@@ -72,6 +72,11 @@ describeTree('Tree filtering parts', ({ renderElement, parts }) => {
     expect(screen.getByTestId('empty')).toBeEmptyDOMElement();
   });
 
+  it('matches a filename across punctuation by default', async () => {
+    const view = await renderElement(<FilterableTree value="resumepdf" />);
+    expect(view.getAllTreeItemIds()).toEqual(['documents', 'resume']);
+  });
+
   it('accepts a Tree.useFilter matcher as the filter of custom items', async () => {
     interface Item {
       key: string;

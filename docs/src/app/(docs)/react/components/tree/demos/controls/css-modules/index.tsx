@@ -30,6 +30,10 @@ const items: Task[] = [
 export default function ExampleTreeControls() {
   const actionsRef = React.useRef<Tree.Root.Actions<Task>>(null);
 
+  function updateTask(value: Tree.ItemValue, patch: Partial<Task>) {
+    void actionsRef.current?.applyTransaction((transaction) => transaction.update(value, patch));
+  }
+
   return (
     <div className={styles.Field}>
       {/* @focus-start */}
@@ -70,7 +74,10 @@ export default function ExampleTreeControls() {
                   <React.Fragment>
                     <Tree.Action className={controlStyles.Estimate}>
                       <input
-                        defaultValue={task.estimate}
+                        value={task.estimate ?? ''}
+                        onChange={(event) =>
+                          updateTask(task.value, { estimate: event.target.value })
+                        }
                         aria-label={`Estimate for ${task.label}, in hours`}
                         className={controlStyles.Input}
                       />
@@ -79,7 +86,8 @@ export default function ExampleTreeControls() {
                     <Tree.Action>
                       <label className={controlStyles.SwitchLabel}>
                         <Switch.Root
-                          defaultChecked={task.done}
+                          checked={task.done ?? false}
+                          onCheckedChange={(done) => updateTask(task.value, { done })}
                           aria-label={`Mark ${task.label} as done`}
                           className={controlStyles.Switch}
                         >

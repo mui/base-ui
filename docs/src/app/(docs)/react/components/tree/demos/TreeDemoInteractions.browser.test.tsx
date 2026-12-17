@@ -55,6 +55,11 @@ function checkDocuments() {
   fireEvent.click(getRow('documents')!);
 }
 
+const CONTROLS_DEMOS = [
+  { name: 'css-modules', Demo: ControlsCSS },
+  { name: 'tailwind', Demo: ControlsTailwind },
+];
+
 const VIRTUALIZED_DEMOS = [
   { name: 'css-modules', Demo: VirtualizedCSS },
   { name: 'tailwind', Demo: VirtualizedTailwind },
@@ -87,10 +92,7 @@ describe.skipIf(isJSDOM)('Tree demo interactions', () => {
     );
   });
 
-  it.each([
-    { name: 'css-modules', Demo: ControlsCSS },
-    { name: 'tailwind', Demo: ControlsTailwind },
-  ])(
+  it.each(CONTROLS_DEMOS)(
     "moves through a task's controls with the arrow keys, then toggles and removes it in the $name controls demo",
     async (demoCase) => {
       await renderDemo(demoCase);
@@ -132,10 +134,28 @@ describe.skipIf(isJSDOM)('Tree demo interactions', () => {
     },
   );
 
-  it.each([
-    { name: 'css-modules', Demo: ControlsCSS },
-    { name: 'tailwind', Demo: ControlsTailwind },
-  ])(
+  it.each(CONTROLS_DEMOS)(
+    'keeps edits after reopening a project in the $name controls demo',
+    async (demoCase) => {
+      const { user } = await renderDemo(demoCase);
+      const project = within(screen.getByRole('row', { name: 'Website redesign' }));
+      const estimate = () =>
+        screen.getByRole('textbox', { name: 'Estimate for Wireframes, in hours' });
+      const done = () => screen.getByRole('switch', { name: 'Mark Wireframes as done' });
+      await user.clear(estimate());
+      await user.type(estimate(), '17');
+      await user.click(done());
+      expect(estimate()).toHaveValue('17');
+      expect(done()).toHaveAttribute('aria-checked', 'false');
+      await user.click(project.getByRole('button', { name: 'Collapse' }));
+      expect(screen.queryByRole('row', { name: 'Wireframes' })).toBeNull();
+      await user.click(project.getByRole('button', { name: 'Expand' }));
+      expect(estimate()).toHaveValue('17');
+      expect(done()).toHaveAttribute('aria-checked', 'false');
+    },
+  );
+
+  it.each(CONTROLS_DEMOS)(
     'keeps the column while Arrow Down crosses a project in the $name controls demo',
     async (demoCase) => {
       const { user } = await renderDemo(demoCase);
