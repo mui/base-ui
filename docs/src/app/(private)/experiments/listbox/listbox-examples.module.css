@@ -217,6 +217,128 @@
   }
 }
 
+/* File picker */
+
+.FilePickerTile {
+  grid-column: 1 / -1;
+  min-inline-size: 0;
+}
+
+.FileColumns {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 14rem;
+  grid-template-rows: minmax(0, 1fr);
+  flex: 1;
+  min-block-size: 0;
+  overflow-x: auto;
+}
+
+.FileColumn,
+.FilePreview {
+  box-sizing: border-box;
+  padding: 0.375rem;
+}
+
+.FileColumn {
+  border-inline-end: 1px solid oklch(92.2% 0 0deg);
+}
+
+.FileItem {
+  gap: 0.5rem;
+  padding-inline: 0.5rem;
+  border-radius: 0.375rem;
+
+  & > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  & > svg {
+    flex-shrink: 0;
+  }
+
+  & > svg:last-child {
+    margin-inline-start: auto;
+  }
+
+  &:hover:not([data-selected]) {
+    background-color: oklch(97% 0 0deg);
+  }
+}
+
+.FileColumn:focus-within .FileItem[data-selected] {
+  background-color: oklch(48.8% 0.243 264.376deg);
+  color: white;
+}
+
+.FilePreview {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  font-size: 0.875rem;
+
+  & > svg {
+    inline-size: 9rem;
+    block-size: 6rem;
+    margin-block-end: 0.375rem;
+  }
+
+  & > span {
+    font-size: 0.75rem;
+    color: oklch(43.9% 0 0deg);
+  }
+}
+
+.FileStack {
+  display: grid;
+  place-items: center;
+  block-size: 6rem;
+  margin-block-end: 0.375rem;
+
+  & > svg {
+    grid-area: 1 / 1;
+    inline-size: 6rem;
+    block-size: 4.25rem;
+    filter: drop-shadow(0 1px 2px rgb(0 0 0 / 25%));
+  }
+
+  & > svg:first-child {
+    transform: translateX(-1rem) rotate(-12deg);
+  }
+
+  & > svg:last-child {
+    transform: translateX(1rem) rotate(12deg);
+  }
+}
+
+.FilePath {
+  display: flex;
+  min-inline-size: 0;
+  white-space: pre;
+
+  & > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+.FilePickerTile .Button {
+  flex-shrink: 0;
+}
+
+.FilePickerTile .TileHeader {
+  flex-wrap: wrap;
+  row-gap: 0.125rem;
+}
+
+.FilePickerTile .Mode {
+  white-space: normal;
+}
+
 /* Inbox */
 
 .Inbox {

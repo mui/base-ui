@@ -3,6 +3,7 @@ import * as React from 'react';
 import { ListboxPreview as Listbox } from '@base-ui/react/listbox';
 import { useInterval } from '@base-ui/utils/useInterval';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
+import { FilePicker } from './_components/FilePicker';
 import classes from './listbox-examples.module.css';
 
 export default function ListboxExamplesExperiment() {
@@ -10,6 +11,13 @@ export default function ListboxExamplesExperiment() {
     <div className={classes.Page}>
       <h1 className={classes.PageTitle}>Listbox examples</h1>
       <div className={classes.Bento}>
+        <Tile
+          className={classes.FilePickerTile}
+          mode="opt-in multiple, activateOnFocus"
+          title={<h2 className={classes.TileTitle}>File picker</h2>}
+        >
+          <FilePicker />
+        </Tile>
         <Inbox />
         <LabelFilter />
         <TimeSlots />
