@@ -6,9 +6,7 @@ import { Tree } from '..';
 
 const { render } = createRenderer();
 
-// These tests assert real scroll positions of a fixed-height, overflowing
-// list. jsdom reports zero-sized rects and doesn't scroll, so
-// the whole file is Chromium-only.
+// Measuring the rows and scrolling the list require browser layout.
 describe.skipIf(isJSDOM)('<Tree.List /> keyboard scroll-into-view', () => {
   const ROW_HEIGHT = 28;
   const VIEWPORT_HEIGHT = 200;
@@ -65,9 +63,9 @@ describe.skipIf(isJSDOM)('<Tree.List /> keyboard scroll-into-view', () => {
     await settle();
   }
 
-  async function renderTree() {
+  async function renderTree(items = ITEMS) {
     const view = await render(
-      <Tree.Root items={ITEMS}>
+      <Tree.Root items={items}>
         <Tree.List
           data-testid="list"
           style={{ height: VIEWPORT_HEIGHT, width: 240, overflow: 'auto' }}
@@ -104,6 +102,28 @@ describe.skipIf(isJSDOM)('<Tree.List /> keyboard scroll-into-view', () => {
     expect(scroller.scrollTop).toBe(0);
     expect(rowIsWithinViewport(focusedRow(), scroller)).toBe(true);
   });
+
+  // Seven whole rows fit in the list. The second page ends at the edge of the tree.
+  it.each([
+    { name: 'PageDown', start: 0, next: 7, edge: 9 },
+    { name: 'PageUp', start: 9, next: 2, edge: 0 },
+  ])(
+    'moves focus by one page with $name and stops at the edge',
+    async ({ name, start, next, edge }) => {
+      const { user, scroller } = await renderTree(ITEMS.slice(0, 10));
+      const rows = within(scroller).getAllByRole('treeitem');
+      act(() => rows[start].focus());
+      expect(rowIsWithinViewport(rows[next], scroller)).toBe(false);
+
+      await user.keyboard(`{${name}}`);
+      expect(rows[next]).toHaveFocus();
+      expect(rowIsWithinViewport(rows[next], scroller)).toBe(true);
+
+      await user.keyboard(`{${name}}`);
+      expect(rows[edge]).toHaveFocus();
+      expect(rowIsWithinViewport(rows[edge], scroller)).toBe(true);
+    },
+  );
 
   it('shows the start of a row taller than the list when focus moves to it', async () => {
     await render(
