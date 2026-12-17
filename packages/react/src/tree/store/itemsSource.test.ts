@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
+import { wait } from '#test-utils';
 import { createStandardTreeItemCollection } from '../items/itemCollection';
 import type { InternalTreeItemCollection } from '../items/itemCollection';
 import { getItemKey, getParentKey } from '../utils/itemKey';
@@ -251,7 +252,7 @@ describe('createTreeItemsSource', () => {
       source.submit(rename('b', 'B renamed'), notify);
       expect(labels(received[1])).toEqual(['A renamed', 'B renamed']);
 
-      await Promise.resolve();
+      await wait(0);
       source.submit(rename('b', 'B renamed again'), notify);
       expect(labels(received[2])).toEqual(['A', 'B renamed again']);
     });

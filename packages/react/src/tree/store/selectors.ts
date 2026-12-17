@@ -1,17 +1,16 @@
 import { createSelectorMemoized } from '@base-ui/utils/store';
 import { EMPTY_ARRAY } from '@base-ui/utils/empty';
 import type {
-  TreeAnimatingGroup,
   TreeItemValue,
   TreeState,
-  FlatListEntry,
+  TreeRowEntry,
   TreeItemMeta,
   TreeItemKeyed,
   TreeView,
 } from './types';
 
 import { TREE_VIEW_ROOT_PARENT_ID } from './types';
-import { buildChildrenIndexes } from '../utils/lookup';
+import { buildChildrenIndexes, hasEntries } from '../utils/lookup';
 import { getItemKey, getParentKey } from '../utils/itemKey';
 import { getVisibleDescendants } from '../utils/forEachDescendant';
 import { getCheckboxStatus, isItemSelected } from './checkboxHierarchy';
@@ -432,63 +431,36 @@ function getGroupIndex(state: TreeState, items: readonly unknown[] | undefined):
     : (itemGroupIndexesSelector(state)?.get(itemToValue(items[0])) ?? -1);
 }
 
-const flatListWithGroupTransitionsSelector = createSelectorMemoized(
+const rowsWithGroupTransitionsSelector = createSelectorMemoized(
   flatListSelector,
-  (state: TreeState) => state.animatingGroups,
+  (state: TreeState) => state.groupTransitions,
   (state: TreeState) => viewSelector(state).transformed,
-  (flatList, animatingGroups, viewTransformed): TreeItemValue[] | FlatListEntry[] => {
-    if (viewTransformed) {
-      return flatList;
-    }
-    const animatingGroupValues = Object.values(animatingGroups);
-    if (animatingGroupValues.length === 0) {
+  itemMetaLookupSelector,
+  (flatList, groups, viewTransformed, itemMetaLookup): TreeRowEntry[] => {
+    if (!hasEntries(groups)) {
       return flatList;
     }
 
-    const groupOfChild = new Map<TreeItemValue, TreeAnimatingGroup>();
-    for (const group of animatingGroupValues) {
-      for (const childValue of group.childValues) {
-        groupOfChild.set(childValue, group);
-      }
-    }
-
-    const result: FlatListEntry[] = [];
-    const insertedGroups = new Set<TreeItemValue>();
-
+    // Rows are in tree order. A group owns the rows below its level, including
+    // any nested transition that starts after the outer one settled.
+    const rows: TreeRowEntry[] = [];
+    const levels = [rows];
     for (const itemValue of flatList) {
-      // If this item is inside an expanding animation group, skip it
-      // (it will be rendered inside the group-transition wrapper)
-      const group = groupOfChild.get(itemValue);
-      if (group != null) {
-        if (!insertedGroups.has(group.parentValue)) {
-          insertedGroups.add(group.parentValue);
-          result.push({
-            type: 'group-transition',
-            parentValue: group.parentValue,
-            childValues: group.childValues,
-            animation: group.type,
-          });
-        }
-        continue;
-      }
-
-      result.push({ type: 'item', itemValue });
-
-      // After a parent item, inject any collapsing group
-      // (its children are no longer in flatList since expandedValue was already updated)
-      const collapsingGroup = animatingGroups[getItemKey(itemValue)];
-      if (collapsingGroup?.type === 'collapsing' && !insertedGroups.has(itemValue)) {
-        insertedGroups.add(itemValue);
-        result.push({
-          type: 'group-transition',
-          parentValue: itemValue,
-          childValues: collapsingGroup.childValues,
-          animation: 'collapsing',
-        });
+      const key = getItemKey(itemValue);
+      const level = itemMetaLookup[key].level;
+      const siblings = levels[level - 1];
+      const group = groups[key];
+      if (group == null || (viewTransformed && group.type !== 'retained')) {
+        siblings.push(itemValue);
+        levels[level] = siblings;
+      } else {
+        // Only a collapsing group's children have already left the visible list.
+        const children = group.type === 'collapsing' ? group.childValues : [];
+        siblings.push({ parentValue: itemValue, animation: group.type, children });
+        levels[level] = children;
       }
     }
-
-    return result;
+    return rows;
   },
 );
 
@@ -546,7 +518,7 @@ export const selectors = {
   },
   flatListIndex: (state: TreeState, itemValue: TreeItemValue): number =>
     flatListIndexLookupSelector(state)[getItemKey(itemValue)] ?? -1,
-  flatListWithGroupTransitions: flatListWithGroupTransitionsSelector,
+  rowsWithGroupTransitions: rowsWithGroupTransitionsSelector,
   visibleItemModels: visibleItemModelsSelector,
   /**
    * Whether a component renders the items in view itself with `useVisibleItems`, such as a

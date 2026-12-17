@@ -52,23 +52,54 @@ export class TreeRowsPlugin<TItem = TreeDefaultItem> {
 
   /** Whether the row of the item is rendered, or was before it unmounted. */
   public hasRendered(itemValue: TreeItemValue): boolean {
+    return this.getRenderedCheckbox(itemValue) !== undefined;
+  }
+
+  /** Whether the row renders a checkbox, or did when it last rendered. */
+  private getRenderedCheckbox(itemValue: TreeItemValue): boolean | undefined {
     const key = getItemKey(itemValue);
-    return this.elements.has(key) || this.unmountedCheckboxes.has(key);
+    return this.elements.has(key)
+      ? this.checkboxCounts.has(key)
+      : this.unmountedCheckboxes.get(key);
   }
 
   /**
-   * Whether the item selects like a checkbox: its row renders a `Tree.Checkbox`. An unmounted
-   * item does as its row last did, or, if it never rendered, such as one under a collapsed
-   * parent, when the tree renders checkboxes. That guess is wrong for a never-rendered item
-   * without a checkbox in a virtualized tree that mixes both, a case the tree accepts rather
-   * than deferring the press, or the selection that follows focus with `multiple="opt-in"`.
+   * A key can reach a virtualized row before it renders. Assume it has a checkbox
+   * if any row did, so the press doesn't have to wait for the row to mount.
    */
   public isCheckboxItem(itemValue: TreeItemValue): boolean {
-    const key = getItemKey(itemValue);
-    if (this.elements.has(key)) {
-      return this.checkboxCounts.has(key);
+    return this.getRenderedCheckbox(itemValue) ?? this.rendersCheckboxes;
+  }
+
+  /**
+   * Only infer a checkbox for a never-rendered folder if every row we have seen
+   * has one. Check this at most once per mutation, even when many folders change.
+   */
+  public getCheckboxPredicateForMutation() {
+    let allHaveCheckboxes: boolean | undefined;
+    return (itemValue: TreeItemValue) => {
+      const known = this.getRenderedCheckbox(itemValue);
+      if (known !== undefined) {
+        return known;
+      }
+      allHaveCheckboxes ??= this.allRowsHaveCheckboxes();
+      return allHaveCheckboxes;
+    };
+  }
+
+  private allRowsHaveCheckboxes(): boolean {
+    if (
+      this.elements.size !== this.checkboxCounts.size ||
+      (this.elements.size === 0 && this.unmountedCheckboxes.size === 0)
+    ) {
+      return false;
     }
-    return this.unmountedCheckboxes.get(key) ?? this.rendersCheckboxes;
+    for (const hasCheckbox of this.unmountedCheckboxes.values()) {
+      if (!hasCheckbox) {
+        return false;
+      }
+    }
+    return true;
   }
 
   /** Counts a `Tree.Checkbox` of an item's row. Returns the cleanup that uncounts it. */

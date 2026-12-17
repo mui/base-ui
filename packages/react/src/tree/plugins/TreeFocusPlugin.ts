@@ -1,7 +1,7 @@
 import type * as React from 'react';
 import { addEventListener } from '@base-ui/utils/addEventListener';
 import { activeElement, closest, contains, getTarget } from '@base-ui/utils/shadowDom';
-import { ownerDocument, ownerWindow } from '@base-ui/utils/owner';
+import { ownerDocument } from '@base-ui/utils/owner';
 import { AnimationFrame } from '@base-ui/utils/useAnimationFrame';
 import { isElement, isHTMLElement } from '@floating-ui/utils/dom';
 import { createGenericEventDetails } from '../../internals/createBaseUIEventDetails';
@@ -23,7 +23,6 @@ import {
 } from '../store/treeNavigation';
 import { followChildPath, getChildPath } from '../utils/childPath';
 import { getItemKey, ITEM_KEY_ATTRIBUTE, ITEM_SELECTOR } from '../utils/itemKey';
-import { hasEntries } from '../utils/lookup';
 import type { RowKey } from './TreeRowNavigation';
 
 /** Where focus is relative to an element: lost to `<body>`, inside the element, or elsewhere. */
@@ -219,38 +218,6 @@ export class TreeFocusPlugin<TItem = TreeDefaultItem> {
   }
 
   /**
-   * Puts the row that has focus in its final place when focus is on an element inside it, such
-   * as a control pressed while the group the row renders in expands. The row rendered there
-   * takes focus back on the same element (see `handleRowUnmount`), before anything is typed in
-   * the element that goes away once the transition ends.
-   */
-  public settleFocusInRow = (): void => {
-    const itemValue = this.store.state.focusedItemValue;
-    const row = itemValue == null ? null : this.store.rows.getItemDOMElement(itemValue);
-    if (itemValue == null || row == null) {
-      return;
-    }
-    const active = activeElement(ownerDocument(row));
-    if (active === row || !contains(row, active)) {
-      return;
-    }
-    // A label can focus its control before forwarding the click. Leave native form
-    // controls in place through activation, including the submit or reset event.
-    const win = ownerWindow(row);
-    if (active instanceof win.HTMLInputElement || active instanceof win.HTMLButtonElement) {
-      if (
-        active.type === 'checkbox' ||
-        active.type === 'radio' ||
-        (active.form &&
-          (active.type === 'submit' || active.type === 'reset' || active.type === 'image'))
-      ) {
-        return;
-      }
-    }
-    this.store.expansion.settleItem(itemValue);
-  };
-
-  /**
    * Records a press that focuses a row, or the list, to report it as `pointer`. Cleared after
    * the event turn, since a press can move no focus at all (a row that already has it, a
    * disabled control, a prevented default), and the next focus, such as tabbing back into the
@@ -283,16 +250,6 @@ export class TreeFocusPlugin<TItem = TreeDefaultItem> {
     // next item reached with the keyboard.
     this.cause = undefined;
     this.cancelPendingFocus();
-    // Focus the keyboard, or the app, moves inside a row settles it, as a press does once its
-    // click lands: settling on the press would replace what it pressed before the click. Right
-    // after this handler, which can run while React renders, such as for an `autoFocus` input.
-    if (
-      hasEntries(this.store.state.animatingGroups) &&
-      getTarget(event.nativeEvent) !== event.currentTarget &&
-      getHighlightReason(cause) !== REASONS.pointer
-    ) {
-      queueMicrotask(this.settleFocusInRow);
-    }
     const target = getTarget(event.nativeEvent);
     if (isElement(target) && this.store.rowNavigation.handleFocus(target)) {
       return;

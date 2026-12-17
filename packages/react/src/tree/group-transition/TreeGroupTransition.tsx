@@ -2,10 +2,10 @@
 import * as React from 'react';
 import { fastComponentRef } from '@base-ui/utils/fastHooks';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
-import { ownerWindow } from '@base-ui/utils/owner';
 import { closest, getTarget } from '@base-ui/utils/shadowDom';
 import { AnimationFrame } from '@base-ui/utils/useAnimationFrame';
 import { inertValue } from '@base-ui/utils/inertValue';
+import { isElement } from '@floating-ui/utils/dom';
 import { useAnimationsFinished } from '../../internals/useAnimationsFinished';
 import { transitionStatusMapping } from '../../internals/stateAttributesMapping';
 import type { StateAttributesMapping } from '../../internals/getStateAttributesProps';
@@ -15,8 +15,8 @@ import type { TransitionStatus } from '../../internals/useTransitionStatus';
 import type { TreeItemValue } from '../store/types';
 
 import { useTreeRootContext } from '../root/TreeRootContext';
-import { getChildPath, followChildPath } from '../utils/childPath';
 import { ITEM_KEY_ATTRIBUTE } from '../utils/itemKey';
+import { isWithinInteractiveContent } from '../utils/isWithinInteractiveContent';
 import { TreeGroupTransitionContext } from './TreeGroupTransitionContext';
 import type { TreeGroupTransitionAnimation } from './TreeGroupTransitionContext';
 import * as TreeGroupTransitionCssVars from './TreeGroupTransitionCssVars';
@@ -41,7 +41,8 @@ const groupTransitionStateAttributesMapping: StateAttributesMapping<TreeGroupTra
  * A wrapper that animates the children of an item while the item expands or collapses.
  * Render it after each item, in a function passed as the children of `<Tree.List>`.
  * The item's children render inside it while they animate.
- * Renders a `<div>` element while the children animate, and nothing otherwise.
+ * Renders a `<div>` element during the animation. If a user presses or focuses a control
+ * during expansion, the wrapper stays mounted with `display: contents` to preserve the control's state.
  *
  * Documentation: [Base UI Tree](https://base-ui.com/react/components/tree)
  */
@@ -80,7 +81,9 @@ function TreeGroupTransitionInner(
   },
 ) {
   const { context, forwardedRef, ...componentProps } = props;
-  const { parentValue, animation } = context;
+  const { parentValue, animation: phase } = context;
+  const retained = phase === 'retained';
+  const animation = retained ? 'expanding' : phase;
   const { className, style, render, ...elementProps } = componentProps;
   const store = useTreeRootContext();
 
@@ -107,12 +110,18 @@ function TreeGroupTransitionInner(
   // mid-flight strands the group instead (see the reversal test in
   // `TreeRoot.animation.test.tsx`).
   useIsoLayoutEffect(() => {
+    if (retained) {
+      // The next collapse starts a new transition on this same element.
+      setTransitionReady(false);
+      setHeight(undefined);
+      return;
+    }
     const panel = panelRef.current;
     if (!panel) {
       return;
     }
     setHeight(panel.scrollHeight);
-  }, [context.children, animation]);
+  }, [context.children, animation, retained]);
 
   // Trigger the transition on the frame after the height is measured.
   useIsoLayoutEffect(() => {
@@ -131,7 +140,7 @@ function TreeGroupTransitionInner(
 
   useIsoLayoutEffect(() => {
     const panel = panelRef.current;
-    if (!panel || !transitionReady) {
+    if (!panel || !transitionReady || retained) {
       return undefined;
     }
 
@@ -144,47 +153,28 @@ function TreeGroupTransitionInner(
     return () => {
       abortController.abort();
     };
-  }, [transitionReady, runOnceAnimationsFinish, parentValue, store, animation]);
+  }, [transitionReady, runOnceAnimationsFinish, parentValue, store, animation, retained]);
 
-  function handleClick(event: React.MouseEvent) {
+  // Reparenting the rows would remount every control. End the animation in place
+  // before the control handles the press, including clicks from assistive technology.
+  function retainGroup(event: React.SyntheticEvent) {
     const target = getTarget(event.nativeEvent);
-    const win = ownerWindow(event.currentTarget);
-    if (
-      !(target instanceof win.HTMLInputElement) ||
-      (target.type !== 'checkbox' && target.type !== 'radio')
-    ) {
-      store.focus.settleFocusInRow();
+    if (!isElement(target)) {
       return;
     }
-
-    // A press can toggle an input without focusing it. Remember where it is before
-    // the rows move out of the group, even if the animation ends during the click.
     const row = closest(target, `[${ITEM_KEY_ATTRIBUTE}]`);
-    const key = row?.getAttribute(ITEM_KEY_ATTRIBUTE);
-    const itemValue = key == null ? null : store.state.itemMetaLookup[key]?.value;
-    if (!row || itemValue == null || store.rows.getItemDOMElement(itemValue) !== row) {
-      return;
+    if (
+      row &&
+      target !== row &&
+      (event.type === 'focus' ||
+        isWithinInteractiveContent(target, row, (node) => store.rowNavigation.ownsEvents(node)))
+    ) {
+      store.expansion.completeGroupTransition(parentValue, true);
     }
-    const path = getChildPath(row, target);
-    // Wait for a canceled click to roll back and for React to restore controlled inputs.
-    store.timeoutManager.start(`group-toggle-${key}`, 0, () => {
-      store.expansion.settleItem(itemValue);
-      const currentRow = store.rows.getItemDOMElement(itemValue);
-      const input = currentRow && followChildPath(currentRow, path);
-      if (
-        input instanceof win.HTMLInputElement &&
-        input.type === target.type &&
-        input.name === target.name &&
-        input.defaultChecked === target.defaultChecked &&
-        input.checked !== target.checked
-      ) {
-        input.checked = target.checked;
-      }
-    });
   }
 
   let transitionStatus: TransitionStatus;
-  if (isExpanding && !transitionReady) {
+  if (isExpanding && !transitionReady && !retained) {
     transitionStatus = 'starting';
   } else if (!isExpanding && transitionReady) {
     transitionStatus = 'ending';
@@ -194,41 +184,40 @@ function TreeGroupTransitionInner(
 
   const state: TreeGroupTransitionInternalState = { animation, parentValue, transitionStatus };
 
-  const element = useRenderElement('div', componentProps, {
+  const handleInteraction = isExpanding && !retained ? retainGroup : undefined;
+  return useRenderElement('div', componentProps, {
     state,
     ref: [forwardedRef, panelRef],
     props: [
       {
         role: 'presentation',
         children: context.children,
-        onClick: isExpanding ? handleClick : undefined,
-        style: {
-          overflow: 'hidden',
-          ...((height !== undefined && {
-            [TreeGroupTransitionCssVars.treeGroupTransitionHeight as string]: `${height}px`,
-          }) as React.CSSProperties),
-        },
+        onPointerDownCapture: handleInteraction,
+        onClickCapture: handleInteraction,
+        onFocusCapture: handleInteraction,
+        style: retained
+          ? { display: 'contents' }
+          : {
+              overflow: 'hidden',
+              ...((height !== undefined && {
+                [TreeGroupTransitionCssVars.treeGroupTransitionHeight as string]: `${height}px`,
+              }) as React.CSSProperties),
+            },
       },
       elementProps,
       // Once the parent is collapsed, its exiting descendants must stop being
-      // available to Tab and assistive technology immediately, rather than only
-      // when the height animation finishes and this wrapper unmounts.
-      isExpanding
-        ? undefined
-        : {
-            'aria-hidden': true,
-            inert: inertValue(true),
-          },
+      // available to Tab and assistive technology immediately.
+      isExpanding ? undefined : { 'aria-hidden': true, inert: inertValue(true) },
     ],
-    stateAttributesMapping: groupTransitionStateAttributesMapping,
+    stateAttributesMapping: retained
+      ? { ...groupTransitionStateAttributesMapping, animation: () => null }
+      : groupTransitionStateAttributesMapping,
   });
-
-  return element;
 }
 
 export interface TreeGroupTransitionState {
   /**
-   * The animation the group runs, as its parent expands or collapses.
+   * The direction of the group's current or most recent animation.
    */
   animation: 'expanding' | 'collapsing';
   /**

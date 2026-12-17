@@ -187,10 +187,11 @@ export type TreeRootHighlightEventDetails = BaseUIHighlightEventDetails<
 /** `'imperative-action'`: `actionsRef.applyTransaction()` changed the items. */
 export type TreeRootItemsChangeEventReason = typeof REASONS.imperativeAction;
 
-/** One group of children animating in or out while its parent expands or collapses. */
-export interface TreeAnimatingGroup {
+/** A transition keeps its wrapper after interaction so its controls stay mounted. */
+export interface TreeTransitionGroup {
   parentValue: TreeItemValue;
-  type: 'expanding' | 'collapsing';
+  type: 'expanding' | 'collapsing' | 'retained';
+  /** The rows currently animating, empty once the group settles. */
   childValues: TreeItemValue[];
 }
 
@@ -488,11 +489,8 @@ export interface TreeState<TItem = any> extends TreeItemsState<TItem> {
    * The layout direction of the tree
    */
   direction: 'ltr' | 'rtl';
-  /**
-   * The items whose children group is currently animating.
-   * Key: the parent item's key, Value: animation direction and affected children.
-   */
-  animatingGroups: TreeItemKeyed<TreeAnimatingGroup>;
+  /** The groups whose transition wrapper still renders their children. */
+  groupTransitions: TreeItemKeyed<TreeTransitionGroup>;
   /** How many active `Tree.LinkAction` parts each item renders. */
   activeLinkCounts: TreeItemKeyed<number>;
   /**
@@ -820,14 +818,10 @@ export interface TreeRootActions<TItem = TreeDefaultItem> {
   focusItem: (itemValue: TreeItemValue) => void;
 }
 
-/**
- * An entry in the flat list that can be either a regular item or a group transition wrapper.
- */
-export type FlatListEntry =
-  | { type: 'item'; itemValue: TreeItemValue }
+export type TreeRowEntry =
+  | TreeItemValue
   | {
-      type: 'group-transition';
       parentValue: TreeItemValue;
-      childValues: TreeItemValue[];
-      animation: 'expanding' | 'collapsing';
+      animation: TreeTransitionGroup['type'];
+      children: TreeRowEntry[];
     };

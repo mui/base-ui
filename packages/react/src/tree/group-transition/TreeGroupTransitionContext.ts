@@ -1,12 +1,12 @@
 'use client';
 import * as React from 'react';
-import type { TreeItemValue } from '../store/types';
+import type { TreeItemValue, TreeTransitionGroup } from '../store/types';
 
 export interface TreeGroupTransitionAnimation {
   parentValue: TreeItemValue;
-  animation: 'expanding' | 'collapsing';
+  animation: TreeTransitionGroup['type'];
   /**
-   * The tree items currently animating in or out, rendered by the list.
+   * The rows inside the transition wrapper, rendered by the list.
    * `Tree.GroupTransition` renders them inside its own element.
    */
   children: React.ReactNode;
@@ -15,7 +15,7 @@ export interface TreeGroupTransitionAnimation {
 /**
  * Provided by the list around each row: the row's item value while its group
  * is not animating (a primitive, so idle rows never see a new context value), or
- * the animating group.
+ * the group that holds its children.
  */
 export type TreeGroupTransitionContextValue = TreeItemValue | TreeGroupTransitionAnimation;
 

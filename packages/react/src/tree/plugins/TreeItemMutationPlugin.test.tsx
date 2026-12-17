@@ -2,7 +2,7 @@ import * as React from 'react';
 import * as ReactDOM from 'react-dom';
 import { describe, it, expect, vi } from 'vitest';
 import { act, screen } from '@mui/internal-test-utils';
-import { createRenderer } from '#test-utils';
+import { createRenderer, wait } from '#test-utils';
 import { TreeStoreTap } from '#test-utils/TreeStoreTap';
 import { Tree } from '..';
 import type { TreeStore } from '../store/TreeStore';
@@ -1249,6 +1249,50 @@ describe('removal selection/expansion pruning', () => {
     );
   });
 
+  it.each([
+    { name: 'only files have checkboxes', folders: false, filter: '', checked: false },
+    { name: 'the filter hides plain folders', folders: false, filter: 'C', checked: false },
+    { name: 'all items have checkboxes', folders: true, filter: '', checked: true },
+  ])(
+    'sets the selection of a file added under a never-rendered folder when $name',
+    async ({ folders, filter, checked }) => {
+      const actionsRef = React.createRef<Tree.Root.Actions<Item>>();
+      const items = [{ value: 'root', label: 'Root', children: [ITEMS[0]] }, ITEMS[2]];
+      const { setProps } = await render(
+        <Tree.FilterProvider value="">
+          <Tree.Root
+            defaultItems={items}
+            multiple
+            defaultSelectedValue={['a', 'a1', 'a2', 'a3']}
+            actionsRef={actionsRef}
+          >
+            <Tree.List>
+              {(item: Item) => (
+                <Tree.Item value={item.value}>
+                  {(folders || !item.children) && <Tree.Checkbox />}
+                  {item.label}
+                </Tree.Item>
+              )}
+            </Tree.List>
+          </Tree.Root>
+        </Tree.FilterProvider>,
+      );
+      expect(screen.getByText('Root')).toBeInTheDocument();
+      expect(screen.queryByText('A')).toBeNull();
+      await setProps({ value: filter });
+      expect(actionsRef.current!.isItemSelected('a')).toBe(true);
+
+      await act(() =>
+        actionsRef.current!.applyTransaction((transaction) =>
+          transaction.add({ value: 'a4', label: 'A4' }, { parentValue: 'a' }),
+        ),
+      );
+
+      expect(actionsRef.current!.hasItem('a4')).toBe(true);
+      expect(actionsRef.current!.isItemSelected('a4')).toBe(checked);
+    },
+  );
+
   it('leaves a row selection alone when another parent changes', async () => {
     const actionsRef = React.createRef<Tree.Root.Actions<Item>>();
     const onSelectedValueChange = vi.fn();
@@ -1463,6 +1507,7 @@ describe('removal selection/expansion pruning', () => {
     );
     expect(actionsRef.current!.getItemModel('a')).toBe(ITEMS[0]);
 
+    await wait(0);
     await act(async () =>
       actionsRef.current!.applyTransaction((transaction) =>
         transaction.update('b', { label: 'Renamed B' }),
@@ -1511,7 +1556,10 @@ describe('removal selection/expansion pruning', () => {
     expect(screen.getByTestId('item-a')).toHaveAttribute('aria-expanded', 'true');
   });
 
-  it('composes controlled mutations dispatched in the same event', async () => {
+  it.each([
+    { name: 'synchronously', awaitFirst: false },
+    { name: 'awaiting the first transaction', awaitFirst: true },
+  ])('composes controlled mutations in the same handler, $name', async ({ awaitFirst }) => {
     const actionsRef = React.createRef<Tree.Root.Actions<Item>>();
 
     function App() {
@@ -1530,11 +1578,14 @@ describe('removal selection/expansion pruning', () => {
     }
 
     await render(<App />);
-    act(() => {
-      actionsRef.current!.applyTransaction((transaction) =>
+    await act(async () => {
+      const first = actionsRef.current!.applyTransaction((transaction) =>
         transaction.add({ value: 'a', label: 'A' }, { parentValue: null, index: 0 }),
       );
-      actionsRef.current!.applyTransaction((transaction) =>
+      if (awaitFirst) {
+        await first;
+      }
+      await actionsRef.current!.applyTransaction((transaction) =>
         transaction.add({ value: 'b', label: 'B' }, { parentValue: null, index: 1 }),
       );
     });

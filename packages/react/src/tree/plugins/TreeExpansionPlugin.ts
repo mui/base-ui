@@ -81,7 +81,7 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
       }
       this.groupTransitionCounts.delete(key);
       // Nothing is left to finish this group's transition and release its children.
-      if (this.store.state.animatingGroups[key] != null) {
+      if (this.store.state.groupTransitions[key] != null) {
         this.completeGroupTransition(itemValue);
       }
     };
@@ -179,14 +179,19 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
     return true;
   };
 
-  /**
-   * Called when a group transition animation completes.
-   * Removes the animating group entry, causing the wrapper to be removed from the DOM.
-   */
-  public completeGroupTransition = (parentValue: TreeItemValue) => {
-    const rest = cloneLookup(this.store.state.animatingGroups);
-    delete rest[getItemKey(parentValue)];
-    this.store.set('animatingGroups', rest);
+  /** Releases a group's rows, or keeps them mounted if a control received an interaction. */
+  public completeGroupTransition = (parentValue: TreeItemValue, retain = false) => {
+    const key = getItemKey(parentValue);
+    if (retain && this.store.state.groupTransitions[key]?.type !== 'expanding') {
+      return;
+    }
+    const groups = cloneLookup(this.store.state.groupTransitions);
+    if (retain) {
+      groups[key] = { parentValue, type: 'retained', childValues: [] };
+    } else {
+      delete groups[key];
+    }
+    this.store.set('groupTransitions', groups);
   };
 
   /**
@@ -197,7 +202,7 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
    * Call it from event handlers only: it renders the change synchronously.
    */
   public settleItem = (itemValue: TreeItemValue): void => {
-    const groups = Object.values(this.store.state.animatingGroups).filter(
+    const groups = Object.values(this.store.state.groupTransitions).filter(
       (group) => group.type === 'expanding' && group.childValues.includes(itemValue),
     );
     if (groups.length === 0) {
@@ -316,17 +321,17 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
   ): void {
     this.store.update({
       expandedValue: newExpanded,
-      animatingGroups:
+      groupTransitions:
         this.buildGroupTransitionsForChange(oldExpanded, newExpanded) ??
-        this.store.state.animatingGroups,
+        this.store.state.groupTransitions,
     });
   }
 
-  /** The `animatingGroups` with the transitions of a change started, or `null` when none starts. */
+  /** The `groupTransitions` with the transitions of a change started, or `null` when none starts. */
   private buildGroupTransitionsForChange(
     oldExpanded: readonly TreeItemValue[],
     newExpanded: readonly TreeItemValue[],
-  ): TreeState['animatingGroups'] | null {
+  ): TreeState['groupTransitions'] | null {
     const { state } = this.store;
     if (this.groupTransitionCounts.size === 0 || selectors.isViewTransformed(state)) {
       return null;
@@ -340,7 +345,7 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
     const collapsing = oldExpanded.filter((itemValue) => !newSet.has(itemValue));
     // Collected, then published once. Expanding K folders in one change used to
     // issue K store-wide notifications, each re-rendering every subscribed row.
-    const groups = cloneLookup(state.animatingGroups);
+    const groups = cloneLookup(state.groupTransitions);
     // Only the outermost group renders its rows, so a row that flips inside a
     // running group changes the rows of that group, rebuilt once at the end.
     const groupOfRow = new Map<TreeItemValue, TreeItemValue>();
@@ -415,14 +420,18 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
    */
   public reconcileGroupTransitions = (): void => {
     const { state } = this.store;
-    const entries = Object.entries(state.animatingGroups);
+    const entries = Object.entries(state.groupTransitions);
     if (entries.length === 0) {
       return;
     }
     const expandedSet = selectors.expandedValueSet(state);
-    const groups = cloneLookup(state.animatingGroups);
+    const groups = cloneLookup(state.groupTransitions);
     const rows = new Set<TreeItemValue>();
     for (const [key, group] of entries) {
+      if (group.type === 'retained') {
+        // The list renders the current descendants until this parent collapses or unmounts.
+        continue;
+      }
       let childValues: TreeItemValue[] = [];
       if (selectors.itemMeta(state, group.parentValue) != null) {
         childValues = getVisibleDescendants(
@@ -443,7 +452,7 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
     let changed = false;
     for (const [key, group] of entries) {
       const { childValues } = groups[key];
-      if (childValues.length === 0 || rows.has(group.parentValue)) {
+      if ((group.type !== 'retained' && childValues.length === 0) || rows.has(group.parentValue)) {
         delete groups[key];
         changed = true;
       } else if (!areArraysEqual(childValues, group.childValues)) {
@@ -453,7 +462,7 @@ export class TreeExpansionPlugin<TItem = TreeDefaultItem> {
       }
     }
     if (changed) {
-      this.store.set('animatingGroups', groups);
+      this.store.set('groupTransitions', groups);
     }
   };
 

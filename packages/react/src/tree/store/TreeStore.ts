@@ -114,7 +114,7 @@ export class TreeStore<
         lastFocusedItemValue: null,
         itemFocusableWhenDisabled,
         direction,
-        animatingGroups: EMPTY_OBJECT,
+        groupTransitions: EMPTY_OBJECT,
         activeLinkCounts: EMPTY_OBJECT,
         maxCellCount: 0,
         hasItemsChangeHandler: false,

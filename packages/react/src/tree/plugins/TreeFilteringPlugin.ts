@@ -1,5 +1,5 @@
 import { createSelectorMemoized, createSelectorMemoizedWithOptions } from '@base-ui/utils/store';
-import { EMPTY_ARRAY, EMPTY_OBJECT } from '@base-ui/utils/empty';
+import { EMPTY_ARRAY } from '@base-ui/utils/empty';
 import { activeElement } from '@base-ui/utils/shadowDom';
 import { ownerDocument } from '@base-ui/utils/owner';
 import { warn } from '@base-ui/utils/warn';
@@ -354,8 +354,13 @@ export class TreeFilteringPlugin<TItem = TreeDefaultItem> {
       }
     });
     void store.observe(selectors.isViewTransformed, (transformed) => {
-      if (transformed && Object.keys(store.state.animatingGroups).length > 0) {
-        store.set('animatingGroups', EMPTY_OBJECT);
+      if (transformed) {
+        // Stop animations, but keep the controls of rows that still match mounted.
+        const groups = Object.entries(store.state.groupTransitions);
+        const retained = groups.filter(([, group]) => group.type === 'retained');
+        if (retained.length !== groups.length) {
+          store.set('groupTransitions', Object.fromEntries(retained));
+        }
       }
     });
   }

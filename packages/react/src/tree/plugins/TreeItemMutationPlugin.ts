@@ -179,7 +179,7 @@ export class TreeItemMutationPlugin<TItem> {
       state,
       getSelectedValues(state),
       effect,
-      (itemValue) => this.store.rows.isCheckboxItem(itemValue),
+      this.store.rows.getCheckboxPredicateForMutation(),
       // A replacement follows a previously checked branch, even if pruning
       // already dropped the selected item it replaced.
       removedValues.size > 0 ? selectors.selectedValueSet(nextState) : undefined,

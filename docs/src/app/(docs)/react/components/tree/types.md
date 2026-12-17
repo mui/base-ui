@@ -908,7 +908,8 @@ type TreeFilterProviderChangeEventDetails = (
 A wrapper that animates the children of an item while the item expands or collapses.
 Render it after each item, in a function passed as the children of `<Tree.List>`.
 The item's children render inside it while they animate.
-Renders a `<div>` element while the children animate, and nothing otherwise.
+Renders a `<div>` element during the animation. If a user presses or focuses a control
+during expansion, the wrapper stays mounted with `display: contents` to preserve the control's state.
 
 **GroupTransition Props:**
 
@@ -942,7 +943,7 @@ Re-export of [GroupTransition](#grouptransition) props.
 
 ```typescript
 type TreeGroupTransitionState = {
-  /** The animation the group runs, as its parent expands or collapses. */
+  /** The direction of the group's current or most recent animation. */
   animation: 'expanding' | 'collapsing';
   /** The transition status of the component. */
   transitionStatus: TransitionStatus;

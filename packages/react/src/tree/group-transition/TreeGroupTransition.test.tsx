@@ -2,7 +2,10 @@ import * as React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { screen, fireEvent, waitFor, act, within } from '@mui/internal-test-utils';
 import { createRenderer, isJSDOM, waitSingleFrame } from '#test-utils';
+import { platform } from '@base-ui/utils/platform';
 import { activeElement, contains } from '@base-ui/utils/shadowDom';
+import { Menu } from '@base-ui/react/menu';
+import { Switch } from '@base-ui/react/switch';
 import { Tree } from '..';
 
 const { render } = createRenderer();
@@ -145,13 +148,15 @@ function PlainControlTree(props: { shadow?: boolean; onEdit?: (value: string) =>
             <Tree.Item value={item.value} data-testid={`row-${item.value}`}>
               {item.label}
               <span>
-                <button
-                  type="button"
-                  data-testid={`edit-${item.value}`}
-                  onClick={() => props.onEdit?.(item.value)}
-                >
-                  Edit
-                </button>
+                {props.onEdit && (
+                  <button
+                    type="button"
+                    data-testid={`edit-${item.value}`}
+                    onClick={() => props.onEdit?.(item.value)}
+                  >
+                    Edit
+                  </button>
+                )}
                 <RowInput item={item} shadow={props.shadow} />
               </span>
             </Tree.Item>
@@ -206,13 +211,11 @@ describe.skipIf(isJSDOM)('<Tree.GroupTransition /> focus preservation', () => {
     act(() => parent.focus());
     fireEvent.keyDown(parent, { key: 'ArrowRight' });
     const group = screen.getByTestId('gt-parent');
-    await waitFor(() => {
-      expect(group).not.toHaveAttribute('data-starting-style');
-    });
+    await waitFor(() => expect(group.getAnimations()).toHaveLength(1));
     return group;
   }
 
-  /** Finishes the transition `startSlowExpand()` started, and waits for the group to go. */
+  /** Finishes any expansion that the interaction hasn't already settled. */
   async function finishExpand() {
     act(() => {
       screen
@@ -220,9 +223,7 @@ describe.skipIf(isJSDOM)('<Tree.GroupTransition /> focus preservation', () => {
         ?.getAnimations()
         .forEach((animation) => animation.finish());
     });
-    await waitFor(() => {
-      expect(screen.queryByTestId('gt-parent')).toBe(null);
-    });
+    await waitFor(() => expect(document.querySelectorAll('[data-expanding]')).toHaveLength(0));
   }
 
   it('forwards its ref to the animated group element', async () => {
@@ -314,11 +315,13 @@ describe.skipIf(isJSDOM)('<Tree.GroupTransition /> focus preservation', () => {
       child.focus();
     });
     expect(actionsRef.current!.getFocusedValue()).toBe('child-1');
+    expect(gt).toHaveAttribute('data-expanding');
 
     // When the animation completes the wrapper unmounts and the child remounts
     // as a top-level row; before the fix its DOM node was destroyed and focus
     // fell to <body>.
     await waitFor(() => expect(screen.queryByTestId('gt-parent')).toBeNull());
+    expect(gt).not.toBeInTheDocument();
     expect(document.activeElement).toBe(screen.getByTestId('item-child-1'));
     expect(actionsRef.current!.getFocusedValue()).toBe('child-1');
   });
@@ -386,10 +389,9 @@ describe.skipIf(isJSDOM)('<Tree.GroupTransition /> focus preservation', () => {
       const group = await startSlowExpand();
       expect(contains(group, getRowInput(shadow))).toBe(true);
 
-      // Past the Edit button and the input of the parent's row, then the Edit button and the
-      // input of the child's row.
+      // Past the parent's input to the child's input.
       await act(async () => {
-        await browserUser.keyboard('{Tab}{Tab}{Tab}{Tab}X');
+        await browserUser.keyboard('{Tab}{Tab}X');
       });
       await finishExpand();
 
@@ -445,6 +447,94 @@ describe.skipIf(isJSDOM)('<Tree.GroupTransition /> focus preservation', () => {
     expect(within(screen.getByTestId('row-child')).getByRole('checkbox')).toBeChecked();
   });
 
+  it('leaves a replacement checkbox unchecked when the press advances to the next task', async () => {
+    const { userEvent: browserUser } = await import('vitest/browser');
+    function Tasks() {
+      const [task, setTask] = React.useState('Draft');
+      return (
+        <ControlTree
+          control={
+            <input
+              key={task}
+              type="checkbox"
+              name="task"
+              value={task}
+              aria-label={task}
+              checked={false}
+              onChange={() => setTask('Publish')}
+            />
+          }
+        />
+      );
+    }
+    await render(<Tasks />);
+    const group = await startSlowExpand();
+    const draft = within(group).getByRole('checkbox', { name: 'Draft' });
+
+    await act(async () => {
+      await browserUser.click(draft);
+    });
+    await finishExpand();
+
+    const child = within(screen.getByTestId('row-child'));
+    expect(child.getByRole('checkbox', { name: 'Publish' })).not.toBeChecked();
+  });
+
+  it('keeps the form value of a switch pressed during expansion', async () => {
+    const { userEvent: browserUser } = await import('vitest/browser');
+    const { setProps } = await render(
+      <Tree.FilterProvider value="">
+        <form aria-label="Tasks">
+          <ControlTree control={<Switch.Root name="done">Done</Switch.Root>} />
+        </form>
+      </Tree.FilterProvider>,
+    );
+    const form = screen.getByRole<HTMLFormElement>('form');
+    const group = await startSlowExpand();
+    const control = within(group).getByRole('switch');
+    expect(new FormData(form).has('done')).toBe(false);
+
+    await act(async () => {
+      await browserUser.click(control);
+    });
+    await finishExpand();
+
+    expect(new FormData(form).get('done')).toBe('on');
+
+    // Changing the filter keeps this row visible.
+    await setProps({ value: 'Child' });
+    expect(new FormData(form).get('done')).toBe('on');
+  });
+
+  it('opens a menu from a trigger pressed during expansion', async () => {
+    const { userEvent: browserUser } = await import('vitest/browser');
+    await render(
+      <ControlTree
+        control={
+          <Menu.Root>
+            <Menu.Trigger>Actions</Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup>
+                  <Menu.Item>Rename</Menu.Item>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+        }
+      />,
+    );
+    const group = await startSlowExpand();
+    const trigger = within(group).getByRole('button', { name: 'Actions' });
+
+    await act(async () => {
+      await browserUser.click(trigger);
+    });
+    await finishExpand();
+
+    expect(await screen.findByRole('menuitem', { name: 'Rename' })).toBeVisible();
+  });
+
   it('clicks a button of a row pressed during the expand animation', async () => {
     const { userEvent: browserUser } = await import('vitest/browser');
     const onEdit = vi.fn();
@@ -458,8 +548,11 @@ describe.skipIf(isJSDOM)('<Tree.GroupTransition /> focus preservation', () => {
 
     expect(onEdit).toHaveBeenCalledTimes(1);
     expect(onEdit).toHaveBeenCalledWith('child');
-    expect(screen.queryByTestId('gt-parent')).toBe(null);
-    expect(screen.getByTestId('edit-child')).toHaveFocus();
+    expect(group).toHaveStyle({ display: 'contents' });
+    // WebKit leaves buttons unfocused on a pointer press.
+    expect(activeElement(document) === screen.getByTestId('edit-child')).toBe(
+      !platform.engine.webkit,
+    );
   });
 
   it('keeps focus on an element of a cell that is not its control, pressed during the expand animation', async () => {

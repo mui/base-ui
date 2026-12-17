@@ -1,4 +1,6 @@
 import { areArraysEqual } from '@base-ui/utils/areArraysEqual';
+import { NOOP } from '@base-ui/utils/empty';
+import { Timeout } from '@base-ui/utils/useTimeout';
 import { warn } from '@base-ui/utils/warn';
 import type { TreeItemLookupKey, TreeItemValue, TreeItemsState } from './types';
 import { ITEM_READER_KEYS } from '../items/itemCollection';
@@ -147,8 +149,9 @@ class ControlledItems<TItem, State extends TreeItemsSourceState<TItem>> implemen
   /** The items `onItemsChange` is being told about, before their proposal is recorded. */
   private notifyingItems: readonly TItem[] | null = null;
 
-  /** Whether the current task proposed a change. The changes that follow in it build on it. */
-  private batchOpen = false;
+  // A handler can await each transaction before React commits the parent's updates.
+  // Keep the batch open through those microtasks.
+  private batch = Timeout.create();
 
   /** The lookups `prepare()` returned last, with the items and collection they describe. */
   declare private prepared: {
@@ -195,7 +198,7 @@ class ControlledItems<TItem, State extends TreeItemsSourceState<TItem>> implemen
     build: (base: State) => TreeItemsEdit<TItem> | null,
     notify: (items: TItem[], edit: TreeItemsEdit<TItem>) => boolean,
   ): boolean {
-    if (!this.batchOpen && this.proposals.length > 0) {
+    if (this.proposals.length > 0 && !this.batch.isStarted()) {
       // A later task doesn't build on the proposals the parent ignored. The host already
       // holds the rendered items, so none of their children is new.
       this.settle(this.host.state.items, this.host.state);
@@ -244,11 +247,8 @@ class ControlledItems<TItem, State extends TreeItemsSourceState<TItem>> implemen
     base: State,
     edit: TreeItemsEdit<TItem>,
   ): void {
-    if (!this.batchOpen) {
-      this.batchOpen = true;
-      queueMicrotask(() => {
-        this.batchOpen = false;
-      });
+    if (!this.batch.isStarted()) {
+      this.batch.start(0, NOOP);
     }
     // The proposal it was built on, unless `onItemsChange` settled it. A change proposed from
     // `onItemsChange` is recorded before the one that called it, which doesn't build on it.
