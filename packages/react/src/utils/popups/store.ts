@@ -1,4 +1,3 @@
-'use client';
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
 import { ReactStore } from '@base-ui/utils/store';
