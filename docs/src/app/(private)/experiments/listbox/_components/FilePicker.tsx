@@ -136,7 +136,7 @@ export function FilePicker() {
   }
 
   function handleKeyDown(event: React.KeyboardEvent, index: number, entry: Entry) {
-    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+    if (hasModifier(event)) {
       return;
     }
 
@@ -181,8 +181,8 @@ export function FilePicker() {
               aria-label={'items' in entry ? `${entry.name}, folder` : entry.name}
               className={`${classes.Item} ${classes.FileItem}`}
               onKeyDown={(event) => handleKeyDown(event, index, entry)}
-              onDoubleClick={() => {
-                if ('size' in entry) {
+              onDoubleClick={(event) => {
+                if (!hasModifier(event) && selected.includes(entry) && canChoose) {
                   setChosen(true);
                 }
               }}
@@ -252,6 +252,10 @@ export function FilePicker() {
       </div>
     </React.Fragment>
   );
+}
+
+function hasModifier(event: React.KeyboardEvent | React.MouseEvent) {
+  return event.altKey || event.ctrlKey || event.metaKey || event.shiftKey;
 }
 
 function FileIcon({ entry }: { entry: Entry }) {
