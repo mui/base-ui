@@ -1,7 +1,10 @@
 'use client';
 import * as React from 'react';
+import type { TreeStore } from '../store/TreeStore';
 
 export interface TreeGroupContext {
+  store: TreeStore<any, any>;
+  items: readonly unknown[] | undefined;
   setLabelId: React.Dispatch<React.SetStateAction<string | undefined>>;
 }
 

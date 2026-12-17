@@ -7,6 +7,8 @@ export type TreeGroupKey = string | number | bigint | boolean;
 export interface TreeItemGroup<TItem, GroupKey extends TreeGroupKey = TreeGroupKey> {
   /** The key returned by the function passed to `groupBy()`. */
   readonly key: GroupKey;
+  /** A stable React key that distinguishes keys such as `1` and `'1'`. */
+  readonly reactKey: string;
   /** The group's top-level items, in order. */
   readonly items: readonly TItem[];
 }
@@ -15,22 +17,29 @@ export const TREE_ITEM_COLLECTION = Symbol('TreeItemCollection');
 
 /**
  * A collection created by `Tree.createItems()`, for the `items` prop of `<Tree.Root>`.
- * Reads the top-level items in order. Use `Tree.useVisibleItems()` for the rows shown by the tree.
+ * Reads every item in tree order, including collapsed and filtered items.
+ * Use `Tree.useVisibleItems()` for the rows shown by the tree.
  */
 export declare class TreeItemCollection<
   in out TItem,
   out TValue extends TreeItemValue = TreeItemValue,
 > implements Iterable<TItem> {
   protected constructor();
-  /** The number of top-level items. */
+  /** Returns the value that identifies an item. */
+  readonly getValue: (item: TItem) => TValue;
+  /** Returns the label used for the accessible name, typeahead and filtering. */
+  readonly getLabel: (item: TItem) => string;
+  /** Returns the immediate children of an item. */
+  readonly getChildren: (item: TItem) => readonly TItem[] | undefined;
+  /** The number of items, including descendants. */
   readonly length: number;
-  /** Returns the top-level item at a zero-based index. Throws a `RangeError` for an invalid index. */
+  /** Returns the item at a zero-based index. Throws a `RangeError` for an invalid index. */
   at(index: number): TItem;
-  /** Returns the top-level item with this value, or `undefined` if there is none. */
+  /** Returns the item with this value, or `undefined` if there is none. */
   get(value: TValue): TItem | undefined;
-  /** Returns the index of the top-level item with this value, or `-1` if there is none. */
+  /** Returns the index of the item with this value, or `-1` if there is none. */
   indexOf(value: TValue): number;
-  /** Iterates over the top-level items in order. */
+  /** Visits each item followed by its descendants. */
   [Symbol.iterator](): IterableIterator<TItem>;
   /**
    * Returns a new collection with top-level items grouped by key.

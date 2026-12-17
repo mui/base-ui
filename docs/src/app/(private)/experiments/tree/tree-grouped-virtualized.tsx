@@ -84,7 +84,7 @@ function VirtualizedTreeList(props: { windowRef: React.Ref<WindowHandle> }) {
       >
         {groupedWindow.groups.map((windowGroup) => (
           <Tree.Group
-            key={windowGroup.group.key}
+            key={windowGroup.group.reactKey}
             items={windowGroup.group.items}
             className={styles.Group}
           >
@@ -171,7 +171,7 @@ function VirtualizedTreeWithControls(props: { windowRef: React.Ref<WindowHandle>
       >
         {groupedWindow.groups.map((windowGroup) => (
           <Tree.Group
-            key={windowGroup.group.key}
+            key={windowGroup.group.reactKey}
             items={windowGroup.group.items}
             className={styles.Group}
           >
@@ -355,13 +355,9 @@ const files = Array.from({ length: 20 }, (_, groupIndex) => {
   });
 }).flat();
 
-const ITEMS = Tree.createItems(files, {
-  getValue: (item) => item.value,
-  getLabel: (item) => item.label,
-  getChildren: (item) => item.children,
-}).groupBy((item) => item.group);
+const ITEMS = Tree.createItems(files).groupBy((item) => item.group);
 
-const ITEM_COUNT = files.reduce((count, item) => count + 1 + (item.children?.length ?? 0), 0);
+const ITEM_COUNT = ITEMS.length;
 
 const GROUP_BY_KEY = new Map(ITEMS.groups.map((group) => [group.key, group]));
 

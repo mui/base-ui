@@ -464,6 +464,31 @@ const rowsWithGroupTransitionsSelector = createSelectorMemoized(
   },
 );
 
+// All collections in a tree share this pass. A top-level item starts a run of
+// rows in its group, including any descendants in a transition wrapper.
+const groupRowsSelector = createSelectorMemoized(
+  rowsWithGroupTransitionsSelector,
+  itemGroupIndexesSelector,
+  (rows, groupIndexes) => {
+    const groups: TreeRowEntry[][] = [];
+    if (groupIndexes === undefined) {
+      return groups;
+    }
+
+    let current: TreeRowEntry[] | undefined;
+    for (const row of rows) {
+      const value = typeof row === 'object' ? row.parentValue : row;
+      const groupIndex = groupIndexes.get(value);
+      if (groupIndex !== undefined) {
+        groups[groupIndex] ??= [];
+        current = groups[groupIndex];
+      }
+      current?.push(row);
+    }
+    return groups;
+  },
+);
+
 const ancestorValuesSelector = (
   state: TreeState,
   itemValue: TreeItemValue,
@@ -518,7 +543,13 @@ export const selectors = {
   },
   flatListIndex: (state: TreeState, itemValue: TreeItemValue): number =>
     flatListIndexLookupSelector(state)[getItemKey(itemValue)] ?? -1,
-  rowsWithGroupTransitions: rowsWithGroupTransitionsSelector,
+  collectionRows: (
+    state: TreeState,
+    items: readonly unknown[] | undefined,
+  ): readonly TreeRowEntry[] =>
+    items === undefined
+      ? rowsWithGroupTransitionsSelector(state)
+      : (groupRowsSelector(state)[getGroupIndex(state, items)] ?? EMPTY_ARRAY),
   visibleItemModels: visibleItemModelsSelector,
   /**
    * Whether a component renders the items in view itself with `useVisibleItems`, such as a

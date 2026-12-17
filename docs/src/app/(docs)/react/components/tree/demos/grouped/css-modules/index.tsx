@@ -24,11 +24,7 @@ const files: Tree.DefaultItem[] = [
   { value: 'todo', label: 'Todo.md' },
 ];
 
-const items = Tree.createItems(files, {
-  getValue: (item) => item.value,
-  getLabel: (item) => item.label,
-  getChildren: (item) => item.children,
-}).groupBy((item) => (item.children ? 'Folders' : 'Files'));
+const items = Tree.createItems(files).groupBy((item) => (item.children ? 'Folders' : 'Files'));
 
 export default function ExampleTreeGrouped() {
   return (
@@ -38,9 +34,23 @@ export default function ExampleTreeGrouped() {
         <Tree.Label className={styles.Label}>File system</Tree.Label>
         <Tree.List className={styles.Tree}>
           {items.groups.map((group) => (
-            <Tree.Group key={group.key} items={group.items} className={styles.Group}>
+            <Tree.Group key={group.reactKey} items={group.items} className={styles.Group}>
               <Tree.GroupLabel className={styles.GroupLabel}>{group.key}</Tree.GroupLabel>
-              <TreeItems items={group.items} />
+              <Tree.Collection>
+                {(item: Tree.DefaultItem) => (
+                  <Tree.Item value={item.value} className={styles.Item}>
+                    <Tree.Summary className={styles.Summary}>
+                      <Tree.ItemExpansionTrigger className={styles.ExpansionTrigger}>
+                        <ChevronIcon />
+                      </Tree.ItemExpansionTrigger>
+                      <Tree.ItemGroupIndicator className={styles.GroupIndicator}>
+                        <FolderIcon />
+                      </Tree.ItemGroupIndicator>
+                      <span className={styles.ItemLabel}>{item.label}</span>
+                    </Tree.Summary>
+                  </Tree.Item>
+                )}
+              </Tree.Collection>
             </Tree.Group>
           ))}
         </Tree.List>
@@ -48,25 +58,6 @@ export default function ExampleTreeGrouped() {
       {/* @focus-end */}
     </div>
   );
-}
-
-function TreeItems(props: { items: readonly Tree.DefaultItem[] }) {
-  return props.items.map((item) => (
-    <React.Fragment key={item.value}>
-      <Tree.Item value={item.value} className={styles.Item}>
-        <Tree.Summary className={styles.Summary}>
-          <Tree.ItemExpansionTrigger className={styles.ExpansionTrigger}>
-            <ChevronIcon />
-          </Tree.ItemExpansionTrigger>
-          <Tree.ItemGroupIndicator className={styles.GroupIndicator}>
-            <FolderIcon />
-          </Tree.ItemGroupIndicator>
-          <span className={styles.ItemLabel}>{item.label}</span>
-        </Tree.Summary>
-      </Tree.Item>
-      {item.children && <TreeItems items={item.children} />}
-    </React.Fragment>
-  ));
 }
 
 function ChevronIcon() {

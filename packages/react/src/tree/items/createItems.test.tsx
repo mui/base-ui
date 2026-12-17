@@ -401,7 +401,7 @@ describe('Tree.createItems', () => {
     const todo = { key: 'todo', name: 'Todo' };
     const data = [notes, folder, todo];
 
-    it('looks up top-level items by value and keeps numeric and string values distinct', () => {
+    it('looks up items by value and keeps numeric and string values distinct', () => {
       const values = [1, '1'];
       const getValue = vi.fn((value: number | string) => value);
       const items = Tree.createItems(values, { getValue, getLabel: String });
@@ -414,6 +414,36 @@ describe('Tree.createItems', () => {
       expect(getValue).toHaveBeenCalledTimes(values.length);
     });
 
+    it('keeps disabled descendants when grouping standard items', async () => {
+      const items = Tree.createItems([
+        {
+          value: 'parent',
+          label: 'Folder',
+          children: [{ value: 'child', label: 'Child', disabled: true }],
+        },
+      ]).groupBy(() => 'Files');
+
+      await render(
+        <Tree.Root items={items} defaultExpandedValue={['parent']}>
+          <Tree.List>
+            {(item: Tree.DefaultItem) => <Tree.Item value={item.value}>{item.label}</Tree.Item>}
+          </Tree.List>
+        </Tree.Root>,
+      );
+
+      expect(screen.getByRole('treeitem', { name: 'Child' })).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      );
+    });
+
+    it('exposes the configured readers after grouping', () => {
+      const items = createNodeCollection(data).groupBy((item) => Boolean(item.nodes));
+      const child = items.getChildren(folder)![0];
+      expect(items.getValue(child)).toBe('child');
+      expect(items.getLabel(child)).toBe('Child');
+    });
+
     it('is empty while the data is loading', () => {
       const items = createNodeCollection(undefined);
       expect(items.length).toBe(0);
@@ -424,7 +454,7 @@ describe('Tree.createItems', () => {
 
     it.each([
       { name: 'negative', index: -1 },
-      { name: 'past the end', index: data.length },
+      { name: 'past the end', index: data.length + 1 },
       { name: 'fractional', index: 0.5 },
       { name: 'NaN', index: NaN },
     ])('throws for an index that is $name', ({ index }) => {
@@ -435,18 +465,22 @@ describe('Tree.createItems', () => {
       const items = createNodeCollection(data);
       const grouped = items.groupBy((item) => (item.nodes ? 'Folders' : 'Files'));
 
-      expect(grouped.groups).toEqual([
-        { key: 'Files', items: [notes, todo] },
-        { key: 'Folders', items: [folder] },
+      expect(grouped.groups.map(({ key, items: roots }) => [key, roots])).toEqual([
+        ['Files', [notes, todo]],
+        ['Folders', [folder]],
       ]);
-      expect(grouped.length).toBe(3);
-      expect(Array.from(grouped)).toEqual([notes, todo, folder]);
+      const child = folder.nodes[0];
+      expect(grouped.length).toBe(4);
+      expect(Array.from(grouped)).toEqual([notes, todo, folder, child]);
       expect(grouped.at(1)).toBe(todo);
       expect(grouped.indexOf('parent')).toBe(2);
       expect(grouped.get('parent')).toBe(folder);
-      expect(grouped.get('child')).toBeUndefined();
+      expect(grouped.get('child')).toBe(child);
+      expect(grouped.indexOf('child')).toBe(3);
       expect('groups' in items).toBe(false);
-      expect(Array.from(items)).toEqual([notes, folder, todo]);
+      expect(Array.from(items)).toEqual([notes, folder, child, todo]);
+      expect(items.at(2)).toBe(child);
+      expect(items.indexOf('todo')).toBe(3);
       expect(items.indexOf('parent')).toBe(1);
     });
 
@@ -454,10 +488,26 @@ describe('Tree.createItems', () => {
       const grouped = createNodeCollection(data)
         .groupBy((item) => Boolean(item.nodes))
         .groupBy((item) => (item === notes ? 1 : '1'));
-      expect(grouped.groups).toEqual([
-        { key: 1, items: [notes] },
-        { key: '1', items: [todo, folder] },
+      expect(grouped.groups.map(({ key, items }) => [key, items])).toEqual([
+        [1, [notes]],
+        ['1', [todo, folder]],
       ]);
+    });
+
+    it('gives groups distinct React keys that survive reordering', () => {
+      const values = [1, '1', true, 'true', BigInt(1)];
+      function keys(dataToGroup: typeof values) {
+        return Tree.createItems(dataToGroup, {
+          getValue: (value) => values.indexOf(value),
+          getLabel: String,
+        })
+          .groupBy((value) => value)
+          .groups.map((group) => (<div key={group.reactKey} />).key);
+      }
+
+      const original = keys(values);
+      expect(new Set(original).size).toBe(values.length);
+      expect(keys(values.slice().reverse())).toEqual(original.reverse());
     });
 
     it('reports an invalid group key in development', () => {

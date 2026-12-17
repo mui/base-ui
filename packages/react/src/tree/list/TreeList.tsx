@@ -10,7 +10,7 @@ import { selectors } from '../store/selectors';
 import type { TreeItemValue, TreeState } from '../store/types';
 import { getItemKey, ITEM_KEY_ATTRIBUTE, ITEM_SELECTOR } from '../utils/itemKey';
 import { useTreeRootProps } from '../utils/useTreeRootProps';
-import { TreeRows } from './TreeRows';
+import { TreeCollection } from '../collection/TreeCollection';
 import { useTreeListViewport } from './useTreeListViewport';
 
 /**
@@ -52,7 +52,7 @@ export const TreeList = React.forwardRef(function TreeList(
     ref: [forwardedRef, rootRef, listRef],
     props: [
       rootProps,
-      { children: renderFunction ? <TreeRows>{children}</TreeRows> : children },
+      { children: renderFunction ? <TreeCollection>{children}</TreeCollection> : children },
       elementProps,
     ],
   });

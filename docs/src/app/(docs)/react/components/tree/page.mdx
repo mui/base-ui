@@ -52,6 +52,7 @@ import { Tree } from '@base-ui/react/tree';
 
       <Tree.Group>
         <Tree.GroupLabel />
+        <Tree.Collection />
       </Tree.Group>
     </Tree.List>
   </Tree.Root>
@@ -100,11 +101,13 @@ const items = Tree.createItems(nodes, {
 });
 
 <Tree.Root items={items}>
-  <Tree.List>{(node: Node) => <Row node={node} />}</Tree.List>
+  <Tree.List>
+    {(node: Node) => <Tree.Item value={items.getValue(node)}>{items.getLabel(node)}</Tree.Item>}
+  </Tree.List>
 </Tree.Root>;
 ```
 
-Annotate the item parameter of the functions you pass to `<Tree.List>` and the providers, as `(node: Node)` does.
+Annotate the item parameter of the functions you pass to `<Tree.List>`, `<Tree.Collection>`, and the providers, as `(node: Node)` does.
 Unlike `<Tree.Root>`, which infers the item type from `items`, they type items as `any`.
 
 ## Rendering items
@@ -349,12 +352,18 @@ Items with the same key appear together, in their original order, and keep their
 Groups appear in the order of their first items.
 
 ```tsx title="Grouping folders and files"
-const groupedItems = items.groupBy((item) => (item.children ? 'Folders' : 'Files'));
+const groupedItems = Tree.createItems(files).groupBy((item) =>
+  item.children ? 'Folders' : 'Files',
+);
 ```
 
 Pass the new collection to `<Tree.Root>` and render a `<Tree.Group>` for each entry in `groupedItems.groups`.
-Use `group.key` to look up the heading, or render the key itself if it is a label.
-Pass `group.items` to `<Tree.Group>` and render each item followed by its descendants.
+Use `group.reactKey` for the React key. It keeps groups like `1` and `'1'` distinct.
+Use `group.key` to look up the heading, or render it directly if it is a label.
+
+Pass `group.items` to `<Tree.Group>` and render a `<Tree.Collection>` inside it.
+Its function child works like the one on `<Tree.List>`, rendering each visible item in the group, including expanded descendants.
+For a flat group, you can also map over `group.items` directly.
 
 To add, move, or remove top-level items, update your data and group the new collection.
 You can still use `applyTransaction()` to edit descendants.
@@ -708,6 +717,10 @@ import { TypesTree, TypesTreeAdditional } from './types';
 
 <TypesTree.GroupLabel />
 
+### Collection
+
+<TypesTree.Collection />
+
 ### ActionProvider
 
 <TypesTree.ActionProvider />
@@ -736,18 +749,24 @@ Call it in a component inside `<Tree.Root>` to render only some of the items, su
 
 ## createItems
 
-Creates a collection for the `items` prop of `<Tree.Root>` from data of any shape.
+Use `Tree.createItems(files)` for [standard items](#item-models).
+It reads `value`, `label`, `children`, and `disabled` and supports nested edits with `applyTransaction()`.
+For custom data, pass the accessors as a second argument.
+The collection exposes `getValue(item)`, `getLabel(item)`, and `getChildren(item)` so you can reuse them when rendering.
+
 Create static collections at module scope, and memoize dynamic collections by their data and every value their accessors read.
 
-Iterating the collection yields its top-level items in order.
+Iterating the collection yields each item followed by its descendants, including items hidden by filtering or a collapsed ancestor.
 Use `length` and `at(index)` to read by position.
 `at()` throws a `RangeError` if the index is outside the collection or isn't an integer.
 Use `get(value)` to look up an item and `indexOf(value)` to find its position.
 For a missing value, `get()` returns `undefined` and `indexOf()` returns `-1`.
-To look up a nested item, use `actionsRef.current.getItemModel(value)`.
+For the latest item after an uncontrolled edit, use `actionsRef.current.getItemModel(value)`.
 
 [`groupBy()`](#grouped) returns a new collection in group order and leaves the original unchanged.
-For the rows visible after expansion and filtering, use [`Tree.useVisibleItems()`](#usevisibleitems).
+The `index` in `onItemHighlighted` refers to the visible rows returned by [`Tree.useVisibleItems()`](#usevisibleitems).
+It can differ from the collection index.
+To look up the highlighted item, pass its value to `get(value)` when the value is defined.
 
 <TypesTree.createItems hideDescription />
 

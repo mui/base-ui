@@ -30,11 +30,7 @@ const ROW_STYLE: React.CSSProperties = {
 };
 
 function groupFiles(files: Tree.DefaultItem[]) {
-  return Tree.createItems(files, {
-    getValue: (item) => item.value,
-    getLabel: (item) => item.label,
-    getChildren: (item) => item.children,
-  }).groupBy((item) => (item.children ? 'Folders' : 'Files'));
+  return Tree.createItems(files).groupBy((item) => (item.children ? 'Folders' : 'Files'));
 }
 
 function renderItem(item: Tree.DefaultItem) {
@@ -169,21 +165,13 @@ describe.skipIf(isJSDOM)('Tree axe checks', () => {
 
   it('groups', async () => {
     const grouped = groupFiles(items);
-    function renderItems(groupItems: readonly Tree.DefaultItem[]): React.ReactNode {
-      return groupItems.map((item) => (
-        <React.Fragment key={item.value}>
-          {renderItem(item)}
-          {item.children && renderItems(item.children)}
-        </React.Fragment>
-      ));
-    }
     const { container } = await render(
       <Tree.Root items={grouped} defaultExpandedValue={['documents']}>
         <Tree.List aria-label="Files">
           {grouped.groups.map((group) => (
-            <Tree.Group key={group.key} items={group.items}>
+            <Tree.Group key={group.reactKey} items={group.items}>
               <Tree.GroupLabel>{group.key}</Tree.GroupLabel>
-              {renderItems(group.items)}
+              <Tree.Collection>{renderItem}</Tree.Collection>
             </Tree.Group>
           ))}
         </Tree.List>
@@ -274,32 +262,28 @@ describe.skipIf(isJSDOM)('Tree with ActionProvider axe checks', () => {
 
   it('groups', async () => {
     const grouped = groupFiles(controlItems);
-    function renderRows(groupItems: readonly Tree.DefaultItem[]): React.ReactNode {
-      return groupItems.map((item) => (
-        <React.Fragment key={item.value}>
-          <Tree.Item value={item.value}>
-            <Tree.Summary>
-              <Tree.ItemExpansionTrigger />
-              {item.label}
-            </Tree.Summary>
-            <Tree.Action>
-              <button type="button" aria-label={`Delete ${item.label}`}>
-                Delete
-              </button>
-            </Tree.Action>
-          </Tree.Item>
-          {item.children && renderRows(item.children)}
-        </React.Fragment>
-      ));
-    }
     const { container } = await render(
       <Tree.ActionProvider>
         <Tree.Root items={grouped} defaultExpandedValue={['documents']}>
           <Tree.List aria-label="Files">
             {grouped.groups.map((group) => (
-              <Tree.Group key={group.key} items={group.items}>
+              <Tree.Group key={group.reactKey} items={group.items}>
                 <Tree.GroupLabel>{group.key}</Tree.GroupLabel>
-                {renderRows(group.items)}
+                <Tree.Collection>
+                  {(item: Tree.DefaultItem) => (
+                    <Tree.Item value={item.value}>
+                      <Tree.Summary>
+                        <Tree.ItemExpansionTrigger />
+                        {item.label}
+                      </Tree.Summary>
+                      <Tree.Action>
+                        <button type="button" aria-label={`Delete ${item.label}`}>
+                          Delete
+                        </button>
+                      </Tree.Action>
+                    </Tree.Item>
+                  )}
+                </Tree.Collection>
               </Tree.Group>
             ))}
           </Tree.List>

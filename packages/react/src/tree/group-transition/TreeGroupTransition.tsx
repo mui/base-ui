@@ -39,7 +39,7 @@ const groupTransitionStateAttributesMapping: StateAttributesMapping<TreeGroupTra
 
 /**
  * A wrapper that animates the children of an item while the item expands or collapses.
- * Render it after each item, in a function passed as the children of `<Tree.List>`.
+ * Render it after each item in the function child of `<Tree.List>` or `<Tree.Collection>`.
  * The item's children render inside it while they animate.
  * Renders a `<div>` element during the animation. If a user presses or focuses a control
  * during expansion, the wrapper stays mounted with `display: contents` to preserve the control's state.

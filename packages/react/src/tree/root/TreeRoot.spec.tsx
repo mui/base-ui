@@ -154,6 +154,26 @@ function StateSetterHandlers() {
 void StateSetterHandlers;
 
 // The item model flows into collection accessors and render callbacks.
+const standardCollection = Tree.createItems([] as readonly FileItem[] | undefined);
+expectType<FileItem, ReturnType<typeof standardCollection.at>>(standardCollection.at(0));
+expectType<string, ReturnType<typeof standardCollection.getValue>>(
+  standardCollection.getValue(standardCollection.at(0)),
+);
+// @ts-expect-error All file values are strings.
+standardCollection.get(1);
+<Tree.Root
+  items={standardCollection}
+  onSelectedValueChange={(value) => {
+    expectType<string | null, typeof value>(value);
+  }}
+/>;
+
+type Entry =
+  | { value: number; label: string; kind: 'folder'; children: Entry[] }
+  | { value: string; label: string; kind: 'file' };
+const entries = Tree.createItems([] as Entry[]);
+expectType<Entry, ReturnType<typeof entries.at>>(entries.at(0));
+
 const fileCollection = Tree.createItems([] as FileItem[], {
   getValue: (item) => {
     expectType<FileItem, typeof item>(item);
@@ -172,6 +192,8 @@ interface CustomItem {
 }
 
 const customItems: CustomItem[] = [];
+// @ts-expect-error Custom models require accessors.
+Tree.createItems(customItems);
 const customCollection = Tree.createItems(customItems, {
   getValue: (item) => item.key,
   getLabel: (item) => item.name,
@@ -229,6 +251,19 @@ const groupedCollection = customCollection.groupBy((item) => {
 });
 const group = groupedCollection.groups[0];
 expectType<boolean, typeof group.key>(group.key);
+expectType<string, typeof group.reactKey>(group.reactKey);
+<Tree.Group key={group.reactKey} items={group.items}>
+  <Tree.Collection>
+    {(item: CustomItem) => (
+      <Tree.Item value={groupedCollection.getValue(item)}>
+        {groupedCollection.getLabel(item)}
+      </Tree.Item>
+    )}
+  </Tree.Collection>
+</Tree.Group>;
+expectType<readonly CustomItem[] | undefined, ReturnType<typeof groupedCollection.getChildren>>(
+  groupedCollection.getChildren(group.items[0]),
+);
 expectType<readonly CustomItem[], typeof group.items>(group.items);
 const grouped: Tree.GroupedItemCollection<CustomItem, number, boolean> = groupedCollection;
 const asCollection: Tree.ItemCollection<CustomItem, number> = grouped;
@@ -283,6 +318,18 @@ const deeplyReadonlyStandardItems = [
   },
 ] as const;
 <Tree.Root items={deeplyReadonlyStandardItems}>{list}</Tree.Root>;
+const readonlyCollection = Tree.createItems(deeplyReadonlyStandardItems);
+readonlyCollection.get('child');
+// @ts-expect-error The value is absent from both levels.
+readonlyCollection.get('other');
+
+const mixedValues = Tree.createItems([
+  { value: 'folder', label: 'Folder', children: [{ value: 1, label: 'File' }] },
+]);
+mixedValues.get(1);
+mixedValues.get('folder');
+mixedValues.groupBy((item) => Boolean(item.children));
+
 const standardItemWithDisabled: Tree.DefaultItem = {
   value: 'disabled',
   label: 'Disabled',

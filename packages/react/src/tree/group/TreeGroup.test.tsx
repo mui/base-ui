@@ -7,17 +7,8 @@ import type { TreeItemTransaction } from '../store/types';
 
 type Transaction = TreeItemTransaction<Tree.DefaultItem>;
 
-function createShelfItems(items: readonly Tree.DefaultItem[]) {
-  return Tree.createItems(items, {
-    getValue: (item) => item.value,
-    getLabel: (item) => item.label,
-    getChildren: (item) => item.children,
-    setChildren: (item, children) => ({ ...item, children }),
-  });
-}
-
 function groupGroceries(items: readonly Tree.DefaultItem[]) {
-  return createShelfItems(items).groupBy((item) =>
+  return Tree.createItems(items).groupBy((item) =>
     item.value === 'fruit' || item.value === 'vegetables' ? 'Fresh' : 'Bakery',
   );
 }
@@ -45,7 +36,7 @@ const NUT_COUNT = 5;
 /** The pantry in two groups, split before the item at `split`. */
 function splitPantry(split: number) {
   const nuts = new Set(PANTRY.slice(0, split));
-  return createShelfItems(PANTRY).groupBy((item) => (nuts.has(item) ? 'Nuts' : 'Seeds'));
+  return Tree.createItems(PANTRY).groupBy((item) => (nuts.has(item) ? 'Nuts' : 'Seeds'));
 }
 
 const GROUPED_PANTRY = splitPantry(NUT_COUNT);
@@ -85,14 +76,20 @@ describeTree('<Tree.Group />', ({ renderElement, renderToString, parts }) => {
         <parts.List aria-label="Groceries">
           {items.groups.map((group) => (
             <Tree.Group
-              key={group.key}
+              key={group.reactKey}
               items={copyItems ? group.items.slice() : group.items}
               data-testid={group.key}
             >
               {(showBakeryLabel || group.key !== 'Bakery') && (
                 <Tree.GroupLabel>{group.key}</Tree.GroupLabel>
               )}
-              <TreeItems items={group.items} />
+              <Tree.Collection>
+                {(item: Tree.DefaultItem) => (
+                  <parts.Item value={item.value} data-testid={item.value}>
+                    {item.label}
+                  </parts.Item>
+                )}
+              </Tree.Collection>
             </Tree.Group>
           ))}
         </parts.List>
@@ -136,6 +133,20 @@ describeTree('<Tree.Group />', ({ renderElement, renderToString, parts }) => {
     expect(getItemByLabel('Banana')).toHaveAttribute('aria-posinset', '2');
     expect(getItemByLabel('Banana')).toHaveAttribute('aria-setsize', '2');
     expect(getItemByLabel('Banana')).toHaveAttribute('aria-level', '2');
+  });
+
+  it('renders expanded descendants in their group and removes them on collapse', async () => {
+    const { getItemByLabel, getGroupByLabel, user } = await renderElement(<GroupedTree />);
+    const fruit = getItemByLabel('Fruit');
+    const fresh = getGroupByLabel('Fresh');
+    expect(fresh).toContainElement(getItemByLabel('Apple'));
+
+    await act(async () => fruit.focus());
+    await user.keyboard('{ArrowLeft}');
+    expect(screen.queryByTestId('apple')).toBeNull();
+
+    await user.keyboard('{ArrowRight}');
+    expect(fresh).toContainElement(getItemByLabel('Apple'));
   });
 
   it('lets the arrow keys move between groups', async () => {
@@ -184,7 +195,7 @@ describeTree('<Tree.Group />', ({ renderElement, renderToString, parts }) => {
       <parts.Root items={GROCERIES}>
         <parts.List aria-label="Groceries">
           {groupGroceries(GROCERIES).groups.map((group) => (
-            <Tree.Group key={group.key} items={group.items}>
+            <Tree.Group key={group.reactKey} items={group.items}>
               <Tree.GroupLabel>{group.key}</Tree.GroupLabel>
               <TreeItems items={group.items} />
             </Tree.Group>
@@ -199,6 +210,21 @@ describeTree('<Tree.Group />', ({ renderElement, renderToString, parts }) => {
     expect(warn.mock.calls[0][0]).toMatch(
       /\.Group> is rendered, but the items of <\w+\.Root> aren't grouped/,
     );
+  });
+
+  it('requires the group items when rendering a collection', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    await expect(
+      renderElement(
+        <parts.Root items={groupGroceries(GROCERIES)}>
+          <parts.List>
+            <Tree.Group>
+              <Tree.Collection>{(item: Tree.DefaultItem) => item.label}</Tree.Collection>
+            </Tree.Group>
+          </parts.List>
+        </parts.Root>,
+      ),
+    ).rejects.toThrow(/items=\{group.items\}/);
   });
 
   it('throws in the function child of the list', async () => {
@@ -227,7 +253,7 @@ describeTree('<Tree.Group />', ({ renderElement, renderToString, parts }) => {
     }) {
       Tree.useVisibleItems();
       return props.groups.map((group, index) => (
-        <Tree.Group key={group.key} items={group.items} data-testid={group.key}>
+        <Tree.Group key={group.reactKey} items={group.items} data-testid={group.key}>
           <TreeItems items={group.items.slice(0, props.rows[index])} />
         </Tree.Group>
       ));
@@ -310,7 +336,7 @@ describeTree('<Tree.Group />', ({ renderElement, renderToString, parts }) => {
           group.items.some((item) => item.value === row.value),
         );
         return groupRows.length === 0 ? null : (
-          <Tree.Group key={group.key} items={group.items} data-testid={group.key}>
+          <Tree.Group key={group.reactKey} items={group.items} data-testid={group.key}>
             {groupRows.map((item) => (
               <parts.Item key={item.value} value={item.value}>
                 {item.label}

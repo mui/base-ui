@@ -35,6 +35,7 @@ export type * from './checkbox-indicator/TreeCheckboxIndicator';
 export type * from './item-expansion-trigger/TreeItemExpansionTrigger';
 export type * from './item-group-indicator/TreeItemGroupIndicator';
 export type * from './list/TreeList';
+export type * from './collection/TreeCollection';
 export type * from './group/TreeGroup';
 export type * from './group-label/TreeGroupLabel';
 export type * from './group-transition/TreeGroupTransition';

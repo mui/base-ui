@@ -25,9 +25,9 @@ export const TreeGroup = React.forwardRef(function TreeGroup(
   const store = useTreeRootContext();
   if (React.useContext(TreeRowsContext) === store) {
     throw new Error(
-      'Base UI: <Tree.Group> cannot be placed in the function child of <Tree.List>. ' +
+      'Base UI: <Tree.Group> cannot be placed in the function child of <Tree.List> or <Tree.Collection>. ' +
         'The function renders one item at a time, so a group in it would hold a single item. ' +
-        'Render the items as children of <Tree.List> and wrap them in <Tree.Group> instead. ' +
+        'Place <Tree.Group> inside <Tree.List> and use <Tree.Collection> inside the group. ' +
         'See https://base-ui.com/react/components/tree#grouped',
     );
   }
@@ -52,7 +52,10 @@ export const TreeGroup = React.forwardRef(function TreeGroup(
   const [labelId, setLabelId] = React.useState<string | undefined>();
   const hidden = useStore(store, selectors.isGroupHidden, items);
 
-  const contextValue: TreeGroupContext = React.useMemo(() => ({ setLabelId }), []);
+  const contextValue: TreeGroupContext = React.useMemo(
+    () => ({ store, items, setLabelId }),
+    [store, items],
+  );
 
   const element = useRenderElement('div', componentProps, {
     ref: forwardedRef,
@@ -75,7 +78,8 @@ export interface TreeGroupState {}
 export interface TreeGroupProps extends BaseUIComponentProps<'div', TreeGroupState> {
   /**
    * The top-level items of the group, from `group.items` in the collection returned by `groupBy()`.
-   * Lets the group hide while the filter hides all of them.
+   * Required when rendering items with `<Tree.Collection>`.
+   * Also hides the group while the filter hides all of its items.
    */
   items?: readonly any[] | undefined;
 }

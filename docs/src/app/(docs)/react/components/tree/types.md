@@ -21,7 +21,7 @@ Doesn't render its own HTML element.
 | expandOnClick                | `boolean`                                                                                                                      | `false`                                | Whether clicking anywhere on an item expands or collapses it.&#xA;Otherwise, only a click on its `<Tree.ItemExpansionTrigger>` does.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | expandedValue                | `Tree.ItemValue[]`                                                                                                             | -                                      | The values of the expanded items. To render an uncontrolled tree, use the `defaultExpandedValue` prop instead.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | itemFocusableWhenDisabled    | `boolean`                                                                                                                      | `true`                                 | Whether disabled items should be focusable.&#xA;A disabled tree leaves the tab order whatever this prop is.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| items                        | `Tree.Root.Items<TItem, Tree.ItemValue>`                                                                                       | -                                      | The controlled items of the tree: a standard item array, or a collection returned by&#xA;`Tree.createItems()` for any other item model.&#xA;An item type that extends `Tree.DefaultItem` must redeclare `children` with its own type.&#xA;Changes from `actionsRef.applyTransaction()` go to `onItemsChange`, and show once you pass&#xA;the new items back. To render an uncontrolled tree, use the `defaultItems` prop instead.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| items                        | `Tree.Root.Items<TItem, Tree.ItemValue>`                                                                                       | -                                      | The controlled items of the tree: a standard item array, or a collection returned by&#xA;`Tree.createItems()` for standard or custom items.&#xA;An item type that extends `Tree.DefaultItem` must redeclare `children` with its own type.&#xA;Changes from `actionsRef.applyTransaction()` go to `onItemsChange`, and show once you pass&#xA;the new items back. To render an uncontrolled tree, use the `defaultItems` prop instead.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | multiple                     | `boolean \| 'opt-in'`                                                                                                          | `false`                                | Whether multiple items can be selected, and how selecting an item affects the current selection. `false`: only one item can be selected.`true`: each item is toggled independently.`'opt-in'`: selecting an item moves the current selection to it, and users hold a modifier key&#xA;to select more than one item. A tap toggles any item. A plain click or Space also&#xA;toggles an item with a checkbox. Shift still selects a range on these items.                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | onExpandedValueChange        | `((expandedValue: Tree.ItemValue[], eventDetails: Tree.Root.ExpansionChangeEventDetails) => void)`                             | -                                      | Event handler called when items are expanded or collapsed.&#xA;The event `reason` is: `'item-press'` for Enter, or a click on an item with `expandOnClick`.`'trigger-press'` for a press on `<Tree.ItemExpansionTrigger>`.`'list-navigation'` for Arrow Right, Arrow Left, and `*`.`'imperative-action'` for the `actionsRef` methods.`'missing'` when a transaction removes expanded items. A change with the `'missing'` reason can't be canceled: `eventDetails.cancel()` has no effect.                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | onItemHighlighted            | `((itemValue: string \| number \| undefined, eventDetails: Tree.Root.HighlightEventDetails) => void)`                          | -                                      | Event handler called when an item is highlighted or unhighlighted.&#xA;An item is highlighted while it has focus, or one of its controls does.&#xA;`itemValue` is `undefined` when no item is highlighted anymore, such as when focus leaves the&#xA;tree.&#xA;The event `reason` is: `'keyboard'` when a key press moved focus.`'pointer'` when a press moved focus.`'none'` otherwise, such as when tabbing into or out of the tree, calling&#xA;`actionsRef.focusItem()`, or when focus moves away from a removed item. `eventDetails.index` is the index of the item among the items `Tree.useVisibleItems()`&#xA;returns.&#xA;It's `-1` when no item is highlighted.&#xA;In a virtualized tree, a key such as Space or Enter that acts on an item that isn't rendered&#xA;reports the item again.&#xA;Scroll it into view in this handler: it takes focus once it renders.                                         |
@@ -502,12 +502,12 @@ Renders a `<div>` element.
 
 **Group Props:**
 
-| Prop      | Type                                                                                     | Default | Description                                                                                                                                                                                   |
-| :-------- | :--------------------------------------------------------------------------------------- | :------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| items     | `any[]`                                                                                  | -       | The top-level items of the group, from `group.items` in the collection returned by `groupBy()`.&#xA;Lets the group hide while the filter hides all of them.                                   |
-| className | `string \| ((state: Tree.Group.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                      |
-| style     | `React.CSSProperties \| ((state: Tree.Group.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                   |
-| render    | `ReactElement \| ((props: HTMLProps, state: Tree.Group.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render. |
+| Prop      | Type                                                                                     | Default | Description                                                                                                                                                                                                                   |
+| :-------- | :--------------------------------------------------------------------------------------- | :------ | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| items     | `any[]`                                                                                  | -       | The top-level items of the group, from `group.items` in the collection returned by `groupBy()`.&#xA;Required when rendering items with `<Tree.Collection>`.&#xA;Also hides the group while the filter hides all of its items. |
+| className | `string \| ((state: Tree.Group.State) => string \| undefined)`                           | -       | CSS class applied to the element, or a function that&#xA;returns a class based on the component's state.                                                                                                                      |
+| style     | `React.CSSProperties \| ((state: Tree.Group.State) => React.CSSProperties \| undefined)` | -       | Style applied to the element, or a function that&#xA;returns a style object based on the component's state.                                                                                                                   |
+| render    | `ReactElement \| ((props: HTMLProps, state: Tree.Group.State) => ReactElement)`          | -       | Allows you to replace the component's HTML element&#xA;with a different tag, or compose it with another component. Accepts a `ReactElement` or a function that returns the element to render.                                 |
 
 ### Group.Props
 
@@ -678,6 +678,22 @@ Re-export of [Empty](#empty) props.
 type TreeEmptyState = {};
 ```
 
+### Collection
+
+Renders each visible item in the group, including expanded descendants.
+Outside a group, renders every visible item in the tree, like a function child of `<Tree.List>`.
+Doesn't render its own HTML element.
+
+**Collection Props:**
+
+| Prop       | Type                               | Default | Description                                                      |
+| :--------- | :--------------------------------- | :------ | :--------------------------------------------------------------- |
+| children\* | `((item: any) => React.ReactNode)` | -       | Renders a visible item. Annotate the parameter to type the item. |
+
+### Collection.Props
+
+Re-export of [Collection](#collection) props.
+
 ### ActionProvider
 
 Lets the items of the tree it wraps hold links and controls that the keyboard reaches, such
@@ -793,7 +809,8 @@ type TreeCheckboxIndicatorState = {
 ### createItems
 
 Creates a collection for the `items` prop of `<Tree.Root>` from items of any shape.
-The return type of `getValue` determines the types of the selection and expansion values.
+Omit the options for standard items to keep their children, disabled state and support for nested edits.
+The item's `value` or the return type of `getValue` determines the types of the selection and expansion values.
 Call the collection's `groupBy()` method to group its top-level items.
 
 Create static collections at module scope.
@@ -804,7 +821,7 @@ Memoize dynamic collections by their data and every reactive value their accesso
 | Parameter | Type                                     | Default | Description                                                 |
 | :-------- | :--------------------------------------- | :------ | :---------------------------------------------------------- |
 | data      | `readonly TItem[] \| undefined`          | -       | The top-level items, or `undefined` while they are loading. |
-| options   | `Tree.CreateItemsOptions<TItem, TValue>` | -       | Accessors that read and update the item model.              |
+| options?  | `Tree.CreateItemsOptions<TItem, TValue>` | -       | Accessors that read and update a custom item model.         |
 
 **Return Value:**
 
@@ -901,10 +918,13 @@ A collection returned by `groupBy()`. Its items follow the order of the groups.
 
 **Properties:**
 
-| Property | Type                                       | Modifiers | Description                                                |
-| :------- | :----------------------------------------- | :-------- | :--------------------------------------------------------- |
-| groups   | `(Tree.ItemGroup<TItem, Tree.GroupKey>)[]` | readonly  | The groups in order. Render a `<Tree.Group>` for each one. |
-| length   | `number`                                   | readonly  | The number of top-level items.                             |
+| Property    | Type                                       | Modifiers | Description                                                              |
+| :---------- | :----------------------------------------- | :-------- | :----------------------------------------------------------------------- |
+| groups      | `(Tree.ItemGroup<TItem, Tree.GroupKey>)[]` | readonly  | The groups in order. Render a `<Tree.Group>` for each one.               |
+| getValue    | `((item: TItem) => Tree.ItemValue)`        | readonly  | Returns the value that identifies an item.                               |
+| getLabel    | `((item: TItem) => string)`                | readonly  | Returns the label used for the accessible name, typeahead and filtering. |
+| getChildren | `((item: TItem) => TItem[] \| undefined)`  | readonly  | Returns the immediate children of an item.                               |
+| length      | `number`                                   | readonly  | The number of items, including descendants.                              |
 
 **Methods:**
 
@@ -912,23 +932,26 @@ A collection returned by `groupBy()`. Its items follow the order of the groups.
 function at(index: number): TItem;
 ```
 
-Returns the top-level item at a zero-based index. Throws a `RangeError` for an invalid index.
+Returns the item at a zero-based index. Throws a `RangeError` for an invalid index.
 
 ```typescript
 function get(value: Tree.ItemValue): TItem | undefined;
 ```
 
-Returns the top-level item with this value, or `undefined` if there is none.
+Returns the item with this value, or `undefined` if there is none.
 
 ```typescript
 function indexOf(value: Tree.ItemValue): number;
 ```
 
-Returns the index of the top-level item with this value, or `-1` if there is none.
+Returns the index of the item with this value, or `-1` if there is none.
 
 ```typescript
 function groupBy(getGroupKey: (item: TItem) => Tree.GroupKey): {
   groups: Tree.ItemGroup<TItem, Tree.GroupKey>[];
+  getValue: (item: TItem) => Tree.ItemValue;
+  getLabel: (item: TItem) => string;
+  getChildren: (item: TItem) => TItem[] | undefined;
   length: number;
 };
 ```
@@ -939,7 +962,7 @@ Groups appear in the order of their first items. Each item keeps its descendants
 ### GroupTransition
 
 A wrapper that animates the children of an item while the item expands or collapses.
-Render it after each item, in a function passed as the children of `<Tree.List>`.
+Render it after each item in the function child of `<Tree.List>` or `<Tree.Collection>`.
 The item's children render inside it while they animate.
 Renders a `<div>` element during the animation. If a user presses or focuses a control
 during expansion, the wrapper stays mounted with `display: contents` to preserve the control's state.
@@ -986,13 +1009,17 @@ type TreeGroupTransitionState = {
 ### ItemCollection
 
 A collection created by `Tree.createItems()`, for the `items` prop of `<Tree.Root>`.
-Reads the top-level items in order. Use `Tree.useVisibleItems()` for the rows shown by the tree.
+Reads every item in tree order, including collapsed and filtered items.
+Use `Tree.useVisibleItems()` for the rows shown by the tree.
 
 **Properties:**
 
-| Property | Type     | Modifiers | Description                    |
-| :------- | :------- | :-------- | :----------------------------- |
-| length   | `number` | readonly  | The number of top-level items. |
+| Property    | Type                                      | Modifiers | Description                                                              |
+| :---------- | :---------------------------------------- | :-------- | :----------------------------------------------------------------------- |
+| getValue    | `((item: TItem) => Tree.ItemValue)`       | readonly  | Returns the value that identifies an item.                               |
+| getLabel    | `((item: TItem) => string)`               | readonly  | Returns the label used for the accessible name, typeahead and filtering. |
+| getChildren | `((item: TItem) => TItem[] \| undefined)` | readonly  | Returns the immediate children of an item.                               |
+| length      | `number`                                  | readonly  | The number of items, including descendants.                              |
 
 **Methods:**
 
@@ -1000,23 +1027,26 @@ Reads the top-level items in order. Use `Tree.useVisibleItems()` for the rows sh
 function at(index: number): TItem;
 ```
 
-Returns the top-level item at a zero-based index. Throws a `RangeError` for an invalid index.
+Returns the item at a zero-based index. Throws a `RangeError` for an invalid index.
 
 ```typescript
 function get(value: Tree.ItemValue): TItem | undefined;
 ```
 
-Returns the top-level item with this value, or `undefined` if there is none.
+Returns the item with this value, or `undefined` if there is none.
 
 ```typescript
 function indexOf(value: Tree.ItemValue): number;
 ```
 
-Returns the index of the top-level item with this value, or `-1` if there is none.
+Returns the index of the item with this value, or `-1` if there is none.
 
 ```typescript
 function groupBy(getGroupKey: (item: TItem) => Tree.GroupKey): {
   groups: Tree.ItemGroup<TItem, Tree.GroupKey>[];
+  getValue: (item: TItem) => Tree.ItemValue;
+  getLabel: (item: TItem) => string;
+  getChildren: (item: TItem) => TItem[] | undefined;
   length: number;
 };
 ```
@@ -1247,10 +1277,13 @@ A collection returned by `groupBy()`. Its items follow the order of the groups.
 
 **Properties:**
 
-| Property | Type                                       | Modifiers | Description                                                |
-| :------- | :----------------------------------------- | :-------- | :--------------------------------------------------------- |
-| groups   | `(Tree.ItemGroup<TItem, Tree.GroupKey>)[]` | readonly  | The groups in order. Render a `<Tree.Group>` for each one. |
-| length   | `number`                                   | readonly  | The number of top-level items.                             |
+| Property    | Type                                       | Modifiers | Description                                                              |
+| :---------- | :----------------------------------------- | :-------- | :----------------------------------------------------------------------- |
+| groups      | `(Tree.ItemGroup<TItem, Tree.GroupKey>)[]` | readonly  | The groups in order. Render a `<Tree.Group>` for each one.               |
+| getValue    | `((item: TItem) => Tree.ItemValue)`        | readonly  | Returns the value that identifies an item.                               |
+| getLabel    | `((item: TItem) => string)`                | readonly  | Returns the label used for the accessible name, typeahead and filtering. |
+| getChildren | `((item: TItem) => TItem[] \| undefined)`  | readonly  | Returns the immediate children of an item.                               |
+| length      | `number`                                   | readonly  | The number of items, including descendants.                              |
 
 **Methods:**
 
@@ -1258,23 +1291,26 @@ A collection returned by `groupBy()`. Its items follow the order of the groups.
 function at(index: number): TItem;
 ```
 
-Returns the top-level item at a zero-based index. Throws a `RangeError` for an invalid index.
+Returns the item at a zero-based index. Throws a `RangeError` for an invalid index.
 
 ```typescript
 function get(value: Tree.ItemValue): TItem | undefined;
 ```
 
-Returns the top-level item with this value, or `undefined` if there is none.
+Returns the item with this value, or `undefined` if there is none.
 
 ```typescript
 function indexOf(value: Tree.ItemValue): number;
 ```
 
-Returns the index of the top-level item with this value, or `-1` if there is none.
+Returns the index of the item with this value, or `-1` if there is none.
 
 ```typescript
 function groupBy(getGroupKey: (item: TItem) => Tree.GroupKey): {
   groups: Tree.ItemGroup<TItem, Tree.GroupKey>[];
+  getValue: (item: TItem) => Tree.ItemValue;
+  getLabel: (item: TItem) => string;
+  getChildren: (item: TItem) => TItem[] | undefined;
   length: number;
 };
 ```
@@ -1285,13 +1321,17 @@ Groups appear in the order of their first items. Each item keeps its descendants
 ### TreeItemCollection
 
 A collection created by `Tree.createItems()`, for the `items` prop of `<Tree.Root>`.
-Reads the top-level items in order. Use `Tree.useVisibleItems()` for the rows shown by the tree.
+Reads every item in tree order, including collapsed and filtered items.
+Use `Tree.useVisibleItems()` for the rows shown by the tree.
 
 **Properties:**
 
-| Property | Type     | Modifiers | Description                    |
-| :------- | :------- | :-------- | :----------------------------- |
-| length   | `number` | readonly  | The number of top-level items. |
+| Property    | Type                                      | Modifiers | Description                                                              |
+| :---------- | :---------------------------------------- | :-------- | :----------------------------------------------------------------------- |
+| getValue    | `((item: TItem) => Tree.ItemValue)`       | readonly  | Returns the value that identifies an item.                               |
+| getLabel    | `((item: TItem) => string)`               | readonly  | Returns the label used for the accessible name, typeahead and filtering. |
+| getChildren | `((item: TItem) => TItem[] \| undefined)` | readonly  | Returns the immediate children of an item.                               |
+| length      | `number`                                  | readonly  | The number of items, including descendants.                              |
 
 **Methods:**
 
@@ -1299,23 +1339,26 @@ Reads the top-level items in order. Use `Tree.useVisibleItems()` for the rows sh
 function at(index: number): TItem;
 ```
 
-Returns the top-level item at a zero-based index. Throws a `RangeError` for an invalid index.
+Returns the item at a zero-based index. Throws a `RangeError` for an invalid index.
 
 ```typescript
 function get(value: Tree.ItemValue): TItem | undefined;
 ```
 
-Returns the top-level item with this value, or `undefined` if there is none.
+Returns the item with this value, or `undefined` if there is none.
 
 ```typescript
 function indexOf(value: Tree.ItemValue): number;
 ```
 
-Returns the index of the top-level item with this value, or `-1` if there is none.
+Returns the index of the item with this value, or `-1` if there is none.
 
 ```typescript
 function groupBy(getGroupKey: (item: TItem) => Tree.GroupKey): {
   groups: Tree.ItemGroup<TItem, Tree.GroupKey>[];
+  getValue: (item: TItem) => Tree.ItemValue;
+  getLabel: (item: TItem) => string;
+  getChildren: (item: TItem) => TItem[] | undefined;
   length: number;
 };
 ```
@@ -1437,7 +1480,7 @@ type TreeCreateItemsOptions<TItem, TValue extends Tree.ItemValue = Tree.ItemValu
 
 ### Tree.DefaultItem
 
-An item of the `items` prop of `<Tree.Root>` when you don't use `Tree.createItems()`.
+The standard item model for `<Tree.Root>` and `Tree.createItems()`.
 To add fields, extend it and redeclare `children` with your own type.
 
 ```typescript
@@ -1539,6 +1582,8 @@ A group of top-level items created by `groupBy()`.
 type TreeItemGroup<TItem, GroupKey extends Tree.GroupKey = Tree.GroupKey> = {
   /** The key returned by the function passed to `groupBy()`. */
   key: GroupKey;
+  /** A stable React key that distinguishes keys such as `1` and `'1'`. */
+  reactKey: string;
   /** The group's top-level items, in order. */
   items: TItem[];
 };
@@ -1872,6 +1917,7 @@ declare namespace TreeSummaryDataAttributes {
 - `Tree.ItemExpansionTrigger`: `Tree.ItemExpansionTrigger`, `Tree.ItemExpansionTrigger.State`, `Tree.ItemExpansionTrigger.Props`
 - `Tree.ItemGroupIndicator`: `Tree.ItemGroupIndicator`, `Tree.ItemGroupIndicator.State`, `Tree.ItemGroupIndicator.Props`
 - `Tree.List`: `Tree.List`, `Tree.List.Props`, `Tree.List.State`
+- `Tree.Collection`: `Tree.Collection`, `Tree.Collection.Props`
 - `Tree.Group`: `Tree.Group`, `Tree.Group.State`, `Tree.Group.Props`
 - `Tree.GroupLabel`: `Tree.GroupLabel`, `Tree.GroupLabel.State`, `Tree.GroupLabel.Props`
 - `Tree.GroupTransition`: `Tree.GroupTransition`, `Tree.GroupTransition.State`, `Tree.GroupTransition.Props`
@@ -1885,7 +1931,7 @@ declare namespace TreeSummaryDataAttributes {
 - `Tree.Input`: `Tree.Input`, `Tree.Input.State`, `Tree.Input.Props`
 - `Tree.Clear`: `Tree.Clear`, `Tree.Clear.State`, `Tree.Clear.Props`
 - `Tree.useFilter`
-- `Default`: `Tree.Filter`, `Tree.FilterOptions`, `Tree.CreateItemsOptions`, `Tree.ItemGroup`, `Tree.GroupKey`, `Tree.DefaultItem`, `Tree.ItemValue`, `Tree.CheckboxSelectionPropagation`, `Tree.FilterMode`, `Tree.ItemPosition`, `Tree.ItemDestination`, `Tree.ItemTransaction`, `Tree.ItemChange`, `TreeItemDataAttributes`, `TreeSummaryDataAttributes`, `TreeCheckboxDataAttributes`, `TreeCheckboxIndicatorDataAttributes`, `TreeItemExpansionTriggerDataAttributes`, `TreeItemGroupIndicatorDataAttributes`, `TreeGroupTransitionDataAttributes`, `TreeItemIndentGuideDataAttributes`, `TreeInputDataAttributes`, `TreeClearDataAttributes`, `TreeListDataAttributes`, `TreeItemCssVariables`, `TreeGroupTransitionCssVariables`, `TreeItemIndentGuideCssVariables`, `TreeActionDataAttributes`, `TreeLinkActionDataAttributes`, `TreeFilter`, `TreeFilterOptions`, `CreateTreeItemsOptions`, `TreeItemCollection`, `TreeGroupedItemCollection`, `TreeItemGroup`, `TreeGroupKey`, `TreeItemValue`, `TreeFilterMode`, `TreeFilterFunction`, `TreeDefaultItem`, `TreeCheckboxSelectionPropagation`, `TreeRootActions`, `TreeRootExpansionChangeEventReason`, `TreeRootExpansionChangeEventDetails`, `TreeRootSelectionChangeEventReason`, `TreeRootSelectionChangeEventDetails`, `TreeRootHighlightEventReason`, `TreeRootHighlightEventDetails`, `TreeRootItemsChangeEventReason`, `TreeRootItemsChangeEventDetails`, `TreeItemChange`, `TreeItemDestination`, `TreeItemPosition`, `TreeItemTransaction`, `TreeRootState`, `TreeRootItems`, `TreeRootProps`, `TreeLabelState`, `TreeLabelProps`, `TreeItemState`, `TreeItemProps`, `TreeSummaryState`, `TreeSummaryProps`, `TreeCheckboxState`, `TreeCheckboxProps`, `TreeCheckboxIndicatorState`, `TreeCheckboxIndicatorProps`, `TreeItemExpansionTriggerState`, `TreeItemExpansionTriggerProps`, `TreeItemGroupIndicatorState`, `TreeItemGroupIndicatorProps`, `TreeListState`, `TreeListProps`, `TreeGroupState`, `TreeGroupProps`, `TreeGroupLabelState`, `TreeGroupLabelProps`, `TreeGroupTransitionState`, `TreeGroupTransitionProps`, `TreeEmptyState`, `TreeEmptyProps`, `TreeStatusFilterChange`, `TreeStatusSelectionChange`, `TreeStatusChange`, `TreeStatusState`, `TreeStatusProps`, `TreeItemIndentGuideState`, `TreeItemIndentGuideProps`, `TreeFilterProviderProps`, `TreeFilterProviderChangeEventReason`, `TreeFilterProviderChangeEventDetails`, `TreeFilterProviderState`, `TreeInputState`, `TreeInputProps`, `TreeClearState`, `TreeClearProps`, `TreeActionProviderProps`, `TreeActionProviderState`, `TreeActionState`, `TreeActionProps`, `TreeLinkActionState`, `TreeLinkActionProps`
+- `Default`: `Tree.Filter`, `Tree.FilterOptions`, `Tree.CreateItemsOptions`, `Tree.ItemGroup`, `Tree.GroupKey`, `Tree.DefaultItem`, `Tree.ItemValue`, `Tree.CheckboxSelectionPropagation`, `Tree.FilterMode`, `Tree.ItemPosition`, `Tree.ItemDestination`, `Tree.ItemTransaction`, `Tree.ItemChange`, `TreeItemDataAttributes`, `TreeSummaryDataAttributes`, `TreeCheckboxDataAttributes`, `TreeCheckboxIndicatorDataAttributes`, `TreeItemExpansionTriggerDataAttributes`, `TreeItemGroupIndicatorDataAttributes`, `TreeGroupTransitionDataAttributes`, `TreeItemIndentGuideDataAttributes`, `TreeInputDataAttributes`, `TreeClearDataAttributes`, `TreeListDataAttributes`, `TreeItemCssVariables`, `TreeGroupTransitionCssVariables`, `TreeItemIndentGuideCssVariables`, `TreeActionDataAttributes`, `TreeLinkActionDataAttributes`, `TreeFilter`, `TreeFilterOptions`, `CreateTreeItemsOptions`, `TreeItemCollection`, `TreeGroupedItemCollection`, `TreeItemGroup`, `TreeGroupKey`, `TreeItemValue`, `TreeFilterMode`, `TreeFilterFunction`, `TreeDefaultItem`, `TreeCheckboxSelectionPropagation`, `TreeRootActions`, `TreeRootExpansionChangeEventReason`, `TreeRootExpansionChangeEventDetails`, `TreeRootSelectionChangeEventReason`, `TreeRootSelectionChangeEventDetails`, `TreeRootHighlightEventReason`, `TreeRootHighlightEventDetails`, `TreeRootItemsChangeEventReason`, `TreeRootItemsChangeEventDetails`, `TreeItemChange`, `TreeItemDestination`, `TreeItemPosition`, `TreeItemTransaction`, `TreeRootState`, `TreeRootItems`, `TreeRootProps`, `TreeLabelState`, `TreeLabelProps`, `TreeItemState`, `TreeItemProps`, `TreeSummaryState`, `TreeSummaryProps`, `TreeCheckboxState`, `TreeCheckboxProps`, `TreeCheckboxIndicatorState`, `TreeCheckboxIndicatorProps`, `TreeItemExpansionTriggerState`, `TreeItemExpansionTriggerProps`, `TreeItemGroupIndicatorState`, `TreeItemGroupIndicatorProps`, `TreeListState`, `TreeListProps`, `TreeCollectionProps`, `TreeGroupState`, `TreeGroupProps`, `TreeGroupLabelState`, `TreeGroupLabelProps`, `TreeGroupTransitionState`, `TreeGroupTransitionProps`, `TreeEmptyState`, `TreeEmptyProps`, `TreeStatusFilterChange`, `TreeStatusSelectionChange`, `TreeStatusChange`, `TreeStatusState`, `TreeStatusProps`, `TreeItemIndentGuideState`, `TreeItemIndentGuideProps`, `TreeFilterProviderProps`, `TreeFilterProviderChangeEventReason`, `TreeFilterProviderChangeEventDetails`, `TreeFilterProviderState`, `TreeInputState`, `TreeInputProps`, `TreeClearState`, `TreeClearProps`, `TreeActionProviderProps`, `TreeActionProviderState`, `TreeActionState`, `TreeActionProps`, `TreeLinkActionState`, `TreeLinkActionProps`
 - `Tree.useVisibleItems`
 - `Tree.createItems`
 - `Tree.ItemCollection`
@@ -1924,6 +1970,7 @@ Maps `Canonical`: `Alias` — Use Canonical when its namespace is already import
 - `Tree.ItemGroupIndicator.Props`: `TreeItemGroupIndicatorProps`
 - `Tree.List.Props`: `TreeListProps`
 - `Tree.List.State`: `TreeListState`
+- `Tree.Collection.Props`: `TreeCollectionProps`
 - `Tree.Group.State`: `TreeGroupState`
 - `Tree.Group.Props`: `TreeGroupProps`
 - `Tree.GroupLabel.State`: `TreeGroupLabelState`

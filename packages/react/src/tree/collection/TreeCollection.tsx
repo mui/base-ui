@@ -9,16 +9,30 @@ import { TreeGroupTransitionContext } from '../group-transition/TreeGroupTransit
 import type { TreeGroupTransitionContextValue } from '../group-transition/TreeGroupTransitionContext';
 import { TreeItemModelProvider } from '../utils/TreeItemModelProvider';
 import { getItemKey } from '../utils/itemKey';
-import { TreeRowsContext } from './TreeRowsContext';
+import { TreeGroupContext } from '../group/TreeGroupContext';
+import { TreeRowsContext } from '../list/TreeRowsContext';
 
 /**
- * Renders every visible row with `children`, for `Tree.List`.
+ * Renders each visible item in the group, including expanded descendants.
+ * Outside a group, renders every visible item in the tree, like a function child of `<Tree.List>`.
+ * Doesn't render its own HTML element.
+ *
+ * Documentation: [Base UI Tree](https://base-ui.com/react/components/tree#grouped)
  */
-export function TreeRows(props: TreeRows.Props): React.JSX.Element {
+export function TreeCollection(props: TreeCollection.Props): React.JSX.Element {
   const { children } = props;
   const store = useTreeRootContext();
 
-  const rows = useStore(store, selectors.rowsWithGroupTransitions);
+  const group = React.useContext(TreeGroupContext);
+  const inGroup = group?.store === store;
+  if (inGroup && group.items === undefined) {
+    throw new Error(
+      'Base UI: <Tree.Collection> cannot tell which items belong to its <Tree.Group>. ' +
+        'Pass `items={group.items}` to <Tree.Group> so it can render the rows of that group. ' +
+        'See https://base-ui.com/react/components/tree#grouped',
+    );
+  }
+  const rows = useStore(store, selectors.collectionRows, inGroup ? group.items : undefined);
   const itemModels = React.useContext(TreeItemModelsContext);
 
   function renderRow(contextValue: TreeGroupTransitionContextValue): React.ReactNode {
@@ -46,8 +60,11 @@ export function TreeRows(props: TreeRows.Props): React.JSX.Element {
   return <TreeRowsContext.Provider value={store}>{rows.map(renderEntry)}</TreeRowsContext.Provider>;
 }
 
-export namespace TreeRows {
-  export interface Props {
-    children: (item: any) => React.ReactNode;
-  }
+export interface TreeCollectionProps {
+  /** Renders a visible item. Annotate the parameter to type the item. */
+  children: (item: any) => React.ReactNode;
+}
+
+export namespace TreeCollection {
+  export type Props = TreeCollectionProps;
 }

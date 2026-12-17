@@ -95,11 +95,7 @@ describe('<Tree.GroupLabel />', () => {
   });
 
   describe('with Tree.ActionProvider', () => {
-    const items = Tree.createItems(ITEMS, {
-      getValue: (item) => item.value,
-      getLabel: (item) => item.label,
-      getChildren: (item) => item.children,
-    }).groupBy((item) => (item.children ? 'Folders' : 'Files'));
+    const items = Tree.createItems(ITEMS).groupBy((item) => (item.children ? 'Folders' : 'Files'));
 
     function GroupedTree(props: { controls: number }) {
       return (
@@ -107,7 +103,7 @@ describe('<Tree.GroupLabel />', () => {
           <Tree.Root items={items}>
             <Tree.List aria-label="Files">
               {items.groups.map((group) => (
-                <Tree.Group key={group.key} items={group.items}>
+                <Tree.Group key={group.reactKey} items={group.items}>
                   <Tree.GroupLabel>{group.key}</Tree.GroupLabel>
                   {group.items.map((item) => (
                     <Tree.Item key={item.value} value={item.value}>
@@ -143,10 +139,7 @@ describe('<Tree.GroupLabel />', () => {
     });
 
     it('leaves the span out while the rows have a single cell', async () => {
-      const files = Tree.createItems(FLAT_ITEMS, {
-        getValue: (item) => item.value,
-        getLabel: (item) => item.label,
-      }).groupBy(() => 'Files');
+      const files = Tree.createItems(FLAT_ITEMS).groupBy(() => 'Files');
       const group = files.groups[0];
 
       await render(

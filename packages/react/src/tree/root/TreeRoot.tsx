@@ -254,7 +254,7 @@ interface TreeRootOwnProps<TItem, TValue extends TreeItemValue> {
   actionsRef?: React.RefObject<TreeRootActions<TItem> | null> | undefined;
   /**
    * The controlled items of the tree: a standard item array, or a collection returned by
-   * `Tree.createItems()` for any other item model.
+   * `Tree.createItems()` for standard or custom items.
    * An item type that extends `Tree.DefaultItem` must redeclare `children` with its own type.
    * Changes from `actionsRef.applyTransaction()` go to `onItemsChange`, and show once you pass
    * the new items back.

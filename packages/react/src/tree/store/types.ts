@@ -49,7 +49,7 @@ export type TreeSelectedValueChangeType<
 > = Multiple extends true | 'opt-in' ? TValue[] : TValue;
 
 /**
- * An item of the `items` prop of `<Tree.Root>` when you don't use `Tree.createItems()`.
+ * The standard item model for `<Tree.Root>` and `Tree.createItems()`.
  * To add fields, extend it and redeclare `children` with your own type.
  */
 export interface TreeDefaultItem<TValue extends TreeItemValue = TreeItemValue> {

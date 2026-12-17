@@ -23,11 +23,7 @@ const files: Tree.DefaultItem[] = [
   { value: 'todo', label: 'Todo.md' },
 ];
 
-const items = Tree.createItems(files, {
-  getValue: (item) => item.value,
-  getLabel: (item) => item.label,
-  getChildren: (item) => item.children,
-}).groupBy((item) => (item.children ? 'Folders' : 'Files'));
+const items = Tree.createItems(files).groupBy((item) => (item.children ? 'Folders' : 'Files'));
 
 const ITEM_CLASS =
   'flex items-center gap-2 py-1 pe-2 select-none text-sm/[1.5] text-neutral-950 ' +
@@ -61,9 +57,27 @@ export default function ExampleTreeGrouped() {
         </Tree.Label>
         <Tree.List className="box-content w-68 border border-neutral-200 bg-white p-1 text-neutral-950 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white">
           {items.groups.map((group) => (
-            <Tree.Group key={group.key} items={group.items} className="block pb-2 last:pb-0">
+            <Tree.Group key={group.reactKey} items={group.items} className="block pb-2 last:pb-0">
               <Tree.GroupLabel className={GROUP_LABEL_CLASS}>{group.key}</Tree.GroupLabel>
-              <TreeItems items={group.items} />
+              <Tree.Collection>
+                {(item: Tree.DefaultItem) => (
+                  <Tree.Item value={item.value} className={ITEM_CLASS}>
+                    <Tree.Summary className="flex min-w-0 flex-1 items-center gap-2">
+                      <Tree.ItemExpansionTrigger
+                        className={`${CONTROL_CLASS} data-expanded:[&_svg]:rotate-90`}
+                      >
+                        <ChevronIcon />
+                      </Tree.ItemExpansionTrigger>
+                      <Tree.ItemGroupIndicator className="inline-flex shrink-0 text-neutral-500 dark:text-neutral-400 [&_svg]:size-4">
+                        <FolderIcon />
+                      </Tree.ItemGroupIndicator>
+                      <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap">
+                        {item.label}
+                      </span>
+                    </Tree.Summary>
+                  </Tree.Item>
+                )}
+              </Tree.Collection>
             </Tree.Group>
           ))}
         </Tree.List>
@@ -71,27 +85,6 @@ export default function ExampleTreeGrouped() {
       {/* @focus-end */}
     </div>
   );
-}
-
-function TreeItems(props: { items: readonly Tree.DefaultItem[] }) {
-  return props.items.map((item) => (
-    <React.Fragment key={item.value}>
-      <Tree.Item value={item.value} className={ITEM_CLASS}>
-        <Tree.Summary className="flex min-w-0 flex-1 items-center gap-2">
-          <Tree.ItemExpansionTrigger className={`${CONTROL_CLASS} data-expanded:[&_svg]:rotate-90`}>
-            <ChevronIcon />
-          </Tree.ItemExpansionTrigger>
-          <Tree.ItemGroupIndicator className="inline-flex shrink-0 text-neutral-500 dark:text-neutral-400 [&_svg]:size-4">
-            <FolderIcon />
-          </Tree.ItemGroupIndicator>
-          <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap">
-            {item.label}
-          </span>
-        </Tree.Summary>
-      </Tree.Item>
-      {item.children && <TreeItems items={item.children} />}
-    </React.Fragment>
-  ));
 }
 
 function ChevronIcon() {

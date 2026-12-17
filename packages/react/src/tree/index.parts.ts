@@ -7,6 +7,7 @@ export { TreeCheckboxIndicator as CheckboxIndicator } from './checkbox-indicator
 export { TreeItemExpansionTrigger as ItemExpansionTrigger } from './item-expansion-trigger/TreeItemExpansionTrigger';
 export { TreeItemGroupIndicator as ItemGroupIndicator } from './item-group-indicator/TreeItemGroupIndicator';
 export { TreeList as List } from './list/TreeList';
+export { TreeCollection as Collection } from './collection/TreeCollection';
 export { TreeGroup as Group } from './group/TreeGroup';
 export { TreeGroupLabel as GroupLabel } from './group-label/TreeGroupLabel';
 export { TreeGroupTransition as GroupTransition } from './group-transition/TreeGroupTransition';
