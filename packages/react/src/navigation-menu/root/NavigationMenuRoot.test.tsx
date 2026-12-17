@@ -6,6 +6,7 @@ import { Dialog } from '@base-ui/react/dialog';
 import { DirectionProvider } from '@base-ui/react/direction-provider';
 import type { TextDirection } from '@base-ui/react/direction-provider';
 import { Popover } from '@base-ui/react/popover';
+import { PreviewCard } from '@base-ui/react/preview-card';
 import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
 import { PATIENT_CLICK_THRESHOLD } from '../../internals/constants';
 import { OPEN_DELAY } from '../utils/constants';
@@ -213,7 +214,7 @@ function TestNestedNavigationMenu(props: NavigationMenu.Root.Props = {}) {
 
           <NavigationMenu.Content data-testid="popup-1">
             <NavigationMenu.Link href="#link-1">Link 1</NavigationMenu.Link>
-            <NavigationMenu.Root>
+            <NavigationMenu.Root data-testid="nested-root">
               <NavigationMenu.List>
                 <NavigationMenu.Item value="nested-item-1">
                   <NavigationMenu.Trigger data-testid="nested-trigger-1">
@@ -2557,6 +2558,49 @@ describe('<NavigationMenu.Root />', () => {
     });
   });
 
+  describe('inside another popup', () => {
+    it.each([
+      { name: 'Popover', Container: Popover, trigger: <Popover.Trigger>Open</Popover.Trigger> },
+      {
+        name: 'PreviewCard',
+        Container: PreviewCard,
+        trigger: <PreviewCard.Trigger href="#preview">Preview</PreviewCard.Trigger>,
+      },
+    ])(
+      'renders a navigation landmark with working links inside $name',
+      async ({ Container, trigger }) => {
+        const onClick = vi.fn((event: React.MouseEvent) => event.preventDefault());
+        const { user } = await render(
+          <Container.Root defaultOpen>
+            {trigger}
+            <Container.Portal>
+              <Container.Positioner>
+                <Container.Popup>
+                  <NavigationMenu.Root>
+                    <NavigationMenu.List>
+                      <NavigationMenu.Item>
+                        <NavigationMenu.Link href="#destination" onClick={onClick}>
+                          Destination
+                        </NavigationMenu.Link>
+                      </NavigationMenu.Item>
+                    </NavigationMenu.List>
+                  </NavigationMenu.Root>
+                </Container.Popup>
+              </Container.Positioner>
+            </Container.Portal>
+          </Container.Root>,
+        );
+
+        const nav = screen.getByRole('navigation');
+        expect(nav.tagName).toBe('NAV');
+        const link = within(nav).getByRole('link', { name: 'Destination' });
+        expect(link).toHaveAttribute('href', '#destination');
+        await user.click(link);
+        expect(onClick).toHaveBeenCalledTimes(1);
+      },
+    );
+  });
+
   describe('nested popups', () => {
     it('keeps a hover-open menu open when pointerdown happens on a nested dialog trigger', async () => {
       const { user } = await render(<TestNavigationMenuWithDialog />);
@@ -2630,7 +2674,7 @@ describe('<NavigationMenu.Root />', () => {
   });
 
   describe('nested menus', () => {
-    it('opens nested menu on hover and stays open when hovering over nested popup', async () => {
+    it('renders a nested menu as a div and keeps it open on hover', async () => {
       await render(<TestNestedNavigationMenu />);
       const trigger1 = screen.getByTestId('trigger-1');
 
@@ -2642,6 +2686,7 @@ describe('<NavigationMenu.Root />', () => {
       const popup1 = screen.getByTestId('popup-1');
       expect(popup1).not.toBe(null);
       expect(trigger1).toHaveAttribute('aria-expanded', 'true');
+      expect(within(popup1).getByTestId('nested-root').tagName).toBe('DIV');
 
       const nestedTrigger1 = within(popup1).getByTestId('nested-trigger-1');
 

@@ -8,7 +8,14 @@ import {
   waitFor,
 } from '@mui/internal-test-utils';
 import { ContextMenu } from '@base-ui/react/context-menu';
-import { createRenderer, isJSDOM } from '#test-utils';
+import { DirectionProvider } from '@base-ui/react/direction-provider';
+import {
+  createRenderer,
+  isJSDOM,
+  popupConformanceTests,
+  popupDismissConformanceTests,
+} from '#test-utils';
+import type { PopupTestConfig } from '#test-utils';
 import { REASONS } from '../../internals/reasons';
 
 vi.mock('@base-ui/utils/platform', async () => {
@@ -341,6 +348,101 @@ describe('<ContextMenu.Root />', () => {
     expect(surface).toHaveFocus();
   });
 
+  describe.each([
+    { direction: 'ltr', openKey: 'ArrowRight', closeKey: 'ArrowLeft' },
+    { direction: 'rtl', openKey: 'ArrowLeft', closeKey: 'ArrowRight' },
+  ] as const)('horizontal arrow keys ($direction)', ({ direction, openKey, closeKey }) => {
+    it(`stays open when pressing ${closeKey} on a top-level item`, async () => {
+      const onOpenChange = vi.fn();
+      const { user } = await render(
+        <DirectionProvider direction={direction}>
+          <ContextMenu.Root onOpenChange={onOpenChange}>
+            <ContextMenu.Trigger>Surface</ContextMenu.Trigger>
+            <ContextMenu.Portal>
+              <ContextMenu.Positioner>
+                <ContextMenu.Popup>
+                  <ContextMenu.Item>Item 1</ContextMenu.Item>
+                  <ContextMenu.Item>Item 2</ContextMenu.Item>
+                </ContextMenu.Popup>
+              </ContextMenu.Positioner>
+            </ContextMenu.Portal>
+          </ContextMenu.Root>
+        </DirectionProvider>,
+      );
+
+      fireEvent.contextMenu(screen.getByText('Surface'), { clientX: 20, clientY: 20, button: 2 });
+      await waitFor(() => {
+        expect(screen.getByRole('menu')).toHaveFocus();
+      });
+
+      await user.keyboard('{ArrowDown}');
+      const item = screen.getByRole('menuitem', { name: 'Item 1' });
+      await waitFor(() => {
+        expect(item).toHaveFocus();
+      });
+
+      await user.keyboard(`{${closeKey}}`);
+      await flushMicrotasks();
+
+      expect(onOpenChange).not.toHaveBeenCalledWith(false, expect.anything());
+      expect(screen.getByRole('menu')).not.toBe(null);
+      expect(item).toHaveFocus();
+    });
+
+    it(`closes only the submenu when pressing ${closeKey} inside it`, async () => {
+      const onOpenChange = vi.fn();
+      const { user } = await render(
+        <DirectionProvider direction={direction}>
+          <ContextMenu.Root onOpenChange={onOpenChange}>
+            <ContextMenu.Trigger>Surface</ContextMenu.Trigger>
+            <ContextMenu.Portal>
+              <ContextMenu.Positioner>
+                <ContextMenu.Popup>
+                  <ContextMenu.Item>Item 1</ContextMenu.Item>
+                  <ContextMenu.SubmenuRoot>
+                    <ContextMenu.SubmenuTrigger>More</ContextMenu.SubmenuTrigger>
+                    <ContextMenu.Portal>
+                      <ContextMenu.Positioner>
+                        <ContextMenu.Popup>
+                          <ContextMenu.Item>Nested item</ContextMenu.Item>
+                        </ContextMenu.Popup>
+                      </ContextMenu.Positioner>
+                    </ContextMenu.Portal>
+                  </ContextMenu.SubmenuRoot>
+                </ContextMenu.Popup>
+              </ContextMenu.Positioner>
+            </ContextMenu.Portal>
+          </ContextMenu.Root>
+        </DirectionProvider>,
+      );
+
+      fireEvent.contextMenu(screen.getByText('Surface'), { clientX: 20, clientY: 20, button: 2 });
+      await waitFor(() => {
+        expect(screen.getByRole('menu')).toContainElement(document.activeElement as HTMLElement);
+      });
+
+      await user.keyboard('{End}');
+      const submenuTrigger = screen.getByRole('menuitem', { name: 'More' });
+      await waitFor(() => {
+        expect(submenuTrigger).toHaveFocus();
+      });
+
+      await user.keyboard(`{${openKey}}`);
+      await waitFor(() => {
+        expect(screen.getByRole('menuitem', { name: 'Nested item' })).toHaveFocus();
+      });
+
+      await user.keyboard(`{${closeKey}}`);
+      await waitFor(() => {
+        expect(screen.queryByRole('menuitem', { name: 'Nested item' })).toBe(null);
+      });
+
+      expect(onOpenChange).not.toHaveBeenCalledWith(false, expect.anything());
+      expect(screen.getAllByRole('menu')).toHaveLength(1);
+      expect(submenuTrigger).toHaveFocus();
+    });
+  });
+
   describe.skipIf(isJSDOM)('prop: collisionAvoidance', () => {
     const popupHeight = 100;
     const popupWidth = 150;
@@ -387,5 +489,36 @@ describe('<ContextMenu.Root />', () => {
         expect(positioner.getAttribute('data-side')).toBe('top');
       });
     });
+  });
+
+  const popupConfig: PopupTestConfig = {
+    createComponent: (props) => (
+      // The suite never opens it with a press it cancels, the only reason without
+      // `preventUnmountOnClose()`.
+      <ContextMenu.Root {...(props.root as ContextMenu.Root.Props)}>
+        <ContextMenu.Trigger {...props.trigger}>Right-click here</ContextMenu.Trigger>
+        <ContextMenu.Portal {...props.portal}>
+          <ContextMenu.Positioner>
+            <ContextMenu.Popup {...props.popup}>
+              <ContextMenu.Item>Item</ContextMenu.Item>
+            </ContextMenu.Popup>
+          </ContextMenu.Positioner>
+        </ContextMenu.Portal>
+      </ContextMenu.Root>
+    ),
+    render,
+    triggerMouseAction: 'contextmenu',
+    expectedPopupRole: 'menu',
+    reportsTrigger: false,
+  };
+
+  popupConformanceTests(popupConfig);
+
+  popupDismissConformanceTests({
+    ...popupConfig,
+    outsidePressEvent: { mouse: 'sloppy', touch: 'sloppy' },
+    ignoresElementsAddedWhileOpen: true,
+    // Right-clicking elsewhere closes the open context menu before another one opens.
+    opensAlongsideOtherInstances: false,
   });
 });

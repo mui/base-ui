@@ -6,7 +6,11 @@ import { contains, getTarget } from '@base-ui/utils/shadowDom';
 import type { BaseUIComponentProps, NativeButtonProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useButton } from '../../internals/use-button';
-import { useComboboxInputValueContext, useComboboxRootContext } from '../root/ComboboxRootContext';
+import {
+  useComboboxDisabledContext,
+  useComboboxInputValueContext,
+  useComboboxRootContext,
+} from '../root/ComboboxRootContext';
 import { triggerStateAttributesMapping } from '../utils/stateAttributesMapping';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';
 import { useSetFieldFocused } from '../../internals/field-root-context/useSetFieldFocused';
@@ -55,7 +59,7 @@ export const ComboboxTrigger = React.forwardRef(function ComboboxTrigger(
   const store = useComboboxRootContext();
 
   const selectionMode = store.useState('selectionMode');
-  const comboboxDisabled = store.useState('disabled');
+  const comboboxDisabled = useComboboxDisabledContext();
   const readOnly = store.useState('readOnly');
   const required = store.useState('required');
   const positionerElement = store.useState('positionerElement');

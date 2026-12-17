@@ -25,8 +25,7 @@ export const DialogPortal = React.forwardRef(function DialogPortal(
   const modal = store.useState('modal');
   const open = store.useState('open');
 
-  const shouldRender = mounted || keepMounted;
-  if (!shouldRender) {
+  if (!mounted && !keepMounted) {
     return null;
   }
 

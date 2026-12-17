@@ -1,6 +1,7 @@
 import { expect, describe, it } from 'vitest';
 import { ScrollArea } from '@base-ui/react/scroll-area';
 import { Select } from '@base-ui/react/select';
+import { PasswordFieldPreview as PasswordField } from '@base-ui/react/password-field';
 import { CSPProvider } from '@base-ui/react/csp-provider';
 import { createRenderer } from '#test-utils';
 
@@ -8,6 +9,13 @@ function queryDisableScrollbarStyle() {
   const styles = Array.from(document.querySelectorAll('style'));
   return (
     styles.find((element) => element.textContent?.includes('.base-ui-disable-scrollbar')) ?? null
+  );
+}
+
+function queryHideNativeRevealStyle() {
+  const styles = Array.from(document.querySelectorAll('style'));
+  return (
+    styles.find((element) => element.textContent?.includes('.base-ui-hide-native-reveal')) ?? null
   );
 }
 
@@ -47,6 +55,19 @@ describe('<CSPProvider />', () => {
     expect(queryDisableScrollbarStyle()).toBeNull();
   });
 
+  it('does not render PasswordField inline style tags when disableStyleElements is true', async () => {
+    await render(
+      <CSPProvider disableStyleElements>
+        <PasswordField.Root>
+          <PasswordField.Input />
+        </PasswordField.Root>
+      </CSPProvider>,
+    );
+
+    expect(document.querySelector('input')).toHaveClass('base-ui-hide-native-reveal');
+    expect(queryHideNativeRevealStyle()).toBeNull();
+  });
+
   it('applies nonce to inline style tags', async () => {
     await render(
       <CSPProvider nonce="test-nonce">
@@ -57,6 +78,20 @@ describe('<CSPProvider />', () => {
     );
 
     const style = queryDisableScrollbarStyle();
+    expect(style).not.toBeNull();
+    expect(style).toHaveAttribute('nonce', 'test-nonce');
+  });
+
+  it('applies nonce to the PasswordField inline style tag', async () => {
+    await render(
+      <CSPProvider nonce="test-nonce">
+        <PasswordField.Root>
+          <PasswordField.Input />
+        </PasswordField.Root>
+      </CSPProvider>,
+    );
+
+    const style = queryHideNativeRevealStyle();
     expect(style).not.toBeNull();
     expect(style).toHaveAttribute('nonce', 'test-nonce');
   });

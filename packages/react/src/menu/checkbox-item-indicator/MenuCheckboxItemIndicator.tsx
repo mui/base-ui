@@ -1,12 +1,9 @@
 'use client';
 import * as React from 'react';
 import { useMenuCheckboxItemContext } from '../checkbox-item/MenuCheckboxItemContext';
-import { useRenderElement } from '../../internals/useRenderElement';
 import type { BaseUIComponentProps } from '../../internals/types';
-import { itemMapping } from '../utils/stateAttributesMapping';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
-import { useTransitionStatus } from '../../internals/useTransitionStatus';
-import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
+import { useMenuItemIndicator } from '../utils/useMenuItemIndicator';
 
 /**
  * Indicates whether the checkbox item is ticked.
@@ -18,45 +15,7 @@ export const MenuCheckboxItemIndicator = React.forwardRef(function MenuCheckboxI
   componentProps: MenuCheckboxItemIndicator.Props,
   forwardedRef: React.ForwardedRef<HTMLSpanElement>,
 ) {
-  const { render, className, style, keepMounted = false, ...elementProps } = componentProps;
-
-  const item = useMenuCheckboxItemContext();
-
-  const indicatorRef = React.useRef<HTMLSpanElement | null>(null);
-
-  const { transitionStatus, mounted, setMounted } = useTransitionStatus(item.checked);
-
-  useOpenChangeComplete({
-    batch: true,
-    enabled: !item.checked,
-    open: item.checked,
-    ref: indicatorRef,
-    onComplete() {
-      if (!item.checked) {
-        setMounted(false);
-      }
-    },
-  });
-
-  const state: MenuCheckboxItemIndicatorState = {
-    checked: item.checked,
-    disabled: item.disabled,
-    highlighted: item.highlighted,
-    transitionStatus,
-  };
-
-  const element = useRenderElement('span', componentProps, {
-    state,
-    ref: [forwardedRef, indicatorRef],
-    stateAttributesMapping: itemMapping,
-    props: {
-      'aria-hidden': true,
-      ...elementProps,
-    },
-    enabled: keepMounted || mounted,
-  });
-
-  return element;
+  return useMenuItemIndicator(componentProps, forwardedRef, useMenuCheckboxItemContext());
 });
 
 export interface MenuCheckboxItemIndicatorProps extends BaseUIComponentProps<

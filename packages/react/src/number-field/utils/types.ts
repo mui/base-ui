@@ -18,6 +18,10 @@ export interface IncrementValueParameters {
   event?: Event | React.SyntheticEvent | undefined;
   reason: DirectionalChangeReason;
   currentValue?: number | null | undefined;
+  /**
+   * Number of multiples of the directional step to apply. Defaults to one.
+   */
+  steps?: number | undefined;
 }
 
 export interface EventWithOptionalKeyState {

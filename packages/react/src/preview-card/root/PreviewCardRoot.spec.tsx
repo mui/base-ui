@@ -25,3 +25,7 @@ const triggerWithInvalidPayload = (
   // @ts-expect-error The handle requires a number payload, not a string.
   <PreviewCard.Trigger handle={numberPayloadHandle} payload={'invalid'} />
 );
+
+() => numberPayloadHandle.open('id');
+// @ts-expect-error Anchored popups require a non-null trigger id.
+() => numberPayloadHandle.open(null);

@@ -38,6 +38,34 @@ describe('<Combobox.ItemIndicator />', () => {
     },
   }));
 
+  it('hides the indicator when the item comparator returns undefined', async () => {
+    await render(
+      <Combobox.Root
+        value="apple"
+        // @ts-expect-error JavaScript comparators can return undefined for a non-match.
+        isItemEqualToValue={(item, value) => (item === value ? true : undefined)}
+      >
+        <Combobox.List>
+          <Combobox.Item value="apple">
+            Apple
+            <Combobox.ItemIndicator data-testid="selected" />
+          </Combobox.Item>
+          <Combobox.Item value="banana">
+            Banana
+            <Combobox.ItemIndicator data-testid="unselected" />
+          </Combobox.Item>
+        </Combobox.List>
+      </Combobox.Root>,
+    );
+
+    expect(screen.getByTestId('selected')).toHaveAttribute('data-selected');
+    expect(screen.getByRole('option', { name: 'Banana' })).toHaveAttribute(
+      'aria-selected',
+      'false',
+    );
+    expect(screen.queryByTestId('unselected')).toBe(null);
+  });
+
   it('updates a mounted indicator when its item becomes unselected', async () => {
     const { user } = await render(
       <Combobox.Root defaultOpen defaultValue="apple">
@@ -91,6 +119,8 @@ describe('<Combobox.ItemIndicator />', () => {
     const indicator = screen.getByTestId('indicator');
 
     expect(indicator).not.toHaveAttribute('data-selected');
+    // Styles hide it instead, so they can animate it.
+    expect(indicator).not.toHaveAttribute('hidden');
 
     await setProps({ value: 'a' });
 
@@ -104,6 +134,7 @@ describe('<Combobox.ItemIndicator />', () => {
     await waitFor(() => {
       expect(indicator).not.toHaveAttribute('data-ending-style');
     });
+    expect(indicator).not.toHaveAttribute('hidden');
 
     await setProps({ value: 'a' });
 
