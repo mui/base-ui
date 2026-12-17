@@ -147,22 +147,18 @@ export class ListSelection {
     this.anchorFocus = null;
   }
 
-  /**
-   * Moves the selection with keyboard focus when `activateOnFocus` is enabled. A disabled item can't be
-   * selected, so the selection stays where it was while focus is on one.
-   */
+  /** Moves the selection with keyboard focus, clearing it when focus lands on a disabled item. */
   moveTo(index: number, event: SelectionEvent) {
     const { store } = this;
-    const itemValue = enabledValueAt(store, index);
-    const details =
-      itemValue === undefined
-        ? undefined
-        : store.commitSelection(
-            replaceWith(store.state.value, store, [itemValue]),
-            REASONS.listNavigation,
-            event,
-          );
-    if (!details?.isCanceled) {
+    let nextValue: any[];
+    if (store.isItemDisabled(index)) {
+      // The root tracks an empty single selection as [null].
+      nextValue = store.state.multiple ? [] : [null];
+    } else {
+      nextValue = select(store.state.value, store, index);
+    }
+    const details = store.commitSelection(nextValue, REASONS.listNavigation, event);
+    if (!details.isCanceled) {
       this.pressAnchor = this.createAnchor(index);
       this.anchorFocus = this.pressAnchor;
       this.activeRange = null;

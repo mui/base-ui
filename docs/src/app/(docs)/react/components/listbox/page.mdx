@@ -124,9 +124,10 @@ import { DemoListboxGrouped } from './demos/grouped';
 ## Keyboard interactions
 
 In all three selection modes, arrow keys, <kbd>Home</kbd>, <kbd>End</kbd>, and typing move focus without changing the selection by default.
-Set `activateOnFocus` on `<Listbox.Root>` to select an enabled item when you navigate to it with these keys.
 
-In both multiple selection modes, `activateOnFocus` clears other enabled selections as you navigate.
+Set `activateOnFocus` on `<Listbox.Root>` to make selection follow keyboard navigation.
+Moving to a disabled item clears the selection.
+Moving to an enabled item selects it and, in both multiple selection modes, clears other enabled selections.
 To move focus alone, use <kbd>Ctrl</kbd>+arrow keys (<kbd>Option</kbd>+arrow keys on macOS).
 
 Press <kbd>Space</kbd> or <kbd>Enter</kbd> to perform the same action as clicking the focused item.

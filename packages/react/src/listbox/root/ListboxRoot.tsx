@@ -92,8 +92,7 @@ export function ListboxRoot<Value, Multiple extends boolean | 'opt-in' | undefin
   store.useContextCallback(
     'setValue',
     (nextSelectedValues: any[], eventDetails: ListboxRoot.ChangeEventDetails) => {
-      // Nothing changes when the selection is the same, such as when the focused item is
-      // disabled or every item is already selected.
+      // Nothing changes when the selection is the same, such as selecting all items twice.
       if (isSameSelection(nextSelectedValues, store.state.value)) {
         return;
       }
@@ -151,7 +150,8 @@ export interface ListboxRootProps<Value, Multiple extends boolean | 'opt-in' | u
   multiple?: Multiple | undefined;
   /**
    * Whether moving focus with the arrow keys, Home, End, or typeahead selects the focused item.
-   * In both multiple selection modes, this replaces the selection except for disabled items.
+   * Moving focus to a disabled item clears the selection.
+   * In both multiple selection modes, moving to an enabled item replaces other enabled selections.
    * @default false
    */
   activateOnFocus?: boolean | undefined;
