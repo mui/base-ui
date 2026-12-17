@@ -21,7 +21,7 @@ import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
 import { useDialogPopupKeyDown } from '../../dialog/popup/useDialogPopupKeyDown';
 import { useDrawerRootContext } from '../root/DrawerRootContext';
 import type { DrawerSwipeDirection } from '../root/DrawerRootContext';
-import { getSnapPointSwipeMovement, useDrawerSnapPoints } from '../root/useDrawerSnapPoints';
+import { useDrawerSnapPoints } from '../root/useDrawerSnapPoints';
 import { useDrawerViewportContext } from '../viewport/DrawerViewportContext';
 import { FOCUSABLE_POPUP_PROPS } from '../../utils/popups/popupStoreUtils';
 
@@ -305,26 +305,7 @@ export const DrawerPopup = React.forwardRef(function DrawerPopup(
     snapPointOffsetValue = swipeDirection === 'up' ? -activeSnapPointOffset : activeSnapPointOffset;
   }
 
-  let dragStyles = swipe ? swipe.getDragStyles() : EMPTY_OBJECT;
-  if (shouldApplySnapPoints && swipeDirection === 'down') {
-    const movementValue = Number.parseFloat(
-      String((dragStyles as Record<string, string>)[DrawerPopupCssVars.swipeMovementY]),
-    );
-
-    // The movement variable is always present when its value parses, so overriding it keeps the
-    // style order.
-    dragStyles = {
-      ...dragStyles,
-      transform: undefined,
-      ...(swiping &&
-        Number.isFinite(movementValue) && {
-          [DrawerPopupCssVars.swipeMovementY]: `${getSnapPointSwipeMovement(
-            activeSnapPointOffset ?? 0,
-            movementValue,
-          )}px`,
-        }),
-    };
-  }
+  const dragStyles = swipe ? swipe.getDragStyles() : EMPTY_OBJECT;
 
   const element = useRenderElement('div', componentProps, {
     state,

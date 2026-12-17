@@ -140,6 +140,20 @@ function getDragTransform(dragOffset: { x: number; y: number }, scale: number): 
   return `translate3d(${dragOffset.x}px,${dragOffset.y}px,0) scale(${scale})`;
 }
 
+// The only derivation of the drag styles. `syncDragStyles` writes it during a gesture and
+// `getDragStyles` renders it, so the element shows the same values whichever of them ran last.
+function getDragStyleValues(
+  dragOffset: { x: number; y: number },
+  initialTransform: { x: number; y: number; scale: number },
+  frozen: boolean,
+) {
+  return {
+    transform: frozen ? getDragTransform(dragOffset, initialTransform.scale) : undefined,
+    movementX: dragOffset.x - initialTransform.x,
+    movementY: dragOffset.y - initialTransform.y,
+  };
+}
+
 function safelyChangePointerCapture(
   element: HTMLElement,
   pointerId: number,
@@ -178,6 +192,8 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
     onSwipingChange,
     trackDrag = true,
     scrollEdgeDirections = directions,
+    dampDragDelta,
+    positionFromMovementVars,
   } = options;
 
   const primaryDirection = directions.length === 1 ? directions[0] : undefined;
@@ -301,17 +317,17 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
       dragStyleSnapshotRef.current = null;
     }
 
-    const dragOffset = dragOffsetRef.current;
-    const initialTransform = initialTransformRef.current;
-    const deltaX = dragOffset.x - initialTransform.x;
-    const deltaY = dragOffset.y - initialTransform.y;
-
-    if (swiping) {
-      style.transform = getDragTransform(dragOffset, initialTransform.scale);
+    const dragStyleValues = getDragStyleValues(
+      dragOffsetRef.current,
+      initialTransformRef.current,
+      swiping && !positionFromMovementVars,
+    );
+    if (dragStyleValues.transform) {
+      style.transform = dragStyleValues.transform;
     }
 
-    style.setProperty(movementCssVars.x, `${deltaX}px`);
-    style.setProperty(movementCssVars.y, `${deltaY}px`);
+    style.setProperty(movementCssVars.x, `${dragStyleValues.movementX}px`);
+    style.setProperty(movementCssVars.y, `${dragStyleValues.movementY}px`);
   });
 
   function recordDragSample(offset: { x: number; y: number }, timeStamp: number | null) {
@@ -702,7 +718,8 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
       }
     }
 
-    const dampedDelta = applyDirectionalDamping(deltaX, deltaY, directions);
+    const directionalDelta = applyDirectionalDamping(deltaX, deltaY, directions);
+    const dampedDelta = dampDragDelta ? dampDragDelta(directionalDelta) : directionalDelta;
     let newOffsetX = initialTransformRef.current.x;
     let newOffsetY = initialTransformRef.current.y;
 
@@ -713,20 +730,8 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
       newOffsetY += dampedDelta.y;
     }
 
-    // Only rewrite drag styles when the drag offset actually changed. `syncDragStyles` writes the
-    // raw (undamped) frozen transform and movement vars, relying on the consumer's `onProgress`
-    // to overwrite them with damped styles — but `updateSwipeProgress` dedupes unchanged
-    // deltas and skips `onProgress`. A move that doesn't change the offset (e.g. the cursor
-    // pinned at a screen edge during an off-screen drag, jittering only on the ignored axis)
-    // would otherwise reinstate the raw styles with no correction, jumping the element to the
-    // undamped position.
-    const previousOffset = dragOffsetRef.current;
-    const offsetChanged = newOffsetX !== previousOffset.x || newOffsetY !== previousOffset.y;
-
     dragOffsetRef.current = { x: newOffsetX, y: newOffsetY };
-    if (offsetChanged) {
-      syncDragStyles(true);
-    }
+    syncDragStyles(true);
     recordDragSample({ x: newOffsetX, y: newOffsetY }, getValidTimeStamp(event.timeStamp));
     const dragDeltaX = newOffsetX - initialTransformRef.current.x;
     const dragDeltaY = newOffsetY - initialTransformRef.current.y;
@@ -1006,12 +1011,18 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
     // `syncDragStyles`. Otherwise a render that commits before `setSwiping(true)` flushes strips the
     // transform it just wrote, flashing the popup to its resting position for a frame.
     const swiping = isSwipingRef.current;
-    const dragOffset = dragOffsetRef.current;
-    const initialTransform = initialTransformRef.current;
-    const deltaX = dragOffset.x - initialTransform.x;
-    const deltaY = dragOffset.y - initialTransform.y;
+    const dragStyleValues = getDragStyleValues(
+      dragOffsetRef.current,
+      initialTransformRef.current,
+      swiping && !positionFromMovementVars,
+    );
+    const atRest =
+      !swiping &&
+      dragStyleValues.movementX === 0 &&
+      dragStyleValues.movementY === 0 &&
+      !dragDismissed;
 
-    if (!swiping && deltaX === 0 && deltaY === 0 && !dragDismissed) {
+    if (atRest) {
       return {
         [movementCssVars.x]: '0px',
         [movementCssVars.y]: '0px',
@@ -1022,11 +1033,11 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
       transition: swiping ? 'none' : undefined,
       // While swiping, freeze the element at its current visual transform so it doesn't snap to the
       // end position.
-      transform: swiping ? getDragTransform(dragOffset, initialTransform.scale) : undefined,
-      [movementCssVars.x]: `${deltaX}px`,
-      [movementCssVars.y]: `${deltaY}px`,
+      transform: dragStyleValues.transform,
+      [movementCssVars.x]: `${dragStyleValues.movementX}px`,
+      [movementCssVars.y]: `${dragStyleValues.movementY}px`,
     } as React.CSSProperties;
-  }, [dragDismissed, movementCssVars]);
+  }, [dragDismissed, movementCssVars, positionFromMovementVars]);
 
   return {
     swiping: isSwiping,
@@ -1105,6 +1116,17 @@ export interface UseSwipeDismissOptions {
    * @default directions
    */
   scrollEdgeDirections?: SwipeDirection[] | undefined;
+  /**
+   * Adds resistance to the drag after the directional damping, for example past a fully open edge.
+   * Its result is the drag offset that the drag styles, progress and release details report.
+   */
+  dampDragDelta?: ((delta: { x: number; y: number }) => { x: number; y: number }) | undefined;
+  /**
+   * Whether the element's CSS positions it from the movement CSS variables while swiping. When
+   * false, its transform is frozen at the dragged position instead.
+   * @default false
+   */
+  positionFromMovementVars?: boolean | undefined;
   onSwipeStart?: ((event: PointerEvent | TouchEvent) => void) | undefined;
   onProgress?: ((progress: number, details?: UseSwipeDismissProgressDetails) => void) | undefined;
   onCancel?: ((event: PointerEvent | TouchEvent) => void) | undefined;
