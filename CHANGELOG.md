@@ -25,6 +25,8 @@ _Dec 16, 2026_
 - Fix events from portaled popups reaching React ancestors twice (#6198) by @TIMMLOPK
 - Avoid a compositor layer per hidden input without a name (#6049) by @flaviendelangle
 - Round Viewport popup positions to device pixels (#6535) by @Saurinpatel20
+- Include the error code in development error messages (#6574) by @Janpot
+- Fix a crash when importing popup components in Vite apps that use React Server Components (#6579) by @chuganzy
 
 ### Accordion
 
@@ -115,6 +117,7 @@ _Dec 16, 2026_
 - Resolve and deduplicate snap points in one pass (#6422) by @sqa2022
 - Ignore pointerdown events from portaled descendants (#6450) by @chuganzy
 - Fix swipes at fractional and reversed horizontal scroll edges (#6559) by @atomiks
+- Avoid an extra render when the drawer detects the swipe direction (#6545) by @sqa2022
 - Keep the trigger that reopens a popup during its exit animation (#5896) by @michaldudak
 - Wait for container refs before mounting (#5963) by @LukasTy
 - Deduplicate swipe dismissal math (#6153) by @hoanle0126
@@ -170,6 +173,7 @@ _Dec 16, 2026_
 - Fix native form ownership (#5810) by @lyzno1
 - Fix decimal stepping and grouped number parsing (#6432) by @atomiks
 - Read a space between digits as grouping in every locale (#6453) by @aliassar
+- Reduce bundle size by sharing data attribute definitions across parts (#6577) by @MalyisGreat
 
 ### OTP Field
 
@@ -284,7 +288,7 @@ _Dec 16, 2026_
 - Keep the trigger disabled when the root is disabled (#6066) by @flaviendelangle
 - Simplify the delay group and inline rect (#6509) by @atomiks
 
-All contributors of this release in alphabetical order: @aliassar, @atomiks, @bernardobelchior, @chuganzy, @cpruijsen, @cristianchiriac, @danish975, @EnesKartal, @flaviendelangle, @helloigig, @henryqdineen, @hoanle0126, @itisrmk, @jasleenkaur-qed42, @jjenzz, @l1219377438-sys, @ljjunh, @lord-0011, @LukasTy, @lyzno1, @maricastroc, @mdm317, @michaldudak, @mkantautas, @nikhil-304, @okeken, @pingshengyanyuren-a11y, @Psycarlo, @rohits2501, @romansp, @romgrk, @sai6855, @Saurinpatel20, @SirajChokshi, @skrabe, @sqa2022, @TIMMLOPK, @willhoney7, @XeTrinity, @Zabeeh-Ullah-Dev
+All contributors of this release in alphabetical order: @aliassar, @atomiks, @bernardobelchior, @chuganzy, @cpruijsen, @cristianchiriac, @danish975, @EnesKartal, @flaviendelangle, @helloigig, @henryqdineen, @hoanle0126, @itisrmk, @Janpot, @jasleenkaur-qed42, @jjenzz, @l1219377438-sys, @ljjunh, @lord-0011, @LukasTy, @lyzno1, @MalyisGreat, @maricastroc, @mdm317, @michaldudak, @mkantautas, @nikhil-304, @okeken, @pingshengyanyuren-a11y, @Psycarlo, @rohits2501, @romansp, @romgrk, @sai6855, @Saurinpatel20, @SirajChokshi, @skrabe, @sqa2022, @TIMMLOPK, @willhoney7, @XeTrinity, @Zabeeh-Ullah-Dev
 
 ## v1.9.0
 

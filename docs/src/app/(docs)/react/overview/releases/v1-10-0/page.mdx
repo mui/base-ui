@@ -22,6 +22,8 @@
 - Fix events from portaled popups reaching React ancestors twice ([#6198](https://github.com/mui/base-ui/pull/6198))
 - Avoid a compositor layer per hidden input without a name ([#6049](https://github.com/mui/base-ui/pull/6049))
 - Round Viewport popup positions to device pixels ([#6535](https://github.com/mui/base-ui/pull/6535))
+- Include the error code in development error messages ([#6574](https://github.com/mui/base-ui/pull/6574))
+- Fix a crash when importing popup components in Vite apps that use React Server Components ([#6579](https://github.com/mui/base-ui/pull/6579))
 
 ## Accordion
 
@@ -112,6 +114,7 @@
 - Resolve and deduplicate snap points in one pass ([#6422](https://github.com/mui/base-ui/pull/6422))
 - Ignore pointerdown events from portaled descendants ([#6450](https://github.com/mui/base-ui/pull/6450))
 - Fix swipes at fractional and reversed horizontal scroll edges ([#6559](https://github.com/mui/base-ui/pull/6559))
+- Avoid an extra render when the drawer detects the swipe direction ([#6545](https://github.com/mui/base-ui/pull/6545))
 - Keep the trigger that reopens a popup during its exit animation ([#5896](https://github.com/mui/base-ui/pull/5896))
 - Wait for container refs before mounting ([#5963](https://github.com/mui/base-ui/pull/5963))
 - Deduplicate swipe dismissal math ([#6153](https://github.com/mui/base-ui/pull/6153))
@@ -167,6 +170,7 @@
 - Fix native form ownership ([#5810](https://github.com/mui/base-ui/pull/5810))
 - Fix decimal stepping and grouped number parsing ([#6432](https://github.com/mui/base-ui/pull/6432))
 - Read a space between digits as grouping in every locale ([#6453](https://github.com/mui/base-ui/pull/6453))
+- Reduce bundle size by sharing data attribute definitions across parts ([#6577](https://github.com/mui/base-ui/pull/6577))
 
 ## OTP Field
 
