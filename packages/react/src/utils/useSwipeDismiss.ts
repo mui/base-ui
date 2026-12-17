@@ -730,8 +730,13 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
       newOffsetY += dampedDelta.y;
     }
 
+    const previousOffset = dragOffsetRef.current;
+    const offsetChanged = newOffsetX !== previousOffset.x || newOffsetY !== previousOffset.y;
+
     dragOffsetRef.current = { x: newOffsetX, y: newOffsetY };
-    syncDragStyles(true);
+    if (offsetChanged) {
+      syncDragStyles(true);
+    }
     recordDragSample({ x: newOffsetX, y: newOffsetY }, getValidTimeStamp(event.timeStamp));
     const dragDeltaX = newOffsetX - initialTransformRef.current.x;
     const dragDeltaY = newOffsetY - initialTransformRef.current.y;
@@ -1016,13 +1021,13 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
       initialTransformRef.current,
       swiping && !positionFromMovementVars,
     );
-    const atRest =
+
+    if (
       !swiping &&
       dragStyleValues.movementX === 0 &&
       dragStyleValues.movementY === 0 &&
-      !dragDismissed;
-
-    if (atRest) {
+      !dragDismissed
+    ) {
       return {
         [movementCssVars.x]: '0px',
         [movementCssVars.y]: '0px',
@@ -1032,7 +1037,7 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
     return {
       transition: swiping ? 'none' : undefined,
       // While swiping, freeze the element at its current visual transform so it doesn't snap to the
-      // end position.
+      // end position, unless its CSS positions it from the movement variables.
       transform: dragStyleValues.transform,
       [movementCssVars.x]: `${dragStyleValues.movementX}px`,
       [movementCssVars.y]: `${dragStyleValues.movementY}px`,
