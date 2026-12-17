@@ -418,45 +418,18 @@ function SnapPointOvershootCase() {
   );
 }
 
-function SnapPointOvershootReleaseCase({
+function SnapPointSwipeCase({
   onOpenChange,
+  initialSnapPoint,
 }: {
   onOpenChange: (open: boolean) => void;
+  initialSnapPoint?: Drawer.Root.SnapPoint;
 }) {
   const snapPoints = ['100px', '300px', 1];
   const [open, setOpen] = React.useState(true);
-  const [snapPoint, setSnapPoint] = React.useState<Drawer.Root.SnapPoint | null>(snapPoints[2]);
-
-  return (
-    <div>
-      <div data-testid="active-snap">{String(snapPoint)}</div>
-      <Drawer.Root
-        open={open}
-        onOpenChange={(nextOpen) => {
-          setOpen(nextOpen);
-          onOpenChange(nextOpen);
-        }}
-        snapPoints={snapPoints}
-        snapPoint={snapPoint}
-        onSnapPointChange={setSnapPoint}
-        swipeDirection="down"
-      >
-        <Drawer.Portal>
-          <Drawer.Viewport data-testid="viewport" style={{ height: 600 }}>
-            <Drawer.Popup data-testid="popup" style={{ height: 600 }}>
-              Drawer
-            </Drawer.Popup>
-          </Drawer.Viewport>
-        </Drawer.Portal>
-      </Drawer.Root>
-    </div>
+  const [snapPoint, setSnapPoint] = React.useState<Drawer.Root.SnapPoint | null>(
+    initialSnapPoint ?? snapPoints[0],
   );
-}
-
-function SnapPointSwipeCase({ onOpenChange }: { onOpenChange: (open: boolean) => void }) {
-  const snapPoints = ['100px', '300px', 1];
-  const [open, setOpen] = React.useState(true);
-  const [snapPoint, setSnapPoint] = React.useState<Drawer.Root.SnapPoint | null>(snapPoints[0]);
 
   return (
     <div>
@@ -1360,7 +1333,7 @@ describe('<Drawer.Root />', () => {
       const env = setupSwipeTestEnv();
 
       try {
-        await render(<SnapPointOvershootReleaseCase onOpenChange={handleOpenChange} />);
+        await render(<SnapPointSwipeCase onOpenChange={handleOpenChange} initialSnapPoint={1} />);
 
         const viewport = screen.getByTestId('viewport');
         const popup = screen.getByTestId('popup');

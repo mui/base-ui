@@ -140,20 +140,6 @@ function getDragTransform(dragOffset: { x: number; y: number }, scale: number): 
   return `translate3d(${dragOffset.x}px,${dragOffset.y}px,0) scale(${scale})`;
 }
 
-// The only derivation of the drag styles. `syncDragStyles` writes it during a gesture and
-// `getDragStyles` renders it, so the element shows the same values whichever of them ran last.
-function getDragStyleValues(
-  dragOffset: { x: number; y: number },
-  initialTransform: { x: number; y: number; scale: number },
-  frozen: boolean,
-) {
-  return {
-    transform: frozen ? getDragTransform(dragOffset, initialTransform.scale) : undefined,
-    movementX: dragOffset.x - initialTransform.x,
-    movementY: dragOffset.y - initialTransform.y,
-  };
-}
-
 function safelyChangePointerCapture(
   element: HTMLElement,
   pointerId: number,
@@ -317,17 +303,17 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
       dragStyleSnapshotRef.current = null;
     }
 
-    const dragStyleValues = getDragStyleValues(
-      dragOffsetRef.current,
-      initialTransformRef.current,
-      swiping && !positionFromMovementVars,
-    );
-    if (dragStyleValues.transform) {
-      style.transform = dragStyleValues.transform;
+    const dragOffset = dragOffsetRef.current;
+    const initialTransform = initialTransformRef.current;
+    const deltaX = dragOffset.x - initialTransform.x;
+    const deltaY = dragOffset.y - initialTransform.y;
+
+    if (swiping && !positionFromMovementVars) {
+      style.transform = getDragTransform(dragOffset, initialTransform.scale);
     }
 
-    style.setProperty(movementCssVars.x, `${dragStyleValues.movementX}px`);
-    style.setProperty(movementCssVars.y, `${dragStyleValues.movementY}px`);
+    style.setProperty(movementCssVars.x, `${deltaX}px`);
+    style.setProperty(movementCssVars.y, `${deltaY}px`);
   });
 
   function recordDragSample(offset: { x: number; y: number }, timeStamp: number | null) {
@@ -1016,18 +1002,12 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
     // `syncDragStyles`. Otherwise a render that commits before `setSwiping(true)` flushes strips the
     // transform it just wrote, flashing the popup to its resting position for a frame.
     const swiping = isSwipingRef.current;
-    const dragStyleValues = getDragStyleValues(
-      dragOffsetRef.current,
-      initialTransformRef.current,
-      swiping && !positionFromMovementVars,
-    );
+    const dragOffset = dragOffsetRef.current;
+    const initialTransform = initialTransformRef.current;
+    const deltaX = dragOffset.x - initialTransform.x;
+    const deltaY = dragOffset.y - initialTransform.y;
 
-    if (
-      !swiping &&
-      dragStyleValues.movementX === 0 &&
-      dragStyleValues.movementY === 0 &&
-      !dragDismissed
-    ) {
+    if (!swiping && deltaX === 0 && deltaY === 0 && !dragDismissed) {
       return {
         [movementCssVars.x]: '0px',
         [movementCssVars.y]: '0px',
@@ -1038,9 +1018,12 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
       transition: swiping ? 'none' : undefined,
       // While swiping, freeze the element at its current visual transform so it doesn't snap to the
       // end position, unless its CSS positions it from the movement variables.
-      transform: dragStyleValues.transform,
-      [movementCssVars.x]: `${dragStyleValues.movementX}px`,
-      [movementCssVars.y]: `${dragStyleValues.movementY}px`,
+      transform:
+        swiping && !positionFromMovementVars
+          ? getDragTransform(dragOffset, initialTransform.scale)
+          : undefined,
+      [movementCssVars.x]: `${deltaX}px`,
+      [movementCssVars.y]: `${deltaY}px`,
     } as React.CSSProperties;
   }, [dragDismissed, movementCssVars, positionFromMovementVars]);
 
