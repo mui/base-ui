@@ -86,11 +86,11 @@ export function MyListbox<Value, Multiple extends boolean | 'opt-in' | undefined
 Add the `multiple` prop to `<Listbox.Root>` to allow multiple selections. The value is then an array of the selected values.
 
 Click an item, then <kbd>Shift</kbd>+click another to select the range between them.
+If the range is already selected, the selection stays unchanged.
+
 To resize the range, <kbd>Shift</kbd>+click a different item. The starting item stays fixed.
 Items that leave the range are deselected, even if they were selected before you started.
 Other selections, including filtered-out items, stay unchanged.
-
-If the first <kbd>Shift</kbd>+click covers a fully selected range, or you <kbd>Shift</kbd>+click the same endpoint again, Listbox deselects every other enabled item in the range.
 
 import { DemoListboxMultiSelection } from './demos/multi-selection';
 
@@ -101,7 +101,7 @@ import { DemoListboxMultiSelection } from './demos/multi-selection';
 Use `multiple="opt-in"` when a click or an arrow key should select a single item, and users hold a modifier key to select more, as in a file manager.
 
 - <kbd>Ctrl</kbd>+click (<kbd>Cmd</kbd>+click on macOS) adds or removes an item.
-- <kbd>Shift</kbd>+click replaces the selection with a range.
+- <kbd>Shift</kbd>+click works as in [multiple selection](#multiple-selection).
 
 On touch devices, which have no modifier keys, a tap adds or removes an item, the same as `multiple`.
 
@@ -140,10 +140,10 @@ import { DemoListboxGrouped } from './demos/grouped';
 
 </KeyboardTable>
 
-With `multiple`, <kbd>Shift</kbd>+arrow keys extend the selection. Shrinking the range removes only items added while extending it.
+In both multiple selection modes, <kbd>Shift</kbd>+arrow keys extend the selection. Shrinking the range with the keyboard removes only items added while extending it.
+Range selection leaves disabled items unchanged.
 
-With `multiple="opt-in"`, moving focus also moves the selection, and <kbd>Shift</kbd>+arrow keys replace the selection with a range.
-In both modes, range selection leaves disabled items unchanged.
+With `multiple="opt-in"`, moving focus with unmodified arrow keys also moves the selection.
 
 ## API reference
 

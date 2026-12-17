@@ -64,7 +64,6 @@ export class ListSelection {
     const { shiftKey = false, ctrlKey = false, touch = false } = modifiers;
     const { store } = this;
     const { multiple, value } = store.state;
-    const replaceOnPress = multiple === 'opt-in' && !touch;
 
     let nextValue: any[];
     let nextAnchor = index;
@@ -72,34 +71,23 @@ export class ListSelection {
     if (shiftKey && multiple) {
       // Before the first press, extend from the item that receives focus on Tab.
       const anchor = this.resolveAnchor(this.pressAnchor);
-      const anchorIndex = anchor ?? store.getTabStopIndex();
-      const range = enabledValuesBetween(store, anchorIndex, index);
-      // Only Ctrl/Cmd+Shift in opt-in mode starts a new range at the pressed item.
-      if (!replaceOnPress || !ctrlKey) {
-        nextAnchor = anchorIndex;
-      }
-      if (ctrlKey) {
-        nextValue = addRange(value, range);
-      } else if (replaceOnPress) {
-        nextValue = replaceWith(value, store, range);
+      nextAnchor = anchor ?? store.getTabStopIndex();
+      const range = enabledValuesBetween(store, nextAnchor, index);
+      const previousEnd = this.activeRange && this.resolveAnchor(this.activeRange.end);
+      if (!ctrlKey && anchor !== null && previousEnd !== null && previousEnd !== index) {
+        // Moving the endpoint can shrink the range even when the new range is fully selected.
+        const previousRange = enabledValuesBetween(store, anchor, previousEnd);
+        nextValue = resizeRange(value, previousRange, range);
+        rangeStartValue = this.activeRange?.initialValue ?? value;
       } else {
-        const selected = getSelectedValueSet(value);
-        const previousEnd = this.activeRange && this.resolveAnchor(this.activeRange.end);
-        if (anchor !== null && previousEnd !== null && previousEnd !== index) {
-          // Moving the endpoint resizes the range, even if the new range is fully selected.
-          const previousRange = enabledValuesBetween(store, anchor, previousEnd);
-          nextValue = resizeRange(value, previousRange, range);
-          rangeStartValue = this.activeRange?.initialValue ?? value;
-        } else if (range.every((item) => selected.has(item))) {
-          const removed = new Set(range);
-          removed.delete(store.getValueAt(index));
-          nextValue = value.filter((item) => !removed.has(item));
-        } else {
-          nextValue = addRange(value, range);
-          rangeStartValue = value;
-        }
+        nextValue = addRange(value, range);
+        rangeStartValue = ctrlKey ? null : value;
       }
-    } else if (multiple && (!replaceOnPress || ctrlKey)) {
+      // A press that changes nothing mustn't start or reset the active range.
+      if (nextValue === value) {
+        return;
+      }
+    } else if (multiple && (multiple === true || ctrlKey || touch)) {
       // `multiple` toggles on every press; opt-in mode toggles with Ctrl/Cmd.
       nextValue = toggle(value, store, index);
     } else {
@@ -177,28 +165,23 @@ export class ListSelection {
   /** Extends the keyboard range, keeping its anchor for Shift+press. */
   extendTo(index: number, range: KeyboardRange, event: SelectionEvent) {
     const { store } = this;
-    const { multiple, value } = store.state;
+    const { value } = store.state;
     const { anchorIndex, focusedIndex, initialValue } = range;
     const values = enabledValuesBetween(store, anchorIndex, index);
-    let nextValue: any[];
-    if (multiple === 'opt-in') {
-      nextValue = replaceWith(value, store, values);
-    } else {
-      // Each arrow moves one step. On the way back, only the previous endpoint leaves
-      // the range, and only if this gesture added it.
-      const previous = enabledValueAt(store, focusedIndex);
-      const shrinking = Math.abs(index - anchorIndex) < Math.abs(focusedIndex - anchorIndex);
-      const removePrevious =
-        shrinking && previous !== undefined && !getSelectedValueSet(initialValue).has(previous);
-      const retained = removePrevious ? value.filter((v) => !Object.is(v, previous)) : value;
-      nextValue = addRange(retained, values);
-    }
+    // Each arrow moves one step. On the way back, only the previous endpoint leaves
+    // the range, and only if this gesture added it.
+    const previous = enabledValueAt(store, focusedIndex);
+    const shrinking = Math.abs(index - anchorIndex) < Math.abs(focusedIndex - anchorIndex);
+    const removePrevious =
+      shrinking && previous !== undefined && !getSelectedValueSet(initialValue).has(previous);
+    const retained = removePrevious ? value.filter((v) => !Object.is(v, previous)) : value;
+    const nextValue = addRange(retained, values);
     if (store.commitSelection(nextValue, REASONS.listNavigation, event).isCanceled) {
       return;
     }
     this.pressAnchor = this.createAnchor(anchorIndex);
     this.anchorFocus = this.createAnchor(index);
-    this.activeRange = multiple === true ? { end: this.anchorFocus, initialValue } : null;
+    this.activeRange = { end: this.anchorFocus, initialValue };
   }
 
   /** Adds a range to the selection. `anchorIndex` is where the next Shift+press extends from. */
@@ -302,5 +285,6 @@ function resizeRange(currentValue: any[], previousRange: any[], range: any[]): a
 
 function addRange(currentValue: any[], range: any[]): any[] {
   const selected = getSelectedValueSet(currentValue);
-  return currentValue.concat(range.filter((value) => !selected.has(value)));
+  const added = range.filter((value) => !selected.has(value));
+  return added.length === 0 ? currentValue : currentValue.concat(added);
 }
