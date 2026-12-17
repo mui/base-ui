@@ -29,6 +29,7 @@ export function ListboxRoot<Value, Multiple extends boolean | 'opt-in' | undefin
     onValueChange,
     disabled = false,
     multiple: multipleProp = false,
+    activateOnFocus = false,
     orientation = 'vertical',
     highlightItemOnHover = true,
     onItemHighlighted,
@@ -79,6 +80,7 @@ export function ListboxRoot<Value, Multiple extends boolean | 'opt-in' | undefin
     id: generatedId,
     multiple: multipleProp,
     value: selectedValues,
+    activateOnFocus,
     orientation,
     disabled,
     highlightItemOnHover,
@@ -142,12 +144,17 @@ export interface ListboxRootProps<Value, Multiple extends boolean | 'opt-in' | u
    * Space and Enter act like a click. During typeahead, Space continues the search.
    * - `false`: only one item can be selected.
    * - `true`: each item is toggled independently.
-   * - `'opt-in'`: clicking an item or navigating with arrow keys, Home, End, or typeahead
-   *   replaces the selection. Hold a modifier key to select more than one item.
-   *   A touch tap toggles the item.
+   * - `'opt-in'`: clicking an item replaces the selection. Hold a modifier key to select
+   *   more than one item. A touch tap toggles the item.
    * @default false
    */
   multiple?: Multiple | undefined;
+  /**
+   * Whether moving focus with the arrow keys, Home, End, or typeahead selects the focused item.
+   * In both multiple selection modes, this replaces the selection except for disabled items.
+   * @default false
+   */
+  activateOnFocus?: boolean | undefined;
   /**
    * The orientation of the listbox for keyboard navigation.
    * @default 'vertical'

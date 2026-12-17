@@ -18,7 +18,7 @@ export default function ExampleListboxOptInSelection() {
   const [value, setValue] = React.useState<string[]>(['billie-jean']);
 
   return (
-    <Listbox.Root multiple="opt-in" value={value} onValueChange={setValue}>
+    <Listbox.Root multiple="opt-in" activateOnFocus value={value} onValueChange={setValue}>
       <div className={styles.Panel}>
         <div className={styles.Header}>
           <Listbox.Label className={styles.Label}>Songs</Listbox.Label>

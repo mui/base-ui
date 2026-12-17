@@ -99,7 +99,7 @@ import { DemoListboxMultiSelection } from './demos/multi-selection';
 
 ### Opt-in multiple selection
 
-Use `multiple="opt-in"` when clicking an item or navigating with the keyboard should replace the selection, as in a file manager. Hold a modifier key to select more than one item.
+Use `multiple="opt-in"` when clicking an item should replace the selection. Hold a modifier key to select more than one item.
 
 - <kbd>Ctrl</kbd>+click (<kbd>Cmd</kbd>+click on macOS) adds or removes an item.
 - <kbd>Shift</kbd>+click works as in [multiple selection](#multiple-selection).
@@ -107,7 +107,7 @@ Use `multiple="opt-in"` when clicking an item or navigating with the keyboard sh
 
 On touch devices, which have no modifier keys, a tap adds or removes an item, the same as `multiple`.
 
-See [Keyboard interactions](#keyboard-interactions) for the keyboard shortcuts.
+This example also sets `activateOnFocus` so [keyboard navigation](#keyboard-interactions) replaces the selection, as in a file manager.
 
 import { DemoListboxOptInSelection } from './demos/opt-in-selection';
 
@@ -123,8 +123,10 @@ import { DemoListboxGrouped } from './demos/grouped';
 
 ## Keyboard interactions
 
-Arrow keys, <kbd>Home</kbd>, <kbd>End</kbd>, and typing move focus without changing the selection in single and plain multiple selection modes.
-With `multiple="opt-in"`, moving to an enabled item with these keys selects it and clears other enabled selections.
+In all three selection modes, arrow keys, <kbd>Home</kbd>, <kbd>End</kbd>, and typing move focus without changing the selection by default.
+Set `activateOnFocus` on `<Listbox.Root>` to select an enabled item when you navigate to it with these keys.
+
+In both multiple selection modes, `activateOnFocus` clears other enabled selections as you navigate.
 To move focus alone, use <kbd>Ctrl</kbd>+arrow keys (<kbd>Option</kbd>+arrow keys on macOS).
 
 Press <kbd>Space</kbd> or <kbd>Enter</kbd> to perform the same action as clicking the focused item.
@@ -143,7 +145,7 @@ Press <kbd>Space</kbd> or <kbd>Enter</kbd> to perform the same action as clickin
 | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Home</kbd><br /><kbd>Cmd</kbd> + <kbd>Shift</kbd> + <kbd>Home</kbd> <small>(macOS)</small>                            | With `multiple`, selects up to the first item.                                                                |
 | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>End</kbd><br /><kbd>Cmd</kbd> + <kbd>Shift</kbd> + <kbd>End</kbd> <small>(macOS)</small>                              | With `multiple`, selects up to the last item.                                                                 |
 | <kbd>Ctrl</kbd> + <kbd>A</kbd><br /><kbd>Cmd</kbd> + <kbd>A</kbd> <small>(macOS)</small>                                                                        | With `multiple`, selects every item.                                                                          |
-| <kbd>Ctrl</kbd> + <kbd>↓</kbd> / <kbd>Ctrl</kbd> + <kbd>↑</kbd><br /><kbd>Option</kbd> + <kbd>↓</kbd> / <kbd>Option</kbd> + <kbd>↑</kbd> <small>(macOS)</small> | With `multiple="opt-in"`, moves focus without changing the selection.                                         |
+| <kbd>Ctrl</kbd> + <kbd>↓</kbd> / <kbd>Ctrl</kbd> + <kbd>↑</kbd><br /><kbd>Option</kbd> + <kbd>↓</kbd> / <kbd>Option</kbd> + <kbd>↑</kbd> <small>(macOS)</small> | With `multiple="opt-in"` or `multiple` and `activateOnFocus`, moves focus without changing the selection.     |
 | <kbd>Ctrl</kbd> + <kbd>Space</kbd><br /><kbd>Option</kbd> + <kbd>Space</kbd> <small>(macOS)</small>                                                             | With `multiple="opt-in"`, toggles the focused item.                                                           |
 
 </KeyboardTable>

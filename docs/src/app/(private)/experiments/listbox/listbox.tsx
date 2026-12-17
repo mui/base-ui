@@ -125,6 +125,7 @@ function ControlledListbox({ settings }: { settings: Settings }) {
       <Listbox.Root
         multiple={MULTIPLE[settings.multiple]}
         value={value}
+        activateOnFocus={settings.activateOnFocus}
         orientation={settings.orientation}
         highlightItemOnHover={settings.highlightItemOnHover}
         onValueChange={setValue}
@@ -160,6 +161,7 @@ function ControlledListbox({ settings }: { settings: Settings }) {
 }
 
 interface Settings {
+  activateOnFocus: boolean;
   highlightItemOnHover: boolean;
   orientation: 'vertical' | 'horizontal';
   multiple: keyof typeof MULTIPLE;
@@ -167,6 +169,11 @@ interface Settings {
 }
 
 export const settingsMetadata: SettingsMetadata<Settings> = {
+  activateOnFocus: {
+    type: 'boolean',
+    label: 'Activate on focus',
+    default: false,
+  },
   highlightItemOnHover: {
     type: 'boolean',
     label: 'Highlight item on hover',

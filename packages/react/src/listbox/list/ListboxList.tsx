@@ -212,6 +212,7 @@ export const ListboxList = React.forwardRef(function ListboxList(
       currentIndex: store.state.activeIndex,
       count: store.getCount(),
       multiple,
+      activateOnFocus: store.state.activateOnFocus,
       mac: platform.os.mac,
     });
     if (command && !prevented) {

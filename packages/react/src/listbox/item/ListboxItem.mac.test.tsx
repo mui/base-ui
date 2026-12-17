@@ -182,7 +182,12 @@ describe('<Listbox.Item /> on macOS', () => {
     const handleValueChange = vi.fn();
 
     await render(
-      <Listbox.Root multiple="opt-in" defaultValue={['a']} onValueChange={handleValueChange}>
+      <Listbox.Root
+        multiple="opt-in"
+        activateOnFocus
+        defaultValue={['a']}
+        onValueChange={handleValueChange}
+      >
         <Listbox.List>
           <Listbox.Item value="a">a</Listbox.Item>
           <Listbox.Item value="b">b</Listbox.Item>

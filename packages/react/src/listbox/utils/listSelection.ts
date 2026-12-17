@@ -148,7 +148,7 @@ export class ListSelection {
   }
 
   /**
-   * Moves the selection to an item, as focus moves to it in opt-in mode. A disabled item can't be
+   * Moves the selection with keyboard focus when `activateOnFocus` is enabled. A disabled item can't be
    * selected, so the selection stays where it was while focus is on one.
    */
   moveTo(index: number, event: SelectionEvent) {

@@ -262,7 +262,7 @@ describe('<Listbox.Root />', () => {
 
     it.each([
       {
-        name: 'an arrow key in opt-in mode',
+        name: 'an arrow key with activateOnFocus',
         multiple: 'opt-in' as const,
         focus: 'a',
         key: { key: 'ArrowDown' },
@@ -290,7 +290,7 @@ describe('<Listbox.Root />', () => {
           },
         );
         const { user } = await render(
-          <Listbox.Root multiple={multiple} onValueChange={handleValueChange}>
+          <Listbox.Root activateOnFocus multiple={multiple} onValueChange={handleValueChange}>
             <Listbox.List>
               <Listbox.Item value="a">a</Listbox.Item>
               <Listbox.Item value="b">b</Listbox.Item>
@@ -1022,6 +1022,7 @@ describe('<Listbox.Root />', () => {
         const handleValueChange = vi.fn();
         const { user } = await renderListWithOutsideButton({
           multiple,
+          activateOnFocus: true,
           defaultValue: multiple ? ['a'] : 'a',
           onItemHighlighted: handleItemHighlighted,
           onValueChange: handleValueChange,
@@ -1048,9 +1049,7 @@ describe('<Listbox.Root />', () => {
         await user.keyboard('{ArrowDown}');
         expect(itemC).toHaveFocus();
         expect(itemC).toHaveAttribute('data-highlighted');
-        expect(screen.getAllByRole('option', { selected: true })).toEqual([
-          multiple === 'opt-in' ? itemC : itemA,
-        ]);
+        expect(screen.getAllByRole('option', { selected: true })).toEqual([itemC]);
       },
     );
 
@@ -1508,7 +1507,7 @@ describe('<Listbox.Root />', () => {
       onValueChange = vi.fn(),
     ) {
       return render(
-        <Listbox.Root multiple="opt-in" onValueChange={onValueChange} {...props}>
+        <Listbox.Root multiple="opt-in" activateOnFocus onValueChange={onValueChange} {...props}>
           <Listbox.List>
             <Listbox.Item value="a">a</Listbox.Item>
             <Listbox.Item value="b">b</Listbox.Item>
@@ -1571,7 +1570,12 @@ describe('<Listbox.Root />', () => {
     it('keeps the selection while focus passes over a disabled item, which becomes the range anchor', async () => {
       const handleValueChange = vi.fn();
       await render(
-        <Listbox.Root multiple="opt-in" defaultValue={['e']} onValueChange={handleValueChange}>
+        <Listbox.Root
+          multiple="opt-in"
+          activateOnFocus
+          defaultValue={['e']}
+          onValueChange={handleValueChange}
+        >
           <Listbox.List>
             <Listbox.Item value="a">a</Listbox.Item>
             <Listbox.Item value="b" disabled>
@@ -1607,6 +1611,7 @@ describe('<Listbox.Root />', () => {
       await render(
         <Listbox.Root
           multiple="opt-in"
+          activateOnFocus
           defaultValue={['a', 'b', 'c']}
           onValueChange={handleValueChange}
         >
@@ -1747,7 +1752,12 @@ describe('<Listbox.Root />', () => {
       );
 
       await render(
-        <Listbox.Root multiple="opt-in" defaultValue={['a']} onValueChange={handleValueChange}>
+        <Listbox.Root
+          multiple="opt-in"
+          activateOnFocus
+          defaultValue={['a']}
+          onValueChange={handleValueChange}
+        >
           <Listbox.List>
             <Listbox.Item value="a">a</Listbox.Item>
             <Listbox.Item value="b">b</Listbox.Item>
@@ -1767,14 +1777,51 @@ describe('<Listbox.Root />', () => {
     });
   });
 
+  describe('prop: activateOnFocus', () => {
+    it('updates keyboard navigation without resetting the selection', async () => {
+      const { user, setProps } = await render(
+        <Listbox.Root multiple defaultValue={['a', 'c']} activateOnFocus={false}>
+          <Listbox.List>
+            <Listbox.Item value="a">a</Listbox.Item>
+            <Listbox.Item value="b">b</Listbox.Item>
+            <Listbox.Item value="c">c</Listbox.Item>
+          </Listbox.List>
+        </Listbox.Root>,
+      );
+
+      const [a, b, c] = screen.getAllByRole('option');
+      const selected = () => screen.getAllByRole('option', { selected: true });
+      await act(async () => a.focus());
+      await user.keyboard('{ArrowDown}');
+      expect(b).toHaveFocus();
+      expect(selected()).toEqual([a, c]);
+
+      await setProps({ activateOnFocus: true });
+      expect(selected()).toEqual([a, c]);
+      await user.keyboard('{Control>}{ArrowUp}{/Control}');
+      expect(a).toHaveFocus();
+      expect(selected()).toEqual([a, c]);
+      await user.keyboard('{ArrowDown}');
+      expect(b).toHaveFocus();
+      expect(selected()).toEqual([b]);
+
+      await setProps({ activateOnFocus: false });
+      await user.keyboard('{ArrowDown}');
+      expect(c).toHaveFocus();
+      expect(selected()).toEqual([b]);
+    });
+  });
+
   describe('keyboard navigation', () => {
     describe.each(selectionModes)('$name selection', ({ multiple }) => {
       function renderList(
         onValueChange: Listbox.Root.Props<string, boolean | 'opt-in'>['onValueChange'],
+        activateOnFocus?: boolean,
       ) {
         return render(
           <Listbox.Root<string, boolean | 'opt-in'>
             multiple={multiple}
+            activateOnFocus={activateOnFocus}
             defaultValue={multiple ? ['a'] : 'a'}
             onValueChange={onValueChange}
           >
@@ -1787,11 +1834,15 @@ describe('<Listbox.Root />', () => {
         );
       }
 
-      it('applies the selection mode on arrows, Home, End and typeahead', async () => {
+      it.each([
+        { name: 'only moves focus by default', activateOnFocus: undefined },
+        { name: 'selects the focused item with activateOnFocus', activateOnFocus: true },
+      ])('$name on arrows, Home, End and typeahead', async ({ activateOnFocus }) => {
         const handleValueChange = vi.fn();
-        const { user } = await renderList(handleValueChange);
+        const { user } = await renderList(handleValueChange, activateOnFocus);
         const [apple, banana, cherry] = screen.getAllByRole('option');
         await act(async () => apple.focus());
+        expect(screen.getAllByRole('option', { selected: true })).toEqual([apple]);
 
         await user.keyboard('{ArrowDown}');
         expect(banana).toHaveFocus();
@@ -1803,11 +1854,12 @@ describe('<Listbox.Root />', () => {
         expect(banana).toHaveFocus();
         expect(banana).toHaveAttribute('data-highlighted');
         expect(screen.getAllByRole('option', { selected: true })).toEqual([
-          multiple === 'opt-in' ? banana : apple,
+          activateOnFocus ? banana : apple,
         ]);
-        expect(handleValueChange.mock.calls.map(([value]) => value)).toEqual(
-          multiple === 'opt-in' ? [['b'], ['c'], ['a'], ['b']] : [],
-        );
+        const values = activateOnFocus ? ['b', 'c', 'a', 'b'] : [];
+        expect(
+          handleValueChange.mock.calls.map(([value, details]) => [value, details.reason]),
+        ).toEqual(values.map((value) => [multiple ? [value] : value, 'list-navigation']));
       });
 
       it.each([
@@ -1818,9 +1870,7 @@ describe('<Listbox.Root />', () => {
         const { user } = await renderList(handleValueChange);
         const [apple, banana] = screen.getAllByRole('option');
         await act(async () => apple.focus());
-        await user.keyboard(
-          multiple === 'opt-in' ? '{Control>}{ArrowDown}{/Control}' : '{ArrowDown}',
-        );
+        await user.keyboard('{ArrowDown}');
         expect(banana).toHaveFocus();
         expect(banana).toHaveAttribute('aria-selected', 'false');
 
@@ -2214,7 +2264,7 @@ describe('<Listbox.Root />', () => {
       const handleValueChange = vi.fn();
 
       await render(
-        <Listbox.Root multiple="opt-in" onValueChange={handleValueChange}>
+        <Listbox.Root multiple="opt-in" activateOnFocus onValueChange={handleValueChange}>
           <Listbox.List>
             <Listbox.Item value="Apple">Apple</Listbox.Item>
             <Listbox.Item value="Banana">Banana</Listbox.Item>
@@ -3168,6 +3218,7 @@ describe('<Listbox.Root />', () => {
             <div onKeyDown={onKeyDown}>
               <Listbox.Root
                 multiple="opt-in"
+                activateOnFocus
                 onValueChange={(_, details) => {
                   if (allow) {
                     details.allowPropagation();
@@ -3471,12 +3522,16 @@ describe('<Listbox.Root />', () => {
           name: 'Ctrl+Space toggles the focused item in opt-in mode',
           multiple: 'opt-in' as const,
           modifier: { ctrlKey: true },
-          expected: [],
+          expected: ['apple', 'cherry'],
         },
       ])('$name while a search is in progress', async ({ multiple, modifier, expected }) => {
         const handleValueChange = vi.fn();
         await renderFakeTimers(
-          <Listbox.Root multiple={multiple} onValueChange={handleValueChange}>
+          <Listbox.Root
+            multiple={multiple}
+            defaultValue={['apple']}
+            onValueChange={handleValueChange}
+          >
             <Listbox.List>
               <Listbox.Item value="apple">Apple</Listbox.Item>
               <Listbox.Item value="banana">Banana</Listbox.Item>
@@ -3488,7 +3543,7 @@ describe('<Listbox.Root />', () => {
 
         await type('c');
         expect(screen.getByRole('option', { name: 'Cherry' })).toHaveFocus();
-        handleValueChange.mockClear();
+        expect(handleValueChange).not.toHaveBeenCalled();
 
         const cherry = screen.getByRole('option', { name: 'Cherry' });
         fireEvent.keyDown(cherry, { key: ' ', ...modifier });

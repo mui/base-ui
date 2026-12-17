@@ -17,7 +17,7 @@ export default function ExampleListboxOptInSelection() {
   const [value, setValue] = React.useState<string[]>(['billie-jean']);
 
   return (
-    <Listbox.Root multiple="opt-in" value={value} onValueChange={setValue}>
+    <Listbox.Root multiple="opt-in" activateOnFocus value={value} onValueChange={setValue}>
       <div className="w-64 border border-neutral-950 bg-white text-neutral-950 dark:border-white dark:bg-neutral-950 dark:text-white has-[[role=listbox]:focus-visible]:outline-2 has-[[role=listbox]:focus-visible]:-outline-offset-1 has-[[role=listbox]:focus-visible]:outline-neutral-950 dark:has-[[role=listbox]:focus-visible]:outline-white">
         <div className="flex items-baseline justify-between gap-4 border-b border-neutral-200 px-3.5 py-3 dark:border-neutral-800">
           <Listbox.Label className="cursor-default text-sm font-bold">Songs</Listbox.Label>

@@ -18,6 +18,7 @@ function resolve(key: string | Partial<ListKey>, context: Partial<ListKeyContext
       currentIndex: 2,
       count: 5,
       multiple: false,
+      activateOnFocus: false,
       mac: false,
       ...context,
     },
@@ -79,7 +80,7 @@ describe('resolveListKeyCommand', () => {
       expect(resolve(ctrlArrow, { multiple: 'opt-in', mac: true })).toBe(null);
     });
 
-    it('does not move focus on Ctrl+Arrow when the list selects multiple items directly', () => {
+    it('does not move focus on Ctrl+Arrow with plain multiple selection by default', () => {
       const ctrlArrow = { key: 'ArrowDown', ctrlKey: true };
       expect(resolve(ctrlArrow, { multiple: 'opt-in' })).not.toBe(null);
       expect(resolve(ctrlArrow, { multiple: true })).toBe(null);

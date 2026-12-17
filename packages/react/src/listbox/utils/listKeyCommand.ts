@@ -16,6 +16,7 @@ export interface ListKeyContext {
   /** How many items the list has. */
   count: number;
   multiple: boolean | 'opt-in';
+  activateOnFocus: boolean;
   /** Whether the platform is macOS, which reserves Ctrl+Arrow and Cmd+Arrow. */
   mac: boolean;
 }
@@ -60,7 +61,6 @@ export function resolveListKeyCommand(
 ): ListKeyCommand | null {
   const { currentIndex, count, multiple, mac } = context;
   const { shiftKey, ctrlKey, metaKey, altKey } = key;
-  const optIn = multiple === 'opt-in';
   const step = getArrowStep(key.key, context);
 
   if (!shiftKey && !ctrlKey && !metaKey && !altKey) {
@@ -94,10 +94,16 @@ export function resolveListKeyCommand(
     return shiftArrow ? { type: 'none' } : null;
   }
 
-  // Opt-in mode: Ctrl+Arrow moves focus without changing the selection. macOS reserves
+  // Ctrl+Arrow moves focus without changing the selection. macOS reserves
   // Ctrl+Arrow and uses Cmd+Arrow to jump to the ends, so Option+Arrow does it there.
   const moveWithoutSelecting = mac ? altKey && !ctrlOrMeta : ctrlOrMeta && !altKey;
-  if (optIn && moveWithoutSelecting && !shiftKey && step !== 0 && currentIndex != null) {
+  if (
+    (multiple === 'opt-in' || context.activateOnFocus) &&
+    moveWithoutSelecting &&
+    !shiftKey &&
+    step !== 0 &&
+    currentIndex != null
+  ) {
     const index = currentIndex + step;
     return isInList(index, count) ? { type: 'move', index, focusOnly: true } : { type: 'none' };
   }

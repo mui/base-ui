@@ -15,6 +15,7 @@ export type State = {
   labelId: string | undefined;
   /** `'opt-in'` when pressing an item without a modifier replaces the selection. */
   multiple: boolean | 'opt-in';
+  activateOnFocus: boolean;
 
   /** The selected values. An array even when `multiple` is `false`. */
   value: any[];
@@ -36,7 +37,13 @@ export type State = {
 /** The part of the state that the root owns and keeps in sync with its props. */
 type RootState = Pick<
   State,
-  'id' | 'multiple' | 'value' | 'orientation' | 'disabled' | 'highlightItemOnHover'
+  | 'id'
+  | 'multiple'
+  | 'activateOnFocus'
+  | 'value'
+  | 'orientation'
+  | 'disabled'
+  | 'highlightItemOnHover'
 >;
 
 export type Context = {
@@ -253,7 +260,7 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
 
   /** Moves focus to an item the user navigated to, such as by typing. */
   navigateToItem(index: number, event: KeyboardEvent) {
-    if (this.focus.moveTo(index, event) && this.state.multiple === 'opt-in') {
+    if (this.focus.moveTo(index, event) && this.state.activateOnFocus) {
       return this.selection.moveTo(index, event);
     }
     return undefined;
