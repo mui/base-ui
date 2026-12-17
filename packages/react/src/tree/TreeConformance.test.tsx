@@ -2,9 +2,7 @@ import * as React from 'react';
 import { describe } from 'vitest';
 import { act } from '@mui/internal-test-utils';
 import { createRenderer, describeConformance } from '#test-utils';
-import { TreeStoreTap } from '#test-utils/TreeStoreTap';
 import { Tree } from '.';
-import type { TreeStore } from './store/TreeStore';
 
 /**
  * Conformance for every rendering `Tree.*` part: `render`-prop merging, the
@@ -25,7 +23,7 @@ function onlyRootRow(node: React.ReactNode) {
 }
 
 describe('Tree conformance', () => {
-  const { render } = createRenderer();
+  const { render, clock } = createRenderer();
 
   /** Render `node` as the only child of an item row. */
   function renderInItem(node: React.ReactNode, rootProps?: object) {
@@ -176,16 +174,15 @@ describe('Tree conformance', () => {
   });
 
   describe('<Tree.GroupTransition />', () => {
+    // Keep the wrapper mounted until each conformance check has inspected it.
+    clock.withFakeTimers();
+
     describeConformance(<Tree.GroupTransition />, () => ({
       refInstanceof: window.HTMLDivElement,
-      // Rendered only while its group animates, so the row expands and its group
-      // stays mid-transition.
       async render(node) {
         const actionsRef = React.createRef<Tree.Root.Actions>();
-        const storeRef = React.createRef<TreeStore | null>();
         const view = await render(
           <Tree.Root items={ITEMS} actionsRef={actionsRef}>
-            <TreeStoreTap storeRef={storeRef} />
             <Tree.List>
               {onlyRootRow(
                 <React.Fragment>
@@ -196,7 +193,6 @@ describe('Tree conformance', () => {
             </Tree.List>
           </Tree.Root>,
         );
-        storeRef.current!.expansion.completeGroupTransition = () => {};
         act(() => actionsRef.current!.setItemExpansion('a', true));
         return view;
       },

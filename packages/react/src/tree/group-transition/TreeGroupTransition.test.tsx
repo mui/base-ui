@@ -318,32 +318,6 @@ describe.skipIf(isJSDOM)('<Tree.GroupTransition /> focus preservation', () => {
     expect(document.activeElement).toBe(screen.getByTestId('item-child-1'));
     expect(actionsRef.current!.getFocusedValue()).toBe('child-1');
   });
-  it('puts a child reached with the keyboard during the expand animation in its final place before focusing it', async () => {
-    const actionsRef = React.createRef<Tree.Root.Actions>();
-    await render(<AnimatedTree actionsRef={actionsRef} />);
-    const parent = screen.getByTestId('item-parent');
-    act(() => parent.focus());
-    fireEvent.keyDown(parent, { key: 'ArrowRight' });
-    expect(screen.getByTestId('gt-parent')).toContainElement(screen.getByTestId('item-child-1'));
-
-    fireEvent.keyDown(parent, { key: 'ArrowDown' });
-
-    const child = screen.getByTestId('item-child-1');
-    expect(child).toHaveFocus();
-    expect(screen.queryByTestId('gt-parent')).toBe(null);
-    let blurred = false;
-    child.addEventListener('focusout', () => {
-      blurred = true;
-    });
-    // Longer than the 500ms transition the group would have run.
-    await act(async () => {
-      await new Promise((resolve) => {
-        setTimeout(resolve, 600);
-      });
-    });
-    expect(child).toHaveFocus();
-    expect(blurred).toBe(false);
-  });
 
   it('keeps an input of a row reached with the keyboard during the expand animation', async () => {
     await render(<ControlTree />);

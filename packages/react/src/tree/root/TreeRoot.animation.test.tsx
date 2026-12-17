@@ -1,11 +1,10 @@
 import * as React from 'react';
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { screen, fireEvent, waitFor, within, act } from '@mui/internal-test-utils';
+import { getTarget } from '@base-ui/utils/shadowDom';
 import { isJSDOM, waitSingleFrame } from '#test-utils';
 import { describeTree } from '#test-utils/describeTree';
-import { TreeStoreTap } from '#test-utils/TreeStoreTap';
 import { Tree } from '..';
-import type { TreeStore } from '../store/TreeStore';
 
 const ITEMS = [
   {
@@ -20,21 +19,33 @@ const ITEMS = [
   { value: 'music', label: 'Music' },
 ];
 
+const NESTED_ITEMS = [
+  {
+    value: 'a',
+    label: 'A',
+    children: [{ value: 'b', label: 'B', children: [{ value: 'c', label: 'C' }] }],
+  },
+];
+
 describeTree('Tree.List group transitions', ({ renderElement, parts }) => {
-  function AnimatedTree(props: { expandedValue?: readonly string[] | undefined } = {}) {
+  function AnimatedTree(props: Tree.Root.Props & { animatedItemIds?: readonly Tree.ItemValue[] }) {
+    const { animatedItemIds, ...rootProps } = props;
+    const items = props.defaultItems === undefined ? ITEMS : undefined;
     return (
-      <parts.Root items={ITEMS} expandedValue={props.expandedValue}>
+      <parts.Root items={items} {...rootProps}>
         <parts.List aria-label="Files">
-          {(item: any) => (
+          {(item: Tree.DefaultItem) => (
             <React.Fragment>
               <parts.Item value={item.value} data-testid={`item-${item.value}`}>
                 <Tree.ItemExpansionTrigger data-testid={`trigger-${item.value}`} />
                 {item.label}
               </parts.Item>
-              <Tree.GroupTransition
-                className="TestGroupTransition"
-                data-testid={`gt-${item.value}`}
-              />
+              {(animatedItemIds === undefined || animatedItemIds.includes(item.value)) && (
+                <Tree.GroupTransition
+                  className="TestGroupTransition"
+                  data-testid={`gt-${item.value}`}
+                />
+              )}
             </React.Fragment>
           )}
         </parts.List>
@@ -43,22 +54,8 @@ describeTree('Tree.List group transitions', ({ renderElement, parts }) => {
   }
 
   it('creates transition wrappers for bulk expansion and collapse', async () => {
-    const actionsRef = React.createRef<Tree.Root.Actions<(typeof ITEMS)[number]>>();
-    await renderElement(
-      <parts.Root items={ITEMS} actionsRef={actionsRef}>
-        <parts.List aria-label="Files">
-          {(item) => (
-            <React.Fragment>
-              <parts.Item value={item.value} data-testid={`item-${item.value}`}>
-                <Tree.ItemExpansionTrigger />
-                {item.label}
-              </parts.Item>
-              <Tree.GroupTransition data-testid={`gt-${item.value}`} />
-            </React.Fragment>
-          )}
-        </parts.List>
-      </parts.Root>,
-    );
+    const actionsRef = React.createRef<Tree.Root.Actions>();
+    await renderElement(<AnimatedTree actionsRef={actionsRef} />);
 
     act(() => {
       void actionsRef.current!.expandAll();
@@ -72,104 +69,45 @@ describeTree('Tree.List group transitions', ({ renderElement, parts }) => {
     expect(screen.getByTestId('gt-documents')).not.toHaveAttribute('data-expanding');
   });
 
-  it('creates only the top-level transition when nested items collapse together', async () => {
-    const items = [
-      {
-        value: 'parent',
-        label: 'Parent',
-        children: [
-          {
-            value: 'child',
-            label: 'Child',
-            children: [{ value: 'grandchild', label: 'Grandchild' }],
-          },
-        ],
-      },
-    ];
-    const actionsRef = React.createRef<Tree.Root.Actions<(typeof items)[number]>>();
-    const storeRef = React.createRef<TreeStore | null>();
-
-    await renderElement(
-      <parts.Root items={items} actionsRef={actionsRef} defaultExpandedValue={['parent', 'child']}>
-        <TreeStoreTap storeRef={storeRef} />
-        <parts.List>
-          {(item) => (
-            <React.Fragment>
-              <parts.Item value={item.value}>{item.label}</parts.Item>
-              <Tree.GroupTransition />
-            </React.Fragment>
-          )}
-        </parts.List>
-      </parts.Root>,
+  it('keeps all descendants in one outer wrapper when nested items collapse together', async () => {
+    const actionsRef = React.createRef<Tree.Root.Actions>();
+    const view = await renderElement(
+      <AnimatedTree
+        items={NESTED_ITEMS}
+        defaultExpandedValue={['a', 'b']}
+        actionsRef={actionsRef}
+      />,
     );
+    expect(view.getAllTreeItemIds()).toEqual(['a', 'b', 'c']);
+    expect(view.isItemExpanded('b')).toBe(true);
 
-    const store = storeRef.current!;
-    const completeGroupTransition = store.expansion.completeGroupTransition;
-    store.expansion.completeGroupTransition = vi.fn();
     act(() => actionsRef.current!.collapseAll());
 
-    expect(Object.values(store.state.animatingGroups).map((group) => group.parentValue)).toEqual([
-      'parent',
-    ]);
-    store.expansion.completeGroupTransition = completeGroupTransition;
-  });
-
-  it('renders a row expanded while its ancestor group is still expanding', async () => {
-    const items = [
-      {
-        value: 'a',
-        label: 'A',
-        children: [{ value: 'b', label: 'B', children: [{ value: 'c', label: 'C' }] }],
-      },
-    ];
-    const actionsRef = React.createRef<Tree.Root.Actions<(typeof items)[number]>>();
-    const view = await renderElement(
-      <parts.Root items={items} actionsRef={actionsRef}>
-        <parts.List aria-label="Files">
-          {(item) => (
-            <React.Fragment>
-              <parts.Item value={item.value}>{item.label}</parts.Item>
-              <Tree.GroupTransition data-testid={`gt-${item.value}`} />
-            </React.Fragment>
-          )}
-        </parts.List>
-      </parts.Root>,
-    );
-
-    act(() => actionsRef.current!.setItemExpansion('a', true));
-    act(() => actionsRef.current!.setItemExpansion('b', true));
-
     const group = screen.getByTestId('gt-a');
-    expect(view.getAllTreeItemIds().filter((id) => group.contains(view.getItemRoot(id)))).toEqual([
-      'b',
-      'c',
-    ]);
+    expect(group).toHaveAttribute('data-collapsing');
+    expect(view.getItemRoot('b')).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getAllByTestId(/^gt-/)).toHaveLength(1);
+    expect(group).toContainElement(view.getItemRoot('b'));
+    expect(group).toContainElement(view.getItemRoot('c'));
     expect(view.getAllTreeItemIds()).toEqual(['a', 'b', 'c']);
   });
 
-  function PartiallyAnimatedTree(props: {
-    animatedItemIds: readonly string[];
-    storeRef?: React.RefObject<TreeStore | null>;
-  }) {
-    return (
-      <parts.Root items={ITEMS}>
-        {props.storeRef && <TreeStoreTap storeRef={props.storeRef} />}
-        <parts.List aria-label="Files">
-          {(item: any) => (
-            <React.Fragment>
-              <parts.Item value={item.value} data-testid={`item-${item.value}`}>
-                <Tree.ItemExpansionTrigger data-testid={`trigger-${item.value}`} />
-                {item.label}
-              </parts.Item>
-              {props.animatedItemIds.includes(item.value) && (
-                <Tree.GroupTransition data-testid={`gt-${item.value}`} />
-              )}
-            </React.Fragment>
-          )}
-        </parts.List>
-      </parts.Root>
-    );
-  }
+  it('renders a row expanded while its ancestor group is still expanding', async () => {
+    const actionsRef = React.createRef<Tree.Root.Actions>();
+    const view = await renderElement(<AnimatedTree items={NESTED_ITEMS} actionsRef={actionsRef} />);
+
+    act(() => actionsRef.current!.setItemExpansion('a', true));
+    const group = screen.getByTestId('gt-a');
+    expect(group).toContainElement(view.getItemRoot('b'));
+    expect(view.getAllTreeItemIds()).toEqual(['a', 'b']);
+
+    act(() => actionsRef.current!.setItemExpansion('b', true));
+
+    expect(screen.getByTestId('gt-a')).toBe(group);
+    expect(group).toContainElement(view.getItemRoot('b'));
+    expect(group).toContainElement(view.getItemRoot('c'));
+    expect(view.getAllTreeItemIds()).toEqual(['a', 'b', 'c']);
+  });
 
   it('passes the animation and its transition status to the state', async () => {
     await renderElement(
@@ -196,38 +134,13 @@ describeTree('Tree.List group transitions', ({ renderElement, parts }) => {
   });
 
   it('shows the children of a row that renders no Tree.GroupTransition', async () => {
-    await renderElement(<PartiallyAnimatedTree animatedItemIds={['photos']} />);
+    await renderElement(<AnimatedTree animatedItemIds={['photos']} />);
 
     fireEvent.click(screen.getByTestId('trigger-documents'));
 
     expect(document.querySelector('[data-parent-value]')).toBeNull();
     expect(screen.getByTestId('item-resume')).toBeInTheDocument();
     expect(screen.getByTestId('item-cover-letter')).toBeInTheDocument();
-  });
-
-  it('releases the children when a row stops rendering its Tree.GroupTransition mid-transition', async () => {
-    const storeRef = React.createRef<TreeStore | null>();
-    const view = await renderElement(
-      <PartiallyAnimatedTree animatedItemIds={['documents']} storeRef={storeRef} />,
-    );
-    const store = storeRef.current!;
-    const completeGroupTransition = store.expansion.completeGroupTransition;
-    // Without a CSS transition, the group finishes on its own: skip that, so only the
-    // row dropping its `Tree.GroupTransition` can release the children.
-    const finishTransition = vi.fn();
-    store.expansion.completeGroupTransition = finishTransition;
-
-    fireEvent.click(screen.getByTestId('trigger-documents'));
-    expect(screen.getByTestId('gt-documents')).toContainElement(screen.getByTestId('item-resume'));
-    await waitFor(() => {
-      expect(finishTransition).toHaveBeenCalledWith('documents');
-    });
-    store.expansion.completeGroupTransition = completeGroupTransition;
-
-    await view.rerender(<PartiallyAnimatedTree animatedItemIds={[]} storeRef={storeRef} />);
-
-    expect(document.querySelector('[data-parent-value]')).toBeNull();
-    expect(screen.getByTestId('item-resume')).toBeInTheDocument();
   });
 
   // The transition lifecycle needs a real CSS transition and `Element.getAnimations`,
@@ -257,8 +170,28 @@ describeTree('Tree.List group transitions', ({ renderElement, parts }) => {
       document.documentElement.style.removeProperty('--test-duration');
     });
 
+    it('releases the children when a row stops rendering Tree.GroupTransition mid-expansion', async () => {
+      document.documentElement.style.setProperty('--test-duration', '10s');
+      const view = await renderElement(<AnimatedTree animatedItemIds={['documents']} />);
+      fireEvent.click(screen.getByTestId('trigger-documents'));
+      const wrapper = screen.getByTestId('gt-documents');
+      await waitFor(() => expect(wrapper.getAnimations()).toHaveLength(1));
+      expect(wrapper).toContainElement(view.getItemRoot('resume'));
+
+      await view.setProps({ animatedItemIds: [] });
+
+      expect(wrapper).not.toBeInTheDocument();
+      expect(view.getAllTreeItemIds()).toEqual([
+        'documents',
+        'resume',
+        'cover-letter',
+        'photos',
+        'music',
+      ]);
+    });
+
     it('retains children, sequences the transition attributes, and unmounts on completion when expanding', async () => {
-      await renderElement(<AnimatedTree />);
+      const view = await renderElement(<AnimatedTree />);
 
       const documentsItem = screen.getByTestId('item-documents');
       expect(documentsItem).toHaveAttribute('aria-expanded', 'false');
@@ -282,165 +215,149 @@ describeTree('Tree.List group transitions', ({ renderElement, parts }) => {
       // Expanding starts at `data-starting-style` (height 0)...
       expect(wrapper).toHaveAttribute('data-starting-style');
       // ...which is removed on the next frame to kick off the 0 → height transition.
-      await waitFor(() => expect(wrapper).not.toHaveAttribute('data-starting-style'));
+      await act(waitSingleFrame);
+      expect(wrapper).not.toHaveAttribute('data-starting-style');
 
       // On completion the wrapper unmounts and the children render as flat siblings.
-      await waitFor(() => expect(screen.queryByTestId('gt-documents')).toBeNull());
-      expect(screen.getByTestId('item-resume')).toBeInTheDocument();
+      await waitFor(() => expect(view.getItemRoot('resume').parentElement).toBe(view.getRoot()));
+      expect(wrapper).not.toBeInTheDocument();
       expect(documentsItem).toHaveAttribute('aria-expanded', 'true');
     });
 
     it.each([
-      ['removed', null],
-      ['moved', '1'],
-      ['moved through actionsRef', '1'],
+      { name: 'removed', level: null, exiting: ['c'] },
+      { name: 'moved', level: '1', exiting: ['c'] },
+      { name: 'moved through actionsRef', level: '1', exiting: ['c'] },
       // Still hidden only by the collapse, below a folder it did not hide before.
-      ['moved below a new expanded folder', '3'],
-    ] as const)('updates the rows of a collapsing group when one is %s', async (change, level) => {
-      document.documentElement.style.setProperty('--test-duration', '10s');
-      const actionsRef = React.createRef<Tree.Root.Actions>();
-      const b = { value: 'b', label: 'B' };
-      const c = { value: 'c', label: 'C' };
-      const initial = [{ value: 'a', label: 'A', children: [b, c] }];
-      function App(props: { items?: Tree.DefaultItem[] }) {
+      { name: 'moved below a new expanded folder', level: '3', exiting: ['c', 'b'] },
+    ])(
+      'updates the rows of a collapsing group when one is $name',
+      async ({ name: change, level, exiting }) => {
+        document.documentElement.style.setProperty('--test-duration', '10s');
+        const actionsRef = React.createRef<Tree.Root.Actions>();
+        const b = { value: 'b', label: 'B' };
+        const c = { value: 'c', label: 'C' };
+        const initial = [{ value: 'a', label: 'A', children: [b, c] }];
         const items =
-          change === 'moved through actionsRef'
-            ? { defaultItems: initial }
-            : { items: props.items ?? initial };
-        return (
-          <parts.Root {...items} defaultExpandedValue={['a', 'd']} actionsRef={actionsRef}>
-            <parts.List aria-label="Files">
-              {(item) => (
-                <React.Fragment>
-                  <parts.Item value={item.value} data-testid={`item-${item.value}`}>
-                    {item.label}
-                  </parts.Item>
-                  <Tree.GroupTransition
-                    className="TestGroupTransition"
-                    data-testid={`gt-${item.value}`}
-                  />
-                </React.Fragment>
-              )}
-            </parts.List>
-          </parts.Root>
+          change === 'moved through actionsRef' ? { defaultItems: initial } : { items: initial };
+        const { setProps } = await renderElement(
+          <AnimatedTree {...items} defaultExpandedValue={['a', 'd']} actionsRef={actionsRef} />,
         );
-      }
-      const { setProps } = await renderElement(<App />);
 
-      act(() => actionsRef.current!.setItemExpansion('a', false));
-      const wrapper = screen.getByTestId('gt-a');
-      if (change === 'removed') {
-        await setProps({ items: [{ value: 'a', label: 'A', children: [c] }] });
-      } else if (change === 'moved') {
-        await setProps({ items: [{ value: 'a', label: 'A', children: [c] }, b] });
-      } else if (change === 'moved through actionsRef') {
-        await act(() =>
-          actionsRef.current!.applyTransaction((transaction) =>
-            transaction.move('b', { parentValue: null, index: 1 }),
-          ),
-        );
-      } else {
-        await setProps({
-          items: [
-            { value: 'a', label: 'A', children: [{ value: 'd', label: 'D', children: [b] }, c] },
-          ],
-        });
-      }
+        act(() => actionsRef.current!.setItemExpansion('a', false));
+        const wrapper = screen.getByTestId('gt-a');
+        expect(wrapper).toHaveAttribute('data-collapsing');
+        const exitingRows = () =>
+          within(wrapper)
+            .getAllByTestId(/^item-/)
+            .map((item) => item.dataset.itemValue);
+        expect(exitingRows()).toEqual(['b', 'c']);
+        if (change === 'removed') {
+          await setProps({ items: [{ value: 'a', label: 'A', children: [c] }] });
+        } else if (change === 'moved') {
+          await setProps({ items: [{ value: 'a', label: 'A', children: [c] }, b] });
+        } else if (change === 'moved through actionsRef') {
+          await act(() =>
+            actionsRef.current!.applyTransaction((transaction) =>
+              transaction.move('b', { parentValue: null, index: 1 }),
+            ),
+          );
+        } else {
+          await setProps({
+            items: [
+              { value: 'a', label: 'A', children: [c, { value: 'd', label: 'D', children: [b] }] },
+            ],
+          });
+        }
 
-      expect(screen.getByTestId('gt-a')).toBe(wrapper);
-      expect(within(wrapper).getByTestId('item-c')).toBeInTheDocument();
-      expect(within(wrapper).queryAllByTestId('item-b')).toHaveLength(level === '3' ? 1 : 0);
-      expect(screen.queryByTestId('item-b')?.getAttribute('aria-level') ?? null).toBe(level);
-      expect(screen.queryByTestId('item-d')).toBeNull();
-    });
+        expect(screen.getByTestId('gt-a')).toBe(wrapper);
+        expect(exitingRows()).toEqual(exiting);
+        expect(screen.queryByTestId('item-b')?.getAttribute('aria-level') ?? null).toBe(level);
+        expect(screen.queryByTestId('item-d')).toBeNull();
+      },
+    );
 
-    it('completes an expanding group when the keyboard moves focus into it', async () => {
+    it('moves keyboard focus directly to the final row when entering an expanding group', async () => {
       document.documentElement.style.setProperty('--test-duration', '10s');
-      await renderElement(<AnimatedTree />);
-      const documentsItem = screen.getByTestId('item-documents');
-      act(() => documentsItem.focus());
-      fireEvent.keyDown(documentsItem, { key: 'ArrowRight' });
-      expect(screen.getByTestId('gt-documents')).toHaveAttribute('data-expanding');
+      const view = await renderElement(<AnimatedTree />);
+      const parent = view.getItemRoot('documents');
+      act(() => parent.focus());
+      fireEvent.keyDown(parent, { key: 'ArrowRight' });
+      expect(screen.getByTestId('gt-documents')).toContainElement(view.getItemRoot('resume'));
+      const focused: (EventTarget | null)[] = [];
+      view.getRoot().addEventListener('focusin', (event) => focused.push(getTarget(event)));
 
-      fireEvent.keyDown(documentsItem, { key: 'ArrowDown' });
+      fireEvent.keyDown(parent, { key: 'ArrowDown' });
 
-      // The row leaves the wrapper before it takes focus, so the wrapper unmounting can't take it.
+      const child = view.getItemRoot('resume');
       expect(screen.queryByTestId('gt-documents')).toBeNull();
-      expect(screen.getByTestId('item-resume')).toHaveFocus();
+      expect(child).toHaveFocus();
+      expect(focused).toHaveLength(1);
+      expect(focused[0]).toBe(child);
     });
 
     it('animates expansion changes driven by the controlled prop', async () => {
-      const { rerender } = await renderElement(<AnimatedTree expandedValue={[]} />);
+      const view = await renderElement(<AnimatedTree expandedValue={[]} />);
 
-      await rerender(<AnimatedTree expandedValue={['documents']} />);
+      await view.setProps({ expandedValue: ['documents'] });
 
       const expandingWrapper = screen.getByTestId('gt-documents');
       expect(expandingWrapper).not.toHaveAttribute('aria-hidden');
       expect(within(expandingWrapper).getByTestId('item-resume')).toBeInTheDocument();
-      await waitFor(() => expect(screen.queryByTestId('gt-documents')).toBeNull());
-      expect(screen.getByTestId('item-documents')).toHaveAttribute('aria-expanded', 'true');
+      await waitFor(() => expect(view.getItemRoot('resume').parentElement).toBe(view.getRoot()));
+      expect(expandingWrapper).not.toBeInTheDocument();
+      expect(view.isItemExpanded('documents')).toBe(true);
 
-      await rerender(<AnimatedTree expandedValue={[]} />);
+      await view.setProps({ expandedValue: [] });
 
       const collapsingWrapper = screen.getByTestId('gt-documents');
       expect(collapsingWrapper).toHaveAttribute('aria-hidden', 'true');
       expect(collapsingWrapper).toHaveAttribute('inert');
       expect(within(collapsingWrapper).getByTestId('item-resume')).toBeInTheDocument();
-      await waitFor(() => expect(screen.queryByTestId('gt-documents')).toBeNull());
-      expect(screen.getByTestId('item-documents')).toHaveAttribute('aria-expanded', 'false');
-      expect(screen.queryByTestId('item-resume')).toBeNull();
+      await waitFor(() =>
+        expect(view.getAllTreeItemIds()).toEqual(['documents', 'photos', 'music']),
+      );
+      expect(collapsingWrapper).not.toBeInTheDocument();
+      expect(view.getItemRoot('documents')).toHaveAttribute('aria-expanded', 'false');
     });
 
-    it('reverses smoothly instead of snapping when the direction flips mid-transition', async () => {
-      await renderElement(<AnimatedTree />);
-
-      const documentsItem = screen.getByTestId('item-documents');
+    it('reverses a collapse from its current height and releases the rows after expansion', async () => {
+      document.documentElement.style.setProperty('--test-duration', '10s');
+      const view = await renderElement(<AnimatedTree defaultExpandedValue={['documents']} />);
       const trigger = screen.getByTestId('trigger-documents');
-
-      // Expand fully so we start from a settled expanded state.
-      fireEvent.click(trigger);
-      await waitFor(() => expect(screen.queryByTestId('gt-documents')).toBeNull());
-      expect(documentsItem).toHaveAttribute('aria-expanded', 'true');
-
-      // Start collapsing, then flip back to expanding before the transition ends.
       fireEvent.click(trigger);
       const wrapper = screen.getByTestId('gt-documents');
+      const fullHeight = wrapper.getBoundingClientRect().height;
+      await waitFor(() => expect(wrapper.getAnimations()).toHaveLength(1));
 
-      let rejectCollapse!: () => void;
-      const collapseFinished = new Promise<void>((_resolve, reject) => {
-        rejectCollapse = reject;
-      });
-      let resolveExpand!: () => void;
-      const expandFinished = new Promise<void>((resolve) => {
-        resolveExpand = resolve;
-      });
-      const getAnimations = vi
-        .fn()
-        .mockReturnValueOnce([{ finished: collapseFinished, pending: false, playState: 'running' }])
-        .mockReturnValue([{ finished: expandFinished, pending: false, playState: 'running' }]);
-      Object.defineProperty(wrapper, 'getAnimations', { configurable: true, value: getAnimations });
-
-      await act(async () => {
-        await waitSingleFrame();
-      });
-      await waitFor(() => expect(getAnimations).toHaveBeenCalledOnce());
+      // Seek halfway through the collapse without depending on the frame rate.
+      const [collapse] = wrapper.getAnimations();
+      collapse.pause();
+      collapse.currentTime = 5000;
+      // Let the group start listening for completion before interrupting the collapse.
+      await act(waitSingleFrame);
+      const halfway = wrapper.getBoundingClientRect().height;
+      expect(halfway).toBeGreaterThan(0);
+      expect(halfway).toBeLessThan(fullHeight);
 
       fireEvent.click(trigger);
-      rejectCollapse();
 
-      // The interrupted collapse animation is cancelled by the flip. With
-      // `treatAbortedAsFinished: true` this would fire the completion callback and
-      // yank the group out of the DOM (a snap); the wrapper must instead survive
-      // and wait for the new expand animation.
-      await waitFor(() => expect(getAnimations.mock.calls.length).toBeGreaterThanOrEqual(2));
       expect(screen.getByTestId('gt-documents')).toBe(wrapper);
+      expect(wrapper).toHaveAttribute('data-expanding');
+      expect(wrapper.getBoundingClientRect().height).toBeCloseTo(halfway, 0);
+      await act(waitSingleFrame);
+      const [expand] = wrapper.getAnimations();
+      // Advancing the reversed transition should bring more of the group into view.
+      expect(expand).toBeDefined();
+      expand.currentTime = Number(expand.currentTime) + 1000;
+      expect(wrapper.getBoundingClientRect().height).toBeGreaterThan(halfway);
+      expect(wrapper.getBoundingClientRect().height).toBeLessThan(fullHeight);
+      expect(wrapper).toContainElement(view.getItemRoot('resume'));
 
-      resolveExpand();
-
-      // The reversal settles back to the expanded state and unmounts the wrapper.
-      await waitFor(() => expect(screen.queryByTestId('gt-documents')).toBeNull());
-      expect(documentsItem).toHaveAttribute('aria-expanded', 'true');
-      expect(screen.getByTestId('item-resume')).toBeInTheDocument();
+      act(() => expand.finish());
+      await waitFor(() => expect(view.getItemRoot('resume').parentElement).toBe(view.getRoot()));
+      expect(view.isItemExpanded('documents')).toBe(true);
+      expect(wrapper).not.toBeInTheDocument();
     });
   });
 });
