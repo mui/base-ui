@@ -1472,7 +1472,34 @@ describe('<Listbox.Root />', () => {
       expect(secondCallValue).toEqual(['b']);
     });
 
-    it('Shift+Click replaces existing selections outside the range', async () => {
+    it('Shift+Click shrinks the range from the original anchor, including previously selected items', async () => {
+      const { user } = await render(
+        <Listbox.Root multiple defaultValue={['a', 'd']}>
+          <Listbox.List>
+            <Listbox.Item value="a">a</Listbox.Item>
+            <Listbox.Item value="b">b</Listbox.Item>
+            <Listbox.Item value="c">c</Listbox.Item>
+            <Listbox.Item value="d">d</Listbox.Item>
+            <Listbox.Item value="e">e</Listbox.Item>
+          </Listbox.List>
+        </Listbox.Root>,
+      );
+
+      const [outside, anchor, near, preselected, far] = screen.getAllByRole('option');
+      const selected = () => screen.getAllByRole('option', { selected: true });
+      expect(selected()).toEqual([outside, preselected]);
+      await user.click(anchor);
+      await user.keyboard('{Shift>}');
+      await user.click(far);
+      expect(selected()).toEqual([outside, anchor, near, preselected, far]);
+      await user.click(near);
+      expect(selected()).toEqual([outside, anchor, near]);
+      await user.click(preselected);
+      await user.keyboard('{/Shift}');
+      expect(selected()).toEqual([outside, anchor, near, preselected]);
+    });
+
+    it('Shift+Click reverses and toggles a range without changing unrelated selections', async () => {
       const handleValueChange = vi.fn();
 
       const { user } = await render(
@@ -1495,14 +1522,42 @@ describe('<Listbox.Root />', () => {
       expect(handleValueChange.mock.lastCall?.[0]).toEqual(['a', 'e', 'c']);
 
       await user.keyboard('{Shift>}');
-      // The range c..d replaces a and e.
       await user.click(option('d'));
-      expect(handleValueChange.mock.lastCall?.[0]).toEqual(['c', 'd']);
+      expect(handleValueChange.mock.lastCall?.[0]).toEqual(['a', 'e', 'c', 'd']);
 
       // The range flips to the other side of the anchor.
       await user.click(option('a'));
+      expect(handleValueChange.mock.lastCall?.[0]).toEqual(['a', 'e', 'c', 'b']);
+
+      // Every item from c to a is selected. Keep the clicked item and clear the rest of the range.
+      await user.click(option('a'));
+      expect(handleValueChange.mock.lastCall?.[0]).toEqual(['a', 'e']);
+
+      await user.click(option('a'));
       await user.keyboard('{/Shift}');
-      expect(handleValueChange.mock.lastCall?.[0]).toEqual(['a', 'b', 'c']);
+      expect(handleValueChange.mock.lastCall?.[0]).toEqual(['a', 'e', 'b', 'c']);
+    });
+
+    it('Ctrl+Shift+Click only adds to the selection, even on a fully selected range', async () => {
+      const { user } = await render(
+        <Listbox.Root multiple defaultValue={['a']}>
+          <Listbox.List>
+            <Listbox.Item value="a">a</Listbox.Item>
+            <Listbox.Item value="b">b</Listbox.Item>
+            <Listbox.Item value="c">c</Listbox.Item>
+          </Listbox.List>
+        </Listbox.Root>,
+      );
+
+      const [a, b, c] = screen.getAllByRole('option');
+      await user.click(b);
+      expect(c).toHaveAttribute('aria-selected', 'false');
+      await user.keyboard('{Control>}{Shift>}');
+      await user.click(c);
+      expect(screen.getAllByRole('option', { selected: true })).toEqual([a, b, c]);
+      await user.click(c);
+      await user.keyboard('{/Shift}{/Control}');
+      expect(screen.getAllByRole('option', { selected: true })).toEqual([a, b, c]);
     });
   });
 
@@ -2054,8 +2109,8 @@ describe('<Listbox.Root />', () => {
       expect(handleValueChange.mock.calls[0][0]).toEqual(['b', 'c', 'd', 'e']);
 
       // The next Shift+press extends from the same item.
-      fireEvent.click(screen.getByRole('option', { name: 'a' }), { shiftKey: true });
-      expect(handleValueChange.mock.calls[1][0]).toEqual(['a', 'b']);
+      fireEvent.click(screen.getByRole('option', { name: 'd' }), { shiftKey: true });
+      expect(handleValueChange.mock.calls[1][0]).toEqual(['b', 'c', 'd']);
     });
   });
 
@@ -2098,11 +2153,11 @@ describe('<Listbox.Root />', () => {
       expect(handleValueChange.mock.calls[1][0]).toEqual([]);
     });
 
-    it('Shift+Space selects contiguous items from most recently selected to focused', async () => {
+    it('Shift+Space toggles the range up to the focused item and keeps it selected', async () => {
       const handleValueChange = vi.fn();
 
       const { user } = await render(
-        <Listbox.Root multiple defaultValue={[]} onValueChange={handleValueChange}>
+        <Listbox.Root multiple defaultValue={['a']} onValueChange={handleValueChange}>
           <Listbox.List>
             <Listbox.Item value="a">a</Listbox.Item>
             <Listbox.Item value="b">b</Listbox.Item>
@@ -2113,7 +2168,7 @@ describe('<Listbox.Root />', () => {
       );
 
       await user.click(screen.getByRole('option', { name: 'b' }));
-      expect(handleValueChange.mock.calls[0][0]).toEqual(['b']);
+      expect(handleValueChange.mock.calls[0][0]).toEqual(['a', 'b']);
 
       await user.keyboard('{ArrowDown}{ArrowDown}');
       expect(screen.getByRole('option', { name: 'd' })).toHaveFocus();
@@ -2122,7 +2177,10 @@ describe('<Listbox.Root />', () => {
       await user.keyboard('{Shift>} {/Shift}');
 
       expect(handleValueChange).toHaveBeenCalledTimes(2);
-      expect(handleValueChange.mock.calls[1][0]).toEqual(['b', 'c', 'd']);
+      expect(handleValueChange.mock.calls[1][0]).toEqual(['a', 'b', 'c', 'd']);
+
+      await user.keyboard('{Shift>} {/Shift}');
+      expect(handleValueChange.mock.calls[2][0]).toEqual(['a', 'd']);
     });
 
     it('Ctrl+A selects all options', async () => {
@@ -2207,11 +2265,11 @@ describe('<Listbox.Root />', () => {
       expect(handleValueChange.mock.calls[0][0]).toEqual(['a', 'c']);
     });
 
-    it('Shift+Arrow grows, shrinks and flips a range around the focused item', async () => {
+    it('Shift+Arrow preserves earlier selections when shrinking and reversing a range', async () => {
       const handleValueChange = vi.fn();
 
       await render(
-        <Listbox.Root multiple defaultValue={['b']} onValueChange={handleValueChange}>
+        <Listbox.Root multiple defaultValue={['b', 'd']} onValueChange={handleValueChange}>
           <Listbox.List>
             <Listbox.Item value="a">a</Listbox.Item>
             <Listbox.Item value="b">b</Listbox.Item>
@@ -2228,6 +2286,8 @@ describe('<Listbox.Root />', () => {
       await flushMicrotasks();
       fireEvent.keyDown(option('c'), { key: 'ArrowDown', shiftKey: true });
       await flushMicrotasks();
+      expect(option('d')).toHaveFocus();
+      expect(handleValueChange.mock.lastCall?.[0]).toEqual(['b', 'd', 'c']);
       fireEvent.keyDown(option('d'), { key: 'ArrowUp', shiftKey: true });
       await flushMicrotasks();
       fireEvent.keyDown(option('c'), { key: 'ArrowUp', shiftKey: true });
@@ -2237,29 +2297,29 @@ describe('<Listbox.Root />', () => {
 
       expect(option('a')).toHaveAttribute('data-highlighted');
       expect(handleValueChange.mock.calls.map((call) => call[0])).toEqual([
-        ['b', 'c'],
-        ['b', 'c', 'd'],
-        ['b', 'c'],
-        ['b'],
-        ['a', 'b'],
+        ['b', 'd', 'c'],
+        ['b', 'd'],
+        ['b', 'd', 'a'],
       ]);
     });
 
     it.each([
-      { name: 'moves away', keys: '{ArrowDown}', range: ['c', 'd'] },
-      { name: 'moves away and returns', keys: '{ArrowDown}{ArrowUp}', range: ['b', 'c'] },
+      { name: 'moves away', keys: '{ArrowDown}', focused: 'c', selection: ['a', 'b', 'c'] },
+      {
+        name: 'moves away and returns',
+        keys: '{ArrowDown}{ArrowUp}',
+        focused: 'b',
+        selection: ['a', 'b'],
+      },
     ])(
       'Shift+Arrow starts a new range after focus $name without Shift',
-      async ({ keys, range }) => {
-        const handleValueChange = vi.fn();
-
+      async ({ keys, focused, selection }) => {
         const { user } = await render(
-          <Listbox.Root multiple defaultValue={['a']} onValueChange={handleValueChange}>
+          <Listbox.Root multiple defaultValue={['a']}>
             <Listbox.List>
               <Listbox.Item value="a">a</Listbox.Item>
               <Listbox.Item value="b">b</Listbox.Item>
               <Listbox.Item value="c">c</Listbox.Item>
-              <Listbox.Item value="d">d</Listbox.Item>
             </Listbox.List>
           </Listbox.Root>,
         );
@@ -2269,11 +2329,14 @@ describe('<Listbox.Root />', () => {
 
         await user.keyboard('{Shift>}{ArrowDown}{/Shift}');
         expect(option('b')).toHaveFocus();
+        expect(option('b')).toHaveAttribute('aria-selected', 'true');
         await user.keyboard(keys);
-        expect(option(range[0])).toHaveFocus();
-        await user.keyboard('{Shift>}{ArrowDown}{/Shift}');
+        expect(option(focused)).toHaveFocus();
+        await user.keyboard('{Shift>}{ArrowUp}{/Shift}');
 
-        expect(handleValueChange.mock.calls.map((call) => call[0])).toEqual([['a', 'b'], range]);
+        expect(
+          screen.getAllByRole('option', { selected: true }).map((item) => item.textContent),
+        ).toEqual(selection);
       },
     );
 
@@ -2330,12 +2393,15 @@ describe('<Listbox.Root />', () => {
       await flushMicrotasks();
       fireEvent.keyDown(option('d'), { key: 'ArrowUp', shiftKey: true });
       await flushMicrotasks();
+      fireEvent.keyDown(option('c'), { key: 'ArrowUp', shiftKey: true });
+      await flushMicrotasks();
 
       expect(handleValueChange.mock.calls.map((call) => call[0])).toEqual([
         ['a'],
         ['a', 'b', 'c'],
         ['a', 'b', 'c', 'd'],
         ['a', 'b', 'c'],
+        ['a', 'b'],
       ]);
     });
 
@@ -2359,12 +2425,12 @@ describe('<Listbox.Root />', () => {
       await act(async () => option('d').focus());
       fireEvent.keyDown(option('d'), { key: 'ArrowDown', shiftKey: true });
       await flushMicrotasks();
-      fireEvent.click(option('b'), { shiftKey: true });
+      fireEvent.click(option('e'), { shiftKey: true });
 
       expect(handleValueChange.mock.calls.map((call) => call[0])).toEqual([
         ['a'],
-        ['d', 'e'],
-        ['b', 'c', 'd'],
+        ['a', 'd', 'e'],
+        ['a', 'e'],
       ]);
     });
 
@@ -2399,7 +2465,7 @@ describe('<Listbox.Root />', () => {
       const handleValueChange = vi.fn();
 
       await render(
-        <Listbox.Root multiple value={['c']} onValueChange={handleValueChange}>
+        <Listbox.Root multiple="opt-in" value={['c']} onValueChange={handleValueChange}>
           <Listbox.List>
             <Listbox.Item value="a" disabled>
               a
@@ -2463,7 +2529,7 @@ describe('<Listbox.Root />', () => {
         rangeEnd: 'a',
         range: ['d', 'a', 'b', 'c'],
         shiftClicked: 'b',
-        extended: ['a', 'b'],
+        extended: ['d', 'b', 'c'],
       },
       {
         name: 'Ctrl+Shift+End',
@@ -2473,7 +2539,7 @@ describe('<Listbox.Root />', () => {
         rangeEnd: 'd',
         range: ['a', 'b', 'c', 'd'],
         shiftClicked: 'c',
-        extended: ['c', 'd'],
+        extended: ['a', 'b', 'c'],
       },
     ])(
       '$name selects up to the end of the list, preserving selections outside the range, and moves focus and the range anchor there',
@@ -2598,7 +2664,7 @@ describe('<Listbox.Root />', () => {
     it('keeps a selected disabled item selected when Shift+Click replaces the selection', async () => {
       const handleValueChange = vi.fn();
       const { user } = await render(
-        <Listbox.Root multiple defaultValue={['b']} onValueChange={handleValueChange}>
+        <Listbox.Root multiple="opt-in" defaultValue={['a', 'b']} onValueChange={handleValueChange}>
           <Listbox.List>
             <Listbox.Item value="a">a</Listbox.Item>
             <Listbox.Item value="b" disabled>
@@ -2610,7 +2676,10 @@ describe('<Listbox.Root />', () => {
         </Listbox.Root>,
       );
 
+      await user.keyboard('{Control>}');
       await user.click(screen.getByRole('option', { name: 'c' }));
+      await user.keyboard('{/Control}');
+      expect(handleValueChange.mock.lastCall?.[0]).toEqual(['a', 'b', 'c']);
       await user.keyboard('{Shift>}');
       await user.click(screen.getByRole('option', { name: 'd' }));
       await user.keyboard('{/Shift}');
@@ -2717,26 +2786,32 @@ describe('<Listbox.Root />', () => {
       expect(handleValueChange.mock.lastCall?.[0]).toEqual(['c', 'd']);
     });
 
-    it('should not include disabled items in Shift+Click ranges', async () => {
+    it('ignores disabled items when selecting and clearing a range', async () => {
       const handleValueChange = vi.fn();
 
-      await render(
-        <Listbox.Root multiple defaultValue={[]} onValueChange={handleValueChange}>
+      const { user } = await render(
+        <Listbox.Root multiple defaultValue={['b']} onValueChange={handleValueChange}>
           <Listbox.List>
             <Listbox.Item value="a">a</Listbox.Item>
             <Listbox.Item value="b" disabled>
               b
             </Listbox.Item>
-            <Listbox.Item value="c">c</Listbox.Item>
+            <Listbox.Item value="c" disabled>
+              c
+            </Listbox.Item>
+            <Listbox.Item value="d">d</Listbox.Item>
           </Listbox.List>
         </Listbox.Root>,
       );
 
-      fireEvent.click(screen.getByRole('option', { name: 'a' }));
-      fireEvent.click(screen.getByRole('option', { name: 'c' }), { shiftKey: true });
-
-      expect(handleValueChange).toHaveBeenCalledTimes(2);
-      expect(handleValueChange.mock.calls[1][0]).toEqual(['a', 'c']);
+      await user.click(screen.getByRole('option', { name: 'a' }));
+      expect(handleValueChange.mock.lastCall?.[0]).toEqual(['b', 'a']);
+      await user.keyboard('{Shift>}');
+      await user.click(screen.getByRole('option', { name: 'd' }));
+      expect(handleValueChange.mock.lastCall?.[0]).toEqual(['b', 'a', 'd']);
+      await user.click(screen.getByRole('option', { name: 'd' }));
+      await user.keyboard('{/Shift}');
+      expect(handleValueChange.mock.lastCall?.[0]).toEqual(['b', 'd']);
     });
   });
 
@@ -3555,14 +3630,18 @@ describe('<Listbox.Root />', () => {
       expect(handleValueChange.mock.lastCall?.[0]).toEqual(['c', 'd', 'e']);
     });
 
-    it('drops them when Shift+Click selects a range', async () => {
+    it('keeps them when Shift+Click selects and clears a range', async () => {
       const handleValueChange = vi.fn();
-      await render(<FilteredList onValueChange={handleValueChange} />);
+      const { user } = await render(<FilteredList onValueChange={handleValueChange} />);
 
-      fireEvent.click(screen.getByRole('option', { name: 'c' }));
-      fireEvent.click(screen.getByRole('option', { name: 'd' }), { shiftKey: true });
-
-      expect(handleValueChange.mock.lastCall?.[0]).toEqual(['c', 'd']);
+      await user.click(screen.getByRole('option', { name: 'c' }));
+      expect(handleValueChange.mock.lastCall?.[0]).toEqual(['a', 'c']);
+      await user.keyboard('{Shift>}');
+      await user.click(screen.getByRole('option', { name: 'd' }));
+      expect(handleValueChange.mock.lastCall?.[0]).toEqual(['a', 'c', 'd']);
+      await user.click(screen.getByRole('option', { name: 'd' }));
+      await user.keyboard('{/Shift}');
+      expect(handleValueChange.mock.lastCall?.[0]).toEqual(['a', 'd']);
     });
 
     it('keeps them when Ctrl+Shift+End adds a range to the selection', async () => {

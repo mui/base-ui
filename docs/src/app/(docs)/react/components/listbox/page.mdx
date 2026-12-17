@@ -85,6 +85,13 @@ export function MyListbox<Value, Multiple extends boolean | 'opt-in' | undefined
 
 Add the `multiple` prop to `<Listbox.Root>` to allow multiple selections. The value is then an array of the selected values.
 
+Click an item, then <kbd>Shift</kbd>+click another to select the range between them.
+To resize the range, <kbd>Shift</kbd>+click a different item. The starting item stays fixed.
+Items that leave the range are deselected, even if they were selected before you started.
+Other selections, including filtered-out items, stay unchanged.
+
+If the first <kbd>Shift</kbd>+click covers a fully selected range, or you <kbd>Shift</kbd>+click the same endpoint again, Listbox deselects every other enabled item in the range.
+
 import { DemoListboxMultiSelection } from './demos/multi-selection';
 
 <DemoListboxMultiSelection />
@@ -94,7 +101,7 @@ import { DemoListboxMultiSelection } from './demos/multi-selection';
 Use `multiple="opt-in"` when a click or an arrow key should select a single item, and users hold a modifier key to select more, as in a file manager.
 
 - <kbd>Ctrl</kbd>+click (<kbd>Cmd</kbd>+click on macOS) adds or removes an item.
-- <kbd>Shift</kbd>+click selects a range.
+- <kbd>Shift</kbd>+click replaces the selection with a range.
 
 On touch devices, which have no modifier keys, a tap adds or removes an item, the same as `multiple`.
 
@@ -124,7 +131,7 @@ import { DemoListboxGrouped } from './demos/grouped';
 | <kbd>Space</kbd> / <kbd>Enter</kbd>                                                                                                                             | Selects the focused item. With `multiple`, toggles it.                                                        |
 | <kbd>Tab</kbd>                                                                                                                                                  | Moves focus into the listbox, to the selected item or the first item.                                         |
 | <kbd>Shift</kbd> + <kbd>↓</kbd> / <kbd>Shift</kbd> + <kbd>↑</kbd>                                                                                               | With `multiple`, selects a range.                                                                             |
-| <kbd>Shift</kbd> + <kbd>Space</kbd>                                                                                                                             | With `multiple`, selects a range up to the focused item.                                                      |
+| <kbd>Shift</kbd> + <kbd>Space</kbd>                                                                                                                             | With `multiple`, acts like <kbd>Shift</kbd>+click on the focused item.                                        |
 | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Home</kbd><br /><kbd>Cmd</kbd> + <kbd>Shift</kbd> + <kbd>Home</kbd> <small>(macOS)</small>                            | With `multiple`, selects up to the first item.                                                                |
 | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>End</kbd><br /><kbd>Cmd</kbd> + <kbd>Shift</kbd> + <kbd>End</kbd> <small>(macOS)</small>                              | With `multiple`, selects up to the last item.                                                                 |
 | <kbd>Ctrl</kbd> + <kbd>A</kbd><br /><kbd>Cmd</kbd> + <kbd>A</kbd> <small>(macOS)</small>                                                                        | With `multiple`, selects every item.                                                                          |
@@ -133,7 +140,10 @@ import { DemoListboxGrouped } from './demos/grouped';
 
 </KeyboardTable>
 
-With `multiple="opt-in"`, moving focus also moves the selection. Disabled items are skipped by selection.
+With `multiple`, <kbd>Shift</kbd>+arrow keys extend the selection. Shrinking the range removes only items added while extending it.
+
+With `multiple="opt-in"`, moving focus also moves the selection, and <kbd>Shift</kbd>+arrow keys replace the selection with a range.
+In both modes, range selection leaves disabled items unchanged.
 
 ## API reference
 

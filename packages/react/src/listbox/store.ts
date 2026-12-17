@@ -245,9 +245,9 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
         break;
       case 'extend': {
         // The command extends from the item that has focus, so there is one.
-        const anchor = this.selection.getRangeAnchor(this.state.activeIndex as number);
+        const range = this.selection.getKeyboardRange(this.state.activeIndex as number);
         this.focus.moveTo(command.index, event);
-        this.selection.extendTo(command.index, anchor, event);
+        this.selection.extendTo(command.index, range, event);
         break;
       }
       case 'selectRange':
