@@ -1,5 +1,4 @@
 import { EMPTY_ARRAY } from '@base-ui/utils/empty';
-import { error } from '@base-ui/utils/error';
 import { warn } from '@base-ui/utils/warn';
 import type {
   TreeDefaultItem,
@@ -13,6 +12,7 @@ import type {
   TreeParentKeyed,
   TreeState,
 } from './types';
+import { reportDuplicateItemValue } from '../items/itemCollection';
 import type { TreeItemReaders } from '../items/itemCollection';
 import { selectors } from './selectors';
 import { cloneLookup, createLookup } from '../utils/lookup';
@@ -470,10 +470,7 @@ function populateLookups<TItem>(
     if (lookups.itemMetaLookup[itemKey] != null) {
       hasDuplicates = true;
       if (process.env.NODE_ENV !== 'production') {
-        error(
-          `Two items have the same value: "${itemValue}". ` +
-            'Each item must have a unique value. The duplicate item will be ignored.',
-        );
+        reportDuplicateItemValue(itemValue);
       }
       continue;
     }

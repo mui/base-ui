@@ -34,27 +34,29 @@ export type TreeFilterFunction<TItem> = (text: string, query: string, item: TIte
 /**
  * Conditional type that narrows the selected value type based on the `multiple` prop.
  */
-export type TreeSelectedValueType<Multiple extends TreeMultiple | undefined> = Multiple extends
-  true | 'opt-in'
-  ? readonly TreeItemValue[]
-  : TreeItemValue;
+export type TreeSelectedValueType<
+  Multiple extends TreeMultiple | undefined,
+  TValue extends TreeItemValue = TreeItemValue,
+> = Multiple extends true | 'opt-in' ? readonly TValue[] : TValue;
 
 /**
  * The value `onSelectedValueChange` receives: the shape of `TreeSelectedValueType`, with
  * mutable arrays the tree doesn't keep.
  */
-export type TreeSelectedValueChangeType<Multiple extends TreeMultiple | undefined> =
-  Multiple extends true | 'opt-in' ? TreeItemValue[] : TreeItemValue;
+export type TreeSelectedValueChangeType<
+  Multiple extends TreeMultiple | undefined,
+  TValue extends TreeItemValue = TreeItemValue,
+> = Multiple extends true | 'opt-in' ? TValue[] : TValue;
 
 /**
  * An item of the `items` prop of `<Tree.Root>` when you don't use `Tree.createItems()`.
  * To add fields, extend it and redeclare `children` with your own type.
  */
-export interface TreeDefaultItem {
+export interface TreeDefaultItem<TValue extends TreeItemValue = TreeItemValue> {
   /**
    * A unique value that identifies the item.
    */
-  value: TreeItemValue;
+  value: TValue;
   /**
    * The text label of the item, used as its accessible name and for typeahead and filtering.
    */
@@ -62,7 +64,7 @@ export interface TreeDefaultItem {
   /**
    * The child items.
    */
-  children?: readonly TreeDefaultItem[] | undefined;
+  children?: readonly TreeDefaultItem<TValue>[] | undefined;
   /**
    * Whether the item is disabled.
    */
@@ -556,6 +558,7 @@ export type TreeStateDefaultedKeys =
 export interface TreeStoreParameters<
   Multiple extends TreeMultiple | undefined = undefined,
   TItem = TreeDefaultItem,
+  TValue extends TreeItemValue = TreeItemValue,
 > extends Pick<TreeState<TItem>, TreeStateDefaultedKeys> {
   /** The active normalized collection descriptor. */
   itemCollection: InternalTreeItemCollection<TItem>;
@@ -583,14 +586,14 @@ export interface TreeStoreParameters<
    *
    * To render an uncontrolled tree, use the `defaultExpandedValue` prop instead.
    */
-  expandedValue?: readonly TreeItemValue[] | undefined;
+  expandedValue?: readonly TValue[] | undefined;
   /**
    * The values of the items that are initially expanded.
    *
    * To render a controlled tree, use the `expandedValue` prop instead.
    * @default []
    */
-  defaultExpandedValue?: readonly TreeItemValue[] | undefined;
+  defaultExpandedValue?: readonly TValue[] | undefined;
   /**
    * Event handler called when items are expanded or collapsed.
    * The event `reason` is:
@@ -603,7 +606,7 @@ export interface TreeStoreParameters<
    * A change with the `'missing'` reason can't be canceled: `eventDetails.cancel()` has no effect.
    */
   onExpandedValueChange?:
-    | ((expandedValue: TreeItemValue[], eventDetails: TreeRootExpansionChangeEventDetails) => void)
+    | ((expandedValue: TValue[], eventDetails: TreeRootExpansionChangeEventDetails) => void)
     | undefined;
   /**
    * The controlled selection: the values of the selected items with multiple selection, or the
@@ -612,7 +615,7 @@ export interface TreeStoreParameters<
    *
    * To render an uncontrolled tree, use the `defaultSelectedValue` prop instead.
    */
-  selectedValue?: TreeSelectedValueType<Multiple> | null | undefined;
+  selectedValue?: TreeSelectedValueType<Multiple, TValue> | null | undefined;
   /**
    * The selection when the tree is initially rendered: the values of the selected items with
    * multiple selection, or the value of the selected item.
@@ -621,7 +624,7 @@ export interface TreeStoreParameters<
    *
    * To render a controlled tree, use the `selectedValue` prop instead.
    */
-  defaultSelectedValue?: TreeSelectedValueType<Multiple> | null | undefined;
+  defaultSelectedValue?: TreeSelectedValueType<Multiple, TValue> | null | undefined;
   /**
    * Event handler called when the selected items change.
    * The event `reason` is:
@@ -644,7 +647,8 @@ export interface TreeStoreParameters<
   onSelectedValueChange?:
     | ((
         selectedValue:
-          TreeSelectedValueChangeType<Multiple> | (Multiple extends true | 'opt-in' ? never : null),
+          | TreeSelectedValueChangeType<Multiple, TValue>
+          | (Multiple extends true | 'opt-in' ? never : null),
         eventDetails: TreeRootSelectionChangeEventDetails,
       ) => void)
     | undefined;
@@ -667,7 +671,7 @@ export interface TreeStoreParameters<
    * Scroll it into view in this handler: it takes focus once it renders.
    */
   onItemHighlighted?:
-    | ((itemValue: TreeItemValue | undefined, eventDetails: TreeRootHighlightEventDetails) => void)
+    | ((itemValue: TValue | undefined, eventDetails: TreeRootHighlightEventDetails) => void)
     | undefined;
   /**
    * The direction of the tree layout.
@@ -681,8 +685,8 @@ export interface TreeStoreParameters<
    * Event handler called when `actionsRef.applyTransaction()` adds, removes, moves, or updates
    * items.
    * `eventDetails.changes` lists the changes in the order they applied.
-   * With items passed in groups to `Tree.createItems()`, it receives the top-level items of every
-   * group in one array, without the groups.
+   * With `groupBy()`, it receives the top-level items in group order as a single array.
+   * Call `groupBy()` again when you pass the new collection back.
    *
    * With controlled `items`, pass the items back right away. Consecutive transactions in the
    * same handler build on one another. A later transaction starts from the rendered items.

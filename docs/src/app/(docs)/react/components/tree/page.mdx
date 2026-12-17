@@ -343,14 +343,22 @@ import { DemoTreeSelectionPropagation } from './demos/selection-propagation';
 
 Organize related items with `<Tree.Group>` and `<Tree.GroupLabel>` to add section headings to the tree.
 
-To describe grouped items with the `items` prop, pass an array of groups, each with an `items` array, to [`Tree.createItems()`](#createitems).
-Then render the items as children of `<Tree.List>`, and wrap the items of each group, each followed by its descendants, in a `<Tree.Group>` that receives the group's `items`.
+Call `groupBy()` on the collection returned by [`Tree.createItems()`](#createitems).
+Return a string, number, bigint, or boolean key for each top-level item.
+Items with the same key appear together, in their original order, and keep their descendants.
+Groups appear in the order of their first items.
 
-To add, move, or remove the items of a group, update your groups and pass a new collection.
-`applyTransaction()` only changes their descendants.
+```tsx title="Grouping folders and files"
+const groupedItems = items.groupBy((item) => (item.children ? 'Folders' : 'Files'));
+```
 
-To keep your groups up to date, apply the `eventDetails.changes` of `onItemsChange` to them.
-The items that `onItemsChange` receives are the items of all the groups in a single array, without the groups.
+Pass the new collection to `<Tree.Root>` and render a `<Tree.Group>` for each entry in `groupedItems.groups`.
+Use `group.key` to look up the heading, or render the key itself if it is a label.
+Pass `group.items` to `<Tree.Group>` and render each item followed by its descendants.
+
+To add, move, or remove top-level items, update your data and group the new collection.
+You can still use `applyTransaction()` to edit descendants.
+`onItemsChange` receives one array of top-level items in group order.
 
 import { DemoTreeGrouped } from './demos/grouped';
 
@@ -730,6 +738,16 @@ Call it in a component inside `<Tree.Root>` to render only some of the items, su
 
 Creates a collection for the `items` prop of `<Tree.Root>` from data of any shape.
 Create static collections at module scope, and memoize dynamic collections by their data and every value their accessors read.
+
+Iterating the collection yields its top-level items in order.
+Use `length` and `at(index)` to read by position.
+`at()` throws a `RangeError` if the index is outside the collection or isn't an integer.
+Use `get(value)` to look up an item and `indexOf(value)` to find its position.
+For a missing value, `get()` returns `undefined` and `indexOf()` returns `-1`.
+To look up a nested item, use `actionsRef.current.getItemModel(value)`.
+
+[`groupBy()`](#grouped) returns a new collection in group order and leaves the original unchanged.
+For the rows visible after expansion and filtering, use [`Tree.useVisibleItems()`](#usevisibleitems).
 
 <TypesTree.createItems hideDescription />
 

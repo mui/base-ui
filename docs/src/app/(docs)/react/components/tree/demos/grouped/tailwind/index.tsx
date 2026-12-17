@@ -2,47 +2,32 @@
 import * as React from 'react';
 import { Tree } from '@base-ui/react/tree';
 
-interface FileGroup {
-  label: string;
-  items: Tree.DefaultItem[];
-}
-
-const groups: FileGroup[] = [
+const files: Tree.DefaultItem[] = [
   {
-    label: 'Folders',
-    items: [
-      {
-        value: 'documents',
-        label: 'Documents',
-        children: [
-          { value: 'resume', label: 'Resume.pdf' },
-          { value: 'cover-letter', label: 'Cover Letter.docx' },
-        ],
-      },
-      {
-        value: 'photos',
-        label: 'Photos',
-        children: [
-          { value: 'sunset', label: 'Sunset.jpg' },
-          { value: 'mountains', label: 'Mountains.png' },
-        ],
-      },
+    value: 'documents',
+    label: 'Documents',
+    children: [
+      { value: 'resume', label: 'Resume.pdf' },
+      { value: 'cover-letter', label: 'Cover Letter.docx' },
     ],
   },
+  { value: 'notes', label: 'Notes.txt' },
   {
-    label: 'Files',
-    items: [
-      { value: 'notes', label: 'Notes.txt' },
-      { value: 'todo', label: 'Todo.md' },
+    value: 'photos',
+    label: 'Photos',
+    children: [
+      { value: 'sunset', label: 'Sunset.jpg' },
+      { value: 'mountains', label: 'Mountains.png' },
     ],
   },
+  { value: 'todo', label: 'Todo.md' },
 ];
 
-const items = Tree.createItems(groups, {
+const items = Tree.createItems(files, {
   getValue: (item) => item.value,
   getLabel: (item) => item.label,
   getChildren: (item) => item.children,
-});
+}).groupBy((item) => (item.children ? 'Folders' : 'Files'));
 
 const ITEM_CLASS =
   'flex items-center gap-2 py-1 pe-2 select-none text-sm/[1.5] text-neutral-950 ' +
@@ -75,9 +60,9 @@ export default function ExampleTreeGrouped() {
           File system
         </Tree.Label>
         <Tree.List className="box-content w-68 border border-neutral-200 bg-white p-1 text-neutral-950 dark:border-neutral-700 dark:bg-neutral-950 dark:text-white">
-          {groups.map((group) => (
-            <Tree.Group key={group.label} items={group.items} className="block pb-2 last:pb-0">
-              <Tree.GroupLabel className={GROUP_LABEL_CLASS}>{group.label}</Tree.GroupLabel>
+          {items.groups.map((group) => (
+            <Tree.Group key={group.key} items={group.items} className="block pb-2 last:pb-0">
+              <Tree.GroupLabel className={GROUP_LABEL_CLASS}>{group.key}</Tree.GroupLabel>
               <TreeItems items={group.items} />
             </Tree.Group>
           ))}

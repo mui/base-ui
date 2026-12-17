@@ -29,6 +29,14 @@ const ROW_STYLE: React.CSSProperties = {
   alignItems: 'center',
 };
 
+function groupFiles(files: Tree.DefaultItem[]) {
+  return Tree.createItems(files, {
+    getValue: (item) => item.value,
+    getLabel: (item) => item.label,
+    getChildren: (item) => item.children,
+  }).groupBy((item) => (item.children ? 'Folders' : 'Files'));
+}
+
 function renderItem(item: Tree.DefaultItem) {
   return (
     <Tree.Item value={item.value} style={ROW_STYLE}>
@@ -160,11 +168,7 @@ describe.skipIf(isJSDOM)('Tree axe checks', () => {
   });
 
   it('groups', async () => {
-    const [documents, photos, notes] = items;
-    const groups = [
-      { label: 'Folders', items: [documents, photos] },
-      { label: 'Files', items: [notes] },
-    ];
+    const grouped = groupFiles(items);
     function renderItems(groupItems: readonly Tree.DefaultItem[]): React.ReactNode {
       return groupItems.map((item) => (
         <React.Fragment key={item.value}>
@@ -174,18 +178,11 @@ describe.skipIf(isJSDOM)('Tree axe checks', () => {
       ));
     }
     const { container } = await render(
-      <Tree.Root
-        items={Tree.createItems(groups, {
-          getValue: (item) => item.value,
-          getLabel: (item) => item.label,
-          getChildren: (item) => item.children,
-        })}
-        defaultExpandedValue={['documents']}
-      >
+      <Tree.Root items={grouped} defaultExpandedValue={['documents']}>
         <Tree.List aria-label="Files">
-          {groups.map((group) => (
-            <Tree.Group key={group.label} items={group.items}>
-              <Tree.GroupLabel>{group.label}</Tree.GroupLabel>
+          {grouped.groups.map((group) => (
+            <Tree.Group key={group.key} items={group.items}>
+              <Tree.GroupLabel>{group.key}</Tree.GroupLabel>
               {renderItems(group.items)}
             </Tree.Group>
           ))}
@@ -276,11 +273,7 @@ describe.skipIf(isJSDOM)('Tree with ActionProvider axe checks', () => {
   });
 
   it('groups', async () => {
-    const [documents, notes] = controlItems;
-    const groups = [
-      { label: 'Folders', items: [documents] },
-      { label: 'Files', items: [notes] },
-    ];
+    const grouped = groupFiles(controlItems);
     function renderRows(groupItems: readonly Tree.DefaultItem[]): React.ReactNode {
       return groupItems.map((item) => (
         <React.Fragment key={item.value}>
@@ -301,18 +294,11 @@ describe.skipIf(isJSDOM)('Tree with ActionProvider axe checks', () => {
     }
     const { container } = await render(
       <Tree.ActionProvider>
-        <Tree.Root
-          items={Tree.createItems(groups, {
-            getValue: (item) => item.value,
-            getLabel: (item) => item.label,
-            getChildren: (item) => item.children,
-          })}
-          defaultExpandedValue={['documents']}
-        >
+        <Tree.Root items={grouped} defaultExpandedValue={['documents']}>
           <Tree.List aria-label="Files">
-            {groups.map((group) => (
-              <Tree.Group key={group.label} items={group.items}>
-                <Tree.GroupLabel>{group.label}</Tree.GroupLabel>
+            {grouped.groups.map((group) => (
+              <Tree.Group key={group.key} items={group.items}>
+                <Tree.GroupLabel>{group.key}</Tree.GroupLabel>
                 {renderRows(group.items)}
               </Tree.Group>
             ))}

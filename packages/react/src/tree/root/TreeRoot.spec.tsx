@@ -172,14 +172,29 @@ interface CustomItem {
 }
 
 const customItems: CustomItem[] = [];
-const customCollection: Tree.ItemCollection<CustomItem> = Tree.createItems(customItems, {
+const customCollection = Tree.createItems(customItems, {
   getValue: (item) => item.key,
   getLabel: (item) => item.name,
   getChildren: (item) => item.nodes,
   setChildren: (item, children) => ({ ...item, nodes: [...children] }),
 });
 
-// @ts-expect-error Collections are opaque and expose no data methods.
+expectType<CustomItem | undefined, ReturnType<typeof customCollection.get>>(
+  customCollection.get(1),
+);
+expectType<number, ReturnType<typeof customCollection.indexOf>>(customCollection.indexOf(1));
+expectType<CustomItem, ReturnType<typeof customCollection.at>>(customCollection.at(0));
+for (const item of customCollection) {
+  expectType<CustomItem, typeof item>(item);
+}
+
+// @ts-expect-error The value returned by getValue is a number.
+customCollection.get('1');
+// @ts-expect-error indexOf takes the same value as get.
+customCollection.indexOf('1');
+// @ts-expect-error Only grouped collections have groups.
+customCollection.groups;
+// @ts-expect-error The source array is private.
 customCollection.data;
 
 const customActionsRef = React.createRef<Tree.Root.Actions<CustomItem> | null>();
@@ -208,40 +223,54 @@ Tree.createItems(customItems, { getValue: (item) => item.key });
 // @ts-expect-error getValue is required.
 Tree.createItems(customItems, { getLabel: (item) => item.name });
 
-// Grouped data: the accessors receive the items of the groups.
-interface CustomGroup {
-  title: string;
-  items: CustomItem[];
-}
-
-const groupedCollection: Tree.ItemCollection<CustomItem> = Tree.createItems([] as CustomGroup[], {
-  getValue: (item) => {
-    expectType<CustomItem, typeof item>(item);
-    return item.key;
-  },
-  getLabel: (item) => item.name,
-  getChildren: (item) => item.nodes,
+const groupedCollection = customCollection.groupBy((item) => {
+  expectType<CustomItem, typeof item>(item);
+  return Boolean(item.nodes);
 });
-<Tree.Root items={groupedCollection}>{list}</Tree.Root>;
+const group = groupedCollection.groups[0];
+expectType<boolean, typeof group.key>(group.key);
+expectType<readonly CustomItem[], typeof group.items>(group.items);
+const grouped: Tree.GroupedItemCollection<CustomItem, number, boolean> = groupedCollection;
+const asCollection: Tree.ItemCollection<CustomItem, number> = grouped;
+<Tree.Root
+  items={asCollection}
+  multiple
+  onSelectedValueChange={(values) => {
+    expectType<number[], typeof values>(values);
+  }}
+/>;
+<Tree.Root
+  defaultItems={groupedCollection}
+  defaultSelectedValue={1}
+  onSelectedValueChange={(value) => {
+    expectType<number | null, typeof value>(value);
+  }}
+  onExpandedValueChange={(values) => {
+    expectType<number[], typeof values>(values);
+  }}
+  onItemHighlighted={(value) => {
+    expectType<number | undefined, typeof value>(value);
+  }}
+/>;
+// A wrapper can specify only the item type and handle either kind of ID.
+<Tree.Root<CustomItem> items={customCollection} />;
+<Tree.Root<CustomItem> defaultItems={groupedCollection} />;
+// @ts-expect-error A collection may produce values outside the declared range.
+<Tree.Root<CustomItem, false, 1> items={customCollection} />;
+// @ts-expect-error A grouped collection can also produce values other than 1.
+<Tree.Root<CustomItem, false, 1> items={groupedCollection} />;
+// @ts-expect-error A standard item with a string ID cannot supply numeric values.
+<Tree.Root<FileItem, false, number> items={[] as FileItem[]} />;
+// @ts-expect-error Nested items must also use the declared value type.
+<Tree.Root<{ value: number; label: string; children: FileItem[] }, false, number> items={[]} />;
+// @ts-expect-error Selection uses the collection's numeric values.
+<Tree.Root items={groupedCollection} selectedValue="1" />;
+// @ts-expect-error The group key must be a primitive.
+customCollection.groupBy((item) => item);
 
-// Groups written inline can carry any other field.
-Tree.createItems([{ title: 'Recent', pinned: true, items: customItems }], {
-  getValue: (item) => {
-    expectType<CustomItem, typeof item>(item);
-    return item.key;
-  },
-  getLabel: (item) => item.name,
-});
-
-// Readonly groups and readonly items.
+// An item can have its own items field.
 Tree.createItems([{ title: 'Recent', items: customItems }] as const, {
-  getValue: (item) => item.key,
-  getLabel: (item) => item.name,
-});
-
-Tree.createItems([] as CustomGroup[], {
-  getValue: (item) => item.key,
-  // @ts-expect-error The accessors receive items, which have no title.
+  getValue: (item) => item.title,
   getLabel: (item) => item.title,
 });
 

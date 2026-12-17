@@ -13,6 +13,7 @@ import type { TreeRootFeatureState } from './TreeRootFeatures';
 import { TreeStore } from '../store/TreeStore';
 import type {
   TreeDefaultItem,
+  TreeItemValue,
   TreeRootActions,
   TreeRootExpansionChangeEventReason,
   TreeRootExpansionChangeEventDetails,
@@ -42,9 +43,11 @@ const CHECKBOX_SELECTION_PROPAGATION_DISABLED = { parents: false, descendants: f
 export function TreeRoot<
   TItem = TreeDefaultItem,
   Multiple extends boolean | 'opt-in' | undefined = false,
->(componentProps: TreeRoot.Props<TItem, Multiple>): React.JSX.Element {
-  // The selection's shape follows `multiple`, and the implementation handles every mode.
-  const resolvedProps = componentProps as TreeRoot.Props<TItem, TreeMultiple>;
+  TValue extends TreeItemValue = TreeItemValue,
+>(componentProps: TreeRoot.Props<TItem, Multiple, TValue>): React.JSX.Element {
+  // The public props narrow values to the collection's IDs and selection to the current mode.
+  // The store handles both kinds of ID and every selection mode.
+  const resolvedProps = componentProps as unknown as TreeRoot.Props<TItem, TreeMultiple>;
   const {
     // Data
     disabled = false,
@@ -234,12 +237,13 @@ type TreeRootDefaultedKeys = TreeStateDefaultedKeys;
  * The items of `<Tree.Root>`: a standard item array, or a collection returned by
  * `Tree.createItems()`.
  */
-export type TreeRootItems<TItem> =
-  TreeItemCollection<TItem> | ([TItem] extends [TreeDefaultItem] ? readonly TItem[] : never);
+export type TreeRootItems<TItem, TValue extends TreeItemValue = TreeItemValue> =
+  | TreeItemCollection<TItem, TValue>
+  | ([TItem] extends [TreeDefaultItem<TValue>] ? readonly TItem[] : never);
 
 type TreeRootInternalKeys = 'rootRef' | 'direction' | 'items' | 'defaultItems' | 'itemCollection';
 
-interface TreeRootOwnProps<TItem> {
+interface TreeRootOwnProps<TItem, TValue extends TreeItemValue> {
   /**
    * The children of the component.
    */
@@ -257,13 +261,13 @@ interface TreeRootOwnProps<TItem> {
    *
    * To render an uncontrolled tree, use the `defaultItems` prop instead.
    */
-  items?: TreeRootItems<TItem> | undefined;
+  items?: TreeRootItems<TItem, TValue> | undefined;
   /**
    * The items that the tree initially renders, in the same forms as `items`.
    *
    * To render a controlled tree, use the `items` prop instead.
    */
-  defaultItems?: TreeRootItems<TItem> | undefined;
+  defaultItems?: TreeRootItems<TItem, TValue> | undefined;
   /**
    * Whether the component should ignore user interaction.
    * @default false
@@ -312,10 +316,14 @@ interface TreeRootOwnProps<TItem> {
 export interface TreeRootProps<
   TItem = TreeDefaultItem,
   Multiple extends boolean | 'opt-in' | undefined = false,
+  TValue extends TreeItemValue = TreeItemValue,
 >
   extends
-    Omit<TreeStoreParameters<Multiple, TItem>, TreeRootInternalKeys | TreeRootDefaultedKeys>,
-    TreeRootOwnProps<TItem> {
+    Omit<
+      TreeStoreParameters<Multiple, TItem, NoInfer<TValue>>,
+      TreeRootInternalKeys | TreeRootDefaultedKeys
+    >,
+    TreeRootOwnProps<TItem, TValue> {
   /**
    * Whether multiple items can be selected, and how selecting an item affects the current selection.
    * - `false`: only one item can be selected.
@@ -333,7 +341,8 @@ export namespace TreeRoot {
   export type Props<
     TItem = TreeDefaultItem,
     Multiple extends boolean | 'opt-in' | undefined = false,
-  > = TreeRootProps<TItem, Multiple>;
+    TValue extends TreeItemValue = TreeItemValue,
+  > = TreeRootProps<TItem, Multiple, TValue>;
   export type Actions<TItem = TreeDefaultItem> = TreeRootActions<TItem>;
   export type ExpansionChangeEventReason = TreeRootExpansionChangeEventReason;
   export type ExpansionChangeEventDetails = TreeRootExpansionChangeEventDetails;
@@ -344,5 +353,8 @@ export namespace TreeRoot {
   export type ItemsChangeEventReason = TreeRootItemsChangeEventReason;
   export type ItemsChangeEventDetails<TItem = TreeDefaultItem> =
     TreeRootItemsChangeEventDetails<TItem>;
-  export type Items<TItem = TreeDefaultItem> = TreeRootItems<TItem>;
+  export type Items<
+    TItem = TreeDefaultItem,
+    TValue extends TreeItemValue = TreeItemValue,
+  > = TreeRootItems<TItem, TValue>;
 }

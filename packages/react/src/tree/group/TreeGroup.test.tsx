@@ -7,13 +7,8 @@ import type { TreeItemTransaction } from '../store/types';
 
 type Transaction = TreeItemTransaction<Tree.DefaultItem>;
 
-interface ShelfGroup {
-  label: string;
-  items: Tree.DefaultItem[];
-}
-
-function createShelfItems(groups: readonly ShelfGroup[]) {
-  return Tree.createItems(groups, {
+function createShelfItems(items: readonly Tree.DefaultItem[]) {
+  return Tree.createItems(items, {
     getValue: (item) => item.value,
     getLabel: (item) => item.label,
     getChildren: (item) => item.children,
@@ -21,39 +16,24 @@ function createShelfItems(groups: readonly ShelfGroup[]) {
   });
 }
 
-/** Puts the top-level items back in their groups, which keep as many as they had. */
-function regroup(groups: readonly ShelfGroup[], items: readonly Tree.DefaultItem[]): ShelfGroup[] {
-  let start = 0;
-  return groups.map((group) => {
-    const end = start + group.items.length;
-    const next = { ...group, items: items.slice(start, end) };
-    start = end;
-    return next;
-  });
+function groupGroceries(items: readonly Tree.DefaultItem[]) {
+  return createShelfItems(items).groupBy((item) =>
+    item.value === 'fruit' || item.value === 'vegetables' ? 'Fresh' : 'Bakery',
+  );
 }
 
-const GROCERIES: ShelfGroup[] = [
+const GROCERIES: Tree.DefaultItem[] = [
   {
-    label: 'Fresh',
-    items: [
-      {
-        value: 'fruit',
-        label: 'Fruit',
-        children: [
-          { value: 'apple', label: 'Apple' },
-          { value: 'banana', label: 'Banana' },
-        ],
-      },
-      { value: 'vegetables', label: 'Vegetables' },
+    value: 'fruit',
+    label: 'Fruit',
+    children: [
+      { value: 'apple', label: 'Apple' },
+      { value: 'banana', label: 'Banana' },
     ],
   },
-  {
-    label: 'Bakery',
-    items: [
-      { value: 'bread', label: 'Bread' },
-      { value: 'bagels', label: 'Bagels' },
-    ],
-  },
+  { value: 'vegetables', label: 'Vegetables' },
+  { value: 'bread', label: 'Bread' },
+  { value: 'bagels', label: 'Bagels' },
 ];
 
 const toItem = (label: string): Tree.DefaultItem => ({ value: label.toLowerCase(), label });
@@ -63,14 +43,12 @@ const PANTRY = ['Almond', 'Cashew', 'Hazelnut', 'Pecan', 'Walnut', 'Chia', 'Flax
 const NUT_COUNT = 5;
 
 /** The pantry in two groups, split before the item at `split`. */
-function splitPantry(split: number): ShelfGroup[] {
-  return [
-    { label: 'Nuts', items: PANTRY.slice(0, split) },
-    { label: 'Seeds', items: PANTRY.slice(split) },
-  ];
+function splitPantry(split: number) {
+  const nuts = new Set(PANTRY.slice(0, split));
+  return createShelfItems(PANTRY).groupBy((item) => (nuts.has(item) ? 'Nuts' : 'Seeds'));
 }
 
-const PANTRY_GROUPS = splitPantry(NUT_COUNT);
+const GROUPED_PANTRY = splitPantry(NUT_COUNT);
 
 describeTree('<Tree.Group />', ({ renderElement, renderToString, parts }) => {
   function TreeItems(props: { items: readonly Tree.DefaultItem[] }) {
@@ -92,8 +70,8 @@ describeTree('<Tree.Group />', ({ renderElement, renderToString, parts }) => {
     onItemsChange?: (items: Tree.DefaultItem[]) => void;
   }) {
     const { showBakeryLabel = true, copyItems = false, actionsRef, onItemsChange } = props;
-    const [groups, setGroups] = React.useState(GROCERIES);
-    const items = React.useMemo(() => createShelfItems(groups), [groups]);
+    const [groceries, setGroceries] = React.useState(GROCERIES);
+    const items = React.useMemo(() => groupGroceries(groceries), [groceries]);
     return (
       <parts.Root
         items={items}
@@ -101,18 +79,18 @@ describeTree('<Tree.Group />', ({ renderElement, renderToString, parts }) => {
         actionsRef={actionsRef}
         onItemsChange={(nextItems) => {
           onItemsChange?.(nextItems);
-          setGroups((current) => regroup(current, nextItems));
+          setGroceries(nextItems);
         }}
       >
         <parts.List aria-label="Groceries">
-          {groups.map((group) => (
+          {items.groups.map((group) => (
             <Tree.Group
-              key={group.label}
+              key={group.key}
               items={copyItems ? group.items.slice() : group.items}
-              data-testid={group.label}
+              data-testid={group.key}
             >
-              {(showBakeryLabel || group.label !== 'Bakery') && (
-                <Tree.GroupLabel>{group.label}</Tree.GroupLabel>
+              {(showBakeryLabel || group.key !== 'Bakery') && (
+                <Tree.GroupLabel>{group.key}</Tree.GroupLabel>
               )}
               <TreeItems items={group.items} />
             </Tree.Group>
@@ -203,11 +181,11 @@ describeTree('<Tree.Group />', ({ renderElement, renderToString, parts }) => {
   it('counts the positions across the tree and warns without grouped items', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const { getItemByLabel } = await renderElement(
-      <parts.Root items={GROCERIES.flatMap((group) => group.items)}>
+      <parts.Root items={GROCERIES}>
         <parts.List aria-label="Groceries">
-          {GROCERIES.map((group) => (
-            <Tree.Group key={group.label} items={group.items}>
-              <Tree.GroupLabel>{group.label}</Tree.GroupLabel>
+          {groupGroceries(GROCERIES).groups.map((group) => (
+            <Tree.Group key={group.key} items={group.items}>
+              <Tree.GroupLabel>{group.key}</Tree.GroupLabel>
               <TreeItems items={group.items} />
             </Tree.Group>
           ))}
@@ -227,7 +205,7 @@ describeTree('<Tree.Group />', ({ renderElement, renderToString, parts }) => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     await expect(
       renderElement(
-        <parts.Root items={createShelfItems(GROCERIES)}>
+        <parts.Root items={groupGroceries(GROCERIES)}>
           <parts.List>
             {(item: Tree.DefaultItem) => (
               <Tree.Group>
@@ -243,10 +221,13 @@ describeTree('<Tree.Group />', ({ renderElement, renderToString, parts }) => {
   describe('with only some rows rendered', () => {
     // Renders the first `rows` rows of each group. Like a virtualized list, it calls
     // `useVisibleItems` as it renders some rows.
-    function PantryRows(props: { groups: readonly ShelfGroup[]; rows: readonly number[] }) {
+    function PantryRows(props: {
+      groups: readonly Tree.ItemGroup<Tree.DefaultItem, string>[];
+      rows: readonly number[];
+    }) {
       Tree.useVisibleItems();
       return props.groups.map((group, index) => (
-        <Tree.Group key={group.label} items={group.items} data-testid={group.label}>
+        <Tree.Group key={group.key} items={group.items} data-testid={group.key}>
           <TreeItems items={group.items.slice(0, props.rows[index])} />
         </Tree.Group>
       ));
@@ -254,12 +235,11 @@ describeTree('<Tree.Group />', ({ renderElement, renderToString, parts }) => {
 
     function PantryTree(props: { split?: number; rows?: readonly number[]; filter?: string }) {
       const { split = NUT_COUNT, rows = [2, 2], filter } = props;
-      const groups = React.useMemo(() => splitPantry(split), [split]);
-      const items = React.useMemo(() => createShelfItems(groups), [groups]);
+      const items = React.useMemo(() => splitPantry(split), [split]);
       const tree = (
         <parts.Root items={items}>
           <parts.List aria-label="Pantry">
-            <PantryRows groups={groups} rows={rows} />
+            <PantryRows groups={items.groups} rows={rows} />
           </parts.List>
         </parts.Root>
       );
@@ -325,12 +305,12 @@ describeTree('<Tree.Group />', ({ renderElement, renderToString, parts }) => {
     function WindowedRows(props: { start: number }) {
       const visibleItems = Tree.useVisibleItems<Tree.DefaultItem>();
       const rows = visibleItems.slice(props.start, props.start + WINDOW_SIZE);
-      return PANTRY_GROUPS.map((group) => {
+      return GROUPED_PANTRY.groups.map((group) => {
         const groupRows = rows.filter((row) =>
           group.items.some((item) => item.value === row.value),
         );
         return groupRows.length === 0 ? null : (
-          <Tree.Group key={group.label} items={group.items} data-testid={group.label}>
+          <Tree.Group key={group.key} items={group.items} data-testid={group.key}>
             {groupRows.map((item) => (
               <parts.Item key={item.value} value={item.value}>
                 {item.label}
@@ -348,7 +328,7 @@ describeTree('<Tree.Group />', ({ renderElement, renderToString, parts }) => {
       const [start, setStart] = React.useState(initialStart);
       return (
         <parts.Root
-          items={createShelfItems(PANTRY_GROUPS)}
+          items={GROUPED_PANTRY}
           onItemHighlighted={(itemValue, eventDetails) => {
             onItemHighlighted?.(itemValue, eventDetails);
             // Brings the index into the window, as a virtualizer's `scrollToIndex()` does.

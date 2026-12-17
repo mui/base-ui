@@ -11,8 +11,8 @@ const ROW_HEIGHT = 28;
 
 /**
  * A grouped tree, with and without controls, virtualized with `@tanstack/react-virtual`. The
- * virtual rows are the group labels and the items in view. The items are grouped in
- * `createItems()`, so the positions count every item of the group, rendered or not, and each
+ * virtual rows are the group labels and the items in view. The items are grouped with
+ * `groupBy()`, so the positions count every item of the group, rendered or not, and each
  * group with a row in the window renders its label and those rows.
  */
 export default function TreeGroupedVirtualized() {
@@ -20,9 +20,9 @@ export default function TreeGroupedVirtualized() {
     <div className={styles.Page}>
       <div className={styles.Description}>
         <p>
-          {GROUPS.length} groups of {ITEM_COUNT.toLocaleString()} items, grouped in{' '}
-          <code>createItems()</code>, so screen readers announce the position of a top-level item
-          among all the items of its group, while only the rows in view render.
+          {ITEMS.groups.length} groups of {ITEM_COUNT.toLocaleString()} items, grouped with{' '}
+          <code>groupBy()</code>, so screen readers announce the position of a top-level item among
+          all the items of its group, while only the rows in view render.
         </p>
         <ul>
           <li>Move with the arrow keys from the last item of a group to the next group.</li>
@@ -84,7 +84,7 @@ function VirtualizedTreeList(props: { windowRef: React.Ref<WindowHandle> }) {
       >
         {groupedWindow.groups.map((windowGroup) => (
           <Tree.Group
-            key={windowGroup.group.id}
+            key={windowGroup.group.key}
             items={windowGroup.group.items}
             className={styles.Group}
           >
@@ -92,7 +92,7 @@ function VirtualizedTreeList(props: { windowRef: React.Ref<WindowHandle> }) {
               className={styles.GroupLabel}
               style={{ transform: `translateY(${windowGroup.labelIndex * ROW_HEIGHT}px)` }}
             >
-              {windowGroup.group.label}
+              {windowGroup.group.key}
             </Tree.GroupLabel>
             {windowGroup.rows.map((row) => (
               <Tree.Item
@@ -171,7 +171,7 @@ function VirtualizedTreeWithControls(props: { windowRef: React.Ref<WindowHandle>
       >
         {groupedWindow.groups.map((windowGroup) => (
           <Tree.Group
-            key={windowGroup.group.id}
+            key={windowGroup.group.key}
             items={windowGroup.group.items}
             className={styles.Group}
           >
@@ -180,7 +180,7 @@ function VirtualizedTreeWithControls(props: { windowRef: React.Ref<WindowHandle>
               style={{ transform: `translateY(${windowGroup.labelIndex * ROW_HEIGHT}px)` }}
               aria-rowindex={windowGroup.labelIndex + 1}
             >
-              {windowGroup.group.label}
+              {windowGroup.group.key}
             </Tree.GroupLabel>
             {windowGroup.rows.map((row) => (
               <Tree.Item
@@ -230,13 +230,14 @@ interface WindowHandle {
   scrollToItem: (index: number) => void;
 }
 
-interface Group {
-  id: string;
-  label: string;
-  items: Tree.DefaultItem[];
+interface FileItem extends Tree.DefaultItem {
+  group: string;
+  children?: FileItem[];
 }
 
-type Row = { group: Group; item: Tree.DefaultItem | null };
+type Group = Tree.ItemGroup<FileItem, string>;
+
+type Row = { group: Group; item: FileItem | null };
 
 /**
  * Virtualizes the group labels and the items in view, and returns the groups with a row
@@ -246,8 +247,7 @@ function useGroupedWindow(
   scrollRef: React.RefObject<HTMLDivElement | null>,
   windowRef: React.Ref<WindowHandle>,
 ) {
-  // The same hook as `Tree.useVisibleItems()`.
-  const visibleItems = Tree.useVisibleItems<Tree.DefaultItem>();
+  const visibleItems = Tree.useVisibleItems<FileItem>();
 
   const layout = React.useMemo(() => {
     // A label row (`item: null`) starts each group, before its first top-level item in view.
@@ -255,17 +255,14 @@ function useGroupedWindow(
     const labelIndexes = new Map<Group, number>();
     // The row of each item in view: its index plus the label rows before it.
     const itemRowIndexes: number[] = [];
-    let group: Group | undefined;
     for (const item of visibleItems) {
-      // Nested items stay in the group of their top-level item.
-      const itemGroup = GROUP_BY_TOP_LEVEL_ID.get(item.value);
-      if (itemGroup !== undefined && itemGroup !== group) {
-        group = itemGroup;
+      const group = GROUP_BY_KEY.get(item.group)!;
+      if (!labelIndexes.has(group)) {
         labelIndexes.set(group, rows.length);
         rows.push({ group, item: null });
       }
       itemRowIndexes.push(rows.length);
-      rows.push({ group: group!, item });
+      rows.push({ group, item });
     }
     return { rows, labelIndexes, itemRowIndexes };
   }, [visibleItems]);
@@ -289,7 +286,7 @@ function useGroupedWindow(
   const groups: Array<{
     group: Group;
     labelIndex: number;
-    rows: Array<{ item: Tree.DefaultItem; index: number; start: number }>;
+    rows: Array<{ item: FileItem; index: number; start: number }>;
   }> = [];
   for (const virtualRow of virtualizer.getVirtualItems()) {
     const row = layout.rows[virtualRow.index];
@@ -335,46 +332,40 @@ const WORDS = [
 ];
 
 // 20 groups of 60 to 180 top-level items. Every tenth item is a folder of 5 files.
-const GROUPS: Group[] = Array.from({ length: 20 }, (_, groupIndex) => {
-  const group = String(groupIndex + 1).padStart(2, '0');
+const files = Array.from({ length: 20 }, (_, groupIndex) => {
+  const number = String(groupIndex + 1).padStart(2, '0');
+  const group = `Group ${number}`;
   const count = 60 + ((groupIndex * 47) % 121);
-  return {
-    id: `group-${group}`,
-    label: `Group ${group}`,
-    items: Array.from({ length: count }, (__, itemIndex) => {
-      const value = `${group}-${itemIndex + 1}`;
-      const label = `${WORDS[(groupIndex * 7 + itemIndex) % WORDS.length]} ${value}`;
-      if (itemIndex % 10 !== 0) {
-        return { value, label };
-      }
-      return {
-        value,
-        label,
-        children: Array.from({ length: 5 }, (___, fileIndex) => ({
-          value: `${value}-${fileIndex + 1}`,
-          label: `File ${value}-${fileIndex + 1}.txt`,
-        })),
-      };
-    }),
-  };
-});
+  return Array.from({ length: count }, (__, itemIndex): FileItem => {
+    const value = `${number}-${itemIndex + 1}`;
+    const label = `${WORDS[(groupIndex * 7 + itemIndex) % WORDS.length]} ${value}`;
+    if (itemIndex % 10 !== 0) {
+      return { value, label, group };
+    }
+    return {
+      value,
+      label,
+      group,
+      children: Array.from({ length: 5 }, (___, fileIndex) => ({
+        value: `${value}-${fileIndex + 1}`,
+        label: `File ${value}-${fileIndex + 1}.txt`,
+        group,
+      })),
+    };
+  });
+}).flat();
 
-const ITEMS = Tree.createItems(GROUPS, {
+const ITEMS = Tree.createItems(files, {
   getValue: (item) => item.value,
   getLabel: (item) => item.label,
   getChildren: (item) => item.children,
-});
+}).groupBy((item) => item.group);
 
-const ITEM_COUNT = GROUPS.flatMap((group) => group.items).reduce(
-  (count, item) => count + 1 + (item.children?.length ?? 0),
-  0,
-);
+const ITEM_COUNT = files.reduce((count, item) => count + 1 + (item.children?.length ?? 0), 0);
 
-const GROUP_BY_TOP_LEVEL_ID = new Map(
-  GROUPS.flatMap((group) => group.items.map((item) => [item.value, group] as const)),
-);
+const GROUP_BY_KEY = new Map(ITEMS.groups.map((group) => [group.key, group]));
 
-const DEFAULT_EXPANDED_ITEMS = [GROUPS[0].items[0].value];
+const DEFAULT_EXPANDED_ITEMS = [ITEMS.at(0).value];
 
 function ChevronIcon() {
   return (

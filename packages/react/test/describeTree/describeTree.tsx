@@ -54,7 +54,8 @@ function CheckboxItem(props: Tree.Item.Props) {
 function ActionProviderRoot<
   TItem = Tree.DefaultItem,
   Multiple extends boolean | 'opt-in' | undefined = false,
->(props: Tree.Root.Props<TItem, Multiple>) {
+  TValue extends TreeItemValue = TreeItemValue,
+>(props: Tree.Root.Props<TItem, Multiple, TValue>) {
   return (
     <Tree.ActionProvider>
       <Tree.Root {...props} />

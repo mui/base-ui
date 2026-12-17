@@ -35,7 +35,9 @@ export { createTreeItems as createItems } from './items/createItems';
 export type { CreateTreeItemsOptions as CreateItemsOptions } from './items/createItems';
 export type {
   TreeItemCollection as ItemCollection,
+  TreeGroupedItemCollection as GroupedItemCollection,
   TreeItemGroup as ItemGroup,
+  TreeGroupKey as GroupKey,
 } from './items/itemCollection';
 export type {
   TreeDefaultItem as DefaultItem,

@@ -1,26 +1,54 @@
+import { error } from '@base-ui/utils/error';
 import type { TreeItemValue } from '../store/types';
 
-/**
- * A group of items in the data passed to `Tree.createItems()`.
- * It can carry any other fields, such as a label to render.
- */
-export interface TreeItemGroup<TItem> {
-  /**
-   * The top-level items of the group.
-   */
-  items: readonly TItem[];
+export type TreeGroupKey = string | number | bigint | boolean;
+
+/** A group of top-level items created by `groupBy()`. */
+export interface TreeItemGroup<TItem, GroupKey extends TreeGroupKey = TreeGroupKey> {
+  /** The key returned by the function passed to `groupBy()`. */
+  readonly key: GroupKey;
+  /** The group's top-level items, in order. */
+  readonly items: readonly TItem[];
 }
 
-const TREE_ITEM_COLLECTION = Symbol('TreeItemCollection');
+export const TREE_ITEM_COLLECTION = Symbol('TreeItemCollection');
 
 /**
  * A collection created by `Tree.createItems()`, for the `items` prop of `<Tree.Root>`.
- * `<Tree.Root>` infers the item type of its props, event handlers, and actions from it.
- * It has no public members.
+ * Reads the top-level items in order. Use `Tree.useVisibleItems()` for the rows shown by the tree.
  */
-export declare class TreeItemCollection<in out TItem> {
-  private constructor();
-  private readonly __treeItemCollectionBrand: (item: TItem) => TItem;
+export declare class TreeItemCollection<
+  in out TItem,
+  out TValue extends TreeItemValue = TreeItemValue,
+> implements Iterable<TItem> {
+  protected constructor();
+  /** The number of top-level items. */
+  readonly length: number;
+  /** Returns the top-level item at a zero-based index. Throws a `RangeError` for an invalid index. */
+  at(index: number): TItem;
+  /** Returns the top-level item with this value, or `undefined` if there is none. */
+  get(value: TValue): TItem | undefined;
+  /** Returns the index of the top-level item with this value, or `-1` if there is none. */
+  indexOf(value: TValue): number;
+  /** Iterates over the top-level items in order. */
+  [Symbol.iterator](): IterableIterator<TItem>;
+  /**
+   * Returns a new collection with top-level items grouped by key.
+   * Groups appear in the order of their first items. Each item keeps its descendants.
+   */
+  groupBy<GroupKey extends TreeGroupKey>(
+    getGroupKey: (item: TItem) => GroupKey,
+  ): TreeGroupedItemCollection<TItem, TValue, GroupKey>;
+}
+
+/** A collection returned by `groupBy()`. Its items follow the order of the groups. */
+export declare class TreeGroupedItemCollection<
+  in out TItem,
+  out TValue extends TreeItemValue,
+  out GroupKey extends TreeGroupKey,
+> extends TreeItemCollection<TItem, TValue> {
+  /** The groups in order. Render a `<Tree.Group>` for each one. */
+  readonly groups: readonly TreeItemGroup<TItem, GroupKey>[];
 }
 
 /**
@@ -31,8 +59,8 @@ export interface InternalTreeItemCollection<TItem = any> {
   readonly [TREE_ITEM_COLLECTION]: true;
   /** The top-level items, without their groups. */
   readonly data: readonly TItem[] | undefined;
-  /** The groups the top-level items were passed in, or `undefined` when they weren't grouped. */
-  readonly groups: readonly TreeItemGroup<TItem>[] | undefined;
+  /** The groups returned by `groupBy()`, if any. */
+  readonly groups?: readonly TreeItemGroup<TItem>[] | undefined;
   readonly itemToValue: (item: TItem) => TreeItemValue;
   readonly itemToStringLabel: (item: TItem) => string;
   readonly itemToChildren: (item: TItem) => readonly TItem[] | undefined;
@@ -55,30 +83,11 @@ export type TreeItemReaders<TItem> = Pick<
   (typeof ITEM_READER_KEYS)[number]
 >;
 
-export function createInternalTreeItemCollection<TItem>(
-  // Read on first access: telling items from groups can call an accessor, which a collection
-  // only does once a root component consumes it.
-  resolveData: () => Pick<InternalTreeItemCollection<TItem>, 'data' | 'groups'>,
-  accessors: Omit<
-    InternalTreeItemCollection<TItem>,
-    typeof TREE_ITEM_COLLECTION | 'data' | 'groups'
-  >,
-): TreeItemCollection<TItem> {
-  let resolved: Pick<InternalTreeItemCollection<TItem>, 'data' | 'groups'> | undefined;
-  const read = () => {
-    resolved ??= resolveData();
-    return resolved;
-  };
-  return {
-    [TREE_ITEM_COLLECTION]: true,
-    get data() {
-      return read().data;
-    },
-    get groups() {
-      return read().groups;
-    },
-    ...accessors,
-  } as unknown as TreeItemCollection<TItem>;
+export function reportDuplicateItemValue(value: TreeItemValue) {
+  error(
+    `Two items have the same value: "${value}". ` +
+      'Each item must have a unique value. The duplicate item will be ignored.',
+  );
 }
 
 const STANDARD_ACCESSORS = {
@@ -96,7 +105,6 @@ export function createStandardTreeItemCollection<TItem>(
   return {
     [TREE_ITEM_COLLECTION]: true,
     data,
-    groups: undefined,
     ...STANDARD_ACCESSORS,
   };
 }

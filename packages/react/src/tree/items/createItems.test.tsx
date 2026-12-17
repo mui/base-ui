@@ -237,16 +237,13 @@ describe('Tree.createItems', () => {
     async ({ grouped }) => {
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
       const items = [{ key: 'a', name: 'A' }];
-      const groups = [{ items }];
       function App(props: { version: number }) {
         const options = {
           getValue: (item: Node) => item.key,
           getLabel: (item: Node) => `${item.name}${props.version}`,
         };
-        const collection = grouped
-          ? Tree.createItems(groups, options)
-          : Tree.createItems(items, options);
-        return <TestTree items={collection} />;
+        const collection = Tree.createItems(items, options);
+        return <TestTree items={grouped ? collection.groupBy(() => 'Files') : collection} />;
       }
 
       const view = await render(<App version={0} />);
@@ -398,160 +395,128 @@ describe('Tree.createItems', () => {
     },
   );
 
-  describe('with groups', () => {
-    const GROUPS: { title: string; items: Node[] }[] = [
-      {
-        title: 'Folders',
-        items: [{ key: 'parent', name: 'Folder', nodes: [{ key: 'child', name: 'Child' }] }],
-      },
-      {
-        title: 'Files',
-        items: [
-          { key: 'notes', name: 'Notes' },
-          { key: 'todo', name: 'Todo' },
-        ],
-      },
-    ];
+  describe('collection', () => {
+    const folder = { key: 'parent', name: 'Folder', nodes: [{ key: 'child', name: 'Child' }] };
+    const notes = { key: 'notes', name: 'Notes' };
+    const todo = { key: 'todo', name: 'Todo' };
+    const data = [notes, folder, todo];
 
-    it('does not call accessors while creating a collection', () => {
-      const getValue = vi.fn((item: Node) => item.key);
-      const getLabel = vi.fn((item: Node) => item.name);
-
-      Tree.createItems(GROUPS, { getValue, getLabel });
-
+    it('looks up top-level items by value and keeps numeric and string values distinct', () => {
+      const values = [1, '1'];
+      const getValue = vi.fn((value: number | string) => value);
+      const items = Tree.createItems(values, { getValue, getLabel: String });
       expect(getValue).not.toHaveBeenCalled();
-      expect(getLabel).not.toHaveBeenCalled();
+
+      expect(items.get('1')).toBe('1');
+      expect(items.indexOf(1)).toBe(0);
+      expect(items.get('missing')).toBeUndefined();
+      expect(items.indexOf('missing')).toBe(-1);
+      expect(getValue).toHaveBeenCalledTimes(values.length);
     });
 
-    it('renders the items of every group as the top-level items, in order', async () => {
-      const getValue = vi.fn((item: Node) => item.key);
-      await render(
-        <TestTree
-          items={Tree.createItems(GROUPS, {
-            getValue,
-            getLabel: (item) => item.name,
-            getChildren: (item) => item.nodes,
-          })}
-        />,
-      );
+    it('is empty while the data is loading', () => {
+      const items = createNodeCollection(undefined);
+      expect(items.length).toBe(0);
+      expect(Array.from(items)).toEqual([]);
+      expect(items.get('parent')).toBeUndefined();
+      expect(items.groupBy((item) => item.key).groups).toEqual([]);
+    });
+
+    it.each([
+      { name: 'negative', index: -1 },
+      { name: 'past the end', index: data.length },
+      { name: 'fractional', index: 0.5 },
+      { name: 'NaN', index: NaN },
+    ])('throws for an index that is $name', ({ index }) => {
+      expect(() => createNodeCollection(data).at(index)).toThrow(RangeError);
+    });
+
+    it('collects nonadjacent items in first-seen group order and leaves the source intact', () => {
+      const items = createNodeCollection(data);
+      const grouped = items.groupBy((item) => (item.nodes ? 'Folders' : 'Files'));
+
+      expect(grouped.groups).toEqual([
+        { key: 'Files', items: [notes, todo] },
+        { key: 'Folders', items: [folder] },
+      ]);
+      expect(grouped.length).toBe(3);
+      expect(Array.from(grouped)).toEqual([notes, todo, folder]);
+      expect(grouped.at(1)).toBe(todo);
+      expect(grouped.indexOf('parent')).toBe(2);
+      expect(grouped.get('parent')).toBe(folder);
+      expect(grouped.get('child')).toBeUndefined();
+      expect('groups' in items).toBe(false);
+      expect(Array.from(items)).toEqual([notes, folder, todo]);
+      expect(items.indexOf('parent')).toBe(1);
+    });
+
+    it('regroups in the current order, keeping different key types separate', () => {
+      const grouped = createNodeCollection(data)
+        .groupBy((item) => Boolean(item.nodes))
+        .groupBy((item) => (item === notes ? 1 : '1'));
+      expect(grouped.groups).toEqual([
+        { key: 1, items: [notes] },
+        { key: '1', items: [todo, folder] },
+      ]);
+    });
+
+    it('reports an invalid group key in development', () => {
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+      // @ts-expect-error JavaScript callers can return an object.
+      createNodeCollection(data).groupBy((item) => ({ name: item.name }));
+      expect(consoleError).toHaveBeenCalledWith(expect.stringContaining('groupBy()'));
+    });
+
+    it('renders branches in group order and counts only siblings in each group', async () => {
+      const items = createNodeCollection(data).groupBy((item) => Boolean(item.nodes));
+      await render(<TestTree items={items} />);
 
       expect(screen.getAllByRole('treeitem').map((item) => item.dataset.testid)).toEqual([
-        'parent',
-        'child',
         'notes',
         'todo',
+        'parent',
+        'child',
       ]);
       expect(screen.getByTestId('child')).toHaveAttribute('aria-level', '2');
       expect(screen.getByTestId('todo')).toHaveAttribute('aria-posinset', '2');
       expect(screen.getByTestId('todo')).toHaveAttribute('aria-setsize', '2');
-      // `getValue` receives items, not groups.
-      expect(getValue.mock.calls.map(([item]) => item.key)).not.toContain(undefined);
     });
 
-    it('reads groups with a `getChildren` that only works on items', async () => {
-      interface Entry {
-        key: string;
-        name: string;
-        payload: { children?: Entry[] };
-      }
-      const groups: { title: string; items: Entry[] }[] = [
-        {
-          title: 'Folders',
-          items: [
-            {
-              key: 'parent',
-              name: 'Folder',
-              payload: { children: [{ key: 'child', name: 'Child', payload: {} }] },
-            },
-          ],
-        },
-        { title: 'Files', items: [{ key: 'notes', name: 'Notes', payload: {} }] },
-      ];
-
-      await render(
-        <Tree.Root
-          items={Tree.createItems(groups, {
-            getValue: (item) => item.key,
-            getLabel: (item) => item.name,
-            getChildren: (item) => item.payload.children,
-          })}
-          defaultExpandedValue={['parent']}
-        >
-          <Tree.List>
-            {(item: Entry) => (
-              <Tree.Item value={item.key} data-testid={item.key}>
-                {item.name}
-              </Tree.Item>
-            )}
-          </Tree.List>
-        </Tree.Root>,
-      );
-
-      expect(screen.getAllByRole('treeitem').map((item) => item.dataset.testid)).toEqual([
-        'parent',
-        'child',
-        'notes',
-      ]);
-    });
-
-    it('does not read items whose children are in an `items` array as groups', async () => {
-      interface Menu {
-        key: string;
-        name: string;
-        items?: Menu[];
-      }
-      const menus: Menu[] = [
-        { key: 'file', name: 'File', items: [{ key: 'open', name: 'Open' }] },
-        { key: 'edit', name: 'Edit', items: [] },
-      ];
-      const getChildren = vi.fn((item: Menu) => item.items);
-
-      const collection = Tree.createItems(menus, {
+    it('treats a model with its own items array as an item', async () => {
+      const items = Tree.createItems([{ key: 'a', name: 'A', items: ['tag'] }], {
         getValue: (item) => item.key,
         getLabel: (item) => item.name,
-        getChildren,
       });
-      expect(getChildren).not.toHaveBeenCalled();
       await render(
-        <Tree.Root items={collection} defaultExpandedValue={['file']}>
+        <Tree.Root items={items}>
           <Tree.List>
-            {(item: Menu) => (
-              <Tree.Item value={item.key} data-testid={item.key}>
-                {item.name}
-              </Tree.Item>
-            )}
+            {(item: Node) => <Tree.Item value={item.key}>{item.name}</Tree.Item>}
           </Tree.List>
         </Tree.Root>,
       );
 
-      expect(screen.getAllByRole('treeitem').map((item) => item.dataset.testid)).toEqual([
-        'file',
-        'open',
-        'edit',
-      ]);
-      expect(screen.getByTestId('open')).toHaveAttribute('aria-level', '2');
+      expect(screen.getByRole('treeitem', { name: 'A' })).toBeVisible();
     });
   });
 
   it('keeps the first item when custom items derive duplicate values', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
-    await render(
-      <TestTree
-        items={createNodeCollection([
-          { key: 'duplicate', name: 'First' },
-          { key: 'duplicate', name: 'Second' },
-        ])}
-      />,
-    );
+    const items = createNodeCollection([
+      { key: 'duplicate', name: 'First' },
+      { key: 'duplicate', name: 'Second' },
+    ]);
+    expect(items.get('duplicate')?.name).toBe('First');
+    expect(consoleError).toHaveBeenCalledWith(expect.stringContaining('have the same value'));
+
+    await render(<TestTree items={items} />);
 
     expect(screen.getByText('First')).toBeVisible();
     expect(screen.queryByText('Second')).toBeNull();
-    expect(consoleError).toHaveBeenCalledWith(expect.stringContaining('have the same value'));
   });
 });
 
 describe('Tree.createItems writers', () => {
-  const readonlyItems = Tree.createItems<Node>(
+  const readonlyItems = Tree.createItems<Node, string>(
     [{ key: 'parent', name: 'Parent', nodes: [{ key: 'child', name: 'Child' }] }],
     {
       getValue: (item: Node) => item.key,

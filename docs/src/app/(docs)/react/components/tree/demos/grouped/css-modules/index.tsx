@@ -3,47 +3,32 @@ import * as React from 'react';
 import { Tree } from '@base-ui/react/tree';
 import styles from '../../_index.module.css';
 
-interface FileGroup {
-  label: string;
-  items: Tree.DefaultItem[];
-}
-
-const groups: FileGroup[] = [
+const files: Tree.DefaultItem[] = [
   {
-    label: 'Folders',
-    items: [
-      {
-        value: 'documents',
-        label: 'Documents',
-        children: [
-          { value: 'resume', label: 'Resume.pdf' },
-          { value: 'cover-letter', label: 'Cover Letter.docx' },
-        ],
-      },
-      {
-        value: 'photos',
-        label: 'Photos',
-        children: [
-          { value: 'sunset', label: 'Sunset.jpg' },
-          { value: 'mountains', label: 'Mountains.png' },
-        ],
-      },
+    value: 'documents',
+    label: 'Documents',
+    children: [
+      { value: 'resume', label: 'Resume.pdf' },
+      { value: 'cover-letter', label: 'Cover Letter.docx' },
     ],
   },
+  { value: 'notes', label: 'Notes.txt' },
   {
-    label: 'Files',
-    items: [
-      { value: 'notes', label: 'Notes.txt' },
-      { value: 'todo', label: 'Todo.md' },
+    value: 'photos',
+    label: 'Photos',
+    children: [
+      { value: 'sunset', label: 'Sunset.jpg' },
+      { value: 'mountains', label: 'Mountains.png' },
     ],
   },
+  { value: 'todo', label: 'Todo.md' },
 ];
 
-const items = Tree.createItems(groups, {
+const items = Tree.createItems(files, {
   getValue: (item) => item.value,
   getLabel: (item) => item.label,
   getChildren: (item) => item.children,
-});
+}).groupBy((item) => (item.children ? 'Folders' : 'Files'));
 
 export default function ExampleTreeGrouped() {
   return (
@@ -52,9 +37,9 @@ export default function ExampleTreeGrouped() {
       <Tree.Root items={items} defaultExpandedValue={['documents']}>
         <Tree.Label className={styles.Label}>File system</Tree.Label>
         <Tree.List className={styles.Tree}>
-          {groups.map((group) => (
-            <Tree.Group key={group.label} items={group.items} className={styles.Group}>
-              <Tree.GroupLabel className={styles.GroupLabel}>{group.label}</Tree.GroupLabel>
+          {items.groups.map((group) => (
+            <Tree.Group key={group.key} items={group.items} className={styles.Group}>
+              <Tree.GroupLabel className={styles.GroupLabel}>{group.key}</Tree.GroupLabel>
               <TreeItems items={group.items} />
             </Tree.Group>
           ))}

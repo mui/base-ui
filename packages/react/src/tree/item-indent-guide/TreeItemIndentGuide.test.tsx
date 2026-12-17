@@ -117,23 +117,18 @@ describe('<Tree.ItemIndentGuide />', () => {
   });
 
   it('marks the line of the last top-level item of a group with data-last', async () => {
-    const items = Tree.createItems(
+    const items = Tree.createItems<Tree.DefaultItem>(
       [
-        {
-          label: 'Folders',
-          items: [
-            { value: 'a', label: 'A', children: [{ value: 'a1', label: 'A1' }] },
-            { value: 'b', label: 'B', children: [{ value: 'b1', label: 'B1' }] },
-          ],
-        },
-        { label: 'Files', items: [{ value: 'c', label: 'C' }] },
+        { value: 'a', label: 'A', children: [{ value: 'a1', label: 'A1' }] },
+        { value: 'b', label: 'B', children: [{ value: 'b1', label: 'B1' }] },
+        { value: 'c', label: 'C' },
       ],
       {
-        getValue: (item: Tree.DefaultItem) => item.value,
+        getValue: (item) => item.value,
         getLabel: (item) => item.label,
         getChildren: (item) => item.children,
       },
-    );
+    ).groupBy((item) => (item.children ? 'Folders' : 'Files'));
     await render(
       <Tree.Root items={items} defaultExpandedValue={['a', 'b']}>
         <Tree.List>

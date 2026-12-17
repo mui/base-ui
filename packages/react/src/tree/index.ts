@@ -19,7 +19,12 @@ export * as TreeLinkActionDataAttributes from './link-action/TreeLinkActionDataA
 
 export type { TreeFilter, TreeFilterOptions } from './utils/useTreeFilter';
 export type { CreateTreeItemsOptions } from './items/createItems';
-export type { TreeItemCollection, TreeItemGroup } from './items/itemCollection';
+export type {
+  TreeItemCollection,
+  TreeGroupedItemCollection,
+  TreeItemGroup,
+  TreeGroupKey,
+} from './items/itemCollection';
 
 export type * from './root/TreeRoot';
 export type * from './label/TreeLabel';

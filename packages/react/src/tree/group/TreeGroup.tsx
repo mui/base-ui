@@ -41,8 +41,8 @@ export const TreeGroup = React.forwardRef(function TreeGroup(
         warn(
           "a <Tree.Group> is rendered, but the items of <Tree.Root> aren't grouped, so " +
             'screen readers announce the position of each top-level item among all of them ' +
-            'instead of within its group. Pass an array of groups, each with an `items` array, ' +
-            'to `Tree.createItems()`. ' +
+            'instead of within its group. Call `groupBy()` on the collection returned by ' +
+            '`Tree.createItems()` and pass the grouped collection to `<Tree.Root>`. ' +
             'See https://base-ui.com/react/components/tree#grouped',
         );
       }
@@ -74,7 +74,7 @@ export interface TreeGroupState {}
 
 export interface TreeGroupProps extends BaseUIComponentProps<'div', TreeGroupState> {
   /**
-   * The items of the group, as `group.items` from the groups passed to `Tree.createItems()`.
+   * The top-level items of the group, from `group.items` in the collection returned by `groupBy()`.
    * Lets the group hide while the filter hides all of them.
    */
   items?: readonly any[] | undefined;

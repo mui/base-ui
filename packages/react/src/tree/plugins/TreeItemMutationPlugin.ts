@@ -214,9 +214,8 @@ function getGroupedTransactionEdit<TItem>(
   ) {
     throw new Error(
       "Base UI: `applyTransaction()` can't add, move, or remove the top-level items of a grouped <Tree.Root>. " +
-        "They belong to the groups passed to `Tree.createItems()`, which the tree can't update, " +
-        'so the groups would no longer hold its top-level items. ' +
-        'Update the groups and pass a new collection to `items` instead. Changes inside an item still apply. ' +
+        'The groups would no longer match the top-level items rendered by the tree. ' +
+        'Update your data, call `groupBy()` again, and pass the new collection to `items`. ' +
         'See https://base-ui.com/react/components/tree#grouped',
     );
   }

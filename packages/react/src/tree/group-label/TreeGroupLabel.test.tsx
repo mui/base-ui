@@ -95,24 +95,20 @@ describe('<Tree.GroupLabel />', () => {
   });
 
   describe('with Tree.ActionProvider', () => {
+    const items = Tree.createItems(ITEMS, {
+      getValue: (item) => item.value,
+      getLabel: (item) => item.label,
+      getChildren: (item) => item.children,
+    }).groupBy((item) => (item.children ? 'Folders' : 'Files'));
+
     function GroupedTree(props: { controls: number }) {
-      const groups = [
-        { label: 'Folders', items: [ITEMS[0]] },
-        { label: 'Files', items: [ITEMS[1]] },
-      ];
       return (
         <Tree.ActionProvider>
-          <Tree.Root
-            items={Tree.createItems(groups, {
-              getValue: (item) => item.value,
-              getLabel: (item) => item.label,
-              getChildren: (item) => item.children,
-            })}
-          >
+          <Tree.Root items={items}>
             <Tree.List aria-label="Files">
-              {groups.map((group) => (
-                <Tree.Group key={group.label} items={group.items}>
-                  <Tree.GroupLabel>{group.label}</Tree.GroupLabel>
+              {items.groups.map((group) => (
+                <Tree.Group key={group.key} items={group.items}>
+                  <Tree.GroupLabel>{group.key}</Tree.GroupLabel>
                   {group.items.map((item) => (
                     <Tree.Item key={item.value} value={item.value}>
                       <Tree.Summary>{item.label}</Tree.Summary>
@@ -147,18 +143,19 @@ describe('<Tree.GroupLabel />', () => {
     });
 
     it('leaves the span out while the rows have a single cell', async () => {
+      const files = Tree.createItems(FLAT_ITEMS, {
+        getValue: (item) => item.value,
+        getLabel: (item) => item.label,
+      }).groupBy(() => 'Files');
+      const group = files.groups[0];
+
       await render(
         <Tree.ActionProvider>
-          <Tree.Root
-            items={Tree.createItems([{ label: 'Files', items: FLAT_ITEMS }], {
-              getValue: (item) => item.value,
-              getLabel: (item) => item.label,
-            })}
-          >
+          <Tree.Root items={files}>
             <Tree.List aria-label="Files">
-              <Tree.Group items={FLAT_ITEMS}>
-                <Tree.GroupLabel>Files</Tree.GroupLabel>
-                {FLAT_ITEMS.map((item) => (
+              <Tree.Group items={group.items}>
+                <Tree.GroupLabel>{group.key}</Tree.GroupLabel>
+                {group.items.map((item) => (
                   <Tree.Item key={item.value} value={item.value}>
                     <Tree.Summary>{item.label}</Tree.Summary>
                   </Tree.Item>
