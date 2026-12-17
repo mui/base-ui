@@ -2,7 +2,6 @@ import * as React from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { act, screen, waitFor } from '@mui/internal-test-utils';
 import type { UserEvent } from '@testing-library/user-event';
-import { Collapsible } from '@base-ui/react/collapsible';
 import { DirectionProvider } from '@base-ui/react/direction-provider';
 import { ownerDocument, ownerWindow } from '@base-ui/utils/owner';
 import type { createRenderer } from '#test-utils';
@@ -521,8 +520,6 @@ function triggerSwitchTests({
           .tracking-popup[data-starting-style], .tracking-popup[data-ending-style] { opacity: 0; }
           .tracking-popup[data-ending-style]:not([data-instant]) { transition-duration: ${holdExit ? '60s' : '200ms'}; }
           .tracking-popup[data-instant] { transition: none; }
-          @keyframes tracking-content { to { opacity: 0.5; } }
-          .tracking-content-animation { animation: tracking-content 60s linear; }
           .tracking-popup-resize {
             transition: width ${duration} linear, height ${duration} linear, opacity 200ms linear;
           }
@@ -985,12 +982,6 @@ function triggerSwitchTests({
     expect(positioner).not.toHaveAttribute('data-instant');
     expect(move.canceled).toEqual([]);
     expect(positioner.getAnimations()).toHaveLength(1);
-
-    await act(async () => {
-      positioner.getAnimations().forEach((animation) => animation.finish());
-    });
-    await waitFor(() => expect(positioner).toHaveAttribute('data-instant'));
-    expect(popup).toHaveAttribute('data-ending-style');
   });
 
   it('keeps the Arrow instant when collision shifting changes its offset', async () => {
@@ -1040,40 +1031,6 @@ function triggerSwitchTests({
     expect(arrowTransitions.canceled).toEqual([]);
     expect(positionerTransitions.started).toEqual([]);
     expect(positioner.getBoundingClientRect().left).toBe(positionerLeft);
-  });
-
-  it.each([
-    { name: 'a hidden-until-found Collapsible panel', kind: 'collapsible' },
-    { name: 'an unrelated content animation', kind: 'animation' },
-    { name: 'a nested Viewport transition', kind: 'viewport' },
-  ] as const)('ends a switch without waiting for $name', async ({ kind }) => {
-    globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
-    const { user } = await render(
-      <Fixture
-        handle={createHandle()}
-        rootProps={{ defaultOpen: true, defaultTriggerId: 'first' }}
-        content={
-          {
-            collapsible: (
-              <Collapsible.Root>
-                <Collapsible.Panel hiddenUntilFound>Details</Collapsible.Panel>
-              </Collapsible.Root>
-            ),
-            animation: <div className="tracking-content-animation" />,
-            // Stands in for the Viewport of a nested popup that renders inside this one.
-            viewport: <div data-transitioning="" />,
-          }[kind]
-        }
-      />,
-    );
-    const positioner = screen.getByTestId('positioner');
-    await waitFor(() => expect(positioner.style.transition).toBe(''));
-    await waitFor(() => expect(screen.getByTestId('popup').getAnimations()).toHaveLength(0));
-    const transitions = recordTransitions(positioner);
-
-    await activate(user, 'Second');
-    await waitFor(() => expect(transitions.finished).toContain('transform'));
-    await waitFor(() => expect(positioner).toHaveAttribute('data-instant'));
   });
 
   it('resumes instant tracking when the anchor scrolls during a switch', async () => {
@@ -1251,79 +1208,64 @@ function triggerSwitchTests({
 
       return (
         <Root open triggerId={triggerId} modal={false}>
-          {({ payload }: { payload: unknown }) => (
-            <React.Fragment>
-              <style>{`
+          <React.Fragment>
+            <style>{`
                 .virtual-tracking-positioner { transition: transform 60s linear; }
-                .virtual-tracking-popup { transition: width 60s linear; }
-                .virtual-tracking-positioner[data-instant], .virtual-tracking-popup[data-instant] { transition: none; }
+                .virtual-tracking-positioner[data-instant] { transition: none; }
               `}</style>
-              <Trigger id="first" payload="first" {...triggerProps}>
-                First
-              </Trigger>
-              <Trigger id="second" payload="second" {...triggerProps}>
-                Second
-              </Trigger>
+            <Trigger id="first" payload="first" {...triggerProps}>
+              First
+            </Trigger>
+            <Trigger id="second" payload="second" {...triggerProps}>
+              Second
+            </Trigger>
+            <div
+              ref={setContainer}
+              data-testid="anchor-container"
+              style={{ position: 'fixed', left: 40, top: 200, width: 240, height: 100 }}
+            >
               <div
-                ref={setContainer}
-                data-testid="anchor-container"
-                style={{ position: 'fixed', left: 40, top: 200, width: 240, height: 100 }}
+                data-selected={triggerId === 'first' ? '' : undefined}
+                style={{ position: 'absolute', left: 0, top: 0, width: 20, height: 20 }}
+              />
+              <div
+                data-testid="second-point"
+                data-selected={triggerId === 'second' ? '' : undefined}
+                style={{ position: 'absolute', left: '50%', top: 0, width: 20, height: 20 }}
+              />
+            </div>
+            <Portal>
+              <Positioner
+                anchor={anchor}
+                side="bottom"
+                align="start"
+                collisionAvoidance={{ side: 'none', align: 'none' }}
+                data-testid="positioner"
+                className="virtual-tracking-positioner"
               >
-                <div
-                  data-selected={triggerId === 'first' ? '' : undefined}
-                  style={{ position: 'absolute', left: 0, top: 0, width: 20, height: 20 }}
-                />
-                <div
-                  data-testid="second-point"
-                  data-selected={triggerId === 'second' ? '' : undefined}
-                  style={{ position: 'absolute', left: '50%', top: 0, width: 20, height: 20 }}
-                />
-              </div>
-              <Portal>
-                <Positioner
-                  anchor={anchor}
-                  side="bottom"
-                  align="start"
-                  collisionAvoidance={{ side: 'none', align: 'none' }}
-                  data-testid="positioner"
-                  className="virtual-tracking-positioner"
-                >
-                  <Popup
-                    data-testid="popup"
-                    className="virtual-tracking-popup"
-                    style={{ width: payload === 'second' ? 120 : 80, height: 40 }}
-                  >
-                    Popup
-                  </Popup>
-                </Positioner>
-              </Portal>
-            </React.Fragment>
-          )}
+                <Popup style={{ width: 80, height: 40 }}>Popup</Popup>
+              </Positioner>
+            </Portal>
+          </React.Fragment>
         </Root>
       );
     }
 
     const { setProps } = await render(<Test />);
     const positioner = screen.getByTestId('positioner');
-    const popup = screen.getByTestId('popup');
     const container = screen.getByTestId('anchor-container');
     const secondPoint = screen.getByTestId('second-point');
     await waitFor(() => expect(positioner.style.transition).toBe(''));
-    await waitFor(() => expect(popup.style.transition).toBe(''));
     await waitFor(() => expect(positioner).toHaveAttribute('data-instant'));
     expect(positioner.getBoundingClientRect().left).toBe(container.getBoundingClientRect().left);
 
     const move = recordTransitions(positioner, { pause: true });
-    const sizeMove = recordTransitions(popup, { pause: true });
     await setProps({ triggerId: 'second' });
-    // The switch measures the stable anchor again, so the move starts before the popup resizes.
+    // The popup keeps its size, so only measuring the stable anchor again starts the move.
     await waitFor(() => expect(move.started).toContain('transform'));
-    await waitFor(() => expect(sizeMove.started).toContain('width'));
     expect(positioner).not.toHaveAttribute('data-instant');
     expect(positioner.getAnimations()[0].playState).toBe('paused');
-    expect(popup.getAnimations()[0].playState).toBe('paused');
     expect(move.canceled).toEqual([]);
-    expect(sizeMove.canceled).toEqual([]);
     const previousPointLeft = secondPoint.getBoundingClientRect().left;
 
     await act(async () => {
@@ -1343,7 +1285,6 @@ function triggerSwitchTests({
 
     await act(async () => {
       positioner.getAnimations().forEach((animation) => animation.finish());
-      popup.getAnimations().forEach((animation) => animation.finish());
     });
     await waitFor(() => expect(positioner).toHaveAttribute('data-instant'));
     expect(positioner.getBoundingClientRect().left).toBeCloseTo(

@@ -131,7 +131,6 @@ export function usePopupPositioner<State extends PopupPositionerState>(
   const instantType = store.useState('instantType');
   const adaptiveOrigin = store.useState('adaptiveOrigin');
   const positionerElement = store.useState('positionerElement');
-  const popupElement = store.useState('popupElement');
   const domReference = store.useState('anchorElement');
   const onAnchorTracking = React.useRef<(() => void) | null>(null);
 
@@ -161,8 +160,6 @@ export function usePopupPositioner<State extends PopupPositionerState>(
     instantTypeStore: options.instantTypeStore,
     domReference,
     positionerElement,
-    popupElement,
-    arrowElementRef: positioning.arrowElementRef,
     updatePosition: positioning.update,
     onAnchorTracking,
     open,

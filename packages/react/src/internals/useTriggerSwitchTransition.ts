@@ -2,12 +2,10 @@
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
-import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useAnimationsFinished } from './useAnimationsFinished';
 
 interface TriggerSwitchStore {
   select(key: 'open'): boolean;
-  observe(key: 'viewportTransitioning', listener: (transitioning: boolean) => void): () => void;
 }
 
 /**
@@ -29,8 +27,6 @@ export interface UseTriggerSwitchTransitionParameters {
   instantTypeStore?: TriggerChangeStore | undefined;
   domReference: Element | null;
   positionerElement: HTMLElement | null;
-  popupElement: HTMLElement | null;
-  arrowElementRef: React.RefObject<Element | null>;
   /**
    * Measures the anchor again, so a stable virtual anchor moves with the trigger.
    */
@@ -46,9 +42,8 @@ export interface UseTriggerSwitchTransitionParameters {
  * Tracks whether a popup is moving between detached triggers, so the positioner can animate the
  * move and keep anchor tracking instant otherwise.
  *
- * The move ends when the positioner, popup, and arrow animations finish and the popup's own
- * viewport stops its content transition, or earlier when a scroll or resize repositions the popup.
- * It continues if the popup closes during the move.
+ * The move ends when the animations of the positioner and its descendants finish, or earlier when
+ * a scroll or resize repositions the popup. It continues if the popup closes during the move.
  */
 export function useTriggerSwitchTransition(
   parameters: UseTriggerSwitchTransitionParameters,
@@ -58,8 +53,6 @@ export function useTriggerSwitchTransition(
     instantTypeStore,
     domReference,
     positionerElement,
-    popupElement,
-    arrowElementRef,
     updatePosition,
     onAnchorTracking,
     open,
@@ -68,46 +61,7 @@ export function useTriggerSwitchTransition(
   const [isSwitching, setIsSwitching] = React.useState(false);
   const previousTriggerRef = React.useRef<Element | null>(null);
   const closeCountRef = React.useRef(0);
-  const runOncePositionerFinishes = useAnimationsFinished(positionerElement);
-  const runOncePopupFinishes = useAnimationsFinished(popupElement);
-  const runOnceArrowFinishes = useAnimationsFinished(arrowElementRef);
-
-  const waitForMove = useStableCallback((signal: AbortSignal, endMove: () => void) => {
-    updatePosition();
-
-    // Viewport content can transition under an ancestor `[data-instant]`, so the move waits for it.
-    function waitForViewport() {
-      const unsubscribe = store.observe('viewportTransitioning', (transitioning) => {
-        if (!transitioning) {
-          endMove();
-        }
-      });
-      if (signal.aborted) {
-        unsubscribe();
-      } else {
-        signal.addEventListener('abort', unsubscribe, { once: true });
-      }
-    }
-
-    const waits = [
-      positionerElement ? runOncePositionerFinishes : null,
-      popupElement ? runOncePopupFinishes : null,
-      arrowElementRef.current ? runOnceArrowFinishes : null,
-    ].filter((wait) => wait != null);
-    let pendingParts = waits.length;
-    if (pendingParts === 0) {
-      waitForViewport();
-      return;
-    }
-    waits.forEach((wait) =>
-      wait(() => {
-        pendingParts -= 1;
-        if (pendingParts === 0) {
-          waitForViewport();
-        }
-      }, signal),
-    );
-  });
+  const runOnceAnimationsFinish = useAnimationsFinished(positionerElement, false, false, true);
 
   useIsoLayoutEffect(() => {
     if (open) {
@@ -144,9 +98,6 @@ export function useTriggerSwitchTransition(
     const closeCount = closeCountRef.current;
     const abortController = new AbortController();
     function endMove() {
-      if (abortController.signal.aborted) {
-        return;
-      }
       abortController.abort();
       onAnchorTracking.current = null;
       setIsSwitching(false);
@@ -157,13 +108,16 @@ export function useTriggerSwitchTransition(
     }
 
     onAnchorTracking.current = () => ReactDOM.flushSync(endMove);
-    waitForMove(abortController.signal, endMove);
+    updatePosition();
+    runOnceAnimationsFinish(endMove, abortController.signal);
 
     return () => {
       abortController.abort();
       onAnchorTracking.current = null;
     };
-  }, [domReference, store, instantTypeStore, onAnchorTracking, waitForMove]);
+    // `updatePosition` changes with the middleware, which must not restart the move.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [domReference, store, instantTypeStore, onAnchorTracking, runOnceAnimationsFinish]);
 
   return isSwitching;
 }

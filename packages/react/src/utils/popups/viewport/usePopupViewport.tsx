@@ -234,14 +234,6 @@ export function usePopupViewport(parameters: UsePopupViewportParameters): UsePop
 
   const isTransitioning = previousContentNode != null;
 
-  // A trigger switch keeps the positioner's transitions while this content transition runs.
-  useIsoLayoutEffect(() => {
-    store.set('viewportTransitioning', isTransitioning);
-    return () => {
-      store.set('viewportTransitioning', false);
-    };
-  }, [store, isTransitioning]);
-
   let childrenToRender: React.ReactNode;
   if (!isTransitioning) {
     childrenToRender = (
