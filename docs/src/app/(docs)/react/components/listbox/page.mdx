@@ -128,7 +128,9 @@ In all three selection modes, arrow keys, <kbd>Home</kbd>, <kbd>End</kbd>, and t
 Set `activateOnFocus` on `<Listbox.Root>` to make selection follow keyboard navigation.
 Moving to a disabled item clears the selection.
 Moving to an enabled item selects it and, in both multiple selection modes, clears other enabled selections.
-To move focus alone, use <kbd>Ctrl</kbd>+arrow keys (<kbd>Option</kbd>+arrow keys on macOS).
+
+With `multiple="opt-in"`, use <kbd>Ctrl</kbd>+arrow keys (<kbd>Option</kbd>+arrow keys on macOS) to move focus without changing the selection.
+This shortcut also works with `multiple={true}` when `activateOnFocus` is enabled.
 
 Press <kbd>Space</kbd> or <kbd>Enter</kbd> to perform the same action as clicking the focused item.
 
