@@ -17,7 +17,7 @@ describe('<Tabs.Panel />', () => {
 
     try {
       await expect(render(<Tabs.Panel value="1" keepMounted />)).rejects.toThrow(
-        'Base UI: TabsRootContext is missing. Tabs parts must be placed within <Tabs.Root>.',
+        'TabsRootContext is missing. Tabs parts must be placed within <Tabs.Root>.',
       );
     } finally {
       errorSpy.mockRestore();

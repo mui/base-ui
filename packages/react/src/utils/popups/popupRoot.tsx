@@ -5,7 +5,7 @@ import type { InteractionType } from '@base-ui/utils/useEnhancedClickHandler';
 import { useId } from '@base-ui/utils/useId';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
-import { useFloatingParentNodeId } from './tree/FloatingTree';
+import { usePopupParentNodeId, usePopupTree } from './tree/PopupTree';
 import { useUnmountAfterClose } from '../../internals/useUnmountAfterClose';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import type { BaseUIChangeEventDetails } from '../../internals/createBaseUIEventDetails';
@@ -61,6 +61,12 @@ export interface UsePopupRootOptions {
    * @default false
    */
   disabled?: boolean | undefined;
+  /**
+   * Whether the Root creates the id of the popup's node in the popup tree. Its Positioner
+   * registers the node under that id.
+   * @default false
+   */
+  ownsTreeNode?: boolean | undefined;
 }
 
 /**
@@ -75,6 +81,7 @@ type PopupRootStore = ReactStore<
     open: boolean,
     eventDetails: BaseUIChangeEventDetails<typeof REASONS.imperativeAction | typeof REASONS.none>,
   ): void;
+  applyOpenProp(openProp: boolean | undefined): void;
   resetOnUnmount(): void;
 };
 
@@ -109,7 +116,7 @@ export function usePopupRootWithPopupId<Store extends PopupRootStore>(
   props: PopupRootProps<Store>,
   createStore: (initialState: PopupRootInitialState, defaultPopupId: string | undefined) => Store,
   defaultPopupId: string | undefined,
-  options: UsePopupRootOptions = {},
+  options: UsePopupRootOptions,
 ) {
   const {
     open: openProp,
@@ -121,6 +128,7 @@ export function usePopupRootWithPopupId<Store extends PopupRootStore>(
     closeOnActiveTriggerUnmount = false,
     animateInitialOpen = false,
     disabled = false,
+    ownsTreeNode,
   } = options;
 
   const store = usePopupRootStore(
@@ -130,6 +138,7 @@ export function usePopupRootWithPopupId<Store extends PopupRootStore>(
         initialPopupId,
       ),
     defaultPopupId,
+    ownsTreeNode,
   );
 
   const transitionOpen = usePopupRootOpenState(store, props, disabled);
@@ -276,22 +285,33 @@ interface PopupRootStoreHandle<Store> {
 /**
  * Creates and owns a popup store on behalf of a Root part. The store is created exactly once, with
  * controlled props and root state synced separately after creation. Keeps the default popup id and
- * whether the popup is nested current, and returns the store.
+ * the popup's place in the popup tree current, and returns the store.
  *
  * @param createStore Factory that builds the store. Called exactly once, receiving the default
  * popup id resolved on the first render.
  * @param defaultPopupId The default popup id, or `undefined` to leave the popup without one.
+ * @param ownsTreeNode Whether the Root creates the id of the popup's node in the popup tree.
  */
 function usePopupRootStore<Store extends PopupRootStore>(
   createStore: (defaultPopupId: string | undefined) => Store,
   defaultPopupId: string | undefined,
+  ownsTreeNode?: boolean,
 ): Store {
-  const nested = useFloatingParentNodeId() != null;
+  const popupTree = usePopupTree();
+  const popupParentNodeId = usePopupParentNodeId();
+  const generatedNodeId = useId();
+  const popupNodeId = ownsTreeNode ? generatedNodeId : undefined;
 
-  const store = useRefWithInit(() => createStore(defaultPopupId)).current;
+  const store = useRefWithInit(() => {
+    const createdStore = createStore(defaultPopupId);
+    // Nothing subscribes to a store that was just created, so this notifies no one, and the
+    // first render already reads the popup's place in the tree.
+    createdStore.update({ popupTree, popupNodeId, popupParentNodeId });
+    return createdStore;
+  }).current;
 
   store.useSyncedValue('defaultPopupId', defaultPopupId);
-  store.context.nested = nested;
+  store.useSyncedValues({ popupTree, popupNodeId, popupParentNodeId });
 
   return store;
 }
@@ -369,27 +389,20 @@ export function useImplicitActiveTrigger<State extends PopupStoreState<unknown>>
   useIsoLayoutEffect(() => {
     if (!open) {
       resolvedActiveTriggerIdRef.current = null;
-      if (store.state.triggerCount !== 0) {
-        store.set('triggerCount', 0);
-      }
+      store.set('triggerCount', 0);
       // The flag is cleared only here, once the popup is effectively closed: a controlled root may
       // decline a close request and stay open, and a controlled close never reaches
       // `createPopupOpenState` at all.
-      if (store.state.openedWithoutTrigger) {
-        store.set('openedWithoutTrigger', false);
-      }
+      store.set('openedWithoutTrigger', false);
       return;
     }
 
     const triggerCount = store.context.triggerElements.size;
-    const stateUpdates = {} as Pick<
+    // The store ignores an update that changes nothing.
+    const stateUpdates = { triggerCount } as Pick<
       State,
       'triggerCount' | 'activeTriggerId' | 'activeTriggerElement'
     >;
-
-    if (store.state.triggerCount !== triggerCount) {
-      stateUpdates.triggerCount = triggerCount;
-    }
 
     const currentActiveTriggerId = store.select('activeTriggerId');
     let lostActiveTriggerId: string | null = null;
@@ -438,13 +451,7 @@ export function useImplicitActiveTrigger<State extends PopupStoreState<unknown>>
       }
     }
 
-    if (
-      stateUpdates.triggerCount !== undefined ||
-      stateUpdates.activeTriggerId !== undefined ||
-      stateUpdates.activeTriggerElement !== undefined
-    ) {
-      store.update(stateUpdates);
-    }
+    store.update(stateUpdates);
 
     if (lostActiveTriggerId) {
       if (closeOnActiveTriggerUnmount) {
@@ -502,6 +509,7 @@ export function useImplicitActiveTrigger<State extends PopupStoreState<unknown>>
 function useOpenStateTransitions<State extends PopupStoreState<unknown>>(
   open: boolean,
   store: ReactStore<State, PopupStoreContext<never>, typeof popupStoreSelectors> & {
+    applyOpenProp(openProp: boolean | undefined): void;
     resetOnUnmount(): void;
   },
   openProp: boolean | undefined,
@@ -509,14 +517,12 @@ function useOpenStateTransitions<State extends PopupStoreState<unknown>>(
   popupRef: React.RefObject<HTMLElement | null> = store.context.popupRef,
 ) {
   // In controlled mode, `state.open` holds the last open-change request instead of the open state,
-  // and a close through the prop doesn't reset it. Clear it in the commit that receives a closing
-  // prop, so `true` on unmount means a request made since then. Parts read `open` through the store,
-  // where the prop is synced in a layout effect, so none of them sees the popup as closed before
-  // this runs.
+  // and a change through the prop doesn't reset it. Reconcile the two in the commit that receives
+  // the prop, so `true` on unmount means a request made since the prop last closed the popup. Parts
+  // read `open` through the store, where the prop is synced in a layout effect, so none of them
+  // sees the new open state before this runs.
   useIsoLayoutEffect(() => {
-    if (openProp === false) {
-      store.set('open', false);
-    }
+    store.applyOpenProp(openProp);
   }, [openProp, store]);
 
   const { mounted, transitionStatus, forceUnmount } = useUnmountAfterClose({
@@ -552,16 +558,14 @@ export function usePopupRootSync<
   },
 >(store: ReactStore<State, PopupStoreContext<never>, typeof popupStoreSelectors>, open: boolean) {
   useIsoLayoutEffect(() => {
-    if (!open && store.state.openMethod !== null) {
+    if (!open) {
       store.set('openMethod', null);
     }
   }, [open, store]);
 
   useIsoLayoutEffect(
     () => () => {
-      if (store.state.openMethod !== null) {
-        store.set('openMethod', null);
-      }
+      store.set('openMethod', null);
     },
     [store],
   );

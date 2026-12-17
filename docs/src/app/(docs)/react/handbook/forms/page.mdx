@@ -20,6 +20,7 @@ Use `<Field.Label>` or a native `<label>` to label the following controls:
 - `Input`
 - `NumberField`
 - `OTPField`
+- `PasswordField`
 - `Autocomplete`
 - `Combobox` (input outside popup)
 - `Checkbox`
@@ -43,8 +44,7 @@ import { Switch } from '@base-ui/react/switch';
 
 ### Trigger-based controls
 
-- `Combobox` (input inside popup): use `<Combobox.Label>`.
-- `Select`: use `<Select.Label>`.
+- `Select`, including a filterable Select: use `<Select.Label>`.
 - `Slider`: use `<Slider.Label>`. For multi-thumb sliders, also add an `aria-label` on each
   `<Slider.Thumb>` to distinguish the thumbs.
 
@@ -537,7 +537,7 @@ async function submitForm(data: FormValues) {
 
 ## TanStack Form
 
-[TanStack Form](https://tanstack.com/form/v1/docs/overview) is a form library with a function-based API for orchestrating validations that can also be integrated with Base UI.
+[TanStack Form](https://tanstack.com/form/latest/docs/overview) is a form library with a function-based API for orchestrating validations that can also be integrated with Base UI.
 
 import { DemoTanstackForm } from './demos/tanstack-form';
 

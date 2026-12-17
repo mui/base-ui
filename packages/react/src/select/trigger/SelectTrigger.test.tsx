@@ -19,7 +19,7 @@ describe('<Select.Trigger />', () => {
 
     try {
       await expect(render(<Select.Trigger />)).rejects.toThrow(
-        'Base UI: SelectRootContext is missing. Select parts must be placed within <Select.Root>.',
+        'SelectRootContext is missing. Select parts must be placed within <Select.Root>.',
       );
     } finally {
       errorSpy.mockRestore();
@@ -102,13 +102,19 @@ describe('<Select.Trigger />', () => {
   });
 
   describe('releasing the opening press', () => {
-    async function pressTrigger(container?: ShadowRoot) {
-      await render(
-        <Select.Root>
+    async function pressTrigger(
+      options: {
+        container?: ShadowRoot;
+        onOpenChange?: Select.Root.Props<string>['onOpenChange'];
+        release?: boolean;
+      } = {},
+    ) {
+      const view = await render(
+        <Select.Root onOpenChange={options.onOpenChange}>
           <Select.Trigger data-testid="trigger">
             <Select.Value />
           </Select.Trigger>
-          <Select.Portal container={container}>
+          <Select.Portal container={options.container}>
             <Select.Positioner alignItemWithTrigger={false}>
               <Select.Popup>
                 <Select.Item value="a">a</Select.Item>
@@ -124,18 +130,36 @@ describe('<Select.Trigger />', () => {
 
       fireEvent.pointerDown(trigger, { pointerType: 'mouse', button: 0 });
       fireEvent.mouseDown(trigger, { button: 0 });
+      if (options.release) {
+        fireEvent.mouseUp(trigger, { button: 0, clientX: 150, clientY: 120 });
+      }
       await waitFor(() => {
         expect(trigger).toHaveAttribute('aria-expanded', 'true');
       });
-      // The press is held long enough for the trigger to start watching its release.
+      return { ...view, trigger };
+    }
+
+    it('ignores a later release when the opening press was released immediately', async () => {
+      const onOpenChange = vi.fn();
+      const { trigger } = await pressTrigger({ onOpenChange, release: true });
       await act(async () => {
         await wait(20);
       });
-      return trigger;
-    }
+      onOpenChange.mockClear();
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+
+      // e.g. a press that started inside the popup and was dragged off it
+      fireEvent.mouseUp(document.body, { button: 0, clientX: 10, clientY: 10 });
+      await act(async () => {
+        await wait(20);
+      });
+
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+      expect(onOpenChange).not.toHaveBeenCalled();
+    });
 
     it('keeps the popup open when the press slips up to 5px off the trigger', async () => {
-      const trigger = await pressTrigger();
+      const { trigger } = await pressTrigger();
 
       fireEvent.mouseUp(document.body, { button: 0, clientX: 96, clientY: 120 });
       await act(async () => {
@@ -146,7 +170,7 @@ describe('<Select.Trigger />', () => {
     });
 
     it('closes the popup when the press is dragged off the trigger and released', async () => {
-      const trigger = await pressTrigger();
+      const { trigger } = await pressTrigger();
 
       fireEvent.mouseUp(document.body, { button: 0, clientX: 94, clientY: 120 });
 
@@ -161,7 +185,7 @@ describe('<Select.Trigger />', () => {
       const shadowRoot = host.attachShadow({ mode: 'open' });
 
       try {
-        const trigger = await pressTrigger(shadowRoot);
+        const { trigger } = await pressTrigger({ container: shadowRoot });
         const popup = shadowRoot.querySelector('[role="listbox"]');
         expect(popup).not.toBe(null);
 
@@ -173,6 +197,57 @@ describe('<Select.Trigger />', () => {
         expect(trigger).toHaveAttribute('aria-expanded', 'true');
       } finally {
         host.remove();
+      }
+    });
+
+    it('ignores a held press released after the popup closed and reopened', async () => {
+      const { user, trigger } = await pressTrigger();
+
+      await user.keyboard('[Escape]');
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+      await act(async () => {
+        trigger.focus();
+      });
+      await user.keyboard('[ArrowDown]');
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+
+      fireEvent.mouseUp(document.body, { button: 0, clientX: 10, clientY: 10 });
+      await act(async () => {
+        await wait(20);
+      });
+
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it('removes its document mouseup listener when unmounted during the opening press', async () => {
+      const addEventListenerSpy = vi.spyOn(document, 'addEventListener');
+      const removeEventListenerSpy = vi.spyOn(document, 'removeEventListener');
+      const getCapture = (options: boolean | EventListenerOptions | undefined) =>
+        typeof options === 'boolean' ? options : Boolean(options?.capture);
+
+      try {
+        const { unmount, trigger } = await pressTrigger();
+        expect(trigger).toHaveAttribute('aria-expanded', 'true');
+
+        const added = addEventListenerSpy.mock.calls.filter(([type]) => type === 'mouseup');
+        expect(added.length).toBeGreaterThan(0);
+
+        unmount();
+
+        const leftover = added.filter(
+          ([, listener, options]) =>
+            !removeEventListenerSpy.mock.calls.some(
+              ([type, removed, removeOptions]) =>
+                type === 'mouseup' &&
+                removed === listener &&
+                getCapture(removeOptions) === getCapture(options),
+            ),
+        );
+        expect(leftover).toEqual([]);
+      } finally {
+        addEventListenerSpy.mockRestore();
+        removeEventListenerSpy.mockRestore();
       }
     });
   });

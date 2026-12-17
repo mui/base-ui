@@ -48,27 +48,18 @@ export const CheckboxIndicator = React.forwardRef(function CheckboxIndicator(
     },
   });
 
-  const baseStateAttributesMapping = getCheckboxStateAttributesMapping(rootState);
-
   const stateAttributesMapping: StateAttributesMapping<CheckboxIndicatorState> = {
-    ...baseStateAttributesMapping,
+    ...getCheckboxStateAttributesMapping(rootState),
     ...transitionStatusMapping,
   };
 
-  const shouldRender = keepMounted || mounted;
-
-  const element = useRenderElement('span', componentProps, {
+  return useRenderElement('span', componentProps, {
+    enabled: keepMounted || mounted,
     ref: [forwardedRef, indicatorRef],
     state,
     stateAttributesMapping,
     props: elementProps,
   });
-
-  if (!shouldRender) {
-    return null;
-  }
-
-  return element;
 });
 
 export interface CheckboxIndicatorState extends CheckboxRootState {

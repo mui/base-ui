@@ -312,30 +312,24 @@ export function getActivationDirection(offset: Offset | null): string | undefine
     return undefined;
   }
 
-  return `${getValueWithTolerance(offset.horizontal, 5, 'right', 'left')} ${getValueWithTolerance(offset.vertical, 5, 'down', 'up')}`;
+  return `${getValueWithTolerance(offset.horizontal, 'right', 'left')} ${getValueWithTolerance(offset.vertical, 'down', 'up')}`;
 }
 
 /**
  * Returns a label describing the value (positive/negative) treating values
- * within tolerance as zero.
+ * within a tolerance of 5 as zero.
  *
  * @param value Value to check
- * @param tolerance Tolerance to treat the value as zero.
  * @param positiveLabel
  * @param negativeLabel
- * @returns If 0 < abs(value) < tolerance, returns an empty string. Otherwise returns positiveLabel or negativeLabel.
+ * @returns If abs(value) <= 5, returns an empty string. Otherwise returns positiveLabel or negativeLabel.
  */
-function getValueWithTolerance(
-  value: number,
-  tolerance: number,
-  positiveLabel: string,
-  negativeLabel: string,
-) {
-  if (value > tolerance) {
+function getValueWithTolerance(value: number, positiveLabel: string, negativeLabel: string) {
+  if (value > 5) {
     return positiveLabel;
   }
 
-  if (value < -tolerance) {
+  if (value < -5) {
     return negativeLabel;
   }
 
@@ -349,18 +343,10 @@ export function calculateRelativePosition(from: Element, to: Element): Offset {
   const fromRect = from.getBoundingClientRect();
   const toRect = to.getBoundingClientRect();
 
-  const fromCenter = {
-    x: fromRect.left + fromRect.width / 2,
-    y: fromRect.top + fromRect.height / 2,
-  };
-  const toCenter = {
-    x: toRect.left + toRect.width / 2,
-    y: toRect.top + toRect.height / 2,
-  };
-
+  // The distance between the centers of the two elements.
   return {
-    horizontal: toCenter.x - fromCenter.x,
-    vertical: toCenter.y - fromCenter.y,
+    horizontal: toRect.left + toRect.width / 2 - (fromRect.left + fromRect.width / 2),
+    vertical: toRect.top + toRect.height / 2 - (fromRect.top + fromRect.height / 2),
   };
 }
 

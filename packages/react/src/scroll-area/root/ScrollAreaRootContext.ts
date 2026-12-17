@@ -1,12 +1,6 @@
 'use client';
 import * as React from 'react';
-import type {
-  Coords,
-  HiddenState,
-  OverflowEdges,
-  Size,
-  ScrollAreaRootState,
-} from './ScrollAreaRoot';
+import type { HiddenState, OverflowEdges, Size, ScrollAreaRootState } from './ScrollAreaRoot';
 
 export interface ScrollAreaRootContext {
   cornerSize: Size;
@@ -29,12 +23,11 @@ export interface ScrollAreaRootContext {
   handlePointerDown: (event: React.PointerEvent) => void;
   handlePointerMove: (event: React.PointerEvent) => void;
   handlePointerUp: (event: React.PointerEvent) => void;
-  handleScroll: (scrollPosition: Coords) => void;
+  handleScroll: (viewportEl: HTMLElement) => void;
   disableViewportSnap: () => void;
   rootId: string | undefined;
   hiddenState: HiddenState;
   setHiddenState: React.Dispatch<React.SetStateAction<HiddenState>>;
-  overflowEdges: OverflowEdges;
   setOverflowEdges: React.Dispatch<React.SetStateAction<OverflowEdges>>;
   viewportState: ScrollAreaRootState;
   overflowEdgeThreshold: {
@@ -53,7 +46,7 @@ export function useScrollAreaRootContext() {
   const context = React.useContext(ScrollAreaRootContext);
   if (context === undefined) {
     throw new Error(
-      'Base UI: ScrollAreaRootContext is missing. ScrollArea parts must be placed within <ScrollArea.Root>.',
+      'ScrollAreaRootContext is missing. ScrollArea parts must be placed within <ScrollArea.Root>.',
     );
   }
   return context;

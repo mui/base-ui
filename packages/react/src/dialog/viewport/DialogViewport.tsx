@@ -39,10 +39,8 @@ export const DialogViewport = React.forwardRef(function DialogViewport(
     nestedDialogOpen,
   };
 
-  const shouldRender = keepMounted || mounted;
-
   return useRenderElement('div', componentProps, {
-    enabled: shouldRender,
+    enabled: keepMounted || mounted,
     state,
     ref: [forwardedRef, setViewportElement],
     stateAttributesMapping: dialogStateAttributesMapping,

@@ -32,7 +32,7 @@ export const ToolbarButton = React.forwardRef(function ToolbarButton(
 
   const groupContext = useToolbarGroupContext();
 
-  const disabled = toolbarDisabled || (groupContext?.disabled ?? false) || disabledProp;
+  const disabled = toolbarDisabled || groupContext?.disabled || disabledProp;
 
   const itemMetadata = React.useMemo(
     () => ({ disabled, focusableWhenDisabled }),

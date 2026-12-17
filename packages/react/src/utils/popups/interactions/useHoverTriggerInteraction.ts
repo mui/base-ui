@@ -8,8 +8,6 @@ import { contains } from '@base-ui/utils/shadowDom';
 import { isElement } from '@floating-ui/utils/dom';
 import { REASONS } from '../../../internals/reasons';
 import type { FloatingUIOpenChangeDetails, HTMLProps } from '../../../internals/types';
-import { useFloatingTree } from '../tree/FloatingTree';
-import type { FloatingTreeStore } from '../tree/FloatingTreeStore';
 import type { Delay, PopupInteractionStore } from '../types';
 import { getHoverIntent } from './hoverIntent';
 import type { HoverIntentTriggerOptions } from './hoverIntent';
@@ -22,7 +20,6 @@ export interface UseHoverTriggerInteractionProps {
   delay?: Delay | (() => Delay) | undefined;
   move?: boolean | undefined;
   mouseOnly?: boolean | undefined;
-  externalTree?: FloatingTreeStore | undefined;
   /**
    * Whether the hook controls the active trigger. When false, the props are
    * returned under the `trigger` key so they can be applied to inactive
@@ -44,7 +41,7 @@ export interface UseHoverTriggerInteractionProps {
    *
    * WARNING: only enable on single-trigger, hover-driven roots (e.g.
    * `Menu.SubmenuTrigger`). It skips the `isClickLikeOpenEvent()` and
-   * `isInsideEnabledTrigger()` checks `mouseleave` applies, so on a
+   * `isTargetInsideEnabledTrigger()` checks `mouseleave` applies, so on a
    * multi-trigger or click-driven root it cancels legitimate opens/closes.
    * @default false
    */
@@ -68,7 +65,6 @@ export function useHoverTriggerInteraction(
     restMs = 0,
     move = true,
     triggerElementRef = EMPTY_REF,
-    externalTree,
     isActiveTrigger = true,
     getHandleCloseContext,
     shouldOpen: shouldOpenProp,
@@ -76,8 +72,6 @@ export function useHoverTriggerInteraction(
   } = props;
 
   const { events } = store.context;
-
-  const tree = useFloatingTree(externalTree);
 
   const intent = getHoverIntent(store);
   const isHoverCloseActiveRef = React.useRef(false);
@@ -123,9 +117,9 @@ export function useHoverTriggerInteraction(
       }
     }
 
-    events.on('openchange', onOpenChangeLocal);
+    events.on('openChange', onOpenChangeLocal);
     return () => {
-      events.off('openchange', onOpenChangeLocal);
+      events.off('openChange', onOpenChangeLocal);
     };
   }, [enabled, events, intent]);
 
@@ -150,7 +144,6 @@ export function useHoverTriggerInteraction(
       isHoverCloseActive: isHoverCloseActiveRef,
       triggerElementRef,
       mouseOnly,
-      tree,
       shouldOpen: checkShouldOpen,
       getHandleCloseContext,
     };
@@ -171,15 +164,11 @@ export function useHoverTriggerInteraction(
       intent.cancelPendingOpen();
     }
 
-    const staleOpenGuard = guardStaleOpen
-      ? addEventListener(trigger, 'mouseout', onMouseOut)
-      : undefined;
-
     return mergeCleanups(
       move && addEventListener(trigger, 'mousemove', onMouseEnter, { once: true }),
       addEventListener(trigger, 'mouseenter', onMouseEnter),
       addEventListener(trigger, 'mouseleave', onMouseLeave),
-      staleOpenGuard,
+      guardStaleOpen && addEventListener(trigger, 'mouseout', onMouseOut),
     );
   }, [
     delayRef,
@@ -192,7 +181,6 @@ export function useHoverTriggerInteraction(
     move,
     restMsRef,
     triggerElementRef,
-    tree,
     enabledRef,
     getHandleCloseContext,
     checkShouldOpen,

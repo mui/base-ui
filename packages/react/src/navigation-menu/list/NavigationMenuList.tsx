@@ -6,10 +6,7 @@ import { useDismiss } from '../../utils/popups/interactions/useDismiss';
 import { useHoverPopupInteraction } from '../../utils/popups/interactions/useHoverPopupInteraction';
 import type { BaseUIComponentProps, HTMLProps } from '../../internals/types';
 import { CompositeRoot } from '../../internals/composite/root/CompositeRoot';
-import {
-  useNavigationMenuRootContext,
-  useNavigationMenuTreeContext,
-} from '../root/NavigationMenuRootContext';
+import { useNavigationMenuRootContext } from '../root/NavigationMenuRootContext';
 import { NAVIGATION_MENU_TRIGGER_IDENTIFIER } from '../utils/constants';
 import { NavigationMenuDismissContext } from './NavigationMenuDismissContext';
 import { getEmptyRootStore } from '../../utils/popups/floating-root/getEmptyRootStore';
@@ -26,8 +23,6 @@ export const NavigationMenuList = React.forwardRef(function NavigationMenuList(
   forwardedRef: React.ForwardedRef<HTMLUListElement>,
 ) {
   const { render, className, style, ...elementProps } = componentProps;
-
-  const nodeId = useNavigationMenuTreeContext();
 
   const {
     orientation,
@@ -49,7 +44,6 @@ export const NavigationMenuList = React.forwardRef(function NavigationMenuList(
   useHoverPopupInteraction(store, {
     enabled: Boolean(floatingRootStore) && hoverInteractionsEnabled,
     closeDelay,
-    nodeId,
   });
 
   const dismiss = useDismiss(store, {
@@ -57,19 +51,13 @@ export const NavigationMenuList = React.forwardRef(function NavigationMenuList(
     outsidePressEvent: 'intentional',
     outsidePress(event) {
       const target = getTarget(event) as HTMLElement | null;
-      const closestNavigationMenuTrigger = closest(
-        target,
-        `[${NAVIGATION_MENU_TRIGGER_IDENTIFIER}]`,
-      );
-      return closestNavigationMenuTrigger === null;
+      return closest(target, `[${NAVIGATION_MENU_TRIGGER_IDENTIFIER}]`) === null;
     },
   });
 
   const dismissProps = floatingRootStore ? dismiss : undefined;
 
-  const state: NavigationMenuListState = {
-    open,
-  };
+  const state: NavigationMenuListState = { open };
 
   // `stopEventPropagation` won't stop the propagation if the end of the list is reached,
   // but we want to block it in this case.
@@ -78,12 +66,11 @@ export const NavigationMenuList = React.forwardRef(function NavigationMenuList(
     ? EMPTY_OBJECT
     : {
         onKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
-          const shouldStop =
+          if (
             (orientation === 'horizontal' &&
               (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) ||
-            (orientation === 'vertical' && (event.key === 'ArrowUp' || event.key === 'ArrowDown'));
-
-          if (shouldStop) {
+            (orientation === 'vertical' && (event.key === 'ArrowUp' || event.key === 'ArrowDown'))
+          ) {
             event.stopPropagation();
           }
         },
@@ -101,27 +88,23 @@ export const NavigationMenuList = React.forwardRef(function NavigationMenuList(
     enabled: nested,
   });
 
-  if (nested) {
-    return (
-      <NavigationMenuDismissContext.Provider value={dismissProps}>
-        {element}
-      </NavigationMenuDismissContext.Provider>
-    );
-  }
-
   return (
     <NavigationMenuDismissContext.Provider value={dismissProps}>
-      <CompositeRoot
-        render={render}
-        className={className}
-        style={style}
-        state={state}
-        refs={[forwardedRef]}
-        props={props}
-        loopFocus={false}
-        orientation={orientation}
-        tag="ul"
-      />
+      {nested ? (
+        element
+      ) : (
+        <CompositeRoot
+          render={render}
+          className={className}
+          style={style}
+          state={state}
+          refs={[forwardedRef]}
+          props={props}
+          loopFocus={false}
+          orientation={orientation}
+          tag="ul"
+        />
+      )}
     </NavigationMenuDismissContext.Provider>
   );
 });

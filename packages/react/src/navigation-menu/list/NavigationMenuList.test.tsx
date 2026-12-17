@@ -19,7 +19,7 @@ describe('<NavigationMenu.List />', () => {
 
     try {
       await expect(render(<NavigationMenu.List />)).rejects.toThrow(
-        'Base UI: NavigationMenuRootContext is missing. Navigation Menu parts must be placed within <NavigationMenu.Root>.',
+        'NavigationMenuRootContext is missing. Navigation Menu parts must be placed within <NavigationMenu.Root>.',
       );
     } finally {
       errorSpy.mockRestore();

@@ -48,7 +48,7 @@ export const CollapsibleTrigger = React.forwardRef(function CollapsibleTrigger(
     native: nativeButton,
   });
 
-  const element = useRenderElement('button', componentProps, {
+  return useRenderElement('button', componentProps, {
     state: { ...state, disabled },
     ref: [forwardedRef, buttonRef],
     props: [
@@ -62,8 +62,6 @@ export const CollapsibleTrigger = React.forwardRef(function CollapsibleTrigger(
     ],
     stateAttributesMapping,
   });
-
-  return element;
 });
 
 export interface CollapsibleTriggerState extends CollapsibleRootState {}

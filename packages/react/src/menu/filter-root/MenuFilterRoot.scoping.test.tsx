@@ -164,9 +164,7 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
             </Menu.Portal>
           </Menu.Root>,
         ),
-      ).rejects.toThrow(
-        'Base UI: <Menu.Input> must be placed in a menu wrapped in <Menu.FilterProvider>.',
-      );
+      ).rejects.toThrow('<Menu.Input> must be placed in a menu wrapped in <Menu.FilterProvider>.');
     } finally {
       errorSpy.mockRestore();
     }
@@ -194,9 +192,7 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
             }
           />,
         ),
-      ).rejects.toThrow(
-        'Base UI: <Menu.Input> must be placed in a menu wrapped in <Menu.FilterProvider>.',
-      );
+      ).rejects.toThrow('<Menu.Input> must be placed in a menu wrapped in <Menu.FilterProvider>.');
     } finally {
       errorSpy.mockRestore();
     }
