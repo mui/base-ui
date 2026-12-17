@@ -84,14 +84,20 @@ export function MyListbox<Value, Multiple extends boolean | 'opt-in' | undefined
 
 ### Multiple selection
 
-Add the `multiple` prop to `<Listbox.Root>` to allow multiple selections. The value is then an array of the selected values.
+Set `multiple` on `<Listbox.Root>` to let users select multiple items.
+Clicking or tapping an item toggles its selection without affecting other items.
+The listbox value is an array of the selected values.
 
-Click an item, then <kbd>Shift</kbd>+click another to select the range between them.
-If the range is already selected, the selection stays unchanged.
+To select a range, click an item, then <kbd>Shift</kbd>+click another.
+To resize the range, <kbd>Shift</kbd>+click a new endpoint. The starting item stays fixed.
 
-To resize the range, <kbd>Shift</kbd>+click a different item. The starting item stays fixed.
-Items that leave the range are deselected, even if they were selected before you started.
-Other selections, including filtered-out items, stay unchanged.
+Try it in the example below.
+
+1. Click **Design**, then <kbd>Shift</kbd>+click **Question** to select both labels and everything in between.
+2. <kbd>Shift</kbd>+click **Docs** to shrink the range.
+
+Items that leave the range are deselected, including **Performance**, which was selected before you started.
+**Bug** stays selected because it was never part of the range.
 
 import { DemoListboxMultiSelection } from './demos/multi-selection';
 
@@ -99,13 +105,13 @@ import { DemoListboxMultiSelection } from './demos/multi-selection';
 
 ### Opt-in multiple selection
 
-Use `multiple="opt-in"` when clicking or tapping an item should replace the selection. Hold a modifier key to select more than one item.
+Set `multiple="opt-in"` on `<Listbox.Root>` to make a click or tap replace the current selection.
+Users can hold a modifier key to select multiple items.
 
 - <kbd>Ctrl</kbd>+click (<kbd>Cmd</kbd>+click on macOS) adds or removes an item.
-- <kbd>Shift</kbd>+click works as in [multiple selection](#multiple-selection).
-- Hovering an item while the listbox has focus moves focus without changing the selection. The next arrow key moves from the hovered item.
+- <kbd>Shift</kbd>+click selects a [range of items](#multiple-selection).
 
-Use `multiple={true}` to let users select multiple items by tapping them without a modifier key.
+Use `multiple={true}` to let users select multiple items by touch alone.
 
 This example also sets `activateOnFocus` so [keyboard navigation](#keyboard-interactions) replaces the selection, as in a file manager.
 
@@ -123,40 +129,43 @@ import { DemoListboxGrouped } from './demos/grouped';
 
 ## Keyboard interactions
 
-In all three selection modes, arrow keys, <kbd>Home</kbd>, <kbd>End</kbd>, and typing move focus without changing the selection by default.
+By default, the arrow keys, <kbd>Home</kbd>, <kbd>End</kbd>, and typing move focus without changing the selection.
 
 Set `activateOnFocus` on `<Listbox.Root>` to make selection follow keyboard navigation.
-Moving to a disabled item clears the selection.
-Moving to an enabled item selects it and, in both multiple selection modes, clears other enabled selections.
-
-With `multiple="opt-in"`, use <kbd>Ctrl</kbd>+arrow keys (<kbd>Option</kbd>+arrow keys on macOS) to move focus without changing the selection.
-This shortcut also works with `multiple={true}` when `activateOnFocus` is enabled.
-
-Press <kbd>Space</kbd> or <kbd>Enter</kbd> to perform the same action as clicking the focused item.
+Moving focus to an enabled item selects it. In both multiple selection modes, this clears other enabled selections.
+Moving focus to a disabled item clears the selection.
+Hovering over an item never changes the selection, even when it moves focus.
 
 <KeyboardTable>
 
-| Key                                                                                                                                                             | Description                                                                                                   |
-| :-------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------ |
-| <kbd>↓</kbd> / <kbd>↑</kbd>                                                                                                                                     | Moves focus to the next or previous item. With `orientation="horizontal"`, use <kbd>→</kbd> and <kbd>←</kbd>. |
-| <kbd>Home</kbd> / <kbd>End</kbd>                                                                                                                                | Moves focus to the first or last item.                                                                        |
-| Characters                                                                                                                                                      | Moves focus to the next item that starts with the typed characters.                                           |
-| <kbd>Space</kbd> / <kbd>Enter</kbd>                                                                                                                             | Acts like a click. Toggles the item with `multiple={true}` and replaces the selection in opt-in mode.         |
-| <kbd>Tab</kbd>                                                                                                                                                  | Moves focus into the listbox, to the selected item or the first item.                                         |
-| <kbd>Shift</kbd> + <kbd>↓</kbd> / <kbd>Shift</kbd> + <kbd>↑</kbd>                                                                                               | With `multiple`, selects a range.                                                                             |
-| <kbd>Shift</kbd> + <kbd>Space</kbd>                                                                                                                             | With `multiple`, acts like <kbd>Shift</kbd>+click on the focused item.                                        |
-| <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Home</kbd><br /><kbd>Cmd</kbd> + <kbd>Shift</kbd> + <kbd>Home</kbd> <small>(macOS)</small>                            | With `multiple`, selects up to the first item.                                                                |
-| <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>End</kbd><br /><kbd>Cmd</kbd> + <kbd>Shift</kbd> + <kbd>End</kbd> <small>(macOS)</small>                              | With `multiple`, selects up to the last item.                                                                 |
-| <kbd>Ctrl</kbd> + <kbd>A</kbd><br /><kbd>Cmd</kbd> + <kbd>A</kbd> <small>(macOS)</small>                                                                        | With `multiple`, selects every item.                                                                          |
-| <kbd>Ctrl</kbd> + <kbd>↓</kbd> / <kbd>Ctrl</kbd> + <kbd>↑</kbd><br /><kbd>Option</kbd> + <kbd>↓</kbd> / <kbd>Option</kbd> + <kbd>↑</kbd> <small>(macOS)</small> | With `multiple="opt-in"` or `multiple` and `activateOnFocus`, moves focus without changing the selection.     |
-| <kbd>Ctrl</kbd> + <kbd>Space</kbd><br /><kbd>Option</kbd> + <kbd>Space</kbd> <small>(macOS)</small>                                                             | With `multiple="opt-in"`, toggles the focused item.                                                           |
+| Key                                 | Description                                                                                                                                                 |
+| :---------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| <kbd>Tab</kbd>                      | Moves focus to the first selected item, or the first enabled item if nothing is selected.                                                                   |
+| <kbd>↓</kbd> / <kbd>↑</kbd>         | Moves focus to the next or previous item. With `orientation="horizontal"`, use <kbd>→</kbd> and <kbd>←</kbd>.                                               |
+| <kbd>Home</kbd> / <kbd>End</kbd>    | Moves focus to the first or last item.                                                                                                                      |
+| Characters                          | Moves focus to the next item whose label starts with the typed characters.                                                                                  |
+| <kbd>Space</kbd> / <kbd>Enter</kbd> | Acts like a click on the focused item. While typing a label, <kbd>Space</kbd> continues the search, so use <kbd>Enter</kbd> to select the item immediately. |
 
 </KeyboardTable>
 
-While typing a label, <kbd>Space</kbd> continues the search. Press <kbd>Enter</kbd> to select the focused item immediately, or pause before pressing <kbd>Space</kbd>.
+Both `multiple={true}` and `multiple="opt-in"` support the following shortcuts unless otherwise noted.
 
-In both multiple selection modes, <kbd>Shift</kbd>+arrow keys extend the selection. Shrinking the range with the keyboard removes only items added while extending it.
-Range selection leaves disabled items unchanged.
+<KeyboardTable>
+
+| Key                                                                                                                                                             | Description                                                                                                                     |
+| :-------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------ |
+| <kbd>Shift</kbd> + <kbd>↓</kbd> / <kbd>Shift</kbd> + <kbd>↑</kbd>                                                                                               | Extends or shrinks the range as focus moves.                                                                                    |
+| <kbd>Shift</kbd> + <kbd>Space</kbd>                                                                                                                             | Acts like <kbd>Shift</kbd>+click on the focused item.                                                                           |
+| <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Home</kbd><br /><kbd>Cmd</kbd> + <kbd>Shift</kbd> + <kbd>Home</kbd> <small>(macOS)</small>                            | Selects the range from the focused item to the first item.                                                                      |
+| <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>End</kbd><br /><kbd>Cmd</kbd> + <kbd>Shift</kbd> + <kbd>End</kbd> <small>(macOS)</small>                              | Selects the range from the focused item to the last item.                                                                       |
+| <kbd>Ctrl</kbd> + <kbd>A</kbd><br /><kbd>Cmd</kbd> + <kbd>A</kbd> <small>(macOS)</small>                                                                        | Selects all enabled items in the list and clears filtered-out selections. Disabled items keep their selection state.            |
+| <kbd>Ctrl</kbd> + <kbd>↓</kbd> / <kbd>Ctrl</kbd> + <kbd>↑</kbd><br /><kbd>Option</kbd> + <kbd>↓</kbd> / <kbd>Option</kbd> + <kbd>↑</kbd> <small>(macOS)</small> | Moves focus without changing the selection. Available in opt-in mode and when `multiple={true}` is used with `activateOnFocus`. |
+| <kbd>Ctrl</kbd> + <kbd>Space</kbd><br /><kbd>Option</kbd> + <kbd>Space</kbd> <small>(macOS)</small>                                                             | Toggles the focused item in opt-in mode.                                                                                        |
+
+</KeyboardTable>
+
+Range selection leaves disabled and filtered-out items unchanged.
+When you shrink a range with <kbd>Shift</kbd>+arrow keys, only items added while extending the range are deselected.
 
 ## API reference
 
