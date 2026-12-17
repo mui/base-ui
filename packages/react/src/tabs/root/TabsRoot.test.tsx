@@ -1,5 +1,6 @@
 import { expect, vi, describe, beforeEach, it } from 'vitest';
 import * as React from 'react';
+import * as ReactDOMClient from 'react-dom/client';
 import { act, flushMicrotasks, fireEvent, screen, waitFor, within } from '@mui/internal-test-utils';
 import { DirectionProvider } from '@base-ui/react/direction-provider';
 import type { TextDirection } from '@base-ui/react/direction-provider';
@@ -63,6 +64,44 @@ describe('<Tabs.Root />', () => {
       await setProps({ value: 0 });
 
       expect(screen.getAllByRole('tab').map((tab) => tab.tabIndex)).toEqual([0, -1]);
+    });
+
+    it('works when mounted in a detached element that is attached later', async () => {
+      const host = document.createElement('div');
+      const root = ReactDOMClient.createRoot(host);
+
+      try {
+        // eslint-disable-next-line testing-library/no-unnecessary-act -- manual root outside Testing Library render
+        await act(async () => {
+          root.render(
+            <Tabs.Root defaultValue="b">
+              <Tabs.List activateOnFocus>
+                <Tabs.Tab value="a">Tab A</Tabs.Tab>
+                <Tabs.Tab value="b">Tab B</Tabs.Tab>
+                <Tabs.Tab value="c">Tab C</Tabs.Tab>
+              </Tabs.List>
+            </Tabs.Root>,
+          );
+        });
+
+        document.body.appendChild(host);
+
+        const tabs = screen.getAllByRole('tab');
+        expect(tabs.map((tab) => tab.tabIndex)).toEqual([-1, 0, -1]);
+
+        await act(async () => {
+          tabs[1].focus();
+        });
+        fireEvent.keyDown(tabs[1], { key: 'ArrowRight' });
+        await flushMicrotasks();
+
+        expect(tabs[2]).toHaveFocus();
+      } finally {
+        await act(async () => {
+          root.unmount();
+        });
+        host.remove();
+      }
     });
 
     it('sets the aria-labelledby attribute on tab panels to the corresponding tab id', async () => {
