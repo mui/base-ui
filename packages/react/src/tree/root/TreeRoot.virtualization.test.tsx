@@ -511,6 +511,46 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts, controls }) =
     });
   });
 
+  it.skipIf(isJSDOM || !controls)(
+    'keeps focus in an editor when an inline row ref changes',
+    async () => {
+      function EditableRow() {
+        const [item] = Tree.useVisibleItems<Tree.DefaultItem>();
+        const [value, setValue] = React.useState('');
+        // An inline ref changes each time the editor updates its value.
+        return (
+          <Tree.Item value={item.value} ref={React.createRef()}>
+            <Tree.Summary>{item.label}</Tree.Summary>
+            <Tree.Action>
+              <input
+                aria-label="Rename"
+                value={value}
+                onChange={(event) => setValue(event.target.value)}
+              />
+            </Tree.Action>
+          </Tree.Item>
+        );
+      }
+
+      const { user } = await renderElement(
+        <parts.Root items={ITEMS}>
+          <parts.List>
+            <EditableRow />
+          </parts.List>
+        </parts.Root>,
+      );
+      const editor = screen.getByRole('textbox', { name: 'Rename' });
+      await user.click(editor);
+      expect(editor).toHaveFocus();
+      // Even a temporary native blur commits the IME composition.
+      const onBlur = vi.fn();
+      editor.addEventListener('blur', onBlur);
+      await user.keyboard('n');
+      expect(editor).toHaveValue('n');
+      expect(onBlur).not.toHaveBeenCalled();
+    },
+  );
+
   describe('when the focused row scrolls out of view', () => {
     it('keeps the highlight while the list holds focus', async () => {
       const view = await renderScrolledAway();

@@ -20,17 +20,13 @@ export function getTreeFilter(options?: TreeFilterOptions): TreeFilter {
   const filter = getFilter(options);
   let treeFilter = treeFilters.get(filter);
   if (treeFilter === undefined) {
-    // The shared matcher compares slices of the query's length. Strip punctuation
-    // before slicing so "resumepdf" can match "Resume.pdf".
+    // The shared matcher compares slices of the query's length. Compose accents and
+    // strip ignored punctuation before slicing so "resumepdf" can match "Résumé.pdf".
     const ignorePunctuation = options?.ignorePunctuation ?? true;
     const match = (matcher: TreeFilter['contains']) => (text: string, query: string) => {
-      if (ignorePunctuation) {
-        const stripped = query.replace(/\p{P}/gu, '');
-        if (stripped) {
-          return matcher(text.replace(/\p{P}/gu, ''), stripped);
-        }
-      }
-      return matcher(text, query);
+      const stripped = ignorePunctuation && query.replace(/\p{P}/gu, '');
+      const label = stripped ? text.replace(/\p{P}/gu, '') : text;
+      return matcher(label.normalize(), (stripped || query).normalize());
     };
     treeFilter = {
       contains: match(filter.contains),

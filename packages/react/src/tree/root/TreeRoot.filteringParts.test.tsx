@@ -77,6 +77,18 @@ describeTree('Tree filtering parts', ({ renderElement, parts }) => {
     expect(view.getAllTreeItemIds()).toEqual(['documents', 'resume']);
   });
 
+  it('matches composed and decomposed accents in filenames and queries', async () => {
+    const files = [
+      { value: 'composed', label: 'Résumé.pdf' },
+      { value: 'decomposed', label: 'Résumé.pdf'.normalize('NFD') },
+    ];
+    const view = await renderElement(<FilterableTree items={files} value="resume" />);
+    expect(view.getAllTreeItemIds()).toEqual(['composed', 'decomposed']);
+
+    await view.setProps({ value: 'Résumé'.normalize('NFD') });
+    expect(view.getAllTreeItemIds()).toEqual(['composed', 'decomposed']);
+  });
+
   it('accepts a Tree.useFilter matcher as the filter of custom items', async () => {
     interface Item {
       key: string;

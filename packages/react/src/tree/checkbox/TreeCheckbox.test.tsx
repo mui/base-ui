@@ -192,21 +192,26 @@ describeTree('<Tree.Checkbox />', ({ renderElement, parts }) => {
     expect(screen.getByTestId('documents')).toHaveAttribute('aria-expanded', 'true');
   });
 
-  it('selects a range on a Shift+click', async () => {
+  it.each([
+    { name: 'Shift', modifiers: {}, expected: ['2', '3', '4'] },
+    { name: 'Ctrl+Shift', modifiers: { ctrlKey: true }, expected: ['1', '2', '3', '4'] },
+    { name: 'Cmd+Shift', modifiers: { metaKey: true }, expected: ['1', '2', '3', '4'] },
+  ])('selects a range on a $name+click', async ({ modifiers, expected }) => {
     const onSelectedValueChange = vi.fn();
     await renderElement(
       <CheckboxTree
         items={FLAT_ITEMS}
         multiple="opt-in"
+        defaultSelectedValue={['1']}
         onSelectedValueChange={onSelectedValueChange}
       />,
     );
 
     fireEvent.click(screen.getByTestId('checkbox-2'));
-    expect(onSelectedValueChange.mock.lastCall?.[0]).toEqual(['2']);
-    fireEvent.click(screen.getByTestId('checkbox-4'), { shiftKey: true });
+    expect(onSelectedValueChange.mock.lastCall?.[0]).toEqual(['1', '2']);
+    fireEvent.click(screen.getByTestId('checkbox-4'), { shiftKey: true, ...modifiers });
 
-    expect(onSelectedValueChange.mock.lastCall?.[0]).toEqual(['2', '3', '4']);
+    expect(onSelectedValueChange.mock.lastCall?.[0]).toEqual(expected);
   });
 
   it('does nothing on a click while its item cannot be selected', async () => {

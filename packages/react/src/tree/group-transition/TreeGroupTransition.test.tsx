@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { screen, fireEvent, waitFor, act } from '@mui/internal-test-utils';
+import { screen, fireEvent, waitFor, act, within } from '@mui/internal-test-utils';
 import { createRenderer, isJSDOM, waitSingleFrame } from '#test-utils';
 import { activeElement, contains } from '@base-ui/utils/shadowDom';
 import { Tree } from '..';
@@ -97,7 +97,7 @@ function getRowInput(shadow: boolean | undefined) {
   return screen.getByTestId<HTMLInputElement>('input-child');
 }
 
-function ControlTree(props: { shadow?: boolean }) {
+function ControlTree(props: { shadow?: boolean; control?: React.ReactNode }) {
   return (
     <Tree.ActionProvider>
       <Tree.Root
@@ -111,11 +111,15 @@ function ControlTree(props: { shadow?: boolean }) {
               <Tree.Item value={item.value} data-testid={`row-${item.value}`}>
                 <Tree.Summary>{item.label}</Tree.Summary>
                 <Tree.Action>
-                  <RowInput item={item} shadow={props.shadow} />
-                  {/* One of the other elements of the cell, out of the tab order as in a combobox. */}
-                  <button type="button" tabIndex={-1} data-testid={`clear-${item.value}`}>
-                    Clear
-                  </button>
+                  {props.control ?? (
+                    <React.Fragment>
+                      <RowInput item={item} shadow={props.shadow} />
+                      {/* One of the other elements of the cell, out of the tab order as in a combobox. */}
+                      <button type="button" tabIndex={-1} data-testid={`clear-${item.value}`}>
+                        Clear
+                      </button>
+                    </React.Fragment>
+                  )}
                 </Tree.Action>
               </Tree.Item>
               <Tree.GroupTransition
@@ -395,6 +399,51 @@ describe.skipIf(isJSDOM)('<Tree.GroupTransition /> focus preservation', () => {
       expect(input.value).toContain('X');
     },
   );
+
+  it('submits the form from a button pressed during expansion', async () => {
+    const { userEvent: browserUser } = await import('vitest/browser');
+    const onSubmit = vi.fn((event: React.FormEvent) => event.preventDefault());
+    await render(
+      <form onSubmit={onSubmit}>
+        <ControlTree control={<button type="submit">Save</button>} />
+      </form>,
+    );
+    const group = await startSlowExpand();
+    const button = within(group).getByRole('button', { name: 'Save' });
+
+    await act(async () => {
+      await browserUser.click(button);
+    });
+
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    { name: 'a checkbox', clickLabel: false },
+    { name: 'its label', clickLabel: true },
+  ])('keeps the checked state after clicking $name during expansion', async ({ clickLabel }) => {
+    const { userEvent: browserUser } = await import('vitest/browser');
+    await render(
+      <ControlTree
+        control={
+          <label>
+            <input type="checkbox" />
+            <span>Done</span>
+          </label>
+        }
+      />,
+    );
+    const group = await startSlowExpand();
+    const checkbox = within(group).getByRole('checkbox', { name: 'Done' });
+    expect(checkbox).not.toBeChecked();
+
+    await act(async () => {
+      await browserUser.click(clickLabel ? within(group).getByText('Done') : checkbox);
+    });
+    await finishExpand();
+
+    expect(within(screen.getByTestId('row-child')).getByRole('checkbox')).toBeChecked();
+  });
 
   it('clicks a button of a row pressed during the expand animation', async () => {
     const { userEvent: browserUser } = await import('vitest/browser');

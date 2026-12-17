@@ -36,7 +36,7 @@ export interface CreateTreeItemsOptions<TItem> {
   isSelectionDisabled?: ((item: TItem) => boolean) | undefined;
   /**
    * Returns a copy of an item with new children.
-   * `actionsRef.applyTransaction()` needs it to add, move, or remove nested items.
+   * `actionsRef.applyTransaction()` needs it for any change to a nested item, including an update to its fields.
    */
   setChildren?: ((item: TItem, children: readonly TItem[]) => TItem) | undefined;
 }

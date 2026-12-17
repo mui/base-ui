@@ -2,6 +2,8 @@
 import * as React from 'react';
 import { fastComponentRef } from '@base-ui/utils/fastHooks';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
+import { ownerWindow } from '@base-ui/utils/owner';
+import { closest, getTarget } from '@base-ui/utils/shadowDom';
 import { AnimationFrame } from '@base-ui/utils/useAnimationFrame';
 import { inertValue } from '@base-ui/utils/inertValue';
 import { useAnimationsFinished } from '../../internals/useAnimationsFinished';
@@ -13,6 +15,8 @@ import type { TransitionStatus } from '../../internals/useTransitionStatus';
 import type { TreeItemValue } from '../store/types';
 
 import { useTreeRootContext } from '../root/TreeRootContext';
+import { getChildPath, followChildPath } from '../utils/childPath';
+import { ITEM_KEY_ATTRIBUTE } from '../utils/itemKey';
 import { TreeGroupTransitionContext } from './TreeGroupTransitionContext';
 import type { TreeGroupTransitionAnimation } from './TreeGroupTransitionContext';
 import * as TreeGroupTransitionCssVars from './TreeGroupTransitionCssVars';
@@ -142,6 +146,43 @@ function TreeGroupTransitionInner(
     };
   }, [transitionReady, runOnceAnimationsFinish, parentValue, store, animation]);
 
+  function handleClick(event: React.MouseEvent) {
+    const target = getTarget(event.nativeEvent);
+    const win = ownerWindow(event.currentTarget);
+    if (
+      !(target instanceof win.HTMLInputElement) ||
+      (target.type !== 'checkbox' && target.type !== 'radio')
+    ) {
+      store.focus.settleFocusInRow();
+      return;
+    }
+
+    // A press can toggle an input without focusing it. Remember where it is before
+    // the rows move out of the group, even if the animation ends during the click.
+    const row = closest(target, `[${ITEM_KEY_ATTRIBUTE}]`);
+    const key = row?.getAttribute(ITEM_KEY_ATTRIBUTE);
+    const itemValue = key == null ? null : store.state.itemMetaLookup[key]?.value;
+    if (!row || itemValue == null || store.rows.getItemDOMElement(itemValue) !== row) {
+      return;
+    }
+    const path = getChildPath(row, target);
+    // Wait for a canceled click to roll back and for React to restore controlled inputs.
+    store.timeoutManager.start(`group-toggle-${key}`, 0, () => {
+      store.expansion.settleItem(itemValue);
+      const currentRow = store.rows.getItemDOMElement(itemValue);
+      const input = currentRow && followChildPath(currentRow, path);
+      if (
+        input instanceof win.HTMLInputElement &&
+        input.type === target.type &&
+        input.name === target.name &&
+        input.defaultChecked === target.defaultChecked &&
+        input.checked !== target.checked
+      ) {
+        input.checked = target.checked;
+      }
+    });
+  }
+
   let transitionStatus: TransitionStatus;
   if (isExpanding && !transitionReady) {
     transitionStatus = 'starting';
@@ -160,9 +201,7 @@ function TreeGroupTransitionInner(
       {
         role: 'presentation',
         children: context.children,
-        // Focus a press leaves in a row's control would fall back to the row once the rows
-        // leave the wrapper, dropping what's typed meanwhile.
-        onClick: isExpanding ? store.focus.settleFocusInRow : undefined,
+        onClick: isExpanding ? handleClick : undefined,
         style: {
           overflow: 'hidden',
           ...((height !== undefined && {

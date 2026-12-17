@@ -1,7 +1,7 @@
 import type * as React from 'react';
 import { addEventListener } from '@base-ui/utils/addEventListener';
 import { activeElement, closest, contains, getTarget } from '@base-ui/utils/shadowDom';
-import { ownerDocument } from '@base-ui/utils/owner';
+import { ownerDocument, ownerWindow } from '@base-ui/utils/owner';
 import { AnimationFrame } from '@base-ui/utils/useAnimationFrame';
 import { isElement, isHTMLElement } from '@floating-ui/utils/dom';
 import { createGenericEventDetails } from '../../internals/createBaseUIEventDetails';
@@ -231,9 +231,23 @@ export class TreeFocusPlugin<TItem = TreeDefaultItem> {
       return;
     }
     const active = activeElement(ownerDocument(row));
-    if (active !== row && contains(row, active)) {
-      this.store.expansion.settleItem(itemValue);
+    if (active === row || !contains(row, active)) {
+      return;
     }
+    // A label can focus its control before forwarding the click. Leave native form
+    // controls in place through activation, including the submit or reset event.
+    const win = ownerWindow(row);
+    if (active instanceof win.HTMLInputElement || active instanceof win.HTMLButtonElement) {
+      if (
+        active.type === 'checkbox' ||
+        active.type === 'radio' ||
+        (active.form &&
+          (active.type === 'submit' || active.type === 'reset' || active.type === 'image'))
+      ) {
+        return;
+      }
+    }
+    this.store.expansion.settleItem(itemValue);
   };
 
   /**
@@ -431,15 +445,26 @@ export class TreeFocusPlugin<TItem = TreeDefaultItem> {
     ) {
       return;
     }
-    // Read before the list takes focus, while the cells are still in the row.
-    const then = active === element ? undefined : this.rememberFocus(itemValue, element, active!);
-    this.holdFocus();
+    // Remember the control while the cells are still in the row.
     const request: FocusRequest = {
       itemValue,
-      activeElement: activeElement(ownerDocument(element)),
-      then,
+      activeElement: active,
+      then: active === element ? undefined : this.rememberFocus(itemValue, element, active!),
       renderedAgain: true,
     };
+    if (selectors.rendersVisibleItems(state)) {
+      // A new callback ref detaches and reattaches the same row in one commit.
+      // Moving focus even briefly would end an IME composition in its editor.
+      queueMicrotask(() => {
+        if (
+          (this.request === request || this.request?.previous === request) &&
+          this.hasFocusStayed(request, element) &&
+          this.holdFocus()
+        ) {
+          request.activeElement = this.getActiveElement();
+        }
+      });
+    }
     // A `focusItem()` call waiting for its parent goes first: the row takes focus back if
     // the call doesn't.
     if (this.request?.awaitingParent) {

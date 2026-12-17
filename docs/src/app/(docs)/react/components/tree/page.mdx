@@ -89,7 +89,7 @@ interface Folder extends Tree.DefaultItem {
 ```
 
 For any other item model, use `Tree.createItems()` to read each item's value, label, and children.
-To add, move, or remove nested items, as in [Updating items](#updating-items), add the `setChildren` option.
+Provide `setChildren` for [any change to a nested item](#updating-items) with `applyTransaction()`, even a rename, so the tree can rebuild its ancestors.
 
 ```tsx title="Custom item model"
 const items = Tree.createItems(nodes, {

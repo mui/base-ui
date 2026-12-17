@@ -66,7 +66,7 @@ export const TreeCheckbox = fastComponentRef(function TreeCheckbox(
           event.stopPropagation();
           store.selection.press(
             itemValue,
-            { shiftKey: event.shiftKey },
+            { shiftKey: event.shiftKey, ctrlKey: event.ctrlKey || event.metaKey },
             REASONS.itemPress,
             event.nativeEvent,
           );
