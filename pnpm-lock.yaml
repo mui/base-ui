@@ -289,8 +289,8 @@ importers:
         specifier: 10.16.0
         version: 10.16.0(jiti@2.7.0)(supports-color@10.2.2)
       globby:
-        specifier: 16.2.4
-        version: 16.2.4
+        specifier: 17.0.0
+        version: 17.0.0
       jsdom:
         specifier: 31.0.1
         version: 31.0.1
@@ -397,8 +397,8 @@ importers:
         specifier: ^3.5.0
         version: 3.5.0
       globby:
-        specifier: ^16.2.4
-        version: 16.2.4
+        specifier: ^17.0.0
+        version: 17.0.0
       hast:
         specifier: ^1.0.0
         version: 1.0.0
