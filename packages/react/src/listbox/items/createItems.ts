@@ -214,7 +214,7 @@ function createCollection<Item, Key extends ListboxPrimitiveValue>(
     length: source.length,
     at(index) {
       if (!isValidIndex(index, source.length)) {
-        throw new RangeError(
+        throw new Error(
           `Base UI: The \`at()\` of a Listbox collection was called with the index ${index}, ` +
             `but the collection has ${source.length} items, so there is no item to return. ` +
             'Read the index and `length` from the same collection, and drop the indexes kept ' +

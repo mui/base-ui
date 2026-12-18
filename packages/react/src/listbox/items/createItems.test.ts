@@ -111,10 +111,10 @@ describe('Listbox.createItems', () => {
       { name: 'negative', index: -1 },
       { name: 'a fraction', index: 0.5 },
       { name: 'not a number', index: NaN },
-    ])('throws for an index that is $name', ({ index }) => {
+    ])('throws a plain Error for an index that is $name', ({ index }) => {
       const items = createFruits();
 
-      expect(() => items.at(index)).toThrow(RangeError);
+      expect(() => items.at(index)).toThrow(expect.objectContaining({ constructor: Error }));
     });
   });
 
