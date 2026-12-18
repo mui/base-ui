@@ -504,11 +504,10 @@ export default function TriggersPerfExperiment() {
   ].join(',');
 
   return (
-    <div className={styles.Container}>
+    <div className={`${styles.Container} ${styles.TriggerBenchmark}`}>
       <ExperimentHeader align="start" title="Trigger rendering performance">
-        Each variant renders {ROW_COUNT} rows × up to 5 components (Dialog / Menu / Popover /
-        Preview Card / Tooltip). Use the sidebar settings to toggle which components are rendered
-        across all variants. Changing a toggle clears the recorded results.
+        Compare {ROW_COUNT} rows of triggers. Use the sidebar to choose which components to render.
+        Changing a setting clears the results.
       </ExperimentHeader>
       <PerformanceBenchmark variants={variants} workloadKey={workloadKey} />
     </div>

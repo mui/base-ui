@@ -1,5 +1,4 @@
-.Wrapper,
-.a {
+.Page {
   width: min(100%, 40rem);
 }
 
@@ -11,6 +10,7 @@
 }
 
 .a {
+  display: inline-block;
   margin-bottom: 1rem;
   font-size: 0.875rem;
   text-decoration: underline;

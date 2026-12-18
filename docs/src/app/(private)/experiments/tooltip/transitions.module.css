@@ -1,6 +1,9 @@
 .Page {
-  display: grid;
   width: min(100%, 42rem);
+}
+
+.Examples {
+  display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
   gap: 2rem;
   font-size: 0.875rem;
@@ -18,6 +21,19 @@
   & h2 {
     font-family: var(--font-mono);
     font-weight: 700;
+  }
+
+  & h3 {
+    margin-top: 0.75rem;
+  }
+
+  & section > :is(button, div) {
+    margin-top: 2rem;
+  }
+
+  /* The first animation also offsets the tooltip by the trigger height. */
+  & section > h3:first-of-type + div {
+    margin-top: 3.75rem;
   }
 
   & h3,
@@ -47,6 +63,8 @@
 
 .TooltipPopup {
   padding: 0.25rem 0.5rem;
+  background-color: var(--color-ink);
+  color: var(--color-surface);
   cursor: default;
 
   &[data-instant] {

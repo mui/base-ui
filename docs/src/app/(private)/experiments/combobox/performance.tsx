@@ -186,9 +186,8 @@ export default function ComboboxPerfExperiment() {
   return (
     <div className={styles.Container}>
       <ExperimentHeader align="start" title="Combobox rendering performance">
-        Each variant renders a Combobox with {ITEM_COUNT} items. Each variant starts in the open
-        state so the full list is in the DOM at initial render — closed comboboxes lazily render the
-        popup, so they don&apos;t exercise the list rendering cost.
+        Each combobox opens on mount so the benchmark includes the cost of rendering all{' '}
+        {ITEM_COUNT} items.
       </ExperimentHeader>
       <PerformanceBenchmark variants={variants} />
     </div>

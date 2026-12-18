@@ -28,6 +28,7 @@ function BaseUIMenu() {
         <Menu.Positioner
           sideOffset={8}
           positionMethod="fixed"
+          collisionAvoidance={{ side: 'none' }}
           className={menuDemoStyles.Positioner}
         >
           <Menu.Popup className={`${menuDemoStyles.Popup} ${styles.NoAnimationPopup}`}>
@@ -63,9 +64,8 @@ export default function MenuOpenPerfExperiment() {
   return (
     <div className={styles.Container}>
       <ExperimentHeader align="start" title="Menu open performance">
-        Measures how long a Menu with {MENU_ITEM_COUNT} items takes to open. Each measurement mounts
-        the menu closed and lets it settle, then opens it and times how long the page keeps
-        changing.
+        Each run mounts a closed menu, opens it and measures how long the page takes to settle with{' '}
+        {MENU_ITEM_COUNT} items.
       </ExperimentHeader>
       <PerformanceBenchmark variants={variants} />
     </div>

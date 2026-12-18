@@ -57,6 +57,16 @@
     border: 2px solid var(--color-ink);
     font-size: 1rem;
   }
+
+  @media (width <= 30rem) {
+    & [role='tablist'] {
+      font-size: 0.8125rem;
+    }
+
+    & [role='tab'] {
+      padding-inline: clamp(0.125rem, 5vw - 0.875rem, 0.75rem);
+    }
+  }
 }
 
 .indicator {

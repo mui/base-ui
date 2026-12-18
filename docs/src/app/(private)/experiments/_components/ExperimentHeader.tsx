@@ -2,8 +2,8 @@ import clsx from 'clsx';
 import classes from './ExperimentHeader.module.css';
 
 interface ExperimentHeaderProps {
-  title: React.ReactNode;
-  children?: React.ReactNode;
+  title: string;
+  children: React.ReactNode;
   align?: 'start' | 'center';
 }
 
@@ -11,7 +11,7 @@ export function ExperimentHeader({ title, children, align = 'center' }: Experime
   return (
     <header className={clsx(classes.root, classes[align])}>
       <h1>{title}</h1>
-      {children && <p>{children}</p>}
+      <p>{children}</p>
     </header>
   );
 }

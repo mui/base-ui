@@ -119,12 +119,8 @@ export default function TabsRegressionExperiment() {
               field becomes <code>undefined</code>, and any other text stays a string.
             </p>
             <div className={classes.buttonRow}>
-              <Button variant="text" onClick={handleRemount}>
-                Remount Tabs
-              </Button>
-              <Button variant="text" onClick={handleReset}>
-                Reset everything
-              </Button>
+              <Button onClick={handleRemount}>Remount Tabs</Button>
+              <Button onClick={handleReset}>Reset everything</Button>
             </div>
             <Switch
               label="Keep panels mounted"
@@ -202,9 +198,7 @@ export default function TabsRegressionExperiment() {
           <div className={classes.logCard}>
             <div className={classes.logHeader}>
               <h2>onValueChange log</h2>
-              <Button variant="text" onClick={() => setEvents([])}>
-                Clear log
-              </Button>
+              <Button onClick={() => setEvents([])}>Clear log</Button>
             </div>
             {events.length === 0 ? (
               <p className={classes.emptyState}>No events yet.</p>

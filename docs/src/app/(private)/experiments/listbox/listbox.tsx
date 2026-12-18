@@ -122,7 +122,10 @@ function ControlledListbox({ settings }: { settings: Settings }) {
 
   return (
     <div className={classes.Root}>
-      <ExperimentHeader align="start" title="Listbox" />
+      <ExperimentHeader align="start" title="Listbox">
+        Change the selection mode in the sidebar and use the arrow keys to compare focus and
+        selection.
+      </ExperimentHeader>
       <Listbox.Root
         multiple={MULTIPLE[settings.multiple]}
         value={value}

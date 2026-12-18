@@ -1,7 +1,15 @@
 .root {
+  display: flex;
+  flex-direction: column;
   overflow: auto;
   background-color: var(--color-surface);
   padding: 1rem;
+
+  & > nav {
+    position: relative;
+    min-height: min(10rem, 24dvh);
+    overflow-y: auto;
+  }
 
   @media (width > 48rem) {
     border-right: 1px solid var(--color-ink);

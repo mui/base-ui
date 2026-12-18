@@ -2,6 +2,11 @@
  * Harness — used by utils/benchmark.tsx
  * ------------------------------------------------------------- */
 
+.TriggerBenchmark .Chrome {
+  /* These popups open on demand and may flip over the controls. */
+  z-index: auto;
+}
+
 .HarnessRoot {
   display: flex;
   flex-direction: column;
@@ -215,6 +220,8 @@
 
 .Container {
   width: min(100%, 44rem);
+  /* Leave room to scroll a mounted popup into view on short screens. */
+  padding-bottom: min(24rem, 50dvh);
 }
 
 .Rows {

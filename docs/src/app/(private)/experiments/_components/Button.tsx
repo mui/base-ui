@@ -9,7 +9,12 @@ export function Button(props: ButtonProps) {
     <button
       type="button"
       {...otherProps}
-      className={clsx(classes.root, classes[variant], fullWidth && classes.fullWidth, className)}
+      className={clsx(
+        classes.root,
+        variant === 'text' && classes.text,
+        fullWidth && classes.fullWidth,
+        className,
+      )}
     >
       {children}
     </button>
@@ -23,7 +28,7 @@ export function Button(props: ButtonProps) {
 }
 
 export interface ButtonProps extends React.HTMLAttributes<HTMLButtonElement> {
-  variant: 'text';
+  variant?: 'text';
   fullWidth?: boolean;
   tooltip?: string;
 }

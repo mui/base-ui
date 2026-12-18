@@ -110,8 +110,8 @@ export default function App() {
 
   const SELECT_DISABLED = settings.toolbarDisabled || settings.selectDisabled;
   return (
-    <React.Fragment>
-      <ExperimentHeader title="Text formatting toolbar">
+    <div className={styles.toolbar.Page}>
+      <ExperimentHeader align="start" title="Text formatting toolbar">
         Move between controls with the arrow keys and open a list to change the formatting.
       </ExperimentHeader>
       <a
@@ -337,6 +337,6 @@ export default function App() {
         </Tooltip.Provider>
         <textarea className={styles.toolbar.Textarea} name="" id="" rows={10} defaultValue="" />
       </div>
-    </React.Fragment>
+    </div>
   );
 }

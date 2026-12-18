@@ -91,7 +91,10 @@ export default function ExampleForm() {
 
   return (
     <div className={styles.Page}>
-      <ExperimentHeader align="start" title="React Hook Form" />
+      <ExperimentHeader align="start" title="React Hook Form">
+        Try the username <code>alice</code> to trigger a server error. Check which field receives
+        focus.
+      </ExperimentHeader>
 
       <Form className={styles.Form} onSubmit={handleSubmit(submitForm)}>
         <Controller

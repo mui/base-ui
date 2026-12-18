@@ -14,7 +14,10 @@ export default function ScrollAreaTabsScrollArea() {
 
   return (
     <div className={styles.Page}>
-      <ExperimentHeader align="start" title="Scroll area in tabs" />
+      <ExperimentHeader align="start" title="Scroll area in tabs">
+        Scroll the list, switch to Other and back to Scrollable. Repeat with{' '}
+        <code>keepMounted</code> enabled.
+      </ExperimentHeader>
       <label className={styles.Label}>
         <input
           type="checkbox"
@@ -23,10 +26,6 @@ export default function ScrollAreaTabsScrollArea() {
         />
         keepMounted on Scrollable panel
       </label>
-
-      <p>
-        Switch to <strong>Other</strong>, then back to <strong>Scrollable</strong>.
-      </p>
 
       <Tabs.Root defaultValue="scrollable" className={styles.Tabs}>
         <Tabs.List className={tabStyles.List}>

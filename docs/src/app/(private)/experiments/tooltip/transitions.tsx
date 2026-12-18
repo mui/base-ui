@@ -24,12 +24,12 @@ function AnchorButton({ children, ...props }: React.ComponentProps<typeof Toolti
 
 export default function TooltipTransitionExperiment() {
   return (
-    <React.Fragment>
-      <ExperimentHeader title="Tooltip animations">
-        Move between grouped triggers, then try each standalone trigger. Compare how the tooltips
-        enter and exit when the portal stays mounted.
+    <div className={styles.Page}>
+      <ExperimentHeader align="start" title="Tooltip transitions">
+        Move between the grouped triggers, then try the standalone ones. Compare the transitions
+        with and without <code>keepMounted</code>.
       </ExperimentHeader>
-      <div className={styles.Page}>
+      <div className={styles.Examples}>
         <Examples keepMounted={false} />
         <Examples keepMounted />
         <section>
@@ -37,7 +37,8 @@ export default function TooltipTransitionExperiment() {
             CSS <code>@starting-style</code>
           </h2>
           <p>
-            Unsupported since <a href="https://github.com/mui/base-ui/pull/992">#992</a>.
+            Kept for comparison. Support ended in{' '}
+            <a href="https://github.com/mui/base-ui/pull/992">#992</a>.
           </p>
           <TooltipExample type="css-transition-starting-style">Starting style</TooltipExample>
         </section>
@@ -46,7 +47,7 @@ export default function TooltipTransitionExperiment() {
           <FramerMotion />
         </section>
       </div>
-    </React.Fragment>
+    </div>
   );
 }
 
@@ -103,7 +104,9 @@ function TooltipExample({ children, type, keepMounted, sideOffset = 7 }: Tooltip
       <AnchorButton>{children}</AnchorButton>
       <Tooltip.Portal keepMounted={keepMounted}>
         <Tooltip.Positioner sideOffset={sideOffset}>
-          <TooltipPopup data-type={type}>{children}</TooltipPopup>
+          <TooltipPopup data-type={type}>
+            {typeof sideOffset === 'function' ? 'Offset matches trigger height' : 'Tooltip'}
+          </TooltipPopup>
         </Tooltip.Positioner>
       </Tooltip.Portal>
     </Tooltip.Root>

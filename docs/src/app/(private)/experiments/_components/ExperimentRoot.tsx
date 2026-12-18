@@ -20,6 +20,7 @@ const STORAGE_KEY = 'base-ui-experiments-sidebar';
 
 export function ExperimentRoot(props: ExperimentRootProps) {
   const { children, sidebar } = props;
+  const rootRef = React.useRef<HTMLDivElement>(null);
 
   // The sidebar is rendered on the client only. It stays `null` — neither shown nor taking up
   // space, which is also what the server renders — until the stored visibility is read in a
@@ -31,6 +32,15 @@ export function ExperimentRoot(props: ExperimentRootProps) {
   useIsoLayoutEffect(() => {
     setSidebarVisible(readStoredSidebarVisible());
   }, []);
+
+  useIsoLayoutEffect(() => {
+    const nav = rootRef.current?.querySelector('aside nav');
+    const current = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (nav && current) {
+      // Only scroll the directory so the settings and the demo stay in place.
+      nav.scrollTop = current.offsetTop - (nav.clientHeight - current.offsetHeight) / 2;
+    }
+  }, [sidebar, sidebarVisible]);
 
   const changeSidebarVisible = useStableCallback((visible: boolean) => {
     setSidebarVisible(visible);
@@ -44,7 +54,7 @@ export function ExperimentRoot(props: ExperimentRootProps) {
 
   return (
     <ExperimentRootContext value={rootContext}>
-      <div className={clsx(classes.root, sidebarVisible && classes.withSidebar)}>
+      <div ref={rootRef} className={clsx(classes.root, sidebarVisible && classes.withSidebar)}>
         {sidebarVisible === true && sidebar}
         {sidebarVisible === false && <ShowSidebar />}
         <main className={classes.main}>{children}</main>

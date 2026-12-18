@@ -10,7 +10,9 @@ export default function Page() {
 
   return (
     <div className={styles.AnchorArea}>
-      <ExperimentHeader align="start" title="Menu anchored to a ref" />
+      <ExperimentHeader align="start" title="Menu anchored to a ref">
+        Open the menu and check that it lines up with the element referenced by the anchor ref.
+      </ExperimentHeader>
       <Menu.Root>
         <Menu.Trigger className={styles.Button}>Trigger</Menu.Trigger>
         <Menu.Portal>

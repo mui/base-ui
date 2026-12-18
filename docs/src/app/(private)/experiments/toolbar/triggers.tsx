@@ -127,8 +127,8 @@ export default function App() {
   const SWITCH_DISABLED = settings.switchDisabled || settings.toolbarDisabled;
   const MENU_DISABLED = settings.menuDisabled || settings.toolbarDisabled;
   return (
-    <React.Fragment>
-      <ExperimentHeader title="Popup triggers in a toolbar">
+    <div className={styles.toolbar.Page}>
+      <ExperimentHeader align="start" title="Popup triggers in a toolbar">
         Open a popup from the toolbar, dismiss it with Escape and continue navigating with the arrow
         keys.
       </ExperimentHeader>
@@ -321,7 +321,7 @@ export default function App() {
 
         <textarea className={styles.toolbar.Textarea} name="" id="" rows={8} defaultValue={TEXT} />
       </div>
-    </React.Fragment>
+    </div>
   );
 }
 
