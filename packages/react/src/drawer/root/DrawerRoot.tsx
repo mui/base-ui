@@ -7,7 +7,7 @@ import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { ownerWindow } from '@base-ui/utils/owner';
 import { platform } from '@base-ui/utils/platform';
-import { DrawerRootContext, useDrawerRootContext } from './DrawerRootContext';
+import { DrawerRootContext } from './DrawerRootContext';
 import type {
   DrawerNestedSwipeProgressStore,
   DrawerSwipeDirection,
@@ -17,10 +17,22 @@ import { createChangeEventDetails } from '../../internals/createBaseUIEventDetai
 import type { BaseUIChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import { useDialogRootContext } from '../../dialog/root/DialogRootContext';
-import { useRenderDialogRoot } from '../../dialog/root/useRenderDialogRoot';
+import { useDialogRootRender, useNestedParent } from '../../dialog/root/useRenderDialogRoot';
+import type { ActiveParentNode } from '../../dialog/root/useRenderDialogRoot';
 import { useDrawerProviderContext } from '../provider/DrawerProviderContext';
 import type { DrawerHandle } from '../handle';
 import type { PayloadChildRenderFunction } from '../../utils/popups/popupRoot';
+
+interface ActiveDrawerParent {
+  onNestedFrontmostHeightChange: (height: number) => void;
+  onNestedSwipingChange: (swiping: boolean) => void;
+  onNestedSwipeProgressChange: (progress: number) => void;
+  onNestedDrawerPresenceChange: (present: boolean) => void;
+}
+
+const ActiveDrawerContext = React.createContext<ActiveParentNode<ActiveDrawerParent> | undefined>(
+  undefined,
+);
 
 /**
  * Groups all parts of the drawer.
@@ -49,12 +61,7 @@ export function DrawerRoot<Payload = unknown>(props: DrawerRoot.Props<Payload>) 
     onSnapPointChange,
   } = props;
 
-  const parentDrawerRootContext = useDrawerRootContext(true);
-
-  const notifyParentSwipeProgressChange = parentDrawerRootContext?.onNestedSwipeProgressChange;
-  const notifyParentFrontmostHeight = parentDrawerRootContext?.onNestedFrontmostHeightChange;
-  const notifyParentSwipingChange = parentDrawerRootContext?.onNestedSwipingChange;
-  const notifyParentHasNestedDrawer = parentDrawerRootContext?.onNestedDrawerPresenceChange;
+  const incomingDrawerNode = React.useContext(ActiveDrawerContext);
 
   const [popupHeight, setPopupHeight] = React.useState(0);
   const [frontmostHeight, setFrontmostHeight] = React.useState(0);
@@ -103,6 +110,67 @@ export function DrawerRoot<Payload = unknown>(props: DrawerRoot.Props<Payload>) 
       ? resolvedDefaultSnapPoint
       : activeSnapPoint;
 
+  const handleOpenChange = useStableCallback(
+    (nextOpen: boolean, eventDetails: DrawerRoot.ChangeEventDetails) => {
+      onOpenChange?.(nextOpen, eventDetails);
+
+      if (eventDetails.isCanceled) {
+        return;
+      }
+
+      if (!nextOpen && snapPoints && snapPoints.length > 0) {
+        setActiveSnapPoint(
+          resolvedDefaultSnapPoint,
+          createChangeEventDetails(
+            eventDetails.reason,
+            eventDetails.event,
+            eventDetails.trigger as HTMLElement | undefined,
+          ),
+        );
+      }
+    },
+  );
+
+  const resolvedChildren: React.ReactNode | PayloadChildRenderFunction<Payload> =
+    typeof children === 'function' ? (
+      (payload) => (
+        <React.Fragment>
+          <DrawerProviderReporter />
+          {children(payload)}
+        </React.Fragment>
+      )
+    ) : (
+      <React.Fragment>
+        <DrawerProviderReporter />
+        {children}
+      </React.Fragment>
+    );
+
+  const {
+    element: dialog,
+    open,
+    mounted,
+  } = useDialogRootRender('drawer', {
+    open: openProp,
+    defaultOpen,
+    onOpenChange: handleOpenChange,
+    onOpenChangeComplete,
+    disablePointerDismissal,
+    modal,
+    actionsRef,
+    handle,
+    triggerId: triggerIdProp,
+    defaultTriggerId: defaultTriggerIdProp,
+    children: resolvedChildren,
+  });
+
+  const activeParentDrawer = useNestedParent(incomingDrawerNode, open, mounted);
+
+  const notifyParentSwipeProgressChange = activeParentDrawer?.onNestedSwipeProgressChange;
+  const notifyParentFrontmostHeight = activeParentDrawer?.onNestedFrontmostHeightChange;
+  const notifyParentSwipingChange = activeParentDrawer?.onNestedSwipingChange;
+  const notifyParentHasNestedDrawer = activeParentDrawer?.onNestedDrawerPresenceChange;
+
   const onPopupHeightChange = useStableCallback((height: number) => {
     setPopupHeight(height);
 
@@ -134,26 +202,21 @@ export function DrawerRoot<Payload = unknown>(props: DrawerRoot.Props<Payload>) 
     notifyParentSwipingChange?.(swiping);
   });
 
-  const handleOpenChange = useStableCallback(
-    (nextOpen: boolean, eventDetails: DrawerRoot.ChangeEventDetails) => {
-      onOpenChange?.(nextOpen, eventDetails);
-
-      if (eventDetails.isCanceled) {
-        return;
-      }
-
-      if (!nextOpen && snapPoints && snapPoints.length > 0) {
-        setActiveSnapPoint(
-          resolvedDefaultSnapPoint,
-          createChangeEventDetails(
-            eventDetails.reason,
-            eventDetails.event,
-            eventDetails.trigger as HTMLElement | undefined,
-          ),
-        );
-      }
-    },
+  const ownDrawerParent = React.useMemo<ActiveDrawerParent>(
+    () => ({
+      onNestedFrontmostHeightChange,
+      onNestedSwipingChange,
+      onNestedSwipeProgressChange,
+      onNestedDrawerPresenceChange: setHasNestedDrawer,
+    }),
+    [onNestedFrontmostHeightChange, onNestedSwipeProgressChange, onNestedSwipingChange],
   );
+
+  const ownDrawerNode = React.useMemo<ActiveParentNode<ActiveDrawerParent>>(
+    () => ({ value: ownDrawerParent, open, parent: incomingDrawerNode }),
+    [ownDrawerParent, open, incomingDrawerNode],
+  );
+  const activeDrawerNode = open || mounted ? ownDrawerNode : incomingDrawerNode;
 
   const contextValue: DrawerRootContext = React.useMemo(
     () => ({
@@ -201,36 +264,11 @@ export function DrawerRoot<Payload = unknown>(props: DrawerRoot.Props<Payload>) 
     ],
   );
 
-  const resolvedChildren: React.ReactNode | PayloadChildRenderFunction<Payload> =
-    typeof children === 'function' ? (
-      (payload) => (
-        <React.Fragment>
-          <DrawerProviderReporter />
-          {children(payload)}
-        </React.Fragment>
-      )
-    ) : (
-      <React.Fragment>
-        <DrawerProviderReporter />
-        {children}
-      </React.Fragment>
-    );
-
-  const dialog = useRenderDialogRoot('drawer', {
-    open: openProp,
-    defaultOpen,
-    onOpenChange: handleOpenChange,
-    onOpenChangeComplete,
-    disablePointerDismissal,
-    modal,
-    actionsRef,
-    handle,
-    triggerId: triggerIdProp,
-    defaultTriggerId: defaultTriggerIdProp,
-    children: resolvedChildren,
-  });
-
-  return <DrawerRootContext.Provider value={contextValue}>{dialog}</DrawerRootContext.Provider>;
+  return (
+    <ActiveDrawerContext.Provider value={activeDrawerNode}>
+      <DrawerRootContext.Provider value={contextValue}>{dialog}</DrawerRootContext.Provider>
+    </ActiveDrawerContext.Provider>
+  );
 }
 
 export interface DrawerRootState {}

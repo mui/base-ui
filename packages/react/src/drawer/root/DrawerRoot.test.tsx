@@ -973,7 +973,7 @@ describe('<Drawer.Root />', () => {
   it('normalizes invalid nested swipe progress without notifying for duplicate values', async () => {
     const handleProgressChange = vi.fn();
     const { user } = await render(
-      <Drawer.Root>
+      <Drawer.Root open>
         <NestedSwipeProgressProbe />
         <NestedSwipeProgressSubscriber onChange={handleProgressChange} />
         <Drawer.Root>
@@ -995,6 +995,154 @@ describe('<Drawer.Root />', () => {
     await user.click(screen.getByRole('button', { name: 'Set invalid nested progress' }));
     expect(screen.getByTestId('nested-swipe-progress').textContent).toBe('0');
     expect(handleProgressChange).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not treat a drawer opened inside a closed parent drawer as nested', async () => {
+    function OuterDrawerProbe() {
+      const { hasNestedDrawer, frontmostHeight, nestedSwiping } = useDrawerRootContext();
+      return (
+        <output
+          data-testid="outer-state"
+          data-has-nested={String(hasNestedDrawer)}
+          data-frontmost-height={String(frontmostHeight)}
+          data-nested-swiping={String(nestedSwiping)}
+        />
+      );
+    }
+
+    const { user } = await render(
+      <Drawer.Root modal={false}>
+        <OuterDrawerProbe />
+        <NestedSwipeProgressProbe />
+        <Drawer.Trigger>Open outer</Drawer.Trigger>
+        <Drawer.Root modal={false}>
+          <Drawer.Trigger>Open inner</Drawer.Trigger>
+          <Drawer.Portal>
+            <Drawer.Backdrop data-testid="inner-backdrop" />
+            <Drawer.Viewport data-testid="inner-viewport">
+              <Drawer.Popup
+                data-testid="inner-popup"
+                ref={(element) => {
+                  if (element) {
+                    Object.defineProperty(element, 'offsetHeight', {
+                      configurable: true,
+                      value: 180,
+                    });
+                  }
+                }}
+              >
+                Inner drawer
+              </Drawer.Popup>
+            </Drawer.Viewport>
+          </Drawer.Portal>
+        </Drawer.Root>
+        <Drawer.Portal keepMounted>
+          <Drawer.Viewport>
+            <Drawer.Popup data-testid="outer-popup">Outer drawer</Drawer.Popup>
+          </Drawer.Viewport>
+        </Drawer.Portal>
+      </Drawer.Root>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Open inner' }));
+
+    const innerPopup = await screen.findByTestId('inner-popup');
+    expect(screen.getByTestId('inner-backdrop')).not.toBe(null);
+    expect(innerPopup).not.toHaveAttribute('data-nested');
+    expect(screen.getByTestId('inner-viewport')).not.toHaveAttribute('data-nested');
+
+    const outerPopup = screen.getByTestId('outer-popup');
+    expect(outerPopup).not.toHaveAttribute('data-nested-drawer-open');
+    expect(outerPopup.style.getPropertyValue('--nested-drawers')).toBe('0');
+
+    const outerState = screen.getByTestId('outer-state');
+    expect(outerState).toHaveAttribute('data-has-nested', 'false');
+    expect(outerState).toHaveAttribute('data-frontmost-height', '0');
+    expect(outerState).toHaveAttribute('data-nested-swiping', 'false');
+    expect(screen.getByTestId('nested-swipe-progress').textContent).toBe('0');
+  });
+
+  it('treats an open drawer under a closed middle drawer as nested under the open grandparent', async () => {
+    function MiddleDrawerProbe() {
+      const { hasNestedDrawer, frontmostHeight } = useDrawerRootContext();
+      return (
+        <output
+          data-testid="middle-state"
+          data-has-nested={String(hasNestedDrawer)}
+          data-frontmost-height={String(frontmostHeight)}
+        />
+      );
+    }
+
+    const { user } = await render(
+      <Drawer.Root defaultOpen modal={false}>
+        <Drawer.Portal>
+          <Drawer.Backdrop data-testid="grandparent-backdrop" />
+          <Drawer.Viewport>
+            <Drawer.Popup data-testid="grandparent-popup">
+              <Drawer.Root modal={false}>
+                <MiddleDrawerProbe />
+                <Drawer.Trigger>Open middle</Drawer.Trigger>
+                <Drawer.Root modal={false}>
+                  <Drawer.Trigger>Open grandchild</Drawer.Trigger>
+                  <Drawer.Portal>
+                    <Drawer.Backdrop data-testid="grandchild-backdrop" />
+                    <Drawer.Viewport>
+                      <Drawer.Popup
+                        data-testid="grandchild-popup"
+                        ref={(element) => {
+                          if (element) {
+                            Object.defineProperty(element, 'offsetHeight', {
+                              configurable: true,
+                              value: 140,
+                            });
+                          }
+                        }}
+                      >
+                        Grandchild drawer
+                      </Drawer.Popup>
+                    </Drawer.Viewport>
+                  </Drawer.Portal>
+                </Drawer.Root>
+                <Drawer.Portal keepMounted>
+                  <Drawer.Viewport>
+                    <Drawer.Popup data-testid="middle-popup">Middle drawer</Drawer.Popup>
+                  </Drawer.Viewport>
+                </Drawer.Portal>
+              </Drawer.Root>
+            </Drawer.Popup>
+          </Drawer.Viewport>
+        </Drawer.Portal>
+      </Drawer.Root>,
+    );
+
+    const grandparentPopup = screen.getByTestId('grandparent-popup');
+    expect(grandparentPopup).not.toHaveAttribute('data-nested-drawer-open');
+
+    await user.click(screen.getByRole('button', { name: 'Open grandchild' }));
+
+    const grandchildPopup = await screen.findByTestId('grandchild-popup');
+    expect(grandchildPopup).toHaveAttribute('data-nested');
+    expect(screen.queryByTestId('grandchild-backdrop')).toBe(null);
+    expect(grandparentPopup).toHaveAttribute('data-nested-drawer-open', '');
+    expect(grandparentPopup.style.getPropertyValue('--nested-drawers')).toBe('1');
+    expect(grandparentPopup.style.getPropertyValue('--drawer-frontmost-height')).toBe('140px');
+
+    const middlePopup = screen.getByTestId('middle-popup');
+    expect(middlePopup).not.toHaveAttribute('data-nested-drawer-open');
+    expect(middlePopup.style.getPropertyValue('--nested-drawers')).toBe('0');
+    const middleState = screen.getByTestId('middle-state');
+    expect(middleState).toHaveAttribute('data-has-nested', 'false');
+    expect(middleState).toHaveAttribute('data-frontmost-height', '0');
+
+    await user.keyboard('[Escape]');
+
+    await waitFor(() => {
+      expect(screen.queryByTestId('grandchild-popup')).toBe(null);
+    });
+    expect(screen.queryByTestId('grandparent-popup')).not.toBe(null);
+    expect(grandparentPopup).not.toHaveAttribute('data-nested-drawer-open');
+    expect(grandparentPopup.style.getPropertyValue('--nested-drawers')).toBe('0');
   });
 
   it('throws a descriptive error when the root context is missing', async () => {
