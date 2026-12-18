@@ -4,6 +4,7 @@ import { Combobox } from '@base-ui/react/combobox';
 import comboboxStyles from './combobox.module.css';
 import formStyles from '../forms/form.module.css';
 import styles from './priority-combobox.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 function CustomCombobox(props: { items: Priority[] }) {
   return (
@@ -59,7 +60,14 @@ function CustomCombobox(props: { items: Priority[] }) {
 }
 
 export default function PriorityCombobox() {
-  return <CustomCombobox items={priorities} />;
+  return (
+    <React.Fragment>
+      <ExperimentHeader title="Issue priority">
+        Type a priority and press Enter to select the highlighted match.
+      </ExperimentHeader>
+      <CustomCombobox items={priorities} />
+    </React.Fragment>
+  );
 }
 
 interface Priority {

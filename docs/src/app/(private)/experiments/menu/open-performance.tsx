@@ -1,10 +1,10 @@
 'use client';
 import { Menu } from '@base-ui/react/menu';
-import tooltipDemoStyles from 'docs/src/app/(docs)/react/components/tooltip/demos/hero/css-modules/index.module.css';
 import menuDemoStyles from 'docs/src/app/(docs)/react/components/menu/demos/submenu/css-modules/index.module.css';
-import type { BenchmarkVariant } from './utils/benchmark';
-import PerformanceBenchmark from './utils/benchmark';
-import styles from './performance.module.css';
+import popupStyles from '../popups/shared.module.css';
+import type { BenchmarkVariant } from '../performance/utils/benchmark';
+import PerformanceBenchmark from '../performance/utils/benchmark';
+import styles from '../performance/performance.module.css';
 
 const MENU_ITEM_COUNT = 50;
 const TRIGGER_ID = 'menu-open-benchmark-trigger';
@@ -30,7 +30,7 @@ function BaseUIMenu() {
           className={menuDemoStyles.Positioner}
         >
           <Menu.Popup className={`${menuDemoStyles.Popup} ${styles.NoAnimationPopup}`}>
-            <Menu.Arrow className={tooltipDemoStyles.Arrow} />
+            <Menu.Arrow className={popupStyles.Arrow} />
             {menuItems.map((item) => (
               <Menu.Item
                 key={item.index}

@@ -1,10 +1,10 @@
 'use client';
 import { Tooltip as BaseTooltip } from '@base-ui/react/tooltip';
-import tooltipDemoStyles from 'docs/src/app/(docs)/react/components/tooltip/demos/hero/css-modules/index.module.css';
 import { Tooltip as RadixTooltip } from 'radix-ui';
-import type { BenchmarkVariant } from './utils/benchmark';
-import PerformanceBenchmark from './utils/benchmark';
-import styles from './performance.module.css';
+import popupStyles from '../popups/shared.module.css';
+import type { BenchmarkVariant } from '../performance/utils/benchmark';
+import PerformanceBenchmark from '../performance/utils/benchmark';
+import styles from '../performance/performance.module.css';
 
 const COUNT = 2000;
 const indexes = Array.from({ length: COUNT }, (_, i) => i);
@@ -33,7 +33,7 @@ function BaseUITooltips() {
             <BaseTooltip.Portal>
               <BaseTooltip.Positioner sideOffset={10}>
                 <BaseTooltip.Popup className={styles.TooltipPopup}>
-                  <BaseTooltip.Arrow className={tooltipDemoStyles.Arrow} />
+                  <BaseTooltip.Arrow className={popupStyles.Arrow} />
                   {`Bold Item ${i + 1}`}
                 </BaseTooltip.Popup>
               </BaseTooltip.Positioner>
@@ -65,7 +65,7 @@ function BaseUIDetachedTooltips() {
           <BaseTooltip.Portal>
             <BaseTooltip.Positioner sideOffset={10}>
               <BaseTooltip.Popup className={styles.TooltipPopup}>
-                <BaseTooltip.Arrow className={tooltipDemoStyles.Arrow} />
+                <BaseTooltip.Arrow className={popupStyles.Arrow} />
                 <span>{payload !== undefined && `Bold Item ${payload + 1}`}</span>
               </BaseTooltip.Popup>
             </BaseTooltip.Positioner>

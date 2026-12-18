@@ -5,6 +5,7 @@ import comboboxStyles from './combobox.module.css';
 import formStyles from '../forms/form.module.css';
 import styles from './dialog-combobox.module.css';
 import { fruits } from './dialog-combobox';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 export default function DialogComboboxMultiple() {
   const [open, setOpen] = React.useState(false);
@@ -12,6 +13,9 @@ export default function DialogComboboxMultiple() {
 
   return (
     <Combobox.Root items={fruits} multiple open={open} onOpenChange={setOpen} inline>
+      <ExperimentHeader title="Multiple selections in a dialog">
+        Choose several fruits, remove a chip and check the selection when you reopen the dialog.
+      </ExperimentHeader>
       <Dialog.Root open={open} onOpenChange={setOpen}>
         <Dialog.Trigger className={formStyles.Button}>
           <Combobox.Value>

@@ -54,6 +54,7 @@ function ShiftSide({ side }: { side: Side }) {
 export default function PopupTransformOrigin() {
   return (
     <div className={shared.Stack}>
+      <h1>Popup transform origin</h1>
       <p>Popovers should emanate from the anchor's center or arrow tip.</p>
       <div className={shared.Row}>
         <Popover side="top" />

@@ -3,6 +3,7 @@ import * as React from 'react';
 import { Popover } from '@base-ui/react/popover';
 import { motion, AnimatePresence } from 'motion/react';
 import shared from '../popups/shared.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 function ConditionallyMounted() {
   const [open, setOpen] = React.useState(false);
@@ -105,13 +106,18 @@ function NoOpacity() {
 
 export default function Page() {
   return (
-    <div className={shared.Stack}>
-      <h2>Conditionally mounted</h2>
-      <ConditionallyMounted />
-      <h2>Always mounted</h2>
-      <AlwaysMounted />
-      <h2>No opacity</h2>
-      <NoOpacity />
-    </div>
+    <React.Fragment>
+      <ExperimentHeader title="Popover mount and exit">
+        Open and close each popover to compare the exit animations.
+      </ExperimentHeader>
+      <div className={shared.Stack}>
+        <h2>Conditionally mounted</h2>
+        <ConditionallyMounted />
+        <h2>Always mounted</h2>
+        <AlwaysMounted />
+        <h2>No opacity</h2>
+        <NoOpacity />
+      </div>
+    </React.Fragment>
   );
 }

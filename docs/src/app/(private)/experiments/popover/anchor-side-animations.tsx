@@ -5,11 +5,10 @@ import classes from './anchor-side-animations.module.css';
 export default function AnchorSideAnimations() {
   return (
     <div className={classes.Experiment}>
+      <h1>Popover placement and animation</h1>
       <p>
-        The animation should always play translating <strong>toward</strong> the trigger on the
-        first open. Its side is `top` by default, but flips to the bottom as the result of a
-        collision. This demo determines if it successfully waits for the side to be calculated
-        before playing the animation.
+        On first open, each popup should flip below its trigger and slide toward it. Compare the CSS
+        transition with the keyframe animation.
       </p>
       <Popover.Root>
         <Popover.Trigger className={shared.Button}>transition</Popover.Trigger>

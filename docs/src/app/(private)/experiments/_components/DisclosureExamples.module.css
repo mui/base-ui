@@ -7,6 +7,12 @@
   /* Keep enough scroll range to test opening panels near the viewport edge. */
   min-height: 150vh;
   align-content: start;
+
+  & > header {
+    grid-column: 1 / -1;
+    justify-self: center;
+    margin-bottom: 0;
+  }
 }
 
 .wrapper {

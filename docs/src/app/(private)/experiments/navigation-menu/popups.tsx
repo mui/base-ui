@@ -6,10 +6,14 @@ import { Popover } from '@base-ui/react/popover';
 import { AlertDialog } from '@base-ui/react/alert-dialog';
 import menuStyles from '../menu/menu.module.css';
 import styles from './navigation-menu.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 export default function ExampleNavigationMenu() {
   return (
     <React.Fragment>
+      <ExperimentHeader title="Popups in a navigation menu">
+        Open a dialog or popover from the menu and check where focus returns when you close it.
+      </ExperimentHeader>
       <NavigationMenu.Root className={styles.Root}>
         <NavigationMenu.List className={styles.List}>
           <NavigationMenu.Item>

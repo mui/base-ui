@@ -2,9 +2,9 @@
 import * as React from 'react';
 import { Select } from '@base-ui/react/select';
 import { Select as RadixSelect } from 'radix-ui';
-import type { BenchmarkVariant } from './utils/benchmark';
-import PerformanceBenchmark from './utils/benchmark';
-import styles from './performance.module.css';
+import type { BenchmarkVariant } from '../performance/utils/benchmark';
+import PerformanceBenchmark from '../performance/utils/benchmark';
+import styles from '../performance/performance.module.css';
 
 const ITEM_COUNT = 1000;
 const items = Array.from({ length: ITEM_COUNT }, (_, i) => `Item ${i + 1}`);

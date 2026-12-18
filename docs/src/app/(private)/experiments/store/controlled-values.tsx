@@ -4,62 +4,68 @@ import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
 import { ReactStore } from '@base-ui/utils/store';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import styles from './controlled-values.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 export default function Playground() {
   const [open, setOpen] = React.useState(false);
   const [value, setValue] = React.useState(0);
 
   return (
-    <div className={styles.Container}>
-      <h2 className={styles.Heading}>Controlled mode</h2>
-      <div className={styles.Row}>
-        <button type="button" onClick={() => setOpen((o) => !o)}>
-          Toggle externally
-        </button>
-        <ControllableComponent
-          open={open}
-          onOpenChange={(nextOpen, reason) => {
-            setOpen(nextOpen);
-            console.log('reason', reason);
-          }}
-          value={value}
-        />
-      </div>
+    <React.Fragment>
+      <ExperimentHeader title="Controlled and uncontrolled values">
+        Toggle each example and compare the store value with the state shown by its parent.
+      </ExperimentHeader>
+      <div className={styles.Container}>
+        <h2 className={styles.Heading}>Controlled mode</h2>
+        <div className={styles.Row}>
+          <button type="button" onClick={() => setOpen((o) => !o)}>
+            Toggle externally
+          </button>
+          <ControllableComponent
+            open={open}
+            onOpenChange={(nextOpen, reason) => {
+              setOpen(nextOpen);
+              console.log('reason', reason);
+            }}
+            value={value}
+          />
+        </div>
 
-      <h2 className={styles.Heading}>Uncontrolled mode (open by default)</h2>
-      <div className={styles.Row}>
-        <ControllableComponent
-          defaultOpen={true}
-          onOpenChange={(_, reason) => {
-            console.log('reason', reason);
-          }}
-          value={value}
-        />
-      </div>
+        <h2 className={styles.Heading}>Uncontrolled mode (open by default)</h2>
+        <div className={styles.Row}>
+          <ControllableComponent
+            defaultOpen={true}
+            onOpenChange={(_, reason) => {
+              console.log('reason', reason);
+            }}
+            value={value}
+          />
+        </div>
 
-      <h2 className={styles.Heading}>Uncontrolled mode (closed by default)</h2>
-      <div className={styles.Row}>
-        <ControllableComponent
-          defaultOpen={false}
-          onOpenChange={(_, reason) => {
-            console.log('reason', reason);
-          }}
-          value={value}
-        />
-      </div>
+        <h2 className={styles.Heading}>Uncontrolled mode (closed by default)</h2>
+        <div className={styles.Row}>
+          <ControllableComponent
+            defaultOpen={false}
+            onOpenChange={(_, reason) => {
+              console.log('reason', reason);
+            }}
+            value={value}
+          />
+        </div>
 
-      <h2 className={styles.Heading}>
-        <label htmlFor="value">Value updater</label>
-      </h2>
-      <div className={styles.Row}>
-        <input
-          id="value"
-          type="number"
-          value={value}
-          onChange={(event) => setValue(event.target.valueAsNumber)}
-        />
+        <h2 className={styles.Heading}>
+          <label htmlFor="value">Value updater</label>
+        </h2>
+        <div className={styles.Row}>
+          <input
+            id="value"
+            type="number"
+            value={value}
+            onChange={(event) => setValue(event.target.valueAsNumber)}
+          />
+        </div>
       </div>
-    </div>
+    </React.Fragment>
   );
 }
 

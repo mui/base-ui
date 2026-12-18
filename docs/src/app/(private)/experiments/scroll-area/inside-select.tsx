@@ -4,10 +4,14 @@ import { ScrollArea } from '@base-ui/react/scroll-area';
 import selectStyles from '../../../(docs)/react/components/select/demos/hero/css-modules/index.module.css';
 import scrollStyles from './scroll-area.module.css';
 import styles from './inside-select.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 export default function ExampleSelect() {
   return (
     <Select.Root defaultValue="item-1">
+      <ExperimentHeader title="Scroll area in a select">
+        Pick an item near the end of the list and check the scroll position when you reopen it.
+      </ExperimentHeader>
       <Select.Trigger className={selectStyles.Select}>
         <Select.Value />
         <Select.Icon>

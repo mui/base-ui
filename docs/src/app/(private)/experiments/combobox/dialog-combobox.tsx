@@ -4,6 +4,7 @@ import { Combobox, Dialog } from '@base-ui/react';
 import comboboxStyles from './combobox.module.css';
 import formStyles from '../forms/form.module.css';
 import styles from './dialog-combobox.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 export default function DialogCombobox() {
   const [open, setOpen] = React.useState<boolean>(false);
@@ -11,6 +12,10 @@ export default function DialogCombobox() {
 
   return (
     <Combobox.Root items={fruits} open={open} onOpenChange={setOpen} inline>
+      <ExperimentHeader title="Combobox in a dialog">
+        Search for a fruit and select it. Check the trigger for your selection when the dialog
+        closes.
+      </ExperimentHeader>
       <Dialog.Root open={open} onOpenChange={setOpen}>
         <Dialog.Trigger className={formStyles.Button}>
           <Combobox.Value>{(value: string | null) => value || 'Select a fruit'}</Combobox.Value>

@@ -3,49 +3,55 @@ import * as React from 'react';
 import { Combobox } from '@base-ui/react/combobox';
 import comboboxStyles from './combobox.module.css';
 import styles from './composition.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 export default function ComboboxComposition() {
   const id = React.useId();
   const [inputValue, setInputValue] = React.useState('');
   return (
-    <div className={styles.Root}>
-      <Combobox.Root items={fruitsKo} inputValue={inputValue} onInputValueChange={setInputValue}>
-        <div className={comboboxStyles.Field}>
-          <label htmlFor={id}>과일을 선택하세요</label>
-          <div className={comboboxStyles.InputGroup}>
-            <Combobox.Input placeholder="예: 사과" id={id} className={comboboxStyles.Input} />
-            <div className={comboboxStyles.Actions}>
-              <Combobox.Clear className={comboboxStyles.ActionButton} aria-label="선택 지우기">
-                <ClearIcon />
-              </Combobox.Clear>
-              <Combobox.Trigger className={comboboxStyles.ActionButton} aria-label="팝업 열기">
-                <ChevronDownIcon />
-              </Combobox.Trigger>
+    <React.Fragment>
+      <ExperimentHeader title="Korean text input">
+        Use a Korean keyboard to type 사과 and check the suggestions as you compose each syllable.
+      </ExperimentHeader>
+      <div className={styles.Root}>
+        <Combobox.Root items={fruitsKo} inputValue={inputValue} onInputValueChange={setInputValue}>
+          <div className={comboboxStyles.Field}>
+            <label htmlFor={id}>과일을 선택하세요</label>
+            <div className={comboboxStyles.InputGroup}>
+              <Combobox.Input placeholder="예: 사과" id={id} className={comboboxStyles.Input} />
+              <div className={comboboxStyles.Actions}>
+                <Combobox.Clear className={comboboxStyles.ActionButton} aria-label="선택 지우기">
+                  <ClearIcon />
+                </Combobox.Clear>
+                <Combobox.Trigger className={comboboxStyles.ActionButton} aria-label="팝업 열기">
+                  <ChevronDownIcon />
+                </Combobox.Trigger>
+              </div>
             </div>
           </div>
-        </div>
 
-        <Combobox.Portal>
-          <Combobox.Positioner className={comboboxStyles.Positioner} sideOffset={4}>
-            <Combobox.Popup className={comboboxStyles.Popup}>
-              <Combobox.Empty className={comboboxStyles.Empty}>
-                해당하는 과일이 없습니다.
-              </Combobox.Empty>
-              <Combobox.List className={comboboxStyles.List}>
-                {(item: string) => (
-                  <Combobox.Item key={item} value={item} className={comboboxStyles.Item}>
-                    <Combobox.ItemIndicator className={comboboxStyles.ItemIndicator}>
-                      <CheckIcon />
-                    </Combobox.ItemIndicator>
-                    <div className={comboboxStyles.ItemText}>{item}</div>
-                  </Combobox.Item>
-                )}
-              </Combobox.List>
-            </Combobox.Popup>
-          </Combobox.Positioner>
-        </Combobox.Portal>
-      </Combobox.Root>
-    </div>
+          <Combobox.Portal>
+            <Combobox.Positioner className={comboboxStyles.Positioner} sideOffset={4}>
+              <Combobox.Popup className={comboboxStyles.Popup}>
+                <Combobox.Empty className={comboboxStyles.Empty}>
+                  해당하는 과일이 없습니다.
+                </Combobox.Empty>
+                <Combobox.List className={comboboxStyles.List}>
+                  {(item: string) => (
+                    <Combobox.Item key={item} value={item} className={comboboxStyles.Item}>
+                      <Combobox.ItemIndicator className={comboboxStyles.ItemIndicator}>
+                        <CheckIcon />
+                      </Combobox.ItemIndicator>
+                      <div className={comboboxStyles.ItemText}>{item}</div>
+                    </Combobox.Item>
+                  )}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+      </div>
+    </React.Fragment>
   );
 }
 

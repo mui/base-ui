@@ -3,7 +3,15 @@
   font-size: 0.875rem;
   line-height: 1.25rem;
 
+  & > a {
+    display: block;
+    text-align: center;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
   & h2 {
+    scroll-margin-top: 5rem;
     margin-top: 1.5rem;
     font-size: 1rem;
     line-height: 1.5rem;
@@ -20,6 +28,7 @@
 }
 
 .Spacer {
+  margin-inline: auto;
   width: 1px;
   height: 2000px;
   margin-top: 1rem;

@@ -19,6 +19,7 @@ function Items() {
 export default function ScrollAreaSnap() {
   return (
     <div className={styles.Container}>
+      <h1>Scroll snapping</h1>
       <p>
         Dragging the thumb should track the pointer continuously and only snap to the nearest item
         once the pointer is released, matching the native scroller below.

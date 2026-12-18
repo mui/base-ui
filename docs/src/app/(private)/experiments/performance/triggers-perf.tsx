@@ -17,6 +17,7 @@ import tooltipDemoStyles from 'docs/src/app/(docs)/react/components/tooltip/demo
 import popoverDemoStyles from 'docs/src/app/(docs)/react/components/popover/demos/_index.module.css';
 import dialogDemoStyles from 'docs/src/app/(docs)/react/components/dialog/demos/_index.module.css';
 import previewCardDemoStyles from 'docs/src/app/(docs)/react/components/preview-card/demos/index.module.css';
+import popupStyles from '../popups/shared.module.css';
 import type { SettingsMetadata } from '../_components/SettingsPanel';
 import { useExperimentSettings } from '../_components/SettingsPanel';
 import type { BenchmarkVariant } from './utils/benchmark';
@@ -66,7 +67,7 @@ function ContainedRowMenu({ rowData }: { rowData: RowData }) {
       <Menu.Portal>
         <Menu.Positioner sideOffset={8} className={menuDemoStyles.Positioner}>
           <Menu.Popup className={menuDemoStyles.Popup}>
-            <Menu.Arrow className={tooltipDemoStyles.Arrow} />
+            <Menu.Arrow className={popupStyles.Arrow} />
             {menuItems.map((item) => (
               <Menu.Item
                 key={item.index}
@@ -90,7 +91,7 @@ function ContainedRowPopover({ rowData }: { rowData: RowData }) {
       <Popover.Portal>
         <Popover.Positioner sideOffset={8} className={popoverDemoStyles.Positioner}>
           <Popover.Popup className={popoverDemoStyles.Popup}>
-            <Popover.Arrow className={tooltipDemoStyles.Arrow} />
+            <Popover.Arrow className={popupStyles.Arrow} />
             <div>Popover for {rowData.label}</div>
           </Popover.Popup>
         </Popover.Positioner>
@@ -106,7 +107,7 @@ function ContainedRowTooltip({ rowData }: { rowData: RowData }) {
       <Tooltip.Portal>
         <Tooltip.Positioner sideOffset={10}>
           <Tooltip.Popup className={tooltipDemoStyles.Popup}>
-            <Tooltip.Arrow className={tooltipDemoStyles.Arrow} />
+            <Tooltip.Arrow className={popupStyles.Arrow} />
             Tooltip for {rowData.label}
           </Tooltip.Popup>
         </Tooltip.Positioner>
@@ -144,7 +145,7 @@ function ContainedRowPreviewCard({ rowData }: { rowData: RowData }) {
       <PreviewCard.Portal>
         <PreviewCard.Positioner sideOffset={8} className={previewCardDemoStyles.Positioner}>
           <PreviewCard.Popup className={previewCardDemoStyles.Popup}>
-            <PreviewCard.Arrow className={tooltipDemoStyles.Arrow} />
+            <PreviewCard.Arrow className={popupStyles.Arrow} />
             <div className={styles.PreviewCardContent}>
               <p className={previewCardDemoStyles.Summary}>Preview card for {rowData.label}</p>
             </div>
@@ -187,7 +188,7 @@ function DetachedMenuPopup() {
         <Menu.Portal>
           <Menu.Positioner sideOffset={8} className={menuDemoStyles.Positioner}>
             <Menu.Popup className={menuDemoStyles.Popup}>
-              <Menu.Arrow className={tooltipDemoStyles.Arrow} />
+              <Menu.Arrow className={popupStyles.Arrow} />
               {rowData &&
                 menuItems.map((item) => (
                   <Menu.Item
@@ -214,7 +215,7 @@ function DetachedTooltipPopup() {
           <Tooltip.Portal>
             <Tooltip.Positioner sideOffset={10}>
               <Tooltip.Popup className={tooltipDemoStyles.Popup}>
-                <Tooltip.Arrow className={tooltipDemoStyles.Arrow} />
+                <Tooltip.Arrow className={popupStyles.Arrow} />
                 Tooltip for {rowData.label}
               </Tooltip.Popup>
             </Tooltip.Positioner>
@@ -232,7 +233,7 @@ function DetachedPopoverPopup() {
         <Popover.Portal>
           <Popover.Positioner sideOffset={8} className={popoverDemoStyles.Positioner}>
             <Popover.Popup className={popoverDemoStyles.Popup}>
-              <Popover.Arrow className={tooltipDemoStyles.Arrow} />
+              <Popover.Arrow className={popupStyles.Arrow} />
               {rowData && <div>Popover for {rowData.label}</div>}
             </Popover.Popup>
           </Popover.Positioner>
@@ -273,7 +274,7 @@ function DetachedPreviewCardPopup() {
           <PreviewCard.Portal>
             <PreviewCard.Positioner sideOffset={8} className={previewCardDemoStyles.Positioner}>
               <PreviewCard.Popup className={previewCardDemoStyles.Popup}>
-                <PreviewCard.Arrow className={tooltipDemoStyles.Arrow} />
+                <PreviewCard.Arrow className={popupStyles.Arrow} />
                 <div className={styles.PreviewCardContent}>
                   <p className={previewCardDemoStyles.Summary}>Preview card for {rowData.label}</p>
                 </div>

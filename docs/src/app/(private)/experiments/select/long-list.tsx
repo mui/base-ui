@@ -2,41 +2,89 @@
 import * as React from 'react';
 import { Select } from '@base-ui/react/select';
 import styles from './long-list.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 export default function ExampleSelect() {
   return (
-    <div className={styles.Example}>
-      Scroll down
-      <div className={styles.Spacer} />
-      <h2>With Select.List (new)</h2>
-      <ul>
-        <li>Scroll arrows rendered inside Select.Popup (handles animations)</li>
-        <li>
-          Scrollbar invisible when in fallback mode as well (alignItemWithTrigger deactivated)
-        </li>
-      </ul>
-      <Select.Root>
-        <Select.Trigger className={styles.Select}>
-          <Select.Value className={styles.Value}>
-            {(value) =>
-              countries.find((country) => country.code === value)?.name ?? 'Select country'
-            }
-          </Select.Value>
-          <Select.Icon className={styles.SelectIcon}>
-            <ChevronUpDownIcon />
-          </Select.Icon>
-        </Select.Trigger>
-        <Select.Portal>
-          <Select.Positioner className={styles.Positioner} sideOffset={8}>
-            <Select.Popup className={styles.Popup}>
-              <Select.ScrollUpArrow className={styles.ScrollArrow} />
-              <Select.Arrow className={styles.Arrow}>
-                <ArrowSvg />
-              </Select.Arrow>
-              <Select.List className={styles.List}>
+    <React.Fragment>
+      <ExperimentHeader title="Long country lists">
+        Scroll down to compare the two lists. Open each near the edge of the viewport.
+      </ExperimentHeader>
+      <div className={styles.Example}>
+        <a href="#with-list">Jump to the lists ↓</a>
+        <div className={styles.Spacer} />
+        <h2 id="with-list">With Select.List</h2>
+        <ul>
+          <li>Scroll arrows rendered inside Select.Popup (handles animations)</li>
+          <li>
+            Scrollbar invisible when in fallback mode as well (alignItemWithTrigger deactivated)
+          </li>
+        </ul>
+        <Select.Root>
+          <Select.Trigger className={styles.Select}>
+            <Select.Value className={styles.Value}>
+              {(value) =>
+                countries.find((country) => country.code === value)?.name ?? 'Select country'
+              }
+            </Select.Value>
+            <Select.Icon className={styles.SelectIcon}>
+              <ChevronUpDownIcon />
+            </Select.Icon>
+          </Select.Trigger>
+          <Select.Portal>
+            <Select.Positioner className={styles.Positioner} sideOffset={8}>
+              <Select.Popup className={styles.Popup}>
+                <Select.ScrollUpArrow className={styles.ScrollArrow} />
+                <Select.Arrow className={styles.Arrow}>
+                  <ArrowSvg />
+                </Select.Arrow>
+                <Select.List className={styles.List}>
+                  <div aria-hidden className={styles.Marker}>
+                    Start
+                  </div>
+                  {countries.map((country) => (
+                    <Select.Item key={country.code} className={styles.Item} value={country.code}>
+                      <Select.ItemIndicator className={styles.ItemIndicator}>
+                        <CheckIcon className={styles.ItemIndicatorIcon} />
+                      </Select.ItemIndicator>
+                      <Select.ItemText className={styles.ItemText}>{country.name}</Select.ItemText>
+                    </Select.Item>
+                  ))}
+                  <div aria-hidden className={styles.Marker}>
+                    End
+                  </div>
+                </Select.List>
+                <Select.ScrollDownArrow className={styles.ScrollArrow} />
+              </Select.Popup>
+            </Select.Positioner>
+          </Select.Portal>
+        </Select.Root>
+        <h2>Without Select.List</h2>
+        <ul>
+          <li>Scroll arrows rendered inside Select.Positioner</li>
+          <li>Scrollbar visible when in fallback mode (alignItemWithTrigger deactivated)</li>
+        </ul>
+        <Select.Root>
+          <Select.Trigger className={styles.Select}>
+            <Select.Value className={styles.Value}>
+              {(value) =>
+                countries.find((country) => country.code === value)?.name ?? 'Select country'
+              }
+            </Select.Value>
+            <Select.Icon className={styles.SelectIcon}>
+              <ChevronUpDownIcon />
+            </Select.Icon>
+          </Select.Trigger>
+          <Select.Portal>
+            <Select.Positioner className={styles.Positioner} sideOffset={8}>
+              <Select.ScrollUpArrow className={styles.ScrollArrow} data-old />
+              <Select.Popup className={styles.Popup} data-old>
                 <div aria-hidden className={styles.Marker}>
                   Start
                 </div>
+                <Select.Arrow className={styles.Arrow}>
+                  <ArrowSvg />
+                </Select.Arrow>
                 {countries.map((country) => (
                   <Select.Item key={country.code} className={styles.Item} value={country.code}>
                     <Select.ItemIndicator className={styles.ItemIndicator}>
@@ -48,56 +96,14 @@ export default function ExampleSelect() {
                 <div aria-hidden className={styles.Marker}>
                   End
                 </div>
-              </Select.List>
-              <Select.ScrollDownArrow className={styles.ScrollArrow} />
-            </Select.Popup>
-          </Select.Positioner>
-        </Select.Portal>
-      </Select.Root>
-      <h2>Without Select.List (old)</h2>
-      <ul>
-        <li>Scroll arrows rendered inside Select.Positioner</li>
-        <li>Scrollbar visible when in fallback mode (alignItemWithTrigger deactivated)</li>
-      </ul>
-      <Select.Root>
-        <Select.Trigger className={styles.Select}>
-          <Select.Value className={styles.Value}>
-            {(value) =>
-              countries.find((country) => country.code === value)?.name ?? 'Select country'
-            }
-          </Select.Value>
-          <Select.Icon className={styles.SelectIcon}>
-            <ChevronUpDownIcon />
-          </Select.Icon>
-        </Select.Trigger>
-        <Select.Portal>
-          <Select.Positioner className={styles.Positioner} sideOffset={8}>
-            <Select.ScrollUpArrow className={styles.ScrollArrow} data-old />
-            <Select.Popup className={styles.Popup} data-old>
-              <div aria-hidden className={styles.Marker}>
-                Start
-              </div>
-              <Select.Arrow className={styles.Arrow}>
-                <ArrowSvg />
-              </Select.Arrow>
-              {countries.map((country) => (
-                <Select.Item key={country.code} className={styles.Item} value={country.code}>
-                  <Select.ItemIndicator className={styles.ItemIndicator}>
-                    <CheckIcon className={styles.ItemIndicatorIcon} />
-                  </Select.ItemIndicator>
-                  <Select.ItemText className={styles.ItemText}>{country.name}</Select.ItemText>
-                </Select.Item>
-              ))}
-              <div aria-hidden className={styles.Marker}>
-                End
-              </div>
-            </Select.Popup>
-            <Select.ScrollDownArrow className={styles.ScrollArrow} data-old />
-          </Select.Positioner>
-        </Select.Portal>
-      </Select.Root>
-      <div className={styles.Spacer} />
-    </div>
+              </Select.Popup>
+              <Select.ScrollDownArrow className={styles.ScrollArrow} data-old />
+            </Select.Positioner>
+          </Select.Portal>
+        </Select.Root>
+        <div className={styles.Spacer} />
+      </div>
+    </React.Fragment>
   );
 }
 

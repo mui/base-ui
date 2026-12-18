@@ -10,6 +10,20 @@ const files = globbySync(['*/*.tsx', '!_*/**', '!*/_*.tsx', '!*/page.tsx', '!*/l
   cwd: directory,
 });
 
+const names: Record<string, string> = {
+  'combobox/dialog-combobox': 'In a dialog',
+  'combobox/dialog-combobox-multiple': 'Multiple selection in a dialog',
+  'combobox/priority-combobox': 'Priority',
+  'forms/rhf': 'React Hook Form',
+  'menu/menu-anchor-el': 'Anchor element',
+  'menu/menu-anchor-ref': 'Anchor ref',
+  'performance/triggers-perf': 'Popup triggers',
+  'popups/popups-in-popups': 'Nested popups',
+  'scroll-area/tabs-scroll-area': 'In tabs',
+  'tabs/tabs-3d-transform': '3D transform',
+  'tabs/tabs-onValueChange': 'onValueChange',
+};
+
 function formatName(slug: string) {
   return camelToSentenceCase(slug.replaceAll('-', ' ')).replace(/\bssr\b/i, 'SSR');
 }
@@ -22,7 +36,7 @@ export const experiments = files.map((file) => {
   return {
     path,
     group: formatName(group),
-    name: name === 'rhf' ? 'React Hook Form' : formatName(name),
+    name: names[path] ?? (slug === group || slug === `${group}s` ? 'Basic' : formatName(name)),
   };
 });
 

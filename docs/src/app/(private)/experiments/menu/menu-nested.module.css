@@ -4,7 +4,7 @@
   min-height: 110vh;
   max-width: 100%;
   align-items: center;
-  align-content: center;
+  align-content: flex-start;
   justify-content: center;
   gap: 1rem;
 }

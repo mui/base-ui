@@ -1,7 +1,10 @@
 .Container {
-  display: flex;
   min-height: 110vh;
-  align-items: center;
+}
+
+.Anchor {
+  width: 1px;
+  height: 1px;
 }
 
 .MenuRootPopup {

@@ -4,10 +4,15 @@ import * as React from 'react';
 import { Tooltip } from '@base-ui/react/tooltip';
 import shared from '../popups/shared.module.css';
 import styles from './prevent-open.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 export default function ExampleTooltip() {
   return (
     <Tooltip.Provider>
+      <ExperimentHeader title="Tooltip event handling">
+        Press Bold while its tooltip is open. Focus Italic and press Escape to see the event in the
+        console.
+      </ExperimentHeader>
       <div
         className={shared.Toolbar}
         onKeyDown={(event) => {

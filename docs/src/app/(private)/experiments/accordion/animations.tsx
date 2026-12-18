@@ -7,6 +7,7 @@ import layoutStyles from '../_components/DisclosureExamples.module.css';
 import styles from './animations.module.css';
 import type { SettingsMetadata } from '../_components/SettingsPanel';
 import { useExperimentSettings } from '../_components/SettingsPanel';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 interface Settings extends Record<string, boolean> {}
 
@@ -44,7 +45,6 @@ interface ExampleAccordionProps extends Pick<
   hiddenTextIndex?: number;
   panelStyle?: BaseAccordion.Panel.Props['style'];
   rootClassName?: string;
-  triggerNumbers: [number, number, number];
 }
 
 function ExampleAccordion({
@@ -56,7 +56,6 @@ function ExampleAccordion({
   onValueChange,
   panelStyle,
   rootClassName,
-  triggerNumbers,
   value,
 }: ExampleAccordionProps) {
   return (
@@ -72,9 +71,7 @@ function ExampleAccordion({
       {ITEMS.map((item, index) => (
         <Accordion.Item key={item.title} value={index}>
           <Accordion.Header>
-            <Accordion.Trigger>
-              Trigger {triggerNumbers[index]}: {item.title}
-            </Accordion.Trigger>
+            <Accordion.Trigger>{item.title}</Accordion.Trigger>
           </Accordion.Header>
           <Accordion.Panel className={styles.panel} style={panelStyle}>
             <Accordion.Content>
@@ -91,7 +88,7 @@ function ExampleAccordion({
 function getInlinePanelStyle(state: { open: boolean }) {
   return {
     animationDuration: 'var(--duration)',
-    animationName: state.open ? 'panel-slide-down' : 'panel-slide-up',
+    animationName: state.open ? styles.slideDown : styles.slideUp,
     animationTimingFunction: state.open ? 'ease-out' : 'ease-in',
     overflow: 'hidden',
   } as const;
@@ -107,13 +104,11 @@ function ActivityComparison({ multiple }: Pick<ExampleAccordionProps, 'multiple'
       </button>
 
       <small>Regular mount</small>
-      {visible ? (
-        <ExampleAccordion defaultValue={[0]} multiple={multiple} triggerNumbers={[70, 71, 72]} />
-      ) : null}
+      {visible ? <ExampleAccordion defaultValue={[0]} multiple={multiple} /> : null}
 
       <small>React.Activity</small>
       <React.Activity mode={visible ? 'visible' : 'hidden'}>
-        <ExampleAccordion defaultValue={[0]} multiple={multiple} triggerNumbers={[73, 74, 75]} />
+        <ExampleAccordion defaultValue={[0]} multiple={multiple} />
       </React.Activity>
     </React.Fragment>
   );
@@ -126,66 +121,27 @@ export default function CssAnimations() {
 
   return (
     <div className={layoutStyles.grid}>
-      <style>{`
-        @keyframes panel-slide-down {
-          from {
-            height: 0;
-          }
-
-          to {
-            height: var(--accordion-panel-height);
-          }
-        }
-
-        @keyframes panel-slide-up {
-          from {
-            height: var(--accordion-panel-height);
-          }
-
-          to {
-            height: 0;
-          }
-        }
-      `}</style>
-
+      <ExperimentHeader title="Accordion animations">
+        Open and close panels mid-animation. Turn off “Allow multiple open” and try again.
+      </ExperimentHeader>
       <div className={layoutStyles.wrapper}>
         <h2>keepMounted: true</h2>
-        <ExampleAccordion
-          defaultValue={[0]}
-          keepMounted
-          multiple={multiple}
-          triggerNumbers={[52, 53, 54]}
-        />
+        <ExampleAccordion defaultValue={[0]} keepMounted multiple={multiple} />
       </div>
 
       <div className={layoutStyles.wrapper}>
         <h2>keepMounted: false</h2>
-        <ExampleAccordion
-          defaultValue={[0]}
-          keepMounted={false}
-          multiple={multiple}
-          triggerNumbers={[55, 56, 57]}
-        />
+        <ExampleAccordion defaultValue={[0]} keepMounted={false} multiple={multiple} />
       </div>
 
       <div className={layoutStyles.wrapper}>
         <h2>Controlled</h2>
-        <ExampleAccordion
-          multiple={multiple}
-          onValueChange={setValue}
-          triggerNumbers={[58, 59, 60]}
-          value={value}
-        />
+        <ExampleAccordion multiple={multiple} onValueChange={setValue} value={value} />
       </div>
 
       <div className={layoutStyles.wrapper}>
         <h2>Slow</h2>
-        <ExampleAccordion
-          defaultValue={[0]}
-          multiple={multiple}
-          rootClassName={styles.slowRoot}
-          triggerNumbers={[61, 62, 63]}
-        />
+        <ExampleAccordion defaultValue={[0]} multiple={multiple} rootClassName={styles.slowRoot} />
       </div>
 
       <div className={layoutStyles.wrapper}>
@@ -195,7 +151,6 @@ export default function CssAnimations() {
           hiddenTextIndex={1}
           hiddenUntilFound
           multiple={multiple}
-          triggerNumbers={[64, 65, 66]}
         />
       </div>
 
@@ -206,7 +161,6 @@ export default function CssAnimations() {
           keepMounted
           multiple={multiple}
           panelStyle={getInlinePanelStyle}
-          triggerNumbers={[67, 68, 69]}
         />
       </div>
 

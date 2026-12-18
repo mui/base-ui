@@ -5,7 +5,7 @@
 
   --color-surface: light-dark(white, oklch(14.5% 0 0deg));
   --color-ink: light-dark(oklch(14.5% 0 0deg), white);
-  --color-muted: light-dark(oklch(43.9% 0 0deg), oklch(70.8% 0 0deg));
+  --color-muted: light-dark(oklch(43.9% 0 0deg), oklch(75% 0 0deg));
   --color-line: light-dark(oklch(87% 0 0deg), oklch(37.1% 0 0deg));
   --color-hover: light-dark(oklch(97% 0 0deg), oklch(26.9% 0 0deg));
   --color-active: light-dark(oklch(92.2% 0 0deg), oklch(37.1% 0 0deg));
@@ -37,6 +37,10 @@ kbd,
 pre,
 samp {
   font-family: var(--font-mono);
+}
+
+::placeholder {
+  color: var(--color-muted);
 }
 
 :focus-visible {

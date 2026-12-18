@@ -6,33 +6,39 @@ import { Menu } from '@base-ui/react/menu';
 import { Dialog } from '@base-ui/react/dialog';
 import shared from './shared.module.css';
 import styles from './modality.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 export default function Modality() {
   const [modal, setModal] = React.useState(true);
   const [withBackdrop, setWithBackdrop] = React.useState(false);
 
   return (
-    <div className={shared.Stack}>
-      <label>
-        <input
-          type="checkbox"
-          checked={modal}
-          onChange={(event) => setModal(event.target.checked)}
-        />{' '}
-        Modal
-      </label>
-      <label>
-        <input
-          type="checkbox"
-          checked={withBackdrop}
-          onChange={() => setWithBackdrop(!withBackdrop)}
-        />{' '}
-        With backdrop
-      </label>
-      <SelectDemo modal={modal} withBackdrop={withBackdrop} />
-      <MenuDemo modal={modal} withBackdrop={withBackdrop} />
-      <DialogDemo modal={modal} withBackdrop={withBackdrop} />
-    </div>
+    <React.Fragment>
+      <ExperimentHeader title="Popup modality">
+        Change the modal and backdrop settings. Compare how each popup handles a click outside it.
+      </ExperimentHeader>
+      <div className={shared.Stack}>
+        <label>
+          <input
+            type="checkbox"
+            checked={modal}
+            onChange={(event) => setModal(event.target.checked)}
+          />{' '}
+          Modal
+        </label>
+        <label>
+          <input
+            type="checkbox"
+            checked={withBackdrop}
+            onChange={() => setWithBackdrop(!withBackdrop)}
+          />{' '}
+          With backdrop
+        </label>
+        <SelectDemo modal={modal} withBackdrop={withBackdrop} />
+        <MenuDemo modal={modal} withBackdrop={withBackdrop} />
+        <DialogDemo modal={modal} withBackdrop={withBackdrop} />
+      </div>
+    </React.Fragment>
   );
 }
 

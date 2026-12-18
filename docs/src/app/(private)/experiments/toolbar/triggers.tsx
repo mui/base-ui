@@ -29,6 +29,7 @@ import {
 } from './_icons';
 import type { SettingsMetadata } from '../_components/SettingsPanel';
 import { useExperimentSettings } from '../_components/SettingsPanel';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 interface Settings extends Record<string, boolean> {}
 
@@ -127,12 +128,16 @@ export default function App() {
   const MENU_DISABLED = settings.menuDisabled || settings.toolbarDisabled;
   return (
     <React.Fragment>
+      <ExperimentHeader title="Popup triggers in a toolbar">
+        Open a popup from the toolbar, dismiss it with Escape and continue navigating with the arrow
+        keys.
+      </ExperimentHeader>
       <a
         className={styles.toolbar.a}
         href="https://www.w3.org/WAI/ARIA/apg/patterns/toolbar/"
         target="_blank"
       >
-        <h3>Toolbar pattern</h3>
+        WAI-ARIA toolbar pattern
       </a>
       <div className={styles.toolbar.Wrapper}>
         <Toolbar.Root
@@ -299,13 +304,12 @@ export default function App() {
           <Toolbar.Separator className={styles.toolbar.Separator} />
 
           <Toolbar.Button
-            aria-label="Toggle switch"
             disabled={SWITCH_DISABLED}
             className={styles.demo.Switch}
             render={
               <Switch.Root
                 nativeButton
-                render={<button type="button" />}
+                render={<button type="button" aria-label="Toggle switch" />}
                 defaultChecked
                 className={styles.switch.Switch}
               >

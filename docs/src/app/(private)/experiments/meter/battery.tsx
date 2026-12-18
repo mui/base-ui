@@ -4,6 +4,7 @@ import { Meter } from '@base-ui/react/meter';
 import type { SettingsMetadata } from '../_components/SettingsPanel';
 import { useExperimentSettings } from '../_components/SettingsPanel';
 import styles from './battery.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 interface Settings {
   value: number;
@@ -20,16 +21,21 @@ export const settingsMetadata: SettingsMetadata<Settings> = {
 export default function BatteryMeter() {
   const { settings } = useExperimentSettings<Settings>();
   return (
-    <Meter.Root
-      className={styles.Root}
-      value={settings.value}
-      aria-label="Battery percentage remaining"
-    >
-      <Meter.Track className={styles.Track}>
-        <Meter.Indicator className={styles.Indicator} />
-      </Meter.Track>
-      <BoltIcon className={styles.Icon} />
-    </Meter.Root>
+    <React.Fragment>
+      <ExperimentHeader title="Battery meter">
+        Change Value in the sidebar to compare an empty, partially charged and full battery.
+      </ExperimentHeader>
+      <Meter.Root
+        className={styles.Root}
+        value={settings.value}
+        aria-label="Battery percentage remaining"
+      >
+        <Meter.Track className={styles.Track}>
+          <Meter.Indicator className={styles.Indicator} />
+        </Meter.Track>
+        <BoltIcon className={styles.Icon} />
+      </Meter.Root>
+    </React.Fragment>
   );
 }
 

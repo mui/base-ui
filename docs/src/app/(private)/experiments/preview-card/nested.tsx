@@ -2,10 +2,14 @@ import * as React from 'react';
 import { PreviewCard } from '@base-ui/react/preview-card';
 import shared from '../popups/shared.module.css';
 import styles from './nested.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 export default function ExamplePreviewCard({ levels = 2 }: { levels?: number }) {
   return (
     <PreviewCard.Root>
+      <ExperimentHeader title="Nested preview cards">
+        Hover over a link, then follow a link inside the preview to open a second card.
+      </ExperimentHeader>
       <div className={styles.Paragraph}>
         The principles of good{' '}
         <PreviewCard.Trigger

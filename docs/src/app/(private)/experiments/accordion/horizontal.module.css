@@ -1,105 +1,91 @@
 .Wrapper {
-  --duration: 300ms;
-
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 2rem;
   width: 100%;
-}
-
-.Section {
-  width: 100%;
-  overflow-x: auto;
   font-size: 0.875rem;
+  line-height: 1.25rem;
+
+  & section {
+    width: min(100%, 20rem);
+    overflow-x: auto;
+  }
 
   & h2 {
     font-weight: 700;
   }
 
-  & > p {
+  & section > p {
     color: var(--color-muted);
+    margin-bottom: 0.75rem;
   }
 }
 
 .Root {
-  margin-top: 0.75rem;
-  border: 1px solid var(--color-ink);
-  height: 30rem;
   display: inline-flex;
-  flex-direction: column;
-
-  writing-mode: vertical-lr;
-
-  &:dir(rtl) {
-    writing-mode: vertical-rl;
-  }
+  vertical-align: top;
+  height: 22rem;
+  border: 1px solid var(--color-ink);
 }
 
 .Item {
-  position: relative;
   display: flex;
-  flex-direction: column;
 
   & + & {
-    border-block-start: 1px solid var(--color-ink);
+    border-inline-start: 1px solid var(--color-ink);
   }
 }
 
 .Header {
-  margin: 0;
-  width: 3rem;
+  width: 2.5rem;
 }
 
 .Trigger {
-  appearance: none;
-  background-color: transparent;
-  border: 0;
-  color: inherit;
-  cursor: pointer;
-  padding: 1rem;
-  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
   height: 100%;
   width: 100%;
-  display: flex;
-  flex-flow: column nowrap;
-  align-items: center;
-}
+  padding-block: 0.75rem;
 
-.Trigger:focus-visible {
-  outline-offset: -2px;
-}
+  &:hover,
+  &[data-panel-open] {
+    background-color: var(--color-hover);
+  }
 
-.Label {
-  font-size: 1rem;
-  line-height: 1.5;
-  margin-bottom: 1rem;
-}
+  &:focus-visible {
+    outline-offset: -2px;
+  }
 
-.Trigger:hover,
-.Trigger[data-panel-open] {
-  background-color: var(--color-hover);
+  & svg {
+    transition: transform 150ms ease-out;
+  }
+
+  &[data-panel-open] svg {
+    transform: rotate(45deg);
+  }
 }
 
 .Panel {
-  box-sizing: border-box;
   overflow: hidden;
-
   width: var(--accordion-panel-width);
-  transition: all var(--duration) ease-out;
+  transition: width 300ms ease-out;
 
   &[data-starting-style],
   &[data-ending-style] {
     width: 0;
-    opacity: 0;
   }
 }
 
 .Content {
-  padding: 1.5rem 1rem 1.5rem 2.75rem;
-  cursor: text;
+  writing-mode: vertical-lr;
+  line-height: 1.5rem;
+  padding: 1rem 0.5rem;
+  height: 100%;
 
-  & > p {
-    margin-block-end: 1rem;
+  .Root:dir(rtl) & {
+    writing-mode: vertical-rl;
   }
 }

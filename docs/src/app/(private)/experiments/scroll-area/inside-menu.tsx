@@ -6,10 +6,14 @@ import { ScrollArea } from '@base-ui/react/scroll-area';
 import menuStyles from '../../../(docs)/react/components/menu/demos/submenu/css-modules/index.module.css';
 import scrollStyles from './scroll-area.module.css';
 import styles from './inside-menu.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 export default function ExampleMenu() {
   return (
     <Menu.Root>
+      <ExperimentHeader title="Scroll area in a menu">
+        Scroll through the menu, then use the arrow keys to move past the last visible item.
+      </ExperimentHeader>
       <Menu.Trigger className={menuStyles.Button}>
         Song <ChevronDownIcon />
       </Menu.Trigger>

@@ -4,6 +4,7 @@ import { Toolbar } from '@base-ui/react/toolbar';
 import { DirectionProvider } from '@base-ui/react/direction-provider';
 import toolbarClasses from './toolbar.module.css';
 import inputClasses from '../../../(docs)/react/components/input/demos/hero/css-modules/index.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 import type { SettingsMetadata } from '../_components/SettingsPanel';
 import { useExperimentSettings } from '../_components/SettingsPanel';
@@ -43,12 +44,15 @@ export default function App() {
   const inputDefaultValue = settings.isRtl ? 'نص نائب' : 'hello world';
   return (
     <React.Fragment>
+      <ExperimentHeader title="Toolbar navigation">
+        Tab into the toolbar, then use the arrow keys to move between controls.
+      </ExperimentHeader>
       <a
         className={styles.toolbar.a}
         href="https://www.w3.org/WAI/ARIA/apg/patterns/toolbar/"
         target="_blank"
       >
-        <h3>Toolbar pattern</h3>
+        WAI-ARIA toolbar pattern
       </a>
       <div className={styles.toolbar.Wrapper} dir={dir}>
         <DirectionProvider direction={dir}>

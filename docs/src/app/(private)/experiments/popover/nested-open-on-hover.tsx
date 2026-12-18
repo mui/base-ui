@@ -2,10 +2,15 @@ import * as React from 'react';
 import { Popover } from '@base-ui/react/popover';
 import shared from '../popups/shared.module.css';
 import styles from './nested-open-on-hover.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 export default function NestedOpenOnHover() {
   return (
     <Popover.Root>
+      <ExperimentHeader title="Nested hover popovers">
+        Hover over the bell, then move to the bell inside the popover without closing the first
+        panel.
+      </ExperimentHeader>
       <Popover.Trigger className={shared.IconButton} openOnHover>
         <BellIcon aria-label="Notifications" />
       </Popover.Trigger>

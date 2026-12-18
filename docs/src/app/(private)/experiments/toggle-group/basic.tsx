@@ -3,59 +3,66 @@ import * as React from 'react';
 import { ToggleGroup } from '@base-ui/react/toggle-group';
 import { Toggle } from '@base-ui/react/toggle';
 import classes from './basic.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 export default function ToggleGroupDemo() {
   const [value, setValue] = React.useState(['align-center']);
   return (
-    <div className={classes.grid}>
-      <h4>LTR</h4>
+    <React.Fragment>
+      <ExperimentHeader title="Toggle groups">
+        Choose one text alignment in the first group and combine several formatting options in the
+        second.
+      </ExperimentHeader>
+      <div className={classes.grid}>
+        <h4>LTR</h4>
 
-      <ToggleGroup
-        value={value}
-        onValueChange={(newValue) => {
-          // one button must always remain pressed
-          if (newValue.length > 0) {
-            setValue(newValue);
-          }
-        }}
-        aria-label="Text alignment"
-        className={classes.group}
-      >
-        <Toggle value="align-left" aria-label="Align left" className={classes.button}>
-          <AlignLeftIcon />
-        </Toggle>
+        <ToggleGroup
+          value={value}
+          onValueChange={(newValue) => {
+            // one button must always remain pressed
+            if (newValue.length > 0) {
+              setValue(newValue);
+            }
+          }}
+          aria-label="Text alignment"
+          className={classes.group}
+        >
+          <Toggle value="align-left" aria-label="Align left" className={classes.button}>
+            <AlignLeftIcon />
+          </Toggle>
 
-        <Toggle value="align-center" aria-label="Align center" className={classes.button}>
-          <AlignCenterIcon />
-        </Toggle>
+          <Toggle value="align-center" aria-label="Align center" className={classes.button}>
+            <AlignCenterIcon />
+          </Toggle>
 
-        <Toggle value="align-right" aria-label="Align right" className={classes.button}>
-          <AlignRightIcon />
-        </Toggle>
-      </ToggleGroup>
+          <Toggle value="align-right" aria-label="Align right" className={classes.button}>
+            <AlignRightIcon />
+          </Toggle>
+        </ToggleGroup>
 
-      <h4>RTL</h4>
+        <h4>RTL</h4>
 
-      <div dir="rtl">
-        <div>
+        <div dir="rtl">
           <div>
-            <ToggleGroup multiple aria-label="Text formatting" className={classes.group}>
-              <Toggle value="bold" aria-label="Toggle bold" className={classes.button}>
-                <BoldIcon />
-              </Toggle>
+            <div>
+              <ToggleGroup multiple aria-label="Text formatting" className={classes.group}>
+                <Toggle value="bold" aria-label="Toggle bold" className={classes.button}>
+                  <BoldIcon />
+                </Toggle>
 
-              <Toggle value="italics" aria-label="Toggle italics" className={classes.button}>
-                <ItalicsIcon />
-              </Toggle>
+                <Toggle value="italics" aria-label="Toggle italics" className={classes.button}>
+                  <ItalicsIcon />
+                </Toggle>
 
-              <Toggle value="underline" aria-label="Toggle underline" className={classes.button}>
-                <UnderlineIcon />
-              </Toggle>
-            </ToggleGroup>
+                <Toggle value="underline" aria-label="Toggle underline" className={classes.button}>
+                  <UnderlineIcon />
+                </Toggle>
+              </ToggleGroup>
+            </div>
           </div>
         </div>
       </div>
-    </div>
+    </React.Fragment>
   );
 }
 

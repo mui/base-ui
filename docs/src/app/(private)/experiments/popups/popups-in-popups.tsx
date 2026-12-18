@@ -9,31 +9,37 @@ import { Dialog } from '@base-ui/react/dialog';
 import { Tooltip } from '@base-ui/react/tooltip';
 import shared from './shared.module.css';
 import styles from './popups-in-popups.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 export default function PopupsInPopups() {
   const [modal, setModal] = React.useState(true);
   const [withBackdrop, setWithBackdrop] = React.useState(true);
 
   return (
-    <div className={shared.Stack}>
-      <label>
-        <input
-          type="checkbox"
-          checked={modal}
-          onChange={(event) => setModal(event.target.checked)}
-        />{' '}
-        Modal
-      </label>
-      <label>
-        <input
-          type="checkbox"
-          checked={withBackdrop}
-          onChange={() => setWithBackdrop(!withBackdrop)}
-        />{' '}
-        With backdrop
-      </label>
-      <DialogDemo modal={modal} withBackdrop={withBackdrop} />
-    </div>
+    <React.Fragment>
+      <ExperimentHeader title="Nested popups">
+        Open the dialog and try the controls inside it. Press Escape to dismiss one layer at a time.
+      </ExperimentHeader>
+      <div className={shared.Stack}>
+        <label>
+          <input
+            type="checkbox"
+            checked={modal}
+            onChange={(event) => setModal(event.target.checked)}
+          />{' '}
+          Modal
+        </label>
+        <label>
+          <input
+            type="checkbox"
+            checked={withBackdrop}
+            onChange={() => setWithBackdrop(!withBackdrop)}
+          />{' '}
+          With backdrop
+        </label>
+        <DialogDemo modal={modal} withBackdrop={withBackdrop} />
+      </div>
+    </React.Fragment>
   );
 }
 

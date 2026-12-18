@@ -1,10 +1,14 @@
 import * as React from 'react';
 import { Menu } from '@base-ui/react/menu';
 import styles from './menu.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 export default function ExampleMenu() {
   return (
     <Menu.Root>
+      <ExperimentHeader title="Disabled menu items">
+        Use the arrow keys to navigate the menu and its submenu. Try activating a disabled item.
+      </ExperimentHeader>
       <Menu.Trigger className={styles.Button}>
         Song <ChevronDownIcon className={styles.ButtonIcon} />
       </Menu.Trigger>

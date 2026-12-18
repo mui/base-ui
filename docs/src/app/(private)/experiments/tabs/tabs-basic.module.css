@@ -38,6 +38,10 @@
   width: max-content;
   min-width: 100%;
 
+  @media (width <= 22rem) {
+    gap: 0;
+  }
+
   &[data-orientation='vertical'] {
     flex-direction: column;
   }
@@ -54,6 +58,19 @@
   -webkit-user-select: none;
   user-select: none;
   white-space: nowrap;
+
+  @media (width <= 26rem) {
+    &[data-orientation='horizontal'] {
+      padding-inline: 0.25rem;
+      font-size: 0.8125rem;
+    }
+  }
+
+  @media (width <= 22rem) {
+    &[data-orientation='horizontal'] {
+      padding-inline: 0.125rem;
+    }
+  }
 
   &[data-orientation='vertical'] {
     height: 2rem;

@@ -2,6 +2,7 @@
 import { Toast } from '@base-ui/react/toast';
 import demoStyles from '../../../(docs)/react/components/toast/demos/position/css-modules/index.module.css';
 import styles from './basic.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 const globalToastManager = Toast.createToastManager();
 
@@ -30,6 +31,9 @@ function fetchUserData() {
 export default function Page() {
   return (
     <Toast.Provider toastManager={globalToastManager}>
+      <ExperimentHeader title="Toast notifications">
+        Trigger several notifications in succession, then dismiss one from the stack.
+      </ExperimentHeader>
       <Toast.Viewport className={demoStyles.Viewport}>
         <Toasts />
       </Toast.Viewport>

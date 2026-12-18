@@ -1,7 +1,7 @@
 .Root {
   position: relative;
   display: flex;
-  margin-block: auto;
+  margin-block: 1rem;
   color: var(--color-ink);
 }
 

@@ -13,6 +13,7 @@ export default function ScrollAreaTabsScrollArea() {
 
   return (
     <div className={styles.Page}>
+      <h1>Scroll area in tabs</h1>
       <label className={styles.Label}>
         <input
           type="checkbox"
@@ -23,7 +24,7 @@ export default function ScrollAreaTabsScrollArea() {
       </label>
 
       <p>
-        Repro flow: switch to <strong>Other</strong>, then back to <strong>Scrollable</strong>.
+        Switch to <strong>Other</strong>, then back to <strong>Scrollable</strong>.
       </p>
 
       <Tabs.Root defaultValue="scrollable" className={styles.Tabs}>

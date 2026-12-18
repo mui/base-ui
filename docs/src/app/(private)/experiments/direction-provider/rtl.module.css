@@ -1,6 +1,6 @@
 .rtl {
   width: 100%;
-  min-height: calc(100dvh - 5rem);
+  flex: 1;
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
@@ -43,7 +43,7 @@
   border-radius: 50%;
   border: 1px solid var(--color-ink);
   padding: 0.875rem;
-  background-color: white;
+  background-color: var(--color-surface);
 }
 
 .stats {

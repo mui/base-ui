@@ -5,6 +5,7 @@ import { PasswordFieldPreview as PasswordField } from '@base-ui/react/password-f
 import formStyles from '../forms/form.module.css';
 import passwordStyles from './controlled-visibility.module.css';
 import styles from './forms.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 type Target = 'frame' | '_self' | '_blank';
 
@@ -107,203 +108,212 @@ export default function PasswordFieldForms() {
     : { defaultRevealed, onRevealedChange: handleRevealedChange };
 
   return (
-    <div className={styles.Page}>
-      <div className={styles.Columns}>
-        <div className={styles.Column}>
-          <section className={styles.Section}>
-            <h2 className={styles.SectionTitle}>Settings</h2>
-            <label className={styles.TextSetting}>
-              Input name
-              <input
-                className={formStyles.Input}
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-              />
-            </label>
-            <label className={styles.TextSetting}>
-              autoComplete
-              <select
-                className={formStyles.Input}
-                value={autoComplete}
-                onChange={(event) => setAutoComplete(event.target.value)}
-              >
-                <option value="current-password">current-password</option>
-                <option value="new-password">new-password</option>
-                <option value="on">on</option>
-              </select>
-            </label>
-            <label className={styles.TextSetting}>
-              Submit target
-              <select
-                className={formStyles.Input}
-                value={target}
-                onChange={(event) => setTarget(event.target.value as Target)}
-              >
-                <option value="frame">Hidden frame (keeps the log)</option>
-                <option value="_self">This tab (for the save-password offer)</option>
-                <option value="_blank">New tab</option>
-              </select>
-            </label>
-            <Checkbox
-              checked={defaultRevealed}
-              onChange={(next) => {
-                setDefaultRevealed(next);
-                setRevealed(next);
-              }}
-            >
-              Start revealed (remounts)
-            </Checkbox>
-            <Checkbox
-              checked={controlled}
-              onChange={(next) => {
-                setControlled(next);
-                setRevealed(defaultRevealed);
-              }}
-            >
-              Control <code>revealed</code> (remounts)
-            </Checkbox>
-            <Checkbox checked={preventSubmit} onChange={setPreventSubmit}>
-              <code>preventDefault()</code> in <code>onSubmit</code>
-            </Checkbox>
-            <Checkbox checked={cancelSubmitHide} onChange={setCancelSubmitHide}>
-              Cancel <code>&apos;form-submit&apos;</code>
-            </Checkbox>
-            <Checkbox checked={cancelResetRestore} onChange={setCancelResetRestore}>
-              Cancel <code>&apos;form-reset&apos;</code>
-            </Checkbox>
-            <Checkbox checked={readOnInput} onChange={setReadOnInput}>
-              Read <code>new FormData(form)</code> while typing
-            </Checkbox>
-          </section>
-
-          <section className={styles.Section}>
-            <h2 className={styles.SectionTitle}>Sign in</h2>
-            <form
-              ref={formRef}
-              className={styles.Form}
-              method="post"
-              // Posts to this page: WebKit treats a form posting to `about:blank` as insecure.
-              action=""
-              target={target === 'frame' ? `${id}-frame` : target}
-              onSubmit={(event) => {
-                addLog('submit', `submit${preventSubmit ? ' — prevented by onSubmit' : ''}`);
-                if (preventSubmit) {
-                  event.preventDefault();
-                }
-              }}
-              onReset={() => addLog('reset', 'reset')}
-            >
+    <React.Fragment>
+      <ExperimentHeader title="Password fields in forms">
+        Change the field settings, submit the form and inspect the event log.
+      </ExperimentHeader>
+      <div className={styles.Page}>
+        <div className={styles.Columns}>
+          <div className={styles.Column}>
+            <section className={styles.Section}>
+              <h2 className={styles.SectionTitle}>Settings</h2>
               <label className={styles.TextSetting}>
-                Username
-                <input className={formStyles.Input} name="username" autoComplete="username" />
+                Input name
+                <input
+                  className={formStyles.Input}
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                />
               </label>
-              <PasswordField.Root key={fieldKey} id={`${id}-password`} {...rootProps}>
-                <div className={styles.TextSetting}>
-                  <label htmlFor={`${id}-password`}>Password</label>
-                  <PasswordField.Group className={passwordStyles.Group}>
-                    <PasswordField.Input
-                      ref={inputRef}
-                      className={passwordStyles.Input}
-                      name={name || undefined}
-                      autoComplete={autoComplete}
-                      onChange={() => {
-                        if (readOnInput && formRef.current) {
-                          // eslint-disable-next-line no-new
-                          new FormData(formRef.current);
-                        }
-                      }}
-                    />
-                    <PasswordField.Toggle
-                      className={`${passwordStyles.Toggle} ${styles.Toggle}`}
-                      aria-label="Show password"
-                    >
-                      <PasswordField.ToggleIndicator match="off">
-                        Show
-                      </PasswordField.ToggleIndicator>
-                      <PasswordField.ToggleIndicator match="on">Hide</PasswordField.ToggleIndicator>
-                    </PasswordField.Toggle>
-                  </PasswordField.Group>
-                </div>
-              </PasswordField.Root>
-              <div className={styles.Buttons}>
-                <button className={formStyles.Button} type="submit">
-                  Submit button
-                </button>
-                <button
-                  className={formStyles.Button}
-                  type="button"
-                  onClick={() => formRef.current?.requestSubmit()}
+              <label className={styles.TextSetting}>
+                autoComplete
+                <select
+                  className={formStyles.Input}
+                  value={autoComplete}
+                  onChange={(event) => setAutoComplete(event.target.value)}
                 >
-                  requestSubmit()
-                </button>
-                <button
-                  className={formStyles.Button}
-                  type="button"
-                  onClick={() => {
-                    addLog('info', 'form.submit() — fires no submit event');
-                    formRef.current?.submit();
-                  }}
+                  <option value="current-password">current-password</option>
+                  <option value="new-password">new-password</option>
+                  <option value="on">on</option>
+                </select>
+              </label>
+              <label className={styles.TextSetting}>
+                Submit target
+                <select
+                  className={formStyles.Input}
+                  value={target}
+                  onChange={(event) => setTarget(event.target.value as Target)}
                 >
-                  form.submit()
-                </button>
-                {/* eslint-disable-next-line react/button-has-type */}
-                <button className={formStyles.Button} type="reset">
-                  Reset button
-                </button>
-                <button
-                  className={formStyles.Button}
-                  type="button"
-                  onClick={() => {
-                    if (formRef.current) {
-                      // eslint-disable-next-line no-new
-                      new FormData(formRef.current);
-                    }
-                  }}
-                >
-                  new FormData(form)
-                </button>
-              </div>
-            </form>
-            {target === 'frame' && <iframe hidden name={`${id}-frame`} title="Submission target" />}
-          </section>
+                  <option value="frame">Hidden frame (keeps the log)</option>
+                  <option value="_self">This tab (for the save-password offer)</option>
+                  <option value="_blank">New tab</option>
+                </select>
+              </label>
+              <Checkbox
+                checked={defaultRevealed}
+                onChange={(next) => {
+                  setDefaultRevealed(next);
+                  setRevealed(next);
+                }}
+              >
+                Start revealed (remounts)
+              </Checkbox>
+              <Checkbox
+                checked={controlled}
+                onChange={(next) => {
+                  setControlled(next);
+                  setRevealed(defaultRevealed);
+                }}
+              >
+                Control <code>revealed</code> (remounts)
+              </Checkbox>
+              <Checkbox checked={preventSubmit} onChange={setPreventSubmit}>
+                <code>preventDefault()</code> in <code>onSubmit</code>
+              </Checkbox>
+              <Checkbox checked={cancelSubmitHide} onChange={setCancelSubmitHide}>
+                Cancel <code>&apos;form-submit&apos;</code>
+              </Checkbox>
+              <Checkbox checked={cancelResetRestore} onChange={setCancelResetRestore}>
+                Cancel <code>&apos;form-reset&apos;</code>
+              </Checkbox>
+              <Checkbox checked={readOnInput} onChange={setReadOnInput}>
+                Read <code>new FormData(form)</code> while typing
+              </Checkbox>
+            </section>
 
-          <section className={styles.Section}>
-            <h2 className={styles.SectionTitle}>Autofill history check</h2>
-            <p className={styles.Description}>
-              A plain text field named <code>{name || '(no name)'}</code> in its own form. Type the
-              first letter of a submitted password: if the browser suggests it, the password was
-              saved to autofill history.
-            </p>
-            <form className={styles.Form} onSubmit={(event) => event.preventDefault()}>
-              <input
-                className={formStyles.Input}
-                name={name || undefined}
-                aria-label="Autofill history check"
-              />
-            </form>
+            <section className={styles.Section}>
+              <h2 className={styles.SectionTitle}>Sign in</h2>
+              <form
+                ref={formRef}
+                className={styles.Form}
+                method="post"
+                // Posts to this page: WebKit treats a form posting to `about:blank` as insecure.
+                action=""
+                target={target === 'frame' ? `${id}-frame` : target}
+                onSubmit={(event) => {
+                  addLog('submit', `submit${preventSubmit ? ' — prevented by onSubmit' : ''}`);
+                  if (preventSubmit) {
+                    event.preventDefault();
+                  }
+                }}
+                onReset={() => addLog('reset', 'reset')}
+              >
+                <label className={styles.TextSetting}>
+                  Username
+                  <input className={formStyles.Input} name="username" autoComplete="username" />
+                </label>
+                <PasswordField.Root key={fieldKey} id={`${id}-password`} {...rootProps}>
+                  <div className={styles.TextSetting}>
+                    <label htmlFor={`${id}-password`}>Password</label>
+                    <PasswordField.Group className={passwordStyles.Group}>
+                      <PasswordField.Input
+                        ref={inputRef}
+                        className={passwordStyles.Input}
+                        name={name || undefined}
+                        autoComplete={autoComplete}
+                        onChange={() => {
+                          if (readOnInput && formRef.current) {
+                            // eslint-disable-next-line no-new
+                            new FormData(formRef.current);
+                          }
+                        }}
+                      />
+                      <PasswordField.Toggle
+                        className={`${passwordStyles.Toggle} ${styles.Toggle}`}
+                        aria-label="Show password"
+                      >
+                        <PasswordField.ToggleIndicator match="off">
+                          Show
+                        </PasswordField.ToggleIndicator>
+                        <PasswordField.ToggleIndicator match="on">
+                          Hide
+                        </PasswordField.ToggleIndicator>
+                      </PasswordField.Toggle>
+                    </PasswordField.Group>
+                  </div>
+                </PasswordField.Root>
+                <div className={styles.Buttons}>
+                  <button className={formStyles.Button} type="submit">
+                    Submit button
+                  </button>
+                  <button
+                    className={formStyles.Button}
+                    type="button"
+                    onClick={() => formRef.current?.requestSubmit()}
+                  >
+                    requestSubmit()
+                  </button>
+                  <button
+                    className={formStyles.Button}
+                    type="button"
+                    onClick={() => {
+                      addLog('info', 'form.submit() — fires no submit event');
+                      formRef.current?.submit();
+                    }}
+                  >
+                    form.submit()
+                  </button>
+                  {/* eslint-disable-next-line react/button-has-type */}
+                  <button className={formStyles.Button} type="reset">
+                    Reset button
+                  </button>
+                  <button
+                    className={formStyles.Button}
+                    type="button"
+                    onClick={() => {
+                      if (formRef.current) {
+                        // eslint-disable-next-line no-new
+                        new FormData(formRef.current);
+                      }
+                    }}
+                  >
+                    new FormData(form)
+                  </button>
+                </div>
+              </form>
+              {target === 'frame' && (
+                <iframe hidden name={`${id}-frame`} title="Submission target" />
+              )}
+            </section>
+
+            <section className={styles.Section}>
+              <h2 className={styles.SectionTitle}>Autofill history check</h2>
+              <p className={styles.Description}>
+                A plain text field named <code>{name || '(no name)'}</code> in its own form. Type
+                the first letter of a submitted password: if the browser suggests it, the password
+                was saved to autofill history.
+              </p>
+              <form className={styles.Form} onSubmit={(event) => event.preventDefault()}>
+                <input
+                  className={formStyles.Input}
+                  name={name || undefined}
+                  aria-label="Autofill history check"
+                />
+              </form>
+            </section>
+          </div>
+
+          <section className={`${styles.Section} ${styles.LogSection}`}>
+            <div className={styles.LogHeader}>
+              <h2 className={styles.SectionTitle}>Log</h2>
+              <button className={formStyles.Button} type="button" onClick={() => setLog([])}>
+                Clear
+              </button>
+            </div>
+            <ol className={styles.Log} aria-live="polite">
+              {log.length === 0 && <li className={styles.LogEmpty}>No events yet.</li>}
+              {log.map((entry) => (
+                <li key={entry.id} className={styles.LogEntry} data-kind={entry.kind}>
+                  <span className={styles.LogTime}>{entry.time}</span>
+                  <span className={styles.LogKind}>{entry.kind}</span>
+                  <span>{entry.text}</span>
+                </li>
+              ))}
+            </ol>
           </section>
         </div>
-
-        <section className={`${styles.Section} ${styles.LogSection}`}>
-          <div className={styles.LogHeader}>
-            <h2 className={styles.SectionTitle}>Log</h2>
-            <button className={formStyles.Button} type="button" onClick={() => setLog([])}>
-              Clear
-            </button>
-          </div>
-          <ol className={styles.Log} aria-live="polite">
-            {log.length === 0 && <li className={styles.LogEmpty}>No events yet.</li>}
-            {log.map((entry) => (
-              <li key={entry.id} className={styles.LogEntry} data-kind={entry.kind}>
-                <span className={styles.LogTime}>{entry.time}</span>
-                <span className={styles.LogKind}>{entry.kind}</span>
-                <span>{entry.text}</span>
-              </li>
-            ))}
-          </ol>
-        </section>
       </div>
-    </div>
+    </React.Fragment>
   );
 }
 

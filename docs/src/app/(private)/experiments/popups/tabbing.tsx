@@ -94,7 +94,7 @@ export default function PopupTabbing() {
 
   return (
     <div className={styles.Page}>
-      <h1 className={styles.Title}>popup-tabbing</h1>
+      <h1 className={styles.Title}>Tabbing through popups</h1>
       <p className={styles.Description}>
         Repros for tab order and focus handoff between nested popups.
       </p>

@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import clsx from 'clsx';
-import { experiments, type Experiment } from './experiments';
+import type { Experiment } from './experiments';
+import { experiments } from './experiments';
 import classes from './ExperimentsList.module.css';
 
 const groups: Record<string, Experiment[]> = {};

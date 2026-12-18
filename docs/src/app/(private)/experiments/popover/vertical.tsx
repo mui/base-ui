@@ -5,48 +5,58 @@ import { Avatar } from '@base-ui/react/avatar';
 import shared from '../popups/shared.module.css';
 import { demoPopover } from './vertical-shared';
 import styles from './vertical.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 export default function MorphingToolbarDemo() {
   return (
-    <div className={`${shared.Toolbar} ${styles.Container}`}>
-      <Popover.Trigger
-        className={shared.IconButton}
-        handle={demoPopover}
-        payload={PropertiesPanel}
-        id="properties-button"
-      >
-        <PropertiesIcon aria-label="Notifications" className={styles.Icon} />
-      </Popover.Trigger>
+    <React.Fragment>
+      <ExperimentHeader title="Vertical popover toolbar">
+        Switch between Properties, History and Discussion to compare panel positions and sizes.
+      </ExperimentHeader>
+      <div className={`${shared.Toolbar} ${styles.Container}`}>
+        <Popover.Trigger
+          className={shared.IconButton}
+          handle={demoPopover}
+          payload={PropertiesPanel}
+          id="properties-button"
+        >
+          <PropertiesIcon aria-label="Properties" className={styles.Icon} />
+        </Popover.Trigger>
 
-      <Popover.Trigger className={shared.IconButton} handle={demoPopover} payload={HistoryPanel}>
-        <HistoryIcon aria-label="Profile" className={styles.Icon} />
-      </Popover.Trigger>
+        <Popover.Trigger className={shared.IconButton} handle={demoPopover} payload={HistoryPanel}>
+          <HistoryIcon aria-label="History" className={styles.Icon} />
+        </Popover.Trigger>
 
-      <Popover.Trigger className={shared.IconButton} handle={demoPopover} payload={DiscussionPanel}>
-        <DiscussionIcon aria-label="Activity" className={styles.Icon} />
-      </Popover.Trigger>
+        <Popover.Trigger
+          className={shared.IconButton}
+          handle={demoPopover}
+          payload={DiscussionPanel}
+        >
+          <DiscussionIcon aria-label="Discussion" className={styles.Icon} />
+        </Popover.Trigger>
 
-      <Popover.Root handle={demoPopover}>
-        {({ payload: Payload }) => (
-          <Popover.Portal>
-            <Popover.Positioner
-              sideOffset={12}
-              className={styles.Positioner}
-              side="right"
-              align="start"
-            >
-              <Popover.Popup className={`${shared.Popup} ${styles.Popup}`}>
-                <Popover.Arrow className={shared.Arrow} />
+        <Popover.Root handle={demoPopover}>
+          {({ payload: Payload }) => (
+            <Popover.Portal>
+              <Popover.Positioner
+                sideOffset={12}
+                className={styles.Positioner}
+                side="right"
+                align="start"
+              >
+                <Popover.Popup className={`${shared.Popup} ${styles.Popup}`}>
+                  <Popover.Arrow className={shared.Arrow} />
 
-                <Popover.Viewport className={`${shared.Viewport} ${styles.Viewport}`}>
-                  {Payload !== undefined && <Payload />}
-                </Popover.Viewport>
-              </Popover.Popup>
-            </Popover.Positioner>
-          </Popover.Portal>
-        )}
-      </Popover.Root>
-    </div>
+                  <Popover.Viewport className={`${shared.Viewport} ${styles.Viewport}`}>
+                    {Payload !== undefined && <Payload />}
+                  </Popover.Viewport>
+                </Popover.Popup>
+              </Popover.Positioner>
+            </Popover.Portal>
+          )}
+        </Popover.Root>
+      </div>
+    </React.Fragment>
   );
 }
 

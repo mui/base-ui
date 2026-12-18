@@ -5,6 +5,7 @@ import { useExperimentSettings } from '../_components/SettingsPanel';
 import type { SettingsMetadata } from '../_components/SettingsPanel';
 import shared from '../popups/shared.module.css';
 import styles from './inline-positioning.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 interface Settings {
   use300msDelay: boolean;
@@ -70,38 +71,43 @@ const previewCards = {
 
 export default function InlinePositioningExperiment() {
   return (
-    <div className={styles.Experiment}>
-      <section className={styles.Section}>
-        <p className={styles.SectionLabel}>Preview Cards</p>
-        <p className={styles.Paragraph}>
-          Editors still bounce between{' '}
-          <PreviewCardLink {...previewCards.classicalProportion}>
-            classical proportion
-          </PreviewCardLink>
-          , <PreviewCardLink {...previewCards.opticalSizing}>optical sizing</PreviewCardLink>, and{' '}
-          <PreviewCardLink {...previewCards.newspaperSystems}>
-            newspaper systems that deliberately wrap across several carefully measured lines
-          </PreviewCardLink>
-          . They also compare{' '}
-          <PreviewCardLink {...previewCards.marginAlignment}>
-            optical margin alignment
-          </PreviewCardLink>{' '}
-          with{' '}
-          <PreviewCardLink {...previewCards.captionRhythm}>
-            caption rhythms that keep long annotations moving into the next line
-          </PreviewCardLink>
-          , while slash-joined references like{' '}
-          <PreviewCardLink {...previewCards.joinedFragments}>
-            joined inline fragments that want to wrap awkwardly
-          </PreviewCardLink>
-          /
-          <PreviewCardLink {...previewCards.pairedReferences}>
-            paired references that continue immediately after the slash
-          </PreviewCardLink>{' '}
-          make it easier to inspect conjoining inline cases.
-        </p>
-      </section>
-    </div>
+    <React.Fragment>
+      <ExperimentHeader title="Inline preview cards">
+        Hover over different lines of the same link to check where the preview appears.
+      </ExperimentHeader>
+      <div className={styles.Experiment}>
+        <section className={styles.Section}>
+          <p className={styles.SectionLabel}>Preview Cards</p>
+          <p className={styles.Paragraph}>
+            Editors still bounce between{' '}
+            <PreviewCardLink {...previewCards.classicalProportion}>
+              classical proportion
+            </PreviewCardLink>
+            , <PreviewCardLink {...previewCards.opticalSizing}>optical sizing</PreviewCardLink>, and{' '}
+            <PreviewCardLink {...previewCards.newspaperSystems}>
+              newspaper systems that deliberately wrap across several carefully measured lines
+            </PreviewCardLink>
+            . They also compare{' '}
+            <PreviewCardLink {...previewCards.marginAlignment}>
+              optical margin alignment
+            </PreviewCardLink>{' '}
+            with{' '}
+            <PreviewCardLink {...previewCards.captionRhythm}>
+              caption rhythms that keep long annotations moving into the next line
+            </PreviewCardLink>
+            , while slash-joined references like{' '}
+            <PreviewCardLink {...previewCards.joinedFragments}>
+              joined inline fragments that want to wrap awkwardly
+            </PreviewCardLink>
+            /
+            <PreviewCardLink {...previewCards.pairedReferences}>
+              paired references that continue immediately after the slash
+            </PreviewCardLink>{' '}
+            make it easier to inspect conjoining inline cases.
+          </p>
+        </section>
+      </div>
+    </React.Fragment>
   );
 }
 

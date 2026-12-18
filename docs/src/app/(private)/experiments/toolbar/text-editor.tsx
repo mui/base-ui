@@ -30,6 +30,7 @@ import {
   MinusIcon,
   PlusIcon,
 } from './_icons';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 interface Settings extends Record<string, boolean> {}
 
@@ -110,12 +111,15 @@ export default function App() {
   const SELECT_DISABLED = settings.toolbarDisabled || settings.selectDisabled;
   return (
     <React.Fragment>
+      <ExperimentHeader title="Text formatting toolbar">
+        Move between controls with the arrow keys and open a list to change the formatting.
+      </ExperimentHeader>
       <a
         className={styles.toolbar.a}
         href="https://www.w3.org/WAI/ARIA/apg/patterns/toolbar/"
         target="_blank"
       >
-        <h3>Toolbar pattern</h3>
+        WAI-ARIA toolbar pattern
       </a>
       <div className={styles.toolbar.Wrapper}>
         <Tooltip.Provider>

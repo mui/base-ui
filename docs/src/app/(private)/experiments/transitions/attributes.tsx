@@ -8,33 +8,39 @@ import { RadioGroup } from '@base-ui/react/radio-group';
 import inputStyles from '../_components/Input.module.css';
 import buttonStyles from '../_components/Button.module.css';
 import styles from './attributes.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 const AVATAR_SRC =
   'https://upload.wikimedia.org/wikipedia/commons/thumb/2/22/Malus_domestica_a1.jpg/500px-Malus_domestica_a1.jpg';
 
 export default function TransitionAttrsExperiment() {
   return (
-    <div className={styles.page}>
-      <Section title="Field.Error">
-        <FieldErrorDemo />
-      </Section>
+    <React.Fragment>
+      <ExperimentHeader title="Transition attributes">
+        Toggle each example and compare the attributes applied as elements enter and leave.
+      </ExperimentHeader>
+      <div className={styles.page}>
+        <Section title="Field.Error">
+          <FieldErrorDemo />
+        </Section>
 
-      <Section title="Field.Validity">
-        <FieldValidityDemo />
-      </Section>
+        <Section title="Field.Validity">
+          <FieldValidityDemo />
+        </Section>
 
-      <Section title="Avatar.Image / Avatar.Fallback">
-        <AvatarDemo />
-      </Section>
+        <Section title="Avatar.Image / Avatar.Fallback">
+          <AvatarDemo />
+        </Section>
 
-      <Section title="Checkbox.Indicator">
-        <CheckboxDemo />
-      </Section>
+        <Section title="Checkbox.Indicator">
+          <CheckboxDemo />
+        </Section>
 
-      <Section title="Radio.Indicator">
-        <RadioDemo />
-      </Section>
-    </div>
+        <Section title="Radio.Indicator">
+          <RadioDemo />
+        </Section>
+      </div>
+    </React.Fragment>
   );
 }
 

@@ -39,6 +39,9 @@
 
   .main {
     margin-left: 0;
+  }
+
+  .root:not(.withSidebar) .main {
     padding-top: 3.5rem;
   }
 

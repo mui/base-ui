@@ -4,6 +4,7 @@ import { Popover } from '@base-ui/react/popover';
 import styles from 'docs/src/app/(docs)/react/components/popover/demos/detached-triggers-full/css-modules/index.module.css';
 import shared from '../popups/shared.module.css';
 import localStyles from './dynamic-size.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 const demoPopover = Popover.createHandle<number>();
 
@@ -11,44 +12,53 @@ export default function Experiment() {
   const [payload, setPayload] = React.useState(5);
 
   return (
-    <div className={styles.Container}>
-      <Popover.Trigger className={shared.IconButton} handle={demoPopover} payload={payload}>
-        <BellIcon aria-label="Notifications" />
-      </Popover.Trigger>
+    <React.Fragment>
+      <ExperimentHeader title="Popover size changes">
+        Open the first bell and choose Grow or Shrink. The second bell always shows five items.
+      </ExperimentHeader>
+      <div className={styles.Container}>
+        <Popover.Trigger className={shared.IconButton} handle={demoPopover} payload={payload}>
+          <BellIcon aria-label="Notifications, adjustable size" />
+        </Popover.Trigger>
 
-      <Popover.Trigger className={shared.IconButton} handle={demoPopover} payload={5}>
-        <BellIcon aria-label="Notifications" />
-      </Popover.Trigger>
+        <Popover.Trigger className={shared.IconButton} handle={demoPopover} payload={5}>
+          <BellIcon aria-label="Notifications, fixed size" />
+        </Popover.Trigger>
 
-      <Popover.Root handle={demoPopover}>
-        {({ payload: paragraphCount }) => (
-          <Popover.Portal>
-            <Popover.Positioner sideOffset={8} className={styles.Positioner}>
-              <Popover.Popup className={styles.Popup}>
-                <Popover.Arrow className={styles.Arrow} />
+        <Popover.Root handle={demoPopover}>
+          {({ payload: paragraphCount }) => (
+            <Popover.Portal>
+              <Popover.Positioner sideOffset={8} className={styles.Positioner}>
+                <Popover.Popup className={styles.Popup}>
+                  <Popover.Arrow className={styles.Arrow} />
 
-                <Popover.Viewport
-                  className={`${styles.Viewport} ${shared.Viewport} ${localStyles.Viewport}`}
-                >
-                  <p>Popover</p>
-                  <div className={localStyles.Controls}>
-                    <button type="button" onClick={() => setPayload(10)} className={shared.Button}>
-                      Grow
-                    </button>
-                    <button type="button" onClick={() => setPayload(1)} className={shared.Button}>
-                      Shrink
-                    </button>
-                  </div>
-                  {Array.from({ length: paragraphCount ?? 0 }, (_, i) => i + 1).map((num) => (
-                    <p key={num}>Item {num}</p>
-                  ))}
-                </Popover.Viewport>
-              </Popover.Popup>
-            </Popover.Positioner>
-          </Popover.Portal>
-        )}
-      </Popover.Root>
-    </div>
+                  <Popover.Viewport
+                    className={`${styles.Viewport} ${shared.Viewport} ${localStyles.Viewport}`}
+                  >
+                    <p>Popover</p>
+                    <div className={localStyles.Controls}>
+                      <button
+                        type="button"
+                        onClick={() => setPayload(10)}
+                        className={shared.Button}
+                      >
+                        Grow
+                      </button>
+                      <button type="button" onClick={() => setPayload(1)} className={shared.Button}>
+                        Shrink
+                      </button>
+                    </div>
+                    {Array.from({ length: paragraphCount ?? 0 }, (_, i) => i + 1).map((num) => (
+                      <p key={num}>Item {num}</p>
+                    ))}
+                  </Popover.Viewport>
+                </Popover.Popup>
+              </Popover.Positioner>
+            </Popover.Portal>
+          )}
+        </Popover.Root>
+      </div>
+    </React.Fragment>
   );
 }
 

@@ -3,6 +3,7 @@ import * as React from 'react';
 import clsx from 'clsx';
 import { Slider } from '@base-ui/react/slider';
 import styles from './inset.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 function InsetSlider(props: Slider.Root.Props) {
   const value = props.defaultValue ?? props.value;
@@ -81,6 +82,9 @@ function RadixSlider(props: Slider.Root.Props) {
 export default function App() {
   return (
     <React.Fragment>
+      <ExperimentHeader title="Inset slider thumbs">
+        Drag the thumbs to the ends of the tracks and compare their alignment at different widths.
+      </ExperimentHeader>
       <div className={styles.HeroRow}>
         <RadixSlider defaultValue={40} />
 

@@ -4,6 +4,7 @@ import { Popover } from '@base-ui/react/popover';
 import { Dialog } from '@base-ui/react/dialog';
 import { PreviewCard } from '@base-ui/react/preview-card';
 import menuDemoStyles from 'docs/src/app/(docs)/react/components/menu/demos/submenu/css-modules/index.module.css';
+import popupStyles from 'docs/src/app/(private)/experiments/popups/shared.module.css';
 import tooltipDemoStyles from 'docs/src/app/(docs)/react/components/tooltip/demos/hero/css-modules/index.module.css';
 import popoverDemoStyles from 'docs/src/app/(docs)/react/components/popover/demos/_index.module.css';
 import dialogDemoStyles from 'docs/src/app/(docs)/react/components/dialog/demos/_index.module.css';
@@ -79,7 +80,7 @@ function StyledMenu({ rowData }: RowProps) {
       <Menu.Portal>
         <Menu.Positioner sideOffset={8} className={menuDemoStyles.Positioner}>
           <Menu.Popup className={menuDemoStyles.Popup}>
-            <Menu.Arrow className={tooltipDemoStyles.Arrow} />
+            <Menu.Arrow className={popupStyles.Arrow} />
             {menuItems.map((item) => (
               <Menu.Item
                 key={item.index}
@@ -105,7 +106,7 @@ function StyledPopover({ rowData }: RowProps) {
       <Popover.Portal>
         <Popover.Positioner sideOffset={8} className={popoverDemoStyles.Positioner}>
           <Popover.Popup className={popoverDemoStyles.Popup}>
-            <Popover.Arrow className={tooltipDemoStyles.Arrow} />
+            <Popover.Arrow className={popupStyles.Arrow} />
             {rowData && <div>Popover for {rowData.label}</div>}
           </Popover.Popup>
         </Popover.Positioner>
@@ -123,7 +124,7 @@ function StyledTooltip({ rowData }: RowProps) {
       <Tooltip.Portal>
         <Tooltip.Positioner sideOffset={10}>
           <Tooltip.Popup className={tooltipDemoStyles.Popup}>
-            <Tooltip.Arrow className={tooltipDemoStyles.Arrow} />
+            <Tooltip.Arrow className={popupStyles.Arrow} />
             Tooltip for {rowData.label}
           </Tooltip.Popup>
         </Tooltip.Positioner>
@@ -168,7 +169,7 @@ function StyledPreviewCard({ rowData }: RowProps) {
       <PreviewCard.Portal>
         <PreviewCard.Positioner sideOffset={8} className={previewCardDemoStyles.Positioner}>
           <PreviewCard.Popup className={previewCardDemoStyles.Popup}>
-            <PreviewCard.Arrow className={tooltipDemoStyles.Arrow} />
+            <PreviewCard.Arrow className={popupStyles.Arrow} />
             <div className={previewCardDemoStyles.PopupContent} style={{ width: 'max-content' }}>
               <p className={previewCardDemoStyles.Summary}>Preview for {rowData.label}</p>
             </div>

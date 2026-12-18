@@ -67,8 +67,7 @@
 }
 
 .EventsPanel {
-  background: light-dark(rgb(2 6 23), rgb(15 23 42));
-  color: rgb(241 245 249);
+  background: var(--color-hover);
   padding: 1rem;
 }
 
@@ -84,7 +83,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  background: rgb(255 255 255 / 8%);
+  background: var(--color-surface);
   padding: 0.5rem 0.75rem;
 }
 
@@ -96,7 +95,7 @@
 .EventLogSection {
   margin-top: 1rem;
   padding-top: 1rem;
-  border-top: 1px solid rgb(255 255 255 / 25%);
+  border-top: 1px solid var(--color-line);
 }
 
 .EventLogHeading {
@@ -105,14 +104,13 @@
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: rgb(148 163 184);
+  color: var(--color-muted);
 }
 
 .EventList {
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
-  color: rgb(203 213 225);
 }
 
 .Backdrop {

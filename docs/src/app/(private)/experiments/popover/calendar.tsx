@@ -6,6 +6,7 @@ import shared from '../popups/shared.module.css';
 import { eventPopover } from './calendar-shared';
 import type { EventData } from './calendar-shared';
 import styles from './calendar.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 const EVENTS: EventData[] = [
   {
@@ -43,9 +44,14 @@ const EVENTS: EventData[] = [
 
 export default function CalendarDemo() {
   return (
-    <div className={styles.Page}>
-      <Calendar startHour={6} endHour={22} events={EVENTS} />
-    </div>
+    <React.Fragment>
+      <ExperimentHeader title="Calendar events">
+        Select an event, then switch to another event while the popover is open.
+      </ExperimentHeader>
+      <div className={styles.Page}>
+        <Calendar startHour={6} endHour={22} events={EVENTS} />
+      </div>
+    </React.Fragment>
   );
 }
 

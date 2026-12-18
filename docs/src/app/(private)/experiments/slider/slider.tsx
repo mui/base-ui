@@ -6,6 +6,7 @@ import { useExperimentSettings } from '../_components/SettingsPanel';
 import styles from './slider.module.css';
 import verticalStyles from './vertical.module.css';
 import smallStyles from './small.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 interface Settings extends Record<string, boolean> {}
 
@@ -161,6 +162,9 @@ export default function App() {
   const direction = settings.rtl ? 'rtl' : 'ltr';
   return (
     <DirectionProvider direction={direction}>
+      <ExperimentHeader title="Slider ranges">
+        Adjust the sliders with the keyboard, then switch to RTL in the sidebar and try again.
+      </ExperimentHeader>
       <div dir={direction} className={styles.Experiment}>
         <DelayUntilRepeat />
         <Volume />

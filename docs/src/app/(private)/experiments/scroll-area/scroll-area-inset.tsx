@@ -5,6 +5,7 @@ import styles from './scroll-area-inset.module.css';
 export default function ScrollAreaInset() {
   return (
     <div className={styles.Page}>
+      <h1>Inset scrollbars</h1>
       <h2>RTL</h2>
       <DirectionProvider direction="rtl">
         <p>Scroll content is not clipped by inset scrollbars (user-defined paddings)</p>

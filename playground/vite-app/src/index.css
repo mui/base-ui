@@ -1,2 +1,19 @@
 @import 'tailwindcss';
-@import '../../../docs/src/app/(private)/experiments/_css/theme.css';
+@import '../../../docs/src/app/(private)/experiments/_css/theme.css' layer(base);
+
+@font-face {
+  font-family: 'die grotesk a';
+  src: url('../../../docs/public/fonts/die-grotesk-a-regular.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'die grotesk a';
+  font-weight: 700;
+  src: url('../../../docs/public/fonts/die-grotesk-a-bold.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Paper Mono';
+  src: url('../../../docs/public/fonts/paper-mono.woff2') format('woff2');
+  size-adjust: calc(100% * 13.5 / 14);
+}

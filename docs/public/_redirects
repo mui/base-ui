@@ -53,3 +53,7 @@
 /experiments/toggle-group /experiments/toggle-group/basic 301
 /experiments/transition-attrs /experiments/transitions/attributes 301
 /experiments/menu-filter/filtering-scope /experiments/menu/filtering-scope 301
+/experiments/performance/combobox-perf /experiments/combobox/performance 301
+/experiments/performance/select-perf /experiments/select/performance 301
+/experiments/performance/menu-open-perf /experiments/menu/open-performance 301
+/experiments/performance/tooltip-perf /experiments/tooltip/performance 301
