@@ -39,7 +39,7 @@ describe('<Checkbox.Indicator />', () => {
 
     try {
       await expect(render(<Checkbox.Indicator />)).rejects.toThrow(
-        'Base UI: CheckboxRootContext is missing. Checkbox parts must be placed within <Checkbox.Root>.',
+        'CheckboxRootContext is missing. Checkbox parts must be placed within <Checkbox.Root>.',
       );
     } finally {
       errorSpy.mockRestore();

@@ -318,7 +318,7 @@ describe('<Menu.SubmenuTrigger />', () => {
 
     try {
       await expect(render(<Menu.SubmenuTrigger />)).rejects.toThrow(
-        'Base UI: <Menu.SubmenuTrigger> must be placed in <Menu.SubmenuRoot>.',
+        '<Menu.SubmenuTrigger> must be placed in <Menu.SubmenuRoot>.',
       );
     } finally {
       errorSpy.mockRestore();
@@ -335,7 +335,7 @@ describe('<Menu.SubmenuTrigger />', () => {
             <Menu.SubmenuTrigger>More</Menu.SubmenuTrigger>
           </Menu.SubmenuRoot>,
         ),
-      ).rejects.toThrow('Base UI: MenuRootContext is missing.');
+      ).rejects.toThrow('MenuRootContext is missing.');
     } finally {
       errorSpy.mockRestore();
     }

@@ -126,7 +126,7 @@ export function SelectFilterDropdown(props: SelectFilterDropdownProps) {
     // The options that the clear mounts publish their indexes in follow-up commits, each of
     // which resets the positional highlight, so restore it once React's cascade has finished.
     queueMicrotask(() => {
-      if (!store.state.open) {
+      if (!store.select('open')) {
         return;
       }
       const index = findItemIndex(

@@ -39,7 +39,7 @@ describe('<Select.Popup />', () => {
           </Select.Root>,
         ),
       ).rejects.toThrow(
-        'Base UI: SelectPositionerContext is missing. SelectPositioner parts must be placed within <Select.Positioner>.',
+        'SelectPositionerContext is missing. SelectPositioner parts must be placed within <Select.Positioner>.',
       );
     } finally {
       errorSpy.mockRestore();
