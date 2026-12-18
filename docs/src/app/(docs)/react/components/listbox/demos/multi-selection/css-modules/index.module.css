@@ -77,11 +77,6 @@
     }
   }
 
-  &[data-highlighted]:not(:focus-visible, :hover) {
-    outline: 1px solid oklch(70.8% 0 0deg);
-    outline-offset: -1px;
-  }
-
   @media (hover: hover) {
     &:hover {
       background-color: oklch(97% 0 0deg);

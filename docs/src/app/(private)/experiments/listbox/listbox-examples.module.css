@@ -114,11 +114,13 @@
   -webkit-user-select: none;
   user-select: none;
 
-  &[data-highlighted] {
-    background-color: oklch(97% 0 0deg);
+  @media (hover: hover) {
+    &:hover {
+      background-color: oklch(97% 0 0deg);
+    }
   }
 
-  &[data-selected] {
+  &[data-selected]:not(:where(.CheckItem)) {
     background-color: oklch(92.2% 0 0deg);
   }
 
@@ -261,10 +263,6 @@
 
   & > svg:last-child {
     margin-inline-start: auto;
-  }
-
-  &:hover:not([data-selected]) {
-    background-color: oklch(97% 0 0deg);
   }
 }
 
@@ -449,10 +447,6 @@
   }
 }
 
-.CheckItem[data-selected]:not([data-highlighted]) {
-  background-color: transparent;
-}
-
 /* Column picker */
 
 .Transfer {
@@ -542,10 +536,12 @@
   outline: 0;
   cursor: default;
 
-  &[data-highlighted] {
-    box-shadow:
-      0 0 0 2px white,
-      0 0 0 3px oklch(70.8% 0 0deg);
+  @media (hover: hover) {
+    &:hover {
+      box-shadow:
+        0 0 0 2px white,
+        0 0 0 3px oklch(70.8% 0 0deg);
+    }
   }
 
   &[data-selected] {
@@ -579,8 +575,10 @@
   -webkit-user-select: none;
   user-select: none;
 
-  &[data-highlighted] {
-    background-color: oklch(97% 0 0deg);
+  @media (hover: hover) {
+    &:hover {
+      background-color: oklch(97% 0 0deg);
+    }
   }
 
   &[data-selected] {
@@ -662,8 +660,10 @@
   -webkit-user-select: none;
   user-select: none;
 
-  &[data-highlighted] {
-    background-color: oklch(97% 0 0deg);
+  @media (hover: hover) {
+    &:hover {
+      background-color: oklch(97% 0 0deg);
+    }
   }
 
   &[data-selected] {

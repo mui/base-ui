@@ -30,7 +30,7 @@ export default function ExampleListboxOptInSelection() {
             <Listbox.Item
               key={songValue}
               value={songValue}
-              className="block cursor-default px-3.5 py-1.5 text-sm outline-0 select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-neutral-950 dark:focus-visible:outline-white data-selected:focus-visible:outline-2 data-selected:focus-visible:-outline-offset-4 data-selected:focus-visible:outline-current hover:not-data-selected:bg-neutral-100 dark:hover:not-data-selected:bg-neutral-800 data-selected:bg-neutral-950 data-selected:text-white dark:data-selected:bg-white dark:data-selected:text-neutral-950 data-selected:data-highlighted:[&:not(:focus-visible,:hover)]:outline-1 data-selected:data-highlighted:[&:not(:focus-visible,:hover)]:-outline-offset-3 data-disabled:text-neutral-500 dark:data-disabled:text-neutral-400"
+              className="block cursor-default px-3.5 py-1.5 text-sm outline-0 select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-neutral-950 dark:focus-visible:outline-white data-selected:focus-visible:outline-2 data-selected:focus-visible:-outline-offset-4 data-selected:focus-visible:outline-current hover:not-data-selected:bg-neutral-100 dark:hover:not-data-selected:bg-neutral-800 data-selected:bg-neutral-950 data-selected:text-white dark:data-selected:bg-white dark:data-selected:text-neutral-950 data-disabled:text-neutral-500 dark:data-disabled:text-neutral-400"
             >
               {title}
             </Listbox.Item>
