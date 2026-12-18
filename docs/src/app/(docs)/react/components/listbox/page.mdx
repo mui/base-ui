@@ -19,7 +19,6 @@ import { DemoListboxHero } from './demos/hero';
 - **Keep item values stable**. Use a unique ID such as `value={fruit.id}` or reuse the same object reference across renders. Creating a new object on every render can break selection and cause a render loop if `onItemHighlighted` updates state.
 - **Style focus and hover separately**. Use `[data-highlighted]` for the focused item and `:hover` for the item under the pointer.
 - **Avoid interactive content in items**: Assistive technology reads an item's content as plain text, so buttons, links, and inputs inside `<Listbox.Item>` aren't accessible.
-- **Remove filtered items instead of hiding them**: Hidden items aren't supported. Keyboard navigation and selection don't skip an item hidden with CSS or the `hidden` attribute, so filter a list by not rendering the items that don't match.
 
 ## Anatomy
 
