@@ -2008,7 +2008,7 @@ describe('<Listbox.Root />', () => {
     });
 
     it.each(multipleModes)(
-      'Shift+Arrow preserves earlier selections when shrinking and reversing a range in $name mode',
+      'Shift+Arrow deselects preselected items that leave the range in $name mode',
       async ({ multiple }) => {
         const handleValueChange = vi.fn();
 
@@ -2038,6 +2038,7 @@ describe('<Listbox.Root />', () => {
         expect(handleValueChange.mock.lastCall?.[0]).toEqual(['b', 'd', 'c']);
         fireEvent.keyDown(option('d'), { key: 'ArrowUp', shiftKey: true });
         await flushMicrotasks();
+        expect(option('d')).toHaveAttribute('aria-selected', 'false');
         fireEvent.keyDown(option('c'), { key: 'ArrowUp', shiftKey: true });
         await flushMicrotasks();
         fireEvent.keyDown(option('b'), { key: 'ArrowUp', shiftKey: true });
@@ -2046,8 +2047,9 @@ describe('<Listbox.Root />', () => {
         expect(option('a')).toHaveAttribute('data-highlighted');
         expect(handleValueChange.mock.calls.map((call) => call[0])).toEqual([
           ['b', 'd', 'c'],
-          ['b', 'd'],
-          ['b', 'd', 'a'],
+          ['b', 'c'],
+          ['b'],
+          ['b', 'a'],
         ]);
       },
     );
@@ -2120,10 +2122,10 @@ describe('<Listbox.Root />', () => {
     });
 
     it.each(multipleModes)(
-      'Shift+Arrow only preserves earlier selections that survived Shift+click in $name mode',
+      'Shift+Arrow shrinks a Shift+click range and keeps unrelated selections in $name mode',
       async ({ multiple }) => {
         const { user } = await render(
-          <Listbox.Root multiple={multiple} defaultValue={['b', 'd']}>
+          <Listbox.Root multiple={multiple} defaultValue={['a', 'd']}>
             <Listbox.List>
               {['a', 'b', 'c', 'd', 'e'].map((value) => (
                 <Listbox.Item key={value} value={value}>
@@ -2133,27 +2135,19 @@ describe('<Listbox.Root />', () => {
             </Listbox.List>
           </Listbox.Root>,
         );
-        const [anchor, retained, near, removed, far] = screen.getAllByRole('option');
+        const [outside, anchor, near, preselected, far] = screen.getAllByRole('option');
         const selected = () => screen.getAllByRole('option', { selected: true });
 
-        expect(selected()).toEqual([retained, removed]);
+        expect(selected()).toEqual([outside, preselected]);
         await user.keyboard('{Control>}');
         await user.click(anchor);
         await user.keyboard('{/Control}{Shift>}');
         await user.click(far);
-        expect(selected()).toEqual([anchor, retained, near, removed, far]);
-        await user.click(near);
-        expect(selected()).toEqual([anchor, retained, near]);
-
-        // The keyboard can add and remove the item that Shift+click deselected.
-        await user.keyboard('{ArrowDown}');
-        expect(selected()).toEqual([anchor, retained, near, removed]);
-        await user.keyboard('{ArrowUp}');
-        expect(selected()).toEqual([anchor, retained, near]);
+        expect(selected()).toEqual([outside, anchor, near, preselected, far]);
 
         await user.keyboard('{ArrowUp}{ArrowUp}{/Shift}');
-        expect(anchor).toHaveFocus();
-        expect(selected()).toEqual([anchor, retained]);
+        expect(near).toHaveFocus();
+        expect(selected()).toEqual([outside, anchor, near]);
       },
     );
 

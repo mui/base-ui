@@ -33,7 +33,6 @@ type SelectionEvent = MouseEvent | KeyboardEvent;
 interface KeyboardRange {
   anchorIndex: number;
   focusedIndex: number;
-  initialValue: any[];
 }
 
 /**
@@ -51,7 +50,7 @@ export class ListSelection {
   private anchorFocus: ItemReference | null = null;
 
   /** The last range survives focus moving to the next item before a Shift+click. */
-  private activeRange: { end: ItemReference; initialValue: any[] } | null = null;
+  private rangeEnd: ItemReference | null = null;
 
   constructor(store: ListboxStore) {
     this.store = store;
@@ -65,30 +64,13 @@ export class ListSelection {
 
     let nextValue: any[];
     let nextAnchor = index;
-    let rangeStartValue: any[] | null = null;
     if (shiftKey && multiple) {
       // Before the first press, extend from the item that receives focus on Tab.
       const anchor = this.resolveAnchor(this.pressAnchor);
       nextAnchor = anchor ?? store.getTabStopIndex();
-      const range = enabledValuesBetween(store, nextAnchor, index);
-      const previousEnd = this.activeRange && this.resolveAnchor(this.activeRange.end);
-      let retained = value;
-      rangeStartValue = ctrlKey ? null : value;
-      if (!ctrlKey && anchor !== null && previousEnd !== null && previousEnd !== index) {
-        // Moving the endpoint can shrink the range even when the new range is fully selected.
-        const removed = new Set(enabledValuesBetween(store, anchor, previousEnd));
-        for (const item of range) {
-          removed.delete(item);
-        }
-        rangeStartValue = this.activeRange?.initialValue ?? value;
-        if (removed.size > 0) {
-          // Shift+Arrow should only preserve earlier selections that survived Shift+click.
-          const keep = (item: any) => !removed.has(item);
-          retained = value.filter(keep);
-          rangeStartValue = rangeStartValue.filter(keep);
-        }
-      }
-      nextValue = addRange(retained, range);
+      // Ctrl+Shift+click only adds to the selection.
+      const previousEnd = ctrlKey || anchor === null ? null : this.resolveAnchor(this.rangeEnd);
+      nextValue = resizeRange(store, nextAnchor, index, previousEnd);
       // A press that changes nothing mustn't start or reset the active range.
       if (nextValue === value) {
         return;
@@ -107,7 +89,7 @@ export class ListSelection {
 
     this.pressAnchor = this.createAnchor(nextAnchor);
     this.anchorFocus = this.createAnchor(index);
-    this.activeRange = rangeStartValue && { end: this.anchorFocus, initialValue: rangeStartValue };
+    this.rangeEnd = shiftKey && multiple && !ctrlKey ? this.anchorFocus : null;
   }
 
   /** Remembers the item at a position as an anchor. */
@@ -135,8 +117,6 @@ export class ListSelection {
     return {
       anchorIndex: continuing ? pressIndex : focusedIndex,
       focusedIndex,
-      initialValue:
-        continuing && this.activeRange ? this.activeRange.initialValue : this.store.state.value,
     };
   }
 
@@ -159,7 +139,7 @@ export class ListSelection {
     if (!details.isCanceled) {
       this.pressAnchor = this.createAnchor(index);
       this.anchorFocus = this.pressAnchor;
-      this.activeRange = null;
+      this.rangeEnd = null;
     }
     return details;
   }
@@ -167,23 +147,14 @@ export class ListSelection {
   /** Extends the keyboard range, keeping its anchor for Shift+press. */
   extendTo(index: number, range: KeyboardRange, event: SelectionEvent) {
     const { store } = this;
-    const { value } = store.state;
-    const { anchorIndex, focusedIndex, initialValue } = range;
-    const values = enabledValuesBetween(store, anchorIndex, index);
-    // Each arrow moves one step. On the way back, only the previous endpoint leaves
-    // the range, and only if this gesture added it.
-    const previous = enabledValueAt(store, focusedIndex);
-    const shrinking = Math.abs(index - anchorIndex) < Math.abs(focusedIndex - anchorIndex);
-    const removePrevious =
-      shrinking && previous !== undefined && !getSelectedValueSet(initialValue).has(previous);
-    const retained = removePrevious ? value.filter((v) => !Object.is(v, previous)) : value;
-    const nextValue = addRange(retained, values);
+    const { anchorIndex, focusedIndex } = range;
+    const nextValue = resizeRange(store, anchorIndex, index, focusedIndex);
     if (store.commitSelection(nextValue, REASONS.listNavigation, event).isCanceled) {
       return;
     }
     this.pressAnchor = this.createAnchor(anchorIndex);
     this.anchorFocus = this.createAnchor(index);
-    this.activeRange = { end: this.anchorFocus, initialValue };
+    this.rangeEnd = this.anchorFocus;
   }
 
   /** Adds a range to the selection. `anchorIndex` is where the next Shift+press extends from. */
@@ -200,7 +171,7 @@ export class ListSelection {
     }
     this.pressAnchor = this.createAnchor(anchorIndex);
     this.anchorFocus = this.createAnchor(anchorIndex);
-    this.activeRange = null;
+    this.rangeEnd = null;
   }
 
   /** Disabled items keep their state: the selected ones stay selected, and the others aren't. */
@@ -216,7 +187,7 @@ export class ListSelection {
       }
     }
     if (!this.store.commitSelection(nextValue, REASONS.listNavigation, event).isCanceled) {
-      this.activeRange = null;
+      this.rangeEnd = null;
     }
   }
 }
@@ -273,6 +244,22 @@ function toggle(currentValue: any[], store: ListboxStore, index: number): any[] 
   }
   const nextValue = currentValue.filter((v) => !Object.is(v, itemValue));
   return nextValue.length === currentValue.length ? [...currentValue, itemValue] : nextValue;
+}
+
+/** Shift+click and Shift+Arrow deselect every enabled item that leaves the range. */
+function resizeRange(store: ListboxStore, anchor: number, end: number, previousEnd: number | null) {
+  const first = Math.min(anchor, end);
+  const last = Math.max(anchor, end);
+  let retained = store.state.value;
+  if (previousEnd !== null && (previousEnd < first || previousEnd > last)) {
+    // Both ranges share the anchor, so only the segment beyond the new range can leave.
+    const boundary = previousEnd < first ? first - 1 : last + 1;
+    const removed = new Set(enabledValuesBetween(store, previousEnd, boundary));
+    if (removed.size > 0) {
+      retained = retained.filter((value) => !removed.has(value));
+    }
+  }
+  return addRange(retained, enabledValuesBetween(store, first, last));
 }
 
 function addRange(currentValue: any[], range: any[]): any[] {

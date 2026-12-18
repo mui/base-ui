@@ -89,7 +89,8 @@ Clicking or tapping an item toggles its selection without affecting other items.
 The listbox value is an array of the selected values.
 
 To select a range, click an item, then <kbd>Shift</kbd>+click another.
-To resize the range, <kbd>Shift</kbd>+click a new endpoint. The starting item stays fixed.
+To resize the range, <kbd>Shift</kbd>+click a new endpoint or hold <kbd>Shift</kbd> and use the arrow keys.
+The starting item stays fixed.
 
 Try it in the example below.
 
@@ -165,7 +166,7 @@ Both `multiple={true}` and `multiple="opt-in"` support the following shortcuts u
 </KeyboardTable>
 
 Range selection leaves disabled and filtered-out items unchanged.
-When you shrink a range with <kbd>Shift</kbd>+arrow keys, only items added while extending the range are deselected.
+Shrinking a range deselects items that leave it, even if they were selected before you started.
 
 ## API reference
 
