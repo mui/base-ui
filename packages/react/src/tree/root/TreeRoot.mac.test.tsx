@@ -16,6 +16,7 @@ describeTree('TreeRoot - Keyboard on macOS', ({ render, renderElement, parts }) 
       const view = await render({
         items: [{ value: '1' }, { value: '2' }, { value: '3' }],
         multiple: 'opt-in',
+        activateOnFocus: true,
         defaultSelectedValue: ['1'],
       });
 
@@ -95,6 +96,7 @@ describeTree('TreeRoot - Keyboard on macOS', ({ render, renderElement, parts }) 
           { value: '2', label: 'Beta' },
         ],
         multiple: 'opt-in',
+        activateOnFocus: true,
         defaultSelectedValue: ['1'],
       });
 

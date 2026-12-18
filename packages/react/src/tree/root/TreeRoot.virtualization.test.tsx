@@ -486,6 +486,7 @@ describeTree('TreeRoot - Virtualization', ({ renderElement, parts, controls }) =
       const view = await renderHoldingTree({
         checkbox: true,
         multiple: 'opt-in',
+        activateOnFocus: true,
         defaultSelectedValue: ['apple'],
         onSelectedValueChange,
       });

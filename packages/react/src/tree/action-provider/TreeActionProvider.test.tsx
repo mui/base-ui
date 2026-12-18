@@ -325,10 +325,10 @@ describe('<Tree.ActionProvider />', () => {
       expect(current).toHaveFocus();
     });
 
-    it('moves the selection with the cell to another row with multiple="opt-in"', async () => {
+    it('moves the selection with the cell to another row with activateOnFocus', async () => {
       await render(
         <Tree.ActionProvider>
-          <Tree.Root items={FLAT_ITEMS} multiple="opt-in">
+          <Tree.Root items={FLAT_ITEMS} activateOnFocus>
             <Tree.List aria-label="Files">
               {(item: Item) => (
                 <Tree.Item value={item.value} data-testid={`row-${item.value}`}>

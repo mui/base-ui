@@ -518,7 +518,7 @@ export class TreeFilteringPlugin<TItem = TreeDefaultItem> {
    *
    * @returns Whether a row received focus.
    */
-  public focusTree(from: 'first' | 'last', event?: KeyboardEvent): boolean {
+  public focusTree(from: 'first' | 'last', event: KeyboardEvent): boolean {
     const { state } = this.store;
     // Some modes still show rows when nothing matches.
     const target =
@@ -527,7 +527,7 @@ export class TreeFilteringPlugin<TItem = TreeDefaultItem> {
     if (target == null) {
       return false;
     }
-    this.store.focus.focusItem(target, event);
+    this.store.interaction.navigateTo(target, event);
     return true;
   }
 

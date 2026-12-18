@@ -179,6 +179,7 @@ export default function TreeFileExplorer() {
         }
         defaultExpandedValue={['packages', 'packages/react', 'packages/react/src']}
         multiple="opt-in"
+        activateOnFocus
         checkboxSelectionPropagation={{ parents: false, descendants: false }}
         expandOnClick
         actionsRef={actionsRef}

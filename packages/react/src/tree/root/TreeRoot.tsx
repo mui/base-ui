@@ -65,6 +65,7 @@ export function TreeRoot<
     defaultSelectedValue,
     onSelectedValueChange,
     multiple = false as TreeMultiple,
+    activateOnFocus = false,
     checkboxSelectionPropagation,
     // Focus
     itemFocusableWhenDisabled = true,
@@ -146,6 +147,7 @@ export function TreeRoot<
       defaultSelectedValue,
       onSelectedValueChange,
       multiple,
+      activateOnFocus,
       checkboxSelectionPropagation: effectiveCheckboxSelectionPropagation,
       itemFocusableWhenDisabled,
       onItemHighlighted,
@@ -182,6 +184,7 @@ export function TreeRoot<
     expandOnClick,
     transactionThrottle,
     multiple,
+    activateOnFocus,
     checkboxSelectionPropagation: effectiveCheckboxSelectionPropagation,
     itemFocusableWhenDisabled,
     direction,
@@ -306,6 +309,14 @@ interface TreeRootOwnProps<TItem, TValue extends TreeItemValue> {
    */
   checkboxSelectionPropagation?: TreeCheckboxSelectionPropagation | undefined;
   /**
+   * Whether keyboard navigation selects the item that receives focus.
+   * In either multiple selection mode, this replaces other enabled selections except those hidden by the filter.
+   * Moving to a disabled item clears the selection.
+   * Moving to an item with a `<Tree.Checkbox>` leaves the selection unchanged.
+   * @default false
+   */
+  activateOnFocus?: boolean | undefined;
+  /**
    * Whether disabled items should be focusable.
    * A disabled tree leaves the tab order whatever this prop is.
    * @default true
@@ -328,9 +339,9 @@ export interface TreeRootProps<
    * Whether multiple items can be selected, and how selecting an item affects the current selection.
    * - `false`: only one item can be selected.
    * - `true`: each item is toggled independently.
-   * - `'opt-in'`: selecting an item moves the current selection to it, and users hold a modifier key
-   *   to select more than one item. A tap toggles any item. A plain click or Space also
-   *   toggles an item with a checkbox. Shift still selects a range on these items.
+   * - `'opt-in'`: clicking or tapping an item replaces the selection. Hold a modifier key
+   *   to select more than one item. A press on an item with a `<Tree.Checkbox>` toggles it.
+   *   Shift still selects a range on these items.
    * @default false
    */
   multiple?: Multiple | undefined;

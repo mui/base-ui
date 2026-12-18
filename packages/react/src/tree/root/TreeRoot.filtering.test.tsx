@@ -289,6 +289,7 @@ describeTree('TreeRoot - Filtering', ({ render, renderElement, parts }) => {
         ],
         filterValue: 'ap',
         multiple: 'opt-in',
+        activateOnFocus: true,
         defaultSelectedValue: ['banana'],
         onSelectedValueChange,
       });

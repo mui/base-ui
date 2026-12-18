@@ -863,15 +863,24 @@ describeTree('TreeRoot - Focus', ({ render, renderElement, parts, controls }) =>
     });
   });
 
-  it('marks the focused item with data-highlighted', async () => {
-    const view = await render({ items: [{ value: '1' }, { value: '2' }] });
-
-    act(() => {
-      view.getItemRoot('2').focus();
+  it('keeps focus, highlight and selection on the keyboard item during hover', async () => {
+    const view = await render({
+      items: [{ value: '1' }, { value: '2' }, { value: '3' }],
+      activateOnFocus: true,
     });
+    act(() => view.getItemRoot('1').focus());
+    await view.user.keyboard('{ArrowDown}');
+    expect(view.getItemRoot('2')).toHaveFocus();
+    expect(view.getSelectedTreeItems()).toEqual(['2']);
 
+    await view.user.hover(view.getItemRoot('1'));
+    expect(view.getItemRoot('2')).toHaveFocus();
     expect(view.getItemRoot('2')).toHaveAttribute('data-highlighted');
     expect(view.getItemRoot('1')).not.toHaveAttribute('data-highlighted');
+    expect(view.getSelectedTreeItems()).toEqual(['2']);
+
+    await view.user.keyboard('{ArrowDown}');
+    expect(view.getItemRoot('3')).toHaveFocus();
   });
 
   describe('onItemHighlighted prop', () => {

@@ -19,6 +19,7 @@ import { DemoTreeHero } from './demos/hero';
 - **Avoid for tabular data**: Use a data grid when users compare values across items. A tree has a single column, and doesn't sort, edit, or page through its items.
 - **Avoid for site navigation**: Prefer links grouped under disclosure buttons, such as [Collapsible](/react/components/collapsible), since the [WAI-ARIA Authoring Practices](https://www.w3.org/WAI/ARIA/apg/patterns/treeview/examples/treeview-navigation/) caution against trees for site navigation. To use a tree anyway, follow the [Links](#links) example.
 - **Provide an accessible name**: Prefer `<Tree.Label>`, or provide an `aria-label` on `<Tree.List>` when no visible label is rendered. See [Labeling a tree](#labeling-a-tree).
+- **Style focus and hover separately** with `[data-highlighted]` for the focused item and `:hover` for the item under the pointer.
 - **Name every control**: Give `<Tree.Input>` a visible `<label>`, and give each control inside an item a name that includes the item's label, such as "Remove Wireframes". To translate the English names of `<Tree.ItemExpansionTrigger>` and `<Tree.Clear>`, pass `aria-label`, and set it from `state.expanded` in a [render function](/react/handbook/composition#render-function) for the trigger.
 - **Support touch screen readers**: Render `<Tree.ItemExpansionTrigger>` to let VoiceOver on iOS and TalkBack users expand items by tapping, since they can't press arrow keys.
 
@@ -287,7 +288,7 @@ When no visible label is rendered, provide an `aria-label` on `<Tree.List>`:
 Add the `multiple` prop to `<Tree.Root>` to allow multiple selections.
 The selection is then an array of item values.
 
-A click adds or removes an item, and <kbd>Shift</kbd>+click adds a range of items.
+A click or tap adds or removes an item, and <kbd>Shift</kbd>+click adds a range of items.
 
 import { DemoTreeMultipleSelection } from './demos/multiple-selection';
 
@@ -298,19 +299,18 @@ Screen readers otherwise announce only the focused item, not the other items tha
 
 ### Opt-in multiple selection
 
-Use `multiple="opt-in"` when a click or an arrow key should select a single item, and users hold a modifier key to select more, as in a file manager.
+Set `multiple="opt-in"` on `<Tree.Root>` to make a click or tap replace the selection.
+Users can hold a modifier key to select more than one item.
 
 - <kbd>Ctrl</kbd>+click (<kbd>Cmd</kbd>+click on macOS) adds or removes an item.
 - <kbd>Shift</kbd>+click selects a range.
 - <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+click (<kbd>Cmd</kbd>+<kbd>Shift</kbd>+click on macOS) adds a
   range to the selection.
 
-On touch devices, which have no modifier keys, a tap adds or removes an item, the same as `multiple`.
-So does a double tap with VoiceOver on iOS or TalkBack.
+Use `multiple={true}` to let users select multiple items by touch alone.
+Items with a `<Tree.Checkbox>` toggle on a click or tap in either mode.
 
-A click without modifiers on an item with a `<Tree.Checkbox>` toggles it. The same range shortcuts apply to these items.
-
-See [Keyboard interactions](#keyboard-interactions) for the keyboard shortcuts.
+This example also sets `activateOnFocus` so [keyboard navigation](#keyboard-interactions) replaces the selection, as in a file manager.
 
 import { DemoTreeOptInSelection } from './demos/opt-in-selection';
 
@@ -548,6 +548,15 @@ import { DemoTreeVirtualized } from './demos/virtualized';
 
 ## Keyboard interactions
 
+By default, the arrow keys, <kbd>Home</kbd>, <kbd>End</kbd>, <kbd>Page Up</kbd>, <kbd>Page Down</kbd>, and typing move focus without changing the selection.
+Hovering over an item leaves focus and selection unchanged.
+
+Set `activateOnFocus` on `<Tree.Root>` to make selection follow keyboard navigation, including when moving from `<Tree.Input>` to a match.
+
+- Moving to an enabled item selects it. In either multiple selection mode, this replaces the other selections except those disabled or hidden by the filter.
+- Moving to a disabled item clears the selection.
+- Moving to an item with a `<Tree.Checkbox>` leaves the selection unchanged.
+
 <KeyboardTable>
 
 | Key                                                                                                                                                             | Description                                                                                                                        |
@@ -567,14 +576,14 @@ import { DemoTreeVirtualized } from './demos/virtualized';
 | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Home</kbd><br /><kbd>Cmd</kbd> + <kbd>Shift</kbd> + <kbd>Home</kbd> <small>(macOS)</small>                            | With `multiple`, selects up to the first item.                                                                                     |
 | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>End</kbd><br /><kbd>Cmd</kbd> + <kbd>Shift</kbd> + <kbd>End</kbd> <small>(macOS)</small>                              | With `multiple`, selects up to the last item.                                                                                      |
 | <kbd>Ctrl</kbd> + <kbd>A</kbd><br /><kbd>Cmd</kbd> + <kbd>A</kbd> <small>(macOS)</small>                                                                        | With `multiple`, selects every item.                                                                                               |
-| <kbd>Ctrl</kbd> + <kbd>↓</kbd> / <kbd>Ctrl</kbd> + <kbd>↑</kbd><br /><kbd>Option</kbd> + <kbd>↓</kbd> / <kbd>Option</kbd> + <kbd>↑</kbd> <small>(macOS)</small> | With `multiple="opt-in"`, moves focus without changing the selection.                                                              |
+| <kbd>Ctrl</kbd> + <kbd>↓</kbd> / <kbd>Ctrl</kbd> + <kbd>↑</kbd><br /><kbd>Option</kbd> + <kbd>↓</kbd> / <kbd>Option</kbd> + <kbd>↑</kbd> <small>(macOS)</small> | Moves focus without selecting in opt-in mode or with `multiple={true}` and `activateOnFocus`.                                      |
 | <kbd>Ctrl</kbd> + <kbd>Space</kbd><br /><kbd>Option</kbd> + <kbd>Space</kbd> <small>(macOS)</small>                                                             | With `multiple="opt-in"`, toggles the focused item.                                                                                |
 | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Space</kbd><br /><kbd>Option</kbd> + <kbd>Shift</kbd> + <kbd>Space</kbd> <small>(macOS)</small>                       | With `multiple="opt-in"`, adds a range up to the focused item to the selection.                                                    |
 
 </KeyboardTable>
 
-With `multiple="opt-in"`, moving focus also moves the selection, and <kbd>Shift</kbd>+arrow keys and <kbd>Shift</kbd>+<kbd>Space</kbd> replace the selection with the range instead of adding to it.
-On items with a `<Tree.Checkbox>`, moving focus leaves the selection unchanged and <kbd>Space</kbd> toggles the item. The range shortcuts still apply.
+With `multiple="opt-in"`, <kbd>Shift</kbd>+arrow keys and <kbd>Shift</kbd>+<kbd>Space</kbd> replace the selection with the range instead of adding to it.
+On items with a `<Tree.Checkbox>`, <kbd>Space</kbd> toggles the item and the range shortcuts still apply.
 
 Disabled items are skipped by selection and don't expand or collapse.
 

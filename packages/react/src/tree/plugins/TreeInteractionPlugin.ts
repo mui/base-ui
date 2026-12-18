@@ -5,7 +5,7 @@ import { platform } from '@base-ui/utils/platform';
 import { isElement } from '@floating-ui/utils/dom';
 import { REASONS } from '../../internals/reasons';
 import type { MaybeBaseUIEvent } from '../../internals/types';
-import { isVirtualPointerEvent, stopEvent } from '../../utils/popups/event';
+import { stopEvent } from '../../utils/popups/event';
 import { dispatchClickWithModifiers } from '../../utils/dispatchClickWithModifiers';
 import type { UseTypeaheadReturnValue } from '../../utils/popups/interactions/useTypeahead';
 import type { TreeItemValue, TreeMultiple, TreeDefaultItem } from '../store/types';
@@ -40,12 +40,6 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
   /** Whether a typeahead search is in progress, in which Space continues it. */
   private typing = false;
 
-  /**
-   * How the last press on a row started: with a touch, or from a mobile screen reader. A tap
-   * from either adds or removes an item in opt-in mode, as they have no modifier keys.
-   */
-  private lastPress: 'touch' | 'virtual' | null = null;
-
   /** Whether the click a row is handling comes from Space or Enter. */
   private keyboardClick = false;
 
@@ -74,11 +68,8 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     // The key did something, so it doesn't also trigger a shortcut outside the tree.
     stopEvent(event);
     const itemValue = selectors.flatList(this.store.state)[index];
-    this.store.focus.focusItem(itemValue, event.nativeEvent);
-    // A held Shift types an uppercase letter here, so the selection still follows.
-    if (this.store.state.multiple === 'opt-in') {
-      this.store.selection.moveTo(itemValue, REASONS.listNavigation, event.nativeEvent);
-    }
+    // Shift can type an uppercase letter, so it doesn't suppress activation here.
+    this.navigateTo(itemValue, event.nativeEvent);
   };
 
   /**
@@ -94,7 +85,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     this.store.focus.handleKeyDown(event);
     const ctrlPressed = event.ctrlKey || event.metaKey;
     const key = event.key;
-    const { multiple } = this.store.state;
+    const { multiple, activateOnFocus } = this.store.state;
     const mac = platform.os.mac;
     // With multiple selection, Option+Space toggles the focused item on macOS, which
     // reserves Ctrl+Space and Cmd+Space. Option+Space types a non-breaking space, so
@@ -106,11 +97,12 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
       !ctrlPressed &&
       event.nativeEvent.code === 'Space';
     const verticalArrow = key === 'ArrowDown' || key === 'ArrowUp';
-    // With `multiple="opt-in"`, Ctrl+Arrow moves focus without moving the selection.
+    // Ctrl+Arrow moves focus without moving the selection.
     // macOS reserves Ctrl+Arrow, so Option+Arrow does it there.
     const moveFocusOnly =
       verticalArrow &&
-      multiple === 'opt-in' &&
+      multiple &&
+      (multiple === 'opt-in' || activateOnFocus) &&
       !event.shiftKey &&
       (mac ? event.altKey && !ctrlPressed : ctrlPressed && !event.altKey);
     // Alt on any key, and Ctrl/Cmd on an arrow, are left to the browser unless
@@ -161,7 +153,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
         itemValue,
       );
       if (targetItem != null) {
-        this.navigateTo(targetItem, event, inRow);
+        this.handleNavigationKey(targetItem, event, inRow);
         // Shift extends the range from the item focus left.
         if (multiple && event.shiftKey) {
           this.store.selection.extendTo(
@@ -189,7 +181,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
             ? getFirstNavigableChild(this.store.state, itemValue)
             : null;
           if (firstFocusableChild != null) {
-            this.navigateTo(firstFocusableChild, event);
+            this.handleNavigationKey(firstFocusableChild, event);
           }
         });
       }
@@ -210,7 +202,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
       } else {
         const parent = selectors.itemParentValue(this.store.state, itemValue);
         if (parent != null) {
-          this.navigateTo(parent, event);
+          this.handleNavigationKey(parent, event);
         }
       }
       event.preventDefault();
@@ -228,7 +220,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
             event.nativeEvent,
           );
         }
-        this.navigateTo(edgeItem, event, inRow);
+        this.handleNavigationKey(edgeItem, event, inRow);
       }
       event.preventDefault();
     } else if ((key === 'PageDown' || key === 'PageUp') && !ctrlPressed && !event.shiftKey) {
@@ -245,7 +237,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
           }
           targetItem = nextItem;
         }
-        this.navigateTo(targetItem, event);
+        this.handleNavigationKey(targetItem, event);
         event.preventDefault();
       }
     } else if (key === '*') {
@@ -332,35 +324,28 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     return true;
   }
 
-  /**
-   * Moves focus to an item the keyboard navigated to, and the selection with it. `inRow`
-   * focuses a place in the row instead, such as a cell, and returns whether it did. For a row
-   * that isn't rendered, it runs once the row renders and takes focus.
-   */
-  private navigateTo(
+  private handleNavigationKey(
     itemValue: TreeItemValue,
     event: React.KeyboardEvent,
     inRow?: RowKey['inRow'],
   ) {
     // A navigation key ends the search, so Space selects the row it reaches.
     this.typeahead?.endSession();
-    this.store.focus.focusItem(itemValue, event.nativeEvent, inRow);
-    this.moveSelectionWithFocus(itemValue, event);
+    // Modified keys move focus only or handle a range separately.
+    if (event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) {
+      this.store.focus.focusItem(itemValue, event.nativeEvent, inRow);
+      return;
+    }
+    this.navigateTo(itemValue, event.nativeEvent, inRow);
   }
 
-  /**
-   * Moves the selection to an item the keyboard moved focus to, with `multiple="opt-in"`,
-   * unless a modifier asked to move focus only.
-   */
-  private moveSelectionWithFocus(itemValue: TreeItemValue, event: React.KeyboardEvent) {
-    const ctrlPressed = event.ctrlKey || event.metaKey;
-    if (
-      this.store.state.multiple === 'opt-in' &&
-      !event.shiftKey &&
-      !ctrlPressed &&
-      !event.altKey
-    ) {
-      this.store.selection.moveTo(itemValue, REASONS.listNavigation, event.nativeEvent);
+  /** Moves focus by keyboard, including typeahead and navigation from the filter input. */
+  public navigateTo(itemValue: TreeItemValue, event: KeyboardEvent, inRow?: RowKey['inRow']) {
+    const previous = this.store.state.focusedItemValue;
+    this.store.focus.focusItem(itemValue, event, inRow);
+    const { activateOnFocus, focusedItemValue } = this.store.state;
+    if (activateOnFocus && previous !== itemValue && focusedItemValue === itemValue) {
+      this.store.selection.moveTo(itemValue, REASONS.listNavigation, event);
     }
   }
 
@@ -544,32 +529,13 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     return true;
   }
 
-  private readonly handleItemPointerDown = (event: React.PointerEvent): void => {
-    // A double tap with TalkBack or VoiceOver on iOS presses the row with a pointer that has no
-    // size or pressure. Desktop screen readers press the same way, but their users can use
-    // Ctrl+Space or Option+Space, so their presses act as clicks, as in Listbox.
-    if ((platform.os.android || platform.os.ios) && isVirtualPointerEvent(event.nativeEvent)) {
-      this.lastPress = 'virtual';
-    } else {
-      this.lastPress = event.pointerType === 'touch' ? 'touch' : null;
-    }
+  private readonly handleItemPointerDown = (): void => {
     // A press ends the search, so Space selects the row it reaches. Not on `mousedown`,
     // which a press on the expansion trigger cancels.
     this.typeahead?.endSession();
   };
 
-  private readonly handleItemPointerCancel = (): void => {
-    this.lastPress = null;
-  };
-
   private readonly handleItemClick = (event: React.MouseEvent): void => {
-    // A touch tap is a click made by a pointer (`detail` counts its presses) after a touch
-    // press, or the click that follows a mobile screen reader's press. A click from the
-    // keyboard or a desktop screen reader isn't one.
-    const touch =
-      !this.keyboardClick &&
-      (this.lastPress === 'virtual' || (this.lastPress === 'touch' && event.detail > 0));
-    this.lastPress = null;
     if (this.isEventFromOutsideItem(event) || this.isEventFromInteractiveDescendant(event)) {
       return;
     }
@@ -581,7 +547,7 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     const ctrlKey = event.ctrlKey || event.metaKey;
     const pressed = this.store.selection.press(
       itemValue,
-      { shiftKey: event.shiftKey, ctrlKey, touch },
+      { shiftKey: event.shiftKey, ctrlKey },
       REASONS.itemPress,
       event.nativeEvent,
     );
@@ -615,7 +581,6 @@ export class TreeInteractionPlugin<TItem = TreeDefaultItem> {
     onKeyDown: this.handleItemKeyDown,
     onMouseDown: this.handleItemMouseDown,
     onPointerDown: this.handleItemPointerDown,
-    onPointerCancel: this.handleItemPointerCancel,
     onClick: this.handleItemClick,
     onFocus: this.handleItemFocus,
   };

@@ -8,7 +8,7 @@ import { TYPEAHEAD_RESET_MS } from '../../internals/constants';
 import { selectors } from '../store/selectors';
 import { Tree } from '..';
 
-// The opt-in focus-only gesture is Option+Arrow on macOS, which TreeRoot.mac.test.tsx covers.
+// The focus-only gesture is Option+Arrow on macOS, which TreeRoot.mac.test.tsx covers.
 vi.mock('@base-ui/utils/platform', async () => {
   const actual =
     await vi.importActual<typeof import('@base-ui/utils/platform')>('@base-ui/utils/platform');
@@ -909,18 +909,19 @@ describeTree('TreeRoot - Keyboard', ({ render, renderElement, parts }) => {
     });
 
     it.each([
-      { name: 'Arrow Down with multiple="opt-in"', multiple: 'opt-in', key: 'ArrowDown' },
-      { name: 'End with multiple="opt-in"', multiple: 'opt-in', key: 'End' },
+      { name: 'Arrow Down', multiple: false, key: 'ArrowDown' },
+      { name: 'End', multiple: 'opt-in', key: 'End' },
       { name: 'Shift+Arrow Down', multiple: true, key: 'ArrowDown', shiftKey: true },
       { name: 'Ctrl+Shift+End', multiple: true, key: 'End', ctrlKey: true, shiftKey: true },
       { name: 'Ctrl+A', multiple: true, key: 'a', ctrlKey: true },
     ])(
-      'should report the selection with $name as list navigation',
+      'reports $name as list navigation with activateOnFocus',
       async ({ multiple, key, shiftKey = false, ctrlKey = false }) => {
         const onSelectedValueChange = vi.fn();
         const view = await render({
           items: [{ value: '1' }, { value: '2' }, { value: '3' }],
           multiple,
+          activateOnFocus: true,
           onSelectedValueChange,
         });
 
@@ -1682,6 +1683,112 @@ describeTree('TreeRoot - Keyboard', ({ render, renderElement, parts }) => {
       });
     });
 
+    describe.each([
+      { name: 'single selection', multiple: false },
+      { name: 'multiple selection', multiple: true },
+      { name: 'opt-in multiple selection', multiple: 'opt-in' },
+    ] as const)('$name', ({ multiple }) => {
+      it('keeps the selection on keyboard navigation until activateOnFocus is enabled', async () => {
+        const onSelectedValueChange = vi.fn();
+        const view = await render({
+          items: [
+            { value: '1', label: 'Alpha' },
+            { value: '2', label: 'Beta' },
+            { value: '3', label: 'Gamma' },
+          ],
+          multiple,
+          defaultSelectedValue: multiple ? ['1', '3'] : '1',
+          onSelectedValueChange,
+        });
+
+        act(() => view.getItemRoot('1').focus());
+        await view.user.keyboard('{ArrowDown}{End}{Home}b');
+        expect(view.getFocusedValue()).toBe('2');
+        expect(view.getSelectedTreeItems()).toEqual(multiple ? ['1', '3'] : ['1']);
+        expect(onSelectedValueChange).not.toHaveBeenCalled();
+
+        await view.setProps({ activateOnFocus: true });
+        expect(onSelectedValueChange).not.toHaveBeenCalled();
+        await view.user.keyboard('{ArrowDown}{Home}{End}B');
+        expect(view.getFocusedValue()).toBe('2');
+        expect(view.getSelectedTreeItems()).toEqual(['2']);
+        expect(onSelectedValueChange.mock.calls.map(([value]) => value)).toEqual(
+          multiple ? [['3'], ['1'], ['3'], ['2']] : ['3', '1', '3', '2'],
+        );
+      });
+
+      it('clears the selection once when navigating across disabled items with activateOnFocus', async () => {
+        const onSelectedValueChange = vi.fn();
+        const view = await render({
+          items: [
+            { value: '1', label: 'Alpha' },
+            { value: '2', label: 'Beta', disabled: true },
+            { value: '3', label: 'Gamma', disabled: true },
+            { value: '4', label: 'Delta' },
+          ],
+          multiple,
+          activateOnFocus: true,
+          defaultSelectedValue: multiple ? ['1', '4'] : '1',
+          onSelectedValueChange,
+        });
+
+        act(() => view.getItemRoot('1').focus());
+        expect(view.getSelectedTreeItems()).toEqual(multiple ? ['1', '4'] : ['1']);
+        await view.user.keyboard('b');
+        expect(view.getFocusedValue()).toBe('2');
+        expect(view.getSelectedTreeItems()).toEqual([]);
+        expect(onSelectedValueChange).toHaveBeenCalledWith(
+          multiple ? [] : null,
+          expect.objectContaining({ reason: 'list-navigation' }),
+        );
+
+        await view.user.keyboard('{ArrowDown}');
+        expect(view.getFocusedValue()).toBe('3');
+        expect(onSelectedValueChange).toHaveBeenCalledTimes(1);
+
+        await view.user.keyboard('{ArrowDown}');
+        expect(view.getSelectedTreeItems()).toEqual(['4']);
+      });
+    });
+
+    it('keeps the selection when Home leaves focus on the same item with activateOnFocus', async () => {
+      const view = await render({
+        items: [{ value: '1' }, { value: '2' }],
+        activateOnFocus: true,
+        defaultSelectedValue: '2',
+      });
+      act(() => view.actionsRef.current!.focusItem('1'));
+      expect(view.getItemRoot('1')).toHaveFocus();
+      expect(view.getSelectedTreeItems()).toEqual(['2']);
+
+      await view.user.keyboard('{Home}');
+      expect(view.getItemRoot('1')).toHaveFocus();
+      expect(view.getSelectedTreeItems()).toEqual(['2']);
+    });
+
+    it.each([
+      { name: 'Ctrl', modifier: { ctrlKey: true }, multiple: true },
+      { name: 'Cmd', modifier: { metaKey: true }, multiple: 'opt-in' },
+    ])(
+      'moves only focus on $name+ArrowDown with multiple=$multiple and activateOnFocus',
+      async ({ modifier, multiple }) => {
+        const view = await render({
+          items: [{ value: '1' }, { value: '2' }, { value: '3' }],
+          multiple,
+          activateOnFocus: true,
+          defaultSelectedValue: ['1'],
+        });
+
+        act(() => view.getItemRoot('1').focus());
+        fireEvent.keyDown(view.getItemRoot('1'), { key: 'ArrowDown', ...modifier });
+        expect(view.getFocusedValue()).toBe('2');
+        expect(view.getSelectedTreeItems()).toEqual(['1']);
+
+        fireEvent.keyDown(view.getItemRoot('2'), { key: 'ArrowDown' });
+        expect(view.getSelectedTreeItems()).toEqual(['3']);
+      },
+    );
+
     describe('opt-in multiple selection', () => {
       it('adds a checkbox range with Ctrl+Shift+Space', async () => {
         const view = await render({
@@ -1696,85 +1803,6 @@ describeTree('TreeRoot - Keyboard', ({ render, renderElement, parts }) => {
         expect(view.getSelectedTreeItems()).toEqual(['1', '2']);
         fireEvent.keyDown(view.getItemRoot('3'), { key: ' ', ctrlKey: true, shiftKey: true });
         expect(view.getSelectedTreeItems()).toEqual(['1', '2', '3']);
-      });
-
-      it.each([
-        { name: 'opt-in mode moves', multiple: 'opt-in' as const, expected: ['3'] },
-        { name: 'toggle mode keeps', multiple: true as const, expected: ['1', '2'] },
-      ])('$name the selection on plain arrow keys', async ({ multiple, expected }) => {
-        const view = await render({
-          items: [{ value: '1' }, { value: '2' }, { value: '3' }],
-          multiple,
-          defaultSelectedValue: ['1', '2'],
-        });
-
-        act(() => {
-          view.getItemRoot('2').focus();
-        });
-        fireEvent.keyDown(view.getItemRoot('2'), { key: 'ArrowDown' });
-
-        expect(view.getFocusedValue()).toBe('3');
-        expect(view.getSelectedTreeItems()).toEqual(expected);
-      });
-
-      it.each([
-        { name: 'Ctrl', modifier: { ctrlKey: true } },
-        { name: 'Cmd', modifier: { metaKey: true } },
-      ])('moves focus without moving the selection on $name+arrow keys', async ({ modifier }) => {
-        const view = await render({
-          items: [{ value: '1' }, { value: '2' }, { value: '3' }],
-          multiple: 'opt-in',
-          defaultSelectedValue: ['1'],
-        });
-
-        act(() => {
-          view.getItemRoot('1').focus();
-        });
-        fireEvent.keyDown(view.getItemRoot('1'), { key: 'ArrowDown', ...modifier });
-
-        expect(view.getFocusedValue()).toBe('2');
-        expect(view.getSelectedTreeItems()).toEqual(['1']);
-      });
-
-      it('moves the selection when Home, End and typing move focus', async () => {
-        const view = await render({
-          items: [
-            { value: '1', label: 'Alpha' },
-            { value: '2', label: 'Beta' },
-            { value: '3', label: 'Gamma' },
-          ],
-          multiple: 'opt-in',
-          defaultSelectedValue: ['2'],
-        });
-
-        act(() => {
-          view.getItemRoot('2').focus();
-        });
-        fireEvent.keyDown(view.getItemRoot('2'), { key: 'End' });
-        expect(view.getSelectedTreeItems()).toEqual(['3']);
-        fireEvent.keyDown(view.getItemRoot('3'), { key: 'Home' });
-        expect(view.getSelectedTreeItems()).toEqual(['1']);
-        fireEvent.keyDown(view.getItemRoot('1'), { key: 'b' });
-        expect(view.getFocusedValue()).toBe('2');
-        expect(view.getSelectedTreeItems()).toEqual(['2']);
-      });
-
-      it('keeps the selection while focus is on a disabled item', async () => {
-        const view = await render({
-          items: [{ value: '1' }, { value: '2', disabled: true }, { value: '3' }],
-          multiple: 'opt-in',
-          defaultSelectedValue: ['1'],
-        });
-
-        act(() => {
-          view.getItemRoot('1').focus();
-        });
-        fireEvent.keyDown(view.getItemRoot('1'), { key: 'ArrowDown' });
-        expect(view.getFocusedValue()).toBe('2');
-        expect(view.getSelectedTreeItems()).toEqual(['1']);
-
-        fireEvent.keyDown(view.getItemRoot('2'), { key: 'ArrowDown' });
-        expect(view.getSelectedTreeItems()).toEqual(['3']);
       });
 
       it.each([
@@ -1943,10 +1971,10 @@ describeTree('TreeRoot - Keyboard', ({ render, renderElement, parts }) => {
       });
       fireEvent.keyDown(view.getItemRoot('1'), { key: 'b' });
       expect(view.getFocusedValue()).toBe('2');
-      expect(view.getSelectedTreeItems()).toEqual(['2']);
+      expect(view.getSelectedTreeItems()).toEqual(['1']);
 
       fireEvent.keyDown(view.getItemRoot('2'), { key: ' ', ctrlKey: true });
-      expect(view.getSelectedTreeItems()).toEqual([]);
+      expect(view.getSelectedTreeItems()).toEqual(['1', '2']);
     });
 
     it('should select a range with Shift+Space while a type-ahead query is in progress', async () => {

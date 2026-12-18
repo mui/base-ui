@@ -271,11 +271,12 @@ describeTree('<Tree.Checkbox />', ({ renderElement, parts }) => {
     { name: 'keeps the selection', checkbox: true, expected: ['documents'] },
     { name: 'moves the selection', checkbox: false, expected: ['music'] },
   ])(
-    '$name when the arrow keys move focus to an item with multiple="opt-in" (checkbox: $checkbox)',
+    '$name when the arrow keys move focus to an item with activateOnFocus (checkbox: $checkbox)',
     async ({ checkbox, expected }) => {
       await renderElement(
         <CheckboxTree
           multiple="opt-in"
+          activateOnFocus
           defaultExpandedValue={[]}
           defaultSelectedValue={['documents']}
           checkbox={(item) => checkbox || item.value !== 'music'}

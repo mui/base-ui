@@ -375,21 +375,30 @@ describeTree('Tree filtering parts', ({ renderElement, parts }) => {
       expect(onValueChange).not.toHaveBeenCalled();
     });
 
-    it('moves focus to the first match with ArrowDown or Enter, and to the last with ArrowUp', async () => {
-      const view = await renderElement(<FilterableTree defaultValue="pdf" mode="expand-matches" />);
+    it('selects the first or last match when navigating from the input with activateOnFocus', async () => {
+      const view = await renderElement(
+        <FilterableTree
+          defaultValue="pdf"
+          mode="expand-matches"
+          root={{ activateOnFocus: true }}
+        />,
+      );
       expect(view.getAllTreeItemIds()).toEqual(['documents', 'resume', 'invoices', 'q1', 'notes']);
       act(() => getInput().focus());
 
       fireEvent.keyDown(getInput(), { key: 'ArrowDown' });
       expect(view.getItemRoot('resume')).toHaveFocus();
+      expect(view.getSelectedTreeItems()).toEqual(['resume']);
 
       act(() => getInput().focus());
       fireEvent.keyDown(getInput(), { key: 'ArrowUp' });
       expect(view.getItemRoot('q1')).toHaveFocus();
+      expect(view.getSelectedTreeItems()).toEqual(['q1']);
 
       act(() => getInput().focus());
       fireEvent.keyDown(getInput(), { key: 'Enter' });
       expect(view.getItemRoot('resume')).toHaveFocus();
+      expect(view.getSelectedTreeItems()).toEqual(['resume']);
     });
 
     it('skips disabled matches when moving focus from the input', async () => {

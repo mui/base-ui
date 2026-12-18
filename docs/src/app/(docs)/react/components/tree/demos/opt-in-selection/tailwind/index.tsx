@@ -48,6 +48,7 @@ export default function ExampleTreeOptInSelection() {
         defaultExpandedValue={['documents', 'photos']}
         // @highlight-start
         multiple="opt-in"
+        activateOnFocus
         defaultSelectedValue={['resume']}
         // @highlight-end
       >

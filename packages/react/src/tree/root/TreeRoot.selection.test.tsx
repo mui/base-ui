@@ -936,22 +936,19 @@ describeTree('TreeRoot - Selection', ({ render }) => {
       );
 
       it.each([
-        { pointerType: 'mouse', expected: ['1'] },
-        { pointerType: 'touch', expected: ['1', '2'] },
-      ])(
-        'should select $expected on a $pointerType tap with multiple="opt-in"',
-        async ({ pointerType, expected }) => {
-          const view = await render({
-            multiple: 'opt-in',
-            items: [{ value: '1' }, { value: '2' }],
-            defaultSelectedValue: ['2'],
-          });
+        { name: 'replaces the selection', multiple: 'opt-in', expected: ['1'] },
+        { name: 'adds to the selection', multiple: true, expected: ['1', '2'] },
+      ])('$name on a touch tap with multiple=$multiple', async ({ multiple, expected }) => {
+        const view = await render({
+          multiple,
+          items: [{ value: '1' }, { value: '2' }],
+          defaultSelectedValue: ['2'],
+        });
 
-          fireEvent.pointerDown(view.getItemRoot('1'), { pointerType });
-          fireEvent.click(view.getItemRoot('1'), { detail: 1 });
-          expect(view.getSelectedTreeItems()).toEqual(expected);
-        },
-      );
+        expect(view.getSelectedTreeItems()).toEqual(['2']);
+        await view.user.pointer({ keys: '[TouchA]', target: view.getItemRoot('1') });
+        expect(view.getSelectedTreeItems()).toEqual(expected);
+      });
 
       it('should not un-select selected item when clicking on an item', async () => {
         const view = await render({

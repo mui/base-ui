@@ -468,6 +468,8 @@ export interface TreeState<TItem = any> extends TreeItemsState<TItem> {
    * Whether multiple items can be selected, and how a press affects the selection.
    */
   multiple: TreeMultiple;
+  /** Whether selection follows keyboard navigation. */
+  activateOnFocus: boolean;
   /**
    * How checking an item, with its checkbox or `setItemSelection()`, propagates through the
    * hierarchy.
@@ -552,6 +554,7 @@ export type TreeStateDefaultedKeys =
   | 'disabled'
   | 'expandOnClick'
   | 'multiple'
+  | 'activateOnFocus'
   | 'checkboxSelectionPropagation'
   | 'itemFocusableWhenDisabled';
 

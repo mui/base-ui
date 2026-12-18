@@ -26,8 +26,6 @@ export interface PressModifiers {
   shiftKey?: boolean | undefined;
   /** Ctrl, or Cmd on macOS. */
   ctrlKey?: boolean | undefined;
-  /** Touch has no modifier keys, so opt-in multiple selection toggles on tap. */
-  touch?: boolean | undefined;
 }
 
 /** The anchor a change sets once committed, and the item that has focus then. */
@@ -134,8 +132,7 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
    * - Shift+press selects the range from the anchor. With `multiple`, the range adds to the
    *   selection, and with `multiple="opt-in"`, it replaces the selection unless Ctrl/Cmd is
    *   held too.
-   * - `multiple` toggles the item on every press, and `multiple="opt-in"` does with
-   *   Ctrl/Cmd or on touch, which has no modifier keys.
+   * - `multiple` toggles the item on every press, and `multiple="opt-in"` does with Ctrl/Cmd.
    * - Otherwise, the press makes the item the selection.
    *
    * A press on a checkbox toggles its item in every mode, and only that press
@@ -152,11 +149,10 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
     if (!selectors.canItemBeSelected(this.store.state, itemValue)) {
       return false;
     }
-    const { shiftKey = false, ctrlKey = false, touch = false } = modifiers;
+    const { shiftKey = false, ctrlKey = false } = modifiers;
     const { multiple } = this.store.state;
     // Also known for a row that isn't rendered, such as in a virtualized list.
     const toggle = this.store.rows.isCheckboxItem(itemValue);
-    const replaceOnPress = multiple === 'opt-in' && !touch;
 
     if (shiftKey && multiple) {
       const anchor = this.resolveAnchor();
@@ -164,7 +160,7 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
       if (start == null) {
         return true;
       }
-      if (replaceOnPress && ctrlKey) {
+      if (multiple === 'opt-in' && ctrlKey) {
         this.value.propose(this.addRange(start, itemValue), reason, event, {
           itemValue,
           focus: itemValue,
@@ -175,7 +171,7 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
       return true;
     }
 
-    if (toggle || (multiple && (!replaceOnPress || ctrlKey))) {
+    if (toggle || multiple === true || (multiple === 'opt-in' && ctrlKey)) {
       this.setItemSelected(itemValue, undefined, toggle, reason, event);
       return true;
     }
@@ -187,25 +183,27 @@ export class TreeSelectionPlugin<TItem = TreeDefaultItem> {
     return true;
   };
 
-  /**
-   * Moves the selection to an item, as focus moves to it with `multiple="opt-in"`. A disabled
-   * item can't be selected, so the selection stays where it was while focus is on one.
-   */
+  /** Makes the item reached by keyboard navigation the selection. */
   public moveTo = (
     itemValue: TreeItemValue,
     reason: TreeRootSelectionChangeEventReason,
     event?: Event,
   ) => {
-    // An item with a checkbox only changes through it, as with `multiple`.
-    if (this.store.rows.isCheckboxItem(itemValue)) {
+    const { state } = this.store;
+    // Checkbox items only toggle on a press. Items such as links can opt out of selection.
+    if (
+      this.store.rows.isCheckboxItem(itemValue) ||
+      !selectors.isItemSelectionSupported(state, itemValue)
+    ) {
       return;
     }
-    const anchor = { itemValue, focus: itemValue };
-    if (!selectors.canItemBeSelected(this.store.state, itemValue)) {
-      this.anchor = anchor;
-      return;
+    let selection: SelectionModel;
+    if (selectors.isItemDisabled(state, itemValue)) {
+      selection = state.multiple ? EMPTY_ARRAY : null;
+    } else {
+      selection = state.multiple ? this.replaceWith([itemValue]) : itemValue;
     }
-    this.value.propose(this.replaceWith([itemValue]), reason, event, anchor);
+    this.value.propose(selection, reason, event, { itemValue, focus: itemValue });
   };
 
   /**
