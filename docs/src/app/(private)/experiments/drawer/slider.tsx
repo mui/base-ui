@@ -2,19 +2,20 @@
 import * as React from 'react';
 import { Drawer } from '@base-ui/react/drawer';
 import { Slider } from '@base-ui/react/slider';
+import drawerStyles from '../../../(docs)/react/components/drawer/demos/hero/css-modules/index.module.css';
 import styles from './slider.module.css';
 
 export default function DrawerSliderExperiment() {
   return (
     <div className={styles.Root}>
       <Drawer.Root swipeDirection="right">
-        <Drawer.Trigger className={styles.Trigger}>Open drawer</Drawer.Trigger>
+        <Drawer.Trigger className={drawerStyles.Button}>Open drawer</Drawer.Trigger>
         <Drawer.Portal>
-          <Drawer.Backdrop className={styles.Backdrop} />
-          <Drawer.Viewport className={styles.Viewport}>
-            <Drawer.Popup className={styles.Popup}>
-              <Drawer.Title className={styles.Title}>Slider in Drawer</Drawer.Title>
-              <Drawer.Description className={styles.Description}>
+          <Drawer.Backdrop className={drawerStyles.Backdrop} />
+          <Drawer.Viewport className={drawerStyles.Viewport}>
+            <Drawer.Popup className={drawerStyles.Popup}>
+              <Drawer.Title className={drawerStyles.Title}>Slider in Drawer</Drawer.Title>
+              <Drawer.Description className={drawerStyles.Description}>
                 Adjust the value using the slider below.
               </Drawer.Description>
               <div className={styles.SliderSection}>
@@ -27,8 +28,8 @@ export default function DrawerSliderExperiment() {
                   </Slider.Control>
                 </Slider.Root>
               </div>
-              <div className={styles.Actions}>
-                <Drawer.Close className={styles.Close}>Close</Drawer.Close>
+              <div className={drawerStyles.Actions}>
+                <Drawer.Close className={drawerStyles.Button}>Close</Drawer.Close>
               </div>
             </Drawer.Popup>
           </Drawer.Viewport>

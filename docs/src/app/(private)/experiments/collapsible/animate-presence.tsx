@@ -2,7 +2,7 @@
 import * as React from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import * as Collapsible from './_components/Collapsible';
-import styles from './collapsible.module.css';
+import styles from '../_components/DisclosureExamples.module.css';
 
 export default function CollapsibleAnimatePresence() {
   const [open, setOpen] = React.useState(false);

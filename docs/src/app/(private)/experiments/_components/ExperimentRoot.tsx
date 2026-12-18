@@ -23,7 +23,7 @@ export function ExperimentRoot(props: ExperimentRootProps) {
 
   // The sidebar is rendered on the client only. It stays `null` — neither shown nor taking up
   // space, which is also what the server renders — until the stored visibility is read in a
-  // layout effect, defaulting to visible when nothing is stored. This way a sidebar that is
+  // layout effect, defaulting to visible on wide screens. This way a sidebar that is
   // meant to be hidden is never painted first. The experiment itself is outside of this and
   // keeps its server-rendered markup.
   const [sidebarVisible, setSidebarVisible] = React.useState<boolean | null>(null);
@@ -55,7 +55,10 @@ export function ExperimentRoot(props: ExperimentRootProps) {
 
 function readStoredSidebarVisible() {
   try {
-    return sessionStorage.getItem(STORAGE_KEY) !== 'hidden';
+    return (
+      !window.matchMedia('(width <= 48rem)').matches &&
+      sessionStorage.getItem(STORAGE_KEY) !== 'hidden'
+    );
   } catch (error) {
     console.warn('Could not read the sidebar visibility from session storage.', error);
     return true;

@@ -1,5 +1,6 @@
 'use client';
 import { Toast } from '@base-ui/react/toast';
+import demoStyles from '../../../(docs)/react/components/toast/demos/position/css-modules/index.module.css';
 import styles from './basic.module.css';
 
 const globalToastManager = Toast.createToastManager();
@@ -29,7 +30,7 @@ function fetchUserData() {
 export default function Page() {
   return (
     <Toast.Provider toastManager={globalToastManager}>
-      <Toast.Viewport className={styles.viewport}>
+      <Toast.Viewport className={demoStyles.Viewport}>
         <Toasts />
       </Toast.Viewport>
       <ToastButtons />
@@ -55,22 +56,14 @@ function ToastButtons() {
   }
 
   return (
-    <div
-      style={{
-        position: 'fixed',
-        bottom: 20,
-        display: 'flex',
-        gap: 10,
-        justifyContent: 'center',
-      }}
-    >
-      <button className={styles.button} type="button" onClick={showRegularToast}>
+    <div className={styles.Actions}>
+      <button className={demoStyles.Button} type="button" onClick={showRegularToast}>
         Show regular toast
       </button>
-      <button className={styles.button} type="button" onClick={showActionToast}>
+      <button className={demoStyles.Button} type="button" onClick={showActionToast}>
         Show action toast
       </button>
-      <button className={styles.button} type="button" onClick={showGlobalToast}>
+      <button className={demoStyles.Button} type="button" onClick={showGlobalToast}>
         Show global toast
       </button>
       <ToastPromiseExample />
@@ -81,17 +74,23 @@ function ToastButtons() {
 function Toasts() {
   const { toasts } = Toast.useToastManager();
   return toasts.map((toast) => (
-    <Toast.Root key={toast.id} toast={toast} className={styles.root}>
-      <Toast.Content className={styles.content}>
-        <Toast.Title />
-        <Toast.Description />
+    <Toast.Root key={toast.id} toast={toast} className={demoStyles.Toast}>
+      <Toast.Content className={demoStyles.Content}>
+        <div className={demoStyles.Text}>
+          <Toast.Title className={demoStyles.Title} />
+          <Toast.Description className={demoStyles.Description} />
+        </div>
         {toast.type === 'undo' && (
-          <button className={styles.button} type="button" onClick={() => alert('Action undone')}>
+          <button
+            className={demoStyles.Button}
+            type="button"
+            onClick={() => alert('Action undone')}
+          >
             Undo
           </button>
         )}
-        <Toast.Close className={styles.close} aria-label="Close">
-          x
+        <Toast.Close className={demoStyles.Close} aria-label="Close">
+          ×
         </Toast.Close>
       </Toast.Content>
     </Toast.Root>
@@ -117,7 +116,7 @@ function ToastPromiseExample() {
   };
 
   return (
-    <button className={styles.button} type="button" onClick={handlePromiseClick}>
+    <button className={demoStyles.Button} type="button" onClick={handlePromiseClick}>
       Show promise toast
     </button>
   );

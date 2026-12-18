@@ -4,6 +4,7 @@ import { NavigationMenu } from '@base-ui/react/navigation-menu';
 import { Dialog } from '@base-ui/react/dialog';
 import { Popover } from '@base-ui/react/popover';
 import { AlertDialog } from '@base-ui/react/alert-dialog';
+import menuStyles from '../menu/menu.module.css';
 import styles from './navigation-menu.module.css';
 
 export default function ExampleNavigationMenu() {
@@ -12,63 +13,63 @@ export default function ExampleNavigationMenu() {
       <NavigationMenu.Root className={styles.Root}>
         <NavigationMenu.List className={styles.List}>
           <NavigationMenu.Item>
-            <NavigationMenu.Trigger className={triggerClassName}>
+            <NavigationMenu.Trigger className={menuStyles.BarTrigger}>
               Dialog Test
             </NavigationMenu.Trigger>
 
-            <NavigationMenu.Content className={styles.Content}>
+            <NavigationMenu.Content className={`${styles.Content} ${styles.ActionsContent}`}>
               <Dialog.Root>
-                <Dialog.Trigger className={styles.ActionButton}>First Dialog</Dialog.Trigger>
+                <Dialog.Trigger className={menuStyles.Button}>First Dialog</Dialog.Trigger>
                 <Dialog.Portal>
-                  <Dialog.Backdrop className={styles.Backdrop} />
+                  <Dialog.Backdrop className={`${menuStyles.DialogBackdrop} ${styles.Backdrop}`} />
                   <Dialog.Popup
                     onClick={(event) => event.stopPropagation()}
-                    className={styles.ModalPopup}
+                    className={`${menuStyles.DialogPopup} ${styles.ModalPopup}`}
                   >
                     <Dialog.Title className={styles.ModalTitle}>Notifications</Dialog.Title>
                     <Dialog.Description className={styles.ModalDescription}>
                       You are all caught up. Good job!
                     </Dialog.Description>
                     <div className={styles.ModalActions}>
-                      <Dialog.Close className={styles.ActionButton}>Close</Dialog.Close>
+                      <Dialog.Close className={menuStyles.Button}>Close</Dialog.Close>
                     </div>
                   </Dialog.Popup>
                 </Dialog.Portal>
               </Dialog.Root>
 
               <Dialog.Root>
-                <Dialog.Trigger className={styles.ActionButton}>Second Dialog</Dialog.Trigger>
+                <Dialog.Trigger className={menuStyles.Button}>Second Dialog</Dialog.Trigger>
                 <Dialog.Portal>
-                  <Dialog.Backdrop className={styles.Backdrop} />
+                  <Dialog.Backdrop className={`${menuStyles.DialogBackdrop} ${styles.Backdrop}`} />
                   <Dialog.Popup
                     onClick={(event) => event.stopPropagation()}
-                    className={styles.ModalPopup}
+                    className={`${menuStyles.DialogPopup} ${styles.ModalPopup}`}
                   >
                     <Dialog.Title className={styles.ModalTitle}>Notifications</Dialog.Title>
                     <Dialog.Description className={styles.ModalDescription}>
                       You are all caught up. Good job!
                     </Dialog.Description>
                     <div className={styles.ModalActions}>
-                      <Dialog.Close className={styles.ActionButton}>Close</Dialog.Close>
+                      <Dialog.Close className={menuStyles.Button}>Close</Dialog.Close>
                     </div>
                   </Dialog.Popup>
                 </Dialog.Portal>
               </Dialog.Root>
 
               <Dialog.Root>
-                <Dialog.Trigger className={styles.ActionButton}>Third Dialog</Dialog.Trigger>
+                <Dialog.Trigger className={menuStyles.Button}>Third Dialog</Dialog.Trigger>
                 <Dialog.Portal>
-                  <Dialog.Backdrop className={styles.Backdrop} />
+                  <Dialog.Backdrop className={`${menuStyles.DialogBackdrop} ${styles.Backdrop}`} />
                   <Dialog.Popup
                     onClick={(event) => event.stopPropagation()}
-                    className={styles.ModalPopup}
+                    className={`${menuStyles.DialogPopup} ${styles.ModalPopup}`}
                   >
                     <Dialog.Title className={styles.ModalTitle}>Notifications</Dialog.Title>
                     <Dialog.Description className={styles.ModalDescription}>
                       You are all caught up. Good job!
                     </Dialog.Description>
                     <div className={styles.ModalActions}>
-                      <Dialog.Close className={styles.ActionButton}>Close</Dialog.Close>
+                      <Dialog.Close className={menuStyles.Button}>Close</Dialog.Close>
                     </div>
                   </Dialog.Popup>
                 </Dialog.Portal>
@@ -77,22 +78,20 @@ export default function ExampleNavigationMenu() {
           </NavigationMenu.Item>
 
           <NavigationMenu.Item>
-            <NavigationMenu.Trigger className={triggerClassName}>
+            <NavigationMenu.Trigger className={menuStyles.BarTrigger}>
               Popover Test
             </NavigationMenu.Trigger>
 
-            <NavigationMenu.Content className={styles.Content}>
+            <NavigationMenu.Content className={`${styles.Content} ${styles.ActionsContent}`}>
               <Popover.Root>
-                <Popover.Trigger className={`${styles.ActionButton} ${styles.IconActionButton}`}>
+                <Popover.Trigger className={`${menuStyles.Button} ${styles.IconActionButton}`}>
                   <BellIcon aria-label="Notifications" />
                 </Popover.Trigger>
                 <Popover.Portal>
                   <Popover.Positioner sideOffset={8}>
-                    <Popover.Popup className={styles.PopoverPopup}>
-                      <Popover.Arrow className={styles.Arrow}>
-                        <ArrowSvg />
-                      </Popover.Arrow>
-                      <Popover.Title>Notifications</Popover.Title>
+                    <Popover.Popup className={`${menuStyles.Surface} ${styles.PopoverPopup}`}>
+                      <Popover.Arrow className={menuStyles.Arrow} />
+                      <Popover.Title className={styles.ModalTitle}>Notifications</Popover.Title>
                       <Popover.Description className={styles.ModalDescription}>
                         You are all caught up. Good job!
                       </Popover.Description>
@@ -104,22 +103,24 @@ export default function ExampleNavigationMenu() {
           </NavigationMenu.Item>
 
           <NavigationMenu.Item>
-            <NavigationMenu.Trigger className={triggerClassName}>
+            <NavigationMenu.Trigger className={menuStyles.BarTrigger}>
               Alert Dialog Test
             </NavigationMenu.Trigger>
 
-            <NavigationMenu.Content className={styles.Content}>
+            <NavigationMenu.Content className={`${styles.Content} ${styles.ActionsContent}`}>
               <AlertDialog.Root>
                 <AlertDialog.Trigger
-                  className={`${styles.ActionButton} ${styles.DangerActionButton}`}
+                  className={`${menuStyles.Button} ${styles.DangerActionButton}`}
                 >
                   Discard draft
                 </AlertDialog.Trigger>
                 <AlertDialog.Portal>
-                  <AlertDialog.Backdrop className={styles.Backdrop} />
+                  <AlertDialog.Backdrop
+                    className={`${menuStyles.DialogBackdrop} ${styles.Backdrop}`}
+                  />
                   <AlertDialog.Popup
                     onClick={(event) => event.stopPropagation()}
-                    className={styles.ModalPopup}
+                    className={`${menuStyles.DialogPopup} ${styles.ModalPopup}`}
                   >
                     <AlertDialog.Title className={styles.ModalTitle}>
                       Discard draft?
@@ -129,7 +130,7 @@ export default function ExampleNavigationMenu() {
                     </AlertDialog.Description>
                     <div className={styles.ModalActions}>
                       <AlertDialog.Close
-                        className={`${styles.ActionButton} ${styles.DangerActionButton}`}
+                        className={`${menuStyles.Button} ${styles.DangerActionButton}`}
                       >
                         Discard
                       </AlertDialog.Close>
@@ -151,10 +152,8 @@ export default function ExampleNavigationMenu() {
               ['--easing' as string]: 'cubic-bezier(0.22, 1, 0.36, 1)',
             }}
           >
-            <NavigationMenu.Popup className={styles.Popup}>
-              <NavigationMenu.Arrow className={styles.Arrow}>
-                <ArrowSvg />
-              </NavigationMenu.Arrow>
+            <NavigationMenu.Popup className={`${menuStyles.Surface} ${styles.Popup}`}>
+              <NavigationMenu.Arrow className={`${menuStyles.Arrow} ${styles.Arrow}`} />
               <NavigationMenu.Viewport className={styles.Viewport} />
             </NavigationMenu.Popup>
           </NavigationMenu.Positioner>
@@ -162,18 +161,18 @@ export default function ExampleNavigationMenu() {
       </NavigationMenu.Root>
 
       <AlertDialog.Root>
-        <AlertDialog.Trigger className={`${styles.ActionButton} ${styles.DangerActionButton}`}>
+        <AlertDialog.Trigger className={`${menuStyles.Button} ${styles.DangerActionButton}`}>
           Discard draft
         </AlertDialog.Trigger>
         <AlertDialog.Portal>
-          <AlertDialog.Backdrop className={styles.Backdrop} />
-          <AlertDialog.Popup className={styles.ModalPopup}>
+          <AlertDialog.Backdrop className={`${menuStyles.DialogBackdrop} ${styles.Backdrop}`} />
+          <AlertDialog.Popup className={`${menuStyles.DialogPopup} ${styles.ModalPopup}`}>
             <AlertDialog.Title className={styles.ModalTitle}>Discard draft?</AlertDialog.Title>
             <AlertDialog.Description className={styles.ModalDescription}>
               You can’t undo this action.
             </AlertDialog.Description>
             <div className={styles.ModalActions}>
-              <AlertDialog.Close className={`${styles.ActionButton} ${styles.DangerActionButton}`}>
+              <AlertDialog.Close className={`${menuStyles.Button} ${styles.DangerActionButton}`}>
                 Discard
               </AlertDialog.Close>
             </div>
@@ -191,24 +190,3 @@ function BellIcon(props: React.ComponentProps<'svg'>) {
     </svg>
   );
 }
-
-function ArrowSvg(props: React.ComponentProps<'svg'>) {
-  return (
-    <svg width="20" height="10" viewBox="0 0 20 10" fill="none" {...props}>
-      <path
-        d="M9.66437 2.60207L4.80758 6.97318C4.07308 7.63423 3.11989 8 2.13172 8H0V10H20V8H18.5349C17.5468 8 16.5936 7.63423 15.8591 6.97318L11.0023 2.60207C10.622 2.2598 10.0447 2.25979 9.66437 2.60207Z"
-        className={styles.ArrowFill}
-      />
-      <path
-        d="M8.99542 1.85876C9.75604 1.17425 10.9106 1.17422 11.6713 1.85878L16.5281 6.22989C17.0789 6.72568 17.7938 7.00001 18.5349 7.00001L15.89 7L11.0023 2.60207C10.622 2.2598 10.0447 2.2598 9.66436 2.60207L4.77734 7L2.13171 7.00001C2.87284 7.00001 3.58774 6.72568 4.13861 6.22989L8.99542 1.85876Z"
-        className={styles.ArrowOuterStroke}
-      />
-      <path
-        d="M10.3333 3.34539L5.47654 7.71648C4.55842 8.54279 3.36693 9 2.13172 9H0V8H2.13172C3.11989 8 4.07308 7.63423 4.80758 6.97318L9.66437 2.60207C10.0447 2.25979 10.622 2.2598 11.0023 2.60207L15.8591 6.97318C16.5936 7.63423 17.5468 8 18.5349 8H20V9H18.5349C17.2998 9 16.1083 8.54278 15.1901 7.71648L10.3333 3.34539Z"
-        className={styles.ArrowInnerStroke}
-      />
-    </svg>
-  );
-}
-
-const triggerClassName = styles.Trigger;

@@ -4,6 +4,7 @@ import clsx from 'clsx';
 import { ContextMenu } from '@base-ui/react/context-menu';
 import { Menu } from '@base-ui/react/menu';
 import { Popover } from '@base-ui/react/popover';
+import menuStyles from '../menu/menu.module.css';
 import styles from './nested.module.css';
 
 export default function ContextMenuExperiment() {
@@ -11,7 +12,7 @@ export default function ContextMenuExperiment() {
 
   return (
     <div className={styles.Root}>
-      <h1 className={styles.Title}>Context Menu Experiments</h1>
+      <h1>Context Menu Experiments</h1>
 
       {/* Scenario 1: Context menu within a context menu trigger */}
       <section className={styles.Section}>
@@ -23,30 +24,26 @@ export default function ContextMenuExperiment() {
 
         <ContextMenu.Root>
           <ContextMenu.Trigger className={clsx(styles.ContextBox, styles.Blue)}>
-            <div className={styles.CenterText}>
-              <span className={clsx(styles.LabelPrimary, styles.BluePrimary)}>
-                Outer Context Menu
-              </span>
-              <span className={clsx(styles.LabelSecondary, styles.BlueSecondary)}>
-                Right-click me
-              </span>
+            <div>
+              <span className={styles.LabelPrimary}>Outer Context Menu</span>
+              <span className={styles.LabelSecondary}>Right-click me</span>
 
               <ContextMenu.Root>
                 <ContextMenu.Trigger className={clsx(styles.ContextBoxInner, styles.Red)}>
-                  <span className={clsx(styles.LabelPrimary, styles.RedPrimary)}>
-                    Inner Context Menu
-                  </span>
-                  <span className={clsx(styles.LabelSecondary, styles.RedSecondary)}>
-                    Right-click me too!
-                  </span>
+                  <span className={styles.LabelPrimary}>Inner Context Menu</span>
+                  <span className={styles.LabelSecondary}>Right-click me too!</span>
                 </ContextMenu.Trigger>
                 <ContextMenu.Portal>
-                  <ContextMenu.Positioner className={styles.Positioner}>
-                    <ContextMenu.Popup className={styles.Popup180}>
-                      <ContextMenu.Item className={styles.Item}>Inner Action 1</ContextMenu.Item>
-                      <ContextMenu.Item className={styles.Item}>Inner Action 2</ContextMenu.Item>
-                      <ContextMenu.Separator className={styles.Separator} />
-                      <ContextMenu.Item className={styles.Item}>Inner Delete</ContextMenu.Item>
+                  <ContextMenu.Positioner className={menuStyles.Positioner}>
+                    <ContextMenu.Popup className={clsx(menuStyles.Popup, styles.Popup180)}>
+                      <ContextMenu.Item className={menuStyles.Item}>
+                        Inner Action 1
+                      </ContextMenu.Item>
+                      <ContextMenu.Item className={menuStyles.Item}>
+                        Inner Action 2
+                      </ContextMenu.Item>
+                      <ContextMenu.Separator className={menuStyles.Separator} />
+                      <ContextMenu.Item className={menuStyles.Item}>Inner Delete</ContextMenu.Item>
                     </ContextMenu.Popup>
                   </ContextMenu.Positioner>
                 </ContextMenu.Portal>
@@ -54,12 +51,12 @@ export default function ContextMenuExperiment() {
             </div>
           </ContextMenu.Trigger>
           <ContextMenu.Portal>
-            <ContextMenu.Positioner className={styles.Positioner}>
-              <ContextMenu.Popup className={styles.Popup180}>
-                <ContextMenu.Item className={styles.Item}>Outer Action 1</ContextMenu.Item>
-                <ContextMenu.Item className={styles.Item}>Outer Action 2</ContextMenu.Item>
-                <ContextMenu.Separator className={styles.Separator} />
-                <ContextMenu.Item className={styles.Item}>Outer Delete</ContextMenu.Item>
+            <ContextMenu.Positioner className={menuStyles.Positioner}>
+              <ContextMenu.Popup className={clsx(menuStyles.Popup, styles.Popup180)}>
+                <ContextMenu.Item className={menuStyles.Item}>Outer Action 1</ContextMenu.Item>
+                <ContextMenu.Item className={menuStyles.Item}>Outer Action 2</ContextMenu.Item>
+                <ContextMenu.Separator className={menuStyles.Separator} />
+                <ContextMenu.Item className={menuStyles.Item}>Outer Delete</ContextMenu.Item>
               </ContextMenu.Popup>
             </ContextMenu.Positioner>
           </ContextMenu.Portal>
@@ -75,47 +72,39 @@ export default function ContextMenuExperiment() {
 
         <ContextMenu.Root>
           <ContextMenu.Trigger className={clsx(styles.ContextBox, styles.Green)}>
-            <div className={styles.CenterText}>
-              <span className={clsx(styles.LabelPrimary, styles.GreenPrimary)}>
-                Outer Context Menu with Submenu
-              </span>
-              <span className={clsx(styles.LabelSecondary, styles.GreenSecondary)}>
-                Right-click me
-              </span>
+            <div>
+              <span className={styles.LabelPrimary}>Outer Context Menu with Submenu</span>
+              <span className={styles.LabelSecondary}>Right-click me</span>
 
               <ContextMenu.Root>
                 <ContextMenu.Trigger className={clsx(styles.ContextBoxInner, styles.Purple)}>
-                  <span className={clsx(styles.LabelPrimary, styles.PurplePrimary)}>
-                    Inner Context Menu with Submenu
-                  </span>
-                  <span className={clsx(styles.LabelSecondary, styles.PurpleSecondary)}>
-                    Right-click me too!
-                  </span>
+                  <span className={styles.LabelPrimary}>Inner Context Menu with Submenu</span>
+                  <span className={styles.LabelSecondary}>Right-click me too!</span>
                 </ContextMenu.Trigger>
                 <ContextMenu.Portal>
-                  <ContextMenu.Positioner className={styles.Positioner}>
-                    <ContextMenu.Popup className={styles.Popup180}>
-                      <ContextMenu.Item className={styles.Item}>
+                  <ContextMenu.Positioner className={menuStyles.Positioner}>
+                    <ContextMenu.Popup className={clsx(menuStyles.Popup, styles.Popup180)}>
+                      <ContextMenu.Item className={menuStyles.Item}>
                         Inner Basic Action
                       </ContextMenu.Item>
 
                       <Menu.SubmenuRoot>
-                        <Menu.SubmenuTrigger className={styles.SubmenuTrigger}>
+                        <Menu.SubmenuTrigger className={menuStyles.SubmenuTrigger}>
                           Inner Submenu
                           <ChevronRightIcon />
                         </Menu.SubmenuTrigger>
                         <Menu.Portal>
-                          <Menu.Positioner className={styles.Positioner} sideOffset={4}>
-                            <Menu.Popup className={styles.Popup160}>
-                              <Menu.Item className={styles.Item}>Inner Sub Action 1</Menu.Item>
-                              <Menu.Item className={styles.Item}>Inner Sub Action 2</Menu.Item>
+                          <Menu.Positioner className={menuStyles.Positioner} sideOffset={4}>
+                            <Menu.Popup className={clsx(menuStyles.Popup, styles.Popup160)}>
+                              <Menu.Item className={menuStyles.Item}>Inner Sub Action 1</Menu.Item>
+                              <Menu.Item className={menuStyles.Item}>Inner Sub Action 2</Menu.Item>
                             </Menu.Popup>
                           </Menu.Positioner>
                         </Menu.Portal>
                       </Menu.SubmenuRoot>
 
-                      <ContextMenu.Separator className={styles.Separator} />
-                      <ContextMenu.Item className={styles.Item}>Inner Delete</ContextMenu.Item>
+                      <ContextMenu.Separator className={menuStyles.Separator} />
+                      <ContextMenu.Item className={menuStyles.Item}>Inner Delete</ContextMenu.Item>
                     </ContextMenu.Popup>
                   </ContextMenu.Positioner>
                 </ContextMenu.Portal>
@@ -123,27 +112,27 @@ export default function ContextMenuExperiment() {
             </div>
           </ContextMenu.Trigger>
           <ContextMenu.Portal>
-            <ContextMenu.Positioner className={styles.Positioner}>
-              <ContextMenu.Popup className={styles.Popup180}>
-                <ContextMenu.Item className={styles.Item}>Outer Basic Action</ContextMenu.Item>
+            <ContextMenu.Positioner className={menuStyles.Positioner}>
+              <ContextMenu.Popup className={clsx(menuStyles.Popup, styles.Popup180)}>
+                <ContextMenu.Item className={menuStyles.Item}>Outer Basic Action</ContextMenu.Item>
 
                 <Menu.SubmenuRoot>
-                  <Menu.SubmenuTrigger className={styles.SubmenuTrigger}>
+                  <Menu.SubmenuTrigger className={menuStyles.SubmenuTrigger}>
                     Outer Submenu
                     <ChevronRightIcon />
                   </Menu.SubmenuTrigger>
                   <Menu.Portal>
-                    <Menu.Positioner className={styles.Positioner} sideOffset={4}>
-                      <Menu.Popup className={styles.Popup160}>
-                        <Menu.Item className={styles.Item}>Outer Sub Action 1</Menu.Item>
-                        <Menu.Item className={styles.Item}>Outer Sub Action 2</Menu.Item>
+                    <Menu.Positioner className={menuStyles.Positioner} sideOffset={4}>
+                      <Menu.Popup className={clsx(menuStyles.Popup, styles.Popup160)}>
+                        <Menu.Item className={menuStyles.Item}>Outer Sub Action 1</Menu.Item>
+                        <Menu.Item className={menuStyles.Item}>Outer Sub Action 2</Menu.Item>
                       </Menu.Popup>
                     </Menu.Positioner>
                   </Menu.Portal>
                 </Menu.SubmenuRoot>
 
-                <ContextMenu.Separator className={styles.Separator} />
-                <ContextMenu.Item className={styles.Item}>Outer Delete</ContextMenu.Item>
+                <ContextMenu.Separator className={menuStyles.Separator} />
+                <ContextMenu.Item className={menuStyles.Item}>Outer Delete</ContextMenu.Item>
               </ContextMenu.Popup>
             </ContextMenu.Positioner>
           </ContextMenu.Portal>
@@ -159,59 +148,59 @@ export default function ContextMenuExperiment() {
 
         <ContextMenu.Root>
           <ContextMenu.Trigger className={clsx(styles.ContextBox, styles.Orange)}>
-            <div className={styles.CenterText}>
-              <span className={clsx(styles.LabelPrimary, styles.OrangePrimary)}>
-                Complex Context Menu
-              </span>
-              <span className={clsx(styles.LabelSecondary, styles.OrangeSecondary)}>
+            <div>
+              <span className={styles.LabelPrimary}>Complex Context Menu</span>
+              <span className={styles.LabelSecondary}>
                 Right-click me, then right-click "Special Item"
               </span>
             </div>
           </ContextMenu.Trigger>
           <ContextMenu.Portal>
-            <ContextMenu.Positioner className={styles.Positioner}>
-              <ContextMenu.Popup className={styles.Popup180}>
-                <ContextMenu.Item className={styles.Item}>Regular Action</ContextMenu.Item>
+            <ContextMenu.Positioner className={menuStyles.Positioner}>
+              <ContextMenu.Popup className={clsx(menuStyles.Popup, styles.Popup180)}>
+                <ContextMenu.Item className={menuStyles.Item}>Regular Action</ContextMenu.Item>
 
                 <Menu.SubmenuRoot>
-                  <Menu.SubmenuTrigger className={styles.SubmenuTrigger}>
+                  <Menu.SubmenuTrigger className={menuStyles.SubmenuTrigger}>
                     Main Submenu
                     <ChevronRightIcon />
                   </Menu.SubmenuTrigger>
                   <Menu.Portal>
-                    <Menu.Positioner className={styles.Positioner} sideOffset={4}>
-                      <Menu.Popup className={styles.Popup160}>
-                        <Menu.Item className={styles.Item}>Sub Action 1</Menu.Item>
-                        <Menu.Item className={styles.Item}>Sub Action 2</Menu.Item>
+                    <Menu.Positioner className={menuStyles.Positioner} sideOffset={4}>
+                      <Menu.Popup className={clsx(menuStyles.Popup, styles.Popup160)}>
+                        <Menu.Item className={menuStyles.Item}>Sub Action 1</Menu.Item>
+                        <Menu.Item className={menuStyles.Item}>Sub Action 2</Menu.Item>
                       </Menu.Popup>
                     </Menu.Positioner>
                   </Menu.Portal>
                 </Menu.SubmenuRoot>
 
-                <ContextMenu.Separator className={styles.Separator} />
+                <ContextMenu.Separator className={menuStyles.Separator} />
 
                 {/* Context menu within popup item */}
                 <ContextMenu.Root>
-                  <ContextMenu.Trigger className={styles.SpecialTrigger}>
+                  <ContextMenu.Trigger className={clsx(menuStyles.Item, styles.SpecialTrigger)}>
                     Special Item (right-click me!)
                   </ContextMenu.Trigger>
                   <ContextMenu.Portal>
-                    <ContextMenu.Positioner className={styles.Positioner}>
-                      <ContextMenu.Popup className={styles.Popup180}>
-                        <ContextMenu.Item className={styles.Item}>Nested Action 1</ContextMenu.Item>
+                    <ContextMenu.Positioner className={menuStyles.Positioner}>
+                      <ContextMenu.Popup className={clsx(menuStyles.Popup, styles.Popup180)}>
+                        <ContextMenu.Item className={menuStyles.Item}>
+                          Nested Action 1
+                        </ContextMenu.Item>
 
                         <Menu.SubmenuRoot>
-                          <Menu.SubmenuTrigger className={styles.SubmenuTrigger}>
+                          <Menu.SubmenuTrigger className={menuStyles.SubmenuTrigger}>
                             Nested Submenu
                             <ChevronRightIcon />
                           </Menu.SubmenuTrigger>
                           <Menu.Portal>
-                            <Menu.Positioner className={styles.Positioner} sideOffset={4}>
-                              <Menu.Popup className={styles.Popup160}>
-                                <Menu.Item className={styles.Item}>Deep Action 1</Menu.Item>
-                                <Menu.Item className={styles.Item}>Deep Action 2</Menu.Item>
-                                <Menu.Separator className={styles.Separator} />
-                                <Menu.Item className={clsx(styles.Item, styles.ItemDanger)}>
+                            <Menu.Positioner className={menuStyles.Positioner} sideOffset={4}>
+                              <Menu.Popup className={clsx(menuStyles.Popup, styles.Popup160)}>
+                                <Menu.Item className={menuStyles.Item}>Deep Action 1</Menu.Item>
+                                <Menu.Item className={menuStyles.Item}>Deep Action 2</Menu.Item>
+                                <Menu.Separator className={menuStyles.Separator} />
+                                <Menu.Item className={clsx(menuStyles.Item, styles.ItemDanger)}>
                                   Deep Delete
                                 </Menu.Item>
                               </Menu.Popup>
@@ -219,8 +208,8 @@ export default function ContextMenuExperiment() {
                           </Menu.Portal>
                         </Menu.SubmenuRoot>
 
-                        <ContextMenu.Separator className={styles.Separator} />
-                        <ContextMenu.Item className={clsx(styles.Item, styles.ItemDanger)}>
+                        <ContextMenu.Separator className={menuStyles.Separator} />
+                        <ContextMenu.Item className={clsx(menuStyles.Item, styles.ItemDanger)}>
                           Nested Delete
                         </ContextMenu.Item>
                       </ContextMenu.Popup>
@@ -228,8 +217,8 @@ export default function ContextMenuExperiment() {
                   </ContextMenu.Portal>
                 </ContextMenu.Root>
 
-                <ContextMenu.Separator className={styles.Separator} />
-                <ContextMenu.Item className={clsx(styles.Item, styles.ItemDanger)}>
+                <ContextMenu.Separator className={menuStyles.Separator} />
+                <ContextMenu.Item className={clsx(menuStyles.Item, styles.ItemDanger)}>
                   Delete
                 </ContextMenu.Item>
               </ContextMenu.Popup>
@@ -251,62 +240,52 @@ export default function ContextMenuExperiment() {
 
         <ContextMenu.Root>
           <ContextMenu.Trigger className={clsx(styles.ContextBox, styles.Cyan)}>
-            <div className={styles.CenterText}>
-              <span className={clsx(styles.LabelPrimary, styles.CyanPrimary)}>
-                Outer Context Menu
-              </span>
-              <span className={clsx(styles.LabelSecondary, styles.CyanSecondary)}>
-                Right-click me
-              </span>
+            <div>
+              <span className={styles.LabelPrimary}>Outer Context Menu</span>
+              <span className={styles.LabelSecondary}>Right-click me</span>
 
               <ContextMenu.Root>
                 <ContextMenu.Trigger
                   className={clsx(styles.ContextBox, styles.Cyan, styles.ContextBoxCenter)}
                 >
-                  <div className={styles.CenterText}>
-                    <span className={clsx(styles.LabelPrimary, styles.CyanPrimary)}>
-                      Inner Context Menu
-                    </span>
-                    <span className={clsx(styles.LabelSecondary, styles.CyanSecondary)}>
-                      Right-click me
-                    </span>
+                  <div>
+                    <span className={styles.LabelPrimary}>Inner Context Menu</span>
+                    <span className={styles.LabelSecondary}>Right-click me</span>
 
                     <Popover.Root>
-                      <Popover.Trigger className={styles.PopoverTrigger}>
+                      <Popover.Trigger className={clsx(menuStyles.Button, styles.PopoverTrigger)}>
                         Open popover
                       </Popover.Trigger>
                       <Popover.Portal>
                         <Popover.Positioner sideOffset={8}>
-                          <Popover.Popup className={styles.PopoverPopup}>
+                          <Popover.Popup className={clsx(menuStyles.Surface, styles.PopoverPopup)}>
                             <div className={styles.PopoverPopupBody}>
                               <Menu.Root>
-                                <Menu.Trigger className={styles.MenuTrigger}>
+                                <Menu.Trigger className={menuStyles.Button}>
                                   Open Actions Menu
                                 </Menu.Trigger>
                                 <Menu.Portal>
-                                  <Menu.Positioner className={styles.Positioner} side="top">
-                                    <Menu.Popup className={styles.Popup180}>
-                                      <Menu.Item className={styles.Item}>Menu Action</Menu.Item>
+                                  <Menu.Positioner className={menuStyles.Positioner} side="top">
+                                    <Menu.Popup className={clsx(menuStyles.Popup, styles.Popup180)}>
+                                      <Menu.Item className={menuStyles.Item}>Menu Action</Menu.Item>
                                     </Menu.Popup>
                                   </Menu.Positioner>
                                 </Menu.Portal>
                               </Menu.Root>
 
                               <ContextMenu.Root>
-                                <ContextMenu.Trigger className={styles.InlineContextTrigger}>
-                                  <span className={clsx(styles.LabelPrimary, styles.RedPrimary)}>
-                                    Popover Context Menu
-                                  </span>
-                                  <span
-                                    className={clsx(styles.LabelSecondary, styles.RedSecondary)}
-                                  >
-                                    Right-click me!
-                                  </span>
+                                <ContextMenu.Trigger
+                                  className={clsx(styles.ContextBoxInner, styles.Red)}
+                                >
+                                  <span className={styles.LabelPrimary}>Popover Context Menu</span>
+                                  <span className={styles.LabelSecondary}>Right-click me!</span>
                                 </ContextMenu.Trigger>
                                 <ContextMenu.Portal>
-                                  <ContextMenu.Positioner className={styles.Positioner}>
-                                    <ContextMenu.Popup className={styles.Popup180}>
-                                      <ContextMenu.Item className={styles.Item}>
+                                  <ContextMenu.Positioner className={menuStyles.Positioner}>
+                                    <ContextMenu.Popup
+                                      className={clsx(menuStyles.Popup, styles.Popup180)}
+                                    >
+                                      <ContextMenu.Item className={menuStyles.Item}>
                                         Popover context Action 1
                                       </ContextMenu.Item>
                                     </ContextMenu.Popup>
@@ -321,9 +300,9 @@ export default function ContextMenuExperiment() {
                   </div>
                 </ContextMenu.Trigger>
                 <ContextMenu.Portal>
-                  <ContextMenu.Positioner className={styles.Positioner}>
-                    <ContextMenu.Popup className={styles.Popup220}>
-                      <ContextMenu.Item className={styles.Item}>Inner Action</ContextMenu.Item>
+                  <ContextMenu.Positioner className={menuStyles.Positioner}>
+                    <ContextMenu.Popup className={clsx(menuStyles.Popup, styles.Popup220)}>
+                      <ContextMenu.Item className={menuStyles.Item}>Inner Action</ContextMenu.Item>
                     </ContextMenu.Popup>
                   </ContextMenu.Positioner>
                 </ContextMenu.Portal>
@@ -331,9 +310,9 @@ export default function ContextMenuExperiment() {
             </div>
           </ContextMenu.Trigger>
           <ContextMenu.Portal>
-            <ContextMenu.Positioner className={styles.Positioner}>
-              <ContextMenu.Popup className={styles.Popup220}>
-                <ContextMenu.Item className={styles.Item}>Outer Action</ContextMenu.Item>
+            <ContextMenu.Positioner className={menuStyles.Positioner}>
+              <ContextMenu.Popup className={clsx(menuStyles.Popup, styles.Popup220)}>
+                <ContextMenu.Item className={menuStyles.Item}>Outer Action</ContextMenu.Item>
               </ContextMenu.Popup>
             </ContextMenu.Positioner>
           </ContextMenu.Portal>
@@ -359,36 +338,26 @@ export default function ContextMenuExperiment() {
         </label>
 
         <ContextMenu.Root disabled={disabled}>
-          <ContextMenu.Trigger className={clsx(styles.ContextBox, styles.Indigo)}>
-            <div className={styles.CenterText}>
-              <span
-                className={clsx(
-                  styles.LabelPrimary,
-                  disabled ? styles.DisabledTextMuted : styles.DisabledTextActive,
-                )}
-              >
-                Right-click here
-              </span>
-              <span
-                className={clsx(
-                  styles.LabelSecondary,
-                  disabled ? styles.DisabledHintMuted : styles.DisabledHintActive,
-                )}
-              >
+          <ContextMenu.Trigger
+            className={clsx(styles.ContextBox, disabled ? styles.Disabled : styles.Indigo)}
+          >
+            <div>
+              <span className={styles.LabelPrimary}>Right-click here</span>
+              <span className={styles.LabelSecondary}>
                 {disabled ? 'Context menu is disabled' : 'Context menu will open on right-click'}
               </span>
             </div>
           </ContextMenu.Trigger>
           <ContextMenu.Portal>
-            <ContextMenu.Positioner className={styles.Positioner}>
-              <ContextMenu.Popup className={styles.Popup180}>
-                <ContextMenu.Item className={styles.Item}>Cut</ContextMenu.Item>
-                <ContextMenu.Item className={styles.Item}>Copy</ContextMenu.Item>
-                <ContextMenu.Item className={styles.Item}>Paste</ContextMenu.Item>
-                <ContextMenu.Separator className={styles.Separator} />
-                <ContextMenu.Item className={styles.Item}>Select All</ContextMenu.Item>
-                <ContextMenu.Separator className={styles.Separator} />
-                <ContextMenu.Item className={clsx(styles.Item, styles.ItemDanger)}>
+            <ContextMenu.Positioner className={menuStyles.Positioner}>
+              <ContextMenu.Popup className={clsx(menuStyles.Popup, styles.Popup180)}>
+                <ContextMenu.Item className={menuStyles.Item}>Cut</ContextMenu.Item>
+                <ContextMenu.Item className={menuStyles.Item}>Copy</ContextMenu.Item>
+                <ContextMenu.Item className={menuStyles.Item}>Paste</ContextMenu.Item>
+                <ContextMenu.Separator className={menuStyles.Separator} />
+                <ContextMenu.Item className={menuStyles.Item}>Select All</ContextMenu.Item>
+                <ContextMenu.Separator className={menuStyles.Separator} />
+                <ContextMenu.Item className={clsx(menuStyles.Item, styles.ItemDanger)}>
                   Delete
                 </ContextMenu.Item>
               </ContextMenu.Popup>

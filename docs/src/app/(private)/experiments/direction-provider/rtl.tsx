@@ -4,6 +4,7 @@ import { DirectionProvider, useDirection } from '@base-ui/react/direction-provid
 import { Menu } from '@base-ui/react/menu';
 import { Popover } from '@base-ui/react/popover';
 import { PreviewCard } from '@base-ui/react/preview-card';
+import menuStyles from '../menu/menu.module.css';
 import c from './rtl.module.css';
 
 const dir = 'rtl';
@@ -19,29 +20,31 @@ export default function RtlNestedMenu() {
     <div className={c.rtl} dir={dir}>
       <DirectionProvider direction={dir}>
         <Menu.Root>
-          <Menu.Trigger className={c.trigger}>Menu.Trigger</Menu.Trigger>
+          <Menu.Trigger className={menuStyles.Button}>Menu.Trigger</Menu.Trigger>
           <Menu.Portal>
-            <MenuPositioner side="bottom" align="start">
-              <Menu.Popup className={c.popup}>
+            <MenuPositioner side="bottom" align="start" sideOffset={8}>
+              <Menu.Popup className={menuStyles.Popup}>
                 <Menu.SubmenuRoot>
-                  <Menu.SubmenuTrigger className={c.submenutrigger}>Text color</Menu.SubmenuTrigger>
+                  <Menu.SubmenuTrigger className={menuStyles.SubmenuTrigger}>
+                    Text color
+                  </Menu.SubmenuTrigger>
                   <Menu.Portal>
                     <MenuPositioner align="start" side="inline-end">
-                      <Menu.Popup className={c.popup}>
+                      <Menu.Popup className={menuStyles.Popup}>
                         <Menu.Item
-                          className={c.item}
+                          className={menuStyles.Item}
                           onClick={createHandleMenuClick('Text color/Black')}
                         >
                           Black
                         </Menu.Item>
                         <Menu.Item
-                          className={c.item}
+                          className={menuStyles.Item}
                           onClick={createHandleMenuClick('Text color/Dark grey')}
                         >
                           Dark grey
                         </Menu.Item>
                         <Menu.Item
-                          className={c.item}
+                          className={menuStyles.Item}
                           onClick={createHandleMenuClick('Text color/Accent')}
                         >
                           Accent
@@ -52,31 +55,33 @@ export default function RtlNestedMenu() {
                 </Menu.SubmenuRoot>
 
                 <Menu.SubmenuRoot>
-                  <Menu.SubmenuTrigger className={c.submenutrigger}>Style</Menu.SubmenuTrigger>
+                  <Menu.SubmenuTrigger className={menuStyles.SubmenuTrigger}>
+                    Style
+                  </Menu.SubmenuTrigger>
                   <Menu.Portal>
                     <MenuPositioner align="start" side="inline-end">
-                      <Menu.Popup className={c.popup}>
+                      <Menu.Popup className={menuStyles.Popup}>
                         <Menu.SubmenuRoot>
-                          <Menu.SubmenuTrigger className={c.submenutrigger}>
+                          <Menu.SubmenuTrigger className={menuStyles.SubmenuTrigger}>
                             Heading
                           </Menu.SubmenuTrigger>
                           <Menu.Portal>
                             <MenuPositioner align="start" side="inline-end">
-                              <Menu.Popup className={c.popup}>
+                              <Menu.Popup className={menuStyles.Popup}>
                                 <Menu.Item
-                                  className={c.item}
+                                  className={menuStyles.Item}
                                   onClick={createHandleMenuClick('Style/Heading/Level 1')}
                                 >
                                   Level 1
                                 </Menu.Item>
                                 <Menu.Item
-                                  className={c.item}
+                                  className={menuStyles.Item}
                                   onClick={createHandleMenuClick('Style/Heading/Level 2')}
                                 >
                                   Level 2
                                 </Menu.Item>
                                 <Menu.Item
-                                  className={c.item}
+                                  className={menuStyles.Item}
                                   onClick={createHandleMenuClick('Style/Heading/Level 3')}
                                 >
                                   Level 3
@@ -86,26 +91,26 @@ export default function RtlNestedMenu() {
                           </Menu.Portal>
                         </Menu.SubmenuRoot>
                         <Menu.Item
-                          className={c.item}
+                          className={menuStyles.Item}
                           onClick={createHandleMenuClick('Style/Paragraph')}
                         >
                           Paragraph
                         </Menu.Item>
                         <Menu.SubmenuRoot>
-                          <Menu.SubmenuTrigger className={c.submenutrigger}>
+                          <Menu.SubmenuTrigger className={menuStyles.SubmenuTrigger}>
                             List
                           </Menu.SubmenuTrigger>
                           <Menu.Portal>
                             <MenuPositioner align="start" side="inline-end">
-                              <Menu.Popup className={c.popup}>
+                              <Menu.Popup className={menuStyles.Popup}>
                                 <Menu.Item
-                                  className={c.item}
+                                  className={menuStyles.Item}
                                   onClick={createHandleMenuClick('Style/List/Ordered')}
                                 >
                                   Ordered
                                 </Menu.Item>
                                 <Menu.Item
-                                  className={c.item}
+                                  className={menuStyles.Item}
                                   onClick={createHandleMenuClick('Style/List/Unordered')}
                                 >
                                   Unordered
@@ -119,7 +124,10 @@ export default function RtlNestedMenu() {
                   </Menu.Portal>
                 </Menu.SubmenuRoot>
 
-                <Menu.Item className={c.item} onClick={createHandleMenuClick('Clear formatting')}>
+                <Menu.Item
+                  className={menuStyles.Item}
+                  onClick={createHandleMenuClick('Clear formatting')}
+                >
                   Clear formatting
                 </Menu.Item>
               </Menu.Popup>
@@ -128,22 +136,22 @@ export default function RtlNestedMenu() {
         </Menu.Root>
 
         <PreviewCard.Root>
-          <PreviewCard.Trigger href="#" className={c.trigger}>
+          <PreviewCard.Trigger href="#" className={menuStyles.Button}>
             PreviewCard.Trigger
           </PreviewCard.Trigger>
           <PreviewCard.Portal>
             <PreviewCardPositioner sideOffset={8} side="inline-end" align="center">
-              <PreviewCard.Popup className={c.popup}>
+              <PreviewCard.Popup className={clsx(menuStyles.Surface, c.preview)}>
                 <img
-                  src="https://pbs.twimg.com/profile_images/1798056009291997184/B-prVmUP_400x400.jpg"
+                  className={c.avatar}
+                  src="/static/logo.svg"
                   alt="Base UI Logo"
                   width={80}
                   height={80}
-                  style={{ borderRadius: '50%' }}
                 />
-                <h2 style={{ fontSize: 20, margin: 0 }}>Base UI</h2>
+                <h2>Base UI</h2>
                 <p>Unstyled React components and hooks (@base-ui/react), by @MUI_hq.</p>
-                <div style={{ display: 'flex', gap: 10 }}>
+                <div className={c.stats}>
                   <span>
                     <strong>1</strong> Following
                   </span>
@@ -151,20 +159,22 @@ export default function RtlNestedMenu() {
                     <strong>1,000</strong> Followers
                   </span>
                 </div>
-                <PreviewCard.Arrow className={c.arrow} />
+                <PreviewCard.Arrow className={menuStyles.Arrow} />
               </PreviewCard.Popup>
             </PreviewCardPositioner>
           </PreviewCard.Portal>
         </PreviewCard.Root>
 
         <Popover.Root>
-          <Popover.Trigger className={c.trigger}>Popover.Trigger</Popover.Trigger>
+          <Popover.Trigger className={menuStyles.Button}>Popover.Trigger</Popover.Trigger>
           <Popover.Portal>
-            <Popover.Positioner sideOffset={8} side="inline-end">
-              <Popover.Popup className={c.popup}>
+            <Popover.Positioner dir={dir} sideOffset={8} side="inline-end">
+              <Popover.Popup className={clsx(menuStyles.Surface, c.popover)}>
                 <Popover.Title>Popover Title</Popover.Title>
-                <Popover.Description>Popover Description</Popover.Description>
-                <Popover.Arrow className={c.arrow} />
+                <Popover.Description className={c.description}>
+                  Popover Description
+                </Popover.Description>
+                <Popover.Arrow className={menuStyles.Arrow} />
               </Popover.Popup>
             </Popover.Positioner>
           </Popover.Portal>
@@ -176,12 +186,22 @@ export default function RtlNestedMenu() {
 
 function MenuPositioner({ className, ...props }: Menu.Positioner.Props) {
   const direction = useDirection();
-  return <Menu.Positioner className={clsx('bui-ol-n', className)} dir={direction} {...props} />;
+  return (
+    <Menu.Positioner
+      className={clsx(menuStyles.Positioner, className)}
+      dir={direction}
+      {...props}
+    />
+  );
 }
 
 function PreviewCardPositioner({ className, ...props }: PreviewCard.Positioner.Props) {
   const direction = useDirection();
   return (
-    <PreviewCard.Positioner className={clsx('bui-ol-n', className)} dir={direction} {...props} />
+    <PreviewCard.Positioner
+      className={clsx(menuStyles.Positioner, className)}
+      dir={direction}
+      {...props}
+    />
   );
 }

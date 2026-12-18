@@ -1,3 +1,12 @@
+.Experiment {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  max-width: 31.25rem;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
 @keyframes translate-down {
   to {
     opacity: 0;
@@ -13,7 +22,7 @@
 }
 
 .Popup {
-  background-color: black;
+  background-color: var(--color-ink);
   width: 200px;
   height: 200px;
 

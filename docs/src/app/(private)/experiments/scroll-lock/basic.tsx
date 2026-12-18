@@ -2,6 +2,7 @@
 import * as React from 'react';
 import { useScrollLock } from '@base-ui/utils/useScrollLock';
 import { platform } from '@base-ui/utils/platform';
+import styles from './basic.module.css';
 
 export default function ScrollLock() {
   const [enabled, setEnabled] = React.useState(false);
@@ -33,7 +34,7 @@ export default function ScrollLock() {
   }, [webkitScrollbars]);
 
   return (
-    <div>
+    <div className={styles.Page}>
       {webkitScrollbars && (
         <style>
           {`
@@ -42,91 +43,64 @@ export default function ScrollLock() {
             height: 0.75rem;
           }
           ::-webkit-scrollbar-track {
-            background: var(--color-gray-200);
+            background: var(--color-active);
           }
           ::-webkit-scrollbar-thumb {
-            background: var(--color-gray-500);
+            background: var(--color-ink);
           }
           `}
         </style>
       )}
 
       <h1>useScrollLock</h1>
-      <p>On macOS, enable `Show scroll bars: Always` in `Appearance` Settings.</p>
-      <div
-        style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          width: '100%',
-          background: 'lightgray',
-          textAlign: 'right',
-          padding: 5,
-        }}
-      >
-        Fixed content should not shift
+      <p className={styles.Instructions}>
+        On macOS, set <strong>Show scroll bars</strong> to <strong>Always</strong> in Appearance
+        settings.
+      </p>
+      <div className={styles.Marker}>
+        <span>Fixed content should not shift</span>
       </div>
-      <div
-        style={{
-          position: 'fixed',
-          top: 15,
-          display: 'flex',
-          gap: 10,
-          background: 'rgba(0,0,0,0.1)',
-          backdropFilter: 'blur(20px)',
-          padding: 10,
-        }}
-      >
-        <div>
-          <label>
-            <input
-              type="checkbox"
-              checked={enabled}
-              onChange={(event) => setEnabled(event.target.checked)}
-            />
-            Scroll lock
-          </label>
-        </div>
-        <div>
-          <label>
-            <input
-              type="checkbox"
-              checked={bodyScrollY}
-              onChange={(event) => setBodyScrollY(event.target.checked)}
-            />
-            body `overflow`
-          </label>
-        </div>
-        <div>
-          <label>
-            <input
-              type="checkbox"
-              checked={htmlScrollY}
-              onChange={(event) => setHtmlScrollY(event.target.checked)}
-            />
-            html `overflow`
-          </label>
-        </div>
-        <div>
-          <label>
-            <input
-              type="checkbox"
-              checked={longContent}
-              onChange={(event) => setLongContent(event.target.checked)}
-            />
-            Long content
-          </label>
-        </div>
-        <div>
-          <label>
-            <input
-              type="checkbox"
-              checked={webkitScrollbars}
-              onChange={(event) => setWebkitScrollbars(event.target.checked)}
-            />
-            Webkit scrollbars
-          </label>
-        </div>
+      <div className={styles.Controls}>
+        <label>
+          <input
+            type="checkbox"
+            checked={enabled}
+            onChange={(event) => setEnabled(event.target.checked)}
+          />
+          Scroll lock
+        </label>
+        <label>
+          <input
+            type="checkbox"
+            checked={bodyScrollY}
+            onChange={(event) => setBodyScrollY(event.target.checked)}
+          />
+          <code>body overflow</code>
+        </label>
+        <label>
+          <input
+            type="checkbox"
+            checked={htmlScrollY}
+            onChange={(event) => setHtmlScrollY(event.target.checked)}
+          />
+          <code>html overflow</code>
+        </label>
+        <label>
+          <input
+            type="checkbox"
+            checked={longContent}
+            onChange={(event) => setLongContent(event.target.checked)}
+          />
+          Long content
+        </label>
+        <label>
+          <input
+            type="checkbox"
+            checked={webkitScrollbars}
+            onChange={(event) => setWebkitScrollbars(event.target.checked)}
+          />
+          WebKit scrollbars
+        </label>
       </div>
       {[...Array(longContent ? 100 : 10)].map((_, i) => (
         <p key={i}>Scroll locking text content</p>

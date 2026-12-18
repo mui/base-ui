@@ -1,6 +1,8 @@
 'use client';
 import * as React from 'react';
 import { Combobox, Dialog } from '@base-ui/react';
+import comboboxStyles from './combobox.module.css';
+import formStyles from '../forms/form.module.css';
 import styles from './dialog-combobox.module.css';
 
 export default function DialogCombobox() {
@@ -10,7 +12,7 @@ export default function DialogCombobox() {
   return (
     <Combobox.Root items={fruits} open={open} onOpenChange={setOpen} inline>
       <Dialog.Root open={open} onOpenChange={setOpen}>
-        <Dialog.Trigger className={styles.Button}>
+        <Dialog.Trigger className={formStyles.Button}>
           <Combobox.Value>{(value: string | null) => value || 'Select a fruit'}</Combobox.Value>
         </Dialog.Trigger>
         <Dialog.Portal>
@@ -21,27 +23,29 @@ export default function DialogCombobox() {
               <Dialog.Description className={styles.Description}>
                 Pick a fruit to fill today&apos;s order.
               </Dialog.Description>
-              <div className={styles.Label}>
+              <div className={comboboxStyles.Field}>
                 <label htmlFor={inputId}>Fruit</label>
-                <div className={styles.InputWrapper}>
-                  <Combobox.Input id={inputId} placeholder="e.g. Apple" className={styles.Input} />
-                </div>
+                <Combobox.Input
+                  id={inputId}
+                  placeholder="e.g. Apple"
+                  className={formStyles.Input}
+                />
               </div>
               <div className={styles.Results}>
-                <Combobox.Empty className={styles.Empty}>No fruits found.</Combobox.Empty>
-                <Combobox.List className={styles.List}>
+                <Combobox.Empty className={comboboxStyles.Empty}>No fruits found.</Combobox.Empty>
+                <Combobox.List className={comboboxStyles.List}>
                   {(item: string) => (
-                    <Combobox.Item key={item} value={item} className={styles.Item}>
-                      <Combobox.ItemIndicator className={styles.ItemIndicator}>
-                        <CheckIcon className={styles.ItemIndicatorIcon} />
+                    <Combobox.Item key={item} value={item} className={comboboxStyles.Item}>
+                      <Combobox.ItemIndicator className={comboboxStyles.ItemIndicator}>
+                        <CheckIcon />
                       </Combobox.ItemIndicator>
-                      <div className={styles.ItemText}>{item}</div>
+                      <div className={comboboxStyles.ItemText}>{item}</div>
                     </Combobox.Item>
                   )}
                 </Combobox.List>
               </div>
               <div className={styles.Actions}>
-                <Dialog.Close className={styles.Button}>Done</Dialog.Close>
+                <Dialog.Close className={formStyles.Button}>Done</Dialog.Close>
               </div>
             </Dialog.Popup>
           </div>

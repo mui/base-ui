@@ -6,24 +6,24 @@
   /* A fixed width, so the value below doesn't move the list as it grows. */
   inline-size: 34rem;
   max-inline-size: 100%;
-  font-family: system-ui, sans-serif;
 }
 
 .Panel {
+  max-width: 100%;
   box-sizing: border-box;
-  border: 1px solid oklch(14.5% 0 0deg);
-  background-color: white;
-  color: oklch(14.5% 0 0deg);
+  border: 1px solid var(--color-ink);
+  background-color: var(--color-surface);
+  color: var(--color-ink);
 
   &:has(.List:focus-visible) {
-    outline: 2px solid oklch(14.5% 0 0deg);
+    outline: 2px solid var(--color-ink);
     outline-offset: -1px;
   }
 }
 
 .Header {
   padding: 0.75rem 0.875rem;
-  border-bottom: 1px solid oklch(92.2% 0 0deg);
+  border-bottom: 1px solid var(--color-line);
 }
 
 .Label {
@@ -37,6 +37,7 @@
 .List {
   box-sizing: border-box;
   inline-size: 16rem;
+  max-width: 100%;
   max-block-size: 20rem;
   overflow: auto;
   outline: 0;
@@ -64,18 +65,18 @@
   user-select: none;
 
   &:focus-visible {
-    outline: 2px solid oklch(14.5% 0 0deg);
+    outline: 2px solid var(--color-ink);
     outline-offset: -2px;
   }
 
   @media (hover: hover) {
     &:hover {
-      background-color: oklch(97% 0 0deg);
+      background-color: var(--color-hover);
     }
   }
 
   &[data-disabled] {
-    color: oklch(55.6% 0 0deg);
+    color: var(--color-muted);
   }
 }
 
@@ -93,13 +94,13 @@
   align-items: center;
   block-size: 2rem;
   padding-inline: 0.875rem;
-  border-block-end: 1px solid oklch(92.2% 0 0deg);
+  border-block-end: 1px solid var(--color-line);
   font-size: 0.75rem;
   line-height: 1rem;
   font-weight: 700;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  color: oklch(14.5% 0 0deg);
+  color: var(--color-ink);
   -webkit-user-select: none;
   user-select: none;
 }
@@ -108,7 +109,7 @@
   margin: 0;
   font-size: 0.875rem;
   line-height: 1.25rem;
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-mono);
   max-inline-size: 100%;
   overflow-wrap: anywhere;
 }
@@ -121,6 +122,7 @@
 }
 
 .ItemForm {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   gap: 0.25rem;
@@ -130,26 +132,26 @@
   box-sizing: border-box;
   block-size: 2rem;
   padding-inline: 0.75rem;
-  border: 1px solid oklch(14.5% 0 0deg);
-  background-color: white;
-  color: oklch(14.5% 0 0deg);
+  border: 1px solid var(--color-ink);
+  background-color: var(--color-surface);
+  color: var(--color-ink);
   font: inherit;
   font-size: 0.875rem;
   line-height: 1.25rem;
   cursor: default;
 
   &:hover:not(:disabled) {
-    background-color: oklch(97% 0 0deg);
+    background-color: var(--color-hover);
   }
 
   &:focus-visible {
-    outline: 2px solid oklch(14.5% 0 0deg);
+    outline: 2px solid var(--color-ink);
     outline-offset: 1px;
   }
 
   &:disabled {
-    border-color: oklch(70.8% 0 0deg);
-    color: oklch(55.6% 0 0deg);
+    border-color: var(--color-muted);
+    color: var(--color-muted);
   }
 }
 
@@ -158,15 +160,15 @@
   inline-size: 6rem;
   block-size: 2rem;
   padding-inline: 0.5rem;
-  border: 1px solid oklch(14.5% 0 0deg);
-  background-color: white;
-  color: oklch(14.5% 0 0deg);
+  border: 1px solid var(--color-ink);
+  background-color: var(--color-surface);
+  color: var(--color-ink);
   font: inherit;
   font-size: 0.875rem;
   line-height: 1.25rem;
 
   &:focus-visible {
-    outline: 2px solid oklch(14.5% 0 0deg);
+    outline: 2px solid var(--color-ink);
     outline-offset: 1px;
   }
 }

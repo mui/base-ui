@@ -1,8 +1,8 @@
 .Page {
+  width: min(100%, 30rem);
+  container-type: inline-size;
   box-sizing: border-box;
-  padding: 1.5rem;
-  font-family: system-ui, sans-serif;
-  color: oklch(14.5% 0 0deg);
+  color: var(--color-ink);
 }
 
 .Title {
@@ -17,6 +17,12 @@
   grid-template-columns: 12rem 16rem;
   gap: 1.5rem 2rem;
   align-items: start;
+
+  @container (width < 30rem) {
+    grid-template-columns: minmax(0, 16rem);
+    justify-content: center;
+    gap: 0.75rem;
+  }
 }
 
 .RowTitle {
@@ -34,7 +40,7 @@
   margin: 0.25rem 0 0;
   font-size: 0.875rem;
   line-height: 1.25rem;
-  color: oklch(43.9% 0 0deg);
+  color: var(--color-muted);
 }
 
 .Example {
@@ -46,9 +52,9 @@
 
 .Value {
   margin: 0;
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-mono);
   font-size: 0.75rem;
   line-height: 1rem;
-  color: oklch(43.9% 0 0deg);
+  color: var(--color-muted);
   overflow-wrap: anywhere;
 }

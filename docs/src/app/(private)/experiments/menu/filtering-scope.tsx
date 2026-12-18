@@ -1,6 +1,7 @@
 'use client';
 import * as React from 'react';
 import { Menu } from '@base-ui/react/menu';
+import menuStyles from './menu.module.css';
 import classes from './filtering-scope.module.css';
 
 export default function MenuFilteringScopeExperiment() {
@@ -49,27 +50,27 @@ function RootFilterOnly(props: { autoHighlight: boolean }) {
   return (
     <Menu.FilterProvider autoHighlight={props.autoHighlight}>
       <Menu.Root>
-        <Menu.Trigger className={classes.Trigger}>Open actions</Menu.Trigger>
+        <Menu.Trigger className={menuStyles.Button}>Open actions</Menu.Trigger>
         <Menu.Portal>
-          <Menu.Positioner className={classes.Positioner} sideOffset={8}>
-            <Menu.Popup className={classes.Popup}>
-              <Menu.Input className={classes.Input} aria-label="Filter root actions" />
+          <Menu.Positioner className={menuStyles.Positioner} sideOffset={8}>
+            <Menu.Popup className={`${menuStyles.Surface} ${classes.Popup}`}>
+              <Menu.Input className={menuStyles.Input} aria-label="Filter root actions" />
               <Menu.List className={classes.List}>
-                <Menu.Item className={classes.Item}>Rename</Menu.Item>
+                <Menu.Item className={menuStyles.Item}>Rename</Menu.Item>
                 <Menu.SubmenuRoot>
-                  <Menu.SubmenuTrigger className={classes.Item}>
-                    Share <span aria-hidden>›</span>
+                  <Menu.SubmenuTrigger className={menuStyles.SubmenuTrigger}>
+                    Share
                   </Menu.SubmenuTrigger>
                   <Menu.Portal>
-                    <Menu.Positioner className={classes.Positioner} sideOffset={4}>
-                      <Menu.Popup className={classes.Popup}>
-                        <Menu.Item className={classes.Item}>Email</Menu.Item>
-                        <Menu.Item className={classes.Item}>Copy link</Menu.Item>
+                    <Menu.Positioner className={menuStyles.Positioner} sideOffset={4}>
+                      <Menu.Popup className={`${menuStyles.Surface} ${classes.Popup}`}>
+                        <Menu.Item className={menuStyles.Item}>Email</Menu.Item>
+                        <Menu.Item className={menuStyles.Item}>Copy link</Menu.Item>
                       </Menu.Popup>
                     </Menu.Positioner>
                   </Menu.Portal>
                 </Menu.SubmenuRoot>
-                <Menu.Item className={classes.Item}>Delete</Menu.Item>
+                <Menu.Item className={menuStyles.Item}>Delete</Menu.Item>
               </Menu.List>
             </Menu.Popup>
           </Menu.Positioner>
@@ -82,31 +83,31 @@ function RootFilterOnly(props: { autoHighlight: boolean }) {
 function SubmenuFilterOnly(props: { autoHighlight: boolean }) {
   return (
     <Menu.Root>
-      <Menu.Trigger className={classes.Trigger}>Open actions</Menu.Trigger>
+      <Menu.Trigger className={menuStyles.Button}>Open actions</Menu.Trigger>
       <Menu.Portal>
-        <Menu.Positioner className={classes.Positioner} sideOffset={8}>
-          <Menu.Popup className={classes.Popup}>
-            <Menu.Item className={classes.Item}>Rename</Menu.Item>
+        <Menu.Positioner className={menuStyles.Positioner} sideOffset={8}>
+          <Menu.Popup className={`${menuStyles.Surface} ${classes.Popup}`}>
+            <Menu.Item className={menuStyles.Item}>Rename</Menu.Item>
             <Menu.FilterProvider autoHighlight={props.autoHighlight}>
               <Menu.SubmenuRoot>
-                <Menu.SubmenuTrigger className={classes.Item}>
-                  Move to <span aria-hidden>›</span>
+                <Menu.SubmenuTrigger className={menuStyles.SubmenuTrigger}>
+                  Move to
                 </Menu.SubmenuTrigger>
                 <Menu.Portal>
-                  <Menu.Positioner className={classes.Positioner} sideOffset={4}>
-                    <Menu.Popup className={classes.Popup}>
-                      <Menu.Input className={classes.Input} aria-label="Filter destinations" />
+                  <Menu.Positioner className={menuStyles.Positioner} sideOffset={4}>
+                    <Menu.Popup className={`${menuStyles.Surface} ${classes.Popup}`}>
+                      <Menu.Input className={menuStyles.Input} aria-label="Filter destinations" />
                       <Menu.List className={classes.List}>
-                        <Menu.Item className={classes.Item}>Documents</Menu.Item>
-                        <Menu.Item className={classes.Item}>Downloads</Menu.Item>
-                        <Menu.Item className={classes.Item}>Archive</Menu.Item>
+                        <Menu.Item className={menuStyles.Item}>Documents</Menu.Item>
+                        <Menu.Item className={menuStyles.Item}>Downloads</Menu.Item>
+                        <Menu.Item className={menuStyles.Item}>Archive</Menu.Item>
                       </Menu.List>
                     </Menu.Popup>
                   </Menu.Positioner>
                 </Menu.Portal>
               </Menu.SubmenuRoot>
             </Menu.FilterProvider>
-            <Menu.Item className={classes.Item}>Delete</Menu.Item>
+            <Menu.Item className={menuStyles.Item}>Delete</Menu.Item>
           </Menu.Popup>
         </Menu.Positioner>
       </Menu.Portal>
@@ -118,19 +119,19 @@ function FilterableSubmenu(props: { label: string; items: string[]; autoHighligh
   return (
     <Menu.FilterProvider autoHighlight={props.autoHighlight}>
       <Menu.SubmenuRoot>
-        <Menu.SubmenuTrigger className={classes.Item}>
-          {props.label} <span aria-hidden>›</span>
+        <Menu.SubmenuTrigger className={menuStyles.SubmenuTrigger}>
+          {props.label}
         </Menu.SubmenuTrigger>
         <Menu.Portal>
-          <Menu.Positioner className={classes.Positioner} sideOffset={4}>
-            <Menu.Popup className={classes.Popup}>
+          <Menu.Positioner className={menuStyles.Positioner} sideOffset={4}>
+            <Menu.Popup className={`${menuStyles.Surface} ${classes.Popup}`}>
               <Menu.Input
-                className={classes.Input}
+                className={menuStyles.Input}
                 aria-label={`Filter ${props.label.toLowerCase()}`}
               />
               <Menu.List className={classes.List}>
                 {props.items.map((item) => (
-                  <Menu.Item key={item} className={classes.Item}>
+                  <Menu.Item key={item} className={menuStyles.Item}>
                     {item}
                   </Menu.Item>
                 ))}
@@ -147,14 +148,14 @@ function NestedFilters(props: { autoHighlight: boolean }) {
   return (
     <Menu.FilterProvider autoHighlight={props.autoHighlight}>
       <Menu.Root>
-        <Menu.Trigger className={classes.Trigger}>Open actions</Menu.Trigger>
+        <Menu.Trigger className={menuStyles.Button}>Open actions</Menu.Trigger>
         <Menu.Portal>
-          <Menu.Positioner className={classes.Positioner} sideOffset={8}>
-            <Menu.Popup className={classes.Popup}>
-              <Menu.Input className={classes.Input} aria-label="Filter actions" />
+          <Menu.Positioner className={menuStyles.Positioner} sideOffset={8}>
+            <Menu.Popup className={`${menuStyles.Surface} ${classes.Popup}`}>
+              <Menu.Input className={menuStyles.Input} aria-label="Filter actions" />
               <Menu.List className={classes.List}>
-                <Menu.Item className={classes.Item}>Rename</Menu.Item>
-                <Menu.Item className={classes.Item}>Duplicate</Menu.Item>
+                <Menu.Item className={menuStyles.Item}>Rename</Menu.Item>
+                <Menu.Item className={menuStyles.Item}>Duplicate</Menu.Item>
                 <FilterableSubmenu
                   label="Move to"
                   items={['Documents', 'Downloads', 'Archive']}
@@ -165,7 +166,7 @@ function NestedFilters(props: { autoHighlight: boolean }) {
                   items={['Email', 'Messages', 'Copy link']}
                   {...props}
                 />
-                <Menu.Item className={classes.Item}>Delete</Menu.Item>
+                <Menu.Item className={menuStyles.Item}>Delete</Menu.Item>
               </Menu.List>
             </Menu.Popup>
           </Menu.Positioner>

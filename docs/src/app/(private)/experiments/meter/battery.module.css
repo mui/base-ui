@@ -1,52 +1,46 @@
 .Root {
-  --icon-size: 44px;
+  position: relative;
   display: flex;
-  margin-top: 50dvh;
+  margin-block: auto;
+  color: var(--color-ink);
 }
 
 .Track {
   position: relative;
+  display: flex;
   width: 40px;
   height: 26px;
   border-radius: 5px;
-  border: 3px solid currentColor;
+  border: 2px solid currentColor;
   padding: 2px;
-  display: flex;
 
-  @media (prefers-color-scheme: dark) {
-    border-width: 1px;
-    padding: 3px;
-  }
-}
-
-.Track::after {
-  content: '';
-  background-color: currentColor;
-  position: absolute;
-  z-index: 1;
-  top: 3px;
-  right: -6px;
-  width: 3px;
-  height: 14px;
-  border-radius: 0 6px 6px 0;
-
-  @media (prefers-color-scheme: dark) {
-    top: 4px;
-    right: -4px;
-    height: 15px;
-    border-radius: 0 8px 7px 0;
+  &::after {
+    content: '';
+    background-color: currentColor;
+    position: absolute;
+    top: 50%;
+    translate: 0 -50%;
+    right: -6px;
+    width: 3px;
+    height: 14px;
+    border-radius: 0 6px 6px 0;
   }
 }
 
 .Icon {
   position: absolute;
-  width: var(--icon-size);
-  height: var(--icon-size);
-  transform: translate(-2px, -20%);
+  width: 44px;
+  height: 44px;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  stroke: var(--color-surface);
+  stroke-width: 1.5;
+  paint-order: stroke;
 }
 
 .Indicator {
-  background-color: rgb(40 205 65);
-  border-radius: 3px;
+  background-color: light-dark(oklch(72% 0.2 145deg), oklch(58% 0.17 145deg));
+  border-radius: 2px;
   height: revert-layer !important;
 }

@@ -81,38 +81,13 @@ function RadixSlider(props: Slider.Root.Props) {
 export default function App() {
   return (
     <React.Fragment>
-      <div
-        style={
-          {
-            '--black-a7': 'color(display-p3 0 0 0/0.5)',
-            '--black-a8': 'color(display-p3 0 0 0/0.6)',
-            '--black-a10': 'color(display-p3 0 0 0/0.8)',
-            '--indigo-9': 'color(display-p3 0.276 0.384 0.837)',
-            '--purple-9': 'color(display-p3 0.523 0.318 0.751)',
-            '--violet-3': 'color(display-p3 0.154 0.123 0.256)',
-          } as React.CSSProperties
-        }
-        className={styles.HeroRow}
-      >
+      <div className={styles.HeroRow}>
         <RadixSlider defaultValue={40} />
 
         <RadixSlider defaultValue={40} orientation="vertical" />
       </div>
 
-      <div
-        style={
-          {
-            '--thumb-radius': '0.625rem',
-            '--h-track-height': 'calc(var(--thumb-radius) * 2)',
-            '--h-track-width': '14rem',
-
-            '--indicator-bg': 'white',
-            '--track-bg': 'var(--color-gray-200)',
-            '--track-border-color': 'var(--color-gray-400)',
-          } as React.CSSProperties
-        }
-        className={styles.InsetGrid}
-      >
+      <div className={styles.InsetGrid}>
         <InsetSlider defaultValue={45} orientation="vertical" />
 
         <InsetSlider defaultValue={[25, 50]} orientation="vertical" />
@@ -125,7 +100,12 @@ export default function App() {
       </div>
 
       <p className={styles.Caption}>
-        Red <code>thumbAlignment="edge"</code>, Blue <code>thumbAlignment="edge-client-only"</code>
+        <span>
+          Red <code>thumbAlignment="edge"</code>
+        </span>
+        <span>
+          Blue <code>thumbAlignment="edge-client-only"</code>
+        </span>
       </p>
       <div className={styles.DemoGrid}>
         <DemoSlider defaultValue={30} thumbAlignment="edge-client-only" />

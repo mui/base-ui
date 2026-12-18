@@ -2,17 +2,19 @@
 import * as React from 'react';
 import { Popover } from '@base-ui/react/popover';
 import { motion, AnimatePresence } from 'motion/react';
+import shared from '../popups/shared.module.css';
 
 function ConditionallyMounted() {
   const [open, setOpen] = React.useState(false);
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
-      <Popover.Trigger>Trigger</Popover.Trigger>
+      <Popover.Trigger className={shared.Button}>Trigger</Popover.Trigger>
       <AnimatePresence>
         {open && (
           <Popover.Portal keepMounted>
-            <Popover.Positioner>
+            <Popover.Positioner sideOffset={8}>
               <Popover.Popup
+                className={shared.Popover}
                 render={
                   <motion.div
                     initial={{ scale: 0, opacity: 0 }}
@@ -35,10 +37,11 @@ function AlwaysMounted() {
   const [open, setOpen] = React.useState(false);
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
-      <Popover.Trigger>Trigger</Popover.Trigger>
+      <Popover.Trigger className={shared.Button}>Trigger</Popover.Trigger>
       <Popover.Portal keepMounted>
-        <Popover.Positioner>
+        <Popover.Positioner sideOffset={8}>
           <Popover.Popup
+            className={shared.Popover}
             render={
               <motion.div
                 initial={false}
@@ -70,12 +73,13 @@ function NoOpacity() {
       }}
       actionsRef={actionsRef}
     >
-      <Popover.Trigger>Trigger</Popover.Trigger>
+      <Popover.Trigger className={shared.Button}>Trigger</Popover.Trigger>
       <AnimatePresence>
         {open && (
           <Popover.Portal keepMounted>
-            <Popover.Positioner>
+            <Popover.Positioner sideOffset={8}>
               <Popover.Popup
+                className={shared.Popover}
                 render={
                   <motion.div
                     initial={{ scale: 0 }}
@@ -101,7 +105,7 @@ function NoOpacity() {
 
 export default function Page() {
   return (
-    <div>
+    <div className={shared.Stack}>
       <h2>Conditionally mounted</h2>
       <ConditionallyMounted />
       <h2>Always mounted</h2>

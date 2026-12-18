@@ -10,7 +10,7 @@ import styles from './menu.module.css';
  */
 export default function DefaultOpenSubmenuExperiment() {
   return (
-    <div style={{ padding: 40 }}>
+    <div className={styles.SlowMenu}>
       <style>{`
         [data-testid='root-popup'],
         [data-testid='submenu-popup'] {
@@ -19,32 +19,30 @@ export default function DefaultOpenSubmenuExperiment() {
         }
       `}</style>
 
-      <div style={{ marginTop: 120, marginLeft: 120 }}>
-        <Menu.Root>
-          <Menu.Trigger className={styles.Button}>Open menu</Menu.Trigger>
-          <Menu.Portal>
-            <Menu.Positioner className={styles.Positioner} sideOffset={8}>
-              <Menu.Popup className={styles.Popup} data-testid="root-popup">
-                <Menu.Item className={styles.Item}>Item 1</Menu.Item>
-                <Menu.Item className={styles.Item}>Item 2</Menu.Item>
-                <Menu.SubmenuRoot defaultOpen>
-                  <Menu.SubmenuTrigger className={styles.SubmenuTrigger}>
-                    Submenu trigger
-                  </Menu.SubmenuTrigger>
-                  <Menu.Portal>
-                    <Menu.Positioner className={styles.Positioner} sideOffset={8}>
-                      <Menu.Popup className={styles.Popup} data-testid="submenu-popup">
-                        <Menu.Item className={styles.Item}>Sub item 1</Menu.Item>
-                        <Menu.Item className={styles.Item}>Sub item 2</Menu.Item>
-                      </Menu.Popup>
-                    </Menu.Positioner>
-                  </Menu.Portal>
-                </Menu.SubmenuRoot>
-              </Menu.Popup>
-            </Menu.Positioner>
-          </Menu.Portal>
-        </Menu.Root>
-      </div>
+      <Menu.Root>
+        <Menu.Trigger className={styles.Button}>Open menu</Menu.Trigger>
+        <Menu.Portal>
+          <Menu.Positioner className={styles.Positioner} sideOffset={8}>
+            <Menu.Popup className={styles.Popup} data-testid="root-popup">
+              <Menu.Item className={styles.Item}>Item 1</Menu.Item>
+              <Menu.Item className={styles.Item}>Item 2</Menu.Item>
+              <Menu.SubmenuRoot defaultOpen>
+                <Menu.SubmenuTrigger className={styles.SubmenuTrigger}>
+                  Submenu trigger
+                </Menu.SubmenuTrigger>
+                <Menu.Portal>
+                  <Menu.Positioner className={styles.Positioner} sideOffset={8}>
+                    <Menu.Popup className={styles.Popup} data-testid="submenu-popup">
+                      <Menu.Item className={styles.Item}>Sub item 1</Menu.Item>
+                      <Menu.Item className={styles.Item}>Sub item 2</Menu.Item>
+                    </Menu.Popup>
+                  </Menu.Positioner>
+                </Menu.Portal>
+              </Menu.SubmenuRoot>
+            </Menu.Popup>
+          </Menu.Positioner>
+        </Menu.Portal>
+      </Menu.Root>
     </div>
   );
 }

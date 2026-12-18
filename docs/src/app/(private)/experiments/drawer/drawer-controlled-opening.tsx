@@ -1,6 +1,7 @@
 'use client';
 import * as React from 'react';
 import { Drawer } from '@base-ui/react/drawer';
+import drawerStyles from '../../../(docs)/react/components/drawer/demos/position/css-modules/index.module.css';
 import styles from './drawer-controlled-opening.module.css';
 
 export default function ControlledOpening() {
@@ -17,7 +18,7 @@ export default function ControlledOpening() {
       }}
     >
       <div className={styles.Row}>
-        <Drawer.Trigger className={styles.Button}>Open bottom drawer</Drawer.Trigger>
+        <Drawer.Trigger className={drawerStyles.Button}>Open bottom drawer</Drawer.Trigger>
         <label className={styles.CheckboxLabel}>
           <input
             type="checkbox"
@@ -28,17 +29,17 @@ export default function ControlledOpening() {
         </label>
       </div>
       <Drawer.Portal>
-        <Drawer.Backdrop className={styles.Backdrop} />
-        <Drawer.Viewport className={styles.Viewport}>
-          <Drawer.Popup className={styles.Popup}>
-            <div className={styles.Handle} />
-            <Drawer.Content className={styles.Content}>
-              <Drawer.Title className={styles.Title}>Notifications</Drawer.Title>
-              <Drawer.Description className={styles.Description}>
+        <Drawer.Backdrop className={drawerStyles.Backdrop} />
+        <Drawer.Viewport className={drawerStyles.Viewport}>
+          <Drawer.Popup className={`${drawerStyles.Popup} ${styles.Popup}`}>
+            <div className={drawerStyles.Handle} />
+            <Drawer.Content className={drawerStyles.Content}>
+              <Drawer.Title className={drawerStyles.Title}>Notifications</Drawer.Title>
+              <Drawer.Description className={drawerStyles.Description}>
                 You are all caught up. Good job!
               </Drawer.Description>
-              <div className={styles.Actions}>
-                <Drawer.Close className={styles.Button}>Close</Drawer.Close>
+              <div className={drawerStyles.Actions}>
+                <Drawer.Close className={drawerStyles.Button}>Close</Drawer.Close>
               </div>
               <label className={styles.CheckboxLabelCentered}>
                 <input

@@ -1,75 +1,62 @@
 .grid {
   display: grid;
-  grid-gap: 2rem;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+
+  & h4:not(:first-child) {
+    margin-top: 1rem;
+  }
 }
 
 .group {
   display: flex;
+  gap: 1px;
+  padding: 1px;
+  border: 1px solid var(--color-ink);
 }
 
 .button {
-  --size: 2.5rem;
-  --corner-radius: 0.4rem;
-  --border-color: var(--gray-outline-2);
-  --border-radius-right: 0 var(--corner-radius) var(--corner-radius) 0;
-  --border-radius-left: var(--corner-radius) 0 0 var(--corner-radius);
-
   display: flex;
-  flex-flow: row nowrap;
   justify-content: center;
   align-items: center;
-  height: var(--size);
-  width: var(--size);
-  border: 1px solid var(--border-color);
-  background-color: var(--gray-container-2);
-  color: var(--gray-400);
-}
+  height: 2rem;
+  width: 2rem;
+  -webkit-user-select: none;
+  user-select: none;
 
-.button:disabled {
-  cursor: not-allowed;
-}
+  @media (hover: hover) {
+    &:hover:not([data-disabled], [data-pressed]) {
+      background-color: var(--color-hover);
+    }
+  }
 
-.button:focus-visible {
-  outline: 2px solid black;
-  z-index: 1;
-}
+  &:active:not([data-disabled], [data-pressed]) {
+    background-color: var(--color-active);
+  }
 
-.button:first-child {
-  border-radius: var(--border-radius-left);
-  border-inline-end-color: transparent;
-}
+  &[data-pressed] {
+    background-color: var(--color-ink);
+    color: var(--color-surface);
+  }
 
-.button:last-child {
-  border-radius: var(--border-radius-right);
-  border-inline-start-color: transparent;
-}
+  &[data-disabled] {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
 
-.button:first-child:dir(rtl) {
-  border-radius: var(--border-radius-right);
-}
+  &:focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 1px;
+    z-index: 1;
+  }
 
-.button:last-child:dir(rtl) {
-  border-radius: var(--border-radius-left);
-}
-
-.button:not(:disabled):hover {
-  background-color: var(--gray-surface-1);
-  outline: 1px solid #444;
-  outline-offset: -1px;
-  color: var(--gray-text-2);
-  cursor: pointer;
-  z-index: 1;
-}
-
-.button svg {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.button[data-pressed] {
-  background-color: #fefefe;
-  color: var(--gray-text-2);
+  & svg {
+    width: 1rem;
+    height: 1rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
 }

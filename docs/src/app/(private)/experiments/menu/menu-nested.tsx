@@ -1,5 +1,6 @@
 'use client';
 import { Menu } from '@base-ui/react/menu';
+import menuStyles from './menu.module.css';
 import styles from './menu-nested.module.css';
 
 export default function NestedMenu() {
@@ -12,33 +13,33 @@ export default function NestedMenu() {
   return (
     <div className={styles.Container}>
       <Menu.Root>
-        <input type="text" placeholder="Previous element" />
-        <Menu.Trigger className={styles.MenuButton}>Format</Menu.Trigger>
+        <input className={menuStyles.Input} type="text" placeholder="Previous element" />
+        <Menu.Trigger className={menuStyles.Button}>Format</Menu.Trigger>
         <Menu.Portal>
           <Menu.Positioner side="bottom" align="start" sideOffset={6}>
-            <Menu.Popup className={styles.MenuPopup}>
+            <Menu.Popup className={menuStyles.Popup}>
               <Menu.SubmenuRoot>
-                <Menu.SubmenuTrigger className={styles.SubmenuTrigger}>
+                <Menu.SubmenuTrigger className={menuStyles.SubmenuTrigger}>
                   Text color
                 </Menu.SubmenuTrigger>
                 <Menu.Portal>
                   <Menu.Positioner align="start" side="right" sideOffset={12}>
-                    <Menu.Popup className={styles.MenuPopup}>
+                    <Menu.Popup className={menuStyles.Popup}>
                       <Menu.Item
                         onClick={createHandleMenuClick('Text color/Black')}
-                        className={styles.MenuItem}
+                        className={menuStyles.Item}
                       >
                         Black
                       </Menu.Item>
                       <Menu.Item
                         onClick={createHandleMenuClick('Text color/Dark grey')}
-                        className={styles.MenuItem}
+                        className={menuStyles.Item}
                       >
                         Dark grey
                       </Menu.Item>
                       <Menu.Item
                         onClick={createHandleMenuClick('Text color/Accent')}
-                        className={styles.MenuItem}
+                        className={menuStyles.Item}
                       >
                         Accent
                       </Menu.Item>
@@ -48,34 +49,34 @@ export default function NestedMenu() {
               </Menu.SubmenuRoot>
 
               <Menu.SubmenuRoot>
-                <Menu.SubmenuTrigger className={styles.SubmenuTrigger} closeDelay={1000}>
+                <Menu.SubmenuTrigger className={menuStyles.SubmenuTrigger} closeDelay={1000}>
                   Style
                 </Menu.SubmenuTrigger>
                 <Menu.Portal>
                   <Menu.Positioner align="start" side="right" sideOffset={12}>
-                    <Menu.Popup className={styles.MenuPopup}>
+                    <Menu.Popup className={menuStyles.Popup}>
                       <Menu.SubmenuRoot>
-                        <Menu.SubmenuTrigger className={styles.SubmenuTrigger}>
+                        <Menu.SubmenuTrigger className={menuStyles.SubmenuTrigger}>
                           Heading
                         </Menu.SubmenuTrigger>
                         <Menu.Portal>
                           <Menu.Positioner align="start" side="right" sideOffset={12}>
-                            <Menu.Popup className={styles.MenuPopup}>
+                            <Menu.Popup className={menuStyles.Popup}>
                               <Menu.Item
                                 onClick={createHandleMenuClick('Style/Heading/Level 1')}
-                                className={styles.MenuItem}
+                                className={menuStyles.Item}
                               >
                                 Level 1
                               </Menu.Item>
                               <Menu.Item
                                 onClick={createHandleMenuClick('Style/Heading/Level 2')}
-                                className={styles.MenuItem}
+                                className={menuStyles.Item}
                               >
                                 Level 2
                               </Menu.Item>
                               <Menu.Item
                                 onClick={createHandleMenuClick('Style/Heading/Level 3')}
-                                className={styles.MenuItem}
+                                className={menuStyles.Item}
                               >
                                 Level 3
                               </Menu.Item>
@@ -85,26 +86,26 @@ export default function NestedMenu() {
                       </Menu.SubmenuRoot>
                       <Menu.Item
                         onClick={createHandleMenuClick('Style/Paragraph')}
-                        className={styles.MenuItem}
+                        className={menuStyles.Item}
                       >
                         Paragraph
                       </Menu.Item>
                       <Menu.SubmenuRoot disabled>
-                        <Menu.SubmenuTrigger className={styles.SubmenuTrigger}>
+                        <Menu.SubmenuTrigger className={menuStyles.SubmenuTrigger}>
                           List
                         </Menu.SubmenuTrigger>
                         <Menu.Portal>
                           <Menu.Positioner align="start" side="right" sideOffset={12}>
-                            <Menu.Popup className={styles.MenuPopup}>
+                            <Menu.Popup className={menuStyles.Popup}>
                               <Menu.Item
                                 onClick={createHandleMenuClick('Style/List/Ordered')}
-                                className={styles.MenuItem}
+                                className={menuStyles.Item}
                               >
                                 Ordered
                               </Menu.Item>
                               <Menu.Item
                                 onClick={createHandleMenuClick('Style/List/Unordered')}
-                                className={styles.MenuItem}
+                                className={menuStyles.Item}
                               >
                                 Unordered
                               </Menu.Item>
@@ -119,14 +120,14 @@ export default function NestedMenu() {
 
               <Menu.Item
                 onClick={createHandleMenuClick('Clear formatting')}
-                className={styles.MenuItem}
+                className={menuStyles.Item}
               >
                 Clear formatting
               </Menu.Item>
             </Menu.Popup>
           </Menu.Positioner>
         </Menu.Portal>
-        <input type="text" placeholder="Next element" />
+        <input className={menuStyles.Input} type="text" placeholder="Next element" />
       </Menu.Root>
     </div>
   );

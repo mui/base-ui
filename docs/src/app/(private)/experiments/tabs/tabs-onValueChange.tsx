@@ -168,20 +168,22 @@ export default function TabsRegressionExperiment() {
               defaultValue={appliedDefaultValue}
               onValueChange={handleValueChange}
             >
-              <Tabs.List className={sharedTabsClasses.list}>
-                {tabs.map((tab) =>
-                  tab.rendered ? (
-                    <Tabs.Tab
-                      key={tab.id}
-                      className={sharedTabsClasses.tab}
-                      value={tab.id}
-                      disabled={tab.disabled}
-                    >
-                      {tab.label}
-                    </Tabs.Tab>
-                  ) : null,
-                )}
-              </Tabs.List>
+              <div className={sharedTabsClasses.listViewport}>
+                <Tabs.List className={sharedTabsClasses.list}>
+                  {tabs.map((tab) =>
+                    tab.rendered ? (
+                      <Tabs.Tab
+                        key={tab.id}
+                        className={clsx(sharedTabsClasses.tab, classes.staticTab)}
+                        value={tab.id}
+                        disabled={tab.disabled}
+                      >
+                        {tab.label}
+                      </Tabs.Tab>
+                    ) : null,
+                  )}
+                </Tabs.List>
+              </div>
 
               {tabs.map((tab) => (
                 <Tabs.Panel

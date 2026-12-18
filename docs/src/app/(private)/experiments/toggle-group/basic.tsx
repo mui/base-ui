@@ -8,7 +8,7 @@ export default function ToggleGroupDemo() {
   const [value, setValue] = React.useState(['align-center']);
   return (
     <div className={classes.grid}>
-      <h4 style={{ margin: 0 }}>LTR</h4>
+      <h4>LTR</h4>
 
       <ToggleGroup
         value={value}
@@ -34,7 +34,7 @@ export default function ToggleGroupDemo() {
         </Toggle>
       </ToggleGroup>
 
-      <h4 style={{ margin: 0 }}>RTL</h4>
+      <h4>RTL</h4>
 
       <div dir="rtl">
         <div>

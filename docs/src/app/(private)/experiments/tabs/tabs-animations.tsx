@@ -6,6 +6,7 @@ import { Tabs } from '@base-ui/react/tabs';
 import type { SettingsMetadata } from '../_components/SettingsPanel';
 import { useExperimentSettings } from '../_components/SettingsPanel';
 import classes from './tabs-animations.module.css';
+import sharedTabsClasses from './tabs-basic.module.css';
 
 const PANELS = [
   {
@@ -41,21 +42,26 @@ export default function TabsAnimationsExperiment() {
           </p>
         </header>
         <Tabs.Root
-          className={classes.tabs}
+          className={sharedTabsClasses.tabs}
           value={value}
           onValueChange={setValue}
           orientation={settings.orientation}
         >
-          <Tabs.List className={classes.list}>
-            {PANELS.map((panel, index) => (
-              <Tabs.Tab className={classes.tab} key={panel.title} value={index}>
-                {panel.title}
-              </Tabs.Tab>
-            ))}
-            <Tabs.Indicator
-              className={clsx(classes.indicator, settings.elastic && classes.elastic)}
-            />
-          </Tabs.List>
+          <div className={sharedTabsClasses.listViewport}>
+            <Tabs.List className={sharedTabsClasses.list}>
+              {PANELS.map((panel, index) => (
+                <Tabs.Tab className={sharedTabsClasses.tab} key={panel.title} value={index}>
+                  {panel.title}
+                </Tabs.Tab>
+              ))}
+              <Tabs.Indicator
+                className={clsx(
+                  sharedTabsClasses.indicator,
+                  settings.elastic && sharedTabsClasses.elastic,
+                )}
+              />
+            </Tabs.List>
+          </div>
           <div className={classes.panels}>
             {PANELS.map((panel, index) => (
               <Tabs.Panel

@@ -1,0 +1,45 @@
+:root {
+  color-scheme: light dark;
+  --font-sans: 'die grotesk a', system-ui, sans-serif;
+  --font-mono: 'Paper Mono', ui-monospace, monospace;
+
+  --color-surface: light-dark(white, oklch(14.5% 0 0deg));
+  --color-ink: light-dark(oklch(14.5% 0 0deg), white);
+  --color-muted: light-dark(oklch(43.9% 0 0deg), oklch(70.8% 0 0deg));
+  --color-line: light-dark(oklch(87% 0 0deg), oklch(37.1% 0 0deg));
+  --color-hover: light-dark(oklch(97% 0 0deg), oklch(26.9% 0 0deg));
+  --color-active: light-dark(oklch(92.2% 0 0deg), oklch(37.1% 0 0deg));
+  --color-backdrop: light-dark(rgb(0 0 0 / 20%), rgb(0 0 0 / 60%));
+  --color-blue: light-dark(oklch(48.8% 0.243 264.376deg), oklch(75% 0.15 260deg));
+  --color-red: light-dark(oklch(50.5% 0.213 27.518deg), oklch(70.4% 0.191 22.216deg));
+  --popup-shadow: 0.25rem 0.25rem 0 rgb(0 0 0 / 12%);
+  --ease-out-fast: cubic-bezier(0.45, 1.005, 0, 1.005);
+
+  @media (prefers-color-scheme: dark) {
+    --popup-shadow: none;
+  }
+}
+
+html {
+  background-color: var(--color-surface);
+  color: var(--color-ink);
+  accent-color: var(--color-ink);
+}
+
+body {
+  position: relative;
+  min-height: 100vh;
+  font-family: var(--font-sans);
+}
+
+code,
+kbd,
+pre,
+samp {
+  font-family: var(--font-mono);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
+}

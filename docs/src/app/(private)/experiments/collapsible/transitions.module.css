@@ -1,4 +1,5 @@
 .root {
+  --duration: 1000ms;
   --icon-duration: var(--duration);
 }
 

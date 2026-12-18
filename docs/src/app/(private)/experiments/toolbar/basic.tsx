@@ -48,7 +48,7 @@ export default function App() {
         href="https://www.w3.org/WAI/ARIA/apg/patterns/toolbar/"
         target="_blank"
       >
-        <h3 className={styles.toolbar.h3}>Toolbar pattern</h3>
+        <h3>Toolbar pattern</h3>
       </a>
       <div className={styles.toolbar.Wrapper} dir={dir}>
         <DirectionProvider direction={dir}>
@@ -65,7 +65,7 @@ export default function App() {
             </Toolbar.Button>
 
             <Toolbar.Link
-              className={styles.toolbar.Button}
+              className={styles.toolbar.Link}
               href="https://base-ui.com"
               target="_blank"
             >
@@ -78,7 +78,6 @@ export default function App() {
               <Toolbar.Button
                 className={styles.toolbar.Button}
                 onClick={() => console.log('clicked button 1 inside a group')}
-                style={{ marginRight: '0.5rem' }}
               >
                 Grouped Button 1
               </Toolbar.Button>

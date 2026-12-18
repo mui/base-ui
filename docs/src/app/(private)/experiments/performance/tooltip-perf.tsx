@@ -1,6 +1,6 @@
 'use client';
-import * as React from 'react';
 import { Tooltip as BaseTooltip } from '@base-ui/react/tooltip';
+import tooltipDemoStyles from 'docs/src/app/(docs)/react/components/tooltip/demos/hero/css-modules/index.module.css';
 import { Tooltip as RadixTooltip } from 'radix-ui';
 import type { BenchmarkVariant } from './utils/benchmark';
 import PerformanceBenchmark from './utils/benchmark';
@@ -33,7 +33,7 @@ function BaseUITooltips() {
             <BaseTooltip.Portal>
               <BaseTooltip.Positioner sideOffset={10}>
                 <BaseTooltip.Popup className={styles.TooltipPopup}>
-                  <BaseTooltip.Arrow className={styles.Arrow} />
+                  <BaseTooltip.Arrow className={tooltipDemoStyles.Arrow} />
                   {`Bold Item ${i + 1}`}
                 </BaseTooltip.Popup>
               </BaseTooltip.Positioner>
@@ -65,7 +65,7 @@ function BaseUIDetachedTooltips() {
           <BaseTooltip.Portal>
             <BaseTooltip.Positioner sideOffset={10}>
               <BaseTooltip.Popup className={styles.TooltipPopup}>
-                <BaseTooltip.Arrow className={styles.Arrow} />
+                <BaseTooltip.Arrow className={tooltipDemoStyles.Arrow} />
                 <span>{payload !== undefined && `Bold Item ${payload + 1}`}</span>
               </BaseTooltip.Popup>
             </BaseTooltip.Positioner>
@@ -86,7 +86,7 @@ function RadixTooltips() {
             <RadixTooltip.Portal>
               <RadixTooltip.Content sideOffset={10} className={styles.TooltipPopup}>
                 {`Bold Item ${i + 1}`}
-                <RadixTooltip.Arrow className={styles.Arrow} />
+                <RadixTooltip.Arrow className={styles.RadixArrow} />
               </RadixTooltip.Content>
             </RadixTooltip.Portal>
           </RadixTooltip.Root>

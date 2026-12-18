@@ -9,7 +9,7 @@ const VARIANTS = [
   {
     title: 'Micro copy',
     description: 'Tiny labels emulate condensed navigation without wrapping.',
-    fontSize: '0.75rem',
+    styles: { fontSize: '0.75rem' },
     labels: ['Home', 'Docs', 'Blog', 'Team'],
   },
   {
@@ -17,7 +17,7 @@ const VARIANTS = [
     description: 'Default typography with four concise tabs.',
     styles: {
       fontSize: '1rem',
-      border: '2px solid black',
+      border: '2px solid var(--color-ink)',
     },
     labels: ['Overview', 'Features', 'Releases', 'Support'],
   },
@@ -26,14 +26,14 @@ const VARIANTS = [
     description: 'Uppercase words stretch to the indicator boundary.',
     styles: {
       fontSize: '0.85rem',
-      border: '4px solid black',
+      border: '4px solid var(--color-ink)',
     },
     labels: ['CODE', 'GUIDES', 'API', 'STATUS'],
   },
   {
     title: 'Overflow check',
     description: 'Twenty tabs make the list exceed the container and force scrolling.',
-    fontSize: '0.85rem',
+    styles: { fontSize: '0.85rem' },
     labels: OVERFLOW_LABELS,
   },
 ];

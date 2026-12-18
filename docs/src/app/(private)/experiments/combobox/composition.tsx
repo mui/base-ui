@@ -1,6 +1,7 @@
 'use client';
 import * as React from 'react';
 import { Combobox } from '@base-ui/react/combobox';
+import comboboxStyles from './combobox.module.css';
 import styles from './composition.module.css';
 
 export default function ComboboxComposition() {
@@ -9,30 +10,34 @@ export default function ComboboxComposition() {
   return (
     <div className={styles.Root}>
       <Combobox.Root items={fruitsKo} inputValue={inputValue} onInputValueChange={setInputValue}>
-        <div className={styles.Field}>
+        <div className={comboboxStyles.Field}>
           <label htmlFor={id}>과일을 선택하세요</label>
-          <Combobox.Input placeholder="예: 사과" id={id} className={styles.Input} />
-          <div className={styles.Actions}>
-            <Combobox.Clear className={styles.ActionButton} aria-label="선택 지우기">
-              <ClearIcon className={styles.ActionIcon} />
-            </Combobox.Clear>
-            <Combobox.Trigger className={styles.ActionButton} aria-label="팝업 열기">
-              <ChevronDownIcon className={styles.ActionIcon} />
-            </Combobox.Trigger>
+          <div className={comboboxStyles.InputGroup}>
+            <Combobox.Input placeholder="예: 사과" id={id} className={comboboxStyles.Input} />
+            <div className={comboboxStyles.Actions}>
+              <Combobox.Clear className={comboboxStyles.ActionButton} aria-label="선택 지우기">
+                <ClearIcon />
+              </Combobox.Clear>
+              <Combobox.Trigger className={comboboxStyles.ActionButton} aria-label="팝업 열기">
+                <ChevronDownIcon />
+              </Combobox.Trigger>
+            </div>
           </div>
         </div>
 
         <Combobox.Portal>
-          <Combobox.Positioner className={styles.Positioner} sideOffset={4}>
-            <Combobox.Popup className={styles.Popup}>
-              <Combobox.Empty className={styles.Empty}>해당하는 과일이 없습니다.</Combobox.Empty>
-              <Combobox.List>
+          <Combobox.Positioner className={comboboxStyles.Positioner} sideOffset={4}>
+            <Combobox.Popup className={comboboxStyles.Popup}>
+              <Combobox.Empty className={comboboxStyles.Empty}>
+                해당하는 과일이 없습니다.
+              </Combobox.Empty>
+              <Combobox.List className={comboboxStyles.List}>
                 {(item: string) => (
-                  <Combobox.Item key={item} value={item} className={styles.Item}>
-                    <Combobox.ItemIndicator className={styles.ItemIndicator}>
-                      <CheckIcon className={styles.ItemIndicatorIcon} />
+                  <Combobox.Item key={item} value={item} className={comboboxStyles.Item}>
+                    <Combobox.ItemIndicator className={comboboxStyles.ItemIndicator}>
+                      <CheckIcon />
                     </Combobox.ItemIndicator>
-                    <div className={styles.ItemText}>{item}</div>
+                    <div className={comboboxStyles.ItemText}>{item}</div>
                   </Combobox.Item>
                 )}
               </Combobox.List>

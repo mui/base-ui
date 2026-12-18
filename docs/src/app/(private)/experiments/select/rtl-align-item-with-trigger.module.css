@@ -1,0 +1,27 @@
+.Container,
+.Positioner {
+  font-family: 'Noto Naskh Arabic', Amiri, 'Scheherazade New', Georgia, serif;
+}
+
+.Container {
+  width: min(100%, 30rem);
+  line-height: 1.6;
+
+  & h1 {
+    font-family: var(--font-sans);
+  }
+
+  & p {
+    margin-bottom: 1.5rem;
+    color: var(--color-muted);
+  }
+}
+
+.Field {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: 0.25rem;
+  font-size: 0.875rem;
+  font-weight: 700;
+}

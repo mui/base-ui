@@ -2,6 +2,8 @@
 import * as React from 'react';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { PasswordFieldPreview as PasswordField } from '@base-ui/react/password-field';
+import formStyles from '../forms/form.module.css';
+import passwordStyles from './controlled-visibility.module.css';
 import styles from './forms.module.css';
 
 type Target = 'frame' | '_self' | '_blank';
@@ -113,7 +115,7 @@ export default function PasswordFieldForms() {
             <label className={styles.TextSetting}>
               Input name
               <input
-                className={styles.TextInput}
+                className={formStyles.Input}
                 value={name}
                 onChange={(event) => setName(event.target.value)}
               />
@@ -121,7 +123,7 @@ export default function PasswordFieldForms() {
             <label className={styles.TextSetting}>
               autoComplete
               <select
-                className={styles.TextInput}
+                className={formStyles.Input}
                 value={autoComplete}
                 onChange={(event) => setAutoComplete(event.target.value)}
               >
@@ -133,7 +135,7 @@ export default function PasswordFieldForms() {
             <label className={styles.TextSetting}>
               Submit target
               <select
-                className={styles.TextInput}
+                className={formStyles.Input}
                 value={target}
                 onChange={(event) => setTarget(event.target.value as Target)}
               >
@@ -193,44 +195,49 @@ export default function PasswordFieldForms() {
             >
               <label className={styles.TextSetting}>
                 Username
-                <input className={styles.TextInput} name="username" autoComplete="username" />
+                <input className={formStyles.Input} name="username" autoComplete="username" />
               </label>
               <PasswordField.Root key={fieldKey} id={`${id}-password`} {...rootProps}>
-                <label className={styles.TextSetting} htmlFor={`${id}-password`}>
-                  Password
-                </label>
-                <PasswordField.Group className={styles.Group}>
-                  <PasswordField.Input
-                    ref={inputRef}
-                    className={styles.Input}
-                    name={name || undefined}
-                    autoComplete={autoComplete}
-                    onChange={() => {
-                      if (readOnInput && formRef.current) {
-                        // eslint-disable-next-line no-new
-                        new FormData(formRef.current);
-                      }
-                    }}
-                  />
-                  <PasswordField.Toggle className={styles.Toggle} aria-label="Show password">
-                    <PasswordField.ToggleIndicator match="off">Show</PasswordField.ToggleIndicator>
-                    <PasswordField.ToggleIndicator match="on">Hide</PasswordField.ToggleIndicator>
-                  </PasswordField.Toggle>
-                </PasswordField.Group>
+                <div className={styles.TextSetting}>
+                  <label htmlFor={`${id}-password`}>Password</label>
+                  <PasswordField.Group className={passwordStyles.Group}>
+                    <PasswordField.Input
+                      ref={inputRef}
+                      className={passwordStyles.Input}
+                      name={name || undefined}
+                      autoComplete={autoComplete}
+                      onChange={() => {
+                        if (readOnInput && formRef.current) {
+                          // eslint-disable-next-line no-new
+                          new FormData(formRef.current);
+                        }
+                      }}
+                    />
+                    <PasswordField.Toggle
+                      className={`${passwordStyles.Toggle} ${styles.Toggle}`}
+                      aria-label="Show password"
+                    >
+                      <PasswordField.ToggleIndicator match="off">
+                        Show
+                      </PasswordField.ToggleIndicator>
+                      <PasswordField.ToggleIndicator match="on">Hide</PasswordField.ToggleIndicator>
+                    </PasswordField.Toggle>
+                  </PasswordField.Group>
+                </div>
               </PasswordField.Root>
               <div className={styles.Buttons}>
-                <button className={styles.Button} type="submit">
+                <button className={formStyles.Button} type="submit">
                   Submit button
                 </button>
                 <button
-                  className={styles.Button}
+                  className={formStyles.Button}
                   type="button"
                   onClick={() => formRef.current?.requestSubmit()}
                 >
                   requestSubmit()
                 </button>
                 <button
-                  className={styles.Button}
+                  className={formStyles.Button}
                   type="button"
                   onClick={() => {
                     addLog('info', 'form.submit() — fires no submit event');
@@ -240,11 +247,11 @@ export default function PasswordFieldForms() {
                   form.submit()
                 </button>
                 {/* eslint-disable-next-line react/button-has-type */}
-                <button className={styles.Button} type="reset">
+                <button className={formStyles.Button} type="reset">
                   Reset button
                 </button>
                 <button
-                  className={styles.Button}
+                  className={formStyles.Button}
                   type="button"
                   onClick={() => {
                     if (formRef.current) {
@@ -269,7 +276,7 @@ export default function PasswordFieldForms() {
             </p>
             <form className={styles.Form} onSubmit={(event) => event.preventDefault()}>
               <input
-                className={styles.TextInput}
+                className={formStyles.Input}
                 name={name || undefined}
                 aria-label="Autofill history check"
               />
@@ -280,7 +287,7 @@ export default function PasswordFieldForms() {
         <section className={`${styles.Section} ${styles.LogSection}`}>
           <div className={styles.LogHeader}>
             <h2 className={styles.SectionTitle}>Log</h2>
-            <button className={styles.Button} type="button" onClick={() => setLog([])}>
+            <button className={formStyles.Button} type="button" onClick={() => setLog([])}>
               Clear
             </button>
           </div>

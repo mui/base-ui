@@ -4,6 +4,9 @@ import { Autocomplete } from '@base-ui/react/autocomplete';
 import { Combobox } from '@base-ui/react/combobox';
 import { Field } from '@base-ui/react/field';
 import { Select } from '@base-ui/react/select';
+import selectStyles from '../select/long-list.module.css';
+import comboboxStyles from '../combobox/combobox.module.css';
+import formStyles from './form.module.css';
 import styles from './autofill.module.css';
 
 const states = ['NSW', 'VIC', 'QLD', 'WA', 'SA', 'TAS', 'ACT', 'NT'];
@@ -23,7 +26,7 @@ export default function Page() {
   return (
     <div className={styles.Page}>
       <div>
-        <h1 className={styles.Title}>Autofill (real browser)</h1>
+        <h1>Autofill (real browser)</h1>
         <p className={styles.Description}>
           This page mirrors an Australian address profile (Australia, NSW, Darlinghurst, 2000). Use
           Chrome&apos;s saved address profiles to autofill the hidden inputs used by Select and
@@ -31,94 +34,94 @@ export default function Page() {
         </p>
       </div>
 
-      <form autoComplete="on" className={styles.Form}>
+      <form autoComplete="on">
         <div className={styles.Section}>
           <div className={styles.SectionTitle}>Address profile fields</div>
-          <div className={styles.Field}>
-            <label className={styles.Label} htmlFor="country-name">
+          <div className={formStyles.Field}>
+            <label className={formStyles.Label} htmlFor="country-name">
               Country/Region
             </label>
             <input
               id="country-name"
               name="country"
               autoComplete="country-name"
-              className={styles.TextInput}
+              className={formStyles.Input}
               placeholder="Australia"
             />
           </div>
-          <div className={styles.Field}>
-            <label className={styles.Label} htmlFor="organization">
+          <div className={formStyles.Field}>
+            <label className={formStyles.Label} htmlFor="organization">
               Organisation
             </label>
             <input
               id="organization"
               name="organization"
               autoComplete="organization"
-              className={styles.TextInput}
+              className={formStyles.Input}
               placeholder="Software"
             />
           </div>
-          <div className={styles.Field}>
-            <label className={styles.Label} htmlFor="full-name">
+          <div className={formStyles.Field}>
+            <label className={formStyles.Label} htmlFor="full-name">
               Name
             </label>
             <input
               id="full-name"
               name="name"
               autoComplete="name"
-              className={styles.TextInput}
+              className={formStyles.Input}
               placeholder="Jane Doe"
             />
           </div>
-          <div className={styles.Field}>
-            <label className={styles.Label} htmlFor="street-address">
+          <div className={formStyles.Field}>
+            <label className={formStyles.Label} htmlFor="street-address">
               Street address
             </label>
             <input
               id="street-address"
               name="street-address"
               autoComplete="street-address"
-              className={styles.TextInput}
+              className={formStyles.Input}
               placeholder="4/59 Test Street"
             />
           </div>
           <div className={styles.Row}>
-            <div className={styles.Field}>
+            <div className={formStyles.Field}>
               <Autocomplete.Root items={addressLines} name="address-line1" openOnInputClick={false}>
-                <div className={styles.ComboboxLabel}>
+                <div className={comboboxStyles.Field}>
                   <label htmlFor="address-line1-autocomplete">Address line 1 (Autocomplete)</label>
-                  <div className={styles.ComboboxInputWrapper}>
+                  <div className={comboboxStyles.InputGroup}>
                     <Autocomplete.Input
                       id="address-line1-autocomplete"
-                      className={styles.ComboboxInput}
+                      className={comboboxStyles.Input}
                       placeholder="4/59 Test Street"
                       autoComplete="address-line1"
                     />
-                    <div className={styles.ComboboxActionButtons}>
+                    <div className={comboboxStyles.Actions}>
                       <Autocomplete.Trigger
-                        className={styles.ComboboxTrigger}
+                        className={comboboxStyles.ActionButton}
                         aria-label="Open address line list"
                       >
-                        <ChevronDownIcon className={styles.ComboboxTriggerIcon} />
+                        <ChevronDownIcon />
                       </Autocomplete.Trigger>
                     </div>
                   </div>
                 </div>
                 <Autocomplete.Portal>
-                  <Autocomplete.Positioner className={styles.ComboboxPositioner} sideOffset={4}>
-                    <Autocomplete.Popup className={styles.ComboboxPopup}>
-                      <Autocomplete.Empty className={styles.ComboboxEmpty}>
+                  <Autocomplete.Positioner className={comboboxStyles.Positioner} sideOffset={4}>
+                    <Autocomplete.Popup className={comboboxStyles.Popup}>
+                      <Autocomplete.Empty className={comboboxStyles.Empty}>
                         No addresses found.
                       </Autocomplete.Empty>
-                      <Autocomplete.List className={styles.ComboboxList}>
+                      <Autocomplete.List className={comboboxStyles.List}>
                         {(addressLine: string) => (
                           <Autocomplete.Item
                             key={addressLine}
                             value={addressLine}
-                            className={styles.ComboboxItem}
+                            className={comboboxStyles.Item}
                           >
-                            <span className={styles.ComboboxItemIndicator} />
-                            <div className={styles.ComboboxItemText}>{addressLine}</div>
+                            <span className={comboboxStyles.ItemIndicator} />
+                            <div className={comboboxStyles.ItemText}>{addressLine}</div>
                           </Autocomplete.Item>
                         )}
                       </Autocomplete.List>
@@ -127,7 +130,7 @@ export default function Page() {
                 </Autocomplete.Portal>
               </Autocomplete.Root>
             </div>
-            <div className={styles.Field}>
+            <div className={formStyles.Field}>
               <Combobox.Root
                 items={suburbs}
                 name="address-level2"
@@ -136,45 +139,48 @@ export default function Page() {
                 value={suburbValue}
                 onValueChange={setSuburbValue}
               >
-                <div className={styles.ComboboxLabel}>
+                <div className={comboboxStyles.Field}>
                   <label htmlFor="suburb-combobox">Suburb</label>
-                  <div className={styles.ComboboxInputWrapper}>
+                  <div className={comboboxStyles.InputGroup}>
                     <Combobox.Input
                       id="suburb-combobox"
-                      className={styles.ComboboxInput}
+                      className={comboboxStyles.Input}
                       placeholder="Darlinghurst"
                       autoComplete="off"
                     />
-                    <div className={styles.ComboboxActionButtons}>
-                      <Combobox.Clear className={styles.ComboboxClear} aria-label="Clear suburb">
-                        <ClearIcon className={styles.ComboboxClearIcon} />
+                    <div className={comboboxStyles.Actions}>
+                      <Combobox.Clear
+                        className={comboboxStyles.ActionButton}
+                        aria-label="Clear suburb"
+                      >
+                        <ClearIcon />
                       </Combobox.Clear>
                       <Combobox.Trigger
-                        className={styles.ComboboxTrigger}
+                        className={comboboxStyles.ActionButton}
                         aria-label="Open suburb list"
                       >
-                        <ChevronDownIcon className={styles.ComboboxTriggerIcon} />
+                        <ChevronDownIcon />
                       </Combobox.Trigger>
                     </div>
                   </div>
                 </div>
                 <Combobox.Portal>
-                  <Combobox.Positioner className={styles.ComboboxPositioner} sideOffset={4}>
-                    <Combobox.Popup className={styles.ComboboxPopup}>
-                      <Combobox.Empty className={styles.ComboboxEmpty}>
+                  <Combobox.Positioner className={comboboxStyles.Positioner} sideOffset={4}>
+                    <Combobox.Popup className={comboboxStyles.Popup}>
+                      <Combobox.Empty className={comboboxStyles.Empty}>
                         No suburbs found.
                       </Combobox.Empty>
-                      <Combobox.List className={styles.ComboboxList}>
+                      <Combobox.List className={comboboxStyles.List}>
                         {(suburb: string) => (
                           <Combobox.Item
                             key={suburb}
                             value={suburb}
-                            className={styles.ComboboxItem}
+                            className={comboboxStyles.Item}
                           >
-                            <Combobox.ItemIndicator className={styles.ComboboxItemIndicator}>
-                              <CheckIcon className={styles.ComboboxItemIndicatorIcon} />
+                            <Combobox.ItemIndicator className={comboboxStyles.ItemIndicator}>
+                              <CheckIcon />
                             </Combobox.ItemIndicator>
-                            <div className={styles.ComboboxItemText}>{suburb}</div>
+                            <div className={comboboxStyles.ItemText}>{suburb}</div>
                           </Combobox.Item>
                         )}
                       </Combobox.List>
@@ -183,8 +189,8 @@ export default function Page() {
                 </Combobox.Portal>
               </Combobox.Root>
             </div>
-            <Field.Root className={styles.Field}>
-              <Field.Label className={styles.Label} nativeLabel={false} render={<div />}>
+            <Field.Root className={formStyles.Field}>
+              <Field.Label className={formStyles.Label} nativeLabel={false} render={<div />}>
                 State
               </Field.Label>
               <Select.Root
@@ -193,69 +199,69 @@ export default function Page() {
                 value={stateValue}
                 onValueChange={setStateValue}
               >
-                <Select.Trigger className={styles.SelectTrigger}>
-                  <Select.Value className={styles.SelectValue} placeholder="Select state" />
-                  <Select.Icon className={styles.SelectIcon}>
+                <Select.Trigger className={`${selectStyles.Select} ${styles.SelectTrigger}`}>
+                  <Select.Value className={selectStyles.Value} placeholder="Select state" />
+                  <Select.Icon className={selectStyles.SelectIcon}>
                     <ChevronUpDownIcon />
                   </Select.Icon>
                 </Select.Trigger>
                 <Select.Portal>
-                  <Select.Positioner className={styles.SelectPositioner} sideOffset={8}>
-                    <Select.Popup className={styles.SelectPopup}>
-                      <Select.ScrollUpArrow className={styles.SelectScrollArrow} />
-                      <Select.List className={styles.SelectList}>
+                  <Select.Positioner className={selectStyles.Positioner} sideOffset={8}>
+                    <Select.Popup className={selectStyles.Popup}>
+                      <Select.ScrollUpArrow className={selectStyles.ScrollArrow} />
+                      <Select.List className={selectStyles.List}>
                         {states.map((state) => (
-                          <Select.Item key={state} value={state} className={styles.SelectItem}>
-                            <Select.ItemIndicator className={styles.SelectItemIndicator}>
-                              <CheckIcon className={styles.SelectItemIndicatorIcon} />
+                          <Select.Item key={state} value={state} className={selectStyles.Item}>
+                            <Select.ItemIndicator className={selectStyles.ItemIndicator}>
+                              <CheckIcon className={selectStyles.ItemIndicatorIcon} />
                             </Select.ItemIndicator>
-                            <Select.ItemText className={styles.SelectItemText}>
+                            <Select.ItemText className={selectStyles.ItemText}>
                               {state}
                             </Select.ItemText>
                           </Select.Item>
                         ))}
                       </Select.List>
-                      <Select.ScrollDownArrow className={styles.SelectScrollArrow} />
+                      <Select.ScrollDownArrow className={selectStyles.ScrollArrow} />
                     </Select.Popup>
                   </Select.Positioner>
                 </Select.Portal>
               </Select.Root>
             </Field.Root>
-            <div className={styles.Field}>
-              <label className={styles.Label} htmlFor="postal-code">
+            <div className={formStyles.Field}>
+              <label className={formStyles.Label} htmlFor="postal-code">
                 Postcode
               </label>
               <input
                 id="postal-code"
                 name="postal-code"
                 autoComplete="postal-code"
-                className={styles.TextInput}
+                className={formStyles.Input}
                 placeholder="2000"
               />
             </div>
           </div>
           <div className={styles.Row}>
-            <div className={styles.Field}>
-              <label className={styles.Label} htmlFor="phone">
+            <div className={formStyles.Field}>
+              <label className={formStyles.Label} htmlFor="phone">
                 Phone
               </label>
               <input
                 id="phone"
                 name="tel"
                 autoComplete="tel"
-                className={styles.TextInput}
+                className={formStyles.Input}
                 placeholder="04199000199"
               />
             </div>
-            <div className={styles.Field}>
-              <label className={styles.Label} htmlFor="email">
+            <div className={formStyles.Field}>
+              <label className={formStyles.Label} htmlFor="email">
                 Email
               </label>
               <input
                 id="email"
                 name="email"
                 autoComplete="email"
-                className={styles.TextInput}
+                className={formStyles.Input}
                 placeholder="test@example.com"
               />
             </div>

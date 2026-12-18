@@ -70,8 +70,9 @@ export default function AnchorPositioning() {
 
   const handleInitialScroll = React.useCallback((node: HTMLDivElement | null) => {
     if (node) {
-      node.scrollLeft = 285;
-      node.scrollTop = 625;
+      // Keep the anchor centered when the scroll area shrinks on smaller screens.
+      node.scrollLeft = 285 + (375 - node.offsetWidth) / 2;
+      node.scrollTop = 625 + (800 - node.offsetHeight) / 2;
       setVisible(true);
     }
   }, []);
@@ -92,18 +93,7 @@ export default function AnchorPositioning() {
         ...positionerStyles,
       }}
     >
-      <div
-        style={{
-          background: 'white',
-          boxSizing: 'border-box',
-          padding: 10,
-          ...(constrainSize && {
-            maxWidth: 'var(--available-width)',
-            maxHeight: 'var(--available-height)',
-            overflow: 'auto',
-          }),
-        }}
-      >
+      <div className={styles.Popup} data-constrained={constrainSize || undefined}>
         {`Content `.repeat(
           {
             xs: 1,
@@ -117,11 +107,9 @@ export default function AnchorPositioning() {
       {arrow && (
         <div
           ref={arrowRef}
+          className={styles.Arrow}
           style={{
             ...arrowStyles,
-            background: 'rgba(0, 0, 255, 0.5)',
-            width: 20,
-            height: 20,
             [oppositeSideMap[renderedSide]]: -10,
             ...(arrowUncentered && hideArrowWhenUncentered && { visibility: 'hidden' }),
           }}
@@ -133,42 +121,22 @@ export default function AnchorPositioning() {
   const popupNode = !disableAnchorTracking ? popup : ReactDOM.createPortal(popup, document.body);
 
   return (
-    <div style={{ fontFamily: 'sans-serif', margin: 50 }}>
+    <div className={styles.Page}>
       <h1>Anchor Positioning Playground</h1>
-      <div style={{ display: 'flex', gap: 20 }} className={styles.controls}>
-        <div
-          ref={handleInitialScroll}
-          style={{
-            overflow: 'auto',
-            background: 'black',
-            position: 'relative',
-            width: 375,
-            height: 800,
-          }}
-        >
+      <div className={styles.Controls}>
+        <div ref={handleInitialScroll} className={styles.ScrollArea}>
           <div style={{ width: 1000 + anchorLength / 2, height: 1000 }} />
           <div
             ref={setAnchorEl}
-            style={{
-              display: 'grid',
-              placeItems: 'center',
-              width: anchorLength,
-              height: anchorLength,
-              background: 'tomato',
-              position: 'relative',
-              left: 450,
-              fontFamily: 'sans-serif',
-              color: 'white',
-              fontSize: 12,
-              fontWeight: 'bold',
-            }}
+            className={styles.Anchor}
+            style={{ width: anchorLength, height: anchorLength }}
           >
             {anchorSize !== 'xs' ? 'A' : null}
           </div>
           {popupNode}
           <div style={{ width: 1000 + anchorLength / 2, height: 1000 }} />
         </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div className={styles.Options}>
           <fieldset>
             <legend>Popup Size</legend>
             {(['xs', 's', 'm', 'l', 'xl'] as const).map((s) => (

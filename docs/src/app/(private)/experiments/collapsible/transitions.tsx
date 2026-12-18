@@ -2,7 +2,7 @@
 import * as React from 'react';
 import clsx from 'clsx';
 import * as Collapsible from './_components/Collapsible';
-import layoutStyles from './collapsible.module.css';
+import layoutStyles from '../_components/DisclosureExamples.module.css';
 import styles from './transitions.module.css';
 
 const PARAGRAPH =
@@ -24,15 +24,11 @@ function ActivityComparison() {
 
   return (
     <React.Fragment>
-      <button
-        type="button"
-        className={layoutStyles.nativeButton}
-        onClick={() => setVisible((prev) => !prev)}
-      >
+      <button type="button" onClick={() => setVisible((prev) => !prev)}>
         {visible ? 'Hide sections' : 'Show sections'}
       </button>
 
-      <small>regular mount (does not preserve closed state)</small>
+      <small>Regular mount (does not preserve closed state)</small>
       {visible && (
         <Collapsible.Root className={styles.root} defaultOpen>
           <Collapsible.Trigger>Trigger 14</Collapsible.Trigger>
@@ -42,7 +38,7 @@ function ActivityComparison() {
         </Collapsible.Root>
       )}
 
-      <small>activity mount</small>
+      <small>React.Activity</small>
       <React.Activity mode={visible ? 'visible' : 'hidden'}>
         <Collapsible.Root className={styles.root} defaultOpen>
           <Collapsible.Trigger>Trigger 15</Collapsible.Trigger>
@@ -61,7 +57,7 @@ export default function CssTransitions() {
   return (
     <div className={layoutStyles.grid}>
       <div className={layoutStyles.wrapper}>
-        <pre>keepMounted: true</pre>
+        <h2>keepMounted: true</h2>
         <Collapsible.Root className={styles.root} defaultOpen>
           <Collapsible.Trigger>Trigger 5</Collapsible.Trigger>
           <Collapsible.Panel className={styles.panel} keepMounted>
@@ -75,11 +71,10 @@ export default function CssTransitions() {
             <Content />
           </Collapsible.Panel>
         </Collapsible.Root>
-        <small>———</small>
       </div>
 
       <div className={layoutStyles.wrapper}>
-        <pre>keepMounted: false</pre>
+        <h2>keepMounted: false</h2>
         <Collapsible.Root className={styles.root} defaultOpen>
           <Collapsible.Trigger>Trigger 7</Collapsible.Trigger>
           <Collapsible.Panel className={styles.panel} keepMounted={false}>
@@ -93,20 +88,20 @@ export default function CssTransitions() {
             <Content />
           </Collapsible.Panel>
         </Collapsible.Root>
-        <small>———</small>
       </div>
 
       <div className={layoutStyles.wrapper}>
-        <pre>controlled</pre>
+        <h2>Controlled</h2>
         <Collapsible.Root className={styles.root} open={open} onOpenChange={setOpen}>
           <Collapsible.Trigger>Trigger 9</Collapsible.Trigger>
           <Collapsible.Panel className={styles.panel} keepMounted>
             <Content />
           </Collapsible.Panel>
         </Collapsible.Root>
-        <small>———</small>
+      </div>
 
-        <pre>nested</pre>
+      <div className={layoutStyles.wrapper}>
+        <h2>Nested</h2>
         <Collapsible.Root className={styles.root}>
           <Collapsible.Trigger>Trigger 10</Collapsible.Trigger>
           <Collapsible.Panel className={styles.panel} keepMounted>
@@ -120,20 +115,20 @@ export default function CssTransitions() {
             </Content>
           </Collapsible.Panel>
         </Collapsible.Root>
-        <small>———</small>
       </div>
 
       <div className={layoutStyles.wrapper}>
-        <pre>slow</pre>
+        <h2>Slow</h2>
         <Collapsible.Root className={clsx(styles.root, styles.slowRoot)} defaultOpen={false}>
           <Collapsible.Trigger>Trigger 12</Collapsible.Trigger>
           <Collapsible.Panel className={styles.panel} keepMounted>
             <Content />
           </Collapsible.Panel>
         </Collapsible.Root>
-        <small>———</small>
+      </div>
 
-        <pre>hiddenUntilFound</pre>
+      <div className={layoutStyles.wrapper}>
+        <h2>hiddenUntilFound</h2>
         <Collapsible.Root className={styles.root} defaultOpen={false}>
           <Collapsible.Trigger>Trigger 13</Collapsible.Trigger>
           <Collapsible.Panel className={styles.panel} hiddenUntilFound>
@@ -143,11 +138,11 @@ export default function CssTransitions() {
             </Collapsible.Content>
           </Collapsible.Panel>
         </Collapsible.Root>
-        <small>———</small>
+      </div>
 
-        <pre>React.Activity</pre>
+      <div className={layoutStyles.wrapper}>
+        <h2>React.Activity</h2>
         <ActivityComparison />
-        <small>———</small>
       </div>
     </div>
   );

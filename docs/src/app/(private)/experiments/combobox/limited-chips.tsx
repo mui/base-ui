@@ -1,6 +1,8 @@
 'use client';
 import * as React from 'react';
 import { Combobox } from '@base-ui/react/combobox';
+import comboboxStyles from './combobox.module.css';
+import formStyles from '../forms/form.module.css';
 import styles from './limited-chips.module.css';
 
 const CHIP_LIMIT = 3;
@@ -30,10 +32,8 @@ export default function Experiment() {
         onValueChange={setValue}
         onInputValueChange={setInputValue}
       >
-        <div className={styles.Field}>
-          <label className={styles.Label} htmlFor={id}>
-            Programming languages
-          </label>
+        <div className={comboboxStyles.Field}>
+          <label htmlFor={id}>Programming languages</label>
           <Combobox.InputGroup
             className={styles.InputGroup}
             onFocusCapture={() => {
@@ -50,7 +50,7 @@ export default function Experiment() {
               }
             }}
           >
-            <Combobox.Chips className={styles.Chips}>
+            <Combobox.Chips className={comboboxStyles.Chips}>
               <Combobox.Value>
                 {(selectedValue: ProgrammingLanguage[]) => {
                   const visibleValue =
@@ -64,12 +64,12 @@ export default function Experiment() {
                       {visibleValue.map((language) => (
                         <Combobox.Chip
                           key={language.id}
-                          className={styles.Chip}
+                          className={comboboxStyles.Chip}
                           aria-label={language.value}
                         >
                           {language.value}
                           <Combobox.ChipRemove
-                            className={styles.ChipRemove}
+                            className={comboboxStyles.ChipRemove}
                             aria-label={`Remove ${language.value}`}
                           >
                             <XIcon />
@@ -82,7 +82,7 @@ export default function Experiment() {
                       <Combobox.Input
                         id={id}
                         placeholder={selectedValue.length > 0 ? '' : 'e.g. TypeScript'}
-                        className={styles.Input}
+                        className={comboboxStyles.ChipsInput}
                       />
                     </React.Fragment>
                   );
@@ -93,18 +93,18 @@ export default function Experiment() {
         </div>
 
         <Combobox.Portal>
-          <Combobox.Positioner className={styles.Positioner} sideOffset={4}>
-            <Combobox.Popup className={styles.Popup}>
+          <Combobox.Positioner className={comboboxStyles.Positioner} sideOffset={4}>
+            <Combobox.Popup className={comboboxStyles.Popup}>
               <Combobox.Empty>
-                <div className={styles.Empty}>No languages found.</div>
+                <div className={comboboxStyles.Empty}>No languages found.</div>
               </Combobox.Empty>
-              <Combobox.List>
+              <Combobox.List className={comboboxStyles.List}>
                 {(language: ProgrammingLanguage) => (
-                  <Combobox.Item key={language.id} className={styles.Item} value={language}>
-                    <Combobox.ItemIndicator className={styles.ItemIndicator}>
-                      <CheckIcon className={styles.ItemIndicatorIcon} />
+                  <Combobox.Item key={language.id} className={comboboxStyles.Item} value={language}>
+                    <Combobox.ItemIndicator className={comboboxStyles.ItemIndicator}>
+                      <CheckIcon />
                     </Combobox.ItemIndicator>
-                    <div className={styles.ItemText}>{language.value}</div>
+                    <div className={comboboxStyles.ItemText}>{language.value}</div>
                   </Combobox.Item>
                 )}
               </Combobox.List>
@@ -127,7 +127,7 @@ export default function Experiment() {
         <div className={styles.Buttons}>
           <button
             type="button"
-            className={styles.Button}
+            className={formStyles.Button}
             onClick={() => {
               setValue(langs.slice(0, 7));
               setInputValue('');
@@ -137,7 +137,7 @@ export default function Experiment() {
           </button>
           <button
             type="button"
-            className={styles.Button}
+            className={formStyles.Button}
             onClick={() => {
               setValue([]);
               setInputValue('');

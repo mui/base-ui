@@ -5,15 +5,7 @@ export default function ScrollAreaSlight() {
   return (
     <ScrollArea.Root className={styles.ScrollArea}>
       <ScrollArea.Viewport className={styles.Viewport}>
-        <div className={styles.Paragraph}>
-          <div
-            style={{
-              height: 10,
-              width: 350,
-              background: 'linear-gradient(to right, red, orange)',
-            }}
-          />
-        </div>
+        <div className={styles.Strip} />
       </ScrollArea.Viewport>
       <ScrollArea.Scrollbar className={styles.Scrollbar} orientation="horizontal">
         <ScrollArea.Thumb className={styles.Thumb} />

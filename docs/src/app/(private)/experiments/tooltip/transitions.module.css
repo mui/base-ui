@@ -1,3 +1,35 @@
+.Page {
+  width: min(100%, 38rem);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+
+  hr {
+    margin-block: 1.5rem;
+    border-color: var(--color-line);
+  }
+
+  h2 {
+    font-size: 1rem;
+    font-weight: 700;
+    margin-bottom: 0.75rem;
+  }
+
+  h3 {
+    margin-block: 1rem 0.5rem;
+  }
+
+  p {
+    margin-bottom: 0.5rem;
+    color: var(--color-muted);
+  }
+
+  a {
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+    overflow-wrap: anywhere;
+  }
+}
+
 @keyframes scaleIn {
   from {
     opacity: 0;
@@ -13,14 +45,8 @@
 }
 
 .TooltipPopup {
-  font-family: 'IBM Plex Sans', sans-serif;
-  background: black;
-  color: white;
-  padding: 4px 6px;
-  border-radius: 4px;
-  font-size: 95%;
+  padding: 0.25rem 0.5rem;
   cursor: default;
-  transform-origin: var(--transform-origin);
 
   &[data-instant] {
     transition-duration: 0s !important;
@@ -86,24 +112,5 @@
       opacity: 0;
       transform: scale(0);
     }
-  }
-}
-
-.AnchorButton {
-  border: none;
-  background: #0072e6;
-  color: white;
-  padding: 8px 16px;
-  border-radius: 4px;
-  font-size: 16px;
-
-  &:focus-visible {
-    outline: 2px solid #3399ff;
-    outline-offset: 2px;
-  }
-
-  &:hover,
-  &[data-popup-open] {
-    background: #004c99;
   }
 }

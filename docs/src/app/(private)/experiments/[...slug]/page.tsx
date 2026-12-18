@@ -2,14 +2,13 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { globby } from 'globby';
+import { experiments } from '../_components/experiments';
 import { Sidebar } from '../_components/Sidebar';
 import { ExperimentRoot } from '../_components/ExperimentRoot';
 import classes from '../_components/ExperimentRoot.module.css';
 import { ExperimentSettingsProvider } from '../_components/SettingsPanel';
 
 const currentDirectory = dirname(fileURLToPath(import.meta.url));
-const experimentsRootDirectory = resolve(currentDirectory, '..');
 
 interface Props {
   params: Promise<{
@@ -17,62 +16,57 @@ interface Props {
   }>;
 }
 
+function getExperiment(slug: string[]) {
+  const path = slug.join('/');
+  const experiment = experiments.find((entry) => entry.path === path);
+  if (!experiment) {
+    notFound();
+  }
+  return experiment;
+}
+
 export default async function Page(props: Props) {
   const { slug } = await props.params;
 
-  const fullPath = resolve(currentDirectory, `../${slug.join('/')}.tsx`);
+  const current = getExperiment(slug);
+  const { path } = current;
 
-  try {
-    const experimentModule = await import(`../${slug.join('/')}.tsx`);
-    const Experiment = experimentModule.default;
-    const settingsMetadata = experimentModule.settingsMetadata;
-    const applySettingsAfterHydration = experimentModule.applySettingsAfterHydration;
+  const fullPath = resolve(currentDirectory, `../${path}.tsx`);
+  const experimentModule = await import(`../${path}.tsx`);
+  const Experiment = experimentModule.default;
+  const settingsMetadata = experimentModule.settingsMetadata;
+  const applySettingsAfterHydration = experimentModule.applySettingsAfterHydration;
 
-    return (
-      <ExperimentSettingsProvider
-        metadata={settingsMetadata}
-        applySettingsAfterHydration={applySettingsAfterHydration}
+  return (
+    <ExperimentSettingsProvider
+      metadata={settingsMetadata}
+      applySettingsAfterHydration={applySettingsAfterHydration}
+    >
+      <ExperimentRoot
+        sidebar={
+          <Sidebar
+            current={current}
+            experimentPath={fullPath}
+            className={classes.sidebar}
+            settingsMetadata={settingsMetadata}
+          />
+        }
       >
-        <ExperimentRoot
-          sidebar={
-            <Sidebar
-              experimentPath={fullPath}
-              className={classes.sidebar}
-              settingsMetadata={settingsMetadata}
-            />
-          }
-        >
-          <Experiment />
-        </ExperimentRoot>
-      </ExperimentSettingsProvider>
-    );
-  } catch {
-    notFound();
-  }
+        <Experiment />
+      </ExperimentRoot>
+    </ExperimentSettingsProvider>
+  );
 }
 
-export async function generateStaticParams() {
-  const files = await globby(
-    ['**/*.tsx', '!infra/**/*', '!**/page.tsx', '!**/layout.tsx', '!_components/**/*'],
-    {
-      cwd: experimentsRootDirectory,
-    },
-  );
-
-  return files
-    .filter((file) => file.split('/').length <= 2)
-    .map((file) => {
-      return {
-        slug: file.replace(/\.tsx$/, '').split('/'),
-      };
-    });
+export function generateStaticParams() {
+  return experiments.map(({ path }) => ({ slug: path.split('/') }));
 }
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
-  const params = await props.params;
-  const { slug } = params;
+  const { slug } = await props.params;
+  const { group, name } = getExperiment(slug);
 
   return {
-    title: `${slug[slug.length - 1]} - Experiments`,
+    title: `${group} / ${name} · Experiments`,
   };
 }

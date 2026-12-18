@@ -1,0 +1,42 @@
+.grid {
+  display: grid;
+  width: min(100%, 50rem);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
+  align-items: start;
+  gap: 2rem;
+  /* Keep enough scroll range to test opening panels near the viewport edge. */
+  min-height: 150vh;
+  align-content: start;
+}
+
+.wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  width: 100%;
+  max-width: 24rem;
+
+  & > h2 {
+    font-family: var(--font-mono);
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    font-weight: 700;
+  }
+
+  & > small {
+    color: var(--color-muted);
+    font-size: 0.875rem;
+  }
+
+  & > button {
+    align-self: flex-start;
+    padding: 0.25rem 0.75rem;
+    min-height: 2rem;
+    border: 1px solid var(--color-ink);
+    font-size: 0.875rem;
+
+    &:hover {
+      background-color: var(--color-hover);
+    }
+  }
+}

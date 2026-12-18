@@ -10,7 +10,7 @@ export default function ScrollAreaIntroduction() {
           style={{
             width: 1000,
             height: 1000,
-            background: 'linear-gradient(to bottom, red, white)',
+            background: 'linear-gradient(to bottom, var(--color-red), var(--color-surface))',
           }}
         />
       </ScrollArea.Viewport>

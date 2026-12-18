@@ -8,7 +8,7 @@ const displayValueMap = {
   one: '一',
   two: '二',
   three: '三',
-} as any;
+};
 // for CSS reasons it's easier to use vertical text (i.e. not horizontal writing
 // mode like English) in combination with animated width using --panel-width
 export default function App() {
@@ -22,11 +22,11 @@ export default function App() {
           aria-label="Uncontrolled Horizontal Accordion"
           multiple={false}
         >
-          {['one', 'two', 'three'].map((value) => (
+          {Object.entries(displayValueMap).map(([value, label]) => (
             <Accordion.Item className={styles.Item} key={value}>
               <Accordion.Header className={styles.Header}>
                 <Accordion.Trigger className={styles.Trigger} data-value={value}>
-                  <span className={styles.Label}>{displayValueMap[value]}</span>
+                  <span className={styles.Label}>{label}</span>
                 </Accordion.Trigger>
               </Accordion.Header>
               <Accordion.Panel className={styles.Panel}>
@@ -54,10 +54,8 @@ export default function App() {
       </div>
 
       <div className={styles.Section} dir="rtl">
-        <span>
-          <h2>Horizontal RTL</h2>
-          <p>one section must remain open</p>
-        </span>
+        <h2>Horizontal RTL</h2>
+        <p>One section must remain open.</p>
         <DirectionProvider direction="rtl">
           <Accordion.Root
             className={styles.Root}
@@ -70,11 +68,11 @@ export default function App() {
               }
             }}
           >
-            {['one', 'two', 'three'].map((value) => (
+            {Object.entries(displayValueMap).map(([value, label]) => (
               <Accordion.Item className={styles.Item} key={value} value={value}>
                 <Accordion.Header className={styles.Header}>
                   <Accordion.Trigger className={styles.Trigger} data-value={value}>
-                    <span className={styles.Label}>{displayValueMap[value]}</span>
+                    <span className={styles.Label}>{label}</span>
                   </Accordion.Trigger>
                 </Accordion.Header>
                 <Accordion.Panel className={styles.Panel} keepMounted={false}>

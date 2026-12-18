@@ -5,6 +5,8 @@ import { Checkbox } from '@base-ui/react/checkbox';
 import { Field } from '@base-ui/react/field';
 import { Radio } from '@base-ui/react/radio';
 import { RadioGroup } from '@base-ui/react/radio-group';
+import inputStyles from '../_components/Input.module.css';
+import buttonStyles from '../_components/Button.module.css';
 import styles from './attributes.module.css';
 
 const AVATAR_SRC =
@@ -83,10 +85,10 @@ function FieldErrorDemo() {
   return (
     <div className={styles.stack}>
       <div className={styles.row}>
-        <button className={styles.button} onClick={handleToggleError} type="button">
+        <button className={buttonStyles.root} onClick={handleToggleError} type="button">
           {showError ? 'Clear error' : 'Show error'}
         </button>
-        <button className={styles.button} onClick={handleNextError} type="button">
+        <button className={buttonStyles.root} onClick={handleNextError} type="button">
           Next error
         </button>
       </div>
@@ -97,7 +99,7 @@ function FieldErrorDemo() {
         className={styles.fieldRoot}
       >
         <Field.Label className={styles.label}>Name</Field.Label>
-        <Field.Control required className={styles.input} placeholder="Required" />
+        <Field.Control required className={inputStyles.input} placeholder="Required" />
         <Field.Description className={styles.description}>
           Visible on your profile
         </Field.Description>
@@ -164,7 +166,7 @@ function FieldValidityDemo() {
   return (
     <div className={styles.stack}>
       <div className={styles.row}>
-        <button className={styles.button} onClick={handleToggleValidity} type="button">
+        <button className={buttonStyles.root} onClick={handleToggleValidity} type="button">
           {showInvalid ? 'Set valid' : 'Set invalid'}
         </button>
       </div>
@@ -175,7 +177,7 @@ function FieldValidityDemo() {
         className={styles.fieldRoot}
       >
         <Field.Label className={styles.label}>Status</Field.Label>
-        <Field.Control className={styles.input} placeholder="Toggle validity" />
+        <Field.Control className={inputStyles.input} placeholder="Toggle validity" />
         <div className={styles.validitySlot}>
           <Field.Validity>
             {(state) => {

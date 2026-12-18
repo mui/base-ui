@@ -1,17 +1,21 @@
 import { Dialog } from '@base-ui/react/dialog';
-import styles from './mobile-scroll-lock.module.css';
+import clsx from 'clsx';
+import styles from '../../../(docs)/react/components/dialog/demos/hero/css-modules/index.module.css';
+import dialogStyles from './dialog.module.css';
+import mobileStyles from './mobile-scroll-lock.module.css';
 
 export default function ExampleDialog() {
   return (
-    <div style={{ height: 2000 }}>
+    <div className={mobileStyles.Page}>
       <Dialog.Root>
-        <Dialog.Trigger className={styles.Button} style={{ marginTop: 500 }}>
-          View notifications
-        </Dialog.Trigger>
+        <Dialog.Trigger className={styles.Button}>View notifications</Dialog.Trigger>
         <Dialog.Portal>
           <Dialog.Backdrop className={styles.Backdrop} />
-          <Dialog.Popup className={styles.Popup}>
-            <textarea placeholder="What's on your mind?" style={{ width: '100%', height: 300 }} />
+          <Dialog.Popup className={clsx(styles.Popup, dialogStyles.Popup)}>
+            <textarea
+              placeholder="What's on your mind?"
+              className={clsx(dialogStyles.Input, mobileStyles.Textarea)}
+            />
             <div className={styles.Actions}>
               <Dialog.Close className={styles.Button}>Close</Dialog.Close>
             </div>
@@ -19,10 +23,10 @@ export default function ExampleDialog() {
               <Dialog.Trigger className={styles.Button}>View notifications</Dialog.Trigger>
               <Dialog.Portal>
                 <Dialog.Backdrop className={styles.Backdrop} />
-                <Dialog.Popup className={styles.Popup}>
+                <Dialog.Popup className={clsx(styles.Popup, dialogStyles.Popup)}>
                   <textarea
                     placeholder="What's on your mind?"
-                    style={{ width: '100%', height: 300 }}
+                    className={clsx(dialogStyles.Input, mobileStyles.Textarea)}
                   />
                   <div className={styles.Actions}>
                     <Dialog.Close className={styles.Button}>Close</Dialog.Close>

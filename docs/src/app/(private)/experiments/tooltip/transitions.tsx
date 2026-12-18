@@ -2,11 +2,12 @@
 import * as React from 'react';
 import { Tooltip } from '@base-ui/react/tooltip';
 import { motion, AnimatePresence } from 'motion/react';
+import shared from '../popups/shared.module.css';
 import styles from './transitions.module.css';
 
 export function TooltipPopup({ children, ...props }: React.ComponentProps<typeof Tooltip.Popup>) {
   return (
-    <Tooltip.Popup {...props} className={styles.TooltipPopup}>
+    <Tooltip.Popup {...props} className={`${shared.Popup} ${styles.TooltipPopup}`}>
       {children}
     </Tooltip.Popup>
   );
@@ -14,7 +15,7 @@ export function TooltipPopup({ children, ...props }: React.ComponentProps<typeof
 
 export function AnchorButton({ children, ...props }: React.ComponentProps<typeof Tooltip.Trigger>) {
   return (
-    <Tooltip.Trigger {...props} className={styles.AnchorButton}>
+    <Tooltip.Trigger {...props} className={shared.Button}>
       {children}
     </Tooltip.Trigger>
   );
@@ -22,21 +23,14 @@ export function AnchorButton({ children, ...props }: React.ComponentProps<typeof
 
 export default function TooltipTransitionExperiment() {
   return (
-    <div
-      style={{
-        width: 700,
-        padding: 50,
-        margin: '0 auto',
-        fontFamily: '"IBM Plex Sans", sans-serif',
-      }}
-    >
+    <div className={styles.Page}>
       <h1>Base UI Tooltip Popup Animations</h1>
       <hr />
 
       <h2>Conditional Rendering</h2>
 
       <h3>CSS Animation Group</h3>
-      <div style={{ display: 'flex', gap: 5 }}>
+      <div className={shared.Row}>
         <Tooltip.Provider closeDelay={200}>
           <Tooltip.Root>
             <AnchorButton>Anchor</AnchorButton>
@@ -67,7 +61,7 @@ export default function TooltipTransitionExperiment() {
       </Tooltip.Root>
 
       <h3>CSS Transition Group</h3>
-      <div style={{ display: 'flex', gap: 5 }}>
+      <div className={shared.Row}>
         <Tooltip.Provider closeDelay={200}>
           <Tooltip.Root>
             <AnchorButton>Anchor</AnchorButton>
@@ -118,7 +112,7 @@ export default function TooltipTransitionExperiment() {
       <h2>Keep Mounted</h2>
 
       <h3>CSS Animation Group</h3>
-      <div style={{ display: 'flex', gap: 5 }}>
+      <div className={shared.Row}>
         <Tooltip.Provider closeDelay={200}>
           <Tooltip.Root>
             <AnchorButton>Anchor</AnchorButton>
@@ -149,7 +143,7 @@ export default function TooltipTransitionExperiment() {
       </Tooltip.Root>
 
       <h3>CSS Transition Group</h3>
-      <div style={{ display: 'flex', gap: 5 }}>
+      <div className={shared.Row}>
         <Tooltip.Provider closeDelay={200}>
           <Tooltip.Root>
             <AnchorButton>Anchor</AnchorButton>

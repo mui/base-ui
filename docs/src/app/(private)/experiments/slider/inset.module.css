@@ -1,18 +1,11 @@
 .InsetRoot {
-  border: 1px solid var(--track-border-color);
+  border: 1px solid var(--color-ink);
   border-radius: 9999px;
-  background: var(--track-bg);
-}
-
-@media (prefers-color-scheme: dark) {
-  .InsetRoot {
-    background: var(--color-gray-200);
-  }
+  background: var(--color-active);
 }
 
 .InsetControl {
   position: relative;
-  z-index: 10;
   box-sizing: border-box;
   border-radius: 9999px;
   touch-action: none;
@@ -27,7 +20,7 @@
 }
 
 .InsetTrack[data-orientation='horizontal'] {
-  width: var(--h-track-width);
+  width: 100%;
   height: var(--h-track-height);
 }
 
@@ -37,15 +30,9 @@
 }
 
 .InsetIndicator {
-  background: var(--indicator-bg);
+  background: var(--color-ink);
   -webkit-user-select: none;
   user-select: none;
-}
-
-@media (prefers-color-scheme: dark) {
-  .InsetIndicator {
-    background: var(--color-gray-950);
-  }
 }
 
 .InsetIndicatorSingle[data-orientation='horizontal'] {
@@ -61,46 +48,45 @@
   width: calc(var(--thumb-radius) * 2);
   height: calc(var(--thumb-radius) * 2);
   border-radius: 9999px;
-  background: white;
+  border: 1px solid var(--color-ink);
+  background: var(--color-surface);
   -webkit-user-select: none;
   user-select: none;
-  box-shadow: 0 0 3px 0 var(--color-gray-500);
 }
 
 .InsetThumb[data-dragging] {
-  box-shadow: 0 0 2px 1px var(--color-gray-500);
+  background: var(--color-hover);
 }
 
 .InsetThumb:has(:focus-visible) {
   outline: 2px solid var(--color-blue);
+  outline-offset: 2px;
 }
 
 .DemoRoot {
   --base-color: var(--color-blue);
   --dragging-color: color-mix(in srgb, var(--base-color) 85%, white 15%);
   --indicator-bg: var(--base-color);
-  --thumb-bg: var(--base-color);
   --thumb-radius: 0.625rem;
-  --track-bg: var(--color-gray-200);
   --track-height: 0.625rem;
-  --track-border-color: var(--color-gray-400);
   --track-width: 6.25rem;
+  width: min(100%, var(--track-width));
 }
 
 .DemoControl {
   position: relative;
   box-sizing: border-box;
-  width: var(--track-width);
+  width: 100%;
   touch-action: none;
   -webkit-user-select: none;
   user-select: none;
 }
 
 .DemoTrack {
-  width: var(--track-width);
+  width: 100%;
   height: var(--track-height);
   border-radius: 9999px;
-  background: var(--track-bg);
+  background: var(--color-active);
   -webkit-user-select: none;
   user-select: none;
 }
@@ -150,11 +136,13 @@
 .RadixRoot[data-orientation='horizontal'] {
   align-items: center;
   width: 240px;
+  min-width: 0;
   height: 20px;
 }
 
 .RadixRoot[data-orientation='vertical'] {
   justify-content: center;
+  flex-shrink: 0;
   width: 20px;
   height: 240px;
 }
@@ -163,13 +151,13 @@
   display: flex;
   justify-content: center;
   align-items: center;
-  width: inherit;
-  height: inherit;
+  width: 100%;
+  height: 100%;
 }
 
 .RadixTrack {
   border-radius: 9999px;
-  background: var(--black-a10);
+  background: rgb(0 0 0 / 80%);
 }
 
 .RadixTrack[data-orientation='horizontal'] {
@@ -201,37 +189,45 @@
   height: 20px;
   border-radius: 10px;
   background: white;
-  box-shadow: 0 2px 10px var(--black-a7);
+  box-shadow: 0 2px 10px rgb(0 0 0 / 50%);
 }
 
 .RadixThumb:hover,
 .RadixThumb[data-dragging] {
-  background: var(--violet-3);
+  background: color(display-p3 0.154 0.123 0.256);
+  outline: 1px solid white;
 }
 
 .RadixThumb:has(:focus-visible) {
-  outline: none;
-  box-shadow: 0 0 0 5px var(--black-a8);
+  outline: 2px solid white;
+  outline-offset: 3px;
 }
 
 .HeroRow {
   display: flex;
-  flex-wrap: nowrap;
   align-items: center;
   justify-content: center;
-  gap: 4rem;
-  align-self: flex-start;
-  height: 400px;
+  gap: clamp(1.5rem, 8vw, 4rem);
   margin-bottom: 2rem;
-  padding: 0 2rem;
-  background: linear-gradient(330deg, var(--purple-9) 0, var(--indigo-9) 100%);
+  padding: 3rem clamp(1rem, 5vw, 2rem);
+  width: min(100%, 28rem);
+  background: linear-gradient(
+    330deg,
+    color(display-p3 0.523 0.318 0.751),
+    color(display-p3 0.276 0.384 0.837)
+  );
 }
 
 .InsetGrid {
+  --thumb-radius: 0.625rem;
+  --h-track-height: calc(var(--thumb-radius) * 2);
+  --h-track-width: 14rem;
+
   display: grid;
-  grid-template-columns: repeat(3, minmax(min-content, auto));
-  gap: 2rem;
-  align-self: flex-start;
+  grid-template-columns: auto auto minmax(0, calc(var(--h-track-width) + 2px));
+  gap: clamp(1rem, 4vw, 2rem);
+  width: min(100%, 21rem);
+  justify-content: center;
   margin-bottom: 2rem;
 }
 
@@ -242,13 +238,28 @@
 }
 
 .Caption {
-  align-self: flex-start;
-  margin-bottom: 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.25rem 1rem;
+  font-size: 0.8125rem;
+  margin-bottom: 1.5rem;
+  overflow-wrap: anywhere;
+  text-align: center;
+
+  & span:first-child {
+    color: var(--color-red);
+  }
+
+  & span:last-child {
+    color: var(--color-blue);
+  }
 }
 
 .DemoGrid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(min-content, auto));
-  gap: 2rem;
-  align-self: flex-start;
+  grid-template-columns: 6.25rem minmax(0, 20rem);
+  gap: 2rem clamp(1rem, 4vw, 2rem);
+  width: min(100%, 28.25rem);
+  justify-content: center;
 }

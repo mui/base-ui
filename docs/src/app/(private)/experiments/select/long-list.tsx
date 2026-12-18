@@ -5,9 +5,9 @@ import styles from './long-list.module.css';
 
 export default function ExampleSelect() {
   return (
-    <div>
+    <div className={styles.Example}>
       Scroll down
-      <div style={{ width: 1, height: 2000, background: 'black' }} />
+      <div className={styles.Spacer} />
       <h2>With Select.List (new)</h2>
       <ul>
         <li>Scroll arrows rendered inside Select.Popup (handles animations)</li>
@@ -17,8 +17,10 @@ export default function ExampleSelect() {
       </ul>
       <Select.Root>
         <Select.Trigger className={styles.Select}>
-          <Select.Value>
-            {(value) => countries.find((country) => country.code === value)?.name}
+          <Select.Value className={styles.Value}>
+            {(value) =>
+              countries.find((country) => country.code === value)?.name ?? 'Select country'
+            }
           </Select.Value>
           <Select.Icon className={styles.SelectIcon}>
             <ChevronUpDownIcon />
@@ -32,7 +34,7 @@ export default function ExampleSelect() {
                 <ArrowSvg />
               </Select.Arrow>
               <Select.List className={styles.List}>
-                <div aria-hidden style={{ height: 75 }}>
+                <div aria-hidden className={styles.Marker}>
                   Start
                 </div>
                 {countries.map((country) => (
@@ -43,7 +45,7 @@ export default function ExampleSelect() {
                     <Select.ItemText className={styles.ItemText}>{country.name}</Select.ItemText>
                   </Select.Item>
                 ))}
-                <div aria-hidden style={{ height: 75 }}>
+                <div aria-hidden className={styles.Marker}>
                   End
                 </div>
               </Select.List>
@@ -52,7 +54,6 @@ export default function ExampleSelect() {
           </Select.Positioner>
         </Select.Portal>
       </Select.Root>
-      <br />
       <h2>Without Select.List (old)</h2>
       <ul>
         <li>Scroll arrows rendered inside Select.Positioner</li>
@@ -60,8 +61,10 @@ export default function ExampleSelect() {
       </ul>
       <Select.Root>
         <Select.Trigger className={styles.Select}>
-          <Select.Value>
-            {(value) => countries.find((country) => country.code === value)?.name}
+          <Select.Value className={styles.Value}>
+            {(value) =>
+              countries.find((country) => country.code === value)?.name ?? 'Select country'
+            }
           </Select.Value>
           <Select.Icon className={styles.SelectIcon}>
             <ChevronUpDownIcon />
@@ -71,7 +74,7 @@ export default function ExampleSelect() {
           <Select.Positioner className={styles.Positioner} sideOffset={8}>
             <Select.ScrollUpArrow className={styles.ScrollArrow} data-old />
             <Select.Popup className={styles.Popup} data-old>
-              <div aria-hidden style={{ height: 75 }}>
+              <div aria-hidden className={styles.Marker}>
                 Start
               </div>
               <Select.Arrow className={styles.Arrow}>
@@ -85,7 +88,7 @@ export default function ExampleSelect() {
                   <Select.ItemText className={styles.ItemText}>{country.name}</Select.ItemText>
                 </Select.Item>
               ))}
-              <div aria-hidden style={{ height: 75 }}>
+              <div aria-hidden className={styles.Marker}>
                 End
               </div>
             </Select.Popup>
@@ -93,7 +96,7 @@ export default function ExampleSelect() {
           </Select.Positioner>
         </Select.Portal>
       </Select.Root>
-      <div style={{ width: 1, height: 2000, background: 'black' }} />
+      <div className={styles.Spacer} />
     </div>
   );
 }
@@ -108,10 +111,6 @@ function ArrowSvg(props: React.ComponentProps<'svg'>) {
       <path
         d="M8.99542 1.85876C9.75604 1.17425 10.9106 1.17422 11.6713 1.85878L16.5281 6.22989C17.0789 6.72568 17.7938 7.00001 18.5349 7.00001L15.89 7L11.0023 2.60207C10.622 2.2598 10.0447 2.2598 9.66436 2.60207L4.77734 7L2.13171 7.00001C2.87284 7.00001 3.58774 6.72568 4.13861 6.22989L8.99542 1.85876Z"
         className={styles.ArrowOuterStroke}
-      />
-      <path
-        d="M10.3333 3.34539L5.47654 7.71648C4.55842 8.54279 3.36693 9 2.13172 9H0V8H2.13172C3.11989 8 4.07308 7.63423 4.80758 6.97318L9.66437 2.60207C10.0447 2.25979 10.622 2.2598 11.0023 2.60207L15.8591 6.97318C16.5936 7.63423 17.5468 8 18.5349 8H20V9H18.5349C17.2998 9 16.1083 8.54278 15.1901 7.71648L10.3333 3.34539Z"
-        className={styles.ArrowInnerStroke}
       />
     </svg>
   );

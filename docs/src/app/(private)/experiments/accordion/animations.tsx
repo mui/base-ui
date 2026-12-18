@@ -3,7 +3,7 @@ import * as React from 'react';
 import clsx from 'clsx';
 import type { Accordion as BaseAccordion } from '@base-ui/react/accordion';
 import * as Accordion from './_components/Accordion';
-import layoutStyles from './accordion.module.css';
+import layoutStyles from '../_components/DisclosureExamples.module.css';
 import styles from './animations.module.css';
 import type { SettingsMetadata } from '../_components/SettingsPanel';
 import { useExperimentSettings } from '../_components/SettingsPanel';
@@ -102,15 +102,11 @@ function ActivityComparison({ multiple }: Pick<ExampleAccordionProps, 'multiple'
 
   return (
     <React.Fragment>
-      <button
-        type="button"
-        className={layoutStyles.nativeButton}
-        onClick={() => setVisible((prev) => !prev)}
-      >
+      <button type="button" onClick={() => setVisible((prev) => !prev)}>
         {visible ? 'Hide sections' : 'Show sections'}
       </button>
 
-      <small>regular mount</small>
+      <small>Regular mount</small>
       {visible ? (
         <ExampleAccordion defaultValue={[0]} multiple={multiple} triggerNumbers={[70, 71, 72]} />
       ) : null}
@@ -153,49 +149,47 @@ export default function CssAnimations() {
       `}</style>
 
       <div className={layoutStyles.wrapper}>
-        <pre>keepMounted: true</pre>
+        <h2>keepMounted: true</h2>
         <ExampleAccordion
           defaultValue={[0]}
           keepMounted
           multiple={multiple}
           triggerNumbers={[52, 53, 54]}
         />
-        <small>———</small>
       </div>
 
       <div className={layoutStyles.wrapper}>
-        <pre>keepMounted: false</pre>
+        <h2>keepMounted: false</h2>
         <ExampleAccordion
           defaultValue={[0]}
           keepMounted={false}
           multiple={multiple}
           triggerNumbers={[55, 56, 57]}
         />
-        <small>———</small>
       </div>
 
       <div className={layoutStyles.wrapper}>
-        <pre>controlled</pre>
+        <h2>Controlled</h2>
         <ExampleAccordion
           multiple={multiple}
           onValueChange={setValue}
           triggerNumbers={[58, 59, 60]}
           value={value}
         />
-        <small>———</small>
+      </div>
 
-        <pre>slow</pre>
+      <div className={layoutStyles.wrapper}>
+        <h2>Slow</h2>
         <ExampleAccordion
           defaultValue={[0]}
           multiple={multiple}
           rootClassName={styles.slowRoot}
           triggerNumbers={[61, 62, 63]}
         />
-        <small>———</small>
       </div>
 
       <div className={layoutStyles.wrapper}>
-        <pre>hiddenUntilFound</pre>
+        <h2>hiddenUntilFound</h2>
         <ExampleAccordion
           defaultValue={[]}
           hiddenTextIndex={1}
@@ -203,9 +197,10 @@ export default function CssAnimations() {
           multiple={multiple}
           triggerNumbers={[64, 65, 66]}
         />
-        <small>———</small>
+      </div>
 
-        <pre>inline style</pre>
+      <div className={layoutStyles.wrapper}>
+        <h2>Inline style</h2>
         <ExampleAccordion
           defaultValue={[0]}
           keepMounted
@@ -213,11 +208,11 @@ export default function CssAnimations() {
           panelStyle={getInlinePanelStyle}
           triggerNumbers={[67, 68, 69]}
         />
-        <small>———</small>
+      </div>
 
-        <pre>React.Activity</pre>
+      <div className={layoutStyles.wrapper}>
+        <h2>React.Activity</h2>
         <ActivityComparison multiple={multiple} />
-        <small>———</small>
       </div>
     </div>
   );

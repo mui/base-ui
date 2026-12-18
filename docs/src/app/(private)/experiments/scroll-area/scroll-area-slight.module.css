@@ -1,16 +1,24 @@
 .ScrollArea {
   width: 340px;
+  max-width: 100%;
+  outline: 1px solid var(--color-ink);
   height: 100px;
-  background: rgb(0 0 0 / 0.1);
+  background: var(--color-surface);
 }
 
 .Viewport {
   height: 100%;
 }
 
+.Strip {
+  height: 10px;
+  width: calc(100% + 10px);
+  background: linear-gradient(to right, var(--color-red), orange);
+}
+
 .Scrollbar {
   display: flex;
-  background: rgb(0 0 0 / 0.1);
+  background: var(--color-active);
 
   &[data-orientation='vertical'] {
     margin-block: 20px;
@@ -25,6 +33,6 @@
 }
 
 .Thumb {
-  background: rgb(0 0 0 / 0.5);
+  background: var(--color-ink);
   flex: 1;
 }

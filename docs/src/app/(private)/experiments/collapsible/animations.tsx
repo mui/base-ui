@@ -2,7 +2,7 @@
 import * as React from 'react';
 import clsx from 'clsx';
 import * as Collapsible from './_components/Collapsible';
-import layoutStyles from './collapsible.module.css';
+import layoutStyles from '../_components/DisclosureExamples.module.css';
 import styles from './animations.module.css';
 
 const PARAGRAPH =
@@ -33,15 +33,11 @@ function ActivityComparison() {
 
   return (
     <React.Fragment>
-      <button
-        type="button"
-        className={layoutStyles.nativeButton}
-        onClick={() => setVisible((prev) => !prev)}
-      >
+      <button type="button" onClick={() => setVisible((prev) => !prev)}>
         {visible ? 'Hide sections' : 'Show sections'}
       </button>
 
-      <small>regular mount</small>
+      <small>Regular mount</small>
       {visible && (
         <Collapsible.Root className={styles.root} defaultOpen>
           <Collapsible.Trigger>Trigger 26</Collapsible.Trigger>
@@ -51,7 +47,7 @@ function ActivityComparison() {
         </Collapsible.Root>
       )}
 
-      <small>activity mount</small>
+      <small>React.Activity</small>
       <React.Activity mode={visible ? 'visible' : 'hidden'}>
         <Collapsible.Root className={styles.root} defaultOpen>
           <Collapsible.Trigger>Trigger 27</Collapsible.Trigger>
@@ -90,7 +86,7 @@ export default function CssAnimations() {
       `}</style>
 
       <div className={layoutStyles.wrapper}>
-        <pre>keepMounted: true</pre>
+        <h2>keepMounted: true</h2>
         <Collapsible.Root className={styles.root} defaultOpen>
           <Collapsible.Trigger>Trigger 17</Collapsible.Trigger>
           <Collapsible.Panel className={styles.panel} keepMounted>
@@ -104,11 +100,10 @@ export default function CssAnimations() {
             <Content />
           </Collapsible.Panel>
         </Collapsible.Root>
-        <small>———</small>
       </div>
 
       <div className={layoutStyles.wrapper}>
-        <pre>keepMounted: false</pre>
+        <h2>keepMounted: false</h2>
         <Collapsible.Root className={styles.root} defaultOpen>
           <Collapsible.Trigger>Trigger 19</Collapsible.Trigger>
           <Collapsible.Panel className={styles.panel} keepMounted={false}>
@@ -122,11 +117,10 @@ export default function CssAnimations() {
             <Content />
           </Collapsible.Panel>
         </Collapsible.Root>
-        <small>———</small>
       </div>
 
       <div className={layoutStyles.wrapper}>
-        <pre>nested</pre>
+        <h2>Nested</h2>
         <Collapsible.Root className={styles.root}>
           <Collapsible.Trigger>Trigger 21</Collapsible.Trigger>
           <Collapsible.Panel className={styles.panel} keepMounted>
@@ -140,20 +134,20 @@ export default function CssAnimations() {
             </Content>
           </Collapsible.Panel>
         </Collapsible.Root>
-        <small>———</small>
+      </div>
 
-        <pre>slow</pre>
+      <div className={layoutStyles.wrapper}>
+        <h2>Slow</h2>
         <Collapsible.Root className={clsx(styles.root, styles.slowRoot)} defaultOpen={false}>
           <Collapsible.Trigger>Trigger 23</Collapsible.Trigger>
           <Collapsible.Panel className={styles.panel} keepMounted>
             <Content />
           </Collapsible.Panel>
         </Collapsible.Root>
-        <small>———</small>
       </div>
 
       <div className={layoutStyles.wrapper}>
-        <pre>hiddenUntilFound</pre>
+        <h2>hiddenUntilFound</h2>
         <Collapsible.Root className={styles.root} defaultOpen={false}>
           <Collapsible.Trigger>Trigger 24</Collapsible.Trigger>
           <Collapsible.Panel className={styles.panel} hiddenUntilFound>
@@ -163,20 +157,21 @@ export default function CssAnimations() {
             </Collapsible.Content>
           </Collapsible.Panel>
         </Collapsible.Root>
-        <small>———</small>
+      </div>
 
-        <pre>inline style</pre>
+      <div className={layoutStyles.wrapper}>
+        <h2>Inline style</h2>
         <Collapsible.Root className={styles.root} defaultOpen>
           <Collapsible.Trigger>Trigger 25</Collapsible.Trigger>
           <Collapsible.Panel keepMounted style={getInlinePanelStyle}>
             <Content />
           </Collapsible.Panel>
         </Collapsible.Root>
-        <small>———</small>
+      </div>
 
-        <pre>React.Activity</pre>
+      <div className={layoutStyles.wrapper}>
+        <h2>React.Activity</h2>
         <ActivityComparison />
-        <small>———</small>
       </div>
     </div>
   );

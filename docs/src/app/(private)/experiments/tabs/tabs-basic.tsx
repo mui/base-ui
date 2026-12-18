@@ -14,7 +14,7 @@ export default function TabsExperiment() {
   const direction = settings.direction;
 
   return (
-    <div dir={direction}>
+    <div className={classes.experiment} dir={direction}>
       <DirectionProvider direction={direction}>
         <h1>Tabs</h1>
         <Tabs.Root
@@ -23,26 +23,28 @@ export default function TabsExperiment() {
           onValueChange={(val) => setValue(val)}
           orientation={settings.orientation}
         >
-          <Tabs.List className={classes.list} activateOnFocus={settings.activateOnFocus}>
-            <Tabs.Tab className={classes.tab} value={0}>
-              Code
-            </Tabs.Tab>
-            <Tabs.Tab className={classes.tab} value={1}>
-              Issues
-            </Tabs.Tab>
-            <Tabs.Tab className={classes.tab} value={2}>
-              Pull Requests
-            </Tabs.Tab>
-            <Tabs.Tab className={classes.tab} value={3} disabled>
-              Discussions
-            </Tabs.Tab>
-            <Tabs.Tab className={classes.tab} value={4}>
-              Actions
-            </Tabs.Tab>
-            <Tabs.Indicator
-              className={clsx(classes.indicator, settings.elasticIndicator && classes.elastic)}
-            />
-          </Tabs.List>
+          <div className={classes.listViewport}>
+            <Tabs.List className={classes.list} activateOnFocus={settings.activateOnFocus}>
+              <Tabs.Tab className={classes.tab} value={0}>
+                Code
+              </Tabs.Tab>
+              <Tabs.Tab className={classes.tab} value={1}>
+                Issues
+              </Tabs.Tab>
+              <Tabs.Tab className={classes.tab} value={2}>
+                Pull Requests
+              </Tabs.Tab>
+              <Tabs.Tab className={classes.tab} value={3} disabled>
+                Discussions
+              </Tabs.Tab>
+              <Tabs.Tab className={classes.tab} value={4}>
+                Actions
+              </Tabs.Tab>
+              <Tabs.Indicator
+                className={clsx(classes.indicator, settings.elasticIndicator && classes.elastic)}
+              />
+            </Tabs.List>
+          </div>
           <Tabs.Panel className={classes.panel} value={0} keepMounted>
             Code panel
           </Tabs.Panel>

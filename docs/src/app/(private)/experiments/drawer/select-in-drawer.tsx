@@ -2,7 +2,8 @@
 import * as React from 'react';
 import { Drawer } from '@base-ui/react/drawer';
 import { Select } from '@base-ui/react/select';
-import drawerStyles from './drawer-controlled-opening.module.css';
+import drawerStyles from '../../../(docs)/react/components/drawer/demos/position/css-modules/index.module.css';
+import styles from './drawer-controlled-opening.module.css';
 import selectStyles from '../select/long-list.module.css';
 
 const fonts = ['Sans-serif', 'Serif', 'Monospace', 'Cursive', 'Fantasy', 'System UI'];
@@ -15,7 +16,7 @@ function FontSelect() {
         data-testid="select-trigger"
         style={{ width: '100%' }}
       >
-        <Select.Value />
+        <Select.Value className={selectStyles.Value} />
         <Select.Icon className={selectStyles.SelectIcon}>▼</Select.Icon>
       </Select.Trigger>
       <Select.Portal>
@@ -28,6 +29,9 @@ function FontSelect() {
             <Select.List className={selectStyles.List}>
               {fonts.map((font) => (
                 <Select.Item key={font} className={selectStyles.Item} value={font}>
+                  <Select.ItemIndicator className={selectStyles.ItemIndicator}>
+                    ✓
+                  </Select.ItemIndicator>
                   <Select.ItemText className={selectStyles.ItemText}>{font}</Select.ItemText>
                 </Select.Item>
               ))}
@@ -48,7 +52,7 @@ export default function SelectInDrawer() {
       <Drawer.Portal>
         <Drawer.Backdrop className={drawerStyles.Backdrop} />
         <Drawer.Viewport className={drawerStyles.Viewport}>
-          <Drawer.Popup className={drawerStyles.Popup}>
+          <Drawer.Popup className={`${drawerStyles.Popup} ${styles.Popup}`}>
             <div className={drawerStyles.Handle} />
             <Drawer.Content className={drawerStyles.Content}>
               <Drawer.Title className={drawerStyles.Title}>Font settings</Drawer.Title>

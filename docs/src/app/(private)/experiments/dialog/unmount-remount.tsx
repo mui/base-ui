@@ -2,7 +2,7 @@
 import * as React from 'react';
 import clsx from 'clsx';
 import { Dialog } from '@base-ui/react/dialog';
-import demoStyles from 'docs/src/app/(docs)/react/components/dialog/demos/hero/css-modules/index.module.css';
+import demoStyles from '../../../(docs)/react/components/dialog/demos/hero/css-modules/index.module.css';
 import styles from './dialog.module.css';
 
 const dialogHandle = Dialog.createHandle();
@@ -82,11 +82,13 @@ function ReproDialog(props: ReproDialogProps) {
     <Dialog.Root handle={dialogHandle}>
       <Dialog.Portal>
         <Dialog.Backdrop className={demoStyles.Backdrop} />
-        <Dialog.Popup className={demoStyles.Popup}>
-          <Dialog.Title className={demoStyles.Title}>Dialog with handle</Dialog.Title>
-          <Dialog.Description className={demoStyles.Description}>
-            This dialog is unmounted while open, then mounted again with the same handle.
-          </Dialog.Description>
+        <Dialog.Popup className={clsx(demoStyles.Popup, styles.Popup)}>
+          <div className={demoStyles.Intro}>
+            <Dialog.Title className={demoStyles.Title}>Dialog with handle</Dialog.Title>
+            <Dialog.Description className={demoStyles.Description}>
+              This dialog is unmounted while open, then mounted again with the same handle.
+            </Dialog.Description>
+          </div>
 
           <div className={styles.DialogSection}>
             <p>This simulates navigating away while a detached-trigger dialog is open.</p>

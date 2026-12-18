@@ -1,6 +1,6 @@
 'use client';
 import { Drawer } from '@base-ui/react/drawer';
-import demoStyles from 'docs/src/app/(docs)/react/components/drawer/demos/virtual-keyboard-aware/css-modules/index.module.css';
+import demoStyles from '../../../(docs)/react/components/drawer/demos/virtual-keyboard-aware/css-modules/index.module.css';
 import styles from './virtual-keyboard-aware.module.css';
 
 interface DrawerField {
@@ -148,7 +148,7 @@ function SplitFooterExample(props: { example: DrawerExample }) {
     <Drawer.Popup className={demoStyles.Popup}>
       <div className={demoStyles.Header}>
         <div className={demoStyles.Handle} />
-        <div className={demoStyles.HeaderActions}>
+        <div className={`${demoStyles.HeaderActions} ${styles.HeaderActions}`}>
           <Drawer.Close className={`${demoStyles.Button} ${demoStyles.HeaderButton}`}>
             Cancel
           </Drawer.Close>
