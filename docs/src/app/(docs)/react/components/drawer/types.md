@@ -519,19 +519,11 @@ before a root attaches (or after it unmounts) are ignored.
 
 **Properties:**
 
-| Property | Type      | Modifiers | Description                                                                                    |
-| :------- | :-------- | :-------- | :--------------------------------------------------------------------------------------------- |
-| isOpen   | `boolean` | readonly  | Whether the dialog is currently open. Returns `false` while no root is attached to the handle. |
+| Property | Type      | Modifiers | Description                                                                                   |
+| :------- | :-------- | :-------- | :-------------------------------------------------------------------------------------------- |
+| isOpen   | `boolean` | readonly  | Whether the popup is currently open. Returns `false` while no root is attached to the handle. |
 
 **Methods:**
-
-```typescript
-function open(triggerId: string | null): void;
-```
-
-Opens the dialog, optionally associating it with a trigger.
-
-This method should only be called in an event handler or an effect (not during rendering).
 
 ```typescript
 function openWithPayload(payload: Payload): void;
@@ -542,10 +534,19 @@ Opens the dialog with the given payload, without associating it with any trigger
 This method should only be called in an event handler or an effect (not during rendering).
 
 ```typescript
+function open(triggerId: string | null): void;
+```
+
+Opens the popup and associates it with the trigger with the given ID.
+If the handle's `open()` accepts null, passing it opens the popup without an associated trigger.
+
+This method should only be called in an event handler or an effect (not during rendering).
+
+```typescript
 function close(): void;
 ```
 
-Closes the dialog.
+Closes the popup.
 
 This method should only be called in an event handler or an effect (not during rendering).
 

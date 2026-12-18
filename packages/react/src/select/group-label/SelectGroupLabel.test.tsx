@@ -53,7 +53,7 @@ describe('<Select.GroupLabel />', () => {
           </Select.Root>,
         ),
       ).rejects.toThrow(
-        'Base UI: SelectGroupContext is missing. SelectGroup parts must be placed within <Select.Group>.',
+        'SelectGroupContext is missing. SelectGroup parts must be placed within <Select.Group>.',
       );
     } finally {
       errorSpy.mockRestore();

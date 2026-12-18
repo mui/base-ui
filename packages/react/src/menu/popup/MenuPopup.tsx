@@ -165,6 +165,8 @@ export const MenuPopupPlain = React.forwardRef(function MenuPopupPlain(
             }),
         onKeyDown(event) {
           submenuRootContext?.onPopupKeyDown?.(event);
+          // A portal `container` inside the toolbar puts the popup in its DOM, where the toolbar
+          // can't tell the popup's keys apart from its own.
           if (insideToolbar && COMPOSITE_KEYS.has(event.key)) {
             event.stopPropagation();
           }
@@ -177,13 +179,11 @@ export const MenuPopupPlain = React.forwardRef(function MenuPopupPlain(
     ],
   });
 
-  let returnFocus = parent.type === undefined || isContextMenu;
-  if (
-    activeTriggerElement ||
-    (parent.type === 'menubar' && lastOpenChangeReason !== REASONS.outsidePress)
-  ) {
-    returnFocus = true;
-  }
+  const returnFocus =
+    parent.type === undefined ||
+    isContextMenu ||
+    activeTriggerElement != null ||
+    (parent.type === 'menubar' && lastOpenChangeReason !== REASONS.outsidePress);
 
   // Internal defaults rather than consumer targets, so focus that already moved is respected.
   const dynamicReturnFocus = submenuRootContext?.getReturnElement ?? parentVirtualFocusRef;

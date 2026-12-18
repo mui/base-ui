@@ -7,7 +7,6 @@ import { isElement } from '@floating-ui/utils/dom';
 import type {
   PopupPositioningContext,
   PopupInteractionStore,
-  NarrowedElement,
   ReferenceType,
   UseFloatingOptions,
   UseFloatingReturn,
@@ -27,11 +26,8 @@ export function useBaseUIFloating(
   const positionerElement = store.useState('positionerElement');
   const anchorElement = store.useState('anchorElement');
   const open = store.useState('open');
-  const defaultPopupId = store.useState('defaultPopupId');
 
   const [positionerAnchor, setPositionerAnchor] = React.useState<ReferenceType | null>(null);
-
-  const domReferenceRef = React.useRef<NarrowedElement<ReferenceType> | null>(null);
 
   const tree = store.useState('popupTree');
 
@@ -39,9 +35,8 @@ export function useBaseUIFloating(
     () => ({
       reference: anchor,
       floating: positionerElement,
-      domReference: anchorElement,
     }),
-    [anchor, positionerElement, anchorElement],
+    [anchor, positionerElement],
   );
 
   const position = usePosition({
@@ -73,7 +68,6 @@ export function useBaseUIFloating(
     () => ({
       ...position.refs,
       setPositionReference,
-      domReference: domReferenceRef,
     }),
     [position.refs, setPositionReference],
   );
@@ -90,19 +84,12 @@ export function useBaseUIFloating(
     () => ({
       ...position,
       open,
-      defaultPopupId,
       refs,
       elements,
       rootStore: store,
     }),
-    [position, refs, elements, store, open, defaultPopupId],
+    [position, refs, elements, store, open],
   );
-
-  useIsoLayoutEffect(() => {
-    if (anchorElement) {
-      domReferenceRef.current = anchorElement as NarrowedElement<ReferenceType> | null;
-    }
-  }, [anchorElement]);
 
   useIsoLayoutEffect(() => {
     store.context.positioning = context;
@@ -119,8 +106,7 @@ export function useBaseUIFloating(
       context,
       refs,
       elements,
-      rootStore: store,
     }),
-    [position, refs, elements, context, store],
+    [position, refs, elements, context],
   ) as UseFloatingReturn;
 }

@@ -21,12 +21,10 @@ export const SelectGroupLabel = React.forwardRef(function SelectGroupLabel(
 
   const id = useRegisteredLabelId(componentProps, setLabelId);
 
-  const element = useRenderElement('div', componentProps, {
+  return useRenderElement('div', componentProps, {
     ref: forwardedRef,
     props: [{ id, 'aria-hidden': true }, elementProps],
   });
-
-  return element;
 });
 
 export interface SelectGroupLabelState {}

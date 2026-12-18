@@ -1264,9 +1264,9 @@ before a root attaches (or after it unmounts) are ignored.
 
 **Properties:**
 
-| Property | Type      | Modifiers | Description                                                                                  |
-| :------- | :-------- | :-------- | :------------------------------------------------------------------------------------------- |
-| isOpen   | `boolean` | readonly  | Whether the menu is currently open. Returns `false` while no root is attached to the handle. |
+| Property | Type      | Modifiers | Description                                                                                   |
+| :------- | :-------- | :-------- | :-------------------------------------------------------------------------------------------- |
+| isOpen   | `boolean` | readonly  | Whether the popup is currently open. Returns `false` while no root is attached to the handle. |
 
 **Methods:**
 
@@ -1274,7 +1274,8 @@ before a root attaches (or after it unmounts) are ignored.
 function open(triggerId: string): void;
 ```
 
-Opens the menu and associates it with the trigger with the given id.
+Opens the popup and associates it with the trigger with the given ID.
+If the handle's `open()` accepts null, passing it opens the popup without an associated trigger.
 
 This method should only be called in an event handler or an effect (not during rendering).
 
@@ -1282,7 +1283,7 @@ This method should only be called in an event handler or an effect (not during r
 function close(): void;
 ```
 
-Closes the menu.
+Closes the popup.
 
 This method should only be called in an event handler or an effect (not during rendering).
 

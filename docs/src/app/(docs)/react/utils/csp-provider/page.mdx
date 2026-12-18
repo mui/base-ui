@@ -56,14 +56,29 @@ This will ensure that all inline `<style>` and `<script>` tags rendered by BaseÂ
 
 ## Disable inline style elements
 
-You can avoid supplying a `nonce` if you disable inline `<style>` elements entirely and rely on external stylesheets only. The relevant components are `<ScrollArea.Viewport>` and `<Select.Popup>` or `<Select.List>` when `alignItemWithTrigger` is enabled, which inject a style tag to disable native scrollbars.
+You can avoid supplying a `nonce` if you disable inline `<style>` elements entirely and rely on external stylesheets only. The relevant components are `<ScrollArea.Viewport>` and `<Select.Popup>` or `<Select.List>` when `alignItemWithTrigger` is enabled, which inject a style tag to disable native scrollbars, and `<PasswordField.Input>`, which injects one to hide the browser's own password reveal button.
 
 ```html
 <style>
   .base-ui-disable-scrollbar {
     scrollbar-width: none;
   }
-  .base-ui-disable-scrollbar::-webkit-scrollbar {
+  @supports not (scrollbar-width: none) {
+    .base-ui-disable-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+  }
+  @supports (-webkit-backdrop-filter: none) {
+    @layer {
+      .base-ui-scroll-area-content {
+        --scroll-area-overflow-x-start: initial;
+        --scroll-area-overflow-x-end: initial;
+        --scroll-area-overflow-y-start: initial;
+        --scroll-area-overflow-y-end: initial;
+      }
+    }
+  }
+  .base-ui-hide-native-reveal::-ms-reveal {
     display: none;
   }
 </style>

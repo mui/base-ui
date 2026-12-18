@@ -17,7 +17,7 @@ export function useAccordionItemContext() {
   const context = React.useContext(AccordionItemContext);
   if (context === undefined) {
     throw new Error(
-      'Base UI: AccordionItemContext is missing. Accordion parts must be placed within <Accordion.Item>.',
+      'AccordionItemContext is missing. Accordion parts must be placed within <Accordion.Item>.',
     );
   }
   return context;

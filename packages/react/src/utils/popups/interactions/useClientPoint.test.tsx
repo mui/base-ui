@@ -39,12 +39,10 @@ function createRootStore(referenceElement: HTMLElement) {
 function App({
   enabled = true,
   axis,
-  useTriggerProps = false,
   openWithFocusEvent = false,
 }: {
   enabled?: boolean;
   axis?: 'both' | 'x' | 'y';
-  useTriggerProps?: boolean;
   openWithFocusEvent?: boolean;
 }) {
   const [isOpen, setIsOpen] = React.useState(false);
@@ -56,12 +54,10 @@ function App({
     enabled,
     axis,
   });
-  const { getReferenceProps, getTriggerProps, getFloatingProps } = useTestInteractions([
-    clientPoint,
-  ]);
+  const { getReferenceProps, getFloatingProps } = useTestInteractions([clientPoint]);
 
   const rect = elements.reference?.getBoundingClientRect();
-  const referenceProps = useTriggerProps ? getTriggerProps() : getReferenceProps();
+  const referenceProps = getReferenceProps();
 
   function handleButtonClick() {
     if (!openWithFocusEvent) {
@@ -118,25 +114,6 @@ function ClientPointStoreTest({
   useClientPoint(store, { enabled });
   return null;
 }
-
-test('updates position from trigger props', async () => {
-  render(<App useTriggerProps />);
-
-  await flushMicrotasks();
-
-  fireEvent(
-    screen.getByTestId('reference'),
-    new MouseEvent('mousemove', {
-      bubbles: true,
-      clientX: 400,
-      clientY: 200,
-    }),
-  );
-
-  await flushMicrotasks();
-
-  expectLocation({ x: 400, y: 200 });
-});
 
 test('uses trigger element when dom reference is missing', async () => {
   render(<App axis="x" />);

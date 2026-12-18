@@ -1,9 +1,7 @@
 'use client';
 import * as React from 'react';
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import type { FieldRootState } from '../root/FieldRoot';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';
-import { useLabelableContext } from '../../internals/labelable-provider/LabelableContext';
 import { fieldValidityMapping } from '../../internals/field-constants/constants';
 import { useFormContext } from '../../internals/form-context/FormContext';
 import type { BaseUIComponentProps } from '../../internals/types';
@@ -15,6 +13,8 @@ import { useOpenChangeComplete } from '../../internals/useOpenChangeComplete';
 import { transitionStatusMapping } from '../../internals/stateAttributesMapping';
 import { useTransitionStatus } from '../../internals/useTransitionStatus';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
+import { getFormError } from '../utils/getFormError';
+import { useFieldMessageId } from '../utils/useFieldMessageId';
 
 const stateAttributesMapping: StateAttributesMapping<FieldErrorState> = {
   ...fieldValidityMapping,
@@ -36,48 +36,33 @@ export const FieldError = React.forwardRef(function FieldError(
   const defaultId = useBaseUiId(idProp);
 
   const { validityData, state: fieldState, name } = useFieldRootContext(false);
-  const { setMessageIds } = useLabelableContext();
 
   const { errors } = useFormContext();
 
-  const formError = name && Object.hasOwn(errors, name) ? errors[name] : null;
-  const hasFormError = !!(Array.isArray(formError) ? formError.length : formError);
+  const formError = getFormError(errors, name);
   const hasSpecificMatch = typeof match === 'string';
 
-  let rendered = false;
-  if (match === true) {
-    rendered = true;
-  } else if (fieldState.disabled) {
-    rendered = false;
-  } else if (hasSpecificMatch) {
-    rendered = Boolean(validityData.state[match]);
-  } else {
-    rendered = hasFormError || validityData.state.valid === false;
-  }
+  const rendered =
+    match === true ||
+    (!fieldState.disabled &&
+      (hasSpecificMatch
+        ? Boolean(validityData.state[match])
+        : !!formError || validityData.state.valid === false));
 
   const { mounted, transitionStatus, setMounted } = useTransitionStatus(rendered);
 
   // Resolve only while mounted: unwrapping a pending lazy render element suspends.
   const id = mounted ? resolveRenderedId(componentProps, defaultId) || undefined : undefined;
 
-  useIsoLayoutEffect(() => {
-    if (!rendered || !id) {
-      return undefined;
-    }
-
-    setMessageIds((v) => v.concat(id));
-
-    return () => {
-      setMessageIds((v) => v.filter((item) => item !== id));
-    };
-  }, [rendered, id, setMessageIds]);
+  useFieldMessageId(rendered ? id : undefined);
 
   const errorRef = React.useRef<HTMLDivElement | null>(null);
-  const [lastRenderedMessage, setLastRenderedMessage] = React.useState<React.ReactNode>(null);
-  const [lastRenderedMessageKey, setLastRenderedMessageKey] = React.useState<string | null>(null);
+  const [lastRendered, setLastRendered] = React.useState<
+    [key: string | null, message: React.ReactNode]
+  >([null, null]);
 
   let error: string | string[] | null | undefined = validityData.error;
-  if (!hasSpecificMatch && hasFormError) {
+  if (!hasSpecificMatch && formError) {
     error = formError;
   } else if (validityData.errors.length > 1) {
     error = validityData.errors;
@@ -99,9 +84,8 @@ export const FieldError = React.forwardRef(function FieldError(
 
   const errorKey = Array.isArray(error) ? JSON.stringify(error) : error;
 
-  if (rendered && errorKey !== lastRenderedMessageKey) {
-    setLastRenderedMessageKey(errorKey);
-    setLastRenderedMessage(errorMessage);
+  if (rendered && errorKey !== lastRendered[0]) {
+    setLastRendered([errorKey, errorMessage]);
   }
 
   useOpenChangeComplete({
@@ -125,7 +109,7 @@ export const FieldError = React.forwardRef(function FieldError(
     props: [
       {
         id,
-        children: rendered ? errorMessage : lastRenderedMessage,
+        children: rendered ? errorMessage : lastRendered[1],
       },
       elementProps,
     ],

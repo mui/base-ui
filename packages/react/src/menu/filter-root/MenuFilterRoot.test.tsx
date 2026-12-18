@@ -231,6 +231,63 @@ describe('<Menu.FilterProvider><Menu.Root/></Menu.FilterProvider>', () => {
       expect(input).toHaveAttribute('data-highlighted');
     });
 
+    it('keeps the input highlighted on a pointer open after keyboard interaction', async () => {
+      const { user } = await render(
+        <Menu.FilterProvider autoHighlight="always">
+          <Menu.Root>
+            <Menu.Trigger>Actions</Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup>
+                  <Menu.Input aria-label="Filter actions" />
+                  <Menu.List>
+                    <Menu.Item>Rename</Menu.Item>
+                    <Menu.Item>Delete</Menu.Item>
+                  </Menu.List>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+        </Menu.FilterProvider>,
+      );
+
+      const trigger = screen.getByRole('button', { name: 'Actions' });
+
+      await user.click(trigger);
+      const input = await screen.findByRole('searchbox', { name: 'Filter actions' });
+      await waitFor(() => {
+        expect(input).toHaveFocus();
+      });
+      await waitFor(() => {
+        expect(input).toHaveAttribute(
+          'aria-activedescendant',
+          screen.getByRole('menuitem', { name: 'Rename' }).id,
+        );
+      });
+      expect(input).toHaveAttribute('data-highlighted');
+
+      await user.keyboard('[ArrowDown]');
+      expect(input).not.toHaveAttribute('data-highlighted');
+
+      await user.keyboard('[Escape]');
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).toBe(null);
+      });
+
+      await user.click(trigger);
+      const reopenedInput = await screen.findByRole('searchbox', { name: 'Filter actions' });
+      await waitFor(() => {
+        expect(reopenedInput).toHaveFocus();
+      });
+      await waitFor(() => {
+        expect(reopenedInput).toHaveAttribute(
+          'aria-activedescendant',
+          screen.getByRole('menuitem', { name: 'Rename' }).id,
+        );
+      });
+      expect(reopenedInput).toHaveAttribute('data-highlighted');
+    });
+
     describe('prop: autoHighlight', () => {
       it('automatically highlights the first match after the user types', async () => {
         const { user } = await render(

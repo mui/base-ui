@@ -5,16 +5,6 @@ export function resolvePromiseOptions<T, Data extends object>(
     string | ToastManagerAddOptions<Data> | ((result: T) => string | ToastManagerAddOptions<Data>),
   result?: T,
 ): ToastManagerAddOptions<Data> {
-  if (typeof options === 'string') {
-    return {
-      description: options,
-    };
-  }
-
-  if (typeof options === 'function') {
-    const resolvedOptions = options(result as T);
-    return typeof resolvedOptions === 'string' ? { description: resolvedOptions } : resolvedOptions;
-  }
-
-  return options;
+  const resolvedOptions = typeof options === 'function' ? options(result as T) : options;
+  return typeof resolvedOptions === 'string' ? { description: resolvedOptions } : resolvedOptions;
 }
