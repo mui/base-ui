@@ -20,12 +20,9 @@ export const NavigationMenuBackdrop = React.forwardRef(function NavigationMenuBa
 
   const { open, mounted, transitionStatus } = useNavigationMenuRootContext();
 
-  const state: NavigationMenuBackdropState = {
-    open,
-    transitionStatus,
-  };
+  const state: NavigationMenuBackdropState = { open, transitionStatus };
 
-  const element = useRenderElement('div', componentProps, {
+  return useRenderElement('div', componentProps, {
     state,
     ref: forwardedRef,
     props: [
@@ -41,8 +38,6 @@ export const NavigationMenuBackdrop = React.forwardRef(function NavigationMenuBa
     ],
     stateAttributesMapping: popupTransitionStateMapping,
   });
-
-  return element;
 });
 
 export interface NavigationMenuBackdropState {

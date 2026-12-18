@@ -1,8 +1,7 @@
 'use client';
 import * as React from 'react';
 import type { BaseUIComponentProps } from '../../internals/types';
-import { useRenderElement } from '../../internals/useRenderElement';
-import { useToastLabelElement, useToastLabelPart } from '../utils/useToastLabelPart';
+import { useToastLabelPart } from '../utils/useToastLabelPart';
 
 /**
  * A description that describes the toast.
@@ -15,26 +14,7 @@ export const ToastDescription = React.forwardRef(function ToastDescription(
   componentProps: ToastDescription.Props,
   forwardedRef: React.ForwardedRef<HTMLParagraphElement>,
 ) {
-  const {
-    render,
-    className,
-    style,
-    id: idProp,
-    children: childrenProp,
-    ...elementProps
-  } = componentProps;
-
-  const { id, children, type, setId } = useToastLabelPart(componentProps, 'description');
-
-  const state: ToastDescriptionState = { type };
-
-  const element = useRenderElement('p', componentProps, {
-    ref: forwardedRef,
-    state,
-    props: { ...elementProps, id, children },
-  });
-
-  return useToastLabelElement(element, id, setId);
+  return useToastLabelPart(componentProps, forwardedRef, 'p');
 });
 
 export interface ToastDescriptionState {

@@ -116,7 +116,7 @@ export function usePopupRootWithPopupId<Store extends PopupRootStore>(
   props: PopupRootProps<Store>,
   createStore: (initialState: PopupRootInitialState, defaultPopupId: string | undefined) => Store,
   defaultPopupId: string | undefined,
-  options: UsePopupRootOptions = {},
+  options: UsePopupRootOptions,
 ) {
   const {
     open: openProp,
@@ -389,27 +389,20 @@ export function useImplicitActiveTrigger<State extends PopupStoreState<unknown>>
   useIsoLayoutEffect(() => {
     if (!open) {
       resolvedActiveTriggerIdRef.current = null;
-      if (store.state.triggerCount !== 0) {
-        store.set('triggerCount', 0);
-      }
+      store.set('triggerCount', 0);
       // The flag is cleared only here, once the popup is effectively closed: a controlled root may
       // decline a close request and stay open, and a controlled close never reaches
       // `createPopupOpenState` at all.
-      if (store.state.openedWithoutTrigger) {
-        store.set('openedWithoutTrigger', false);
-      }
+      store.set('openedWithoutTrigger', false);
       return;
     }
 
     const triggerCount = store.context.triggerElements.size;
-    const stateUpdates = {} as Pick<
+    // The store ignores an update that changes nothing.
+    const stateUpdates = { triggerCount } as Pick<
       State,
       'triggerCount' | 'activeTriggerId' | 'activeTriggerElement'
     >;
-
-    if (store.state.triggerCount !== triggerCount) {
-      stateUpdates.triggerCount = triggerCount;
-    }
 
     const currentActiveTriggerId = store.select('activeTriggerId');
     let lostActiveTriggerId: string | null = null;
@@ -458,13 +451,7 @@ export function useImplicitActiveTrigger<State extends PopupStoreState<unknown>>
       }
     }
 
-    if (
-      stateUpdates.triggerCount !== undefined ||
-      stateUpdates.activeTriggerId !== undefined ||
-      stateUpdates.activeTriggerElement !== undefined
-    ) {
-      store.update(stateUpdates);
-    }
+    store.update(stateUpdates);
 
     if (lostActiveTriggerId) {
       if (closeOnActiveTriggerUnmount) {
@@ -571,16 +558,14 @@ export function usePopupRootSync<
   },
 >(store: ReactStore<State, PopupStoreContext<never>, typeof popupStoreSelectors>, open: boolean) {
   useIsoLayoutEffect(() => {
-    if (!open && store.state.openMethod !== null) {
+    if (!open) {
       store.set('openMethod', null);
     }
   }, [open, store]);
 
   useIsoLayoutEffect(
     () => () => {
-      if (store.state.openMethod !== null) {
-        store.set('openMethod', null);
-      }
+      store.set('openMethod', null);
     },
     [store],
   );

@@ -3,8 +3,6 @@ import { isMouseLikePointerType } from '../event';
 import type { ExtendedElements } from '../types';
 import type { PopupTreeRegistry } from '../tree/PopupTreeRegistry';
 
-export { isTargetInsideEnabledTrigger as isInsideEnabledTrigger } from '../element';
-
 export interface HandleCloseOptions {
   blockPointerEvents?: boolean | undefined;
   getScope?: (() => HTMLElement | SVGSVGElement | null) | undefined;
@@ -18,7 +16,6 @@ export interface HandleCloseContext {
   onClose: () => void;
   nodeId?: string | undefined;
   tree?: PopupTreeRegistry | null | undefined;
-  leave?: boolean | undefined;
 }
 
 export type HandleCloseContextBase = Omit<

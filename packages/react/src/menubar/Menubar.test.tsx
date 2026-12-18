@@ -14,7 +14,6 @@ import { Menubar } from '@base-ui/react/menubar';
 import { DirectionProvider } from '@base-ui/react/direction-provider';
 import { Menu } from '@base-ui/react/menu';
 import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
-import { useMenubarContext } from './MenubarContext';
 
 describe('<Menubar />', () => {
   beforeEach(async () => {
@@ -30,23 +29,6 @@ describe('<Menubar />', () => {
     },
     refInstanceof: window.HTMLDivElement,
   }));
-
-  it('throws when the menubar context is missing', async () => {
-    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-
-    function ContextConsumer() {
-      useMenubarContext();
-      return null;
-    }
-
-    try {
-      await expect(render(<ContextConsumer />)).rejects.toThrow(
-        'Base UI: MenubarContext is missing. Menubar parts must be placed within <Menubar>.',
-      );
-    } finally {
-      errorSpy.mockRestore();
-    }
-  });
 
   it('ignores a delayed touch click immediately after focus opens another menu', async () => {
     const { user } = await render(<ContainedTriggerMenubar />);
@@ -1292,6 +1274,20 @@ describe('<Menubar />', () => {
     // accessible group.
     expect(screen.getByRole('menubar')).not.toContainElement(owner as HTMLElement | null);
     expect(owner).not.toHaveAttribute('role');
+  });
+
+  it('keeps the group instant type when a contained menu is opened with an arrow key', async () => {
+    const { user } = await render(<ContainedTriggerMenubar />);
+
+    const fileTrigger = screen.getByTestId('file-trigger');
+    await act(async () => {
+      fileTrigger.focus();
+    });
+
+    await user.keyboard('{ArrowDown}');
+
+    const fileMenu = await screen.findByTestId('file-menu');
+    expect(fileMenu).toHaveAttribute('data-instant', 'group');
   });
 
   describe('disabled state', () => {

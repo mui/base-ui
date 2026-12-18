@@ -274,16 +274,50 @@ describe('<Radio.Root />', () => {
       expect(screen.getByTestId('field')).not.toHaveAttribute('data-focused');
     });
 
-    it('keeps the tab stop on a checked radio that is disabled', async () => {
-      await render(
-        <RadioGroup defaultValue="a">
-          <Radio.Root value="a" disabled data-testid="a" />
-          <Radio.Root value="b" data-testid="b" />
+    it('tabs to the first enabled radio when the checked native button is disabled', async () => {
+      const { user } = await render(
+        <RadioGroup defaultValue="b">
+          <Radio.Root value="a" disabled nativeButton render={<button />}>
+            A
+          </Radio.Root>
+          <Radio.Root value="b" disabled nativeButton render={<button />}>
+            B
+          </Radio.Root>
+          <Radio.Root value="c" nativeButton render={<button />}>
+            C
+          </Radio.Root>
         </RadioGroup>,
       );
 
-      expect(screen.getByTestId('a')).toHaveAttribute('tabindex', '0');
-      expect(screen.getByTestId('b')).toHaveAttribute('tabindex', '-1');
+      const [a, b, c] = screen.getAllByRole('radio');
+      expect([a.tabIndex, b.tabIndex, c.tabIndex]).toEqual([-1, -1, 0]);
+      await user.tab();
+      expect(c).toHaveFocus();
+      expect(b).toBeChecked();
+    });
+
+    it('moves the tab stop as radios become available or unavailable', async () => {
+      function Group({ enabled }: { enabled: string[] }) {
+        return (
+          <RadioGroup defaultValue="b">
+            <Radio.Root value="a" disabled={!enabled.includes('a')} />
+            <Radio.Root value="b" disabled={!enabled.includes('b')} />
+          </RadioGroup>
+        );
+      }
+
+      const { setProps } = await render(<Group enabled={[]} />);
+      const [a, b] = screen.getAllByRole('radio');
+      expect([a.tabIndex, b.tabIndex]).toEqual([-1, 0]);
+
+      await setProps({ enabled: ['a'] });
+      expect([a.tabIndex, b.tabIndex]).toEqual([0, -1]);
+
+      await setProps({ enabled: ['a', 'b'] });
+      expect([a.tabIndex, b.tabIndex]).toEqual([-1, 0]);
+
+      await setProps({ enabled: ['a'] });
+      expect([a.tabIndex, b.tabIndex]).toEqual([0, -1]);
     });
   });
 

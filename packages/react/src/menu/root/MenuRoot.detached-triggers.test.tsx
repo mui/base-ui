@@ -708,6 +708,32 @@ describe('<MenuRoot />', () => {
     });
   });
 
+  describe('prop: disabled', () => {
+    it('reads its own root, not an enclosing Menu.Root', async () => {
+      const handle = Menu.createHandle();
+
+      function App({ outerDisabled }: { outerDisabled: boolean }) {
+        return (
+          <React.Fragment>
+            <Menu.Root disabled={outerDisabled}>
+              <Menu.Trigger>Outer</Menu.Trigger>
+              <Menu.Trigger handle={handle}>Detached</Menu.Trigger>
+            </Menu.Root>
+            <Menu.Root handle={handle} disabled={!outerDisabled} />
+          </React.Fragment>
+        );
+      }
+
+      const { setProps } = await render(<App outerDisabled />);
+      expect(screen.getByRole('button', { name: 'Outer' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Detached' })).not.toBeDisabled();
+
+      await setProps({ outerDisabled: false });
+      expect(screen.getByRole('button', { name: 'Outer' })).not.toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Detached' })).toBeDisabled();
+    });
+  });
+
   describe('triggers in different popovers', () => {
     function renderMenuAcrossPopovers() {
       const handle = Menu.createHandle();

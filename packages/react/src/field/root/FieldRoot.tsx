@@ -3,6 +3,7 @@ import * as React from 'react';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { FieldRootContext } from '../../internals/field-root-context/FieldRootContext';
+import { FieldControlOwnerContext } from '../control/FieldControlOwnerContext';
 import {
   DEFAULT_VALIDITY_STATE,
   fieldValidityMapping,
@@ -14,6 +15,7 @@ import { LabelableProvider } from '../../internals/labelable-provider';
 import type { BaseUIComponentProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useFieldValidation } from './useFieldValidation';
+import { getFormError } from '../utils/getFormError';
 import { useFieldControlRegistration } from '../../internals/field-register-control/useFieldControlRegistration';
 
 /**
@@ -91,10 +93,7 @@ const FieldRootInner = React.forwardRef(function FieldRootInner(
       (validationMode === 'onSubmit' && submitCountRef.current > 0),
   );
 
-  const formError =
-    effectiveName && Object.hasOwn(errors, effectiveName) ? errors[effectiveName] : null;
-  const hasFormError = !!(Array.isArray(formError) ? formError.length : formError);
-  const invalid = invalidProp === true || hasFormError;
+  const invalid = invalidProp === true || !!getFormError(errors, effectiveName);
 
   const [validityData, setValidityData] = React.useState<FieldValidityData>({
     state: DEFAULT_VALIDITY_STATE,
@@ -192,7 +191,14 @@ const FieldRootInner = React.forwardRef(function FieldRootInner(
     stateAttributesMapping: fieldValidityMapping,
   });
 
-  return <FieldRootContext.Provider value={contextValue}>{element}</FieldRootContext.Provider>;
+  return (
+    <FieldRootContext.Provider value={contextValue}>
+      {/* A nested field's controls register with it, not with a control that owns an outer one. */}
+      <FieldControlOwnerContext.Provider value={undefined}>
+        {element}
+      </FieldControlOwnerContext.Provider>
+    </FieldRootContext.Provider>
+  );
 });
 
 /**

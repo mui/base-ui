@@ -85,7 +85,7 @@ export const NavigationMenuContent = React.forwardRef(function NavigationMenuCon
   // When a content re-enters while still mounted (e.g. switching top-level triggers
   // back before the exit animation completes), the DOM element hasn't changed so the
   // callback ref won't fire again. Ensure the shared ref is updated so the
-  // MutationObserver in the trigger watches the correct content element.
+  // popup size MutationObserver (useNavigationMenuPopupSize) watches the correct content element.
   useIsoLayoutEffect(() => {
     if (open && ref.current) {
       currentContentRef.current = ref.current;

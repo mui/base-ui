@@ -9,7 +9,6 @@ import {
   createChangeEventDetails,
   createGenericEventDetails,
 } from '../../internals/createBaseUIEventDetails';
-import type { EventWithOptionalKeyState } from '../utils/types';
 import type { NumberFieldRoot, NumberFieldRootState } from './NumberFieldRoot';
 import { REASONS } from '../../internals/reasons';
 import { useNumberFieldRootContext } from './NumberFieldRootContext';
@@ -43,7 +42,6 @@ export function useNumberFieldStepperButton(
   const {
     allowInputSyncRef,
     formatOptionsRef,
-    getStepAmount,
     id,
     incrementValue,
     inputRef,
@@ -63,6 +61,7 @@ export function useNumberFieldStepperButton(
     value != null && (isIncrement ? value >= maxWithDefault : value <= minWithDefault);
   const disabled = disabledProp || contextDisabled || isAtBoundary;
 
+  const direction = isIncrement ? 1 : -1;
   const pressReason: NumberFieldRoot.ChangeEventReason = isIncrement
     ? REASONS.incrementPress
     : REASONS.decrementPress;
@@ -101,14 +100,7 @@ export function useNumberFieldStepperButton(
   const { pointerHandlers, shouldSkipClick } = usePressAndHold({
     disabled: disabled || readOnly,
     elementRef: inputRef,
-    tick(triggerEvent) {
-      const amount = getStepAmount(triggerEvent as EventWithOptionalKeyState);
-      return incrementValue(amount, {
-        direction: isIncrement ? 1 : -1,
-        event: triggerEvent,
-        reason: pressReason,
-      });
-    },
+    tick: (triggerEvent) => incrementValue({ direction, event: triggerEvent, reason: pressReason }),
     onStop(nativeEvent: PointerEvent) {
       // `onStop` fires on every release; fall back to the current value when no tick changed it.
       // Step interactions never commit `null`, so the `??` can't mask a legitimate null commit.
@@ -128,22 +120,15 @@ export function useNumberFieldStepperButton(
     style: SELECT_NONE_STYLE,
     ...pointerHandlers,
     onClick(event) {
-      const isDisabled = disabled || readOnly;
-      if (event.defaultPrevented || isDisabled || shouldSkipClick(event)) {
+      if (event.defaultPrevented || disabled || readOnly || shouldSkipClick(event)) {
         return;
       }
 
       commitValue(event.nativeEvent);
 
-      const amount = getStepAmount(event);
-
       const prev = valueRef.current;
 
-      incrementValue(amount, {
-        direction: isIncrement ? 1 : -1,
-        event: event.nativeEvent,
-        reason: pressReason,
-      });
+      incrementValue({ direction, event: event.nativeEvent, reason: pressReason });
 
       const committed = lastChangedValueRef.current ?? valueRef.current;
       if (committed !== prev) {
@@ -179,11 +164,9 @@ export function useNumberFieldStepperButton(
     focusableWhenDisabled: true,
   });
 
-  const buttonState = { ...state, disabled };
-
   return useRenderElement('button', componentProps, {
     ref: [forwardedRef, buttonRef],
-    state: buttonState,
+    state: { ...state, disabled },
     props: [props, elementProps, getButtonProps],
     stateAttributesMapping,
   });

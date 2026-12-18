@@ -45,9 +45,7 @@ export const TabsRootContext = React.createContext<TabsRootContext | undefined>(
 export function useTabsRootContext() {
   const context = React.useContext(TabsRootContext);
   if (context === undefined) {
-    throw new Error(
-      'Base UI: TabsRootContext is missing. Tabs parts must be placed within <Tabs.Root>.',
-    );
+    throw new Error('TabsRootContext is missing. Tabs parts must be placed within <Tabs.Root>.');
   }
 
   return context;

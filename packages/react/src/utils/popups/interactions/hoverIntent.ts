@@ -9,16 +9,10 @@ import { createChangeEventDetails } from '../../../internals/createBaseUIEventDe
 import { REASONS } from '../../../internals/reasons';
 import type { Delay, PopupInteractionStore, PopupInteractionContext } from '../types';
 import type { PopupTreeRegistry } from '../tree/PopupTreeRegistry';
-import { isInteractiveElement } from '../element';
+import { isInteractiveElement, isTargetInsideEnabledTrigger } from '../element';
 import { isMouseLikePointerType } from '../event';
 import type { HandleClose, HandleCloseContextBase, HandleCloseOptions } from './useHoverShared';
-import {
-  getDelay,
-  getRestMs,
-  isClickLikeOpenEvent,
-  isHoverOpenEvent,
-  isInsideEnabledTrigger,
-} from './useHoverShared';
+import { getDelay, getRestMs, isClickLikeOpenEvent, isHoverOpenEvent } from './useHoverShared';
 
 type Latest<T> = { readonly current: T };
 
@@ -63,7 +57,7 @@ const pointerEventsOwnerByScopeElement = new WeakMap<PointerEventsScopeElement, 
  * Every popup with hover interactions has one, shared by all its triggers and its popup.
  * Get it with `getHoverIntent()`.
  */
-export class HoverIntent {
+class HoverIntent {
   /**
    * The pointer type of the latest trigger interaction.
    */
@@ -288,7 +282,7 @@ export class HoverIntent {
     const handleCloseContextBase =
       this.store.context.positioning ?? options.getHandleCloseContext?.();
 
-    if (isInsideEnabledTrigger(event.relatedTarget, store.context.triggerElements)) {
+    if (isTargetInsideEnabledTrigger(event.relatedTarget, store.context.triggerElements)) {
       return;
     }
 
@@ -327,12 +321,10 @@ export class HoverIntent {
       return;
     }
 
-    const shouldClose =
-      this.pointerType === 'touch'
-        ? !contains(store.select('positionerElement'), event.relatedTarget as Element | null)
-        : true;
-
-    if (shouldClose) {
+    if (
+      this.pointerType !== 'touch' ||
+      !contains(store.select('positionerElement'), event.relatedTarget as Element | null)
+    ) {
       this.closeWithDelay(event, options.delay.current);
     }
   }
@@ -399,9 +391,7 @@ export class HoverIntent {
     };
 
     if (this.pointerType === 'touch') {
-      ReactDOM.flushSync(() => {
-        handleMouseMove();
-      });
+      ReactDOM.flushSync(handleMouseMove);
     } else if (isOverInactive && currentOpen) {
       handleMouseMove();
     } else {
@@ -463,7 +453,7 @@ export class HoverIntent {
   onPopupMouseLeave(event: MouseEvent, closeDelay: number | (() => number)) {
     const { store } = this;
 
-    if (isInsideEnabledTrigger(event.relatedTarget, store.context.triggerElements)) {
+    if (isTargetInsideEnabledTrigger(event.relatedTarget, store.context.triggerElements)) {
       // If the mouse is leaving the popup for another trigger, don't explicitly close the popup
       // as it will be moved.
       return;
@@ -495,12 +485,14 @@ export class HoverIntent {
 
   onPopupPointerDown(event: PointerEvent) {
     const target = getTarget(event) as Element | null;
-    if (!isInteractiveElement(target)) {
+    const boundary = event.currentTarget as Element | null;
+    if (!isInteractiveElement(target, boundary)) {
       this.interactedInside = false;
       return;
     }
 
-    this.interactedInside = closest(target, '[aria-haspopup]') != null;
+    const nestedTrigger = closest(target, '[aria-haspopup]');
+    this.interactedInside = nestedTrigger !== boundary && contains(boundary, nestedTrigger);
   }
 
   private closeWithDelay(event: MouseEvent, delay: Delay | (() => Delay) | undefined) {

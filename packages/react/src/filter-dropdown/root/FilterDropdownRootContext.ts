@@ -43,7 +43,7 @@ export interface FilterDropdownItemContext {
 
 function throwMissingFilterRoot(): never {
   throw new Error(
-    'Base UI: Filter parts are missing their filter context and cannot access the query or items. ' +
+    'Filter parts are missing their filter context and cannot access the query or items. ' +
       'Wrap the component root in its filter provider.',
   );
 }
@@ -85,10 +85,7 @@ export function useFilterContextForList(
   listRef: React.RefObject<Array<HTMLElement | null>> | null,
 ) {
   let context = React.useContext(FilterDropdownItemContext);
-  if (listRef === null) {
-    return null;
-  }
-
+  // No root owns a `null` list, so the walk runs off the outermost root and returns `null`.
   while (context !== null && context.listRef !== listRef) {
     context = context.parent;
   }

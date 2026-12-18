@@ -187,4 +187,63 @@ describe.skipIf(!isJSDOM)('useHoverPopupInteraction', () => {
       expect(screen.queryByRole('tooltip') != null).toBe(childOpen);
     },
   );
+
+  it.each([
+    { name: 'non-interactive popup content', targetTestId: 'content' },
+    { name: 'an ordinary button in the popup', targetTestId: 'action' },
+  ])(
+    'closes on leave after pressing $name inside an interactive ancestor with aria-haspopup',
+    async ({ targetTestId }) => {
+      function InlineApp() {
+        const [open, setOpen] = React.useState(false);
+        const triggerElementRef = React.useRef<Element | null>(null);
+        const { refs, context } = useFloating({ open, onOpenChange: setOpen });
+        const referenceProps = useHoverTriggerInteraction(context.rootStore, {
+          triggerElementRef,
+          delay: { close: 100 },
+        });
+        useHoverPopupInteraction(context.rootStore, { closeDelay: 100 });
+
+        return (
+          <div tabIndex={0} aria-haspopup="dialog">
+            <button
+              type="button"
+              data-testid="trigger"
+              {...referenceProps}
+              ref={(node) => {
+                refs.setReference(node);
+                triggerElementRef.current = node;
+              }}
+            />
+            {open && (
+              <div role="tooltip" ref={refs.setFloating}>
+                <span data-testid="content">content</span>
+                <button type="button" data-testid="action">
+                  action
+                </button>
+              </div>
+            )}
+          </div>
+        );
+      }
+
+      render(<InlineApp />);
+
+      const button = screen.getByTestId('trigger');
+      fireEvent.mouseEnter(button);
+      await flushMicrotasks();
+
+      const tooltip = screen.getByRole('tooltip');
+      fireEvent(button, new MouseEvent('mouseleave', { relatedTarget: tooltip }));
+      fireEvent.mouseEnter(tooltip);
+      fireEvent.pointerDown(screen.getByTestId(targetTestId));
+      fireEvent.mouseLeave(tooltip);
+
+      await act(async () => {
+        vi.advanceTimersByTime(100);
+      });
+
+      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    },
+  );
 });

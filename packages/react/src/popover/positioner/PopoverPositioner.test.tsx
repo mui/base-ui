@@ -44,7 +44,7 @@ describe('<Popover.Positioner />', () => {
             <Popover.Positioner />
           </Popover.Root>,
         ),
-      ).rejects.toThrow('Base UI: <Popover.Portal> is missing.');
+      ).rejects.toThrow('<Popover.Portal> is missing.');
     } finally {
       errorSpy.mockRestore();
     }

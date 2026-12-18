@@ -248,8 +248,7 @@ export const popupStoreSelectors = {
   /**
    * Whether the popup is open and was activated by a trigger with the given ID.
    */
-  isOpenedByTrigger: (state: S, triggerId: string | undefined) =>
-    triggerOwnsOpenPopup(state, triggerId),
+  isOpenedByTrigger: triggerOwnsOpenPopup,
   /**
    * Whether the popup is mounted and was activated by a trigger with the given ID.
    */
@@ -647,17 +646,21 @@ export function isKeyboardClick(reason: string | null, event: Event | undefined)
 
 /**
  * The `instantType` of a popup that opens on press, such as a menu or a select. A keyboard press on
- * the trigger or an item and a close with Escape skip the transition.
+ * the trigger or an item, an arrow-key list navigation open, and a close with Escape or arrow-key
+ * list navigation skip the transition.
  */
 export function getPressPopupInstantType(
   nextOpen: boolean,
   reason: string | null,
   event: Event | undefined,
 ): 'click' | 'dismiss' | undefined {
-  if (isKeyboardClick(reason, event)) {
+  if (isKeyboardClick(reason, event) || (nextOpen && reason === REASONS.listNavigation)) {
     return 'click';
   }
-  if (!nextOpen && (reason === REASONS.escapeKey || reason == null)) {
+  if (
+    !nextOpen &&
+    (reason === REASONS.escapeKey || reason === REASONS.listNavigation || reason == null)
+  ) {
     return 'dismiss';
   }
   return undefined;

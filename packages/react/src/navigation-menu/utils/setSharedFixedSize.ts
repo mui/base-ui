@@ -1,20 +1,22 @@
 import * as NavigationMenuPopupCssVars from '../popup/NavigationMenuPopupCssVars';
 import * as NavigationMenuPositionerCssVars from '../positioner/NavigationMenuPositionerCssVars';
 
+export function setPopupSize(popup: HTMLElement, width: number, height: number) {
+  popup.style.setProperty(NavigationMenuPopupCssVars.popupWidth, `${width}px`);
+  popup.style.setProperty(NavigationMenuPopupCssVars.popupHeight, `${height}px`);
+}
+
+export function setPositionerSize(positioner: HTMLElement, width: number, height: number) {
+  positioner.style.setProperty(NavigationMenuPositionerCssVars.positionerWidth, `${width}px`);
+  positioner.style.setProperty(NavigationMenuPositionerCssVars.positionerHeight, `${height}px`);
+}
+
 export function setSharedFixedSize(
-  popupElement: HTMLElement,
-  positionerElement: HTMLElement,
+  popup: HTMLElement,
+  positioner: HTMLElement,
   width: number,
   height: number,
 ) {
-  popupElement.style.setProperty(NavigationMenuPopupCssVars.popupWidth, `${width}px`);
-  popupElement.style.setProperty(NavigationMenuPopupCssVars.popupHeight, `${height}px`);
-  positionerElement.style.setProperty(
-    NavigationMenuPositionerCssVars.positionerWidth,
-    `${width}px`,
-  );
-  positionerElement.style.setProperty(
-    NavigationMenuPositionerCssVars.positionerHeight,
-    `${height}px`,
-  );
+  setPopupSize(popup, width, height);
+  setPositionerSize(positioner, width, height);
 }
