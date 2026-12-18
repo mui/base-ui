@@ -1,9 +1,9 @@
 'use client';
 import * as React from 'react';
 import { Meter } from '@base-ui/react/meter';
-import type { SettingsMetadata } from './_components/SettingsPanel';
-import { useExperimentSettings } from './_components/SettingsPanel';
-import styles from './meter.module.css';
+import type { SettingsMetadata } from '../_components/SettingsPanel';
+import { useExperimentSettings } from '../_components/SettingsPanel';
+import styles from './battery.module.css';
 
 interface Settings {
   value: number;

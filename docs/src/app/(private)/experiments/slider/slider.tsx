@@ -3,7 +3,6 @@ import { Slider } from '@base-ui/react/slider';
 import { DirectionProvider } from '@base-ui/react/direction-provider';
 import type { SettingsMetadata } from '../_components/SettingsPanel';
 import { useExperimentSettings } from '../_components/SettingsPanel';
-import '../../../../demo-data/theme/css-modules/theme.css';
 import styles from './slider.module.css';
 import verticalStyles from './vertical.module.css';
 import smallStyles from './small.module.css';

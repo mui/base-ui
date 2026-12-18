@@ -4,7 +4,7 @@ import { Combobox } from '@base-ui/react/combobox';
 import { Menu } from '@base-ui/react/menu';
 import { Popover } from '@base-ui/react/popover';
 import { Switch } from '@base-ui/react/switch';
-import styles from './popup-tabbing.module.css';
+import styles from './tabbing.module.css';
 
 function ExampleMenu() {
   return (

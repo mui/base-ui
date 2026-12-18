@@ -5,8 +5,8 @@ import * as ReactDOM from 'react-dom';
 import {
   useAnchorPositioning,
   useFloatingRootStore,
-} from '../../../../../packages/react/src/internals/useAnchorPositioning';
-import type { UseAnchorPositioningParameters } from '../../../../../packages/react/src/internals/useAnchorPositioning';
+} from '../../../../../../packages/react/src/internals/useAnchorPositioning';
+import type { UseAnchorPositioningParameters } from '../../../../../../packages/react/src/internals/useAnchorPositioning';
 import styles from './anchor-positioning.module.css';
 
 const oppositeSideMap = {

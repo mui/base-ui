@@ -3,7 +3,7 @@ import * as React from 'react';
 import { Drawer } from '@base-ui/react/drawer';
 import { Select } from '@base-ui/react/select';
 import drawerStyles from './drawer-controlled-opening.module.css';
-import selectStyles from '../long-select.module.css';
+import selectStyles from '../select/long-list.module.css';
 
 const fonts = ['Sans-serif', 'Serif', 'Monospace', 'Cursive', 'Fantasy', 'System UI'];
 

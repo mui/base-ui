@@ -3,7 +3,7 @@ import * as React from 'react';
 import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
 import { ReactStore } from '@base-ui/utils/store';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
-import styles from './storeWithControlledValues.module.css';
+import styles from './controlled-values.module.css';
 
 export default function Playground() {
   const [open, setOpen] = React.useState(false);

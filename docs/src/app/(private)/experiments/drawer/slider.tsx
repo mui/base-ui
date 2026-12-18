@@ -2,7 +2,7 @@
 import * as React from 'react';
 import { Drawer } from '@base-ui/react/drawer';
 import { Slider } from '@base-ui/react/slider';
-import styles from './drawer-slider.module.css';
+import styles from './slider.module.css';
 
 export default function DrawerSliderExperiment() {
   return (

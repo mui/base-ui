@@ -1,7 +1,7 @@
 'use client';
 import * as React from 'react';
 import { Select } from '@base-ui/react/select';
-import styles from './long-select.module.css';
+import styles from './long-list.module.css';
 
 export default function ExampleSelect() {
   return (

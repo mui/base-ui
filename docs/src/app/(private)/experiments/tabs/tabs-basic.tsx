@@ -5,7 +5,6 @@ import { DirectionProvider } from '@base-ui/react/direction-provider';
 import { Tabs } from '@base-ui/react/tabs';
 import type { SettingsMetadata } from '../_components/SettingsPanel';
 import { useExperimentSettings } from '../_components/SettingsPanel';
-import '../../../../demo-data/theme/css-modules/theme.css';
 import classes from './tabs-basic.module.css';
 
 export default function TabsExperiment() {

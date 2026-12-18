@@ -28,3 +28,28 @@
 # 2026
 
 /react/components/radio /react/components/radio-group 301
+
+# Experiments grouped by component
+/experiments/anchor-positioning /experiments/popups/anchor-positioning 301
+/experiments/anchor-side-animations /experiments/popover/anchor-side-animations 301
+/experiments/combobox-composition /experiments/combobox/composition 301
+/experiments/context-menu /experiments/context-menu/nested 301
+/experiments/drawer-slider /experiments/drawer/slider 301
+/experiments/inline-positioning /experiments/preview-card/inline-positioning 301
+/experiments/long-select /experiments/select/long-list 301
+/experiments/menubar /experiments/menubar/basic 301
+/experiments/meter /experiments/meter/battery 301
+/experiments/mobile-scroll-lock /experiments/dialog/mobile-scroll-lock 301
+/experiments/modality /experiments/popups/modality 301
+/experiments/motion /experiments/popover/motion 301
+/experiments/navigation-menu /experiments/navigation-menu/basic 301
+/experiments/navigation-menu-popups /experiments/navigation-menu/popups 301
+/experiments/popup-tabbing /experiments/popups/tabbing 301
+/experiments/rtl /experiments/direction-provider/rtl 301
+/experiments/scroll-lock /experiments/scroll-lock/basic 301
+/experiments/select-rtl-align-item-with-trigger /experiments/select/rtl-align-item-with-trigger 301
+/experiments/storeWithControlledValues /experiments/store/controlled-values 301
+/experiments/toast /experiments/toast/basic 301
+/experiments/toggle-group /experiments/toggle-group/basic 301
+/experiments/transition-attrs /experiments/transitions/attributes 301
+/experiments/menu-filter/filtering-scope /experiments/menu/filtering-scope 301

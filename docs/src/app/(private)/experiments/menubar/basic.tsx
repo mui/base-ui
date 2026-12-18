@@ -2,11 +2,10 @@
 import * as React from 'react';
 import { Menu } from '@base-ui/react/menu';
 import { Menubar } from '@base-ui/react/menubar';
-import type { SettingsMetadata } from './_components/SettingsPanel';
-import { useExperimentSettings } from './_components/SettingsPanel';
-import '../../../demo-data/theme/css-modules/theme.css';
-import menuClasses from './menu/menu.module.css';
-import classes from './menubar.module.css';
+import type { SettingsMetadata } from '../_components/SettingsPanel';
+import { useExperimentSettings } from '../_components/SettingsPanel';
+import menuClasses from '../menu/menu.module.css';
+import classes from './basic.module.css';
 
 interface Settings {
   modal: boolean;

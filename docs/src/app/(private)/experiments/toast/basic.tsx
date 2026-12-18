@@ -1,6 +1,6 @@
 'use client';
 import { Toast } from '@base-ui/react/toast';
-import styles from './toast.module.css';
+import styles from './basic.module.css';
 
 const globalToastManager = Toast.createToastManager();
 

@@ -5,7 +5,6 @@ import clsx from 'clsx';
 import NextLink from 'next/link';
 import type { SettingsMetadata } from '../_components/SettingsPanel';
 import { useExperimentSettings } from '../_components/SettingsPanel';
-import '../../../../demo-data/theme/css-modules/theme.css';
 import classes from './menu.module.css';
 
 interface Settings {
