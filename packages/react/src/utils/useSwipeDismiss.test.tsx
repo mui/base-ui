@@ -494,6 +494,36 @@ describe('useSwipeDismiss', () => {
     expect(progress).toBeCloseTo(0.25, 2);
   });
 
+  it('reports the swipe direction without re-rendering on pointer move', async () => {
+    const onRender = vi.fn();
+    const onProgress = vi.fn();
+    await render(
+      <React.Profiler id="swipe" onRender={onRender}>
+        <SwipeProgressBox onProgress={onProgress} />
+      </React.Profiler>,
+    );
+    const element = screen.getByTestId('progress');
+    const pointer = { pointerId: 1, pointerType: 'mouse', buttons: 1, clientY: 0 };
+
+    firePointer.down(element, { ...pointer, clientX: 0, timeStamp: 10 });
+    await flushMicrotasks();
+    // The first move establishes the drag origin.
+    firePointer.move(element, { ...pointer, clientX: 0, timeStamp: 20 });
+    await flushMicrotasks();
+    expect(element.style.transition).toBe('none');
+    onRender.mockClear();
+
+    firePointer.move(element, { ...pointer, clientX: 50, timeStamp: 30 });
+    await flushMicrotasks();
+
+    expect(onProgress).toHaveBeenLastCalledWith(expect.any(Number), {
+      deltaX: 50,
+      deltaY: 0,
+      direction: 'right',
+    });
+    expect(onRender).not.toHaveBeenCalled();
+  });
+
   it('continues firing onProgress when swipe progress is clamped', async () => {
     const onProgress = vi.fn();
     await render(<SwipeProgressBox onProgress={onProgress} />);

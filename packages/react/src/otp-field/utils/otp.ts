@@ -1,5 +1,5 @@
 interface OTPValidationConfig {
-  getPattern: (length: number) => string;
+  pattern: string;
   regexp: RegExp;
   inputMode: 'numeric' | 'text';
 }
@@ -7,23 +7,27 @@ interface OTPValidationConfig {
 export type OTPValidationType = 'numeric' | 'alpha' | 'alphanumeric' | 'none';
 
 export const OTP_VALIDATION_CONFIG: Record<OTPValidationType, OTPValidationConfig | null> = {
-  none: null,
   numeric: {
-    getPattern: (length) => `\\d{${length}}`,
-    regexp: /[^\d]/g,
+    pattern: '\\d',
+    regexp: /\D/g,
     inputMode: 'numeric',
   },
   alpha: {
-    getPattern: (length) => `[a-zA-Z]{${length}}`,
+    pattern: '[a-zA-Z]',
     regexp: /[^a-zA-Z]/g,
     inputMode: 'text',
   },
   alphanumeric: {
-    getPattern: (length) => `[a-zA-Z0-9]{${length}}`,
+    pattern: '[a-zA-Z0-9]',
     regexp: /[^a-zA-Z0-9]/g,
     inputMode: 'text',
   },
+  none: null,
 };
+
+export function getOTPInputPattern(validation: OTPValidationConfig | null, length: number) {
+  return validation ? `${validation.pattern}{${length}}` : undefined;
+}
 
 export function stripOTPWhitespace(value: string | null | undefined) {
   return (value ?? '').replace(/\s/g, '');

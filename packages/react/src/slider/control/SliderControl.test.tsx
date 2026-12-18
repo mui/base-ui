@@ -32,7 +32,7 @@ describe('<Slider.Control />', () => {
 
     try {
       await expect(render(<Slider.Control />)).rejects.toThrow(
-        'Base UI: SliderRootContext is missing. Slider parts must be placed within <Slider.Root>.',
+        'SliderRootContext is missing. Slider parts must be placed within <Slider.Root>.',
       );
     } finally {
       errorSpy.mockRestore();

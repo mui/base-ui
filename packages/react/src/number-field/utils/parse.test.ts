@@ -25,6 +25,12 @@ describe('NumberField parse', () => {
       { name: 'one alternate decimal', text: '1.5', value: 1.5 },
       { name: 'an ambiguous three-digit fraction', text: '1.234', value: 1.234 },
       { name: 'repeated groups', text: '1.234.567', value: 1234567 },
+      { name: 'a group and native decimal', text: '1.234,5', value: 1234.5 },
+      { name: 'a comma group and dot decimal', text: '1,234.56', value: 1234.56 },
+      { name: 'a comma group and zero dot fraction', text: '100,000.00', value: 100000 },
+      { name: 'a native decimal followed by a period', text: '12,50.', value: 12.5 },
+      { name: 'a short native fraction followed by a period', text: '0,5.', value: 0.5 },
+      { name: 'comma groups and dot decimal', text: '1,234,567.89', value: 1234567.89 },
     ])('reads $name with grouping disabled in de-DE', ({ text, value }) => {
       expect(parseNumber(text, 'de-DE', { useGrouping: false })).toBe(value);
     });
@@ -42,6 +48,7 @@ describe('NumberField parse', () => {
         { name: 'a single thousands group', text: '12.345', expected: 12345 },
         { name: 'multiple thousands groups', text: '1.234.567', expected: 1234567 },
         { name: 'a group and native decimal', text: '12.345,67', expected: 12345.67 },
+        { name: 'a comma group and dot decimal', text: '12,345.67', expected: 12345.67 },
       ])('reads $name', ({ text, expected }) => {
         expect(parseNumber(`${text} ${label}`, 'de-DE', { ...format, useGrouping: false })).toBe(
           expected,

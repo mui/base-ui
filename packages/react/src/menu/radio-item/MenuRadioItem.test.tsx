@@ -44,7 +44,7 @@ describe('<Menu.RadioItem />', () => {
           </Menu.Root>,
         ),
       ).rejects.toThrow(
-        'Base UI: MenuRadioGroupContext is missing. MenuRadioGroup parts must be placed within <Menu.RadioGroup>.',
+        'MenuRadioGroupContext is missing. MenuRadioGroup parts must be placed within <Menu.RadioGroup>.',
       );
     } finally {
       errorSpy.mockRestore();

@@ -623,6 +623,25 @@ describe('<Slider.Thumb />', () => {
     });
   });
 
+  // So VoiceOver's focus indicator lines up with the thumb.
+  it.skipIf(isJSDOM)('places the hidden input exactly over the thumb', async () => {
+    await render(
+      <Slider.Root defaultValue={50}>
+        <Slider.Control style={{ position: 'relative', width: 100, height: 10 }}>
+          <Slider.Thumb data-testid="thumb" style={{ width: 10, height: 10 }} />
+        </Slider.Control>
+      </Slider.Root>,
+    );
+
+    const thumbRect = screen.getByTestId('thumb').getBoundingClientRect();
+    const inputRect = screen.getByRole('slider').getBoundingClientRect();
+
+    expect(inputRect.top).toBe(thumbRect.top);
+    expect(inputRect.left).toBe(thumbRect.left);
+    expect(inputRect.width).toBe(thumbRect.width);
+    expect(inputRect.height).toBe(thumbRect.height);
+  });
+
   it('preserves the grab offset when dragging a vertical thumb', async () => {
     const onValueChange = vi.fn();
 
