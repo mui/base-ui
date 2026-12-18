@@ -110,6 +110,9 @@ export const mdxComponents: MDXComponents = {
     props.scope === 'row' ? <Table.RowHeader {...props} /> : <Table.ColumnHeader {...props} />,
   td: Table.Cell,
   // Custom components
+  KeyboardTable: ({ children }: { children: React.ReactNode }) => (
+    <div className="MdKeyboardTable">{children}</div>
+  ),
   TypeRef,
   TypePropRef,
   QuickNav,

@@ -2,7 +2,6 @@
 import * as React from 'react';
 import { SafeReact } from '@base-ui/utils/safeReact';
 import { warn } from '@base-ui/utils/warn';
-import { platform } from '@base-ui/utils/platform';
 import { stopEvent } from '../../utils/popups/event';
 import { useCompositeListItem } from '../../internals/composite/list/useCompositeListItem';
 import type { BaseUIComponentProps } from '../../internals/types';
@@ -10,6 +9,7 @@ import { useDirection } from '../../internals/direction-context/DirectionContext
 import { useSetFieldFocused } from '../../internals/field-root-context/useSetFieldFocused';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { REASONS } from '../../internals/reasons';
+import { useImeComposition } from '../../internals/ime';
 import { useOTPFieldRootContext } from '../root/OTPFieldRootContext';
 import type { OTPFieldRootState } from '../root/OTPFieldRoot';
 import { inputStateAttributesMapping } from '../utils/stateAttributesMapping';
@@ -61,11 +61,13 @@ export const OTPFieldInput = React.forwardRef(function OTPFieldInput(
   const setFocused = useSetFieldFocused(disabled, inputRef, setRootFocused);
   const direction = useDirection();
 
-  // While an IME composition is active, Safari exposes the in-progress text through `onChange`
-  // as an accumulating string (`d`, then `dd`, then `ddd`). Committing those intermediate values
-  // would treat them as bulk input and fill too many slots, so the text is only buffered here
-  // and committed once on `compositionend`.
-  const [composingValue, setComposingValue] = React.useState<string | null>(null);
+  // Safari reports a composition's text through `onChange` as it accumulates (`d`, `dd`, `ddd`),
+  // which would fill too many slots if committed as it comes.
+  const composition = useImeComposition((nextValue, event) => {
+    if (!disabled && !readOnly) {
+      commitValue(nextValue, REASONS.inputChange, event);
+    }
+  });
 
   const slotValue = value[index] ?? '';
   const inputState: OTPFieldInputState = {
@@ -123,7 +125,7 @@ export const OTPFieldInput = React.forwardRef(function OTPFieldInput(
 
   const inputProps: React.ComponentProps<'input'> = {
     id: index === 0 || id == null ? id : `${id}-${index + 1}`,
-    value: composingValue ?? slotValue,
+    value: composition.value ?? slotValue,
     type: mask ? 'password' : 'text',
     inputMode,
     autoComplete: index === 0 ? autoComplete : 'off',
@@ -167,40 +169,17 @@ export const OTPFieldInput = React.forwardRef(function OTPFieldInput(
       // focused state only when focus leaves the root, so slot-to-slot moves don't churn it.
       handleInputBlur(event);
     },
-    onCompositionStart() {
-      // Some Android keyboards report all text as always-composing, so Android keeps
-      // committing through `onChange`.
-      if (!platform.os.android) {
-        setComposingValue(slotValue);
-      }
-    },
-    onCompositionEnd(event) {
-      if (composingValue == null) {
-        return;
-      }
-
-      setComposingValue(null);
-
-      if (!disabled && !readOnly) {
-        commitValue(event.currentTarget.value, REASONS.inputChange, event);
-      }
-    },
+    onCompositionStart: composition.onCompositionStart,
+    onCompositionEnd: composition.onCompositionEnd,
     onChange(event) {
-      if (event.defaultPrevented || disabled || readOnly) {
-        return;
+      if (!event.defaultPrevented) {
+        composition.onChange(event);
       }
-
-      if (composingValue != null) {
-        setComposingValue(event.currentTarget.value);
-        return;
-      }
-
-      commitValue(event.currentTarget.value, REASONS.inputChange, event);
     },
     onKeyDown(event) {
       // Browsers deliver real key names (such as `Backspace`) for keydowns inside a composition.
       // The IME owns editing until `compositionend`, so OTP commands must not run on them.
-      if (event.defaultPrevented || disabled || composingValue != null) {
+      if (event.defaultPrevented || disabled || composition.value != null) {
         return;
       }
 
