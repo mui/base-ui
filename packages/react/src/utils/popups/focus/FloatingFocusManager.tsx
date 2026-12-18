@@ -256,6 +256,10 @@ export interface FloatingFocusManagerProps {
    */
   beforeContentFocusGuardRef?: React.RefObject<HTMLSpanElement | null> | undefined;
   /**
+   * Keeps controls grouped with the combobox input accessible without changing focus-out behavior.
+   */
+  comboboxInputGroup?: HTMLElement | null | undefined;
+  /**
    * Additional elements that should be treated as part of the floating subtree
    * even if they are rendered outside the floating element itself.
    */
@@ -282,6 +286,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
     nextFocusableElement,
     previousFocusableElement,
     beforeContentFocusGuardRef,
+    comboboxInputGroup,
     getInsideElements,
   } = props;
 
@@ -660,6 +665,9 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
       resolveRef(previousFocusableElement),
       resolveRef(nextFocusableElement),
       isUntrappedTypeableCombobox ? domReference : null,
+      isUntrappedTypeableCombobox && contains(comboboxInputGroup, domReference)
+        ? comboboxInputGroup
+        : null,
       // Keep the input's `<label>`s exposed so it keeps its accessible name.
       ...(isUntrappedTypeableCombobox ? getLabels(domReference) : []),
     ].filter((x): x is Element => x != null);
@@ -684,6 +692,7 @@ export function FloatingFocusManager(props: FloatingFocusManagerProps): React.JS
     modal,
     portalContext,
     isUntrappedTypeableCombobox,
+    comboboxInputGroup,
     tree,
     store,
     nextFocusableElement,

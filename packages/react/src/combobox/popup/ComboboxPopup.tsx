@@ -40,6 +40,7 @@ export const ComboboxPopup = React.forwardRef(function ComboboxPopup(
   const transitionStatus = store.useState('transitionStatus');
   const inputInsidePopup = store.useState('inputInsidePopup');
   const inputElement = store.useState('inputElement');
+  const inputGroupElement = store.useState('inputGroupElement');
   const modal = store.useState('modal');
   const rootId = store.useState('id');
 
@@ -121,6 +122,7 @@ export const ComboboxPopup = React.forwardRef(function ComboboxPopup(
       openInteractionType={openMethod}
       initialFocus={resolvedInitialFocus}
       returnFocus={resolvedFinalFocus}
+      comboboxInputGroup={inputGroupElement}
       getInsideElements={() => [
         store.context.startDismissRef.current,
         store.context.endDismissRef.current,
