@@ -1,0 +1,169 @@
+# Listbox
+
+<Subtitle>An always-visible list for selecting one or more options.</Subtitle>
+<Meta
+  name="description"
+  content="A high-quality, unstyled React listbox component for selecting options from an always-visible list."
+/>
+
+> **Note:** Listbox is currently in preview. Its API may change before it becomes stable.
+
+import { DemoListboxHero } from './demos/hero';
+
+<DemoListboxHero />
+
+## Usage guidelines
+
+- **Prefer Select for forms**: Listbox doesn't submit its value with a form or integrate with Field. Use [Select](/react/components/select) for selection in forms.
+- **Provide an accessible name**: Prefer `<Listbox.Label>`, or provide an `aria-label` on `<Listbox.List>` when no visible label is rendered. See [Labeling a listbox](#labeling-a-listbox).
+- **Keep item values stable**. Use a unique ID such as `value={fruit.id}` or reuse the same object reference across renders. Creating a new object on every render can break selection and cause a render loop if `onItemHighlighted` updates state.
+- **Style focus and hover separately**. Use `[data-highlighted]` for the focused item and `:hover` for the item under the pointer.
+- **Avoid interactive content in items**: Assistive technology reads an item's content as plain text, so buttons, links, and inputs inside `<Listbox.Item>` aren't accessible.
+- **Remove filtered items instead of hiding them**: Hidden items aren't supported. Keyboard navigation and selection don't skip an item hidden with CSS or the `hidden` attribute, so filter a list by not rendering the items that don't match.
+
+## Anatomy
+
+Import the component and assemble its parts:
+
+```jsx title="Anatomy"
+import { ListboxPreview as Listbox } from '@base-ui/react/listbox';
+
+<Listbox.Root>
+  <Listbox.Label />
+  <Listbox.List>
+    <Listbox.Item>
+      <Listbox.ItemIndicator />
+    </Listbox.Item>
+    <Listbox.Group>
+      <Listbox.GroupLabel />
+      <Listbox.Item />
+    </Listbox.Group>
+  </Listbox.List>
+</Listbox.Root>;
+```
+
+## Examples
+
+### Labeling a listbox
+
+Use `<Listbox.Label>` to provide a visible label for the listbox:
+
+```tsx title="Using Listbox.Label to label a listbox"
+<Listbox.Root>
+  {/* @highlight */}
+  <Listbox.Label>Fonts</Listbox.Label>
+  <Listbox.List>{/* ... */}</Listbox.List>
+</Listbox.Root>
+```
+
+`<Listbox.Label>` renders a `<div>`. Clicking it moves focus to the listbox.
+
+When no visible label is rendered, provide an `aria-label` on `<Listbox.List>`:
+
+```tsx title="Using aria-label to label a listbox"
+<Listbox.Root>
+  {/* @highlight */}
+  <Listbox.List aria-label="Fonts">{/* ... */}</Listbox.List>
+</Listbox.Root>
+```
+
+### Typed wrapper component
+
+The following example shows a typed wrapper around the Listbox component with correct type inference and type safety:
+
+```tsx title="Specifying generic type parameters"
+import * as React from 'react';
+import { ListboxPreview as Listbox } from '@base-ui/react/listbox';
+
+export function MyListbox<Value, Multiple extends boolean | 'opt-in' | undefined = false>(
+  props: Listbox.Root.Props<Value, Multiple>,
+): React.JSX.Element {
+  return <Listbox.Root {...props}>{/* ... */}</Listbox.Root>;
+}
+```
+
+### Multiple selection
+
+Set `multiple` on `<Listbox.Root>` to let users select multiple items.
+Clicking or tapping an item toggles its selection without affecting other items.
+The listbox value is an array of the selected values.
+
+To select a range, click an item, then <kbd>Shift</kbd>+click another.
+To resize the range, <kbd>Shift</kbd>+click a new endpoint or hold <kbd>Shift</kbd> and use the arrow keys.
+The starting item stays fixed.
+Range selection leaves disabled and filtered-out items unchanged.
+
+Try it in the example below.
+
+1. Click **Design**, then <kbd>Shift</kbd>+click **Question** to select both labels and everything in between.
+2. <kbd>Shift</kbd>+click **Docs** to shrink the range.
+
+Items that leave the range are deselected, including **Performance**, which was selected before you started.
+**Bug** stays selected because it was never part of the range.
+
+import { DemoListboxMultiSelection } from './demos/multi-selection';
+
+<DemoListboxMultiSelection />
+
+### Opt-in multiple selection
+
+Set `multiple="opt-in"` on `<Listbox.Root>` to make a click or tap replace the current selection.
+Users can hold a modifier key to select multiple items.
+
+This example also sets `activateOnFocus` so keyboard navigation replaces the selection, as in a file manager.
+
+import { DemoListboxOptInSelection } from './demos/opt-in-selection';
+
+<DemoListboxOptInSelection />
+
+### Grouped
+
+Organize related items with `<Listbox.Group>` and `<Listbox.GroupLabel>` to add section headings to the list.
+
+import { DemoListboxGrouped } from './demos/grouped';
+
+<DemoListboxGrouped />
+
+## API reference
+
+import { TypesListbox } from './types';
+
+### Root
+
+<TypesListbox.Root />
+
+### Label
+
+<TypesListbox.Label />
+
+### List
+
+<TypesListbox.List />
+
+### Item
+
+<TypesListbox.Item />
+
+### ItemIndicator
+
+<TypesListbox.ItemIndicator />
+
+### Group
+
+<TypesListbox.Group />
+
+### GroupLabel
+
+<TypesListbox.GroupLabel />
+
+export const metadata = {
+  keywords: [
+    'React Listbox Component',
+    'Listbox',
+    'Option List',
+    'Multi Select',
+    'Accessible Listbox',
+    'Headless React Components',
+    'Base UI',
+  ],
+};

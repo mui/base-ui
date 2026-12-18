@@ -6,7 +6,7 @@ export const PreviewCardPortalContext = React.createContext<boolean | undefined>
 export function usePreviewCardPortalContext() {
   const value = React.useContext(PreviewCardPortalContext);
   if (value === undefined) {
-    throw new Error('Base UI: <PreviewCard.Portal> is missing.');
+    throw new Error('<PreviewCard.Portal> is missing.');
   }
   return value;
 }

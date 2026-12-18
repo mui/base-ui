@@ -1002,7 +1002,7 @@ describe('<Drawer.Root />', () => {
 
     try {
       await expect(render(<MissingRootContextConsumer />)).rejects.toThrow(
-        'Base UI: DrawerRootContext is missing. Drawer parts must be placed within <Drawer.Root>.',
+        'DrawerRootContext is missing. Drawer parts must be placed within <Drawer.Root>.',
       );
     } finally {
       errorSpy.mockRestore();

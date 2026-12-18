@@ -29,7 +29,7 @@ describe('<Menu.Item />', () => {
 
     try {
       await expect(render(<Menu.Item />)).rejects.toThrow(
-        'Base UI: MenuRootContext is missing. Menu parts must be placed within <Menu.Root>.',
+        'MenuRootContext is missing. Menu parts must be placed within <Menu.Root>.',
       );
     } finally {
       errorSpy.mockRestore();

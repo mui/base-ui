@@ -1,3 +1,4 @@
+'use client';
 import type * as React from 'react';
 import { NOOP } from '@base-ui/utils/empty';
 import type { TooltipRoot } from '../root/TooltipRoot';

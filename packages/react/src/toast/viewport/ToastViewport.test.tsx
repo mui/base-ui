@@ -152,7 +152,7 @@ describe('<Toast.Viewport />', () => {
 
     try {
       await expect(render(<Toast.Viewport />)).rejects.toThrow(
-        'Base UI: useToastManager must be used within <Toast.Provider>.',
+        'useToastManager must be used within <Toast.Provider>.',
       );
     } finally {
       errorSpy.mockRestore();

@@ -40,7 +40,6 @@ import { useBaseUIFloating } from '../utils/popups/positioning/useFloating';
 import { useDirection } from './direction-context/DirectionContext';
 import { arrow } from '../utils/popups/positioning/arrow';
 import { hide } from '../utils/popups/positioning/hideMiddleware';
-import { DEFAULT_SIDES } from '../utils/popups/positioning/adaptiveOriginConstants';
 import * as CommonPositionerCssVars from '../utils/popups/positioning/CommonPositionerCssVars';
 
 export { useFloatingRootStore } from '../utils/popups/floating-root/useFloatingRootStore';
@@ -461,7 +460,7 @@ export function useAnchorPositioning(
     }
   });
 
-  const { sideX, sideY } = middlewareData.adaptiveOrigin || DEFAULT_SIDES;
+  const adaptiveStyles: React.CSSProperties | undefined = middlewareData.adaptiveOrigin;
 
   // Default to `fixed` when not positioned to prevent `autoFocus` scroll jumps.
   // This ensures the popup is inside the viewport initially before it gets positioned.
@@ -476,7 +475,7 @@ export function useAnchorPositioning(
       // mobile Chrome zoom the page out and reflow everything the popup is anchored to.
       base = { position: resolvedPosition, top: 0, left: 0 };
     } else if (adaptiveOrigin) {
-      base = { position: resolvedPosition, [sideX]: x, [sideY]: y };
+      base = { position: resolvedPosition, ...(adaptiveStyles ?? { left: x, top: y }) };
     } else {
       base = { ...originalFloatingStyles, position: resolvedPosition };
     }
@@ -497,7 +496,15 @@ export function useAnchorPositioning(
       base.opacity = 0;
     }
     return base;
-  }, [adaptiveOrigin, resolvedPosition, sideX, x, sideY, y, originalFloatingStyles, isPositioned]);
+  }, [
+    adaptiveOrigin,
+    resolvedPosition,
+    adaptiveStyles,
+    x,
+    y,
+    originalFloatingStyles,
+    isPositioned,
+  ]);
 
   const registeredPositionReferenceRef = React.useRef<Element | VirtualElement | null>(null);
 

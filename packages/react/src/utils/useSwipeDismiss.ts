@@ -192,9 +192,6 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
 
   // Consumers only pass directions on a single axis.
   const scrollAxis: ScrollAxis = hasHorizontal ? 'horizontal' : 'vertical';
-  const [currentSwipeDirection, setCurrentSwipeDirection] = React.useState<
-    SwipeDirection | undefined
-  >(undefined);
   const [isSwiping, setIsSwiping] = React.useState(false);
   const [dragDismissed, setDragDismissed] = React.useState(false);
 
@@ -347,7 +344,6 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
   }
 
   const reset = React.useCallback(() => {
-    setCurrentSwipeDirection(undefined);
     setSwiping(false);
     setDragDismissed(false);
     updateSwipeProgress(0);
@@ -493,7 +489,6 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
     const resolvedInitialTransform = initialTransformRef.current;
 
     dragOffsetRef.current = { x: resolvedInitialTransform.x, y: resolvedInitialTransform.y };
-    setCurrentSwipeDirection(undefined);
     sawPrimaryButtonsOnMoveRef.current = false;
     syncDragStyles(false);
 
@@ -692,7 +687,6 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
       if (directions.includes(candidate)) {
         intendedSwipeDirectionRef.current = candidate;
         maxSwipeDisplacementRef.current = getDisplacement(candidate, deltaX, deltaY);
-        setCurrentSwipeDirection(candidate);
         resolveSwipeThreshold(candidate);
       }
     } else {
@@ -700,7 +694,6 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
       const currentDisplacement = getDisplacement(direction, cancelDeltaX, cancelDeltaY);
       if (currentDisplacement > swipeThresholdRef.current) {
         cancelledSwipeRef.current = false;
-        setCurrentSwipeDirection(direction);
       } else if (
         shouldCancelReverseSwipe(directions, maxSwipeDisplacementRef.current, currentDisplacement)
       ) {
@@ -838,13 +831,11 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
     }
 
     if (dismissDirection) {
-      setCurrentSwipeDirection(dismissDirection);
       setDragDismissed(true);
       syncDragStyles(false);
       onDismiss?.(event.nativeEvent as SwipeDismissNativeEvent, { direction: dismissDirection });
     } else {
       dragOffsetRef.current = { x: resolvedInitialTransform.x, y: resolvedInitialTransform.y };
-      setCurrentSwipeDirection(undefined);
       syncDragStyles(false);
       updateSwipeProgress(0, progressDetails);
     }
@@ -1039,7 +1030,6 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
 
   return {
     swiping: isSwiping,
-    swipeDirection: currentSwipeDirection,
     dragDismissed,
     pointerProps: enabled
       ? {
@@ -1146,7 +1136,6 @@ export interface UseSwipeDismissOptions {
 
 export interface UseSwipeDismissReturnValue {
   swiping: boolean;
-  swipeDirection: SwipeDirection | undefined;
   dragDismissed: boolean;
   pointerProps: {
     onPointerDown?: ((event: React.PointerEvent) => void) | undefined;
