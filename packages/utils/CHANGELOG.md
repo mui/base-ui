@@ -2,7 +2,7 @@
 
 ## 0.6.0
 
-_Dec 16, 2026_
+_Dec 18, 2026_
 
 - Use the `base-ui` prefix in `useId` to avoid duplicate ids with `@mui/utils/useId` on React 17 (#6130) by @LukasTy
 - Add `visuallyHiddenInputPinned` and move `visuallyHidden` 1px above the viewport (#6049) by @flaviendelangle
@@ -11,6 +11,7 @@ _Dec 16, 2026_
 - Fill in the message template and include the error code in `formatErrorMessage` during development (#6572, #6574) by @Janpot
 - Use `useReducer` in `useForcedRerendering` (#5914) by @romgrk
 - Simplify `useMergedRefs` and `useScrollLock` (#6394) by @atomiks
+- Let `activeElement` find focus inside a closed shadow root when passed an element in that root (#5115) by @michaldudak
 
 ## 0.5.0
 

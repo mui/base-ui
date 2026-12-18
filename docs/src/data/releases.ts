@@ -11,8 +11,9 @@ export const releases: Release[] = [
     latest: true,
     version: 'v1.10.0',
     versionSlug: 'v1-10-0',
-    date: '2026-12-16',
+    date: '2026-12-18',
     highlights: [
+      'New Listbox component (preview).',
       'New Password Field component (preview).',
       'New filtering behavior for Select (preview).',
       'Apply the same open-change rules to every popup.',

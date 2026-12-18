@@ -4,7 +4,7 @@
 
 <!-- generated comparing v1.9.0...master -->
 
-_Dec 16, 2026_
+_Dec 18, 2026_
 
 ### General changes
 
@@ -130,6 +130,10 @@ _Dec 16, 2026_
 
 - Register the rendered id of labels, titles, and descriptions (#6358) by @LukasTy
 
+### Listbox
+
+- Add the Listbox component (preview) (#5115) by @michaldudak
+
 ### Menu
 
 - Add generic value typing to `<Menu.RadioGroup>` (#6103) by @sai6855
@@ -179,6 +183,7 @@ _Dec 16, 2026_
 
 - Submit the owning form when used outside a Field (#6008) by @atomiks
 - Move focus to the first empty slot when the value shrinks externally (#5969) by @atomiks
+- Parse `aria-describedby` IDs in a single pass (#6421) by @sqa2022
 
 ### Password Field
 
@@ -237,6 +242,7 @@ _Dec 16, 2026_
 - Avoid re-rendering every item when the popup closes (#6024) by @mdm317
 - Keep controlled value current during item updates (#5903) by @jjenzz
 - Ignore unrelated mouseup after a fast trigger click (#6048) by @atomiks
+- Ignore mouseup from an earlier press when the popup reopens (#5951) by @flaviendelangle
 - Send focus to the trigger when shift-tabbing out of a closing popup (#6491) by @Zabeeh-Ullah-Dev
 - Run on the shared popup store and root (#6014) by @michaldudak
 - Apply `data-instant` to the popup (#6117) by @michaldudak
