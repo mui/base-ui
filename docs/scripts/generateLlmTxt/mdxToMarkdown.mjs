@@ -178,12 +178,6 @@ function transformJsx() {
             return visit.CONTINUE;
           }
 
-          case 'KeyboardTable': {
-            // Keep the table and drop the wrapper, which only scopes its styles
-            parent.children.splice(index, 1, ...(node.children ?? []));
-            return [visit.SKIP, index];
-          }
-
           case 'Subtitle': {
             parent.children.splice(index, 1);
             return visit.CONTINUE;
@@ -225,7 +219,6 @@ function transformJsx() {
           case 'kbd':
           case 'mark':
           case 's':
-          case 'small':
           case 'span':
           case 'strong':
           case 'sub':
