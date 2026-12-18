@@ -9,6 +9,13 @@
     position: relative;
     min-height: min(10rem, 24dvh);
     overflow-y: auto;
+    scroll-padding-top: 2.5rem;
+
+    & h2 {
+      position: sticky;
+      top: 0;
+      background-color: var(--color-surface);
+    }
   }
 
   @media (width > 48rem) {

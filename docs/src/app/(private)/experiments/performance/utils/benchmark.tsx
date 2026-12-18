@@ -445,6 +445,7 @@ export default function PerformanceBenchmark(props: PerformanceBenchmarkProps) {
         {measurementError && <p role="status">{measurementError}</p>}
 
         <div className={styles.TableContainer}>
+          <p className={styles.ScrollHint}>Scroll horizontally to see all measurements.</p>
           <table className={styles.Table}>
             <thead className={styles.TableHeader}>
               <tr>

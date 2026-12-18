@@ -37,8 +37,15 @@ export function ExperimentRoot(props: ExperimentRootProps) {
     const nav = rootRef.current?.querySelector('aside nav');
     const current = nav?.querySelector<HTMLElement>('[aria-current="page"]');
     if (nav && current) {
-      // Only scroll the directory so the settings and the demo stay in place.
-      nav.scrollTop = current.offsetTop - (nav.clientHeight - current.offsetHeight) / 2;
+      // Start with a complete group when possible. Center the link in very long groups.
+      const center = current.offsetTop - (nav.clientHeight - current.offsetHeight) / 2;
+      const top = Math.min(center, nav.scrollHeight - nav.clientHeight);
+      const groups = Array.from(nav.querySelectorAll('section'));
+      const first = groups.reverse().find((group) => group.offsetTop <= top);
+      nav.scrollTop =
+        first && current.offsetTop + current.offsetHeight < first.offsetTop + nav.clientHeight
+          ? first.offsetTop
+          : top;
     }
   }, [sidebar, sidebarVisible]);
 
