@@ -33,7 +33,7 @@ export const ListboxLabel = React.forwardRef(function ListboxLabel(
   // Focus the list element directly, so a custom or changed `id` on the list can't break it.
   function focusList() {
     const listElement = store.state.listElement;
-    if (listElement) {
+    if (listElement && !store.state.disabled) {
       focusElementWithVisible(listElement);
     }
   }

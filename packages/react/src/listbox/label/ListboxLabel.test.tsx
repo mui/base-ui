@@ -72,6 +72,22 @@ describe('<Listbox.Label />', () => {
     expect(item).toHaveFocus();
   });
 
+  it('does not focus a disabled list when pressed', async () => {
+    const { user } = await render(
+      <Listbox.Root disabled>
+        <Listbox.Label>Artists</Listbox.Label>
+        <Listbox.List>
+          <Listbox.Item value="a">a</Listbox.Item>
+        </Listbox.List>
+      </Listbox.Root>,
+    );
+
+    await user.click(screen.getByText('Artists'));
+
+    expect(screen.getByRole('listbox')).not.toHaveFocus();
+    expect(screen.getByRole('option')).not.toHaveFocus();
+  });
+
   it('labels the list with the id of a custom rendered element', async () => {
     await render(
       <Listbox.Root>

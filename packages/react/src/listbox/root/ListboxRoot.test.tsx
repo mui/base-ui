@@ -2654,7 +2654,7 @@ describe('<Listbox.Root />', () => {
 
       const list = screen.getByRole('listbox');
       expect(list).toHaveAttribute('data-disabled');
-      expect(list).not.toHaveAttribute('tabindex');
+      expect(list).toHaveAttribute('tabindex', '-1');
       const options = screen.getAllByRole('option');
       expect(options.map((option) => option.getAttribute('aria-disabled'))).toEqual([
         'true',
@@ -2667,6 +2667,45 @@ describe('<Listbox.Root />', () => {
         true,
       ]);
       expect(options.map((option) => option.getAttribute('tabindex'))).toEqual(['-1', '-1', '-1']);
+    });
+
+    it.skipIf(isJSDOM)('skips a scrollable disabled list with Shift+Tab and Tab', async () => {
+      const { userEvent } = await import('vitest/browser');
+      await render(
+        <div>
+          <input />
+          <Listbox.Root disabled>
+            <Listbox.List style={{ height: 20, overflow: 'auto' }}>
+              <Listbox.Item value="a" style={{ height: 20 }}>
+                a
+              </Listbox.Item>
+              <Listbox.Item value="b" style={{ height: 20 }}>
+                b
+              </Listbox.Item>
+            </Listbox.List>
+          </Listbox.Root>
+          <input />
+        </div>,
+      );
+
+      const list = screen.getByRole('listbox');
+      expect(list.scrollHeight).toBeGreaterThan(list.clientHeight);
+      const [before, after] = screen.getAllByRole('textbox');
+      after.focus();
+      expect(after).toHaveFocus();
+
+      await userEvent.tab({ shift: true });
+      expect(before).toHaveFocus();
+      await userEvent.tab();
+      expect(after).toHaveFocus();
+    });
+
+    it('keeps focus on the disabled list when focused by script', async () => {
+      await renderDisabledList();
+      const list = screen.getByRole('listbox');
+      expect(list).not.toHaveFocus();
+      await act(async () => list.focus());
+      expect(list).toHaveFocus();
     });
 
     it.each([
@@ -3621,10 +3660,10 @@ describe('<Listbox.Root />', () => {
       expect(screen.getByRole('option', { name: previous })).toHaveFocus();
     });
 
-    function NamedList(props: { names: string[]; keyPrefix?: string }) {
+    function NamedList(props: { names: string[]; keyPrefix?: string; disabled?: boolean }) {
       const { names, keyPrefix = '' } = props;
       return (
-        <Listbox.Root>
+        <Listbox.Root disabled={props.disabled}>
           <Listbox.List>
             {names.map((name) => (
               <Listbox.Item key={keyPrefix + name} value={name}>
@@ -3635,6 +3674,17 @@ describe('<Listbox.Root />', () => {
         </Listbox.Root>
       );
     }
+
+    it('keeps focus on the list when the focused item is removed while disabled', async () => {
+      const { setProps } = await render(<NamedList names={['a', 'b']} disabled />);
+      const itemA = screen.getByRole('option', { name: 'a' });
+      await act(async () => itemA.focus());
+      expect(itemA).toHaveFocus();
+
+      await setProps({ names: ['b'] });
+
+      expect(screen.getByRole('listbox')).toHaveFocus();
+    });
 
     it('moves focus to the tab stop when the window does not have focus', async () => {
       const { setProps } = await render(<NamedList names={['a', 'b', 'c']} />);

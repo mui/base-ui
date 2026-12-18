@@ -17,6 +17,7 @@ export interface ListFocusStore<E> extends ItemReferenceSource {
   };
   /** Highlights the item that is about to receive focus. */
   highlightItem: (index: number, event: E | undefined) => void;
+  unhighlightItem: () => void;
   setActiveIndex: (index: number) => void;
   /** The item that receives focus when the list does. */
   getTabStopIndex: () => number;
@@ -72,7 +73,7 @@ export class ListFocus<E = Event> {
    */
   listFocused(fromPress: boolean) {
     // The list holds focus until the items have registered again.
-    if (this.pending) {
+    if (this.pending || this.store.state.disabled) {
       return;
     }
     const index = this.store.state.activeIndex ?? this.store.getTabStopIndex();
@@ -80,7 +81,7 @@ export class ListFocus<E = Event> {
     if (element) {
       this.awaitingItem = null;
       focusAndReveal(element, fromPress);
-    } else if (!this.store.state.disabled) {
+    } else {
       this.awaitingItem = { fromPress };
     }
   }
@@ -136,9 +137,11 @@ export class ListFocus<E = Event> {
     if (!element || !listElement || activeElement(ownerDocument(element)) !== element) {
       return;
     }
-    // The window lost focus, which leaves the document's focus on the item. The list takes it
-    // without holding it, and passes it on to the tab stop when the window gets focus back.
-    if (!this.store.state.itemFocused) {
+    // A disabled list takes focus without forwarding it. When the window has lost focus,
+    // the list waits until the window regains focus to pass it on to the tab stop.
+    if (this.store.state.disabled || !this.store.state.itemFocused) {
+      // The unmounting item's blur handler may no longer run.
+      this.store.unhighlightItem();
       listElement.focus({ preventScroll: true });
       this.awaitingItem = null;
       return;
@@ -151,7 +154,7 @@ export class ListFocus<E = Event> {
       lastIndex: index === -1 ? (this.store.state.activeIndex ?? -1) : index,
     };
     listElement.focus({ preventScroll: true });
-    // A list that can't take focus, such as a disabled one, has nothing to hold.
+    // A list that can't take focus has nothing to hold.
     if (activeElement(ownerDocument(listElement)) !== listElement) {
       this.pending = null;
     }

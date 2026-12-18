@@ -96,8 +96,8 @@ export const ListboxList = React.forwardRef(function ListboxList(
     'aria-multiselectable': multiple ? true : undefined,
     'aria-disabled': disabled || undefined,
     'aria-orientation': orientation,
-    // Takes focus from a label press or a press between items, to pass it on to an item.
-    tabIndex: disabled ? undefined : -1,
+    // Keep this explicit even when disabled. Browsers can make a scrollable list a tab stop.
+    tabIndex: -1,
     onKeyDownCapture(event) {
       // Suppress the item's Space activation before useButton runs. The search itself
       // stays in the bubble phase so item and list handlers can prevent it.

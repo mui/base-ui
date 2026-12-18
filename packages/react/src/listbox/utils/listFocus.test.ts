@@ -49,6 +49,9 @@ function setup(options: { values?: string[] } = {}) {
     getValueAt: (index) => values[index],
     indexOfValue: (value) => values.indexOf(value),
     highlightItem: highlight,
+    unhighlightItem() {
+      state.itemFocused = false;
+    },
     setActiveIndex: (index) => {
       state.activeIndex = index;
     },
