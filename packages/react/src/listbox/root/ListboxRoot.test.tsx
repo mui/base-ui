@@ -3536,29 +3536,104 @@ describe('<Listbox.Root />', () => {
     });
   });
 
-  describe('range anchor when the items change', () => {
-    it('extends a Shift+press range from the pressed item after an item before it is removed', async () => {
-      const handleValueChange = vi.fn();
-      function App(props: { names: string[] }) {
-        return (
-          <Listbox.Root multiple onValueChange={handleValueChange}>
-            <Listbox.List>
-              {props.names.map((name) => (
-                <Listbox.Item key={name} value={name}>
-                  {name}
-                </Listbox.Item>
-              ))}
-            </Listbox.List>
-          </Listbox.Root>
+  describe('range selection when the items change', () => {
+    function ChangingList(props: {
+      names: string[];
+      disabled?: string;
+      defaultValue?: string[];
+      multiple: true | 'opt-in';
+    }) {
+      return (
+        <Listbox.Root multiple={props.multiple} defaultValue={props.defaultValue}>
+          <Listbox.List>
+            {props.names.map((name) => (
+              <Listbox.Item key={name} value={name} disabled={props.disabled === name}>
+                {name}
+              </Listbox.Item>
+            ))}
+          </Listbox.List>
+        </Listbox.Root>
+      );
+    }
+
+    const option = (name: string) => screen.getByRole('option', { name });
+    const selected = () =>
+      screen.getAllByRole('option', { selected: true }).map((item) => item.textContent);
+
+    it.each(multipleModes)(
+      'keeps a selection revealed between the endpoints when shrinking a filtered range in $name mode',
+      async ({ multiple }) => {
+        const { setProps, user } = await render(
+          <ChangingList names={['a', 'b', 'c']} multiple={multiple} defaultValue={['b']} />,
         );
-      }
+        expect(selected()).toEqual(['b']);
+        await setProps({ names: ['a', 'c'] });
 
-      const { setProps } = await render(<App names={['a', 'b', 'c', 'd', 'e']} />);
-      fireEvent.click(screen.getByRole('option', { name: 'b' }));
-      await setProps({ names: ['b', 'c', 'd', 'e'] });
-      fireEvent.click(screen.getByRole('option', { name: 'd' }), { shiftKey: true });
+        if (multiple === 'opt-in') {
+          await user.keyboard('{Control>}');
+        }
+        await user.click(option('a'));
+        if (multiple === 'opt-in') {
+          await user.keyboard('{/Control}');
+        }
+        await user.keyboard('{Shift>}');
+        await user.click(option('c'));
+        expect(selected()).toEqual(['a', 'c']);
+        await setProps({ names: ['a', 'b', 'c'] });
+        expect(selected()).toEqual(['a', 'b', 'c']);
 
-      expect(handleValueChange.mock.lastCall?.[0]).toEqual(['b', 'c', 'd']);
+        await user.click(option('a'));
+        await user.keyboard('{/Shift}');
+        expect(selected()).toEqual(['a', 'b']);
+      },
+    );
+
+    it('shrinks a Shift+click range with Shift+Arrow after its members move', async () => {
+      const { setProps, user } = await render(
+        <ChangingList names={['a', 'b', 'c', 'd']} multiple />,
+      );
+      await user.click(option('a'));
+      await user.keyboard('{Shift>}');
+      await user.click(option('d'));
+      expect(selected()).toEqual(['a', 'b', 'c', 'd']);
+
+      // The old range included c, even though it has moved past the endpoint.
+      await setProps({ names: ['a', 'b', 'd', 'c'] });
+      expect(option('d')).toHaveFocus();
+      await user.keyboard('{ArrowUp}{/Shift}');
+      expect(option('b')).toHaveFocus();
+      expect(selected()).toEqual(['a', 'b']);
+    });
+
+    it('keeps range members that became disabled or filtered out before shrinking', async () => {
+      const { setProps, user } = await render(
+        <ChangingList names={['a', 'b', 'c', 'd']} multiple />,
+      );
+      await user.click(option('a'));
+      await user.keyboard('{Shift>}');
+      await user.click(option('d'));
+      expect(selected()).toEqual(['a', 'b', 'c', 'd']);
+
+      await setProps({ names: ['a', 'c', 'd'], disabled: 'c' });
+      await user.click(option('a'));
+      await user.keyboard('{/Shift}');
+      expect(selected()).toEqual(['a', 'c']);
+      await setProps({ names: ['a', 'b', 'c', 'd'] });
+      expect(selected()).toEqual(['a', 'b', 'c']);
+    });
+
+    it('extends a Shift+press range from the pressed item after earlier items are removed', async () => {
+      const { setProps, user } = await render(
+        <ChangingList names={['a', 'b', 'c', 'd', 'e', 'f']} multiple defaultValue={['f']} />,
+      );
+      await user.click(option('c'));
+      await setProps({ names: ['c', 'd', 'e', 'f'] });
+      expect(selected()).toEqual(['c', 'f']);
+      await user.keyboard('{Shift>}');
+      await user.click(option('e'));
+      await user.keyboard('{/Shift}');
+
+      expect(selected()).toEqual(['c', 'd', 'e', 'f']);
     });
   });
 
