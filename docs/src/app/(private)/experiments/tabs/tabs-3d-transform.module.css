@@ -10,15 +10,6 @@
   align-items: flex-end;
   justify-content: space-between;
   margin-block-end: 2rem;
-
-  & h1 {
-    margin-bottom: 0.5rem;
-  }
-
-  & p {
-    max-width: 38rem;
-    color: var(--color-muted);
-  }
 }
 
 .controls {

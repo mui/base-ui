@@ -16,13 +16,6 @@
   align-items: center;
   padding: clamp(1rem, 3vw, 2.5rem);
   margin-left: var(--sidebar-width);
-
-  & :where(h1) {
-    font-size: 1.25rem;
-    line-height: 1.75rem;
-    margin-bottom: 1rem;
-    font-weight: 700;
-  }
 }
 
 .sidebar {

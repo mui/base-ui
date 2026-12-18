@@ -3,10 +3,6 @@
   gap: 1rem;
   width: min(100%, 52rem);
 
-  & h1 {
-    margin-bottom: 0;
-  }
-
   & p {
     color: var(--color-muted);
     font-size: 0.875rem;

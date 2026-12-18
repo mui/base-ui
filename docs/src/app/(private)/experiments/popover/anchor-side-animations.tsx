@@ -1,15 +1,15 @@
 import { Popover } from '@base-ui/react/popover';
 import shared from '../popups/shared.module.css';
 import classes from './anchor-side-animations.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 export default function AnchorSideAnimations() {
   return (
     <div className={classes.Experiment}>
-      <h1>Popover placement and animation</h1>
-      <p>
+      <ExperimentHeader align="start" title="Popover placement and animation">
         On first open, each popup should flip below its trigger and slide toward it. Compare the CSS
         transition with the keyframe animation.
-      </p>
+      </ExperimentHeader>
       <Popover.Root>
         <Popover.Trigger className={shared.Button}>transition</Popover.Trigger>
         <Popover.Portal>

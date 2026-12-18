@@ -2,15 +2,15 @@
 import { Menu } from '@base-ui/react/menu';
 import { Dialog } from '@base-ui/react/dialog';
 import styles from './menu.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 export default function MenuComplexNestingExperiment() {
   return (
     <div className={styles.ExperimentRoot}>
-      <h1>Menu Complex Nesting Experiments</h1>
-      <p className={styles.ExperimentDescription}>
-        Testing how independent menus work when nested in React tree through dialogs and other
-        components.
-      </p>
+      <ExperimentHeader align="start" title="Menus inside dialogs and menus">
+        Open menus through different combinations of triggers and dialogs. Check that each menu
+        closes independently.
+      </ExperimentHeader>
 
       <section>
         <h2 className={styles.SectionTitle}>1. Menu → Item → Dialog → Menu</h2>

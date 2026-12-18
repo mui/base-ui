@@ -1,3 +1,8 @@
+.Page {
+  isolation: isolate;
+  width: min(100%, 26rem);
+}
+
 .Root {
   display: flex;
   flex-wrap: wrap;

@@ -23,6 +23,7 @@ import { useExperimentSettings } from '../_components/SettingsPanel';
 import type { BenchmarkVariant } from './utils/benchmark';
 import PerformanceBenchmark from './utils/benchmark';
 import styles from './performance.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 interface Settings {
   renderDialog: boolean;
@@ -68,15 +69,17 @@ function ContainedRowMenu({ rowData }: { rowData: RowData }) {
         <Menu.Positioner sideOffset={8} className={menuDemoStyles.Positioner}>
           <Menu.Popup className={menuDemoStyles.Popup}>
             <Menu.Arrow className={popupStyles.Arrow} />
-            {menuItems.map((item) => (
-              <Menu.Item
-                key={item.index}
-                onClick={() => console.log(`Clicked ${item.label} for ${rowData.label}`)}
-                className={menuDemoStyles.Item}
-              >
-                {item.label} for {rowData.label}
-              </Menu.Item>
-            ))}
+            <div className={popupStyles.MenuList}>
+              {menuItems.map((item) => (
+                <Menu.Item
+                  key={item.index}
+                  onClick={() => console.log(`Clicked ${item.label} for ${rowData.label}`)}
+                  className={menuDemoStyles.Item}
+                >
+                  {item.label} for {rowData.label}
+                </Menu.Item>
+              ))}
+            </div>
           </Menu.Popup>
         </Menu.Positioner>
       </Menu.Portal>
@@ -189,16 +192,18 @@ function DetachedMenuPopup() {
           <Menu.Positioner sideOffset={8} className={menuDemoStyles.Positioner}>
             <Menu.Popup className={menuDemoStyles.Popup}>
               <Menu.Arrow className={popupStyles.Arrow} />
-              {rowData &&
-                menuItems.map((item) => (
-                  <Menu.Item
-                    key={item.index}
-                    onClick={() => console.log(`Clicked ${item.label} for ${rowData.label}`)}
-                    className={menuDemoStyles.Item}
-                  >
-                    {item.label} for {rowData.label}
-                  </Menu.Item>
-                ))}
+              <div className={popupStyles.MenuList}>
+                {rowData &&
+                  menuItems.map((item) => (
+                    <Menu.Item
+                      key={item.index}
+                      onClick={() => console.log(`Clicked ${item.label} for ${rowData.label}`)}
+                      className={menuDemoStyles.Item}
+                    >
+                      {item.label} for {rowData.label}
+                    </Menu.Item>
+                  ))}
+              </div>
             </Menu.Popup>
           </Menu.Positioner>
         </Menu.Portal>
@@ -363,15 +368,17 @@ function RadixRowMenu({ rowData }: { rowData: RowData }) {
       <RadixDropdownMenu.Portal>
         <RadixDropdownMenu.Content sideOffset={8} className={menuDemoStyles.Popup}>
           <RadixDropdownMenu.Arrow className={styles.RadixArrow} />
-          {menuItems.map((item) => (
-            <RadixDropdownMenu.Item
-              key={item.index}
-              onSelect={() => console.log(`Clicked ${item.label} for ${rowData.label}`)}
-              className={menuDemoStyles.Item}
-            >
-              {item.label} for {rowData.label}
-            </RadixDropdownMenu.Item>
-          ))}
+          <div className={popupStyles.MenuList}>
+            {menuItems.map((item) => (
+              <RadixDropdownMenu.Item
+                key={item.index}
+                onSelect={() => console.log(`Clicked ${item.label} for ${rowData.label}`)}
+                className={menuDemoStyles.Item}
+              >
+                {item.label} for {rowData.label}
+              </RadixDropdownMenu.Item>
+            ))}
+          </div>
         </RadixDropdownMenu.Content>
       </RadixDropdownMenu.Portal>
     </RadixDropdownMenu.Root>
@@ -498,12 +505,11 @@ export default function TriggersPerfExperiment() {
 
   return (
     <div className={styles.Container}>
-      <h1>Trigger rendering performance</h1>
-      <p className={styles.Intro}>
+      <ExperimentHeader align="start" title="Trigger rendering performance">
         Each variant renders {ROW_COUNT} rows × up to 5 components (Dialog / Menu / Popover /
         Preview Card / Tooltip). Use the sidebar settings to toggle which components are rendered
         across all variants. Changing a toggle clears the recorded results.
-      </p>
+      </ExperimentHeader>
       <PerformanceBenchmark variants={variants} workloadKey={workloadKey} />
     </div>
   );

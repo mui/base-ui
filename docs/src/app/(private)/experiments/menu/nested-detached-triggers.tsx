@@ -7,6 +7,7 @@ import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
 import { StoreInspector } from '@base-ui/utils/store';
 import menuStyles from './menu.module.css';
 import styles from './nested-detached-triggers.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 const contents = {
   Library: [
@@ -62,8 +63,9 @@ export default function Experiment() {
 
   return (
     <div className={styles.Page}>
-      <h1>Nested menus with detached triggers</h1>
-      <p>This experiment shows the same Menu instance used across different components.</p>
+      <ExperimentHeader align="start" title="Nested menus with detached triggers">
+        Open the same menu from a menubar, a toolbar and a standalone trigger.
+      </ExperimentHeader>
       <StoreInspector handle={menu1Handle} />
 
       <h2>In Menubar</h2>

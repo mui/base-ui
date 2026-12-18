@@ -3,6 +3,7 @@
 import * as React from 'react';
 import { Menu } from '@base-ui/react/menu';
 import styles from './menu.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 export default function Page() {
   const [anchorEl, setAnchor] = React.useState<HTMLDivElement | null>(null);
@@ -12,7 +13,7 @@ export default function Page() {
 
   return (
     <div className={styles.AnchorArea}>
-      <h1>Element passed to anchor</h1>
+      <ExperimentHeader align="start" title="Menu anchored to an element" />
       <Menu.Root>
         <Menu.Trigger className={styles.Button}>Trigger</Menu.Trigger>
         <Menu.Portal>

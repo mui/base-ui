@@ -6,19 +6,6 @@
   width: min(100%, 40rem);
 }
 
-.header {
-  margin-bottom: 1.5rem;
-
-  & h1 {
-    margin-bottom: 0.25rem;
-  }
-}
-
-.subtitle {
-  color: var(--color-muted);
-  font-size: 0.875rem;
-}
-
 .panels {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

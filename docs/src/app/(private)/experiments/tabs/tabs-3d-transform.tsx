@@ -6,6 +6,7 @@ import { useTimeout } from '@base-ui/utils/useTimeout';
 import buttonStyles from '../_components/Button.module.css';
 import classes from './tabs-3d-transform.module.css';
 import overflowClasses from './tabs-overflow.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 const TABS = [
   {
@@ -57,15 +58,12 @@ export default function Tabs3DTransformExperiment() {
   });
 
   return (
-    <main className={classes.experiment}>
-      <header className={classes.header}>
-        <div>
-          <h1>Tabs indicator 3D transform</h1>
-          <p>
-            The active tab changes while the parent is rotated with perspective. The indicator
-            should remain aligned after the transform settles.
-          </p>
-        </div>
+    <div className={classes.experiment}>
+      <div className={classes.header}>
+        <ExperimentHeader align="start" title="Tab indicator under a 3D transform">
+          The active tab changes while the parent is rotated with perspective. The indicator should
+          remain aligned after the transform settles.
+        </ExperimentHeader>
 
         <div className={classes.controls}>
           <button className={buttonStyles.root} type="button" onClick={flip}>
@@ -78,7 +76,7 @@ export default function Tabs3DTransformExperiment() {
             Switch tab
           </button>
         </div>
-      </header>
+      </div>
 
       <section className={classes.stage}>
         <div className={classes.scene}>
@@ -113,6 +111,6 @@ export default function Tabs3DTransformExperiment() {
           </div>
         </div>
       </section>
-    </main>
+    </div>
   );
 }

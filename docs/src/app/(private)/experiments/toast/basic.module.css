@@ -1,15 +1,6 @@
 .Actions {
-  position: fixed;
-  bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));
-  left: var(--sidebar-width, 0);
-  right: 0;
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: 0.75rem;
-  padding-inline: 1rem;
-
-  @media (width <= 48rem) {
-    left: 0;
-  }
 }

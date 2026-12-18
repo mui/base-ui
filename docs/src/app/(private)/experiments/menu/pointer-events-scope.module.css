@@ -3,10 +3,6 @@
   gap: 1rem;
   width: min(100%, 75rem);
   grid-template-columns: minmax(0, 1fr);
-
-  & h1 {
-    margin-bottom: 0;
-  }
 }
 
 .controls {

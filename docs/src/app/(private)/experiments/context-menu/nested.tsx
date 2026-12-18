@@ -6,13 +6,16 @@ import { Menu } from '@base-ui/react/menu';
 import { Popover } from '@base-ui/react/popover';
 import menuStyles from '../menu/menu.module.css';
 import styles from './nested.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 export default function ContextMenuExperiment() {
   const [disabled, setDisabled] = React.useState(false);
 
   return (
     <div className={styles.Root}>
-      <h1>Context Menu Experiments</h1>
+      <ExperimentHeader align="start" title="Nested context menus">
+        Right-click inside each marked area and check which menu opens.
+      </ExperimentHeader>
 
       {/* Scenario 1: Context menu within a context menu trigger */}
       <section className={styles.Section}>

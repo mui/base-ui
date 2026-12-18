@@ -1,14 +1,12 @@
 .root {
-  max-width: 32rem;
-  margin-bottom: 2rem;
-  text-align: center;
-  text-wrap: balance;
+  overflow-wrap: anywhere;
 
   & h1 {
+    font-family: var(--font-sans);
     font-size: 1.25rem;
     line-height: 1.75rem;
     font-weight: 700;
-    margin-bottom: 0;
+    text-wrap: balance;
   }
 
   & p {
@@ -17,4 +15,17 @@
     font-size: 0.875rem;
     line-height: 1.25rem;
   }
+}
+
+.center {
+  max-width: 32rem;
+  margin-bottom: 2rem;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.start {
+  max-width: 70ch;
+  margin-bottom: 1.5rem;
+  text-align: start;
 }

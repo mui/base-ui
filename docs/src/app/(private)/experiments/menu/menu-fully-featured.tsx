@@ -6,6 +6,7 @@ import NextLink from 'next/link';
 import type { SettingsMetadata } from '../_components/SettingsPanel';
 import { useExperimentSettings } from '../_components/SettingsPanel';
 import classes from './menu.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 interface Settings {
   customAnchor: boolean;
@@ -32,8 +33,10 @@ export default function MenuFullyFeatured() {
   }, []);
 
   return (
-    <div>
-      <h1>Fully featured menu</h1>
+    <div className={classes.ExperimentRoot}>
+      <ExperimentHeader align="start" title="Fully featured menu">
+        Try the submenus, checkboxes and radio items. Change the menu settings in the sidebar.
+      </ExperimentHeader>
       <Menu.Root modal={settings.modal} disabled={settings.disabled}>
         <Menu.Trigger
           className={classes.Button}

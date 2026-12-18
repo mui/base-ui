@@ -420,3 +420,12 @@
   color: var(--color-muted);
   padding: 0.5rem;
 }
+
+.MenuList {
+  max-height: min(
+    20rem,
+    var(--available-height, var(--radix-dropdown-menu-content-available-height, 100dvh)) - 0.75rem
+  );
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}

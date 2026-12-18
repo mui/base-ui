@@ -2,6 +2,7 @@ import { Popover as PopoverPrimitive } from '@base-ui/react/popover';
 import shared from './shared.module.css';
 import styles from './popups-transform-origin.module.css';
 import type { Side } from '../../../../../../packages/react/src/internals/useAnchorPositioning';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 function Popover({ side }: { side: Side }) {
   return (
@@ -54,8 +55,9 @@ function ShiftSide({ side }: { side: Side }) {
 export default function PopupTransformOrigin() {
   return (
     <div className={shared.Stack}>
-      <h1>Popup transform origin</h1>
-      <p>Popovers should emanate from the anchor's center or arrow tip.</p>
+      <ExperimentHeader align="start" title="Popup transform origin">
+        Open each popover and compare how it scales from the center of the anchor or the arrow tip.
+      </ExperimentHeader>
       <div className={shared.Row}>
         <Popover side="top" />
         <Popover side="right" />

@@ -7,6 +7,7 @@ import type { SettingsMetadata } from '../_components/SettingsPanel';
 import { useExperimentSettings } from '../_components/SettingsPanel';
 import classes from './tabs-animations.module.css';
 import sharedTabsClasses from './tabs-basic.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 const PANELS = [
   {
@@ -34,13 +35,9 @@ export default function TabsAnimationsExperiment() {
   return (
     <div className={classes.experiment} dir={settings.direction}>
       <DirectionProvider direction={settings.direction}>
-        <header className={classes.header}>
-          <h1>Tabs panel transitions</h1>
-          <p className={classes.subtitle}>
-            Panels animate based on data-starting-style, data-ending-style, and activation
-            direction.
-          </p>
-        </header>
+        <ExperimentHeader align="start" title="Tab panel transitions">
+          Switch tabs in both directions and compare the panels as they enter and leave.
+        </ExperimentHeader>
         <Tabs.Root
           className={sharedTabsClasses.tabs}
           value={value}

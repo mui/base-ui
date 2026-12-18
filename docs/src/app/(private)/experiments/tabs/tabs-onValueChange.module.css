@@ -17,13 +17,8 @@
   & > :first-child {
     flex: 1 1 20rem;
   }
-
-  & .title {
-    margin-bottom: 0.5rem;
-  }
 }
 
-.description,
 .hint,
 .tabMeta span,
 .emptyState {

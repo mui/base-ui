@@ -12,10 +12,6 @@
   & h2:not(:first-child) {
     margin-top: 1.5rem;
   }
-
-  & > p {
-    color: var(--color-muted);
-  }
 }
 
 .Root {

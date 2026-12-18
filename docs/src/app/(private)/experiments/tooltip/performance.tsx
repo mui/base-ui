@@ -5,6 +5,7 @@ import popupStyles from '../popups/shared.module.css';
 import type { BenchmarkVariant } from '../performance/utils/benchmark';
 import PerformanceBenchmark from '../performance/utils/benchmark';
 import styles from '../performance/performance.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 const COUNT = 2000;
 const indexes = Array.from({ length: COUNT }, (_, i) => i);
@@ -110,11 +111,10 @@ const variants: BenchmarkVariant[] = [
 export default function TooltipPerfExperiment() {
   return (
     <div className={styles.Container}>
-      <h1>Tooltip rendering performance</h1>
-      <p className={styles.Intro}>
+      <ExperimentHeader align="start" title="Tooltip rendering performance">
         Each variant renders {COUNT} tooltip triggers. Use the toolbar to switch variants, re-render
         the active one, or run multiple iterations for statistics.
-      </p>
+      </ExperimentHeader>
       <PerformanceBenchmark variants={variants} />
     </div>
   );

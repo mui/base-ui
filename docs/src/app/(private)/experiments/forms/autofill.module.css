@@ -2,14 +2,6 @@
   width: min(100%, 45rem);
 }
 
-.Description {
-  max-width: 70ch;
-  font-size: 0.875rem;
-  line-height: 1.25rem;
-  color: var(--color-muted);
-  margin-bottom: 1.5rem;
-}
-
 .Section,
 .Row {
   display: grid;

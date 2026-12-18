@@ -6,6 +6,7 @@ import type { SettingsMetadata } from '../_components/SettingsPanel';
 import { useExperimentSettings } from '../_components/SettingsPanel';
 import shared from '../popups/shared.module.css';
 import styles from './popovers.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 const popover1 = Popover.createHandle<number>();
 const popover2 = Popover.createHandle<number>();
@@ -64,7 +65,9 @@ export default function Popovers() {
 
   return (
     <div className={styles.Page}>
-      <h1>Popovers</h1>
+      <ExperimentHeader align="start" title="Popover triggers">
+        Switch triggers while a popover is open and compare how each example moves the popup.
+      </ExperimentHeader>
       <h2>Uncontrolled, single trigger</h2>
       <div className={shared.TriggerGroup}>
         <Popover.Root modal={settings.modal}>

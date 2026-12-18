@@ -7,6 +7,7 @@ import type { SettingsMetadata } from '../_components/SettingsPanel';
 import { useExperimentSettings } from '../_components/SettingsPanel';
 import menuStyles from './menu.module.css';
 import styles from './triggers.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 interface Settings {
   openOnHover: boolean;
@@ -104,7 +105,9 @@ export default function MenuTriggers() {
 
   return (
     <div className={styles.Page}>
-      <h1>Menus</h1>
+      <ExperimentHeader align="start" title="Menu triggers">
+        Switch triggers with the menu open and compare controlled and uncontrolled menus.
+      </ExperimentHeader>
 
       <h2>Uncontrolled, single trigger</h2>
       <div className={styles.Container}>

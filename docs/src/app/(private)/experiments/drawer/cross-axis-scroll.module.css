@@ -6,11 +6,6 @@
   max-width: 72rem;
 }
 
-.Root .Title {
-  margin-bottom: 0;
-}
-
-.Description,
 .CardDescription {
   color: var(--color-muted);
   font-size: 0.875rem;

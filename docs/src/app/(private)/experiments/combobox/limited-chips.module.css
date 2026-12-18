@@ -4,11 +4,6 @@
   line-height: 1.25rem;
 }
 
-.Intro {
-  margin-bottom: 1rem;
-  color: var(--color-muted);
-}
-
 .InputGroup {
   width: min(100%, 22rem);
 }

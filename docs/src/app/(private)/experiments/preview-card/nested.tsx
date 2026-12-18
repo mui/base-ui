@@ -4,12 +4,21 @@ import shared from '../popups/shared.module.css';
 import styles from './nested.module.css';
 import { ExperimentHeader } from '../_components/ExperimentHeader';
 
-export default function ExamplePreviewCard({ levels = 2 }: { levels?: number }) {
+export default function NestedPreviewCards() {
+  return (
+    <React.Fragment>
+      <ExperimentHeader title="Nested preview cards">
+        Hover over the typography link, then hover over the link inside the preview to open a second
+        card.
+      </ExperimentHeader>
+      <ExamplePreviewCard levels={2} />
+    </React.Fragment>
+  );
+}
+
+function ExamplePreviewCard({ levels }: { levels: number }) {
   return (
     <PreviewCard.Root>
-      <ExperimentHeader title="Nested preview cards">
-        Hover over a link, then follow a link inside the preview to open a second card.
-      </ExperimentHeader>
       <div className={styles.Paragraph}>
         The principles of good{' '}
         <PreviewCard.Trigger

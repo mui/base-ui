@@ -319,7 +319,6 @@
   max-width: 42rem;
 }
 
-.ExperimentDescription,
 .SectionDescription {
   margin-bottom: 1.5rem;
   color: var(--color-muted);

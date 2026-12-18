@@ -9,6 +9,7 @@ import { useExperimentSettings } from '../_components/SettingsPanel';
 import demoStyles from '../../../(docs)/react/components/dialog/demos/hero/css-modules/index.module.css';
 import dialogStyles from './dialog.module.css';
 import classes from './nested.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 const NESTED_DIALOGS = 8;
 
@@ -180,7 +181,9 @@ export default function DialogExperiment() {
 
   return (
     <div className={classes.page}>
-      <h1>Nested dialogs</h1>
+      <ExperimentHeader align="start" title="Nested dialogs">
+        Compare nested dialogs with CSS transitions and JavaScript animations.
+      </ExperimentHeader>
       <CssTransitionDialogDemo
         keepMounted={settings.keepMounted}
         modal={settings.modal}

@@ -2,13 +2,6 @@
   width: min(100%, 28rem);
 }
 
-.Intro {
-  margin-bottom: 1rem;
-  color: var(--color-muted);
-  font-size: 0.875rem;
-  line-height: 1.25rem;
-}
-
 .Field {
   width: min(100%, 22rem);
 }

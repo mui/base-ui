@@ -3,6 +3,7 @@ import * as React from 'react';
 import { useScrollLock } from '@base-ui/utils/useScrollLock';
 import { platform } from '@base-ui/utils/platform';
 import styles from './basic.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 export default function ScrollLock() {
   const [enabled, setEnabled] = React.useState(false);
@@ -52,11 +53,10 @@ export default function ScrollLock() {
         </style>
       )}
 
-      <h1>useScrollLock</h1>
-      <p className={styles.Instructions}>
+      <ExperimentHeader align="start" title="Scroll locking">
         On macOS, set <strong>Show scroll bars</strong> to <strong>Always</strong> in Appearance
         settings.
-      </p>
+      </ExperimentHeader>
       <div className={styles.Marker}>
         <span>Fixed content should not shift</span>
       </div>

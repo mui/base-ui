@@ -13,6 +13,7 @@ import { Select } from '@base-ui/react/select';
 import { RadioGroup } from '@base-ui/react/radio-group';
 import { Radio } from '@base-ui/react/radio';
 import { CheckboxGroup } from '@base-ui/react/checkbox-group';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 import selectStyles from '../select/long-list.module.css';
 import styles from './form.module.css';
@@ -90,7 +91,7 @@ export default function ExampleForm() {
 
   return (
     <div className={styles.Page}>
-      <h1>react-hook-form</h1>
+      <ExperimentHeader align="start" title="React Hook Form" />
 
       <Form className={styles.Form} onSubmit={handleSubmit(submitForm)}>
         <Controller

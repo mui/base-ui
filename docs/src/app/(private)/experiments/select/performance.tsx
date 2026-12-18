@@ -5,6 +5,7 @@ import { Select as RadixSelect } from 'radix-ui';
 import type { BenchmarkVariant } from '../performance/utils/benchmark';
 import PerformanceBenchmark from '../performance/utils/benchmark';
 import styles from '../performance/performance.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 const ITEM_COUNT = 1000;
 const items = Array.from({ length: ITEM_COUNT }, (_, i) => `Item ${i + 1}`);
@@ -99,12 +100,11 @@ const variants: BenchmarkVariant[] = [
 export default function SelectPerfExperiment() {
   return (
     <div className={styles.Container}>
-      <h1>Select rendering performance</h1>
-      <p className={styles.Intro}>
+      <ExperimentHeader align="start" title="Select rendering performance">
         Each variant renders a Select with {ITEM_COUNT} items. Each variant starts in the open state
         so the full list is in the DOM at initial render — closed Selects lazily render the popup,
         so they don&apos;t exercise the list rendering cost.
-      </p>
+      </ExperimentHeader>
       <PerformanceBenchmark variants={variants} />
     </div>
   );

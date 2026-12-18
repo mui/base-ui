@@ -40,7 +40,6 @@ export default function HorizontalAccordion() {
           <p>All sections can close.</p>
           <Accordion.Root
             className={styles.Root}
-            orientation="horizontal"
             aria-label="Uncontrolled horizontal accordion"
             defaultValue={['one']}
           >
@@ -55,7 +54,6 @@ export default function HorizontalAccordion() {
             <Accordion.Root
               dir="rtl"
               className={styles.Root}
-              orientation="horizontal"
               aria-label="Controlled horizontal RTL accordion"
               value={value}
               onValueChange={(nextValue) => {

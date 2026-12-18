@@ -7,6 +7,7 @@ import type { SettingsMetadata } from '../_components/SettingsPanel';
 import { useExperimentSettings } from '../_components/SettingsPanel';
 import shared from '../popups/shared.module.css';
 import styles from './triggers.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 const previewCard1Handle = PreviewCard.createHandle<React.ReactElement>();
 const previewCard2Handle = PreviewCard.createHandle<React.ReactElement>();
@@ -79,7 +80,9 @@ export default function PreviewCardExperiment() {
 
   return (
     <div>
-      <h1>Preview Card</h1>
+      <ExperimentHeader align="start" title="Preview card triggers">
+        Hover over each link and move to the next before the preview closes.
+      </ExperimentHeader>
       <div className={shared.TriggerGroup}>
         <h2>Uncontrolled, single trigger</h2>
         <div className={styles.Links}>

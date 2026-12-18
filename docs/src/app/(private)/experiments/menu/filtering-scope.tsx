@@ -3,17 +3,17 @@ import * as React from 'react';
 import { Menu } from '@base-ui/react/menu';
 import menuStyles from './menu.module.css';
 import classes from './filtering-scope.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 export default function MenuFilteringScopeExperiment() {
   const [autoHighlight, setAutoHighlight] = React.useState(false);
 
   return (
     <div className={classes.Page}>
-      <h1>Menu filter scope</h1>
-      <p>
-        These examples verify that filtering can be enabled independently at the root and submenu
-        levels.
-      </p>
+      <ExperimentHeader align="start" title="Menu filter scope">
+        Filter the main menu and its submenu separately, then try the same searches with
+        autoHighlight enabled.
+      </ExperimentHeader>
 
       <label className={classes.Option}>
         <input

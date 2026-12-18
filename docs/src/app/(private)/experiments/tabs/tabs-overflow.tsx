@@ -2,6 +2,7 @@
 import * as React from 'react';
 import { Tabs } from '@base-ui/react/tabs';
 import classes from './tabs-overflow.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 const OVERFLOW_LABELS = Array.from({ length: 20 }, (_, index) => `Tab ${index + 1}`);
 
@@ -51,7 +52,9 @@ export default function TabsOverflowExperiment() {
 
   return (
     <section className={classes.experiment}>
-      <h1>Indicator precision check</h1>
+      <ExperimentHeader align="start" title="Tab indicator precision">
+        Scroll each tab list and check that the indicator stays aligned with the active tab.
+      </ExperimentHeader>
       {VARIANTS.map((variant, index) => (
         <article className={classes.variant} key={variant.title}>
           <div>

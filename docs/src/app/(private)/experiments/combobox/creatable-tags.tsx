@@ -4,6 +4,7 @@ import { Combobox as BaseCombobox } from '@base-ui/react/combobox';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import comboboxStyles from './combobox.module.css';
 import styles from './creatable-tags.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 const INITIAL_ITEMS = [
   'Black',
@@ -33,11 +34,10 @@ export default function Experiment() {
 
   return (
     <div className={styles.Container}>
-      <h1>Creatable tags</h1>
-      <p className={styles.Intro}>
+      <ExperimentHeader align="start" title="Creatable tags">
         Select multiple items from the list or create new ones by typing and pressing Enter or
         comma.
-      </p>
+      </ExperimentHeader>
       <Combobox
         items={items}
         selectedItems={selectedItems}

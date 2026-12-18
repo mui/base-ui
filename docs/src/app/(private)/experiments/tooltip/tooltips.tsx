@@ -7,6 +7,7 @@ import type { SettingsMetadata } from '../_components/SettingsPanel';
 import { useExperimentSettings } from '../_components/SettingsPanel';
 import shared from '../popups/shared.module.css';
 import styles from './tooltips.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 const tooltip1Handle = Tooltip.createHandle<string>();
 const tooltip2Handle = Tooltip.createHandle<string>();
@@ -34,7 +35,10 @@ export default function TooltipsExperiment() {
 
   return (
     <div className={styles.Page}>
-      <h1>Tooltips</h1>
+      <ExperimentHeader align="start" title="Tooltip triggers">
+        Hover over a trigger or focus it with the keyboard. Compare the delays when moving between
+        triggers.
+      </ExperimentHeader>
       <div className={shared.TriggerGroup}>
         <h2>Uncontrolled, single trigger</h2>
         <Tooltip.Provider>

@@ -6,6 +6,7 @@ import type { SettingsMetadata } from '../_components/SettingsPanel';
 import { useExperimentSettings } from '../_components/SettingsPanel';
 import menuClasses from '../menu/menu.module.css';
 import classes from './basic.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 interface Settings {
   modal: boolean;
@@ -25,8 +26,11 @@ export default function MenubarExperiment() {
   const { settings } = useExperimentSettings<Settings>();
 
   return (
-    <div style={{ isolation: 'isolate' }}>
-      <h1>Menubar</h1>
+    <div className={classes.Page}>
+      <ExperimentHeader align="start" title="Menubar">
+        Use the arrow keys to navigate File and its Share submenu. Change the orientation in the
+        sidebar.
+      </ExperimentHeader>
       <Menubar
         className={classes.Root}
         loopFocus={settings.loopFocus}

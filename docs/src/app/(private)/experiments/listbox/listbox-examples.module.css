@@ -6,13 +6,6 @@
   color: var(--color-ink);
 }
 
-.PageTitle {
-  margin: 0 0 1rem;
-  font-size: 1.25rem;
-  line-height: 1.75rem;
-  font-weight: 700;
-}
-
 .Bento {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

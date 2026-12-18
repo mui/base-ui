@@ -4,6 +4,7 @@ import { DirectionProvider } from '@base-ui/react/direction-provider';
 import { Select } from '@base-ui/react/select';
 import styles from './long-list.module.css';
 import rtlStyles from './rtl-align-item-with-trigger.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 const OPTIONS = [
   { value: 'arabic', label: 'العربية الفصحى' },
@@ -19,10 +20,11 @@ export default function SelectRtlAlignItemWithTriggerExperiment() {
   return (
     <DirectionProvider direction="rtl">
       <div dir="rtl" className={rtlStyles.Container}>
-        <h1>RTL Select alignment</h1>
-        <p lang="ar">
-          تجربة بسيطة لاختبار محاذاة <code>Select</code> في الاتجاه من اليمين إلى اليسار.
-        </p>
+        <ExperimentHeader align="start" title="RTL select alignment">
+          <span lang="ar">
+            تجربة بسيطة لاختبار محاذاة <code>Select</code> في الاتجاه من اليمين إلى اليسار.
+          </span>
+        </ExperimentHeader>
 
         <div lang="ar" className={rtlStyles.Field}>
           <Select.Root defaultValue="arabic" open={open} onOpenChange={setOpen}>

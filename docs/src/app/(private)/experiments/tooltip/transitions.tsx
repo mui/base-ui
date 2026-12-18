@@ -2,10 +2,11 @@
 import * as React from 'react';
 import { Tooltip } from '@base-ui/react/tooltip';
 import { motion, AnimatePresence } from 'motion/react';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 import shared from '../popups/shared.module.css';
 import styles from './transitions.module.css';
 
-export function TooltipPopup({ children, ...props }: React.ComponentProps<typeof Tooltip.Popup>) {
+function TooltipPopup({ children, ...props }: React.ComponentProps<typeof Tooltip.Popup>) {
   return (
     <Tooltip.Popup {...props} className={`${shared.Popup} ${styles.TooltipPopup}`}>
       {children}
@@ -13,7 +14,7 @@ export function TooltipPopup({ children, ...props }: React.ComponentProps<typeof
   );
 }
 
-export function AnchorButton({ children, ...props }: React.ComponentProps<typeof Tooltip.Trigger>) {
+function AnchorButton({ children, ...props }: React.ComponentProps<typeof Tooltip.Trigger>) {
   return (
     <Tooltip.Trigger {...props} className={shared.Button}>
       {children}
@@ -23,161 +24,89 @@ export function AnchorButton({ children, ...props }: React.ComponentProps<typeof
 
 export default function TooltipTransitionExperiment() {
   return (
-    <div className={styles.Page}>
-      <h1>Base UI Tooltip Popup Animations</h1>
-      <hr />
+    <React.Fragment>
+      <ExperimentHeader title="Tooltip animations">
+        Move between grouped triggers, then try each standalone trigger. Compare how the tooltips
+        enter and exit when the portal stays mounted.
+      </ExperimentHeader>
+      <div className={styles.Page}>
+        <Examples keepMounted={false} />
+        <Examples keepMounted />
+        <section>
+          <h2>
+            CSS <code>@starting-style</code>
+          </h2>
+          <p>
+            Unsupported since <a href="https://github.com/mui/base-ui/pull/992">#992</a>.
+          </p>
+          <TooltipExample type="css-transition-starting-style">Starting style</TooltipExample>
+        </section>
+        <section>
+          <h2>JavaScript animation</h2>
+          <FramerMotion />
+        </section>
+      </div>
+    </React.Fragment>
+  );
+}
 
-      <h2>Conditional Rendering</h2>
-
-      <h3>CSS Animation Group</h3>
+function Examples({ keepMounted }: { keepMounted: boolean }) {
+  return (
+    <section>
+      <h2>keepMounted: {String(keepMounted)}</h2>
+      <h3>CSS animations</h3>
       <div className={shared.Row}>
         <Tooltip.Provider closeDelay={200}>
-          <Tooltip.Root>
-            <AnchorButton>Anchor</AnchorButton>
-            <Tooltip.Portal>
-              <Tooltip.Positioner sideOffset={(sizes) => sizes.anchor.height}>
-                <TooltipPopup data-type="css-animation">Tooltip</TooltipPopup>
-              </Tooltip.Positioner>
-            </Tooltip.Portal>
-          </Tooltip.Root>
-          <Tooltip.Root>
-            <AnchorButton>Anchor</AnchorButton>
-            <Tooltip.Portal>
-              <Tooltip.Positioner sideOffset={7}>
-                <TooltipPopup data-type="css-animation">Tooltip</TooltipPopup>
-              </Tooltip.Positioner>
-            </Tooltip.Portal>
-          </Tooltip.Root>
+          <TooltipExample
+            type="css-animation"
+            keepMounted={keepMounted}
+            sideOffset={keepMounted ? 7 : (sizes) => sizes.anchor.height}
+          >
+            Animation A
+          </TooltipExample>
+          <TooltipExample type="css-animation" keepMounted={keepMounted}>
+            Animation B
+          </TooltipExample>
         </Tooltip.Provider>
       </div>
-      <h3>CSS Animation</h3>
-      <Tooltip.Root>
-        <AnchorButton>Anchor</AnchorButton>
-        <Tooltip.Portal>
-          <Tooltip.Positioner sideOffset={7}>
-            <TooltipPopup data-type="css-animation">Tooltip</TooltipPopup>
-          </Tooltip.Positioner>
-        </Tooltip.Portal>
-      </Tooltip.Root>
-
-      <h3>CSS Transition Group</h3>
+      <TooltipExample type="css-animation" keepMounted={keepMounted}>
+        Single animation
+      </TooltipExample>
+      <h3>CSS transitions</h3>
       <div className={shared.Row}>
         <Tooltip.Provider closeDelay={200}>
-          <Tooltip.Root>
-            <AnchorButton>Anchor</AnchorButton>
-            <Tooltip.Portal>
-              <Tooltip.Positioner sideOffset={7}>
-                <TooltipPopup data-type="css-transition">Tooltip</TooltipPopup>
-              </Tooltip.Positioner>
-            </Tooltip.Portal>
-          </Tooltip.Root>
-          <Tooltip.Root>
-            <AnchorButton>Anchor</AnchorButton>
-            <Tooltip.Portal>
-              <Tooltip.Positioner sideOffset={7}>
-                <TooltipPopup data-type="css-transition">Tooltip</TooltipPopup>
-              </Tooltip.Positioner>
-            </Tooltip.Portal>
-          </Tooltip.Root>
+          <TooltipExample type="css-transition" keepMounted={keepMounted}>
+            Transition A
+          </TooltipExample>
+          <TooltipExample type="css-transition" keepMounted={keepMounted}>
+            Transition B
+          </TooltipExample>
         </Tooltip.Provider>
       </div>
-      <h3>CSS Transition</h3>
-      <Tooltip.Root>
-        <AnchorButton>Anchor</AnchorButton>
-        <Tooltip.Portal>
-          <Tooltip.Positioner sideOffset={7}>
-            <TooltipPopup data-type="css-transition">Tooltip</TooltipPopup>
-          </Tooltip.Positioner>
-        </Tooltip.Portal>
-      </Tooltip.Root>
+      <TooltipExample type="css-transition" keepMounted={keepMounted}>
+        Single transition
+      </TooltipExample>
+    </section>
+  );
+}
 
-      <h3>CSS Transition with `@starting-style`</h3>
-      <p>
-        No longer supported due to{' '}
-        <a href="https://github.com/mui/base-ui/pull/992">
-          https://github.com/mui/base-ui/pull/992
-        </a>
-      </p>
-      <Tooltip.Root>
-        <AnchorButton>Anchor</AnchorButton>
-        <Tooltip.Portal>
-          <Tooltip.Positioner sideOffset={7}>
-            <TooltipPopup data-type="css-transition-starting-style">Tooltip</TooltipPopup>
-          </Tooltip.Positioner>
-        </Tooltip.Portal>
-      </Tooltip.Root>
+interface TooltipExampleProps {
+  type: 'css-animation' | 'css-transition' | 'css-transition-starting-style';
+  keepMounted?: boolean;
+  sideOffset?: Tooltip.Positioner.Props['sideOffset'];
+  children: string;
+}
 
-      <hr />
-
-      <h2>Keep Mounted</h2>
-
-      <h3>CSS Animation Group</h3>
-      <div className={shared.Row}>
-        <Tooltip.Provider closeDelay={200}>
-          <Tooltip.Root>
-            <AnchorButton>Anchor</AnchorButton>
-            <Tooltip.Portal keepMounted>
-              <Tooltip.Positioner sideOffset={7}>
-                <TooltipPopup data-type="css-animation-keep-mounted">Tooltip</TooltipPopup>
-              </Tooltip.Positioner>
-            </Tooltip.Portal>
-          </Tooltip.Root>
-          <Tooltip.Root>
-            <AnchorButton>Anchor</AnchorButton>
-            <Tooltip.Portal keepMounted>
-              <Tooltip.Positioner sideOffset={7}>
-                <TooltipPopup data-type="css-animation-keep-mounted">Tooltip</TooltipPopup>
-              </Tooltip.Positioner>
-            </Tooltip.Portal>
-          </Tooltip.Root>
-        </Tooltip.Provider>
-      </div>
-      <h3>CSS Animation</h3>
-      <Tooltip.Root>
-        <AnchorButton>Anchor</AnchorButton>
-        <Tooltip.Portal keepMounted>
-          <Tooltip.Positioner sideOffset={7}>
-            <TooltipPopup data-type="css-animation-keep-mounted">Tooltip</TooltipPopup>
-          </Tooltip.Positioner>
-        </Tooltip.Portal>
-      </Tooltip.Root>
-
-      <h3>CSS Transition Group</h3>
-      <div className={shared.Row}>
-        <Tooltip.Provider closeDelay={200}>
-          <Tooltip.Root>
-            <AnchorButton>Anchor</AnchorButton>
-            <Tooltip.Portal keepMounted>
-              <Tooltip.Positioner sideOffset={7}>
-                <TooltipPopup data-type="css-transition-keep-mounted">Tooltip</TooltipPopup>
-              </Tooltip.Positioner>
-            </Tooltip.Portal>
-          </Tooltip.Root>
-          <Tooltip.Root>
-            <AnchorButton>Anchor</AnchorButton>
-            <Tooltip.Portal keepMounted>
-              <Tooltip.Positioner sideOffset={7}>
-                <TooltipPopup data-type="css-transition-keep-mounted">Tooltip</TooltipPopup>
-              </Tooltip.Positioner>
-            </Tooltip.Portal>
-          </Tooltip.Root>
-        </Tooltip.Provider>
-      </div>
-      <h3>CSS Transition</h3>
-      <Tooltip.Root>
-        <AnchorButton>Anchor</AnchorButton>
-        <Tooltip.Portal keepMounted>
-          <Tooltip.Positioner sideOffset={7}>
-            <TooltipPopup data-type="css-transition-keep-mounted">Tooltip</TooltipPopup>
-          </Tooltip.Positioner>
-        </Tooltip.Portal>
-      </Tooltip.Root>
-
-      <hr />
-
-      <h2>JavaScript Animation (`framer-motion`)</h2>
-      <FramerMotion />
-    </div>
+function TooltipExample({ children, type, keepMounted, sideOffset = 7 }: TooltipExampleProps) {
+  return (
+    <Tooltip.Root>
+      <AnchorButton>{children}</AnchorButton>
+      <Tooltip.Portal keepMounted={keepMounted}>
+        <Tooltip.Positioner sideOffset={sideOffset}>
+          <TooltipPopup data-type={type}>{children}</TooltipPopup>
+        </Tooltip.Positioner>
+      </Tooltip.Portal>
+    </Tooltip.Root>
   );
 }
 
@@ -185,7 +114,7 @@ function FramerMotion() {
   const [isOpen, setIsOpen] = React.useState(false);
   return (
     <Tooltip.Root open={isOpen} onOpenChange={setIsOpen}>
-      <AnchorButton>Anchor</AnchorButton>
+      <AnchorButton>Motion</AnchorButton>
       <AnimatePresence>
         {isOpen && (
           <Tooltip.Portal keepMounted>

@@ -7,6 +7,7 @@ import { Input } from '../_components/Input';
 import { Switch } from '../_components/Switch';
 import classes from './tabs-onValueChange.module.css';
 import sharedTabsClasses from './tabs-basic.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 type TabId = 0 | 1 | 2;
 
@@ -89,14 +90,10 @@ export default function TabsRegressionExperiment() {
   return (
     <div className={classes.page}>
       <div className={classes.header}>
-        <div>
-          <h1 className={classes.title}>Tabs onValueChange</h1>
-          <p className={classes.description}>
-            Toggle tabs on and off, change the next <code>defaultValue</code>, then remount to test
-            fallback behavior manually. Switch panel mounting modes to check stale visibility and
-            remount behavior.
-          </p>
-        </div>
+        <ExperimentHeader align="start" title="Tabs onValueChange">
+          Toggle tabs, change <code>defaultValue</code> and remount. Compare the active panel with
+          the change log.
+        </ExperimentHeader>
         <div className={classes.summary}>
           <div>Mount key: {mountKey}</div>
           <div>Next defaultValue: {formatValue(parsedDefaultValue)}</div>

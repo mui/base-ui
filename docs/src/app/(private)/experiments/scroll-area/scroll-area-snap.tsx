@@ -1,6 +1,7 @@
 'use client';
 import { ScrollArea } from '@base-ui/react/scroll-area';
 import styles from './scroll-area-snap.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 const ITEMS = Array.from({ length: 10 }, (_, index) => index + 1);
 
@@ -19,11 +20,10 @@ function Items() {
 export default function ScrollAreaSnap() {
   return (
     <div className={styles.Container}>
-      <h1>Scroll snapping</h1>
-      <p>
-        Dragging the thumb should track the pointer continuously and only snap to the nearest item
-        once the pointer is released, matching the native scroller below.
-      </p>
+      <ExperimentHeader align="start" title="Scroll snapping">
+        Drag the thumb, then release it. Both scrollers should snap to the nearest item only after
+        you let go.
+      </ExperimentHeader>
 
       <div>
         <h2 className={styles.Heading}>Scroll area</h2>

@@ -6,6 +6,7 @@ import { Popover } from '@base-ui/react/popover';
 import { Switch } from '@base-ui/react/switch';
 import shared from './shared.module.css';
 import styles from './tabbing.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 function ExampleMenu() {
   return (
@@ -94,10 +95,9 @@ export default function PopupTabbing() {
 
   return (
     <div className={styles.Page}>
-      <h1 className={styles.Title}>Tabbing through popups</h1>
-      <p className={styles.Description}>
-        Repros for tab order and focus handoff between nested popups.
-      </p>
+      <ExperimentHeader align="start" title="Tabbing through popups">
+        Use Tab and Shift+Tab to move through each pair of nested popups.
+      </ExperimentHeader>
 
       <label className={styles.SwitchLabel}>
         <Switch.Root

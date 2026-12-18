@@ -4,6 +4,7 @@ import clsx from 'clsx';
 import { Drawer } from '@base-ui/react/drawer';
 import buttonStyles from '../_components/Button.module.css';
 import styles from './touch-ignore.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 type EventName =
   | 'plain div click'
@@ -31,16 +32,12 @@ export default function DrawerTouchIgnoreExperiment() {
 
   return (
     <div className={styles.Root}>
-      <div className={styles.Header}>
-        <h1 className={styles.Title}>Drawer touch ignore experiment</h1>
-        <p className={styles.Lead}>
-          Use this to compare touch behavior inside <code>Drawer.Content</code>. The plain div
-          should still participate in swipe-to-dismiss, the bare{' '}
-          <code>data-base-ui-swipe-ignore</code> div should preserve taps in every direction, and
-          the <code>x</code>/<code>y</code> variants should only block swipes along the matching
-          axis.
-        </p>
-      </div>
+      <ExperimentHeader align="start" title="Drawer touch handling">
+        Use this to compare touch behavior inside <code>Drawer.Content</code>. The plain div should
+        still participate in swipe-to-dismiss, the bare <code>data-base-ui-swipe-ignore</code> div
+        should preserve taps in every direction, and the <code>x</code>/<code>y</code> variants
+        should only block swipes along the matching axis.
+      </ExperimentHeader>
 
       <div className={styles.PanelGrid}>
         <div className={styles.InstructionsPanel}>

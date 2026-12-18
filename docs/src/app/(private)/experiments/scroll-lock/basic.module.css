@@ -9,11 +9,6 @@
   }
 }
 
-.Instructions {
-  margin-bottom: 1.5rem;
-  color: var(--color-muted);
-}
-
 .Marker {
   position: fixed;
   top: 0;

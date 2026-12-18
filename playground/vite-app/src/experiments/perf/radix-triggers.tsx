@@ -1,5 +1,6 @@
 import { DropdownMenu, Tooltip, Popover, Dialog, HoverCard } from 'radix-ui';
 import menuDemoStyles from 'docs/src/app/(docs)/react/components/menu/demos/submenu/css-modules/index.module.css';
+import popupStyles from 'docs/src/app/(private)/experiments/popups/shared.module.css';
 import tooltipDemoStyles from 'docs/src/app/(docs)/react/components/tooltip/demos/hero/css-modules/index.module.css';
 import popoverDemoStyles from 'docs/src/app/(docs)/react/components/popover/demos/_index.module.css';
 import dialogDemoStyles from 'docs/src/app/(docs)/react/components/dialog/demos/_index.module.css';
@@ -77,15 +78,17 @@ function StyledMenu({ rowData }: RowProps) {
       <DropdownMenu.Portal>
         <DropdownMenu.Content sideOffset={8} className={menuDemoStyles.Popup}>
           <DropdownMenu.Arrow className={styles.radixArrow} />
-          {menuItems.map((item) => (
-            <DropdownMenu.Item
-              key={item.index}
-              onSelect={() => console.log(`Clicked ${item.label} for ${rowData.label}`)}
-              className={menuDemoStyles.Item}
-            >
-              {item.label} for {rowData.label}
-            </DropdownMenu.Item>
-          ))}
+          <div className={popupStyles.MenuList}>
+            {menuItems.map((item) => (
+              <DropdownMenu.Item
+                key={item.index}
+                onSelect={() => console.log(`Clicked ${item.label} for ${rowData.label}`)}
+                className={menuDemoStyles.Item}
+              >
+                {item.label} for {rowData.label}
+              </DropdownMenu.Item>
+            ))}
+          </div>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>

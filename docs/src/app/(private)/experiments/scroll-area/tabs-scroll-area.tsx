@@ -5,6 +5,7 @@ import { Tabs } from '@base-ui/react/tabs';
 import tabStyles from '../../../(docs)/react/components/tabs/demos/hero/css-modules/index.module.css';
 import scrollStyles from './scroll-area.module.css';
 import styles from './tabs-scroll-area.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 const ITEMS = Array.from({ length: 32 }, (_, i) => `Item ${i + 1}`);
 
@@ -13,7 +14,7 @@ export default function ScrollAreaTabsScrollArea() {
 
   return (
     <div className={styles.Page}>
-      <h1>Scroll area in tabs</h1>
+      <ExperimentHeader align="start" title="Scroll area in tabs" />
       <label className={styles.Label}>
         <input
           type="checkbox"

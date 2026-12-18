@@ -4,6 +4,7 @@ import { Combobox } from '@base-ui/react/combobox';
 import type { BenchmarkVariant } from '../performance/utils/benchmark';
 import PerformanceBenchmark from '../performance/utils/benchmark';
 import styles from '../performance/performance.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 const ITEM_COUNT = 1000;
 /** The list is open at mount; never flip it above the input, where it would cover the harness. */
@@ -184,12 +185,11 @@ const variants: BenchmarkVariant[] = [
 export default function ComboboxPerfExperiment() {
   return (
     <div className={styles.Container}>
-      <h1>Combobox rendering performance</h1>
-      <p className={styles.Intro}>
+      <ExperimentHeader align="start" title="Combobox rendering performance">
         Each variant renders a Combobox with {ITEM_COUNT} items. Each variant starts in the open
         state so the full list is in the DOM at initial render — closed comboboxes lazily render the
         popup, so they don&apos;t exercise the list rendering cost.
-      </p>
+      </ExperimentHeader>
       <PerformanceBenchmark variants={variants} />
     </div>
   );

@@ -5,6 +5,7 @@ import popupStyles from '../popups/shared.module.css';
 import type { BenchmarkVariant } from '../performance/utils/benchmark';
 import PerformanceBenchmark from '../performance/utils/benchmark';
 import styles from '../performance/performance.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 const MENU_ITEM_COUNT = 50;
 const TRIGGER_ID = 'menu-open-benchmark-trigger';
@@ -31,15 +32,17 @@ function BaseUIMenu() {
         >
           <Menu.Popup className={`${menuDemoStyles.Popup} ${styles.NoAnimationPopup}`}>
             <Menu.Arrow className={popupStyles.Arrow} />
-            {menuItems.map((item) => (
-              <Menu.Item
-                key={item.index}
-                onClick={() => console.log(`Clicked ${item.label}`)}
-                className={menuDemoStyles.Item}
-              >
-                {item.label}
-              </Menu.Item>
-            ))}
+            <div className={popupStyles.MenuList}>
+              {menuItems.map((item) => (
+                <Menu.Item
+                  key={item.index}
+                  onClick={() => console.log(`Clicked ${item.label}`)}
+                  className={menuDemoStyles.Item}
+                >
+                  {item.label}
+                </Menu.Item>
+              ))}
+            </div>
           </Menu.Popup>
         </Menu.Positioner>
       </Menu.Portal>
@@ -59,12 +62,11 @@ const variants: BenchmarkVariant[] = [
 export default function MenuOpenPerfExperiment() {
   return (
     <div className={styles.Container}>
-      <h1>Menu open performance</h1>
-      <p className={styles.Intro}>
+      <ExperimentHeader align="start" title="Menu open performance">
         Measures how long a Menu with {MENU_ITEM_COUNT} items takes to open. Each measurement mounts
         the menu closed and lets it settle, then opens it and times how long the page keeps
         changing.
-      </p>
+      </ExperimentHeader>
       <PerformanceBenchmark variants={variants} />
     </div>
   );

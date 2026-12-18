@@ -6,6 +6,7 @@ import demoStyles from '../../../(docs)/react/components/dialog/demos/hero/css-m
 import type { SettingsMetadata } from '../_components/SettingsPanel';
 import { useExperimentSettings } from '../_components/SettingsPanel';
 import styles from './dialog.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 interface Settings {
   modal: boolean;
@@ -59,7 +60,9 @@ export default function DialogExperiment() {
 
   return (
     <div className={styles.Page}>
-      <h1>Dialogs</h1>
+      <ExperimentHeader align="start" title="Dialog triggers">
+        Open a dialog from each trigger and check where focus returns when you close it.
+      </ExperimentHeader>
 
       <h2>Uncontrolled, single trigger</h2>
       <div className={styles.Container}>

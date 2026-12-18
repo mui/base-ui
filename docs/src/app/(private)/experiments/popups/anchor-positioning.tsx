@@ -1,6 +1,7 @@
 'use client';
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 import {
   useAnchorPositioning,
@@ -122,7 +123,10 @@ export default function AnchorPositioning() {
 
   return (
     <div className={styles.Page}>
-      <h1>Anchor Positioning Playground</h1>
+      <ExperimentHeader align="start" title="Anchor positioning">
+        Scroll the anchor toward the edges and adjust the collision settings to see where the popup
+        moves.
+      </ExperimentHeader>
       <div className={styles.Controls}>
         <div ref={handleInitialScroll} className={styles.ScrollArea}>
           <div style={{ width: 1000 + anchorLength / 2, height: 1000 }} />

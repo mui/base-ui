@@ -8,24 +8,6 @@
   padding-bottom: 4rem;
 }
 
-.Header {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.Header .Title {
-  margin: 0;
-}
-
-.Description {
-  margin: 0;
-  max-width: 34rem;
-  color: var(--color-muted);
-  font-size: 0.875rem;
-  line-height: 1.5rem;
-}
-
 .ExampleList {
   display: flex;
   flex-direction: column;

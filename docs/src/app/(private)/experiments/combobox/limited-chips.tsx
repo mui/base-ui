@@ -4,6 +4,7 @@ import { Combobox } from '@base-ui/react/combobox';
 import comboboxStyles from './combobox.module.css';
 import formStyles from '../forms/form.module.css';
 import styles from './limited-chips.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 const CHIP_LIMIT = 3;
 
@@ -18,11 +19,10 @@ export default function Experiment() {
 
   return (
     <div className={styles.Container}>
-      <h1>Limited chips combobox</h1>
-      <p className={styles.Intro}>
+      <ExperimentHeader align="start" title="Limited chips">
         The combobox below renders the first {CHIP_LIMIT} selected chips and keeps the rest selected
         behind the overflow label.
-      </p>
+      </ExperimentHeader>
 
       <Combobox.Root
         items={langs}

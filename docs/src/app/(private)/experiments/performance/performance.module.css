@@ -2,10 +2,6 @@
  * Harness — used by utils/benchmark.tsx
  * ------------------------------------------------------------- */
 
-.Intro {
-  margin-bottom: 1.5rem;
-}
-
 .HarnessRoot {
   display: flex;
   flex-direction: column;

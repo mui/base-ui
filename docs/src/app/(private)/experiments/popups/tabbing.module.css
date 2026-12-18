@@ -2,16 +2,6 @@
   max-width: 100%;
 }
 
-.Title {
-  font-weight: 700;
-}
-
-.Description {
-  color: var(--color-muted);
-  font-size: 0.875rem;
-  line-height: 1.25rem;
-}
-
 .SwitchLabel {
   margin-top: 1rem;
   display: flex;

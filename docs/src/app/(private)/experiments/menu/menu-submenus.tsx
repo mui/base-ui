@@ -5,6 +5,7 @@ import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import type { SettingsMetadata } from '../_components/SettingsPanel';
 import { useExperimentSettings } from '../_components/SettingsPanel';
 import classes from './menu.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 interface Settings {
   customAnchor: boolean;
@@ -108,8 +109,10 @@ export default function MenuSubmenus() {
   );
 
   return (
-    <div>
-      <h1>Many adjacent submenus</h1>
+    <div className={classes.ExperimentRoot}>
+      <ExperimentHeader align="start" title="Adjacent submenus">
+        Move the pointer between adjacent items and compare the delay before each submenu opens.
+      </ExperimentHeader>
       <div className={classes.TriggerRow}>
         {renderMenu('Menu')}
         {renderMenu(

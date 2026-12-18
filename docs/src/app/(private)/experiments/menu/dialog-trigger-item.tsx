@@ -4,14 +4,14 @@ import { Dialog } from '@base-ui/react/dialog';
 import { Menu } from '@base-ui/react/menu';
 import dialogStyles from 'docs/src/app/(docs)/react/components/dialog/demos/hero/css-modules/index.module.css';
 import styles from './menu.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 export default function MenuDialogTriggerItemExperiment() {
   return (
     <div className={styles.ExperimentRoot}>
-      <h1>Menu dialog trigger item</h1>
-      <p className={styles.ExperimentDescription}>
+      <ExperimentHeader align="start" title="Menu items that open dialogs">
         Open the menu, then choose each Dialog.Trigger composition pattern.
-      </p>
+      </ExperimentHeader>
 
       <Menu.Root>
         <Menu.Trigger className={styles.Button}>

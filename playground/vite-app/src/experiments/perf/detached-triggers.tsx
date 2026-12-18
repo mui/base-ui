@@ -1,4 +1,3 @@
-import * as React from 'react';
 import { Menu } from '@base-ui/react/menu';
 import { Tooltip } from '@base-ui/react/tooltip';
 import { Popover } from '@base-ui/react/popover';
@@ -137,9 +136,9 @@ function StyledMenu() {
           <Menu.Positioner sideOffset={8} className={menuDemoStyles.Positioner}>
             <Menu.Popup className={menuDemoStyles.Popup}>
               <Menu.Arrow className={popupStyles.Arrow} />
-              {rowData && (
-                <React.Fragment>
-                  {menuItems.map((item) => (
+              <div className={popupStyles.MenuList}>
+                {rowData &&
+                  menuItems.map((item) => (
                     <Menu.Item
                       key={item.index}
                       onClick={() => console.log(`Clicked ${item.label} for ${rowData.label}`)}
@@ -148,8 +147,7 @@ function StyledMenu() {
                       {item.label} for {rowData.label}
                     </Menu.Item>
                   ))}
-                </React.Fragment>
-              )}
+              </div>
             </Menu.Popup>
           </Menu.Positioner>
         </Menu.Portal>

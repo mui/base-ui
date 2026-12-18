@@ -6,6 +6,7 @@ import { Tabs } from '@base-ui/react/tabs';
 import type { SettingsMetadata } from '../_components/SettingsPanel';
 import { useExperimentSettings } from '../_components/SettingsPanel';
 import classes from './tabs-basic.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 export default function TabsExperiment() {
   const [value, setValue] = React.useState<string | number | null>(0);
@@ -16,7 +17,10 @@ export default function TabsExperiment() {
   return (
     <div className={classes.experiment} dir={direction}>
       <DirectionProvider direction={direction}>
-        <h1>Tabs</h1>
+        <ExperimentHeader align="start" title="Tabs">
+          Use the arrow keys to switch tabs. Compare the indicator in horizontal and vertical
+          layouts.
+        </ExperimentHeader>
         <Tabs.Root
           className={classes.tabs}
           value={value}

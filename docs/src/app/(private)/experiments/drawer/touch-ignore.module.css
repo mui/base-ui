@@ -10,15 +10,6 @@
   line-height: 1.375rem;
 }
 
-.Header .Title {
-  margin-bottom: 0.5rem;
-}
-
-.Lead {
-  max-width: 42rem;
-  color: var(--color-muted);
-}
-
 .PanelGrid {
   display: grid;
   width: 100%;

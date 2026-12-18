@@ -8,6 +8,7 @@ import selectStyles from '../select/long-list.module.css';
 import comboboxStyles from '../combobox/combobox.module.css';
 import formStyles from './form.module.css';
 import styles from './autofill.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 const states = ['NSW', 'VIC', 'QLD', 'WA', 'SA', 'TAS', 'ACT', 'NT'];
 const suburbs = ['Darlinghurst', 'Sydney', 'Surry Hills', 'Paddington', 'Redfern'];
@@ -25,14 +26,11 @@ export default function Page() {
 
   return (
     <div className={styles.Page}>
-      <div>
-        <h1>Autofill (real browser)</h1>
-        <p className={styles.Description}>
-          This page mirrors an Australian address profile (Australia, NSW, Darlinghurst, 2000). Use
-          Chrome&apos;s saved address profiles to autofill the hidden inputs used by Select and
-          Combobox.
-        </p>
-      </div>
+      <ExperimentHeader align="start" title="Address autofill">
+        This page mirrors an Australian address profile (Australia, NSW, Darlinghurst, 2000). Use
+        Chrome&apos;s saved address profiles to autofill the hidden inputs used by Select and
+        Combobox.
+      </ExperimentHeader>
 
       <form autoComplete="on">
         <div className={styles.Section}>

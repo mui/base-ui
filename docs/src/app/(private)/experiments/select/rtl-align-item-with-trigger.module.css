@@ -6,15 +6,6 @@
 .Container {
   width: min(100%, 30rem);
   line-height: 1.6;
-
-  & h1 {
-    font-family: var(--font-sans);
-  }
-
-  & p {
-    margin-bottom: 1.5rem;
-    color: var(--color-muted);
-  }
 }
 
 .Field {

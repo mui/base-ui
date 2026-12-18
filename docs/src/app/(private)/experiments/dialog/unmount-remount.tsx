@@ -4,6 +4,7 @@ import clsx from 'clsx';
 import { Dialog } from '@base-ui/react/dialog';
 import demoStyles from '../../../(docs)/react/components/dialog/demos/hero/css-modules/index.module.css';
 import styles from './dialog.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 const dialogHandle = Dialog.createHandle();
 
@@ -18,7 +19,10 @@ export default function DialogUnmountRemountExperiment() {
 
   return (
     <div className={styles.Page}>
-      <h1>Dialog unmount/remount with handle</h1>
+      <ExperimentHeader align="start" title="Remounting a dialog with a handle">
+        Open the dialog and choose “Unmount dialog subtree” inside it. The dialog should stay closed
+        when you remount it.
+      </ExperimentHeader>
 
       <div className={styles.Container}>
         <Dialog.Trigger
@@ -61,10 +65,6 @@ export default function DialogUnmountRemountExperiment() {
       <div className={styles.DialogSection}>
         <p>
           Mount state: {mounted ? 'mounted' : 'unmounted'} (mount #{mountCount})
-        </p>
-        <p>
-          Open the dialog, press "Unmount dialog subtree" inside it, then remount it. The
-          module-scoped handle should not preserve the pre-unmount open state.
         </p>
       </div>
 

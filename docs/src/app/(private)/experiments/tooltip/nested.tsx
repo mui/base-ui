@@ -3,17 +3,16 @@ import * as React from 'react';
 import { Tooltip } from '@base-ui/react/tooltip';
 import shared from '../popups/shared.module.css';
 import styles from './nested.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 const rowHandle = Tooltip.createHandle<string>();
 
 export default function NestedTooltipsExperiment() {
   return (
     <div className={styles.Container}>
-      <h1>Nested Tooltips</h1>
-      <p>
-        Hovering over the row should show the row tooltip. Hovering over the icon button inside the
-        row should show only the button tooltip, not the row tooltip.
-      </p>
+      <ExperimentHeader align="start" title="Nested tooltips">
+        Hover over a row, then over one of its buttons. Only the button tooltip should remain open.
+      </ExperimentHeader>
 
       <h2>Contained triggers (separate Root per tooltip)</h2>
       <Tooltip.Provider>

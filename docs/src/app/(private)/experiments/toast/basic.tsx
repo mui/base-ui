@@ -1,6 +1,6 @@
 'use client';
 import { Toast } from '@base-ui/react/toast';
-import demoStyles from '../../../(docs)/react/components/toast/demos/position/css-modules/index.module.css';
+import demoStyles from '../../../(docs)/react/components/toast/demos/hero/css-modules/index.module.css';
 import styles from './basic.module.css';
 import { ExperimentHeader } from '../_components/ExperimentHeader';
 

@@ -17,6 +17,7 @@ import { z } from 'zod';
 import selectStyles from '../select/long-list.module.css';
 import comboboxStyles from '../combobox/combobox.module.css';
 import styles from './form.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 import type { SettingsMetadata } from '../_components/SettingsPanel';
 import { useExperimentSettings } from '../_components/SettingsPanel';
@@ -107,7 +108,7 @@ export default function Page() {
 
   return (
     <div className={styles.Page}>
-      <h1>Form</h1>
+      <ExperimentHeader align="start" title="Form" />
 
       <Form<MyFormValues>
         className={styles.Form}

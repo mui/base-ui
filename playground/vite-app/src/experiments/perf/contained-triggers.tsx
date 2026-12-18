@@ -81,15 +81,17 @@ function StyledMenu({ rowData }: RowProps) {
         <Menu.Positioner sideOffset={8} className={menuDemoStyles.Positioner}>
           <Menu.Popup className={menuDemoStyles.Popup}>
             <Menu.Arrow className={popupStyles.Arrow} />
-            {menuItems.map((item) => (
-              <Menu.Item
-                key={item.index}
-                onClick={() => console.log(`Clicked ${item.label} for ${rowData.label}`)}
-                className={menuDemoStyles.Item}
-              >
-                {item.label} for {rowData.label}
-              </Menu.Item>
-            ))}
+            <div className={popupStyles.MenuList}>
+              {menuItems.map((item) => (
+                <Menu.Item
+                  key={item.index}
+                  onClick={() => console.log(`Clicked ${item.label} for ${rowData.label}`)}
+                  className={menuDemoStyles.Item}
+                >
+                  {item.label} for {rowData.label}
+                </Menu.Item>
+              ))}
+            </div>
           </Menu.Popup>
         </Menu.Positioner>
       </Menu.Portal>

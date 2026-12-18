@@ -5,6 +5,7 @@ import type { SettingsMetadata } from '../_components/SettingsPanel';
 import { useExperimentSettings } from '../_components/SettingsPanel';
 import { ValueControls } from './_components/ValueControls';
 import classes from './listbox.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 interface Member {
   id: string;
@@ -121,7 +122,7 @@ function ControlledListbox({ settings }: { settings: Settings }) {
 
   return (
     <div className={classes.Root}>
-      <h1>Listbox</h1>
+      <ExperimentHeader align="start" title="Listbox" />
       <Listbox.Root
         multiple={MULTIPLE[settings.multiple]}
         value={value}

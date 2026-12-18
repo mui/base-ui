@@ -4,6 +4,7 @@ import * as React from 'react';
 import { Menu } from '@base-ui/react/menu';
 import menuStyles from './menu.module.css';
 import styles from './pointer-events-scope.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 const menuItemCount = 240;
 const popupItemCount = 60;
@@ -61,7 +62,9 @@ export default function PointerEventsScopeExperiment() {
 
   return (
     <div className={styles.root}>
-      <h1>Pointer events scope benchmark (real Menu)</h1>
+      <ExperimentHeader align="start" title="Menu pointer events benchmark">
+        Compare pointer events inside and outside the menu as you change the number of items.
+      </ExperimentHeader>
 
       <div className={styles.controls}>
         <div className={styles.field}>
