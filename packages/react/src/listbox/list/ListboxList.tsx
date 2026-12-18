@@ -4,7 +4,6 @@ import { useForcedRerendering } from '@base-ui/utils/useForcedRerendering';
 import { platform } from '@base-ui/utils/platform';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
-import { ownerDocument } from '@base-ui/utils/owner';
 import { activeElement, contains } from '@base-ui/utils/shadowDom';
 import type { BaseUIComponentProps, BaseUIEvent, HTMLProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
@@ -131,10 +130,7 @@ export const ListboxList = React.forwardRef(function ListboxList(
           unhighlight: event.target === event.currentTarget,
           // When the window loses focus, the document keeps its focused element, which gets focus
           // back with the window, so the tab stop stays where it is.
-          resetTabStop: !contains(
-            event.currentTarget,
-            activeElement(ownerDocument(event.currentTarget)),
-          ),
+          resetTabStop: !contains(event.currentTarget, activeElement(event.currentTarget)),
         },
         event.nativeEvent,
       );

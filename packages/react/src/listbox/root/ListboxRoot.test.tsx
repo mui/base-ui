@@ -1,8 +1,9 @@
-import { expect, vi, describe, it } from 'vitest';
+import { expect, vi, describe, it, onTestFinished } from 'vitest';
 import * as React from 'react';
+import * as ReactDOM from 'react-dom';
 import { ListboxPreview as Listbox } from '@base-ui/react/listbox';
 import { DirectionProvider } from '@base-ui/react/direction-provider';
-import { act, fireEvent, flushMicrotasks, screen } from '@mui/internal-test-utils';
+import { act, fireEvent, flushMicrotasks, screen, within } from '@mui/internal-test-utils';
 import { createRenderer, isJSDOM, resetBrowserPointer } from '#test-utils';
 import { ListboxStore } from '../store';
 import type { BaseUIEvent } from '../../internals/types';
@@ -710,7 +711,7 @@ describe('<Listbox.Root />', () => {
 
     it.skipIf(isJSDOM)(
       'highlights the item that receives focus when pressing a group label',
-      async ({ onTestFinished }) => {
+      async () => {
         const { userEvent } = await import('vitest/browser');
         onTestFinished(resetBrowserPointer);
         const handleItemHighlighted = vi.fn();
@@ -3672,7 +3673,7 @@ describe('<Listbox.Root />', () => {
     expect(itemD).toHaveFocus();
   });
 
-  describe('removing the focused item', () => {
+  describe('focus when the items change', () => {
     it.each([
       {
         name: 'the item that took its position, with the selected item before it',
@@ -3749,6 +3750,89 @@ describe('<Listbox.Root />', () => {
         </Listbox.Root>
       );
     }
+
+    it.skipIf(isJSDOM).each([
+      { name: 'an earlier item is removed', next: ['b', 'c', 'd'], focused: 'b', down: 'c' },
+      { name: 'the focused item is removed', next: ['a', 'c', 'd'], focused: 'c', down: 'd' },
+      {
+        name: 'the items remount',
+        next: ['a', 'b', 'c', 'd'],
+        keyPrefix: 'new-',
+        focused: 'b',
+        down: 'c',
+      },
+    ])(
+      'keeps focus, highlight and keyboard navigation in sync in a closed shadow root when $name',
+      async ({ next, keyPrefix, focused, down }) => {
+        const { userEvent } = await import('vitest/browser');
+        const host = document.body.appendChild(document.createElement('div'));
+        const root = host.attachShadow({ mode: 'closed' });
+        const container = root.appendChild(document.createElement('div'));
+        onTestFinished(() => host.remove());
+        const { setProps } = await render(<NamedList names={['a', 'b', 'c', 'd']} />, {
+          container,
+        });
+        const option = (name: string) => within(container).getByRole('option', { name });
+        const itemB = option('b');
+        await act(async () => itemB.focus());
+        expect(root.activeElement).toBe(itemB);
+
+        await setProps({ names: next, keyPrefix });
+
+        const current = option(focused);
+        expect(root.activeElement).toBe(current);
+        expect(current).toHaveAttribute('data-highlighted');
+        expect(current.tabIndex).toBe(0);
+
+        // Native keyboard input reaches the focused option inside the closed root.
+        // eslint-disable-next-line testing-library/no-unnecessary-act
+        await act(async () => userEvent.keyboard('{ArrowDown}'));
+        expect(root.activeElement).toBe(option(down));
+      },
+    );
+
+    it('keeps the highlight and tab stop on a focused slotted item when an earlier item is removed', async () => {
+      const host = document.body.appendChild(document.createElement('div'));
+      const root = host.attachShadow({ mode: 'open' });
+      const container = root.appendChild(document.createElement('div'));
+      onTestFinished(() => host.remove());
+
+      function SlottedList({ names }: { names: string[] }) {
+        return (
+          <Listbox.Root>
+            <Listbox.List>
+              <slot />
+              {ReactDOM.createPortal(
+                names.map((name) => (
+                  <Listbox.Item key={name} value={name}>
+                    {name}
+                  </Listbox.Item>
+                )),
+                host,
+              )}
+            </Listbox.List>
+          </Listbox.Root>
+        );
+      }
+
+      const { setProps, user } = await render(<SlottedList names={['a', 'b', 'c', 'd']} />, {
+        container,
+      });
+      const [, itemB, itemC] = within(host).getAllByRole('option');
+      await act(async () => itemB.focus());
+      expect(itemB).toHaveFocus();
+      expect(root.activeElement).toBeNull();
+      expect(itemB).toHaveAttribute('data-highlighted');
+
+      await setProps({ names: ['b', 'c', 'd'] });
+
+      expect(itemB).toHaveFocus();
+      expect(itemB).toHaveAttribute('data-highlighted');
+      expect(itemB.tabIndex).toBe(0);
+
+      await user.keyboard('{ArrowDown}');
+      expect(itemC).toHaveFocus();
+    });
 
     it('keeps focus on the list when the focused item is removed while disabled', async () => {
       const { setProps } = await render(<NamedList names={['a', 'b']} disabled />);

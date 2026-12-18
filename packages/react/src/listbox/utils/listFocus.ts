@@ -104,7 +104,7 @@ export class ListFocus<E = Event> {
       return;
     }
     const listElement = this.store.state.listElement;
-    if (activeElement(ownerDocument(listElement)) !== listElement) {
+    if (!listElement || activeElement(listElement) !== listElement) {
       return;
     }
     // The user didn't ask to go back to the item, so the list stays where it was scrolled to.
@@ -134,7 +134,7 @@ export class ListFocus<E = Event> {
    */
   itemUnmounting(element: HTMLElement | null, value: any) {
     const listElement = this.store.state.listElement;
-    if (!element || !listElement || activeElement(ownerDocument(element)) !== element) {
+    if (!element || !listElement || activeElement(element) !== element) {
       return;
     }
     // A disabled list takes focus without forwarding it. When the window has lost focus,
@@ -155,7 +155,7 @@ export class ListFocus<E = Event> {
     };
     listElement.focus({ preventScroll: true });
     // A list that can't take focus has nothing to hold.
-    if (activeElement(ownerDocument(listElement)) !== listElement) {
+    if (activeElement(listElement) !== listElement) {
       this.pending = null;
     }
   }
@@ -180,7 +180,10 @@ export class ListFocus<E = Event> {
   itemsChanged(getIndex: (element: Element) => number | undefined) {
     const { store } = this;
     const listElement = store.state.listElement;
-    const focusedElement = listElement ? activeElement(ownerDocument(listElement)) : null;
+    // A focused slotted item belongs to the light DOM, so the list's shadow root can report no focus.
+    const focusedElement = listElement
+      ? (activeElement(listElement) ?? activeElement(ownerDocument(listElement)))
+      : null;
 
     if (!store.state.itemFocused) {
       const tabStopIndex = store.getTabStopIndex();
