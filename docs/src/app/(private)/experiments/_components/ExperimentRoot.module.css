@@ -45,21 +45,3 @@
     border-bottom: 1px solid var(--color-ink);
   }
 }
-
-.landing {
-  max-width: 80rem;
-  margin-inline: auto;
-  padding: clamp(1rem, 4vw, 3rem);
-
-  & h1 {
-    font-size: clamp(2rem, 4vw, 3rem);
-    line-height: 1.1;
-    letter-spacing: -0.035em;
-    margin-bottom: 2rem;
-  }
-}
-
-.directory {
-  columns: 15rem;
-  column-gap: 2rem;
-}

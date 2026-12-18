@@ -1,5 +1,4 @@
 import Link from 'next/link';
-import clsx from 'clsx';
 import type { Experiment } from './experiments';
 import { experiments } from './experiments';
 import classes from './ExperimentsList.module.css';
@@ -15,9 +14,9 @@ for (const entries of Object.values(groups)) {
   entries.sort((a, b) => a.name.localeCompare(b.name));
 }
 
-export function ExperimentsList({ current, className }: { current?: string; className?: string }) {
+export function ExperimentsList({ current }: { current: string }) {
   return (
-    <nav aria-label="Experiments" className={clsx(classes.list, className)}>
+    <nav aria-label="Experiments" className={classes.list}>
       {Object.keys(groups)
         .sort()
         .map((group) => (
