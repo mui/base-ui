@@ -24,30 +24,21 @@ export type State = {
   activeIndex: number | null;
   /** Whether an item has focus. Only then is the active item highlighted. */
   itemFocused: boolean;
-  /** The item highlighted by the pointer while focus is outside the list. */
-  hoveredIndex: number | null;
   listElement: HTMLElement | null;
 
   orientation: 'vertical' | 'horizontal';
 
   disabled: boolean;
-  highlightItemOnHover: boolean;
 };
 
 /** The part of the state that the root owns and keeps in sync with its props. */
 type RootState = Pick<
   State,
-  | 'id'
-  | 'multiple'
-  | 'activateOnFocus'
-  | 'value'
-  | 'orientation'
-  | 'disabled'
-  | 'highlightItemOnHover'
+  'id' | 'multiple' | 'activateOnFocus' | 'value' | 'orientation' | 'disabled'
 >;
 
 export type Context = {
-  /** A pointer press on the list can pass focus to an item without hovering it. */
+  /** Whether a pointer press is passing focus from the list to an item. */
   pointerPressed: boolean;
   setValue: (nextValue: any[], eventDetails: ListboxRoot.ChangeEventDetails) => void;
   /** The event that caused the current `activeIndex` update, read by `onItemHighlighted`. */
@@ -66,13 +57,7 @@ export type Context = {
 };
 
 export function getHighlightedIndex(state: State) {
-  if (state.disabled) {
-    return null;
-  }
-  if (state.itemFocused) {
-    return state.activeIndex;
-  }
-  return state.highlightItemOnHover ? state.hoveredIndex : null;
+  return state.itemFocused && !state.disabled ? state.activeIndex : null;
 }
 
 export const selectors = {
@@ -100,7 +85,6 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
         labelId: undefined,
         activeIndex: null,
         itemFocused: false,
-        hoveredIndex: null,
         listElement: null,
       },
       createInitialContext(),
@@ -289,17 +273,6 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
     this.focus.itemFocused();
   }
 
-  /** Highlights the item under the pointer without taking focus from outside the list. */
-  hoverItem(index: number, event: MouseEvent) {
-    this.updateWithEvent({ hoveredIndex: index }, event);
-  }
-
-  clearHover(event?: Event) {
-    if (this.state.hoveredIndex !== null) {
-      this.updateWithEvent({ hoveredIndex: null }, event);
-    }
-  }
-
   /**
    * Synchronizes the store with the rendered items and the selection.
    * Called from `CompositeList`'s `onMapChange` (with `map`) and when `value` changes.
@@ -326,23 +299,17 @@ export class ListboxStore extends ReactStore<Readonly<State>, Context, typeof se
     this.focus.itemUnmounting(element, value);
   }
 
-  /**
-   * Highlights the item that has focus, or is about to receive it. The highlight moves with focus,
-   * so the hovered item is forgotten until the pointer moves again.
-   */
+  /** Highlights the item that has focus or is about to receive it. */
   highlightItem(index: number, event?: Event) {
     if (index !== this.state.activeIndex) {
       this.selection.endKeyboardRange();
     }
-    this.updateWithEvent({ activeIndex: index, itemFocused: true, hoveredIndex: null }, event);
+    this.updateWithEvent({ activeIndex: index, itemFocused: true }, event);
   }
 
-  /**
-   * Removes the highlight when focus leaves the items. The hovered item is forgotten too, so
-   * nothing is highlighted until the pointer moves again.
-   */
+  /** Removes the highlight when focus leaves the items. */
   unhighlightItem(event?: Event) {
-    this.updateWithEvent({ itemFocused: false, hoveredIndex: null }, event);
+    this.updateWithEvent({ itemFocused: false }, event);
   }
 
   /** Updates the state while `onItemHighlighted` can read the event that caused the change. */

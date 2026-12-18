@@ -5,14 +5,13 @@ import { platform } from '@base-ui/utils/platform';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { ownerDocument } from '@base-ui/utils/owner';
-import { activeElement, contains, getTarget } from '@base-ui/utils/shadowDom';
+import { activeElement, contains } from '@base-ui/utils/shadowDom';
 import type { BaseUIComponentProps, BaseUIEvent, HTMLProps } from '../../internals/types';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { makeEventPreventable } from '../../merge-props';
 import { useDirection } from '../../internals/direction-context';
 import { TYPEAHEAD_RESET_MS } from '../../internals/constants';
 import { CompositeList } from '../../internals/composite/list/CompositeList';
-import { isStationaryWebKitPointer } from '../../utils/popups/event';
 import { useTypeahead } from '../../utils/popups/interactions/useTypeahead';
 import { useListboxRootContext } from '../root/ListboxRootContext';
 import { isEventFromCurrentTarget } from '../../utils/popups/element';
@@ -67,13 +66,11 @@ export const ListboxList = React.forwardRef(function ListboxList(
     },
   });
 
-  // DOM focus can remain on an item while the list is disabled. Discard only the hover.
   useIsoLayoutEffect(() => {
     if (disabled) {
-      store.clearHover();
       endSession();
     }
-  }, [disabled, store, endSession]);
+  }, [disabled, endSession]);
 
   const setListElement = store.useStateSetter('listElement');
 
@@ -141,23 +138,6 @@ export const ListboxList = React.forwardRef(function ListboxList(
         },
         event.nativeEvent,
       );
-    },
-    onMouseMove(event) {
-      // An item handles the move first. Clear its hover highlight over a gap or group label.
-      const { hoveredIndex } = store.state;
-      if (
-        hoveredIndex !== null &&
-        !isStationaryWebKitPointer(event) &&
-        isEventFromCurrentTarget(event) &&
-        !contains(elementsRef.current[hoveredIndex], getTarget(event.nativeEvent) as Element | null)
-      ) {
-        store.clearHover(event.nativeEvent);
-      }
-    },
-    onMouseLeave(event) {
-      if (isEventFromCurrentTarget(event)) {
-        store.clearHover(event.nativeEvent);
-      }
     },
     onClick(event) {
       // A click in the list ends the search, so the next key starts a new one and Space presses

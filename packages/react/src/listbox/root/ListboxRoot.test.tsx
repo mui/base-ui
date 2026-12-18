@@ -14,11 +14,6 @@ vi.mock('@base-ui/utils/platform', async () => {
   return { platform: { ...actual.platform, os: { ...actual.platform.os, mac: false } } };
 });
 
-// WebKit ignores a `mousemove` without movement on an item.
-function movePointerOver(element: HTMLElement) {
-  fireEvent.mouseMove(element, { movementX: 1, movementY: 0 });
-}
-
 describe('<Listbox.Root />', () => {
   const { render } = createRenderer();
   const multipleModes = [
@@ -434,22 +429,6 @@ describe('<Listbox.Root />', () => {
       expect(eventDetails.event.type).toBe('keydown');
     });
 
-    it('reports hovering with the pointer reason', async () => {
-      const handleItemHighlighted = vi.fn();
-      await renderList(handleItemHighlighted);
-
-      await act(async () => screen.getByRole('option', { name: 'Apple' }).focus());
-      handleItemHighlighted.mockClear();
-
-      movePointerOver(screen.getByRole('option', { name: 'Banana' }));
-
-      expect(handleItemHighlighted).toHaveBeenCalledTimes(1);
-      const [itemValue, eventDetails] = handleItemHighlighted.mock.calls[0];
-      expect(itemValue).toBe('banana');
-      expect(eventDetails.reason).toBe('pointer');
-      expect(eventDetails.index).toBe(1);
-    });
-
     it('reports focus leaving the list as an unhighlight', async () => {
       const handleItemHighlighted = vi.fn();
       await render(
@@ -671,6 +650,94 @@ describe('<Listbox.Root />', () => {
   }
 
   describe('highlight', () => {
+    it('does not highlight an item on hover while focus is outside the list', async () => {
+      const handleItemHighlighted = vi.fn();
+      await renderListWithOutsideButton({ onItemHighlighted: handleItemHighlighted });
+      const outside = screen.getByRole('button');
+      const item = screen.getByRole('option', { name: 'b' });
+      await act(async () => outside.focus());
+
+      fireEvent.mouseMove(item, { movementX: 1 });
+
+      expect(outside).toHaveFocus();
+      expect(item).not.toHaveAttribute('data-highlighted');
+      expect(handleItemHighlighted).not.toHaveBeenCalled();
+    });
+
+    it.each(selectionModes)(
+      'continues keyboard navigation from the focused item after hover in $name mode',
+      async ({ multiple }) => {
+        const handleItemHighlighted = vi.fn();
+        const { user } = await renderListWithOutsideButton({
+          multiple,
+          activateOnFocus: true,
+          onItemHighlighted: handleItemHighlighted,
+        });
+        const [itemA, itemB, itemC] = screen.getAllByRole('option');
+        await user.click(itemA);
+        expect(itemA).toHaveFocus();
+        expect(itemA).toHaveAttribute('data-highlighted');
+        expect(itemA).toHaveAttribute('data-selected');
+        handleItemHighlighted.mockClear();
+
+        fireEvent.mouseMove(itemC, { movementX: 1 });
+        expect(itemA).toHaveFocus();
+        expect(itemA).toHaveAttribute('data-highlighted');
+        expect(itemC).not.toHaveAttribute('data-highlighted');
+
+        fireEvent.mouseLeave(screen.getByRole('listbox'));
+        expect(itemA).toHaveAttribute('data-highlighted');
+        expect(handleItemHighlighted).not.toHaveBeenCalled();
+
+        await user.keyboard('{ArrowDown}');
+        expect(itemB).toHaveFocus();
+        expect(screen.getAllByRole('option', { selected: true })).toEqual([itemB]);
+      },
+    );
+
+    it('extends the selection from the focused item while another item is hovered', async () => {
+      const { user } = await renderListWithOutsideButton({ multiple: true });
+      const [itemA, itemB, itemC] = screen.getAllByRole('option');
+      await user.click(itemA);
+      expect(screen.getAllByRole('option', { selected: true })).toEqual([itemA]);
+
+      fireEvent.mouseMove(itemC, { movementX: 1 });
+      await user.keyboard('{Shift>}{ArrowDown}{/Shift}');
+
+      expect(itemB).toHaveFocus();
+      expect(screen.getAllByRole('option', { selected: true })).toEqual([itemA, itemB]);
+    });
+
+    it.skipIf(isJSDOM)(
+      'highlights the item that receives focus when pressing a group label',
+      async ({ onTestFinished }) => {
+        const { userEvent } = await import('vitest/browser');
+        onTestFinished(resetBrowserPointer);
+        const handleItemHighlighted = vi.fn();
+        await render(
+          <Listbox.Root onItemHighlighted={handleItemHighlighted}>
+            <Listbox.List>
+              <Listbox.Group>
+                <Listbox.GroupLabel>Fruits</Listbox.GroupLabel>
+                <Listbox.Item value="apple">Apple</Listbox.Item>
+                <Listbox.Item value="banana">Banana</Listbox.Item>
+              </Listbox.Group>
+            </Listbox.List>
+          </Listbox.Root>,
+        );
+        const apple = screen.getByRole('option', { name: 'Apple' });
+        expect(apple).not.toHaveFocus();
+        // Browser clicks run outside Testing Library's act.
+        // eslint-disable-next-line testing-library/no-unnecessary-act
+        await act(async () => userEvent.click(screen.getByText('Fruits')));
+        expect(apple).toHaveFocus();
+        expect(apple).toHaveAttribute('data-highlighted');
+        expect(handleItemHighlighted).toHaveBeenCalledTimes(1);
+        fireEvent.keyDown(apple, { key: 'ArrowDown' });
+        expect(screen.getByRole('option', { name: 'Banana' })).toHaveAttribute('data-highlighted');
+      },
+    );
+
     it('removes the highlight when focus leaves the list and restores it when focus returns', async () => {
       const { user } = await renderListWithOutsideButton({ defaultValue: 'b' });
       const itemB = screen.getByRole('option', { name: 'b' });
@@ -980,255 +1047,6 @@ describe('<Listbox.Root />', () => {
 
         expect(screen.getByRole('option', { name: 'b' })).toHaveAttribute('tabindex', '0');
       });
-    });
-  });
-
-  describe('hover highlight', () => {
-    it.skipIf(isJSDOM)(
-      'moves focus to the hovered item without scrolling the list or showing a focus ring',
-      async () => {
-        await render(
-          <Listbox.Root>
-            <Listbox.List style={{ height: 100, overflow: 'auto' }}>
-              <Listbox.Item value="a" style={{ height: 60 }}>
-                a
-              </Listbox.Item>
-              <Listbox.Item value="b" style={{ height: 60 }}>
-                b
-              </Listbox.Item>
-            </Listbox.List>
-          </Listbox.Root>,
-        );
-        const list = screen.getByRole('listbox');
-        const itemA = screen.getByRole('option', { name: 'a' });
-        const itemB = screen.getByRole('option', { name: 'b' });
-        await act(async () => itemA.focus({ focusVisible: true }));
-        expect(itemA.matches(':focus-visible')).toBe(true);
-        expect(list.scrollTop).toBe(0);
-
-        // Item b is only partly visible.
-        movePointerOver(itemB);
-
-        expect(itemB).toHaveFocus();
-        expect(list.scrollTop).toBe(0);
-        expect(itemB.matches(':focus-visible')).toBe(false);
-      },
-    );
-
-    it.each(selectionModes)(
-      'moves focus on hover and keeps the focused item highlighted on pointer exit in $name mode',
-      async ({ multiple }) => {
-        const handleItemHighlighted = vi.fn();
-        const handleValueChange = vi.fn();
-        const { user } = await renderListWithOutsideButton({
-          multiple,
-          activateOnFocus: true,
-          defaultValue: multiple ? ['a'] : 'a',
-          onItemHighlighted: handleItemHighlighted,
-          onValueChange: handleValueChange,
-        });
-        const [itemA, itemB, itemC] = screen.getAllByRole('option');
-        await act(async () => itemA.focus());
-        expect(itemA).toHaveAttribute('data-highlighted');
-        handleItemHighlighted.mockClear();
-
-        movePointerOver(itemB);
-        expect(itemB).toHaveFocus();
-        expect(itemB).toHaveAttribute('data-highlighted');
-        expect(itemA).not.toHaveAttribute('data-highlighted');
-
-        fireEvent.mouseLeave(screen.getByRole('listbox'));
-        expect(itemB).toHaveFocus();
-        expect(itemB).toHaveAttribute('data-highlighted');
-        expect(
-          handleItemHighlighted.mock.calls.map(([value, details]) => [value, details.reason]),
-        ).toEqual([['b', 'pointer']]);
-
-        expect(screen.getAllByRole('option', { selected: true })).toEqual([itemA]);
-        expect(handleValueChange).not.toHaveBeenCalled();
-        await user.keyboard('{ArrowDown}');
-        expect(itemC).toHaveFocus();
-        expect(itemC).toHaveAttribute('data-highlighted');
-        expect(screen.getAllByRole('option', { selected: true })).toEqual([itemC]);
-      },
-    );
-
-    it.each(selectionModes)(
-      'highlights only while hovering when focus is outside the list in $name mode',
-      async ({ multiple }) => {
-        await renderListWithOutsideButton({ multiple });
-        const outside = screen.getByRole('button', { name: 'Outside' });
-        const itemB = screen.getByRole('option', { name: 'b' });
-
-        await act(async () => outside.focus());
-        movePointerOver(itemB);
-
-        expect(outside).toHaveFocus();
-        expect(itemB).toHaveAttribute('data-highlighted');
-
-        fireEvent.mouseLeave(screen.getByRole('listbox'));
-        expect(itemB).not.toHaveAttribute('data-highlighted');
-      },
-    );
-
-    it.each(selectionModes)(
-      'moves the highlight from the hovered item to the focused item in $name mode',
-      async ({ multiple }) => {
-        await renderListWithOutsideButton({ multiple });
-        await act(async () => screen.getByRole('button').focus());
-        const [itemA, itemB] = screen.getAllByRole('option');
-        movePointerOver(itemB);
-        expect(itemB).toHaveAttribute('data-highlighted');
-
-        await act(async () => itemA.focus());
-
-        expect(itemA).toHaveAttribute('data-highlighted');
-        expect(itemB).not.toHaveAttribute('data-highlighted');
-      },
-    );
-
-    describe('pointer over content that is not an item', () => {
-      function renderGroupedList(rootProps: Listbox.Root.Props<string, boolean | 'opt-in'> = {}) {
-        return render(
-          <div>
-            <button>Outside</button>
-            <Listbox.Root {...rootProps}>
-              <Listbox.List>
-                <Listbox.Group>
-                  <Listbox.GroupLabel>Fruits</Listbox.GroupLabel>
-                  <Listbox.Item value="apple">
-                    <span>Apple</span>
-                  </Listbox.Item>
-                  <Listbox.Item value="banana">Banana</Listbox.Item>
-                </Listbox.Group>
-              </Listbox.List>
-            </Listbox.Root>
-          </div>,
-        );
-      }
-
-      function reports(handleItemHighlighted: ReturnType<typeof vi.fn>) {
-        return handleItemHighlighted.mock.calls.map(([itemValue, eventDetails]) => [
-          itemValue,
-          eventDetails.reason,
-          eventDetails.index,
-        ]);
-      }
-
-      it.skipIf(isJSDOM)(
-        'highlights the item that receives focus when pressing a group label',
-        async ({ onTestFinished }) => {
-          const { userEvent } = await import('vitest/browser');
-          onTestFinished(resetBrowserPointer);
-          const handleItemHighlighted = vi.fn();
-          await renderGroupedList({ onItemHighlighted: handleItemHighlighted });
-          const apple = screen.getByRole('option', { name: 'Apple' });
-          await act(async () => screen.getByRole('button').focus());
-          // Browser clicks run outside Testing Library's act.
-          // eslint-disable-next-line testing-library/no-unnecessary-act
-          await act(async () => userEvent.click(screen.getByText('Fruits')));
-          expect(apple).toHaveFocus();
-          expect(apple).toHaveAttribute('data-highlighted');
-          expect(handleItemHighlighted).toHaveBeenCalledTimes(1);
-          fireEvent.keyDown(apple, { key: 'ArrowDown' });
-          expect(screen.getByRole('option', { name: 'Banana' })).toHaveAttribute(
-            'data-highlighted',
-          );
-        },
-      );
-
-      it.each([
-        { name: 'a group label', getTarget: () => screen.getByText('Fruits') },
-        { name: 'a gap between items', getTarget: () => screen.getByRole('group') },
-        { name: 'the padding of the list', getTarget: () => screen.getByRole('listbox') },
-      ])('removes the hover highlight when the pointer moves onto $name', async ({ getTarget }) => {
-        const handleItemHighlighted = vi.fn();
-        await renderGroupedList({ onItemHighlighted: handleItemHighlighted });
-        const banana = screen.getByRole('option', { name: 'Banana' });
-
-        movePointerOver(banana);
-        expect(banana).toHaveAttribute('data-highlighted');
-
-        movePointerOver(getTarget());
-
-        expect(banana).not.toHaveAttribute('data-highlighted');
-        expect(reports(handleItemHighlighted)).toEqual([
-          ['banana', 'pointer', 1],
-          [undefined, 'pointer', -1],
-        ]);
-      });
-
-      it('keeps the focused item highlighted when the pointer moves onto a group label', async () => {
-        const handleItemHighlighted = vi.fn();
-        await renderGroupedList({ onItemHighlighted: handleItemHighlighted });
-        const apple = screen.getByRole('option', { name: 'Apple' });
-        await act(async () => apple.focus());
-        expect(apple).toHaveAttribute('data-highlighted');
-        handleItemHighlighted.mockClear();
-
-        movePointerOver(screen.getByText('Fruits'));
-
-        expect(apple).toHaveFocus();
-        expect(apple).toHaveAttribute('data-highlighted');
-        expect(handleItemHighlighted).not.toHaveBeenCalled();
-      });
-
-      it('keeps the hover highlight while the pointer moves over the content of the item', async () => {
-        const handleItemHighlighted = vi.fn();
-        await renderGroupedList({ onItemHighlighted: handleItemHighlighted });
-        const apple = screen.getByRole('option', { name: 'Apple' });
-
-        movePointerOver(apple);
-        movePointerOver(screen.getByText('Apple'));
-
-        expect(apple).toHaveAttribute('data-highlighted');
-        expect(reports(handleItemHighlighted)).toEqual([['apple', 'pointer', 0]]);
-      });
-
-      it('moves the hover highlight between items without reporting an unhighlight', async () => {
-        const handleItemHighlighted = vi.fn();
-        await renderGroupedList({ onItemHighlighted: handleItemHighlighted });
-
-        movePointerOver(screen.getByRole('option', { name: 'Apple' }));
-        movePointerOver(screen.getByRole('option', { name: 'Banana' }));
-
-        expect(reports(handleItemHighlighted)).toEqual([
-          ['apple', 'pointer', 0],
-          ['banana', 'pointer', 1],
-        ]);
-      });
-
-      it('reports nothing when items are not highlighted on hover', async () => {
-        const handleItemHighlighted = vi.fn();
-        await renderGroupedList({
-          highlightItemOnHover: false,
-          onItemHighlighted: handleItemHighlighted,
-        });
-
-        movePointerOver(screen.getByRole('option', { name: 'Banana' }));
-        movePointerOver(screen.getByText('Fruits'));
-
-        expect(handleItemHighlighted).not.toHaveBeenCalled();
-      });
-    });
-
-    describe('prop: highlightItemOnHover', () => {
-      it.each(selectionModes)(
-        'keeps focus and highlight on the focused item when disabled in $name mode',
-        async ({ multiple }) => {
-          await renderListWithOutsideButton({ multiple, highlightItemOnHover: false });
-          const [itemA, itemB] = screen.getAllByRole('option');
-
-          movePointerOver(itemB);
-          expect(itemB).not.toHaveAttribute('data-highlighted');
-          await act(async () => itemA.focus());
-          movePointerOver(itemB);
-
-          expect(itemA).toHaveFocus();
-          expect(itemA).toHaveAttribute('data-highlighted');
-          expect(itemB).not.toHaveAttribute('data-highlighted');
-        },
-      );
     });
   });
 
@@ -2855,15 +2673,6 @@ describe('<Listbox.Root />', () => {
         true,
       ]);
       expect(options.map((option) => option.getAttribute('tabindex'))).toEqual(['-1', '-1', '-1']);
-    });
-
-    it('does not highlight items on hover', async () => {
-      await renderDisabledList();
-      const itemB = screen.getByRole('option', { name: 'b' });
-
-      movePointerOver(itemB);
-
-      expect(itemB).not.toHaveAttribute('data-highlighted');
     });
 
     it.each([

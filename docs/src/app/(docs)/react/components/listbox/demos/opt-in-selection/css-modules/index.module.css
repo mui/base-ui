@@ -74,11 +74,13 @@
     }
   }
 
-  &[data-highlighted] {
-    background-color: oklch(97% 0 0deg);
+  @media (hover: hover) {
+    &:hover {
+      background-color: oklch(97% 0 0deg);
 
-    @media (prefers-color-scheme: dark) {
-      background-color: oklch(26.9% 0 0deg);
+      @media (prefers-color-scheme: dark) {
+        background-color: oklch(26.9% 0 0deg);
+      }
     }
   }
 
@@ -92,7 +94,7 @@
     }
   }
 
-  &[data-selected]:focus:not(:focus-visible, :hover) {
+  &[data-selected][data-highlighted]:not(:focus-visible, :hover) {
     outline: 1px solid currentColor;
     outline-offset: -3px;
   }

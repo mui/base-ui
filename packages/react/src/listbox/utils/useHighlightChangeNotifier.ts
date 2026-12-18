@@ -3,7 +3,7 @@ import * as React from 'react';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { createGenericEventDetails } from '../../internals/createBaseUIEventDetails';
-import { getHighlightReason } from '../../utils/getHighlightReason';
+import { REASONS } from '../../internals/reasons';
 import { getHighlightedIndex } from '../store';
 import type { ListboxStore } from '../store';
 import type { ListboxRoot } from '../root/ListboxRoot';
@@ -29,12 +29,8 @@ export function useHighlightChangeNotifier<Value>(params: {
       return;
     }
     const event = store.context.highlightEvent;
-    onItemHighlighted(
-      value,
-      createGenericEventDetails(getHighlightReason(event), event, {
-        index,
-      }) as ListboxRoot.HighlightEventDetails,
-    );
+    const reason = event?.type === 'keydown' ? REASONS.keyboard : REASONS.none;
+    onItemHighlighted(value, createGenericEventDetails(reason, event, { index }));
   });
 
   // Nothing is highlighted at position `-1`, which has no value.

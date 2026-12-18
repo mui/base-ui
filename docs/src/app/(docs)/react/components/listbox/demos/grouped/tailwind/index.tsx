@@ -48,7 +48,7 @@ export default function ExampleListboxGrouped() {
                 <Listbox.Item
                   key={member.id}
                   value={member.id}
-                  className="grid cursor-default grid-cols-[1rem_1fr] items-center gap-3 px-3.5 py-1.5 text-sm outline-0 select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-neutral-950 dark:focus-visible:outline-white data-highlighted:bg-neutral-100 dark:data-highlighted:bg-neutral-800 data-disabled:text-neutral-500 dark:data-disabled:text-neutral-400"
+                  className="grid cursor-default grid-cols-[1rem_1fr] items-center gap-3 px-3.5 py-1.5 text-sm outline-0 select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-neutral-950 dark:focus-visible:outline-white hover:bg-neutral-100 dark:hover:bg-neutral-800 data-highlighted:[&:not(:focus-visible,:hover)]:outline-1 data-highlighted:[&:not(:focus-visible,:hover)]:-outline-offset-1 data-highlighted:[&:not(:focus-visible,:hover)]:outline-neutral-400 data-disabled:text-neutral-500 dark:data-disabled:text-neutral-400"
                 >
                   <Listbox.ItemIndicator className="col-start-1">
                     <CheckIcon />

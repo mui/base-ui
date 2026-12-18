@@ -3,8 +3,7 @@ import * as React from 'react';
 import { platform } from '@base-ui/utils/platform';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
-import { ownerDocument } from '@base-ui/utils/owner';
-import { activeElement, contains } from '@base-ui/utils/shadowDom';
+import { contains } from '@base-ui/utils/shadowDom';
 import type {
   BaseUIComponentProps,
   BaseUIEvent,
@@ -14,7 +13,6 @@ import type {
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useButton } from '../../internals/use-button';
 import { useCompositeListItem } from '../../internals/composite/list/useCompositeListItem';
-import { isStationaryWebKitPointer } from '../../utils/popups/event';
 import { isEventFromCurrentTarget } from '../../utils/popups/element';
 import { isMacToggleKey } from '../utils/listKeyCommand';
 import { useListboxRootContext } from '../root/ListboxRootContext';
@@ -156,32 +154,6 @@ export const ListboxItem = React.memo(
           return;
         }
         store.unhighlightItem(event.nativeEvent);
-      },
-      onMouseMove(event) {
-        if (
-          !store.state.highlightItemOnHover ||
-          rootDisabled ||
-          // The list scrolled under a resting pointer, such as during keyboard navigation.
-          isStationaryWebKitPointer(event) ||
-          !isEventFromCurrentTarget(event)
-        ) {
-          return;
-        }
-        const element = itemRef.current;
-        if (!element) {
-          return;
-        }
-        const focusedElement = activeElement(ownerDocument(element));
-        if (focusedElement === element) {
-          return;
-        }
-        if (contains(store.state.listElement, focusedElement)) {
-          // Record the pointer as the cause before focus moves. The item is already in view.
-          store.highlightItem(index, event.nativeEvent);
-          element.focus({ preventScroll: true, focusVisible: false });
-        } else {
-          store.hoverItem(index, event.nativeEvent);
-        }
       },
       onKeyDownCapture(event: BaseUIEvent<React.KeyboardEvent>) {
         if (!isEventFromCurrentTarget(event)) {

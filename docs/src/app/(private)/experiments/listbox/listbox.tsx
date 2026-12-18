@@ -127,7 +127,6 @@ function ControlledListbox({ settings }: { settings: Settings }) {
         value={value}
         activateOnFocus={settings.activateOnFocus}
         orientation={settings.orientation}
-        highlightItemOnHover={settings.highlightItemOnHover}
         onValueChange={setValue}
       >
         <div className={classes.Panel}>
@@ -162,7 +161,6 @@ function ControlledListbox({ settings }: { settings: Settings }) {
 
 interface Settings {
   activateOnFocus: boolean;
-  highlightItemOnHover: boolean;
   orientation: 'vertical' | 'horizontal';
   multiple: keyof typeof MULTIPLE;
   grouped: boolean;
@@ -173,11 +171,6 @@ export const settingsMetadata: SettingsMetadata<Settings> = {
     type: 'boolean',
     label: 'Activate on focus',
     default: false,
-  },
-  highlightItemOnHover: {
-    type: 'boolean',
-    label: 'Highlight item on hover',
-    default: true,
   },
   orientation: {
     type: 'string',

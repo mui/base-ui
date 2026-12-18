@@ -286,9 +286,9 @@ describe('<Listbox.List />', () => {
       { name: 'onKeyDown prop', key: 'Enter', useRender: false },
       { name: 'render prop onKeyDown', key: ' ', useRender: true },
       { name: 'render prop onKeyDown', key: 'Enter', useRender: true },
-    ])('activates the hovered item on $key when the list has $name', async ({ key, useRender }) => {
+    ])('activates the focused item on $key when the list has $name', async ({ key, useRender }) => {
       const handleKeyDown = vi.fn();
-      await render(
+      const { user } = await render(
         <Listbox.Root multiple="opt-in">
           <Listbox.List
             onKeyDown={useRender ? undefined : handleKeyDown}
@@ -303,17 +303,13 @@ describe('<Listbox.List />', () => {
       const itemA = screen.getByRole('option', { name: 'a' });
       const itemB = screen.getByRole('option', { name: 'b' });
       await act(async () => itemA.focus());
+      expect(itemA).not.toHaveAttribute('data-selected');
       fireEvent.mouseMove(itemB, { movementX: 1 });
-      expect(itemB).toHaveAttribute('data-highlighted');
-      expect(itemA).not.toHaveAttribute('data-highlighted');
-
-      expect(itemB).toHaveFocus();
-      fireEvent.keyDown(itemB, { key });
-      fireEvent.keyUp(itemB, { key });
+      await user.keyboard(key === 'Enter' ? '{Enter}' : ' ');
 
       expect(handleKeyDown).toHaveBeenCalledTimes(1);
-      expect(itemB).toHaveAttribute('data-highlighted');
-      expect(itemB).toHaveAttribute('data-selected');
+      expect(itemA).toHaveAttribute('data-highlighted');
+      expect(itemA).toHaveAttribute('data-selected');
     });
   });
 });

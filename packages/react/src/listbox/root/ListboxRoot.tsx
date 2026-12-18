@@ -5,7 +5,7 @@ import { useControlled } from '@base-ui/utils/useControlled';
 import { EMPTY_ARRAY } from '@base-ui/utils/empty';
 import type {
   BaseUIChangeEventDetails,
-  BaseUIHighlightEventDetails,
+  BaseUIGenericEventDetails,
 } from '../../internals/createBaseUIEventDetails';
 import type { REASONS } from '../../internals/reasons';
 import { useBaseUiId } from '../../internals/useBaseUiId';
@@ -31,7 +31,6 @@ export function ListboxRoot<Value, Multiple extends boolean | 'opt-in' | undefin
     multiple: multipleProp = false,
     activateOnFocus = false,
     orientation = 'vertical',
-    highlightItemOnHover = true,
     onItemHighlighted,
     children,
   } = props;
@@ -83,7 +82,6 @@ export function ListboxRoot<Value, Multiple extends boolean | 'opt-in' | undefin
     activateOnFocus,
     orientation,
     disabled,
-    highlightItemOnHover,
   };
 
   const store = useRefWithInit(() => new ListboxStore(rootState)).current;
@@ -161,15 +159,6 @@ export interface ListboxRootProps<Value, Multiple extends boolean | 'opt-in' | u
    */
   orientation?: 'vertical' | 'horizontal' | undefined;
   /**
-   * Whether moving the pointer over items should highlight them.
-   * When focus is inside the listbox, the hovered item receives focus and stays highlighted
-   * when the pointer leaves. When focus is outside, the item is highlighted only while hovered
-   * and focus stays where it is.
-   * Set to `false` to highlight only the focused item and style hover separately with CSS `:hover`.
-   * @default true
-   */
-  highlightItemOnHover?: boolean | undefined;
-  /**
    * The uncontrolled value of the listbox when it's initially rendered.
    *
    * To render a controlled listbox, use the `value` prop instead.
@@ -195,8 +184,6 @@ export interface ListboxRootProps<Value, Multiple extends boolean | 'opt-in' | u
    * or `undefined` if no item is highlighted. The event details describe why the highlight changed.
    * The `reason` can be:
    * - `'keyboard'`: the highlight changed due to keyboard navigation or typeahead.
-   * - `'pointer'`: the highlight changed due to pointer hovering. The event may be a `MouseEvent`
-   *   rather than a `PointerEvent`.
    * - `'none'`: the highlight changed for another reason, such as an item receiving or losing focus.
    *
    * `eventDetails.index` is `-1` when no item is highlighted.
@@ -215,10 +202,9 @@ export type ListboxRootChangeEventReason = typeof REASONS.itemPress | typeof REA
 
 export type ListboxRootChangeEventDetails = BaseUIChangeEventDetails<ListboxRootChangeEventReason>;
 
-export type ListboxRootHighlightEventReason =
-  typeof REASONS.keyboard | typeof REASONS.pointer | typeof REASONS.none;
+export type ListboxRootHighlightEventReason = typeof REASONS.keyboard | typeof REASONS.none;
 
-export type ListboxRootHighlightEventDetails = BaseUIHighlightEventDetails<
+export type ListboxRootHighlightEventDetails = BaseUIGenericEventDetails<
   ListboxRootHighlightEventReason,
   {
     /**

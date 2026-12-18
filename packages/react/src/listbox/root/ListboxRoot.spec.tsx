@@ -50,8 +50,8 @@ function ControlledMultiple() {
   onItemHighlighted={(itemValue, eventDetails) => {
     expectType<string | null | undefined, typeof itemValue>(itemValue);
     expectType<number, typeof eventDetails.index>(eventDetails.index);
-    if (eventDetails.reason === 'pointer') {
-      expectType<MouseEvent | PointerEvent, typeof eventDetails.event>(eventDetails.event);
+    if (eventDetails.reason === 'keyboard') {
+      expectType<KeyboardEvent, typeof eventDetails.event>(eventDetails.event);
     }
   }}
 />;

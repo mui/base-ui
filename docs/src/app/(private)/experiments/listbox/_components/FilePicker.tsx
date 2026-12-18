@@ -162,7 +162,6 @@ export function FilePicker() {
         key={folder.name}
         multiple="opt-in"
         activateOnFocus
-        highlightItemOnHover={false}
         value={path[index] ?? []}
         onValueChange={(entries) => navigate(index, entries.length ? [entries] : [])}
       >

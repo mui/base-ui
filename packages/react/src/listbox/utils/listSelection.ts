@@ -127,7 +127,7 @@ export class ListSelection {
   /**
    * Where a range extended from the focused item starts: the anchor while focus is still on the
    * item that set or kept it, so Shift+Arrow continues a range, and the focused item once focus
-   * has moved another way, such as by typing or hovering.
+   * has moved another way, such as by typing.
    */
   getKeyboardRange(focusedIndex: number): KeyboardRange {
     const pressIndex = this.resolveAnchor(this.pressAnchor);

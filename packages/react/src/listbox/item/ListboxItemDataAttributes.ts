@@ -3,7 +3,7 @@
  */
 export const selected = 'data-selected';
 /**
- * Present when the listbox item is highlighted, by focus or by the pointer moving over it.
+ * Present when the listbox item is highlighted.
  */
 export const highlighted = 'data-highlighted';
 /**
