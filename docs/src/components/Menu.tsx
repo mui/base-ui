@@ -31,7 +31,3 @@ export function LinkItem({ children, className, ...props }: Menu.LinkItem.Props)
     </Menu.LinkItem>
   );
 }
-
-export function Separator({ className, ...props }: Menu.Separator.Props) {
-  return <Menu.Separator className={clsx('MenuSeparator', className)} {...props} />;
-}
