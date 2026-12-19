@@ -213,6 +213,71 @@ describe('<Menubar />', () => {
     expect(outside).toHaveFocus();
   });
 
+  it.skipIf(isJSDOM)(
+    'keeps focus on the Escape-dismissed sibling after both exits finish',
+    async () => {
+      globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
+      const { user } = await render(
+        <Menubar>
+          <style>{`
+          [data-testid="animated-menubar-popup"][data-ending-style] {
+            animation: menubar-test-exit 60s linear both;
+          }
+          @keyframes menubar-test-exit { to { opacity: 0; } }
+        `}</style>
+          {['File', 'Edit'].map((name) => (
+            <Menu.Root key={name}>
+              <Menu.Trigger>{name}</Menu.Trigger>
+              <Menu.Portal>
+                <Menu.Positioner>
+                  <Menu.Popup data-testid="animated-menubar-popup" aria-label={name}>
+                    <Menu.Item>{name} item</Menu.Item>
+                  </Menu.Popup>
+                </Menu.Positioner>
+              </Menu.Portal>
+            </Menu.Root>
+          ))}
+        </Menubar>,
+      );
+
+      const file = screen.getByRole('menuitem', { name: 'File' });
+      const edit = screen.getByRole('menuitem', { name: 'Edit' });
+      await act(async () => file.focus());
+      await user.keyboard('{ArrowDown}');
+      await waitFor(() => expect(screen.getByText('File item')).toHaveFocus());
+      await user.keyboard('{ArrowRight}');
+      await waitFor(() => expect(screen.getByRole('menu', { name: 'Edit' })).toHaveFocus());
+      await user.keyboard('{Escape}');
+
+      const popups = screen.getAllByTestId('animated-menubar-popup');
+      expect(popups).toHaveLength(2);
+      const filePopup = popups.find((popup) => popup.getAttribute('aria-label') === 'File')!;
+      const editPopup = popups.find((popup) => popup.getAttribute('aria-label') === 'Edit')!;
+      expect(filePopup).toHaveAttribute('data-ending-style');
+      expect(editPopup).toHaveAttribute('data-ending-style');
+      const fileExit = filePopup.getAnimations()[0];
+      const editExit = editPopup.getAnimations()[0];
+      expect(fileExit).toBeDefined();
+      expect(editExit).toBeDefined();
+
+      // Finish the later menu first, in the same frame as the earlier menu.
+      await act(async () => {
+        await new Promise<void>((resolve) => {
+          requestAnimationFrame(() => {
+            editExit.finish();
+            fileExit.finish();
+            resolve();
+          });
+        });
+      });
+
+      await waitFor(() =>
+        expect(screen.queryAllByTestId('animated-menubar-popup')).toHaveLength(0),
+      );
+      expect(edit).toHaveFocus();
+    },
+  );
+
   // All these tests run for contained, detached and multiple contained triggers.
   // The rendered menubar has the same structure in most cases.
   describe.for([
