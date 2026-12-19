@@ -11,6 +11,7 @@ import { PopupTriggerMap } from './popupTriggerMap';
 import type { HTMLProps } from '../../internals/types';
 import type { BaseUIChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
+import { getPendingViewTransitionReady } from '../../internals/getPendingViewTransitionReady';
 
 /**
  * State common to all popup stores.
@@ -507,7 +508,12 @@ export abstract class BasePopupStore<
       closeSession = this.openSession;
     }
 
-    if (this.isCommittedSynchronously(details)) {
+    // React skips a view transition that `flushSync` interrupts while it prepares, so a hover
+    // change then commits like any other change.
+    if (
+      this.isCommittedSynchronously(details) &&
+      !getPendingViewTransitionReady(details.trigger ?? this.state.popupElement)
+    ) {
       ReactDOM.flushSync(commit);
     } else {
       commit();
