@@ -19,7 +19,7 @@ export const AvatarFallback = React.forwardRef(function AvatarFallback(
 ) {
   const { className, render, delay = 0, style, ...elementProps } = componentProps;
 
-  const { imageLoadingStatus } = useAvatarRootContext();
+  const { imageLoadingStatus, imageRequestStarted } = useAvatarRootContext();
   const [delayPassed, setDelayPassed] = React.useState(delay === 0);
   const timeout = useTimeout();
 
@@ -43,7 +43,14 @@ export const AvatarFallback = React.forwardRef(function AvatarFallback(
     ref: forwardedRef,
     props: elementProps,
     stateAttributesMapping: avatarStateAttributesMapping,
-    enabled: imageLoadingStatus !== 'loaded' && (delay === 0 || delayPassed),
+    enabled:
+      imageLoadingStatus !== 'loaded' &&
+      (delay === 0 ||
+        delayPassed ||
+        // Only a request that actually failed skips the delay. A missing `src` also
+        // reports `error`, and showing the fallback for it would flash the fallback
+        // when the source arrives after mount, which the delay exists to prevent.
+        (imageLoadingStatus === 'error' && imageRequestStarted)),
   });
 
   return element;
@@ -53,7 +60,7 @@ export interface AvatarFallbackState extends AvatarRootState {}
 
 export interface AvatarFallbackProps extends BaseUIComponentProps<'span', AvatarFallbackState> {
   /**
-   * How long to wait before showing the fallback. Specified in milliseconds.
+   * How long to wait before showing the fallback, in milliseconds. If the image fails to load, the fallback appears immediately.
    *
    * @default 0
    */
