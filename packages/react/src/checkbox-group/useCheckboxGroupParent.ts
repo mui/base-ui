@@ -19,13 +19,14 @@ export function useCheckboxGroupParent(
   // advances from.
   const lastChangeRef = React.useRef<LastChange | null>(null);
   const [changeCommit, forceRender] = React.useState({});
-  const disabledStatesRef = React.useRef(new Map<string, boolean>());
 
+  // The children each value's checkboxes reported, so the parent can name them in
+  // `aria-controls` and leave disabled ones unchanged.
   // A `Map` rather than an object: checkbox values are consumer data, and a value like
   // `constructor` would otherwise read straight off `Object.prototype`.
   // Replace only the wrapper to rerender without cloning the growing registry.
-  const [childIdsState, setChildIdsState] = React.useState(() => ({
-    registry: new Map<string, readonly string[]>(),
+  const [childrenState, setChildrenState] = React.useState(() => ({
+    registry: new Map<string, readonly CheckboxGroupChild[]>(),
   }));
 
   const checked = value.length === allValues.length;
@@ -47,7 +48,8 @@ export function useCheckboxGroupParent(
     ) => {
       onValueChange?.(nextValue, eventDetails);
 
-      if (!eventDetails.isCanceled) {
+      // Without `allValues` there is no parent cycle to remember a mixed selection for.
+      if (!eventDetails.isCanceled && params.allValues !== undefined) {
         lastChangeRef.current = {
           proposed: nextValue,
           // A full selection isn't a mixed one to return to, even once `allValues` grows.
@@ -61,21 +63,35 @@ export function useCheckboxGroupParent(
     },
   );
 
-  const registerChildId = useStableCallback((childValue: string, childId: string) => {
-    const childIds = childIdsState.registry;
-    childIds.set(childValue, (childIds.get(childValue) ?? EMPTY_ARRAY).concat(childId));
-    setChildIdsState({ registry: childIds });
+  const registerChild = useStableCallback((childValue: string, child: CheckboxGroupChild) => {
+    const registry = childrenState.registry;
+    registry.set(childValue, (registry.get(childValue) ?? EMPTY_ARRAY).concat(child));
+    setChildrenState({ registry });
 
     return () => {
-      const nextIds = (childIds.get(childValue) ?? EMPTY_ARRAY).filter((id) => id !== childId);
-      if (nextIds.length === 0) {
-        childIds.delete(childValue);
+      const nextChildren = (registry.get(childValue) ?? EMPTY_ARRAY).filter((c) => c !== child);
+      if (nextChildren.length === 0) {
+        registry.delete(childValue);
       } else {
-        childIds.set(childValue, nextIds);
+        registry.set(childValue, nextChildren);
       }
-      setChildIdsState({ registry: childIds });
+      setChildrenState({ registry });
     };
   });
+
+  const onChildCheckedChange = useStableCallback(
+    (
+      childValue: string,
+      nextChecked: boolean,
+      eventDetails: BaseUIChangeEventDetails<BaseUIEventReasons['none']>,
+    ) => {
+      const nextValue = nextChecked
+        ? [...value, childValue]
+        : value.filter((item) => item !== childValue);
+
+      changeValue(nextValue, nextValue, eventDetails);
+    },
+  );
 
   const getParentProps: UseCheckboxGroupParentReturnValue['getParentProps'] = React.useCallback(
     (indeterminateProp) => ({
@@ -84,8 +100,10 @@ export function useCheckboxGroupParent(
       // Children report their own rendered id, so a custom `id` survives and no unmounted
       // element is named.
       'aria-controls':
-        allValues.flatMap((v) => childIdsState.registry.get(v) ?? EMPTY_ARRAY).join(' ') ||
-        undefined,
+        allValues
+          .flatMap((v) => childrenState.registry.get(v) ?? EMPTY_ARRAY)
+          .flatMap((child) => child.id ?? EMPTY_ARRAY)
+          .join(' ') || undefined,
       onCheckedChange(_, eventDetails) {
         // Restart the cycle from a value set from outside, or from a partial selection only the
         // parent's `indeterminate` prop knows about, as with a nested group.
@@ -106,18 +124,19 @@ export function useCheckboxGroupParent(
 
         // Disabled children keep their current state while enabled children cycle through all,
         // none, and the remembered mixed selection.
-        const disabledStates = disabledStatesRef.current;
+        const isDisabled = (v: string) =>
+          childrenState.registry.get(v)?.some((child) => child.disabled) ?? false;
         const proposedSet = new Set(proposed);
         const mixedSet = new Set(mixed);
         const isProposed = (v: string) => proposedSet.has(v);
         const isMixed = (v: string) => mixedSet.has(v);
-        const enabled = allValues.filter((v) => !disabledStates.get(v));
+        const enabled = allValues.filter((v) => !isDisabled(v));
 
         const allChecked = enabled.every(isProposed);
         const restoreMixed = !allChecked && !enabled.some(isProposed) && enabled.some(isMixed);
 
         const next = allValues.filter((v) =>
-          disabledStates.get(v) ? value.includes(v) : !allChecked && (!restoreMixed || isMixed(v)),
+          isDisabled(v) ? value.includes(v) : !allChecked && (!restoreMixed || isMixed(v)),
         );
         // The mixed selection keeps its own order, which a form may compare with the initial value.
         const nextValue = next.length === mixed.length && next.every(isMixed) ? mixed : next;
@@ -125,35 +144,22 @@ export function useCheckboxGroupParent(
         changeValue(nextValue, mixed, eventDetails, value);
       },
     }),
-    [allValues, changeValue, checked, childIdsState, indeterminate, value],
-  );
-
-  const getChildProps: UseCheckboxGroupParentReturnValue['getChildProps'] = React.useCallback(
-    (childValue: string) => ({
-      checked: value.includes(childValue),
-      onCheckedChange(nextChecked, eventDetails) {
-        const newValue = value.slice();
-        if (nextChecked) {
-          newValue.push(childValue);
-        } else {
-          newValue.splice(newValue.indexOf(childValue), 1);
-        }
-
-        changeValue(newValue, newValue, eventDetails);
-      },
-    }),
-    [changeValue, value],
+    [allValues, changeValue, checked, childrenState, indeterminate, value],
   );
 
   return React.useMemo(
     () => ({
       getParentProps,
-      getChildProps,
-      registerChildId,
-      disabledStatesRef,
+      onChildCheckedChange,
+      registerChild,
     }),
-    [getParentProps, getChildProps, registerChildId],
+    [getParentProps, onChildCheckedChange, registerChild],
   );
+}
+
+interface CheckboxGroupChild {
+  id: string | undefined;
+  disabled: boolean;
 }
 
 interface LastChange {
@@ -177,22 +183,22 @@ export interface UseCheckboxGroupParentParameters {
 }
 
 export interface UseCheckboxGroupParentReturnValue {
-  disabledStatesRef: React.RefObject<Map<string, boolean>>;
   /**
-   * Reports the `id` of the element a child checkbox exposes.
+   * Reports a child checkbox: the `id` of the element it exposes and whether it is disabled.
    */
-  registerChildId: (value: string, id: string) => () => void;
+  registerChild: (value: string, child: CheckboxGroupChild) => () => void;
+  /**
+   * Reports that a child checkbox was ticked or unticked.
+   */
+  onChildCheckedChange: (
+    value: string,
+    checked: boolean,
+    eventDetails: BaseUIChangeEventDetails<BaseUIEventReasons['none']>,
+  ) => void;
   getParentProps: (indeterminate: boolean) => {
     indeterminate: boolean;
     checked: boolean;
     'aria-controls': string | undefined;
-    onCheckedChange: (
-      checked: boolean,
-      eventDetails: BaseUIChangeEventDetails<BaseUIEventReasons['none']>,
-    ) => void;
-  };
-  getChildProps: (value: string) => {
-    checked: boolean;
     onCheckedChange: (
       checked: boolean,
       eventDetails: BaseUIChangeEventDetails<BaseUIEventReasons['none']>,

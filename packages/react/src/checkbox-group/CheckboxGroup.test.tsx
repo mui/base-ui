@@ -214,6 +214,44 @@ describe('<CheckboxGroup />', () => {
       expect(red).toHaveAttribute('aria-checked', 'false');
       expect(green).toHaveAttribute('aria-checked', 'false');
     });
+
+    it('is not called when a checkbox cancels its own change', async () => {
+      const handleValueChange = vi.fn();
+
+      await render(
+        <CheckboxGroup defaultValue={['green']} onValueChange={handleValueChange}>
+          <Checkbox.Root
+            value="red"
+            onCheckedChange={(_, eventDetails) => eventDetails.cancel()}
+            data-testid="red"
+          />
+          <Checkbox.Root value="green" data-testid="green" />
+        </CheckboxGroup>,
+      );
+
+      const red = screen.getByTestId('red');
+
+      fireEvent.click(red);
+
+      expect(handleValueChange).not.toHaveBeenCalled();
+      expect(red).toHaveAttribute('aria-checked', 'false');
+      expect(screen.getByTestId('green')).toHaveAttribute('aria-checked', 'true');
+    });
+
+    it('removes every occurrence of an unchecked value', async () => {
+      const handleValueChange = vi.fn();
+
+      await render(
+        <CheckboxGroup value={['a', 'b', 'a']} onValueChange={handleValueChange}>
+          <Checkbox.Root value="a" data-testid="a" />
+          <Checkbox.Root value="b" />
+        </CheckboxGroup>,
+      );
+
+      fireEvent.click(screen.getByTestId('a'));
+
+      expect(handleValueChange.mock.calls[0][0]).toEqual(['b']);
+    });
   });
 
   describe('prop: defaultValue', () => {
