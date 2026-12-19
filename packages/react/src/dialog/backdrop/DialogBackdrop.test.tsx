@@ -1,8 +1,9 @@
-import { expect, describe, it } from 'vitest';
+import { expect, describe, it, vi } from 'vitest';
 import * as React from 'react';
+import { AlertDialog } from '@base-ui/react/alert-dialog';
 import { Dialog } from '@base-ui/react/dialog';
 import { createRenderer, describeConformance } from '#test-utils';
-import { screen } from '@mui/internal-test-utils';
+import { fireEvent, screen, waitFor } from '@mui/internal-test-utils';
 
 describe('<Dialog.Backdrop />', () => {
   const { render } = createRenderer();
@@ -17,6 +18,80 @@ describe('<Dialog.Backdrop />', () => {
       );
     },
   }));
+
+  it('keeps focus inside an alert dialog when the backdrop is pressed', async () => {
+    const { user } = await render(
+      <AlertDialog.Root open>
+        <AlertDialog.Portal>
+          <AlertDialog.Backdrop data-testid="backdrop" />
+          <AlertDialog.Popup>
+            <AlertDialog.Close>Cancel</AlertDialog.Close>
+          </AlertDialog.Popup>
+        </AlertDialog.Portal>
+      </AlertDialog.Root>,
+    );
+
+    const cancel = screen.getByRole('button', { name: 'Cancel' });
+    cancel.focus();
+    expect(cancel).toHaveFocus();
+
+    expect(fireEvent.mouseDown(screen.getByTestId('backdrop'))).toBe(false);
+    expect(cancel).toHaveFocus();
+
+    await user.click(screen.getByTestId('backdrop'));
+
+    expect(screen.getByRole('alertdialog')).not.toBe(null);
+    expect(cancel).toHaveFocus();
+  });
+
+  it('keeps focus inside a non-dismissible dialog and calls the user onMouseDown handler', async () => {
+    const onMouseDown = vi.fn();
+    const { user } = await render(
+      <Dialog.Root open disablePointerDismissal>
+        <Dialog.Portal>
+          <Dialog.Backdrop data-testid="backdrop" onMouseDown={onMouseDown} />
+          <Dialog.Popup>
+            <Dialog.Close>Cancel</Dialog.Close>
+          </Dialog.Popup>
+        </Dialog.Portal>
+      </Dialog.Root>,
+    );
+
+    const cancel = screen.getByRole('button', { name: 'Cancel' });
+    cancel.focus();
+    expect(cancel).toHaveFocus();
+
+    expect(fireEvent.mouseDown(screen.getByTestId('backdrop'))).toBe(false);
+    expect(onMouseDown).toHaveBeenCalledTimes(1);
+    expect(cancel).toHaveFocus();
+
+    await user.click(screen.getByTestId('backdrop'));
+
+    expect(screen.getByRole('dialog')).not.toBe(null);
+    expect(cancel).toHaveFocus();
+  });
+
+  it('still dismisses a dismissible dialog when the backdrop is pressed', async () => {
+    const { user } = await render(
+      <Dialog.Root defaultOpen>
+        <Dialog.Portal>
+          <Dialog.Backdrop data-testid="backdrop" />
+          <Dialog.Popup>
+            <Dialog.Close>Cancel</Dialog.Close>
+          </Dialog.Popup>
+        </Dialog.Portal>
+      </Dialog.Root>,
+    );
+
+    expect(screen.getByRole('dialog')).not.toBe(null);
+    expect(fireEvent.mouseDown(screen.getByTestId('backdrop'))).toBe(false);
+
+    await user.click(screen.getByTestId('backdrop'));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBe(null);
+    });
+  });
 
   it('has role="presentation"', async () => {
     await render(
