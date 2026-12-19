@@ -17,16 +17,8 @@ export const ScrollAreaThumb = React.forwardRef(function ScrollAreaThumb(
 ) {
   const { render, className, style, ...elementProps } = componentProps;
 
-  const {
-    thumbYRef,
-    thumbXRef,
-    handlePointerDown,
-    handlePointerMove,
-    handlePointerUp,
-    scrollingX,
-    scrollingY,
-    hasMeasuredScrollbar,
-  } = useScrollAreaRootContext();
+  const { thumbYRef, thumbXRef, scrollingX, scrollingY, hasMeasuredScrollbar } =
+    useScrollAreaRootContext();
 
   const orientation = useScrollAreaScrollbarContext();
   const vertical = orientation === 'vertical';
@@ -41,10 +33,6 @@ export const ScrollAreaThumb = React.forwardRef(function ScrollAreaThumb(
     state,
     props: [
       {
-        onPointerDown: handlePointerDown,
-        onPointerMove: handlePointerMove,
-        onPointerUp: handlePointerUp,
-        onPointerCancel: handlePointerUp,
         style: {
           visibility: hasMeasuredScrollbar ? undefined : 'hidden',
           ...(vertical

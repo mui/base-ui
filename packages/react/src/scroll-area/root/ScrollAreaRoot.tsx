@@ -2,18 +2,18 @@
 import * as React from 'react';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useTimeout } from '@base-ui/utils/useTimeout';
-import { contains } from '@base-ui/utils/shadowDom';
+import { contains, getTarget } from '@base-ui/utils/shadowDom';
 import type { BaseUIComponentProps, HTMLProps } from '../../internals/types';
 import { ScrollAreaRootContext } from './ScrollAreaRootContext';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { SCROLL_TIMEOUT } from '../constants';
 import { getOffset } from '../utils/getOffset';
+import { useDirection } from '../../internals/direction-context/DirectionContext';
 import { styleDisableScrollbar } from '../../utils/styles';
 import { useBaseUiId } from '../../internals/useBaseUiId';
 import { scrollAreaStateAttributesMapping } from './stateAttributes';
 import { useCSPContext } from '../../internals/csp-context/CSPContext';
 import * as ScrollAreaRootCssVars from './ScrollAreaRootCssVars';
-import * as ScrollAreaScrollbarDataAttributes from '../scrollbar/ScrollAreaScrollbarDataAttributes';
 
 const DEFAULT_COORDS = { x: 0, y: 0 };
 const DEFAULT_SIZE = { width: 0, height: 0 };
@@ -46,6 +46,7 @@ export const ScrollAreaRoot = React.forwardRef(function ScrollAreaRoot(
   const { xStart, xEnd, yStart, yEnd } = normalizeOverflowEdgeThreshold(overflowEdgeThresholdProp);
 
   const rootId = useBaseUiId();
+  const direction = useDirection();
 
   const scrollYTimeout = useTimeout();
   const scrollXTimeout = useTimeout();
@@ -113,15 +114,15 @@ export const ScrollAreaRoot = React.forwardRef(function ScrollAreaRoot(
   // pointer is released; restoring the value re-snaps the viewport. The
   // save is guarded so a second pointer during an active drag can't
   // clobber the saved value with `none`.
-  const disableViewportSnap = useStableCallback(() => {
+  function disableViewportSnap() {
     const viewportEl = viewportRef.current;
     if (viewportEl && savedSnapTypeRef.current === null) {
       savedSnapTypeRef.current = viewportEl.style.scrollSnapType;
       viewportEl.style.scrollSnapType = 'none';
     }
-  });
+  }
 
-  const handlePointerDown = useStableCallback((event: React.PointerEvent) => {
+  const handlePointerDown = useStableCallback((event: React.PointerEvent, vertical: boolean) => {
     if (event.button !== 0) {
       return;
     }
@@ -137,19 +138,65 @@ export const ScrollAreaRoot = React.forwardRef(function ScrollAreaRoot(
       return;
     }
 
-    const vertical =
-      event.currentTarget.getAttribute(ScrollAreaScrollbarDataAttributes.orientation) ===
-      'vertical';
+    const viewportEl = viewportRef.current;
+    const thumbEl = vertical ? thumbYRef.current : thumbXRef.current;
+    const scrollbarEl = vertical ? scrollbarYRef.current : scrollbarXRef.current;
+    if (!viewportEl || !thumbEl || !scrollbarEl) {
+      return;
+    }
+
+    // Presses on the thumb drag from where they landed; presses on the track
+    // first jump the thumb under the pointer. React retargets the synthetic
+    // event to the track host across a shadow boundary, so test the real target.
+    const target = getTarget(event.nativeEvent) as Element | null;
+    const pressedTrack = !contains(thumbEl, target);
+
+    const axis = vertical ? 'y' : 'x';
+    const thumbOffset = getOffset(thumbEl, 'margin', axis);
+    const scrollbarOffset = getOffset(scrollbarEl, 'padding', axis);
+    const thumbSizePx = vertical ? thumbEl.offsetHeight : thumbEl.offsetWidth;
+    const trackSize = vertical ? scrollbarEl.offsetHeight : scrollbarEl.offsetWidth;
+
+    const maxThumbOffset = trackSize - thumbSizePx - scrollbarOffset - thumbOffset;
+    // A short or heavily padded track can drive `maxThumbOffset` to zero or
+    // negative once the thumb hits its `MIN_THUMB_SIZE` floor. Dividing by it
+    // would yield a non-finite (`Infinity`/`NaN`) or inverted scroll position.
+    if (pressedTrack && maxThumbOffset <= 0) {
+      return;
+    }
+
+    // Disable snapping before the jump-to-click assignment, or the
+    // assigned position quantizes to the nearest snap point and the thumb
+    // stays offset from the pointer for the whole drag.
+    disableViewportSnap();
+
+    if (pressedTrack) {
+      const trackRect = scrollbarEl.getBoundingClientRect();
+      const clickPosition = vertical
+        ? event.clientY - trackRect.top - thumbSizePx / 2 - scrollbarOffset + thumbOffset / 2
+        : event.clientX - trackRect.left - thumbSizePx / 2 - scrollbarOffset + thumbOffset / 2;
+
+      const scrollableSize = vertical ? viewportEl.scrollHeight : viewportEl.scrollWidth;
+      const viewportSize = vertical ? viewportEl.clientHeight : viewportEl.clientWidth;
+
+      const scrollRatio = clickPosition / maxThumbOffset;
+      const maxScrollDistance = scrollableSize - viewportSize;
+
+      if (vertical) {
+        viewportEl.scrollTop = scrollRatio * maxScrollDistance;
+      } else if (direction === 'rtl') {
+        viewportEl.scrollLeft = -(1 - scrollRatio) * maxScrollDistance;
+      } else {
+        viewportEl.scrollLeft = scrollRatio * maxScrollDistance;
+      }
+
+      handleScroll(viewportEl);
+    }
 
     activePointerIdRef.current = event.pointerId;
     draggingVerticalRef.current = vertical;
     startPointerRef.current = vertical ? event.clientY : event.clientX;
-
-    const viewportEl = viewportRef.current;
-    if (viewportEl) {
-      startScrollRef.current = vertical ? viewportEl.scrollTop : viewportEl.scrollLeft;
-      disableViewportSnap();
-    }
+    startScrollRef.current = vertical ? viewportEl.scrollTop : viewportEl.scrollLeft;
 
     getDraggedThumb()?.setPointerCapture(event.pointerId);
   });
@@ -284,7 +331,6 @@ export const ScrollAreaRoot = React.forwardRef(function ScrollAreaRoot(
       handlePointerMove,
       handlePointerUp,
       handleScroll,
-      disableViewportSnap,
       cornerSize,
       setCornerSize,
       thumbSize,
@@ -314,7 +360,6 @@ export const ScrollAreaRoot = React.forwardRef(function ScrollAreaRoot(
       handlePointerMove,
       handlePointerUp,
       handleScroll,
-      disableViewportSnap,
       cornerSize,
       thumbSize,
       hasMeasuredScrollbar,

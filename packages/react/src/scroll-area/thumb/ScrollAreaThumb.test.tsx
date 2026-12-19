@@ -1,6 +1,8 @@
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
 import { expect, vi, describe, it } from 'vitest';
+import type { CDPSession } from '@vitest/browser-playwright';
+import { platform } from '@base-ui/utils/platform';
 import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
 import { ScrollArea } from '@base-ui/react/scroll-area';
 import { fireEvent, screen, waitFor } from '@mui/internal-test-utils';
@@ -568,6 +570,91 @@ describe('<ScrollArea.Thumb />', () => {
       expect(viewport.style.scrollSnapType).toBe('y mandatory');
       expect(setPointerCapture).not.toHaveBeenCalled();
     });
+  });
+
+  describe.skipIf(isJSDOM)('dragging', () => {
+    async function renderVerticalScrollArea() {
+      await render(
+        <ScrollArea.Root style={{ width: 200, height: 200 }}>
+          <ScrollArea.Viewport data-testid="viewport" style={{ width: '100%', height: '100%' }}>
+            <div style={{ width: 200, height: 1000 }} />
+          </ScrollArea.Viewport>
+          <ScrollArea.Scrollbar
+            orientation="vertical"
+            data-testid="scrollbar"
+            keepMounted
+            style={{ width: 10, height: 200 }}
+          >
+            <ScrollArea.Thumb data-testid="thumb" />
+          </ScrollArea.Scrollbar>
+        </ScrollArea.Root>,
+      );
+
+      const viewport = screen.getByTestId('viewport');
+      const scrollbar = screen.getByTestId('scrollbar');
+      const thumb = screen.getByTestId('thumb');
+      await waitFor(() => expect(thumb.offsetHeight).toBeGreaterThan(0));
+
+      return { viewport, scrollbar, thumb };
+    }
+
+    // Real mouse input, so the browser routes the captured moves itself.
+    it.skipIf(!platform.engine.blink)(
+      'keeps scrolling while a captured drag leaves the scrollbar',
+      async () => {
+        const { cdp } = await import('vitest/browser');
+        const session = cdp() as CDPSession;
+        const reactGlobals = globalThis as typeof globalThis & {
+          IS_REACT_ACT_ENVIRONMENT?: boolean;
+        };
+        const { viewport, scrollbar, thumb } = await renderVerticalScrollArea();
+        const maxScroll = viewport.scrollHeight - viewport.clientHeight;
+
+        // The tester renders inside a scaled iframe, and CDP takes top-level page coordinates.
+        const frameRect = window.frameElement?.getBoundingClientRect() ?? new DOMRect();
+        const scale = frameRect.width / window.innerWidth || 1;
+        const toPage = (x: number, y: number) => ({
+          x: frameRect.left + x * scale,
+          y: frameRect.top + y * scale,
+        });
+        const thumbRect = thumb.getBoundingClientRect();
+        const press = toPage(thumbRect.left + thumbRect.width / 2, thumbRect.top + 5);
+        // Beside the scrollbar and past the end of the track.
+        const scrollbarRect = scrollbar.getBoundingClientRect();
+        const outside = toPage(scrollbarRect.left - 150, scrollbarRect.bottom + 50);
+
+        reactGlobals.IS_REACT_ACT_ENVIRONMENT = false;
+        try {
+          await session.send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...press });
+          await session.send('Input.dispatchMouseEvent', {
+            type: 'mousePressed',
+            ...press,
+            button: 'left',
+            buttons: 1,
+            clickCount: 1,
+          });
+          expect(thumb.hasPointerCapture(1)).toBe(true);
+
+          await session.send('Input.dispatchMouseEvent', {
+            type: 'mouseMoved',
+            ...outside,
+            button: 'left',
+            buttons: 1,
+          });
+          await waitFor(() => expect(viewport.scrollTop).toBe(maxScroll));
+        } finally {
+          // Release the button so later tests don't start with it held.
+          await session.send('Input.dispatchMouseEvent', {
+            type: 'mouseReleased',
+            ...outside,
+            button: 'left',
+            buttons: 0,
+            clickCount: 1,
+          });
+          reactGlobals.IS_REACT_ACT_ENVIRONMENT = true;
+        }
+      },
+    );
   });
 
   describe('data-scrolling attribute', () => {

@@ -20,11 +20,10 @@ export interface ScrollAreaRootContext {
   scrollbarXRef: React.RefObject<HTMLDivElement | null>;
   thumbXRef: React.RefObject<HTMLDivElement | null>;
   cornerRef: React.RefObject<HTMLDivElement | null>;
-  handlePointerDown: (event: React.PointerEvent) => void;
+  handlePointerDown: (event: React.PointerEvent, vertical: boolean) => void;
   handlePointerMove: (event: React.PointerEvent) => void;
   handlePointerUp: (event: React.PointerEvent) => void;
   handleScroll: (viewportEl: HTMLElement) => void;
-  disableViewportSnap: () => void;
   rootId: string | undefined;
   hiddenState: HiddenState;
   setHiddenState: React.Dispatch<React.SetStateAction<HiddenState>>;
