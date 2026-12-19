@@ -1,6 +1,6 @@
 import { expect, vi, describe, it } from 'vitest';
 import * as React from 'react';
-import { fireEvent, screen, waitFor } from '@mui/internal-test-utils';
+import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils';
 import { Slider } from '@base-ui/react/slider';
 import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
 import { createTouches, getHorizontalSliderRect } from '../utils/test-utils';
@@ -679,4 +679,247 @@ describe('<Slider.Control />', () => {
       );
     },
   );
+
+  describe('press lifecycle', () => {
+    it('moves the closest thumb on a track press after a press was abandoned by disabling the slider', async () => {
+      const onValueCommitted = vi.fn();
+
+      function TestSlider({ disabled = false }) {
+        return (
+          <Slider.Root
+            disabled={disabled}
+            defaultValue={[30, 80]}
+            onValueCommitted={onValueCommitted}
+          >
+            <Slider.Control data-testid="control">
+              <Slider.Thumb index={0} data-testid="thumb-0" />
+              <Slider.Thumb index={1} data-testid="thumb-1" />
+            </Slider.Control>
+          </Slider.Root>
+        );
+      }
+
+      const { setProps } = await render(<TestSlider />);
+
+      const control = screen.getByTestId('control');
+      vi.spyOn(control, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
+      Object.defineProperties(control, {
+        setPointerCapture: { configurable: true, value: vi.fn() },
+        hasPointerCapture: { configurable: true, value: () => false },
+        releasePointerCapture: { configurable: true, value: vi.fn() },
+      });
+      vi.spyOn(screen.getByTestId('thumb-0'), 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(20, 0, 20, 10),
+      );
+      vi.spyOn(screen.getByTestId('thumb-1'), 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(70, 0, 20, 10),
+      );
+
+      fireEvent.pointerDown(screen.getByTestId('thumb-0'), { button: 0, buttons: 1, clientX: 30 });
+      await setProps({ disabled: true });
+      await setProps({ disabled: false });
+
+      fireEvent.pointerDown(control, { button: 0, buttons: 1, clientX: 70 });
+      fireEvent.pointerUp(document.body, { buttons: 0, clientX: 70 });
+
+      expect(onValueCommitted).toHaveBeenCalledExactlyOnceWith(
+        [30, 70],
+        expect.objectContaining({ reason: 'track-press' }),
+      );
+    });
+
+    it('stops tracking a press when the slider unmounts mid-press', async () => {
+      const onValueChange = vi.fn();
+      const onValueCommitted = vi.fn();
+
+      const { unmount } = await render(
+        <Slider.Root
+          defaultValue={20}
+          onValueChange={onValueChange}
+          onValueCommitted={onValueCommitted}
+        >
+          <Slider.Control data-testid="control">
+            <Slider.Thumb />
+          </Slider.Control>
+        </Slider.Root>,
+      );
+
+      const control = screen.getByTestId('control');
+      vi.spyOn(control, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
+
+      fireEvent.pointerDown(control, { button: 0, buttons: 1, clientX: 40 });
+      expect(onValueChange).toHaveBeenCalledWith(40, expect.anything());
+
+      onValueChange.mockClear();
+      unmount();
+
+      fireEvent.pointerMove(document.body, { buttons: 1, clientX: 70 });
+      fireEvent.pointerUp(document.body, { buttons: 0, clientX: 70 });
+
+      expect(onValueChange).not.toHaveBeenCalled();
+      expect(onValueCommitted).not.toHaveBeenCalled();
+    });
+
+    it.skipIf(isJSDOM || typeof Touch === 'undefined')(
+      'applies and commits a touch drag once per event in Strict Mode',
+      async () => {
+        const onValueChange = vi.fn();
+        const onValueCommitted = vi.fn();
+
+        await render(
+          <React.StrictMode>
+            <Slider.Root
+              defaultValue={20}
+              onValueChange={onValueChange}
+              onValueCommitted={onValueCommitted}
+            >
+              <Slider.Control data-testid="control">
+                <Slider.Thumb />
+              </Slider.Control>
+            </Slider.Root>
+          </React.StrictMode>,
+        );
+
+        const control = screen.getByTestId('control');
+        vi.spyOn(control, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
+
+        fireEvent.touchStart(control, createTouches([{ identifier: 1, clientX: 40, clientY: 0 }]));
+        expect(onValueChange).toHaveBeenCalledExactlyOnceWith(
+          40,
+          expect.objectContaining({ reason: 'track-press' }),
+        );
+
+        const lastTouch = createTouches([{ identifier: 1, clientX: 60, clientY: 0 }]);
+        fireEvent.touchMove(document.body, lastTouch);
+        fireEvent.touchEnd(document.body, lastTouch);
+
+        expect(onValueChange).toHaveBeenCalledTimes(2);
+        expect(onValueCommitted).toHaveBeenCalledExactlyOnceWith(
+          60,
+          expect.objectContaining({ reason: 'drag' }),
+        );
+      },
+    );
+
+    it('keeps the value and the grabbed offset when a nested element inside a thumb is pressed', async () => {
+      const onValueChange = vi.fn();
+
+      await render(
+        <Slider.Root defaultValue={30} onValueChange={onValueChange}>
+          <Slider.Control data-testid="control">
+            <Slider.Thumb data-testid="thumb">
+              <span data-testid="thumb-content" />
+            </Slider.Thumb>
+          </Slider.Control>
+        </Slider.Root>,
+      );
+
+      const control = screen.getByTestId('control');
+      vi.spyOn(control, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
+      vi.spyOn(screen.getByTestId('thumb'), 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(20, 0, 20, 10),
+      );
+
+      fireEvent.pointerDown(screen.getByTestId('thumb-content'), {
+        button: 0,
+        buttons: 1,
+        clientX: 33,
+      });
+      expect(onValueChange).not.toHaveBeenCalled();
+
+      fireEvent.pointerMove(document.body, { buttons: 1, clientX: 43 });
+      expect(onValueChange).toHaveBeenLastCalledWith(
+        40,
+        expect.objectContaining({ reason: 'drag' }),
+      );
+    });
+
+    it('resolves a push drag against values a controlled parent rewrites mid-drag', async () => {
+      const onValueChange = vi.fn();
+
+      function App() {
+        const [value, setValue] = React.useState<number[]>([20, 50]);
+        return (
+          <Slider.Root
+            value={value}
+            onValueChange={(nextValue, details) => {
+              onValueChange(nextValue, details);
+              const [lower, upper] = nextValue as number[];
+              setValue([Math.min(lower, 60), Math.min(upper, 60)]);
+            }}
+          >
+            <Slider.Control data-testid="control">
+              <Slider.Thumb index={0} data-testid="thumb-0" />
+              <Slider.Thumb index={1} data-testid="thumb-1" />
+            </Slider.Control>
+          </Slider.Root>
+        );
+      }
+
+      await render(<App />);
+
+      const control = screen.getByTestId('control');
+      vi.spyOn(control, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
+      vi.spyOn(screen.getByTestId('thumb-0'), 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(10, 0, 20, 10),
+      );
+      vi.spyOn(screen.getByTestId('thumb-1'), 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(40, 0, 20, 10),
+      );
+
+      fireEvent.pointerDown(screen.getByTestId('thumb-0'), { button: 0, buttons: 1, clientX: 20 });
+      [40, 55, 70, 65, 45].forEach((clientX) => {
+        fireEvent.pointerMove(document.body, { buttons: 1, clientX });
+      });
+
+      expect(onValueChange.mock.calls.map(([nextValue]) => nextValue)).toEqual([
+        [40, 50],
+        [55, 55],
+        [70, 70],
+        [65, 65],
+        [45, 60],
+      ]);
+    });
+
+    it('commits a released drag with the pointer reason after a key press during the drag', async () => {
+      const onValueCommitted = vi.fn();
+
+      await render(
+        <Slider.Root defaultValue={20} onValueCommitted={onValueCommitted}>
+          <Slider.Control data-testid="control">
+            <Slider.Thumb />
+          </Slider.Control>
+        </Slider.Root>,
+      );
+
+      const control = screen.getByTestId('control');
+      vi.spyOn(control, 'getBoundingClientRect').mockImplementation(getHorizontalSliderRect);
+      Object.defineProperties(control, {
+        setPointerCapture: { configurable: true, value: vi.fn() },
+        hasPointerCapture: { configurable: true, value: () => false },
+        releasePointerCapture: { configurable: true, value: vi.fn() },
+      });
+
+      fireEvent.pointerDown(control, { button: 0, buttons: 1, clientX: 30 });
+      fireEvent.pointerMove(document.body, { buttons: 1, clientX: 40 });
+      const slider = screen.getByRole('slider');
+      await act(async () => {
+        slider.focus();
+      });
+      fireEvent.keyDown(slider, { key: 'ArrowRight' });
+
+      expect(onValueCommitted).toHaveBeenLastCalledWith(
+        41,
+        expect.objectContaining({ reason: 'keyboard' }),
+      );
+
+      fireEvent.pointerUp(document.body, { buttons: 0, clientX: 40 });
+
+      expect(onValueCommitted).toHaveBeenCalledTimes(2);
+      expect(onValueCommitted).toHaveBeenLastCalledWith(
+        expect.anything(),
+        expect.objectContaining({ reason: 'drag' }),
+      );
+    });
+  });
 });
