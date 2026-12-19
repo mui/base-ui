@@ -418,10 +418,18 @@ function SnapPointOvershootCase() {
   );
 }
 
-function SnapPointSwipeCase({ onOpenChange }: { onOpenChange: (open: boolean) => void }) {
+function SnapPointSwipeCase({
+  onOpenChange,
+  initialSnapPoint,
+}: {
+  onOpenChange: (open: boolean) => void;
+  initialSnapPoint?: Drawer.Root.SnapPoint;
+}) {
   const snapPoints = ['100px', '300px', 1];
   const [open, setOpen] = React.useState(true);
-  const [snapPoint, setSnapPoint] = React.useState<Drawer.Root.SnapPoint | null>(snapPoints[0]);
+  const [snapPoint, setSnapPoint] = React.useState<Drawer.Root.SnapPoint | null>(
+    initialSnapPoint ?? snapPoints[0],
+  );
 
   return (
     <div>
@@ -1281,6 +1289,69 @@ describe('<Drawer.Root />', () => {
         expect(
           Number.parseFloat(popup.style.getPropertyValue('--drawer-swipe-movement-y')),
         ).toBeCloseTo(-Math.sqrt(150));
+      } finally {
+        env.cleanup();
+      }
+    },
+  );
+
+  it.skipIf(isJSDOM).each([
+    {
+      name: 'a slow release while overshooting',
+      releaseSteps: [{ y: 100, time: 1400 }],
+      activeSnapPoint: '1',
+      closed: false,
+    },
+    {
+      name: 'a fast move down that stays in the overshoot',
+      releaseSteps: [{ y: 200, time: 1216 }],
+      activeSnapPoint: '1',
+      closed: false,
+    },
+    {
+      name: 'a fast move down that leaves the overshoot',
+      // The last move crosses the fully open edge, so its velocity sample spans the damped region.
+      releaseSteps: [{ y: 320, time: 1216 }],
+      // Closing resets the active snap point to the first one.
+      activeSnapPoint: '100px',
+      closed: true,
+    },
+    {
+      name: 'a far flick down from the overshoot',
+      releaseSteps: [
+        { y: 500, time: 1216 },
+        { y: 800, time: 1232 },
+      ],
+      // Closing resets the active snap point to the first one.
+      activeSnapPoint: '100px',
+      closed: true,
+    },
+  ])(
+    'resolves the release after dragging past the fully open snap point with $name',
+    async ({ releaseSteps, activeSnapPoint, closed }) => {
+      const handleOpenChange = vi.fn();
+      const env = setupSwipeTestEnv();
+
+      try {
+        await render(<SnapPointSwipeCase onOpenChange={handleOpenChange} initialSnapPoint={1} />);
+
+        const viewport = screen.getByTestId('viewport');
+        const popup = screen.getByTestId('popup');
+
+        env.pointAt(popup);
+
+        const lastStep = releaseSteps[releaseSteps.length - 1];
+        await simulateTimedSwipe(viewport, [
+          { type: 'down', x: 100, y: 300, time: 1000 },
+          { type: 'move', x: 100, y: 300, time: 1010 },
+          { type: 'move', x: 100, y: 200, time: 1100 },
+          { type: 'move', x: 100, y: 100, time: 1200 },
+          ...releaseSteps.map((step) => ({ type: 'move' as const, x: 100, ...step })),
+          { type: 'up', x: 100, y: lastStep.y, time: lastStep.time + 1 },
+        ]);
+
+        expect(handleOpenChange.mock.calls.some(([open]) => open === false)).toBe(closed);
+        expect(screen.getByTestId('active-snap').textContent).toBe(activeSnapPoint);
       } finally {
         env.cleanup();
       }

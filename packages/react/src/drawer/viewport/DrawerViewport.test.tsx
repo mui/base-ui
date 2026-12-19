@@ -2456,6 +2456,74 @@ describe('<Drawer.Viewport />', () => {
     expect(backdrop).not.toHaveAttribute('data-swiping');
   });
 
+  it('keeps damped snap-point styles when the popup re-renders during a swipe', async () => {
+    function TestCase({ label }: { label: string }) {
+      return (
+        <Drawer.Root open snapPoints={['100px', 1]}>
+          <Drawer.Portal>
+            <Drawer.Viewport data-testid="viewport">
+              <Drawer.Popup data-testid="popup" aria-label={label}>
+                Drawer
+              </Drawer.Popup>
+            </Drawer.Viewport>
+          </Drawer.Portal>
+        </Drawer.Root>
+      );
+    }
+
+    const { setProps } = await render(<TestCase label="before" />);
+
+    const viewport = screen.getByTestId('viewport');
+    const popup = screen.getByTestId('popup');
+
+    const originalElementFromPoint = document.elementFromPoint;
+    document.elementFromPoint = () => popup;
+
+    try {
+      fireEvent.pointerDown(viewport, {
+        button: 0,
+        buttons: 1,
+        pointerId: 1,
+        clientX: 0,
+        clientY: 100,
+        pointerType: 'mouse',
+      });
+
+      await flushMicrotasks();
+
+      // The first move only re-anchors the drag origin.
+      fireEvent.pointerMove(viewport, {
+        pointerId: 1,
+        buttons: 1,
+        clientX: 0,
+        clientY: 100,
+        pointerType: 'mouse',
+      });
+
+      // Drag upward past the fully-open edge, where the movement is square-root damped.
+      fireEvent.pointerMove(viewport, {
+        pointerId: 1,
+        buttons: 1,
+        clientX: 0,
+        clientY: 0,
+        pointerType: 'mouse',
+      });
+
+      await flushMicrotasks();
+
+      expect(popup).toHaveAttribute('data-swiping');
+      expect(popup.style.getPropertyValue('--drawer-swipe-movement-y')).toBe('-10px');
+
+      await setProps({ label: 'after' });
+
+      expect(popup).toHaveAttribute('aria-label', 'after');
+      expect(popup.style.transform).toBe('');
+      expect(popup.style.getPropertyValue('--drawer-swipe-movement-y')).toBe('-10px');
+    } finally {
+      document.elementFromPoint = originalElementFromPoint;
+    }
+  });
+
   it('keeps damped snap-point styles when a duplicate-coordinate pointermove arrives', async () => {
     await render(
       <Drawer.Root open snapPoints={['100px', 1]}>
@@ -2495,8 +2563,8 @@ describe('<Drawer.Viewport />', () => {
         pointerType: 'mouse',
       });
 
-      // Drag upward past the fully-open edge; the snap-point progress handler replaces the raw
-      // frozen transform with square-root-damped movement on every processed move.
+      // Drag upward past the fully-open edge; the movement past it is square-root damped and the
+      // popup's CSS positions it from the movement variable, without a frozen transform.
       fireEvent.pointerMove(viewport, {
         pointerId: 1,
         buttons: 1,

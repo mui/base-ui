@@ -793,6 +793,87 @@ describe('useSwipeDismiss', () => {
     expect(element.style.getPropertyValue('--y')).toBe('40px');
   });
 
+  it('reports the dampDragDelta offset when CSS positions the element from the movement variables', async () => {
+    const onRelease = vi.fn();
+
+    function SwipeBoxDamped({ renderCount }: { renderCount: number }) {
+      const ref = React.useRef<HTMLDivElement>(null);
+      const swipe = useSwipeDismiss({
+        enabled: true,
+        directions: ['down'],
+        elementRef: ref,
+        movementCssVars: { x: '--x', y: '--y' },
+        dampDragDelta: (delta) => ({ x: delta.x, y: delta.y / 2 }),
+        positionFromMovementVars: true,
+        onRelease,
+      });
+
+      return (
+        <div
+          data-testid="el"
+          data-render-count={renderCount}
+          ref={ref}
+          style={swipe.getDragStyles()}
+          {...swipe.pointerProps}
+        />
+      );
+    }
+
+    const { setProps } = await render(<SwipeBoxDamped renderCount={0} />);
+    const element = screen.getByTestId('el');
+
+    fireEvent.pointerDown(element, {
+      button: 0,
+      buttons: 1,
+      pointerId: 1,
+      clientX: 0,
+      clientY: 0,
+      pointerType: 'mouse',
+    });
+
+    await flushMicrotasks();
+
+    // The first move only establishes the drag baseline.
+    fireEvent.pointerMove(element, {
+      buttons: 1,
+      pointerId: 1,
+      clientX: 0,
+      clientY: 0,
+      pointerType: 'mouse',
+    });
+
+    fireEvent.pointerMove(element, {
+      buttons: 1,
+      pointerId: 1,
+      clientX: 0,
+      clientY: 40,
+      pointerType: 'mouse',
+    });
+
+    await flushMicrotasks();
+
+    expect(element.style.getPropertyValue('--y')).toBe('20px');
+    expect(element.style.transform).toBe('');
+
+    // A render during the swipe shows the same styles as the imperative writes.
+    await setProps({ renderCount: 1 });
+
+    expect(element).toHaveAttribute('data-render-count', '1');
+    expect(element.style.getPropertyValue('--y')).toBe('20px');
+    expect(element.style.transform).toBe('');
+
+    fireEvent.pointerUp(element, {
+      pointerId: 1,
+      clientX: 0,
+      clientY: 40,
+      pointerType: 'mouse',
+    });
+
+    await flushMicrotasks();
+
+    expect(onRelease.mock.calls[0]?.[0]?.deltaY).toBe(20);
+  });
+
   it('keeps the drag transform on a render that lags behind the swiping state', async () => {
     let initialGetDragStyles: (() => React.CSSProperties) | undefined;
 
