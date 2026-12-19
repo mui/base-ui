@@ -27,8 +27,8 @@ export interface FilterDropdownRootContext {
   focusOwnerRef: React.RefObject<HTMLElement | null>;
   /** Moves the host's highlight. */
   setActiveIndex: (index: number | null) => void;
-  /** Called with the previous items when the host's list changes after it first registered. */
-  onItemsChange: (previousItems: readonly (HTMLElement | null)[]) => void;
+  /** Called with the previous items, or `null` when the host's list first registers. */
+  onItemsChange: (previousItems: readonly (HTMLElement | null)[] | null) => void;
   /** Reports a query edit and resets the highlight it invalidates. */
   onValueChange: (value: string, eventDetails: FilterDropdownRoot.ChangeEventDetails) => void;
 }
