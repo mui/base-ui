@@ -4,6 +4,7 @@ import { act, fireEvent, flushMicrotasks, screen, waitFor } from '@mui/internal-
 import type { UserEvent } from '@testing-library/user-event';
 import type { createRenderer } from '#test-utils';
 import { isJSDOM } from '#test-utils';
+import { wait } from './wait';
 import { REASONS } from '../src/internals/reasons';
 
 /**
@@ -558,6 +559,32 @@ export function detachedTriggersConformanceTests(config: DetachedTriggersTestCon
             });
           }
         });
+
+        it.skipIf(!openInteractions.includes('hover') || !openInteractions.includes('focus'))(
+          'stays open when a trigger that is not the active one loses focus',
+          async () => {
+            const { user } = await render(<Fixture mode={mode} handle={getHandle()} />);
+            const trigger1 = getTrigger(1);
+            const trigger2 = getTrigger(2);
+
+            await openWith('focus', user, trigger1);
+            await waitForContent('1');
+
+            await openWith('hover', user, trigger2);
+            await waitForContent('2');
+            expectActiveTrigger(2);
+            expect(trigger1).toHaveFocus();
+
+            // Pressing on non-focusable content in the popup moves focus from Trigger 1 to the body.
+            await act(async () => {
+              trigger1.blur();
+              await wait(50);
+            });
+
+            expect(screen.queryByTestId('popup')).not.toBe(null);
+            expectActiveTrigger(2);
+          },
+        );
       },
     );
 

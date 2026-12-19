@@ -182,6 +182,7 @@ export function useFocus(store: PopupInteractionStore, props: UseFocusProps = {}
 
         const relatedTarget = event.relatedTarget;
         const nativeEvent = event.nativeEvent;
+        const blurredTrigger = event.currentTarget;
 
         // Hit the non-modal focus management portal guard. Focus will be
         // moved into the floating element immediately after.
@@ -193,6 +194,13 @@ export function useFocus(store: PopupInteractionStore, props: UseFocusProps = {}
         // Wait for the window blur listener to fire.
         timeout.start(0, () => {
           const domReference = store.select('anchorElement');
+
+          // The popup belongs to another trigger (for example, one that opened it on hover),
+          // so focus leaving this one must not close it.
+          if (blurredTrigger !== domReference) {
+            return;
+          }
+
           const activeEl = activeElement(ownerDocument(domReference));
 
           // Focus left the page, keep it open.
