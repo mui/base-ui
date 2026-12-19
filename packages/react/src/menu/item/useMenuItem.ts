@@ -9,6 +9,7 @@ import type { UseMenuItemCommonPropsParameters } from './useMenuItemCommonProps'
 import { useMenuRootContext } from '../root/MenuRootContext';
 import { useBaseUiId } from '../../internals/useBaseUiId';
 import { useCompositeListItem } from '../../internals/composite/list/useCompositeListItem';
+import type { MenuItem } from './MenuItem';
 
 export function useMenuItem(params: UseMenuItemParameters): UseMenuItemReturnValue {
   const { closeOnClick, disabled, highlighted, id, nativeButton, isSubmenuTrigger } = params;
@@ -44,7 +45,10 @@ export function useMenuItem(params: UseMenuItemParameters): UseMenuItemReturnVal
 export function useRegularMenuItem(
   params: UseRegularMenuItemParameters,
   forwardedRef: React.ForwardedRef<HTMLElement>,
+  defaultCloseOnClick = false,
+  groupDisabled = false,
 ): UseRegularMenuItemReturnValue {
+  const { closeOnClick = defaultCloseOnClick, nativeButton = false } = params;
   const { store } = useMenuRootContext();
 
   const listItem = useCompositeListItem({ guess: true, label: params.label });
@@ -54,14 +58,14 @@ export function useRegularMenuItem(
   const highlighted = store.useState('isActive', listItem.index);
   const itemProps = store.useState('itemProps');
 
-  const disabled = params.disabled || rootDisabled;
+  const disabled = params.disabled || groupDisabled || rootDisabled;
 
   const { getItemProps, itemRef } = useMenuItem({
-    closeOnClick: params.closeOnClick,
+    closeOnClick,
     disabled,
     highlighted,
     id,
-    nativeButton: params.nativeButton,
+    nativeButton,
   });
 
   return {
@@ -73,15 +77,10 @@ export function useRegularMenuItem(
   };
 }
 
-export interface UseRegularMenuItemParameters extends Pick<
-  UseMenuItemParameters,
-  'closeOnClick' | 'disabled' | 'id' | 'nativeButton'
-> {
-  /**
-   * Overrides the text used for keyboard text navigation and filtering.
-   */
-  label: string | undefined;
-}
+export type UseRegularMenuItemParameters = Pick<
+  MenuItem.Props,
+  'closeOnClick' | 'disabled' | 'id' | 'label' | 'nativeButton'
+>;
 
 export interface UseRegularMenuItemReturnValue extends Pick<
   UseMenuItemReturnValue,
