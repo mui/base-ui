@@ -279,6 +279,71 @@ describe('<Menu.Popup />', () => {
     expect(input).toHaveFocus();
   });
 
+  it('keeps focus on an element focused by an item that unmounts the menu and its trigger', async () => {
+    function App() {
+      const [added, setAdded] = React.useState(false);
+
+      return (
+        <div>
+          <Menu.Root>
+            <Menu.Trigger>Other menu</Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner>
+                <Menu.Popup>
+                  <Menu.Item>Other item</Menu.Item>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+          {added && (
+            <input
+              aria-label="Field"
+              ref={(input) => {
+                input?.focus();
+              }}
+            />
+          )}
+          {!added && (
+            <Menu.Root>
+              <Menu.Trigger>Add a field</Menu.Trigger>
+              <Menu.Portal>
+                <Menu.Positioner>
+                  <Menu.Popup>
+                    <Menu.Item onClick={() => setAdded(true)}>Add</Menu.Item>
+                  </Menu.Popup>
+                </Menu.Positioner>
+              </Menu.Portal>
+            </Menu.Root>
+          )}
+        </div>
+      );
+    }
+
+    const { user } = await render(<App />);
+    const otherTrigger = screen.getByRole('button', { name: 'Other menu' });
+
+    // Leaves the other trigger in the return-focus history, and proves the
+    // normal return to the trigger still works.
+    await user.click(otherTrigger);
+    await screen.findByRole('menuitem', { name: 'Other item' });
+    await user.keyboard('[Escape]');
+    await waitFor(() => {
+      expect(screen.queryByRole('menuitem', { name: 'Other item' })).toBe(null);
+    });
+    await flushMicrotasks();
+    expect(otherTrigger).toHaveFocus();
+
+    await user.click(screen.getByRole('button', { name: 'Add a field' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Add' }));
+    const field = await screen.findByRole('textbox', { name: 'Field' });
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'Add a field' })).toBe(null);
+    });
+    await flushMicrotasks();
+    expect(field).toHaveFocus();
+    expect(otherTrigger).not.toHaveFocus();
+  });
+
   popupFocusConformanceTests({
     render,
     initialFocus: false,
@@ -340,6 +405,50 @@ describe('<Menu.Popup />', () => {
         expect(trigger).toHaveFocus();
       });
       expect(finalFocus).toHaveBeenLastCalledWith('keyboard');
+    });
+
+    it('still moves focus to an explicit target when an item focuses another element and unmounts the menu', async () => {
+      function App() {
+        const [added, setAdded] = React.useState(false);
+        const targetRef = React.useRef<HTMLButtonElement>(null);
+
+        return (
+          <div>
+            <button type="button" ref={targetRef}>
+              Target
+            </button>
+            {added && (
+              <input
+                aria-label="Field"
+                ref={(input) => {
+                  input?.focus();
+                }}
+              />
+            )}
+            {!added && (
+              <Menu.Root>
+                <Menu.Trigger>Add a field</Menu.Trigger>
+                <Menu.Portal>
+                  <Menu.Positioner>
+                    <Menu.Popup finalFocus={() => targetRef.current}>
+                      <Menu.Item onClick={() => setAdded(true)}>Add</Menu.Item>
+                    </Menu.Popup>
+                  </Menu.Positioner>
+                </Menu.Portal>
+              </Menu.Root>
+            )}
+          </div>
+        );
+      }
+
+      const { user } = await render(<App />);
+      await user.click(screen.getByRole('button', { name: 'Add a field' }));
+      await user.click(await screen.findByRole('menuitem', { name: 'Add' }));
+
+      const field = await screen.findByRole('textbox', { name: 'Field' });
+      await flushMicrotasks();
+      expect(screen.getByRole('button', { name: 'Target' })).toHaveFocus();
+      expect(field).not.toHaveFocus();
     });
 
     it('receives the mouse interaction type after a drag-release item selection', async () => {
