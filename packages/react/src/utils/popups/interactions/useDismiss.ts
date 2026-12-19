@@ -73,7 +73,8 @@ export interface UseDismissProps {
    * });
    * ```
    */
-  outsidePress?: ((event: MouseEvent | TouchEvent) => boolean) | undefined;
+  outsidePress?:
+    ((event: MouseEvent | TouchEvent, sawPressWhileOpen: boolean) => boolean) | undefined;
   /**
    * The type of event to use to determine an outside "press".
    * - `intentional` dismisses on an outside `click` whose press began while the floating element was open, ignoring the trailing click of a press that started before it opened. Touch requires minimal `touchmove`s, and press-less clicks (keyboard, assistive technology) are always accepted.
@@ -499,7 +500,7 @@ export function useDismiss(
         }
       }
 
-      if (!outsidePress(event)) {
+      if (!outsidePress(event, sawPressWhileOpenRef.current)) {
         return;
       }
 
@@ -646,7 +647,7 @@ export function useDismiss(
       }
 
       // Avoid suppressing when outsidePress explicitly ignores this target.
-      if (!outsidePress(event as MouseEvent)) {
+      if (!outsidePress(event as MouseEvent, sawPressWhileOpenRef.current)) {
         return;
       }
 

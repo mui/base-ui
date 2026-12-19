@@ -172,11 +172,12 @@ export const ContextMenuTrigger = React.forwardRef(function ContextMenuTrigger(
   );
 
   React.useEffect(() => {
-    function handleDocumentContextMenu(event: MouseEvent) {
-      if (disabled) {
-        return;
-      }
+    if (disabled) {
+      longPressTimeout.clear();
+      return undefined;
+    }
 
+    function handleDocumentContextMenu(event: MouseEvent) {
       const targetElement = getTarget(event) as HTMLElement | null;
       if (
         contains(triggerRef.current, targetElement) ||
@@ -189,7 +190,7 @@ export const ContextMenuTrigger = React.forwardRef(function ContextMenuTrigger(
 
     const doc = ownerDocument(triggerRef.current);
     return addEventListener(doc, 'contextmenu', handleDocumentContextMenu);
-  }, [backdropRef, disabled, internalBackdropRef]);
+  }, [backdropRef, disabled, internalBackdropRef, longPressTimeout]);
 
   const state: ContextMenuTriggerState = {
     open,
