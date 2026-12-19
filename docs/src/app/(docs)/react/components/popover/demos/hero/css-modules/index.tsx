@@ -9,7 +9,7 @@ export default function ExamplePopover() {
         <InfoIcon />
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Positioner sideOffset={8}>
+        <Popover.Positioner className={styles.Positioner} sideOffset={8}>
           <Popover.Popup className={styles.Popup}>
             <Popover.Arrow className={styles.Arrow} />
             <Popover.Title className={styles.Title}>Free shipping</Popover.Title>
