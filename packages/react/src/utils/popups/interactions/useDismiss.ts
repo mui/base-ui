@@ -40,6 +40,11 @@ const pressLayers = new WeakMap<Event, number>();
 
 const alwaysTrue = () => true;
 
+/** Whether an open popup claimed this Escape keydown during document capture. */
+export function isEscapeKeyClaimed(event: KeyboardEvent) {
+  return escapeLayers.has(event);
+}
+
 export interface UseDismissProps {
   /**
    * Whether the Hook is enabled, including all internal Effects and event
@@ -729,7 +734,7 @@ export function useDismiss(
             doc,
             'keydown',
             (event) => {
-              if (!escapeKeyBubbles) {
+              if (event.key === 'Escape' && !escapeKeyBubbles) {
                 escapeLayers.set(event, Math.max(escapeLayers.get(event) ?? 0, layer));
               }
             },

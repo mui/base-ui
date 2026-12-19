@@ -23,6 +23,7 @@ import { DEFAULT_FIELD_STATE_ATTRIBUTES } from '../../internals/field-constants/
 import { useLabelableContext } from '../../internals/labelable-provider/LabelableContext';
 import { useComboboxChipsContext } from '../chips/ComboboxChipsContext';
 import { stopEvent } from '../../utils/popups/event';
+import { isEscapeKeyClaimed } from '../../utils/popups/interactions/useDismiss';
 import { useComboboxPositionerContext } from '../positioner/ComboboxPositionerContext';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
@@ -328,6 +329,11 @@ export const ComboboxInput = React.forwardRef(function ComboboxInput(
           }
 
           if (!mounted && event.key === 'Escape') {
+            // Let the open popup handle Escape without clearing the combobox selection.
+            if (selectionMode !== 'none' && isEscapeKeyClaimed(event.nativeEvent)) {
+              return;
+            }
+
             const isClear =
               selectionMode === 'multiple' && Array.isArray(selectedValue)
                 ? selectedValue.length === 0

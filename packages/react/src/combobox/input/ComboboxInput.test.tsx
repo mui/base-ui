@@ -1,6 +1,8 @@
 import { expect, vi, describe, it } from 'vitest';
 import * as React from 'react';
 import { Combobox } from '@base-ui/react/combobox';
+import { Dialog } from '@base-ui/react/dialog';
+import { Popover } from '@base-ui/react/popover';
 import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
 import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils';
 import { Field } from '@base-ui/react/field';
@@ -920,6 +922,61 @@ describe('<Combobox.Input />', () => {
 
       expect(input).not.toHaveAttribute('aria-activedescendant');
     });
+
+    it.each([
+      { name: 'Dialog', Container: Dialog, Positioner: React.Fragment },
+      { name: 'Popover', Container: Popover, Positioner: Popover.Positioner },
+    ])(
+      'lets Escape close the $name without clearing the selection once the list is closed',
+      async ({ Container, Positioner }) => {
+        const onValueChange = vi.fn();
+        const onInputValueChange = vi.fn();
+        const combobox = (
+          <Combobox.Root
+            defaultValue="apple"
+            onValueChange={onValueChange}
+            onInputValueChange={onInputValueChange}
+          >
+            <Combobox.Input />
+            <Combobox.Portal>
+              <Combobox.Positioner>
+                <Combobox.Popup>
+                  <Combobox.List>
+                    <Combobox.Item value="apple">apple</Combobox.Item>
+                  </Combobox.List>
+                </Combobox.Popup>
+              </Combobox.Positioner>
+            </Combobox.Portal>
+          </Combobox.Root>
+        );
+
+        const { user } = await render(
+          <Container.Root defaultOpen>
+            <Container.Trigger>Open</Container.Trigger>
+            <Container.Portal>
+              <Positioner>
+                <Container.Popup>{combobox}</Container.Popup>
+              </Positioner>
+            </Container.Portal>
+          </Container.Root>,
+        );
+
+        const input = screen.getByRole('combobox');
+        await user.click(input);
+        expect(input).toHaveAttribute('aria-expanded', 'true');
+
+        await user.keyboard('{Escape}');
+        expect(input).toHaveAttribute('aria-expanded', 'false');
+        expect(input).toHaveFocus();
+        expect(input).toHaveValue('apple');
+        expect(screen.getByRole('dialog')).toBeVisible();
+
+        await user.keyboard('{Escape}');
+        expect(onValueChange).not.toHaveBeenCalled();
+        expect(onInputValueChange).not.toHaveBeenCalled();
+        expect(screen.queryByRole('dialog')).toBe(null);
+      },
+    );
 
     it('clears a closed multiple value on Escape and stops propagation', async () => {
       const onValueChange = vi.fn();
