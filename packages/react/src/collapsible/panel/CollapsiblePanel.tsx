@@ -1,14 +1,9 @@
 'use client';
 import * as React from 'react';
-import { warn } from '@base-ui/utils/warn';
 import type { BaseUIComponentProps } from '../../internals/types';
-import { resolveStyle } from '../../utils/resolveStyle';
-import { useRenderElement } from '../../internals/useRenderElement';
-import { useCollapsibleRootContext } from '../root/CollapsibleRootContext';
 import type { CollapsibleRootState } from '../root/CollapsibleRoot';
 import { collapsibleStateAttributesMapping } from '../root/stateAttributesMapping';
 import { useCollapsiblePanel } from './useCollapsiblePanel';
-import * as CollapsiblePanelCssVars from './CollapsiblePanelCssVars';
 import type { TransitionStatus } from '../../internals/useTransitionStatus';
 
 /**
@@ -21,82 +16,12 @@ export const CollapsiblePanel = React.forwardRef(function CollapsiblePanel(
   componentProps: CollapsiblePanel.Props,
   forwardedRef: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const {
-    className,
-    hiddenUntilFound: hiddenUntilFoundProp,
-    keepMounted: keepMountedProp,
-    render,
-    id: idProp,
-    style,
-    ...elementProps
-  } = componentProps;
-
-  /* istanbul ignore else -- `process.env.NODE_ENV` is a build-time constant under test */
-  if (process.env.NODE_ENV !== 'production') {
-    // eslint-disable-next-line react-hooks/rules-of-hooks
-    React.useEffect(() => {
-      if (hiddenUntilFoundProp && keepMountedProp === false) {
-        warn(
-          'The `keepMounted={false}` prop on `Collapsible.Panel` is ignored when `hiddenUntilFound` is enabled, since the panel must remain mounted while closed.',
-        );
-      }
-    }, [hiddenUntilFoundProp, keepMountedProp]);
-  }
-
-  const { state } = useCollapsibleRootContext();
-
-  const {
-    height,
-    props,
-    ref,
-    shouldPreventOpenAnimation,
-    shouldRender,
-    transitionStatus: panelTransitionStatus,
-    width,
-  } = useCollapsiblePanel({
-    externalRef: forwardedRef,
-    hiddenUntilFound: hiddenUntilFoundProp ?? false,
-    id: idProp || undefined,
-    keepMounted: keepMountedProp ?? false,
-  });
-
-  const panelState: CollapsiblePanelState = {
-    ...state,
-    transitionStatus: panelTransitionStatus,
-  };
-
-  const resolvedStyle = resolveStyle(style, panelState);
-
-  const element = useRenderElement(
-    'div',
-    {
-      ...componentProps,
-      style: undefined,
-    },
-    {
-      state: panelState,
-      ref,
-      props: [
-        props,
-        {
-          style: {
-            [CollapsiblePanelCssVars.collapsiblePanelHeight as string]:
-              height === undefined ? 'auto' : `${height}px`,
-            [CollapsiblePanelCssVars.collapsiblePanelWidth as string]:
-              width === undefined ? 'auto' : `${width}px`,
-          },
-        },
-        elementProps,
-        resolvedStyle ? { style: resolvedStyle } : undefined,
-        // Resolve the public `style` prop so temporary `animationName: 'none'`
-        // can still win after user's inline styles have been merged.
-        shouldPreventOpenAnimation ? { style: { animationName: 'none' } } : undefined,
-      ],
-      stateAttributesMapping: collapsibleStateAttributesMapping,
-    },
+  return useCollapsiblePanel(
+    componentProps,
+    forwardedRef,
+    collapsibleStateAttributesMapping,
+    '--collapsible-panel',
   );
-
-  return shouldRender ? element : null;
 });
 
 export interface CollapsiblePanelState extends CollapsibleRootState {
