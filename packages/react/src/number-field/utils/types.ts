@@ -17,11 +17,20 @@ export interface IncrementValueParameters {
   direction: Direction;
   event?: Event | React.SyntheticEvent | undefined;
   reason: DirectionalChangeReason;
-  currentValue?: number | null | undefined;
   /**
    * Number of multiples of the directional step to apply. Defaults to one.
    */
   steps?: number | undefined;
+}
+
+/**
+ * What a value change request did. `value` is the value the field holds after the request: the
+ * validated value when it was applied, or the unchanged value when `onValueChange` canceled it.
+ * `changed` is `true` only when `onValueChange` fired and was not canceled.
+ */
+export interface ValueChangeResult {
+  value: number | null;
+  changed: boolean;
 }
 
 export interface EventWithOptionalKeyState {

@@ -5,7 +5,6 @@ import { useControlled } from '@base-ui/utils/useControlled';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useValueAsRef } from '@base-ui/utils/useValueAsRef';
-import { useForcedRerendering } from '@base-ui/utils/useForcedRerendering';
 import { useMergedRefs } from '@base-ui/utils/useMergedRefs';
 import { visuallyHiddenInput, visuallyHiddenInputPinned } from '@base-ui/utils/visuallyHidden';
 import { ownerDocument } from '@base-ui/utils/owner';
@@ -21,11 +20,17 @@ import { useLabelableId } from '../../internals/labelable-provider/useLabelableI
 import type { BaseUIComponentProps } from '../../internals/types';
 import { stateAttributesMapping } from '../utils/stateAttributesMapping';
 import { useRenderElement } from '../../internals/useRenderElement';
-import { toValidatedNumber } from '../utils/validate';
+import {
+  hasNumberFormatRoundingOptions,
+  removeFloatingPointErrors,
+  toValidatedNumber,
+} from '../utils/validate';
+import { parseNumber } from '../utils/parse';
 import type {
   EventWithOptionalKeyState,
   ChangeEventCustomProperties,
   IncrementValueParameters,
+  ValueChangeResult,
 } from '../utils/types';
 import {
   createChangeEventDetails,
@@ -38,6 +43,7 @@ import type {
 } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
 import { handleHiddenInputInvalid } from '../../internals/handleHiddenInputInvalid';
+import { useValueChanged } from '../../internals/useValueChanged';
 
 /**
  * Groups all parts of the number field and manages its state.
@@ -85,6 +91,8 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
     name: fieldName,
     state: fieldState,
     validation,
+    validationMode,
+    shouldValidateOnChange,
   } = useFieldRootContext();
   const { clearErrors } = useFormContext();
 
@@ -115,8 +123,6 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
     setFilled(value !== null);
   }, [setFilled, value]);
 
-  const forceRender = useForcedRerendering();
-
   const formatOptionsRef = useValueAsRef(format);
 
   const hasPendingCommitRef = React.useRef(false);
@@ -128,14 +134,16 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
     },
   );
 
-  const allowInputSyncRef = React.useRef(true);
-  const lastChangedValueRef = React.useRef<number | null>(null);
+  // Text the user typed or pasted and hasn't committed yet. While it exists, the input shows it
+  // instead of the formatted value. Root is its only writer: `onInputTextChange` sets it, applied
+  // changes that don't come from the text replace it (`setValue`), and `onInputBlur` ends it.
+  const [draftText, setDraftText] = React.useState<string | null>(null);
 
   // During SSR, the value is formatted on the server, whose locale may differ from the client's
   // locale. This causes a hydration mismatch, which we manually suppress. This is preferable to
   // rendering an empty input field and then updating it with the formatted value, as the user
   // can still see the value prior to hydration, even if it's not formatted correctly.
-  const [inputValue, setInputValue] = React.useState(() => formatNumber(value, locale, format));
+  const inputValue = draftText ?? formatNumber(value, locale, format);
   const [inputMode, setInputMode] = React.useState<InputMode>('numeric');
 
   const allowNegative = minWithDefault < 0 || allowOutOfRange;
@@ -154,9 +162,9 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
     (
       unvalidatedValue: number | null,
       details: NumberFieldRoot.ChangeEventDetails,
-      signedStep?: number,
-      steps?: number,
-    ): boolean => {
+      options: SetValueOptions = {},
+    ): ValueChangeResult => {
+      const { signedStep, steps, fromTypedText = false } = options;
       const eventWithOptionalKeyState = details.event as EventWithOptionalKeyState;
 
       // Direct text entry (typing, pasting, clearing, autofill) behaves natively; step-based
@@ -181,17 +189,18 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
 
       // Notify about a change even when the numeric value is unchanged for input reasons: the
       // typed text may clamp/snap to the current value, or differ while validation normalizes
-      // it back to the existing value.
+      // it back to the existing value. Typed text is passed explicitly because the draft in
+      // render state doesn't include the keystroke being handled yet.
       const shouldFireChange =
         validatedValue !== value ||
-        (isInputReason && (unvalidatedValue !== value || allowInputSyncRef.current === false));
+        (isInputReason && (unvalidatedValue !== value || fromTypedText));
 
       if (shouldFireChange) {
         onValueChangeProp?.(validatedValue, details);
 
         if (details.isCanceled) {
           // Report a vetoed change as not applied, so callers don't commit a value never stored.
-          return false;
+          return { value: valueRef.current, changed: false };
         }
 
         setValueUnwrapped(validatedValue);
@@ -199,26 +208,24 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
         hasPendingCommitRef.current = true;
       }
 
-      lastChangedValueRef.current = validatedValue;
-
-      // Keep the visible input in sync immediately when programmatic changes occur
-      // (increment/decrement, wheel, etc). During direct typing we don't want
-      // to overwrite the user-provided text until blur, so we gate on
-      // `allowInputSyncRef`.
-      if (allowInputSyncRef.current) {
-        setInputValue(formatNumber(validatedValue, locale, format));
+      // A change that didn't come from the text replaces the draft, so the input shows the
+      // formatted stored value again.
+      if (!fromTypedText) {
+        setDraftText(null);
       }
 
-      // Formatting can change even if the numeric value hasn't, so ensure a re-render when needed.
-      forceRender();
-
-      return shouldFireChange;
+      return { value: validatedValue, changed: shouldFireChange };
     },
   );
 
   const incrementValue = useStableCallback(
-    ({ direction, currentValue, event, reason, steps = 1 }: IncrementValueParameters) => {
-      const prevValue = currentValue == null ? valueRef.current : currentValue;
+    ({ direction, event, reason, steps = 1 }: IncrementValueParameters): ValueChangeResult => {
+      // Every step starts from the visible text when it holds unsaved edits, then the stepped
+      // value replaces that text. Parsing the synced display instead would lose precision that
+      // formatting rounded away, so synced text steps from the stored value.
+      const draftValue =
+        draftText === null ? null : parseNumber(draftText, locale, formatOptionsRef.current);
+      const prevValue = draftValue ?? valueRef.current;
       const nativeEvent = event as ReasonToEvent<IncrementValueParameters['reason']> | undefined;
 
       if (typeof prevValue !== 'number') {
@@ -231,33 +238,107 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
       return setValue(
         prevValue,
         createChangeEventDetails(reason, nativeEvent, undefined, { direction }),
-        getStepAmount(event as EventWithOptionalKeyState) * direction,
-        steps,
+        { signedStep: getStepAmount(event as EventWithOptionalKeyState) * direction, steps },
       );
     },
   );
 
-  // We need to update the input value when the external `value` prop changes. This ends up acting
-  // as a single source of truth to update the input value, bypassing the need to manually set it in
-  // each event handler.
-  // This is done inside a layout effect as an alternative to the technique to set state during
-  // render as we're accessing a ref, which must be inside an effect.
-  // https://react.dev/learn/you-might-not-need-an-effect#adjusting-some-state-when-a-prop-changes
-  //
-  // ESLint is disabled because it needs to run even if the parsed value hasn't changed, since the
-  // value still can be formatted differently.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useIsoLayoutEffect(function syncFormattedInputValueOnValueChange() {
-    // This ensures the value is only updated on blur rather than every keystroke, but still
-    // allows the input value to be updated when the value is changed externally.
-    if (!allowInputSyncRef.current) {
+  const onInputTextChange = useStableCallback(
+    (text: string, details: NumberFieldRoot.ChangeEventDetails) => {
+      setDraftText(text);
+
+      // Partial text such as `-` or `1,` stays visible without changing the value.
+      const isCleared = details.reason === REASONS.inputClear;
+      const parsedValue = isCleared ? null : parseNumber(text, locale, formatOptionsRef.current);
+      if (parsedValue === null && !isCleared) {
+        return;
+      }
+
+      setValue(parsedValue, details, { fromTypedText: true });
+    },
+  );
+
+  const blockRevalidationRef = React.useRef(false);
+
+  useValueChanged(value, () => {
+    clearErrors(name);
+
+    if (blockRevalidationRef.current && !shouldValidateOnChange()) {
+      blockRevalidationRef.current = false;
       return;
     }
 
-    const nextInputValue = formatNumber(value, locale, format);
+    validation.change(value);
+  });
 
-    if (nextInputValue !== inputValue) {
-      setInputValue(nextInputValue);
+  const onInputBlur = useStableCallback((nativeEvent: FocusEvent) => {
+    const hadManualInput = draftText !== null;
+    const hadPendingProgrammaticChange = hasPendingCommitRef.current;
+
+    // Blur ends editing. Whether or not the text commits, the input then shows the stored value.
+    setDraftText(null);
+
+    if (inputValue.trim() === '') {
+      const clearDetails = createChangeEventDetails(REASONS.inputClear, nativeEvent);
+      setValue(null, clearDetails);
+      // Respect a canceled clear, mirroring the non-empty blur path below.
+      if (clearDetails.isCanceled) {
+        return;
+      }
+      if (validationMode === 'onBlur') {
+        void validation.commit(null);
+      }
+      // Don't report a commit when blurring an already-empty field that the user never
+      // interacted with: nothing was cleared and no programmatic change is pending.
+      if (hadManualInput || hadPendingProgrammaticChange || value !== null) {
+        onValueCommitted(null, createGenericEventDetails(REASONS.inputClear, nativeEvent));
+      }
+      return;
+    }
+
+    const formatOptions = formatOptionsRef.current;
+
+    // Without a manual edit, the visible text is purely formatted display, so keep the
+    // authoritative numeric value rather than re-parsing it: rounded text discards precision,
+    // and compact text (`1.2K`) can't be reversed (e.g. focus/blur with no edits, or blur after
+    // a programmatic change).
+    let committed = hadManualInput ? parseNumber(inputValue, locale, formatOptions) : value;
+    if (hadManualInput && committed === null) {
+      return;
+    }
+
+    // Explicit rounding options apply to the committed value, whether typed or external. Avoid
+    // applying Intl's default precision unless the format opts into rounding.
+    if (committed !== null && hasNumberFormatRoundingOptions(formatOptions)) {
+      committed = removeFloatingPointErrors(committed, formatOptions);
+    }
+
+    const nextEventDetails = createGenericEventDetails(REASONS.inputBlur, nativeEvent);
+    // A `NaN` value never equals itself, so don't treat it as changed on every blur
+    const shouldUpdateValue = value !== committed && !Number.isNaN(committed);
+
+    // Use the stored value after `setValue` clamps it.
+    let committedValue = committed;
+    if (shouldUpdateValue) {
+      const changeDetails = createChangeEventDetails(REASONS.inputBlur, nativeEvent);
+      blockRevalidationRef.current = true;
+      const result = setValue(committed, changeDetails);
+      if (changeDetails.isCanceled) {
+        blockRevalidationRef.current = false;
+        return;
+      }
+      committedValue = result.value;
+      // If validation normalized back to the current value, `useValueChanged` won't fire to
+      // reset the flag, so reset it here or the next external change won't revalidate.
+      if (committedValue === value) {
+        blockRevalidationRef.current = false;
+      }
+    }
+    if (validationMode === 'onBlur') {
+      void validation.commit(committedValue);
+    }
+    if (hadManualInput || shouldUpdateValue || hadPendingProgrammaticChange) {
+      onValueCommitted(committedValue, nextEventDetails);
     }
   });
 
@@ -322,20 +403,16 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
 
         // Prevent the default behavior to avoid scrolling the page.
         event.preventDefault();
-        allowInputSyncRef.current = true;
 
         // Each wheel turn is a discrete, final change, so commit it immediately like keyboard
         // steps (gated on an actual change so boundary no-ops don't commit).
-        const changed = incrementValue({
+        const result = incrementValue({
           direction: delta > 0 ? -1 : 1,
           event,
           reason: REASONS.wheel,
         });
-        if (changed) {
-          onValueCommitted(
-            lastChangedValueRef.current,
-            createGenericEventDetails(REASONS.wheel, event),
-          );
+        if (result.changed) {
+          onValueCommitted(result.value, createGenericEventDetails(REASONS.wheel, event));
         }
       }
 
@@ -368,18 +445,16 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
       setValue,
       incrementValue,
       getStepAmount,
-      allowInputSyncRef,
       formatOptionsRef,
       valueRef,
-      lastChangedValueRef,
-      hasPendingCommitRef,
+      onInputTextChange,
+      onInputBlur,
       name,
       nameProp,
       inputMode,
       allowNegative,
       min,
       max,
-      setInputValue,
       locale,
       setIsScrubbing,
       state,
@@ -396,6 +471,8 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
       getStepAmount,
       formatOptionsRef,
       valueRef,
+      onInputTextChange,
+      onInputBlur,
       name,
       nameProp,
       inputMode,
@@ -433,9 +510,10 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
 
             // `setValue` updates the dirty flag from the stored (clamped) value, so validate with
             // that same value rather than the raw autofilled one.
-            setValue(parsedValue, createChangeEventDetails(REASONS.none, event.nativeEvent));
+            const details = createChangeEventDetails(REASONS.none, event.nativeEvent);
+            const result = setValue(parsedValue, details);
             clearErrors(name);
-            validation.change(lastChangedValueRef.current ?? parsedValue);
+            validation.change(details.isCanceled ? parsedValue : result.value);
           },
         })}
         ref={hiddenInputRef}
@@ -460,6 +538,22 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
     </NumberFieldRootContext.Provider>
   );
 });
+
+interface SetValueOptions {
+  /**
+   * The signed step amount, for step-based changes.
+   */
+  signedStep?: number | undefined;
+  /**
+   * Number of multiples of `signedStep` to apply.
+   */
+  steps?: number | undefined;
+  /**
+   * Whether the value was parsed from text the user typed or pasted, which keeps that text as
+   * the draft.
+   */
+  fromTypedText?: boolean | undefined;
+}
 
 export interface NumberFieldRootProps extends Omit<
   BaseUIComponentProps<'div', NumberFieldRootState>,
