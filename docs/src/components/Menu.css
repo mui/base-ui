@@ -80,11 +80,4 @@
       height: 2.25rem;
     }
   }
-
-  .MenuSeparator {
-    height: 1px;
-    margin-block: 0.25rem;
-    margin-inline: 0.25rem;
-    background-color: var(--color-border);
-  }
 }
