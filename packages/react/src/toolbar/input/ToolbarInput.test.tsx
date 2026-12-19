@@ -2,7 +2,7 @@ import { expect, vi, describe, it } from 'vitest';
 import { Toolbar } from '@base-ui/react/toolbar';
 import { NumberField } from '@base-ui/react/number-field';
 import { DirectionProvider } from '@base-ui/react/direction-provider';
-import { screen } from '@mui/internal-test-utils';
+import { screen, fireEvent } from '@mui/internal-test-utils';
 import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
 import { NOOP } from '../../internals/noop';
 import { ToolbarRootContext } from '../root/ToolbarRootContext';
@@ -84,6 +84,79 @@ describe('<Toolbar.Input />', () => {
       await setProps({ disabled: false });
       await user.click(input);
       expect(input).toBeChecked();
+    });
+  });
+
+  describe('text entry while disabled', () => {
+    it('is read-only while disabled and editable again when enabled', async () => {
+      function TestInput({ disabled }: { disabled: boolean }) {
+        return (
+          <Toolbar.Root>
+            <Toolbar.Input data-testid="input" disabled={disabled} />
+          </Toolbar.Root>
+        );
+      }
+
+      const { setProps } = await render(<TestInput disabled />);
+      const input = screen.getByTestId('input');
+
+      // The native `disabled` attribute is never applied so the input stays focusable...
+      expect(input).not.toHaveAttribute('disabled');
+      // ...but it must be read-only so IME composition cannot write into it.
+      expect(input).toHaveAttribute('readonly');
+
+      await setProps({ disabled: false });
+      expect(input).not.toHaveAttribute('readonly');
+    });
+
+    it('keeps an explicit readOnly prop when not disabled', async () => {
+      await render(
+        <Toolbar.Root>
+          <Toolbar.Input data-testid="input" readOnly />
+        </Toolbar.Root>,
+      );
+
+      expect(screen.getByTestId('input')).toHaveAttribute('readonly');
+    });
+
+    it('does not accept typed text when disabled', async () => {
+      function TestInput({ disabled }: { disabled: boolean }) {
+        return (
+          <Toolbar.Root>
+            <Toolbar.Input data-testid="input" disabled={disabled} />
+          </Toolbar.Root>
+        );
+      }
+
+      const { setProps, user } = await render(<TestInput disabled />);
+      const input = screen.getByTestId('input') as HTMLInputElement;
+
+      input.focus();
+      await user.keyboard('abc');
+      expect(input).toHaveValue('');
+
+      await setProps({ disabled: false });
+      await user.keyboard('abc');
+      expect(input).toHaveValue('abc');
+    });
+
+    it('stays read-only through an IME composition session while disabled', async () => {
+      await render(
+        <Toolbar.Root>
+          <Toolbar.Input data-testid="input" disabled defaultValue="" />
+        </Toolbar.Root>,
+      );
+      const input = screen.getByTestId('input') as HTMLInputElement;
+
+      input.focus();
+      fireEvent.compositionStart(input);
+      // The read-only mechanism that blocks the IME commit must hold for the
+      // whole composition session.
+      expect(input).toHaveAttribute('readonly');
+      fireEvent.compositionUpdate(input, { data: 'ㅎ' });
+      expect(input).toHaveAttribute('readonly');
+      fireEvent.compositionEnd(input, { data: '한' });
+      expect(input).toHaveValue('');
     });
   });
 
