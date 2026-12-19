@@ -4,7 +4,6 @@ import * as ReactDOM from 'react-dom';
 import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import {
   useComboboxRootContext,
-  useComboboxHasItemsContext,
   useComboboxDerivedItemsContext,
 } from '../root/ComboboxRootContext';
 import { useCompositeListItem } from '../../internals/composite/list/useCompositeListItem';
@@ -13,11 +12,7 @@ import { useRenderElement } from '../../internals/useRenderElement';
 import { ComboboxItemContext } from './ComboboxItemContext';
 import { useButton } from '../../internals/use-button';
 import { useComboboxRowContext } from '../row/ComboboxRowContext';
-import {
-  compareItemEquality,
-  findItemIndex,
-  resolveSelectedIndex,
-} from '../../internals/itemEquality';
+import { findItemIndex } from '../../internals/itemEquality';
 
 interface ComboboxItemInnerProps {
   componentProps: ComboboxItem.Props;
@@ -48,14 +43,15 @@ function ComboboxItemInner(props: ComboboxItemInnerProps) {
     ...elementProps
   } = componentProps;
 
+  const metadata = React.useMemo(() => ({ value: itemValue }), [itemValue]);
   const listItem = useCompositeListItem({
     guess: true,
     index: indexProp,
+    metadata,
   });
 
   const store = useComboboxRootContext();
   const isRow = useComboboxRowContext();
-  const hasItems = useComboboxHasItemsContext();
 
   const {
     props: itemProps,
@@ -63,7 +59,6 @@ function ComboboxItemInner(props: ComboboxItemInnerProps) {
     selectionMode,
     disabled: rootDisabled,
     readOnly,
-    isItemEqualToValue,
   } = store.useState('itemRoot');
 
   const disabled = rootDisabled || disabledProp;
@@ -92,45 +87,6 @@ function ComboboxItemInner(props: ComboboxItemInnerProps) {
       delete list[index];
     };
   }, [hasRegistered, virtualized, index, indexProp, store]);
-
-  useIsoLayoutEffect(() => {
-    if (!hasRegistered || hasItems) {
-      return undefined;
-    }
-
-    const visibleValues = store.context.valuesRef.current;
-    visibleValues[index] = itemValue;
-
-    return () => {
-      delete visibleValues[index];
-    };
-  }, [hasRegistered, hasItems, index, itemValue, store]);
-
-  useIsoLayoutEffect(() => {
-    if (!hasRegistered || hasItems) {
-      return;
-    }
-
-    // Runs while closed as well (the list can stay mounted via `keepMounted` or a
-    // force-mount) so the index tracks the item's composite position, keeping features
-    // like closed-trigger typeahead in sync when the rendered order changes.
-    const selectedValue = store.state.selectedValue;
-
-    let nextIndex = store.state.selectedIndex;
-    if (store.state.selectionMode === 'multiple' && Array.isArray(selectedValue)) {
-      nextIndex = resolveSelectedIndex(
-        index,
-        itemValue,
-        store.context.valuesRef.current,
-        selectedValue,
-        isItemEqualToValue,
-        nextIndex,
-      );
-    } else if (compareItemEquality(itemValue, selectedValue, isItemEqualToValue)) {
-      nextIndex = index;
-    }
-    store.set('selectedIndex', nextIndex);
-  }, [hasRegistered, hasItems, store, index, itemValue, isItemEqualToValue]);
 
   const { getButtonProps, buttonRef } = useButton({
     disabled,
