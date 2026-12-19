@@ -1,8 +1,6 @@
 'use client';
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
-import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
-import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { inertValue } from '@base-ui/utils/inertValue';
 import { EMPTY_OBJECT } from '@base-ui/utils/empty';
 import { contains, getTarget } from '@base-ui/utils/shadowDom';
@@ -51,7 +49,7 @@ export const NavigationMenuContent = React.forwardRef(function NavigationMenuCon
     viewportElement,
     value,
     activationDirection,
-    currentContentRef,
+    onContentChange,
     viewportTargetElement,
   } = useNavigationMenuRootContext();
   const { value: itemValue } = useNavigationMenuItemContext();
@@ -60,6 +58,10 @@ export const NavigationMenuContent = React.forwardRef(function NavigationMenuCon
   const open = popupMounted && value === itemValue;
 
   const ref = React.useRef<HTMLDivElement | null>(null);
+  const contentRef = React.useCallback(
+    (element: HTMLDivElement | null) => onContentChange(element, itemValue),
+    [onContentChange, itemValue],
+  );
 
   const [hasMountedInPortal, setHasMountedInPortal] = React.useState(false);
   const [focusInside, setFocusInside] = React.useState(false);
@@ -82,29 +84,11 @@ export const NavigationMenuContent = React.forwardRef(function NavigationMenuCon
     },
   });
 
-  // When a content re-enters while still mounted (e.g. switching top-level triggers
-  // back before the exit animation completes), the DOM element hasn't changed so the
-  // callback ref won't fire again. Ensure the shared ref is updated so the
-  // popup size MutationObserver (useNavigationMenuPopupSize) watches the correct content element.
-  useIsoLayoutEffect(() => {
-    if (open && ref.current) {
-      currentContentRef.current = ref.current;
-    }
-  }, [open, currentContentRef]);
-
   const state: NavigationMenuContentState = {
     open,
     transitionStatus,
     activationDirection,
   };
-
-  const handleCurrentContentRef = useStableCallback((node: HTMLDivElement | null) => {
-    // Inactive `keepMounted` content also mounts in the viewport; only the
-    // active content can own the shared sizing observer target.
-    if (node && open) {
-      currentContentRef.current = node;
-    }
-  });
 
   const commonProps: HTMLProps<HTMLDivElement> = {
     onFocus(event) {
@@ -163,7 +147,7 @@ export const NavigationMenuContent = React.forwardRef(function NavigationMenuCon
         className={className}
         style={style}
         state={state}
-        refs={[forwardedRef, ref, handleCurrentContentRef]}
+        refs={[forwardedRef, ref, contentRef]}
         props={[defaultProps, hidden ? { hidden: true } : EMPTY_OBJECT, elementProps]}
         stateAttributesMapping={stateAttributesMapping}
       />

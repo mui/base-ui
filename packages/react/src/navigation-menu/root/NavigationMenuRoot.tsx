@@ -24,6 +24,7 @@ import { useUnmountAfterClose } from '../../internals/useUnmountAfterClose';
 import { createChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import type { BaseUIChangeEventDetails } from '../../internals/createBaseUIEventDetails';
 import { REASONS } from '../../internals/reasons';
+import { useNavigationMenuPopupSize } from '../popup/useNavigationMenuPopupSize';
 
 const blockedReturnFocusReasons = new Set<string | undefined>([
   REASONS.triggerHover,
@@ -87,7 +88,6 @@ export const NavigationMenuRoot = React.forwardRef(function NavigationMenuRoot<V
   const [viewportInert, setViewportInert] = React.useState(false);
 
   const prevTriggerElementRef = React.useRef<Element | null | undefined>(null);
-  const currentContentRef = React.useRef<HTMLDivElement | null>(null);
   const beforeInsideRef = React.useRef<HTMLSpanElement | null>(null);
   const afterInsideRef = React.useRef<HTMLSpanElement | null>(null);
   const beforeOutsideRef = React.useRef<HTMLSpanElement | null>(null);
@@ -122,9 +122,14 @@ export const NavigationMenuRoot = React.forwardRef(function NavigationMenuRoot<V
       setActivationDirection(null);
       setFloatingRootStore(undefined);
 
-      currentContentRef.current = null;
       closeReasonRef.current = undefined;
     },
+  });
+
+  // Owns the size variables of the popup and the positioner.
+  const { popupRef, positionerRef, onContentChange } = useNavigationMenuPopupSize({
+    value,
+    transitionStatus,
   });
 
   // The viewport target may be the animated element instead of the popup.
@@ -215,7 +220,9 @@ export const NavigationMenuRoot = React.forwardRef(function NavigationMenuRoot<V
       setActivationDirection,
       floatingRootStore,
       setFloatingRootStore,
-      currentContentRef,
+      popupRef,
+      positionerRef,
+      onContentChange,
       nested,
       rootRef,
       beforeInsideRef,
@@ -241,6 +248,9 @@ export const NavigationMenuRoot = React.forwardRef(function NavigationMenuRoot<V
       viewportTargetElement,
       contextActivationDirection,
       floatingRootStore,
+      popupRef,
+      positionerRef,
+      onContentChange,
       nested,
       delay,
       closeDelay,

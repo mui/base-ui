@@ -23,7 +23,7 @@ export const NavigationMenuPopup = React.forwardRef(function NavigationMenuPopup
 ) {
   const { render, className, style, id: idProp, ...elementProps } = componentProps;
 
-  const { open, transitionStatus, setPopupElement } = useNavigationMenuRootContext();
+  const { open, transitionStatus, setPopupElement, popupRef } = useNavigationMenuRootContext();
   const positioning = useNavigationMenuPositionerContext();
   const direction = useDirection();
 
@@ -45,7 +45,7 @@ export const NavigationMenuPopup = React.forwardRef(function NavigationMenuPopup
 
   return useRenderElement('nav', componentProps, {
     state,
-    ref: [forwardedRef, setPopupElement, positioning.popupSizeRef],
+    ref: [forwardedRef, setPopupElement, popupRef],
     props: [
       {
         id,

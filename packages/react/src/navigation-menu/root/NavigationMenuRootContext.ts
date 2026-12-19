@@ -27,7 +27,19 @@ export interface NavigationMenuRootContext<Value = any> {
   >;
   floatingRootStore: FloatingRootStore | undefined;
   setFloatingRootStore: React.Dispatch<React.SetStateAction<FloatingRootStore | undefined>>;
-  currentContentRef: React.RefObject<HTMLDivElement | null>;
+  /**
+   * Connects the popup to its size transitions.
+   */
+  popupRef: React.RefCallback<HTMLElement>;
+  /**
+   * Connects the positioner to the popup's size transitions.
+   */
+  positionerRef: React.RefCallback<HTMLElement>;
+  /**
+   * Reports each content element, with the value of the item it belongs to, when it attaches.
+   * The popup is sized to the active item's content.
+   */
+  onContentChange: (element: HTMLElement | null, itemValue: unknown) => void;
   nested: boolean;
   rootRef: React.RefObject<HTMLDivElement | null>;
   beforeInsideRef: React.RefObject<HTMLSpanElement | null>;
