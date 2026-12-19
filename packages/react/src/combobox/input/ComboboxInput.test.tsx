@@ -1,7 +1,7 @@
 import { expect, vi, describe, it } from 'vitest';
 import * as React from 'react';
 import { Combobox } from '@base-ui/react/combobox';
-import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
+import { createRenderer, describeConformance, isJSDOM, wait } from '#test-utils';
 import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils';
 import { Field } from '@base-ui/react/field';
 import { REASONS } from '../../internals/reasons';
@@ -315,6 +315,87 @@ describe('<Combobox.Input />', () => {
       expect(onOpenChange.mock.calls.length).toBeGreaterThan(0);
       expect(onOpenChange.mock.lastCall?.[0]).toBe(true);
       expect(onOpenChange.mock.lastCall?.[1].reason).toBe(REASONS.inputPress);
+    });
+
+    it('does not reopen when a late touch compatibility mousedown follows an Escape dismissal', async () => {
+      const onOpenChange = vi.fn();
+
+      const { user } = await render(
+        <Combobox.Root items={['apple', 'banana']} onOpenChange={onOpenChange}>
+          <Combobox.Input data-testid="input" />
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  {(item: string) => (
+                    <Combobox.Item key={item} value={item}>
+                      {item}
+                    </Combobox.Item>
+                  )}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>,
+      );
+
+      const input = screen.getByTestId('input');
+
+      fireEvent.pointerDown(input, { pointerType: 'touch' });
+      await act(async () => input.focus());
+      await user.keyboard('a');
+      expect(await screen.findByRole('listbox')).not.toBe(null);
+
+      await user.keyboard('{Escape}');
+      await waitFor(() => {
+        expect(screen.queryByRole('listbox')).toBe(null);
+      });
+
+      fireEvent.mouseDown(input);
+      await act(() => wait(150));
+
+      expect(screen.queryByRole('listbox')).toBe(null);
+      expect(onOpenChange.mock.lastCall?.[0]).toBe(false);
+    });
+
+    it('opens when a touch press follows an Escape dismissal', async () => {
+      const { user } = await render(
+        <Combobox.Root items={['apple', 'banana']}>
+          <Combobox.Input data-testid="input" />
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  {(item: string) => (
+                    <Combobox.Item key={item} value={item}>
+                      {item}
+                    </Combobox.Item>
+                  )}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>,
+      );
+
+      const input = screen.getByTestId('input');
+
+      fireEvent.pointerDown(input, { pointerType: 'touch' });
+      await act(async () => input.focus());
+      await user.keyboard('a');
+      expect(await screen.findByRole('listbox')).not.toBe(null);
+
+      await user.keyboard('{Escape}');
+      await waitFor(() => {
+        expect(screen.queryByRole('listbox')).toBe(null);
+      });
+
+      fireEvent.pointerDown(input, { pointerType: 'touch' });
+      fireEvent.mouseDown(input);
+
+      await waitFor(() => {
+        expect(screen.queryByRole('listbox')).not.toBe(null);
+      });
     });
   });
 
