@@ -818,6 +818,103 @@ describe('<Slider.Root />', () => {
       expect(handleValueChange.mock.calls.length).toBe(3);
       expect(handleValueChange.mock.calls[2][0]).toEqual([46, 50]);
     });
+
+    describe('with a fractional step', () => {
+      it('allows arrow keys to move a thumb to the minimum distance', async () => {
+        const handleValueChange = vi.fn();
+
+        const { user } = await render(
+          <TestRangeSlider
+            onValueChange={handleValueChange}
+            defaultValue={[0.3, 0.5]}
+            min={0}
+            max={1}
+            step={0.1}
+            minStepsBetweenValues={1}
+          />,
+        );
+
+        await user.keyboard('[Tab]');
+        await user.keyboard(`[${ARROW_RIGHT}]`);
+        expect(handleValueChange.mock.calls.length).toBe(1);
+        expect(handleValueChange.mock.calls[0][0]).toEqual([0.4, 0.5]);
+
+        await user.keyboard('[Tab]');
+        await user.keyboard(`[${ARROW_RIGHT}]`);
+        await user.keyboard(`[${ARROW_LEFT}]`);
+        expect(handleValueChange.mock.calls.length).toBe(3);
+        expect(handleValueChange.mock.calls[2][0]).toEqual([0.4, 0.5]);
+      });
+
+      it('moves to the minimum distance from the next thumb with End', async () => {
+        const handleValueChange = vi.fn();
+
+        const { user } = await render(
+          <TestRangeSlider
+            onValueChange={handleValueChange}
+            defaultValue={[0.1, 0.4]}
+            min={0}
+            max={1}
+            step={0.1}
+            minStepsBetweenValues={1}
+          />,
+        );
+
+        await user.keyboard('[Tab]');
+        await user.keyboard(`[${END}]`);
+        expect(handleValueChange.mock.calls.length).toBe(1);
+        expect(handleValueChange.mock.calls[0][0]).toEqual([0.3, 0.4]);
+      });
+
+      it('moves to the minimum distance from the previous thumb with Home', async () => {
+        const handleValueChange = vi.fn();
+
+        const { user } = await render(
+          <TestRangeSlider
+            onValueChange={handleValueChange}
+            defaultValue={[0.2, 0.9]}
+            min={0}
+            max={1}
+            step={0.1}
+            minStepsBetweenValues={1}
+          />,
+        );
+
+        await user.keyboard('[Tab]');
+        await user.keyboard('[Tab]');
+        await user.keyboard(`[${HOME}]`);
+        expect(handleValueChange.mock.calls.length).toBe(1);
+        expect(handleValueChange.mock.calls[0][0]).toEqual([0.2, 0.3]);
+      });
+
+      it('allows dragging a thumb to the minimum distance', async () => {
+        const handleValueChange = vi.fn();
+
+        await render(
+          <TestRangeSlider
+            onValueChange={handleValueChange}
+            defaultValue={[0.3, 0.5]}
+            min={0}
+            max={1}
+            step={0.1}
+            minStepsBetweenValues={1}
+          />,
+        );
+
+        const [thumb] = screen.getAllByTestId('thumb');
+        const sliderControl = screen.getByTestId('control');
+        vi.spyOn(sliderControl, 'getBoundingClientRect').mockImplementation(
+          getHorizontalSliderRect,
+        );
+        vi.spyOn(thumb, 'getBoundingClientRect').mockImplementation(() => new DOMRect(30, 0, 0, 0));
+
+        fireEvent.pointerDown(thumb, { buttons: 1, clientX: 30 });
+        fireEvent.pointerMove(document.body, { buttons: 1, clientX: 40 });
+        fireEvent.pointerUp(document.body, { buttons: 1, clientX: 40 });
+
+        expect(handleValueChange.mock.calls.at(-1)?.[0]).toEqual([0.4, 0.5]);
+      });
+    });
   });
 
   describe('prop: onValueCommitted', () => {

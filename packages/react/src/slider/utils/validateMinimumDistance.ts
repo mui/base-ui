@@ -7,9 +7,9 @@ export function validateMinimumDistance(
     return true;
   }
 
-  const minDistance = step * minStepsBetweenValues;
+  const minDistance = Number((step * minStepsBetweenValues).toFixed(12));
   for (let i = 0; i < values.length - 1; i += 1) {
-    if (!(Math.abs(values[i] - values[i + 1]) >= minDistance)) {
+    if (!(Number(Math.abs(values[i] - values[i + 1]).toFixed(12)) >= minDistance)) {
       return false;
     }
   }

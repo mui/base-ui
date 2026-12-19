@@ -403,12 +403,12 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
         if (key === END) {
           newValue =
             range && Number.isFinite(sliderValues[index + 1])
-              ? sliderValues[index + 1] - step * minStepsBetweenValues
+              ? Number((sliderValues[index + 1] - step * minStepsBetweenValues).toFixed(12))
               : max;
         } else if (key === HOME) {
           newValue =
             range && Number.isFinite(sliderValues[index - 1])
-              ? sliderValues[index - 1] + step * minStepsBetweenValues
+              ? Number((sliderValues[index - 1] + step * minStepsBetweenValues).toFixed(12))
               : min;
         } else {
           // The remaining keys are the arrow and page keys.
