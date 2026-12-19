@@ -4,8 +4,8 @@ import type { PasswordFieldRoot } from './PasswordFieldRoot';
 
 export interface PasswordFieldRootContext {
   /**
-   * The Root's state, the single source of truth for the visibility, the disabled state and the
-   * Field state that every part reads.
+   * The Root's state, the single source of truth for the visibility, the disabled and read-only
+   * states and the Field state that every part reads.
    */
   state: PasswordFieldRoot.State;
   /**

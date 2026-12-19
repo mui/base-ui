@@ -143,6 +143,46 @@ describe('<PasswordField.Root />', () => {
     });
   });
 
+  describe('prop: readOnly', () => {
+    it.each([
+      { name: 'read-only', readOnly: true, expectedValue: 'secret' },
+      { name: 'editable', readOnly: false, expectedValue: 'secret1' },
+    ])('accepts typing only when the field is $name', async ({ readOnly, expectedValue }) => {
+      const { user } = await render(
+        <PasswordField.Root readOnly={readOnly}>
+          <PasswordField.Input defaultValue="secret" />
+        </PasswordField.Root>,
+      );
+
+      const input = document.querySelector('input')!;
+      expect(input.readOnly).toBe(readOnly);
+
+      await user.type(input, '1');
+
+      expect(input).toHaveValue(expectedValue);
+    });
+
+    it('keeps the toggle operable', async () => {
+      const onRevealedChange = vi.fn();
+      await render(
+        <PasswordField.Root readOnly onRevealedChange={onRevealedChange}>
+          <PasswordField.Input />
+          <PasswordField.Toggle />
+        </PasswordField.Root>,
+      );
+
+      const input = document.querySelector('input')!;
+      const button = screen.getByRole('button');
+      expect(input).toHaveAttribute('type', 'password');
+      expect(button).not.toBeDisabled();
+
+      await clickToggle();
+
+      expect(input).toHaveAttribute('type', 'text');
+      expect(onRevealedChange.mock.calls.length).toBe(1);
+    });
+  });
+
   describe('prop: id', () => {
     it('sets the id of the input and points aria-controls at it', async () => {
       function App(props: { id: string }) {
