@@ -168,6 +168,7 @@ export function useAnchorPositioning(
     collisionAvoidance,
     shift,
     adaptiveOrigin,
+    onAnchorTracking,
     lazyFlip,
   } = params;
 
@@ -426,6 +427,22 @@ export function useAnchorPositioning(
     [disableAnchorTracking],
   );
 
+  const autoUpdatePosition = useStableCallback(
+    (reference: Element | VirtualElement, floating: HTMLElement, updatePosition: () => void) =>
+      autoUpdate(
+        reference,
+        floating,
+        (event?: Event) => {
+          // A scroll or resize ends a trigger switch. A transition on the anchor itself does not.
+          if (event?.type === 'scroll' || event?.type === 'resize') {
+            onAnchorTracking?.current?.();
+          }
+          updatePosition();
+        },
+        autoUpdateOptions,
+      ),
+  );
+
   const {
     refs,
     elements,
@@ -443,9 +460,7 @@ export function useAnchorPositioning(
     placement,
     middleware,
     strategy: positionMethod,
-    whileElementsMounted: keepMounted
-      ? undefined
-      : (...args) => autoUpdate(...args, autoUpdateOptions),
+    whileElementsMounted: keepMounted ? undefined : autoUpdatePosition,
   });
 
   // An arrow that mounts or unmounts after the popup is positioned doesn't resize the positioner, so
@@ -544,10 +559,10 @@ export function useAnchorPositioning(
 
   React.useEffect(() => {
     if (keepMounted && mounted && elements.reference && elements.floating) {
-      return autoUpdate(elements.reference, elements.floating, update, autoUpdateOptions);
+      return autoUpdatePosition(elements.reference, elements.floating, update);
     }
     return undefined;
-  }, [keepMounted, mounted, elements, update, autoUpdateOptions]);
+  }, [keepMounted, mounted, elements, update, autoUpdateOptions, autoUpdatePosition]);
 
   const renderedSide = getSide(renderedPlacement);
   const logicalRenderedSide = getLogicalSide(sideParam, renderedSide, isRtl);
@@ -776,6 +791,8 @@ export interface UseAnchorPositioningSharedParameters {
 
 export interface UseAnchorPositioningParameters extends UseAnchorPositioningSharedParameters {
   keepMounted?: boolean | undefined;
+  /** Runs before a scroll or resize repositions the popup. */
+  onAnchorTracking?: React.RefObject<(() => void) | null> | undefined;
   /**
    * The interaction store the popup is positioned with. Components without a popup store create
    * one with `useFloatingRootStore`.

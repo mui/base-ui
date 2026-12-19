@@ -6,16 +6,7 @@ import { adaptiveOrigin } from './adaptiveOriginMiddleware';
 const referenceRect: Rect = { x: 0, y: 0, width: 32, height: 32 };
 const floatingRect: Rect = { x: 0, y: 0, width: 324.25, height: 100.25 };
 
-function createState(
-  x: number,
-  y: number,
-  placement: Placement,
-  transitionDuration: string,
-): MiddlewareState {
-  const floating = document.createElement('div');
-  floating.style.transitionDuration = transitionDuration;
-  document.body.append(floating);
-
+function createState(x: number, y: number, placement: Placement): MiddlewareState {
   return {
     x,
     y,
@@ -25,7 +16,7 @@ function createState(
     middlewareData: {},
     elements: {
       reference: document.createElement('button'),
-      floating,
+      floating: document.createElement('div'),
     },
     rects: {
       reference: referenceRect,
@@ -37,7 +28,6 @@ function createState(
 
 describe('adaptiveOriginMiddleware', () => {
   afterEach(() => {
-    document.body.replaceChildren();
     vi.restoreAllMocks();
   });
 
@@ -48,7 +38,7 @@ describe('adaptiveOriginMiddleware', () => {
   ])('rounds the coordinates to device pixels at $name', async ({ dpr, expected }) => {
     vi.spyOn(window, 'devicePixelRatio', 'get').mockReturnValue(dpr);
 
-    const result = await adaptiveOrigin.fn(createState(71.5, 10.3, 'top', '0s'));
+    const result = await adaptiveOrigin.fn(createState(71.5, 10.3, 'bottom'));
 
     expect(result.data).toEqual(expected);
   });
@@ -59,10 +49,10 @@ describe('adaptiveOriginMiddleware', () => {
     { name: 'top', expected: { left: 72, bottom: 'calc(100% - 110.25px)' } },
     { name: 'left', expected: { right: 'calc(100% - 396.25px)', top: 10 } },
   ] as const)(
-    'positions a transitioning $name placement without measuring the offset parent',
+    'positions a $name placement by its anchor-facing edge without measuring the offset parent',
     async ({ name, expected }) => {
       vi.spyOn(window, 'devicePixelRatio', 'get').mockReturnValue(1);
-      const state = createState(71.5, 10.3, name, '0.2s');
+      const state = createState(71.5, 10.3, name);
 
       const result = await adaptiveOrigin.fn(state);
 
