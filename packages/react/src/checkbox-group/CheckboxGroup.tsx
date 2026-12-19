@@ -120,7 +120,7 @@ export const CheckboxGroup = React.forwardRef(function CheckboxGroup(
     return value.filter((inputValue) => successfulValues.has(inputValue));
   });
 
-  useRegisterFieldControl(controlRef, id, value, getFormValue, !!fieldName && !disabled, fieldName);
+  useRegisterFieldControl(controlRef, id, value, getFormValue, !!fieldName && !disabled);
 
   useIsoLayoutEffect(() => {
     setFilled(value.length > 0);
