@@ -1,5 +1,6 @@
 import { expect, vi, describe, it } from 'vitest';
 import * as React from 'react';
+import type { UserEvent } from '@testing-library/user-event';
 import { Popover } from '@base-ui/react/popover';
 import { Toolbar } from '@base-ui/react/toolbar';
 import { act, fireEvent, flushMicrotasks, screen, waitFor, within } from '@mui/internal-test-utils';
@@ -269,6 +270,72 @@ describe('<Popover.Popup />', () => {
         } finally {
           iframe.remove();
         }
+      });
+    });
+  });
+
+  describe('prop: finalFocus', () => {
+    function CancelingPopover(props: { onCanceledClose: (reason: string) => void }) {
+      const { onCanceledClose } = props;
+      const [open, setOpen] = React.useState(true);
+      const finalFocusRef = React.useRef<HTMLButtonElement>(null);
+
+      return (
+        <div>
+          <button ref={finalFocusRef}>Final focus</button>
+          <Popover.Root
+            open={open}
+            onOpenChange={(nextOpen, details) => {
+              if (details.reason === 'outside-press' || details.reason === 'focus-out') {
+                details.cancel();
+                onCanceledClose(details.reason);
+                return;
+              }
+              setOpen(nextOpen);
+            }}
+          >
+            <Popover.Portal>
+              <Popover.Positioner anchor={finalFocusRef}>
+                <Popover.Popup finalFocus={finalFocusRef}>
+                  <Popover.Close>Close</Popover.Close>
+                </Popover.Popup>
+              </Popover.Positioner>
+            </Popover.Portal>
+          </Popover.Root>
+          <button>Outside</button>
+        </div>
+      );
+    }
+
+    it.each([
+      {
+        name: 'pressing outside',
+        moveFocusOut: (user: UserEvent) =>
+          user.click(screen.getByRole('button', { name: 'Outside' })),
+      },
+      {
+        name: 'tabbing out',
+        moveFocusOut: (user: UserEvent) => user.tab(),
+      },
+    ])('focuses the element after a close from $name was canceled', async ({ moveFocusOut }) => {
+      const handleCanceledClose = vi.fn();
+      const { user } = await render(<CancelingPopover onCanceledClose={handleCanceledClose} />);
+
+      const close = screen.getByRole('button', { name: 'Close' });
+      await waitFor(() => {
+        expect(close).toHaveFocus();
+      });
+
+      await moveFocusOut(user);
+
+      expect(handleCanceledClose).toHaveBeenCalledWith('focus-out');
+      expect(screen.getByRole('button', { name: 'Outside' })).toHaveFocus();
+      expect(screen.getByRole('dialog')).toHaveAttribute('data-open');
+
+      await user.click(close);
+
+      await waitFor(() => {
+        expect(screen.getByRole('button', { name: 'Final focus' })).toHaveFocus();
       });
     });
   });
