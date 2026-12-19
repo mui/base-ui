@@ -363,7 +363,10 @@ export class ToastStore extends ReactStore<State, {}, typeof selectors> {
   };
 
   pauseTimers() {
-    if (this.areTimersPaused) {
+    // With no timers there's nothing to pause. Setting the flag anyway would outlive the
+    // interaction once the last toast is removed (which clears `hovering` and `focused` without
+    // resuming), so the next toast's timer could no longer be paused.
+    if (this.areTimersPaused || this.timers.size === 0) {
       return;
     }
     this.areTimersPaused = true;
