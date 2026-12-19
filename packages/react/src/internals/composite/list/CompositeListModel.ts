@@ -359,8 +359,18 @@ function getCompositeListSnapshot<Metadata>(
   const items: CompositeListItem<Metadata>[] = [];
   const automaticItems: CompositeListItem<Metadata>[] = [];
 
+  // A list can mount inside a detached element that is attached later, for example an
+  // inactive Dockview panel. Indexing its items in tree order lets it work once attached,
+  // since attaching an ancestor triggers no registration or reorder flush. When some items
+  // are connected, disconnected ones stay excluded: those were removed outside React and
+  // have no meaningful document position among the connected items.
+  let hasConnectedItem = false;
+  for (const node of registrations.keys()) {
+    hasConnectedItem ||= node.isConnected;
+  }
+
   registrations.forEach((registration, node) => {
-    if (!node.isConnected) {
+    if (!node.isConnected && hasConnectedItem) {
       return;
     }
 
@@ -462,7 +472,12 @@ function sortByDocumentPosition(a: Element, b: Element) {
   if (b.nextElementSibling === a) {
     return 1;
   }
+  const position = a.compareDocumentPosition(b);
+  // Items in separate detached trees have no relative order; keep registration order.
+  if (position & Node.DOCUMENT_POSITION_DISCONNECTED) {
+    return 0;
+  }
   // `DOCUMENT_POSITION_CONTAINED_BY` is always reported alongside `FOLLOWING`, and `CONTAINS`
   // alongside `PRECEDING`, so testing `FOLLOWING` alone orders siblings and nested items alike.
-  return a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1;
+  return position & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1;
 }

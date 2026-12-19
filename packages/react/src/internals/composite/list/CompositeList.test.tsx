@@ -1,6 +1,7 @@
 import { expect, vi, describe, it } from 'vitest';
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
+import * as ReactDOMClient from 'react-dom/client';
 import { act, screen, waitFor } from '@mui/internal-test-utils';
 import { createRenderer, mergeRefs } from '#test-utils';
 import { useRefWithInit } from '@base-ui/utils/useRefWithInit';
@@ -659,6 +660,44 @@ describe('<CompositeList />', () => {
         screen.getByTestId('c'),
         screen.getByTestId('d'),
       ]);
+    });
+
+    it('registers items mounted in a detached element once it is attached', async () => {
+      const elementsRef = {
+        current: [] as Array<HTMLElement | null>,
+      };
+      const onMapChange = vi.fn();
+      const container = document.createElement('div');
+      const root = ReactDOMClient.createRoot(container);
+
+      try {
+        // eslint-disable-next-line testing-library/no-unnecessary-act -- manual root outside Testing Library render
+        await act(async () => {
+          root.render(
+            <CompositeList elementsRef={elementsRef} onMapChange={onMapChange}>
+              <Item label="a" />
+              <Item label="b" />
+              <Item label="c" />
+            </CompositeList>,
+          );
+        });
+
+        const items = Array.from(container.querySelectorAll('[data-testid]'));
+        expect(items.map((item) => item.getAttribute('data-index'))).toEqual(['0', '1', '2']);
+        expect(elementsRef.current).toEqual(items);
+
+        document.body.appendChild(container);
+
+        expect(elementsRef.current).toEqual(items);
+        const map = onMapChange.mock.lastCall?.[0] as Map<Element, { index: number }>;
+        expect(Array.from(map.keys())).toEqual(items);
+        expect(Array.from(map.values(), (metadata) => metadata.index)).toEqual([0, 1, 2]);
+      } finally {
+        await act(async () => {
+          root.unmount();
+        });
+        container.remove();
+      }
     });
 
     it('skips detached items while verifying order after a move', async () => {
