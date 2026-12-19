@@ -36,7 +36,7 @@ export const SelectFilterList = React.forwardRef(function SelectFilterList(
   const { labelId: fieldLabelId } = useLabelableContext();
   const { onItemsChange, focusOwnerRef } = useFilterDropdownRootContext();
   const { listRef } = useFilterDropdownItemContext();
-  const { subscribeMapChange } = useCompositeListContext();
+  const list = useCompositeListContext();
 
   const id = store.useState('id');
   const labelId = store.useState('labelId');
@@ -121,8 +121,8 @@ export const SelectFilterList = React.forwardRef(function SelectFilterList(
   });
 
   useIsoLayoutEffect(() => {
-    return subscribeMapChange(handleItemMapChange);
-  }, [subscribeMapChange, handleItemMapChange]);
+    return list.subscribeMapChange(handleItemMapChange);
+  }, [list, handleItemMapChange]);
 
   const ariaLabelledBy = resolvePopupLabel(
     componentProps,

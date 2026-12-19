@@ -7,6 +7,8 @@ export type CompositeMetadata<CustomMetadata> = {
   index: number;
 } & CustomMetadata;
 
+const OBSERVER_OPTIONS: MutationObserverInit = { childList: true };
+
 interface CompositeListItem<Metadata> {
   index: number;
   element: HTMLElement;
@@ -34,7 +36,7 @@ export interface CompositeListModelParameters<Metadata> {
 }
 
 /** The items of one composite list, kept ordered by index in `elementsRef` and `labelsRef`. */
-export class CompositeListModel<Metadata> {
+export class CompositeListModel<Metadata> implements CompositeListContextValue<Metadata> {
   // Fields assigned in the constructor are declared rather than initialized, so they are not
   // defined twice: data grids construct one model per cell while rendering.
   declare elementsRef: React.RefObject<Array<HTMLElement | null>>;
@@ -47,8 +49,6 @@ export class CompositeListModel<Metadata> {
 
   /** Starts dirty so the mount commit flushes the registrations collected while mounting. */
   dirty = true;
-
-  #contextValue: CompositeListContextValue<Metadata> | null = null;
 
   #registrations: Map<Element, CompositeListRegistration<Metadata>> | null = null;
 
@@ -63,8 +63,11 @@ export class CompositeListModel<Metadata> {
 
   #observer: MutationObserver | null = null;
 
-  /** The automatically indexed nodes, in order, that `#observer` watches for reorders. */
-  #observedNodes: readonly HTMLElement[] = EMPTY_ARRAY;
+  /** The automatically indexed items of the last flushed snapshot, in document order. */
+  #automaticItems: readonly CompositeListItem<Metadata>[] = EMPTY_ARRAY;
+
+  /** The automatically indexed items `#observer` watches for reorders. */
+  #observedItems: readonly CompositeListItem<Metadata>[] = EMPTY_ARRAY;
 
   constructor(params: CompositeListModelParameters<Metadata>) {
     this.elementsRef = params.elementsRef;
@@ -73,40 +76,37 @@ export class CompositeListModel<Metadata> {
     this.requestFlush = params.requestFlush;
   }
 
-  /** The value items register through. Created on first access, as many lists never hold one. */
-  get context(): CompositeListContextValue<Metadata> {
-    this.#contextValue ??= {
-      register: (node, registration) => {
-        this.#registrations ??= new Map();
-        const shadowed = this.#registrations.get(node);
-        this.#registrations.set(
-          node,
-          shadowed && shadowed.setIndex !== registration.setIndex
-            ? shareIndex(shadowed, registration)
-            : registration,
-        );
-        this.#markDirty();
-      },
-      unregister: (node) => {
-        if (this.#registrations?.delete(node)) {
-          this.#markDirty();
-        }
-      },
-      subscribeMapChange: (fn) => {
-        this.#listeners ??= new Set();
-        const listeners = this.#listeners;
-        listeners.add(fn);
-        return () => {
-          listeners.delete(fn);
-        };
-      },
-      guessIndex: () => {
-        const index = this.#nextIndex;
-        this.#nextIndex += 1;
-        return index;
-      },
+  register(node: Element, registration: CompositeListRegistration<Metadata>) {
+    this.#registrations ??= new Map();
+    const shadowed = this.#registrations.get(node);
+    this.#registrations.set(
+      node,
+      shadowed && shadowed.setIndex !== registration.setIndex
+        ? shareIndex(shadowed, registration)
+        : registration,
+    );
+    this.#markDirty();
+  }
+
+  unregister(node: Element) {
+    if (this.#registrations?.delete(node)) {
+      this.#markDirty();
+    }
+  }
+
+  subscribeMapChange(fn: (map: Map<Element, CompositeMetadata<Metadata>>) => void) {
+    this.#listeners ??= new Set();
+    const listeners = this.#listeners;
+    listeners.add(fn);
+    return () => {
+      listeners.delete(fn);
     };
-    return this.#contextValue;
+  }
+
+  guessIndex() {
+    const index = this.#nextIndex;
+    this.#nextIndex += 1;
+    return index;
   }
 
   /** Moves the items to new refs on the next flush, emptying the previous ones. */
@@ -139,26 +139,27 @@ export class CompositeListModel<Metadata> {
     }
 
     const previousItems = this.#items;
-    const [items, automaticNodes] = getCompositeListSnapshot(this.#registrations);
+    const items = this.#snapshot(this.#registrations);
     this.#items = items;
 
     this.#syncRefs(items);
 
     // The observer's roots follow from the nodes' ancestry, which React only changes by
     // remounting them as new nodes, so an unchanged node order keeps the observer.
-    if (!isSameNodeOrder(this.#observedNodes, automaticNodes)) {
-      this.#observe(automaticNodes);
+    if (!hasSameNodes(this.#observedItems, this.#automaticItems)) {
+      this.#observe(this.#automaticItems);
     }
 
     if (previousItems && publishesSameMap(previousItems, items)) {
       return;
     }
 
-    items.forEach((item) => {
-      if (receivesIndex(item.registration)) {
-        item.registration.setIndex(item.index);
+    for (let i = 0; i < items.length; i += 1) {
+      const { index, registration } = items[i];
+      if (receivesIndex(registration)) {
+        registration.setIndex(index);
       }
-    });
+    }
 
     this.#publish(items);
   }
@@ -186,6 +187,7 @@ export class CompositeListModel<Metadata> {
     }
 
     this.#items = EMPTY_ARRAY;
+    this.#automaticItems = EMPTY_ARRAY;
     this.#disconnectObserver();
     this.elementsRef.current.length = 0;
     if (this.labelsRef) {
@@ -214,22 +216,80 @@ export class CompositeListModel<Metadata> {
     this.requestFlush();
   }
 
+  /**
+   * Indexes the connected registrations and sorts them by index. Automatic items take the indexes
+   * explicit ones leave free, in document order, and are kept in `#automaticItems`.
+   */
+  #snapshot(registrations: Map<Element, CompositeListRegistration<Metadata>>) {
+    // Sized up front, as appending to an empty array reserves more slots than a short list needs.
+    const items: CompositeListItem<Metadata>[] = new Array(registrations.size);
+    let count = 0;
+    let reservedIndices: Set<number> | undefined;
+
+    registrations.forEach((registration, node) => {
+      const { index } = registration;
+      // Written to skip `NaN` too.
+      if (!node.isConnected || (index !== null && !(index >= 0))) {
+        return;
+      }
+
+      if (index !== null) {
+        reservedIndices ??= new Set();
+        reservedIndices.add(index);
+      }
+      items[count] = { index: index ?? -1, element: node as HTMLElement, registration };
+      count += 1;
+    });
+    items.length = count;
+
+    const automaticItems = reservedIndices ? items.filter(isAutomatic) : items;
+    automaticItems.sort(compareByDocumentPosition);
+    let nextIndex = 0;
+    for (let i = 0; i < automaticItems.length; i += 1) {
+      while (reservedIndices?.has(nextIndex)) {
+        nextIndex += 1;
+      }
+      automaticItems[i].index = nextIndex;
+      nextIndex += 1;
+    }
+
+    if (reservedIndices) {
+      items.sort(compareByIndex);
+    }
+
+    this.#automaticItems = automaticItems;
+    return items;
+  }
+
   #syncRefs(items: readonly CompositeListItem<Metadata>[]) {
     const elements = this.elementsRef.current;
     const labels = this.labelsRef?.current;
-
-    elements.length = 0;
-    if (labels) {
-      labels.length = 0;
+    // Indexes from 0 without gaps overwrite every slot, so the arrays are refilled in place and cut
+    // to length, which allocates nothing while the length holds and keeps them packed. Otherwise
+    // they are emptied first to clear stale slots, and the writes leave gaps sparse.
+    const inPlace = hasDenseIndexes(items);
+    if (!inPlace) {
+      elements.length = 0;
+      if (labels) {
+        labels.length = 0;
+      }
     }
 
-    items.forEach((item) => {
+    for (let i = 0; i < items.length; i += 1) {
+      const item = items[i];
       elements[item.index] = item.element;
 
       if (labels) {
         labels[item.index] = getLabel(item);
       }
-    });
+    }
+
+    if (inPlace) {
+      elements.length = items.length;
+      if (labels) {
+        labels.length = items.length;
+      }
+    }
 
     this.#nextIndex = elements.length;
   }
@@ -241,12 +301,12 @@ export class CompositeListModel<Metadata> {
     }
   }
 
-  #observe(sortedNodes: readonly HTMLElement[]) {
+  #observe(items: readonly CompositeListItem<Metadata>[]) {
     this.#disconnectObserver();
-    this.#observedNodes = sortedNodes;
+    this.#observedItems = items;
 
     // A single item can't reorder.
-    if (typeof MutationObserver !== 'function' || sortedNodes.length < 2) {
+    if (typeof MutationObserver !== 'function' || items.length < 2) {
       return;
     }
 
@@ -255,32 +315,32 @@ export class CompositeListModel<Metadata> {
       // re-added within the same batch. Additions and removals alone can't
       // change the relative order of the remaining items, and items that mount
       // or unmount re-sort through `register`/`unregister`.
-      if (hasMovedNode(entries) && !isInDocumentOrder(sortedNodes)) {
+      if (hasMovedNode(entries) && !isInDocumentOrder(items)) {
         this.#disconnectObserver();
         this.#markDirty();
       }
     });
-
     this.#observer = observer;
 
     // A reorder that changes item indexes must invert at least one adjacent pair
     // from the previous sorted order. Observing each pair's common parent catches
     // both direct item moves and ancestor wrapper moves at the boundary.
-    const roots = new Set<Element>();
-    for (let i = 1; i < sortedNodes.length; i += 1) {
-      const root = getCommonAncestor(sortedNodes[i - 1], sortedNodes[i]);
-      if (root) {
-        roots.add(root);
+    let previousRoot: Element | null = null;
+    for (let i = 1; i < items.length; i += 1) {
+      const root = getCommonAncestor(items[i - 1].element, items[i].element);
+      // Observing a root again only replaces its options. Adjacent pairs mostly share their
+      // parent, so consecutive repeats are skipped.
+      if (root && root !== previousRoot) {
+        observer.observe(root, OBSERVER_OPTIONS);
+        previousRoot = root;
       }
     }
-
-    roots.forEach((root) => observer.observe(root, { childList: true }));
   }
 
   #disconnectObserver() {
     this.#observer?.disconnect();
     this.#observer = null;
-    this.#observedNodes = EMPTY_ARRAY;
+    this.#observedItems = EMPTY_ARRAY;
   }
 }
 
@@ -326,18 +386,24 @@ function publishesSameMap<Metadata>(
   previousItems: readonly CompositeListItem<Metadata>[],
   items: readonly CompositeListItem<Metadata>[],
 ) {
-  return (
-    previousItems.length === items.length &&
-    items.every((item, index) => {
-      const previousItem = previousItems[index];
-      return (
-        item.index === previousItem.index &&
-        item.element === previousItem.element &&
-        item.registration.index === previousItem.registration.index &&
-        item.registration.metadata === previousItem.registration.metadata
-      );
-    })
-  );
+  if (previousItems.length !== items.length) {
+    return false;
+  }
+
+  for (let i = 0; i < items.length; i += 1) {
+    const item = items[i];
+    const previousItem = previousItems[i];
+    if (
+      item.index !== previousItem.index ||
+      item.element !== previousItem.element ||
+      item.registration.index !== previousItem.registration.index ||
+      item.registration.metadata !== previousItem.registration.metadata
+    ) {
+      return false;
+    }
+  }
+
+  return true;
 }
 
 function createMetadataMap<Metadata>(items: readonly CompositeListItem<Metadata>[]) {
@@ -353,67 +419,40 @@ function createMetadataMap<Metadata>(items: readonly CompositeListItem<Metadata>
   return map;
 }
 
-function getCompositeListSnapshot<Metadata>(
-  registrations: Map<Element, CompositeListRegistration<Metadata>>,
-) {
-  const items: CompositeListItem<Metadata>[] = [];
-  const automaticItems: CompositeListItem<Metadata>[] = [];
-
-  registrations.forEach((registration, node) => {
-    if (!node.isConnected) {
-      return;
-    }
-
-    const index = registration.index;
-    const item = {
-      index: index ?? -1,
-      element: node as HTMLElement,
-      registration,
-    };
-
-    if (index === null) {
-      automaticItems.push(item);
-    } else if (index >= 0) {
-      items.push(item);
-    }
-  });
-
-  automaticItems.sort((a, b) => sortByDocumentPosition(a.element, b.element));
-  const automaticNodes = automaticItems.map((item) => item.element);
-
-  if (items.length === 0) {
-    automaticItems.forEach((item, index) => {
-      item.index = index;
-    });
-    return [automaticItems, automaticNodes] as const;
-  }
-
-  const reservedIndices = new Set(items.map((item) => item.index));
-  let nextAutomaticIndex = 0;
-  automaticItems.forEach((item) => {
-    while (reservedIndices.has(nextAutomaticIndex)) {
-      nextAutomaticIndex += 1;
-    }
-
-    item.index = nextAutomaticIndex;
-    items.push(item);
-    nextAutomaticIndex += 1;
-  });
-
-  items.sort((a, b) => a.index - b.index);
-
-  return [items, automaticNodes] as const;
+function isAutomatic<Metadata>(item: CompositeListItem<Metadata>) {
+  return item.registration.index === null;
 }
 
-function isSameNodeOrder(a: readonly HTMLElement[], b: readonly HTMLElement[]) {
-  return a.length === b.length && a.every((node, index) => node === b[index]);
+function hasDenseIndexes<Metadata>(items: readonly CompositeListItem<Metadata>[]) {
+  for (let i = 0; i < items.length; i += 1) {
+    if (items[i].index !== i) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function hasSameNodes<Metadata>(
+  a: readonly CompositeListItem<Metadata>[],
+  b: readonly CompositeListItem<Metadata>[],
+) {
+  if (a.length !== b.length) {
+    return false;
+  }
+  for (let i = 0; i < a.length; i += 1) {
+    if (a[i].element !== b[i].element) {
+      return false;
+    }
+  }
+  return true;
 }
 
 // A disconnected node has no meaningful document position, so the check skips it.
-function isInDocumentOrder(sortedNodes: readonly HTMLElement[]) {
+function isInDocumentOrder<Metadata>(items: readonly CompositeListItem<Metadata>[]) {
   let previousConnectedNode: Element | null = null;
 
-  for (const node of sortedNodes) {
+  for (let i = 0; i < items.length; i += 1) {
+    const node = items[i].element;
     if (!node.isConnected) {
       continue;
     }
@@ -450,6 +489,17 @@ function hasMovedNode(entries: MutationRecord[]) {
   }
 
   return false;
+}
+
+function compareByIndex<Metadata>(a: CompositeListItem<Metadata>, b: CompositeListItem<Metadata>) {
+  return a.index - b.index;
+}
+
+function compareByDocumentPosition<Metadata>(
+  a: CompositeListItem<Metadata>,
+  b: CompositeListItem<Metadata>,
+) {
+  return sortByDocumentPosition(a.element, b.element);
 }
 
 function sortByDocumentPosition(a: Element, b: Element) {
