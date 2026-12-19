@@ -95,10 +95,21 @@ describe('inlineRect', () => {
     expect(coordsRef.current).toBeUndefined();
   });
 
-  it('stores undefined when the trigger does not wrap', () => {
-    const trigger = createTrigger([
-      { left: 0, top: 0, right: 10, bottom: 10, width: 10, height: 10 },
-    ]);
+  it.each([
+    { name: 'no client rects', rects: [] },
+    {
+      name: 'a single rect',
+      rects: [{ left: 0, top: 0, right: 10, bottom: 10, width: 10, height: 10 }],
+    },
+    {
+      name: 'two fragments on the same line',
+      rects: [
+        { left: 0, top: 0, right: 10, bottom: 10, width: 10, height: 10 },
+        { left: 10, top: 2, right: 20, bottom: 12, width: 10, height: 10 },
+      ],
+    },
+  ])('clears stored coords when the trigger has $name', ({ rects }) => {
+    const trigger = createTrigger(rects);
     const coordsRef: React.MutableRefObject<InlineRectCoords | undefined> = {
       current: { x: 1, y: 1, lineIndex: 0, element: trigger },
     };
@@ -281,6 +292,37 @@ describe('inlineRect', () => {
       },
     });
   });
+
+  it.each([
+    { placement: 'left', y: 20 },
+    { placement: 'right', y: 40 },
+  ])(
+    'spans the first and last lines on the $placement edge, skipping inset lines',
+    async ({ placement, y }) => {
+      const trigger = createTrigger([
+        { left: 10, top: 0, right: 50, bottom: 10, width: 40, height: 10 },
+        { left: 0, top: 20, right: 50, bottom: 30, width: 50, height: 10 },
+        { left: 5, top: 40, right: 60, bottom: 50, width: 55, height: 10 },
+        { left: 0, top: 60, right: 55, bottom: 70, width: 55, height: 10 },
+        { left: 10, top: 80, right: 60, bottom: 90, width: 50, height: 10 },
+        { left: 10, top: 100, right: 50, bottom: 110, width: 40, height: 10 },
+      ]);
+      const middleware = createInlineMiddleware({ current: undefined });
+
+      expect(
+        await middleware.fn?.(
+          createMiddlewareState(trigger, placement, {
+            x: 0,
+            y: 0,
+            width: 60,
+            height: 110,
+          }) as never,
+        ),
+      ).toMatchObject({
+        reset: { rects: { reference: { x: 0, y, width: 60, height: 50 } } },
+      });
+    },
+  );
 
   it('uses the fallback rect for disjoint two-line rects when coords miss', async () => {
     const rects: RectLike[] = [
