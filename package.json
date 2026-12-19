@@ -22,7 +22,7 @@
     "docs:generate-llms": "pnpm --filter docs run generate-llms",
     "docs:infra": "pnpm --filter docs run docs-infra",
     "docs:validate": "pnpm --filter docs run internal-validate --command \"pnpm docs:validate\"",
-    "extract-error-codes": "code-infra extract-error-codes --errorCodesPath docs/src/error-codes.json --detection opt-out",
+    "extract-error-codes": "code-infra extract-error-codes",
     "eslint": "pnpm test:lint-rules && pnpm -r --if-present lint && eslint . --cache --report-unused-disable-directives --max-warnings 0",
     "eslint:ci": "pnpm test:lint-rules && pnpm -r --if-present lint && eslint . --report-unused-disable-directives --max-warnings 0",
     "stylelint": "stylelint --report-invalid-scope-disables --report-needless-disables \"docs/**/*.{js,ts,tsx}\" \"**/*.css\" --ignore-path .lintignore",
@@ -67,13 +67,12 @@
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "0.18.5",
-    "@babel/plugin-transform-react-constant-elements": "8.1.4",
     "@base-ui/monorepo-tests": "workspace:*",
     "@guidepup/guidepup": "0.40.0",
     "@guidepup/playwright": "0.21.0",
     "@guidepup/setup": "0.29.3",
     "@microsoft/api-extractor": "7.60.2",
-    "@mui/internal-code-infra": "0.1.1-canary.55",
+    "@mui/internal-code-infra": "https://pkg.pr.new/mui/mui-public/@mui/internal-code-infra@bc483bc",
     "@mui/internal-netlify-cache": "0.1.1-canary.3",
     "@mui/internal-test-utils": "2.1.1-canary.17",
     "@netlify/types": "4.0.0",
@@ -115,6 +114,13 @@
   },
   "config": {
     "valeVersion": "3.32.0"
+  },
+  "code-infra": {
+    "build": {
+      "error-codes": {
+        "path": "docs/src/error-codes.json"
+      }
+    }
   },
   "packageManager": "pnpm@12.25.1",
   "engines": {
