@@ -70,6 +70,7 @@ export const RadioRoot = React.forwardRef(function RadioRoot<Value>(
     setCheckedValue = NOOP,
     setTouched = NOOP,
     registerInputRef = NOOP,
+    claimInitialTabStop,
   } = groupContext ?? {};
 
   const {
@@ -86,6 +87,14 @@ export const RadioRoot = React.forwardRef(function RadioRoot<Value>(
   const required = requiredGroup || requiredProp;
 
   const checked = groupContext ? checkedValue === value : value === '';
+
+  const [initialTabStop] = React.useState(() => {
+    if (disabled || !claimInitialTabStop) {
+      return false;
+    }
+
+    return checkedValue == null ? claimInitialTabStop(value) : checked;
+  });
 
   const radioRef = React.useRef<HTMLElement>(null);
   const setFieldFocused = useSetFieldFocused(disabled, radioRef);
@@ -273,6 +282,7 @@ export const RadioRoot = React.forwardRef(function RadioRoot<Value>(
           refs={refs}
           props={props}
           stateAttributesMapping={stateAttributesMapping}
+          initialTabStop={initialTabStop}
         />
       ) : (
         element

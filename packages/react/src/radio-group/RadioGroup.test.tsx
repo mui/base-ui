@@ -12,7 +12,7 @@ import { isJSDOM, createRenderer, describeConformance } from '#test-utils';
 import { act, screen, fireEvent } from '@mui/internal-test-utils';
 
 describe('<RadioGroup />', () => {
-  const { render } = createRenderer();
+  const { render, renderToString } = createRenderer();
 
   describeConformance(<RadioGroup />, () => ({
     refInstanceof: window.HTMLDivElement,
@@ -1131,6 +1131,83 @@ describe('<RadioGroup />', () => {
 
     expect(radioA).not.toHaveAttribute('tabindex', '0');
     expect(radioB).toHaveAttribute('tabindex', '0');
+  });
+
+  describe('server-side rendering', () => {
+    it('puts a roving tab stop on the first radio in the server markup', () => {
+      renderToString(
+        <RadioGroup>
+          <Radio.Root value="male" data-testid="male" />
+          <Radio.Root value="female" data-testid="female" />
+        </RadioGroup>,
+      );
+
+      expect(screen.getByTestId('male')).toHaveAttribute('tabindex', '0');
+      expect(screen.getByTestId('female')).toHaveAttribute('tabindex', '-1');
+    });
+
+    it('puts the tab stop on the first enabled radio in the server markup', () => {
+      renderToString(
+        <RadioGroup>
+          <Radio.Root value="male" disabled data-testid="male" />
+          <Radio.Root value="female" data-testid="female" />
+        </RadioGroup>,
+      );
+
+      expect(screen.getByTestId('male')).toHaveAttribute('tabindex', '-1');
+      expect(screen.getByTestId('female')).toHaveAttribute('tabindex', '0');
+    });
+
+    it('keeps a disabled group out of the tab order in the server markup', () => {
+      renderToString(
+        <RadioGroup disabled>
+          <Radio.Root value="male" data-testid="male" />
+          <Radio.Root value="female" data-testid="female" />
+        </RadioGroup>,
+      );
+
+      expect(screen.getByTestId('male')).toHaveAttribute('tabindex', '-1');
+      expect(screen.getByTestId('female')).toHaveAttribute('tabindex', '-1');
+    });
+
+    it('puts the tab stop on the checked radio in the server markup', () => {
+      renderToString(
+        <RadioGroup defaultValue="female">
+          <Radio.Root value="male" data-testid="male" />
+          <Radio.Root value="female" data-testid="female" />
+        </RadioGroup>,
+      );
+
+      expect(screen.getByTestId('male')).toHaveAttribute('tabindex', '-1');
+      expect(screen.getByTestId('female')).toHaveAttribute('tabindex', '0');
+    });
+
+    it.each([
+      [undefined, ['0', '-1', '-1']],
+      ['female', ['-1', '0', '-1']],
+    ])(
+      'hydrates in Strict Mode without moving the tab stop (defaultValue=%s)',
+      async (defaultValue, tabStops) => {
+        const { hydrate } = renderToString(
+          <React.StrictMode>
+            <RadioGroup defaultValue={defaultValue}>
+              <Radio.Root value="male" />
+              <Radio.Root value="female" />
+              <Radio.Root value="other" />
+            </RadioGroup>
+          </React.StrictMode>,
+        );
+
+        const getTabStops = () =>
+          screen.getAllByRole('radio').map((radio) => radio.getAttribute('tabindex'));
+
+        expect(getTabStops()).toEqual(tabStops);
+
+        await act(async () => hydrate());
+
+        expect(getTabStops()).toEqual(tabStops);
+      },
+    );
   });
 
   describe('with native <label>', () => {

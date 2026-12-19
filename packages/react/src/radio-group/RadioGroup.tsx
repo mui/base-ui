@@ -24,6 +24,20 @@ import type { REASONS } from '../internals/reasons';
 
 const MODIFIER_KEYS = [SHIFT];
 
+function createInitialTabStopClaim<Value>() {
+  let claimed = false;
+  let claimedValue: Value | undefined;
+
+  return (value: Value) => {
+    if (!claimed) {
+      claimed = true;
+      claimedValue = value;
+    }
+
+    return claimedValue === value;
+  };
+}
+
 /**
  * Provides shared state to a series of radio buttons.
  * Renders a `<div>` element.
@@ -78,6 +92,7 @@ export const RadioGroup = React.forwardRef(function RadioGroup<Value>(
     state: 'value',
   });
   const [touched, setTouched] = React.useState(false);
+  const [claimInitialTabStop] = React.useState(() => createInitialTabStopClaim<Value>());
 
   const setCheckedValue = useStableCallback(
     (value: Value, eventDetails: RadioGroup.ChangeEventDetails) => {
@@ -194,6 +209,7 @@ export const RadioGroup = React.forwardRef(function RadioGroup<Value>(
   const contextValue: RadioGroupContext<Value> = React.useMemo(
     () => ({
       checkedValue,
+      claimInitialTabStop,
       disabled,
       form,
       validation,
@@ -207,6 +223,7 @@ export const RadioGroup = React.forwardRef(function RadioGroup<Value>(
     }),
     [
       checkedValue,
+      claimInitialTabStop,
       disabled,
       form,
       validation,
