@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { ownerDocument } from '@base-ui/utils/owner';
+import { platform } from '@base-ui/utils/platform';
 import { activeElement } from '@base-ui/utils/shadowDom';
 import { expect, vi, describe, it } from 'vitest';
 import { act, fireEvent, flushMicrotasks, screen, waitFor } from '@mui/internal-test-utils';
@@ -9,6 +10,8 @@ import type { PopupTestConfig, RootProps } from './popupConformanceTests';
 import { REASONS } from '../src/internals/reasons';
 
 type PressType = 'intentional' | 'sloppy';
+
+const isWebKit = platform.engine.webkit;
 
 const OPENING_ORDERS = [
   { order: 'declaration order', reversed: false },
@@ -214,6 +217,33 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
         expectClosedWith(onOpenChange, REASONS.escapeKey);
       });
 
+      it('preserves the popup for the Escape re-sent after the composition it ended', async () => {
+        const { onOpenChange } = await renderOpen();
+        const target = activeElement(ownerDocument(getPopup()))!;
+
+        // Chrome on macOS: a fake keyup balances the composing keydown before the Escape is re-sent.
+        fireEvent.compositionStart(target);
+        fireEvent.keyDown(target, { key: 'Escape', isComposing: true, keyCode: 229 });
+        fireEvent.compositionEnd(target);
+        fireEvent.keyUp(target, { key: 'Escape', keyCode: 27 });
+        fireEvent.keyDown(target, { key: 'Escape', keyCode: 27 });
+        await flushMicrotasks();
+
+        expect(onOpenChange).not.toHaveBeenCalled();
+        expect(getPopup()).toBeVisible();
+      });
+
+      it.skipIf(isWebKit)('dismisses on an Escape right after a composition ends', async () => {
+        const { onOpenChange } = await renderOpen();
+        const target = activeElement(ownerDocument(getPopup()))!;
+
+        fireEvent.compositionStart(target);
+        fireEvent.compositionEnd(target);
+        pressEscape();
+
+        expectClosedWith(onOpenChange, REASONS.escapeKey);
+      });
+
       it.each([
         { name: 'isComposing', isComposing: true, keyCode: 27 },
         { name: 'keyCode 229', isComposing: false, keyCode: 229 },
@@ -233,7 +263,6 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
       });
 
       it.each([
-        // Safari fires `compositionend` right before the `keydown` that ends the composition.
         {
           name: 'preserves a reopened popup when the composition ends right before the Escape',
           endWhileClosed: false,
@@ -257,6 +286,10 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
         await rerender(renderRoot(true));
         expect(getPopup()).toBeVisible();
         if (!endWhileClosed) {
+          fireEvent.keyDown(activeElement(ownerDocument(getPopup())) ?? document.body, {
+            key: 'Escape',
+            isComposing: true,
+          });
           fireEvent.compositionEnd(document.body);
         }
 
