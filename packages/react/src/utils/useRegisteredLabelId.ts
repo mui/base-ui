@@ -7,6 +7,7 @@ import { resolveRenderedId } from '../internals/resolveRenderedId';
 export function useRegisteredLabelId(
   props: { id?: string | undefined; render?: unknown },
   setLabelId: React.Dispatch<React.SetStateAction<string | undefined>>,
+  ownerMountedRef?: React.RefObject<boolean>,
 ): string | undefined {
   const defaultId = useBaseUiId(props.id);
   const id = resolveRenderedId(props, defaultId) || undefined;
@@ -19,9 +20,12 @@ export function useRegisteredLabelId(
 
     setLabelId(id);
     return () => {
-      setLabelId((currentId) => (currentId === id ? undefined : currentId));
+      // Parent layout cleanups run before children when deleting the owner.
+      if (!ownerMountedRef || ownerMountedRef.current) {
+        setLabelId((currentId) => (currentId === id ? undefined : currentId));
+      }
     };
-  }, [id, setLabelId]);
+  }, [id, setLabelId, ownerMountedRef]);
 
   return id;
 }
