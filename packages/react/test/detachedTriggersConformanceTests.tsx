@@ -56,6 +56,7 @@ export function detachedTriggersConformanceTests(config: DetachedTriggersTestCon
       positionerProps,
       withViewport = false,
       triggerProps: fixtureTriggerProps,
+      triggerOverrides,
     } = props;
     const detached = mode === 'detached';
 
@@ -70,6 +71,7 @@ export function detachedTriggersConformanceTests(config: DetachedTriggersTestCon
           id={`trigger-${number}`}
           data-testid={`trigger-${number}`}
           payload={number}
+          {...triggerOverrides?.[index]}
         >
           {`Trigger ${number}`}
         </Trigger>
@@ -558,6 +560,97 @@ export function detachedTriggersConformanceTests(config: DetachedTriggersTestCon
             });
           }
         });
+
+        describe('trigger `id` change', () => {
+          it('keeps the payload of a controlled `triggerId` when the active trigger changes its `id`', async () => {
+            const { setProps } = await render(
+              <Fixture
+                mode={mode}
+                handle={getHandle()}
+                rootProps={{ open: true, triggerId: 'trigger-1' }}
+              />,
+            );
+            await waitForContent('1');
+            expectActiveTrigger(1);
+
+            await setProps({ triggerOverrides: [{ id: 'renamed', payload: 'renamed' }] });
+            await flushMicrotasks();
+
+            expect(screen.getByTestId('content').textContent).toBe('1');
+            expectActiveTrigger(null);
+          });
+
+          it('keeps the payload of a `triggerId` set in the same update that renames the active trigger', async () => {
+            const { setProps } = await render(
+              <Fixture
+                mode={mode}
+                handle={getHandle()}
+                rootProps={{ open: true, triggerId: null, defaultTriggerId: 'trigger-1' }}
+              />,
+            );
+            await waitForContent('1');
+            expectActiveTrigger(1);
+
+            await setProps({
+              rootProps: { open: true, triggerId: 'trigger-1', defaultTriggerId: 'trigger-1' },
+              triggerOverrides: [{ id: 'renamed', payload: 'renamed' }],
+            });
+            await flushMicrotasks();
+
+            expect(screen.getByTestId('content').textContent).toBe('1');
+            expectActiveTrigger(null);
+          });
+
+          it.each([
+            { active: 1, owner: 2 },
+            { active: 2, owner: 1 },
+          ])(
+            'keeps the popup on its `id` when active trigger $active swaps ids with another trigger',
+            async ({ active, owner }) => {
+              const { setProps } = await render(
+                <Fixture
+                  mode={mode}
+                  handle={getHandle()}
+                  rootProps={{ defaultOpen: true, defaultTriggerId: `trigger-${active}` }}
+                />,
+              );
+              await waitForContent(String(active));
+              expectActiveTrigger(active);
+
+              await setProps({ triggerOverrides: [{ id: 'trigger-2' }, { id: 'trigger-1' }] });
+              await flushMicrotasks();
+
+              expect(screen.getByTestId('content').textContent).toBe(String(owner));
+              expectActiveTrigger(owner);
+            },
+          );
+
+          it('opens on `defaultTriggerId` after its trigger is renamed and replaced while closed', async () => {
+            const { setProps } = await render(
+              <Fixture
+                mode={mode}
+                handle={getHandle()}
+                triggerCount={1}
+                rootProps={{ open: false, defaultTriggerId: 'trigger-1' }}
+              />,
+            );
+
+            await setProps({ triggerOverrides: [{ id: 'renamed' }] });
+            await flushMicrotasks();
+            await setProps({
+              triggerCount: 2,
+              triggerOverrides: [{ id: 'renamed' }, { id: 'trigger-1' }],
+            });
+            await setProps({
+              triggerCount: 2,
+              triggerOverrides: [{ id: 'renamed' }, { id: 'trigger-1' }],
+              rootProps: { open: true, defaultTriggerId: 'trigger-1' },
+            });
+
+            await waitForContent('2');
+            expectActiveTrigger(2);
+          });
+        });
       },
     );
 
@@ -688,6 +781,26 @@ export function detachedTriggersConformanceTests(config: DetachedTriggersTestCon
             expectActiveTrigger(1);
           },
         );
+
+        it('does not let a trigger moved from another handle claim the popup with its previous `id`', async () => {
+          const { setProps } = await render(
+            <Fixture
+              mode="detached"
+              handle={createHandle()}
+              triggerCount={1}
+              rootProps={{ defaultOpen: true, defaultTriggerId: 'trigger-1' }}
+              triggerOverrides={[{ handle: createHandle() }]}
+            />,
+          );
+          await waitForPopupOpen();
+          expect(screen.getByTestId('content').textContent).toBe('undefined');
+
+          await setProps({ triggerOverrides: [{ id: 'moved' }] });
+          await flushMicrotasks();
+
+          expect(screen.getByTestId('content').textContent).toBe('undefined');
+          expectActiveTrigger(null, 1);
+        });
 
         it('registers a detached trigger declared after the root', async () => {
           const { user } = await render(
@@ -921,4 +1034,8 @@ interface FixtureProps {
    * Props applied to every trigger, over the config's `triggerProps`.
    */
   triggerProps?: Record<string, unknown>;
+  /**
+   * Props for each trigger by position, over the default `id`, `payload` and `handle`.
+   */
+  triggerOverrides?: ReadonlyArray<Record<string, unknown>>;
 }

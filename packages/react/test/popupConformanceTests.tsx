@@ -612,9 +612,42 @@ export function popupConformanceTests(config: PopupTestConfig) {
             expect(getPopup()).toHaveAttribute('id', 'TestId');
             expect(getTrigger()).toHaveAttribute('aria-controls', 'TestId');
           });
+
+          it('keeps `aria-expanded` and `aria-controls` on the trigger when its `id` changes while open', async () => {
+            const { user, rerender } = await render(
+              prepareComponent({ trigger: { id: 'trigger-a' } }),
+            );
+            await user.click(getTrigger());
+            await waitFor(() => {
+              expect(getTrigger()).toHaveAttribute('aria-expanded', 'true');
+            });
+
+            await rerender(prepareComponent({ trigger: { id: 'trigger-b' } }));
+
+            const trigger = getTrigger();
+            expect(trigger).toHaveAttribute('id', 'trigger-b');
+            expect(trigger).toHaveAttribute('aria-expanded', 'true');
+            expect(trigger).toHaveAttribute('aria-controls', getPopup()!.id);
+          });
         }
       });
     }
+
+    describe('trigger `id` change', () => {
+      it('keeps the trigger marked as open when its `id` changes while open', async () => {
+        const { user, rerender } = await render(prepareComponent({ trigger: { id: 'trigger-a' } }));
+        await openWithTrigger(user);
+        await waitFor(() => {
+          expect(getTrigger()).toHaveAttribute('data-popup-open');
+        });
+
+        await rerender(prepareComponent({ trigger: { id: 'trigger-b' } }));
+
+        const trigger = getTrigger();
+        expect(trigger).toHaveAttribute('id', 'trigger-b');
+        expect(trigger).toHaveAttribute('data-popup-open');
+      });
+    });
 
     describe('prop: onOpenChangeComplete without animations', () => {
       it('is called on open in the commit that mounts the popup', async () => {
