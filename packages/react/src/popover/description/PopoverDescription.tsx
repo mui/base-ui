@@ -2,9 +2,7 @@
 import * as React from 'react';
 import { usePopoverRootContext } from '../root/PopoverRootContext';
 import type { BaseUIComponentProps } from '../../internals/types';
-import { useRenderElement } from '../../internals/useRenderElement';
-import { useRegisteredLabelId } from '../../utils/useRegisteredLabelId';
-import { useStoreIdSetter } from '../../utils/useStoreIdSetter';
+import { usePopupLabelElement } from '../../utils/popups/popupParts';
 
 /**
  * A paragraph with additional information about the popover.
@@ -16,19 +14,7 @@ export const PopoverDescription = React.forwardRef(function PopoverDescription(
   componentProps: PopoverDescription.Props,
   forwardedRef: React.ForwardedRef<HTMLParagraphElement>,
 ) {
-  const { render, className, style, id: idProp, ...elementProps } = componentProps;
-
-  const store = usePopoverRootContext();
-
-  const setDescriptionId = useStoreIdSetter(store, 'descriptionElementId');
-  const id = useRegisteredLabelId(componentProps, setDescriptionId);
-
-  const element = useRenderElement('p', componentProps, {
-    ref: forwardedRef,
-    props: [{ id }, elementProps],
-  });
-
-  return element;
+  return usePopupLabelElement('p', componentProps, forwardedRef, usePopoverRootContext());
 });
 
 export interface PopoverDescriptionState {}

@@ -1,10 +1,8 @@
 'use client';
 import * as React from 'react';
 import { useDialogRootContext } from '../root/DialogRootContext';
-import { useRenderElement } from '../../internals/useRenderElement';
-import { useRegisteredLabelId } from '../../utils/useRegisteredLabelId';
-import { useStoreIdSetter } from '../../utils/useStoreIdSetter';
 import type { BaseUIComponentProps } from '../../internals/types';
+import { usePopupLabelElement } from '../../utils/popups/popupParts';
 
 /**
  * A paragraph with additional information about the dialog.
@@ -16,17 +14,7 @@ export const DialogDescription = React.forwardRef(function DialogDescription(
   componentProps: DialogDescription.Props,
   forwardedRef: React.ForwardedRef<HTMLParagraphElement>,
 ) {
-  const { render, className, style, id: idProp, ...elementProps } = componentProps;
-
-  const store = useDialogRootContext();
-
-  const setDescriptionId = useStoreIdSetter(store, 'descriptionElementId');
-  const id = useRegisteredLabelId(componentProps, setDescriptionId);
-
-  return useRenderElement('p', componentProps, {
-    ref: forwardedRef,
-    props: [{ id }, elementProps],
-  });
+  return usePopupLabelElement('p', componentProps, forwardedRef, useDialogRootContext());
 });
 
 export interface DialogDescriptionProps extends BaseUIComponentProps<'p', DialogDescriptionState> {}
