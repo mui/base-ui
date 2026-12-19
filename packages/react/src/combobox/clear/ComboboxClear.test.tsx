@@ -1,4 +1,5 @@
 import { expect, describe, it } from 'vitest';
+import * as React from 'react';
 import { Combobox } from '@base-ui/react/combobox';
 import { Autocomplete } from '@base-ui/react/autocomplete';
 import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
@@ -102,6 +103,50 @@ describe('<Combobox.Clear />', () => {
 
     expect(screen.queryByTestId('clear')).toBe(null);
     expect(document.activeElement).toBe(input);
+  });
+
+  it('keeps the selected label when a controlled value rejects the clear', async () => {
+    function ControlledCombobox() {
+      const [value, setValue] = React.useState<string | null>('Banana');
+      return (
+        <Combobox.Root
+          items={['Apple', 'Banana', 'Cherry']}
+          value={value}
+          onValueChange={(next) => {
+            if (next !== null) {
+              setValue(next);
+            }
+          }}
+        >
+          <Combobox.Input />
+          <Combobox.Clear data-testid="clear" />
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  {(item: string) => (
+                    <Combobox.Item key={item} value={item}>
+                      {item}
+                    </Combobox.Item>
+                  )}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>
+      );
+    }
+
+    const { user } = await render(<ControlledCombobox />);
+
+    const input = screen.getByRole<HTMLInputElement>('combobox');
+    expect(input.value).toBe('Banana');
+
+    await user.click(screen.getByTestId('clear'));
+
+    await waitFor(() => {
+      expect(input.value).toBe('Banana');
+    });
   });
 
   it('clears after pointer interaction marks keyboard navigation inactive', async () => {
