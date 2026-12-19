@@ -31,7 +31,7 @@ jobs:
       - run: pnpm install
       - run: pnpm release:build
       - name: Publish packages
-        uses: mui/mui-public/.github/actions/ci-publish@88b3f13241b6ec2e96bf3623b327a6945eb15b4e # master
+        uses: mui/mui-public/.github/actions/ci-publish@0294c969c2e73735478aed77e328ef98800e4c57 # master
         with:
           pr-comment: true
 
@@ -56,7 +56,7 @@ jobs:
         run: |
           VERSION=$(node -p "(require('./package.json').config && require('./package.json').config.valeVersion) || ''")
           echo "vale_version=$VERSION" >> $GITHUB_OUTPUT
-      - uses: vale-cli/vale-action@518a9136acc6e6668ce7c00d367051e0941e87ff # v3.0.0
+      - uses: vale-cli/vale-action@c8d0903ea2284a85b26b152d5527817dab41f796 # v3.0.1
         continue-on-error: true # GitHub Action flag needed until https://github.com/errata-ai/vale-action/issues/89 is fixed
         with:
           version: ${{ steps.vale-version.outputs.vale_version }}
@@ -97,7 +97,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Prepare for publishing
-        uses: mui/mui-public/.github/actions/publish-prepare@88b3f13241b6ec2e96bf3623b327a6945eb15b4e # master
+        uses: mui/mui-public/.github/actions/publish-prepare@0294c969c2e73735478aed77e328ef98800e4c57 # master
         with:
           node-version: '22.24.0'
       - name: Dry run npm publishing
