@@ -80,6 +80,7 @@ export const PopoverPopup = React.forwardRef(function PopoverPopup(
     initialFocus === undefined ? createDefaultInitialFocus(store.context.popupRef) : initialFocus;
 
   const focusManagerModal = modal !== false && hasClosePart;
+  const isPassiveHoverOpen = store.useState('isPassiveHoverOpen');
   store.useSyncedValue('focusManagerModal', focusManagerModal);
 
   const setPopupElement = store.useStateSetter('popupElement');
@@ -103,6 +104,14 @@ export const PopoverPopup = React.forwardRef(function PopoverPopup(
         ...FOCUSABLE_POPUP_PROPS,
         'aria-labelledby': titleId,
         'aria-describedby': descriptionId,
+        onFocus() {
+          // Focus moving into a hover-opened popup hands it to the focus manager, which returns
+          // it when the popup closes, including on hover. Before that, the popup is a preview
+          // that leaves focus and tab order alone.
+          if (store.select('isPassiveHoverOpen')) {
+            store.set('hoverFocusEngaged', true);
+          }
+        },
         onKeyDown(event) {
           // A portal `container` inside the toolbar puts the popup in its DOM, where the toolbar
           // can't tell the popup's keys apart from its own.
@@ -121,11 +130,14 @@ export const PopoverPopup = React.forwardRef(function PopoverPopup(
     <FloatingFocusManager
       store={store}
       openInteractionType={openMethod}
-      modal={focusManagerModal}
-      disabled={!mounted || openReason === REASONS.triggerHover}
+      // Modality follows how the popup opened (see `PopoverPositioner`), so moving focus into a
+      // hover-opened popup doesn't trap focus.
+      modal={focusManagerModal && openReason !== REASONS.triggerHover}
+      disabled={!mounted || isPassiveHoverOpen}
       initialFocus={resolvedInitialFocus}
       returnFocus={finalFocus}
       restoreFocus="popup"
+      returnFocusOnHoverClose
       getInsideElements={() => [store.context.beforeTriggerFocusGuardRef.current]}
       previousFocusableElement={
         isHTMLElement(activeTriggerElement) ? activeTriggerElement : undefined
