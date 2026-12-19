@@ -22,7 +22,7 @@ function PopupHeightProbe() {
   return (
     <React.Fragment>
       <output data-testid="popup-height">{popupHeight}</output>
-      <button onClick={() => onNestedFrontmostHeightChange(200)}>Report nested height</button>
+      <button onClick={() => onNestedFrontmostHeightChange({}, 200)}>Report nested height</button>
     </React.Fragment>
   );
 }
@@ -382,17 +382,17 @@ describe('<Drawer.Popup />', () => {
         const notifyParentFrontmostHeight = context.notifyParentFrontmostHeight;
         const notifyParentHasNestedDrawer = context.notifyParentHasNestedDrawer;
 
-        context.notifyParentFrontmostHeight = (height) => {
+        context.notifyParentFrontmostHeight = (nestedKey, height) => {
           if (height > 0 && heightReportedBeforePassiveEffect === null) {
             heightReportedBeforePassiveEffect = !passiveEffectFlushed;
           }
-          notifyParentFrontmostHeight?.(height);
+          notifyParentFrontmostHeight?.(nestedKey, height);
         };
-        context.notifyParentHasNestedDrawer = (present) => {
+        context.notifyParentHasNestedDrawer = (nestedKey, present) => {
           if (present && presenceReportedBeforePassiveEffect === null) {
             presenceReportedBeforePassiveEffect = !passiveEffectFlushed;
           }
-          notifyParentHasNestedDrawer?.(present);
+          notifyParentHasNestedDrawer?.(nestedKey, present);
         };
       }
 
@@ -463,6 +463,117 @@ describe('<Drawer.Popup />', () => {
     expect(parentPopup).toHaveAttribute('data-nested-drawer-open', '');
     expect(parentPopup.style.getPropertyValue('--drawer-frontmost-height')).toBe('100px');
   });
+
+  it.skipIf(isJSDOM)(
+    'keeps the nested drawer state and frontmost height when a sibling nested drawer closes',
+    async () => {
+      function ParentNestedDrawerProbe() {
+        const { hasNestedDrawer } = useDrawerRootContext();
+        return <output data-testid="has-nested-drawer">{String(hasNestedDrawer)}</output>;
+      }
+
+      function App() {
+        const [firstOpen, setFirstOpen] = React.useState(true);
+        const [secondOpen, setSecondOpen] = React.useState(true);
+        return (
+          <Drawer.Root open modal={false}>
+            <Drawer.Portal>
+              <Drawer.Viewport>
+                <Drawer.Popup data-testid="parent" style={{ height: 300 }}>
+                  <ParentNestedDrawerProbe />
+                </Drawer.Popup>
+              </Drawer.Viewport>
+            </Drawer.Portal>
+            <Drawer.Root open={firstOpen} onOpenChange={setFirstOpen} modal={false}>
+              <Drawer.Portal>
+                <Drawer.Viewport>
+                  <Drawer.Popup data-testid="first" style={{ height: 100 }} />
+                </Drawer.Viewport>
+              </Drawer.Portal>
+            </Drawer.Root>
+            <Drawer.Root open={secondOpen} onOpenChange={setSecondOpen} modal={false}>
+              <Drawer.Portal>
+                <Drawer.Viewport>
+                  <Drawer.Popup data-testid="second" style={{ height: 150 }}>
+                    <Drawer.Close>Close second</Drawer.Close>
+                  </Drawer.Popup>
+                </Drawer.Viewport>
+              </Drawer.Portal>
+            </Drawer.Root>
+          </Drawer.Root>
+        );
+      }
+
+      const { user } = await render(<App />);
+
+      const parent = screen.getByTestId('parent');
+      const hasNestedDrawer = screen.getByTestId('has-nested-drawer');
+      // The most recently opened nested drawer is frontmost.
+      await waitFor(() => {
+        expect(parent.style.getPropertyValue('--drawer-frontmost-height')).toBe('150px');
+      });
+      expect(parent.style.getPropertyValue('--nested-drawers')).toBe('1');
+      expect(hasNestedDrawer.textContent).toBe('true');
+
+      await user.click(screen.getByRole('button', { name: 'Close second', hidden: true }));
+
+      await waitFor(() => {
+        expect(screen.queryByTestId('second')).toBe(null);
+      });
+      expect(screen.getByTestId('first')).not.toBe(null);
+      expect(parent).toHaveAttribute('data-nested-drawer-open');
+      expect(parent.style.getPropertyValue('--nested-drawers')).toBe('1');
+      expect(hasNestedDrawer.textContent).toBe('true');
+      expect(parent.style.getPropertyValue('--drawer-frontmost-height')).toBe('100px');
+    },
+  );
+
+  it.skipIf(isJSDOM)(
+    'keeps the newest nested drawer frontmost when an older sibling resizes',
+    async () => {
+      function App({ firstHeight }: { firstHeight: number }) {
+        return (
+          <Drawer.Root open modal={false}>
+            <Drawer.Portal>
+              <Drawer.Viewport>
+                <Drawer.Popup data-testid="parent" style={{ height: 300 }} />
+              </Drawer.Viewport>
+            </Drawer.Portal>
+            <Drawer.Root open modal={false}>
+              <Drawer.Portal>
+                <Drawer.Viewport>
+                  <Drawer.Popup data-testid="first" style={{ height: firstHeight }} />
+                </Drawer.Viewport>
+              </Drawer.Portal>
+            </Drawer.Root>
+            <Drawer.Root open modal={false}>
+              <Drawer.Portal>
+                <Drawer.Viewport>
+                  <Drawer.Popup data-testid="second" style={{ height: 150 }} />
+                </Drawer.Viewport>
+              </Drawer.Portal>
+            </Drawer.Root>
+          </Drawer.Root>
+        );
+      }
+
+      const { setProps } = await render(<App firstHeight={100} />);
+
+      const parent = screen.getByTestId('parent');
+      await waitFor(() => {
+        expect(parent.style.getPropertyValue('--drawer-frontmost-height')).toBe('150px');
+      });
+
+      await setProps({ firstHeight: 120 });
+
+      await waitFor(() => {
+        expect(
+          screen.getByTestId('first').style.getPropertyValue('--drawer-frontmost-height'),
+        ).toBe('120px');
+      });
+      expect(parent.style.getPropertyValue('--drawer-frontmost-height')).toBe('150px');
+    },
+  );
 
   it('keeps the parent nested state when a closed handle-backed nested drawer mounts', async () => {
     const handle = Drawer.createHandle();
