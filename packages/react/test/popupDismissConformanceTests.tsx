@@ -158,6 +158,41 @@ export function popupDismissConformanceTests(config: PopupDismissTestConfig) {
         expect(onOpenChange.mock.calls[0][1].event).toBe(event);
       });
 
+      it('stays open when a listener inside the popup prevents the Escape default, then closes on a plain Escape', async () => {
+        const { onOpenChange } = await renderOpen();
+        const popup = getPopup()!;
+        // A control inside the popup that handles Escape itself, such as a date picker
+        // closing its calendar, prevents the default without stopping propagation.
+        const control = popup.ownerDocument.createElement('input');
+        popup.append(control);
+        const preventEscape = (event: KeyboardEvent) => {
+          if (event.key === 'Escape') {
+            event.preventDefault();
+          }
+        };
+        const pressEscapeFromControl = () =>
+          act(() => {
+            control.dispatchEvent(
+              new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+            );
+          });
+        control.addEventListener('keydown', preventEscape);
+        try {
+          await pressEscapeFromControl();
+          await flushMicrotasks();
+
+          expect(onOpenChange).not.toHaveBeenCalled();
+          expect(popup).toBeVisible();
+        } finally {
+          control.removeEventListener('keydown', preventEscape);
+        }
+
+        await pressEscapeFromControl();
+
+        expectClosedWith(onOpenChange, REASONS.escapeKey);
+        await waitFor(expectPopupClosed);
+      });
+
       it('keeps the default action of an Escape key whose close is canceled', async () => {
         const { onOpenChange } = await renderOpen({
           onOpenChange: (open, eventDetails) => eventDetails.cancel(),
