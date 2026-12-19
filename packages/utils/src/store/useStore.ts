@@ -1,9 +1,6 @@
 import * as React from 'react';
-/* We need to import the shim because React 17 does not support the `useSyncExternalStore` API.
- * More info: https://github.com/mui/mui-x/issues/18303#issuecomment-2958392341 */
-import { useSyncExternalStore } from 'use-sync-external-store/shim';
-import { useSyncExternalStoreWithSelector } from 'use-sync-external-store/shim/with-selector';
 import { isReactVersionAtLeast } from '../reactVersion';
+import { useSyncExternalStore } from '../useSyncExternalStore';
 import type { Instance } from '../fastHooks';
 import { register, getInstance } from '../fastHooks';
 import type { ReadonlyStore } from './Store';
@@ -185,10 +182,22 @@ function useStoreLegacy(
   a2?: unknown,
   a3?: unknown,
 ): unknown {
-  return useSyncExternalStoreWithSelector(
-    store.subscribe,
-    store.getSnapshot,
-    store.getSnapshot,
-    (state) => selector(state, a1, a2, a3),
-  );
+  // Repeated reads of the same state must return the same selection, or React rerenders forever
+  // when the selector creates a new object. The cache only lives for one render, so a new selector
+  // or new arguments always apply.
+  let hasSelection = false;
+  let selectedState: unknown;
+  let selection: unknown;
+
+  const getSelection = () => {
+    const state = store.getSnapshot();
+    if (!hasSelection || !Object.is(selectedState, state)) {
+      selection = selector(state, a1, a2, a3);
+      selectedState = state;
+      hasSelection = true;
+    }
+    return selection;
+  };
+
+  return useSyncExternalStore(store.subscribe, getSelection, getSelection);
 }
