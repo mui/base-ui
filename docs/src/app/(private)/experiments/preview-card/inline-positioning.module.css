@@ -1,0 +1,75 @@
+.Experiment {
+  display: flex;
+  flex-direction: column;
+  gap: 2.5rem;
+  padding: clamp(1rem, 6vw, 4rem) 0 3rem;
+}
+
+.Section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  max-width: 32rem;
+}
+
+.SectionLabel {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+
+.Paragraph {
+  margin: 0;
+  max-width: 30rem;
+  font-size: 1rem;
+  line-height: 1.7;
+  color: var(--color-ink);
+  text-wrap: pretty;
+}
+
+.PreviewPopup {
+  width: 16rem;
+}
+
+.Artwork {
+  min-height: 126px;
+  display: flex;
+  align-items: flex-end;
+  padding: 0.75rem;
+}
+
+.ArtworkLabel {
+  display: inline-flex;
+  padding: 0.2rem 0.45rem;
+  background-color: var(--color-surface);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-ink);
+}
+
+.CardBody {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.CardTitle {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.2;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+.Summary {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  color: var(--color-muted);
+  text-wrap: pretty;
+}

@@ -1,13 +1,16 @@
 import { ScrollArea } from '@base-ui/react/scroll-area';
 import { DirectionProvider } from '@base-ui/react/direction-provider';
 import styles from './scroll-area-inset.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 export default function ScrollAreaInset() {
   return (
-    <div>
+    <div className={styles.Page}>
+      <ExperimentHeader align="start" title="Inset scrollbars">
+        Scroll to each edge and check that the inset scrollbars leave room for the text.
+      </ExperimentHeader>
       <h2>RTL</h2>
       <DirectionProvider direction="rtl">
-        <p>Scroll content is not clipped by inset scrollbars (user-defined paddings)</p>
         <ScrollArea.Root className={styles.Root} style={{ direction: 'rtl' }}>
           <ScrollArea.Viewport className={styles.Viewport}>
             <ScrollArea.Content className={styles.Content}>

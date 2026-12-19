@@ -2,6 +2,7 @@
 import * as React from 'react';
 import { Tabs } from '@base-ui/react/tabs';
 import classes from './tabs-overflow.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 const OVERFLOW_LABELS = Array.from({ length: 20 }, (_, index) => `Tab ${index + 1}`);
 
@@ -9,7 +10,7 @@ const VARIANTS = [
   {
     title: 'Micro copy',
     description: 'Tiny labels emulate condensed navigation without wrapping.',
-    fontSize: '0.75rem',
+    styles: { fontSize: '0.75rem' },
     labels: ['Home', 'Docs', 'Blog', 'Team'],
   },
   {
@@ -17,7 +18,7 @@ const VARIANTS = [
     description: 'Default typography with four concise tabs.',
     styles: {
       fontSize: '1rem',
-      border: '2px solid black',
+      border: '2px solid var(--color-ink)',
     },
     labels: ['Overview', 'Features', 'Releases', 'Support'],
   },
@@ -26,14 +27,14 @@ const VARIANTS = [
     description: 'Uppercase words stretch to the indicator boundary.',
     styles: {
       fontSize: '0.85rem',
-      border: '4px solid black',
+      border: '4px solid var(--color-ink)',
     },
     labels: ['CODE', 'GUIDES', 'API', 'STATUS'],
   },
   {
     title: 'Overflow check',
     description: 'Twenty tabs make the list exceed the container and force scrolling.',
-    fontSize: '0.85rem',
+    styles: { fontSize: '0.85rem' },
     labels: OVERFLOW_LABELS,
   },
 ];
@@ -51,7 +52,9 @@ export default function TabsOverflowExperiment() {
 
   return (
     <section className={classes.experiment}>
-      <h1>Indicator precision check</h1>
+      <ExperimentHeader align="start" title="Tab indicator precision">
+        Scroll each tab list and check that the indicator stays aligned with the active tab.
+      </ExperimentHeader>
       {VARIANTS.map((variant, index) => (
         <article className={classes.variant} key={variant.title}>
           <div>

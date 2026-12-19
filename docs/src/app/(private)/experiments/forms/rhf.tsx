@@ -13,7 +13,9 @@ import { Select } from '@base-ui/react/select';
 import { RadioGroup } from '@base-ui/react/radio-group';
 import { Radio } from '@base-ui/react/radio';
 import { CheckboxGroup } from '@base-ui/react/checkbox-group';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
+import selectStyles from '../select/long-list.module.css';
 import styles from './form.module.css';
 import { CheckIcon, ChevronUpDownIcon, HorizontalRuleIcon } from './_icons';
 
@@ -88,10 +90,12 @@ export default function ExampleForm() {
   }
 
   return (
-    <div>
-      <h1>react-hook-form</h1>
+    <div className={styles.Page}>
+      <ExperimentHeader align="start" title="React Hook Form">
+        Try the username <code>alice</code> to trigger a server error. Check which field receives
+        focus.
+      </ExperimentHeader>
 
-      <hr style={{ margin: '1rem 0' }} />
       <Form className={styles.Form} onSubmit={handleSubmit(submitForm)}>
         <Controller
           name="username"
@@ -333,42 +337,39 @@ export default function ExampleForm() {
                   onValueChange={field.onChange}
                   inputRef={field.ref}
                 >
-                  <Select.Trigger onBlur={field.onBlur} className={styles.Select}>
-                    <Select.Value>
-                      {(value) => {
-                        if (value == null) {
-                          return 'Select…';
-                        }
-                        const country = COUNTRIES.find((c) => c.iso2 === value);
-                        return country?.name;
-                      }}
+                  <Select.Trigger onBlur={field.onBlur} className={selectStyles.Select}>
+                    <Select.Value className={selectStyles.Value}>
+                      {(value) =>
+                        COUNTRIES.find((country) => country.iso2 === value)?.name ??
+                        'Select country'
+                      }
                     </Select.Value>
-                    <Select.Icon className={styles.SelectIcon}>
+                    <Select.Icon className={selectStyles.SelectIcon}>
                       <ChevronUpDownIcon />
                     </Select.Icon>
                   </Select.Trigger>
                   <Select.Portal>
-                    <Select.Positioner className={styles.Positioner} sideOffset={8}>
-                      <Select.ScrollUpArrow className={styles.ScrollArrow} />
-                      <Select.Popup className={styles.Popup}>
+                    <Select.Positioner className={selectStyles.Positioner} sideOffset={8}>
+                      <Select.ScrollUpArrow className={selectStyles.ScrollArrow} />
+                      <Select.Popup className={selectStyles.Popup}>
                         {COUNTRIES.map((country) => {
                           return (
                             <Select.Item
                               key={country.iso3}
                               value={country.iso2}
-                              className={styles.Item}
+                              className={selectStyles.Item}
                             >
-                              <Select.ItemIndicator className={styles.ItemIndicator}>
-                                <CheckIcon className={styles.ItemIndicatorIcon} />
+                              <Select.ItemIndicator className={selectStyles.ItemIndicator}>
+                                <CheckIcon className={selectStyles.ItemIndicatorIcon} />
                               </Select.ItemIndicator>
-                              <Select.ItemText className={styles.ItemText}>
+                              <Select.ItemText className={selectStyles.ItemText}>
                                 {country.name}
                               </Select.ItemText>
                             </Select.Item>
                           );
                         })}
                       </Select.Popup>
-                      <Select.ScrollDownArrow className={styles.ScrollArrow} />
+                      <Select.ScrollDownArrow className={selectStyles.ScrollArrow} />
                     </Select.Positioner>
                   </Select.Portal>
                 </Select.Root>

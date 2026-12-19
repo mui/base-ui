@@ -5,8 +5,8 @@ import { DirectionProvider } from '@base-ui/react/direction-provider';
 import { Tabs } from '@base-ui/react/tabs';
 import type { SettingsMetadata } from '../_components/SettingsPanel';
 import { useExperimentSettings } from '../_components/SettingsPanel';
-import '../../../../demo-data/theme/css-modules/theme.css';
 import classes from './tabs-basic.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 export default function TabsExperiment() {
   const [value, setValue] = React.useState<string | number | null>(0);
@@ -15,35 +15,40 @@ export default function TabsExperiment() {
   const direction = settings.direction;
 
   return (
-    <div dir={direction}>
+    <div className={classes.experiment} dir={direction}>
       <DirectionProvider direction={direction}>
-        <h1>Tabs</h1>
+        <ExperimentHeader align="start" title="Tabs">
+          Use the arrow keys to switch tabs. Compare the indicator in horizontal and vertical
+          layouts.
+        </ExperimentHeader>
         <Tabs.Root
           className={classes.tabs}
           value={value}
           onValueChange={(val) => setValue(val)}
           orientation={settings.orientation}
         >
-          <Tabs.List className={classes.list} activateOnFocus={settings.activateOnFocus}>
-            <Tabs.Tab className={classes.tab} value={0}>
-              Code
-            </Tabs.Tab>
-            <Tabs.Tab className={classes.tab} value={1}>
-              Issues
-            </Tabs.Tab>
-            <Tabs.Tab className={classes.tab} value={2}>
-              Pull Requests
-            </Tabs.Tab>
-            <Tabs.Tab className={classes.tab} value={3} disabled>
-              Discussions
-            </Tabs.Tab>
-            <Tabs.Tab className={classes.tab} value={4}>
-              Actions
-            </Tabs.Tab>
-            <Tabs.Indicator
-              className={clsx(classes.indicator, settings.elasticIndicator && classes.elastic)}
-            />
-          </Tabs.List>
+          <div className={classes.listViewport}>
+            <Tabs.List className={classes.list} activateOnFocus={settings.activateOnFocus}>
+              <Tabs.Tab className={classes.tab} value={0}>
+                Code
+              </Tabs.Tab>
+              <Tabs.Tab className={classes.tab} value={1}>
+                Issues
+              </Tabs.Tab>
+              <Tabs.Tab className={classes.tab} value={2}>
+                Pull Requests
+              </Tabs.Tab>
+              <Tabs.Tab className={classes.tab} value={3} disabled>
+                Discussions
+              </Tabs.Tab>
+              <Tabs.Tab className={classes.tab} value={4}>
+                Actions
+              </Tabs.Tab>
+              <Tabs.Indicator
+                className={clsx(classes.indicator, settings.elasticIndicator && classes.elastic)}
+              />
+            </Tabs.List>
+          </div>
           <Tabs.Panel className={classes.panel} value={0} keepMounted>
             Code panel
           </Tabs.Panel>

@@ -1,61 +1,47 @@
 .root {
   display: flex;
   min-height: 100vh;
-  font-family:
-    ui-sans-serif,
-    -apple-system,
-    BlinkMacSystemFont,
-    'Segoe UI Variable Display',
-    'Segoe UI',
-    Helvetica,
-    'Apple Color Emoji',
-    Arial,
-    sans-serif;
-
-  & h1 {
-    font-size: 2rem;
-    margin-bottom: 1rem;
-    font-weight: 500;
-  }
-
-  --sidebar-width: 0;
+  --sidebar-width: 0px;
 
   &.withSidebar {
-    --sidebar-width: 260px;
-
-    @media screen and (max-width: 1300px) {
-      --sidebar-width: max(20vw, 150px);
-    }
-
-    @media screen and (max-width: 650px) {
-      --sidebar-width: 0;
-    }
+    --sidebar-width: 16rem;
   }
 }
 
 .main {
-  flex: 1 1 100%;
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 20px;
+  padding: clamp(1rem, 3vw, 2.5rem);
   margin-left: var(--sidebar-width);
 }
 
 .sidebar {
-  box-sizing: border-box;
   width: var(--sidebar-width);
   font-size: 0.875rem;
   position: fixed;
-  top: 0;
-  bottom: 0;
-  left: 0;
-
-  @media screen and (max-width: 650px) {
-    display: none;
-  }
+  inset: 0 auto 0 0;
 }
 
-.landing {
-  padding-top: 30vh;
+@media (width <= 48rem) {
+  .root {
+    flex-direction: column;
+  }
+
+  .main {
+    margin-left: 0;
+  }
+
+  .root:not(.withSidebar) .main {
+    padding-top: 3.5rem;
+  }
+
+  .sidebar {
+    position: static;
+    width: 100%;
+    max-height: 50dvh;
+    border-bottom: 1px solid var(--color-ink);
+  }
 }

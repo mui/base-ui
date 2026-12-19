@@ -14,7 +14,10 @@ import { Slider } from '@base-ui/react/slider';
 import { Combobox } from '@base-ui/react/combobox';
 import { Autocomplete } from '@base-ui/react/autocomplete';
 import { z } from 'zod';
+import selectStyles from '../select/long-list.module.css';
+import comboboxStyles from '../combobox/combobox.module.css';
 import styles from './form.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 import type { SettingsMetadata } from '../_components/SettingsPanel';
 import { useExperimentSettings } from '../_components/SettingsPanel';
@@ -104,10 +107,10 @@ export default function Page() {
   const [checkboxGroupValue, setCheckboxGroupValue] = React.useState<string[]>([]);
 
   return (
-    <div>
-      <h1>Form</h1>
-
-      <hr style={{ margin: '1rem 0' }} />
+    <div className={styles.Page}>
+      <ExperimentHeader align="start" title="Form">
+        Submit the form, then switch between native and schema validation in the sidebar.
+      </ExperimentHeader>
 
       <Form<MyFormValues>
         className={styles.Form}
@@ -230,46 +233,46 @@ export default function Page() {
         <Field.Root name="select" className={styles.Field}>
           <Field.Label className={styles.Label}>Font</Field.Label>
           <Select.Root required={native}>
-            <Select.Trigger className={styles.Select}>
-              <Select.Value />
-              <Select.Icon className={styles.SelectIcon}>
+            <Select.Trigger className={selectStyles.Select}>
+              <Select.Value className={selectStyles.Value} placeholder="Select font" />
+              <Select.Icon className={selectStyles.SelectIcon}>
                 <ChevronUpDownIcon />
               </Select.Icon>
             </Select.Trigger>
             <Select.Portal>
-              <Select.Positioner className={styles.Positioner} sideOffset={8}>
-                <Select.ScrollUpArrow className={styles.ScrollArrow} />
-                <Select.Popup className={styles.Popup}>
-                  <Select.Item className={styles.Item} value="sans">
-                    <Select.ItemIndicator className={styles.ItemIndicator}>
-                      <CheckIcon className={styles.ItemIndicatorIcon} />
+              <Select.Positioner className={selectStyles.Positioner} sideOffset={8}>
+                <Select.ScrollUpArrow className={selectStyles.ScrollArrow} />
+                <Select.Popup className={selectStyles.Popup}>
+                  <Select.Item className={selectStyles.Item} value="sans">
+                    <Select.ItemIndicator className={selectStyles.ItemIndicator}>
+                      <CheckIcon className={selectStyles.ItemIndicatorIcon} />
                     </Select.ItemIndicator>
 
-                    <Select.ItemText className={styles.ItemText}>Sans-serif</Select.ItemText>
+                    <Select.ItemText className={selectStyles.ItemText}>Sans-serif</Select.ItemText>
                   </Select.Item>
-                  <Select.Item className={styles.Item} value="serif">
-                    <Select.ItemIndicator className={styles.ItemIndicator}>
-                      <CheckIcon className={styles.ItemIndicatorIcon} />
+                  <Select.Item className={selectStyles.Item} value="serif">
+                    <Select.ItemIndicator className={selectStyles.ItemIndicator}>
+                      <CheckIcon className={selectStyles.ItemIndicatorIcon} />
                     </Select.ItemIndicator>
 
-                    <Select.ItemText className={styles.ItemText}>Serif</Select.ItemText>
+                    <Select.ItemText className={selectStyles.ItemText}>Serif</Select.ItemText>
                   </Select.Item>
-                  <Select.Item className={styles.Item} value="mono">
-                    <Select.ItemIndicator className={styles.ItemIndicator}>
-                      <CheckIcon className={styles.ItemIndicatorIcon} />
+                  <Select.Item className={selectStyles.Item} value="mono">
+                    <Select.ItemIndicator className={selectStyles.ItemIndicator}>
+                      <CheckIcon className={selectStyles.ItemIndicatorIcon} />
                     </Select.ItemIndicator>
 
-                    <Select.ItemText className={styles.ItemText}>Monospace</Select.ItemText>
+                    <Select.ItemText className={selectStyles.ItemText}>Monospace</Select.ItemText>
                   </Select.Item>
-                  <Select.Item className={styles.Item} value="cursive">
-                    <Select.ItemIndicator className={styles.ItemIndicator}>
-                      <CheckIcon className={styles.ItemIndicatorIcon} />
+                  <Select.Item className={selectStyles.Item} value="cursive">
+                    <Select.ItemIndicator className={selectStyles.ItemIndicator}>
+                      <CheckIcon className={selectStyles.ItemIndicatorIcon} />
                     </Select.ItemIndicator>
 
-                    <Select.ItemText className={styles.ItemText}>Cursive</Select.ItemText>
+                    <Select.ItemText className={selectStyles.ItemText}>Cursive</Select.ItemText>
                   </Select.Item>
                 </Select.Popup>
-                <Select.ScrollDownArrow className={styles.ScrollArrow} />
+                <Select.ScrollDownArrow className={selectStyles.ScrollArrow} />
               </Select.Positioner>
             </Select.Portal>
           </Select.Root>
@@ -315,12 +318,18 @@ export default function Page() {
           <Combobox.Root required={native} items={frameworks}>
             <Combobox.Input placeholder="Select a framework" className={styles.Input} />
             <Combobox.Portal>
-              <Combobox.Positioner className={styles.Positioner} sideOffset={8}>
-                <Combobox.Popup className={styles.Popup}>
-                  <Combobox.Empty className={styles.Empty}>No frameworks found</Combobox.Empty>
-                  <Combobox.List>
+              <Combobox.Positioner className={comboboxStyles.Positioner} sideOffset={8}>
+                <Combobox.Popup className={comboboxStyles.Popup}>
+                  <Combobox.Empty className={comboboxStyles.Empty}>
+                    No frameworks found
+                  </Combobox.Empty>
+                  <Combobox.List className={comboboxStyles.List}>
                     {(framework) => (
-                      <Combobox.Item key={framework} className={styles.Item} value={framework}>
+                      <Combobox.Item
+                        key={framework}
+                        className={comboboxStyles.Item}
+                        value={framework}
+                      >
                         {framework}
                       </Combobox.Item>
                     )}
@@ -337,14 +346,18 @@ export default function Page() {
           <Autocomplete.Root required={native} items={frameworks}>
             <Autocomplete.Input placeholder="Input framework" className={styles.Input} />
             <Autocomplete.Portal>
-              <Autocomplete.Positioner className={styles.Positioner} sideOffset={8}>
-                <Autocomplete.Popup className={styles.Popup}>
-                  <Autocomplete.Empty className={styles.Empty}>
+              <Autocomplete.Positioner className={comboboxStyles.Positioner} sideOffset={8}>
+                <Autocomplete.Popup className={comboboxStyles.Popup}>
+                  <Autocomplete.Empty className={comboboxStyles.Empty}>
                     No frameworks found
                   </Autocomplete.Empty>
-                  <Autocomplete.List>
+                  <Autocomplete.List className={comboboxStyles.List}>
                     {(framework) => (
-                      <Autocomplete.Item key={framework} className={styles.Item} value={framework}>
+                      <Autocomplete.Item
+                        key={framework}
+                        className={comboboxStyles.Item}
+                        value={framework}
+                      >
                         {framework}
                       </Autocomplete.Item>
                     )}
@@ -440,32 +453,32 @@ export default function Page() {
         <Field.Root name="multi-select" className={styles.Field}>
           <Field.Label className={styles.Label}>Fonts (multiple)</Field.Label>
           <Select.Root multiple required={native} items={fonts}>
-            <Select.Trigger className={styles.Select}>
-              <Select.Value>
+            <Select.Trigger className={selectStyles.Select}>
+              <Select.Value className={selectStyles.Value}>
                 {(value: string[]) =>
                   value.length > 0
                     ? value.map((v) => fonts.find((f) => f.value === v)?.label).join(', ')
                     : 'Select fonts…'
                 }
               </Select.Value>
-              <Select.Icon className={styles.SelectIcon}>
+              <Select.Icon className={selectStyles.SelectIcon}>
                 <ChevronUpDownIcon />
               </Select.Icon>
             </Select.Trigger>
             <Select.Portal>
-              <Select.Positioner className={styles.Positioner} sideOffset={8}>
-                <Select.ScrollUpArrow className={styles.ScrollArrow} />
-                <Select.Popup className={styles.Popup}>
+              <Select.Positioner className={selectStyles.Positioner} sideOffset={8}>
+                <Select.ScrollUpArrow className={selectStyles.ScrollArrow} />
+                <Select.Popup className={selectStyles.Popup}>
                   {fonts.map(({ value, label }) => (
-                    <Select.Item key={value} className={styles.Item} value={value}>
-                      <Select.ItemIndicator className={styles.ItemIndicator}>
-                        <CheckIcon className={styles.ItemIndicatorIcon} />
+                    <Select.Item key={value} className={selectStyles.Item} value={value}>
+                      <Select.ItemIndicator className={selectStyles.ItemIndicator}>
+                        <CheckIcon className={selectStyles.ItemIndicatorIcon} />
                       </Select.ItemIndicator>
-                      <Select.ItemText className={styles.ItemText}>{label}</Select.ItemText>
+                      <Select.ItemText className={selectStyles.ItemText}>{label}</Select.ItemText>
                     </Select.Item>
                   ))}
                 </Select.Popup>
-                <Select.ScrollDownArrow className={styles.ScrollArrow} />
+                <Select.ScrollDownArrow className={selectStyles.ScrollArrow} />
               </Select.Positioner>
             </Select.Portal>
           </Select.Root>

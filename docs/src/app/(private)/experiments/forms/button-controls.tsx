@@ -9,6 +9,7 @@ import { Radio } from '@base-ui/react/radio';
 import { RadioGroup } from '@base-ui/react/radio-group';
 import styles from './form.module.css';
 import { CheckIcon } from './_icons';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 function PullRequestsCheckboxGroup() {
   return (
@@ -175,21 +176,26 @@ function DmSpamRadioGroup() {
 
 export default function ButtonControlsForm() {
   return (
-    <Form
-      className={styles.Form}
-      onSubmit={(event) => {
-        event.preventDefault();
-        const formData = new FormData(event.currentTarget);
-        console.log('submitting:', formData.getAll('pull-requests'));
-      }}
-    >
-      <PullRequestsCheckboxGroup />
-      <StickersRadioGroup />
-      <DmSpamRadioGroup />
+    <React.Fragment>
+      <ExperimentHeader title="Checkbox and radio groups">
+        Submit the form with no options selected, then make a selection in each required group.
+      </ExperimentHeader>
+      <Form
+        className={styles.Form}
+        onSubmit={(event) => {
+          event.preventDefault();
+          const formData = new FormData(event.currentTarget);
+          console.log('submitting:', formData.getAll('pull-requests'));
+        }}
+      >
+        <PullRequestsCheckboxGroup />
+        <StickersRadioGroup />
+        <DmSpamRadioGroup />
 
-      <button type="submit" className={styles.Button}>
-        Submit
-      </button>
-    </Form>
+        <button type="submit" className={styles.Button}>
+          Submit
+        </button>
+      </Form>
+    </React.Fragment>
   );
 }

@@ -1,5 +1,6 @@
 'use client';
 import * as React from 'react';
+import { PanelLeftOpen } from 'lucide-react';
 import { ExperimentRootContext } from './ExperimentRoot';
 import classes from './ShowSidebar.module.css';
 
@@ -16,6 +17,8 @@ export function ShowSidebar() {
       className={classes.root}
       title="Show sidebar"
       aria-label="Show sidebar"
-    />
+    >
+      <PanelLeftOpen size={16} aria-hidden />
+    </button>
   );
 }

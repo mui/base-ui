@@ -1,10 +1,13 @@
 .root {
+  --duration: 1000ms;
   --icon-duration: var(--duration);
 }
 
 .panel {
   height: var(--collapsible-panel-height);
-  transition: all var(--duration) ease-out;
+  transition:
+    height var(--duration) ease-out,
+    opacity var(--duration) ease-out;
 
   &[data-starting-style],
   &[data-ending-style] {

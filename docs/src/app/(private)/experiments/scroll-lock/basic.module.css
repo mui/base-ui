@@ -1,0 +1,51 @@
+.Page {
+  max-width: 32rem;
+  padding-block: 2rem 6rem;
+  font-size: 0.875rem;
+  line-height: 1.375rem;
+
+  @media (width <= 48rem) {
+    padding-bottom: 9rem;
+  }
+}
+
+.Marker {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  text-align: right;
+  pointer-events: none;
+
+  & span {
+    display: inline-block;
+    padding: 0.25rem 0.75rem;
+    background: var(--color-ink);
+    color: var(--color-surface);
+  }
+}
+
+.Controls {
+  position: fixed;
+  bottom: 0;
+  left: var(--sidebar-width, 0);
+  right: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem 1.5rem;
+  padding: 1rem 1rem calc(1rem + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--color-ink);
+  background: var(--color-surface);
+
+  & label {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  @media (width <= 48rem) {
+    left: 0;
+    justify-content: flex-start;
+  }
+}

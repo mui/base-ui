@@ -1,29 +1,37 @@
 .list {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+  position: relative;
+  flex: 1 0 min(10rem, 24dvh);
+  overflow-y: auto;
+  scroll-padding-top: 2.5rem;
+  padding-inline: 1rem;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+
+  & section {
+    padding-bottom: 1.5rem;
+  }
+
+  & h2 {
+    position: sticky;
+    top: 0;
+    background-color: var(--color-surface);
+    border-top: 1px solid var(--color-ink);
+    padding-block: 0.5rem;
+    font-weight: 700;
+  }
 
   & a {
     display: block;
-    text-decoration: none;
-    color: var(--color-gray-800);
-    padding: 4px 8px;
-    border-radius: 0.375rem;
-    margin-left: -8px;
+    padding: 0.375rem 0.5rem;
+    overflow-wrap: anywhere;
 
     &:hover {
-      background-color: var(--color-gray-100);
+      background-color: var(--color-hover);
+    }
+
+    &[aria-current] {
+      background-color: var(--color-ink);
+      color: var(--color-surface);
     }
   }
-
-  & h3 {
-    font-weight: 500;
-    color: var(--color-gray-500);
-    margin-top: 2px;
-  }
-}
-
-.groupItems {
-  margin-left: 8px;
-  margin-bottom: 0.75em;
 }

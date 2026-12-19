@@ -1,0 +1,55 @@
+.Experiment {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  max-width: 31.25rem;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+@keyframes translate-down {
+  to {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+}
+
+@keyframes translate-up {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+}
+
+.Popup {
+  background-color: var(--color-ink);
+  width: 200px;
+  height: 200px;
+
+  &[data-type='transition'] {
+    transition:
+      opacity 0.5s,
+      transform 0.5s;
+
+    &[data-starting-style],
+    &[data-ending-style] {
+      opacity: 0;
+
+      &[data-side='bottom'] {
+        transform: translateY(20px);
+      }
+    }
+  }
+
+  &[data-type='animation'] {
+    &[data-side='bottom'] {
+      animation: translate-up 0.5s;
+    }
+
+    &[data-ending-style] {
+      &[data-side='bottom'] {
+        animation: translate-down 0.5s;
+      }
+    }
+  }
+}

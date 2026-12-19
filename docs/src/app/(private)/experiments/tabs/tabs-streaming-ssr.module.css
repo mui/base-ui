@@ -1,13 +1,17 @@
 .page {
-  max-width: 40rem;
+  width: min(100%, 40rem);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
 
   & p {
     margin-block: 0.75rem;
+    color: var(--color-muted);
   }
 
   & h2 {
-    margin-block-start: 2rem;
+    margin-block: 2rem 0.5rem;
     font-size: 1rem;
+    font-weight: 700;
   }
 }
 
@@ -16,29 +20,39 @@
   display: flex;
   gap: 0.25rem;
   width: fit-content;
-  border-bottom: 1px solid var(--color-gray-300, #ccc);
+  max-width: 100%;
+  border-bottom: 1px solid var(--color-line);
 }
 
 .tab {
-  all: unset;
-  padding: 0.625rem 1rem;
-  cursor: pointer;
+  height: 2rem;
+  padding-inline: 0.75rem;
+  color: var(--color-muted);
 
-  &[data-selected] {
-    color: var(--color-blue, blue);
-    font-weight: 600;
+  &[data-active] {
+    color: var(--color-ink);
+  }
+
+  @media (hover: hover) {
+    &:hover {
+      color: var(--color-ink);
+    }
+  }
+
+  &:focus-visible {
+    outline-offset: -2px;
   }
 }
 
 .indicator {
   position: absolute;
-  bottom: 0;
+  bottom: -1px;
   left: var(--active-tab-left);
   width: var(--active-tab-width);
   height: 3px;
-  background-color: var(--color-blue, blue);
+  background-color: var(--color-ink);
 }
 
 .fallback {
-  color: var(--color-gray-500, #999);
+  min-height: 2rem;
 }

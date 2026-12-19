@@ -2,9 +2,11 @@
 import * as React from 'react';
 import { Popover } from '@base-ui/react';
 import { Ellipsis, X } from 'lucide-react';
+import shared from '../popups/shared.module.css';
 import { eventPopover } from './calendar-shared';
 import type { EventData } from './calendar-shared';
 import styles from './calendar.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 const EVENTS: EventData[] = [
   {
@@ -42,9 +44,14 @@ const EVENTS: EventData[] = [
 
 export default function CalendarDemo() {
   return (
-    <div className={styles.Page}>
-      <Calendar startHour={6} endHour={22} events={EVENTS} />
-    </div>
+    <React.Fragment>
+      <ExperimentHeader title="Calendar events">
+        Select an event, then switch to another event while the popover is open.
+      </ExperimentHeader>
+      <div className={styles.Page}>
+        <Calendar startHour={6} endHour={22} events={EVENTS} />
+      </div>
+    </React.Fragment>
   );
 }
 
@@ -127,14 +134,14 @@ function EventDetails() {
         return (
           <Popover.Portal>
             <Popover.Positioner side="right" sideOffset={8} className={styles.Positioner}>
-              <Popover.Popup className={styles.EventDetails}>
+              <Popover.Popup className={`${shared.Popup} ${styles.EventDetails}`}>
                 <div className={styles.Header}>
                   <Popover.Title className={styles.EventTitle}>{payload.title}</Popover.Title>
                   <div className={styles.EventActions}>
-                    <button type="button">
+                    <button type="button" className={shared.IconButton} aria-label="More options">
                       <Ellipsis />
                     </button>
-                    <Popover.Close>
+                    <Popover.Close className={shared.IconButton} aria-label="Close">
                       <X />
                     </Popover.Close>
                   </div>

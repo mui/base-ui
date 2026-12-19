@@ -134,7 +134,12 @@ export async function EditPanel(props: EditPanelProps) {
   const { experimentPath, ...otherProps } = props;
 
   const dependencies = await getDependencyFiles(
-    [experimentPath, resolve(currentDirectory, './SettingsPanel.tsx')],
+    [
+      experimentPath,
+      resolve(currentDirectory, './SettingsPanel.tsx'),
+      resolve(currentDirectory, '../_css/reset.css'),
+      resolve(currentDirectory, '../_css/theme.css'),
+    ],
     true,
   );
 

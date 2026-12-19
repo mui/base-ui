@@ -36,6 +36,8 @@ export function SandboxLink(props: SandboxLinkProps) {
 
 const indexTs = `import * as React from 'react';
 import * as ReactDOM from 'react-dom/client';
+import './reset.css';
+import './theme.css';
 import Experiment, { settingsMetadata } from './App';
 import { SettingsPanel, ExperimentSettingsProvider } from './SettingsPanel';
 

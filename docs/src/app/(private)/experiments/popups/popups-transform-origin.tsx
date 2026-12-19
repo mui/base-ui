@@ -1,11 +1,13 @@
 import { Popover as PopoverPrimitive } from '@base-ui/react/popover';
+import shared from './shared.module.css';
 import styles from './popups-transform-origin.module.css';
 import type { Side } from '../../../../../../packages/react/src/internals/useAnchorPositioning';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 function Popover({ side }: { side: Side }) {
   return (
     <PopoverPrimitive.Root>
-      <PopoverPrimitive.Trigger className={styles.Trigger}>{side}</PopoverPrimitive.Trigger>
+      <PopoverPrimitive.Trigger className={shared.Button}>{side}</PopoverPrimitive.Trigger>
       <PopoverPrimitive.Portal>
         <PopoverPrimitive.Positioner side={side} sideOffset={20}>
           <PopoverPrimitive.Popup className={styles.Popup} />
@@ -18,7 +20,7 @@ function Popover({ side }: { side: Side }) {
 function PopoverWithArrow({ side }: { side: Side }) {
   return (
     <PopoverPrimitive.Root>
-      <PopoverPrimitive.Trigger className={styles.Trigger}>{side}</PopoverPrimitive.Trigger>
+      <PopoverPrimitive.Trigger className={shared.Button}>{side}</PopoverPrimitive.Trigger>
       <PopoverPrimitive.Portal>
         <PopoverPrimitive.Positioner side={side} sideOffset={20}>
           <PopoverPrimitive.Popup className={styles.Popup}>
@@ -33,7 +35,7 @@ function PopoverWithArrow({ side }: { side: Side }) {
 function ShiftSide({ side }: { side: Side }) {
   return (
     <PopoverPrimitive.Root>
-      <PopoverPrimitive.Trigger className={styles.Trigger}>{side}</PopoverPrimitive.Trigger>
+      <PopoverPrimitive.Trigger className={shared.Button}>{side}</PopoverPrimitive.Trigger>
       <PopoverPrimitive.Portal>
         <PopoverPrimitive.Positioner
           side={side}
@@ -52,23 +54,25 @@ function ShiftSide({ side }: { side: Side }) {
 
 export default function PopupTransformOrigin() {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      <p>Popovers should emanate from the anchor's center or arrow tip.</p>
-      <div style={{ display: 'flex', gap: 10 }}>
+    <div className={shared.Stack}>
+      <ExperimentHeader align="start" title="Popup transform origin">
+        Open each popover and compare how it scales from the center of the anchor or the arrow tip.
+      </ExperimentHeader>
+      <div className={shared.Row}>
         <Popover side="top" />
         <Popover side="right" />
         <Popover side="bottom" />
         <Popover side="left" />
       </div>
       <h2>With arrow</h2>
-      <div style={{ display: 'flex', gap: 10 }}>
+      <div className={shared.Row}>
         <PopoverWithArrow side="top" />
         <PopoverWithArrow side="right" />
         <PopoverWithArrow side="bottom" />
         <PopoverWithArrow side="left" />
       </div>
       <h2>Shift side</h2>
-      <div style={{ display: 'flex', gap: 10 }}>
+      <div className={shared.Row}>
         <ShiftSide side="top" />
         <ShiftSide side="bottom" />
       </div>

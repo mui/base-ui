@@ -5,8 +5,9 @@ import { DirectionProvider } from '@base-ui/react/direction-provider';
 import { Tabs } from '@base-ui/react/tabs';
 import type { SettingsMetadata } from '../_components/SettingsPanel';
 import { useExperimentSettings } from '../_components/SettingsPanel';
-import '../../../../demo-data/theme/css-modules/theme.css';
 import classes from './tabs-animations.module.css';
+import sharedTabsClasses from './tabs-basic.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 const PANELS = [
   {
@@ -34,29 +35,30 @@ export default function TabsAnimationsExperiment() {
   return (
     <div className={classes.experiment} dir={settings.direction}>
       <DirectionProvider direction={settings.direction}>
-        <header className={classes.header}>
-          <h1>Tabs panel transitions</h1>
-          <p className={classes.subtitle}>
-            Panels animate based on data-starting-style, data-ending-style, and activation
-            direction.
-          </p>
-        </header>
+        <ExperimentHeader align="start" title="Tab panel transitions">
+          Switch tabs in both directions and compare the panels as they enter and leave.
+        </ExperimentHeader>
         <Tabs.Root
-          className={classes.tabs}
+          className={sharedTabsClasses.tabs}
           value={value}
           onValueChange={setValue}
           orientation={settings.orientation}
         >
-          <Tabs.List className={classes.list}>
-            {PANELS.map((panel, index) => (
-              <Tabs.Tab className={classes.tab} key={panel.title} value={index}>
-                {panel.title}
-              </Tabs.Tab>
-            ))}
-            <Tabs.Indicator
-              className={clsx(classes.indicator, settings.elastic && classes.elastic)}
-            />
-          </Tabs.List>
+          <div className={sharedTabsClasses.listViewport}>
+            <Tabs.List className={sharedTabsClasses.list}>
+              {PANELS.map((panel, index) => (
+                <Tabs.Tab className={sharedTabsClasses.tab} key={panel.title} value={index}>
+                  {panel.title}
+                </Tabs.Tab>
+              ))}
+              <Tabs.Indicator
+                className={clsx(
+                  sharedTabsClasses.indicator,
+                  settings.elastic && sharedTabsClasses.elastic,
+                )}
+              />
+            </Tabs.List>
+          </div>
           <div className={classes.panels}>
             {PANELS.map((panel, index) => (
               <Tabs.Panel

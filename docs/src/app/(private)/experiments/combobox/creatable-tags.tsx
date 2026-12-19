@@ -2,7 +2,9 @@
 import * as React from 'react';
 import { Combobox as BaseCombobox } from '@base-ui/react/combobox';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
+import comboboxStyles from './combobox.module.css';
 import styles from './creatable-tags.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 const INITIAL_ITEMS = [
   'Black',
@@ -32,11 +34,10 @@ export default function Experiment() {
 
   return (
     <div className={styles.Container}>
-      <h1>Creatable tags</h1>
-      <p className={styles.Intro}>
+      <ExperimentHeader align="start" title="Creatable tags">
         Select multiple items from the list or create new ones by typing and pressing Enter or
         comma.
-      </p>
+      </ExperimentHeader>
       <Combobox
         items={items}
         selectedItems={selectedItems}
@@ -188,18 +189,21 @@ function Combobox(props: ComboboxProps) {
       }}
     >
       <div className={styles.Field}>
-        <BaseCombobox.Chips className={styles.Chips} ref={containerRef}>
+        <BaseCombobox.Chips className={comboboxStyles.Chips} ref={containerRef}>
           <BaseCombobox.Value>
             {(itemsToRender: InternalComboboxItem[]) => (
               <React.Fragment>
                 {itemsToRender.map((item) => (
                   <BaseCombobox.Chip
                     key={item.value}
-                    className={styles.Chip}
+                    className={comboboxStyles.Chip}
                     aria-label={item.value}
                   >
                     {item.value}
-                    <BaseCombobox.ChipRemove className={styles.ChipRemove} aria-label="Remove">
+                    <BaseCombobox.ChipRemove
+                      className={comboboxStyles.ChipRemove}
+                      aria-label="Remove"
+                    >
                       <XIcon />
                     </BaseCombobox.ChipRemove>
                   </BaseCombobox.Chip>
@@ -207,7 +211,7 @@ function Combobox(props: ComboboxProps) {
                 <BaseCombobox.Input
                   ref={comboboxInputRef}
                   placeholder={itemsToRender.length > 0 ? '' : placeholderProp}
-                  className={styles.Input}
+                  className={comboboxStyles.ChipsInput}
                   onKeyDown={handleInputKeyDown}
                 />
               </React.Fragment>
@@ -217,9 +221,13 @@ function Combobox(props: ComboboxProps) {
       </div>
 
       <BaseCombobox.Portal>
-        <BaseCombobox.Positioner className={styles.Positioner} sideOffset={4} anchor={containerRef}>
-          <BaseCombobox.Popup className={styles.Popup}>
-            <BaseCombobox.List>
+        <BaseCombobox.Positioner
+          className={comboboxStyles.Positioner}
+          sideOffset={4}
+          anchor={containerRef}
+        >
+          <BaseCombobox.Popup className={comboboxStyles.Popup}>
+            <BaseCombobox.List className={comboboxStyles.List}>
               {(item: InternalComboboxItem) =>
                 item.isNew ? renderCreateItem(item) : renderRegularItem(item)
               }
@@ -233,23 +241,23 @@ function Combobox(props: ComboboxProps) {
 
 function renderRegularItem(item: InternalComboboxItem) {
   return (
-    <BaseCombobox.Item key={String(item.value)} className={styles.Item} value={item}>
-      <BaseCombobox.ItemIndicator className={styles.ItemIndicator}>
-        <CheckIcon className={styles.TinyIcon} />
+    <BaseCombobox.Item key={String(item.value)} className={comboboxStyles.Item} value={item}>
+      <BaseCombobox.ItemIndicator className={comboboxStyles.ItemIndicator}>
+        <CheckIcon />
       </BaseCombobox.ItemIndicator>
-      <div className={styles.ItemText}>{item.value}</div>
+      <div className={comboboxStyles.ItemText}>{item.value}</div>
     </BaseCombobox.Item>
   );
 }
 
 function renderCreateItem(item: InternalComboboxItem) {
   return (
-    <BaseCombobox.Item key={`new:${item.value}`} className={styles.Item} value={item}>
-      <span className={styles.ItemIndicator}>
-        <PlusIcon className={styles.TinyIcon} />
+    <BaseCombobox.Item key={`new:${item.value}`} className={comboboxStyles.Item} value={item}>
+      <span className={comboboxStyles.ItemIndicator}>
+        <PlusIcon />
       </span>
 
-      <div className={styles.ItemText}>{item.value}</div>
+      <div className={comboboxStyles.ItemText}>{item.value}</div>
     </BaseCombobox.Item>
   );
 }

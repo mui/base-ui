@@ -1,3 +1,52 @@
+.Page {
+  width: min(100%, 42rem);
+}
+
+.Examples {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 2rem;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+
+  & section {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--color-ink);
+  }
+
+  & h2 {
+    font-family: var(--font-mono);
+    font-weight: 700;
+  }
+
+  & h3 {
+    margin-top: 0.75rem;
+  }
+
+  & section > :is(button, div) {
+    margin-top: 2rem;
+  }
+
+  /* The first animation also offsets the tooltip by the trigger height. */
+  & section > h3:first-of-type + div {
+    margin-top: 3.75rem;
+  }
+
+  & h3,
+  & p {
+    color: var(--color-muted);
+  }
+
+  & a {
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+  }
+}
+
 @keyframes scaleIn {
   from {
     opacity: 0;
@@ -13,14 +62,10 @@
 }
 
 .TooltipPopup {
-  font-family: 'IBM Plex Sans', sans-serif;
-  background: black;
-  color: white;
-  padding: 4px 6px;
-  border-radius: 4px;
-  font-size: 95%;
+  padding: 0.25rem 0.5rem;
+  background-color: var(--color-ink);
+  color: var(--color-surface);
   cursor: default;
-  transform-origin: var(--transform-origin);
 
   &[data-instant] {
     transition-duration: 0s !important;
@@ -35,30 +80,7 @@
     }
   }
 
-  &[data-type='css-animation-keep-mounted'] {
-    animation: scaleIn 0.2s forwards;
-
-    &[data-ending-style] {
-      animation: scaleOut 0.2s forwards;
-    }
-  }
-
   &[data-type='css-transition'] {
-    transition-property: opacity, transform;
-    transition-duration: 0.2s;
-
-    &[data-ending-style] {
-      opacity: 0;
-      transform: scale(0);
-    }
-
-    &[data-starting-style] {
-      opacity: 0;
-      transform: scale(0.8);
-    }
-  }
-
-  &[data-type='css-transition-keep-mounted'] {
     transition-property: opacity, transform;
     transition-duration: 0.2s;
 
@@ -86,24 +108,5 @@
       opacity: 0;
       transform: scale(0);
     }
-  }
-}
-
-.AnchorButton {
-  border: none;
-  background: #0072e6;
-  color: white;
-  padding: 8px 16px;
-  border-radius: 4px;
-  font-size: 16px;
-
-  &:focus-visible {
-    outline: 2px solid #3399ff;
-    outline-offset: 2px;
-  }
-
-  &:hover,
-  &[data-popup-open] {
-    background: #004c99;
   }
 }

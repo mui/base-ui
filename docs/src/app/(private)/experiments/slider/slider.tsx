@@ -3,10 +3,10 @@ import { Slider } from '@base-ui/react/slider';
 import { DirectionProvider } from '@base-ui/react/direction-provider';
 import type { SettingsMetadata } from '../_components/SettingsPanel';
 import { useExperimentSettings } from '../_components/SettingsPanel';
-import '../../../../demo-data/theme/css-modules/theme.css';
 import styles from './slider.module.css';
 import verticalStyles from './vertical.module.css';
 import smallStyles from './small.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 interface Settings extends Record<string, boolean> {}
 
@@ -26,13 +26,13 @@ function DelayUntilRepeat() {
       min={0}
       max={5}
       step={1}
-      className={smallStyles.Root}
+      className={styles.Root}
       aria-labelledby="label-5"
     >
       <span className={smallStyles.Label} id="label-5">
         Delay until repeat
       </span>
-      <Slider.Control className={smallStyles.Control}>
+      <Slider.Control className={styles.Control}>
         <Slider.Track className={smallStyles.Track}>
           <span className={smallStyles.Mark} />
           <span className={smallStyles.Mark} />
@@ -62,10 +62,8 @@ function Volume() {
       className={styles.Root}
       aria-labelledby="label-1"
     >
-      <span className={styles.Label} id="label-1">
-        Volume
-      </span>
-      <Slider.Value className={styles.Value} />
+      <span id="label-1">Volume</span>
+      <Slider.Value />
       <Slider.Control className={styles.Control}>
         <Slider.Track className={styles.Track}>
           <Slider.Indicator className={styles.Indicator} />
@@ -87,16 +85,14 @@ function Brightness() {
       aria-labelledby="label-2"
       orientation="vertical"
     >
-      <Slider.Value className={verticalStyles.Value} />
+      <Slider.Value />
       <Slider.Control className={verticalStyles.Control}>
         <Slider.Track className={verticalStyles.Track}>
-          <Slider.Indicator className={verticalStyles.Indicator} />
-          <Slider.Thumb className={verticalStyles.Thumb} />
+          <Slider.Indicator className={styles.Indicator} />
+          <Slider.Thumb className={styles.Thumb} />
         </Slider.Track>
       </Slider.Control>
-      <span className={verticalStyles.Label} id="label-2">
-        Brightness
-      </span>
+      <span id="label-2">Brightness</span>
     </Slider.Root>
   );
 }
@@ -118,10 +114,8 @@ function PriceRange() {
       locale="de-DE"
       style={{ width: '18rem' }}
     >
-      <span className={styles.Label} id="label-3">
-        Price Range
-      </span>
-      <Slider.Value className={styles.Value} />
+      <span id="label-3">Price Range</span>
+      <Slider.Value />
       <Slider.Control className={styles.Control}>
         <Slider.Track className={styles.Track}>
           <Slider.Indicator className={styles.Indicator} />
@@ -142,26 +136,23 @@ function TemperatureRange() {
       step={0.5}
       orientation="vertical"
       className={verticalStyles.Root}
-      aria-labelledby="label-3"
+      aria-labelledby="label-4"
       format={{
         style: 'unit',
         unit: 'celsius',
         minimumFractionDigits: 1,
         maximumFractionDigits: 1,
       }}
-      style={{ width: '18rem' }}
     >
-      <Slider.Value className={verticalStyles.Value} />
+      <Slider.Value />
       <Slider.Control className={verticalStyles.Control}>
         <Slider.Track className={verticalStyles.Track}>
-          <Slider.Indicator className={verticalStyles.Indicator} />
-          <Slider.Thumb index={0} className={verticalStyles.Thumb} />
-          <Slider.Thumb index={1} className={verticalStyles.Thumb} />
+          <Slider.Indicator className={styles.Indicator} />
+          <Slider.Thumb index={0} className={styles.Thumb} />
+          <Slider.Thumb index={1} className={styles.Thumb} />
         </Slider.Track>
       </Slider.Control>
-      <span className={verticalStyles.Label} id="label-3">
-        Temperature Range
-      </span>
+      <span id="label-4">Temperature Range</span>
     </Slider.Root>
   );
 }
@@ -171,16 +162,10 @@ export default function App() {
   const direction = settings.rtl ? 'rtl' : 'ltr';
   return (
     <DirectionProvider direction={direction}>
-      <div
-        dir={direction}
-        style={{
-          padding: '4rem 8rem',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '5rem',
-          alignItems: 'flex-start',
-        }}
-      >
+      <ExperimentHeader title="Slider ranges">
+        Adjust the sliders with the keyboard, then switch to RTL in the sidebar and try again.
+      </ExperimentHeader>
+      <div dir={direction} className={styles.Experiment}>
         <DelayUntilRepeat />
         <Volume />
         <Brightness />

@@ -1,8 +1,11 @@
 'use client';
 import * as React from 'react';
 import { Combobox, Dialog } from '@base-ui/react';
+import comboboxStyles from './combobox.module.css';
+import formStyles from '../forms/form.module.css';
 import styles from './dialog-combobox.module.css';
 import { fruits } from './dialog-combobox';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 export default function DialogComboboxMultiple() {
   const [open, setOpen] = React.useState(false);
@@ -10,8 +13,11 @@ export default function DialogComboboxMultiple() {
 
   return (
     <Combobox.Root items={fruits} multiple open={open} onOpenChange={setOpen} inline>
+      <ExperimentHeader title="Multiple selections in a dialog">
+        Choose several fruits, remove a chip and check the selection when you reopen the dialog.
+      </ExperimentHeader>
       <Dialog.Root open={open} onOpenChange={setOpen}>
-        <Dialog.Trigger className={styles.Button}>
+        <Dialog.Trigger className={formStyles.Button}>
           <Combobox.Value>
             {(value: string[]) => {
               if (value.length === 0) {
@@ -32,27 +38,31 @@ export default function DialogComboboxMultiple() {
               <Dialog.Description className={styles.Description}>
                 Pick one or more fruits to fill today&apos;s order.
               </Dialog.Description>
-              <div className={styles.Label}>
+              <div className={comboboxStyles.Field}>
                 <label htmlFor={inputId}>Fruits</label>
-                <Combobox.Chips className={styles.Chips}>
+                <Combobox.Chips className={`${comboboxStyles.Chips} ${styles.Chips}`}>
                   <Combobox.Value>
                     {(value: string[]) => (
                       <React.Fragment>
                         {value.map((fruit) => (
-                          <Combobox.Chip key={fruit} className={styles.Chip} aria-label={fruit}>
+                          <Combobox.Chip
+                            key={fruit}
+                            className={comboboxStyles.Chip}
+                            aria-label={fruit}
+                          >
                             {fruit}
                             <Combobox.ChipRemove
-                              className={styles.ChipRemove}
+                              className={comboboxStyles.ChipRemove}
                               aria-label={`Remove ${fruit}`}
                             >
-                              <XIcon className={styles.ChipRemoveIcon} />
+                              <XIcon />
                             </Combobox.ChipRemove>
                           </Combobox.Chip>
                         ))}
                         <Combobox.Input
                           id={inputId}
                           placeholder={value.length === 0 ? 'e.g. Apple' : ''}
-                          className={styles.ChipsInput}
+                          className={comboboxStyles.ChipsInput}
                         />
                       </React.Fragment>
                     )}
@@ -60,20 +70,20 @@ export default function DialogComboboxMultiple() {
                 </Combobox.Chips>
               </div>
               <div className={styles.Results}>
-                <Combobox.Empty className={styles.Empty}>No fruits found.</Combobox.Empty>
-                <Combobox.List className={styles.List}>
+                <Combobox.Empty className={comboboxStyles.Empty}>No fruits found.</Combobox.Empty>
+                <Combobox.List className={comboboxStyles.List}>
                   {(item: string) => (
-                    <Combobox.Item key={item} value={item} className={styles.Item}>
-                      <Combobox.ItemIndicator className={styles.ItemIndicator}>
-                        <CheckIcon className={styles.ItemIndicatorIcon} />
+                    <Combobox.Item key={item} value={item} className={comboboxStyles.Item}>
+                      <Combobox.ItemIndicator className={comboboxStyles.ItemIndicator}>
+                        <CheckIcon />
                       </Combobox.ItemIndicator>
-                      <div className={styles.ItemText}>{item}</div>
+                      <div className={comboboxStyles.ItemText}>{item}</div>
                     </Combobox.Item>
                   )}
                 </Combobox.List>
               </div>
               <div className={styles.Actions}>
-                <Dialog.Close className={styles.Button}>Done</Dialog.Close>
+                <Dialog.Close className={formStyles.Button}>Done</Dialog.Close>
               </div>
             </Dialog.Popup>
           </div>

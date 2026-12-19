@@ -4,7 +4,9 @@ import { Popover } from '@base-ui/react/popover';
 import demoStyles from 'docs/src/app/(docs)/react/components/popover/demos/detached-triggers-full/css-modules/index.module.css';
 import type { SettingsMetadata } from '../_components/SettingsPanel';
 import { useExperimentSettings } from '../_components/SettingsPanel';
+import shared from '../popups/shared.module.css';
 import styles from './popovers.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 const popover1 = Popover.createHandle<number>();
 const popover2 = Popover.createHandle<number>();
@@ -63,9 +65,11 @@ export default function Popovers() {
 
   return (
     <div className={styles.Page}>
-      <h1>Popovers</h1>
+      <ExperimentHeader align="start" title="Popover triggers">
+        Switch triggers while a popover is open and compare how each example moves the popup.
+      </ExperimentHeader>
       <h2>Uncontrolled, single trigger</h2>
-      <div className={styles.Container}>
+      <div className={shared.TriggerGroup}>
         <Popover.Root modal={settings.modal}>
           <StyledTrigger />
           {renderPopoverContent(0, settings)}
@@ -81,7 +85,7 @@ export default function Popovers() {
       </div>
 
       <h2>Controlled, single trigger</h2>
-      <div className={styles.Container}>
+      <div className={shared.TriggerGroup}>
         <Popover.Root
           open={singleTriggerOpen}
           onOpenChange={(nextOpen) => setSingleTriggerOpen(nextOpen)}
@@ -90,13 +94,13 @@ export default function Popovers() {
           <StyledTrigger />
           {renderPopoverContent(0, settings)}
         </Popover.Root>
-        <button type="button" className={styles.Button} onClick={() => setSingleTriggerOpen(true)}>
+        <button type="button" className={shared.Button} onClick={() => setSingleTriggerOpen(true)}>
           Open externally
         </button>
       </div>
 
       <h2>Uncontrolled, multiple triggers within Root</h2>
-      <div className={styles.Container}>
+      <div className={shared.TriggerGroup}>
         <Popover.Root modal={settings.modal}>
           {({ payload }) => (
             <React.Fragment>
@@ -110,7 +114,7 @@ export default function Popovers() {
       </div>
 
       <h2>Controlled, multiple triggers within Root</h2>
-      <div className={styles.Container}>
+      <div className={shared.TriggerGroup}>
         <Popover.Root
           open={controlledWithinRootOpen}
           onOpenChange={(open, eventDetails) => {
@@ -131,7 +135,7 @@ export default function Popovers() {
         </Popover.Root>
         <button
           type="button"
-          className={styles.Button}
+          className={shared.Button}
           onClick={() => {
             setControlledWithinRootOpen(true);
             setControlledWithinRootTriggerId('within-root-second-trigger');
@@ -142,7 +146,7 @@ export default function Popovers() {
       </div>
 
       <h2>Uncontrolled, detached triggers</h2>
-      <div className={styles.Container}>
+      <div className={shared.TriggerGroup}>
         <StyledPopover handle={popover1} />
         <StyledTrigger handle={popover1} payload={0} />
         <StyledTrigger handle={popover1} payload={1} />
@@ -152,7 +156,7 @@ export default function Popovers() {
       </div>
 
       <h2>Controlled, detached triggers</h2>
-      <div className={styles.Container}>
+      <div className={shared.TriggerGroup}>
         <StyledPopover
           handle={popover2}
           open={controlledDetachedOpen}
@@ -169,7 +173,7 @@ export default function Popovers() {
         <StyledTrigger handle={popover2} payload={4} />
         <button
           type="button"
-          className={styles.Button}
+          className={shared.Button}
           onClick={() => {
             setControlledDetachedOpen(true);
             setControlledDetachedTriggerId('detached-second-trigger');
@@ -179,7 +183,7 @@ export default function Popovers() {
         </button>
         <button
           type="button"
-          className={styles.Button}
+          className={shared.Button}
           onClick={() => {
             popover2.open('detached-second-trigger');
           }}
@@ -202,13 +206,13 @@ function StyledTrigger<Payload>(
   const { settings } = useExperimentSettings<Settings>();
   return (
     <Popover.Trigger
-      className={`${demoStyles.IconButton} ${styles.IconButton}`}
+      className={shared.IconButton}
       openOnHover={settings.openOnHover}
       delay={settings.delay}
       closeDelay={settings.closeDelay}
       {...props}
     >
-      <PopupIcon aria-label="Notifications" className={demoStyles.Icon} />
+      <PopupIcon aria-label="Notifications" className={styles.Icon} />
     </Popover.Trigger>
   );
 }
@@ -234,11 +238,9 @@ function renderPopoverContent(contentIndex: number | undefined, settings: Settin
   return (
     <Popover.Portal keepMounted={settings.keepMounted}>
       <Popover.Positioner sideOffset={8} className={demoStyles.Positioner} side={settings.side}>
-        <Popover.Popup className={demoStyles.Popup}>
-          <Popover.Arrow className={demoStyles.Arrow}>
-            <ArrowSvg />
-          </Popover.Arrow>
-          <Popover.Viewport className={demoStyles.Viewport}>
+        <Popover.Popup className={`${demoStyles.Popup} ${styles.Popup}`}>
+          <Popover.Arrow className={demoStyles.Arrow} />
+          <Popover.Viewport className={`${demoStyles.Viewport} ${shared.Viewport}`}>
             {contentIndex !== undefined ? (
               <React.Fragment>
                 <Popover.Title className={demoStyles.Title}>Popover {contentIndex}</Popover.Title>
@@ -293,28 +295,9 @@ export const settingsMetadata: SettingsMetadata<Settings> = {
   },
 };
 
-function ArrowSvg(props: React.ComponentProps<'svg'>) {
-  return (
-    <svg width="20" height="10" viewBox="0 0 20 10" fill="none" {...props}>
-      <path
-        d="M9.66437 2.60207L4.80758 6.97318C4.07308 7.63423 3.11989 8 2.13172 8H0V10H20V8H18.5349C17.5468 8 16.5936 7.63423 15.8591 6.97318L11.0023 2.60207C10.622 2.2598 10.0447 2.25979 9.66437 2.60207Z"
-        className={demoStyles.ArrowFill}
-      />
-      <path
-        d="M8.99542 1.85876C9.75604 1.17425 10.9106 1.17422 11.6713 1.85878L16.5281 6.22989C17.0789 6.72568 17.7938 7.00001 18.5349 7.00001L15.89 7L11.0023 2.60207C10.622 2.2598 10.0447 2.2598 9.66436 2.60207L4.77734 7L2.13171 7.00001C2.87284 7.00001 3.58774 6.72568 4.13861 6.22989L8.99542 1.85876Z"
-        className={demoStyles.ArrowOuterStroke}
-      />
-      <path
-        d="M10.3333 3.34539L5.47654 7.71648C4.55842 8.54279 3.36693 9 2.13172 9H0V8H2.13172C3.11989 8 4.07308 7.63423 4.80758 6.97318L9.66437 2.60207C10.0447 2.25979 10.622 2.2598 11.0023 2.60207L15.8591 6.97318C16.5936 7.63423 17.5468 8 18.5349 8H20V9H18.5349C17.2998 9 16.1083 8.54278 15.1901 7.71648L10.3333 3.34539Z"
-        className={demoStyles.ArrowInnerStroke}
-      />
-    </svg>
-  );
-}
-
 function PopupIcon(props: React.ComponentProps<'svg'>) {
   return (
-    <svg {...props} height="24px" viewBox="0 -960 960 960" width="24px" fill="#606060">
+    <svg {...props} height="24px" viewBox="0 -960 960 960" width="24px" fill="currentColor">
       <path d="M480-80 373-240H160q-33 0-56.5-23.5T80-320v-480q0-33 23.5-56.5T160-880h640q33 0 56.5 23.5T880-800v480q0 33-23.5 56.5T800-240H587L480-80Zm0-144 64-96h256v-480H160v480h256l64 96Zm0-336Z" />
     </svg>
   );
@@ -326,6 +309,7 @@ function StatefulComponent() {
   return (
     <div>
       <input
+        className={shared.Input}
         type="text"
         value={state}
         onChange={(event) => setState(event.target.value)}

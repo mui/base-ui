@@ -1,5 +1,6 @@
 'use client';
 import * as React from 'react';
+import clsx from 'clsx';
 import { Toolbar } from '@base-ui/react/toolbar';
 import { Switch } from '@base-ui/react/switch';
 import { NumberField } from '@base-ui/react/number-field';
@@ -17,17 +18,18 @@ import switchClasses from '../../../(docs)/react/components/switch/demos/hero/cs
 import dialogClasses from '../../../(docs)/react/components/alert-dialog/demos/hero/css-modules/index.module.css';
 import popoverClasses from '../../../(docs)/react/components/popover/demos/_index.module.css';
 import comboSliderClasses from './slider.module.css';
+import sliderClasses from '../slider/slider.module.css';
 import {
   SlidersIcon,
   TrashIcon,
   MessageCircleIcon,
-  ArrowSvg,
   BellIcon,
   MoreHorizontalIcon,
   ChevronRightIcon,
 } from './_icons';
 import type { SettingsMetadata } from '../_components/SettingsPanel';
 import { useExperimentSettings } from '../_components/SettingsPanel';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 interface Settings extends Record<string, boolean> {}
 
@@ -71,7 +73,8 @@ const styles = {
   switch: switchClasses,
   dialog: dialogClasses,
   popover: popoverClasses,
-  slider: comboSliderClasses,
+  combo: comboSliderClasses,
+  slider: sliderClasses,
   tooltip: tooltipClasses,
   menu: menuClasses,
 };
@@ -83,10 +86,6 @@ const TEXT = `Shows toolbar buttons as various triggers:
 - Tooltip.Trigger
 - and a Switch
 `;
-
-function classNames(...c: Array<string | undefined | null | false>) {
-  return c.filter(Boolean).join(' ');
-}
 
 function renderTriggerWithTooltip(args: {
   render: any;
@@ -100,7 +99,8 @@ function renderTriggerWithTooltip(args: {
       <Tooltip.Trigger
         render={
           <Toolbar.Button
-            className={classNames(styles.toolbar.Toggle, styles.demo.Toggle)}
+            className={styles.toolbar.Toggle}
+            aria-label={label}
             disabled={disabled}
             render={render}
           />
@@ -109,11 +109,7 @@ function renderTriggerWithTooltip(args: {
       <Tooltip.Portal>
         <Tooltip.Positioner sideOffset={10}>
           <Tooltip.Popup className={styles.tooltip.Popup}>
-            <Tooltip.Arrow
-              className={classNames(styles.tooltip.Arrow, styles.toolbar.TooltipArrow)}
-            >
-              <ArrowSvg className={styles.toolbar.ArrowSvg} />
-            </Tooltip.Arrow>
+            <Tooltip.Arrow className={styles.tooltip.Arrow} />
             {label}
           </Tooltip.Popup>
         </Tooltip.Positioner>
@@ -131,17 +127,21 @@ export default function App() {
   const SWITCH_DISABLED = settings.switchDisabled || settings.toolbarDisabled;
   const MENU_DISABLED = settings.menuDisabled || settings.toolbarDisabled;
   return (
-    <React.Fragment>
+    <div className={styles.toolbar.Page}>
+      <ExperimentHeader align="start" title="Popup triggers in a toolbar">
+        Open a popup from the toolbar, dismiss it with Escape and continue navigating with the arrow
+        keys.
+      </ExperimentHeader>
       <a
         className={styles.toolbar.a}
         href="https://www.w3.org/WAI/ARIA/apg/patterns/toolbar/"
         target="_blank"
       >
-        <h3 className={styles.toolbar.h3}>Toolbar pattern</h3>
+        WAI-ARIA toolbar pattern
       </a>
       <div className={styles.toolbar.Wrapper}>
         <Toolbar.Root
-          className={classNames(styles.toolbar.Root, styles.demo.Root)}
+          className={styles.toolbar.Root}
           orientation={settings.verticalOrientation ? 'vertical' : 'horizontal'}
         >
           <Menu.Root>
@@ -183,7 +183,7 @@ export default function App() {
             </Menu.Portal>
           </Menu.Root>
 
-          <Toolbar.Separator className={styles.demo.Separator} />
+          <Toolbar.Separator className={styles.toolbar.Separator} />
 
           <Dialog.Root>
             {renderTriggerWithTooltip({
@@ -199,10 +199,10 @@ export default function App() {
 
             <Dialog.Portal keepMounted>
               <Dialog.Backdrop className={styles.dialog.Backdrop} />
-              <Dialog.Popup className={styles.dialog.Popup}>
+              <Dialog.Popup className={clsx(styles.dialog.Popup, styles.demo.Dialog)}>
                 <Dialog.Title className={styles.dialog.Title}>Write a comment</Dialog.Title>
                 <textarea name="" id="" className={styles.toolbar.Textarea} />
-                <div className={styles.dialog.Actions}>
+                <div className={clsx(styles.dialog.Actions, styles.demo.Actions)}>
                   <Dialog.Close data-color="red" className={styles.dialog.Button}>
                     Close
                   </Dialog.Close>
@@ -212,14 +212,14 @@ export default function App() {
             </Dialog.Portal>
           </Dialog.Root>
 
-          <Toolbar.Separator className={styles.demo.Separator} />
+          <Toolbar.Separator className={styles.toolbar.Separator} />
 
           <Popover.Root>
             <Tooltip.Root>
               {renderTriggerWithTooltip({
                 render: (
                   <Popover.Trigger>
-                    <SlidersIcon aria-label="RGB color picker" className={styles.popover.Icon} />
+                    <SlidersIcon aria-label="RGB color picker" className={styles.toolbar.Icon} />
                   </Popover.Trigger>
                 ),
                 key: 'rgb-color-picker',
@@ -229,14 +229,10 @@ export default function App() {
             </Tooltip.Root>
 
             <Popover.Portal>
-              <Popover.Positioner sideOffset={8}>
-                <Popover.Popup className={styles.popover.Popup}>
-                  <Popover.Arrow className={styles.popover.Arrow}>
-                    <ArrowSvg />
-                  </Popover.Arrow>
-                  <Popover.Title className={styles.popover.Title} style={{ marginBottom: '1rem' }}>
-                    RGB Color Picker
-                  </Popover.Title>
+              <Popover.Positioner sideOffset={8} className={styles.demo.PopoverPositioner}>
+                <Popover.Popup className={clsx(styles.popover.Popup, styles.demo.ColorPicker)}>
+                  <Popover.Arrow className={styles.popover.Arrow} />
+                  <Popover.Title className={styles.popover.Title}>RGB Color Picker</Popover.Title>
                   <ComboSlider color="r" />
                   <ComboSlider color="g" />
                   <ComboSlider color="b" />
@@ -245,13 +241,13 @@ export default function App() {
             </Popover.Portal>
           </Popover.Root>
 
-          <Toolbar.Separator className={styles.demo.Separator} />
+          <Toolbar.Separator className={styles.toolbar.Separator} />
 
           <Popover.Root>
             {renderTriggerWithTooltip({
               render: (
                 <Popover.Trigger>
-                  <BellIcon aria-label="Notifications" className={styles.popover.Icon} />
+                  <BellIcon aria-label="Notifications" width="16" height="16" />
                 </Popover.Trigger>
               ),
               key: 'notifications',
@@ -260,11 +256,9 @@ export default function App() {
             })}
 
             <Popover.Portal>
-              <Popover.Positioner sideOffset={8}>
+              <Popover.Positioner sideOffset={8} className={styles.demo.PopoverPositioner}>
                 <Popover.Popup className={styles.popover.Popup}>
-                  <Popover.Arrow className={styles.popover.Arrow}>
-                    <ArrowSvg />
-                  </Popover.Arrow>
+                  <Popover.Arrow className={styles.popover.Arrow} />
                   <Popover.Title className={styles.popover.Title}>Notifications</Popover.Title>
                   <Popover.Description className={styles.popover.Description}>
                     You are all caught up. Good job!
@@ -274,7 +268,7 @@ export default function App() {
             </Popover.Portal>
           </Popover.Root>
 
-          <Toolbar.Separator className={styles.demo.Separator} />
+          <Toolbar.Separator className={styles.toolbar.Separator} />
 
           <AlertDialog.Root>
             {renderTriggerWithTooltip({
@@ -290,14 +284,14 @@ export default function App() {
 
             <AlertDialog.Portal keepMounted>
               <AlertDialog.Backdrop className={styles.dialog.Backdrop} />
-              <AlertDialog.Popup className={styles.dialog.Popup}>
+              <AlertDialog.Popup className={clsx(styles.dialog.Popup, styles.demo.Dialog)}>
                 <AlertDialog.Title className={styles.dialog.Title}>
                   Delete everything
                 </AlertDialog.Title>
                 <AlertDialog.Description className={styles.dialog.Description}>
                   Are you sure? You cannot undo this.
                 </AlertDialog.Description>
-                <div className={styles.dialog.Actions}>
+                <div className={clsx(styles.dialog.Actions, styles.demo.Actions)}>
                   <AlertDialog.Close className={styles.dialog.Button}>No, Cancel</AlertDialog.Close>
                   <AlertDialog.Close data-color="red" className={styles.dialog.Button}>
                     Yes, Delete
@@ -307,14 +301,19 @@ export default function App() {
             </AlertDialog.Portal>
           </AlertDialog.Root>
 
-          <Toolbar.Separator className={styles.demo.Separator} />
+          <Toolbar.Separator className={styles.toolbar.Separator} />
 
           <Toolbar.Button
             disabled={SWITCH_DISABLED}
-            className={classNames(styles.toolbar.Toggle, styles.demo.Toggle, styles.demo.Switch)}
+            className={styles.demo.Switch}
             render={
-              <Switch.Root defaultChecked className={styles.switch.Switch}>
-                <Switch.Thumb className={styles.switch.Thumb} style={{ marginRight: 'auto' }} />
+              <Switch.Root
+                nativeButton
+                render={<button type="button" aria-label="Toggle switch" />}
+                defaultChecked
+                className={styles.switch.Switch}
+              >
+                <Switch.Thumb className={styles.switch.Thumb} />
               </Switch.Root>
             }
           />
@@ -322,7 +321,7 @@ export default function App() {
 
         <textarea className={styles.toolbar.Textarea} name="" id="" rows={8} defaultValue={TEXT} />
       </div>
-    </React.Fragment>
+    </div>
   );
 }
 
@@ -330,7 +329,7 @@ function ComboSlider({ color }: { color: 'r' | 'g' | 'b' }) {
   const id = React.useId();
   const [val, setVal] = React.useState(20);
   return (
-    <div className={styles.slider.Row}>
+    <div className={styles.combo.Row}>
       <Slider.Root
         value={val}
         onValueChange={(newValue, eventDetails) => {
@@ -339,16 +338,14 @@ function ComboSlider({ color }: { color: 'r' | 'g' | 'b' }) {
           }
           setVal(newValue as number);
         }}
-        className={styles.slider.Slider}
+        className={styles.combo.Slider}
         min={0}
         max={255}
       >
-        <Slider.Value className={styles.slider.Value} />
+        <Slider.Value className={styles.combo.Value} />
         <Slider.Control className={styles.slider.Control}>
           <Slider.Track className={styles.slider.Track}>
-            <Slider.Indicator
-              className={classNames(styles.slider.Indicator, styles.slider[color])}
-            />
+            <Slider.Indicator className={styles.combo[color]} />
             <Slider.Thumb className={styles.slider.Thumb} />
           </Slider.Track>
         </Slider.Control>
@@ -361,10 +358,10 @@ function ComboSlider({ color }: { color: 'r' | 'g' | 'b' }) {
             setVal(newValue);
           }
         }}
-        className={styles.slider.Field}
+        className={styles.combo.Field}
       >
-        <NumberField.Group className={styles.slider.Group}>
-          <NumberField.Input className={styles.slider.Input} />
+        <NumberField.Group>
+          <NumberField.Input className={styles.combo.Input} />
         </NumberField.Group>
       </NumberField.Root>
     </div>

@@ -2,7 +2,9 @@
 
 import * as React from 'react';
 import { Menu } from '@base-ui/react/menu';
+import menuStyles from './menu.module.css';
 import styles from './pointer-events-scope.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 const menuItemCount = 240;
 const popupItemCount = 60;
@@ -60,7 +62,9 @@ export default function PointerEventsScopeExperiment() {
 
   return (
     <div className={styles.root}>
-      <h1>Pointer events scope benchmark (real Menu)</h1>
+      <ExperimentHeader align="start" title="Menu pointer events benchmark">
+        Compare pointer events inside and outside the menu as you change the number of items.
+      </ExperimentHeader>
 
       <div className={styles.controls}>
         <div className={styles.field}>
@@ -69,6 +73,7 @@ export default function PointerEventsScopeExperiment() {
             <button
               className={styles.modeButton}
               data-active={!submenuItemsAreSubmenuTriggers}
+              aria-pressed={!submenuItemsAreSubmenuTriggers}
               type="button"
               onClick={() => setSubmenuItemsAreSubmenuTriggers(false)}
             >
@@ -77,6 +82,7 @@ export default function PointerEventsScopeExperiment() {
             <button
               className={styles.modeButton}
               data-active={submenuItemsAreSubmenuTriggers}
+              aria-pressed={submenuItemsAreSubmenuTriggers}
               type="button"
               onClick={() => setSubmenuItemsAreSubmenuTriggers(true)}
             >
@@ -91,6 +97,7 @@ export default function PointerEventsScopeExperiment() {
             <button
               className={styles.modeButton}
               data-active={modal}
+              aria-pressed={modal}
               type="button"
               onClick={() => setModal(true)}
             >
@@ -99,6 +106,7 @@ export default function PointerEventsScopeExperiment() {
             <button
               className={styles.modeButton}
               data-active={!modal}
+              aria-pressed={!modal}
               type="button"
               onClick={() => setModal(false)}
             >
@@ -110,7 +118,7 @@ export default function PointerEventsScopeExperiment() {
         <label className={styles.field}>
           <span className={styles.fieldLabel}>Main menu entries</span>
           <input
-            className={styles.numberInput}
+            className={menuStyles.Input}
             max={menuItemCount}
             min={1}
             step={1}
@@ -142,20 +150,20 @@ export default function PointerEventsScopeExperiment() {
           <div className={styles.menuHeader}>Menu region (real Menu primitives)</div>
           <div className={styles.menuBody}>
             <Menu.Root modal={modal} open={menuOpen} onOpenChange={setMenuOpen}>
-              <Menu.Trigger className={styles.rootTrigger}>Open Menu</Menu.Trigger>
+              <Menu.Trigger className={menuStyles.Button}>Open Menu</Menu.Trigger>
 
               <Menu.Portal keepMounted>
                 <Menu.Positioner sideOffset={6} className={styles.positioner}>
-                  <Menu.Popup className={styles.popup}>
+                  <Menu.Popup className={`${menuStyles.Surface} ${styles.popup}`}>
                     {visibleMenuItems.map((menuItem) => (
                       <Menu.SubmenuRoot key={menuItem.id}>
                         <Menu.SubmenuTrigger
-                          className={styles.menuRow}
+                          className={`${menuStyles.SubmenuTrigger} ${menuStyles.PopupOpenAsHighlighted}`}
                           data-bench-submenu-trigger
                           delay={0}
                         >
                           <span>{menuItem.label}</span>
-                          <span>▶</span>
+                          <span aria-hidden>›</span>
                         </Menu.SubmenuTrigger>
                         <Menu.Portal>
                           <Menu.Positioner
@@ -163,15 +171,18 @@ export default function PointerEventsScopeExperiment() {
                             alignOffset={-4}
                             sideOffset={-4}
                           >
-                            <Menu.Popup className={styles.submenuPopup}>
+                            <Menu.Popup className={`${menuStyles.Surface} ${styles.submenuPopup}`}>
                               <div className={styles.popupTitle}>Nested items</div>
                               <div className={styles.popupList}>
                                 {submenuItemsAreSubmenuTriggers
                                   ? popupItems.map((popupItem) => (
                                       <Menu.SubmenuRoot key={popupItem.id}>
-                                        <Menu.SubmenuTrigger className={styles.popupItem} delay={0}>
+                                        <Menu.SubmenuTrigger
+                                          className={menuStyles.SubmenuTrigger}
+                                          delay={0}
+                                        >
                                           <span>{popupItem.label}</span>
-                                          <span>▶</span>
+                                          <span aria-hidden>›</span>
                                         </Menu.SubmenuTrigger>
                                         <Menu.Portal>
                                           <Menu.Positioner
@@ -179,13 +190,15 @@ export default function PointerEventsScopeExperiment() {
                                             alignOffset={-4}
                                             sideOffset={-4}
                                           >
-                                            <Menu.Popup className={styles.submenuPopup}>
+                                            <Menu.Popup
+                                              className={`${menuStyles.Surface} ${styles.submenuPopup}`}
+                                            >
                                               <div className={styles.popupTitle}>Leaf items</div>
                                               <div className={styles.popupList}>
                                                 {nestedPopupItems.map((nestedPopupItem) => (
                                                   <Menu.Item
                                                     key={`${popupItem.id}-${nestedPopupItem.id}`}
-                                                    className={styles.popupItem}
+                                                    className={menuStyles.Item}
                                                   >
                                                     {nestedPopupItem.label}
                                                   </Menu.Item>
@@ -197,7 +210,7 @@ export default function PointerEventsScopeExperiment() {
                                       </Menu.SubmenuRoot>
                                     ))
                                   : popupItems.map((popupItem) => (
-                                      <Menu.Item key={popupItem.id} className={styles.popupItem}>
+                                      <Menu.Item key={popupItem.id} className={menuStyles.Item}>
                                         {popupItem.label}
                                       </Menu.Item>
                                     ))}

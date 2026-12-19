@@ -2,10 +2,11 @@
 import * as React from 'react';
 import clsx from 'clsx';
 import { Dialog } from '@base-ui/react/dialog';
-import demoStyles from 'docs/src/app/(docs)/react/components/dialog/demos/hero/css-modules/index.module.css';
+import demoStyles from '../../../(docs)/react/components/dialog/demos/hero/css-modules/index.module.css';
 import type { SettingsMetadata } from '../_components/SettingsPanel';
 import { useExperimentSettings } from '../_components/SettingsPanel';
 import styles from './dialog.module.css';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 interface Settings {
   modal: boolean;
@@ -59,7 +60,9 @@ export default function DialogExperiment() {
 
   return (
     <div className={styles.Page}>
-      <h1>Dialogs</h1>
+      <ExperimentHeader align="start" title="Dialog triggers">
+        Open a dialog from each trigger and check where focus returns when you close it.
+      </ExperimentHeader>
 
       <h2>Uncontrolled, single trigger</h2>
       <div className={styles.Container}>
@@ -293,15 +296,17 @@ function renderDialogContent(contentKey: keyof typeof dialogContents, settings: 
   return (
     <Dialog.Portal keepMounted={settings.keepMounted}>
       {settings.renderBackdrop && <Dialog.Backdrop className={demoStyles.Backdrop} />}
-      <Dialog.Popup className={demoStyles.Popup} key={contentKey}>
+      <Dialog.Popup className={clsx(demoStyles.Popup, styles.Popup)} key={contentKey}>
         {contentKey == null ? (
           <p>No payload</p>
         ) : (
           <React.Fragment>
-            <Dialog.Title className={demoStyles.Title}>{contentKey}</Dialog.Title>
-            <Dialog.Description className={demoStyles.Description}>
-              Example dialog for {contentKey}.
-            </Dialog.Description>
+            <div className={demoStyles.Intro}>
+              <Dialog.Title className={demoStyles.Title}>{contentKey}</Dialog.Title>
+              <Dialog.Description className={demoStyles.Description}>
+                Example dialog for {contentKey}.
+              </Dialog.Description>
+            </div>
             <div className={styles.DialogSection}>{content}</div>
             <div className={styles.DialogSection}>
               <StatefulComponent />
@@ -343,17 +348,15 @@ function StatefulComponent() {
   const [note, setNote] = React.useState('');
 
   return (
-    <div className={styles.Form}>
-      <label className={styles.Label}>
-        Quick note (stateful component to verify correct resetting):
-        <input
-          className={styles.Input}
-          type="text"
-          value={note}
-          onChange={(event) => setNote(event.target.value)}
-          placeholder="Capture an idea"
-        />
-      </label>
-    </div>
+    <label className={styles.Label}>
+      Quick note (stateful component to verify correct resetting):
+      <input
+        className={styles.Input}
+        type="text"
+        value={note}
+        onChange={(event) => setNote(event.target.value)}
+        placeholder="Capture an idea"
+      />
+    </label>
   );
 }

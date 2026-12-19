@@ -331,8 +331,8 @@ function SettingsPopup(props: React.PropsWithChildren<{}>) {
 
   return (
     <Popover.Root open={open} onOpenChange={handleOpenChange}>
-      <Popover.Trigger className={classes.trigger}>
-        <SettingsIcon className={classes.icon} />
+      <Popover.Trigger aria-label="Settings" className={classes.trigger}>
+        <SettingsIcon />
       </Popover.Trigger>
 
       <Popover.Portal>

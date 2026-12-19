@@ -1,5 +1,6 @@
 'use client';
 import * as React from 'react';
+import clsx from 'clsx';
 import { Toolbar } from '@base-ui/react/toolbar';
 import { Tooltip } from '@base-ui/react/tooltip';
 import { Toggle } from '@base-ui/react/toggle';
@@ -14,7 +15,6 @@ import selectClasses from '../../../(docs)/react/components/select/demos/hero/cs
 import tooltipClasses from '../../../(docs)/react/components/tooltip/demos/hero/css-modules/index.module.css';
 import menuClasses from '../../../(docs)/react/components/menu/demos/submenu/css-modules/index.module.css';
 import numberFieldClasses from '../../../(docs)/react/components/number-field/demos/hero/css-modules/index.module.css';
-import '../../../../demo-data/theme/css-modules/theme.css';
 import {
   BoldIcon,
   ItalicsIcon,
@@ -22,7 +22,6 @@ import {
   AlignLeftIcon,
   AlignCenterIcon,
   AlignRightIcon,
-  ArrowSvg,
   ChevronUpDownIcon,
   CheckIcon,
   MoreHorizontalIcon,
@@ -31,6 +30,7 @@ import {
   MinusIcon,
   PlusIcon,
 } from './_icons';
+import { ExperimentHeader } from '../_components/ExperimentHeader';
 
 interface Settings extends Record<string, boolean> {}
 
@@ -71,10 +71,6 @@ const styles = {
   numField: numberFieldClasses,
 };
 
-function classNames(...c: Array<string | undefined | null | false>) {
-  return c.filter(Boolean).join(' ');
-}
-
 function renderToggleWithTooltip(args: {
   key: string;
   label: string;
@@ -100,11 +96,7 @@ function renderToggleWithTooltip(args: {
       <Tooltip.Portal>
         <Tooltip.Positioner sideOffset={10}>
           <Tooltip.Popup className={styles.tooltip.Popup}>
-            <Tooltip.Arrow
-              className={classNames(styles.tooltip.Arrow, styles.toolbar.TooltipArrow)}
-            >
-              <ArrowSvg className={styles.toolbar.ArrowSvg} />
-            </Tooltip.Arrow>
+            <Tooltip.Arrow className={styles.tooltip.Arrow} />
             {label}
           </Tooltip.Popup>
         </Tooltip.Positioner>
@@ -118,13 +110,16 @@ export default function App() {
 
   const SELECT_DISABLED = settings.toolbarDisabled || settings.selectDisabled;
   return (
-    <React.Fragment>
+    <div className={styles.toolbar.Page}>
+      <ExperimentHeader align="start" title="Text formatting toolbar">
+        Move between controls with the arrow keys and open a list to change the formatting.
+      </ExperimentHeader>
       <a
         className={styles.toolbar.a}
         href="https://www.w3.org/WAI/ARIA/apg/patterns/toolbar/"
         target="_blank"
       >
-        <h3 className={styles.toolbar.h3}>Toolbar pattern</h3>
+        WAI-ARIA toolbar pattern
       </a>
       <div className={styles.toolbar.Wrapper}>
         <Tooltip.Provider>
@@ -133,26 +128,20 @@ export default function App() {
               <Toolbar.Button
                 disabled={SELECT_DISABLED}
                 render={<Select.Trigger />}
-                nativeButton={false}
                 className={styles.select.Select}
               >
                 <Select.Value />
-                <Select.Icon className={styles.select.SelectIcon}>
+                <Select.Icon>
                   <ChevronUpDownIcon />
                 </Select.Icon>
               </Toolbar.Button>
               <Select.Portal>
                 <Select.Positioner className={styles.select.Positioner} sideOffset={8}>
-                  <Select.Popup
-                    className={styles.select.Popup}
-                    style={{ backgroundColor: 'var(--color-gray-50)' }}
-                  >
-                    <Select.Arrow className={styles.select.Arrow}>
-                      <ArrowSvg className={styles.toolbar.ArrowSvg} />
-                    </Select.Arrow>
+                  <Select.Popup className={styles.select.Popup}>
+                    <Select.Arrow className={styles.tooltip.Arrow} />
                     <Select.Item className={styles.select.Item} value="sans">
                       <Select.ItemIndicator className={styles.select.ItemIndicator}>
-                        <CheckIcon className={styles.select.ItemIndicatorIcon} />
+                        <CheckIcon />
                       </Select.ItemIndicator>
                       <Select.ItemText className={styles.select.ItemText}>
                         Sans-serif
@@ -160,13 +149,13 @@ export default function App() {
                     </Select.Item>
                     <Select.Item className={styles.select.Item} value="serif">
                       <Select.ItemIndicator className={styles.select.ItemIndicator}>
-                        <CheckIcon className={styles.select.ItemIndicatorIcon} />
+                        <CheckIcon />
                       </Select.ItemIndicator>
                       <Select.ItemText className={styles.select.ItemText}>Serif</Select.ItemText>
                     </Select.Item>
                     <Select.Item className={styles.select.Item} value="mono">
                       <Select.ItemIndicator className={styles.select.ItemIndicator}>
-                        <CheckIcon className={styles.select.ItemIndicatorIcon} />
+                        <CheckIcon />
                       </Select.ItemIndicator>
                       <Select.ItemText className={styles.select.ItemText}>
                         Monospace
@@ -174,7 +163,7 @@ export default function App() {
                     </Select.Item>
                     <Select.Item className={styles.select.Item} value="cursive">
                       <Select.ItemIndicator className={styles.select.ItemIndicator}>
-                        <CheckIcon className={styles.select.ItemIndicatorIcon} />
+                        <CheckIcon />
                       </Select.ItemIndicator>
                       <Select.ItemText className={styles.select.ItemText}>Cursive</Select.ItemText>
                     </Select.Item>
@@ -190,7 +179,7 @@ export default function App() {
                     defaultValue={16}
                     max={256}
                     min={1}
-                    className={styles.numField.Field}
+                    className={clsx(styles.numField.Field, styles.toolbar.NumberField)}
                   >
                     <NumberField.ScrubArea className={styles.numField.ScrubArea}>
                       <NumberField.ScrubAreaCursor className={styles.numField.ScrubAreaCursor}>
@@ -198,9 +187,7 @@ export default function App() {
                       </NumberField.ScrubAreaCursor>
                     </NumberField.ScrubArea>
 
-                    <NumberField.Group
-                      className={classNames(styles.toolbar.NumberFieldGroup, styles.numField.Group)}
-                    >
+                    <NumberField.Group className={styles.numField.Group}>
                       <NumberField.Decrement
                         className={styles.numField.Decrement}
                         disabled={settings.toolbarDisabled}
@@ -209,7 +196,7 @@ export default function App() {
                       </NumberField.Decrement>
 
                       <Toolbar.Input
-                        className={styles.toolbar.Input}
+                        className={styles.numField.Input}
                         disabled={settings.toolbarDisabled}
                         render={<NumberField.Input />}
                         aria-label="Font size"
@@ -228,11 +215,7 @@ export default function App() {
               <Tooltip.Portal>
                 <Tooltip.Positioner sideOffset={10}>
                   <Tooltip.Popup className={styles.tooltip.Popup}>
-                    <Tooltip.Arrow
-                      className={classNames(styles.tooltip.Arrow, styles.toolbar.TooltipArrow)}
-                    >
-                      <ArrowSvg className={styles.toolbar.ArrowSvg} />
-                    </Tooltip.Arrow>
+                    <Tooltip.Arrow className={styles.tooltip.Arrow} />
                     Font size
                   </Tooltip.Popup>
                 </Tooltip.Positioner>
@@ -304,7 +287,8 @@ export default function App() {
               <Toolbar.Button
                 disabled={settings.toolbarDisabled || settings.menuDisabled}
                 render={<Menu.Trigger />}
-                className={styles.toolbar.More}
+                className={styles.toolbar.Toggle}
+                aria-label="More actions"
               >
                 <MoreHorizontalIcon className={styles.toolbar.Icon} />
               </Toolbar.Button>
@@ -315,16 +299,8 @@ export default function App() {
                   side="inline-end"
                   sideOffset={8}
                 >
-                  <Menu.Popup className={styles.menu.Popup} style={{ backgroundColor: 'canvas' }}>
-                    <Menu.Arrow
-                      className={styles.menu.Arrow}
-                      style={{
-                        color: 'canvas',
-                        transform: 'rotate(-90deg) translateY(-124%)',
-                      }}
-                    >
-                      <ArrowSvg className={styles.toolbar.ArrowSvg} />
-                    </Menu.Arrow>
+                  <Menu.Popup className={styles.menu.Popup}>
+                    <Menu.Arrow className={styles.tooltip.Arrow} />
                     <Menu.Item className={styles.menu.Item}>Help</Menu.Item>
                     <Menu.Item className={styles.menu.Item}>Keyboard Shortcuts</Menu.Item>
                     <Menu.Item className={styles.menu.Item}>Release Notes</Menu.Item>
@@ -361,6 +337,6 @@ export default function App() {
         </Tooltip.Provider>
         <textarea className={styles.toolbar.Textarea} name="" id="" rows={10} defaultValue="" />
       </div>
-    </React.Fragment>
+    </div>
   );
 }
