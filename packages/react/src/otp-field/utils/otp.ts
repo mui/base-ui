@@ -1,35 +1,32 @@
 interface OTPValidationConfig {
-  slotPattern: string;
-  getRootPattern: (length: number) => string;
+  pattern: string;
   regexp: RegExp;
   inputMode: 'numeric' | 'text';
 }
 
 export type OTPValidationType = 'numeric' | 'alpha' | 'alphanumeric' | 'none';
 
-const OTP_VALIDATION_CONFIG: Record<Exclude<OTPValidationType, 'none'>, OTPValidationConfig> = {
+export const OTP_VALIDATION_CONFIG: Record<OTPValidationType, OTPValidationConfig | null> = {
   numeric: {
-    slotPattern: '\\d{1}',
-    getRootPattern: (length) => `\\d{${length}}`,
-    regexp: /[^\d]/g,
+    pattern: '\\d',
+    regexp: /\D/g,
     inputMode: 'numeric',
   },
   alpha: {
-    slotPattern: '[a-zA-Z]{1}',
-    getRootPattern: (length) => `[a-zA-Z]{${length}}`,
+    pattern: '[a-zA-Z]',
     regexp: /[^a-zA-Z]/g,
     inputMode: 'text',
   },
   alphanumeric: {
-    slotPattern: '[a-zA-Z0-9]{1}',
-    getRootPattern: (length) => `[a-zA-Z0-9]{${length}}`,
+    pattern: '[a-zA-Z0-9]',
     regexp: /[^a-zA-Z0-9]/g,
     inputMode: 'text',
   },
+  none: null,
 };
 
-export function getOTPValidationConfig(validationType: OTPValidationType) {
-  return validationType === 'none' ? null : OTP_VALIDATION_CONFIG[validationType];
+export function getOTPInputPattern(validation: OTPValidationConfig | null, length: number) {
+  return validation ? `${validation.pattern}{${length}}` : undefined;
 }
 
 export function stripOTPWhitespace(value: string | null | undefined) {
@@ -51,7 +48,7 @@ export function normalizeOTPValueWithDetails(
   normalizeValue?: ((value: string) => string) | undefined,
 ): readonly [value: string, didRejectCharacters: boolean] {
   const strippedValue = stripOTPWhitespace(value);
-  const validation = getOTPValidationConfig(validationType);
+  const validation = OTP_VALIDATION_CONFIG[validationType];
   let normalizedValue = applyOTPValidation(strippedValue, validation);
   let didRejectCharacters = strippedValue.length > normalizedValue.length;
 
