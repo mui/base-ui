@@ -208,7 +208,7 @@ describe('<Dialog.Root />', () => {
     let phase: 'mount' | 'teardown' = 'mount';
 
     Object.assign(parentStore.context, {
-      onNestedDialogOpen(dialogCount: number, drawerCount: number) {
+      onNestedDialogOpen(_childStore: unknown, dialogCount: number, drawerCount: number) {
         if (drawerCount > 0 && mountedBeforePassiveEffect === null) {
           mountedBeforePassiveEffect = !mountPassiveEffectFlushed;
         }

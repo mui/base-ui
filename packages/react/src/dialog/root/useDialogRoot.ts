@@ -8,6 +8,11 @@ import { useDismiss } from '../../utils/popups/interactions/useDismiss';
 import type { DialogStore } from '../store/DialogStore';
 import { usePopupInteractionProps } from '../../utils/popups/popupStoreUtils';
 
+const EMPTY_NESTED_OPEN_COUNTS: ReadonlyMap<
+  DialogStore<any>,
+  readonly [number, number]
+> = new Map();
+
 export function DialogInteractions({
   store,
   parentContext,
@@ -23,8 +28,15 @@ export function DialogInteractions({
   const modal = store.useState('modal');
   const popupElement = store.useState('popupElement');
 
-  const [ownNestedOpenDialogs, setOwnNestedOpenDialogs] = React.useState(0);
-  const [ownNestedOpenDrawers, setOwnNestedOpenDrawers] = React.useState(0);
+  // Each open nested root's own counts, keyed by its store. A parent can have several nested roots
+  // open at once, so it sums them instead of keeping only the latest report.
+  const [nestedOpenCounts, setNestedOpenCounts] = React.useState(EMPTY_NESTED_OPEN_COUNTS);
+  let ownNestedOpenDialogs = 0;
+  let ownNestedOpenDrawers = 0;
+  nestedOpenCounts.forEach(([dialogCount, drawerCount]) => {
+    ownNestedOpenDialogs += dialogCount;
+    ownNestedOpenDrawers += drawerCount;
+  });
   const isTopmost = ownNestedOpenDialogs === 0;
 
   const dismiss = useDismiss(store, {
@@ -90,20 +102,26 @@ export function DialogInteractions({
 
   // Listen for nested open/close events on this store to maintain the counts.
   // A close notification is an open notification with zeroed counts.
-  store.useContextCallback('onNestedDialogOpen', (dialogCount, drawerCount) => {
+  store.useContextCallback('onNestedDialogOpen', (childStore, dialogCount, drawerCount) => {
     // A handle-backed root keeps these interactions mounted while closed. Ignore nested roots that
     // open meanwhile so their counts don't carry into the next open session.
     if (!store.select('open') && !store.select('mounted')) {
       return;
     }
-    setOwnNestedOpenDialogs(dialogCount);
-    setOwnNestedOpenDrawers(drawerCount);
+    setNestedOpenCounts((previous) => {
+      const next = new Map(previous);
+      if (dialogCount === 0 && drawerCount === 0) {
+        next.delete(childStore);
+      } else {
+        next.set(childStore, [dialogCount, drawerCount]);
+      }
+      return next;
+    });
   });
 
   useIsoLayoutEffect(() => {
     if (!open && !mounted) {
-      setOwnNestedOpenDialogs(0);
-      setOwnNestedOpenDrawers(0);
+      setNestedOpenCounts(EMPTY_NESTED_OPEN_COUNTS);
     }
   }, [open, mounted]);
 
@@ -114,11 +132,12 @@ export function DialogInteractions({
     }
 
     parentContext?.onNestedDialogOpen?.(
+      store,
       ownNestedOpenDialogs + 1,
       ownNestedOpenDrawers + (isDrawer ? 1 : 0),
     );
-    return () => parentContext?.onNestedDialogOpen?.(0, 0);
-  }, [isDrawer, open, ownNestedOpenDialogs, ownNestedOpenDrawers, parentContext]);
+    return () => parentContext?.onNestedDialogOpen?.(store, 0, 0);
+  }, [isDrawer, open, ownNestedOpenDialogs, ownNestedOpenDrawers, parentContext, store]);
 
   usePopupInteractionProps(store, {
     // `enabled` is not passed to `useDismiss`, so its props are always defined,

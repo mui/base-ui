@@ -464,6 +464,52 @@ describe('<Drawer.Popup />', () => {
     expect(parentPopup.style.getPropertyValue('--drawer-frontmost-height')).toBe('100px');
   });
 
+  it('keeps counting an open nested drawer when a sibling nested drawer closes', async () => {
+    function App() {
+      const [firstOpen, setFirstOpen] = React.useState(true);
+      const [secondOpen, setSecondOpen] = React.useState(true);
+      return (
+        <Drawer.Root open>
+          <Drawer.Portal>
+            <Drawer.Viewport>
+              <Drawer.Popup data-testid="parent" />
+            </Drawer.Viewport>
+          </Drawer.Portal>
+          <Drawer.Root open={firstOpen} onOpenChange={setFirstOpen}>
+            <Drawer.Portal>
+              <Drawer.Viewport>
+                <Drawer.Popup data-testid="first" />
+              </Drawer.Viewport>
+            </Drawer.Portal>
+          </Drawer.Root>
+          <Drawer.Root open={secondOpen} onOpenChange={setSecondOpen}>
+            <Drawer.Portal>
+              <Drawer.Viewport>
+                <Drawer.Popup data-testid="second">
+                  <Drawer.Close>Close second</Drawer.Close>
+                </Drawer.Popup>
+              </Drawer.Viewport>
+            </Drawer.Portal>
+          </Drawer.Root>
+        </Drawer.Root>
+      );
+    }
+
+    const { user } = await render(<App />);
+
+    const parent = screen.getByTestId('parent');
+    expect(parent).toHaveAttribute('data-nested-drawer-open');
+
+    await user.click(screen.getByRole('button', { name: 'Close second', hidden: true }));
+
+    await waitFor(() => {
+      expect(screen.queryByTestId('second')).toBe(null);
+    });
+    expect(screen.getByTestId('first')).not.toBe(null);
+    expect(parent).toHaveAttribute('data-nested-drawer-open');
+    expect(parent.style.getPropertyValue('--nested-drawers')).toBe('1');
+  });
+
   it('keeps the parent nested state when a closed handle-backed nested drawer mounts', async () => {
     const handle = Drawer.createHandle();
 
