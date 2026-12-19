@@ -1,6 +1,7 @@
 'use client';
 import * as React from 'react';
 import { useTimeout } from '@base-ui/utils/useTimeout';
+import { isElementDisabled } from '@base-ui/utils/isElementDisabled';
 import { ownerDocument } from '@base-ui/utils/owner';
 import { contains, getTarget } from '@base-ui/utils/shadowDom';
 import type { BaseUIComponentProps, NativeButtonProps } from '../../internals/types';
@@ -113,6 +114,15 @@ export const ComboboxTrigger = React.forwardRef(function ComboboxTrigger(
     listRef: store.context.labelsRef,
     activeIndex,
     selectedIndex,
+    // Skip disabled items while matching so typeahead advances to the next selectable item
+    // (a click can never select a disabled item and native `<select>` skips them too). Resolve
+    // the disabled state from the item element via the attribute-only `isElementDisabled`. An
+    // unmounted item (e.g. an `items`-prop list, whose elements never mount while closed)
+    // reports no disabled state, so it stays matchable rather than dropping the whole list.
+    disabledIndices: (index) => {
+      const element = store.context.listRef.current[index];
+      return element != null && isElementDisabled(element);
+    },
     onMatch(index) {
       const nextSelectedValue = store.context.valuesRef.current[index];
       if (nextSelectedValue !== undefined) {
