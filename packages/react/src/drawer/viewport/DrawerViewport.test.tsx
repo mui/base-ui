@@ -1752,6 +1752,88 @@ describe('<Drawer.Viewport />', () => {
     }
   });
 
+  it('updates backdrop and indent swipe progress when wrapped in a closed parent drawer', async () => {
+    function OuterDrawerProbe() {
+      const { nestedSwiping, nestedSwipeProgressStore } = useDrawerRootContext();
+      const progress = React.useSyncExternalStore(
+        nestedSwipeProgressStore.subscribe,
+        nestedSwipeProgressStore.getSnapshot,
+        nestedSwipeProgressStore.getSnapshot,
+      );
+      return (
+        <output
+          data-testid="outer-swipe-state"
+          data-nested-swiping={String(nestedSwiping)}
+          data-nested-progress={String(progress)}
+        />
+      );
+    }
+
+    await render(
+      <Drawer.Provider>
+        <Drawer.Indent data-testid="indent" />
+        <Drawer.Root open={false} swipeDirection="down">
+          <OuterDrawerProbe />
+          <Drawer.Root open swipeDirection="down">
+            <Drawer.Portal>
+              <Drawer.Backdrop data-testid="child-backdrop" />
+              <Drawer.Viewport data-testid="child-viewport">
+                <Drawer.Popup data-testid="child-popup">
+                  <button type="button" data-testid="child-button">
+                    Action
+                  </button>
+                </Drawer.Popup>
+              </Drawer.Viewport>
+            </Drawer.Portal>
+          </Drawer.Root>
+        </Drawer.Root>
+      </Drawer.Provider>,
+    );
+
+    const indent = screen.getByTestId('indent');
+    const childBackdrop = screen.getByTestId('child-backdrop');
+    const childPopup = screen.getByTestId('child-popup');
+    const button = screen.getByTestId('child-button');
+    Object.defineProperty(childPopup, 'offsetHeight', { value: 200, configurable: true });
+
+    const originalElementFromPoint = document.elementFromPoint;
+    document.elementFromPoint = () => childPopup;
+
+    try {
+      expect(childBackdrop.style.getPropertyValue('--drawer-swipe-progress')).toBe('0');
+      expect(indent.style.getPropertyValue('--drawer-swipe-progress')).toBe('0');
+
+      fireEvent.touchStart(button, {
+        touches: [createTouch(button, { clientX: 0, clientY: 0 })],
+      });
+
+      await flushMicrotasks();
+
+      fireEvent.touchMove(button, {
+        touches: [createTouch(button, { clientX: 0, clientY: 5 })],
+      });
+
+      fireEvent.touchMove(button, {
+        touches: [createTouch(button, { clientX: 0, clientY: 50 })],
+      });
+
+      await flushMicrotasks();
+
+      expect(
+        Number.parseFloat(childBackdrop.style.getPropertyValue('--drawer-swipe-progress')),
+      ).toBeGreaterThan(0);
+      expect(
+        Number.parseFloat(indent.style.getPropertyValue('--drawer-swipe-progress')),
+      ).toBeGreaterThan(0);
+
+      const outerSwipeState = screen.getByTestId('outer-swipe-state');
+      expect(outerSwipeState).toHaveAttribute('data-nested-swiping', 'false');
+      expect(outerSwipeState).toHaveAttribute('data-nested-progress', '0');
+    } finally {
+      document.elementFromPoint = originalElementFromPoint;
+    }
+  });
+
   it('prevents touchmove at scroll top when swiping down on scrollable content', async () => {
     const handleTouchMove = vi.fn();
 
