@@ -2599,6 +2599,69 @@ describe('<Popover.Root />', () => {
         });
       });
 
+      it('should add trigger focus guards when the last close part unmounts and remove them when one mounts', async () => {
+        const close = <Popover.Close key="1">Close</Popover.Close>;
+        const { setProps } = await render(
+          <TestPopover
+            rootProps={{ defaultOpen: true, modal: true }}
+            popupProps={{ children: [close, <Popover.Close key="2">Close 2</Popover.Close>] }}
+          />,
+        );
+
+        const trigger = screen.getByRole('button', { name: 'Toggle' });
+        expect(
+          trigger.previousElementSibling?.hasAttribute('data-base-ui-focus-guard') ?? false,
+        ).toBe(false);
+
+        await setProps({ popupProps: { children: close } });
+        expect(
+          trigger.previousElementSibling?.hasAttribute('data-base-ui-focus-guard') ?? false,
+        ).toBe(false);
+
+        await setProps({ popupProps: { children: null } });
+        expect(trigger.previousElementSibling).toHaveAttribute('data-base-ui-focus-guard');
+        expect(trigger.nextElementSibling).toHaveAttribute('data-base-ui-focus-guard');
+
+        await setProps({ popupProps: { children: close } });
+        expect(
+          trigger.previousElementSibling?.hasAttribute('data-base-ui-focus-guard') ?? false,
+        ).toBe(false);
+        expect(trigger.nextElementSibling?.hasAttribute('data-base-ui-focus-guard') ?? false).toBe(
+          false,
+        );
+      });
+
+      it('should render trigger focus guards when reopened after its close part was removed while closed', async () => {
+        const { setProps, user } = await render(
+          <TestPopover
+            rootProps={{ modal: true }}
+            popupProps={{ children: <Popover.Close>Close</Popover.Close> }}
+          />,
+        );
+
+        const trigger = screen.getByRole('button', { name: 'Toggle' });
+        await user.click(trigger);
+        await waitFor(() => {
+          expect(screen.queryByRole('dialog')).not.toBe(null);
+        });
+        expect(
+          trigger.previousElementSibling?.hasAttribute('data-base-ui-focus-guard') ?? false,
+        ).toBe(false);
+
+        await user.keyboard('[Escape]');
+        await waitFor(() => {
+          expect(screen.queryByRole('dialog')).toBe(null);
+        });
+
+        await setProps({ popupProps: { children: <input data-testid="input-inside" /> } });
+        await user.click(trigger);
+        await waitFor(() => {
+          expect(screen.queryByRole('dialog')).not.toBe(null);
+        });
+        expect(trigger.previousElementSibling).toHaveAttribute('data-base-ui-focus-guard');
+        expect(trigger.nextElementSibling).toHaveAttribute('data-base-ui-focus-guard');
+      });
+
       it('should not render an internal backdrop when `false`', async () => {
         const { user } = await render(
           <div>
