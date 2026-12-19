@@ -7,6 +7,10 @@ export const index = 'data-index';
  */
 export const dragging = 'data-dragging';
 /**
+ * Present while the user is dragging the range between the thumbs.
+ */
+export const rangeDragging = 'data-range-dragging';
+/**
  * Indicates the orientation of the slider.
  * @type {'horizontal' | 'vertical'}
  */

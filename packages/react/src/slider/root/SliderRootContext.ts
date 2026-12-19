@@ -11,6 +11,11 @@ export interface SliderRootContext {
    */
   lastUsedThumbIndex: number;
   controlRef: React.RefObject<HTMLElement | null>;
+  /**
+   * Whether pressing between the thumbs can drag the whole range:
+   * the `draggableRange` prop is set and the slider has exactly two thumbs.
+   */
+  draggableRange: boolean;
   validation: UseFieldValidationReturnValue;
   /**
    * Options to format the value.
@@ -58,6 +63,7 @@ export interface SliderRootContext {
   setDragging: React.Dispatch<React.SetStateAction<boolean>>;
   setIndicatorPosition: React.Dispatch<React.SetStateAction<(number | undefined)[]>>;
   setLabelId: React.Dispatch<React.SetStateAction<string | undefined>>;
+  setRangeDragging: React.Dispatch<React.SetStateAction<boolean>>;
   /**
    * Applies a new value through `onValueChange` for keyboard, input, track-press,
    * and drag interactions. Returns `true` when the value was applied, or `false`
@@ -65,8 +71,8 @@ export interface SliderRootContext {
    */
   setValue: (newValue: number | number[], details: SliderRoot.ChangeEventDetails) => boolean;
   /**
-   * The root state. Parts read `disabled`, `dragging`, `max`, `min`, `minStepsBetweenValues`,
-   * `orientation`, `step`, `values` and `activeThumbIndex` from here.
+   * The root state. Parts read `disabled`, `dragging`, `rangeDragging`, `max`, `min`,
+   * `minStepsBetweenValues`, `orientation`, `step`, `values` and `activeThumbIndex` from here.
    */
   state: SliderRootState;
   thumbCollisionBehavior: 'push' | 'swap' | 'none';

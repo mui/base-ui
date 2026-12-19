@@ -60,6 +60,7 @@ export const SliderRoot = React.forwardRef(function SliderRoot<
     className,
     defaultValue,
     disabled: disabledProp = false,
+    draggableRange: draggableRangeProp = false,
     id: idProp,
     format,
     largeStep = 10,
@@ -138,6 +139,7 @@ export const SliderRoot = React.forwardRef(function SliderRoot<
   const [active, setActiveState] = React.useState(-1);
   const [lastUsedThumbIndex, setLastUsedThumbIndex] = React.useState(-1);
   const [dragging, setDragging] = React.useState(false);
+  const [rangeDragging, setRangeDragging] = React.useState(false);
   const [thumbMap, setThumbMap] = React.useState(
     () => new Map<Node, CompositeMetadata<ThumbMetadata>>(),
   );
@@ -170,6 +172,7 @@ export const SliderRoot = React.forwardRef(function SliderRoot<
   }, [max, min, range, valueUnwrapped]);
 
   const fieldValue = range ? values : values[0];
+  const draggableRange = draggableRangeProp && values.length === 2;
 
   useRegisterFieldControl(validation.inputRef, id, fieldValue, undefined, !disabled, nameProp);
 
@@ -273,6 +276,7 @@ export const SliderRoot = React.forwardRef(function SliderRoot<
       max,
       min,
       minStepsBetweenValues,
+      rangeDragging,
       step,
       values,
     }),
@@ -285,6 +289,7 @@ export const SliderRoot = React.forwardRef(function SliderRoot<
       min,
       minStepsBetweenValues,
       orientation,
+      rangeDragging,
       step,
       values,
     ],
@@ -293,6 +298,7 @@ export const SliderRoot = React.forwardRef(function SliderRoot<
   const contextValue: SliderRootContext = React.useMemo(
     () => ({
       controlRef,
+      draggableRange,
       validation,
       format,
       handleInputChange,
@@ -316,6 +322,7 @@ export const SliderRoot = React.forwardRef(function SliderRoot<
       setDragging,
       setIndicatorPosition,
       setLabelId,
+      setRangeDragging,
       setValue,
       state,
       thumbCollisionBehavior,
@@ -325,6 +332,7 @@ export const SliderRoot = React.forwardRef(function SliderRoot<
     [
       ariaLabelledby,
       defaultLabelId,
+      draggableRange,
       validation,
       format,
       handleInputChange,
@@ -407,6 +415,10 @@ export interface SliderRootState extends FieldRootState {
    */
   orientation: Orientation;
   /**
+   * Whether the range between the thumbs is being dragged.
+   */
+  rangeDragging: boolean;
+  /**
    * The step increment of the slider when incrementing or decrementing. It will snap
    * to multiples of this value. Decimal values are supported.
    * @default 1
@@ -432,6 +444,17 @@ export interface SliderRootProps<
    * @default false
    */
   disabled?: boolean | undefined;
+  /**
+   * Whether pressing and dragging between the two thumbs of a range slider moves both thumbs
+   * together, keeping the distance between them.
+   * Pressing a thumb still moves only that thumb, and a press that doesn't move
+   * moves the closest thumb to the press.
+   * Has no effect unless the slider has exactly two thumbs.
+   *
+   * While the range is dragged, `onValueChange` reports `eventDetails.activeThumbIndex` as `-1`.
+   * @default false
+   */
+  draggableRange?: boolean | undefined;
   /**
    * Options to format the value.
    */
@@ -551,7 +574,8 @@ export interface SliderRootProps<
 
 export interface SliderRootChangeEventCustomProperties {
   /**
-   * The index of the active thumb at the time of the change.
+   * The index of the active thumb at the time of the change,
+   * or `-1` when both thumbs move together while the range is dragged.
    */
   activeThumbIndex: number;
 }
