@@ -76,9 +76,19 @@
 
 .Thumb {
   width: 100%;
-  background-color: oklch(14.5% 0 0deg);
+  background-color: oklch(37.1% 0 0deg);
 
   @media (prefers-color-scheme: dark) {
-    background-color: white;
+    background-color: oklch(87% 0 0deg);
+  }
+
+  @media (hover: hover) {
+    &:hover {
+      background-color: oklch(14.5% 0 0deg);
+
+      @media (prefers-color-scheme: dark) {
+        background-color: white;
+      }
+    }
   }
 }
