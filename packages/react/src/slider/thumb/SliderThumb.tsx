@@ -2,7 +2,6 @@
 import * as React from 'react';
 import { useMergedRefs } from '@base-ui/utils/useMergedRefs';
 import { visuallyHidden } from '@base-ui/utils/visuallyHidden';
-import { script as prehydrationScript } from '#prehydration/slider/thumb';
 import { clamp } from '@base-ui/utils/clamp';
 import { formatNumber } from '@base-ui/utils/formatNumber';
 import { contains } from '@base-ui/utils/shadowDom';
@@ -25,7 +24,6 @@ import {
 } from '../../internals/composite/composite';
 import { useCompositeListItem } from '../../internals/composite/list/useCompositeListItem';
 import { useDirection } from '../../internals/direction-context/DirectionContext';
-import { PrehydrationScript } from '../../internals/PrehydrationScript';
 import { useFieldRootContext } from '../../internals/field-root-context/FieldRootContext';
 import { useSetFieldFocused } from '../../internals/field-root-context/useSetFieldFocused';
 import { matchesFocusVisible } from '../../utils/popups/element';
@@ -173,7 +171,6 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
   });
 
   const index = !range ? 0 : (indexProp ?? compositeIndex);
-  const last = index === sliderValues.length - 1;
   const thumbValue = sliderValues[index];
   const thumbValuePercent = valueToPercent(thumbValue, min, max);
 
@@ -364,12 +361,11 @@ export const SliderThumb = React.forwardRef(function SliderThumb(
     props: [
       {
         [SliderThumbDataAttributes.index as string]: index,
+        ['data-base-ui-slider-thumb' as string]: inset ? '' : undefined,
         children: (
           <React.Fragment>
             {childrenProp}
             <input ref={mergedInputRef} {...inputProps} suppressHydrationWarning />
-            {/* Rendered with the last thumb to ensure all preceding thumbs are already in the DOM. */}
-            {renderBeforeHydration && last && <PrehydrationScript script={prehydrationScript} />}
           </React.Fragment>
         ),
         id,

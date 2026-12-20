@@ -69,6 +69,9 @@ export interface SliderRootContext {
   thumbRefs: React.RefObject<(HTMLElement | null)[]>;
 }
 
+// The first composite list flush publishes a new map, even for a detached portal.
+export const INITIAL_THUMB_MAP: SliderRootContext['thumbMap'] = new Map();
+
 export const SliderRootContext = React.createContext<SliderRootContext | undefined>(undefined);
 
 export function useSliderRootContext() {

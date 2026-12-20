@@ -16,7 +16,6 @@ import {
 } from '#test-utils';
 import { platform } from '@base-ui/utils/platform';
 import { createTouches, getHorizontalSliderRect } from '../utils/test-utils';
-import { script as generatedPrehydrationScript } from './prehydrationScript.min';
 
 const isWebKit = platform.engine.webkit;
 
@@ -878,6 +877,37 @@ describe('<Slider.Thumb />', () => {
       });
     });
 
+    it.skipIf(isJSDOM)('measures the thumb when render wraps its children', async () => {
+      await render(
+        <Slider.Root defaultValue={0} thumbAlignment="edge">
+          <Slider.Control data-testid="control" style={{ position: 'relative', width: 200 }}>
+            <Slider.Indicator data-testid="indicator" />
+            <Slider.Thumb
+              data-testid="thumb"
+              style={{ width: 20, height: 10 }}
+              render={({ children, ...props }) => (
+                <div {...props}>
+                  <span>{children}</span>
+                </div>
+              )}
+            />
+          </Slider.Control>
+        </Slider.Root>,
+      );
+
+      const thumb = screen.getByTestId('thumb');
+      const indicator = screen.getByTestId('indicator');
+      expect(thumb.getBoundingClientRect().left).toBeCloseTo(
+        screen.getByTestId('control').getBoundingClientRect().left,
+      );
+      expect(indicator.getBoundingClientRect().width).toBeCloseTo(10);
+
+      thumb.style.width = '40px';
+      await waitFor(() => {
+        expect(indicator.getBoundingClientRect().width).toBeCloseTo(20);
+      });
+    });
+
     it.skipIf(isJSDOM)('measures a thumb that renders a different element', async () => {
       function App({ tag: Tag }: { tag: 'div' | 'span' }) {
         return (
@@ -1721,66 +1751,6 @@ describe('<Slider.Thumb />', () => {
         screen.getByTestId('control').getBoundingClientRect().left,
       );
       expect(indicator.getBoundingClientRect().width).toBeCloseTo(10);
-    });
-
-    it('positions edge thumbs and the indicator with the pre-hydration script', async () => {
-      const { container } = await renderToString(
-        <Slider.Root defaultValue={[0, 100]} thumbAlignment="edge" style={{ width: '100px' }}>
-          <Slider.Control data-testid="control" style={{ position: 'relative', height: '10px' }}>
-            <Slider.Indicator data-testid="indicator" style={{ position: 'absolute' }} />
-            <Slider.Thumb index={0} style={{ width: '20px', height: '10px' }} />
-            <Slider.Thumb index={1} style={{ width: '20px', height: '10px' }} />
-          </Slider.Control>
-        </Slider.Root>,
-      );
-
-      // The browser test env resolves `#prehydration/slider/thumb` to the empty stub, so
-      // run the real script from where the server renders it.
-      // eslint-disable-next-line testing-library/no-container -- script elements have no accessible role
-      const serverScript = container.querySelector('script');
-      expect(serverScript).not.toBe(null);
-      const script = document.createElement('script');
-      script.textContent = generatedPrehydrationScript;
-      serverScript!.replaceWith(script);
-
-      const control = screen.getByTestId('control').getBoundingClientRect();
-      const indicator = screen.getByTestId('indicator').getBoundingClientRect();
-      const [startThumb, endThumb] = screen
-        .getAllByRole('slider')
-        .map((input) => input.parentElement!.getBoundingClientRect());
-
-      expect(startThumb.left).toBeCloseTo(control.left);
-      expect(endThumb.right).toBeCloseTo(control.right);
-      expect(indicator.left).toBeCloseTo(control.left + 10);
-      expect(indicator.right).toBeCloseTo(control.right - 10);
-    });
-
-    it('renders a single pre-hydration script with the last thumb', async () => {
-      const { container } = await renderToString(
-        <Slider.Root
-          defaultValue={[30, 40]}
-          thumbAlignment="edge"
-          style={{
-            width: '100px',
-          }}
-        >
-          <Slider.Value />
-          <Slider.Control>
-            <Slider.Track>
-              <Slider.Thumb index={0} data-testid="thumb" />
-              <Slider.Thumb index={1} data-testid="thumb" />
-            </Slider.Track>
-          </Slider.Control>
-        </Slider.Root>,
-      );
-
-      // eslint-disable-next-line testing-library/no-container -- script elements have no accessible role
-      const scripts = container.querySelectorAll('script');
-      expect(scripts).toHaveLength(1);
-
-      // The script must render with the last thumb so all preceding thumbs are already in the DOM.
-      const thumbs = await screen.findAllByTestId('thumb');
-      expect(thumbs[thumbs.length - 1].contains(scripts[0])).toBe(true);
     });
 
     it('multiple thumbs', async () => {

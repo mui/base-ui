@@ -9,6 +9,7 @@ import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useValueAsRef } from '@base-ui/utils/useValueAsRef';
 import { clamp } from '@base-ui/utils/clamp';
 import { activeElement, contains, getTarget } from '@base-ui/utils/shadowDom';
+import { script as prehydrationScript } from '#prehydration/slider/thumb';
 import type { Coords } from '@floating-ui/react-dom';
 import type { BaseUIComponentProps } from '../../internals/types';
 import {
@@ -18,7 +19,8 @@ import {
 import { REASONS } from '../../internals/reasons';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useDirection } from '../../internals/direction-context/DirectionContext';
-import { useSliderRootContext } from '../root/SliderRootContext';
+import { PrehydrationScript } from '../../internals/PrehydrationScript';
+import { INITIAL_THUMB_MAP, useSliderRootContext } from '../root/SliderRootContext';
 import * as SliderThumbDataAttributes from '../thumb/SliderThumbDataAttributes';
 import { sliderStateAttributesMapping } from '../root/stateAttributesMapping';
 import type { SliderRootState } from '../root/SliderRoot';
@@ -462,25 +464,27 @@ export const SliderControl = React.forwardRef(function SliderControl(
   // Edge-aligned thumbs and the indicator are positioned in CSS from the thumb sizes.
   useIsoLayoutEffect(() => {
     const control = controlRef.current;
-    if (!inset || !control) {
+    if (!inset || !control || thumbMap === INITIAL_THUMB_MAP) {
       return undefined;
     }
 
-    // Read from the DOM rather than the composite list, which skips thumbs in a
-    // portal whose container isn't connected yet.
-    const thumbs = Array.from(
-      control.querySelectorAll('[data-index] > input[type="range"]'),
-      (input) => input.parentElement,
-    );
+    // The composite list skips thumbs in a portal that's not connected yet.
+    const thumbs = thumbRefs.current.length
+      ? thumbRefs.current
+      : Array.from(control.querySelectorAll<HTMLElement>('[data-base-ui-slider-thumb]'));
+    const dimension = vertical ? 'offsetHeight' : 'offsetWidth';
+    let previousSizes: (number | undefined)[] = [];
 
     const updateThumbSizes = () => {
-      thumbs.forEach((thumb) => {
-        if (!thumb) {
+      // Read all sizes before writing styles. The observer also reports initial
+      // sizes, which usually match the synchronous measurements below.
+      const sizes = thumbs.map((thumb) => thumb?.[dimension]);
+      thumbs.forEach((thumb, i) => {
+        if (!thumb || sizes[i] === previousSizes[i]) {
           return;
         }
 
-        const size = `${vertical ? thumb.offsetHeight : thumb.offsetWidth}px`;
-        // The value index, which can differ from the DOM order.
+        const size = `${sizes[i]}px`;
         const index = Number(thumb.getAttribute(SliderThumbDataAttributes.index));
         thumb.style.setProperty('--base-ui-slider-thumb-size', size);
         if (index === 0) {
@@ -490,6 +494,7 @@ export const SliderControl = React.forwardRef(function SliderControl(
           control.style.setProperty('--base-ui-slider-end-thumb-size', size);
         }
       });
+      previousSizes = sizes;
     };
 
     updateThumbSizes();
@@ -512,12 +517,11 @@ export const SliderControl = React.forwardRef(function SliderControl(
     // `thumbMap` changes when a thumb mounts, unmounts, or renders a different element.
   }, [inset, thumbMap, thumbRefs, vertical]);
 
-  return useRenderElement('div', componentProps, {
+  const element = useRenderElement('div', componentProps, {
     state,
     ref: [forwardedRef, registerFieldControlRef, controlRef, setStylesRef],
     props: [
       {
-        ['data-base-ui-slider-control' as string]: renderBeforeHydration ? '' : undefined,
         // The prehydration script writes the edge thumb sizes to this element's style.
         suppressHydrationWarning: renderBeforeHydration || undefined,
         onPointerDown(event) {
@@ -604,6 +608,14 @@ export const SliderControl = React.forwardRef(function SliderControl(
     ],
     stateAttributesMapping: sliderStateAttributesMapping,
   });
+
+  // The last value index can render first. Wait until the entire control has been parsed.
+  return (
+    <React.Fragment>
+      {element}
+      {renderBeforeHydration && <PrehydrationScript script={prehydrationScript} />}
+    </React.Fragment>
+  );
 });
 
 interface SliderGesture {

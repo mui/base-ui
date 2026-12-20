@@ -31,7 +31,7 @@ import { asc } from '../utils/asc';
 import { getSliderValue } from '../utils/getSliderValue';
 import { validateMinimumDistance } from '../utils/validateMinimumDistance';
 import { sliderStateAttributesMapping } from './stateAttributesMapping';
-import { SliderRootContext } from './SliderRootContext';
+import { INITIAL_THUMB_MAP, SliderRootContext } from './SliderRootContext';
 import { REASONS } from '../../internals/reasons';
 
 function areValuesEqual(
@@ -129,8 +129,7 @@ export const SliderRoot = React.forwardRef(function SliderRoot<
   const [active, setActiveState] = React.useState(-1);
   const [lastUsedThumbIndex, setLastUsedThumbIndex] = React.useState(-1);
   const [dragging, setDragging] = React.useState(false);
-  // Distinguish a pending first registration from a list that flushed while detached.
-  const [thumbMap, setThumbMap] = React.useState<SliderRootContext['thumbMap']>(() => new Map());
+  const [thumbMap, setThumbMap] = React.useState(INITIAL_THUMB_MAP);
 
   const setActive = useStableCallback((value: number) => {
     setActiveState(value);

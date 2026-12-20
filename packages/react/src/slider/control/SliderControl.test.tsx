@@ -2,11 +2,12 @@ import { expect, vi, describe, it } from 'vitest';
 import * as React from 'react';
 import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils';
 import { Slider } from '@base-ui/react/slider';
-import { fireTouch, createRenderer, describeConformance, isJSDOM } from '#test-utils';
-import { createTouch, getHorizontalSliderRect } from '../utils/test-utils';
+import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
+import { createTouches, getHorizontalSliderRect } from '../utils/test-utils';
+import { script as generatedPrehydrationScript } from '../thumb/prehydrationScript.min';
 
 describe('<Slider.Control />', () => {
-  const { render } = createRenderer();
+  const { render, renderToString } = createRenderer();
 
   describeConformance(<Slider.Control />, () => ({
     render: (node) => {
@@ -14,6 +15,56 @@ describe('<Slider.Control />', () => {
     },
     refInstanceof: window.HTMLDivElement,
   }));
+
+  it.skipIf(isJSDOM)('positions edge thumbs in reverse DOM order before hydration', async () => {
+    const { container } = await renderToString(
+      <Slider.Root defaultValue={[0, 100]} thumbAlignment="edge">
+        <Slider.Control
+          data-testid="control"
+          style={{ position: 'relative', width: 100, height: 10 }}
+        >
+          <Slider.Indicator data-testid="indicator" style={{ position: 'absolute' }} />
+          <Slider.Thumb index={1} style={{ width: 30, height: 10 }} />
+          <Slider.Thumb
+            index={0}
+            style={{ width: 20, height: 10 }}
+            render={({ children, ...props }) => (
+              <div {...props}>
+                <span>{children}</span>
+              </div>
+            )}
+          />
+        </Slider.Control>
+      </Slider.Root>,
+    );
+
+    // The browser bundle stubs the script. Restore it before parsing so it can
+    // only measure elements that precede it in the server HTML.
+    // eslint-disable-next-line testing-library/no-container -- script elements have no accessible role
+    const scripts = container.querySelectorAll('script');
+    expect(scripts).toHaveLength(1);
+    scripts[0].textContent = generatedPrehydrationScript;
+    const frame = document.createElement('iframe');
+    const loaded = new Promise<void>((resolve) => {
+      frame.onload = () => resolve();
+    });
+    frame.srcdoc = container.innerHTML;
+    document.body.append(frame);
+    try {
+      await loaded;
+      const doc = frame.contentDocument!;
+      const control = doc.querySelector('[data-testid="control"]')!.getBoundingClientRect();
+      const indicator = doc.querySelector('[data-testid="indicator"]')!.getBoundingClientRect();
+      const start = doc.querySelector('[data-index="0"]')!.getBoundingClientRect();
+      const end = doc.querySelector('[data-index="1"]')!.getBoundingClientRect();
+      expect(start.left).toBeCloseTo(control.left);
+      expect(end.right).toBeCloseTo(control.right);
+      expect(indicator.left).toBeCloseTo(control.left + 10);
+      expect(indicator.right).toBeCloseTo(control.right - 15);
+    } finally {
+      frame.remove();
+    }
+  });
 
   it('does not apply a tabIndex by default', async () => {
     await render(
