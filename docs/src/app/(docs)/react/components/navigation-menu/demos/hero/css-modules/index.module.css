@@ -214,19 +214,6 @@
   height: 100%;
 }
 
-.GridLinkList {
-  box-sizing: border-box;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  list-style: none;
-  padding: 0;
-  margin: 0;
-
-  @media (max-width: 500px) {
-    grid-template-columns: 1fr;
-  }
-}
-
 .FlexLinkList {
   box-sizing: border-box;
   display: flex;

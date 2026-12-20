@@ -59,19 +59,17 @@ The imperative methods on the handle, such as `open()` and `close()`, require a 
 Calls made while no root is attached to the handle — before one mounts, or after it unmounts — are ignored. Each time a root mounts, it starts from fresh state: a call made while no root was attached is not replayed, and no open state carries over from a previous mount.
 
 ```jsx title="Detached triggers"
+import { Popover } from '@base-ui/react/popover';
+
 const demoPopover = Popover.createHandle();
 
-// @highlight
-// @highlight-text "handle={demoPopover}"
-<Popover.Trigger handle={demoPopover}>
-  Trigger
-</Popover.Trigger>
+<>
+  {/* @highlight-text "handle={demoPopover}" */}
+  <Popover.Trigger handle={demoPopover}>Trigger</Popover.Trigger>
 
-// @highlight
-// @highlight-text "handle={demoPopover}"
-<Popover.Root handle={demoPopover}>
-  ...
-</Popover.Root>
+  {/* @highlight-text "handle={demoPopover}" */}
+  <Popover.Root handle={demoPopover}>{/* ... */}</Popover.Root>
+</>;
 ```
 
 import { DemoPopoverDetachedTriggersSimple } from './demos/detached-triggers-simple';
@@ -92,19 +90,17 @@ You can achieve this by using the same `handle` for several detached triggers, o
 ```
 
 ```jsx title="Multiple detached triggers"
+import { Popover } from '@base-ui/react/popover';
+
 const demoPopover = Popover.createHandle();
 
-<Popover.Trigger handle={demoPopover}>
-  Trigger 1
-</Popover.Trigger>
+<>
+  <Popover.Trigger handle={demoPopover}>Trigger 1</Popover.Trigger>
 
-<Popover.Trigger handle={demoPopover}>
-  Trigger 2
-</Popover.Trigger>
+  <Popover.Trigger handle={demoPopover}>Trigger 2</Popover.Trigger>
 
-<Popover.Root handle={demoPopover}>
-  ...
-</Popover.Root>
+  <Popover.Root handle={demoPopover}>{/* ... */}</Popover.Root>
+</>;
 ```
 
 The popover can render different content depending on which trigger opened it.
@@ -112,51 +108,48 @@ This is achieved by passing a `payload` to the `<Popover.Trigger>` and using the
 
 The payload can be strongly typed by providing a type argument to the `createHandle()` function:
 
-```jsx title="Detached triggers with payload"
+```tsx title="Detached triggers with payload"
+import { Popover } from '@base-ui/react/popover';
+
 // @highlight
 const demoPopover = Popover.createHandle<{ text: string }>();
 
-// @highlight
-// @highlight-text "payload"
-<Popover.Trigger handle={demoPopover} payload={{ text: 'Trigger 1' }}>
-  Trigger 1
-</Popover.Trigger>
+<>
+  {/* @highlight-text "payload" */}
+  <Popover.Trigger handle={demoPopover} payload={{ text: 'Trigger 1' }}>
+    Trigger 1
+  </Popover.Trigger>
 
-// @highlight
-// @highlight-text "payload"
-<Popover.Trigger handle={demoPopover} payload={{ text: 'Trigger 2' }}>
-  Trigger 2
-</Popover.Trigger>
+  {/* @highlight-text "payload" */}
+  <Popover.Trigger handle={demoPopover} payload={{ text: 'Trigger 2' }}>
+    Trigger 2
+  </Popover.Trigger>
 
-<Popover.Root handle={demoPopover}>
-  {({ payload }) => ( // @highlight-text "payload"
-    <Popover.Portal>
-      <Popover.Positioner sideOffset={8}>
-        <Popover.Popup className={styles.Popup}>
-          <Popover.Arrow className={styles.Arrow}>
-            <ArrowSvg />
-          </Popover.Arrow>
-          <Popover.Title className={styles.Title}>Popover</Popover.Title>
-          {payload !== undefined && ( // @highlight-text "payload"
-            <Popover.Description className={styles.Description}>
-              This has been opened by {payload.text} {/* @highlight-text "payload" */}
-            </Popover.Description>
-          )}
-          <Popover.Close aria-label="Close" className={styles.Close}>
-            <XIcon />
-          </Popover.Close>
-        </Popover.Popup>
-      </Popover.Positioner>
-    </Popover.Portal>
-  )}
-</Popover.Root>
+  <Popover.Root handle={demoPopover}>
+    {({ payload }) => (
+      <Popover.Portal>
+        <Popover.Positioner sideOffset={8}>
+          <Popover.Popup>
+            <Popover.Title>Popover</Popover.Title>
+            {payload !== undefined && (
+              <Popover.Description>
+                This has been opened by {payload.text} {/* @highlight-text "payload" */}
+              </Popover.Description>
+            )}
+            <Popover.Close>Close</Popover.Close>
+          </Popover.Popup>
+        </Popover.Positioner>
+      </Popover.Portal>
+    )}
+  </Popover.Root>
+</>;
 ```
 
 ### Controlled mode with multiple triggers
 
 You can control the popover's open state externally using the `open` and `onOpenChange` props on `<Popover.Root>`.
 This allows you to manage the popover's visibility based on your application's state.
-When using multiple triggers, you have to manage which trigger is active with the `triggerId` prop on `<Popover.Root>` and the `id` prop on each `<Popover.Trigger>`.
+Base UI tracks which trigger the user activates. To choose a trigger programmatically, give `<Popover.Trigger>` an `id` and pass that ID to `triggerId` on `<Popover.Root>`.
 
 Note that there is no separate `onTriggerIdChange` prop.
 Instead, the `onOpenChange` callback receives an additional argument, `eventDetails`, which contains the trigger element that initiated the state change.
@@ -172,8 +165,10 @@ This includes animating its position, size, and content.
 
 #### Position and Size
 
-To animate the popover's position, apply CSS transitions to the `left`, `right`, `top`, and `bottom` properties of the **Positioner** part.
-To animate its size, transition the `width` and `height` of the **Popup** part.
+To animate the popover's position, transition `transform` on `<Popover.Positioner>`.
+When you use `<Popover.Viewport>`, include `left`, `right`, `top`, and `bottom` in the transition too. The positioner uses these properties to stay aligned as the popup changes size.
+
+To animate size changes between triggers, wrap the content in `<Popover.Viewport>`. Set the positioner's width and height to `var(--positioner-width)` and `var(--positioner-height)`. On the popup, use `var(--popup-width, auto)` and `var(--popup-height, auto)` and transition `width` and `height`.
 
 #### Content
 

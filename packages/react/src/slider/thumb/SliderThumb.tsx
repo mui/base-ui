@@ -532,8 +532,7 @@ export interface SliderThumbProps extends Omit<
   getAriaValueText?:
     ((formattedValue: string, value: number, index: number) => string) | null | undefined;
   /**
-   * The index of the thumb which corresponds to the index of its value in the
-   * `value` or `defaultValue` array.
+   * The zero-based index of the thumb in the values sorted from lowest to highest.
    * This prop is required to support server-side rendering for range sliders
    * with multiple thumbs.
    * @example

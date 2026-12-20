@@ -63,12 +63,12 @@ import { DemoNavigationMenuNestedInline } from './demos/nested-inline';
 
 The `<NavigationMenu.Link>` part can be customized to render the link from your framework using the `render` prop to enable client-side routing.
 
-```jsx title="Next.js example"
+```tsx title="Next.js example"
 // @highlight
 import NextLink from 'next/link';
 import { NavigationMenu } from '@base-ui/react/navigation-menu';
 
-function Link(props: NavigationMenu.Link.Props) {
+function Link(props: NavigationMenu.Link.Props & { href: string }) {
   return (
     <NavigationMenu.Link
       // @highlight

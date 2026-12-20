@@ -39,9 +39,11 @@ import { DemoAccordionMultiple } from './demos/multiple';
 
 ### Hidden until found
 
-The `hiddenUntilFound` prop hides closed panels with [`hidden="until-found"`](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Global_attributes/hidden) so the browser can search their contents and reveal the matching panel automatically. It can be set on each `Accordion.Panel`, or once on `Accordion.Root` to apply to all panels.
+Set `hiddenUntilFound` on `<Accordion.Panel>` to let the browser search a closed panel and reveal matching content. Set it on `<Accordion.Root>` to apply it to all panels.
 
-To try it, press <kbd>Ctrl</kbd>+<kbd>F</kbd> (<kbd>Cmd</kbd>+<kbd>F</kbd> on macOS) and search for "restocking"—the browser opens the closed panel containing the match. When `hiddenUntilFound` is enabled, closed panels always remain mounted in the DOM, which also makes their contents indexable by search engines.
+To try it, press <kbd>Ctrl</kbd>+<kbd>F</kbd> (<kbd>Cmd</kbd>+<kbd>F</kbd> on macOS) and search for "restocking". If the browser highlights this sentence, go to the next match to reveal the closed panel.
+
+With `hiddenUntilFound` enabled, closed panels stay mounted. The server renders them with `hidden`. After hydration, Base UI sets [`hidden="until-found"`](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Global_attributes/hidden) so supporting browsers can reveal matches.
 
 Older browsers that don't support `hidden="until-found"` keep panels hidden until their trigger opens them, and find-in-page skips over the contents.
 

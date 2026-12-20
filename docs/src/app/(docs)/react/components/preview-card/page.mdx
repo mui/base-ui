@@ -19,8 +19,8 @@ import { DemoPreviewCardHero } from './demos/hero';
 
 ## Usage guidelines
 
-- **Protect screen reader users' current context**: Exposing each preview to screen readers would force users through its contents before they could continue through the page, repeatedly disrupting their current context. Keep the link as the only accessible interface and include all previewed information at its destination.
-- **Keep popup content supplementary**: Avoid placing unique or essential information in the popup unless it is also available on the linked page. For the reason above, preview card content is not touch, keyboard or screen reader navigable. It acts as a visual [progressive enhancement](https://developer.mozilla.org/en-US/docs/Glossary/Progressive_Enhancement) for sighted mouse and keyboard users only.
+- **Keep popup content supplementary**: Include all previewed information on the linked page so users can access it without opening the preview.
+- **Keep previews brief**: Opening a preview doesn't move focus into it. Screen readers may still expose the contents of the open popup.
 
 ## Anatomy
 
@@ -57,19 +57,19 @@ The imperative methods on the handle, such as `open()` and `close()`, require a 
 Calls made while no root is attached to the handle — before one mounts, or after it unmounts — are ignored. Each time a root mounts, it starts from fresh state: a call made while no root was attached is not replayed, and no open state carries over from a previous mount.
 
 ```jsx title="Detached triggers"
+import { PreviewCard } from '@base-ui/react/preview-card';
+
 const demoPreviewCard = PreviewCard.createHandle();
 
-// @highlight
-// @highlight-text "handle={demoPreviewCard}"
-<PreviewCard.Trigger handle={demoPreviewCard} href="#">
-  Link
-</PreviewCard.Trigger>
+<>
+  {/* @highlight-text "handle={demoPreviewCard}" */}
+  <PreviewCard.Trigger handle={demoPreviewCard} href="#">
+    Link
+  </PreviewCard.Trigger>
 
-// @highlight
-// @highlight-text "handle={demoPreviewCard}"
-<PreviewCard.Root handle={demoPreviewCard}>
-  ...
-</PreviewCard.Root>;
+  {/* @highlight-text "handle={demoPreviewCard}" */}
+  <PreviewCard.Root handle={demoPreviewCard}>{/* ... */}</PreviewCard.Root>
+</>;
 ```
 
 import { DemoPreviewCardDetachedTriggersSimple } from './demos/detached-triggers-simple';
@@ -90,19 +90,21 @@ You can achieve this by using the same `handle` for several detached triggers, o
 ```
 
 ```jsx title="Multiple detached triggers"
+import { PreviewCard } from '@base-ui/react/preview-card';
+
 const demoPreviewCard = PreviewCard.createHandle();
 
-<PreviewCard.Trigger handle={demoPreviewCard} href="#">
-  Trigger 1
-</PreviewCard.Trigger>
+<>
+  <PreviewCard.Trigger handle={demoPreviewCard} href="#">
+    Trigger 1
+  </PreviewCard.Trigger>
 
-<PreviewCard.Trigger handle={demoPreviewCard} href="#">
-  Trigger 2
-</PreviewCard.Trigger>
+  <PreviewCard.Trigger handle={demoPreviewCard} href="#">
+    Trigger 2
+  </PreviewCard.Trigger>
 
-<PreviewCard.Root handle={demoPreviewCard}>
-  ...
-</PreviewCard.Root>
+  <PreviewCard.Root handle={demoPreviewCard}>{/* ... */}</PreviewCard.Root>
+</>;
 ```
 
 The preview card can render different content depending on which trigger opened it.
@@ -110,44 +112,46 @@ This is achieved by passing a `payload` to the `<PreviewCard.Trigger>` and using
 
 The payload can be strongly typed by providing a type argument to the `createHandle()` function:
 
-```jsx title="Detached triggers with payload"
+```tsx title="Detached triggers with payload"
+import { PreviewCard } from '@base-ui/react/preview-card';
+
 // @highlight
 const demoPreviewCard = PreviewCard.createHandle<{ title: string }>();
 
-// @highlight
-// @highlight-text "payload"
-<PreviewCard.Trigger handle={demoPreviewCard} payload={{ title: 'Trigger 1' }} href="#">
-  Trigger 1
-</PreviewCard.Trigger>
+<>
+  {/* @highlight-text "payload" */}
+  <PreviewCard.Trigger handle={demoPreviewCard} payload={{ title: 'Trigger 1' }} href="#">
+    Trigger 1
+  </PreviewCard.Trigger>
 
-// @highlight
-// @highlight-text "payload"
-<PreviewCard.Trigger handle={demoPreviewCard} payload={{ title: 'Trigger 2' }} href="#">
-  Trigger 2
-</PreviewCard.Trigger>
+  {/* @highlight-text "payload" */}
+  <PreviewCard.Trigger handle={demoPreviewCard} payload={{ title: 'Trigger 2' }} href="#">
+    Trigger 2
+  </PreviewCard.Trigger>
 
-<PreviewCard.Root handle={demoPreviewCard}>
-  {({ payload }) => ( // @highlight-text "payload"
-    <PreviewCard.Portal>
-      <PreviewCard.Positioner sideOffset={8}>
-        <PreviewCard.Popup>
-          {payload !== undefined && ( // @highlight-text "payload"
-            <span>
-              Preview card opened by {payload.title} {/* @highlight-text "payload" */}
-            </span>
-          )}
-        </PreviewCard.Popup>
-      </PreviewCard.Positioner>
-    </PreviewCard.Portal>
-  )}
-</PreviewCard.Root>
+  <PreviewCard.Root handle={demoPreviewCard}>
+    {({ payload }) => (
+      <PreviewCard.Portal>
+        <PreviewCard.Positioner sideOffset={8}>
+          <PreviewCard.Popup>
+            {payload !== undefined && (
+              <span>
+                Preview card opened by {payload.title} {/* @highlight-text "payload" */}
+              </span>
+            )}
+          </PreviewCard.Popup>
+        </PreviewCard.Positioner>
+      </PreviewCard.Portal>
+    )}
+  </PreviewCard.Root>
+</>;
 ```
 
 ### Controlled mode with multiple triggers
 
 You can control the preview card's open state externally using the `open` and `onOpenChange` props on `<PreviewCard.Root>`.
 This allows you to manage the preview card's visibility based on your application's state.
-When using multiple triggers, you have to manage which trigger is active with the `triggerId` prop on `<PreviewCard.Root>` and the `id` prop on each `<PreviewCard.Trigger>`.
+Base UI tracks which trigger the user activates. To choose a trigger programmatically, give `<PreviewCard.Trigger>` an `id` and pass that ID to `triggerId` on `<PreviewCard.Root>`.
 
 Note that there is no separate `onTriggerIdChange` prop.
 Instead, the `onOpenChange` callback receives an additional argument, `eventDetails`, which contains the trigger element that initiated the state change.
@@ -163,8 +167,10 @@ This includes animating its position, size, and content.
 
 #### Position and Size
 
-To animate the preview card's position, apply CSS transitions to the `left`, `right`, `top`, and `bottom` properties of the **Positioner** part.
-To animate its size, transition the `width` and `height` of the **Popup** part.
+To animate the preview card's position, transition `transform` on `<PreviewCard.Positioner>`.
+When you use `<PreviewCard.Viewport>`, include `left`, `right`, `top`, and `bottom` in the transition too. The positioner uses these properties to stay aligned as the popup changes size.
+
+To animate size changes between triggers, wrap the content in `<PreviewCard.Viewport>`. Set the positioner's width and height to `var(--positioner-width)` and `var(--positioner-height)`. On the popup, use `var(--popup-width, auto)` and `var(--popup-height, auto)` and transition `width` and `height`.
 
 #### Content
 

@@ -16,3 +16,11 @@ export const startingStyle = CommonPopupDataAttributes.startingStyle;
  * Present when the drawer is animating out.
  */
 export const endingStyle = CommonPopupDataAttributes.endingStyle;
+/**
+ * Present when the drawer is dismissed by swiping.
+ */
+export const swipeDismiss = 'data-swipe-dismiss';
+/**
+ * Present when the drawer is being swiped.
+ */
+export const swiping = 'data-swiping';

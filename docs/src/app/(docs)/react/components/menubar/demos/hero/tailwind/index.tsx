@@ -5,7 +5,7 @@ import { Menu } from '@base-ui/react/menu';
 
 export default function ExampleMenubar() {
   return (
-    <Menubar className="flex items-center">
+    <Menubar aria-label="Application" className="flex items-center">
       <Menu.Root>
         <Menu.Trigger className="h-8 border-0 bg-transparent px-3 font-[inherit] text-sm font-normal text-neutral-950 select-none data-pressed:bg-neutral-100 data-disabled:text-neutral-500 dark:text-white dark:focus-visible:bg-neutral-800 dark:data-pressed:bg-neutral-800 dark:data-disabled:text-neutral-400 focus-visible:bg-neutral-100 focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-neutral-950 focus-visible:relative dark:focus-visible:outline-white">
           File

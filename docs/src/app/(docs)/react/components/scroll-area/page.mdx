@@ -71,9 +71,10 @@ var(--scroll-area-overflow-y-start, 0px);
 var(--scroll-area-overflow-y-end, 40px);
 ```
 
-When the fade is applied to `<ScrollArea.Viewport>` itself, the variables can be used directly. However, inheritance to children is disabled, so they must explicitly opt-in using the `inherit` keyword.
+Use the variables directly on `<ScrollArea.Viewport>`. To use them on a descendant, set them to `inherit` on that element and every element between it and the viewport, including `<ScrollArea.Content>`.
 
-```css title="Child element opt-in"
+```css title="Inheriting overflow variables"
+.Content,
 .Child {
   --scroll-area-overflow-y-start: inherit;
   --scroll-area-overflow-y-end: inherit;
@@ -81,6 +82,10 @@ When the fade is applied to `<ScrollArea.Viewport>` itself, the variables can be
 ```
 
 <DemoScrollAreaScrollFade />
+
+## Scrolling state
+
+`data-scrolling` on `Root`, `Viewport`, and `Content` reflects scrolling along either axis. Each `Scrollbar` and `Thumb` only reflects scrolling along its own axis. After touch input, programmatic scrolling can also set this attribute.
 
 ## API reference
 

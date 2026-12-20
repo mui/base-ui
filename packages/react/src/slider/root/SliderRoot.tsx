@@ -395,8 +395,7 @@ export interface SliderRootState extends FieldRootState {
    */
   orientation: Orientation;
   /**
-   * The step increment of the slider when incrementing or decrementing. It will snap
-   * to multiples of this value. Decimal values are supported.
+   * The step increment, starting at `min`. Decimal values are supported.
    * @default 1
    */
   step: number;
@@ -469,7 +468,7 @@ export interface SliderRootProps<
    */
   step?: number | undefined;
   /**
-   * The granularity with which the slider can step through values when using Page Up/Page Down or Shift + Arrow Up/Arrow Down.
+   * The increment for Page Up, Page Down, or Shift plus an arrow key.
    * @default 10
    */
   largeStep?: number | undefined;
@@ -477,7 +476,7 @@ export interface SliderRootProps<
    * How the thumb(s) are aligned relative to `Slider.Control` when the value is at `min` or `max`:
    * - `center`: The center of the thumb is aligned with the control edge
    * - `edge`: The thumb is inset within the control such that its edge is aligned with the control edge
-   * - `edge-client-only`: Same as `edge` but renders after React hydration on the client, reducing bundle size in return
+   * - `edge-client-only`: Same as `edge`, but omits the inline script from the server-rendered HTML and positions the thumb after hydration.
    * @default 'center'
    */
   thumbAlignment?: 'center' | 'edge' | 'edge-client-only' | undefined;
@@ -497,10 +496,9 @@ export interface SliderRootProps<
    */
   value?: Value | undefined;
   /**
-   * Callback function that is fired when the slider's value changed.
-   * Receives the new value as the first argument; the originating event is
-   * available as `eventDetails.event`. The value is also reflected on
-   * `eventDetails.event.target.value` for form integration.
+   * Called with the new value when the slider changes.
+   * For form integration, `eventDetails.event` is a copy of the native event
+   * with `target.value` and `target.name` set to the slider's value and name.
    *
    * The `eventDetails.reason` indicates what triggered the change:
    *
@@ -523,8 +521,8 @@ export interface SliderRootProps<
    *
    * The `eventDetails.reason` indicates what triggered the commit:
    *
-   * - `'drag'` while dragging a thumb
-   * - `'track-press'` when the control track is pressed
+   * - `'drag'` when a thumb drag ends
+   * - `'track-press'` when a press on the track ends
    * - `'keyboard'` for keyboard input
    * - `'input-change'` when the hidden range input emits a change event (for example, via form integration)
    * - `'none'` when the commit occurs without a specific interaction

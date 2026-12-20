@@ -1,10 +1,10 @@
 /**
- * The collapsible panel's height.
- * @type {number}
+ * The panel's measured height in pixels, or `auto` when no measurement is set.
+ * @type {string}
  */
 export const collapsiblePanelHeight = '--collapsible-panel-height';
 /**
- * The collapsible panel's width.
- * @type {number}
+ * The panel's measured width in pixels, or `auto` when no measurement is set.
+ * @type {string}
  */
 export const collapsiblePanelWidth = '--collapsible-panel-width';

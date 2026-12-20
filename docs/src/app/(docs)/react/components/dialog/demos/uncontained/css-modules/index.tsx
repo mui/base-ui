@@ -8,7 +8,7 @@ export default function ExampleUncontainedDialog() {
       <Dialog.Portal>
         <Dialog.Backdrop className={styles.Backdrop} />
         <Dialog.Viewport className={styles.Viewport}>
-          <Dialog.Popup className={styles.PopupRoot}>
+          <Dialog.Popup aria-label="Preview" className={styles.PopupRoot}>
             <Dialog.Close className={styles.Close} aria-label="Close">
               <XIcon />
             </Dialog.Close>

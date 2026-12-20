@@ -492,7 +492,7 @@ export interface NumberFieldRootProps extends Omit<
   allowOutOfRange?: boolean | undefined;
   /**
    * The small step value of the input element when incrementing while the alt key is held.
-   * Snaps to multiples of this value when `snapOnStep` is enabled.
+   * When `snapOnStep` is enabled, steps start at `min` or zero if omitted.
    * @default 0.1
    */
   smallStep?: number | undefined;
@@ -505,7 +505,7 @@ export interface NumberFieldRootProps extends Omit<
   step?: number | 'any' | undefined;
   /**
    * The large step value of the input element when incrementing while the shift key is held.
-   * Snaps to multiples of this value when `snapOnStep` is enabled.
+   * When `snapOnStep` is enabled, steps start at `min` or zero if omitted.
    * @default 10
    */
   largeStep?: number | undefined;
@@ -529,7 +529,7 @@ export interface NumberFieldRootProps extends Omit<
    */
   name?: string | undefined;
   /**
-   * Identifies the form that owns the hidden input.
+   * Identifies the form that owns both the visible input and the hidden numeric input.
    * Useful when the number field is rendered outside the form.
    */
   form?: string | undefined;
@@ -550,12 +550,15 @@ export interface NumberFieldRootProps extends Omit<
    */
   allowWheelScrub?: boolean | undefined;
   /**
-   * Whether the value should snap to the nearest step when incrementing or decrementing.
+   * Whether to snap to the next step in the direction of the change, starting from `min`
+   * or zero if omitted. With Alt held, the result snaps to the nearest small step.
    * @default false
    */
   snapOnStep?: boolean | undefined;
   /**
-   * Options to format the input value.
+   * Options for formatting the displayed value. Explicit precision options such as
+   * `maximumFractionDigits` can also round the numeric value when the user edits
+   * or blurs the input. Formatting alone does not change a supplied `value` or `defaultValue`.
    */
   format?: Intl.NumberFormatOptions | undefined;
   /**
@@ -570,6 +573,7 @@ export interface NumberFieldRootProps extends Omit<
    * - `'increment-press'` / `'decrement-press'` for button presses on the increment and decrement controls
    * - `'wheel'` for wheel-based scrubbing
    * - `'scrub'` for scrub area drags
+   * - `'none'` for autofill through the hidden input
    */
   onValueChange?:
     ((value: number | null, eventDetails: NumberFieldRoot.ChangeEventDetails) => void) | undefined;
@@ -603,7 +607,7 @@ export interface NumberFieldRootState extends FieldRootState {
    */
   value: number | null;
   /**
-   * The formatted string value presented in the input element.
+   * The text displayed in the input, which can differ from the formatted number while editing.
    */
   inputValue: string;
   /**

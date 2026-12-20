@@ -295,8 +295,9 @@ export interface SelectPositionerState {
 export interface SelectPositionerProps
   extends UseAnchorPositioningSharedParameters, BaseUIComponentProps<'div', SelectPositionerState> {
   /**
-   * Whether the positioner overlaps the trigger so the selected item's text is aligned with the trigger's value text. This only applies to mouse input and is automatically disabled if there is not enough space.
-   * Ignored in a filterable select.
+   * Whether the positioner overlaps the trigger to align the selected item's text
+   * with the trigger's value text. This applies to mouse and keyboard interactions.
+   * Alignment is disabled for touch input, filterable selects, and when space is limited.
    * @default true
    */
   alignItemWithTrigger?: boolean | undefined;

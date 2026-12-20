@@ -5,7 +5,7 @@ export interface MenuFilterProviderOptions {
   /**
    * Function used to match items against the query. Receives each item's `label` (or its
    * rendered text) and the trimmed query, and keeps the item when it returns `true`.
-   * By default, items match when they contain the query, ignoring case, accents, and punctuation.
+   * The default filter uses a locale-aware comparison to check whether the text contains the query.
    * Pass `null` when rendering filtered items yourself.
    */
   filter?: ((text: string, query: string) => boolean) | null | undefined;

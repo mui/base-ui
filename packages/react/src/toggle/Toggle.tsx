@@ -178,8 +178,8 @@ export interface ToggleProps<Value extends string>
   onPressedChange?:
     ((pressed: boolean, eventDetails: Toggle.ChangeEventDetails) => void) | undefined;
   /**
-   * A unique string that identifies the toggle when used
-   * inside a toggle group.
+   * A unique, non-empty string that identifies the toggle inside a toggle group.
+   * If omitted or empty, an ID is generated.
    */
   value?: Value | undefined;
 }

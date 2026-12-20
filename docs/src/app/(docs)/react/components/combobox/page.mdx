@@ -175,7 +175,7 @@ Include the selected user's record in `knownUsers` so its label remains availabl
 ### Multiple select
 
 The combobox can allow multiple selections by adding the `multiple` prop to `<Combobox.Root>`.
-Selection chips are rendered with `<Combobox.Chip>` inside the input that can be removed.
+Wrap the input and each removable `<Combobox.Chip>` in `<Combobox.Chips>` to enable keyboard navigation between them.
 
 import { DemoComboboxMultiple } from './demos/multiple';
 
@@ -196,24 +196,29 @@ const CHIP_LIMIT = 3;
     const hiddenCount = selectedValue.length - visibleValue.length;
     // @highlight-end
     return (
-      <>
+      <Combobox.Chips aria-label={selectedValue.length > 0 ? 'Selected items' : undefined}>
         {visibleValue.map((item) => (
-          <Combobox.Chip key={item} aria-description="Press Backspace or Delete to remove">
+          <Combobox.Chip
+            key={item}
+            aria-label={item}
+            aria-description="Press Backspace or Delete to remove"
+          >
             {item}
-            <Combobox.ChipRemove aria-label={`Remove ${item}`} />
+            <Combobox.ChipRemove aria-label={`Remove ${item}`}>×</Combobox.ChipRemove>
           </Combobox.Chip>
         ))}
         {/* @highlight-start */}
         {hiddenCount > 0 && <span>{`+${hiddenCount} more`}</span>}
         {/* @highlight-end */}
         <Combobox.Input
+          aria-label="Items"
           aria-description={
             selectedValue.length > 0
               ? `${selectedValue.length} selected. From the start of the input, press Left Arrow to focus the selected items`
               : undefined
           }
         />
-      </>
+      </Combobox.Chips>
     );
   }}
 </Combobox.Value>;
@@ -221,7 +226,9 @@ const CHIP_LIMIT = 3;
 
 #### Keeping the filter after selection
 
-In `multiple` mode, selecting an item clears the typed filter and closes the popup. To let users pick several results from one query, cancel the `item-press` close request in `onOpenChange`.
+In `multiple` mode, the popup stays open when the filter is empty. When the user selects a filtered result, the filter clears. If the input is outside the popup, the popup also closes.
+
+With an input outside the popup, cancel the `item-press` close request in `onOpenChange` to let users pick several results from one query.
 
 ```jsx title="Keeping the filter after selection"
 <Combobox.Root
@@ -422,8 +429,34 @@ import { TypesCombobox } from './types';
 ## useFilter
 
 Matches items against a query using `Intl.Collator` for robust string matching.
-This hook is used when externally filtering items.
-Pass the result to the `filter` prop of `<Combobox.Root>`.
+Use one of the returned functions to filter items yourself or pass it to the `filter` prop of `<Combobox.Root>`.
+
+```jsx title="Filtering by prefix"
+import { Combobox } from '@base-ui/react/combobox';
+
+function FruitPicker() {
+  const { startsWith } = Combobox.useFilter();
+
+  return (
+    <Combobox.Root items={['Apple', 'Banana', 'Orange']} filter={startsWith}>
+      <Combobox.Input aria-label="Fruit" />
+      <Combobox.Portal>
+        <Combobox.Positioner>
+          <Combobox.Popup>
+            <Combobox.List>
+              {(fruit) => (
+                <Combobox.Item key={fruit} value={fruit}>
+                  {fruit}
+                </Combobox.Item>
+              )}
+            </Combobox.List>
+          </Combobox.Popup>
+        </Combobox.Positioner>
+      </Combobox.Portal>
+    </Combobox.Root>
+  );
+}
+```
 
 <TypesCombobox.useFilter hideDescription />
 

@@ -31,6 +31,7 @@ export default function ExampleDialog() {
                 </Dialog.Popup>
               </Dialog.Portal>
             </Dialog.Root>
+            <Dialog.Close className={styles.Button}>Close</Dialog.Close>
           </div>
         </Dialog.Popup>
       </Dialog.Portal>

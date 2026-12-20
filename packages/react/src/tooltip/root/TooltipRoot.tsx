@@ -139,7 +139,7 @@ export interface TooltipRootProps<Payload = unknown> {
    */
   onOpenChangeComplete?: ((open: boolean) => void) | undefined;
   /**
-   * Whether the tooltip contents can be hovered without closing the tooltip.
+   * Whether moving the pointer from the trigger to the popup closes the tooltip.
    * @default false
    */
   disableHoverablePopup?: boolean | undefined;

@@ -61,7 +61,7 @@ By default, Drawer is an uncontrolled component that manages its own state.
   <Drawer.Trigger>Open</Drawer.Trigger>
   <Drawer.Portal>
     <Drawer.Viewport>
-      <Drawer.Popup>
+      <Drawer.Popup style={{ position: 'fixed', bottom: 0 }}>
         <Drawer.Content>
           <Drawer.Title>Example drawer</Drawer.Title>
           <Drawer.Close>Close</Drawer.Close>
@@ -81,7 +81,7 @@ return (
     <Drawer.Trigger>Open</Drawer.Trigger>
     <Drawer.Portal>
       <Drawer.Viewport>
-        <Drawer.Popup>
+        <Drawer.Popup style={{ position: 'fixed', bottom: 0 }}>
           <Drawer.Content>
             <Drawer.Title>Example drawer</Drawer.Title>
             <Drawer.Close>Close</Drawer.Close>
@@ -98,7 +98,7 @@ return (
 Positioning is handled by your styles. `swipeDirection` defaults to `"down"` for bottom sheets. Use `"up"`, `"left"`, or `"right"` for other drawer positions.
 
 ```tsx title="Swipe directions"
-<Drawer.Root swipeDirection="right">
+<Drawer.Root swipeDirection="right">{/* Drawer parts */}</Drawer.Root>
 ```
 
 import { DemoDrawerPosition } from './demos/position';
@@ -162,7 +162,7 @@ import { DemoDrawerVirtualKeyboardAware } from './demos/virtual-keyboard-aware';
 
 ### Indent effect
 
-Scale the background down when any drawer opens by wrapping your app in `<Drawer.Provider>` and use `<Drawer.IndentBackground>` + `<Drawer.Indent>` at the top of your tree. Any `<Drawer.Root>` within the provider notifies it when it mounts, which activates the indent parts (they receive `[data-active]` state attributes).
+To scale down the background, wrap your app in `<Drawer.Provider>` and place `<Drawer.IndentBackground>` and `<Drawer.Indent>` at the top of your tree. Both parts receive `data-active` while any drawer in the provider is open.
 
 import { DemoDrawerIndentProvider } from './demos/indent-provider';
 
@@ -178,7 +178,7 @@ import { DemoDrawerNonModal } from './demos/non-modal';
 
 ### Swipe to open
 
-Place `<Drawer.SwipeArea>` along the edge of the viewport to enable swipe-to-open gestures.
+Place `<Drawer.SwipeArea>` along the edge of the viewport to enable swipe-to-open gestures. Include a `<Drawer.Trigger>` so users can also open the drawer with a keyboard or screen reader.
 
 import { DemoDrawerSwipeArea } from './demos/swipe-area';
 
@@ -194,48 +194,52 @@ The imperative methods on the handle, such as `open()` and `openWithPayload()`, 
 Calls made while no root is attached to the handle — before one mounts, or after it unmounts — are ignored. Each time a root mounts, it starts from fresh state: a call made while no root was attached is not replayed, and no open state carries over from a previous mount.
 
 ```jsx title="Detached triggers"
+import { Drawer } from '@base-ui/react/drawer';
+
 const demoDrawer = Drawer.createHandle();
 
-// @highlight
-// @highlight-text "handle={demoDrawer}"
-<Drawer.Trigger handle={demoDrawer}>Open</Drawer.Trigger>
+<>
+  {/* @highlight-text "handle={demoDrawer}" */}
+  <Drawer.Trigger handle={demoDrawer}>Open</Drawer.Trigger>
 
-// @highlight
-// @highlight-text "handle={demoDrawer}"
-<Drawer.Root handle={demoDrawer}>
-  ...
-</Drawer.Root>
+  {/* @highlight-text "handle={demoDrawer}" */}
+  <Drawer.Root handle={demoDrawer}>{/* ... */}</Drawer.Root>
+</>;
 ```
 
 The drawer can render different content depending on which trigger opened it. This is achieved by passing a `payload` to the `<Drawer.Trigger>` and using the function-as-a-child pattern in `<Drawer.Root>`.
 
-```jsx title="Detached triggers with payload"
+```tsx title="Detached triggers with payload"
+import { Drawer } from '@base-ui/react/drawer';
+
 // @highlight
 const demoDrawer = Drawer.createHandle<{ title: string }>();
 
-// @highlight
-// @highlight-text "payload"
-<Drawer.Trigger handle={demoDrawer} payload={{ title: 'Profile' }}>
-  Profile
-</Drawer.Trigger>
+<>
+  {/* @highlight-text "payload" */}
+  <Drawer.Trigger handle={demoDrawer} payload={{ title: 'Profile' }}>
+    Profile
+  </Drawer.Trigger>
+  {/* @highlight-text "payload" */}
+  <Drawer.Trigger handle={demoDrawer} payload={{ title: 'Settings' }}>
+    Settings
+  </Drawer.Trigger>
 
-// @highlight
-// @highlight-text "payload"
-<Drawer.Trigger handle={demoDrawer} payload={{ title: 'Settings' }}>
-  Settings
-</Drawer.Trigger>
-
-<Drawer.Root handle={demoDrawer}>
-  {({ payload }) => ( // @highlight-text "payload"
-    <Drawer.Portal>
-      <Drawer.Popup>
-        <Drawer.Content>
-          <Drawer.Title>{payload?.title}</Drawer.Title> {/* @highlight-text "payload" */}
-        </Drawer.Content>
-      </Drawer.Popup>
-    </Drawer.Portal>
-  )}
-</Drawer.Root>
+  <Drawer.Root handle={demoDrawer}>
+    {({ payload }) => (
+      <Drawer.Portal>
+        <Drawer.Viewport>
+          <Drawer.Popup style={{ position: 'fixed', top: 0 }}>
+            <Drawer.Content>
+              <Drawer.Title>{payload?.title}</Drawer.Title>
+              <Drawer.Close>Close</Drawer.Close>
+            </Drawer.Content>
+          </Drawer.Popup>
+        </Drawer.Viewport>
+      </Drawer.Portal>
+    )}
+  </Drawer.Root>
+</>;
 ```
 
 ### Stacking and animations

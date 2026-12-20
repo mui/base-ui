@@ -141,15 +141,18 @@ export interface AccordionItemProps
    * open state.
    * @example
    * ```tsx
-   * <Accordion.Root value={['a']}>
-   *   <Accordion.Item value="a" /> // initially open
-   *   <Accordion.Item value="b" /> // initially closed
+   * <Accordion.Root defaultValue={['a']}>
+   *   <Accordion.Item value="a" />
+   *   <Accordion.Item value="b" />
    * </Accordion.Root>
    * ```
    */
   value?: any;
   /**
-   * Event handler called when the panel is opened or closed.
+   * Called when this item requests to open or close. Closing because another item
+   * opened in single mode does not call this handler.
+   * Use `onValueChange` on `<Accordion.Root>` for the full selection, or read
+   * the controlled `value` for changes made by your application.
    */
   onOpenChange?:
     ((open: boolean, eventDetails: AccordionItem.ChangeEventDetails) => void) | undefined;

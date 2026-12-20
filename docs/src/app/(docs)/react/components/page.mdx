@@ -73,13 +73,13 @@ A set of collapsible panels with headings.
     - Data Attributes: data-disabled, data-index, data-panel-open
   - Accordion - Item
     - Props: className, disabled, onOpenChange, render, style, value
-    - Data Attributes: data-disabled, data-index, data-open
+    - Data Attributes: data-closed, data-disabled, data-index, data-open
   - Accordion - Header
     - Props: className, render, style
-    - Data Attributes: data-disabled, data-index, data-open
+    - Data Attributes: data-closed, data-disabled, data-index, data-open
   - Accordion - Panel
     - Props: className, hiddenUntilFound, keepMounted, render, style
-    - Data Attributes: data-disabled, data-ending-style, data-index, data-open, data-orientation, data-starting-style
+    - Data Attributes: data-closed, data-disabled, data-ending-style, data-index, data-open, data-orientation, data-starting-style
     - CSS Variables: --accordion-panel-height, --accordion-panel-width
 - Types: Accordion.Header.Props, Accordion.Header.State, Accordion.Item.ChangeEventDetails, Accordion.Item.ChangeEventReason, Accordion.Item.Props, Accordion.Item.State, Accordion.Panel.Props, Accordion.Panel.State, Accordion.Root.ChangeEventDetails, Accordion.Root.ChangeEventReason, Accordion.Root.Props, Accordion.Root.State, Accordion.Root.Value, Accordion.Trigger.Props, Accordion.Trigger.State
 
@@ -369,7 +369,7 @@ Provides shared state to a series of checkboxes.
 - Exports:
   - CheckboxGroup
     - Props: allValues, className, defaultValue, disabled, onValueChange, render, style, value
-    - Data Attributes: data-disabled
+    - Data Attributes: data-dirty, data-disabled, data-filled, data-focused, data-invalid, data-touched, data-valid
 - Types: CheckboxGroup.ChangeEventDetails, CheckboxGroup.ChangeEventReason, CheckboxGroup.Props, CheckboxGroup.State, CheckboxGroupDataAttributes
 
 </details>
@@ -589,7 +589,7 @@ A menu that appears at the pointer on right click or long press.
     - Data Attributes: data-closed, data-ending-style, data-open, data-starting-style
   - Context Menu - Positioner
     - Props: align, alignOffset, anchor, arrowPadding, className, collisionAvoidance, collisionBoundary, collisionPadding, disableAnchorTracking, render, side, sideOffset, sticky, style
-    - Data Attributes: data-align, data-anchor-hidden, data-closed, data-nested, data-open, data-side
+    - Data Attributes: data-align, data-anchor-hidden, data-closed, data-instant, data-nested, data-open, data-side
     - CSS Variables: --anchor-height, --anchor-width, --available-height, --available-width, --positioner-height, --positioner-width, --transform-origin
   - Context Menu - Popup
     - Props: children, className, finalFocus, render, style
@@ -757,8 +757,8 @@ A panel that slides in from the edge of the screen.
     - Props: className, container, keepMounted, render, style
   - Drawer - Backdrop
     - Props: className, forceRender, render, style
-    - Data Attributes: data-closed, data-ending-style, data-open, data-starting-style
-    - CSS Variables: --drawer-swipe-progress
+    - Data Attributes: data-closed, data-ending-style, data-open, data-starting-style, data-swipe-dismiss, data-swiping
+    - CSS Variables: --drawer-swipe-progress, --drawer-swipe-strength
   - Drawer - Popup
     - Props: className, finalFocus, initialFocus, render, style
     - Data Attributes: data-closed, data-ending-style, data-expanded, data-nested-drawer-open, data-nested-drawer-swiping, data-open, data-starting-style, data-swipe-direction, data-swipe-dismiss, data-swiping
@@ -1046,7 +1046,7 @@ A list of actions in a dropdown, enhanced with keyboard navigation.
     - Data Attributes: data-closed, data-ending-style, data-open, data-starting-style
   - Menu - Positioner
     - Props: align, alignOffset, anchor, arrowPadding, className, collisionAvoidance, collisionBoundary, collisionPadding, disableAnchorTracking, positionMethod, render, side, sideOffset, sticky, style
-    - Data Attributes: data-align, data-anchor-hidden, data-closed, data-nested, data-open, data-side
+    - Data Attributes: data-align, data-anchor-hidden, data-closed, data-instant, data-nested, data-open, data-side
     - CSS Variables: --anchor-height, --anchor-width, --available-height, --available-width, --positioner-height, --positioner-width, --transform-origin
   - Menu - Popup
     - Props: children, className, finalFocus, render, style
@@ -1115,6 +1115,7 @@ A menu bar providing commands and options for your application.
 
 - Keywords: React Menubar, Menubar Component, Application Menu Bar, App Menu, Navigation Bar, Command Bar, Desktop Style Menu, Keyboard Navigation Menu, Accessible Menubar, Headless React Components, Base UI
 - Sections:
+  - Usage guidelines
   - Anatomy
   - API reference
 - Exports:
@@ -1247,6 +1248,8 @@ A numeric input element with increment and decrement buttons, and a scrub area.
 - Sections:
   - Usage guidelines
   - Anatomy
+  - Editing and formatting
+  - Forms
   - API reference
     - Root
     - ScrubArea
@@ -1410,7 +1413,7 @@ An accessible popup anchored to a button.
     - Data Attributes: data-closed, data-ending-style, data-open, data-starting-style
   - Popover - Positioner
     - Props: align, alignOffset, anchor, arrowPadding, className, collisionAvoidance, collisionBoundary, collisionPadding, disableAnchorTracking, positionMethod, render, side, sideOffset, sticky, style
-    - Data Attributes: data-align, data-anchor-hidden, data-closed, data-open, data-side
+    - Data Attributes: data-align, data-anchor-hidden, data-closed, data-instant, data-open, data-side
     - CSS Variables: --anchor-height, --anchor-width, --available-height, --available-width, --positioner-height, --positioner-width, --transform-origin
   - Popover - Popup
     - Props: className, finalFocus, initialFocus, render, style
@@ -1480,11 +1483,11 @@ A link that shows a destination preview without interrupting keyboard or screen 
     - Data Attributes: data-closed, data-ending-style, data-open, data-starting-style
   - Preview Card - Positioner
     - Props: align, alignOffset, anchor, arrowPadding, className, collisionAvoidance, collisionBoundary, collisionPadding, disableAnchorTracking, positionMethod, render, side, sideOffset, sticky, style
-    - Data Attributes: data-align, data-anchor-hidden, data-closed, data-open, data-side
+    - Data Attributes: data-align, data-anchor-hidden, data-closed, data-instant, data-open, data-side
     - CSS Variables: --anchor-height, --anchor-width, --available-height, --available-width, --positioner-height, --positioner-width, --transform-origin
   - Preview Card - Popup
     - Props: className, render, style
-    - Data Attributes: data-align, data-closed, data-ending-style, data-open, data-side, data-starting-style
+    - Data Attributes: data-align, data-closed, data-ending-style, data-instant, data-open, data-side, data-starting-style
   - Preview Card - Arrow
     - Props: className, render, style
     - Data Attributes: data-align, data-closed, data-open, data-side, data-uncentered
@@ -1567,7 +1570,7 @@ Provides shared state to a series of radio buttons.
     - Data Attributes: data-checked, data-dirty, data-disabled, data-ending-style, data-filled, data-focused, data-invalid, data-readonly, data-required, data-starting-style, data-touched, data-unchecked, data-valid
   - RadioGroup
     - Props: className, defaultValue, disabled, form, inputRef, name, onValueChange, readOnly, render, required, style, value
-    - Data Attributes: data-disabled
+    - Data Attributes: data-dirty, data-disabled, data-filled, data-focused, data-invalid, data-readonly, data-required, data-touched, data-valid
 - Types: Radio.Indicator.Props, Radio.Indicator.State, Radio.Root.Props, Radio.Root.State, RadioGroup.ChangeEventDetails, RadioGroup.ChangeEventReason, RadioGroup.Props, RadioGroup.State, RadioGroupDataAttributes
 
 </details>
@@ -1589,6 +1592,7 @@ A native scroll container with custom scrollbars.
   - Examples
     - Both scrollbars
     - Gradient scroll fade
+  - Scrolling state
   - API reference
     - Root
     - Viewport
@@ -1863,6 +1867,7 @@ A component for toggling between related panels on the same page.
 - Keywords: React Tabs, Tabbed Interface Component, Tab Panel, Tab Control, Tabbed Navigation, Tabbed UI, Page Switcher, Content Switcher, View Switcher, Tab List Indicator, Tablist, Tabpanel, Keyboard Navigation Tabs, Controlled Tabs, Accessible Tabs, Headless React Components, Base UI
 - Sections:
   - Anatomy
+  - Keyboard navigation
   - Examples
     - Animated panels
     - Links
@@ -2116,7 +2121,7 @@ A popup that appears when an element is hovered or focused, showing a hint for s
     - Props: className, container, keepMounted, render, style
   - Tooltip - Positioner
     - Props: align, alignOffset, anchor, arrowPadding, className, collisionAvoidance, collisionBoundary, collisionPadding, disableAnchorTracking, positionMethod, render, side, sideOffset, sticky, style
-    - Data Attributes: data-align, data-anchor-hidden, data-closed, data-open, data-side
+    - Data Attributes: data-align, data-anchor-hidden, data-closed, data-instant, data-open, data-side
     - CSS Variables: --anchor-height, --anchor-width, --available-height, --available-width, --positioner-height, --positioner-width, --transform-origin
   - Tooltip - Popup
     - Props: className, render, style
