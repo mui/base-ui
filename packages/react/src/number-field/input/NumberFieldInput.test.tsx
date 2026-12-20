@@ -902,7 +902,7 @@ describe('<NumberField.Input />', () => {
     expect((input as HTMLInputElement).value).toMatch(/^1[.,]5/);
   });
 
-  it('should apply default formatting after external change during typing', async () => {
+  it('formats an external change after clicking away from the input', async () => {
     const onValueChange = vi.fn();
 
     function Controlled() {
@@ -931,7 +931,9 @@ describe('<NumberField.Input />', () => {
     await user.keyboard('2.7');
     expect(input).toHaveValue('2.7');
 
+    expect(input).toHaveFocus();
     await user.click(screen.getByText('set pi'));
+    expect(input).not.toHaveFocus();
 
     expect(input).toHaveValue((3.14159265).toLocaleString());
 

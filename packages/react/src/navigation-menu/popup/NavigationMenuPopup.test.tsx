@@ -2,7 +2,7 @@ import * as React from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { NavigationMenu } from '@base-ui/react/navigation-menu';
 import { act, fireEvent, screen, waitFor } from '@mui/internal-test-utils';
-import { createRenderer, describeConformance, isJSDOM } from '#test-utils';
+import { createRenderer, describeConformance, isJSDOM, resetBrowserPointer } from '#test-utils';
 
 const sizeTransitionStyles = `
   .test-navigation-menu-popup {
@@ -126,10 +126,10 @@ function TestAnchorSizedNavigationMenu(
   );
 }
 
-function spyOnPopupWidthWrites(popup: HTMLElement, sizeProperty = '--popup-width') {
+function spyOnPopupSizeWrites(popup: HTMLElement, defaultProperty = '--popup-width') {
   const setPropertySpy = vi.spyOn(popup.style, 'setProperty');
 
-  return () =>
+  return (sizeProperty = defaultProperty) =>
     setPropertySpy.mock.calls
       .filter(([property]) => property === sizeProperty)
       .map(([, value]) => value);
@@ -157,9 +157,12 @@ function waitForAnimationFrames() {
   );
 }
 
-async function waitForAutoPopupSize(popup: HTMLElement) {
-  await waitFor(() => {
-    expect(popup.style.getPropertyValue('--popup-width')).toBe('auto');
+function waitForAutoPopupSize(popup: HTMLElement) {
+  return waitFor(() => {
+    expect([
+      popup.style.getPropertyValue('--popup-width'),
+      popup.style.getPropertyValue('--popup-height'),
+    ]).toEqual(['auto', 'auto']);
   });
 }
 
@@ -181,7 +184,9 @@ describe('<NavigationMenu.Popup />', () => {
 
   describe.skipIf(isJSDOM)('size transitions', () => {
     it('transitions from the previous panel size when switching items by hover', async () => {
-      const { user: rendererUser } = await render(<TestSizedNavigationMenu />);
+      globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
+      await resetBrowserPointer();
+      const { user: rendererUser } = await render(<TestSizedNavigationMenu delay={0} />);
       // The safe-polygon lock sets `pointer-events: none` on the list while hovering.
       const user = rendererUser.setup({ pointerEventsCheck: 0 });
 
@@ -190,49 +195,56 @@ describe('<NavigationMenu.Popup />', () => {
       const popup = await screen.findByTestId('popup');
       const positioner = screen.getByTestId('positioner');
 
-      await waitFor(() => {
-        expect(popup.style.getPropertyValue('--popup-width')).toBe('auto');
-      });
+      await waitForAutoPopupSize(popup);
       expect(popup.offsetWidth).toBe(700);
       expect(positioner.style.getPropertyValue('--positioner-width')).toBe('700px');
 
-      const getPopupWidthWrites = spyOnPopupWidthWrites(popup);
+      const getPopupSizeWrites = spyOnPopupSizeWrites(popup);
 
       await user.hover(screen.getByRole('button', { name: 'Narrow' }));
 
       await waitFor(() => {
         expect(screen.getByText('Narrow panel')).toBeVisible();
       });
-      await waitFor(() => {
-        expect(getPopupWidthWrites()).toContain('auto');
-      });
+      await waitForAutoPopupSize(popup);
 
-      expect(getPopupWidthWrites()[0]).toBe('700px');
+      expect(getPopupSizeWrites('--popup-width').slice(0, 2)).toEqual(['700px', '300px']);
+      expect(getPopupSizeWrites('--popup-height').slice(0, 2)).toEqual(['400px', '200px']);
       expect(positioner.style.getPropertyValue('--positioner-width')).toBe('300px');
     });
 
     it('transitions from the previous panel size when the controlled value switches', async () => {
+      globalThis.BASE_UI_ANIMATIONS_DISABLED = false;
       const { setProps } = await render(<TestSizedNavigationMenu value="wide" />);
 
       const popup = await screen.findByTestId('popup');
 
-      await waitFor(() => {
-        expect(popup.style.getPropertyValue('--popup-width')).toBe('auto');
-      });
+      await waitForAutoPopupSize(popup);
       expect(popup.offsetWidth).toBe(700);
 
-      const getPopupWidthWrites = spyOnPopupWidthWrites(popup);
+      const getPopupSizeWrites = spyOnPopupSizeWrites(popup);
 
+      popup.style.transitionDuration = '10s';
       await setProps({ value: 'narrow' });
+
+      await waitFor(() => expect(popup.style.getPropertyValue('--popup-width')).toBe('300px'));
+      // Seek to the middle of the transition without depending on frame timing.
+      const transitions = popup.getAnimations();
+      for (const transition of transitions) {
+        transition.pause();
+        transition.currentTime = 5000;
+      }
+      expect(popup.offsetWidth).toBeGreaterThan(300);
+      expect(popup.offsetWidth).toBeLessThan(700);
+      transitions.forEach((transition) => transition.finish());
 
       await waitFor(() => {
         expect(screen.getByText('Narrow panel')).toBeVisible();
       });
-      await waitFor(() => {
-        expect(getPopupWidthWrites()).toContain('auto');
-      });
+      await waitForAutoPopupSize(popup);
 
-      expect(getPopupWidthWrites()[0]).toBe('700px');
+      expect(getPopupSizeWrites('--popup-width').slice(0, 2)).toEqual(['700px', '300px']);
+      expect(getPopupSizeWrites('--popup-height').slice(0, 2)).toEqual(['400px', '200px']);
     });
 
     it('transitions from the previous panel size when the popup has an inline ref', async () => {
@@ -242,7 +254,7 @@ describe('<NavigationMenu.Popup />', () => {
       await waitForAutoPopupSize(popup);
       expect(popup.offsetWidth).toBe(700);
 
-      const getPopupWidthWrites = spyOnPopupWidthWrites(popup);
+      const getPopupWidthWrites = spyOnPopupSizeWrites(popup);
 
       await setProps({ value: 'narrow' });
 
@@ -271,7 +283,7 @@ describe('<NavigationMenu.Popup />', () => {
         const positioner = screen.getByTestId('positioner');
         await waitForAutoPopupSize(popup);
 
-        const getPositionerWidthWrites = spyOnPopupWidthWrites(positioner, '--positioner-width');
+        const getPositionerWidthWrites = spyOnPopupSizeWrites(positioner, '--positioner-width');
 
         await setProps({ value: 'narrow' });
         await waitForAutoPopupSize(popup);
@@ -300,7 +312,7 @@ describe('<NavigationMenu.Popup />', () => {
       });
       expect(wideContent).toHaveAttribute('data-ending-style');
 
-      const getPopupWidthWrites = spyOnPopupWidthWrites(popup);
+      const getPopupWidthWrites = spyOnPopupSizeWrites(popup);
 
       await setProps({ value: 'wide' });
 
@@ -320,7 +332,7 @@ describe('<NavigationMenu.Popup />', () => {
       const popup = await screen.findByTestId('popup');
       await waitForAutoPopupSize(popup);
 
-      const getPopupWidthWrites = spyOnPopupWidthWrites(popup);
+      const getPopupWidthWrites = spyOnPopupSizeWrites(popup);
 
       await setProps({ delay: 100 });
       await waitForAnimationFrames();
@@ -342,7 +354,7 @@ describe('<NavigationMenu.Popup />', () => {
       expect(popup.offsetHeight).toBe(450);
       expect(positioner.style.getPropertyValue('--positioner-height')).toBe('400px');
 
-      const getPopupHeightWrites = spyOnPopupWidthWrites(popup, '--popup-height');
+      const getPopupHeightWrites = spyOnPopupSizeWrites(popup, '--popup-height');
 
       await setProps({ value: 'narrow' });
 
@@ -354,29 +366,28 @@ describe('<NavigationMenu.Popup />', () => {
 
       const popup = await screen.findByTestId('popup');
 
-      await waitFor(() => {
-        expect(popup.style.getPropertyValue('--popup-width')).toBe('auto');
-      });
+      await waitForAutoPopupSize(popup);
       expect(popup.offsetWidth).toBe(700);
 
       await setProps({ value: null });
 
       await waitFor(() => {
-        expect(screen.getByTestId('positioner')).not.toBeVisible();
+        expect(screen.getByTestId('positioner')).toHaveAttribute('hidden');
       });
 
-      const getPopupWidthWrites = spyOnPopupWidthWrites(popup);
+      const getPopupSizeWrites = spyOnPopupSizeWrites(popup);
 
       await setProps({ value: 'narrow' });
 
       await waitFor(() => {
         expect(screen.getByText('Narrow panel')).toBeVisible();
       });
-      await waitFor(() => {
-        expect(getPopupWidthWrites()).toContain('auto');
-      });
+      await waitForAutoPopupSize(popup);
 
-      expect(getPopupWidthWrites()).not.toContain('700px');
+      expect(getPopupSizeWrites('--popup-width')).not.toContain('700px');
+      expect(getPopupSizeWrites('--popup-height')).not.toContain('400px');
+      expect(popup.offsetWidth).toBe(300);
+      expect(popup.offsetHeight).toBe(200);
     });
 
     it('transitions from the previous panel size when the app applies the requested value later', async () => {
@@ -386,7 +397,7 @@ describe('<NavigationMenu.Popup />', () => {
       await waitForAutoPopupSize(popup);
       expect(popup.offsetWidth).toBe(700);
 
-      const getPopupWidthWrites = spyOnPopupWidthWrites(popup);
+      const getPopupWidthWrites = spyOnPopupSizeWrites(popup);
 
       fireEvent.click(screen.getByRole('button', { name: 'Narrow' }));
 
@@ -419,7 +430,7 @@ describe('<NavigationMenu.Popup />', () => {
       positioner.style.setProperty('--positioner-height', '400px');
       expect(popup.offsetWidth).toBe(500);
 
-      const getPopupWidthWrites = spyOnPopupWidthWrites(popup);
+      const getPopupWidthWrites = spyOnPopupSizeWrites(popup);
 
       await setProps({ value: 'wide' });
 
@@ -467,7 +478,7 @@ describe('<NavigationMenu.Popup />', () => {
 
       // Keeps the switch transition running until the test finishes it.
       const sizeAnimation = popup.animate([{ opacity: 1 }, { opacity: 1 }], { duration: 5000 });
-      const getPopupWidthWrites = spyOnPopupWidthWrites(popup);
+      const getPopupWidthWrites = spyOnPopupSizeWrites(popup);
 
       await setProps({ value: 'narrow' });
       await waitForAnimationFrames();
@@ -498,7 +509,7 @@ describe('<NavigationMenu.Popup />', () => {
 
       // Keeps the switch transition running until the test finishes it.
       const sizeAnimation = popup.animate([{ opacity: 1 }, { opacity: 1 }], { duration: 5000 });
-      const getPopupHeightWrites = spyOnPopupWidthWrites(popup, '--popup-height');
+      const getPopupHeightWrites = spyOnPopupSizeWrites(popup, '--popup-height');
 
       await setProps({ value: 'narrow' });
       await waitForAnimationFrames();
@@ -523,7 +534,7 @@ describe('<NavigationMenu.Popup />', () => {
       await waitForAutoPopupSize(popup);
       expect(screen.getByText('Narrow panel')).not.toBeVisible();
 
-      const getPopupWidthWrites = spyOnPopupWidthWrites(popup);
+      const getPopupWidthWrites = spyOnPopupSizeWrites(popup);
 
       await setProps({ narrowExtra: true });
       await waitForAnimationFrames();
@@ -602,7 +613,7 @@ describe('<NavigationMenu.Popup />', () => {
       const positioner = screen.getByTestId('positioner');
       await waitForAutoPopupSize(popup);
 
-      const getPositionerWidthWrites = spyOnPopupWidthWrites(positioner, '--positioner-width');
+      const getPositionerWidthWrites = spyOnPopupSizeWrites(positioner, '--positioner-width');
 
       await setProps({ value: 'narrow', keepMountedContent: true, narrowExtra: true });
 
@@ -674,7 +685,7 @@ describe('<NavigationMenu.Popup />', () => {
       const popup = await screen.findByTestId('popup');
       await waitForAutoPopupSize(popup);
 
-      const getPopupWidthWrites = spyOnPopupWidthWrites(popup);
+      const getPopupWidthWrites = spyOnPopupSizeWrites(popup);
 
       await setProps({ value: 'narrow' });
 

@@ -297,8 +297,8 @@ describe('<Tooltip.Root />', () => {
             <TestTooltip
               rootProps={{
                 open,
-                onOpenChange: (nextOpen) => {
-                  handleChange(open);
+                onOpenChange: (nextOpen, details) => {
+                  handleChange(nextOpen, details);
                   setOpen(nextOpen);
                 },
               }}
@@ -325,8 +325,16 @@ describe('<Tooltip.Root />', () => {
 
         expect(screen.queryByText('Content')).toBe(null);
         expect(handleChange.mock.calls.length).toBe(2);
-        expect(handleChange.mock.calls[0][0]).toBe(false);
-        expect(handleChange.mock.calls[1][0]).toBe(true);
+        expect(handleChange).toHaveBeenNthCalledWith(
+          1,
+          true,
+          expect.objectContaining({ reason: REASONS.triggerHover, trigger }),
+        );
+        expect(handleChange).toHaveBeenNthCalledWith(
+          2,
+          false,
+          expect.objectContaining({ reason: REASONS.triggerHover, trigger }),
+        );
       });
 
       it('does not call onOpenChange again when the trigger is re-hovered while open', async () => {
@@ -340,7 +348,7 @@ describe('<Tooltip.Root />', () => {
               rootProps={{
                 open,
                 onOpenChange: (nextOpen) => {
-                  handleChange(open);
+                  handleChange(nextOpen);
                   setOpen(nextOpen);
                 },
               }}
@@ -372,8 +380,7 @@ describe('<Tooltip.Root />', () => {
         await flushMicrotasks();
 
         expect(screen.getByText('Content')).not.toBe(null);
-        expect(handleChange).toHaveBeenCalledTimes(1);
-        expect(handleChange).toHaveBeenNthCalledWith(1, false);
+        expect(handleChange).toHaveBeenCalledExactlyOnceWith(true);
       });
     });
 
@@ -396,19 +403,20 @@ describe('<Tooltip.Root />', () => {
     describe('prop: delay', () => {
       clock.withFakeTimers();
 
-      it('should open after rest delay', async () => {
+      it('restarts the rest delay when the pointer moves across the trigger', async () => {
         await render(<TestTooltip triggerProps={{ delay: 100 }} />);
 
         const trigger = screen.getByRole('button', { name: 'Toggle' });
 
         fireEvent.mouseEnter(trigger);
-        fireEvent.mouseMove(trigger);
-
+        fireEvent.mouseMove(trigger, { clientX: 10 });
+        clock.tick(60);
+        fireEvent.mouseMove(trigger, { clientX: 30, movementX: 20 });
+        clock.tick(99);
         await flushMicrotasks();
-
         expect(screen.queryByText('Content')).toBe(null);
 
-        clock.tick(100);
+        clock.tick(1);
 
         await flushMicrotasks();
 

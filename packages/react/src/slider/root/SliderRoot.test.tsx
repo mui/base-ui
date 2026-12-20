@@ -3025,19 +3025,23 @@ describe('<Slider.Root />', () => {
     });
 
     describe.skipIf(isJSDOM)('form submission', () => {
-      it('should include the slider value', async () => {
-        await render(
+      it.each([
+        { name: 'scalar', value: 25, expected: ['26'] },
+        { name: 'range', value: [25, 50], expected: ['26', '50'] },
+      ])('submits the updated $name slider value', async ({ value, expected }) => {
+        const handleSubmit = vi.fn();
+        const { user } = await render(
           <Form
             onSubmit={(event) => {
               event.preventDefault();
-              const formData = new FormData(event.currentTarget);
-              expect(formData.get('slider')).toBe('25');
+              handleSubmit(new FormData(event.currentTarget).getAll('slider'));
             }}
           >
             <Field.Root name="slider">
-              <Slider.Root defaultValue={25} format={USD_NUMBER_FORMAT}>
+              <Slider.Root defaultValue={value} format={USD_NUMBER_FORMAT}>
                 <Slider.Control>
                   <Slider.Thumb />
+                  {Array.isArray(value) && <Slider.Thumb />}
                 </Slider.Control>
               </Slider.Root>
             </Field.Root>
@@ -3045,33 +3049,12 @@ describe('<Slider.Root />', () => {
           </Form>,
         );
 
-        const submit = screen.getByRole('button');
-        fireEvent.click(submit);
-      });
+        await user.tab();
+        expect(screen.getAllByRole('slider')[0]).toHaveFocus();
+        await user.keyboard('{ArrowRight}');
+        await user.click(screen.getByRole('button'));
 
-      it('should include range slider value', async () => {
-        await render(
-          <Form
-            onSubmit={(event) => {
-              event.preventDefault();
-              const formData = new FormData(event.currentTarget);
-              expect(formData.getAll('slider')).toEqual(['25', '50']);
-            }}
-          >
-            <Field.Root name="slider">
-              <Slider.Root defaultValue={[25, 50]} format={USD_NUMBER_FORMAT}>
-                <Slider.Control>
-                  <Slider.Thumb />
-                  <Slider.Thumb />
-                </Slider.Control>
-              </Slider.Root>
-            </Field.Root>
-            <button type="submit">Submit</button>
-          </Form>,
-        );
-
-        const submit = screen.getByRole('button');
-        fireEvent.click(submit);
+        expect(handleSubmit).toHaveBeenCalledExactlyOnceWith(expected);
       });
 
       it('submits clamped range slider values to onFormSubmit', async () => {

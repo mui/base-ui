@@ -20,6 +20,8 @@ import {
 import {
   createRenderer,
   enterWithMouse,
+  fireTouch,
+  waitSingleFrame,
   isJSDOM,
   isScrollLocked,
   popupConformanceTests,
@@ -786,17 +788,6 @@ describe('<Popover.Root />', () => {
 
     describe('nested menu interactions', () => {
       it('keeps the popover open when a nested menu opens via Enter using a shared container', async () => {
-        vi.spyOn(console, 'error').mockImplementation((...args) => {
-          if (args[0] === 'null') {
-            // a bug in vitest prints specific browser errors as "null"
-            // See https://github.com/vitest-dev/vitest/issues/9285
-            // TODO(@mui/base): debug why this test triggers "ResizeObserver loop completed with undelivered notifications"
-            // It seems related to @testing-library/user-event. Native vitest `userEvent` does not trigger it.
-            return;
-          }
-          console.error(...args);
-        });
-
         function Test() {
           const [dialogNode, setDialogNode] = React.useState<HTMLDialogElement | null>(null);
           const handleDialogRef = React.useCallback((node: HTMLDialogElement | null) => {
@@ -850,17 +841,6 @@ describe('<Popover.Root />', () => {
       });
 
       it('keeps the popover open when a nested menu opens via pointer using a shared container', async () => {
-        vi.spyOn(console, 'error').mockImplementation((...args) => {
-          if (args[0] === 'null') {
-            // a bug in vitest prints specific browser errors as "null"
-            // See https://github.com/vitest-dev/vitest/issues/9285
-            // TODO(@mui/base): debug why this test triggers "ResizeObserver loop completed with undelivered notifications"
-            // It seems related to @testing-library/user-event. Native vitest `userEvent` does not trigger it.
-            return;
-          }
-          console.error(...args);
-        });
-
         function Test() {
           const [dialogNode, setDialogNode] = React.useState<HTMLDialogElement | null>(null);
           const handleDialogRef = React.useCallback((node: HTMLDialogElement | null) => {
@@ -893,17 +873,28 @@ describe('<Popover.Root />', () => {
         }
 
         const { user } = await render(<Test />);
+        async function click(element: HTMLElement) {
+          if (isJSDOM) {
+            await user.click(element);
+          } else {
+            const { userEvent: browserUser } = await import('vitest/browser');
+            await act(async () => {
+              await browserUser.click(element);
+              await waitSingleFrame();
+            });
+          }
+        }
 
         const popoverTrigger = screen.getByRole('button', { name: 'Toggle' });
-        await user.click(popoverTrigger);
+        await click(popoverTrigger);
         await screen.findByTestId('popover-popup');
 
         const nestedTrigger = await screen.findByRole('button', { name: 'Open nested' });
-        await user.click(nestedTrigger);
+        await click(nestedTrigger);
         await screen.findByTestId('menu-popup');
 
         const item = await screen.findByText('Item');
-        await user.click(item);
+        await click(item);
 
         await waitFor(() => {
           expect(screen.getByTestId('popover-popup')).not.toBe(null);
@@ -3041,42 +3032,14 @@ describe('<Popover.Root />', () => {
           const popoverPopup = screen.getByTestId('popover-popup');
           expect(popoverPopup).not.toBe(null);
 
-          await flushMicrotasks();
-
           const comboboxPopup = screen.getByTestId('combobox-popup');
           expect(comboboxPopup).not.toBe(null);
 
-          // Simulate touch scroll: touchstart + touchmove on the scrollable list
-          const touch1 = {
-            identifier: 1,
-            target: comboboxPopup,
-            clientX: 100,
-            clientY: 100,
-          };
-
-          fireTouch(comboboxPopup, 'touchstart', {
-            touches: [touch1],
-          });
-
-          // Wait for the markInsideReactTree timeout to finish
-          await new Promise((resolve) => {
-            setTimeout(resolve);
-          });
-
-          const touch2 = {
-            identifier: 1,
-            target: comboboxPopup,
-            clientX: 100,
-            clientY: 50,
-          };
-
-          fireTouch(comboboxPopup, 'touchmove', {
-            touches: [touch2],
-          });
-
-          fireTouch(comboboxPopup, 'touchend', {
-            changedTouches: [touch2],
-          });
+          fireTouch(comboboxPopup, 'touchstart', { identifier: 1, clientX: 100, clientY: 100 });
+          // Let the inside-press marker expire before scrolling.
+          await act(() => wait(0));
+          fireTouch(comboboxPopup, 'touchmove', { identifier: 1, clientX: 100, clientY: 50 });
+          fireTouch(comboboxPopup, 'touchend', { identifier: 1, clientX: 100, clientY: 50 });
 
           await flushMicrotasks();
 
@@ -3917,7 +3880,7 @@ describe('<Popover.Root />', () => {
       });
     });
 
-    it('currently closes a hover-opened popover when the pointer leaves it for a select popup opened inside it', async () => {
+    async function renderPopoverWithSelect() {
       await render(
         <Popover.Root>
           <Popover.Trigger openOnHover delay={0} closeDelay={0}>
@@ -3944,7 +3907,28 @@ describe('<Popover.Root />', () => {
           </Popover.Portal>
         </Popover.Root>,
       );
+    }
 
+    it.skipIf(isJSDOM)(
+      'keeps a hover-opened popover open during pointer selection in a nested Select',
+      async () => {
+        const { userEvent: user } = await import('vitest/browser');
+        await renderPopoverWithSelect();
+
+        await act(() => user.hover(screen.getByRole('button', { name: 'Popover' })));
+        const trigger = await screen.findByTestId('select-trigger');
+        await act(() => user.click(trigger));
+        const banana = await screen.findByRole('option', { name: 'Banana' });
+        await act(() => user.hover(banana));
+        expect(screen.getByTestId('popover-popup')).toBeVisible();
+        await act(() => user.click(banana));
+        expect(trigger).toHaveTextContent('banana');
+        expect(screen.getByTestId('popover-popup')).toBeVisible();
+      },
+    );
+
+    it('currently closes a hover-opened popover when entering a nested Select opened by a virtual click', async () => {
+      await renderPopoverWithSelect();
       openPopoverOnHover();
       const selectTrigger = screen.getByTestId('select-trigger');
       fireEvent.click(selectTrigger);
@@ -3959,11 +3943,9 @@ describe('<Popover.Root />', () => {
       });
       fireEvent.mouseEnter(selectPopup);
 
-      // A known limitation: a select reads its interaction data through its own store and doesn't
-      // join the popup tree, so its popup doesn't count as part of the popover.
-      await waitFor(() => {
-        expect(screen.queryByTestId('popover-popup')).toBe(null);
-      });
+      // Virtual activation skips the pointerdown inside the popover.
+      await flushMicrotasks();
+      expect(screen.queryByTestId('popover-popup')).toBe(null);
     });
 
     function renderPopoverWithMenuTriggers(onOpenChange?: Popover.Root.Props['onOpenChange']) {

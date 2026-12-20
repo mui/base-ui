@@ -1472,41 +1472,12 @@ describe('<Drawer.Viewport />', () => {
     document.elementFromPoint = (_x, y) => (y < 100 ? viewport : popup);
 
     try {
-      fireTouch(viewport, 'touchstart', {
-        touches: [
-          createTouch(viewport, {
-            clientX: 0,
-            clientY: 0,
-          }),
-        ],
-      });
-
-      fireTouch(viewport, 'touchmove', {
-        touches: [
-          createTouch(viewport, {
-            clientX: 0,
-            clientY: 120,
-          }),
-        ],
-      });
-
-      fireTouch(viewport, 'touchmove', {
-        touches: [
-          createTouch(viewport, {
-            clientX: 0,
-            clientY: 240,
-          }),
-        ],
-      });
-
-      fireTouch(viewport, 'touchend', {
-        changedTouches: [
-          createTouch(viewport, {
-            clientX: 0,
-            clientY: 240,
-          }),
-        ],
-      });
+      fireTouch(viewport, 'touchstart', { identifier: 1, clientX: 0, clientY: 0 });
+      fireTouch(viewport, 'touchmove', { identifier: 1, clientX: 0, clientY: 120 });
+      // The swipe starts when it enters the popup. Travel over half its
+      // 200px height from there so dismissal doesn't depend on velocity.
+      fireTouch(viewport, 'touchmove', { identifier: 1, clientX: 0, clientY: 240 });
+      fireTouch(viewport, 'touchend', { identifier: 1, clientX: 0, clientY: 240 });
 
       await flushMicrotasks();
     } finally {
@@ -5311,7 +5282,7 @@ describe('<Drawer.Viewport />', () => {
     }
   });
 
-  it('publishes resting snap progress before descendant layout effects', async () => {
+  it('publishes resting snap progress before descendant passive effects', async () => {
     let snapPointPassiveEffectFlushed = false;
     let appliedBeforePassiveEffect: boolean | null = null;
 
@@ -5388,7 +5359,7 @@ describe('<Drawer.Viewport />', () => {
     }
   });
 
-  it('clears kept-mounted swipe state before descendant layout effects on reopen', async () => {
+  it('clears kept-mounted swipe state before descendant passive effects on reopen', async () => {
     let openPassiveEffectFlushed = false;
     let resetBeforePassiveEffect: boolean | null = null;
 
@@ -5445,7 +5416,7 @@ describe('<Drawer.Viewport />', () => {
     }
   });
 
-  it('clears nested progress before descendant layout effects when the child closes', async () => {
+  it('clears nested progress before descendant passive effects when the child closes', async () => {
     let closePassiveEffectFlushed = false;
     let clearedBeforePassiveEffect: boolean | null = null;
 

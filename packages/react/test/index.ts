@@ -36,6 +36,7 @@ export { popupDismissConformanceTests } from './popupDismissConformanceTests';
 export { popupFocusConformanceTests } from './popupFocusConformanceTests';
 export { popupListConformanceTests } from './popupListConformanceTests';
 export { portalConformanceTests } from './portalConformanceTests';
+export { arrowConformanceTests } from './arrowConformanceTests';
 export { positionerConformanceTests } from './positionerConformanceTests';
 export { viewportConformanceTests } from './viewportConformanceTests';
 

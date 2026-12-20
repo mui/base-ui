@@ -82,10 +82,22 @@ describe('<Slider.Indicator />', () => {
         incrementKey = 'ArrowLeft';
       }
       await user.keyboard('[Tab]');
-      await user.keyboard(`[${incrementKey}][PageUp][PageDown][End]`);
+      expect(input).toHaveFocus();
+      await user.keyboard(`[${incrementKey}]`);
+      expect(input).toHaveAttribute('aria-valuenow', '31');
+      await user.keyboard('[PageUp]');
+      expect(input).toHaveAttribute('aria-valuenow', '41');
+      await user.keyboard('[PageDown]');
+      expect(input).toHaveAttribute('aria-valuenow', '31');
+      await user.keyboard('[End]');
       expect(input).toHaveAttribute('aria-valuenow', range ? '70' : '100');
       await user.keyboard('[Home]');
       expect(input).toHaveAttribute('aria-valuenow', '0');
+      expect(indicator.style.getPropertyValue('--start-position')).toBe(edge ? '5%' : '');
+      expect(indicator.style.getPropertyValue('--relative-size')).toBe(edge && range ? '63%' : '');
+      expect(indicator.style[startSide]).toBe(range && !edge ? '0%' : expectedStartSide);
+      const updatedSize = range ? '70%' : '0%';
+      expect(indicator.style[sizeSide]).toBe(edge ? expectedSizeSide : updatedSize);
     },
   );
 });
