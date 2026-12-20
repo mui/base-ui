@@ -97,6 +97,22 @@ describe('HashNavigationProvider', () => {
     expect(link.textContent).toBe('Hide');
   });
 
+  it.each([
+    { name: 'stores the router state in entries created by hash links', state: null, calls: 1 },
+    { name: 'keeps the state of entries created by the router', state: { __NA: true }, calls: 0 },
+  ])('$name', async ({ state, calls }) => {
+    router.pathname = window.location.pathname;
+    await render(<Page />);
+    window.history.pushState(state, '', '#Dialog-open');
+    const replaceState = vi.spyOn(window.history, 'replaceState');
+
+    fireEvent(window, new HashChangeEvent('hashchange'));
+
+    expect(replaceState).toHaveBeenCalledTimes(calls);
+    // The Next.js router only stores its state when it receives the URL.
+    expect(replaceState.mock.calls.every(([, , url]) => url === window.location.href)).toBe(true);
+  });
+
   it('uses a single hashchange listener and removes it on unmount', async () => {
     const add = vi.spyOn(window, 'addEventListener');
     const remove = vi.spyOn(window, 'removeEventListener');

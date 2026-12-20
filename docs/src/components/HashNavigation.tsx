@@ -32,6 +32,13 @@ export function HashNavigationProvider({ children }: { children: React.ReactNode
     const removeListener = addEventListener(window, 'hashchange', () => {
       openTargetAccordionItem();
       setCanGoBack(true);
+
+      // Hash links bypass the Next.js router, which ignores history entries without its own state:
+      // going back to one from another page would change the URL but not the page. Passing the URL
+      // makes the router store its state in the entry; without it, going back reloads the page.
+      if (window.history.state === null && window.location.pathname === pathname) {
+        window.history.replaceState(null, '', window.location.href);
+      }
     });
 
     return () => {
