@@ -1038,6 +1038,44 @@ describe('<Combobox.Input />', () => {
       expect(input).not.toHaveAttribute('aria-activedescendant');
     });
 
+    it('shows the selected label when an item is pressed during IME composition', async () => {
+      const handleValueChange = vi.fn();
+      const { user } = await render(
+        <Combobox.Root
+          defaultOpen
+          filter={null}
+          items={['apple', 'apricot']}
+          onValueChange={handleValueChange}
+        >
+          <Combobox.Input />
+          <Combobox.Portal>
+            <Combobox.Positioner>
+              <Combobox.Popup>
+                <Combobox.List>
+                  {(item: string) => (
+                    <Combobox.Item key={item} value={item}>
+                      {item}
+                    </Combobox.Item>
+                  )}
+                </Combobox.List>
+              </Combobox.Popup>
+            </Combobox.Positioner>
+          </Combobox.Portal>
+        </Combobox.Root>,
+      );
+
+      const input = screen.getByRole('combobox');
+      input.focus();
+      fireEvent.compositionStart(input);
+      fireEvent.change(input, { target: { value: 'ap' } });
+      expect(input).toHaveValue('ap');
+
+      await user.click(screen.getByRole('option', { name: 'apple' }));
+
+      expect(handleValueChange.mock.calls[0][0]).toBe('apple');
+      expect(input).toHaveValue('apple');
+    });
+
     it('removes the last rendered chip when pressing Backspace in an empty input', async () => {
       const handleValueChange = vi.fn();
       const { user } = await render(
