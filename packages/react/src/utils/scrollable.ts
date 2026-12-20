@@ -8,64 +8,51 @@ import {
 
 export type ScrollAxis = 'horizontal' | 'vertical';
 
-export function isScrollableY(element: HTMLElement, allowOverflowIntent = false): boolean {
-  const { overflowY } = getComputedStyle(element);
-  if (overflowY !== 'auto' && overflowY !== 'scroll') {
-    return false;
-  }
-  // When `allowOverflowIntent` is true, a container that overflows only once extra space is
-  // added (e.g. drawer keyboard scroll slack) still counts, as long as it has layout size on
-  // the axis.
-  return allowOverflowIntent
-    ? element.clientHeight > 0
-    : element.scrollHeight > element.clientHeight;
+function allowsScrolling(overflow: string) {
+  return overflow === 'auto' || overflow === 'scroll';
 }
 
-export function isScrollableX(element: HTMLElement, allowOverflowIntent = false): boolean {
-  const { overflowX } = getComputedStyle(element);
-  if (overflowX !== 'auto' && overflowX !== 'scroll') {
-    return false;
-  }
-  return allowOverflowIntent ? element.clientWidth > 0 : element.scrollWidth > element.clientWidth;
-}
-
-export function isScrollable(
-  element: HTMLElement,
-  axis: ScrollAxis,
-  allowOverflowIntent = false,
-): boolean {
-  return axis === 'vertical'
-    ? isScrollableY(element, allowOverflowIntent)
-    : isScrollableX(element, allowOverflowIntent);
+export function isScrollableY(element: HTMLElement): boolean {
+  return (
+    allowsScrolling(getComputedStyle(element).overflowY) &&
+    element.scrollHeight > element.clientHeight
+  );
 }
 
 export function findScrollableAncestor(
   target: EventTarget | null,
   root: HTMLElement,
-  axis: ScrollAxis,
-  allowOverflowIntent = false,
+  mode: ScrollAxis | 'keyboard',
 ): HTMLElement | null {
+  const keyboard = mode === 'keyboard';
+  let fallback: HTMLElement | null = null;
+
+  function canScroll(element: HTMLElement) {
+    const style = getComputedStyle(element);
+    if (mode === 'horizontal') {
+      return allowsScrolling(style.overflowX) && element.scrollWidth > element.clientWidth;
+    }
+    if (!allowsScrolling(style.overflowY)) {
+      return false;
+    }
+    const height = element.clientHeight;
+    // Slack for a virtual keyboard can make this container scrollable. Keep
+    // looking for an actual scroller first, including the drawer root.
+    if (keyboard && height > 0) {
+      fallback ??= element;
+    }
+    return element.scrollHeight > height;
+  }
+
   // `getParentNode` crosses shadow boundaries (and slots), so a target inside a shadow root
   // still walks up to scrollable ancestors in the light DOM. Non-HTML targets (SVG, MathML)
   // can't scroll, but their HTML ancestors can.
   let node: EventTarget | null = target;
   while (isElement(node) && node !== root && !isLastTraversableNode(node)) {
-    if (isHTMLElement(node) && isScrollable(node, axis, allowOverflowIntent)) {
+    if (isHTMLElement(node) && canScroll(node)) {
       return node;
     }
     node = getParentNode(node);
   }
-  return null;
-}
-
-export function findScrollableTouchTarget(
-  target: EventTarget | null,
-  root: HTMLElement,
-  axis: ScrollAxis = 'vertical',
-  allowOverflowIntent = false,
-): HTMLElement | null {
-  return (
-    findScrollableAncestor(target, root, axis, allowOverflowIntent) ??
-    (isScrollable(root, axis, allowOverflowIntent) ? root : null)
-  );
+  return keyboard && canScroll(root) ? root : fallback;
 }
