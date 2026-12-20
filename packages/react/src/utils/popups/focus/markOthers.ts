@@ -2,6 +2,7 @@
 // https://github.com/theKashey/aria-hidden/blob/9220c8f4a4fd35f63bee5510a9f41a37264382d4/src/index.ts
 import { getNodeName, isShadowRoot } from '@floating-ui/utils/dom';
 import { ownerDocument } from '@base-ui/utils/owner';
+import { NOOP } from '../../../internals/noop';
 
 type Undo = () => void;
 
@@ -17,108 +18,68 @@ let uncontrolledElementsSet = new WeakSet<Element>();
 let markerCounterMap = new WeakMap<Element, number>();
 let lockCount = 0;
 
-function unwrapHost(node: Node | null): Element | null {
-  if (!node) {
-    return null;
+export function markOthers(avoidElements: Element[], options: MarkOthersOptions = {}): Undo {
+  const { ariaHidden, mark = true } = options;
+  if (!mark && !ariaHidden) {
+    return NOOP;
   }
 
-  return isShadowRoot(node) ? node.host : unwrapHost(node.parentNode);
-}
+  const body = ownerDocument(avoidElements[0]).body;
+  const keepElements = new Set<Element>();
+  const stopElements = new Set<Element>();
 
-const correctElements = (parent: HTMLElement, targets: Element[]): Element[] =>
-  targets
-    .map((target) => {
-      if (parent.contains(target)) {
-        return target;
-      }
-
-      const correctedTarget = unwrapHost(target);
-
-      if (parent.contains(correctedTarget)) {
-        return correctedTarget;
-      }
-
-      return null;
-    })
-    .filter((x): x is Element => x != null);
-
-const buildKeepSet = (targets: Element[]): Set<Node> => {
-  const keep = new Set<Node>();
-
-  targets.forEach((target) => {
-    let node: Node | null = target;
-    while (node && !keep.has(node)) {
-      keep.add(node);
-      node = node.parentNode;
+  function keep(target: Element) {
+    stopElements.add(target);
+    let node: Element | null = target;
+    while (node && !keepElements.has(node)) {
+      keepElements.add(node);
+      node = node.parentElement;
     }
-  });
+  }
 
-  return keep;
-};
-
-const collectOutsideElements = (
-  root: HTMLElement,
-  keepElements: Set<Node>,
-  stopElements: Set<Node>,
-): Element[] => {
-  const outside: Element[] = [];
-
-  const walk = (parent: Element | null) => {
-    if (!parent || stopElements.has(parent)) {
+  function collectOutsideElements(parent: Element, outside: Element[]) {
+    if (stopElements.has(parent)) {
       return;
     }
 
-    Array.from(parent.children).forEach((node: Element) => {
+    for (const node of parent.children) {
       if (getNodeName(node) === 'script') {
-        return;
+        continue;
       }
 
       if (keepElements.has(node)) {
-        walk(node);
+        collectOutsideElements(node, outside);
       } else {
         outside.push(node);
       }
-    });
-  };
+    }
+  }
 
-  walk(root);
+  for (const target of avoidElements) {
+    // The walk only visits light DOM descendants of body. Detached targets have no effect.
+    const root = target.getRootNode();
+    keep(isShadowRoot(root) ? root.host : target);
+  }
 
-  return outside;
-};
-
-export function markOthers(
-  uncorrectedAvoidElements: Element[],
-  options: MarkOthersOptions = {},
-): Undo {
-  const { ariaHidden = false, mark = true } = options;
-  const body = ownerDocument(uncorrectedAvoidElements[0]).body;
-  const avoidElements = correctElements(body, uncorrectedAvoidElements);
-  const markerTargets = mark
-    ? collectOutsideElements(body, buildKeepSet(avoidElements), new Set<Node>(avoidElements))
-    : [];
-  const hiddenElements: Element[] = [];
   const markedElements: Element[] = [];
+  const hiddenElements: Element[] = [];
+
+  if (mark) {
+    // Collect before exempting live regions, which still need the inert marker.
+    collectOutsideElements(body, markedElements);
+  }
 
   if (ariaHidden) {
     // `aria-live="off"` content is not a live region, so it is hidden like the rest of the page.
-    const ariaLiveElements = correctElements(
-      body,
-      Array.from(body.querySelectorAll('[aria-live]:not([aria-live="off" i])')),
-    );
-    const controlElements = avoidElements.concat(ariaLiveElements);
-    const controlTargets = collectOutsideElements(
-      body,
-      buildKeepSet(controlElements),
-      new Set<Node>(controlElements),
-    );
+    body.querySelectorAll('[aria-live]:not([aria-live="off" i])').forEach(keep);
+    collectOutsideElements(body, hiddenElements);
 
-    controlTargets.forEach((node) => {
+    hiddenElements.forEach((node) => {
       const attr = node.getAttribute('aria-hidden');
       const alreadyHidden = attr !== null && attr !== 'false';
       const counterValue = (ariaHiddenCounterMap.get(node) || 0) + 1;
 
       ariaHiddenCounterMap.set(node, counterValue);
-      hiddenElements.push(node);
 
       if (counterValue === 1 && alreadyHidden) {
         uncontrolledElementsSet.add(node);
@@ -130,11 +91,10 @@ export function markOthers(
     });
   }
 
-  markerTargets.forEach((node) => {
+  markedElements.forEach((node) => {
     const markerValue = (markerCounterMap.get(node) || 0) + 1;
 
     markerCounterMap.set(node, markerValue);
-    markedElements.push(node);
 
     if (markerValue === 1) {
       node.setAttribute(markerName, '');

@@ -282,6 +282,29 @@ test('leaves live regions, their ancestors, and scripts exposed', () => {
   expect(liveSibling).not.toHaveAttribute('aria-hidden');
 });
 
+test('marks a live region wrapper but hides only the sibling of the live region', () => {
+  const target = document.createElement('div');
+  const wrapper = document.createElement('div');
+  const live = document.createElement('div');
+  live.setAttribute('aria-live', 'polite');
+  const sibling = document.createElement('div');
+  wrapper.append(live, sibling);
+  document.body.append(target, wrapper);
+
+  const cleanup = markOthers([target], { ariaHidden: true });
+
+  expect(wrapper).toHaveAttribute('data-base-ui-inert');
+  expect(wrapper).not.toHaveAttribute('aria-hidden');
+  expect(live).not.toHaveAttribute('aria-hidden');
+  expect(sibling).toHaveAttribute('aria-hidden', 'true');
+  expect(sibling).not.toHaveAttribute('data-base-ui-inert');
+
+  cleanup();
+
+  expect(wrapper).not.toHaveAttribute('data-base-ui-inert');
+  expect(sibling).not.toHaveAttribute('aria-hidden');
+});
+
 test('hides aria-live="off" regions regardless of case', () => {
   const keep = document.createElement('div');
   const offRegion = document.createElement('div');
