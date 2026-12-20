@@ -150,9 +150,9 @@ export const DrawerViewport = React.forwardRef(function DrawerViewport(
 
   const positionsFromSnapPoint = hasSnapPoints && swipeDirection === 'down';
   const dampSnapPointMovement = React.useCallback(
-    (movement: { x: number; y: number }) => ({
+    (movement: { x: number; y: number }, inverse?: boolean) => ({
       x: movement.x,
-      y: getSnapPointSwipeMovement(activeSnapPointOffset ?? 0, movement.y),
+      y: getSnapPointSwipeMovement(activeSnapPointOffset ?? 0, movement.y, inverse),
     }),
     [activeSnapPointOffset],
   );

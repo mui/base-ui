@@ -41,6 +41,8 @@ const MIN_VELOCITY_SAMPLE_DISTANCE = 1;
 const DEFAULT_IGNORE_SELECTOR = 'button,a,input,select,textarea,label,[role="button"]';
 const AXIS_LOCK_SLOP = 6;
 const AXIS_LOCK_BIAS = 2;
+// A press that travels less than this keeps an interrupted transition heading to its target.
+const TAP_SLOP = 10;
 export const AXIS_SWIPE_IGNORE_SELECTORS: Record<ScrollAxis, string> = {
   horizontal: `[${BASE_UI_SWIPE_IGNORE_ATTRIBUTE}="x"]`,
   vertical: `[${BASE_UI_SWIPE_IGNORE_ATTRIBUTE}="y"]`,
@@ -140,19 +142,12 @@ function getDragTransform(dragOffset: { x: number; y: number }, scale: number): 
   return `translate3d(${dragOffset.x}px,${dragOffset.y}px,0) scale(${scale})`;
 }
 
-// The seed holds an element where a press interrupted its transition, until the drag settles back.
 function getDragMovement(
   dragOffset: { x: number; y: number },
   initialTransform: { x: number; y: number },
-  seed: { x: number; y: number },
-  swiping: boolean,
   dampDragDelta: UseSwipeDismissOptions['dampDragDelta'],
 ) {
   const movement = { x: dragOffset.x - initialTransform.x, y: dragOffset.y - initialTransform.y };
-  if (swiping || movement.x !== 0 || movement.y !== 0) {
-    movement.x += seed.x;
-    movement.y += seed.y;
-  }
   return dampDragDelta ? dampDragDelta(movement) : movement;
 }
 
@@ -217,6 +212,7 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
   const dragOffsetRef = React.useRef({ x: 0, y: 0 });
   const lastMovePosRef = React.useRef<{ x: number; y: number } | null>(null);
   const initialTransformRef = React.useRef({ x: 0, y: 0, scale: 1 });
+  // How far a press that interrupted a transition found the element from its target.
   const movementSeedRef = React.useRef({ x: 0, y: 0 });
   const intendedSwipeDirectionRef = React.useRef<SwipeDirection | undefined>(undefined);
   const maxSwipeDisplacementRef = React.useRef(0);
@@ -322,13 +318,7 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
 
     const dragOffset = dragOffsetRef.current;
     const initialTransform = initialTransformRef.current;
-    const movement = getDragMovement(
-      dragOffset,
-      initialTransform,
-      movementSeedRef.current,
-      swiping,
-      dampDragDelta,
-    );
+    const movement = getDragMovement(dragOffset, initialTransform, dampDragDelta);
 
     if (swiping && !positionFromMovementVars) {
       style.transform = getDragTransform(dragOffset, initialTransform.scale);
@@ -459,6 +449,7 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
     cancelledSwipeRef.current = false;
     intendedSwipeDirectionRef.current = undefined;
     maxSwipeDisplacementRef.current = 0;
+    movementSeedRef.current = { x: 0, y: 0 };
 
     dragStartPosRef.current = position;
     swipeStartTimeRef.current = getValidTimeStamp(event.timeStamp);
@@ -478,7 +469,20 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
 
       initialTransformRef.current = transform;
       dragOffsetRef.current = { x: transform.x, y: transform.y };
-      recordDragSample({ x: transform.x, y: transform.y }, swipeStartTimeRef.current);
+
+      if (positionFromMovementVars) {
+        // With its transition off and no movement the element sits on its target, which a press
+        // during a transition has yet to reach. The drag then starts that far from the target.
+        syncDragStyles(true);
+        const target = getElementTransform(element);
+        const visualSeed = { x: transform.x - target.x, y: transform.y - target.y };
+        const seed = dampDragDelta ? dampDragDelta(visualSeed, true) : visualSeed;
+        movementSeedRef.current = seed;
+        initialTransformRef.current = { x: target.x, y: target.y, scale: transform.scale };
+        dragOffsetRef.current = { x: target.x + seed.x, y: target.y + seed.y };
+      }
+
+      recordDragSample(dragOffsetRef.current, swipeStartTimeRef.current);
 
       if (!('touches' in event)) {
         safelyChangePointerCapture(element, event.pointerId, 'setPointerCapture');
@@ -490,20 +494,7 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
     setSwiping(true);
     isFirstPointerMoveRef.current = true;
     updateSwipeProgress(0);
-    movementSeedRef.current = { x: 0, y: 0 };
     syncDragStyles(true);
-
-    if (positionFromMovementVars && element) {
-      // With its transition off and no movement the element sits on its target, which a press
-      // during a transition has yet to reach.
-      const target = getElementTransform(element);
-      const initialTransform = initialTransformRef.current;
-      movementSeedRef.current = {
-        x: initialTransform.x - target.x,
-        y: initialTransform.y - target.y,
-      };
-      syncDragStyles(true);
-    }
 
     return true;
   }
@@ -740,8 +731,8 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
     }
 
     const dampedDelta = applyDirectionalDamping(deltaX, deltaY, directions);
-    let newOffsetX = initialTransformRef.current.x;
-    let newOffsetY = initialTransformRef.current.y;
+    let newOffsetX = initialTransformRef.current.x + movementSeedRef.current.x;
+    let newOffsetY = initialTransformRef.current.y + movementSeedRef.current.y;
 
     if (hasHorizontal) {
       newOffsetX += dampedDelta.x;
@@ -790,8 +781,8 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
 
     const resolvedDragOffset = dragOffsetRef.current;
     const resolvedInitialTransform = initialTransformRef.current;
-    const deltaX = resolvedDragOffset.x - resolvedInitialTransform.x;
-    const deltaY = resolvedDragOffset.y - resolvedInitialTransform.y;
+    let deltaX = resolvedDragOffset.x - resolvedInitialTransform.x;
+    let deltaY = resolvedDragOffset.y - resolvedInitialTransform.y;
     const progressDetails: SwipeProgressDetailsInternal = {
       deltaX,
       deltaY,
@@ -813,13 +804,20 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
       safelyChangePointerCapture(element, event.pointerId, 'releasePointerCapture');
     }
 
+    const travelX = deltaX - movementSeedRef.current.x;
+    const travelY = deltaY - movementSeedRef.current.y;
+    if (Math.abs(travelX) < TAP_SLOP && Math.abs(travelY) < TAP_SLOP) {
+      deltaX = travelX;
+      deltaY = travelY;
+    }
+
     const startTime = swipeStartTimeRef.current;
     const endTime = getValidTimeStamp(event.timeStamp);
     const durationMs =
       startTime !== null && endTime !== null && endTime > startTime ? endTime - startTime : 0;
     const velocityDurationMs = durationMs > 0 ? Math.max(durationMs, MIN_VELOCITY_DURATION_MS) : 0;
-    const velocityX = velocityDurationMs > 0 ? deltaX / velocityDurationMs : 0;
-    const velocityY = velocityDurationMs > 0 ? deltaY / velocityDurationMs : 0;
+    const velocityX = velocityDurationMs > 0 ? travelX / velocityDurationMs : 0;
+    const velocityY = velocityDurationMs > 0 ? travelY / velocityDurationMs : 0;
     let releaseVelocityX = lastDragVelocityRef.current.x;
     let releaseVelocityY = lastDragVelocityRef.current.y;
     const lastSample = lastDragSampleRef.current;
@@ -1038,13 +1036,7 @@ export function useSwipeDismiss(options: UseSwipeDismissOptions): UseSwipeDismis
     const swiping = isSwipingRef.current;
     const dragOffset = dragOffsetRef.current;
     const initialTransform = initialTransformRef.current;
-    const { x: deltaX, y: deltaY } = getDragMovement(
-      dragOffset,
-      initialTransform,
-      movementSeedRef.current,
-      swiping,
-      dampDragDelta,
-    );
+    const { x: deltaX, y: deltaY } = getDragMovement(dragOffset, initialTransform, dampDragDelta);
 
     if (!swiping && deltaX === 0 && deltaY === 0 && !dragDismissed) {
       return {
@@ -1145,9 +1137,11 @@ export interface UseSwipeDismissOptions {
   scrollEdgeDirections?: SwipeDirection[] | undefined;
   /**
    * Adds resistance to the movement CSS variables, for example past a fully open edge. Progress
-   * and release details report the drag without it. Called during render, so it must be memoized.
+   * and release details report the drag without it. `inverse` asks for the drag that results in
+   * the given movement. Called during render, so it must be memoized.
    */
-  dampDragDelta?: ((delta: { x: number; y: number }) => { x: number; y: number }) | undefined;
+  dampDragDelta?:
+    ((delta: { x: number; y: number }, inverse?: boolean) => { x: number; y: number }) | undefined;
   /**
    * Whether the element's CSS positions it from the movement CSS variables while swiping. When
    * false, its transform is frozen at the dragged position instead.

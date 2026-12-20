@@ -18,14 +18,19 @@ export interface ResolvedDrawerSnapPoint {
 /**
  * Resolves the vertical swipe movement for a snap point, applying square-root damping once the drag
  * overshoots the fully-open edge (`nextOffset < 0`) so the popup resists travelling past it.
+ * `inverse` resolves the undamped movement from a damped one.
  */
-export function getSnapPointSwipeMovement(baseOffset: number, movementValue: number): number {
+export function getSnapPointSwipeMovement(
+  baseOffset: number,
+  movementValue: number,
+  inverse?: boolean,
+): number {
   const nextOffset = baseOffset + movementValue;
   if (nextOffset >= 0) {
     return movementValue;
   }
 
-  return -Math.sqrt(-nextOffset) - baseOffset;
+  return (inverse ? -(nextOffset * nextOffset) : -Math.sqrt(-nextOffset)) - baseOffset;
 }
 
 /**
