@@ -3,6 +3,7 @@ import * as React from 'react';
 import { isElement } from '@floating-ui/utils/dom';
 import { addEventListener } from '@base-ui/utils/addEventListener';
 import { ownerDocument, ownerWindow } from '@base-ui/utils/owner';
+import { useIsoLayoutEffect } from '@base-ui/utils/useIsoLayoutEffect';
 import { useAnimationFrame } from '@base-ui/utils/useAnimationFrame';
 import { useStableCallback } from '@base-ui/utils/useStableCallback';
 import { useValueAsRef } from '@base-ui/utils/useValueAsRef';
@@ -18,6 +19,7 @@ import { REASONS } from '../../internals/reasons';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { useDirection } from '../../internals/direction-context/DirectionContext';
 import { useSliderRootContext } from '../root/SliderRootContext';
+import * as SliderThumbDataAttributes from '../thumb/SliderThumbDataAttributes';
 import { sliderStateAttributesMapping } from '../root/stateAttributesMapping';
 import type { SliderRootState } from '../root/SliderRoot';
 import { isTouchLikePointerType } from '../../internals/usePressAndHold';
@@ -81,7 +83,6 @@ export const SliderControl = React.forwardRef(function SliderControl(
     isArrayValue,
     onValueCommitted,
     registerFieldControlRef,
-    renderBeforeHydration,
     setActive,
     setDragging,
     setValue,
@@ -209,11 +210,17 @@ export const SliderControl = React.forwardRef(function SliderControl(
 
     latestValuesRef.current = values;
 
+    const control = controlRef.current;
     const thumbEl = thumbRefs.current[closestThumbIndex];
-    const insetThumbOffset =
-      inset && isElement(thumbEl)
-        ? thumbEl.getBoundingClientRect()[vertical ? 'height' : 'width'] / 2
-        : 0;
+    let insetThumbOffset = 0;
+    if (inset && control && thumbEl) {
+      // The layout size that positions the thumb in CSS, so a transformed thumb can't skew
+      // the value, converted to viewport pixels in case an ancestor is scaled or zoomed.
+      insetThumbOffset = vertical
+        ? ((thumbEl.offsetHeight / 2) * control.getBoundingClientRect().height) /
+          control.offsetHeight
+        : ((thumbEl.offsetWidth / 2) * control.getBoundingClientRect().width) / control.offsetWidth;
+    }
 
     return {
       thumbIndex: closestThumbIndex,
@@ -451,12 +458,61 @@ export const SliderControl = React.forwardRef(function SliderControl(
     }
   }, [disabled, finishGesture]);
 
+  // Edge-aligned thumbs and the indicator are positioned in CSS from the thumb sizes.
+  useIsoLayoutEffect(() => {
+    const control = controlRef.current;
+    if (!inset || !control) {
+      return undefined;
+    }
+
+    const updateThumbSizes = () => {
+      const thumbs = thumbRefs.current;
+      thumbs.forEach((thumb) => {
+        if (!thumb) {
+          return;
+        }
+
+        const size = `${vertical ? thumb.offsetHeight : thumb.offsetWidth}px`;
+        // The value index, which can differ from the DOM order.
+        const index = Number(thumb.getAttribute(SliderThumbDataAttributes.index));
+        thumb.style.setProperty('--base-ui-slider-thumb-size', size);
+        if (index === 0) {
+          control.style.setProperty('--base-ui-slider-start-thumb-size', size);
+        }
+        if (index === thumbs.length - 1) {
+          control.style.setProperty('--base-ui-slider-end-thumb-size', size);
+        }
+      });
+    };
+
+    updateThumbSizes();
+
+    const ResizeObserverCtor = ownerWindow(control).ResizeObserver;
+    if (typeof ResizeObserverCtor !== 'function') {
+      return undefined;
+    }
+
+    const resizeObserver = new ResizeObserverCtor(updateThumbSizes);
+    thumbRefs.current.forEach((thumb) => {
+      if (thumb) {
+        resizeObserver.observe(thumb, { box: 'border-box' });
+      }
+    });
+
+    return () => {
+      resizeObserver.disconnect();
+    };
+    // `thumbMap` changes when a thumb mounts, unmounts, or renders a different element.
+  }, [inset, thumbMap, thumbRefs, vertical]);
+
   return useRenderElement('div', componentProps, {
     state,
     ref: [forwardedRef, registerFieldControlRef, controlRef, setStylesRef],
     props: [
       {
-        ['data-base-ui-slider-control' as string]: renderBeforeHydration ? '' : undefined,
+        ['data-base-ui-slider-control' as string]: inset ? '' : undefined,
+        // The prehydration script writes the edge thumb sizes to this element's style.
+        suppressHydrationWarning: inset || undefined,
         onPointerDown(event) {
           const control = controlRef.current;
           const target = getTarget(event.nativeEvent);

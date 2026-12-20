@@ -134,10 +134,6 @@ export const SliderRoot = React.forwardRef(function SliderRoot<
   const [thumbMap, setThumbMap] = React.useState(
     () => new Map<Node, CompositeMetadata<ThumbMetadata>>(),
   );
-  const [indicatorPosition, setIndicatorPosition] = React.useState<(number | undefined)[]>([
-    undefined,
-    undefined,
-  ]);
 
   const setActive = useStableCallback((value: number) => {
     setActiveState(value);
@@ -287,7 +283,6 @@ export const SliderRoot = React.forwardRef(function SliderRoot<
       validation,
       format,
       handleInputChange,
-      indicatorPosition,
       inset: thumbAlignment !== 'center',
       isArrayValue: range,
       labelId: ariaLabelledby,
@@ -299,10 +294,8 @@ export const SliderRoot = React.forwardRef(function SliderRoot<
       name,
       onValueCommitted,
       registerFieldControlRef,
-      renderBeforeHydration: thumbAlignment === 'edge',
       setActive,
       setDragging,
-      setIndicatorPosition,
       setLabelId,
       setValue,
       state,
@@ -316,7 +309,6 @@ export const SliderRoot = React.forwardRef(function SliderRoot<
       validation,
       format,
       handleInputChange,
-      indicatorPosition,
       largeStep,
       lastUsedThumbIndex,
       form,
@@ -477,7 +469,7 @@ export interface SliderRootProps<
    * How the thumb(s) are aligned relative to `Slider.Control` when the value is at `min` or `max`:
    * - `center`: The center of the thumb is aligned with the control edge
    * - `edge`: The thumb is inset within the control such that its edge is aligned with the control edge
-   * - `edge-client-only`: Same as `edge` but renders after React hydration on the client, reducing bundle size in return
+   * - `edge-client-only`: Deprecated alias of `edge`
    * @default 'center'
    */
   thumbAlignment?: 'center' | 'edge' | 'edge-client-only' | undefined;

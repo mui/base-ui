@@ -1,6 +1,6 @@
 import { describe, expect } from 'vitest';
 import * as React from 'react';
-import { screen, waitFor } from '@mui/internal-test-utils';
+import { screen } from '@mui/internal-test-utils';
 import { DirectionProvider } from '@base-ui/react/direction-provider';
 import type { TextDirection } from '@base-ui/react/direction-provider';
 import { Slider } from '@base-ui/react/slider';
@@ -56,25 +56,21 @@ describe('<Slider.Indicator />', () => {
       );
 
       const indicator = screen.getByTestId('indicator');
-      const startSide = vertical ? 'bottom' : 'insetInlineStart';
-      const sizeSide = vertical ? 'height' : 'width';
-      const start = edge ? '32%' : '30%';
-      const size = edge ? '36%' : '40%';
-      let expectedStartSide = range ? start : '0px';
-      let expectedSizeSide = range ? size : start;
-      if (edge) {
-        expectedStartSide = range ? 'var(--start-position)' : '0px';
-        expectedSizeSide = range ? 'var(--relative-size)' : 'var(--start-position)';
+      const control = screen.getByTestId('control');
+      let startSide: 'left' | 'right' | 'bottom' = direction === 'rtl' ? 'right' : 'left';
+      if (vertical) {
+        startSide = 'bottom';
       }
+      // The indicator ends at the thumb centers, which edge alignment insets by
+      // `(0.5 - value) * thumbSize`.
+      const start = edge ? 32 : 30;
+      const size = edge ? 36 : 40;
 
-      await waitFor(() => {
-        expect(indicator.style.visibility).toBe('');
-      });
-      expect(indicator.style[startSide]).toBe(expectedStartSide);
-      expect(indicator.style[sizeSide]).toBe(expectedSizeSide);
-      // Only edge-aligned (inset) indicators expose the positioning custom properties.
-      expect(indicator.style.getPropertyValue('--start-position')).toBe(edge ? start : '');
-      expect(indicator.style.getPropertyValue('--relative-size')).toBe(edge && range ? size : '');
+      const indicatorRect = indicator.getBoundingClientRect();
+      expect(
+        Math.abs(indicatorRect[startSide] - control.getBoundingClientRect()[startSide]),
+      ).toBeCloseTo(range ? start : 0);
+      expect(indicatorRect[vertical ? 'height' : 'width']).toBeCloseTo(range ? size : start);
 
       const input = screen.getAllByRole('slider')[0];
       let incrementKey = 'ArrowRight';

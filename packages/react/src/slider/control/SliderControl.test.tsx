@@ -148,7 +148,7 @@ describe('<Slider.Control />', () => {
         <Slider.Root
           defaultValue={50}
           orientation={orientation}
-          thumbAlignment="edge-client-only"
+          thumbAlignment="edge"
           onValueChange={onValueChange}
         >
           <Slider.Control data-testid="control">
@@ -159,7 +159,12 @@ describe('<Slider.Control />', () => {
 
       const control = screen.getByTestId('control');
       vi.spyOn(control, 'getBoundingClientRect').mockReturnValue(controlRect);
-      vi.spyOn(screen.getByTestId('thumb'), 'getBoundingClientRect').mockReturnValue(thumbRect);
+      vi.spyOn(control, 'offsetWidth', 'get').mockReturnValue(controlRect.width);
+      vi.spyOn(control, 'offsetHeight', 'get').mockReturnValue(controlRect.height);
+      const thumb = screen.getByTestId('thumb');
+      vi.spyOn(thumb, 'getBoundingClientRect').mockReturnValue(thumbRect);
+      vi.spyOn(thumb, 'offsetWidth', 'get').mockReturnValue(thumbRect.width);
+      vi.spyOn(thumb, 'offsetHeight', 'get').mockReturnValue(thumbRect.height);
 
       fireEvent.pointerDown(control, { button: 0, buttons: 1, ...pointer });
 
@@ -282,15 +287,11 @@ describe('<Slider.Control />', () => {
   it.skipIf(isJSDOM)('ignores touch interactions when no thumbs are composed', async () => {
     const onValueChange = vi.fn();
 
-    await render(
-      <Slider.Root
-        defaultValue={20}
-        thumbAlignment="edge-client-only"
-        onValueChange={onValueChange}
-      >
-        <Slider.Control data-testid="control" />
-      </Slider.Root>,
-    );
+      await render(
+        <Slider.Root defaultValue={20} thumbAlignment="edge" onValueChange={onValueChange}>
+          <Slider.Control data-testid="control" />
+        </Slider.Root>,
+      );
 
     const control = screen.getByTestId('control');
     fireTouch(control, 'touchstart', createTouch(control, 60, 0));
