@@ -916,44 +916,40 @@ describe('<Slider.Thumb />', () => {
 
     it.skipIf(isJSDOM).each([
       { name: 'the thumb is scaled', thumbScale: '1.5' },
-      { name: 'the thumb is zoomed', thumbZoom: 2 },
       { name: 'an ancestor is zoomed', ancestorZoom: 0.5 },
       { name: 'an ancestor is scaled', ancestorScale: '0.5' },
-    ])(
-      'follows the pointer when $name',
-      async ({ thumbScale, thumbZoom, ancestorZoom, ancestorScale }) => {
-        const onValueChange = vi.fn();
-        await render(
-          <div style={{ zoom: ancestorZoom, scale: ancestorScale, transformOrigin: '0 0' }}>
-            <Slider.Root
-              defaultValue={25}
-              thumbAlignment="edge"
-              onValueChange={onValueChange}
-              style={{ width: '200px' }}
-            >
-              <Slider.Control style={{ paddingInline: 10 }}>
-                <Slider.Track style={{ position: 'relative', height: 10 }}>
-                  <Slider.Thumb
-                    data-testid="thumb"
-                    style={{ width: 20, height: 10, scale: thumbScale, zoom: thumbZoom }}
-                  />
-                </Slider.Track>
-              </Slider.Control>
-            </Slider.Root>
-          </div>,
-        );
+    ])('follows the pointer when $name', async ({ thumbScale, ancestorZoom, ancestorScale }) => {
+      const onValueChange = vi.fn();
+      await render(
+        <div style={{ zoom: ancestorZoom, scale: ancestorScale, transformOrigin: '0 0' }}>
+          <Slider.Root
+            defaultValue={25}
+            thumbAlignment="edge"
+            onValueChange={onValueChange}
+            style={{ width: '200px' }}
+          >
+            <Slider.Control style={{ paddingInline: 10 }}>
+              <Slider.Track style={{ position: 'relative', height: 10 }}>
+                <Slider.Thumb
+                  data-testid="thumb"
+                  style={{ width: 20, height: 10, scale: thumbScale }}
+                />
+              </Slider.Track>
+            </Slider.Control>
+          </Slider.Root>
+        </div>,
+      );
 
-        const thumb = screen.getByTestId('thumb');
-        const clientX = getCenter(thumb);
-        expect(screen.getByRole('slider')).toHaveAttribute('aria-valuenow', '25');
+      const thumb = screen.getByTestId('thumb');
+      const clientX = getCenter(thumb);
+      expect(screen.getByRole('slider')).toHaveAttribute('aria-valuenow', '25');
 
-        fireEvent.pointerDown(thumb, { button: 0, buttons: 1, clientX });
-        fireEvent.pointerMove(document.body, { buttons: 1, clientX: clientX + 1 });
-        fireEvent.pointerUp(document.body, { clientX: clientX + 1 });
+      fireEvent.pointerDown(thumb, { button: 0, buttons: 1, clientX });
+      fireEvent.pointerMove(document.body, { buttons: 1, clientX: clientX + 1 });
+      fireEvent.pointerUp(document.body, { clientX: clientX + 1 });
 
-        expect(onValueChange.mock.lastCall?.[0]).toBe(26);
-      },
-    );
+      expect(onValueChange.mock.lastCall?.[0]).toBe(26);
+    });
 
     it.skipIf(isJSDOM)('sizes the indicator ends by thumb index, not DOM order', async () => {
       await render(
@@ -1727,40 +1723,37 @@ describe('<Slider.Thumb />', () => {
       expect(indicator.getBoundingClientRect().width).toBeCloseTo(10);
     });
 
-    it.each([{ zoom: 1 }, { zoom: 2 }])(
-      'positions edge thumbs and the indicator with the pre-hydration script at thumb zoom $zoom',
-      async ({ zoom }) => {
-        const { container } = await renderToString(
-          <Slider.Root defaultValue={[0, 100]} thumbAlignment="edge" style={{ width: '100px' }}>
-            <Slider.Control data-testid="control" style={{ position: 'relative', height: '10px' }}>
-              <Slider.Indicator data-testid="indicator" style={{ position: 'absolute' }} />
-              <Slider.Thumb index={0} style={{ width: '20px', height: '10px', zoom }} />
-              <Slider.Thumb index={1} style={{ width: '20px', height: '10px' }} />
-            </Slider.Control>
-          </Slider.Root>,
-        );
+    it('positions edge thumbs and the indicator with the pre-hydration script', async () => {
+      const { container } = await renderToString(
+        <Slider.Root defaultValue={[0, 100]} thumbAlignment="edge" style={{ width: '100px' }}>
+          <Slider.Control data-testid="control" style={{ position: 'relative', height: '10px' }}>
+            <Slider.Indicator data-testid="indicator" style={{ position: 'absolute' }} />
+            <Slider.Thumb index={0} style={{ width: '20px', height: '10px' }} />
+            <Slider.Thumb index={1} style={{ width: '20px', height: '10px' }} />
+          </Slider.Control>
+        </Slider.Root>,
+      );
 
-        // The browser test env resolves `#prehydration/slider/thumb` to the empty stub, so
-        // run the real script from where the server renders it.
-        // eslint-disable-next-line testing-library/no-container -- script elements have no accessible role
-        const serverScript = container.querySelector('script');
-        expect(serverScript).not.toBe(null);
-        const script = document.createElement('script');
-        script.textContent = generatedPrehydrationScript;
-        serverScript!.replaceWith(script);
+      // The browser test env resolves `#prehydration/slider/thumb` to the empty stub, so
+      // run the real script from where the server renders it.
+      // eslint-disable-next-line testing-library/no-container -- script elements have no accessible role
+      const serverScript = container.querySelector('script');
+      expect(serverScript).not.toBe(null);
+      const script = document.createElement('script');
+      script.textContent = generatedPrehydrationScript;
+      serverScript!.replaceWith(script);
 
-        const control = screen.getByTestId('control').getBoundingClientRect();
-        const indicator = screen.getByTestId('indicator').getBoundingClientRect();
-        const [startThumb, endThumb] = screen
-          .getAllByRole('slider')
-          .map((input) => input.parentElement!.getBoundingClientRect());
+      const control = screen.getByTestId('control').getBoundingClientRect();
+      const indicator = screen.getByTestId('indicator').getBoundingClientRect();
+      const [startThumb, endThumb] = screen
+        .getAllByRole('slider')
+        .map((input) => input.parentElement!.getBoundingClientRect());
 
-        expect(startThumb.left).toBeCloseTo(control.left);
-        expect(endThumb.right).toBeCloseTo(control.right);
-        expect(indicator.left).toBeCloseTo(control.left + 10 * zoom);
-        expect(indicator.right).toBeCloseTo(control.right - 10);
-      },
-    );
+      expect(startThumb.left).toBeCloseTo(control.left);
+      expect(endThumb.right).toBeCloseTo(control.right);
+      expect(indicator.left).toBeCloseTo(control.left + 10);
+      expect(indicator.right).toBeCloseTo(control.right - 10);
+    });
 
     it('renders a single pre-hydration script with the last thumb', async () => {
       const { container } = await renderToString(

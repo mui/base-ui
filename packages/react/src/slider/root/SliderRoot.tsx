@@ -130,7 +130,7 @@ export const SliderRoot = React.forwardRef(function SliderRoot<
   const [lastUsedThumbIndex, setLastUsedThumbIndex] = React.useState(-1);
   const [dragging, setDragging] = React.useState(false);
   // Distinguish a pending first registration from a list that flushed while detached.
-  const [thumbMap, setThumbMap] = React.useState<SliderRootContext['thumbMap']>(null);
+  const [thumbMap, setThumbMap] = React.useState<SliderRootContext['thumbMap']>(() => new Map());
 
   const setActive = useStableCallback((value: number) => {
     setActiveState(value);

@@ -10,16 +10,15 @@
   for (let i = 0; i < inputs.length; i += 1) {
     const thumb = inputs[i].parentElement;
     if (thumb) {
-      const size = vertical ? thumb.offsetHeight : thumb.offsetWidth;
+      const size = `${vertical ? thumb.offsetHeight : thumb.offsetWidth}px`;
       // The value index, which can differ from the DOM order.
       const index = Number(thumb.getAttribute('data-index'));
-      const sizeInControl = `${size * (thumb.currentCSSZoom / control.currentCSSZoom || 1)}px`;
-      thumb.style.setProperty('--base-ui-slider-thumb-size', `${size}px`);
+      thumb.style.setProperty('--base-ui-slider-thumb-size', size);
       if (index === 0) {
-        control.style.setProperty('--base-ui-slider-start-thumb-size', sizeInControl);
+        control.style.setProperty('--base-ui-slider-start-thumb-size', size);
       }
       if (index === inputs.length - 1) {
-        control.style.setProperty('--base-ui-slider-end-thumb-size', sizeInControl);
+        control.style.setProperty('--base-ui-slider-end-thumb-size', size);
       }
     }
   }

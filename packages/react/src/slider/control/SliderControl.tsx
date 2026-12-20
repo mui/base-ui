@@ -40,11 +40,6 @@ function getControlOffset(
     : 0;
 }
 
-// Convert a thumb's layout pixels to control pixels without including transforms.
-function getThumbZoom(thumb: HTMLElement, control: HTMLElement) {
-  return thumb.currentCSSZoom / control.currentCSSZoom || 1;
-}
-
 function getMidpoint(element: HTMLElement, vertical: boolean): number {
   const rect = element.getBoundingClientRect();
   return vertical ? (rect.top + rect.bottom) / 2 : (rect.left + rect.right) / 2;
@@ -207,7 +202,7 @@ export const SliderControl = React.forwardRef(function SliderControl(
 
       for (let i = 0; i < thumbRefs.current.length; i += 1) {
         const thumbEl = thumbRefs.current[i];
-        if (isElement(thumbEl) && !thumbMap?.get(thumbEl)?.disabled) {
+        if (isElement(thumbEl) && !thumbMap.get(thumbEl)?.disabled) {
           const distance = Math.abs(fingerCoords[axis] - getMidpoint(thumbEl, vertical));
 
           if (minDistance === undefined || distance <= minDistance) {
@@ -225,7 +220,7 @@ export const SliderControl = React.forwardRef(function SliderControl(
     let insetThumbOffset = 0;
     if (inset && control && thumbEl) {
       const size = vertical ? thumbEl.offsetHeight : thumbEl.offsetWidth;
-      insetThumbOffset = (size * getThumbZoom(thumbEl, control)) / 2;
+      insetThumbOffset = size / 2;
     }
 
     return {
@@ -467,18 +462,16 @@ export const SliderControl = React.forwardRef(function SliderControl(
   // Edge-aligned thumbs and the indicator are positioned in CSS from the thumb sizes.
   useIsoLayoutEffect(() => {
     const control = controlRef.current;
-    if (!inset || !control || !thumbMap) {
+    if (!inset || !control) {
       return undefined;
     }
 
-    // A portal can mount before its container is connected. The composite list
-    // skips disconnected items, but the observer can watch them before attachment.
-    const thumbs = thumbRefs.current.length
-      ? thumbRefs.current
-      : Array.from(
-          control.querySelectorAll('[data-index] > input[type="range"]'),
-          (input) => input.parentElement,
-        );
+    // Read from the DOM rather than the composite list, which skips thumbs in a
+    // portal whose container isn't connected yet.
+    const thumbs = Array.from(
+      control.querySelectorAll('[data-index] > input[type="range"]'),
+      (input) => input.parentElement,
+    );
 
     const updateThumbSizes = () => {
       thumbs.forEach((thumb) => {
@@ -486,16 +479,15 @@ export const SliderControl = React.forwardRef(function SliderControl(
           return;
         }
 
-        const size = vertical ? thumb.offsetHeight : thumb.offsetWidth;
+        const size = `${vertical ? thumb.offsetHeight : thumb.offsetWidth}px`;
         // The value index, which can differ from the DOM order.
         const index = Number(thumb.getAttribute(SliderThumbDataAttributes.index));
-        const sizeInControl = `${size * getThumbZoom(thumb, control)}px`;
-        thumb.style.setProperty('--base-ui-slider-thumb-size', `${size}px`);
+        thumb.style.setProperty('--base-ui-slider-thumb-size', size);
         if (index === 0) {
-          control.style.setProperty('--base-ui-slider-start-thumb-size', sizeInControl);
+          control.style.setProperty('--base-ui-slider-start-thumb-size', size);
         }
         if (index === thumbs.length - 1) {
-          control.style.setProperty('--base-ui-slider-end-thumb-size', sizeInControl);
+          control.style.setProperty('--base-ui-slider-end-thumb-size', size);
         }
       });
     };
@@ -547,7 +539,7 @@ export const SliderControl = React.forwardRef(function SliderControl(
             contains(thumbEl, target),
           );
           const pressedThumb = thumbRefs.current[pressedThumbPosition];
-          const pressedThumbMetadata = pressedThumb && thumbMap?.get(pressedThumb);
+          const pressedThumbMetadata = pressedThumb && thumbMap.get(pressedThumb);
 
           if (pressedThumbMetadata?.disabled) {
             return;

@@ -33,7 +33,7 @@ export const SliderValue = React.forwardRef(function SliderValue(
   const formatLocale = useFormatLocale(locale);
 
   const outputFor =
-    Array.from(thumbMap?.values() ?? [], ({ inputId }) => inputId)
+    Array.from(thumbMap.values(), ({ inputId }) => inputId)
       .join(' ')
       .trim() || undefined;
 
