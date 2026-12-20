@@ -536,6 +536,183 @@ describe('useNumberFieldStepperButton', () => {
           expect(onValueCommitted.mock.lastCall?.[0]).toBe(10);
         });
 
+        it('commits once when a canceled press is followed by blurring the typed text', async () => {
+          const onValueCommitted = vi.fn();
+
+          await render(
+            <TestNumberField
+              defaultValue={5}
+              onValueChange={(_value, details) => {
+                if (details.reason.endsWith('-press')) {
+                  details.cancel();
+                }
+              }}
+              onValueCommitted={onValueCommitted}
+            />,
+          );
+
+          const button = screen.getByRole('button');
+          const input = screen.getByRole('textbox');
+          await act(async () => input.focus());
+
+          fireEvent.change(input, { target: { value: '10' } });
+          fireEvent.pointerDown(button);
+          fireEvent.pointerUp(button);
+
+          expect(input).toHaveValue('10');
+          expect(onValueCommitted.mock.calls.map((call) => call[0])).toEqual([10]);
+
+          await act(async () => input.blur());
+
+          expect(onValueCommitted.mock.calls.length).toBe(1);
+        });
+
+        it('commits the current value on release when the controlled value changes during a canceled press', async () => {
+          const onValueCommitted = vi.fn();
+
+          function Controlled() {
+            const [value, setValue] = React.useState<number | null>(1);
+            return (
+              <NumberField.Root
+                value={value}
+                onValueChange={(_value, details) => details.cancel()}
+                onValueCommitted={onValueCommitted}
+              >
+                <NumberField.Input />
+                <Stepper />
+                <button onClick={() => setValue(10)}>external</button>
+              </NumberField.Root>
+            );
+          }
+
+          await render(<Controlled />);
+          const button = screen.getByLabelText(label);
+          const input = screen.getByRole('textbox');
+
+          fireEvent.pointerDown(button);
+          expect(input).toHaveValue('1');
+
+          fireEvent.click(screen.getByText('external'));
+          expect(input).toHaveValue('10');
+
+          fireEvent.pointerUp(button);
+
+          expect(onValueCommitted.mock.calls.map((call) => call[0])).toEqual([10]);
+        });
+
+        it('does not let blur overwrite a controlled correction made when a canceled press is released', async () => {
+          const onValueCommitted = vi.fn();
+          const onValueChange = vi.fn();
+
+          function Controlled() {
+            const [value, setValue] = React.useState<number | null>(5);
+            return (
+              <NumberField.Root
+                value={value}
+                onValueChange={(nextValue, details) => {
+                  onValueChange(nextValue, details);
+                  if (details.reason.endsWith('-press')) {
+                    details.cancel();
+                    return;
+                  }
+                  setValue(nextValue);
+                }}
+                onValueCommitted={(nextValue, details) => {
+                  onValueCommitted(nextValue, details);
+                  if (details.reason.endsWith('-press')) {
+                    setValue(10);
+                  }
+                }}
+              >
+                <NumberField.Input />
+                <Stepper />
+              </NumberField.Root>
+            );
+          }
+
+          await render(<Controlled />);
+          const button = screen.getByLabelText(label);
+          const input = screen.getByRole('textbox');
+          await act(async () => input.focus());
+
+          fireEvent.change(input, { target: { value: '7' } });
+          fireEvent.pointerDown(button);
+          fireEvent.pointerUp(button);
+
+          expect(input).toHaveValue('10');
+          expect(onValueCommitted.mock.calls.map((call) => call[0])).toEqual([7]);
+          onValueChange.mockClear();
+
+          await act(async () => input.blur());
+
+          expect(input).toHaveValue('10');
+          expect(onValueChange).not.toHaveBeenCalled();
+          expect(onValueCommitted.mock.calls.length).toBe(1);
+        });
+
+        it('commits once when a canceled press on clamped typed text is followed by blur', async () => {
+          const onValueCommitted = vi.fn();
+          // Type past the bound opposite to the stepper's direction, so the stepper stays enabled.
+          const bound = label === 'Increase' ? -10 : 10;
+
+          await render(
+            <TestNumberField
+              min={-10}
+              max={10}
+              step={2}
+              onValueChange={(_value, details) => {
+                if (details.reason.endsWith('-press')) {
+                  details.cancel();
+                }
+              }}
+              onValueCommitted={onValueCommitted}
+            />,
+          );
+
+          const button = screen.getByRole('button');
+          const input = screen.getByRole('textbox');
+          await act(async () => input.focus());
+
+          fireEvent.change(input, { target: { value: String(bound * 1.1) } });
+          fireEvent.pointerDown(button);
+          fireEvent.pointerUp(button);
+
+          expect(onValueCommitted.mock.calls.map((call) => call[0])).toEqual([bound]);
+
+          await act(async () => input.blur());
+
+          expect(onValueCommitted.mock.calls.length).toBe(1);
+        });
+
+        it('commits the last applied step on release when a later tick is canceled', async () => {
+          const onValueCommitted = vi.fn();
+          let cancelChanges = false;
+
+          // Controlled and pinned to 0, so the applied step differs from the stored value.
+          await render(
+            <TestNumberField
+              defaultValue={undefined}
+              value={0}
+              onValueChange={(_value, details) => {
+                if (cancelChanges) {
+                  details.cancel();
+                }
+              }}
+              onValueCommitted={onValueCommitted}
+            />,
+          );
+
+          const button = screen.getByRole('button');
+
+          fireEvent.pointerDown(button);
+          cancelChanges = true;
+          clock.tick(START_AUTO_CHANGE_DELAY);
+          clock.tick(CHANGE_VALUE_TICK_DELAY);
+          fireEvent.pointerUp(button);
+
+          expect(onValueCommitted.mock.calls.map((call) => call[0])).toEqual([Number(steps[1])]);
+        });
+
         it('stops stepping after mouseleave', async () => {
           await render(<TestNumberField />);
 

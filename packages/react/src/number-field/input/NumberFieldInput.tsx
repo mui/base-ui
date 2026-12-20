@@ -55,6 +55,7 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
 
   const {
     allowInputSyncRef,
+    draftValueRef,
     formatOptionsRef,
     allowNegative,
     id,
@@ -231,6 +232,7 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
 
       if (targetValue.trim() === '') {
         allowInputSyncRef.current = false;
+        draftValueRef.current = null;
         setInputValue(targetValue);
         setValue(null, createChangeEventDetails(REASONS.inputClear, event.nativeEvent));
         return;
@@ -258,6 +260,7 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
 
       allowInputSyncRef.current = false;
       const parsedValue = parseNumber(targetValue, locale, formatOptionsRef.current);
+      draftValueRef.current = parsedValue;
 
       setInputValue(targetValue);
 
@@ -393,6 +396,7 @@ export const NumberFieldInput = React.forwardRef(function NumberFieldInput(
 
       if (parsedValue !== null) {
         allowInputSyncRef.current = false;
+        draftValueRef.current = parsedValue;
         pendingCaretRef.current = selectionStart + pastedData.length;
         setValue(parsedValue, createChangeEventDetails(REASONS.inputPaste, event.nativeEvent));
         setInputValue(nextText);

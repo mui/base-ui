@@ -1346,6 +1346,71 @@ describe('<NumberField.Input />', () => {
     expect(input).toHaveValue('1.239');
   });
 
+  it('reports a change when typing a trailing decimal separator over the stored value', async () => {
+    const onValueChange = vi.fn();
+    await render(
+      <NumberField.Root defaultValue={5} locale="en-US" onValueChange={onValueChange}>
+        <NumberField.Input />
+      </NumberField.Root>,
+    );
+
+    const input = screen.getByRole('textbox');
+    await act(async () => input.focus());
+    fireEvent.change(input, { target: { value: '5.' } });
+
+    expect(onValueChange.mock.calls.map((call) => call[0])).toEqual([5]);
+    expect(input).toHaveValue('5.');
+  });
+
+  it('keeps typed text across a controlled value change while editing', async () => {
+    function Controlled() {
+      const [value, setValue] = React.useState<number | null>(1);
+      return (
+        <NumberField.Root value={value} locale="en-US" onValueChange={setValue}>
+          <NumberField.Input />
+        </NumberField.Root>
+      );
+    }
+
+    await render(<Controlled />);
+
+    const input = screen.getByRole('textbox');
+    await act(async () => input.focus());
+    fireEvent.change(input, { target: { value: '2.50' } });
+    expect(input).toHaveValue('2.50');
+
+    await act(async () => input.blur());
+    expect(input).toHaveValue('2.5');
+  });
+
+  it('does not commit on blur after a boundary no-op step replaces unparseable text', async () => {
+    const onValueChange = vi.fn();
+    const onValueCommitted = vi.fn();
+    await render(
+      <NumberField.Root
+        defaultValue={10}
+        max={10}
+        onValueChange={onValueChange}
+        onValueCommitted={onValueCommitted}
+      >
+        <NumberField.Input />
+      </NumberField.Root>,
+    );
+
+    const input = screen.getByRole('textbox');
+    await act(async () => input.focus());
+    fireEvent.change(input, { target: { value: '-' } });
+    expect(input).toHaveValue('-');
+
+    fireEvent.keyDown(input, { key: 'ArrowUp' });
+    expect(input).toHaveValue('10');
+
+    await act(async () => input.blur());
+
+    expect(onValueChange).not.toHaveBeenCalled();
+    expect(onValueCommitted).not.toHaveBeenCalled();
+  });
+
   it('should preserve default numeric precision while formatting display on blur', async () => {
     const onValueChange = vi.fn();
     const onValueCommitted = vi.fn();

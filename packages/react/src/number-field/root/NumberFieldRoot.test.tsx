@@ -1,6 +1,6 @@
 import { expect, vi, describe, it } from 'vitest';
 import * as React from 'react';
-import { act, screen, fireEvent } from '@mui/internal-test-utils';
+import { act, screen, fireEvent, flushMicrotasks } from '@mui/internal-test-utils';
 import { NumberField as NumberFieldBase } from '@base-ui/react/number-field';
 import { Field } from '@base-ui/react/field';
 import { Form } from '@base-ui/react/form';
@@ -3096,6 +3096,36 @@ describe('<NumberField />', () => {
       expect(screen.getByRole('textbox')).toHaveValue('');
       expect(validate.mock.lastCall?.[0]).toBe(7);
     });
+
+    it('does not validate a canceled autofill value after an earlier edit', async () => {
+      const validate = vi.fn((value: unknown) => (value === 42 ? 'Unavailable' : null));
+
+      await render(
+        <Field.Root validate={validate} validationMode="onChange">
+          <NumberField
+            onValueChange={(_value, details) => {
+              if (details.reason === REASONS.none) {
+                details.cancel();
+              }
+            }}
+          />
+          <Field.Error data-testid="error" />
+        </Field.Root>,
+      );
+
+      const input = screen.getByRole('textbox');
+      await act(async () => input.focus());
+      fireEvent.change(input, { target: { value: '7' } });
+      await act(async () => input.blur());
+      expect(validate.mock.lastCall?.[0]).toBe(7);
+
+      fireEvent.change(getHiddenInput(), { target: { value: '42' } });
+      await flushMicrotasks();
+
+      expect(input).toHaveValue('7');
+      expect(validate.mock.calls.map((call) => call[0])).not.toContain(42);
+      expect(screen.queryByTestId('error')).toBe(null);
+    });
   });
 
   describe('integration: exotic inputs and IME', () => {
@@ -3516,6 +3546,53 @@ describe('<NumberField />', () => {
       // In German locale, numbers use dot as thousands separator and comma as decimal separator
       const expectedValue = new Intl.NumberFormat('de-DE').format(1000.5);
       expect(input).toHaveValue(expectedValue);
+    });
+
+    it('steps from the number typed before the locale changed', async () => {
+      const onValueChange = vi.fn();
+      const { setProps } = await render(
+        <NumberField locale="en-US" allowWheelScrub onValueChange={onValueChange} />,
+      );
+      const input = screen.getByRole('textbox');
+      await act(async () => input.focus());
+
+      fireEvent.change(input, { target: { value: '1.5' } });
+      expect(onValueChange.mock.lastCall?.[0]).toBe(1.5);
+
+      await setProps({ locale: 'de-DE' });
+      fireEvent.wheel(input, { deltaY: -1 });
+
+      expect(onValueChange.mock.lastCall?.[0]).toBe(2.5);
+    });
+
+    it('keeps the number typed before the locale changed when a wheel step is canceled and the input blurs', async () => {
+      const onValueChange = vi.fn((_value, details) => {
+        if (details.reason === REASONS.wheel) {
+          details.cancel();
+        }
+      });
+      const onValueCommitted = vi.fn();
+      const { setProps } = await render(
+        <NumberField
+          locale="en-US"
+          allowWheelScrub
+          onValueChange={onValueChange}
+          onValueCommitted={onValueCommitted}
+        />,
+      );
+      const input = screen.getByRole('textbox');
+      await act(async () => input.focus());
+
+      fireEvent.change(input, { target: { value: '1.5' } });
+      await setProps({ locale: 'de-DE' });
+      fireEvent.wheel(input, { deltaY: -1 });
+      expect(onValueChange.mock.lastCall?.[0]).toBe(2.5);
+
+      await act(async () => input.blur());
+
+      expect(onValueChange.mock.calls.map((call) => call[0])).toEqual([1.5, 2.5]);
+      expect(onValueCommitted.mock.calls.map((call) => call[0])).not.toContain(15);
+      expect(input).toHaveValue(new Intl.NumberFormat('de-DE').format(1.5));
     });
 
     it('should use the default locale if no locale is provided', async () => {

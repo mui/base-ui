@@ -22,7 +22,6 @@ import type { BaseUIComponentProps } from '../../internals/types';
 import { stateAttributesMapping } from '../utils/stateAttributesMapping';
 import { useRenderElement } from '../../internals/useRenderElement';
 import { toValidatedNumber } from '../utils/validate';
-import { parseNumber } from '../utils/parse';
 import type {
   EventWithOptionalKeyState,
   ChangeEventCustomProperties,
@@ -131,6 +130,9 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
   );
 
   const allowInputSyncRef = React.useRef(true);
+  // The number the unsaved typed text parsed to when it was typed. Parsing the text again later
+  // could read it differently, since `locale` and `format` may have changed since.
+  const draftValueRef = React.useRef<number | null>(null);
 
   // During SSR, the value is formatted on the server, whose locale may differ from the client's
   // locale. This causes a hydration mismatch, which we manually suppress. This is preferable to
@@ -192,7 +194,7 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
 
         if (details.isCanceled) {
           // Report a vetoed change as not applied, so callers don't commit a value never stored.
-          return { value: valueRef.current, changed: false };
+          return { value: valueRef.current, changed: false, canceled: true };
         }
 
         setValueUnwrapped(validatedValue);
@@ -220,9 +222,7 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
       // Every step starts from the visible text when it holds unsaved edits, then the stepped
       // value replaces that text. Parsing the synced display instead would lose precision that
       // formatting rounded away, so synced text steps from the stored value.
-      const draftValue = allowInputSyncRef.current
-        ? null
-        : parseNumber(inputValue, locale, formatOptionsRef.current);
+      const draftValue = allowInputSyncRef.current ? null : draftValueRef.current;
       allowInputSyncRef.current = true;
       const prevValue = draftValue ?? valueRef.current;
       const nativeEvent = event as ReasonToEvent<IncrementValueParameters['reason']> | undefined;
@@ -371,6 +371,7 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
       incrementValue,
       getStepAmount,
       allowInputSyncRef,
+      draftValueRef,
       formatOptionsRef,
       valueRef,
       hasPendingCommitRef,
@@ -433,11 +434,14 @@ export const NumberFieldRoot = React.forwardRef(function NumberFieldRoot(
             const parsedValue = Number.isNaN(nextValue) ? null : nextValue;
 
             // `setValue` updates the dirty flag from the stored (clamped) value, so validate with
-            // that same value rather than the raw autofilled one.
-            const details = createChangeEventDetails(REASONS.none, event.nativeEvent);
-            const result = setValue(parsedValue, details);
+            // that same value rather than the raw autofilled one. A canceled change validates the
+            // value the field kept.
+            const result = setValue(
+              parsedValue,
+              createChangeEventDetails(REASONS.none, event.nativeEvent),
+            );
             clearErrors(name);
-            validation.change(details.isCanceled ? parsedValue : result.value);
+            validation.change(result.value ?? parsedValue);
           },
         })}
         ref={hiddenInputRef}

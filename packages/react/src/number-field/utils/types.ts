@@ -31,6 +31,7 @@ export interface IncrementValueParameters {
 export interface ValueChangeResult {
   value: number | null;
   changed: boolean;
+  canceled?: true | undefined;
 }
 
 export interface EventWithOptionalKeyState {

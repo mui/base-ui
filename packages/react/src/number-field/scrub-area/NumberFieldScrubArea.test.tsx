@@ -389,6 +389,229 @@ describe('<NumberField.ScrubArea />', () => {
     expect(committed).toBe(lastChange);
   });
 
+  it('steps from typed text whose change was canceled and commits the stepped value', async () => {
+    const onValueChange = vi.fn((_value, details) => {
+      if (details.reason === 'input-change') {
+        details.cancel();
+      }
+    });
+    const onValueCommitted = vi.fn();
+
+    await render(
+      <NumberField.Root
+        defaultValue={1}
+        onValueChange={onValueChange}
+        onValueCommitted={onValueCommitted}
+      >
+        <NumberField.Input />
+        <NumberField.ScrubArea data-testid="scrub-area">
+          <NumberField.ScrubAreaCursor />
+        </NumberField.ScrubArea>
+      </NumberField.Root>,
+    );
+
+    const scrubArea = screen.getByTestId('scrub-area');
+    const input = screen.getByRole('textbox');
+    await act(async () => input.focus());
+
+    fireEvent.change(input, { target: { value: '5' } });
+    expect(input).toHaveValue('5');
+    onValueChange.mockClear();
+
+    await act(async () => {
+      scrubArea.dispatchEvent(createPointerDownEvent(scrubArea));
+      scrubArea.dispatchEvent(createPointerMoveEvent({ movementX: 2 }));
+    });
+    await act(async () => {
+      window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+    });
+
+    expect(onValueChange.mock.calls.map((call) => call[0])).toEqual([7]);
+    expect(onValueCommitted.mock.calls.map((call) => call[0])).toEqual([7]);
+  });
+
+  it.each([
+    { name: 'without moving', movementX: 0 },
+    { name: 'after a canceled scrub', movementX: 2 },
+  ])(
+    'commits the current value on release $name when the controlled value changes mid-scrub',
+    async ({ movementX }) => {
+      const onValueCommitted = vi.fn();
+
+      function ControlledNumberField() {
+        const [value, setValue] = React.useState<number | null>(1);
+        return (
+          <React.Fragment>
+            <NumberField.Root
+              value={value}
+              onValueChange={(_value, details) => details.cancel()}
+              onValueCommitted={onValueCommitted}
+            >
+              <NumberField.Input />
+              <NumberField.ScrubArea data-testid="scrub-area">
+                <NumberField.ScrubAreaCursor />
+              </NumberField.ScrubArea>
+            </NumberField.Root>
+            <button type="button" onClick={() => setValue(10)}>
+              Set 10
+            </button>
+          </React.Fragment>
+        );
+      }
+
+      await render(<ControlledNumberField />);
+
+      const scrubArea = screen.getByTestId('scrub-area');
+      const input = screen.getByRole('textbox');
+
+      await act(async () => {
+        scrubArea.dispatchEvent(createPointerDownEvent(scrubArea));
+        scrubArea.dispatchEvent(createPointerMoveEvent({ movementX }));
+      });
+      expect(input).toHaveValue('1');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Set 10' }));
+      expect(input).toHaveValue('10');
+
+      await act(async () => {
+        window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+      });
+
+      expect(onValueCommitted.mock.calls.map((call) => call[0])).toEqual([10]);
+    },
+  );
+
+  it('commits the current value on release when a boundary no-op follows a controlled change mid-scrub', async () => {
+    const onValueCommitted = vi.fn();
+
+    function ControlledNumberField() {
+      const [value, setValue] = React.useState<number | null>(1);
+      return (
+        <React.Fragment>
+          <NumberField.Root
+            value={value}
+            max={10}
+            onValueChange={setValue}
+            onValueCommitted={onValueCommitted}
+          >
+            <NumberField.Input />
+            <NumberField.ScrubArea data-testid="scrub-area">
+              <NumberField.ScrubAreaCursor />
+            </NumberField.ScrubArea>
+          </NumberField.Root>
+          <button type="button" onClick={() => setValue(10)}>
+            Set 10
+          </button>
+        </React.Fragment>
+      );
+    }
+
+    await render(<ControlledNumberField />);
+
+    const scrubArea = screen.getByTestId('scrub-area');
+    const input = screen.getByRole('textbox');
+
+    await act(async () => {
+      scrubArea.dispatchEvent(createPointerDownEvent(scrubArea));
+      scrubArea.dispatchEvent(createPointerMoveEvent({ movementX: 2 }));
+    });
+    expect(input).toHaveValue('3');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Set 10' }));
+    expect(input).toHaveValue('10');
+
+    await act(async () => {
+      scrubArea.dispatchEvent(createPointerMoveEvent({ movementX: 2 }));
+    });
+    await act(async () => {
+      window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+    });
+
+    expect(input).toHaveValue('10');
+    expect(onValueCommitted.mock.calls.map((call) => call[0])).toEqual([10]);
+  });
+
+  it('commits the last applied step on release when a later step is canceled', async () => {
+    const onValueCommitted = vi.fn();
+    let cancelChanges = false;
+
+    // Controlled and pinned to 1, so the applied step differs from the stored value.
+    await render(
+      <NumberField.Root
+        value={1}
+        onValueChange={(_value, details) => {
+          if (cancelChanges) {
+            details.cancel();
+          }
+        }}
+        onValueCommitted={onValueCommitted}
+      >
+        <NumberField.Input />
+        <NumberField.ScrubArea data-testid="scrub-area">
+          <NumberField.ScrubAreaCursor />
+        </NumberField.ScrubArea>
+      </NumberField.Root>,
+    );
+
+    const scrubArea = screen.getByTestId('scrub-area');
+
+    await act(async () => {
+      scrubArea.dispatchEvent(createPointerDownEvent(scrubArea));
+      scrubArea.dispatchEvent(createPointerMoveEvent({ movementX: 2 }));
+    });
+    cancelChanges = true;
+    await act(async () => {
+      scrubArea.dispatchEvent(createPointerMoveEvent({ movementX: 2 }));
+    });
+    await act(async () => {
+      window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+    });
+
+    expect(onValueCommitted.mock.calls.map((call) => call[0])).toEqual([3]);
+  });
+
+  it('commits once when a canceled scrub is followed by blurring the typed text', async () => {
+    const onValueCommitted = vi.fn();
+
+    await render(
+      <NumberField.Root
+        defaultValue={5}
+        onValueChange={(_value, details) => {
+          if (details.reason === 'scrub') {
+            details.cancel();
+          }
+        }}
+        onValueCommitted={onValueCommitted}
+      >
+        <NumberField.Input />
+        <NumberField.ScrubArea data-testid="scrub-area">
+          <NumberField.ScrubAreaCursor />
+        </NumberField.ScrubArea>
+      </NumberField.Root>,
+    );
+
+    const scrubArea = screen.getByTestId('scrub-area');
+    const input = screen.getByRole('textbox');
+    await act(async () => input.focus());
+
+    fireEvent.change(input, { target: { value: '10' } });
+
+    await act(async () => {
+      scrubArea.dispatchEvent(createPointerDownEvent(scrubArea));
+      scrubArea.dispatchEvent(createPointerMoveEvent({ movementX: 2 }));
+    });
+    await act(async () => {
+      window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+    });
+
+    expect(input).toHaveValue('10');
+    expect(onValueCommitted.mock.calls.map((call) => call[0])).toEqual([10]);
+
+    await act(async () => input.blur());
+
+    expect(onValueCommitted.mock.calls.length).toBe(1);
+  });
+
   it.each([
     { name: 'without moving', movementX: 0, cancelScrub: false },
     { name: 'after a canceled scrub', movementX: 2, cancelScrub: true },

@@ -73,7 +73,8 @@ export const NumberFieldScrubArea = React.forwardRef(function NumberFieldScrubAr
   const scrubAreaCursorRef = React.useRef<HTMLSpanElement>(null);
   const virtualCursorCoords = React.useRef({ x: 0, y: 0 });
   // The value this scrub has reached, committed on release. Only this scrub's handlers write it:
-  // pointerdown starts it from the stored value and each step stores its result.
+  // pointerdown empties it and each step that wasn't canceled stores its result. A scrub that
+  // stored nothing commits the current value. Steps never result in `null`.
   const scrubbedValueRef = React.useRef<number | null>(null);
 
   const exitPointerLockTimeout = useTimeout();
@@ -156,7 +157,7 @@ export const NumberFieldScrubArea = React.forwardRef(function NumberFieldScrubAr
           isScrubbingRef.current = false;
           onScrubbingChange(false, event);
           onValueCommitted(
-            scrubbedValueRef.current,
+            scrubbedValueRef.current ?? valueRef.current,
             createGenericEventDetails(REASONS.scrub, event),
           );
 
@@ -220,12 +221,15 @@ export const NumberFieldScrubArea = React.forwardRef(function NumberFieldScrubAr
 
           if (rawAmount !== 0) {
             const stepDirection = rawAmount >= 0 ? 1 : -1;
-            scrubbedValueRef.current = incrementValue({
+            const result = incrementValue({
               steps: dValue * stepDirection,
               direction: stepDirection,
               event,
               reason: REASONS.scrub,
-            }).value;
+            });
+            if (!result.canceled) {
+              scrubbedValueRef.current = result.value;
+            }
           }
         }
       }
@@ -249,6 +253,7 @@ export const NumberFieldScrubArea = React.forwardRef(function NumberFieldScrubAr
       direction,
       pixelSensitivity,
       onValueCommitted,
+      valueRef,
       exitPointerLockTimeout,
       syntheticClickTimeout,
     ],
@@ -306,7 +311,7 @@ export const NumberFieldScrubArea = React.forwardRef(function NumberFieldScrubAr
       }
 
       isScrubbingRef.current = true;
-      scrubbedValueRef.current = valueRef.current;
+      scrubbedValueRef.current = null;
       didMoveRef.current = false;
       nativeClickReceivedRef.current = false;
       syntheticClickTimeout.clear();

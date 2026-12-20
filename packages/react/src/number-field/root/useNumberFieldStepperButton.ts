@@ -58,7 +58,8 @@ export function useNumberFieldStepperButton(
     : REASONS.decrementPress;
 
   // The value this press-and-hold has reached, committed on release. Only this hold's handlers
-  // write it: pointerdown starts it from the stored value and each tick stores its result.
+  // write it: pointerdown empties it and each tick that wasn't canceled stores its result. A hold
+  // that stored nothing commits the current value. Steps never result in `null`.
   const heldValueRef = React.useRef<number | null>(null);
 
   const { pointerHandlers, shouldSkipClick } = usePressAndHold({
@@ -66,11 +67,16 @@ export function useNumberFieldStepperButton(
     elementRef: inputRef,
     tick(triggerEvent) {
       const result = incrementValue({ direction, event: triggerEvent, reason: pressReason });
-      heldValueRef.current = result.value;
+      if (!result.canceled) {
+        heldValueRef.current = result.value;
+      }
       return result.changed;
     },
     onStop(nativeEvent: PointerEvent) {
-      onValueCommitted(heldValueRef.current, createGenericEventDetails(pressReason, nativeEvent));
+      onValueCommitted(
+        heldValueRef.current ?? valueRef.current,
+        createGenericEventDetails(pressReason, nativeEvent),
+      );
     },
   });
 
@@ -99,7 +105,7 @@ export function useNumberFieldStepperButton(
         return;
       }
 
-      heldValueRef.current = valueRef.current;
+      heldValueRef.current = null;
 
       if (!isTouchLikePointerType(event.pointerType)) {
         // Focus the input so the user can continue with keyboard interactions.
