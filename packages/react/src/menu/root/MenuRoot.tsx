@@ -325,7 +325,9 @@ export const MenuRootInternal = fastComponent(function MenuRootInternal<Payload>
   const hasParentList = parent.type === 'menubar' || (!virtualFocus && parent.type === 'menu');
 
   const listNavigation = useListNavigation(store, {
-    enabled: !disabled,
+    // While closed, each trigger checks its own Menubar. The last trigger's Menubar may be
+    // disabled even though another trigger sharing the handle can open the menu.
+    enabled: open ? !disabled : !disabledProp,
     listRef: store.context.itemDomElements,
     activeIndex,
     virtual: virtualFocus,

@@ -1476,24 +1476,38 @@ describe('<Menubar />', () => {
       });
     });
 
-    it('keeps a standalone trigger enabled when the menubar that last opened its menu is disabled', async () => {
-      const { setProps, user } = await render(<SharedHandleMenu standalone />);
+    it.each([
+      { name: 'click on a standalone trigger', standalone: true, keyboard: false },
+      { name: 'ArrowDown on a standalone trigger', standalone: true, keyboard: true },
+      { name: 'ArrowDown in another menubar', standalone: false, keyboard: true },
+    ])(
+      'opens with $name after disabling the menubar that last opened the menu',
+      async ({ standalone, keyboard }) => {
+        const { setProps, user } = await render(<SharedHandleMenu standalone={standalone} />);
 
-      await user.click(screen.getByTestId('bar-trigger'));
-      await screen.findByTestId('shared-menu');
-      await user.keyboard('[Escape]');
-      await waitFor(() => {
-        expect(screen.queryByTestId('shared-menu')).toBe(null);
-      });
+        await user.click(screen.getByTestId('bar-trigger'));
+        await screen.findByTestId('shared-menu');
+        await user.keyboard('[Escape]');
+        await waitFor(() => {
+          expect(screen.queryByTestId('shared-menu')).toBe(null);
+        });
 
-      await setProps({ standalone: true, barDisabled: true });
-      expect(screen.getByTestId('bar-trigger')).toHaveAttribute('disabled');
+        await setProps({ barDisabled: true });
+        expect(screen.getByTestId('bar-trigger')).toHaveAttribute('disabled');
 
-      const otherTrigger = screen.getByTestId('other-trigger');
-      expect(otherTrigger).not.toHaveAttribute('disabled');
-      await user.click(otherTrigger);
-      await screen.findByTestId('shared-menu');
-    });
+        const otherTrigger = screen.getByTestId('other-trigger');
+        expect(otherTrigger).not.toHaveAttribute('disabled');
+        if (keyboard) {
+          await act(async () => otherTrigger.focus());
+          await user.keyboard('[ArrowDown]');
+        } else {
+          await user.click(otherTrigger);
+        }
+
+        await screen.findByTestId('shared-menu');
+        expect(otherTrigger).toHaveAttribute('aria-expanded', 'true');
+      },
+    );
   });
 
   describe('disabled state', () => {
