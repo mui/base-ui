@@ -3,7 +3,6 @@ import * as React from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { Button } from '../../components/button';
 import { CheckboxGroup } from '../../components/checkbox-group';
-import { Form } from '../../components/form';
 import { RadioGroup } from '../../components/radio-group';
 import { ToastProvider, useToastManager } from '../../components/toast';
 import * as Autocomplete from '../../components/autocomplete';
@@ -55,7 +54,12 @@ function ReactHookForm() {
   }
 
   return (
-    <Form aria-label="Launch new cloud server" onSubmit={handleSubmit(submitForm)}>
+    <form
+      aria-label="Launch new cloud server"
+      className="flex w-full max-w-3xs flex-col gap-5 sm:max-w-[20rem]"
+      noValidate
+      onSubmit={handleSubmit(submitForm)}
+    >
       <Controller
         name="serverName"
         control={control}
@@ -232,6 +236,7 @@ function ReactHookForm() {
         control={control}
         rules={{
           required: 'This field is required.',
+          validate: (value) => value == null || Number.isInteger(value) || 'Enter a whole number.',
         }}
         render={({
           field: { ref, name, value, onBlur, onChange },
@@ -402,7 +407,7 @@ function ReactHookForm() {
       <Button type="submit" className="mt-3">
         Launch server
       </Button>
-    </Form>
+    </form>
   );
 }
 
