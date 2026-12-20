@@ -606,8 +606,7 @@ describe('<Dialog.Root />', () => {
 
           await user.click(screen.getByTestId('trigger'));
           const close = await screen.findByRole('button', { name: 'Close' });
-          await act(async () => close.focus());
-          expect(close).toHaveFocus();
+          await waitFor(() => expect(close).toHaveFocus());
 
           await user.tab();
           await flushMicrotasks();

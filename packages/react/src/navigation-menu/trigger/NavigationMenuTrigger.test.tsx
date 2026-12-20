@@ -633,6 +633,8 @@ describe('<NavigationMenu.Trigger />', () => {
   it.skipIf(isJSDOM)(
     'releases the pointer-events lock when the pointer sweeps across a trigger without the menu opening',
     async () => {
+      // Keep the real pointer from re-entering A after the simulated sweep.
+      await resetBrowserPointer();
       const { user: rendererUser } = await render(
         <NavigationMenu.Root>
           <NavigationMenu.List data-testid="list">
