@@ -46,6 +46,7 @@ export const PopoverPopup = React.forwardRef(function PopoverPopup(
 
   const positioner = usePopoverPositionerContext();
   const insideToolbar = useToolbarRootContext(true) != null;
+
   // Close parts count in the store, where the focus manager below and the trigger's focus guards
   // both derive whether focus is trapped.
   function unregisterClosePart() {

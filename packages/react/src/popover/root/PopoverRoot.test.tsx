@@ -1335,6 +1335,12 @@ describe('<Popover.Root />', () => {
             </div>,
           );
 
+          // The popup takes focus asynchronously on open; let that settle so it can't move focus
+          // back off the trigger.
+          await waitFor(() => {
+            expect(screen.getByTestId('input-inside')).toHaveFocus();
+          });
+
           const trigger = screen.getByTestId('trigger');
           await act(async () => trigger.focus());
 
@@ -2513,6 +2519,40 @@ describe('<Popover.Root />', () => {
         await waitFor(() => {
           expect(screen.queryByRole('dialog')).not.toBe(null);
         });
+        expect(trigger.previousElementSibling).toHaveAttribute('data-base-ui-focus-guard');
+        expect(trigger.nextElementSibling).toHaveAttribute('data-base-ui-focus-guard');
+      });
+
+      it('should not render trigger focus guards while the popup is replaced by a fallback', async () => {
+        function getProps(loading: boolean, popupChildren: React.ReactNode): TestPopoverProps {
+          return {
+            rootProps: { defaultOpen: true, modal: true },
+            positionerProps: {
+              render: (props) => <div {...props}>{loading ? 'Loading' : props.children}</div>,
+            },
+            popupProps: { children: popupChildren },
+            afterTrigger: <button>After</button>,
+          };
+        }
+        const close = <Popover.Close>Close</Popover.Close>;
+        const { setProps, user } = await render(<TestPopover {...getProps(false, close)} />);
+
+        const trigger = screen.getByRole('button', { name: 'Toggle' });
+        expect(screen.queryByRole('dialog')).not.toBe(null);
+
+        await setProps(getProps(true, close));
+        expect(screen.queryByRole('dialog')).toBe(null);
+        expect(screen.getByTestId('positioner')).toHaveTextContent('Loading');
+        expect(
+          trigger.previousElementSibling?.hasAttribute('data-base-ui-focus-guard') ?? false,
+        ).toBe(false);
+
+        await act(async () => trigger.focus());
+        await user.tab();
+        expect(screen.getByRole('button', { name: 'After' })).toHaveFocus();
+
+        await setProps(getProps(false, <input />));
+        expect(screen.queryByRole('dialog')).not.toBe(null);
         expect(trigger.previousElementSibling).toHaveAttribute('data-base-ui-focus-guard');
         expect(trigger.nextElementSibling).toHaveAttribute('data-base-ui-focus-guard');
       });
